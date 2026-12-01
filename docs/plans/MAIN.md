@@ -60,12 +60,11 @@
 
 ## OSM buildings
 
-### B1 Shader on the ion tiles (11/20 done)
+### B1 Shader on the ion tiles (12/20 done)
 - [ ] TC3D-211 OSM facades on feat/osm-facades · release vNext
   - [/] TC3D-218 Type OSM building parts from their outline, then by shape near the field · release vNext
     - [ ] TC3D-381 A fire station at KVNY is drawn as a parking garage by the building shape fallback · release vNext+1
   - [ ] TC3D-226 Merge feat/osm-facades to main (#263) · release vNext
-  - [/] TC3D-386 Raise the facade looks' detail, shown in a new mock before TC3D-218 builds them · release vNext
 - [ ] TC3D-165 Draw curtain-wall glass on terminals through Cesium's reflections · release vNext+1
 - [ ] TC3D-166 Light windows at night by building use and local time · release vNext+1
 - [ ] TC3D-167 Add a buildings quality preset per device · release vNext+1
@@ -94,6 +93,9 @@
 - [ ] TC3D-404 Link a building's facade faces in bounded steps (grid index on face ends) · release vNext+1
 - [ ] TC3D-406 Remove the building ground offset the facade shader no longer reads · release vNext+1
 - [ ] TC3D-417 Facade shader follow-ups from TC3D-386's first review · release vNext+1
+- [ ] TC3D-423 Stop the sun lighting building walls from below the horizon at night · release vNext+1
+- [ ] TC3D-425 Keep tall buildings' corner links when their walls lean · release vNext+1
+- [ ] TC3D-428 Face end tops: other sections' vertices, a podium's flush tower, and twin seed literals · release vNext+1
 
 ## vNAS
 
@@ -157,7 +159,7 @@
 
 ## Aircraft motion model
 
-### feat/aircraft-motion merge (#264) (11/33 done)
+### feat/aircraft-motion merge (#264) (12/33 done)
 - [ ] TC3D-241 Aircraft motion on feat/aircraft-motion · release vNext
   - [ ] TC3D-52 Aircraft orientation model: bank, rotation and flare
   - [ ] TC3D-53 Curved VATSIM paths: splines with heading from the path
@@ -179,7 +181,6 @@
   - [ ] TC3D-304 Test the phase-state drop on a scrub back and size the RealTraffic regression tolerance · release vNext+1
   - [ ] TC3D-383 Keep drawn time from stepping back when the oldest sample is pruned · release vNext+1
   - [ ] TC3D-387 Pin the two untested branches of TC3D-369's drawn-offset ease · release vNext+1
-  - [ ] TC3D-390 Hold a parked vNAS aircraft through the silence when its next sample arrives · release vNext
 
 ### Follow-ups on main (0/11 done)
 - [ ] TC3D-179 Use the terrain under the aircraft as the gear datum in orbit mode with no airport
@@ -209,6 +210,9 @@
 - [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext+1
 - [ ] TC3D-408 Draw a moving aircraft left with one sample after a vNAS drop · release vNext+1
 - [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext+1
+- [ ] TC3D-424 Size the parked-bracket ramp by the step, not a fixed one-second cadence · release vNext+1
+- [ ] TC3D-426 Parked-bracket ramp follow-ups: late receipt, heading and height on late capture, ramp vertical rate · release vNext+1
+- [ ] TC3D-427 A vNAS sample received out of order never takes part in a bracket · release vNext+1
 
 ## Remote server hardening
 
@@ -317,10 +321,6 @@
 - [ ] TC3D-402 Make the dev API proxy test prove its 403 came from the dev server
 - [ ] TC3D-420 Run the crate's tests with cargo-nextest and a test-release profile · release vNext+1
 
-## Dependency updates
-
-- [ ] TC3D-275 Review and land PR #219 (dependabot) · release vNext
-
 ## Design track
 
 - [ ] TC3D-56 Native glTF gear animation (E1)
@@ -358,8 +358,7 @@
 - [macos-release.md](macos-release.md) — TC3D-24
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-106, TC3D-107, On-plane cameras
-- [osm-buildings.md](osm-buildings.md) — TC3D-165, TC3D-166, TC3D-167, TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-173, TC3D-174, TC3D-386, OSM buildings
-- [osm-facade-art-direction.md](osm-facade-art-direction.md) — TC3D-386
+- [osm-buildings.md](osm-buildings.md) — TC3D-165, TC3D-166, TC3D-167, TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-173, TC3D-174, OSM buildings
 - [releases.md](releases.md) — Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
