@@ -1,6 +1,7 @@
 # Run by prek (`prek install` once per clone). Each hook runs only when its own kind of file is
 # staged or pushed: a commit runs Biome and the lease guard, a push runs the type check and
 # clippy. CI's clippy and the weekly toolchain pin catch drift in files a change did not touch.
+# The push hooks run through the gate (tools/gate.ps1), each on a heavy slot with its log under .tmp/.
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
 repos:
@@ -20,16 +21,17 @@ repos:
         files: ^src/.*\.(ts|tsx|js|jsx|json|css)$
       - id: typecheck
         name: tsc --noEmit
-        entry: pnpm run typecheck
+        entry: pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/prek-typecheck.log --timeout 1800 --slot heavy -- pnpm run typecheck
         language: system
         pass_filenames: false
         files: ^src/.*\.(ts|tsx)$
         stages: [pre-push]
       - id: cargo-clippy
         name: cargo clippy -D warnings
-        # The hook builds the public stub; running from src-tauri keeps cargo's config lookup the
-        # same as the dev scripts.
-        entry: bash -c 'cd src-tauri && cargo clippy --all-targets -- -D warnings'
+        # --manifest-path from the root keeps a gitignored src-tauri/.cargo/config.toml (a vNAS patch) out of the hook.
+        entry: >-
+          pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/prek-clippy.log --timeout 1800 --slot heavy --env TC3D_CHECK_BUILD=1
+          -- cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
         language: system
         pass_filenames: false
         files: ^src-tauri/.*\.rs$

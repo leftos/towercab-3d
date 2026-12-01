@@ -15,6 +15,7 @@
  *   npm run test:matching -- --reporter=verbose
  */
 
+import { existsSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import {
   parseVMRFiles,
@@ -45,6 +46,15 @@ const VMR_FILES = [
   'X:\\FS_Addons\\PerfectModelMatching\\PerfectModelMatching.vmr',
   'X:\\Games\\MSFlightSimPackages2024\\Community\\fsltl-traffic-base\\FSLTL_Rules.vmr',
 ]
+
+const MSFS_DATA_PATHS = [FSLTL_PATH, AIG_PATH, ...VMR_FILES]
+const missingMsfsPaths = MSFS_DATA_PATHS.filter((path) => !existsSync(path))
+if (missingMsfsPaths.length > 0 && missingMsfsPaths.length < MSFS_DATA_PATHS.length) {
+  throw new Error(`model-matching: some MSFS data paths are missing (${missingMsfsPaths.join(', ')}); restore them or remove all`)
+}
+
+/** True when this PC holds the model folders and VMR files the suites read; with none of them both suites skip */
+const HAS_MSFS_DATA = missingMsfsPaths.length === 0
 
 /** Model source priority (first source wins) */
 const MODEL_PRIORITY: ('fsltl' | 'aig')[] = ['fsltl', 'aig']
@@ -249,13 +259,15 @@ function loadModelData(): void {
   console.log('')
 }
 
-loadModelData()
+if (HAS_MSFS_DATA) {
+  loadModelData()
+}
 
 // =============================================================================
 // Tests
 // =============================================================================
 
-describe('Model Matching', () => {
+describe.skipIf(!HAS_MSFS_DATA)('Model Matching', () => {
   describe('VMR Rule Loading', () => {
     it('should load VMR files', () => {
       expect(vmrRules.length).toBeGreaterThan(0)
@@ -397,7 +409,7 @@ describe('Model Matching', () => {
 // Custom Test Cases - Add your own here!
 // =============================================================================
 
-describe('Custom Matching Queries', () => {
+describe.skipIf(!HAS_MSFS_DATA)('Custom Matching Queries', () => {
   /**
    * Add your own test cases here to investigate specific type+airline combinations.
    *
