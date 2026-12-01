@@ -9,8 +9,8 @@
       "user": "c926ca623a872aa1"
     },
     "build-before-launch": {
-      "repo": "a959ceab06fb50bc",
-      "user": "b379c34bac572167"
+      "repo": "6f58968f915ec86f",
+      "user": "65124acf63e83d8b"
     },
     "cancel-timed-out-requests": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
@@ -61,8 +61,8 @@
       "user": "b7e1581f0b353737"
     },
     "force-conditions-dev-panel": {
-      "repo": "f54afba2a7eb765b",
-      "user": "5bab8a6ad2cb8c99"
+      "repo": "cae5983a59220d7d",
+      "user": "e626061cb2528ff1"
     },
     "friction-log-per-session": {
       "repo": "be04f145bcb3f5e1",
@@ -98,15 +98,15 @@
     },
     "mark-injected-input": {
       "declined": "input is Playwright CDP only; no OS input path",
-      "user": "77bc05c4065fa83d"
+      "user": "f53fc4b0607cab57"
     },
     "merge-inherited-webview-args": {
       "repo": "41992ed8ba70fdb9",
       "user": "f5d059f2475ecb67"
     },
     "name-out-of-reach-ui": {
-      "repo": "fff7d59dea873e93",
-      "user": "e01672b5229d4d44"
+      "repo": "c79cde183828fea2",
+      "user": "9d5aac881fd43a0c"
     },
     "never-block-main-thread": {
       "declined": "hook calls are short synchronous reads and sets; no waits run in it",
@@ -153,8 +153,8 @@
       "user": "ebfaa4da3ea3e159"
     },
     "quiet-by-default": {
-      "repo": "3b8d54433c65ffc7",
-      "user": "818b37ebe7468676"
+      "repo": "0b575aaddf5d5824",
+      "user": "edea6a589bf0d7e2"
     },
     "real-app-over-frontend-only": {
       "repo": "e28774e301970a04",
@@ -165,8 +165,8 @@
       "user": "61bf56170dd34fe5"
     },
     "record-and-replay": {
-      "repo": "302c7050c093d77d",
-      "user": "b9ad60542633fe76"
+      "repo": "bed8d3fa55a07831",
+      "user": "12d9eb759d0c9de8"
     },
     "record-steady-never-minimize": {
       "repo": "91234ae595650c55",
@@ -190,7 +190,7 @@
     },
     "run-server-from-copy": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
-      "user": "e1357ad6c047e437"
+      "user": "536b0d47d02cc286"
     },
     "say-hands-off-first": {
       "repo": "1f101d9d63b310e1",
@@ -253,5 +253,5 @@
       "user": "e8eee86351ab5f92"
     }
   },
-  "user_revision": 16
+  "user_revision": 22
 }

@@ -61,13 +61,15 @@ Source: CLAUDE.md:31-35, CLAUDE.md:109; .claude/skills/towercab-3d-nextup/SKILL.
 
 A launch builds what is stale before the app starts, and a red build refuses the launch. `pnpm run dev` does this for a launch: `scripts/shipping/build/dev-wrapper.js` rebuilds the frontend when a file under `src/renderer` or a build config is newer than `dist/index.html` (or the build mode changed), builds the model converter when it is missing, and exits non-zero on a failed build; `tauri dev` then compiles the Rust side before it opens a window.
 
+Staleness is judged from what the output was built from, not from time alone: in another project a stamp held the output's size and write time and a hash of the tracked sources' paths, sizes and times, so an output another tool copied over still rebuilt and a non-compile change did not rebuild every run. Under a red build, the startup errors a missing or stale build causes are symptoms: the result reports the build's own errors as the cause. A project can route the build through its own wrapper (here `tools/gate.ps1`).
+
 A restart is not covered yet: the documented route stops the app and runs `pnpm run dev` again, so a red build leaves no app running at all. The rule is build first, then stop, then launch, so a red build leaves the old app running and its errors are read while it still runs.
 Source: scripts/shipping/build/dev-wrapper.js:41-77, 132-174; CLAUDE.md:31-34; another project's decision record and changelog fixes. Seen: 0 here (seeded from godot-mcp).
 
 ### Start the app quiet and out of the user's way, set at window creation
 <!-- rule: quiet-by-default -->
 
-A default driving run should be unfocused, out of sight, silent and frame-capped, with a visible run only when the user wants to watch. This is met for agent runs: `pnpm run dev -- --agent` creates the window hidden and unfocused and keeps it frame-capped (see hidden-window-keeps-rendering). Sound is not handled yet.
+A default driving run should be unfocused, out of sight, click-through, silent and frame-capped, with a visible run only when the user wants to watch. This is met for agent runs: `pnpm run dev -- --agent` creates the window hidden and unfocused and keeps it frame-capped (see hidden-window-keeps-rendering). Sound is not handled yet.
 
 Without `--agent`, `pnpm run dev` opens the window visible and focused on the user's desktop at 1600x900 (the `windows` entry in `src-tauri/tauri.conf.json` sets neither `focus` nor `visible`, and the window-state plugin restores the saved window with `show()` then `set_focus()`), so a visible run still starts with "hands off".
 
@@ -77,7 +79,10 @@ Each part has to be set when the window is created, because later is too late: m
 
 Showing a window without activating it still leaves it activatable: when the window in front of it is minimised, Windows hands the foreground to the next window in Z order, which can be the app, and only the `WS_EX_NOACTIVATE` style stops that; a window launched from a process that holds the foreground right (an agent's shell under the user's focused app) also paints above every window, so it goes to the bottom of the Z order before its first show.
 
-Turn sound off through the platform rather than the app's own mute, so the mute stays testable and nothing leaks into saved settings, and cap the frame rate: a hidden window in another project kept VSync and drew at the monitor's 239 Hz. Out of sight must still render; the host already passes `--disable-renderer-backgrounding` and `--disable-backgrounding-occluded-windows` among its WebView2 flags.
+Turn sound off through the platform rather than the app's own mute, so the mute stays testable and nothing leaks into saved settings, and cap the frame rate: a hidden window in another project kept VSync and drew at the monitor's 239 Hz. With the screen asleep, a hidden window's VSync present blocked for hundreds of ms a frame (also measured in another project), so a quiet run turns VSync off and caps the rate. Out of sight must still render; the host already passes `--disable-renderer-backgrounding` and `--disable-backgrounding-occluded-windows` among its WebView2 flags.
+Other ways out of sight, used in other projects: a hidden desktop the driver creates (`CreateProcessW` with `lpDesktop`), where screenshots, input and recording all work, and DWM cloaking set before the first show, with the app exiting when the cloak fails.
+
+Keep real input out by the window never receiving it, not by swallowing it: an always-on swallow missed handlers that run before it and killed input the app synthesises itself.
 Source: src-tauri/tauri.conf.json:13-23; src-tauri/src/lib.rs:777-778; CLAUDE.md:31, 53; other projects' decision records and window timings measured with a 5 ms poller; Windows docs for WS_EX_NOACTIVATE. Seen: 0 here (seeded from godot-mcp, yaat).
 
 ### A hidden desktop window keeps rendering: launch with --agent and drive it over CDP
@@ -177,6 +182,8 @@ Source: TC3D-384 repro (`.playwright-mcp/ft-init.js:70`, logs `ft-KHWD.log:63`, 
 <!-- rule: force-conditions-dev-panel -->
 
 Do not wait for real weather to test weather rendering: the dev-only `WeatherDebugPanel` forces rain, snow and cloud coverage, and `stores.weather.setState` does the same from `browser_evaluate`. Its Apply replaces all weather, clouds included, so a run that applies rain over an existing overcast loses the clouds.
+
+A dev-only switch passed at launch turns on dev-only behaviour the normal build hides: `pnpm run dev -- --agent` sets `TC3D_AGENT_RUN=1`, which only debug builds read.
 Source: CLAUDE.md:41, CLAUDE.md:56; docs/plans/rendering-opportunities-design.md:214. Seen: Wave 1 run.
 
 ### Screenshots miss additive, zero-alpha effects: read the render buffer
@@ -200,11 +207,11 @@ Source: CLAUDE.md:57; docs/plans/rendering-opportunities-design.md:296; commit b
 
 The plan asks for a video to verify additive effects, but nothing here records a drive or replays one.
 
-The rule from another project: record on the app's own clock rather than wall time (its fixed-rate movie writer recorded a light scene at about 240 fps of wall time and a heavy one below 60), so gesture durations and waits count clip time; and cut start and stop marks into clips.
+The rule from another project: record on the app's own clock rather than wall time (its fixed-rate movie writer recorded a light scene at about 240 fps of wall time and a heavy one below 60), so gesture durations and waits count clip time; and cut start and stop marks into clips. The marks become MP4 clips when the run ends, keeping only the frames drawn while a tool call ran, so the wall time between agent calls is cut from the clip.
 
-Record injected input on the app's single clock too (merging server-logged gestures with app-logged events put two clocks a round trip apart), streamed in small batches so a capture survives a crash and replays through the input tool.
+Record injected input on the app's single clock too (merging server-logged gestures with app-logged events put two clocks a round trip apart), streamed in small batches (every 250 ms or 100 events) so a capture survives a crash and replays through the input tool.
 
-A random run draws from a seeded generator that is stable across runtime versions, so a failing seed replays exactly.
+A random run draws from a seeded generator that is stable across runtime versions (SplitMix64, not a runtime's own seeded random), so a failing seed replays exactly.
 Source: CLAUDE.md:49; commit 8d672dc (MAIN.md "Verification, every wave"); another project's architecture doc and changelog fixes. Seen: 0 here (seeded from godot-mcp).
 
 ### Record the window on a steady clock, never minimise it, and mark with the app's clock
@@ -230,7 +237,9 @@ Source: src-tauri/src/files.rs:21-45; CLAUDE.md:35; another project's driving fr
 
 A CDP attach reaches only the page. Say so explicitly for each native surface: the tray menu and native file dialogs are out of reach; deep links (`start tc3d://…`), single-instance behaviour and window state are exercised from the shell instead. An agent that does not know this burns turns trying to click a native dialog.
 
-Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet).
+Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet). A refused surface that still has a working route names that route beside the refusal.
+
+A surface the page's accessibility tree cannot see into (the Cesium and Babylon canvases) is read with a screenshot or `window.__tc3d.readPixels` and acted on by clicking at the point `window.__tc3d.project` returns.
 Source: CLAUDE.md:35. Seen: documented.
 
 ### Read the app's errors from the unified log, not the whole file
