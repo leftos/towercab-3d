@@ -53,7 +53,7 @@ export function PerformanceHUD({ visible }: PerformanceHUDProps) {
   // GPU timing (real GPU execution time via timer queries). -1 means unsupported.
   const gpuCesium = metrics.gpuCesiumMs
   const gpuBabylon = metrics.gpuBabylonMs
-  const gpuTotal = (gpuCesium >= 0 ? gpuCesium : 0) + (gpuBabylon >= 0 ? gpuBabylon : 0)
+  const gpuTotal = Math.max(gpuCesium, 0) + Math.max(gpuBabylon, 0)
   // GPU-bound frames show gpuTotal close to the frame interval; a small gpuTotal with a large
   // idle points at a scheduling/present problem instead.
   const gpuColor = gpuTotal > frameTotal * 0.7 ? '#f00' : gpuTotal > 16.67 ? '#ff0' : '#0f0'
