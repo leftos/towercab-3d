@@ -1,6 +1,6 @@
 # OSM building facades: art direction (TC3D-386)
 
-The look the facade shader (`utils/facadeShader.ts`) is held to, for the implementer who prototypes it and the reviewer who judges stills against it. Status: **proposed**; nothing here is owner-approved until the owner signs a still that follows it. Window fitting itself is TC3D-385; its rule is fixed here.
+The look the facade shader (`utils/facadeShader.ts`) is held to, for the implementer who prototypes it and the reviewer who judges stills against it. Status: **adopted**: the owner approved the prototype mock built to it and the refined mock (TC3D-386, `docs/plans/canvases/tc3d-386-refine/` on feat/osm-facades). Window fitting itself is TC3D-385; its rule is fixed here.
 
 The owner's verdict on the TC3D-376 mock (`.tmp/mocks/tc3d-376-facade-types/`): today's looks are "really basic, and not beautiful / detailed enough", and windows cut off at the top or bottom of a building are "very ugly". Every rule below answers one of those two.
 
