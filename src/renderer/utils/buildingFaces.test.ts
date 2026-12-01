@@ -1,12 +1,20 @@
 import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
-import { FACE_GATE_COS, FACE_PLANE_TOL_M, FACE_S_TOL_M, FACES_PER_FEATURE_MAX, FACES_PER_TILE_MAX } from '@/constants'
+import {
+  FACE_BUILD_CHUNK_TRIANGLES,
+  FACE_GATE_COS,
+  FACE_PLANE_TOL_M,
+  FACE_S_TOL_M,
+  FACES_PER_FEATURE_MAX,
+  FACES_PER_TILE_MAX,
+} from '@/constants'
 import { computeFeatureStats, type TileFeatureStats } from '@/utils/buildingBaseLookup'
 import {
   capFeatureRuns,
   capTileRuns,
   extractFaces,
   type Face,
+  FaceBuilder,
   faceRuns,
   faceTexels,
   featureFrame,
@@ -22,6 +30,7 @@ import {
   L,
   MANSARD,
   type Prism,
+  type PrismGeometry,
   type PrismOptions,
   prismGeometry,
   RECT,
@@ -33,6 +42,14 @@ import {
 } from '@/utils/buildingLookupFakes.test-support'
 
 type Vec3 = readonly [number, number, number]
+
+/** A 10 x 8 m footprint. */
+const RECT_10X8: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [10, 0],
+  [10, 8],
+  [0, 8],
+]
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
@@ -464,7 +481,7 @@ describe('faceRuns', () => {
 
 /** A run of `faces` copies of one 2 m face. */
 function syntheticRun(faces: number): Run {
-  const face: Face = { normal: [1, 0, 0], d: 1, s0: 0, s1: 2, h0: 0, h1: 5, vertical: true }
+  const face: Face = { normal: [1, 0, 0], d: 1, s0: 0, s1: 2, h0: 0, h1: 5, endTop: 5, vertical: true }
   return {
     faces: Array<Face>(faces).fill(face),
     u0: Array.from({ length: faces }, (_, i) => 2 * i),
@@ -504,6 +521,121 @@ describe('face caps', () => {
     expect(runs.slice(fit).every((kept) => kept.length === 0)).toBe(true)
     expect(cut).toBe(300 - fit)
     expect(capTileRuns(features.slice(0, fit)).cut).toBe(0)
+  })
+})
+
+describe('face tops', () => {
+  /** Feature 0's faces as the table build caps them. */
+  function cappedFaces(geometry: PrismGeometry): Face[] {
+    const stats = computeFeatureStats([geometry], 1)
+    const builder = new FaceBuilder([geometry], stats)
+    while (!builder.done) builder.step(FACE_BUILD_CHUNK_TRIANGLES)
+    return builder.runs[0].flatMap((run) => [...run.faces])
+  }
+
+  /** The outward face along +x, +y or -y with the largest offset. */
+  function facing(faces: readonly Face[], n: Vec3): Face | undefined {
+    return faces.filter((face) => dot(face.normal, n) > 0.99).sort((a, b) => b.d - a.d)[0]
+  }
+
+  /** A 10 x 8 m skillion: a 6 m high wall on the north, a 3 m low eave on the south, a roof sloping between. */
+  function skillion(): PrismGeometry {
+    const geometry = prismGeometry([{ id: 0, outer: RECT_10X8, z: [0, 6] }])
+    const positions = new Float32Array(geometry.positions)
+    for (let i = 0; i < positions.length; i += 3) {
+      if (positions[i + 1] < 1 && positions[i + 2] > 5) positions[i + 2] = 3
+    }
+    return { ...geometry, positions }
+  }
+
+  /** A 20 x 75 m footprint: its east and west walls run 75 m north-south. */
+  const TALL: readonly (readonly [number, number])[] = [
+    [0, 0],
+    [20, 0],
+    [20, 75],
+    [0, 75],
+  ]
+
+  /** Feature 0's capped faces with every vertex leaning north with height, as the tiles extrude walls at 37.6°N. */
+  function leaningFaces(prisms: readonly Prism[], options: PrismOptions = {}): Face[] {
+    const lean = Math.tan((0.1859 * Math.PI) / 180)
+    const geometry = prismGeometry(prisms, options)
+    const positions = new Float32Array(geometry.positions)
+    for (let i = 0; i < positions.length; i += 3) positions[i + 1] += positions[i + 2] * lean
+    return cappedFaces({ ...geometry, positions })
+  }
+
+  it('caps a gable end at the eave, below its gable triangle', () => {
+    const faces = cappedFaces(prismGeometry(GABLE))
+
+    expect(faces).toHaveLength(4)
+    for (const face of faces) expect(face.h1).toBeCloseTo(6, 3)
+  })
+
+  it("keeps a skillion's high wall its full height and caps each side wall at its low end", () => {
+    const faces = cappedFaces(skillion())
+
+    expect(facing(faces, [0, 1, 0])?.h1).toBeCloseTo(6, 3)
+    expect(facing(faces, [0, -1, 0])?.h1).toBeCloseTo(3, 3)
+    expect(facing(faces, [1, 0, 0])?.h1).toBeCloseTo(3, 3)
+  })
+
+  it('keeps the full top of a wall flush from the ground to a higher roof part', () => {
+    const stepped: Prism[] = [
+      { id: 0, outer: RECT_10X8, z: [0, 4] },
+      { id: 0, outer: RECT_10X8.map(([x, y]) => [x + 10, y] as const), z: [0, 10] },
+    ]
+    const faces = cappedFaces(prismGeometry(stepped))
+
+    expect(facing(faces, [1, 0, 0])?.h1).toBeCloseTo(10, 3)
+  })
+
+  it('keeps the full top of a tall wall that leans as the tiles extrude it, along the ellipsoid normal', () => {
+    // The tiles extrude walls along the geodetic normal and a feature's up is geocentric: 0.1859° apart at 37.6°N
+    // (the SFO Marriott's edges measured 0.1857°), so a 55 m north-south wall's top sits 0.18 m along it from its foot.
+    const lean = Math.tan((0.1859 * Math.PI) / 180)
+    const geometry = prismGeometry([
+      {
+        id: 0,
+        outer: [
+          [0, 0],
+          [20, 0],
+          [20, 75],
+          [0, 75],
+        ],
+        z: [0, 55],
+      },
+    ])
+    const positions = new Float32Array(geometry.positions)
+    for (let i = 0; i < positions.length; i += 3) positions[i + 1] += positions[i + 2] * lean
+    const faces = cappedFaces({ ...geometry, positions })
+
+    expect(facing(faces, [1, 0, 0])?.h1).toBeCloseTo(55, 1)
+    expect(facing(faces, [-1, 0, 0])?.h1).toBeCloseTo(55, 1)
+  })
+
+  it('keeps the full top of a leaning wall drawn as rows of triangles', () => {
+    const faces = leaningFaces([{ id: 0, outer: TALL, z: [0, 55] }], { walls: { cols: 1, rows: 4 } })
+
+    expect(facing(faces, [1, 0, 0])?.h1).toBeCloseTo(55, 1)
+    expect(facing(faces, [-1, 0, 0])?.h1).toBeCloseTo(55, 1)
+  })
+
+  it('keeps the full top of a leaning wall drawn as a grid of triangles', () => {
+    const faces = leaningFaces([{ id: 0, outer: TALL, z: [0, 100] }], { walls: { cols: 2, rows: 3 } })
+
+    expect(facing(faces, [1, 0, 0])?.h1).toBeCloseTo(100, 1)
+    expect(facing(faces, [-1, 0, 0])?.h1).toBeCloseTo(100, 1)
+  })
+
+  it('keeps the full top of a leaning tower flush on its podium in one feature', () => {
+    const faces = leaningFaces([
+      { id: 0, outer: TALL, z: [0, 20] },
+      { id: 0, outer: TALL, z: [20, 60] },
+    ])
+
+    expect(facing(faces, [1, 0, 0])?.h1).toBeCloseTo(60, 1)
+    expect(facing(faces, [-1, 0, 0])?.h1).toBeCloseTo(60, 1)
   })
 })
 
@@ -550,7 +682,16 @@ describe('faceTexels', () => {
   })
 
   it("stores on every face of a run the run's highest bottom and lowest top, and a lone face its own", () => {
-    const face = (h0: number, h1: number): Face => ({ normal: [1, 0, 0], d: 1, s0: 0, s1: 2, h0, h1, vertical: true })
+    const face = (h0: number, h1: number): Face => ({
+      normal: [1, 0, 0],
+      d: 1,
+      s0: 0,
+      s1: 2,
+      h0,
+      h1,
+      endTop: h1,
+      vertical: true,
+    })
     const run = (faces: Face[]): Run => ({
       faces,
       u0: faces.map((_, i) => 2 * i),

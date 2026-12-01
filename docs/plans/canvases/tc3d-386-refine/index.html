@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TC3D-386: the refined facade looks</title>
+<style>
+  :root { --bg: #f6f6f3; --panel: #ffffff; --text: #1d1f22; --muted: #5d636b; --rule: #d9dbdf; --accent: #0b6bcb; --note-bg: #fff6dc; --note-rule: #e8c766; --warn-bg: #fde8e6; --warn-rule: #d9534f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #131518; --panel: #1b1e22; --text: #e7e9ec; --muted: #9aa1aa; --rule: #30353b; --accent: #6cb4ff; --note-bg: #2b2616; --note-rule: #7a6420; --warn-bg: #2e1a19; --warn-rule: #a8433f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1700px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 0 0 6px; }
+  h3 { font-size: 1rem; margin: 18px 0 2px; }
+  p, li { max-width: 1150px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .note { background: var(--note-bg); border-left: 4px solid var(--note-rule); border-radius: 4px; padding: 10px 14px; margin: 0 0 16px; max-width: 1200px; }
+  .warn { background: var(--warn-bg); border-left: 4px solid var(--warn-rule); border-radius: 4px; padding: 10px 14px; margin: 0 0 16px; max-width: 1200px; }
+  a { color: var(--accent); }
+  .toc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 24px; padding: 0; list-style: none; }
+  .toc a { text-decoration: none; }
+  section { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; margin: 0 0 22px; }
+  .cap { color: var(--muted); margin: 0 0 8px; font-size: 0.92rem; }
+  .bld { font-size: 0.92rem; font-weight: 600; margin: 14px 0 6px; }
+  .two, .four { display: grid; gap: 12px; align-items: start; }
+  .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--rule); background: #000; }
+  figcaption { font-size: 0.88rem; margin: 6px 0 0; }
+  table { border-collapse: collapse; font-size: 0.9rem; }
+  td, th { border: 1px solid var(--rule); padding: 4px 10px; text-align: left; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.9em; }
+  @media (max-width: 1100px) { .four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .two, .four { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+<h1>TC3D-386: the refined facade looks</h1>
+<p class="sub">The second mock. OSM Buildings facades in headless Edge against the Vite dev server (<code>vite:headless</code>), 1596&times;800 canvas, building quality high, weather and clouds off; day at 12:00, night at 22:00 local. <b>Today</b> is <code>feat/osm-facades</code> eb317e6 with each building as tagged. <b>Refined</b> is branch <code>tc3d-386r</code> (the part A build 3865d4a with fix rounds 1 to 4), with the shot's one building forced to the class named in each section, as in the first mock (<code>../tc3d-386-facade-detail/</code>).</p>
+
+<div class="note">
+<p><b>The question.</b> Do the refinements fix the four faults from the first mock? Where to look for each:</p>
+<ul>
+<li><b>Short walls keep a row:</b> School / civic: the NVOC school (KVNY), blank in the first mock, keeps two framed rows; also the KOAK school, the KSMF stair tower and the retail ground rows. <a href="#school">Section 7</a>.</li>
+<li><b>Lighter walls and brick:</b> Apartments (Station 16 goes from dark red brick to light grey render), the schools' tan walls, the retail split-face, and the lighter brick on the hotels' lower rows. <a href="#apartments">Sections 5</a>, <a href="#school">7</a>, <a href="#retail">3</a>, <a href="#hotel">6</a>.</li>
+<li><b>No corner slivers:</b> The ends of each wall: the retail piers at the KSJC corners, the NVOC school's wall ends and the Station 16 bays end on whole windows. Today (eb317e6) already fits whole windows to each wall, so both lanes should be clean. <a href="#retail">Sections 3</a>, <a href="#school">7</a>, <a href="#apartments">5</a>.</li>
+<li><b>The night look:</b> Every 22:00 still: Station 16 and the NVOC school (clustered rooms, warm with a few cool-white), the retail storefronts lit per tenant, the KOAK school. The hotels' night windows now show too. <a href="#apartments">Sections 5</a>, <a href="#school">7</a>, <a href="#retail">3</a>.</li>
+</ul>
+</div>
+
+<div class="note">
+<p><b>Since the last build.</b> Refined stills are reshot from the tree after fix rounds 3 and 4; Today's stills are unchanged but for LAFD Fire Station 114's, reshot on its new camera, and the caravans' new 22:00 still.</p>
+<ul>
+<li>Tall walls keep their full window grid: the hotels, both Marriott close-ups and the taller block of Orlo Apartments now draw their windows (the wall-lean fix).</li>
+<li>Every wall&#x27;s first window is lit at its class&#x27;s share, like the others, and the picks of which windows are lit and which lit windows group together are made independently.</li>
+<li>House walls blank a different set of bays.</li>
+<li>Walls with no fitted window grid take their brick and caravan trim heights from their own row height.</li>
+</ul>
+</div>
+
+<div class="warn">
+<p><b>Looks for the owner</b> (raised by the last mock):</p>
+<ul>
+<li><b>Lighter walls at 22:00.</b> Some walls read lighter at night than at noon. Cesium's sun lights walls from below the horizon; today's facades show the same, so it is not part of this change and is booked as its own fix (TC3D-423).</li>
+<li><b>LAFD Fire Station 114 (<code>fire-vny</code>) shows its apparatus doors on the street wall</b>, the south wall facing the apron to Arminta Street, with a new camera on that wall at 60 m; Today is reshot on the same camera.</li>
+<li><b>The static caravans get a day fill</b> of their siding's own colour, so they read white in shade; their sunlit and shaded sides still differ.</li>
+<li><b>SFO Fire Station 1 (<code>fire-sfo</code>) also gets doors on its back wall</b>, the long wall facing the airfield.</li>
+</ul>
+</div>
+
+<ul class="toc">
+<li><a href="#close">Close-ups</a></li>
+<li><a href="#canopy">1. Canopy and carport</a></li>
+<li><a href="#warehouse">2. Warehouse / industrial</a></li>
+<li><a href="#retail">3. Retail</a></li>
+<li><a href="#utility">4. Utility / service shed</a></li>
+<li><a href="#apartments">5. Apartments</a></li>
+<li><a href="#hotel">6. Hotel</a></li>
+<li><a href="#school">7. School / civic</a></li>
+<li><a href="#skybridge">8. Skybridge</a></li>
+<li><a href="#fire">9. Fire station / ARFF</a></li>
+<li><a href="#tank">10. Storage tank</a></li>
+<li><a href="#rules">Small rule additions</a></li>
+<li><a href="#perf">Frame time</a></li>
+</ul>
+
+<section id="close">
+<h2>Close-ups at about 100 m</h2>
+<p class="cap">Today against Refined, day and night, so frames, sills, recesses and the night mix can be judged.</p>
+<h3>Hotel: SFO Airport Marriott at 100 m</h3>
+<p class="cap">Today draws OFFICE ribbons on it; Refined forces HOTEL 11.</p>
+<div class="four"><figure><img src="close-hotel-sfo-12-today.jpg" alt="Today, 12:00" loading="lazy"><figcaption>Today, 12:00</figcaption></figure><figure><img src="close-hotel-sfo-22-today.jpg" alt="Today, 22:00" loading="lazy"><figcaption>Today, 22:00</figcaption></figure><figure><img src="close-hotel-sfo-12-refined.jpg" alt="Refined, 12:00" loading="lazy"><figcaption>Refined, 12:00</figcaption></figure><figure><img src="close-hotel-sfo-22-refined.jpg" alt="Refined, 22:00" loading="lazy"><figcaption>Refined, 22:00</figcaption></figure></div>
+<h3>Office: the Marriott forced OFFICE at 100 m</h3>
+<p class="cap">Today is OFFICE (the Marriott&#x27;s class today); Refined forces OFFICE 4 on the same camera.</p>
+<div class="four"><figure><img src="close-hotel-sfo-12-today.jpg" alt="Today, 12:00" loading="lazy"><figcaption>Today, 12:00</figcaption></figure><figure><img src="close-hotel-sfo-22-today.jpg" alt="Today, 22:00" loading="lazy"><figcaption>Today, 22:00</figcaption></figure><figure><img src="close-office-sfo-12-refined.jpg" alt="Refined, 12:00" loading="lazy"><figcaption>Refined, 12:00</figcaption></figure><figure><img src="close-office-sfo-22-refined.jpg" alt="Refined, 22:00" loading="lazy"><figcaption>Refined, 22:00</figcaption></figure></div>
+<h3>Fire station: LAFD 114 at 60 m</h3>
+<p class="cap">Today draws GARAGE by shape; Refined forces FIRE_STATION 10.</p>
+<div class="four"><figure><img src="fire-vny-12-today.jpg" alt="Today, 12:00" loading="lazy"><figcaption>Today, 12:00</figcaption></figure><figure><img src="fire-vny-22-today.jpg" alt="Today, 22:00" loading="lazy"><figcaption>Today, 22:00</figcaption></figure><figure><img src="fire-vny-12-refined.jpg" alt="Refined, 12:00" loading="lazy"><figcaption>Refined, 12:00</figcaption></figure><figure><img src="fire-vny-22-refined.jpg" alt="Refined, 22:00" loading="lazy"><figcaption>Refined, 22:00</figcaption></figure></div>
+</section>
+
+<section id="canopy">
+<h2>1. Canopy and carport</h2>
+<p class="cap"><b>Refined, CARPORT 13 / CANOPY 7:</b> Fuel canopy: brand fascia on a dark drip line, light soffit, the far side seen through below, posts every 8 m. The KOAK solar roof takes the carport look: a thin steel edge over a PV underside and thin posts.</p>
+<p class="bld">KOAK solar roof, 12:00</p><div class="two"><figure><img src="canopy-oak-12-today.jpg" alt="Today: KOAK solar roof, 12:00" loading="lazy"><figcaption>Today: KOAK solar roof, 12:00</figcaption></figure><figure><img src="canopy-oak-12-refined.jpg" alt="Refined: KOAK solar roof, 12:00" loading="lazy"><figcaption>Refined: KOAK solar roof, 12:00</figcaption></figure></div>
+<p class="bld">Costco Gasoline, KSJC, 12:00</p><div class="two"><figure><img src="canopy-sjc-12-today.jpg" alt="Today: Costco Gasoline, KSJC, 12:00" loading="lazy"><figcaption>Today: Costco Gasoline, KSJC, 12:00</figcaption></figure><figure><img src="canopy-sjc-12-refined.jpg" alt="Refined: Costco Gasoline, KSJC, 12:00" loading="lazy"><figcaption>Refined: Costco Gasoline, KSJC, 12:00</figcaption></figure></div>
+</section>
+
+<section id="warehouse">
+<h2>2. Warehouse / industrial</h2>
+<p class="cap"><b>Refined, WAREHOUSE 9:</b> Tilt-up panels with joints and reveals, or ribbed metal by hash; dock doors in black shelters with a lamp over each on walls of 6.1 m or more.</p>
+<p class="bld">KVNY industrial block, 12:00</p><div class="two"><figure><img src="wh-vny1-12-today.jpg" alt="Today: KVNY industrial block, 12:00" loading="lazy"><figcaption>Today: KVNY industrial block, 12:00</figcaption></figure><figure><img src="wh-vny1-12-refined.jpg" alt="Refined: KVNY industrial block, 12:00" loading="lazy"><figcaption>Refined: KVNY industrial block, 12:00</figcaption></figure></div>
+<p class="bld">KVNY warehouse, 12:00</p><div class="two"><figure><img src="wh-vny2-12-today.jpg" alt="Today: KVNY warehouse, 12:00" loading="lazy"><figcaption>Today: KVNY warehouse, 12:00</figcaption></figure><figure><img src="wh-vny2-12-refined.jpg" alt="Refined: KVNY warehouse, 12:00" loading="lazy"><figcaption>Refined: KVNY warehouse, 12:00</figcaption></figure></div>
+</section>
+
+<section id="retail">
+<h2>3. Retail</h2>
+<p class="cap"><b>Refined, RETAIL 8:</b> Storefront on the ground row only: bulkhead, glass with mullions and a transom, tenant piers, one muted sign per tenant, blank wall above; at night most tenants lit warm at their own intensity.</p>
+<p class="bld">Lexus of Stevens Creek, KSJC, 12:00</p><div class="two"><figure><img src="retail-sjc-12-today.jpg" alt="Today: Lexus of Stevens Creek, KSJC, 12:00" loading="lazy"><figcaption>Today: Lexus of Stevens Creek, KSJC, 12:00</figcaption></figure><figure><img src="retail-sjc-12-refined.jpg" alt="Refined: Lexus of Stevens Creek, KSJC, 12:00" loading="lazy"><figcaption>Refined: Lexus of Stevens Creek, KSJC, 12:00</figcaption></figure></div>
+<p class="bld">Lexus of Stevens Creek, KSJC, 22:00</p><div class="two"><figure><img src="retail-sjc-22-today.jpg" alt="Today: Lexus of Stevens Creek, KSJC, 22:00" loading="lazy"><figcaption>Today: Lexus of Stevens Creek, KSJC, 22:00</figcaption></figure><figure><img src="retail-sjc-22-refined.jpg" alt="Refined: Lexus of Stevens Creek, KSJC, 22:00" loading="lazy"><figcaption>Refined: Lexus of Stevens Creek, KSJC, 22:00</figcaption></figure></div>
+<p class="bld">KSJC retail, 12:00</p><div class="two"><figure><img src="retail-sjc2-12-today.jpg" alt="Today: KSJC retail, 12:00" loading="lazy"><figcaption>Today: KSJC retail, 12:00</figcaption></figure><figure><img src="retail-sjc2-12-refined.jpg" alt="Refined: KSJC retail, 12:00" loading="lazy"><figcaption>Refined: KSJC retail, 12:00</figcaption></figure></div>
+<p class="bld">KSJC retail, 22:00</p><div class="two"><figure><img src="retail-sjc2-22-today.jpg" alt="Today: KSJC retail, 22:00" loading="lazy"><figcaption>Today: KSJC retail, 22:00</figcaption></figure><figure><img src="retail-sjc2-22-refined.jpg" alt="Refined: KSJC retail, 22:00" loading="lazy"><figcaption>Refined: KSJC retail, 22:00</figcaption></figure></div>
+</section>
+
+<section id="utility">
+<h2>4. Utility / service shed</h2>
+<p class="cap"><b>Refined, PLAIN 6:</b> A small blank structure: wall, base band, coping and grime only, in the lightened tones.</p>
+<p class="bld">KSFO service building, 12:00</p><div class="two"><figure><img src="util-sfo-12-today.jpg" alt="Today: KSFO service building, 12:00" loading="lazy"><figcaption>Today: KSFO service building, 12:00</figcaption></figure><figure><img src="util-sfo-12-refined.jpg" alt="Refined: KSFO service building, 12:00" loading="lazy"><figcaption>Refined: KSFO service building, 12:00</figcaption></figure></div>
+<p class="bld">KSFO service building 2, 12:00</p><div class="two"><figure><img src="util-sfo2-12-today.jpg" alt="Today: KSFO service building 2, 12:00" loading="lazy"><figcaption>Today: KSFO service building 2, 12:00</figcaption></figure><figure><img src="util-sfo2-12-refined.jpg" alt="Refined: KSFO service building 2, 12:00" loading="lazy"><figcaption>Refined: KSFO service building 2, 12:00</figcaption></figure></div>
+</section>
+
+<section id="apartments">
+<h2>5. Apartments</h2>
+<p class="cap"><b>Refined, GENERIC 0:</b> The GENERIC grammar on the fitted rows, framed windows with sills, the lightened palette and the lightened brick wainscot.</p>
+<p class="bld">Orlo Apartments, KSJC, 12:00</p><div class="two"><figure><img src="apt-sjc-12-today.jpg" alt="Today: Orlo Apartments, KSJC, 12:00" loading="lazy"><figcaption>Today: Orlo Apartments, KSJC, 12:00</figcaption></figure><figure><img src="apt-sjc-12-refined.jpg" alt="Refined: Orlo Apartments, KSJC, 12:00" loading="lazy"><figcaption>Refined: Orlo Apartments, KSJC, 12:00</figcaption></figure></div>
+<p class="bld">Orlo Apartments, KSJC, 22:00</p><div class="two"><figure><img src="apt-sjc-22-today.jpg" alt="Today: Orlo Apartments, KSJC, 22:00" loading="lazy"><figcaption>Today: Orlo Apartments, KSJC, 22:00</figcaption></figure><figure><img src="apt-sjc-22-refined.jpg" alt="Refined: Orlo Apartments, KSJC, 22:00" loading="lazy"><figcaption>Refined: Orlo Apartments, KSJC, 22:00</figcaption></figure></div>
+<p class="bld">Station 16, KSFO, 12:00</p><div class="two"><figure><img src="apt-sfo-12-today.jpg" alt="Today: Station 16, KSFO, 12:00" loading="lazy"><figcaption>Today: Station 16, KSFO, 12:00</figcaption></figure><figure><img src="apt-sfo-12-refined.jpg" alt="Refined: Station 16, KSFO, 12:00" loading="lazy"><figcaption>Refined: Station 16, KSFO, 12:00</figcaption></figure></div>
+<p class="bld">Station 16, KSFO, 22:00</p><div class="two"><figure><img src="apt-sfo-22-today.jpg" alt="Today: Station 16, KSFO, 22:00" loading="lazy"><figcaption>Today: Station 16, KSFO, 22:00</figcaption></figure><figure><img src="apt-sfo-22-refined.jpg" alt="Refined: Station 16, KSFO, 22:00" loading="lazy"><figcaption>Refined: Station 16, KSFO, 22:00</figcaption></figure></div>
+</section>
+
+<section id="hotel">
+<h2>6. Hotel</h2>
+<p class="cap"><b>Refined, HOTEL 11:</b> One window per room, mirrored in pairs, brick on the lower rows, a tall ground row with lobby glass; at night lit in warm clusters, some curtained.</p>
+<p class="bld">KSJC airport hotel, 12:00</p><div class="two"><figure><img src="hotel-sjc-12-today.jpg" alt="Today: KSJC airport hotel, 12:00" loading="lazy"><figcaption>Today: KSJC airport hotel, 12:00</figcaption></figure><figure><img src="hotel-sjc-12-refined.jpg" alt="Refined: KSJC airport hotel, 12:00" loading="lazy"><figcaption>Refined: KSJC airport hotel, 12:00</figcaption></figure></div>
+<p class="bld">KSJC airport hotel, 22:00</p><div class="two"><figure><img src="hotel-sjc-22-today.jpg" alt="Today: KSJC airport hotel, 22:00" loading="lazy"><figcaption>Today: KSJC airport hotel, 22:00</figcaption></figure><figure><img src="hotel-sjc-22-refined.jpg" alt="Refined: KSJC airport hotel, 22:00" loading="lazy"><figcaption>Refined: KSJC airport hotel, 22:00</figcaption></figure></div>
+<p class="bld">SFO Airport Marriott, 12:00</p><div class="two"><figure><img src="hotel-sfo-12-today.jpg" alt="Today: SFO Airport Marriott, 12:00" loading="lazy"><figcaption>Today: SFO Airport Marriott, 12:00</figcaption></figure><figure><img src="hotel-sfo-12-refined.jpg" alt="Refined: SFO Airport Marriott, 12:00" loading="lazy"><figcaption>Refined: SFO Airport Marriott, 12:00</figcaption></figure></div>
+<p class="bld">SFO Airport Marriott, 22:00</p><div class="two"><figure><img src="hotel-sfo-22-today.jpg" alt="Today: SFO Airport Marriott, 22:00" loading="lazy"><figcaption>Today: SFO Airport Marriott, 22:00</figcaption></figure><figure><img src="hotel-sfo-22-refined.jpg" alt="Refined: SFO Airport Marriott, 22:00" loading="lazy"><figcaption>Refined: SFO Airport Marriott, 22:00</figcaption></figure></div>
+</section>
+
+<section id="school">
+<h2>7. School / civic</h2>
+<p class="cap"><b>Refined, GENERIC 0:</b> GENERIC on one- and two-storey walls: the base band and parapet shrink before a row is dropped, so a short wall keeps its rows (the NVOC school showed none in the first mock).</p>
+<p class="bld">KOAK school, 12:00</p><div class="two"><figure><img src="school-oak-12-today.jpg" alt="Today: KOAK school, 12:00" loading="lazy"><figcaption>Today: KOAK school, 12:00</figcaption></figure><figure><img src="school-oak-12-refined.jpg" alt="Refined: KOAK school, 12:00" loading="lazy"><figcaption>Refined: KOAK school, 12:00</figcaption></figure></div>
+<p class="bld">KOAK school, 22:00</p><div class="two"><figure><img src="school-oak-22-today.jpg" alt="Today: KOAK school, 22:00" loading="lazy"><figcaption>Today: KOAK school, 22:00</figcaption></figure><figure><img src="school-oak-22-refined.jpg" alt="Refined: KOAK school, 22:00" loading="lazy"><figcaption>Refined: KOAK school, 22:00</figcaption></figure></div>
+<p class="bld">NVOC school, KVNY, 12:00</p><div class="two"><figure><img src="school-vny-12-today.jpg" alt="Today: NVOC school, KVNY, 12:00" loading="lazy"><figcaption>Today: NVOC school, KVNY, 12:00</figcaption></figure><figure><img src="school-vny-12-refined.jpg" alt="Refined: NVOC school, KVNY, 12:00" loading="lazy"><figcaption>Refined: NVOC school, KVNY, 12:00</figcaption></figure></div>
+<p class="bld">NVOC school, KVNY, 22:00</p><div class="two"><figure><img src="school-vny-22-today.jpg" alt="Today: NVOC school, KVNY, 22:00" loading="lazy"><figcaption>Today: NVOC school, KVNY, 22:00</figcaption></figure><figure><img src="school-vny-22-refined.jpg" alt="Refined: NVOC school, KVNY, 22:00" loading="lazy"><figcaption>Refined: NVOC school, KVNY, 22:00</figcaption></figure></div>
+</section>
+
+<section id="skybridge">
+<h2>8. Skybridge</h2>
+<p class="cap"><b>Refined, TERMINAL 5:</b> A glass band between two white beams, mullions every 1.5 m, coated glass with a Fresnel reflection; a raised part draws no base band or grime.</p>
+<p class="bld">KSFO skybridge, 12:00</p><div class="two"><figure><img src="bridge-sfo-12-today.jpg" alt="Today: KSFO skybridge, 12:00" loading="lazy"><figcaption>Today: KSFO skybridge, 12:00</figcaption></figure><figure><img src="bridge-sfo-12-refined.jpg" alt="Refined: KSFO skybridge, 12:00" loading="lazy"><figcaption>Refined: KSFO skybridge, 12:00</figcaption></figure></div>
+<p class="bld">KSFO skybridge 2, 12:00</p><div class="two"><figure><img src="bridge-sfo2-12-today.jpg" alt="Today: KSFO skybridge 2, 12:00" loading="lazy"><figcaption>Today: KSFO skybridge 2, 12:00</figcaption></figure><figure><img src="bridge-sfo2-12-refined.jpg" alt="Refined: KSFO skybridge 2, 12:00" loading="lazy"><figcaption>Refined: KSFO skybridge 2, 12:00</figcaption></figure></div>
+</section>
+
+<section id="fire">
+<h2>9. Fire station / ARFF</h2>
+<p class="cap"><b>Refined, FIRE_STATION 10:</b> Bay doors in a red surround between piers, from the wall&#x27;s foot through the base band, a header band above.</p>
+<p class="bld">LAFD Fire Station 114, KVNY, 12:00</p><div class="two"><figure><img src="fire-vny-12-today.jpg" alt="Today: LAFD Fire Station 114, KVNY, 12:00" loading="lazy"><figcaption>Today: LAFD Fire Station 114, KVNY, 12:00</figcaption></figure><figure><img src="fire-vny-12-refined.jpg" alt="Refined: LAFD Fire Station 114, KVNY, 12:00" loading="lazy"><figcaption>Refined: LAFD Fire Station 114, KVNY, 12:00</figcaption></figure></div>
+<p class="bld">LAFD Fire Station 114, KVNY, 22:00</p><div class="two"><figure><img src="fire-vny-22-today.jpg" alt="Today: LAFD Fire Station 114, KVNY, 22:00" loading="lazy"><figcaption>Today: LAFD Fire Station 114, KVNY, 22:00</figcaption></figure><figure><img src="fire-vny-22-refined.jpg" alt="Refined: LAFD Fire Station 114, KVNY, 22:00" loading="lazy"><figcaption>Refined: LAFD Fire Station 114, KVNY, 22:00</figcaption></figure></div>
+<p class="bld">SFO Fire Station 1, 12:00</p><div class="two"><figure><img src="fire-sfo-12-today.jpg" alt="Today: SFO Fire Station 1, 12:00" loading="lazy"><figcaption>Today: SFO Fire Station 1, 12:00</figcaption></figure><figure><img src="fire-sfo-12-refined.jpg" alt="Refined: SFO Fire Station 1, 12:00" loading="lazy"><figcaption>Refined: SFO Fire Station 1, 12:00</figcaption></figure></div>
+<p class="bld">SFO Fire Station 1, 22:00</p><div class="two"><figure><img src="fire-sfo-22-today.jpg" alt="Today: SFO Fire Station 1, 22:00" loading="lazy"><figcaption>Today: SFO Fire Station 1, 22:00</figcaption></figure><figure><img src="fire-sfo-22-refined.jpg" alt="Refined: SFO Fire Station 1, 22:00" loading="lazy"><figcaption>Refined: SFO Fire Station 1, 22:00</figcaption></figure></div>
+</section>
+
+<section id="tank">
+<h2>10. Storage tank</h2>
+<p class="cap"><b>Refined, TANK 12:</b> Shell-course lines, a wind girder under the top over a shadow line, a darker rim, faint grime streaks up close.</p>
+<p class="bld">KOAK storage tank, 12:00</p><div class="two"><figure><img src="tank-oak-12-today.jpg" alt="Today: KOAK storage tank, 12:00" loading="lazy"><figcaption>Today: KOAK storage tank, 12:00</figcaption></figure><figure><img src="tank-oak-12-refined.jpg" alt="Refined: KOAK storage tank, 12:00" loading="lazy"><figcaption>Refined: KOAK storage tank, 12:00</figcaption></figure></div>
+<p class="bld">KSJC storage tank, 12:00</p><div class="two"><figure><img src="tank-sjc-12-today.jpg" alt="Today: KSJC storage tank, 12:00" loading="lazy"><figcaption>Today: KSJC storage tank, 12:00</figcaption></figure><figure><img src="tank-sjc-12-refined.jpg" alt="Refined: KSJC storage tank, 12:00" loading="lazy"><figcaption>Refined: KSJC storage tank, 12:00</figcaption></figure></div>
+</section>
+
+<section id="rules">
+<h2>Small rule additions</h2>
+<p class="cap"><b>Refined, CARAVAN 14, CARPORT 13, GARAGE 1:</b> The static caravan, now its own class (the hash lives in the lookup, so a house hash state can no longer be forced): white lap siding, a trim stripe and dark skirting at fractions of the fitted row; the carport look; GARAGE decks on the stair tower.</p>
+<p class="bld">KVNY static caravans, 12:00</p><div class="two"><figure><img src="caravan-vny-12-today.jpg" alt="Today: KVNY static caravans, 12:00" loading="lazy"><figcaption>Today: KVNY static caravans, 12:00</figcaption></figure><figure><img src="caravan-vny-12-refined.jpg" alt="Refined: KVNY static caravans, 12:00" loading="lazy"><figcaption>Refined: KVNY static caravans, 12:00</figcaption></figure></div>
+<p class="bld">KVNY static caravans, 22:00</p><div class="two"><figure><img src="caravan-vny-22-today.jpg" alt="Today: KVNY static caravans, 22:00" loading="lazy"><figcaption>Today: KVNY static caravans, 22:00</figcaption></figure><figure><img src="caravan-vny-22-refined.jpg" alt="Refined: KVNY static caravans, 22:00" loading="lazy"><figcaption>Refined: KVNY static caravans, 22:00</figcaption></figure></div>
+<p class="bld">KSJC carport, 12:00</p><div class="two"><figure><img src="carport-sjc-12-today.jpg" alt="Today: KSJC carport, 12:00" loading="lazy"><figcaption>Today: KSJC carport, 12:00</figcaption></figure><figure><img src="carport-sjc-12-refined.jpg" alt="Refined: KSJC carport, 12:00" loading="lazy"><figcaption>Refined: KSJC carport, 12:00</figcaption></figure></div>
+<p class="bld">KSMF stair tower, 12:00</p><div class="two"><figure><img src="stair-smf-12-today.jpg" alt="Today: KSMF stair tower, 12:00" loading="lazy"><figcaption>Today: KSMF stair tower, 12:00</figcaption></figure><figure><img src="stair-smf-12-refined.jpg" alt="Refined: KSMF stair tower, 12:00" loading="lazy"><figcaption>Refined: KSMF stair tower, 12:00</figcaption></figure></div>
+</section>
+
+<section id="perf">
+<h2>Frame time at the tower view</h2>
+<p class="cap"><code>__tc3d.perf().window</code> medians and p95 over 300 frames, in ms, at each field's default tower view after the tiles settled, with no building forced, at 1600&times;900 (device pixel ratio 1), at resolution scale 1 and again at resolution scale 2 (set live on <code>viewer.resolutionScale</code>, so scale 2 draws four times the pixels). <code>gpuCesiumMs</code> is the GPU timer's Cesium pass; <code>cesiumDraw</code> is the CPU side. One reading each, so a difference of a few tenths is noise. The bar is +1.5 ms p50 over Today. No tower mod was loaded (the dev mods folder was missing), so the cab model is absent from every row. <code>u_fade = 1</code> is set live with <code>tileset.customShader.setUniform</code>. Today's rows run from a detached worktree at eb317e6 against the same dev settings. Each Refined row's "p50 over Today" compares with Today at the same field, hour and scale.</p>
+<table>
+<tr><th>Build</th><th>Field</th><th>Hour</th><th>Scale</th><th>gpuCesiumMs p50 / p95</th><th>p50 over Today</th><th>cesiumDraw p50 / p95</th></tr>
+<tr><td>Today (eb317e6)</td><td>KSFO</td><td>12:00</td><td>1</td><td>1.08 / 1.91</td><td></td><td>3.80 / 5.70</td></tr>
+<tr><td>Today (eb317e6)</td><td>KSFO</td><td>22:00</td><td>1</td><td>0.93 / 1.81</td><td></td><td>3.40 / 5.00</td></tr>
+<tr><td>Today (eb317e6)</td><td>KOAK</td><td>12:00</td><td>1</td><td>0.89 / 1.64</td><td></td><td>3.10 / 4.80</td></tr>
+<tr><td>Today (eb317e6)</td><td>KOAK</td><td>22:00</td><td>1</td><td>1.07 / 1.90</td><td></td><td>3.70 / 5.30</td></tr>
+<tr><td>Refined</td><td>KSFO</td><td>12:00</td><td>1</td><td>1.75 / 2.39</td><td>+0.67</td><td>4.80 / 6.50</td></tr>
+<tr><td>Refined</td><td>KSFO</td><td>22:00</td><td>1</td><td>1.64 / 2.29</td><td>+0.71</td><td>5.00 / 6.70</td></tr>
+<tr><td>Refined, u_fade = 1</td><td>KSFO</td><td>12:00</td><td>1</td><td>1.30 / 2.00</td><td>+0.22</td><td>4.10 / 6.10</td></tr>
+<tr><td>Refined, u_fade = 1</td><td>KSFO</td><td>22:00</td><td>1</td><td>0.94 / 1.74</td><td>+0.01</td><td>3.60 / 5.00</td></tr>
+<tr><td>Refined</td><td>KOAK</td><td>12:00</td><td>1</td><td>2.01 / 2.91</td><td>+1.12</td><td>6.10 / 7.00</td></tr>
+<tr><td>Refined</td><td>KOAK</td><td>22:00</td><td>1</td><td>1.80 / 2.74</td><td>+0.73</td><td>5.80 / 6.70</td></tr>
+<tr><td>Refined, u_fade = 1</td><td>KOAK</td><td>12:00</td><td>1</td><td>1.86 / 2.66</td><td>+0.97</td><td>5.90 / 6.80</td></tr>
+<tr><td>Refined, u_fade = 1</td><td>KOAK</td><td>22:00</td><td>1</td><td>1.58 / 2.43</td><td>+0.51</td><td>5.70 / 6.50</td></tr>
+<tr><td>Today (eb317e6)</td><td>KSFO</td><td>12:00</td><td>2</td><td>2.33 / 2.95</td><td></td><td>4.10 / 5.00</td></tr>
+<tr><td>Today (eb317e6)</td><td>KSFO</td><td>22:00</td><td>2</td><td>2.36 / 3.09</td><td></td><td>3.90 / 5.90</td></tr>
+<tr><td>Today (eb317e6)</td><td>KOAK</td><td>12:00</td><td>2</td><td>2.07 / 3.08</td><td></td><td>3.80 / 6.00</td></tr>
+<tr><td>Today (eb317e6)</td><td>KOAK</td><td>22:00</td><td>2</td><td>2.41 / 3.04</td><td></td><td>2.95 / 5.10</td></tr>
+<tr><td>Refined</td><td>KSFO</td><td>12:00</td><td>2</td><td>2.65 / 3.52</td><td>+0.32</td><td>4.40 / 6.40</td></tr>
+<tr><td>Refined</td><td>KSFO</td><td>22:00</td><td>2</td><td>2.66 / 3.51</td><td>+0.30</td><td>4.60 / 6.20</td></tr>
+<tr><td>Refined, u_fade = 1</td><td>KSFO</td><td>12:00</td><td>2</td><td>2.51 / 3.13</td><td>+0.18</td><td>4.40 / 5.80</td></tr>
+<tr><td>Refined, u_fade = 1</td><td>KSFO</td><td>22:00</td><td>2</td><td>2.77 / 4.05</td><td>+0.41</td><td>4.90 / 6.70</td></tr>
+<tr><td>Refined</td><td>KOAK</td><td>12:00</td><td>2</td><td>3.16 / 3.95</td><td>+1.09</td><td>6.10 / 7.00</td></tr>
+<tr><td>Refined</td><td>KOAK</td><td>22:00</td><td>2</td><td>2.94 / 3.73</td><td>+0.53</td><td>5.70 / 6.60</td></tr>
+<tr><td>Refined, u_fade = 1</td><td>KOAK</td><td>12:00</td><td>2</td><td>3.19 / 4.15</td><td>+1.12</td><td>6.30 / 8.10</td></tr>
+<tr><td>Refined, u_fade = 1</td><td>KOAK</td><td>22:00</td><td>2</td><td>2.86 / 3.90</td><td>+0.45</td><td>6.05 / 7.40</td></tr>
+</table>
+</section>
+
+<p class="sub">Rebuild: <code>RECIPE.md</code> beside this page.</p>
+</main>
+</body>
+</html>

@@ -90,6 +90,13 @@ export const FACE_GATE_COS = 0.866
 /** Metres of gap along a face across which two pieces of its plane still count as one face. */
 export const FACE_JOIN_GAP_M = 0.05
 
+/**
+ * A bound above the most a tile's wall edge leans from the feature's geocentric up per metre of height:
+ * the tiles extrude walls along the ellipsoid normal, and the geodetic-geocentric latitude difference
+ * peaks at 0.192° at 45° (tan 0.00336).
+ */
+export const FACE_LEAN_SLOPE = 0.004
+
 /** Metres between one face's end and the next one's start within which the two link into a run. */
 export const RUN_LINK_M = 0.15
 

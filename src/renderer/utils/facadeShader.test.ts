@@ -4,6 +4,7 @@ import {
   FACADE_BASE_BAND_M,
   FACADE_PARAPET_M,
   FACADE_PIER_M,
+  FACADE_WINDOW_LO,
   FACE_GATE_COS,
   FACE_PLANE_TOL_M,
   FACE_S_TOL_M,
@@ -23,10 +24,24 @@ import {
   type FacadeClassCode,
   PACK_HASH_STATES,
 } from '@/utils/buildingStyle'
-import { STOREY_MAX_M, STOREY_MIN_M } from '@/utils/facadeFit'
 import {
+  BAND_MIN_M,
+  FIT_EPS_M,
+  HOUSE_BAYS_MAX,
+  HOUSE_BLANK_SHARE,
+  jitterFactor,
+  LIT_GROUP_SCALE,
+  STOREY_MAX_M,
+  STOREY_MIN_M,
+  WALL_MIN_M,
+  wallAlbedo,
+} from '@/utils/facadeFit'
+import {
+  CARAVAN_DAY_FILL,
   createFacadeShader,
+  FACADE_BRICKS,
   FACADE_GRAMMARS,
+  FACADE_LIGHTS,
   FACADE_PALETTES,
   grammarCoverage,
   meanGlassLinear,
@@ -114,6 +129,36 @@ describe('facade grammars', () => {
     expect(grammarCoverage(FacadeClass.PLAIN)).toBe(0)
   })
 
+  it('gives every class added to the grid a grammar and a palette of its own', () => {
+    const added = [
+      FacadeClass.CANOPY,
+      FacadeClass.RETAIL,
+      FacadeClass.WAREHOUSE,
+      FacadeClass.FIRE_STATION,
+      FacadeClass.HOTEL,
+      FacadeClass.TANK,
+      FacadeClass.CARPORT,
+      FacadeClass.CARAVAN,
+    ]
+
+    for (const code of added) {
+      expect(FACADE_GRAMMARS[code].bayM).toBeGreaterThan(0)
+      expect(FACADE_GRAMMARS[code].floorM).toBeGreaterThan(0)
+      expect(FACADE_PALETTES[code]).toHaveLength(PACK_HASH_STATES)
+    }
+    expect(grammarCoverage(FacadeClass.HOTEL)).toBeGreaterThan(0.2)
+    expect(FACADE_GRAMMARS[FacadeClass.CANOPY].opening).toBe('gap')
+    expect(FACADE_GRAMMARS[FacadeClass.WAREHOUSE].opening).toBe('none')
+  })
+
+  it('never reads a detail from outside the fitted grid: a look has no position of its own', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const looks = text.slice(text.indexOf('void facadePane('), text.indexOf('void fragmentMain('))
+
+    expect(looks.length).toBeGreaterThan(1000)
+    for (const name of ['positionMC', 'tangentMC', 'ground.', 'building.z']) expect(looks).not.toContain(name)
+  })
+
   it('draws slab lines on every grammar with openings', () => {
     for (const code of [FacadeClass.GENERIC, FacadeClass.GARAGE, FacadeClass.HOUSE, FacadeClass.OFFICE]) {
       expect(FACADE_GRAMMARS[code].relief).toBe('slabs')
@@ -143,6 +188,86 @@ describe('wall palette', () => {
         }
       }
     }
+  })
+
+  it('keeps every wall light: no entry under L* 59, brick included', () => {
+    const lightness = ([r, g, b]: readonly number[]) => {
+      const y = 0.2126 * iecSrgbToLinear(r) + 0.7152 * iecSrgbToLinear(g) + 0.0722 * iecSrgbToLinear(b)
+      return 116 * Math.cbrt(y) - 16
+    }
+
+    for (const code of Object.values(FacadeClass)) {
+      for (const entry of FACADE_PALETTES[code]) expect(lightness(entry), `class ${code}`).toBeGreaterThan(59)
+    }
+    expect(FACADE_BRICKS).toHaveLength(2)
+    for (const brick of FACADE_BRICKS) expect(lightness(brick), `brick ${brick.join(', ')}`).toBeGreaterThan(59)
+  })
+
+  it('keeps every wall albedo at or under 1 after lightening and the largest tint jitter', () => {
+    const tones = [...Object.values(FacadeClass).flatMap((code) => FACADE_PALETTES[code]), ...FACADE_BRICKS]
+
+    for (const tone of tones) {
+      const linear = tone.map(iecSrgbToLinear) as [number, number, number]
+      for (const [light, warm] of [
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1],
+      ]) {
+        for (const channel of wallAlbedo(linear, jitterFactor(light, warm))) {
+          expect(channel, `${tone.join(', ')} at ${light}, ${warm}`).toBeLessThanOrEqual(1)
+        }
+      }
+    }
+  })
+
+  it('caps the albedo again after the highlights and the grime, before the near colour is taken', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const grime = text.indexOf('draw.col *= mix(1.0, mix(0.84, 1.0, smoothstep(0.0, 1.4, look.y))')
+    const cap = text.indexOf('draw.col = facadeAlbedo(draw.col, vec3(1.0));')
+    const near = text.indexOf('vec3 nearColour')
+
+    expect(grime).toBeGreaterThan(-1)
+    expect(cap).toBeGreaterThan(grime)
+    expect(near).toBeGreaterThan(cap)
+    expect(text).toContain('return facadeHash12(vec2(facadeHash12(vec2(bay * 1.91, 7.5)), runId));')
+  })
+
+  it('takes the no-grid heights of the wainscot, the hotel brick and the caravan from the row pitch of their own wall', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    expect(text).toContain(
+      `float head = c.bands.x + (S > 0.0 ? c.lo.y - 0.05 * S : ${FACADE_WINDOW_LO[1] - 0.05} * c.rowPitch);`,
+    )
+    expect(text).toContain(
+      'float zone = facadeBelow(c.y, c.bands.x + 2.0 * (c.size.y > 0.0 ? c.size.y : c.rowPitch), c.m.y);',
+    )
+    expect(text).toContain('float S = c.size.y > 0.0 ? c.size.y : c.rowPitch;')
+    expect(text).toContain('look.rowPitch = facadePitch(wallH, grammar, building.y);')
+    expect(text).not.toContain('0.648')
+  })
+
+  // This body is the GLSL twin of houseBayBlank in facadeFit.ts; facadeBayPick's seed, the twin of bayPickSeed, is
+  // pinned in the albedo cap test above. Change the TypeScript twin with any change here, line for line.
+  it('keeps the GLSL house blank identical to its TypeScript twin', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const body = (signature: string, end: string) => {
+      const start = text.indexOf(signature)
+      return text.slice(start, text.indexOf(end, start) + 2)
+    }
+    const blank = [
+      'float facadeHouseBlank(FacadeCtx c) {',
+      `  if (c.bays < 1.5 || c.bayPick >= ${HOUSE_BLANK_SHARE}) return 0.0;`,
+      `  for (int i = 0; i < ${HOUSE_BAYS_MAX}; i++) {`,
+      '    if (float(i) >= c.bays) break;',
+      '    if (float(i) == c.id.x) continue;',
+      '    if (facadeBayPick(float(i), c.runId) > c.bayPick) return 1.0;',
+      '  }',
+      '  return 0.0;',
+      '}',
+    ]
+
+    expect(body('float facadeHouseBlank(FacadeCtx c)', '\n}')).toBe(blank.join('\n'))
   })
 
   it('always picks the same entry for the same position', () => {
@@ -191,6 +316,40 @@ describe('createFacadeShader', () => {
     expect(uniforms.u_cover).toBeUndefined()
     expect(uniforms.u_fade.type).toBe(Cesium.UniformType.FLOAT)
     expect(uniforms.u_glassMean.type).toBe(Cesium.UniformType.VEC3)
+  })
+
+  it('carries each class its own lit share, and the far tint glows by that share', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    expect(FACADE_LIGHTS[FacadeClass.TERMINAL].share).toBe(0.85)
+    expect(FACADE_LIGHTS[FacadeClass.HOTEL].share).toBe(0.5)
+    expect(FACADE_LIGHTS[FacadeClass.OFFICE].share).toBe(0.15)
+    expect(text).toContain('float litShare = facadeLitShare(building.x) * glassy;')
+    expect(text).toContain('vec3 farEmissive = litEmissive * cover * litShare;')
+    expect(text).toContain('vec3 litEmissive = facadeLitMean(building.x) * night;')
+  })
+
+  it('folds no constant into the far wall', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    expect(text).toMatch(/vec3 farWall = wall \* mix\(1\.0, [0-9.]+, panels\);/)
+  })
+
+  it('jitters the wall tint from the lookup hash alone, never the ground point', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    expect(text).toContain('vec2 jitter = (fract(top.yy * vec2(251.0, 419.0)) * 2.0 - 1.0) * step(0.0, ground.w);')
+    expect(text.match(/ground\.[xyz]/g)).toEqual(['ground.x'])
+  })
+
+  it('adds nothing to the far path but the jitter and the class constants', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const body = text.slice(text.indexOf('void fragmentMain('))
+    const farReturn = body.indexOf('return;', body.indexOf('if (detail <= 0.001)'))
+
+    for (const near of ['facadeLook(', 'facadeLitGlow(', 'facadeWindowLit(', 'reflect(', 'facadeBands(']) {
+      expect(body.indexOf(near), near).toBeGreaterThan(farReturn)
+    }
   })
 
   it('takes screen-space derivatives before any branch in the fragment', () => {
@@ -272,7 +431,7 @@ describe('createFacadeShader', () => {
     expect(text).toContain(`const int FACADE_FACES_MAX = ${FACES_PER_FEATURE_MAX};`)
     expect(text).toContain('for (int i = 0; i < FACADE_FACES_MAX; i++) {\n    if (i >= count) break;')
     expect(text).toContain('return ivec2(k % size.x, min(k / size.x, size.y - 1));')
-    expect(reads).toHaveLength(3)
+    expect(reads).toHaveLength(5)
     for (const read of reads) expect(read.startsWith('facadeFaceTexel(')).toBe(true)
   })
 
@@ -296,7 +455,10 @@ describe('createFacadeShader', () => {
     expect(text).toContain('facadeFace(int(top.z + 0.5), int(top.w + 0.5), local, normalMC, upMC, run, heights)')
     expect(text).toContain('vec2 id = floor(cell);')
     expect(text).toContain('float glassPick = facadeHash12(vec2(facadeHash12(id), run.z));')
-    expect(text).toContain('float litPick = facadeHash12(vec2(facadeHash12(id * 1.37), run.z));')
+    expect(text).toContain('float litPick = facadeHash12(vec2(facadeHash12(id * 1.37 + vec2(7.0, 3.0)), run.z));')
+    expect(text).toContain(
+      `  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${LIT_GROUP_SCALE} + vec2(13.0, 5.0)), runId));`,
+    )
     expect(text).not.toContain('+ vec2(run.z')
   })
 
@@ -311,6 +473,9 @@ describe('createFacadeShader', () => {
       ['FACADE_PARAPET', FACADE_PARAPET_M],
       ['FACADE_STOREY_MIN', STOREY_MIN_M],
       ['FACADE_STOREY_MAX', STOREY_MAX_M],
+      ['FACADE_BAND_MIN', BAND_MIN_M],
+      ['FACADE_WALL_MIN', WALL_MIN_M],
+      ['FACADE_FIT_EPS', FIT_EPS_M],
     ]
 
     for (const [name, value] of floats) {
@@ -353,16 +518,15 @@ describe('createFacadeShader', () => {
       '  float closed = run.y < 0.0 ? 1.0 : 0.0;',
       '  float len = abs(run.y);',
       '  float pier = (1.0 - closed) * FACADE_PIER;',
-      '  float span = len - 2.0 * pier;',
-      '  float bottom = heights.x + FACADE_BASE_BAND;',
-      '  float usable = heights.y - FACADE_PARAPET - bottom;',
-      '  if (matched < 0.5 || span <= 0.0 || usable <= 0.0) return 0.0;',
-      '  float bays = max(1.0, floor(span / grammar.x + 0.5));',
+      '  float span = facadeSpan(run);',
+      '  float wall = heights.y - heights.x;',
+      '  float rows = facadeRows(wall, grammar, levels);',
+      '  vec2 bands = facadeBands(wall, rows);',
+      '  float bottom = heights.x + bands.x;',
+      '  float usable = heights.y - bands.y - bottom;',
+      '  if (matched < 0.5 || span <= 0.0 || wall < FACADE_WALL_MIN - FACADE_FIT_EPS) return 0.0;',
+      '  float bays = facadeBays(span, grammar);',
       '  float bay = span / bays;',
-      '  float wanted = grammar.w > 0.5 && levels >= 1.0',
-      '    ? max(levels, ceil(usable / FACADE_STOREY_MAX))',
-      '    : max(1.0, floor(usable / grammar.y + 0.5));',
-      '  float rows = max(1.0, min(wanted, floor(usable / FACADE_STOREY_MIN)));',
       '  float pitch = usable / rows;',
       '  float along = closed > 0.5 ? mod(run.x, len) : run.x - pier;',
       '  cell = vec2(along / bay, (h - bottom) / pitch);',
@@ -371,7 +535,39 @@ describe('createFacadeShader', () => {
       '  return step(0.0, index.x) * step(index.x, bays - 1.0) * step(0.0, index.y) * step(index.y, rows - 1.0);',
       '}',
     ]
+    const rows = [
+      'float facadeRows(float wall, vec4 grammar, float levels) {',
+      '  float wanted = grammar.w > 0.5 && levels >= 1.0',
+      '    ? max(levels, ceil((wall - FACADE_FIT_EPS) / FACADE_STOREY_MAX))',
+      '    : max(1.0, floor((wall + FACADE_FIT_EPS) / grammar.y + 0.5));',
+      '  return max(1.0, min(wanted, floor((wall - 2.0 * FACADE_BAND_MIN + FACADE_FIT_EPS) / FACADE_STOREY_MIN)));',
+      '}',
+    ]
+    const bays = [
+      'float facadeBays(float span, vec4 grammar) {',
+      '  return max(1.0, floor((span + FACADE_FIT_EPS) / grammar.x + 0.5));',
+      '}',
+    ]
 
+    const bands = [
+      'vec2 facadeBands(float wall, float rows) {',
+      '  float scale = clamp((wall - rows * FACADE_STOREY_MIN) / (FACADE_BASE_BAND + FACADE_PARAPET), 0.0, 1.0);',
+      '  return max(vec2(FACADE_BASE_BAND, FACADE_PARAPET) * scale, vec2(FACADE_BAND_MIN));',
+      '}',
+    ]
+
+    expect(body('float facadeRows(float wall', '\n}')).toBe(rows.join('\n'))
+    expect(body('float facadeBays(float span', '\n}')).toBe(bays.join('\n'))
+    const pitch = [
+      'float facadePitch(float wall, vec4 grammar, float levels) {',
+      '  float rows = facadeRows(wall, grammar, levels);',
+      '  vec2 bands = facadeBands(wall, rows);',
+      '  return (wall - bands.x - bands.y) / rows;',
+      '}',
+    ]
+
+    expect(body('vec2 facadeBands(float wall', '\n}')).toBe(bands.join('\n'))
+    expect(body('float facadePitch(float wall', '\n}')).toBe(pitch.join('\n'))
     expect(body('float facadeFace(int first', '\n}')).toBe(face.join('\n'))
     expect(body('float facadeFit(float matched', '\n}')).toBe(fit.join('\n'))
   })
@@ -436,6 +632,23 @@ describe('createFacadeShader', () => {
     expect(call).toBeGreaterThan(definition)
     expect(text).not.toContain('0.01 + aa.x')
     expect(text).toContain('facadeSeamArea(1.0)')
+  })
+
+  it('draws the fire station doors on the run opposite the longest too, read from the face table', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const fire = text.slice(text.indexOf('void facadeFireStation('), text.indexOf('void facadeHotel('))
+    expect(text).toContain('const float FACADE_DOOR_OPPOSITE_COS = ')
+    expect(text).toContain('const float FACADE_DOOR_OPPOSITE_SHARE = ')
+    expect(text).toContain('float facadeOppositeRun(int longestFirst, vec3 n, vec3 run) {')
+    expect(fire).toContain('if (max(c.longest, c.opposite) < 0.5 || facadeColumn(c) < 0.5 || c.id.y > 0.5) {')
+  })
+
+  it('lights the caravan siding by day with its own drawn colour, and no other look', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const caravan = text.slice(text.indexOf('void facadeCaravan('), text.indexOf('void facadeGarage('))
+    const fill = `d.emi += ${CARAVAN_DAY_FILL} * d.col * (1.0 - c.night);`
+    expect(caravan).toContain(fill)
+    expect(text.split(fill)).toHaveLength(2)
   })
 })
 

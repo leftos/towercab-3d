@@ -8,7 +8,8 @@
  * extent along the wall and its bottom and top. A run is a chain of vertical faces meeting end to
  * end through turns of at most `RUN_TURN_DEG`, so windows can fit along a whole curved or kinked
  * wall; a run that closes on itself is a closed loop. Every coordinate is relative to the feature's
- * lowest vertex (`baseMC`), along the feature's up, in the tile's model coordinates.
+ * lowest vertex (`baseMC`), along the feature's up, in the tile's model coordinates. A run's faces
+ * stop at the lower of their two end tops, so the triangle of a gable end holds no rows.
  *
  * The table lays three RGBA float texels per face (`faceTexels`): (normal, plane offset),
  * (start, end, position along the run, run length, negative for a closed loop), (its run's highest
@@ -20,6 +21,7 @@ import {
   FACE_BUILD_CHUNK_TRIANGLES,
   FACE_GATE_COS,
   FACE_JOIN_GAP_M,
+  FACE_LEAN_SLOPE,
   FACE_LINK_CHUNK_PAIRS,
   FACE_PLANE_MERGE_M,
   FACE_STRONG_ALTITUDE_M,
@@ -44,6 +46,8 @@ export interface Face {
   /** Bottom and top along the feature's up. */
   readonly h0: number
   readonly h1: number
+  /** The lower of its tops at its two ends along the wall: a gable end's eave, a skillion side's low end. */
+  readonly endTop: number
   /** Whether the normal is within `FACE_VERTICAL_COS` of horizontal; only vertical faces join runs. */
   readonly vertical: boolean
 }
@@ -292,21 +296,54 @@ interface Piece {
   s1: number
   h0: number
   h1: number
+  /** Its vertices along `t` and `up`. */
+  sh: [number, number][]
 }
 
-/** A member triangle's extent along `t` and `up`. */
+/** A member triangle's extent along `t` and `up`, and its vertices there. */
 function pieceOf(data: Float64Array, i: number, t: Vec3, up: Vec3): Piece {
-  const piece = { s0: Infinity, s1: -Infinity, h0: Infinity, h1: -Infinity }
+  const piece: Piece = { s0: Infinity, s1: -Infinity, h0: Infinity, h1: -Infinity, sh: [] }
   for (let v = 0; v < 3; v++) {
     const p: Vec3 = [data[i * STRIDE + v * 3], data[i * STRIDE + v * 3 + 1], data[i * STRIDE + v * 3 + 2]]
     const s = dot(p, t)
     const h = dot(p, up)
+    piece.sh.push([s, h])
     piece.s0 = Math.min(piece.s0, s)
     piece.s1 = Math.max(piece.s1, s)
     piece.h0 = Math.min(piece.h0, h)
     piece.h1 = Math.max(piece.h1, h)
   }
   return piece
+}
+
+/** Grows face piece `last` by `piece`, which starts within `FACE_JOIN_GAP_M` of its end, taking its vertices. */
+function joinPiece(last: Piece, piece: Piece): void {
+  last.s1 = Math.max(last.s1, piece.s1)
+  last.h0 = Math.min(last.h0, piece.h0)
+  last.h1 = Math.max(last.h1, piece.h1)
+  last.sh.push(...piece.sh)
+}
+
+/**
+ * A face's tops at its start and at its end along `t`: its highest vertex within `FACE_JOIN_GAP_M` of
+ * each, the window growing with height above the face's bottom by `FACE_LEAN_SLOPE` so a leaning wall
+ * edge's top counts at its end. Taken over all the face's vertices at once, so the tops do not depend on
+ * how its wall is cut into triangles.
+ *
+ * @param sh - The face's vertices along `t` and `up`
+ * @param s0 - The face's start along `t`
+ * @param s1 - The face's end along `t`
+ * @param h0 - The face's bottom along `up`
+ */
+function endTops(sh: readonly (readonly [number, number])[], s0: number, s1: number, h0: number): [number, number] {
+  let top0 = -Infinity
+  let top1 = -Infinity
+  for (const [s, h] of sh) {
+    const reach = FACE_JOIN_GAP_M + FACE_LEAN_SLOPE * (h - h0)
+    if (s <= s0 + reach) top0 = Math.max(top0, h)
+    if (s >= s1 - reach) top1 = Math.max(top1, h)
+  }
+  return [top0, top1]
 }
 
 /** A plane's faces: its member triangles' extents along the wall, merged across gaps of `FACE_JOIN_GAP_M`. */
@@ -317,15 +354,13 @@ function planeFaces(plane: Plane, triangles: WallTriangles, up: Vec3): Face[] {
   const merged: Piece[] = []
   for (const piece of pieces) {
     const last = merged[merged.length - 1]
-    if (last !== undefined && piece.s0 <= last.s1 + FACE_JOIN_GAP_M) {
-      last.s1 = Math.max(last.s1, piece.s1)
-      last.h0 = Math.min(last.h0, piece.h0)
-      last.h1 = Math.max(last.h1, piece.h1)
-    } else {
-      merged.push({ ...piece })
-    }
+    if (last !== undefined && piece.s0 <= last.s1 + FACE_JOIN_GAP_M) joinPiece(last, piece)
+    else merged.push({ ...piece, sh: [...piece.sh] })
   }
-  return merged.map((piece) => ({ normal: plane.normal, d: plane.d, ...piece, vertical }))
+  return merged.map(({ s0, s1, h0, h1, sh }) => {
+    const [top0, top1] = endTops(sh, s0, s1, h0)
+    return { normal: plane.normal, d: plane.d, s0, s1, h0, h1, endTop: Math.min(top0, top1), vertical }
+  })
 }
 
 // ---- Runs ---------------------------------------------------------------------------------------
@@ -416,6 +451,15 @@ function seamFirst(loop: readonly number[], ends: readonly [Vec3, Vec3][], frame
     if (seam === -1 || joint.east < joints[seam].east) seam = m
   })
   return [...loop.slice(seam), ...loop.slice(0, seam)]
+}
+
+/**
+ * A face stopped at the lower of its two end tops, so a gable end stops at its eave and a skillion's
+ * side wall at its low end, while a skillion's high wall and a wall flush with a higher roof part keep
+ * their tops.
+ */
+function capAtEnds(face: Face): Face {
+  return face.endTop < face.h1 ? { ...face, h1: Math.max(face.endTop, face.h0) } : face
 }
 
 /**
@@ -675,7 +719,8 @@ export class FaceBuilder {
       if (this.planes[f].length === 0) continue
       const up = vec3(this.stats.up, f)
       this.faces[f] = this.planes[f].flatMap((plane) => planeFaces(plane, this.walls, up))
-      this.runs[f] = capFeatureRuns(faceRuns(this.faces[f], featureFrame(this.stats, f)))
+      const walls = this.faces[f].map(capAtEnds)
+      this.runs[f] = capFeatureRuns(faceRuns(walls, featureFrame(this.stats, f)))
       this.planes[f] = []
       work.lastFeaturePairs = this.faces[f].length ** 2
       work.facePairs += work.lastFeaturePairs

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { FACADE_BASE_BAND_M, FACADE_PARAPET_M, FACADE_PIER_M, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
+import { FACADE_PIER_M, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
 import { computeFeatureStats, type TileFeatureStats } from '@/utils/buildingBaseLookup'
 import { FACE_TEXELS, FaceBuilder, type FaceTable, faceTexels } from '@/utils/buildingFaces'
 import {
   ARC,
   COURTYARD,
+  GABLE,
   JOG,
   KINK,
   L,
@@ -19,8 +20,28 @@ import {
   wallSamples,
 } from '@/utils/buildingLookupFakes.test-support'
 import { FacadeClass } from '@/utils/buildingStyle'
-import { type FacadeFit, type FaceMatch, type FitGrammar, fitOpening, matchFace, windowHashes } from '@/utils/facadeFit'
-import { FACADE_GRAMMARS } from '@/utils/facadeShader'
+import {
+  bayPick,
+  bayPickSeed,
+  cellSeeds,
+  doorRun,
+  type FacadeFit,
+  type FaceMatch,
+  type FitGrammar,
+  fitOpening,
+  fittedBands,
+  fittedPitch,
+  fittedRows,
+  groupSeed,
+  houseBayBlank,
+  litGlow,
+  litMeanLinear,
+  matchFace,
+  tintFactor,
+  windowHashes,
+  windowLit,
+} from '@/utils/facadeFit'
+import { FACADE_GRAMMARS, FACADE_LIGHTS } from '@/utils/facadeShader'
 
 type Vec3 = readonly [number, number, number]
 
@@ -102,7 +123,7 @@ function reordered(table: FaceTable, order: readonly number[]): FaceTable {
 const GENERIC = FACADE_GRAMMARS[FacadeClass.GENERIC]
 
 /** Whether the opening holding a point lies whole between the run's end piers and the face's bands. */
-function expectWholeOpening(fit: FacadeFit, match: FaceMatch, grammar: FitGrammar, label: string): void {
+function expectWholeOpening(fit: FacadeFit, match: FaceMatch, grammar: FitGrammar, label: string, levels = 0): void {
   const closed = match.length < 0
   const length = Math.abs(match.length)
   const pier = closed ? 0 : FACADE_PIER_M
@@ -118,9 +139,11 @@ function expectWholeOpening(fit: FacadeFit, match: FaceMatch, grammar: FitGramma
     expect(pier + (i + grammar.lo[0]) * fit.bay, label).toBeGreaterThanOrEqual(pier - eps)
     expect(pier + (i + grammar.hi[0]) * fit.bay, label).toBeLessThanOrEqual(length - pier + eps)
   }
-  const bottom = match.h0 + FACADE_BASE_BAND_M
+  const wall = match.h1 - match.h0
+  const bands = fittedBands(wall, fittedRows(wall, grammar, levels))
+  const bottom = match.h0 + bands.base
   expect(bottom + (j + grammar.lo[1]) * fit.pitch, label).toBeGreaterThanOrEqual(bottom - eps)
-  expect(bottom + (j + grammar.hi[1]) * fit.pitch, label).toBeLessThanOrEqual(match.h1 - FACADE_PARAPET_M + eps)
+  expect(bottom + (j + grammar.hi[1]) * fit.pitch, label).toBeLessThanOrEqual(match.h1 - bands.parapet + eps)
 }
 
 describe('matchFace', () => {
@@ -287,7 +310,7 @@ describe('fitOpening', () => {
     for (let h = h0; h <= h1; h += 0.01) {
       const fit = fitOpening(match, h, GENERIC, levels)
       if (!fit.opening) continue
-      expectWholeOpening(fit, match, GENERIC, `height ${h.toFixed(2)} of ${h1 - h0}`)
+      expectWholeOpening(fit, match, GENERIC, `height ${h.toFixed(2)} of ${h1 - h0}`, levels)
       rows.add(Math.floor(fit.cell[1]))
     }
     return rows.size
@@ -296,7 +319,7 @@ describe('fitOpening', () => {
   it('fits whole rows between the base band and the parapet at any wall height', () => {
     const expected: [number, number][] = [
       [3, 1],
-      [5.9, 1],
+      [5.9, 2],
       [6, 2],
       [8.9, 3],
       [9, 3],
@@ -307,8 +330,108 @@ describe('fitOpening', () => {
     for (const [height, rows] of expected) expect(rowsOf(0, height), `${height} m`).toBe(rows)
   })
 
-  it('keeps one row on a 2.5 m wall and none on a 1.0 m wall', () => {
+  /** The fitted row pitch of a wall `height` metres high. */
+  function pitchOf(height: number): number {
+    return fitOpening({ u: 10, length: 20, h0: 0, h1: height, face: 0, run: 0 }, height / 2, GENERIC, 0).pitch
+  }
+
+  /** The bands of a wall `height` metres high, fitted after its rows. */
+  function bandsOf(height: number, levels = 0): { base: number; parapet: number } {
+    return fittedBands(height, fittedRows(height, GENERIC, levels))
+  }
+
+  interface WallCase {
+    readonly name: string
+    readonly wall: number
+    readonly levels?: number
+    readonly rows: number
+    readonly bands?: readonly [number, number]
+    readonly pitch?: number
+  }
+
+  // Rows are fixed first, capped at what fits at the lowest storey between two thinnest bands; the
+  // bands then shrink in proportion to fit those rows.
+  const WALL_CASES: readonly WallCase[] = [
+    { name: 'draws no openings on a 0.5 m wall', wall: 0.5, rows: 0 },
+    {
+      name: 'keeps one 1.0 m row on a 1.2 m wall, each band at 0.1 m',
+      wall: 1.2,
+      rows: 1,
+      bands: [0.1, 0.1],
+      pitch: 1,
+    },
+    { name: 'keeps one row on a 1.3 m wall', wall: 1.3, rows: 1 },
+    { name: 'keeps one row on a 2.0 m wall', wall: 2, rows: 1 },
+    { name: 'keeps one row on a 3.0 m wall, its bands shrunk to 0.2 and 0.4 m', wall: 3, rows: 1, bands: [0.2, 0.4] },
+    {
+      name: 'keeps two rows on a 5.5 m two-storey wall, its bands shrunk in proportion to 0.7 m',
+      wall: 5.5,
+      levels: 2,
+      rows: 2,
+      bands: [0.7 / 3, 1.4 / 3],
+    },
+    { name: 'keeps two rows on a 5.9 m wall', wall: 5.9, rows: 2 },
+    { name: 'keeps two rows and full bands on a 6.0 m wall', wall: 6, rows: 2, bands: [0.4, 0.8] },
+    { name: 'keeps three rows and full bands on an 8.4 m wall', wall: 8.4, rows: 3, bands: [0.4, 0.8] },
+    { name: 'keeps ten 2.88 m rows and full bands on a 30 m wall', wall: 30, rows: 10, bands: [0.4, 0.8], pitch: 2.88 },
+  ]
+
+  for (const wallCase of WALL_CASES) {
+    it(wallCase.name, () => {
+      const levels = wallCase.levels ?? 0
+      expect(rowsOf(0, wallCase.wall, levels)).toBe(wallCase.rows)
+      if (wallCase.bands !== undefined) {
+        expect(bandsOf(wallCase.wall, levels).base).toBeCloseTo(wallCase.bands[0], 10)
+        expect(bandsOf(wallCase.wall, levels).parapet).toBeCloseTo(wallCase.bands[1], 10)
+      }
+      if (wallCase.pitch !== undefined) expect(pitchOf(wallCase.wall)).toBeCloseTo(wallCase.pitch, 10)
+    })
+  }
+
+  it('fits the same rows in float32, as the shader does, as in doubles at the walls that divide to a tie', () => {
+    const HOUSE = FACADE_GRAMMARS[FacadeClass.HOUSE]
+    // The shader's wall: the face's float32 top less its float32 bottom.
+    const f32Wall = (h0: number, h1: number) => Math.fround(Math.fround(h1) - Math.fround(h0))
+    // A house wall from 0.3 to 7.7 m fits 3 rows; its float32 height lands a hair under the third row's tie.
+    expect(fittedRows(7.7 - 0.3, HOUSE, 0)).toBe(3)
+    expect(fittedRows(f32Wall(0.3, 7.7), HOUSE, 0, Math.fround)).toBe(3)
+    const cases = [6, 8.4, 4.5, 5.7, 2.6, 5, 7.4].flatMap((wall) =>
+      [0, 0.3, 12.9].flatMap((h0) =>
+        [GENERIC, HOUSE].flatMap((grammar) => [0, 2].map((levels) => ({ wall, h0, grammar, levels }))),
+      ),
+    )
+    for (const { wall, h0, grammar, levels } of cases) {
+      const label = `${wall} m from ${h0} m, floor ${grammar.floorM} m, ${levels} levels`
+      const float32 = fittedRows(f32Wall(h0, h0 + wall), grammar, levels, Math.fround)
+      expect(float32, label).toBe(fittedRows(wall, grammar, levels))
+    }
+  })
+
+  it('keeps the one row of a 1.2 m wall whose float32 ends land a hair under 1.2 m apart', () => {
+    for (const [h0, h1] of [
+      [0.1, 1.3],
+      [12.9, 14.1],
+    ]) {
+      expect(rowsOf(Math.fround(h0), Math.fround(h1)), `${h0} to ${h1} m`).toBe(1)
+    }
+  })
+
+  it('keeps one full row on a 2.5 m wall, with each band at its floor', () => {
+    expect(bandsOf(2.5).base).toBeCloseTo(0.1, 10)
+    expect(bandsOf(2.5).parapet).toBeCloseTo(0.1, 10)
     expect(rowsOf(0, 2.5)).toBe(1)
+    expect(pitchOf(2.5)).toBeCloseTo(2.3, 10)
+  })
+
+  it('keeps one full row on a 1.5 m wall', () => {
+    expect(rowsOf(0, 1.5)).toBe(1)
+    expect(pitchOf(1.5)).toBeCloseTo(1.3, 10)
+  })
+
+  it('keeps a 1.0 m row on a 1.2 m wall and draws no openings on a lower one', () => {
+    expect(rowsOf(0, 1.2)).toBe(1)
+    expect(pitchOf(1.2)).toBeGreaterThanOrEqual(1 - 1e-9)
+    expect(rowsOf(0, 1.19)).toBe(0)
     expect(rowsOf(0, 1)).toBe(0)
   })
 
@@ -319,7 +442,7 @@ describe('fitOpening', () => {
   })
 
   it('keeps a row at most 6 m high on a building whose level count is too low for its height', () => {
-    expect(rowsOf(0, 40, 1)).toBe(Math.ceil(38.8 / 6))
+    expect(rowsOf(0, 40, 1)).toBe(Math.ceil(40 / 6))
     expect(rowsOf(0, 40, 1)).toBe(7)
   })
 
@@ -341,7 +464,7 @@ describe('fitOpening', () => {
     }
 
     expect(rows(0, -1)).toBe(3)
-    expect(rows(20, 1)).toBe(2)
+    expect(rows(20, 1)).toBe(3)
   })
 
   it('fits one whole bay to a wall shorter than a bay, and none where the end piers meet', () => {
@@ -362,12 +485,208 @@ describe('fitOpening', () => {
     expect(bays(20)).toBe(Math.round((20 - 2 * FACADE_PIER_M) / GENERIC.bayM))
   })
 
+  it('draws every opening of a gable end inside the wall below the gable triangle', () => {
+    const built = tableOf(GABLE)
+    const prism = GABLE[0]
+    const eave = 6
+    let openings = 0
+    for (let edge = 0; edge < 4; edge++) {
+      for (let along = 0.05; along < edgeLength(prism, 0, edge); along += 0.25) {
+        for (let z = 0.05; z < 9; z += 0.05) {
+          const { point, normal } = onEdge(prism, 0, edge, along, z)
+          const match = matchAt(built, point, normal)
+          if (match === undefined) continue
+          expect(match.h1, `edge ${edge} at ${z}`).toBeCloseTo(eave, 3)
+          const fit = fitOpening(match, heightAt(built, point), GENERIC, 0)
+          if (!fit.opening) continue
+          openings++
+          expect(z, `edge ${edge} at ${along}`).toBeLessThan(
+            eave - fittedBands(eave, fittedRows(eave, GENERIC, 0)).parapet,
+          )
+          expectWholeOpening(fit, match, GENERIC, `edge ${edge} at ${along}, ${z}`)
+        }
+      }
+    }
+    expect(openings).toBeGreaterThan(0)
+  })
+
   it('draws no opening where no face matches', () => {
     for (let h = 0; h < 10; h += 0.1) {
       const fit = fitOpening(undefined, h, GENERIC, 3)
       expect(fit.opening).toBe(false)
       expect(fit.inside).toBe(false)
     }
+  })
+})
+
+describe('houseBayBlank', () => {
+  it('never blanks both bays of a two-bay house wall, even with both picks under the blank share', () => {
+    const run = Array.from({ length: 2000 }, (_, r) => r).find((r) => bayPick(0, r) < 0.4 && bayPick(1, r) < 0.4)
+
+    expect(run).toBeDefined()
+    expect([0, 1].filter((bay) => !houseBayBlank(bay, 2, run as number))).toHaveLength(1)
+  })
+
+  it('never blanks a one-bay house wall', () => {
+    for (let run = 0; run < 200; run++) expect(houseBayBlank(0, 1, run), `run ${run}`).toBe(false)
+  })
+
+  it('lights the ground windows of bay 0 as often as those of the other bays of a house wall', () => {
+    const light = FACADE_LIGHTS[FacadeClass.HOUSE]
+    const shares = [0, 1, 2].map((bay) => {
+      let shown = 0
+      let lit = 0
+      for (let run = 0; run < 2000; run++) {
+        if (houseBayBlank(bay, 3, run)) continue
+        shown++
+        if (windowLit([bay + 0.5, 0.5], run, light)) lit++
+      }
+      return lit / shown
+    })
+
+    expect(Math.abs(shares[0] - shares[1]), shares.join(', ')).toBeLessThanOrEqual(0.03)
+    expect(Math.abs(shares[0] - shares[2]), shares.join(', ')).toBeLessThanOrEqual(0.03)
+  })
+})
+
+describe('fittedPitch', () => {
+  it('equals the row pitch fitOpening fits on a matched face of the same wall', () => {
+    for (const [code, wall, levels] of [
+      [FacadeClass.HOTEL, 13, 0],
+      [FacadeClass.GENERIC, 4, 0],
+      [FacadeClass.GENERIC, 3, 0],
+      [FacadeClass.GENERIC, 9, 2],
+    ] as const) {
+      const grammar = FACADE_GRAMMARS[code]
+      const match: FaceMatch = { u: 10, length: 20, h0: 0, h1: wall, face: 0, run: 0 }
+
+      expect(fittedPitch(wall, grammar, levels), `class ${code}, ${wall} m, ${levels} levels`).toBeCloseTo(
+        fitOpening(match, wall / 2, grammar, levels).pitch,
+        12,
+      )
+    }
+  })
+})
+
+describe('windowLit', () => {
+  const cells = (each: (cell: readonly [number, number], run: number) => void) => {
+    for (let run = 0; run < 300; run++) {
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 6; j++) each([i + 0.5, j + 0.5], run * 7)
+    }
+  }
+
+  it("keeps every class's lit share on average, clusters and all", () => {
+    for (const light of Object.values(FACADE_LIGHTS)) {
+      let lit = 0
+      let all = 0
+      cells((cell, run) => {
+        all++
+        if (windowLit(cell, run, light)) lit++
+      })
+      expect(Math.abs(lit / all - light.share), `share ${light.share}`).toBeLessThan(0.03)
+    }
+  })
+
+  it('lights nothing for a dark class', () => {
+    cells((cell, run) => expect(windowLit(cell, run, FACADE_LIGHTS[FacadeClass.WAREHOUSE])).toBe(false))
+  })
+
+  it('clusters lit windows by group: a group is mostly lit or mostly dark, never salt and pepper', () => {
+    const light = FACADE_LIGHTS[FacadeClass.GENERIC]
+    const mostly = [0, 0]
+    for (let run = 0; run < 300; run++) {
+      for (let row = 0; row < 6; row++) {
+        for (let group = 0; group < 3; group++) {
+          let lit = 0
+          for (let i = 0; i < 4; i++) if (windowLit([group * 4 + i + 0.5, row + 0.5], run * 7, light)) lit++
+          mostly[lit >= 3 ? 1 : 0]++
+        }
+      }
+    }
+    expect(mostly[1] / (mostly[0] + mostly[1])).toBeGreaterThan(0.15)
+    expect(mostly[1] / (mostly[0] + mostly[1])).toBeLessThan(0.4)
+  })
+
+  it('lights whole floors on an office: every row is on or off together', () => {
+    const light = FACADE_LIGHTS[FacadeClass.OFFICE]
+    const shares: number[] = []
+    for (let row = 0; row < 200; row++) {
+      let lit = 0
+      for (let i = 0; i < 40; i++) if (windowLit([i + 0.5, row + 0.5], 11, light)) lit++
+      shares.push(lit / 40)
+    }
+    expect(shares.filter((share) => share > 0.5).length).toBeGreaterThan(0)
+    expect(shares.every((share) => share > 0.6 || share < 0.3)).toBe(true)
+  })
+})
+
+describe('litGlow', () => {
+  it("averages to the far tint's lit colour for every lit class", () => {
+    for (const light of Object.values(FACADE_LIGHTS).filter(({ share }) => share > 0)) {
+      const sum = [0, 0, 0]
+      const samples = 90000
+      for (let n = 0; n < samples; n++) {
+        const glow = litGlow([n % 300, Math.floor(n / 300)], 5, light)
+        for (let k = 0; k < 3; k++) sum[k] += (glow[k] * (1 + 0.65)) / 2 / samples
+      }
+      const mean = litMeanLinear(light)
+      for (let k = 0; k < 3; k++) expect(Math.abs(sum[k] / mean[k] - 1), `share ${light.share}`).toBeLessThan(0.05)
+    }
+  })
+
+  it('mixes cool and neutral on offices, warm only on houses', () => {
+    const colours = (code: keyof typeof FACADE_LIGHTS) => {
+      const seen = new Set<string>()
+      for (let n = 0; n < 2000; n++) {
+        const glow = litGlow([n, 1], 3, { ...FACADE_LIGHTS[code], curtain: 0 })
+        seen.add((glow[1] / glow[0]).toFixed(3))
+      }
+      return seen.size
+    }
+
+    expect(colours(FacadeClass.OFFICE)).toBe(3)
+    expect(colours(FacadeClass.HOUSE)).toBe(1)
+  })
+
+  it('varies a lit window within the guide brightness range', () => {
+    const light = { ...FACADE_LIGHTS[FacadeClass.GENERIC], curtain: 0 }
+    const reds = Array.from({ length: 5000 }, (_, n) => litGlow([n, 2], 9, light)[0])
+
+    expect(Math.min(...reds)).toBeGreaterThanOrEqual(1.3 * 0.5 * 0.8)
+    expect(Math.max(...reds)).toBeLessThanOrEqual(1.3 * 1.3)
+    expect(Math.max(...reds) - Math.min(...reds)).toBeGreaterThan(0.5)
+  })
+})
+
+describe('tintFactor', () => {
+  it('jitters a wall a little, by more than the palette states give, from the hash alone', () => {
+    const factors = Array.from({ length: 2000 }, (_, n) => tintFactor((n + 0.5) / 2000))
+    const greens = factors.map((factor) => factor[1])
+
+    expect(new Set(greens.map((g) => g.toFixed(3))).size).toBeGreaterThan(50)
+    expect(Math.min(...greens)).toBeGreaterThan(0.85)
+    expect(Math.max(...greens)).toBeLessThan(1.15)
+    expect(tintFactor(0.37)).toEqual(tintFactor(0.37))
+  })
+})
+
+describe('window and bay seeds', () => {
+  it("seeds a window's glass, lit, lit-group and bay picks from four different points", () => {
+    const groupBays = new Set(Object.values(FACADE_LIGHTS).map((light) => light.groupBays))
+    const ties: string[] = []
+    for (let i = 0; i < 64; i++) {
+      for (let j = 0; j < 16; j++) {
+        const cell = [i + 0.5, j + 0.5] as const
+        const { glass, lit } = cellSeeds(cell)
+        for (const bays of groupBays) {
+          const seeds = [glass, lit, groupSeed(cell, bays), bayPickSeed(i)].map((seed) => seed.join(', '))
+          if (new Set(seeds).size < seeds.length)
+            ties.push(`cell ${i}, ${j}, ${bays} bays a group: ${seeds.join(' | ')}`)
+        }
+      }
+    }
+
+    expect(ties).toEqual([])
   })
 })
 
@@ -404,5 +723,49 @@ describe('windowHashes', () => {
         }
       }
     }
+  })
+})
+
+describe('doorRun', () => {
+  // Runs measured from the OSM tiles, in table order (longest first): the azimuth of the outward normal in degrees
+  // from north, and the length in metres. LAFD Fire Station 114 (KVNY way 430735719) has its longest run on the
+  // hangar's helipad side and its apparatus doors on the east wing's south wall, which fronts the apron to Arminta
+  // Street; SFO Fire Station 1 (KSFO way 25373259) has its doors on its longest run.
+  const run = (azimuthDeg: number, length: number) => {
+    const a = (azimuthDeg * Math.PI) / 180
+    return { normal: [Math.sin(a), Math.cos(a), 0] as const, length }
+  }
+  const doors = (runs: readonly ReturnType<typeof run>[]) => runs.map((r, i) => doorRun(r, runs[0], i === 0))
+  it("puts fire-vny's doors on its longest run and the street wall opposite it, and on no other run", () => {
+    const vny = [
+      run(360, 62.3),
+      run(270, 51.2),
+      run(180, 35.88),
+      run(360, 35.83),
+      run(180.1, 22.45),
+      run(90, 17.67),
+      run(360, 16.93),
+      run(176, 9.27),
+      run(175.5, 9.1),
+      run(180.1, 8.7),
+    ]
+    expect(doors(vny)).toEqual([true, false, true, false, false, false, false, false, false, false])
+  })
+  it("keeps fire-sfo's doors on its longest run and adds only the long back wall opposite it", () => {
+    const sfo = [
+      run(162.9, 48.13),
+      run(72.8, 38.24),
+      run(252.8, 37.19),
+      run(343, 31.35),
+      run(252.8, 23.75),
+      run(72.8, 22.69),
+      run(343, 18.78),
+      run(163, 2.02),
+    ]
+    expect(doors(sfo)).toEqual([true, false, false, true, false, false, false, false])
+  })
+  it('adds no opposite run to a closed longest loop, and none that is itself a closed loop', () => {
+    expect(doorRun(run(180, 40), run(0, -80), false)).toBe(false)
+    expect(doorRun(run(180, -40), run(0, 60), false)).toBe(false)
   })
 })

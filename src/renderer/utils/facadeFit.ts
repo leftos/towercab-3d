@@ -5,7 +5,8 @@
  * `matchFace` finds the face of a feature's table range that a wall point lies on, in the table's
  * frame (relative to the feature's base, along its up); `fitOpening` fits whole bays along the
  * face's run, between a pier at each end of an open run and none on a closed loop, and whole rows
- * between the face's base band and its parapet, and says whether the point lies in an opening.
+ * between the face's base band and its parapet, the rows fixed first and the bands shrunk to fit
+ * them, and says whether the point lies in an opening.
  */
 import {
   FACADE_BASE_BAND_M,
@@ -21,11 +22,32 @@ import { FACE_TEXELS, type FaceTable } from '@/utils/buildingFaces'
 type Vec2 = readonly [number, number]
 type Vec3 = readonly [number, number, number]
 
-/** Lowest row of windows the fit allows, metres; a wall lower than this keeps one row of its own height. */
+/** Lowest row of windows the fit gives a wall with room for it; a lower wall keeps one row of what it has. */
 export const STOREY_MIN_M = 2.4
 
 /** Highest row of windows the fit allows, metres, and the storey height's cap against bad OSM tags. */
 export const STOREY_MAX_M = 6.0
+
+/** Thinnest base band or parapet, metres, when a short wall shrinks them to keep its row. */
+export const BAND_MIN_M = 0.1
+
+/** Lowest row of windows on the shortest wall that keeps one, metres. */
+const ROW_MIN_M = 1.0
+
+/** Slack, metres, every floor and round of the fit takes, so float32 fits the same rows as doubles at a tie. */
+export const FIT_EPS_M = 1e-3
+
+/** Wall height, metres, under which a face draws no openings: one lowest row between two thinnest bands. */
+export const WALL_MIN_M = ROW_MIN_M + 2 * BAND_MIN_M
+
+/**
+ * Highest cosine between a run's outward normal and the longest run's for the run to face away from it: a run
+ * this close to opposite the longest can carry a fire station's apparatus doors.
+ */
+export const DOOR_OPPOSITE_COS = -0.9
+
+/** Shortest run, as a share of the longest run's length, that a run opposite the longest needs to carry doors. */
+export const DOOR_OPPOSITE_SHARE = 0.5
 
 /** The face a wall point lies on, as the shader's match returns it. */
 export interface FaceMatch {
@@ -146,25 +168,303 @@ export function facadeHash12(p: Vec2): number {
  * @param run - The index of the run's first face (`FaceMatch.run`)
  */
 export function windowHashes(cell: Vec2, run: number): { glass: number; lit: number } {
-  const id: Vec2 = [Math.floor(cell[0]), Math.floor(cell[1])]
+  const { glass, lit } = cellSeeds(cell)
   return {
-    glass: facadeHash12([facadeHash12(id), run]),
-    lit: facadeHash12([facadeHash12([id[0] * 1.37, id[1] * 1.37]), run]),
+    glass: facadeHash12([facadeHash12(glass), run]),
+    lit: facadeHash12([facadeHash12(lit), run]),
   }
 }
 
 /**
- * Rows of windows on a face whose band between base band and parapet is `usable` metres high: the
- * packed level count where the grammar takes it, raised until no row is higher than `STOREY_MAX_M`,
- * else the grammar's storeys; then fewer while a row would be lower than `STOREY_MIN_M`, and at
- * least one.
+ * The points a window's glass and lit picks hash before its run's identity, as the shader seeds them:
+ * two different points for every cell.
+ *
+ * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
  */
-function fittedRows(usable: number, grammar: FitGrammar, levels: number): number {
+export function cellSeeds(cell: Vec2): { glass: Vec2; lit: Vec2 } {
+  const id: Vec2 = [Math.floor(cell[0]), Math.floor(cell[1])]
+  return { glass: id, lit: [id[0] * 1.37 + 7, id[1] * 1.37 + 3] }
+}
+
+/**
+ * The point a window's lit group hashes before its run's identity, as the shader's `facadeWindowLit`
+ * seeds it: the group's place along its row and the row, scaled by `LIT_GROUP_SCALE` and offset.
+ *
+ * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
+ * @param groupBays - Bays a lit group spans along a row (`FacadeLight.groupBays`)
+ */
+export function groupSeed(cell: Vec2, groupBays: number): Vec2 {
+  const id: Vec2 = [Math.floor(cell[0]), Math.floor(cell[1])]
+  return [Math.floor(id[0] / groupBays) * LIT_GROUP_SCALE + 13, id[1] * LIT_GROUP_SCALE + 5]
+}
+
+/** Share of a lit group's windows that glow, and of a dark group's. */
+export const LIT_GROUP_RATE = 0.8
+export const LIT_DARK_RATE = 0.08
+
+/**
+ * Scales a group's id before its hash (`groupSeed`); the offset added after it keeps the group's pick
+ * apart from its first window's glass and lit picks.
+ */
+export const LIT_GROUP_SCALE = 2.11
+
+/** Lit-window colours in linear light: 2700 K, 3500 K, 4500 K, and a warm curtain. */
+export const LIT_WARM: Vec3 = [1.0, 0.7, 0.4]
+export const LIT_NEUTRAL: Vec3 = [1.0, 0.84, 0.64]
+export const LIT_COOL: Vec3 = [0.82, 0.88, 1.0]
+export const LIT_CURTAIN: Vec3 = [1.0, 0.6, 0.3]
+
+/** A lit window's intensity: the base times a class level times a pick between dim and bright. */
+export const LIT_BASE = 1.3
+export const LIT_DIM = 0.5
+export const LIT_BRIGHT = 1.3
+
+/** A curtained window's intensity, as a share of an open one's. */
+export const LIT_CURTAIN_DIM = 0.3
+
+/** Glow at a pane's sill as a share of its head, for ceiling light. */
+export const LIT_SILL_SHADE = 0.65
+
+/** The scales that turn a window's glass and lit hashes into its colour, intensity and curtain picks. */
+export const LIT_PICKS = [7.31, 5.77, 3.17] as const
+
+/** The scales of the two tint hashes, drawn from the lookup's hash by `fract`, and how far each tints a wall. */
+export const TINT_JITTER_HASH: Vec2 = [251, 419]
+export const TINT_JITTER_L = 0.12
+export const TINT_JITTER_B: Vec3 = [0.015, 0.005, -0.045]
+
+/** A class's night lights. */
+export interface FacadeLight {
+  /** Share of its windows lit. */
+  readonly share: number
+  /** Share of lit windows in warm and in neutral colour; the rest are cool. */
+  readonly warm: number
+  readonly neutral: number
+  /** Share of lit windows curtained. */
+  readonly curtain: number
+  /** Bays a lit group spans along a row. */
+  readonly groupBays: number
+  /** The class's intensity, as a share of `LIT_BASE`. */
+  readonly level: number
+}
+
+/**
+ * Whether a window is lit, as the shader's `facadeWindowLit`: a group of bays in a row is picked
+ * lit or dark, then `LIT_GROUP_RATE` of a lit group's windows glow and `LIT_DARK_RATE` of a dark
+ * group's, with the groups' share set so the class's share holds on average.
+ *
+ * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
+ * @param run - The index of the run's first face (`FaceMatch.run`)
+ * @param light - The class's night lights
+ */
+export function windowLit(cell: Vec2, run: number, light: FacadeLight): boolean {
+  const rate = Math.max(LIT_GROUP_RATE, light.share)
+  const dark = Math.min(LIT_DARK_RATE, light.share)
+  const groups = (light.share - dark) / (rate - dark)
+  const group = facadeHash12([facadeHash12(groupSeed(cell, light.groupBays)), run])
+  return windowHashes(cell, run).lit < (group < groups ? rate : dark)
+}
+
+/**
+ * A lit window's glow in linear light at the pane's head, as the shader's `facadeLitGlow`, from the
+ * picks it takes off the window's hashes.
+ *
+ * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
+ * @param run - The index of the run's first face (`FaceMatch.run`)
+ * @param light - The class's night lights
+ */
+export function litGlow(cell: Vec2, run: number, light: FacadeLight): Vec3 {
+  const { glass, lit } = windowHashes(cell, run)
+  const colourPick = fract(glass * LIT_PICKS[0])
+  const levelPick = fract(lit * LIT_PICKS[1])
+  const curtainPick = fract((glass + lit) * LIT_PICKS[2])
+  const open = colourPick < light.warm ? LIT_WARM : colourPick < light.warm + light.neutral ? LIT_NEUTRAL : LIT_COOL
+  const curtained = curtainPick < light.curtain
+  const scale = LIT_BASE * light.level * (LIT_DIM + (LIT_BRIGHT - LIT_DIM) * levelPick)
+  const colour = curtained ? LIT_CURTAIN : open
+  return [0, 1, 2].map((i) => colour[i] * scale * (curtained ? LIT_CURTAIN_DIM : 1)) as unknown as Vec3
+}
+
+/**
+ * The mean a lit pane glows over its height and over a class's picks, in linear light: what the far
+ * tint glows by, so a tier change keeps the mean.
+ *
+ * @param light - The class's night lights
+ */
+export function litMeanLinear(light: FacadeLight): [number, number, number] {
+  const cool = 1 - light.warm - light.neutral
+  const open = 1 - light.curtain
+  const gradient = (1 + LIT_SILL_SHADE) / 2
+  const level = (LIT_BASE * light.level * (LIT_DIM + LIT_BRIGHT)) / 2
+  const channel = (i: number) =>
+    level *
+    gradient *
+    (open * (light.warm * LIT_WARM[i] + light.neutral * LIT_NEUTRAL[i] + cool * LIT_COOL[i]) +
+      light.curtain * LIT_CURTAIN_DIM * LIT_CURTAIN[i])
+  return [channel(0), channel(1), channel(2)]
+}
+
+/**
+ * The factor per channel a wall tint jitter of `light` and `warm`, each in [-1, 1), puts on a wall.
+ *
+ * @param light - The lightness jitter
+ * @param warm - The warmth jitter
+ */
+export function jitterFactor(light: number, warm: number): Vec3 {
+  return [0, 1, 2].map((i) => (1 + TINT_JITTER_L * light) * (1 + TINT_JITTER_B[i] * warm)) as unknown as Vec3
+}
+
+/**
+ * A building's wall tint jitter, as the shader's: a second hash of its lookup hash, so it holds across
+ * tile levels, shifts its lightness and warmth.
+ *
+ * @param hash - The building's lookup hash
+ * @returns The factor per channel on the wall colour
+ */
+export function tintFactor(hash: number): Vec3 {
+  return jitterFactor(fract(hash * TINT_JITTER_HASH[0]) * 2 - 1, fract(hash * TINT_JITTER_HASH[1]) * 2 - 1)
+}
+
+/** Share of a house wall's bays that stand blank. */
+export const HOUSE_BLANK_SHARE = 0.4
+
+/** The most bays the shader looks across for the highest pick. */
+export const HOUSE_BAYS_MAX = 64
+
+/**
+ * A bay's pick, as the shader's `facadeBayPick`: a hash of the bay's index and its run's identity.
+ *
+ * @param bay - The bay's index along its run
+ * @param run - The index of the run's first face (`FaceMatch.run`)
+ */
+export function bayPick(bay: number, run: number): number {
+  return facadeHash12([facadeHash12(bayPickSeed(bay)), run])
+}
+
+/**
+ * The point a bay's pick hashes before its run's identity, as the shader's `facadeBayPick` seeds it: a
+ * half-integer y, so it never meets the glass seed of a window in its bay, an integer cell.
+ *
+ * @param bay - The bay's index along its run
+ */
+export function bayPickSeed(bay: number): Vec2 {
+  return [bay * 1.91, 7.5]
+}
+
+/**
+ * Whether a house bay stands blank, as the shader's `facadeHouseBlank`: its pick is under
+ * `HOUSE_BLANK_SHARE` and another bay of its wall picks higher, so a wall of two or more bays keeps
+ * at least one window bay and a one-bay wall never blanks.
+ *
+ * @param bay - The bay's index along its run
+ * @param bays - The wall's fitted bays
+ * @param run - The index of the run's first face (`FaceMatch.run`)
+ */
+export function houseBayBlank(bay: number, bays: number, run: number): boolean {
+  const pick = bayPick(bay, run)
+  if (bays < 1.5 || pick >= HOUSE_BLANK_SHARE) return false
+  for (let i = 0; i < Math.min(bays, HOUSE_BAYS_MAX); i++) {
+    if (i === bay) continue
+    if (bayPick(i, run) > pick) return true
+  }
+  return false
+}
+
+/**
+ * A wall's albedo, as the shader's `facadeAlbedo`: its tone times its jitter factor, scaled down
+ * where a channel would pass 1 so no albedo does and the hue holds.
+ *
+ * @param tone - The wall tone in linear light
+ * @param factor - Its jitter factor (`jitterFactor`)
+ */
+export function wallAlbedo(tone: Vec3, factor: Vec3): Vec3 {
+  const jittered = [0, 1, 2].map((i) => tone[i] * factor[i])
+  const peak = Math.max(1, ...jittered)
+  return jittered.map((channel) => channel / peak) as unknown as Vec3
+}
+
+/** Float arithmetic: identity for doubles, `Math.fround` for the shader's float32. */
+export type FitArithmetic = (x: number) => number
+
+const doubles: FitArithmetic = (x) => x
+
+/**
+ * Rows of windows on a wall `wall` metres high, as the shader's `facadeRows`, fixed before its bands:
+ * the packed level count where the grammar takes it, raised until no row is higher than
+ * `STOREY_MAX_M`, else the wall over the grammar's storey, rounded; then at most the rows that fit
+ * at `STOREY_MIN_M` between two `BAND_MIN_M` bands, and at least one. Every floor and round takes
+ * `FIT_EPS_M`, so float32 gives the same rows as doubles at a wall that divides to a tie.
+ *
+ * @param wall - The wall's height, metres
+ * @param grammar - The building class's facade grammar
+ * @param levels - The packed storey count, 0 when unknown
+ * @param f - Each operation's rounding: `Math.fround` to run the shader's float32 arithmetic
+ */
+export function fittedRows(wall: number, grammar: FitGrammar, levels: number, f: FitArithmetic = doubles): number {
+  const eps = f(FIT_EPS_M)
   const fromLevels = grammar.storeysFromLevels && levels >= 1
   const wanted = fromLevels
-    ? Math.max(levels, Math.ceil(usable / STOREY_MAX_M))
-    : Math.max(1, roundHalfUp(usable / grammar.floorM))
-  return Math.max(1, Math.min(wanted, Math.floor(usable / STOREY_MIN_M)))
+    ? Math.max(levels, Math.ceil(f(f(wall - eps) / f(STOREY_MAX_M))))
+    : Math.max(1, Math.floor(f(f(f(wall + eps) / f(grammar.floorM)) + 0.5)))
+  const most = Math.floor(f(f(f(wall - f(2 * BAND_MIN_M)) + eps) / f(STOREY_MIN_M)))
+  return Math.max(1, Math.min(wanted, most))
+}
+
+/**
+ * The base band and parapet of a wall, as the shader's `facadeBands`: their full heights, shrunk in
+ * proportion where the wall is too short for those and its rows at `STOREY_MIN_M`, each at least
+ * `BAND_MIN_M`.
+ *
+ * @param wall - The wall's height, metres
+ * @param rows - The wall's rows (`fittedRows`)
+ * @returns The two bands' heights, metres
+ */
+export function fittedBands(wall: number, rows: number): { base: number; parapet: number } {
+  const room = (wall - rows * STOREY_MIN_M) / (FACADE_BASE_BAND_M + FACADE_PARAPET_M)
+  const scale = Math.min(Math.max(room, 0), 1)
+  return {
+    base: Math.max(FACADE_BASE_BAND_M * scale, BAND_MIN_M),
+    parapet: Math.max(FACADE_PARAPET_M * scale, BAND_MIN_M),
+  }
+}
+
+/**
+ * The row pitch of a wall `wall` metres high, as the shader's `facadePitch`: the height between its
+ * bands over its rows, the pitch `fitOpening` fits on a matched face of that wall.
+ *
+ * @param wall - The wall's height, metres
+ * @param grammar - The building class's facade grammar
+ * @param levels - The packed storey count, 0 when unknown
+ * @returns The row pitch, metres
+ */
+export function fittedPitch(wall: number, grammar: FitGrammar, levels: number): number {
+  const rows = fittedRows(wall, grammar, levels)
+  const bands = fittedBands(wall, rows)
+  return (wall - bands.base - bands.parapet) / rows
+}
+
+/**
+ * Whether a run carries a fire station's apparatus doors, mirroring the shader's `facadeOppositeRun`: the
+ * longest run does, and so does an open run facing away from an open longest run (its normal within
+ * `DOOR_OPPOSITE_COS` of opposite) that is at least `DOOR_OPPOSITE_SHARE` of its length.
+ *
+ * @param run - The run's outward normal and length, negative for a closed loop
+ * @param longest - The feature's longest run's outward normal and length, negative for a closed loop
+ * @param isLongest - Whether the run is the longest run
+ * @returns True where the run draws doors
+ */
+export function doorRun(
+  run: { normal: Vec3; length: number },
+  longest: { normal: Vec3; length: number },
+  isLongest: boolean,
+): boolean {
+  return (
+    isLongest ||
+    (longest.length >= 0 &&
+      run.length >= 0 &&
+      dot(run.normal, longest.normal) <= DOOR_OPPOSITE_COS &&
+      run.length >= DOOR_OPPOSITE_SHARE * longest.length)
+  )
 }
 
 /**
@@ -183,12 +483,14 @@ export function fitOpening(match: FaceMatch | undefined, h: number, grammar: Fit
   const length = Math.abs(match.length)
   const pier = closed ? 0 : FACADE_PIER_M
   const span = length - 2 * pier
-  const bottom = match.h0 + FACADE_BASE_BAND_M
-  const usable = match.h1 - FACADE_PARAPET_M - bottom
-  if (span <= 0 || usable <= 0) return NO_FIT
-  const bays = Math.max(1, roundHalfUp(span / grammar.bayM))
+  const wall = match.h1 - match.h0
+  const rows = fittedRows(wall, grammar, levels)
+  const bands = fittedBands(wall, rows)
+  const bottom = match.h0 + bands.base
+  const usable = match.h1 - bands.parapet - bottom
+  if (span <= 0 || wall < WALL_MIN_M - FIT_EPS_M) return NO_FIT
+  const bays = Math.max(1, roundHalfUp((span + FIT_EPS_M) / grammar.bayM))
   const bay = span / bays
-  const rows = fittedRows(usable, grammar, levels)
   const pitch = usable / rows
   const along = closed ? glslMod(match.u, length) : match.u - pier
   const cell: Vec2 = [along / bay, (h - bottom) / pitch]
