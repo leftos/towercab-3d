@@ -653,7 +653,7 @@ App.tsx (root)
 │        └─ InsetCesiumViewer (delayed initialization)
 │             └─ CesiumViewer (isInset=true)
 │
-├─ ControlsBar (bottom HUD, ~530 LOC)
+├─ ControlsBar (bottom HUD)
 │   ├─ Mode toggle (Main Controls / Replay Controls)
 │   ├─ Main Controls Mode
 │   │   ├─ Camera info (HDG/PIT/FOV or ALT)
@@ -717,58 +717,58 @@ App.tsx (root)
 
 ### ControlsBar Refactoring
 
-ControlsBar was refactored from a monolithic 2,308-line component into a modular system (~530 LOC orchestrator):
+ControlsBar was refactored from a monolithic component into a modular system with a small orchestrator:
 
 ```
-ControlsBar.tsx (530 LOC - main orchestrator)
+ControlsBar.tsx (main orchestrator)
     ├─ Imports specialized components based on mode
     ├─ Mode toggle state management
     └─ Delegates rendering to:
-         ├─ ReplayControls.tsx (208 LOC)
+         ├─ ReplayControls.tsx
          │    ├─ Playback controls (play/pause/step)
          │    ├─ Timeline scrubber with time display
          │    └─ Speed selector and LIVE button
          │
-         ├─ SettingsModal.tsx (314 LOC - tab container)
+         ├─ SettingsModal.tsx (tab container)
          │    ├─ Modal wrapper with tab navigation
          │    └─ Renders active tab component
          │
-         ├─ SettingsGeneralTab.tsx (203 LOC)
+         ├─ SettingsGeneralTab.tsx
          │    ├─ Cesium Ion token input
          │    ├─ Theme, camera, mouse settings
          │    └─ Import/Export functionality
          │
-         ├─ SettingsDisplayTab.tsx (209 LOC)
+         ├─ SettingsDisplayTab.tsx
          │    ├─ Label visibility controls
          │    ├─ Datablock display options
          │    ├─ Aircraft panel toggles
          │    └─ Orientation emulation settings
          │
-         ├─ SettingsGraphicsTab.tsx (18 LOC - container)
+         ├─ SettingsGraphicsTab.tsx (container)
          │    └─ Composes specialized graphics components:
-         │         ├─ TerrainSettings.tsx (44 LOC)
-         │         ├─ LightingSettings.tsx (52 LOC)
-         │         ├─ WeatherSettings.tsx (213 LOC)
-         │         └─ AdvancedGraphicsSettings.tsx (412 LOC)
+         │         ├─ TerrainSettings.tsx
+         │         ├─ LightingSettings.tsx
+         │         ├─ WeatherSettings.tsx
+         │         └─ AdvancedGraphicsSettings.tsx
          │
-         ├─ SettingsPerformanceTab.tsx (180 LOC)
+         ├─ SettingsPerformanceTab.tsx
          │    ├─ Tile cache configuration
          │    ├─ Data radius settings
          │    └─ Replay buffer management
          │
-         ├─ SettingsHelpTab.tsx (130 LOC)
+         ├─ SettingsHelpTab.tsx
          │    └─ Keyboard shortcuts reference table
          │
-         ├─ SettingsAboutTab.tsx (99 LOC)
+         ├─ SettingsAboutTab.tsx
          │    ├─ App version
          │    └─ Map data credits: Cesium ion logo, © OpenStreetMap contributors, and the credits Cesium collected for the terrain and imagery in use when the tab opened (read once through utils/mapCredits.ts; the main viewer registers its CreditDisplay with setMapCreditSource in useCesiumViewer.ts)
          │
-         └─ ContributeDialog.tsx (73 LOC)
+         └─ ContributeDialog.tsx
               └─ GitHub contribution prompt for tower positions
 ```
 
 **Utilities Created:**
-- `utils/formatting.ts` (42 LOC): Shared time/angle formatting functions (`formatTime`, `formatAngle`)
+- `utils/formatting.ts`: Shared time/angle formatting functions (`formatTime`, `formatAngle`)
 
 **Key Changes:**
 - FOV slider removed from controls bar (users use mouse wheel)
@@ -776,7 +776,7 @@ ControlsBar.tsx (530 LOC - main orchestrator)
 - Settings organized into logical tabs matching user mental models
 
 **Benefits:**
-- 77% reduction in main file size (2,308 → 530 LOC)
+- A much smaller main file
 - Settings grouped by category for better UX
 - Easier to locate and modify specific settings
 - Reduced cognitive load for developers and AI agents
@@ -786,10 +786,10 @@ ControlsBar.tsx (530 LOC - main orchestrator)
 
 ### Orchestrator Pattern
 
-useBabylonOverlay was refactored from a monolithic 889-line hook into a thin orchestrator (265 LOC) that composes specialized hooks:
+useBabylonOverlay was refactored from a monolithic hook into a thin orchestrator that composes specialized hooks:
 
 ```
-useBabylonOverlay (Orchestrator - 265 LOC)
+useBabylonOverlay (Orchestrator)
     ├─ 1. useBabylonScene({ canvas })
     │      ├─ Creates Babylon.Engine with transparent background and adaptToDeviceRatio
     │      │  (the engine sizes the canvas to CSS size × devicePixelRatio)
@@ -843,7 +843,7 @@ const { camera } = useBabylonScene({ canvas })
 ### Benefits of Decomposition
 
 **For LLM Agents:**
-- 70% reduction in file size (889 → 265 LOC for orchestrator)
+- A much smaller orchestrator file
 - Clear hook boundaries with single responsibilities
 - Easier to locate specific functionality (search for "label" → useBabylonLabels)
 - Better code search results (specialized files vs monolith)
@@ -937,21 +937,21 @@ src/renderer/
 │   ├─ CesiumViewer/
 │   │   └─ CesiumViewer.tsx (orchestrates hooks)
 │   ├─ UI/
-│   │   ├─ ControlsBar.tsx (530 LOC, main controls orchestrator)
-│   │   ├─ ReplayControls.tsx (208 LOC, replay UI mode)
-│   │   ├─ SettingsModal.tsx (314 LOC, tabbed modal container)
-│   │   ├─ SettingsGeneralTab.tsx (203 LOC)
-│   │   ├─ SettingsDisplayTab.tsx (209 LOC)
-│   │   ├─ SettingsGraphicsTab.tsx (18 LOC, delegates to settings/ components)
-│   │   ├─ SettingsPerformanceTab.tsx (180 LOC)
-│   │   ├─ SettingsHelpTab.tsx (130 LOC)
-│   │   ├─ SettingsAboutTab.tsx (99 LOC, version and map data credits)
-│   │   ├─ ContributeDialog.tsx (73 LOC)
+│   │   ├─ ControlsBar.tsx (main controls orchestrator)
+│   │   ├─ ReplayControls.tsx (replay UI mode)
+│   │   ├─ SettingsModal.tsx (tabbed modal container)
+│   │   ├─ SettingsGeneralTab.tsx
+│   │   ├─ SettingsDisplayTab.tsx
+│   │   ├─ SettingsGraphicsTab.tsx (delegates to settings/ components)
+│   │   ├─ SettingsPerformanceTab.tsx
+│   │   ├─ SettingsHelpTab.tsx
+│   │   ├─ SettingsAboutTab.tsx (version and map data credits)
+│   │   ├─ ContributeDialog.tsx
 │   │   ├─ settings/
-│   │   │   ├─ TerrainSettings.tsx (44 LOC)
-│   │   │   ├─ LightingSettings.tsx (52 LOC)
-│   │   │   ├─ WeatherSettings.tsx (213 LOC)
-│   │   │   └─ AdvancedGraphicsSettings.tsx (412 LOC)
+│   │   │   ├─ TerrainSettings.tsx
+│   │   │   ├─ LightingSettings.tsx
+│   │   │   ├─ WeatherSettings.tsx
+│   │   │   └─ AdvancedGraphicsSettings.tsx
 │   │   └─ ... (other UI components)
 │   └─ Viewport/ (ViewportManager, ViewportContainer, InsetCesiumViewer)
 │

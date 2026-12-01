@@ -582,7 +582,7 @@ Host (Tauri)                            Remote (Browser)
 
 ### Settings exposed to remote clients
 
-Both directions go through two functions in `settings.rs`, so a remote browser never reads a secret or changes what only the host should hold.
+Both directions go through `remote_view` and `merge_remote_write` in `settings.rs`, so a remote browser never reads a secret or changes what only the host should hold.
 
 Host paths are not treated as secret, and converted GLBs embed their MSFS source folders (`gltfPath`, `textureDirs`, `aircraftFolder`); these responses still carry none: the shared settings, the MSFS model routes (`/api/msfs/index`, `/api/msfs/models`, `/api/msfs/convert`), the mod routes (`/api/mods/*`), `/api/diagnostic` or `/api/airport-surfaces`, nor any error body:
 

@@ -19,7 +19,7 @@ Run these checks before touching anything. If any fail, stop and surface the iss
 
 ## Step 1: Read current version
 
-Read these three files and confirm they all match (release-blocking if they don't):
+Read these files and confirm they all match (release-blocking if they don't):
 
 - `package.json` — top-level `"version"` field
 - `src-tauri/tauri.conf.json` — top-level `"version"` field
@@ -85,13 +85,13 @@ Once the user approves, execute these steps in order. Stop on any failure.
 
 First, in PowerShell, set `$env:TC3D_VNAS_SOURCE='main'`: a release checks and ships GitHub main, so every vNAS step below (`pnpm run check`, the signed build) patches in the private crate's GitHub `main` instead of the sibling checkout `../towercab-3d-vnas`. The gated commands below also pass it with `--env TC3D_VNAS_SOURCE=main`, so a routed run gets it too. Unset it with `$env:TC3D_VNAS_SOURCE=$null` after 7.5, or when you stop on a failure.
 
-### 7.1 Bump version in three files
+### 7.1 Bump version in the version files
 
-Update the version string in all three files. They must match exactly (no leading `v`, no quotes around the number, etc.):
+Update the version string in all of these files. They must match exactly (no leading `v`, no quotes around the number, etc.):
 
-- `package.json` — `"version": "X.X.X-alpha"` (top-level field, around line 3)
-- `src-tauri/tauri.conf.json` — `"version": "X.X.X-alpha"` (top-level field, around line 4)
-- `src-tauri/Cargo.toml` — `version = "X.X.X-alpha"` (in `[package]`, around line 3)
+- `package.json` — `"version": "X.X.X-alpha"` (top-level field)
+- `src-tauri/tauri.conf.json` — `"version": "X.X.X-alpha"` (top-level field)
+- `src-tauri/Cargo.toml` — `version = "X.X.X-alpha"` (in `[package]`)
 
 ### 7.2 Update CHANGELOG.md
 
@@ -180,7 +180,9 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
    uv run --project ~/.claude/tools/linear python -m linear release complete towercab-3d --version vX.X.X-alpha --sha $(git rev-parse vX.X.X-alpha^{commit}) --repo-root .
    ```
 
-   Each Done issue of `vNext` whose landing commit (its `Landed <sha>` comment) is in the tag's history moves into a new release named `vX.X.X-alpha` and gets the comment `Released vX.X.X-alpha`; that release is completed. No issue changes state: each went to Done, and its GitHub issue closed, when it was landed. The rest stay in `vNext`, every issue of `vNext+1` moves up into `vNext`, and both placeholders keep their ids (`~/.claude/docs/plan-operations.md`, **release**). Report the lines it prints per issue. If it exits 2 with `LINEAR_OAUTH_CLIENT_ID is not set`, the shell predates the user variables: run it from PowerShell after `$env:LINEAR_OAUTH_CLIENT_ID = [Environment]::GetEnvironmentVariable('LINEAR_OAUTH_CLIENT_ID','User')` and the same for `LINEAR_OAUTH_CLIENT_SECRET`.
+   Each Done issue of `vNext` whose landing commit (its `Landed <sha>` comment) is in the tag's history moves into a new release named `vX.X.X-alpha` and gets the comment `Released vX.X.X-alpha`; that release is completed. No issue changes state: each went to Done, and its GitHub issue closed, when it was landed.
+
+   The rest stay in `vNext`, every issue of `vNext+1` moves up into `vNext`, and both placeholders keep their ids (`~/.claude/docs/plan-operations.md`, **release**). Report the lines it prints per issue. If it exits 2 with `LINEAR_OAUTH_CLIENT_ID is not set`, the shell predates the user variables: run it from PowerShell after `$env:LINEAR_OAUTH_CLIENT_ID = [Environment]::GetEnvironmentVariable('LINEAR_OAUTH_CLIENT_ID','User')` and the same for `LINEAR_OAUTH_CLIENT_SECRET`.
 
 ## Errors and recovery
 

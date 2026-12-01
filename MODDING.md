@@ -305,7 +305,7 @@ The updated `modelPosition` and `cameraPosition` are saved directly to your mani
 
 ## Custom Tower Positions
 
-TowerCab 3D includes bundled tower positions for **536 US airports** based on FAA obstruction data. These provide accurate tower cab locations and heights, with default headings pointing toward the primary runway approach.
+TowerCab 3D includes bundled tower positions for **US airports** based on FAA obstruction data. These provide accurate tower cab locations and heights, with default headings pointing toward the primary runway approach.
 
 You can override or supplement these bundled positions by creating custom JSON files. This is useful for:
 - Correcting inaccurate bundled positions
@@ -400,7 +400,7 @@ For camera position, the system uses this priority (highest to lowest):
 2. **Last position** - Auto-saved every 5 seconds
 3. **Tower mod cabPosition** - From a tower mod manifest.json
 4. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
-5. **Bundled tower-positions** - Pre-installed data for 536 US airports
+5. **Bundled tower-positions** - Pre-installed data for US airports
 6. **Estimated default** - Calculated based on airport classification
 
 ### Examples

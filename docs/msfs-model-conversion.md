@@ -549,7 +549,7 @@ FSLTL_A321/                  (base model folder)
     └── (shared textures)
 ```
 
-**Fix**: Moved model.cfg parsing to Rust backend with two new functions:
+**Fix**: Moved model.cfg parsing to Rust backend with new functions:
 
 ```rust
 /// Parse model XML to find GLTF filename from LODS section
@@ -698,7 +698,7 @@ Then the `base_container` folder's glTF, then for AIG the folder offering `model
 
 **Problem**: Some AIG freighter models (e.g., B757-200F) appeared with invisible/missing hulls — only cargo doors were visible.
 
-**Root Cause**: Two bugs in `find_gltf_in_dir` and `find_gltf_in_model_dir` (Rust):
+**Root Cause**: Bugs in `find_gltf_in_dir` and `find_gltf_in_model_dir` (Rust):
 
 1. **LOD matching only checked double-digit patterns** (`lod00`, `lod01`, etc.) but AIG models use single-digit LOD suffixes (`LOD0`, `LOD1`). Files like `AIG_B757-200_PW_LOD0.gltf` didn't match `"lod00"` and got the same fallback priority (5) as non-LOD files.
 
