@@ -35,7 +35,17 @@ function serializeTimeline(
     metadata: { ...timeline.metadata },
     lastSource: timeline.lastSource,
     lastReceivedAt: timeline.lastReceivedAt,
-    dynamicDelay: dynamicDelay ? { ...dynamicDelay, intervalHistory: [...dynamicDelay.intervalHistory] } : undefined,
+    // The live-only drop hold, carried anchor offset, last display time and last drawn position stay out, as in a
+    // replay export
+    dynamicDelay: dynamicDelay
+      ? {
+          currentDelayMs: dynamicDelay.currentDelayMs,
+          targetDelayMs: dynamicDelay.targetDelayMs,
+          lastUpdateTime: dynamicDelay.lastUpdateTime,
+          intervalHistory: [...dynamicDelay.intervalHistory],
+          extrapolationBumpMs: dynamicDelay.extrapolationBumpMs,
+        }
+      : undefined,
   }
 }
 
