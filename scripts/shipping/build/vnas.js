@@ -16,22 +16,42 @@
  * and is never committed. Cargo rewrites `src-tauri/Cargo.lock` while the patch
  * is in effect, so every command run through here restores the lock afterwards.
  *
- * Setting TC3D_VNAS_CRATE_PATH to a local checkout of the private crate patches
- * that checkout in instead of the repository's `main`, for building against
- * unpushed crate changes:
+ * Every caller states a source mode. 'main' patches in the repository's `main`.
+ * 'auto' patches in the sibling checkout `../towercab-3d-vnas` (when it holds a
+ * Cargo.toml) for a `cargo …` command other than `cargo tauri …`, or for a
+ * `tauri dev` command, so local and routed builds compile against the local
+ * crate, unpushed commits included; every other command (a `tauri build`, the
+ * release builds `pnpm run build:vnas` and `build:vnas:fast`) gets `main`.
+ * `runWithVnas` and check.js pass 'auto'; `--ci-config` passes 'main'.
+ *
+ * TC3D_VNAS_SOURCE=main forces 'main' for every vNAS step: a release sets it,
+ * since a release checks and ships GitHub main. Setting it together with
+ * TC3D_VNAS_CRATE_PATH is an error.
+ *
+ * Otherwise TC3D_VNAS_CRATE_PATH, when set, wins over both modes (a `tauri build`
+ * included) and patches in that local checkout of the private crate (it must
+ * hold a Cargo.toml):
  *
  *     towercab-3d-vnas = { path = "X:/dev/towercab-3d-vnas" }
  *
- * `--ci-config` ignores the variable and always writes the git patch.
+ * `--ci-config` ignores the variable and the sibling and always writes the git patch.
+ *
+ * Each distinct patch is written to its own file,
+ * `src-tauri/target/vnas-patch-<first 12 hex of its sha256>.toml`, so a file never
+ * changes while another run reads it: a file that already holds the same bytes
+ * is left alone, and a new one is written to a temp file in the same folder and
+ * renamed into place, so no reader sees it half-written. These files are build
+ * output and are never cleaned up here.
  *
  * Usage:
  *   node scripts/shipping/build/vnas.js --ci-config
  *   node scripts/shipping/build/vnas.js cargo check --features vnas
  *   node scripts/shipping/build/vnas.js tauri build --features vnas
- *   TC3D_VNAS_CRATE_PATH=../towercab-3d-vnas node scripts/shipping/build/vnas.js cargo check --features vnas
+ *   TC3D_VNAS_CRATE_PATH=X:/elsewhere/towercab-3d-vnas node scripts/shipping/build/vnas.js cargo check --features vnas
  */
 
-import { execSync } from 'child_process'
+import { execFileSync, execSync } from 'child_process'
+import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath, pathToFileURL } from 'url'
@@ -41,33 +61,126 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, '..', '..', '..')
 const VNAS_STUB_DIR = path.join(REPO_ROOT, 'src-tauri', 'vnas-stub')
 const CARGO_LOCK = path.join(REPO_ROOT, 'src-tauri', 'Cargo.lock')
 const CI_CONFIG_PATH = path.join(REPO_ROOT, 'src-tauri', '.cargo', 'config.toml')
-const DEFAULT_PATCH_PATH = path.join(REPO_ROOT, 'src-tauri', 'target', 'vnas-patch.toml')
+const PATCH_DIR = path.join(REPO_ROOT, 'src-tauri', 'target')
+const SIBLING_CRATE_DIR = path.join(REPO_ROOT, '..', 'towercab-3d-vnas')
 const VNAS_REPO = 'https://github.com/Leftos/towercab-3d-vnas'
 const ARG_SEPARATOR = ' -- '
+const SOURCE_MODES = ['auto', 'main']
 
 /**
  * Write the `[patch]` table that swaps the in-repo stub for the private crate.
- * Patches in the checkout at `localCratePath` when one is given (by default
- * TC3D_VNAS_CRATE_PATH), otherwise the repository's `main`.
- * Returns the absolute path of the file written.
+ * `source` is required: 'main' patches in the repository's `main`; 'auto' patches
+ * in `siblingDir` when `command` is on the sibling allow-list (see
+ * siblingAllowed) and the folder holds a Cargo.toml, else `main`.
+ * TC3D_VNAS_SOURCE=main forces 'main' and throws when `localCratePath` is also
+ * set; otherwise `localCratePath` (by default TC3D_VNAS_CRATE_PATH) wins over
+ * both modes. Writes to `targetPath` when given, else to
+ * `patchDir`/vnas-patch-<hash>.toml, atomically (see writeAtomically).
+ * Returns the absolute path written.
  */
 export function writePatchConfig(
-  targetPath = DEFAULT_PATCH_PATH,
-  localCratePath = process.env.TC3D_VNAS_CRATE_PATH,
+  source,
+  {
+    command = null,
+    targetPath = null,
+    patchDir = PATCH_DIR,
+    localCratePath = process.env.TC3D_VNAS_CRATE_PATH,
+    siblingDir = SIBLING_CRATE_DIR,
+  } = {},
 ) {
+  const effectiveSource = resolveSource(source)
+  if (localCratePath && process.env.TC3D_VNAS_SOURCE === 'main') {
+    throw new Error('[vnas] TC3D_VNAS_SOURCE=main and TC3D_VNAS_CRATE_PATH are both set; unset one')
+  }
   const stubUrl = pathToFileURL(VNAS_STUB_DIR).href
-  const patchLine = localCratePath
-    ? localCratePatchLine(localCratePath)
-    : `towercab-3d-vnas = { git = "${VNAS_REPO}", branch = "main" }`
+  const patchLine = patchLineFor(effectiveSource, command, localCratePath, siblingDir)
   const contents = [
     '# Generated by scripts/shipping/build/vnas.js - do not commit.',
     `[patch."${stubUrl}"]`,
     patchLine,
     '',
   ].join('\n')
-  fs.mkdirSync(path.dirname(targetPath), { recursive: true })
-  fs.writeFileSync(targetPath, contents)
-  return path.resolve(targetPath)
+  const hash = createHash('sha256').update(contents).digest('hex').slice(0, 12)
+  const outPath = path.resolve(targetPath ?? path.join(patchDir, `vnas-patch-${hash}.toml`))
+  writeAtomically(outPath, contents)
+  return outPath
+}
+
+/**
+ * Write `contents` to `filePath` so a concurrent reader sees either the old file
+ * or the whole new one: skip when it already holds these bytes, else write a
+ * temp file in the same folder and rename it into place.
+ */
+function writeAtomically(filePath, contents) {
+  if (fs.existsSync(filePath) && fs.readFileSync(filePath, 'utf8') === contents) {
+    return
+  }
+  fs.mkdirSync(path.dirname(filePath), { recursive: true })
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`
+  fs.writeFileSync(tempPath, contents)
+  try {
+    fs.renameSync(tempPath, filePath)
+  } finally {
+    fs.rmSync(tempPath, { force: true })
+  }
+}
+
+/** The caller's source mode, turned into 'main' when TC3D_VNAS_SOURCE=main. */
+function resolveSource(source) {
+  if (!SOURCE_MODES.includes(source)) {
+    throw new Error(`[vnas] source mode must be 'auto' or 'main', got ${source}`)
+  }
+  const override = process.env.TC3D_VNAS_SOURCE
+  if (override && !SOURCE_MODES.includes(override)) {
+    throw new Error(`[vnas] TC3D_VNAS_SOURCE must be 'main' or 'auto' when set, got ${override}`)
+  }
+  return override === 'main' ? 'main' : source
+}
+
+/** The patch line for the crate a command builds against; see writePatchConfig. */
+function patchLineFor(source, command, localCratePath, siblingDir) {
+  if (localCratePath) {
+    return localCratePatchLine(localCratePath)
+  }
+  if (source === 'auto' && siblingAllowed(command) && fs.existsSync(path.join(siblingDir, 'Cargo.toml'))) {
+    const siblingPath = toCargoPath(siblingDir)
+    const branch = gitBranch(siblingDir)
+    console.log(`[vnas] Using the sibling crate at ${siblingPath}${branch ? ` (${branch})` : ''}`)
+    return `towercab-3d-vnas = { path = "${siblingPath}" }`
+  }
+  return `towercab-3d-vnas = { git = "${VNAS_REPO}", branch = "main" }`
+}
+
+/**
+ * The sibling allow-list: a `cargo …` command with no `tauri` word before a lone
+ * `--` (so `cargo -v tauri build` and `cargo +stable tauri build` are refused),
+ * or a `tauri dev …` command. Everything else, and no command, gets `main`.
+ */
+function siblingAllowed(command) {
+  if (!command) {
+    return false
+  }
+  const words = command.trim().split(/\s+/)
+  const separator = words.indexOf('--')
+  const cargoArgs = separator === -1 ? words : words.slice(0, separator)
+  return (words[0] === 'cargo' && !cargoArgs.includes('tauri')) || (words[0] === 'tauri' && words[1] === 'dev')
+}
+
+/** The checked-out branch of a git checkout, or '' when git cannot tell. */
+function gitBranch(dir) {
+  try {
+    return execFileSync('git', ['-C', dir, 'branch', '--show-current'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return ''
+  }
+}
+
+/** An absolute path with forward slashes, as a TOML string can hold it unescaped. */
+function toCargoPath(dir) {
+  return path.resolve(dir).replaceAll('\\', '/')
 }
 
 /**
@@ -82,7 +195,7 @@ function localCratePatchLine(localCratePath) {
         'Point it at a checkout of towercab-3d-vnas, or unset it to build against GitHub main.',
     )
   }
-  const cratePath = crateDir.replaceAll('\\', '/')
+  const cratePath = toCargoPath(crateDir)
   console.log(`[vnas] Using local crate at ${cratePath}`)
   return `towercab-3d-vnas = { path = "${cratePath}" }`
 }
@@ -92,7 +205,7 @@ function localCratePatchLine(localCratePath) {
  * restoring Cargo.lock afterwards however the command ends.
  */
 export function runWithVnas(command) {
-  const patchPath = writePatchConfig()
+  const patchPath = writePatchConfig('auto', { command })
   const savedLock = fs.existsSync(CARGO_LOCK) ? fs.readFileSync(CARGO_LOCK) : null
   const restoreLock = () => {
     if (savedLock !== null) {
@@ -140,7 +253,7 @@ function main() {
   const args = process.argv.slice(2)
 
   if (args[0] === '--ci-config') {
-    console.log(`[vnas] Wrote ${writePatchConfig(CI_CONFIG_PATH, null)}`)
+    console.log(`[vnas] Wrote ${writePatchConfig('main', { targetPath: CI_CONFIG_PATH, localCratePath: null })}`)
     return
   }
 

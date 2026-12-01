@@ -205,7 +205,9 @@ async function runCargoCheck(quiet = false) {
   // restore Cargo.lock afterwards: cargo rewrites it while the patch is in force.
   const lockPath = join(ROOT_DIR, 'src-tauri', 'Cargo.lock');
   const savedLock = readFileSync(lockPath);
-  const patchArg = `--config="${writePatchConfig()}"`;
+  // 'auto' with the cargo command these runs share: TC3D_VNAS_CRATE_PATH when set, else the sibling
+  // ../towercab-3d-vnas, falling back to GitHub main when the sibling has no Cargo.toml or TC3D_VNAS_SOURCE=main.
+  const patchArg = `--config="${writePatchConfig('auto', { command: 'cargo check --features vnas' })}"`;
 
   try {
     console.log();
