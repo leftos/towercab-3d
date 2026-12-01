@@ -315,4 +315,4 @@ Script stage 5 (read the zip's CSV, filter by coverage polygon, the join with th
 
 ## Pre-existing issues seen
 
-- `hooks/useCesiumViewer.ts` hides Cesium's credit container (`creditContainer: document.createElement('div')`, also in `ModelPreviewModal.tsx`), so the app shows no on-screen credit for Cesium ion, Bing, Google or the OSM Buildings tileset, which their terms and ODbL's Produced Work notice expect. On main, TC3D-345 shows those credits on the About tab (`SettingsAboutTab.tsx`) instead; feat/osm-facades gains it when it takes main's changes.
+- `hooks/useCesiumViewer.ts` hides Cesium's credit container (`creditContainer: document.createElement('div')`, also in `ModelPreviewModal.tsx`), so the app shows no on-screen credit for Cesium ion, Bing, Google or the OSM Buildings tileset, which their terms and ODbL's Produced Work notice expect. On main, TC3D-345 lists the credits on the About tab (`SettingsAboutTab.tsx`); whether providers' terms also require them on the map itself is TC3D-433, and the lookup's credits follow what it settles.
