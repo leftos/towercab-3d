@@ -355,13 +355,14 @@
 - [ ] TC3D-357 Open new-window links in the system browser, not a WebView2 popup · release vNext+1
 - [ ] TC3D-359 Style the Cesium credit links on the About tab as links · release vNext+1
 - [ ] TC3D-389 Test that the frame-listener hook disposes the old Babylon GPU timer · release vNext+1
+- [ ] TC3D-433 Show map providers' required credits on screen, per each provider's attribution terms · release vNext
 
 ## Design files
 
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-124, TC3D-180, TC3D-181, TC3D-241, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-151, TC3D-152, TC3D-153, TC3D-154, TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, TC3D-332, TC3D-334, Babylon to Cesium migration
-- [building-type-lookup.md](building-type-lookup.md) — TC3D-431, TC3D-432
+- [building-type-lookup.md](building-type-lookup.md) — TC3D-431, TC3D-432, TC3D-433
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, TC3D-108, Cinematic camera
 - [macos-release.md](macos-release.md) — TC3D-24
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
