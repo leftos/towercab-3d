@@ -54,7 +54,7 @@ The orchestration rules (agents, reviewers, gate commands, app checks, landing) 
 
 ## Concurrency
 
-- Worktrees: a towercab-only item gets one worktree, an item that touches the crate gets the pair (the `orchestrator` skill's `landing.md`, "Worktrees"), with `TC3D_VNAS_CRATE_PATH` pointing at the pair's crate half.
+- Worktrees: a towercab-only item gets one worktree, an item that touches the crate gets the pair (the `orchestrator` skill's `landing.md`, "Worktrees"); `vnas.js` builds a pair's host half against its crate half, the sibling.
 - Ceiling: **five** implementers, as two main slots plus three rotating (owner, TC3D-62 and claude-config CC-541): the main slots go to the `Babylon to Cesium migration` and `OSM buildings` projects, the rotating slots to every other queued item in turn. A main slot whose project has no item ready takes the next queued item. Each worktree compiles the Tauri app into its own `target/` (minutes cold), and most items share a hotspot above.
 - Context: read `bash ~/.claude/tools/context-usage/context-usage.sh` at every landing; past 600K the loop stops refilling, per the user-level `nextup`.
 - Depends on, where file lists hide it: a crate API one item adds and a host (`src-tauri/src/vnas.rs`) item consumes; a Tauri command one item adds and a frontend item invokes; two items that each bump the settings `version` (the second rebases its bump).
@@ -83,7 +83,7 @@ Read by the user-level `changelog-and-commit`: the rules live in [`changelog.md`
 Read by the user-level `ship-to-main`; each rule names the phase it adds to or overrides.
 
 - Sibling (Phase 0): towercab-3d-vnas, shipped by the same phases. Source: the `towercab-3d-vnas` beside the worktree when on the same branch, else the main checkout's sibling. Target: always the main checkout's sibling, landing on its `main`.
-- Push (Phase 4): towercab-3d is public and pushes at each landing. The crate is metered (private, with workflows), so it is pushed only at the `/nextup` checkpoint, a release, or when the owner asks. `vnas.js` builds every vNAS build (CI included) against the crate's GitHub `main`, so a host change pushed before the crate API it calls breaks those builds.
+- Push (Phase 4): towercab-3d is public and pushes at each landing. The crate is metered (private, with workflows), so it is pushed only at the `/nextup` checkpoint, a release, or when the owner asks. CI and release builds compile against the crate's GitHub `main` (local `cargo` and `tauri dev` use the sibling checkout), so a host change pushed before the crate API it calls breaks CI even when local checks pass.
 
   Once a landing that needs unpushed crate commits is on towercab-3d's `main`, towercab-3d stops pushing too until the checkpoint, where the crate is pushed first, then towercab-3d.
 - Gate (Phase 3), in towercab-3d's main checkout after a real cherry-pick: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/check.log --timeout 900 --slot heavy --env TC3D_CHECK_BUILD=1 -- pnpm run check` (the main checkout has no `dist/` unless a frontend build left one, and without the switch the cargo checks fail in the Tauri build script); a crate change also the crate gates in the orchestrator overlay's Gates (`docs/agents/orchestrator.md`), in the crate's main checkout.
