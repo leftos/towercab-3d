@@ -488,6 +488,11 @@ const jumpBurst = await run(recorded('FDX772B', RECORDED_SILENCE_S, RECORDED_RES
 const plausibleFirstStep = await run(recorded('FDX772C', RECORDED_SILENCE_S, RECORDED_REST_SAMPLES, [8, 0, 0, 0]))
 const afterLongSilence = await run(recorded('FDX772D', 60, 0, [0, 0, 0, 0]))
 const afterShortSilence = await run(recorded('FDX772E', 25, 0, [0, 0, 0, 0]))
+// VATSIM reports it at rest every 15 s through the 60 s silence
+const afterLongSilenceWithVatsim = await run({
+  ...recorded('FDX772D', 60, 0, [0, 0, 0, 0]),
+  vatsimReceivedMs: Array.from({ length: 4 }, (_, k) => STOP_SAMPLES * 1000 + 3000 + k * VATSIM_PERIOD_MS),
+})
 const oneRestSample = await run(recorded('FDX772F', RECORDED_SILENCE_S, 1, [0, 0, 0, 0]))
 const twoRestSamples = await run(recorded('FDX772G', RECORDED_SILENCE_S, 2, [0, 0, 0, 0]))
 const repositioned = await run({
@@ -725,8 +730,9 @@ it('a parked B77L keeps contact through a burst two samples after a 40 s vNAS si
   expectBurstHeld(twoRestSamples, recordedResumeMs(RECORDED_SILENCE_S))
 })
 
-// Red until the parked-silence bracket holds the stopped sample (booked separately): the bracket lerps the burst back across the silence.
-it.todo('a parked B77L keeps contact through a burst that ends a 60 s vNAS silence with VATSIM reports every 15 s')
+it('a parked B77L keeps contact through a burst that ends a 60 s vNAS silence with VATSIM reports every 15 s', () => {
+  expectBurstHeld(afterLongSilenceWithVatsim, recordedResumeMs(60))
+})
 
 it('a parked aircraft repositioned 2 km away into the air is not held', () => {
   const exitMs = exitStartMs(repositioned, REST_FT)

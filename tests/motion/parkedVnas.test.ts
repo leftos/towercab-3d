@@ -8,7 +8,12 @@
  * aircraft VATSIM shows moving away from its last vNAS spot is drawn from VATSIM at VATSIM's delay.
  */
 import { expect, it, vi } from 'vitest'
-import { DYNAMIC_DELAY_JITTER_BUFFER_MS, SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
+import {
+  CONTACT_HOLD_MAX_ARM_STEP_M,
+  DYNAMIC_DELAY_JITTER_BUFFER_MS,
+  SOURCE_DISPLAY_DELAYS,
+  VNAS_CADENCE_MS,
+} from '@/constants/aircraft-timeline'
 import type {
   AircraftDataSource,
   AircraftMetadata,
@@ -141,7 +146,20 @@ interface Frame {
   isExtrapolating: boolean
   /** Metres east of the origin the aircraft is drawn */
   eastM: number
+  /** The drawn heading (degrees) */
+  heading: number
+  /** The drawn height above ground (m), NaN without one */
+  heightM: number
+  /** The drawn ground flag */
+  onGround: boolean
+  /** The drawn groundspeed (kt), ground track (degrees) and vertical rate (fpm) */
+  groundspeed: number
+  groundTrack: number | null
+  verticalRate: number | null
 }
+
+/** Draws the frame at another instant, as a frame of the same loop would. */
+type Redraw = (now: number) => Frame | undefined
 
 /** What VATSIM reports every 15 s: nothing, where vNAS last put the aircraft, or the aircraft taxiing away after TAXI_AWAY_AT_S. */
 type VatsimTrack = 'none' | 'inPlace' | 'taxiesAway'
@@ -194,8 +212,16 @@ async function runParked({ stop, silenceS, vatsim: track, resumed }: Scenario): 
   return { frames: await runFeeds(vnas, vatsim, endMs), resumedSamples }
 }
 
+/** The metadata a vNAS sample is fed with, when not METADATA */
+const metadataFor = new Map<AircraftObservation, AircraftMetadata>()
+
 /** Feeds vNAS (in receive order) and VATSIM's reports as they are received and interpolates each frame up to `endMs`. */
-async function runFeeds(vnas: AircraftObservation[], vatsim: AircraftObservation[], endMs: number): Promise<Frame[]> {
+async function runFeeds(
+  vnas: AircraftObservation[],
+  vatsim: AircraftObservation[],
+  endMs: number,
+  onFrame?: (frame: Frame, redraw: Redraw) => void,
+): Promise<Frame[]> {
   vi.resetModules()
   // vnasStore registers a removal listener at module init; loading it first resolves the store import cycle in the
   // same order the app does.
@@ -209,24 +235,38 @@ async function runFeeds(vnas: AircraftObservation[], vatsim: AircraftObservation
   for (let f = 0; f * FRAME_MS <= endMs; f++) {
     const now = T0 + f * FRAME_MS
     while (nextVnas < vnas.length && vnas[nextVnas].receivedAt <= now) {
-      store.getState().addObservation(CS, vnas[nextVnas++], METADATA)
+      const obs = vnas[nextVnas++]
+      store.getState().addObservation(CS, obs, metadataFor.get(obs) ?? METADATA)
     }
     const batch = []
     while (nextVatsim < vatsim.length && vatsim[nextVatsim].receivedAt <= now) {
       batch.push({ callsign: CS, observation: vatsim[nextVatsim++], metadata: METADATA })
     }
     if (batch.length > 0) store.getState().addObservationBatch(batch)
+    const frame = redraw(now)
+    if (!frame) continue
+    frames.push(frame)
+    onFrame?.(frame, redraw)
+  }
+  return frames
+
+  function redraw(now: number): Frame | undefined {
     const result = store.getState().getInterpolatedStates(now).get(CS)
-    if (!result) continue
-    frames.push({
+    if (!result) return undefined
+    return {
       now,
       displayTime: result.displayTime,
       displayDelay: result.displayDelay,
       isExtrapolating: result.isExtrapolating,
       eastM: eastOf(result),
-    })
+      heading: result.heading,
+      heightM: result.heightAboveGround ?? Number.NaN,
+      onGround: result.onGround,
+      groundspeed: result.groundspeed,
+      groundTrack: result.groundTrack,
+      verticalRate: result.verticalRate,
+    }
   }
-  return frames
 }
 
 /**
@@ -657,4 +697,199 @@ it('moving reports that alternate VATSIM, vNAS, VATSIM leave no interval in the 
 it('a 4 s vNAS dropout while taxiing at 15 kt counts toward the display delay', () => {
   expect(taxiDropout.intervalHistory, 'intervals kept in the statistics').toContain(TAXI_DROPOUT_MS)
   expect(taxiDropout.targetDelayMs, 'target display delay').toBe(TAXI_DROPOUT_MS + DYNAMIC_DELAY_JITTER_BUFFER_MS)
+})
+
+// A parked aircraft's next vNAS sample after a 60 s silence VATSIM reports in place: 30 m east, its heading 30° off
+const RAMP_SILENCE_S = 60
+const RAMP_STEP_M = 30
+const RAMP_HEADING = 120
+const RAMP_MID_TOLERANCE_M = 0.75
+const RAMP_HEADING_TOLERANCE_DEG = 2
+const RAMP_HEIGHT_TOLERANCE = 0.05
+const HELD_TOLERANCE_M = 0.01
+// The resumed sample reads FDX772's first burst height; the stopped one a lagging averaged groundspeed and a stale
+// track opposite its heading
+const RAMP_BURST_FT = 24.5
+const STOPPED_LAGGING_KTS = 2
+const STOPPED_STALE_TRACK = 270
+// VATSIM shows the parked aircraft moving away past the contact hold's arm step (600 m by t = 138 s), then vNAS
+// resumes here, farther on
+const MOVED_RESUME_S = 140
+const MOVED_RESUME_EAST_M = 700
+// VATSIM shows the parked aircraft moving 50 m during a silence over 30 s, then vNAS resumes farther on
+const SHORT_MOVE_M = 50
+const SHORT_MOVE_AT_S = 48
+const SHORT_MOVE_RESUME_S = 80
+const SHORT_MOVE_RESUME_EAST_M = 80
+// A step back to a display time before the ramp's start
+const STEP_BELOW_MS = 1000
+// vNAS names another type for the parked aircraft (a simulator swap) this long after the resumed sample is received,
+// before the ramp starts: its own resting height is forgotten
+const TYPE_CHANGE_AFTER_RESUMED_MS = 70
+const SWAPPED_TYPE = 'B772'
+// A stopped sample and a moving one 1500 ms later: held over the first 500 ms, then ramped over the last cadence
+const LONG_BOUNDARY_MS = 1500
+// Display time steps back this far from a frame 3/4 into the last cadence
+const STEP_BACK_FROM_MS = VNAS_CADENCE_MS / 4
+const STEP_BACK_MS = 300
+// A stopped sample and a moving one a cadence later, 10 m apart
+const BOUNDARY_STEP_M = 10
+const BOUNDARY_TOLERANCE = 0.01
+
+/**
+ * The parked stop and its next sample after RAMP_SILENCE_S, 30 m east at RAMP_BURST_FT, with VATSIM in place through the
+ * silence.
+ */
+function rampFeeds(): { vnas: AircraftObservation[]; vatsim: AircraftObservation[]; next: AircraftObservation; endMs: number } {
+  const stop = heldStop()
+  const lastT = (stop[stop.length - 1].observedAt - T0) / 1000
+  stop[stop.length - 1] = { ...stop[stop.length - 1], groundspeed: STOPPED_LAGGING_KTS, groundTrack: STOPPED_STALE_TRACK }
+  const burst = { altitude: 10 + RAMP_BURST_FT * FT, heightAboveGround: RAMP_BURST_FT * FT, heading: RAMP_HEADING }
+  const next = { ...sample('vnas', lastT + RAMP_SILENCE_S, RAMP_STEP_M), ...burst }
+  const endMs = next.receivedAt - T0 + 30_000
+  return { vnas: [...stop, next], vatsim: vatsimReports('inPlace', stop, endMs), next, endMs }
+}
+
+/** A drawn value (east metres by default) at display time `displayTime`, lerped between the two frames around it. */
+function eastAtDisplayTime(frames: Frame[], displayTime: number, key: 'eastM' | 'heading' | 'heightM' = 'eastM'): number {
+  const i = frames.findIndex((f) => f.displayTime >= displayTime)
+  if (i <= 0) throw new Error(`no frames around display time +${displayTime - T0} ms`)
+  const [a, b] = [frames[i - 1], frames[i]]
+  const span = b.displayTime - a.displayTime
+  return span > 0 ? a[key] + ((b[key] - a[key]) * (displayTime - a.displayTime)) / span : b[key]
+}
+
+const ramp = rampFeeds()
+const parkedRamp = await runFeeds(ramp.vnas, ramp.vatsim, ramp.endMs)
+const movedStop = heldStop()
+const movedResumed = [0, 1, 2].map((i) => sample('vnas', MOVED_RESUME_S + i, MOVED_RESUME_EAST_M))
+const movedEndMs = movedResumed[2].receivedAt - T0 + 30_000
+const movedVatsim = vatsimReports('taxiesAway', movedStop, movedEndMs)
+const movedOnVatsim = await runFeeds([...movedStop, ...movedResumed], movedVatsim, movedEndMs)
+const shortMoveResumed = [0, 1, 2].map((i) => sample('vnas', SHORT_MOVE_RESUME_S + i, SHORT_MOVE_RESUME_EAST_M))
+const shortMoveEndMs = shortMoveResumed[2].receivedAt - T0 + 30_000
+const shortMoveVatsim = Array.from({ length: Math.floor(shortMoveEndMs / 1000 / VATSIM_PERIOD_S) + 1 }, (_, i) => {
+  const t = 3 + i * VATSIM_PERIOD_S
+  return sample('vatsim', t, t >= SHORT_MOVE_AT_S ? SHORT_MOVE_M : 0)
+})
+const shortMoveOnVatsim = await runFeeds([...heldStop(), ...shortMoveResumed], shortMoveVatsim, shortMoveEndMs)
+let steppedBack: Frame | undefined
+let steppedBelow: Frame | undefined
+const forwardBeforeStep: Frame[] = []
+await runFeeds(ramp.vnas, ramp.vatsim, ramp.endMs, (frame, redraw) => {
+  if (steppedBack) return
+  forwardBeforeStep.push(frame)
+  if (frame.displayTime < ramp.next.observedAt - STEP_BACK_FROM_MS) return
+  steppedBack = redraw(frame.now - STEP_BACK_MS)
+  steppedBelow = redraw(frame.now - STEP_BELOW_MS)
+})
+const boundaryVnas = [...heldStop(), ...[1, 2, 3].map((i) => sample('vnas', PARKED_S + i, BOUNDARY_STEP_M * i, 19.4))]
+const boundary = await runFeeds(boundaryVnas, [], boundaryVnas[boundaryVnas.length - 1].receivedAt - T0 + 5000)
+// A repeat of the resumed sample naming the new type: too close to the resumed one to be stored, its type is taken
+const typeChange = { ...ramp.next, receivedAt: ramp.next.receivedAt + TYPE_CHANGE_AFTER_RESUMED_MS }
+metadataFor.set(typeChange, { ...METADATA, aircraftType: SWAPPED_TYPE })
+const typeChangeInHold = await runFeeds([...ramp.vnas, typeChange], ramp.vatsim, ramp.endMs)
+const longBoundaryVnas = [
+  ...heldStop(),
+  ...[1, 2, 3].map((i) => sample('vnas', PARKED_S + (LONG_BOUNDARY_MS / 1000) * i, BOUNDARY_STEP_M * i, 19.4)),
+]
+const longBoundary = await runFeeds(longBoundaryVnas, [], longBoundaryVnas[longBoundaryVnas.length - 1].receivedAt - T0 + 5000)
+
+/** Each frame from the last one before `resumedAt` on that is drawn closer to the stopped spot than the frame before. */
+function framesPulledBack(frames: Frame[], resumedAt: number): string[] {
+  const first = frames.findIndex((f) => f.now >= resumedAt)
+  if (first <= 0) throw new Error('no frame before the resume')
+  const checked = frames.slice(first - 1)
+  expect(checked.length, 'frames from the resume').toBeGreaterThan(60)
+  return checked
+    .slice(1)
+    .filter((f, i) => f.eastM < checked[i].eastM)
+    .map((f) => `+${((f.now - T0) / 1000).toFixed(3)} s: ${f.eastM.toFixed(2)} m`)
+}
+
+it('holds a parked vNAS aircraft through the silence and moves only over the last cadence', () => {
+  const { next } = ramp
+  const held = parkedRamp.filter((f) => f.now >= next.receivedAt && f.displayTime <= next.observedAt - VNAS_CADENCE_MS)
+  expect(held.length, 'frames drawn from the new sample\'s arrival up to its last cadence').toBeGreaterThan(0)
+  const parked = parkedRamp.filter((f) => f.now < next.receivedAt).pop()
+  if (!parked) throw new Error('no frame before the new sample arrived')
+  for (const f of held) {
+    const at = `at display +${((f.displayTime - T0) / 1000).toFixed(3)} s`
+    expect(Math.abs(f.eastM), `metres from the stopped spot ${at}`).toBeLessThanOrEqual(HELD_TOLERANCE_M)
+    expect(f.heading, `heading ${at}`).toBeCloseTo(90, 6)
+    expect(f.heightM, `height above ground ${at}`).toBeCloseTo(REST_FT * FT, 6)
+    expect(f.onGround, `ground flag ${at}`).toBe(parked.onGround)
+    expect(f.groundspeed, `groundspeed ${at}`).toBe(0)
+    expect(f.groundTrack, `ground track ${at}`).toBeNull()
+    expect(f.verticalRate, `vertical rate ${at}`).toBe(0)
+  }
+  const halfway = next.observedAt - VNAS_CADENCE_MS / 2
+  const restM = REST_FT * FT
+  const midHeading = eastAtDisplayTime(parkedRamp, halfway, 'heading')
+  expect(Math.abs(midHeading - (90 + RAMP_HEADING) / 2), 'degrees off halfway').toBeLessThanOrEqual(RAMP_HEADING_TOLERANCE_DEG)
+  const burstM = RAMP_BURST_FT * FT
+  const midHeight = eastAtDisplayTime(parkedRamp, halfway, 'heightM')
+  expect(Math.abs(midHeight / ((restM + burstM) / 2) - 1), 'height share off halfway').toBeLessThanOrEqual(
+    RAMP_HEIGHT_TOLERANCE,
+  )
+  const endHeading = eastAtDisplayTime(parkedRamp, next.observedAt, 'heading')
+  expect(Math.abs(endHeading - RAMP_HEADING), 'degrees off the new sample').toBeLessThanOrEqual(RAMP_HEADING_TOLERANCE_DEG)
+  const endHeight = eastAtDisplayTime(parkedRamp, next.observedAt, 'heightM')
+  expect(Math.abs(endHeight / burstM - 1), 'height share off the new sample').toBeLessThanOrEqual(RAMP_HEIGHT_TOLERANCE)
+  const mid = eastAtDisplayTime(parkedRamp, next.observedAt - VNAS_CADENCE_MS / 2)
+  expect(Math.abs(mid - RAMP_STEP_M / 2), 'metres off halfway, half a cadence before the new sample').toBeLessThanOrEqual(
+    RAMP_MID_TOLERANCE_M,
+  )
+  const end = eastAtDisplayTime(parkedRamp, next.observedAt)
+  expect(Math.abs(end - RAMP_STEP_M), 'metres off the new sample at its display time').toBeLessThanOrEqual(RAMP_MID_TOLERANCE_M)
+})
+
+it('never pulls an aircraft VATSIM showed moving back to its stopped spot when vNAS resumes', () => {
+  const inSilence = movedVatsim.filter((r) => r.observedAt < movedResumed[0].observedAt)
+  const farthest = Math.max(...inSilence.map(eastOf))
+  expect(farthest, 'metres VATSIM showed it moving').toBeGreaterThanOrEqual(CONTACT_HOLD_MAX_ARM_STEP_M)
+  expect(framesPulledBack(movedOnVatsim, movedResumed[0].receivedAt), 'far move: frames pulled back').toEqual([])
+  expect(framesPulledBack(shortMoveOnVatsim, shortMoveResumed[0].receivedAt), '50 m move: frames pulled back').toEqual([])
+})
+
+it('draws the same parked-bracket state when display time steps back inside the ramp', () => {
+  if (!steppedBack) throw new Error('display time never reached the last cadence')
+  const rampFrom = ramp.next.observedAt - VNAS_CADENCE_MS
+  expect(steppedBack.displayTime, 'stepped-back display time').toBeGreaterThan(rampFrom)
+  const forward = eastAtDisplayTime(forwardBeforeStep, steppedBack.displayTime)
+  expect(Math.abs(steppedBack.eastM - forward), 'metres from the forward frame at that display time').toBeLessThanOrEqual(
+    HELD_TOLERANCE_M,
+  )
+  if (!steppedBelow) throw new Error('no frame stepped back below the ramp')
+  expect(steppedBelow.displayTime, 'display time stepped below the ramp').toBeLessThan(rampFrom)
+  expect(Math.abs(steppedBelow.eastM), 'metres from the start spot below the ramp').toBeLessThanOrEqual(HELD_TOLERANCE_M)
+})
+
+it('never draws a parked aircraft behind its stopped spot when vNAS names another type before the ramp', () => {
+  const from = typeChangeInHold.findIndex((f) => f.now >= typeChange.receivedAt)
+  expect(from, 'frames after the type change').toBeGreaterThan(0)
+  // The change lands before the ramp, and the restarted reconciliation moves the aircraft on from its stopped spot
+  const beforeRamp = typeChangeInHold.slice(from).filter((f) => f.displayTime < ramp.next.observedAt - VNAS_CADENCE_MS)
+  expect(beforeRamp.length, 'frames after the type change before the ramp').toBeGreaterThan(0)
+  expect(
+    beforeRamp.some((f) => f.eastM > 0),
+    'a frame before the ramp drawn ahead of the stopped spot',
+  ).toBe(true)
+  const behind = typeChangeInHold
+    .slice(from - 1)
+    .filter((f) => f.eastM < -1e-6)
+    .map((f) => `+${((f.now - T0) / 1000).toFixed(3)} s: ${f.eastM.toFixed(2)} m`)
+  expect(behind, 'frames drawn behind the stopped spot').toEqual([])
+  expect(framesPulledBack(typeChangeInHold, typeChange.receivedAt), 'frames moving backwards').toEqual([])
+})
+
+it('keeps the whole-bracket lerp for a stopped-to-moving bracket of one cadence', () => {
+  const mid = eastAtDisplayTime(boundary, T0 + PARKED_S * 1000 + VNAS_CADENCE_MS / 2)
+  expect(Math.abs(mid / (BOUNDARY_STEP_M / 2) - 1), 'share off halfway').toBeLessThanOrEqual(BOUNDARY_TOLERANCE)
+  // A 1500 ms bracket ramps: at its middle a quarter of the way through the last cadence, not halfway
+  const longMid = eastAtDisplayTime(longBoundary, T0 + PARKED_S * 1000 + LONG_BOUNDARY_MS / 2)
+  const rampShare = (LONG_BOUNDARY_MS / 2 - (LONG_BOUNDARY_MS - VNAS_CADENCE_MS)) / VNAS_CADENCE_MS
+  expect(Math.abs(longMid / (BOUNDARY_STEP_M * rampShare) - 1), '1500 ms bracket: share off the ramp').toBeLessThanOrEqual(
+    BOUNDARY_TOLERANCE,
+  )
 })

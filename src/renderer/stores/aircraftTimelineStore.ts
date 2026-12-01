@@ -650,6 +650,146 @@ function bracketStartsStopped(
   return isStillVnasSample(observations, before)
 }
 
+/**
+ * Whether a parked aircraft's bracket is held at its earlier sample until the last vNAS cadence before its later one.
+ *
+ * The earlier sample is a stopped vNAS sample (`isStoppedVnasSample`) and the later one a vNAS sample more than
+ * VNAS_CADENCE_MS after it. An aircraft drawn elsewhere through the silence (VATSIM showed it moving) is held where it
+ * was drawn: the position starts from the drawn spot (`rampStartDisplayTime`).
+ *
+ * Args:
+ *   timeline: The aircraft's timeline (callsign and type, for its resting height).
+ *   observations: The drawn list the bracket was picked from.
+ *   before: The bracket's earlier sample.
+ *   after: The bracket's later sample.
+ *
+ * Returns:
+ *   True when the bracket is held, then moved over its last cadence.
+ */
+function holdsUntilLastCadence(
+  timeline: AircraftTimeline,
+  observations: AircraftObservation[],
+  before: AircraftObservation,
+  after: AircraftObservation,
+): boolean {
+  if (before.source !== 'vnas' || after.source !== 'vnas') return false
+  if (after.observedAt - before.observedAt <= VNAS_CADENCE_MS) return false
+  const index = observations.indexOf(before)
+  return index >= 0 && isStoppedVnasSample(observations, index, timeline.callsign, timeline.metadata.aircraftType)
+}
+
+/**
+ * The fraction of a bracket drawn at a display time, read by every field lerped across the bracket.
+ *
+ * A bracket held until its last cadence (`holdsUntilLastCadence`) ramps linearly from 0 to 1 over the last
+ * VNAS_CADENCE_MS before its later sample; any other bracket's fraction is the share of the whole bracket elapsed.
+ * Both are pure functions of display time, so a display time that steps back draws what it drew going forward.
+ *
+ * Args:
+ *   timeline: The aircraft's timeline.
+ *   observations: The drawn list the bracket was picked from.
+ *   before: The bracket's earlier sample, or null without a bracket.
+ *   after: The bracket's later sample, or null without a bracket.
+ *   displayTime: The displayed instant (ms).
+ *
+ * Returns:
+ *   t: The fraction (1 without a bracket or for an empty one).
+ *   ramps: Whether the bracket is held until its last cadence.
+ *   held: Whether it is still held at the earlier sample (ramps and t is 0).
+ */
+function bracketFraction(
+  timeline: AircraftTimeline,
+  observations: AircraftObservation[],
+  before: AircraftObservation | null,
+  after: AircraftObservation | null,
+  displayTime: number,
+): { t: number; ramps: boolean; held: boolean } {
+  if (!before || !after) return { t: 1, ramps: false, held: false }
+  if (!holdsUntilLastCadence(timeline, observations, before, after)) {
+    const interval = after.observedAt - before.observedAt
+    return { t: interval > 0 ? (displayTime - before.observedAt) / interval : 1, ramps: false, held: false }
+  }
+  const rampFrom = after.observedAt - VNAS_CADENCE_MS
+  const t = Math.min(1, Math.max(0, (displayTime - rampFrom) / VNAS_CADENCE_MS))
+  return { t, ramps: true, held: t === 0 }
+}
+
+/**
+ * The ground track drawn across a bracket: lerped at the bracket fraction `t` when both samples carry one, else the
+ * carried one, else (VATSIM carries none) the bearing from the earlier sample to the later one when they lie far
+ * enough apart for a reliable bearing. While the bracket is held at its earlier sample, none, as the PARKED hold
+ * reports: the bearing never points the nose at a sample not yet moved toward.
+ */
+function bracketGroundTrack(
+  before: AircraftObservation,
+  after: AircraftObservation,
+  t: number,
+  held: boolean,
+): number | null {
+  if (held) return null
+  if (before.groundTrack !== null && after.groundTrack !== null)
+    return lerpHeading(before.groundTrack, after.groundTrack, t)
+  const carried = after.groundTrack ?? before.groundTrack
+  const interval = after.observedAt - before.observedAt
+  if (carried !== null || interval <= 0) return carried
+  const distanceMeters =
+    haversineDistanceFt(before.latitude, before.longitude, after.latitude, after.longitude) * FEET_TO_METERS
+  // At least 3 m (over typical GPS noise of 2-5 m) or 0.5 m/s on average over the interval: VATSIM's 15 s intervals
+  // meet 3 m at pushback speeds; vNAS's 1 s intervals need at least a slow taxi
+  const minDistanceForInterval = Math.max(3.0, 0.5 * (interval / 1000))
+  return distanceMeters > minDistanceForInterval
+    ? calculateBearing(before.latitude, before.longitude, after.latitude, after.longitude)
+    : null
+}
+
+/**
+ * When a reconciliation toward a bracket's later sample starts moving: at `displayTime`, or for a bracket held until
+ * its last cadence (`ramps`), no earlier than VNAS_CADENCE_MS before the later sample, so the aircraft stays where it
+ * was drawn until then.
+ */
+function rampStartDisplayTime(displayTime: number, after: AircraftObservation, ramps: boolean): number {
+  return ramps ? Math.max(displayTime, after.observedAt - VNAS_CADENCE_MS) : displayTime
+}
+
+/**
+ * The share of a reconciliation drawn at `displayTime`, from its start time to the later sample's, capped at 1. A held
+ * bracket's (`ramps`) is also floored at 0, so a display time stepped back before its start draws the start spot.
+ */
+function reconciliationFraction(
+  startDisplayTime: number,
+  after: AircraftObservation,
+  displayTime: number,
+  ramps: boolean,
+): number {
+  const duration = after.observedAt - startDisplayTime
+  if (duration <= 0) return 1
+  const fraction = Math.min(1, (displayTime - startDisplayTime) / duration)
+  return ramps ? Math.max(0, fraction) : fraction
+}
+
+/**
+ * Groundspeed and vertical rate drawn across a bracket at fraction `t`. While held at the earlier sample, both 0, as
+ * the PARKED hold reports. The vertical rate prefers the samples' own (lerped when both carry one); without them it is
+ * the altitude change over `spanMs`, the time the drawn aircraft takes to cover it.
+ */
+function bracketRates(
+  before: AircraftObservation,
+  after: AircraftObservation,
+  t: number,
+  held: boolean,
+  spanMs: number,
+): { groundspeed: number; verticalRate: number | null } {
+  if (held) return { groundspeed: 0, verticalRate: 0 }
+  const groundspeed = lerp(before.groundspeed, after.groundspeed, t)
+  if (before.verticalRate !== null && after.verticalRate !== null) {
+    return { groundspeed, verticalRate: lerp(before.verticalRate, after.verticalRate, t) }
+  }
+  const reported = after.verticalRate ?? before.verticalRate
+  if (reported !== null || spanMs <= 0) return { groundspeed, verticalRate: reported }
+  // Metres per minute, in fpm as ADS-B reports it
+  return { groundspeed, verticalRate: (after.altitude - before.altitude) / (spanMs / 60000) / 0.3048 }
+}
+
 /** The newest vNAS sample observed between `from` and `to` (inclusive, ms), wherever it sits in the timeline. */
 function newestVnasSampleIn(observations: AircraftObservation[], from: number, to: number): AircraftObservation | null {
   let newest: AircraftObservation | null = null
@@ -815,12 +955,19 @@ function newestHeightSample(observations: AircraftObservation[]): AircraftObserv
  * Null when a bracketing sample lacks it, and once the newest sample carrying it was received
  * `VNAS_PREFERENCE_THRESHOLD_MS` or more ago, so an aircraft fallen back to VATSIM is treated as a source
  * without height.
+ *
+ * Args:
+ *   observations: The drawn list.
+ *   before: The bracket's earlier sample, or the sample held or extrapolated from; null before the first drawn sample.
+ *   after: The bracket's later sample, or null without a bracket; before the first drawn sample, the sample read.
+ *   t: The bracket fraction drawn (`bracketFraction`), read only with a bracket.
+ *   now: The frame's time (ms).
  */
 function heightAboveGroundAt(
   observations: AircraftObservation[],
   before: AircraftObservation | null,
   after: AircraftObservation | null,
-  displayTime: number,
+  t: number,
   now: number,
 ): number | null {
   const newestWithHeight = newestHeightSample(observations)
@@ -828,8 +975,6 @@ function heightAboveGroundAt(
 
   if (before && after) {
     if (before.heightAboveGround === undefined || after.heightAboveGround === undefined) return null
-    const interval = after.observedAt - before.observedAt
-    const t = interval > 0 ? (displayTime - before.observedAt) / interval : 1
     return lerp(before.heightAboveGround, after.heightAboveGround, t)
   }
   return (before ?? after)?.heightAboveGround ?? null
@@ -1292,6 +1437,7 @@ function heldAtDropPosition(
           startAlt: start.altitude,
           startDisplayTime: displayTime,
           anchorObservedAt,
+          ramps: false,
         }
   const duration = point.observedAt - toPoint.startDisplayTime
   const t = duration > 0 ? Math.max(0, Math.min(1, (displayTime - toPoint.startDisplayTime) / duration)) : 1
@@ -1409,6 +1555,36 @@ type ReconciliationState = {
   startDisplayTime: number // displayTime when we started
   anchorObservedAt: number // Anchor (oldest obs) when this reconciliation was created
   holdGap?: HoldGap // Set on the reconciliation an expired drop hold starts, whose target is the extrapolated position
+  ramps: boolean // Started on a bracket held until its last cadence (`bracketFraction`)
+}
+
+/**
+ * Whether a frame starts a new reconciliation toward its bracket's later sample: none is kept, or the kept one heads
+ * for another sample, was started with another anchor, or on a bracket whose hold until its last cadence (`ramps`)
+ * differs from this frame's, since its start time and floor were chosen for that hold.
+ */
+function reconciliationRestarts(
+  reconciliation: ReconciliationState | undefined,
+  targetObservedAt: number,
+  anchorObservedAt: number,
+  ramps: boolean,
+): boolean {
+  return restartReason(reconciliation, targetObservedAt, anchorObservedAt, ramps) !== null
+}
+
+/**
+ * Why a frame starts a new reconciliation (`reconciliationRestarts`), for the debug log, or null when the kept one
+ * carries on: NEW_TARGET (none kept, or another sample), ANCHOR_SHIFT or RAMPS_CHANGED.
+ */
+function restartReason(
+  reconciliation: ReconciliationState | undefined,
+  targetObservedAt: number,
+  anchorObservedAt: number,
+  ramps: boolean,
+): 'NEW_TARGET' | 'ANCHOR_SHIFT' | 'RAMPS_CHANGED' | null {
+  if (!reconciliation || reconciliation.targetObservedAt !== targetObservedAt) return 'NEW_TARGET'
+  if (reconciliation.anchorObservedAt !== anchorObservedAt) return 'ANCHOR_SHIFT'
+  return reconciliation.ramps !== ramps ? 'RAMPS_CHANGED' : null
 }
 
 /** A position an aircraft is drawn at. */
@@ -1434,6 +1610,7 @@ function holdRelease(
     startAlt: held.altitude,
     startDisplayTime: times.displayTime,
     anchorObservedAt: times.anchorObservedAt,
+    ramps: false,
     holdGap: {
       latitude: held.latitude - extrapolated.latitude,
       longitude: held.longitude - extrapolated.longitude,
@@ -1641,6 +1818,7 @@ function interpolateTimeline(
 
   // Find bracketing observations
   const [before, after] = findBracketingObservations(observations, displayTime)
+  const { t, ramps, held } = bracketFraction(timeline, observations, before, after, displayTime)
 
   // DEBUG: Log interpolation state for ONE moving aircraft
   // Tracks position frame-to-frame to detect snaps
@@ -1732,12 +1910,7 @@ function interpolateTimeline(
 
       // Calculate interpolation details
       const mode = before && after ? 'INTERP' : before ? 'EXTRAP_FWD' : after ? 'EXTRAP_BWD' : 'NONE'
-      let t = 0
-      let interval = 0
-      if (before && after) {
-        interval = after.observedAt - before.observedAt
-        t = interval > 0 ? (displayTime - before.observedAt) / interval : 1
-      }
+      const interval = before && after ? after.observedAt - before.observedAt : 0
 
       // Detect oldestObs change (anchor point shift)
       const prevOldestObsAt = debugState.__interpLastOldestObsAt as number | null
@@ -1810,15 +1983,12 @@ function interpolateTimeline(
     // INTERPOLATION: displayTime is between two observations; back from buffer replay inside a hold, from the bracket
     const { reconciliation, lastRenderedPos } = bracketPriorFrame(liveState, prior)
     const interval = after.observedAt - before.observedAt
-    const t = interval > 0 ? (displayTime - before.observedAt) / interval : 1
 
-    // Check if we're targeting a new 'after' observation OR if anchor shifted.
-    // Anchor shift invalidates reconciliation because startDisplayTime was calculated
-    // with the old anchor, and displayTime has now jumped to a different value.
-    const anchorChanged = reconciliation && reconciliation.anchorObservedAt !== oldestObs.observedAt
-    const isNewTarget = !reconciliation || reconciliation.targetObservedAt !== after.observedAt || anchorChanged
+    // Restart the reconciliation on a new 'after' target, a shifted anchor (startDisplayTime was taken against the old
+    // one, and displayTime has jumped), or a change of `ramps` (its start time and floor were chosen for that hold)
+    const restarts = reconciliationRestarts(reconciliation, after.observedAt, oldestObs.observedAt, ramps)
 
-    if (isNewTarget) {
+    if (restarts) {
       if (lastRenderedPos) {
         // We know exactly where the aircraft was - use that as start point
         newReconciliation = {
@@ -1826,14 +1996,15 @@ function interpolateTimeline(
           startLat: lastRenderedPos.latitude,
           startLon: lastRenderedPos.longitude,
           startAlt: lastRenderedPos.altitude,
-          startDisplayTime: displayTime,
+          startDisplayTime: rampStartDisplayTime(displayTime, after, ramps),
           anchorObservedAt: oldestObs.observedAt,
+          ramps,
         }
         // Debug: log when starting new reconciliation
         const debugState = globalThis as Record<string, unknown>
         if (callsign === debugState.__interpDebugCallsign) {
           const ts = new Date().toISOString().slice(11, 23)
-          const reason = anchorChanged ? 'ANCHOR_SHIFT' : 'NEW_TARGET'
+          const reason = restartReason(reconciliation, after.observedAt, oldestObs.observedAt, ramps)
           console.log(
             `[Interp] ${ts} ${callsign} ${reason} - using lastRenderedPos ` +
               `(${lastRenderedPos.latitude.toFixed(4)}, ${lastRenderedPos.longitude.toFixed(4)}) ` +
@@ -1847,8 +2018,9 @@ function interpolateTimeline(
           startLat: before.latitude,
           startLon: before.longitude,
           startAlt: before.altitude,
-          startDisplayTime: before.observedAt,
+          startDisplayTime: rampStartDisplayTime(before.observedAt, after, ramps),
           anchorObservedAt: oldestObs.observedAt,
+          ramps,
         }
         // Debug
         const debugState = globalThis as Record<string, unknown>
@@ -1866,9 +2038,7 @@ function interpolateTimeline(
     }
 
     // Interpolate from start position to 'after' over the remaining time
-    const duration = after.observedAt - newReconciliation.startDisplayTime
-    const elapsed = displayTime - newReconciliation.startDisplayTime
-    const reconT = duration > 0 ? Math.min(1, elapsed / duration) : 1
+    const reconT = reconciliationFraction(newReconciliation.startDisplayTime, after, displayTime, ramps)
 
     latitude = lerp(newReconciliation.startLat, after.latitude, reconT)
     longitude = lerp(newReconciliation.startLon, after.longitude, reconT)
@@ -1920,66 +2090,25 @@ function interpolateTimeline(
     }
 
     altitude = lerpBlended(newReconciliation.startAlt, after.altitude, reconT, altitudeBlend)
-    groundspeed = lerp(before.groundspeed, after.groundspeed, t) // Speed uses observation-based t
-    groundTrack =
-      before.groundTrack !== null && after.groundTrack !== null
-        ? lerpHeading(before.groundTrack, after.groundTrack, t)
-        : (after.groundTrack ?? before.groundTrack)
-
-    // FALLBACK: Calculate groundTrack from position change when not provided by data source
-    // This is essential for VATSIM data which doesn't include ground track.
-    // Without this, pushback detection fails because track defaults to heading.
-    if (groundTrack === null && interval > 0) {
-      const distanceMeters =
-        haversineDistanceFt(before.latitude, before.longitude, after.latitude, after.longitude) * FEET_TO_METERS
-
-      // Require minimum movement to calculate reliable bearing:
-      // - At least 3 meters total (exceeds typical GPS noise of 2-5m)
-      // - OR at least 0.5 m/s average speed (ensures meaningful movement for short intervals)
-      // This handles both:
-      // - VATSIM (15s intervals): 3m threshold easily met at pushback speeds
-      // - vNAS (1s intervals): 0.5 m/s = ~1 kt, needs at least slow taxi to calculate
-      const intervalSeconds = interval / 1000
-      const minDistanceForInterval = Math.max(3.0, 0.5 * intervalSeconds)
-
-      if (distanceMeters > minDistanceForInterval) {
-        groundTrack = calculateBearing(before.latitude, before.longitude, after.latitude, after.longitude)
-      }
-    }
+    groundTrack = bracketGroundTrack(before, after, t, held)
 
     // Interpolate ADS-B data if available on both observations
-    groundFlagSource = after // Use the later observation's ground state
+    groundFlagSource = held ? before : after // The later observation's ground state once the bracket moves
     pitch =
       before.pitch !== null && after.pitch !== null ? lerp(before.pitch, after.pitch, t) : (after.pitch ?? before.pitch)
     roll = before.roll !== null && after.roll !== null ? lerp(before.roll, after.roll, t) : (after.roll ?? before.roll)
 
-    // Vertical rate: prefer ADS-B data, otherwise calculate from observation altitude delta
-    if (before.verticalRate !== null && after.verticalRate !== null) {
-      // Both have ADS-B vertical rate - interpolate
-      verticalRate = lerp(before.verticalRate, after.verticalRate, t)
-    } else if (after.verticalRate !== null) {
-      verticalRate = after.verticalRate
-    } else if (before.verticalRate !== null) {
-      verticalRate = before.verticalRate
-    } else if (interval > 0) {
-      // No ADS-B data - calculate from observation altitude delta
-      // This gives a stable rate for the entire interpolation phase
-      const altitudeDeltaMeters = after.altitude - before.altitude
-      const intervalMinutes = interval / 60000
-      const verticalRateMetersPerMin = altitudeDeltaMeters / intervalMinutes
-      // Convert m/min to fpm for consistency with ADS-B data
-      verticalRate = verticalRateMetersPerMin / 0.3048
-    } else {
-      verticalRate = null
-    }
+    // Speed and vertical rate use the bracket fraction; a held bracket's rate spans its ramp
+    const rateSpanMs = ramps ? after.observedAt - newReconciliation.startDisplayTime : interval
+    ;({ groundspeed, verticalRate } = bracketRates(before, after, t, held, rateSpanMs))
   } else if (hold && (before ?? after) === hold.point) {
     // HELD AT A DROP: the hold's point with nothing on its other side, drawn as the aircraft last moved there: its
     // speed, track and attitude. Holding is not extrapolation, so it does not bump the display delay.
-    const held = heldAtDropPosition(hold.point, displayTime, holdEaseFrom(liveState, prior), oldestObs.observedAt)
-    newReconciliation = held.reconciliation
-    latitude = held.position.latitude
-    longitude = held.position.longitude
-    altitude = held.position.altitude
+    const dropHeld = heldAtDropPosition(hold.point, displayTime, holdEaseFrom(liveState, prior), oldestObs.observedAt)
+    newReconciliation = dropHeld.reconciliation
+    latitude = dropHeld.position.latitude
+    longitude = dropHeld.position.longitude
+    altitude = dropHeld.position.altitude
     groundspeed = hold.point.groundspeed
     groundTrack = hold.point.groundTrack
     groundFlagSource = hold.point
@@ -2098,8 +2227,6 @@ function interpolateTimeline(
   // The "unreliable" flag is for choosing which heading to trust, not for skipping interpolation.
   let finalHeading = heading
   if (before && after) {
-    const interval = after.observedAt - before.observedAt
-    const t = interval > 0 ? (displayTime - before.observedAt) / interval : 1
     // Use the headings from observations (whether true or derived) for smooth interpolation
     finalHeading = lerpHeading(before.heading, after.heading, t)
   }
@@ -2148,12 +2275,12 @@ function interpolateTimeline(
     })
   }
 
-  const heightAboveGround = heightAboveGroundAt(observations, before, after, displayTime, now)
+  const heightAboveGround = heightAboveGroundAt(observations, before, after, t, now)
   // The run and the last two heights read samples up to the bracket's `after`, never beyond; while extrapolating or
   // held, up to `before`. Only an aircraft without a resting height of its own reads them: lane B reads the run, and
   // the pair confirms a resting height learned only from its type
   const laneB = heightAboveGround !== null && restingHeightSourceFor(callsign, metadata.aircraftType)?.source !== 'own'
-  const runEnd = before && after ? after : before
+  const runEnd = before && after && !held ? after : before
   const settleRun = laneB ? settleRunEndingAt(observations, runEnd) : undefined
   const lastTwoHeights = laneB ? lastTwoHeightsEndingAt(observations, runEnd) : undefined
 
