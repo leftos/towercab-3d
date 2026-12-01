@@ -51,23 +51,39 @@ describe('createBuildingStyle class', () => {
     [{ building: 'yes', amenity: 'parking' }, FacadeClass.GARAGE],
     [{ building: 'yes', amenity: 'parking', parking: 'multi-storey' }, FacadeClass.GARAGE],
     [{ building: 'yes', parking: 'multi-storey' }, FacadeClass.GARAGE],
+    [{ building: 'staircase' }, FacadeClass.GARAGE],
     [{ building: 'garage' }, FacadeClass.PLAIN],
     [{ building: 'garages' }, FacadeClass.PLAIN],
-    [{ building: 'carport' }, FacadeClass.PLAIN],
+    [{ building: 'shed' }, FacadeClass.PLAIN],
+    [{ building: 'carport' }, FacadeClass.CARPORT],
     [{ building: 'hangar' }, FacadeClass.HANGAR],
-    [{ building: 'warehouse' }, FacadeClass.HANGAR],
     [{ building: 'industrial' }, FacadeClass.HANGAR],
+    [{ building: 'warehouse' }, FacadeClass.WAREHOUSE],
     [{ building: 'house' }, FacadeClass.HOUSE],
-    [{ building: 'apartments' }, FacadeClass.HOUSE],
+    [{ building: 'apartments' }, FacadeClass.GENERIC],
     [{ building: 'detached' }, FacadeClass.HOUSE],
     [{ building: 'office' }, FacadeClass.OFFICE],
     [{ building: 'commercial' }, FacadeClass.OFFICE],
-    [{ building: 'hotel' }, FacadeClass.OFFICE],
+    [{ building: 'school' }, FacadeClass.GENERIC],
+    [{ building: 'government' }, FacadeClass.GENERIC],
+    [{ building: 'hotel' }, FacadeClass.HOTEL],
+    [{ building: 'motel' }, FacadeClass.HOTEL],
+    [{ building: 'yes', tourism: 'hotel' }, FacadeClass.HOTEL],
+    [{ building: 'yes', tourism: 'motel' }, FacadeClass.HOTEL],
+    [{ building: 'fire_station' }, FacadeClass.FIRE_STATION],
+    [{ building: 'yes', amenity: 'fire_station' }, FacadeClass.FIRE_STATION],
+    [{ building: 'retail' }, FacadeClass.RETAIL],
+    [{ building: 'supermarket' }, FacadeClass.RETAIL],
+    [{ building: 'storage_tank' }, FacadeClass.TANK],
+    [{ building: 'yes', man_made: 'storage_tank' }, FacadeClass.TANK],
+    [{ building: 'static_caravan' }, FacadeClass.CARAVAN],
+    [{ building: 'roof' }, FacadeClass.CANOPY],
+    [{ building: 'canopy' }, FacadeClass.CANOPY],
     [{ building: 'terminal' }, FacadeClass.TERMINAL],
     [{ building: 'transportation', aeroway: 'terminal' }, FacadeClass.TERMINAL],
+    [{ building: 'bridge' }, FacadeClass.TERMINAL],
     [{ building: 'yes', aeroway: 'terminal' }, FacadeClass.TERMINAL],
     [{ building: 'yes' }, FacadeClass.GENERIC],
-    [{ building: 'roof' }, FacadeClass.GENERIC],
     [{ building: null }, FacadeClass.GENERIC],
     [{}, FacadeClass.GENERIC],
   ])('classes %o as %i', (tags, expected) => {
@@ -77,6 +93,8 @@ describe('createBuildingStyle class', () => {
   it('lets an earlier class win when tags name two', () => {
     expect(packed({ building: 'garage', amenity: 'parking' }).facadeClass).toBe(FacadeClass.GARAGE)
     expect(packed({ building: 'house', aeroway: 'hangar' }).facadeClass).toBe(FacadeClass.HANGAR)
+    expect(packed({ building: 'hotel', amenity: 'fire_station' }).facadeClass).toBe(FacadeClass.FIRE_STATION)
+    expect(packed({ building: 'office', tourism: 'hotel' }).facadeClass).toBe(FacadeClass.HOTEL)
   })
 })
 
@@ -529,12 +547,12 @@ describe('createBuildingStyle bounds', () => {
 })
 
 describe('createBuildingStyle packing headroom', () => {
-  it('has a red code for each of 13 classes', () => {
-    expect(PACK_CODE_MAX + 1).toBeGreaterThanOrEqual(13)
+  it('has a red code for each of 15 classes', () => {
+    expect(PACK_CODE_MAX + 1).toBeGreaterThanOrEqual(15)
   })
 
   it('round-trips every class code through the packed colour', () => {
-    for (let code = 0; code < 13; code++) {
+    for (let code = 0; code < 15; code++) {
       expect(decodePackedColour([255 - code, 255 - 5, 255 - 10])).toEqual({
         facadeClass: code,
         levels: 5,

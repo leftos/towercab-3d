@@ -77,12 +77,25 @@ interface ClassRule {
 const CLASS_RULES: readonly ClassRule[] = [
   {
     code: FacadeClass.TERMINAL,
-    buildings: ['terminal', 'transportation', 'train_station'],
+    buildings: ['terminal', 'transportation', 'train_station', 'bridge'],
     tags: [['aeroway', 'terminal']],
   },
   {
+    code: FacadeClass.FIRE_STATION,
+    buildings: ['fire_station'],
+    tags: [['amenity', 'fire_station']],
+  },
+  {
+    code: FacadeClass.HOTEL,
+    buildings: ['hotel', 'motel'],
+    tags: [
+      ['tourism', 'hotel'],
+      ['tourism', 'motel'],
+    ],
+  },
+  {
     code: FacadeClass.GARAGE,
-    buildings: ['parking'],
+    buildings: ['parking', 'staircase'],
     tags: [
       ['amenity', 'parking'],
       ['parking', 'multi-storey'],
@@ -90,41 +103,30 @@ const CLASS_RULES: readonly ClassRule[] = [
   },
   {
     code: FacadeClass.HANGAR,
-    buildings: ['hangar', 'industrial', 'warehouse', 'manufacture', 'factory'],
+    buildings: ['hangar', 'industrial', 'manufacture', 'factory'],
     tags: [['aeroway', 'hangar']],
   },
-  { code: FacadeClass.PLAIN, buildings: ['garage', 'garages', 'carport'] },
+  { code: FacadeClass.WAREHOUSE, buildings: ['warehouse'] },
   {
-    code: FacadeClass.HOUSE,
-    buildings: [
-      'house',
-      'residential',
-      'detached',
-      'semidetached_house',
-      'terrace',
-      'apartments',
-      'bungalow',
-      'dormitory',
-      'cabin',
+    code: FacadeClass.TANK,
+    buildings: ['storage_tank', 'tank', 'silo'],
+    tags: [
+      ['man_made', 'storage_tank'],
+      ['man_made', 'silo'],
     ],
   },
+  { code: FacadeClass.CARPORT, buildings: ['carport'] },
+  { code: FacadeClass.CARAVAN, buildings: ['static_caravan'] },
+  { code: FacadeClass.CANOPY, buildings: ['roof', 'canopy'] },
+  { code: FacadeClass.PLAIN, buildings: ['garage', 'garages', 'shed', 'hut', 'service'] },
+  {
+    code: FacadeClass.HOUSE,
+    buildings: ['house', 'residential', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'dormitory', 'cabin'],
+  },
+  { code: FacadeClass.RETAIL, buildings: ['retail', 'supermarket', 'kiosk'] },
   {
     code: FacadeClass.OFFICE,
-    buildings: [
-      'office',
-      'commercial',
-      'retail',
-      'hotel',
-      'hospital',
-      'clinic',
-      'public',
-      'civic',
-      'government',
-      'school',
-      'college',
-      'university',
-      'mixed_use',
-    ],
+    buildings: ['office', 'commercial', 'hospital', 'clinic', 'college', 'university', 'mixed_use'],
   },
 ]
 
