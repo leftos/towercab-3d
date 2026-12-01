@@ -72,8 +72,8 @@ linear: towercab-3d
 
 ## Landing
 
-- Non-feature items: the orchestrator writes docs and the changelog bullet in the worktree, commits there (a `Refs: TC3D-<n>` trailer per issue), then `/ship` (with `## Ship` below): land onto the recorded `landOn`, gate on `main`, push as `## Ship` "Push" says, **land** the issue (Done; `land` posts the GitHub comment and the sync closes the issue), remove each half of the pair and its branch once landed by the user-level `nextup` §4 step 6 check.
-- An item under a feature marker (`branch: feat/<name>`) lands the same way onto the feature worktree, whose `landOn` is `feat/<name>`; `/ship` pushes the feature branch and watches its draft PR without merging it; the item is **land**ed with the note `on feat/<name>, ships with #N`.
+- Non-feature items: the orchestrator writes docs and the changelog bullet in the worktree, commits there (a `Refs: TC3D-<n>` trailer per issue), then `/ship-to-main` (with `## Ship` below): land onto the recorded `landOn`, gate on `main`, push as `## Ship` "Push" says, **land** the issue (Done; `land` posts the GitHub comment and the sync closes the issue), remove each half of the pair and its branch once landed by the user-level `nextup` §4 step 6 check.
+- An item under a feature marker (`branch: feat/<name>`) lands the same way onto the feature worktree, whose `landOn` is `feat/<name>`; `/ship-to-main` pushes the feature branch and watches its draft PR without merging it; the item is **land**ed with the note `on feat/<name>, ships with #N`.
 - Plan and docs-only commits go straight to `main` and are pushed.
 - The main checkout hosts at most one implementer, and none while a gate runs there.
 
@@ -89,7 +89,7 @@ Read by the user-level `changelog-and-commit`; each rule names the step it adds 
 
 ## Ship
 
-Read by the user-level `ship`; each rule names the phase it adds to or overrides.
+Read by the user-level `ship-to-main`; each rule names the phase it adds to or overrides.
 
 - Sibling (Phase 0): towercab-3d-vnas, shipped by the same phases. Source: the `towercab-3d-vnas` beside the worktree when on the same branch, else the main checkout's sibling. Target: always the main checkout's sibling, landing on its `main`.
 - Push (Phase 4): towercab-3d is public and pushes at each landing. The crate is metered (private, with workflows), so it is pushed only at the `/nextup` checkpoint, a release, or when the owner asks. `vnas.js` builds every vNAS build (CI included) against the crate's GitHub `main`, so a host change pushed before the crate API it calls breaks those builds.
