@@ -45,14 +45,14 @@
   "license": "GPL-2.0",
   "devDependencies": {
     "@biomejs/biome": "2.5.1",
-    "@tauri-apps/cli": "^2.12.0",
+    "@tauri-apps/cli": "^2.12.4",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^25.5.0",
     "@types/rbush": "^4.0.0",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.2.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
-    "@vitest/ui": "^4.1.5",
+    "@vitest/ui": "^5.0.5",
     "babylonjs-gltf2interface": "^9.28.0",
     "fast-xml-parser": "^5.11.1",
     "geist": "1.7.0",
@@ -60,7 +60,7 @@
     "typescript": "^6.0.3",
     "vite": "^8.0.10",
     "vite-plugin-static-copy": "^4.1.0",
-    "vitest": "^4.1.5"
+    "vitest": "^5.0.5"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -69,22 +69,22 @@
     ]
   },
   "dependencies": {
-    "@babylonjs/core": "^9.28.0",
-    "@babylonjs/gui": "^9.28.0",
-    "@babylonjs/loaders": "^9.28.0",
+    "@babylonjs/core": "^9.32.1",
+    "@babylonjs/gui": "^9.32.1",
+    "@babylonjs/loaders": "^9.32.1",
     "@msgpack/msgpack": "^3.1.3",
-    "@tauri-apps/api": "~2.12.0",
-    "@tauri-apps/plugin-deep-link": "~2.5.0",
-    "@tauri-apps/plugin-fs": "~2.6.0",
+    "@tauri-apps/api": "~2.12.4",
+    "@tauri-apps/plugin-deep-link": "~2.6.3",
+    "@tauri-apps/plugin-fs": "~2.7.1",
     "@tauri-apps/plugin-process": "~2.4.0",
-    "@tauri-apps/plugin-shell": "~2.4.0",
-    "@tauri-apps/plugin-updater": "~2.10",
+    "@tauri-apps/plugin-shell": "~2.6.0",
+    "@tauri-apps/plugin-updater": "~2.14",
     "@turf/turf": "^7.3.4",
     "cesium": "^1.146.0",
     "egm96-universal": "^1.1.1",
     "rbush": "^4.0.1",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zustand": "^5.0.12"
   }
 }
