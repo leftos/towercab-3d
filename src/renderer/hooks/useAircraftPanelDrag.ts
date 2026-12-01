@@ -17,7 +17,8 @@ function getTopInset(): number {
 }
 
 function getBottomInset(): number {
-  return readPxVar('--controls-h', 48) + ANCHOR_INSET_PX
+  // The panel also stays above the map credits band
+  return readPxVar('--controls-h', 48) + readPxVar('--map-credits-h', 32) + ANCHOR_INSET_PX
 }
 
 /**

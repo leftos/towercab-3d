@@ -129,6 +129,9 @@ export const normalizeLoadedViewports = (
   return { viewports: normalizedViewports, activeViewportId: normalizedActiveId }
 }
 
+/** Highest top edge (fraction of the viewport) for a bottom inset: at height 0.3 it ends above the map credits strip */
+const BOTTOM_INSET_MAX_Y = 0.64
+
 /**
  * Calculate smart default position for new insets
  */
@@ -137,7 +140,7 @@ export const getNextInsetPosition = (existingViewports: Viewport[]): ViewportLay
     { x: 0.02, y: 0.02, width: 0.24, height: 0.3 }, // Top-left (first, avoids Nearby Aircraft panel)
     { x: 0.74, y: 0.02, width: 0.24, height: 0.3 }, // Top-right
     { x: 0.02, y: 0.68, width: 0.24, height: 0.3 }, // Bottom-left
-    { x: 0.74, y: 0.68, width: 0.24, height: 0.3 }, // Bottom-right
+    { x: 0.74, y: BOTTOM_INSET_MAX_Y, width: 0.24, height: 0.3 }, // Bottom-right, ending above the map credits strip
   ]
 
   const insets = existingViewports.filter((v) => v.layout.width < 0.5)
@@ -158,7 +161,7 @@ export const getNextInsetPosition = (existingViewports: Viewport[]): ViewportLay
   if (lastInset) {
     return {
       x: Math.min(0.74, lastInset.layout.x + 0.02),
-      y: Math.min(0.68, lastInset.layout.y + 0.02),
+      y: Math.min(BOTTOM_INSET_MAX_Y, lastInset.layout.y + 0.02),
       width: 0.24,
       height: 0.3,
       zIndex: maxZIndex + 1,

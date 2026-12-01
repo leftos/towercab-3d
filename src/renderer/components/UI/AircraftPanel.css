@@ -3,7 +3,8 @@
   /* top, left/right, and width are controlled via inline style — top/edge for
      drag-to-reposition, edge selection for left/right docking, width for
      resizing. */
-  max-height: calc(100vh - 120px);
+  /* Ends above the map credits band */
+  max-height: calc(100vh - var(--topbar-h) - var(--controls-h) - var(--map-credits-h) - 20px);
   background: var(--bg-panel);
   border: 1px solid var(--white-a10);
   border-radius: 8px;
@@ -778,7 +779,7 @@
    auto-collapses to a dock strip in this range — see useTabletDockBehavior. */
 @media (max-width: 1100px) {
   .aircraft-panel {
-    max-height: calc(100vh - var(--topbar-h) - var(--controls-h) - 30px);
+    max-height: calc(100vh - var(--topbar-h) - var(--controls-h) - var(--map-credits-h) - 30px);
   }
 
   .aircraft-panel .panel-header {

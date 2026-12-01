@@ -23,6 +23,125 @@ export const FIXED_MAP_CREDITS: readonly FixedMapCredit[] = [
   { text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
 ]
 
+/**
+ * Picks the credit container a viewer passes to Cesium.
+ *
+ * The main viewer shows Cesium's own credit display as a strip in its bottom-right corner, so it passes
+ * no container and Cesium uses its `.cesium-viewer-bottom`. An inset's credits stay hidden in a
+ * detached div: the main view's strip covers what it shows.
+ *
+ * @param isInset whether the viewer is an inset viewport.
+ * @param doc the document that creates the detached div; tests pass a stand-in.
+ * @returns undefined for the main viewer, or a new div attached nowhere for an inset.
+ */
+export function creditContainerFor(isInset: boolean, doc: Pick<Document, 'createElement'>): HTMLElement | undefined {
+  return isInset ? doc.createElement('div') : undefined
+}
+
+/** The parts of a click a credit link handler reads: React's and the DOM's click events both fit. */
+export interface CreditLinkClick {
+  target: EventTarget | null
+  preventDefault(): void
+}
+
+/** The credit areas of Cesium's credit display: the on-screen strip and the "Data attribution" lightbox. */
+const MAP_CREDIT_AREAS = '.cesium-widget-credits, .cesium-credit-lightbox'
+
+/** Returns the click's target as something with closest(), or null when it has none. */
+function clickTarget(event: CreditLinkClick): Element | null {
+  const target = event.target as Element | null
+  return typeof target?.closest === 'function' ? target : null
+}
+
+/**
+ * Opens a clicked credit link through the given opener instead of letting the webview follow it.
+ *
+ * @param event the click; its default is prevented only when a link is opened.
+ * @param open opens a URL: `shellApi.openExternal`, the system browser on the desktop app and a new tab in a
+ *   remote browser.
+ */
+export function openCreditLink(event: CreditLinkClick, open: (href: string) => unknown): void {
+  const anchor = clickTarget(event)?.closest('a[href]') as HTMLAnchorElement | null | undefined
+  const href = anchor?.href
+  if (typeof href !== 'string' || !(href.startsWith('http://') || href.startsWith('https://'))) return
+
+  event.preventDefault()
+  void open(href)
+}
+
+/**
+ * Opens a link clicked in the viewer's credit strip or lightbox through the given opener; other clicks in the
+ * viewer are left alone.
+ *
+ * @param event a click anywhere in the viewer container.
+ * @param open opens a URL, as for openCreditLink.
+ */
+export function openMapCreditLink(event: CreditLinkClick, open: (href: string) => unknown): void {
+  if (!clickTarget(event)?.closest(MAP_CREDIT_AREAS)) return
+  openCreditLink(event, open)
+}
+
+/** The private CreditDisplay elements of the "Data attribution" lightbox, typed loosely: Cesium may change them. */
+interface CreditDisplayLightboxInternals {
+  _lightbox?: unknown
+  _expandLink?: unknown
+}
+
+/** Whether a private CreditDisplay field still holds an element that takes listeners. */
+function isListenable(value: unknown): value is HTMLElement {
+  return typeof (value as HTMLElement | undefined)?.addEventListener === 'function'
+}
+
+/**
+ * Keeps the "Data attribution" lightbox's keys to itself.
+ *
+ * The overlay takes focus (tabIndex -1), so after a click on plain lightbox text Escape still lands on it:
+ * Cesium's own handler closes the lightbox and Escape stops there, so it never reaches the camera's Escape
+ * (stop following). When the lightbox closes on a click or Escape, Cesium moves focus back to the
+ * "Data attribution" link, where a later Enter or Space (typing a command) would reopen it; that one
+ * restored focus is dropped. Focus tabbed onto the link, from another element or from none, is kept.
+ *
+ * @param display the main viewer's credit display. When Cesium no longer has the private elements this
+ *   reads, or they are not elements, it logs a warning and guards nothing.
+ */
+export function guardCreditLightbox(display: CreditDisplay): void {
+  const { _lightbox: overlay, _expandLink: expandLink } = display as unknown as CreditDisplayLightboxInternals
+  if (!isListenable(overlay) || !isListenable(expandLink)) {
+    console.warn(
+      'Cesium CreditDisplay lightbox elements are missing; its keys are not guarded (Cesium version changed?)',
+    )
+    return
+  }
+
+  overlay.tabIndex = -1
+  // Set while a click or Escape on the lightbox is being handled, the only times Cesium closes it and
+  // restores focus; cleared by the blur it causes, or after the event when it closed nothing.
+  let closing = false
+  const markClosing = () => {
+    closing = true
+    setTimeout(() => {
+      closing = false
+    }, 0)
+  }
+
+  overlay.addEventListener('click', markClosing, { capture: true })
+  overlay.addEventListener(
+    'keydown',
+    (event: KeyboardEvent) => {
+      if (event.key === 'Escape') markClosing()
+    },
+    { capture: true },
+  )
+  overlay.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Escape') event.stopPropagation()
+  })
+  expandLink.addEventListener('focus', () => {
+    if (!closing) return
+    closing = false
+    expandLink.blur()
+  })
+}
+
 /** One entry of a credit list, in Cesium's own CreditDisplayElement shape. */
 interface CreditDisplayEntry {
   credit?: { html?: unknown }

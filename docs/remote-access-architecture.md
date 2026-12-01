@@ -144,6 +144,8 @@ The `tauriApi.ts` module provides a unified interface that branches based on mod
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
+`shellApi.openExternal` opens a URL in the system browser on the desktop and in a new tab in a remote browser; the map credit strip's links use it, so remote browsers show and follow the same strip as the desktop.
+
 ### Inset Iframe Protection
 
 Inset viewports (see `inset-architecture.md`) run in isolated iframes. These must NOT write to global settings:

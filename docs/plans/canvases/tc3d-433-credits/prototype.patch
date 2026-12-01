@@ -1,0 +1,98 @@
+diff --git a/src/renderer/components/CesiumViewer/CesiumViewer.css b/src/renderer/components/CesiumViewer/CesiumViewer.css
+index 6db00de..6949c83 100644
+--- a/src/renderer/components/CesiumViewer/CesiumViewer.css
++++ b/src/renderer/components/CesiumViewer/CesiumViewer.css
+@@ -25,6 +25,78 @@
+   display: none;
+ }
+ 
++/* TC3D-433 prototype: Cesium's credit display, shown by one of two look classes on its container.
++   credits-a: a panel in the bottom-left corner; credits-b: a compact one-line strip in the bottom-right. */
++.cesium-viewer-container .cesium-viewer-bottom.credits-a,
++.cesium-viewer-container .cesium-viewer-bottom.credits-b {
++  display: flex;
++  z-index: 11;
++  padding: 0 6px 6px;
++  pointer-events: none;
++}
++
++.cesium-viewer-container .cesium-viewer-bottom.credits-a {
++  justify-content: flex-start;
++}
++
++.cesium-viewer-container .cesium-viewer-bottom.credits-b {
++  justify-content: flex-end;
++}
++
++.cesium-viewer-bottom.credits-a .cesium-widget-credits,
++.cesium-viewer-bottom.credits-b .cesium-widget-credits {
++  display: inline-flex;
++  align-items: center;
++  max-width: 100%;
++  background: var(--bg-overlay);
++  color: var(--text-secondary);
++  font-family: var(--font-sans);
++  text-shadow: none;
++  border-radius: var(--radius-sm);
++  pointer-events: auto;
++}
++
++.cesium-viewer-bottom.credits-a .cesium-widget-credits {
++  flex-wrap: wrap;
++  gap: 4px 6px;
++  padding: 6px 8px;
++  font-size: 12px;
++}
++
++.cesium-viewer-bottom.credits-b .cesium-widget-credits {
++  flex-wrap: nowrap;
++  gap: 6px;
++  padding: 2px 6px;
++  font-size: 11px;
++  line-height: 16px;
++  white-space: nowrap;
++}
++
++.cesium-viewer-bottom.credits-b .cesium-credit-logoContainer img {
++  height: 16px;
++  width: auto;
++  vertical-align: middle;
++}
++
++.cesium-viewer-bottom.credits-b .cesium-credit-textContainer {
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++
++.cesium-viewer-bottom.credits-a .cesium-credit-text,
++.cesium-viewer-bottom.credits-b .cesium-credit-text,
++.cesium-viewer-bottom.credits-a .cesium-credit-wrapper a,
++.cesium-viewer-bottom.credits-b .cesium-credit-wrapper a,
++.cesium-viewer-bottom.credits-a .cesium-credit-expand-link,
++.cesium-viewer-bottom.credits-b .cesium-credit-expand-link {
++  color: var(--text-secondary);
++}
++
++.cesium-viewer-bottom.credits-a .cesium-credit-expand-link:hover,
++.cesium-viewer-bottom.credits-b .cesium-credit-expand-link:hover {
++  color: var(--text-primary);
++}
++
+ /* Babylon.js overlay canvas - must be on top of Cesium */
+ .babylon-overlay-canvas {
+   position: absolute;
+diff --git a/src/renderer/hooks/useCesiumViewer.ts b/src/renderer/hooks/useCesiumViewer.ts
+index 057f427..bbca695 100644
+--- a/src/renderer/hooks/useCesiumViewer.ts
++++ b/src/renderer/hooks/useCesiumViewer.ts
+@@ -241,7 +241,9 @@ export function useCesiumViewer(
+       timeline: false,
+       navigationHelpButton: false,
+       navigationInstructionsInitiallyVisible: false,
+-      creditContainer: document.createElement('div'), // Hide credits
++      // TC3D-433 prototype: the main viewer keeps Cesium's own credit container (.cesium-viewer-bottom);
++      // insets still hide theirs in a detached div.
++      creditContainer: isInset ? document.createElement('div') : undefined,
+       msaaSamples: effectiveMsaa,
+       // For insets: enable explicit render mode to bypass browser RAF throttling in iframes.
+       // We control when renders happen via scene.render() calls triggered by broadcast data.

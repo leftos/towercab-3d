@@ -2,6 +2,8 @@ import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { createFacadeShader } from '@/utils/facadeShader'
+import { openMapCreditLink } from '@/utils/mapCredits'
+import { shellApi } from '@/utils/tauriApi'
 import { useAgentHarness } from '../../hooks/useAgentHarness'
 import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { useAircraftModels } from '../../hooks/useAircraftModels'
@@ -703,9 +705,11 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
           // Cesium's declaration for createOsmBuildingsAsync lists only its own four options, but
           // its JSDoc says "Any options allowed by the Cesium3DTileset constructor may be
           // specified here", and the tileset it builds passes them on to its environment map
-          // manager.
+          // manager. showCreditsOnScreen puts "© OpenStreetMap contributors" in the credit strip, as
+          // OSM's attribution guidelines ask, instead of only in the "Data attribution" lightbox.
           const tileset = await Cesium.createOsmBuildingsAsync({
             environmentMapOptions: neutralEnvironmentMapOptions(),
+            showCreditsOnScreen: true,
           } as unknown as Parameters<typeof Cesium.createOsmBuildingsAsync>[0])
           if (isCancelled) return
 
@@ -1056,6 +1060,15 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
 
     return () => handler.destroy()
   }, [viewer, pendingDirection, interpolatedAircraft])
+
+  // Credit links in the strip and the lightbox open in the system browser on the desktop app (a new tab in a
+  // remote browser) instead of navigating the app's own window.
+  useEffect(() => {
+    const container = containerRef.current
+    const onClick = (event: MouseEvent) => openMapCreditLink(event, shellApi.openExternal)
+    container.addEventListener('click', onClick)
+    return () => container.removeEventListener('click', onClick)
+  }, [])
 
   return (
     <div className={`cesium-viewer-container ${isInset ? 'inset' : ''}`} ref={containerRef}>

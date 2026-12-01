@@ -236,7 +236,7 @@ Whether CDLA-Permissive 2.0 treats the hints as Results free of conditions is re
 
 **FAA DOF:** a US federal government work (17 U.S.C. 105), no licence duty; a courtesy line names it.
 
-**About screen text.** The app has no About screen (Settings has seven tabs; the Cesium credit container is hidden). The new Settings tab "About" shows, under the heading "Data credits":
+**About screen text.** The app has no About screen (Settings has seven tabs; the main view shows Cesium's credits as a strip in its bottom-right corner, insets none). The new Settings tab "About" shows, under the heading "Data credits":
 
 - "Map data © OpenStreetMap contributors, available under the Open Database License (ODbL)." Linked to https://www.openstreetmap.org/copyright. This line also credits the OSM Buildings the view draws.
 - "Building types near airports are derived from OpenStreetMap and are available under the ODbL."
@@ -315,4 +315,4 @@ Script stage 5 (read the zip's CSV, filter by coverage polygon, the join with th
 
 ## Pre-existing issues seen
 
-- `hooks/useCesiumViewer.ts` hides Cesium's credit container (`creditContainer: document.createElement('div')`, also in `ModelPreviewModal.tsx`), so the app shows no on-screen credit for Cesium ion, Bing, Google or the OSM Buildings tileset, which their terms and ODbL's Produced Work notice expect. On main, TC3D-345 lists the credits on the About tab (`SettingsAboutTab.tsx`); whether providers' terms also require them on the map itself is TC3D-433, and the lookup's credits follow what it settles.
+- `hooks/useCesiumViewer.ts` shows Cesium's credit strip in the main view's bottom-right corner (insets and `ModelPreviewModal.tsx` hide theirs), so the app shows the on-screen credit for Cesium ion, Google and the OSM Buildings tileset (`showCreditsOnScreen`). TC3D-345 lists the credits on the About tab (`SettingsAboutTab.tsx`), and TC3D-433 added the strip; the lookup's credits follow the same path.

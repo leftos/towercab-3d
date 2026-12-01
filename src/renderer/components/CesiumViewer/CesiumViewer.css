@@ -21,8 +21,66 @@
   height: 100%;
 }
 
+/* Map data credits: Cesium's credit display as a compact one-line strip in the main view's
+   bottom-right corner, above the Babylon overlay. Only the strip takes pointer events, so the map
+   around it stays draggable. Insets keep their credits in a detached div and show no strip. */
 .cesium-viewer-container .cesium-viewer-bottom {
+  display: flex;
+  justify-content: flex-end;
+  z-index: 11;
+  /* The strip (23 px) sits inside the --map-credits-h band above the controls bar */
+  padding: 0 6px 4px;
+  pointer-events: none;
+}
+
+.cesium-viewer-container.inset .cesium-viewer-bottom {
   display: none;
+}
+
+.cesium-viewer-container .cesium-viewer-bottom .cesium-widget-credits {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 6px;
+  background: var(--bg-overlay);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-shadow: none;
+  border-radius: var(--radius-sm);
+  pointer-events: auto;
+}
+
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-logoContainer img {
+  height: 16px;
+  width: auto;
+  vertical-align: middle;
+}
+
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-textContainer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-text,
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-wrapper a,
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-expand-link {
+  color: var(--text-secondary);
+}
+
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-expand-link:hover {
+  color: var(--text-primary);
+}
+
+/* The "Data attribution" lightbox covers the whole window, above the top bar, the controls bar and
+   every panel, and below the app's blocking prompts. */
+.cesium-viewer-container .cesium-credit-lightbox-overlay {
+  position: fixed;
+  z-index: 1500;
 }
 
 /* Babylon.js overlay canvas - must be on top of Cesium */

@@ -9,7 +9,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - vNAS works on YAAT training servers (YAAT1, YAAT Local): it joins your CRC session or, without CRC, your YAAT room, and moves to the room's airport.
 - 3D buildings now show rows of windows on their walls, some of them lit at night.
 - New **Weather quality** setting (Low, Medium, High) under Settings → Graphics; iPads and phones start lower, and small insets step down.
-- New **About** tab in Settings shows the app version and the credits for the map, terrain, imagery and 3D building data in use.
+- New **About** tab in Settings lists the version and map data credits; required credits also show in a strip at the main view's bottom right.
 
 ### Changed
 - 3D buildings and aircraft no longer have an olive-green cast on their walls and fuselages; their reflected ground light is now a neutral grey.

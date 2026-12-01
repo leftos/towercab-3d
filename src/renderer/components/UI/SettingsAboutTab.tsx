@@ -1,9 +1,10 @@
 import * as Cesium from 'cesium'
-import { type MouseEvent, useState } from 'react'
+import { useState } from 'react'
 import {
   buildMapCreditList,
   FIXED_MAP_CREDITS,
   type MapCreditEntry,
+  openCreditLink,
   readCesiumCreditHtml,
 } from '../../utils/mapCredits'
 import { shellApi } from '../../utils/tauriApi'
@@ -39,18 +40,6 @@ function readCredits(): ReadCreditsResult {
   }
 }
 
-/** Opens a credit link in the system browser, the way every other external link in the app does. */
-function openCreditLink(event: MouseEvent<HTMLUListElement>) {
-  const anchor = (event.target as Element).closest('a[href]')
-  if (!(anchor instanceof HTMLAnchorElement)) return
-
-  const { href } = anchor
-  if (!href.startsWith('http://') && !href.startsWith('https://')) return
-
-  event.preventDefault()
-  void shellApi.openExternal(href)
-}
-
 /** One Cesium credit, rendered as Cesium's own sanitized element. */
 function CesiumCredit({ html }: { html: string }) {
   return (
@@ -77,7 +66,7 @@ function SettingsAboutTab() {
       <CollapsibleSection title="Map data" defaultExpanded>
         <img className="about-ion-logo" src={Cesium.buildModuleUrl('Assets/Images/ion-credit.png')} alt="Cesium ion" />
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: the links inside are the focusable elements; this only routes their clicks to the system browser */}
-        <ul className="about-credit-list" onClick={openCreditLink}>
+        <ul className="about-credit-list" onClick={(event) => openCreditLink(event, shellApi.openExternal)}>
           {credits.map((credit) =>
             credit.kind === 'fixed' ? (
               <li key={credit.href}>

@@ -1,12 +1,12 @@
 import * as Cesium from 'cesium'
 import { useEffect, useRef, useState } from 'react'
 import { setIonAccessToken } from '@/utils/devIonServer'
+import { creditContainerFor, guardCreditLightbox, setMapCreditSource } from '@/utils/mapCredits'
 import { toCesiumShadowDarkness } from '@/utils/shadowDarkness'
 import { AIRCRAFT_POOL_SIZE, getModelColorBlendAmount, getModelColorRgb } from '../constants/rendering'
 import type { InsetGraphicsSettings } from '../types/settings'
 import { applyCesiumDebugPatch } from '../utils/cesiumDebugPatch'
 import { neutralEnvironmentMapOptions } from '../utils/environmentMap'
-import { setMapCreditSource } from '../utils/mapCredits'
 
 export interface CesiumViewerSettings {
   /** Cesium Ion access token for terrain/imagery */
@@ -241,7 +241,8 @@ export function useCesiumViewer(
       timeline: false,
       navigationHelpButton: false,
       navigationInstructionsInitiallyVisible: false,
-      creditContainer: document.createElement('div'), // Hide credits
+      // The main viewer shows Cesium's own credit strip; insets hide theirs.
+      creditContainer: creditContainerFor(isInset, document),
       msaaSamples: effectiveMsaa,
       // For insets: enable explicit render mode to bypass browser RAF throttling in iframes.
       // We control when renders happen via scene.render() calls triggered by broadcast data.
@@ -430,7 +431,10 @@ export function useCesiumViewer(
 
     viewerRef.current = newViewer
     setViewer(newViewer)
-    if (!isInset) setMapCreditSource(newViewer.creditDisplay)
+    if (!isInset) {
+      setMapCreditSource(newViewer.creditDisplay)
+      guardCreditLightbox(newViewer.creditDisplay)
+    }
 
     // Apply debug patch to capture crash diagnostics (e.g., updateFrustums errors)
     applyCesiumDebugPatch(newViewer)
