@@ -2,4 +2,28 @@
 
 Read by the user-level `orchestrator` skill before the first brief in this repo. Its rules add to the skill's; the `towercab-3d-nextup` profile holds the `/nextup` loop's own fields.
 
+## Agents and reviewers
+
+- Explore starts from `docs/architecture.md` (its Task Index), then the crate's `docs/ARCHITECTURE.md` for vNAS work. A Rust second opinion is `rust-engineer`.
 - `aviation-sim-expert` may run on Fable under `~/.claude/skills/orchestrator/model-escalation.md`, on the same triggers and budget check as the user-level agents: after an Opus run comes back unresolved or shown wrong, or up front for a costly-to-undo decision about how aircraft motion is drawn.
+- Reviewers beside `code-review`: `tauri-settings-bridge-reviewer` whenever `GlobalSettings` in `src/renderer/types/settings.ts` or `src-tauri/src/settings.rs` changes, and `css-token-auditor` whenever a `.css` file or a `.tsx` with styling changes.
+- A new setting follows the project skill `add-setting`; a release follows `prepare-release`.
+
+## Gates
+
+Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n> --slot <slot> -- <command>`. From a worktree add `--cd <worktree root>` and give `--log` as an absolute path under that root, since a relative `--log` resolves against the shell's folder, not `--cd`.
+
+- Frontend: `pnpm biome check src/ tests/` (`light`, 300), `pnpm run typecheck` (`heavy`, 300), `pnpm vitest run` (`heavy`, 300; the item's test file during a step, the whole suite once at the end).
+- Rust: `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` and `cargo test --manifest-path src-tauri/Cargo.toml --release` (`heavy`, 900), each with `--env TC3D_CHECK_BUILD=1` (`.claude/rules/src-tauri.md`). The gate routes both to its builder, taking a frontend build's `dist/` and the converter exe along as inputs when present.
+- vNAS build of any change to `src-tauri/src/vnas.rs` or the crate: `node scripts/shipping/build/vnas.js cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --features vnas -- -D warnings` (`heavy`, 900), with `TC3D_VNAS_CRATE_PATH` set to the pair's crate half while the crate change is unpushed.
+- Crate changes, in the crate root through its own `tools/gate.ps1`: `cargo test --release`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, and `cargo doc --no-deps` with no warnings.
+- A commit, whose prek hook runs Biome on staged files: `--log .tmp/commit.log --timeout 300 --slot light -- git commit -F .tmp/msg-<slug>.txt`. A push runs bare (`git push`), never under the gate: its pre-push hooks run their type check and clippy through the gate themselves (clippy with `TC3D_CHECK_BUILD=1`), and a nested gate is refused.
+
+## App checks
+
+- A user-visible change is proved in the running desktop app through the `tauri-app` MCP, launched with `pnpm --dir <tree> run dev -- --agent` so no window shows; the recipe and its rules are in `docs/DRIVING_CONVENTIONS.md`. A visible run (without `--agent`) tells the user "hands off" first, and the app is stopped when done.
+- vNAS work against a local YAAT server and CRC runs through the `yaat-client-driver` MCP (`yaat-server/docs/client-driver-mcp.md`).
+
+## Landing
+
+- Plan and docs-only commits go straight to `main` and are pushed.

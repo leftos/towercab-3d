@@ -5,7 +5,7 @@
 // device — it creates a literal file named `nul` which is extremely difficult
 // to delete (requires special tools or booting from another OS).
 //
-// CLAUDE.md documents this trap. This hook enforces it automatically.
+// The towercab-3d-nextup profile's Traps document this trap. This hook enforces it automatically.
 // Use `2>$null` in PowerShell or omit stderr redirection entirely.
 
 const fs = require('node:fs')

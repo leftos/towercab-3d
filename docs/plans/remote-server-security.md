@@ -60,4 +60,4 @@ Rejected: a separate typed `RemoteGlobalSettings` (new non-secret fields silentl
 
 ## Doc drift for the docs sweep
 
-`CLAUDE.md` ~:9 and `docs/architecture.md` ~:7,16,23-28; `docs/remote-access-architecture.md` ~:43,194,199,236-238,521,542-566,693,738; `USER_GUIDE.md` ~:63,77 (the server is off by default); comments at `tauriApi.ts` ~:352, `settings.rs` ~:60, `types/settings.ts` ~:1573,1578,1638.
+`CLAUDE.md` "Project Overview" and `docs/architecture.md` ~:7,16,23-28; `docs/remote-access-architecture.md` ~:43,194,199,236-238,521,542-566,693,738; `USER_GUIDE.md` ~:63,77 (the server is off by default); comments at `tauriApi.ts` ~:352, `settings.rs` ~:60, `types/settings.ts` ~:1573,1578,1638.

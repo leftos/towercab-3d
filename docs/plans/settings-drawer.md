@@ -93,7 +93,7 @@ Each step is one issue and one commit on `feat/settings-drawer`.
 6. TC3D-91: the advanced switch, scope and restart badges, remote read-only.
 7. TC3D-92: the agent handle.
 8. TC3D-93: `SettingsTreeBuilder` reads the registry; delete the old tabs, `SettingsModal.tsx`, `CollapsibleSection` if unused and the dead `ControlsBar.css` classes.
-9. TC3D-94: docs: `docs/architecture.md` Settings section (with TC3D-77), CLAUDE.md "Adding a New Setting" and the `add-setting` skill (a new setting is a registry entry), USER_GUIDE, `docs/testing/keyboard-nav.md`, CHANGELOG, glossary entries for registry, drawer and rail.
+9. TC3D-94: docs: `docs/architecture.md` Settings section (with TC3D-77), the `add-setting` skill (a new setting is a registry entry), USER_GUIDE, `docs/testing/keyboard-nav.md`, CHANGELOG, glossary entries for registry, drawer and rail.
 
 ## Risks
 

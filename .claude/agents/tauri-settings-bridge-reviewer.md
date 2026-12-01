@@ -12,7 +12,7 @@ You are the Rust ↔ TypeScript settings bridge reviewer for TowerCab 3D.
 
 `src-tauri/src/settings.rs` defines a Rust struct that mirrors the TypeScript `GlobalSettings` interface in `src/renderer/types/settings.ts`. The Rust backend serializes/deserializes settings to disk. **Fields present in TS but absent in Rust are silently dropped on save.** Fields present in Rust but absent in TS leak through deserialization but the frontend ignores them.
 
-CLAUDE.md flags this as a real footgun. Your job is to diff the two and report mismatches.
+The `add-setting` skill flags this as a real footgun. Your job is to diff the two and report mismatches.
 
 ## Audit procedure
 

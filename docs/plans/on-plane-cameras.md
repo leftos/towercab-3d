@@ -62,7 +62,7 @@ Each tier is scaled by `modelInfo.scale` and corrected by the model's `rotationO
 
 - `useCameraInput.ts`: `V` / `Shift+V` call `cycleCameraView`; in onboard mode, mouse drag, Q/E/Z/C and arrows drive `setOnboardLook` instead of breaking follow (:363, :383, :787); W/A/S/D switch to orbit follow; the wheel changes FOV.
 - `useTouchInput.ts`: in onboard mode a one-finger drag drives the look and the 15 px follow-break threshold does not apply; pinch changes FOV.
-- `KeyboardCheatsheet.tsx`, `USER_GUIDE.md` and the touch table in `CLAUDE.md` gain the onboard rows.
+- `KeyboardCheatsheet.tsx`, `USER_GUIDE.md` and the touch table in `.claude/rules/touch-input.md` gain the onboard rows.
 
 ### Insets and the agent handle
 

@@ -23,7 +23,7 @@ The `:root` block in `src/renderer/assets/styles/global.css` defines all canonic
 
 ### 2. Inline `<style>` blocks in `.tsx`
 
-CLAUDE.md explicitly forbids inline `<style>{...}</style>` blocks in TSX files: "create a sibling `.css` file and import it."
+`.claude/rules/renderer-ui.md` explicitly forbids inline `<style>{...}</style>` blocks in TSX files: "create a sibling `.css` file and import it."
 
 **How to audit:**
 1. Glob `**/*.tsx` under `src/renderer/`.
@@ -39,7 +39,7 @@ Color literals, spacing values, and font-family declarations in component CSS of
   - Hex/rgb/rgba colors that match defined accent/text/surface tokens
   - Font families that match `--font-sans` or `--font-mono`
   - Common spacing values (e.g., border-radius literals matching `--radius-*`)
-- Use judgment — bespoke palettes (like the `SettingsModsTab.css` palette per CLAUDE.md) are explicitly allowed to keep literals.
+- Use judgment — bespoke palettes (like the `SettingsModsTab.css` palette per `.claude/rules/renderer-ui.md`) are explicitly allowed to keep literals.
 
 ## Output format
 
@@ -67,6 +67,6 @@ If nothing is found, just report "Clean — no design token violations."
 ## Scope discipline
 
 - **Don't** propose visual redesigns — your job is enforcement, not design.
-- **Don't** flag bespoke per-component palettes (CLAUDE.md explicitly allows these).
+- **Don't** flag bespoke per-component palettes (`.claude/rules/renderer-ui.md` explicitly allows these).
 - **Don't** flag inline `style={{ transform: ... }}` for genuinely dynamic values (camera positioning, etc.) — only static styling.
 - **Do** report file:line precisely so the user can navigate directly.

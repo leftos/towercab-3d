@@ -1,0 +1,18 @@
+---
+paths:
+  - "src-tauri/**"
+  - "scripts/shipping/build/vnas.js"
+---
+
+# Rust backend and vNAS builds
+
+- **Cargo without a frontend build.** A cargo build normally needs `dist/` and `src-tauri/resources/fsltl_converter.exe`, which a fresh checkout or worktree lacks. With `TC3D_CHECK_BUILD=1` set (exactly `1`; through the gate `--env TC3D_CHECK_BUILD=1`), `src-tauri/build.rs` empties `bundle.resources`, so `cargo check`, `cargo clippy` and `cargo test` run without either.
+
+  Nothing is copied into `target/<profile>/resources/` that way, so run the dev app from a normal build. The switch refuses a `tauri build` (custom-protocol) build.
+- **vNAS builds.** The optional `vnas` feature adds 1 Hz updates from the private crate `../towercab-3d-vnas`; without it the app polls VATSIM's feed every second, which VATSIM refreshes about every 15 s.
+
+  `src-tauri/Cargo.toml` depends on the empty in-repo stub `src-tauri/vnas-stub` (same crate name), so the dependency graph never names the private repo and public builds never fetch it.
+
+  Every vNAS cargo command runs through `node scripts/shipping/build/vnas.js cargo …` (for example `node scripts/shipping/build/vnas.js cargo clippy --features vnas -- -D warnings`), which passes cargo a `[patch]` pointing the stub at the private repo's `main` and restores `Cargo.lock` afterwards; plain `cargo … --features vnas` compiles the stub and fails. CI writes the same patch to `src-tauri/.cargo/config.toml` with `vnas.js --ci-config` when it has the repo token.
+- **Unpushed crate changes.** Set `TC3D_VNAS_CRATE_PATH` to a local crate checkout (PowerShell: `$env:TC3D_VNAS_CRATE_PATH='X:/dev/towercab-3d-vnas'`); `vnas.js`, and `pnpm run dev:vnas` through it, then patch in that path instead of GitHub `main`.
+- **YAAT Local sign-in.** `vnas_yaat_local_sign_in` uses the dev server's `/vnas/auth/dev-login` with the stored login's CID or a typed one, and is offered only while `vnas_probe_yaat_local` finds a dev server at the configured URL. The crate's environments are in its `.claude/rules/environments.md`, its connection flow and session states in its `docs/ARCHITECTURE.md` (both under `../towercab-3d-vnas/`).
