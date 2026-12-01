@@ -165,3 +165,60 @@ Source: 17 U.S.C. section 105, https://www.law.cornell.edu/uscode/text/17/105
 | FAA DOF | None (US Government work) | N/A | N/A | Yes (courtesy only) | N/A |
 
 The binding sources (Cesium ToS 2.2.3, Google policies and ion B-2, Microsoft clause (e)) need credits visible in the main view. CesiumJS's built-in on-screen credit display meets every one of them. Hiding `creditContainer` and listing credits on an About tab meets only the OSM simulation reading, Overture and FAA.
+
+## Cesium ion "Upgrade for commercial use." credit
+
+The ion server adds this credit (non-collapsible, linking https://cesium.com/pricing/) to assets streamed on a Community (free) account. No Cesium page documents it, so which tiers get it rests on staff statements and the pricing page, not on a published rule.
+
+### Which tiers get it
+
+Pricing page (https://cesium.com/platform/cesium-ion/pricing/) lists the Community plan as:
+
+> Free (individual) [...] For individual projects and evaluation. Personal and non-commercial use
+
+Commercial, Premium and Custom are listed with "Commercial use within your organization". A Cesium Team member wrote about this text (https://community.cesium.com/t/credit-cesium-on-about-page/47065, post 3):
+
+> "Upgrade for commercial use" : I believe this text is part of the credit that Cesium ion serves for Community (free) accounts rather than something you control separately [...] and I think it's tied to the plan rather than the logo.
+
+- Unverified: that every paid tier drops it. Staff call it tied to the plan, but with "I believe", and no Cesium page says so. No account setting or token scope that removes it is documented anywhere.
+- An app that calls no ion service shows no ion credits. A 2019 forum reply (https://community.cesium.com/t/8773) says "If you turn off all ion services, the message should disappear." Cesium staff confirmed this in 2025 (https://community.cesium.com/t/38283, post 4): "the ion logo should only be displayed when using data from ion".
+
+### Must it stay on screen?
+
+ToS 2.2.3 (https://cesium.com/legal/terms-of-service/):
+
+> You shall not remove a copyright notice, disclaimer or other form of attribution from any part of the Licensed Services. Without limiting the foregoing, the "Cesium ion" logo must be prominently displayed on the main application window of Your Application [...]
+
+- The ToS, the attribution guide (https://cesium.com/learn/ion/content-usage-and-attribution-guide/) and the pricing FAQ never name this credit. They do not say whether it counts as an "attribution" or "disclaimer" under 2.2.3, and they say nothing about collapsing it.
+- On the plain reading, it is served as part of the Licensed Services' attribution, so the ban on removing "other form of attribution" plausibly covers it. Moving it into the collapsed list is not removal, so the text neither clearly allows nor clearly forbids that.
+- The guide allows some placement freedom for the logo: "It's ok to adjust the placement and presentation of the Cesium logo, but "prominent" means your users are more likely than not to see it."
+- Cesium staff on the forum read it more strictly (thread 47065, post 3): "you can adjust placement and styling as long as the credits stay visible during normal use." That is a forum reading about the credits as a whole, not a contract term.
+
+### Is a free, open-source app allowed on Community?
+
+Pricing FAQ, "When do I need a paid account with a commercial license?" (https://cesium.com/platform/cesium-ion/pricing/):
+
+> If your company currently makes more than $50K in annual gross revenues or has raised funds in excess of $50K, or If you are working on a government project, or If you are working on funded educational research, or If you exceed the usage limits of the free community account
+
+> The free community account can be used for Non-commercial personal projects, or Exploratory commercial or government development [...] or Unfunded educational activities
+
+- In TowerCab 3D each user uses their own token, so the ion account holder is the individual controller. A hobby VATSIM controller with no revenue meets none of the paid-account triggers. "Non-commercial personal projects" covers them on the plain reading.
+- The terms do not address an open-source distributor whose users bring their own tokens, and they do not say whether VATSIM counts as personal use. The ToS has no definition of "commercial".
+- The ToS sublicensing note covers "your own solution that you make commercially available to other organizations". A free app in which each user holds their own ion account falls outside that note.
+- Cesium staff answered the general question in https://community.cesium.com/t/21212, post 7: "If you are using the basemap from Cesium ion and your app is for commercial use, then yes [a subscription applies]."
+
+### Staff statements about removing it
+
+- Thread 47065, post 3 (quoted above): staff did not say it may be dropped. They described it as plan-bound and outside the developer's control.
+- Thread 8773: the only removal route given is to stop using ion services.
+- No staff statement anywhere permits hiding it while still on a Community account.
+
+### Open-source or non-profit programme
+
+- None is published. The pricing page and FAQ list no open-source, non-profit or hobby tier, and no special token arrangement.
+- The FAQ offers only "If you are not sure if you need a free or paid account, contact our sales team." Unfunded educational use is the only carve-out named.
+- The alternative is to fetch no ion assets at all (self-hosted terrain and imagery, `baseLayer: false`, `geocoder: false`, per thread 38283). Then no ion credit appears.
+
+### Recommendation
+
+Leave the credit on screen as CesiumJS shows it (`collapsible: false`). Collapsing it is not clearly forbidden, but it falls within the 2.2.3 ban on removing attribution on the plain reading, and Cesium staff read the credits as "visible during normal use". Users who move to a paid plan are expected to lose it, based on a staff belief, not a documented rule.
