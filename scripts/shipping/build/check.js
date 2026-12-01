@@ -173,7 +173,9 @@ async function runCargoCheck(quiet = false) {
 
   // Use RUSTFLAGS to deny rustc warnings. Clippy also reads this, so clippy
   // lints at deny level in Cargo.toml's [lints.clippy] will fail the build.
-  const env = { ...process.env, RUSTFLAGS: '-D warnings' };
+  // TC3D_CHECK_BUILD=1: these runs only check and lint, so the Tauri build script
+  // skips its need for dist/ and the converter exe (.claude/rules/src-tauri.md).
+  const env = { ...process.env, RUSTFLAGS: '-D warnings', TC3D_CHECK_BUILD: '1' };
   const checkArgs = ['check'];
   if (quiet) checkArgs.push('--quiet');
   const clippyArgs = ['clippy', '--all-targets'];
@@ -281,8 +283,8 @@ async function runVnascrateCheck(quiet = false) {
     return { success: true, code: 0, skipped: true }; // Don't fail if not present
   }
 
-  // Use RUSTFLAGS to deny warnings
-  const env = { ...process.env, RUSTFLAGS: '-D warnings' };
+  // Use RUSTFLAGS to deny warnings; TC3D_CHECK_BUILD=1 as for the host checks
+  const env = { ...process.env, RUSTFLAGS: '-D warnings', TC3D_CHECK_BUILD: '1' };
   const cargoOpts = { cwd: VNAS_CRATE_DIR, env };
 
   // Run cargo check
