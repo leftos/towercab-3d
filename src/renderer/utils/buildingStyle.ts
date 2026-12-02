@@ -20,9 +20,9 @@
  */
 
 import * as Cesium from 'cesium'
+import type { BuildingTypeHint, BuildingTypeLookup } from '@/types/buildingTypes'
 import { getTileFeatureStats } from '@/utils/buildingBaseLookup'
 import { isBuildingPart, tagValueNumber } from '@/utils/buildingTags'
-import buildingOutlines from '../data/buildingOutlines.json'
 
 /** Facade grammar a building gets, by its OSM tags. */
 export const FacadeClass = {
@@ -149,9 +149,6 @@ const RULE_TAG_VALUES: readonly (readonly string[])[] = CLASS_RULES.map((rule) =
 /** Per-feature scratch for the rule tags, so each is read once and no Map is built. */
 const TAG_VALUES: unknown[] = new Array<unknown>(RULE_TAG_KEYS.length).fill(undefined)
 
-/** The rule tags of each OSM outline relation, keyed by relation id. */
-const OUTLINE_TAGS: Readonly<Record<string, Readonly<Record<string, string>>>> = buildingOutlines.relations
-
 /** The height tags a building or a part carries, built once so no key is built per feature. */
 interface HeightKeys {
   minLevel: string
@@ -184,11 +181,11 @@ function orZero(value: number): number {
   return Number.isNaN(value) ? 0 : value
 }
 
-/** One source of tags: a feature's own, or one entry of the outline table. */
+/** One source of tags: a feature's own, or its building-type lookup hint. */
 type TagSource = (key: string) => unknown
 
-function classify(read: TagSource): FacadeClassCode {
-  let best = RULE_BY_BUILDING.get(String(read('building'))) ?? CLASS_RULES.length
+function classify(read: TagSource, building: unknown = read('building')): FacadeClassCode {
+  let best = RULE_BY_BUILDING.get(String(building)) ?? CLASS_RULES.length
   if (best > 0) {
     for (let slot = 0; slot < RULE_TAG_KEYS.length; slot++) {
       TAG_VALUES[slot] = read(RULE_TAG_KEYS[slot])
@@ -213,19 +210,105 @@ let currentFeature: Feature | undefined
 /** Reads a tag of `currentFeature`: the tag source for a feature's own tags. */
 const readCurrentTag: TagSource = (key) => currentFeature?.getProperty(key)
 
+/** The hint `classifyFeature` is classifying, so the reader below builds no closure per feature. */
+let currentHint: BuildingTypeHint | undefined
+
+/** Reads a tag of `currentHint`: the tag source for a lookup hint. */
+const readCurrentHint: TagSource = (key) => currentHint?.[key]
+
+/** The selected airport's building-type lookup, or null when none is loaded. */
+let buildingTypeLookup: BuildingTypeLookup | null = null
+
 /**
- * A feature's class: its own tags first, then, when they say nothing, the outline relation it
- * belongs to. Only a feature tagged `type=building` is looked up. A part's unprefixed tags and
- * elementId are its parent relation's, while a way shares the relation number space, so a way's
- * elementId must never reach the table.
+ * Sets the building-type lookup untyped buildings take their hint from, usually the selected
+ * airport's. The tileset must be restyled (`makeStyleDirty`) for a change to show.
+ *
+ * @param lookup - Hints by element key, or null for none
+ */
+export function setBuildingTypeLookup(lookup: BuildingTypeLookup | null): void {
+  buildingTypeLookup = lookup
+}
+
+/**
+ * The key prefix per unprefixed `elementType` value of the OSM Buildings tileset, read headless at
+ * KSFO: a way building reads `way`; a multipolygon relation and every part of a building relation
+ * read `relation`. Ways and relations share one number space, so the type letter is in the key.
+ */
+const ELEMENT_KEY_PREFIX: ReadonlyMap<string, string> = new Map([
+  ['way', 'w'],
+  ['relation', 'r'],
+])
+
+/**
+ * A feature's building-type lookup key: `w<id>` for a way, `r<id>` for a relation, from the
+ * unprefixed `elementType` and `elementId` (a part's are its parent building's, so all parts of
+ * a building share its key).
+ *
+ * @param feature - A tile feature of the OSM Buildings tileset
+ * @returns The key, or '' when the element type is unknown or either property is missing
+ */
+export function elementKey(feature: Feature): string {
+  const prefix = ELEMENT_KEY_PREFIX.get(String(feature.getProperty('elementType')))
+  const id: unknown = feature.getProperty('elementId')
+  if (prefix === undefined || id === undefined || id === null || id === '') return ''
+  return prefix + String(id)
+}
+
+/**
+ * The own tags that name or type a building as a business or a public place: a feature with a
+ * non-empty value for any of them is never a size-typed house.
+ */
+const NOT_ANONYMOUS_KEYS = [
+  'name',
+  'shop',
+  'office',
+  'amenity',
+  'craft',
+  'tourism',
+  'leisure',
+  'healthcare',
+  'club',
+  'brand',
+  'operator',
+] as const
+
+/** Each of `NOT_ANONYMOUS_KEYS`'s slot in `RULE_TAG_KEYS` (already read by `classify`), or -1. */
+const NOT_ANONYMOUS_SLOTS: readonly number[] = NOT_ANONYMOUS_KEYS.map((key) => RULE_TAG_KEYS.indexOf(key))
+
+/** The own `building` value of the feature `classifyFeature` last classified, for the house rule. */
+let ownBuilding: unknown
+
+/**
+ * The own values of the rule tags (`RULE_TAG_KEYS`) of the feature `classifyFeature` last
+ * classified, kept when its own tags gave GENERIC (`classify` then read every one), so the house
+ * rule reads none of them again.
+ */
+const OWN_TAG_VALUES: unknown[] = new Array<unknown>(RULE_TAG_KEYS.length).fill(undefined)
+
+/**
+ * A feature's class: its own tags first, then, when they say nothing and a lookup is set, the
+ * lookup's hint for its element run through the same rules.
  */
 function classifyFeature(feature: Feature): FacadeClassCode {
   currentFeature = feature
-  const own = classify(readCurrentTag)
+  ownBuilding = feature.getProperty('building')
+  const own = classify(readCurrentTag, ownBuilding)
   currentFeature = undefined
-  if (own !== FacadeClass.GENERIC || feature.getProperty('type') !== 'building') return own
-  const outline = OUTLINE_TAGS[String(feature.getProperty('elementId'))]
-  return outline === undefined ? FacadeClass.GENERIC : classify((key) => outline[key])
+  if (own !== FacadeClass.GENERIC) return own
+  for (let slot = 0; slot < RULE_TAG_KEYS.length; slot++) OWN_TAG_VALUES[slot] = TAG_VALUES[slot]
+  return classifyByHint(feature)
+}
+
+/** The class of a feature's lookup hint; GENERIC with no lookup or no hint. */
+function classifyByHint(feature: Feature): FacadeClassCode {
+  const lookup = buildingTypeLookup
+  if (lookup === null) return FacadeClass.GENERIC
+  const hint = lookup.get(elementKey(feature))
+  if (hint === undefined) return FacadeClass.GENERIC
+  currentHint = hint
+  const hinted = classify(readCurrentHint)
+  currentHint = undefined
+  return hinted
 }
 
 /** Smallest footprint a shape-typed hangar has, in m². */
@@ -242,20 +325,45 @@ const SHAPE_GARAGE_MIN_LEVELS = 4
 const SHAPE_GARAGE_MAX_LEVELS = 8
 /** Storey height that turns a tagged height without a levels tag into storeys. */
 const SHAPE_METRES_PER_LEVEL = 3
+/** Smallest footprint a size-typed house has, in m². */
+const SHAPE_HOUSE_MIN_AREA_M2 = 50
+/** Largest footprint a size-typed house has, in m². */
+const SHAPE_HOUSE_MAX_AREA_M2 = 400
+/** Most storeys a size-typed house has. */
+const SHAPE_HOUSE_MAX_LEVELS = 2
+/** Tallest `cesium#estimatedHeight` a size-typed house with neither levels nor height tagged has, in metres. */
+const SHAPE_HOUSE_MAX_HEIGHT_M = 8
 
-/** Whether a position (degrees) lies where the shape fallback applies; null turns it off. */
-type ShapeFallbackArea = (lon: number, lat: number) => boolean
+/** Where a position lies against the known aerodrome fences. */
+export const FenceSide = {
+  /** Not known: no boundary data, none for the selected airport, no position, or another airport's fence. */
+  NEITHER: 0,
+  /** Inside the selected airport's fence. */
+  INSIDE: 1,
+  /** Outside every loaded fence. */
+  OUTSIDE: 2,
+} as const
+
+export type FenceSideCode = (typeof FenceSide)[keyof typeof FenceSide]
+
+/**
+ * Where a position (degrees) lies against the fences, which divide two shape rule sets: the hangar
+ * and garage rules apply inside the selected airport's fence, the house rule outside every known
+ * fence, and neither where that is not known. A null area turns the shape fallback off.
+ */
+export type ShapeFallbackArea = (lon: number, lat: number) => FenceSideCode
 
 let shapeFallbackArea: ShapeFallbackArea | null = null
 
 /**
- * Sets where the shape fallback types untyped buildings, usually the selected airport's aerodrome
- * boundary. The tileset must be restyled (`makeStyleDirty`) for a change to show.
+ * Sets the fences the shape fallback types untyped buildings by: the selected airport's fence,
+ * inside which the hangar and garage rules apply, and every known fence, outside which the house
+ * rule applies. The tileset must be restyled (`makeStyleDirty`) for a change to show.
  *
- * @param contains - Whether a longitude and latitude in degrees lie inside the area, or null for none
+ * @param area - Where a longitude and latitude in degrees lie against the fences, or null for none
  */
-export function setShapeFallbackArea(contains: ShapeFallbackArea | null): void {
-  shapeFallbackArea = contains
+export function setShapeFallbackArea(area: ShapeFallbackArea | null): void {
+  shapeFallbackArea = area
 }
 
 /** Whether the shape fallback has an area, so new footprint stats can change a building's class. */
@@ -279,24 +387,63 @@ interface TaggedSize {
   readonly heightTagM: number
   /** `part#min_height` for a part, `min_height` for a building; 0 when untagged. */
   readonly minHeightM: number
+  /** Whether the feature is a building part (its own `part#elementId`). */
+  readonly isPart: boolean
+  /** `cesium#estimatedHeight`; NaN when absent. */
+  readonly estimatedHeightM: number
 }
 
 /**
- * The class a building's footprint suggests inside the fallback area: large and low is a hangar,
- * large with 4 to 8 storeys a garage, anything else GENERIC. GENERIC too until the feature's tile
- * has its footprint stats, so the building switches class when they arrive.
+ * The class a building's footprint suggests. Inside the fallback area: large and low is a hangar,
+ * large with 4 to 8 storeys a garage. Outside it: an untyped `building=yes` whole building of 50 to
+ * 400 m² with at most 2 storeys is a house. Anything else is GENERIC, and so is every building until
+ * the feature's tile has its footprint stats, so the building switches class when they arrive.
  *
  * A shape-typed hangar or garage is a guess: a fire station inside the fence gets hangar walls.
  * The checks run cheapest first, the area test on the feature's position last.
  */
 function classifyByShape(feature: Feature, area: ShapeFallbackArea, size: TaggedSize): FacadeClassCode {
   const footprint = getTileFeatureStats(featureContent(feature))?.area[feature.featureId]
-  const smallest = Math.min(SHAPE_HANGAR_MIN_AREA_M2, SHAPE_GARAGE_MIN_AREA_M2)
-  if (footprint === undefined || !(footprint >= smallest)) return FacadeClass.GENERIC
-  const shaped = shapeClass(feature, footprint, size)
+  if (footprint === undefined || !(footprint >= SHAPE_HOUSE_MIN_AREA_M2)) return FacadeClass.GENERIC
+  const shaped = isHouseShape(footprint, size) ? FacadeClass.HOUSE : shapeClass(footprint, size)
   if (shaped === FacadeClass.GENERIC) return shaped
-  const inside = area(tagNumber(feature, 'cesium#longitude'), tagNumber(feature, 'cesium#latitude'))
-  return inside ? shaped : FacadeClass.GENERIC
+  // The fence test runs after the size rules, as the costlier one: a hangar or garage needs the selected fence's inside, a house a known outside.
+  const side = area(tagNumber(feature, 'cesium#longitude'), tagNumber(feature, 'cesium#latitude'))
+  if (shaped !== FacadeClass.HOUSE) return side === FenceSide.INSIDE ? shaped : FacadeClass.GENERIC
+  return side === FenceSide.OUTSIDE && isAnonymous(feature) ? FacadeClass.HOUSE : FacadeClass.GENERIC
+}
+
+/**
+ * Whether a feature's own tags hold no `NOT_ANONYMOUS_KEYS` value: a named or business building is
+ * no house. Each key is read once: those `classify` read come from `OWN_TAG_VALUES`.
+ */
+function isAnonymous(feature: Feature): boolean {
+  for (let index = 0; index < NOT_ANONYMOUS_KEYS.length; index++) {
+    const slot = NOT_ANONYMOUS_SLOTS[index]
+    const value = slot >= 0 ? OWN_TAG_VALUES[slot] : feature.getProperty(NOT_ANONYMOUS_KEYS[index])
+    if (value !== undefined && value !== null && value !== '') return false
+  }
+  return true
+}
+
+/**
+ * The house size rule before the area test: a whole building (not a part) whose own tags say
+ * `building=yes`, of 50 to 400 m², low by `isLowAsHouse`.
+ */
+function isHouseShape(footprint: number, size: TaggedSize): boolean {
+  return footprint <= SHAPE_HOUSE_MAX_AREA_M2 && ownBuilding === 'yes' && !size.isPart && isLowAsHouse(size)
+}
+
+/**
+ * At most 2 storeys: the tagged storeys, else a tagged height above the tagged base in 3 m
+ * storeys, else, with neither tagged, a `cesium#estimatedHeight` of at most 8 m.
+ */
+function isLowAsHouse(size: TaggedSize): boolean {
+  if (size.storeys > 0) return size.storeys <= SHAPE_HOUSE_MAX_LEVELS
+  if (!Number.isNaN(size.heightTagM)) {
+    return Math.round((size.heightTagM - size.minHeightM) / SHAPE_METRES_PER_LEVEL) <= SHAPE_HOUSE_MAX_LEVELS
+  }
+  return size.estimatedHeightM <= SHAPE_HOUSE_MAX_HEIGHT_M
 }
 
 /**
@@ -304,12 +451,12 @@ function classifyByShape(feature: Feature, area: ShapeFallbackArea, size: Tagged
  * first; the garage rule then counts a tagged height above the tagged base in 3 m storeys when no
  * storeys are tagged.
  */
-function shapeClass(feature: Feature, footprint: number, size: TaggedSize): FacadeClassCode {
+function shapeClass(footprint: number, size: TaggedSize): FacadeClassCode {
   const storeys = Math.max(size.storeys, 0)
   if (
     footprint >= SHAPE_HANGAR_MIN_AREA_M2 &&
     storeys <= SHAPE_HANGAR_MAX_LEVELS &&
-    tagNumber(feature, 'cesium#estimatedHeight') <= SHAPE_HANGAR_MAX_HEIGHT_M
+    size.estimatedHeightM <= SHAPE_HANGAR_MAX_HEIGHT_M
   ) {
     return FacadeClass.HANGAR
   }
@@ -319,7 +466,7 @@ function shapeClass(feature: Feature, footprint: number, size: TaggedSize): Faca
     : FacadeClass.GENERIC
 }
 
-/** A feature's class from its tags and the outline table, then, when still GENERIC, its shape. */
+/** A feature's class from its tags and the building-type lookup, then, when still GENERIC, its shape. */
 function classifyWithFallback(feature: Feature, size: TaggedSize): FacadeClassCode {
   const tagged = classifyFeature(feature)
   const area = shapeFallbackArea
@@ -340,11 +487,13 @@ function storeysAndWall(feature: Feature): TaggedSize & { wallM: number } {
   const height = isPart ? tagNumber(feature, 'part#height') : tagNumber(feature, 'height')
   const minHeightM = orZero(tagNumber(feature, keys.minHeight))
 
+  const estimatedHeightM = tagNumber(feature, 'cesium#estimatedHeight')
+
   const storeys = orZero(levels) - orZero(tagNumber(feature, keys.minLevel))
-  const size = { storeys, heightTagM: height, minHeightM }
+  const size = { storeys, heightTagM: height, minHeightM, isPart, estimatedHeightM }
   if (isPart && Number.isNaN(height)) return { ...size, wallM: Number.NaN }
   const taggedHeight = !Number.isNaN(height)
-  const topM = taggedHeight ? height : tagNumber(feature, 'cesium#estimatedHeight')
+  const topM = taggedHeight ? height : estimatedHeightM
   const totalM = Math.max(topM - minHeightM, 0)
   const roofM = taggedHeight ? roofHeight(feature, keys, totalM, storeys) : 0
   return { ...size, wallM: totalM - roofM }

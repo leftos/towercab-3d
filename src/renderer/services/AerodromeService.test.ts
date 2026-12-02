@@ -90,6 +90,60 @@ describe('AerodromeService load and contains', () => {
     expect(service.contains('KXXX', 5, 5)).toBe(false)
   })
 
+  it('containsAny: inside any loaded boundary, false outside all of them', async () => {
+    const twoAirports: AerodromeData = {
+      ...DATA,
+      airports: { KSFO: { polygons: [{ outer: AIRPORT }] }, KOAK: { polygons: [{ outer: square(20, 20, 30, 30) }] } },
+    }
+    stubRemote(vi.fn<typeof fetch>(async () => new Response(JSON.stringify(twoAirports), { status: 200 })))
+    const service = new AerodromeService()
+
+    await service.load()
+
+    expect(service.containsAny(5, 5)).toBe(true)
+    expect(service.containsAny(25, 25)).toBe(true)
+    expect(service.containsAny(15, 15)).toBe(false)
+  })
+
+  it('containsAny and hasBoundary are false before the boundaries load', () => {
+    const service = new AerodromeService()
+
+    expect(service.containsAny(5, 5)).toBe(false)
+    expect(service.hasBoundary('KSFO')).toBe(false)
+  })
+
+  it('hasBoundary: true for a loaded airport by upper-cased ICAO code, false for one without', async () => {
+    stubRemote(vi.fn<typeof fetch>(async () => jsonReply()))
+    const service = new AerodromeService()
+
+    await service.load()
+
+    expect(service.hasBoundary('ksfo')).toBe(true)
+    expect(service.hasBoundary('KXXX')).toBe(false)
+  })
+
+  it('a point inside the bounding box but outside an L-shaped ring is outside', async () => {
+    const lShape: AerodromeRing = [
+      [0, 0],
+      [10, 0],
+      [10, 2],
+      [2, 2],
+      [2, 10],
+      [0, 10],
+      [0, 0],
+    ]
+    const data: AerodromeData = { ...DATA, airports: { KSFO: { polygons: [{ outer: lShape }] } } }
+    stubRemote(vi.fn<typeof fetch>(async () => new Response(JSON.stringify(data), { status: 200 })))
+    const service = new AerodromeService()
+
+    await service.load()
+
+    expect(service.contains('KSFO', 5, 5)).toBe(false)
+    expect(service.containsAny(5, 5)).toBe(false)
+    expect(service.contains('KSFO', 1, 5)).toBe(true)
+    expect(service.contains('KSFO', 11, 1)).toBe(false)
+  })
+
   it('fetches once for two concurrent loads', async () => {
     const fetchSpy = vi.fn<typeof fetch>(async () => jsonReply())
     stubRemote(fetchSpy)

@@ -58,6 +58,37 @@ export function pointInBoundary(boundary: AerodromeBoundary, lon: number, lat: n
   return false
 }
 
+/** A boundary's bounding box in degrees: west, south, east, north. */
+type BoundingBox = readonly [number, number, number, number]
+
+/** Each boundary's bounding box, computed on its first test. */
+const BOUNDING_BOXES = new WeakMap<AerodromeBoundary, BoundingBox>()
+
+/** The bounding box of a boundary's outer rings. */
+function boundingBox(boundary: AerodromeBoundary): BoundingBox {
+  let box = BOUNDING_BOXES.get(boundary)
+  if (box === undefined) {
+    let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const polygon of boundary.polygons) {
+      for (const [lon, lat] of polygon.outer) {
+        west = Math.min(west, lon)
+        east = Math.max(east, lon)
+        south = Math.min(south, lat)
+        north = Math.max(north, lat)
+      }
+    }
+    box = [west, south, east, north]
+    BOUNDING_BOXES.set(boundary, box)
+  }
+  return box
+}
+
+/** Whether a position lies inside a boundary, testing its bounding box before its rings. */
+function boundaryContains(boundary: AerodromeBoundary, lon: number, lat: number): boolean {
+  const [west, south, east, north] = boundingBox(boundary)
+  return lon >= west && lon <= east && lat >= south && lat <= north && pointInBoundary(boundary, lon, lat)
+}
+
 /**
  * Aerodrome Service
  *
@@ -72,6 +103,12 @@ export class AerodromeService {
 
   /** Promise that resolves when loading completes */
   private loadPromise: Promise<void> | null = null
+
+  /** Every boundary of `boundariesOf`, for `containsAny` */
+  private boundaries: readonly AerodromeBoundary[] = []
+
+  /** The data set `boundaries` lists */
+  private boundariesOf: AerodromeData | null = null
 
   /**
    * Load the aerodrome boundary data
@@ -183,7 +220,41 @@ export class AerodromeService {
    */
   contains(icao: string, lon: number, lat: number): boolean {
     const boundary = this.data?.airports[icao.toUpperCase()]
-    return boundary !== undefined && pointInBoundary(boundary, lon, lat)
+    return boundary !== undefined && boundaryContains(boundary, lon, lat)
+  }
+
+  /**
+   * Whether an airport has a loaded boundary
+   *
+   * @param icao - Airport ICAO code (e.g., "KSFO")
+   * @returns false before the boundaries load, after a failed load, or for an airport without one
+   */
+  hasBoundary(icao: string): boolean {
+    return this.data?.airports[icao.toUpperCase()] !== undefined
+  }
+
+  /**
+   * Whether a position lies inside any loaded aerodrome boundary
+   *
+   * @param lon - Longitude in degrees
+   * @param lat - Latitude in degrees
+   * @returns true when some airport's boundary holds the position; false before the boundaries load
+   */
+  containsAny(lon: number, lat: number): boolean {
+    for (const boundary of this.allBoundaries()) {
+      if (boundaryContains(boundary, lon, lat)) return true
+    }
+    return false
+  }
+
+  /** Every loaded boundary, listed once per loaded data set. */
+  private allBoundaries(): readonly AerodromeBoundary[] {
+    if (!this.data) return []
+    if (this.boundariesOf !== this.data) {
+      this.boundaries = Object.values(this.data.airports)
+      this.boundariesOf = this.data
+    }
+    return this.boundaries
   }
 }
 

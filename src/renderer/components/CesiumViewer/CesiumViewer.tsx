@@ -1,8 +1,15 @@
 import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { aerodromeService } from '@/services/AerodromeService'
+import { buildingTypeService } from '@/services/BuildingTypeService'
+import { fenceArea, startAirportBuildingTyping } from '@/utils/airportBuildingTyping'
 import { attachBuildingLookup, createLookupTexture, installBuildingLookupStage } from '@/utils/buildingBaseLookup'
-import { applyBuildingStyle, isShapeFallbackOn, setShapeFallbackArea } from '@/utils/buildingStyle'
+import {
+  applyBuildingStyle,
+  isShapeFallbackOn,
+  setBuildingTypeLookup,
+  setShapeFallbackArea,
+} from '@/utils/buildingStyle'
 import { createFacadeShader } from '@/utils/facadeShader'
 import { useAgentHarness } from '../../hooks/useAgentHarness'
 import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
@@ -776,17 +783,24 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     buildingsTileset.shadows = aircraftShadowsOnly ? Cesium.ShadowMode.DISABLED : Cesium.ShadowMode.ENABLED
   }, [buildingsTileset, aircraftShadowsOnly])
 
-  // The building style types untyped buildings by shape inside the selected airport's aerodrome
-  // boundary. Every viewer sets the same area and restyles its own tileset; only the main viewer
-  // clears it, so closing an inset leaves the main view's fallback on.
+  // The building style types untyped buildings by the selected airport's building-type lookup, then
+  // by shape inside its aerodrome boundary. Both are set together once the lookup load settles, with
+  // one restyle. Each window (the main one or an inset iframe) holds its own area and lookup and
+  // restyles its own tileset; only the main window's viewer clears them.
   const currentIcao = currentAirport?.icao
-  useEffect(() => {
-    setShapeFallbackArea(currentIcao ? (lon, lat) => aerodromeService.contains(currentIcao, lon, lat) : null)
-    if (buildingsTileset && !buildingsTileset.isDestroyed()) buildingsTileset.makeStyleDirty()
-    return () => {
-      if (!isInset) setShapeFallbackArea(null)
-    }
-  }, [currentIcao, buildingsTileset, isInset])
+  useEffect(
+    () =>
+      startAirportBuildingTyping(currentIcao, isInset, {
+        load: (icao) => buildingTypeService.load(icao),
+        area: (icao) => fenceArea(aerodromeService, icao),
+        setArea: setShapeFallbackArea,
+        setLookup: setBuildingTypeLookup,
+        restyle: () => {
+          if (buildingsTileset && !buildingsTileset.isDestroyed()) buildingsTileset.makeStyleDirty()
+        },
+      }),
+    [currentIcao, buildingsTileset, isInset],
+  )
 
   // Setup Babylon root node when airport changes OR when in orbit mode without airport
   // Also set reference position for VATSIM distance filtering

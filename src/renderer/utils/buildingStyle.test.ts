@@ -1,17 +1,24 @@
 import * as Cesium from 'cesium'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AerodromeService } from '@/services/AerodromeService'
+import type { AerodromeRing } from '@/types/aerodromes'
+import type { BuildingTypeLookup } from '@/types/buildingTypes'
+import { fenceArea } from '@/utils/airportBuildingTyping'
 import { attachBuildingLookup, featureHash } from '@/utils/buildingBaseLookup'
 import { BOX_TRIANGLES, type FakeContext, fakeContext, fakeModel } from '@/utils/buildingLookupFakes.test-support'
 import {
   applyBuildingStyle,
   createBuildingStyle,
   decodePackedColour,
+  elementKey,
   FacadeClass,
+  FenceSide,
   PACK_CHANNEL_MIN,
   PACK_CODE_MAX,
   PACK_HASH_STATES,
   PACK_HEIGHT_STEP_M,
   type PackedBuilding,
+  setBuildingTypeLookup,
   setShapeFallbackArea,
 } from '@/utils/buildingStyle'
 
@@ -98,28 +105,84 @@ describe('createBuildingStyle class', () => {
   })
 })
 
-describe('outline table', () => {
-  it("takes the outline relation's class for a part under a grouping relation", () => {
-    const part = { ...AT_KSFO, type: 'building', elementId: 15730419, 'part#elementId': 1 }
+/** A lookup of frozen hints by element key, as `BuildingTypeService` resolves one. */
+function lookupOf(entries: Record<string, Record<string, string>>): BuildingTypeLookup {
+  return new Map(Object.entries(entries).map(([key, hint]) => [key, Object.freeze({ ...hint })] as const))
+}
+
+/** The hint tags of the KSFO central garage relation. */
+const KSFO_GARAGE_HINT = { aeroway: 'terminal', building: 'transportation', 'building:levels': '5', height: '40' }
+
+/** A part of relation 15730419: its unprefixed element is the parent relation. */
+const GARAGE_PART = { ...AT_KSFO, elementType: 'relation', elementId: 15730419, type: 'building', 'part#elementId': 1 }
+
+describe('building-type lookup', () => {
+  afterEach(() => {
+    setBuildingTypeLookup(null)
+  })
+
+  it("takes the lookup hint's class for a part of a grouping relation", () => {
+    setBuildingTypeLookup(lookupOf({ r15730419: KSFO_GARAGE_HINT }))
+    expect(packed(GARAGE_PART).facadeClass).toBe(FacadeClass.TERMINAL)
+  })
+
+  it('an untyped feature whose key has a hint takes the hint class', () => {
+    setBuildingTypeLookup(lookupOf({ w24294330: { amenity: 'fire_station' } }))
+    const untyped = { ...AT_KSFO, elementType: 'way', elementId: 24294330, building: 'yes' }
+    expect(packed(untyped).facadeClass).toBe(FacadeClass.FIRE_STATION)
+  })
+
+  it('own tags win over a hint', () => {
+    setBuildingTypeLookup(lookupOf({ r15730419: KSFO_GARAGE_HINT }))
+    expect(packed({ ...GARAGE_PART, building: 'hangar' }).facadeClass).toBe(FacadeClass.HANGAR)
+  })
+
+  it('a way and a relation with one number read different entries', () => {
+    setBuildingTypeLookup(lookupOf({ r7: { building: 'terminal' }, w7: { building: 'hangar' } }))
+    expect(packed({ ...AT_KSFO, elementType: 'relation', elementId: 7 }).facadeClass).toBe(FacadeClass.TERMINAL)
+    expect(packed({ ...AT_KSFO, elementType: 'way', elementId: 7 }).facadeClass).toBe(FacadeClass.HANGAR)
+  })
+
+  it('never reads a relation entry for a way that shares its number', () => {
+    setBuildingTypeLookup(lookupOf({ r15730419: KSFO_GARAGE_HINT }))
+    expect(packed({ ...AT_KSFO, elementType: 'way', elementId: 15730419 }).facadeClass).toBe(FacadeClass.GENERIC)
+  })
+
+  it("a building part reads its parent's unprefixed key", () => {
+    setBuildingTypeLookup(lookupOf({ r15730419: KSFO_GARAGE_HINT, w1164338944: { building: 'hangar' } }))
+    const part = { ...GARAGE_PART, 'part#elementId': 1164338944, 'part#elementType': 'way' }
     expect(packed(part).facadeClass).toBe(FacadeClass.TERMINAL)
   })
 
-  it('ignores the outline when the tags themselves give a class', () => {
-    const typed = { ...AT_KSFO, type: 'building', elementId: 15730419, building: 'hangar', 'part#elementId': 1 }
-    expect(packed(typed).facadeClass).toBe(FacadeClass.HANGAR)
+  it('stays GENERIC for a key the lookup does not hold', () => {
+    setBuildingTypeLookup(lookupOf({ r15730419: KSFO_GARAGE_HINT }))
+    expect(packed({ ...AT_KSFO, elementType: 'relation', elementId: 999999999 }).facadeClass).toBe(FacadeClass.GENERIC)
   })
 
-  it('never looks up a way that shares a relation id', () => {
-    expect(packed({ ...AT_KSFO, elementId: 15730419 }).facadeClass).toBe(FacadeClass.GENERIC)
+  it("no lookup set gives today's behaviour", () => {
+    setBuildingTypeLookup(null)
+    expect(packed(GARAGE_PART).facadeClass).toBe(FacadeClass.GENERIC)
+    expect(packed({ ...GARAGE_PART, building: 'hangar' }).facadeClass).toBe(FacadeClass.HANGAR)
   })
+})
 
-  it('never looks up a part whose parent is a way', () => {
-    const part = { ...AT_KSFO, elementId: 15730419, 'part#elementId': 1 }
-    expect(packed(part).facadeClass).toBe(FacadeClass.GENERIC)
-  })
+describe('elementKey', () => {
+  function keyOf(tags: Tags): string {
+    return elementKey(stubFeature(tags) as unknown as Cesium.Cesium3DTileFeature)
+  }
 
-  it('stays GENERIC for an id the table does not hold', () => {
-    expect(packed({ ...AT_KSFO, type: 'building', elementId: 999999999 }).facadeClass).toBe(FacadeClass.GENERIC)
+  it.each<[string, Tags, string]>([
+    ['a way', { elementType: 'way', elementId: 23654700 }, 'w23654700'],
+    ['a relation', { elementType: 'relation', elementId: 17538425 }, 'r17538425'],
+    ['a relation part', { elementType: 'relation', elementId: 15730419, 'part#elementId': 1164338944 }, 'r15730419'],
+    ['no elementType', { elementId: 7 }, ''],
+    ['no elementId', { elementType: 'way' }, ''],
+    ['a null elementId', { elementType: 'way', elementId: null }, ''],
+    ['an empty elementId', { elementType: 'way', elementId: '' }, ''],
+    ['an unknown elementType', { elementType: 's', elementId: 1 }, ''],
+    ['an elementType named like an Object member', { elementType: 'constructor', elementId: 1 }, ''],
+  ])('%s', (_name, tags, expected) => {
+    expect(keyOf(tags)).toBe(expected)
   })
 })
 
@@ -309,13 +372,15 @@ function boxModel(fake: FakeContext, east: number, north: number) {
 }
 
 /** Inside the test aerodrome: a box around `AT_KSFO`. */
-const insideTestBox = (lon: number, lat: number) => lon > -122.4 && lon < -122.37 && lat > 37.6 && lat < 37.63
+const insideTestBox = (lon: number, lat: number) =>
+  lon > -122.4 && lon < -122.37 && lat > 37.6 && lat < 37.63 ? FenceSide.INSIDE : FenceSide.OUTSIDE
 
 describe('shape fallback', () => {
   const detachers: (() => void)[] = []
 
   afterEach(() => {
     setShapeFallbackArea(null)
+    setBuildingTypeLookup(null)
     for (const detach of detachers.splice(0)) detach()
   })
 
@@ -344,8 +409,8 @@ describe('shape fallback', () => {
   }
 
   /** The class the style gives the tile's one feature. */
-  function shapeClass(tags: Tags, footprint?: { east: number; north: number }): number {
-    const feature = { ...stubFeature(tags), content: tileContent(tags, footprint), featureId: 0 }
+  function shapeClass(tags: Tags, footprint?: { east: number; north: number }, reads?: Map<string, number>): number {
+    const feature = { ...stubFeature(tags, reads), content: tileContent(tags, footprint), featureId: 0 }
     const colour = (style.color as Cesium.StyleExpression).evaluateColor(
       feature as unknown as Cesium.Cesium3DTileFeature,
       new Cesium.Color(),
@@ -480,15 +545,29 @@ describe('shape fallback', () => {
       M2_1600,
       FacadeClass.HOUSE,
     ],
-    [
-      'grouping-relation part typed TERMINAL by the outline table, 1,600 m², inside → TERMINAL',
-      { ...AT_KSFO, type: 'building', elementId: 15730419, 'part#elementId': 1, 'cesium#estimatedHeight': 10 },
-      M2_1600,
-      FacadeClass.TERMINAL,
-    ],
   ])('%s', (_name, tags, footprint, expected) => {
     setShapeFallbackArea(insideTestBox)
     expect(shapeClass(tags, footprint)).toBe(expected)
+  })
+
+  it('grouping-relation part typed TERMINAL by the lookup, 1,600 m², inside → TERMINAL', () => {
+    setShapeFallbackArea(insideTestBox)
+    setBuildingTypeLookup(lookupOf({ r15730419: KSFO_GARAGE_HINT }))
+    expect(shapeClass({ ...GARAGE_PART, 'cesium#estimatedHeight': 10 }, M2_1600)).toBe(FacadeClass.TERMINAL)
+  })
+
+  it('a hint beats the shape fallback inside the area: fire-station hint, 2,000 m², estimated 9 m → FIRE_STATION', () => {
+    setShapeFallbackArea(insideTestBox)
+    setBuildingTypeLookup(lookupOf({ w24294330: { amenity: 'fire_station' } }))
+    const tags = { ...UNTYPED, elementType: 'way', elementId: 24294330, 'cesium#estimatedHeight': 9 }
+    expect(shapeClass(tags, M2_2000)).toBe(FacadeClass.FIRE_STATION)
+  })
+
+  it('a hint no rule reads falls through to shape: control-tower hint, 2,000 m², estimated 9 m → HANGAR', () => {
+    setShapeFallbackArea(insideTestBox)
+    setBuildingTypeLookup(lookupOf({ w24294330: { aeroway: 'tower', building: 'control_tower' } }))
+    const tags = { ...UNTYPED, elementType: 'way', elementId: 24294330, 'cesium#estimatedHeight': 9 }
+    expect(shapeClass(tags, M2_2000)).toBe(FacadeClass.HANGAR)
   })
 
   it('untyped, 1,600 m², area null (fallback off) → GENERIC', () => {
@@ -499,6 +578,275 @@ describe('shape fallback', () => {
   it('untyped, inside, tile stats not built yet → GENERIC', () => {
     setShapeFallbackArea(insideTestBox)
     expect(shapeClass({ ...UNTYPED, 'cesium#estimatedHeight': 10 })).toBe(FacadeClass.GENERIC)
+  })
+
+  describe('house size rule (outside the fence)', () => {
+    const OUT_YES = { ...OUTSIDE, building: 'yes' }
+    const M2_200 = { east: 10, north: 20 }
+    const M2_49 = { east: 7, north: 7 }
+    const M2_50 = { east: 5, north: 10 }
+    const M2_400 = { east: 20, north: 20 }
+    const M2_401 = { east: 1, north: 401 }
+
+    it.each<[string, Tags, { east: number; north: number }, number]>([
+      [
+        'building=yes, untyped, outside, 200 m², no levels, estimated 3 m → HOUSE',
+        { ...OUT_YES, 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.HOUSE,
+      ],
+      [
+        'building=yes, outside, 49 m² → GENERIC',
+        { ...OUT_YES, 'cesium#estimatedHeight': 3 },
+        M2_49,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes, outside, 401 m² → GENERIC',
+        { ...OUT_YES, 'cesium#estimatedHeight': 3 },
+        M2_401,
+        FacadeClass.GENERIC,
+      ],
+      ['building=yes, outside, 50 m² → HOUSE', { ...OUT_YES, 'cesium#estimatedHeight': 3 }, M2_50, FacadeClass.HOUSE],
+      ['building=yes, outside, 400 m² → HOUSE', { ...OUT_YES, 'cesium#estimatedHeight': 3 }, M2_400, FacadeClass.HOUSE],
+      [
+        'building=yes, inside the fence, 200 m² → GENERIC',
+        { ...UNTYPED, 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building part (part#elementId set), outside, 200 m² → GENERIC',
+        { ...OUT_YES, 'part#elementId': 'w9', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=apartments, outside, 200 m² → GENERIC',
+        { ...OUTSIDE, building: 'apartments', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes, outside, building:levels 3 → GENERIC',
+        { ...OUT_YES, 'building:levels': '3', 'cesium#estimatedHeight': 9 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes, outside, building:levels 2 → HOUSE',
+        { ...OUT_YES, 'building:levels': '2', 'cesium#estimatedHeight': 6 },
+        M2_200,
+        FacadeClass.HOUSE,
+      ],
+      [
+        'building=yes, outside, no levels, height 12 (4 storeys) → GENERIC',
+        { ...OUT_YES, height: '12', 'cesium#estimatedHeight': 12 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes, outside, no levels or height, estimated 9 m → GENERIC',
+        { ...OUT_YES, 'cesium#estimatedHeight': 9 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'levels 2, estimated 12 m → HOUSE',
+        { ...OUT_YES, 'building:levels': '2', 'cesium#estimatedHeight': 12 },
+        M2_200,
+        FacadeClass.HOUSE,
+      ],
+      [
+        'levels 3, estimated 3 m → GENERIC',
+        { ...OUT_YES, 'building:levels': '3', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'height 12, estimated 3 m → GENERIC',
+        { ...OUT_YES, height: '12', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'height 12, min_height 6, estimated 12 m → HOUSE',
+        { ...OUT_YES, height: '12', min_height: '6', 'cesium#estimatedHeight': 12 },
+        M2_200,
+        FacadeClass.HOUSE,
+      ],
+      [
+        'levels 2, height 12, estimated 12 m → HOUSE',
+        { ...OUT_YES, 'building:levels': '2', height: '12', 'cesium#estimatedHeight': 12 },
+        M2_200,
+        FacadeClass.HOUSE,
+      ],
+      [
+        'no levels or height, estimated 8 m → HOUSE',
+        { ...OUT_YES, 'cesium#estimatedHeight': 8 },
+        M2_200,
+        FacadeClass.HOUSE,
+      ],
+      [
+        'no levels or height, estimated 8.5 m → GENERIC',
+        { ...OUT_YES, 'cesium#estimatedHeight': 8.5 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes + name "Millbrae Smog Center & Repair", 200 m², outside → GENERIC',
+        { ...OUT_YES, name: 'Millbrae Smog Center & Repair', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes + shop=car_repair → GENERIC',
+        { ...OUT_YES, shop: 'car_repair', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes + office=company → GENERIC',
+        { ...OUT_YES, office: 'company', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes + amenity=fuel → GENERIC',
+        { ...OUT_YES, amenity: 'fuel', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes with no business key → HOUSE',
+        { ...OUT_YES, name: '', 'cesium#estimatedHeight': 3 },
+        M2_200,
+        FacadeClass.HOUSE,
+      ],
+    ])('%s', (_name, tags, footprint, expected) => {
+      setShapeFallbackArea(insideTestBox)
+      expect(shapeClass(tags, footprint)).toBe(expected)
+    })
+
+    it('a lookup hint wins over the house rule: fire-station hint, outside, 200 m² → FIRE_STATION', () => {
+      setShapeFallbackArea(insideTestBox)
+      setBuildingTypeLookup(lookupOf({ w5: { amenity: 'fire_station' } }))
+      const tags = { ...OUT_YES, elementType: 'way', elementId: 5, 'cesium#estimatedHeight': 3 }
+      expect(shapeClass(tags, M2_200)).toBe(FacadeClass.FIRE_STATION)
+    })
+
+    it('no airport selected (area null), outside, 200 m² → GENERIC', () => {
+      setShapeFallbackArea(null)
+      expect(shapeClass({ ...OUT_YES, 'cesium#estimatedHeight': 3 }, M2_200)).toBe(FacadeClass.GENERIC)
+    })
+
+    it('outside, tile stats not built yet → GENERIC', () => {
+      setShapeFallbackArea(insideTestBox)
+      expect(shapeClass({ ...OUT_YES, 'cesium#estimatedHeight': 3 })).toBe(FacadeClass.GENERIC)
+    })
+
+    it('a hint no class rule reads ({building: yes, man_made: tower}), outside, 200 m² → HOUSE', () => {
+      setShapeFallbackArea(insideTestBox)
+      setBuildingTypeLookup(lookupOf({ w6: { building: 'yes', man_made: 'tower' } }))
+      const tags = { ...OUT_YES, elementType: 'way', elementId: 6, 'cesium#estimatedHeight': 3 }
+      expect(shapeClass(tags, M2_200)).toBe(FacadeClass.HOUSE)
+    })
+
+    it('reads each tag at most once per feature on the house path', () => {
+      setShapeFallbackArea(insideTestBox)
+      const reads = new Map<string, number>()
+
+      expect(shapeClass({ ...OUT_YES, 'cesium#estimatedHeight': 3 }, M2_200, reads)).toBe(FacadeClass.HOUSE)
+      for (const [name, count] of reads) {
+        expect(count, name).toBe(1)
+      }
+    })
+  })
+
+  describe('house rule needs a known outside', () => {
+    /** A closed axis-aligned ring as the boundary file holds it: [lon, lat] pairs. */
+    function ring(west: number, south: number, east: number, north: number): AerodromeRing {
+      return [
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south],
+      ]
+    }
+
+    const KSFO_FENCE = { polygons: [{ outer: ring(-122.4, 37.6, -122.37, 37.63) }] }
+    const KOAK_FENCE = { polygons: [{ outer: ring(-122.25, 37.65, -122.15, 37.75) }] }
+    const AT_KOAK = { 'cesium#latitude': 37.7, 'cesium#longitude': -122.2 }
+    const FAR = { 'cesium#latitude': 37.55, 'cesium#longitude': -122.3 }
+    const HOUSE_SIZED = { building: 'yes', 'cesium#estimatedHeight': 3 }
+    const M2_200 = { east: 10, north: 20 }
+
+    /** A boundary service loaded from a reply holding `airports`, or one whose load failed. */
+    async function fences(airports: Record<string, typeof KSFO_FENCE> | 'fail'): Promise<AerodromeService> {
+      vi.stubGlobal('window', {})
+      const reply =
+        airports === 'fail'
+          ? new Response('boom', { status: 500, statusText: 'Server error' })
+          : new Response(JSON.stringify({ _meta: { generator: 't', licence: 't', source: 't' }, airports }))
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>(async () => reply),
+      )
+      const service = new AerodromeService()
+      try {
+        await service.load()
+      } catch {
+        // A failed load leaves the service without boundaries, as in the app.
+      } finally {
+        vi.unstubAllGlobals()
+      }
+      return service
+    }
+
+    it('unknown fence: boundary data not loaded → GENERIC', () => {
+      setShapeFallbackArea(fenceArea(new AerodromeService(), 'KSFO'))
+      expect(shapeClass({ ...FAR, ...HOUSE_SIZED }, M2_200)).toBe(FacadeClass.GENERIC)
+    })
+
+    it('unknown fence: selected airport without a boundary → GENERIC', async () => {
+      setShapeFallbackArea(fenceArea(await fences({ KOAK: KOAK_FENCE }), 'KSFO'))
+      expect(shapeClass({ ...FAR, ...HOUSE_SIZED }, M2_200)).toBe(FacadeClass.GENERIC)
+    })
+
+    it('unknown fence: boundary load failed → GENERIC', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      setShapeFallbackArea(fenceArea(await fences('fail'), 'KSFO'))
+      expect(shapeClass({ ...FAR, ...HOUSE_SIZED }, M2_200)).toBe(FacadeClass.GENERIC)
+      vi.restoreAllMocks()
+    })
+
+    it('unknown fence: no position (NaN) → GENERIC', async () => {
+      setShapeFallbackArea(fenceArea(await fences({ KSFO: KSFO_FENCE, KOAK: KOAK_FENCE }), 'KSFO'))
+      expect(shapeClass(HOUSE_SIZED, M2_200)).toBe(FacadeClass.GENERIC)
+    })
+
+    it('inside the selected fence → not HOUSE', async () => {
+      setShapeFallbackArea(fenceArea(await fences({ KSFO: KSFO_FENCE, KOAK: KOAK_FENCE }), 'KSFO'))
+      expect(shapeClass({ ...AT_KSFO, ...HOUSE_SIZED }, M2_200)).toBe(FacadeClass.GENERIC)
+    })
+
+    it("inside another airport's fence (KOAK while KSFO is selected) → not HOUSE", async () => {
+      setShapeFallbackArea(fenceArea(await fences({ KSFO: KSFO_FENCE, KOAK: KOAK_FENCE }), 'KSFO'))
+      expect(shapeClass({ ...AT_KOAK, ...HOUSE_SIZED }, M2_200)).toBe(FacadeClass.GENERIC)
+    })
+
+    it('outside every fence → HOUSE', async () => {
+      setShapeFallbackArea(fenceArea(await fences({ KSFO: KSFO_FENCE, KOAK: KOAK_FENCE }), 'KSFO'))
+      expect(shapeClass({ ...FAR, ...HOUSE_SIZED }, M2_200)).toBe(FacadeClass.HOUSE)
+    })
+
+    it('the hangar rule still fires inside the selected fence: untyped, 1,600 m², estimated 10 m → HANGAR', async () => {
+      setShapeFallbackArea(fenceArea(await fences({ KSFO: KSFO_FENCE, KOAK: KOAK_FENCE }), 'KSFO'))
+      expect(shapeClass({ ...AT_KSFO, building: 'yes', 'cesium#estimatedHeight': 10 }, M2_1600)).toBe(
+        FacadeClass.HANGAR,
+      )
+    })
   })
 })
 
