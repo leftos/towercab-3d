@@ -103,6 +103,7 @@
 - [ ] TC3D-423 Stop the sun lighting building walls from below the horizon at night · release vNext+1
 - [ ] TC3D-425 Keep tall buildings' corner links when their walls lean · release vNext+1
 - [ ] TC3D-428 Face end tops: other sections' vertices, a podium's flush tower, and twin seed literals · release vNext+1
+- [ ] TC3D-435 Measure landuse areas the lookup extracts drop when no vertex lies in the box · release vNext+1
 
 ## vNAS
 
@@ -293,6 +294,7 @@
 - [ ] TC3D-305 Rewrite the vnasStore block in architecture.md from VnasStatus
 - [ ] TC3D-415 Re-read docs/remote-access-architecture.md against the 10 commits on its named files
 - [ ] TC3D-421 Drop the retired path rule and line references from the prepare-release skill · release vNext+1
+- [ ] TC3D-439 Add an Integration Footguns section to docs/architecture.md
 
 ## Tooling and CI
 
@@ -355,14 +357,19 @@
 - [ ] TC3D-357 Open new-window links in the system browser, not a WebView2 popup · release vNext+1
 - [ ] TC3D-359 Style the Cesium credit links on the About tab as links · release vNext+1
 - [ ] TC3D-389 Test that the frame-listener hook disposes the old Babylon GPU timer · release vNext+1
-- [ ] TC3D-433 Show map providers' required credits on screen, per each provider's attribution terms · release vNext
+- [ ] TC3D-434 Replace the default Bing imagery before Cesium ion retires it
+- [ ] TC3D-436 Wrap the map credit strip on narrow windows instead of cutting credits · release vNext+1
+- [ ] TC3D-437 Show Google's tile copyrights on screen with Google imagery · release vNext+1
+- [ ] TC3D-438 Centre Cesium's data attribution dialog in the window · release vNext+1
+- [ ] TC3D-440 Main view stops rendering with six inset viewports open at 1280x720
 
 ## Design files
 
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-124, TC3D-180, TC3D-181, TC3D-241, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-151, TC3D-152, TC3D-153, TC3D-154, TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, TC3D-332, TC3D-334, Babylon to Cesium migration
-- [building-type-lookup.md](building-type-lookup.md) — TC3D-431, TC3D-432, TC3D-433
+- [building-type-lookup.md](building-type-lookup.md) — TC3D-431, TC3D-432
+- [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, TC3D-108, Cinematic camera
 - [macos-release.md](macos-release.md) — TC3D-24
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
