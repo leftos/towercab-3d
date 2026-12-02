@@ -1,0 +1,139 @@
+diff --git a/src/renderer/utils/buildingStyle.ts b/src/renderer/utils/buildingStyle.ts
+index 3a25ac8..bd5a333 100644
+--- a/src/renderer/utils/buildingStyle.ts
++++ b/src/renderer/utils/buildingStyle.ts
+@@ -41,6 +41,7 @@ export const FacadeClass = {
+   TANK: 12,
+   CARPORT: 13,
+   CARAVAN: 14,
++  TOWER: 15,
+ } as const
+ 
+ export type FacadeClassCode = (typeof FacadeClass)[keyof typeof FacadeClass]
+diff --git a/src/renderer/utils/facadeShader.ts b/src/renderer/utils/facadeShader.ts
+index 00a06ca..9c2290a 100644
+--- a/src/renderer/utils/facadeShader.ts
++++ b/src/renderer/utils/facadeShader.ts
+@@ -318,6 +318,14 @@ export const FACADE_GRAMMARS: Readonly<Record<FacadeClassCode, FacadeGrammar>> =
+     ...PLAIN_RECT,
+     relief: 'flat',
+   },
++  [FacadeClass.TOWER]: {
++    bayM: 1.5,
++    floorM: 4.5,
++    storeysFromLevels: false,
++    opening: 'none',
++    ...PLAIN_RECT,
++    relief: 'flat',
++  },
+ }
+ 
+ /** Mixes of lit colour: warm-led, and the cool-neutral of offices and terminals. */
+@@ -349,6 +357,7 @@ export const FACADE_LIGHTS: Readonly<Record<FacadeClassCode, FacadeLight>> = {
+   [FacadeClass.TANK]: DARK_LIGHT,
+   [FacadeClass.CARPORT]: DARK_LIGHT,
+   [FacadeClass.CARAVAN]: DARK_LIGHT,
++  [FacadeClass.TOWER]: DARK_LIGHT,
+ }
+ 
+ /** Fresnel reflectance at normal incidence: clear glass, and the coated glass of offices and terminals. */
+@@ -453,6 +462,12 @@ const WALL_TONES: Readonly<Record<FacadeClassCode, readonly Vec3[]>> = {
+     [0.92, 0.91, 0.88],
+     [0.86, 0.86, 0.85],
+   ],
++  [FacadeClass.TOWER]: [
++    [0.78, 0.78, 0.76],
++    [0.74, 0.74, 0.73],
++    [0.8, 0.8, 0.78],
++    [0.76, 0.76, 0.75],
++  ],
+ }
+ 
+ function lightened(tone: Vec3): Vec3 {
+@@ -661,6 +676,9 @@ const WASH_GLSL = glslPerClass('facadeWash', 'float', 'float facadeClass', (code
+   glslFloat(WASHED_CLASSES.includes(code) ? 1 : 0),
+ )
+ 
++/** The tower cab's night glow (look A): a quarter of a lit hotel window's mean. */
++const TOWER_CAB_GLOW = glslVec3(litMeanLinear(FACADE_LIGHTS[FacadeClass.HOTEL]).map((v) => 0.25 * v) as unknown as Vec3)
++
+ const FRAME_COLOURS_GLSL = ['#3B3631', '#A9ACAE', '#E9E7E1', '#1E1F21'].map(lin)
+ 
+ /** The brick tones in linear light, as the looks lay them under the tint jitter. */
+@@ -841,6 +859,9 @@ struct FacadeCtx {
+   float glassPick;
+   float blindPick;
+   float ribShade;
++  float along;
++  float runLen;
++  float closed;
+ };
+ struct FacadeDraw {
+   vec3 col;
+@@ -1200,6 +1221,39 @@ void facadeTank(FacadeCtx c, inout FacadeDraw d) {
+   float streak = step(0.7, facadeHash12(vec2(c.id.x, c.seed)));
+   d.col *= 1.0 - 0.05 * c.tierA * streak * smoothstep(T - 4.0, T - 0.9, c.y);
+ }
++void facadeTower(FacadeCtx c, inout FacadeDraw d) {
++  // TC3D-432 mock: a concrete shaft with one narrow window strip per face, a dark catwalk band, and a cab glazed all
++  // round on top. u_towerVariant 0 (A): tinted glass lit dim warm at night; 1 (B): reflective blue-green glass, unlit.
++  d.coping = 0.0;
++  float my = c.m.y;
++  float T = c.wallH;
++  float cabLo = max(T - 4.5, 0.0);
++  float walkLo = max(cabLo - 1.0, 0.0);
++  float roofLo = T - 0.25;
++  // A feature under 12 m draws the cab band only: no shaft strip.
++  float shaft = step(12.0, T);
++  // One strip centred on each open run; four along a closed loop.
++  float pitch = max(c.closed > 0.5 ? 0.25 * c.runLen : c.runLen, 0.01);
++  float sx = mod(c.along, pitch) - 0.5 * pitch;
++  float strip = shaft * facadeBox(vec2(sx, c.y), vec2(-0.3, 2.5), vec2(0.3, walkLo - 0.6), c.m);
++  float walk = facadeBand(c.y, walkLo, cabLo, my);
++  float glass = facadeBand(c.y, cabLo, roofLo, my);
++  float fascia = smoothstep(roofLo - my, roofLo + my, c.y);
++  float mx = mod(c.along, 1.5);
++  float mullion = glass * (1.0 - facadeBox(vec2(mx, 0.5), vec2(0.05, -1.0), vec2(1.45, 2.0), c.m));
++  float variantB = step(0.5, u_towerVariant);
++  float F = mix(c.F, max(c.F, 0.45), variantB);
++  vec3 glassCol = mix(${lin('#2F3B37')}, ${lin('#2C5A5E')}, variantB) * (1.0 - F);
++  vec3 reflTint = mix(vec3(1.0), vec3(0.8, 1.0, 1.0), variantB);
++  d.col = mix(d.col, ${lin('#2A2F33')} * (1.0 - c.F), strip);
++  d.col = mix(d.col, ${lin('#2B2D2F')}, walk);
++  d.col = mix(d.col, glassCol, glass);
++  d.col = mix(d.col, ${lin('#1B1D1F')}, max(mullion, fascia));
++  float pane = glass * (1.0 - mullion);
++  d.emi += pane * (c.refl * reflTint * F + (1.0 - variantB) * c.night * ${TOWER_CAB_GLOW});
++  d.emi += strip * c.refl * c.F;
++  d.rough = mix(d.rough, ${glslFloat(GLASS_ROUGHNESS)}, max(pane, strip));
++}
+ // The near look per class. PLAIN stays a plain wall with its base band and coping.
+ void facadeLook(float cls, FacadeCtx c, inout FacadeDraw d) {
+   if (cls == ${glslFloat(FacadeClass.GENERIC)}) facadeGeneric(c, d);
+@@ -1216,6 +1270,7 @@ void facadeLook(float cls, FacadeCtx c, inout FacadeDraw d) {
+   else if (cls == ${glslFloat(FacadeClass.HOTEL)}) facadeHotel(c, d);
+   else if (cls == ${glslFloat(FacadeClass.TANK)}) facadeTank(c, d);
+   else if (cls == ${glslFloat(FacadeClass.CARAVAN)}) facadeCaravan(c, d);
++  else if (cls == ${glslFloat(FacadeClass.TOWER)}) facadeTower(c, d);
+ }
+ `
+ 
+@@ -1437,6 +1492,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+   look.glassPick = glassPick;
+   look.blindPick = fract(glassPick * 23.3);
+   look.ribShade = ribShade;
++  look.along = run.x;
++  look.runLen = abs(run.y);
++  look.closed = run.y < 0.0 ? 1.0 : 0.0;
+ 
+   FacadeDraw draw;
+   draw.col = wall * shade;
+@@ -1488,6 +1546,8 @@ export function createFacadeShader(): Cesium.CustomShader {
+     mode: Cesium.CustomShaderMode.MODIFY_MATERIAL,
+     uniforms: {
+       u_fade: { type: Cesium.UniformType.FLOAT, value: 0 },
++      // TC3D-432 mock: the tower look's variant (0 = A, 1 = B).
++      u_towerVariant: { type: Cesium.UniformType.FLOAT, value: 0 },
+       u_fadeStart: { type: Cesium.UniformType.FLOAT, value: FACADE_FADE_START },
+       u_fadeEnd: { type: Cesium.UniformType.FLOAT, value: FACADE_FADE_END },
+       u_glassMean: {
