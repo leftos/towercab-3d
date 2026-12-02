@@ -114,12 +114,12 @@ All five fit the level 2 shader, so they ship before the level 3 pipeline and im
 
 ## Generated data
 
-`scripts/shipping/data-generation/extract-aerodromes.py` writes `aerodromes.json.gz` from the local OSM planet (osmium-tool filter, then pyosmium). Its predecessor also wrote the outline table, which `build-building-types.py`'s per-airport lookup replaces (`docs/plans/building-type-lookup.md`):
+`scripts/shipping/data-generation/extract-aerodromes.py` writes `aerodromes.json.gz` from the local OSM planet (osmium-tool filter, then pyosmium). Its predecessor also wrote an outline table, which the per-airport lookup of `build-building-types.py` replaced (`docs/plans/building-type-lookup.md`). The generated files:
 
-- `src/renderer/data/buildingOutlines.json`: the outline table, 19 `type=building` relations near towered airports mapped to their outline's rule tags, 1897 bytes.
+- `src/renderer/public/building-types/`: `<ICAO>.json` per towered airport (hint tag sets keyed `w<id>`/`r<id>`) and `index.json`, written by `build-building-types.py`.
 - `src-tauri/resources/aerodromes.json.gz`: the OSM aerodrome boundary of each towered airport, 518 KB gzip. 499 of the 536 towered airports have one. The other 37 do not: 28 are an aerodrome node only, KBJC's area is a `type=public` relation, and 8 have no area carrying the code.
 
-At runtime `AerodromeService` reads the boundaries (the shape fallback's area) and `utils/buildingStyle.ts` reads the outline table. Regenerate with `uv run --no-project --python 3.12 --with osmium python scripts/shipping/data-generation/extract-aerodromes.py` (`--planet`, `--osmium`, `--work` and `--force` are in the script's docstring); the output files carry the planet's date in their `_meta` block. Both are ODbL 1.0 derived databases, credited in `CREDITS.md`.
+At runtime `AerodromeService` reads the boundaries (the shape fallback's fences) and `services/BuildingTypeService.ts` reads the lookup. Regenerate the boundaries with `uv run --no-project --python 3.12 --with osmium python scripts/shipping/data-generation/extract-aerodromes.py` (`--planet`, `--osmium`, `--work` and `--force` are in the script's docstring); the output files carry the planet's date in their `_meta` block. `build-building-types.py` takes its own flags (its docstring). Both are ODbL 1.0 derived databases, credited in `CREDITS.md`.
 
 ## Open questions for the owner
 
