@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**"]
+    "includes": ["src/**", "!src/renderer/public/building-types"]
   },
   "formatter": {
     "enabled": true,

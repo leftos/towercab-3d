@@ -364,11 +364,11 @@ scripts/
 **Shipping scripts** are used for building, development, and data generation:
 - `shipping/build/` - Build tools: check.js, build_converter.py, dev-wrapper.js
 - `shipping/conversion/` - Runtime conversion: convert_fsltl_batch.py, and its tests test_convert_fsltl_batch.py
-- `shipping/data-generation/` - One-off scripts: convert-aircraft-data.py, extract-airport-buildings.py, extract-airport-surfaces.py, scrape-tower-positions.py
-- `extract-airport-buildings.py` reads the local OSM planet through osmium-tool and pyosmium and writes `src/renderer/data/buildingOutlines.json` (rule tags of building-relation outlines near towered airports) and `src-tauri/resources/aerodromes.json.gz` (OSM aerodrome boundaries of towered airports); the paths and flags are in its docstring, and `docs/plans/osm-buildings.md` ("Generated data") has the counts. Its tests (stdlib `unittest`, needs `osmium`):
+- `shipping/data-generation/` - One-off scripts: convert-aircraft-data.py, extract-aerodromes.py, build-building-types.py, extract-airport-surfaces.py, scrape-tower-positions.py
+- `extract-aerodromes.py` reads the local OSM planet through osmium-tool and pyosmium and writes `src-tauri/resources/aerodromes.json.gz` (OSM aerodrome boundaries of towered airports). `build-building-types.py` reads the planet the same way and writes the per-airport building-type lookup into `src/renderer/public/building-types/` (`docs/plans/building-type-lookup.md`). The paths and flags are in their docstrings, and `docs/plans/osm-buildings.md` ("Generated data") has the counts. Their tests (stdlib `unittest`, need `osmium` and `shapely`; the osmium-tool smoke test is skipped when `H:/osm/tools/osmium/Library/bin/osmium.exe` is missing):
 
   ```bash
-  uv run --no-project --python 3.12 --with osmium python -m unittest discover -s scripts/shipping/data-generation -p "test_extract_airport_buildings.py" -v
+  uv run --no-project --python 3.12 --with osmium --with shapely python -m unittest discover -s scripts/shipping/data-generation -p "test_*.py" -v
   ```
 
 **Debugging scripts** are utilities for development and troubleshooting:
