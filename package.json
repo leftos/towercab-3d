@@ -57,7 +57,7 @@
     "fast-xml-parser": "^5.11.1",
     "geist": "1.7.0",
     "sharp": "^0.34.5",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vite": "^8.0.10",
     "vite-plugin-static-copy": "^4.1.0",
     "vitest": "^5.0.5"
