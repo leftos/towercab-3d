@@ -57,6 +57,13 @@ export const STOPPED_SPEED_KTS = 2
 export const ROLL_MIN_SPEED_KTS = 15
 
 /**
+ * Drawn groundspeed at or above which a sparse acceleration measurement (not dense, a chord spanning ACCEL_WINDOW_MS)
+ * scores a roll, either sign: no aircraft taxis this fast, so a change of speed above it is a takeoff or landing roll.
+ * A dense measurement scores at any speed.
+ */
+export const ROLL_ACCELERATION_MIN_SPEED_KTS = 40
+
+/**
  * Height above the field (feet) below which an aircraft over the runway counts as touched down when its source
  * reports no height above ground (VATSIM): the interpolated altitude against the field elevation, with room for the
  * error in the reported altitude.
@@ -238,8 +245,10 @@ export const DISPLAY_TIME_REGRESSION_TOLERANCE_MS = 5000
 export const ACCEL_WINDOW_MS = 4000
 
 /**
- * Longest span the acceleration window widens to when ACCEL_WINDOW_MS holds fewer than two observations at or
- * before the display time (milliseconds): two VATSIM samples, 15 s apart, fit.
+ * Longest span of the acceleration chord when the ACCEL_WINDOW_MS window holds fewer than two observations at or
+ * before the display time (milliseconds): the pair the drawn position lies between, the newest observation at or
+ * before the display time to the next one after it, or, when there is no later observation within this span, the two
+ * newest at or before the display time. Two VATSIM samples, 15 s apart, fit.
  */
 export const ACCEL_WINDOW_MAX_SPAN_MS = 20000
 

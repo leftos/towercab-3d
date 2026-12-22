@@ -21,6 +21,7 @@ import {
   METERS_TO_FEET,
   MIN_OBSERVATIONS_FOR_ANALYSIS,
   PHASE_DWELL_TIMES,
+  ROLL_ACCELERATION_MIN_SPEED_KTS,
   ROLL_PHASE_SCORES,
   STICKY_PHASE_EXIT_TIMES,
   SUSTAINED_APPROACH_THRESHOLD_MS,
@@ -146,13 +147,22 @@ export function clearStabilizationStates(): void {
  * Compute acceleration from a window of the shown observations ending at the display time.
  * This is much more stable than frame-to-frame acceleration.
  *
- * The window holds the observations of the ACCEL_WINDOW_MS before `displayTime`; when it holds fewer than two, it
- * widens to the two newest observations at or before `displayTime` if they span at most ACCEL_WINDOW_MAX_SPAN_MS.
- * Observations newer than `displayTime` are not yet shown and are left out.
+ * The window holds the observations of the ACCEL_WINDOW_MS before `displayTime`. When it holds two or more, the
+ * oldest and newest of them are the pair measured over, and observations newer than `displayTime` are left out. When
+ * it holds fewer than two, the pair is the one the drawn position lies between: the newest observation at or before
+ * `displayTime` and the next one after it, if they span at most ACCEL_WINDOW_MAX_SPAN_MS. With no later observation,
+ * or a longer span to it, the pair is the two newest observations at or before `displayTime`.
+ *
+ * Confidence is 1 for a chord spanning at least ACCEL_WINDOW_MS, however many samples it holds: density guards against
+ * a noisy short window, and a chord that long is not one. A shorter chord's confidence is its coverage times its
+ * observation density. With no observation at or before `displayTime`, or no usable pair, confidence is 0.
+ *
+ * `dense` is whether coverage times observation density is over 0.5: a dense measurement has enough samples to trust
+ * at any speed. One that is not dense but spans at least ACCEL_WINDOW_MS is sparse.
  *
  * @param shown The aircraft's shown observations, oldest first (`getShownObservations`)
  * @param displayTime The displayed instant, in the observations' `observedAt` domain (ms)
- * @returns Acceleration in knots/second and a confidence value (0-1)
+ * @returns Acceleration in knots/second, a confidence value (0-1), and whether the measurement is dense
  */
 export function computeWindowedAcceleration(
   shown: AircraftObservation[] | undefined,
@@ -160,39 +170,66 @@ export function computeWindowedAcceleration(
 ): {
   acceleration: number
   confidence: number
+  dense: boolean
 } {
   if (!shown) {
-    return { acceleration: 0, confidence: 0 }
+    return { acceleration: 0, confidence: 0, dense: false }
   }
 
-  const reached = shown.filter((obs) => obs.observedAt <= displayTime)
-  if (reached.length < 2) {
-    return { acceleration: 0, confidence: 0 }
+  const chord = accelerationChord(shown, displayTime)
+  if (!chord) {
+    return { acceleration: 0, confidence: 0, dense: false }
   }
 
-  const windowStart = displayTime - ACCEL_WINDOW_MS
-  const recent = reached.filter((obs) => obs.observedAt >= windowStart)
-  const inWindow = recent.length >= 2 ? recent : reached.slice(-2)
-
-  // Get oldest and newest in window
-  const oldest = inWindow[0]
-  const newest = inWindow[inWindow.length - 1]
-
+  const { oldest, newest, count } = chord
   const timeDeltaMs = newest.observedAt - oldest.observedAt
   if (timeDeltaMs < 500 || timeDeltaMs > ACCEL_WINDOW_MAX_SPAN_MS) {
     // Need at least 500ms for meaningful acceleration
-    return { acceleration: 0, confidence: 0 }
+    return { acceleration: 0, confidence: 0, dense: false }
   }
 
   const speedDelta = newest.groundspeed - oldest.groundspeed
   const acceleration = (speedDelta / timeDeltaMs) * 1000 // knots/sec
 
-  // Confidence based on number of observations and time coverage
+  // A chord spanning the window has confidence 1 and needs no density guard
   const coverage = Math.min(1, timeDeltaMs / ACCEL_WINDOW_MS)
-  const observationDensity = Math.min(1, inWindow.length / 4)
-  const confidence = coverage * observationDensity
+  const observationDensity = Math.min(1, count / 4)
+  const densityScore = coverage * observationDensity
+  const confidence = timeDeltaMs >= ACCEL_WINDOW_MS ? 1 : densityScore
 
-  return { acceleration, confidence }
+  return { acceleration, confidence, dense: densityScore > 0.5 }
+}
+
+/** The pair of observations the acceleration is measured over, and how many observations it holds. */
+interface AccelerationChord {
+  oldest: AircraftObservation
+  newest: AircraftObservation
+  count: number
+}
+
+/**
+ * The observations computeWindowedAcceleration measures over: the oldest and newest in the ACCEL_WINDOW_MS before
+ * `displayTime` when it holds two or more, else the pair the drawn position lies between (newest at or before
+ * `displayTime` to the next one after it, within ACCEL_WINDOW_MAX_SPAN_MS), else the two newest at or before it. Null
+ * when no observation is at or before `displayTime`, or fewer than two are usable.
+ */
+function accelerationChord(shown: AircraftObservation[], displayTime: number): AccelerationChord | null {
+  const reached = shown.filter((obs) => obs.observedAt <= displayTime)
+  if (reached.length === 0) return null
+
+  const windowStart = displayTime - ACCEL_WINDOW_MS
+  const inWindow = reached.filter((obs) => obs.observedAt >= windowStart)
+  if (inWindow.length >= 2) {
+    return { oldest: inWindow[0], newest: inWindow[inWindow.length - 1], count: inWindow.length }
+  }
+
+  const newestReached = reached[reached.length - 1]
+  const later = shown.find((obs) => obs.observedAt > displayTime)
+  if (later && later.observedAt - newestReached.observedAt <= ACCEL_WINDOW_MAX_SPAN_MS) {
+    return { oldest: newestReached, newest: later, count: 2 }
+  }
+  if (reached.length < 2) return null
+  return { oldest: reached[reached.length - 2], newest: newestReached, count: 2 }
 }
 
 /**
@@ -318,6 +355,27 @@ function isValidGoAround(
 // ============================================================================
 
 /**
+ * Score the measured acceleration for a roll classification. A dense measurement scores either sign at any speed.
+ * A sparse one (not dense, a chord spanning ACCEL_WINDOW_MS) scores either sign only at or above
+ * ROLL_ACCELERATION_MIN_SPEED_KTS; any other measurement scores nothing.
+ */
+function scoreRollAcceleration(
+  aircraft: InterpolatedAircraftState,
+  shown: AircraftObservation[] | undefined,
+): { departure: number; landing: number } {
+  const { acceleration, confidence, dense } = computeWindowedAcceleration(shown, aircraft.displayTime)
+  if (confidence <= 0.5) return { departure: 0, landing: 0 }
+  if (!dense && aircraft.interpolatedGroundspeed < ROLL_ACCELERATION_MIN_SPEED_KTS) {
+    return { departure: 0, landing: 0 }
+  }
+  if (acceleration > ACCELERATION_HYSTERESIS.accelerating.exit) {
+    return { departure: ROLL_PHASE_SCORES.acceleratingPositive, landing: 0 }
+  }
+  if (acceleration >= ACCELERATION_HYSTERESIS.decelerating.exit) return { departure: 0, landing: 0 }
+  return { departure: 0, landing: ROLL_PHASE_SCORES.acceleratingNegative }
+}
+
+/**
  * Classify roll phase using multiple signals.
  * More robust than relying solely on noisy acceleration.
  */
@@ -330,16 +388,10 @@ function classifyRollPhase(
   let departureScore = 0
   let landingScore = 0
 
-  // 1. Windowed acceleration (primary signal, but requires confidence)
-  const { acceleration, confidence } = computeWindowedAcceleration(shown, aircraft.displayTime)
-  if (confidence > 0.5) {
-    if (acceleration > ACCELERATION_HYSTERESIS.accelerating.exit) {
-      departureScore += ROLL_PHASE_SCORES.acceleratingPositive
-    }
-    if (acceleration < ACCELERATION_HYSTERESIS.decelerating.exit) {
-      landingScore += ROLL_PHASE_SCORES.acceleratingNegative
-    }
-  }
+  // 1. Windowed acceleration (primary signal, scored only where it can be a roll's)
+  const accelerationScore = scoreRollAcceleration(aircraft, shown)
+  departureScore += accelerationScore.departure
+  landingScore += accelerationScore.landing
 
   // 2. Speed trajectory since entering runway
   if (state.rollPhaseEntrySpeed > 0) {
