@@ -48,6 +48,7 @@ import {
   DYNAMIC_DELAY_STOPPED_DECREASE_RATE,
   FEET_TO_METERS,
   GROUNDSPEED_THRESHOLD_KNOTS,
+  LISTED_AIRCRAFT_TIMEOUT_MS,
   MAX_EXTRAPOLATION_TIME,
   MAX_OBSERVATION_AGE_MS,
   MAX_OBSERVATIONS_PER_AIRCRAFT,
@@ -470,19 +471,39 @@ function isStillVnasInterval(previous: AircraftObservation, next: AircraftObserv
 }
 
 /**
- * Whether the newest observation of a list is a stopped vNAS sample for the display-delay rules: it is one
- * (`isStoppedVnasSample`), or it stood still since one, reached back over still vNAS steps of any length (a parked
- * silence included) within the last DYNAMIC_DELAY_INTERVAL_WINDOW intervals. The stop test looks back only
- * VNAS_STOP_WINDOW_MS, so it misses a parked aircraft's stop after a longer still gap. A moving step ends the walk.
+ * Whether the newest observation of a list is a stopped vNAS sample for the display-delay and prune rules: it is one
+ * (`isStoppedVnasSample`), or it is on the ground and its trailing still run spans at least VNAS_STOP_WINDOW_MS. The
+ * stop test looks back only VNAS_STOP_WINDOW_MS, so it misses a parked aircraft whose samples come further apart; the
+ * run crosses still gaps of any length. Exported for tests.
  */
-function isNewestStopped(observations: AircraftObservation[], callsign: string, aircraftType: string | null): boolean {
-  const newest = observations.length - 1
-  const oldest = Math.max(0, newest - DYNAMIC_DELAY_INTERVAL_WINDOW)
-  for (let i = newest; i >= oldest; i--) {
-    if (isStoppedVnasSample(observations, i, callsign, aircraftType)) return true
-    if (i === oldest || !isStillVnasInterval(observations[i - 1], observations[i])) return false
-  }
-  return false
+export function isNewestStopped(
+  observations: AircraftObservation[],
+  callsign: string,
+  aircraftType: string | null,
+): boolean {
+  const newest = observations[observations.length - 1]
+  if (newest?.source !== 'vnas') return false
+  if (isStoppedVnasSample(observations, observations.length - 1, callsign, aircraftType)) return true
+  const onGround = isAtRestingHeight(newest, restingHeightFor(callsign, aircraftType))
+  return onGround && stillRunSpanMs(observations, newest) >= VNAS_STOP_WINDOW_MS
+}
+
+/**
+ * How long a list's trailing still run (`stillRunStartAt`) spans up to its newest sample (ms). A run back to the oldest
+ * sample is measured from the list's first vNAS sample, so a lone sample spans 0.
+ */
+function stillRunSpanMs(observations: AircraftObservation[], newest: AircraftObservation): number {
+  const firstVnas = observations.find((obs) => obs.source === 'vnas') ?? newest
+  return newest.observedAt - Math.max(stillRunStartAt(observations), firstVnas.observedAt)
+}
+
+/**
+ * Whether a sample's height over the aircraft's resting height (`rest`; the raw height while it has none) is at or
+ * below the contact exit height. Never for a sample without a height.
+ */
+function isAtRestingHeight(sample: AircraftObservation, rest: number | null): boolean {
+  const height = sample.heightAboveGround
+  return height !== undefined && height - (rest ?? 0) <= CONTACT_EXIT_HEIGHT_METERS
 }
 
 /**
@@ -560,12 +581,10 @@ export function isStoppedVnasSample(
   aircraftType: string | null,
 ): boolean {
   const sample = observations[index]
-  const height = sample.heightAboveGround
   const rest = restingHeightFor(callsign, aircraftType)
   const cached = stoppedSampleCache.get(sample)
   if (cached !== undefined && cached.rest === rest) return cached.stopped
-  const onGround = height !== undefined && height - (rest ?? 0) <= CONTACT_EXIT_HEIGHT_METERS
-  const stopped = sample.source === 'vnas' && onGround && hasStopped(observations, sample)
+  const stopped = sample.source === 'vnas' && isAtRestingHeight(sample, rest) && hasStopped(observations, sample)
   stoppedSampleCache.set(sample, { stopped, rest })
   return stopped
 }
@@ -938,6 +957,26 @@ function isStaleVatsimReport(existing: AircraftTimeline | undefined, observation
   if (observation.source !== 'vatsim' || !existing) return false
   const newestExisting = existing.observations[existing.observations.length - 1]
   return newestExisting !== undefined && observation.observedAt <= newestExisting.observedAt
+}
+
+/** When a stale VATSIM report last named the aircraft, carried to its next timeline; null for a new aircraft. */
+function carriedListedAt(existing: AircraftTimeline | undefined): number | null {
+  return existing?.lastListedAt ?? null
+}
+
+/**
+ * Whether the prune keeps a timeline: it received data within AIRCRAFT_TIMEOUT, or VATSIM listed it within
+ * AIRCRAFT_TIMEOUT (`lastListedAt`) and either its newest stored observation is stopped (`isNewestStopped`) or it
+ * received data within LISTED_AIRCRAFT_TIMEOUT_MS. So a parked aircraft stays while it is listed, and a moving one
+ * long enough for VATSIM's next newer report.
+ */
+function survivesPrune(timeline: AircraftTimeline, now: number): boolean {
+  const { callsign, observations, metadata, lastReceivedAt, lastListedAt } = timeline
+  if (now - lastReceivedAt <= AIRCRAFT_TIMEOUT) return true
+  if (lastListedAt === null || now - lastListedAt > AIRCRAFT_TIMEOUT) return false
+  return (
+    now - lastReceivedAt <= LISTED_AIRCRAFT_TIMEOUT_MS || isNewestStopped(observations, callsign, metadata.aircraftType)
+  )
 }
 
 /** The newest observation that carries a height above ground, or null when none does. */
@@ -2366,7 +2405,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     if (existing) {
       oldestBefore = existing.observations[0]?.observedAt ?? null
 
-      // A VATSIM report not newer than the newest stored observation: keep the metadata only, as the batch path does
+      // A VATSIM report not newer than the newest stored observation: keep the metadata only (the batch path also
+      // records it in lastListedAt)
       if (isStaleVatsimReport(existing, observation)) {
         const updated = new Map(timelines)
         updated.set(callsign, { ...existing, metadata: mergedMetadata })
@@ -2382,11 +2422,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         // contribute a position, so its source shouldn't be propagated. Matches
         // the batch path's behavior at the equivalent skip site.
         const updated = new Map(timelines)
-        updated.set(callsign, {
-          ...existing,
-          metadata: mergedMetadata,
-          lastReceivedAt: observation.receivedAt,
-        })
+        updated.set(callsign, { ...existing, metadata: mergedMetadata, lastReceivedAt: observation.receivedAt })
         set({ timelines: updated })
         return
       }
@@ -2440,6 +2476,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       metadata: mergedMetadata,
       lastSource: observation.source,
       lastReceivedAt: observation.receivedAt,
+      lastListedAt: carriedListedAt(existing),
     })
     const updatedDelays = new Map(dynamicDelays)
     updatedDelays.set(callsign, dynamicDelay)
@@ -2486,15 +2523,11 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       // However, don't insert VATSIM observations that are older than our newest
       // observation - that would insert stale data into the middle of the timeline.
       if (existing && isStaleVatsimReport(existing, observation)) {
-        // VATSIM observation is older than what we have - skip position but update metadata.
-        // Don't bump lastReceivedAt: we didn't actually accept new data. Bumping it would
-        // hide the staleness from the prune timer and let aircraft persist indefinitely
-        // while extrapolating from old vNAS data. Subsequent VATSIM cycles will produce
-        // observedAt > newestExisting.observedAt and refresh lastReceivedAt naturally.
-        updated.set(callsign, {
-          ...existing,
-          metadata: mergedMetadata,
-        })
+        // Older than what we have: skip the position, keep the metadata. lastReceivedAt stays, since no data was
+        // accepted, so the prune still sees how old the position is; lastListedAt records that VATSIM names the
+        // aircraft, which keeps a stopped one while it is listed and a moving one up to LISTED_AIRCRAFT_TIMEOUT_MS
+        // (`survivesPrune`). The first newer report refreshes lastReceivedAt.
+        updated.set(callsign, { ...existing, metadata: mergedMetadata, lastListedAt: observation.receivedAt })
         continue
       }
 
@@ -2566,6 +2599,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         metadata: mergedMetadata,
         lastSource: observation.source,
         lastReceivedAt: observation.receivedAt,
+        lastListedAt: carriedListedAt(existing),
       })
     }
 
@@ -2734,7 +2768,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
   },
 
   /**
-   * Remove aircraft that haven't received updates recently
+   * Remove aircraft that haven't received updates recently (`survivesPrune`)
    */
   pruneStaleAircraft: () => {
     // Skip pruning in replay/imported modes — all data is historical
@@ -2761,7 +2795,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
     // Move timed-out aircraft to graveyard
     for (const [callsign, timeline] of timelines) {
-      if (now - timeline.lastReceivedAt > AIRCRAFT_TIMEOUT) {
+      if (!survivesPrune(timeline, now)) {
         forgetAircraftRest(callsign)
         updatedTimelines.delete(callsign)
         updatedGraveyard.set(callsign, { timeline, dynamicDelay: dynamicDelays.get(callsign), removedAt: now })
@@ -3052,6 +3086,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
             metadata,
             lastSource: 'replay',
             lastReceivedAt: snapshotTime,
+            lastListedAt: null,
           })
         }
       }
@@ -3093,6 +3128,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         metadata: { ...entry.metadata },
         lastSource: entry.lastSource,
         lastReceivedAt: entry.lastReceivedAt,
+        lastListedAt: null,
       })
     }
 

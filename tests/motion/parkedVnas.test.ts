@@ -273,14 +273,14 @@ async function runFeeds(
  * The display-delay state after each sample is added in receive order, VATSIM by batch as the app does. A single vNAS
  * sample keeps the list mixed, so intervals between sources reach the statistics.
  */
-async function delayStateAfter(samples: AircraftObservation[]): Promise<DynamicDelayState> {
+async function delayStateAfter(samples: AircraftObservation[], metadata = METADATA): Promise<DynamicDelayState> {
   vi.resetModules()
   await import('@/stores/vnasStore')
   const tl = await import('@/stores/aircraftTimelineStore')
   const store = tl.useAircraftTimelineStore
   for (const s of [...samples].sort((a, b) => a.receivedAt - b.receivedAt)) {
-    if (s.source === 'vatsim') store.getState().addObservationBatch([{ callsign: CS, observation: s, metadata: METADATA }])
-    else store.getState().addObservation(CS, s, METADATA)
+    if (s.source === 'vatsim') store.getState().addObservationBatch([{ callsign: CS, observation: s, metadata }])
+    else store.getState().addObservation(CS, s, metadata)
   }
   const state = store.getState().dynamicDelays.get(CS)
   if (!state) throw new Error(`${CS} has no display-delay state`)
@@ -512,6 +512,18 @@ const repeatedOnTaxi = await delayStateAfter([
   ...Array.from({ length: TAXI_S + 1 }, (_, t) => sample('vnas', t, repeatTaxiMps * t, TAXI_KTS)),
   sample('vnas', TAXI_S + REPEATED_GAP_S, repeatTaxiMps * TAXI_S, TAXI_KTS),
 ])
+// The same gap for a B738 that stood still first, so its resting height is known and the repeated sample is on the ground
+const B738: AircraftMetadata = { ...METADATA, aircraftType: 'B738' }
+const RESTED_S = 5
+const restedTaxiEndM = repeatTaxiMps * TAXI_S
+const restedThenRepeated = [
+  ...Array.from({ length: RESTED_S }, (_, t) => sample('vnas', t)),
+  ...Array.from({ length: TAXI_S + 1 }, (_, t) => sample('vnas', RESTED_S + t, repeatTaxiMps * t, TAXI_KTS)),
+  sample('vnas', RESTED_S + TAXI_S + REPEATED_GAP_S, restedTaxiEndM, TAXI_KTS),
+]
+const movesOn = sample('vnas', RESTED_S + TAXI_S + REPEATED_GAP_S + 1, restedTaxiEndM + repeatTaxiMps, TAXI_KTS)
+const restedOnRepeat = await delayStateAfter(restedThenRepeated, B738)
+const restedMovesOn = await delayStateAfter([...restedThenRepeated, movesOn], B738)
 // Moving samples, so only the change of source and the 30 s bound leave their intervals out
 const vatsimToVnas = [sample('vatsim', 0, 0, 20), sample('vatsim', 15, 150, 20), sample('vnas', 50, 500, 20)]
 const vatsimToVnasIntervals = (await delayStateAfter(vatsimToVnas)).intervalHistory
@@ -663,6 +675,13 @@ it('a taxiing aircraft whose vNAS repeats a position after a 3 s gap counts that
   const gapMs = REPEATED_GAP_S * 1000
   expect(repeatedOnTaxi.intervalHistory, 'intervals kept in the statistics').toContain(gapMs)
   expect(repeatedOnTaxi.targetDelayMs, 'target display delay').toBe(gapMs + DYNAMIC_DELAY_JITTER_BUFFER_MS)
+})
+
+it('a taxiing B738 with a known resting height is stopped while its newest sample repeats after 3 s; the gap counts once it moves on', () => {
+  expect(restedOnRepeat.targetDelayMs, 'target display delay on the repeated sample').toBe(ONE_HZ_TARGET_MS)
+  expect(restedMovesOn.targetDelayMs, 'target display delay on the next moving sample').toBe(
+    REPEATED_GAP_S * 1000 + DYNAMIC_DELAY_JITTER_BUFFER_MS,
+  )
 })
 
 it('a taxi taken over from VATSIM (delay ~10 s) that stops never jumps forward; the snap waits until the drawn instant reaches the stop sample (TC3D-398)', () => {

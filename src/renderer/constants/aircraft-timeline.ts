@@ -59,9 +59,19 @@ export const MAX_EXTRAPOLATION_TIME = 30000 // 30 seconds
  * Time without any updates before removing aircraft from the timeline (ms).
  *
  * If we haven't received ANY data for this long, the aircraft is
- * considered gone (disconnected, out of range, etc.).
+ * considered gone (disconnected, out of range, etc.), unless VATSIM still lists it
+ * (LISTED_AIRCRAFT_TIMEOUT_MS).
  */
 export const AIRCRAFT_TIMEOUT = 30000 // 30 seconds
+
+/**
+ * Time without stored data before removing an aircraft VATSIM still lists (ms).
+ *
+ * VATSIM lists an aircraft while a report too old to store named it within AIRCRAFT_TIMEOUT. The first report newer
+ * than the last vNAS sample can arrive over 30 s after it, so a listed aircraft gets this long; one whose newest
+ * sample is stopped stays for as long as it is listed.
+ */
+export const LISTED_AIRCRAFT_TIMEOUT_MS = 60000 // 60 seconds
 
 /**
  * How long to prefer vNAS observations over VATSIM for interpolation (ms).
@@ -180,6 +190,9 @@ export const RESTING_HEIGHT_EASE_MS = 250
  * The speed is the distance from the sample at or just before this long earlier to the sample, over the time
  * between them. Under STOPPED_SPEED_KTS the sample marks a stop: the silence after it is parking. A span rather
  * than the last two samples, because vNAS can repeat a position for a moving aircraft.
+ *
+ * Also the least span of a trailing run of still steps that makes an aircraft's newest sample a stopped one for the
+ * display-delay and prune rules, however far apart its samples are.
  */
 export const VNAS_STOP_WINDOW_MS = 3000 // 3 seconds
 

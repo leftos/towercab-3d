@@ -2,7 +2,9 @@
 /**
  * vNAS sends nothing for an aircraft that stands still. When its last sample is under 2 kt the silence is parking:
  * the aircraft is held where that sample put it, with no extrapolation, and the silent interval stays out of the
- * display delay. A moving aircraft that goes quiet, and every VATSIM aircraft, still extrapolate as before.
+ * display delay. A moving aircraft that goes quiet, and every VATSIM aircraft, still extrapolate as before. A silent
+ * aircraft VATSIM still lists with reports too old to store outlives the 30 s timeout: while listed when parked, up to
+ * 60 s when moving.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DYNAMIC_DELAY_JITTER_BUFFER_MS, SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
@@ -41,8 +43,10 @@ const ONE_HZ_TARGET_MS = 1000 + DYNAMIC_DELAY_JITTER_BUFFER_MS
 // The store graph loads cold at the top level, where collection runs it with no timeout (tests/setup/hookBudget.ts).
 // vnasStore registers a removal listener at module init; loading it first resolves the store import cycle in the same
 // order the app does.
-await import('@/stores/vnasStore')
+const { useVnasStore } = await import('@/stores/vnasStore')
 const tl = await import('@/stores/aircraftTimelineStore')
+const { useReplayStore } = await import('@/stores/replayStore')
+const { exportDiagnostic } = await import('@/services/DiagnosticService')
 
 beforeEach(() => {
   tl.useAircraftTimelineStore.getState().clear()
@@ -405,4 +409,377 @@ it('in a list that mixes sources, the interval from a stopped vNAS sample to a V
   const frames = run(samples, last.receivedAt - T0 + 100)
   const history = frames[frames.length - 1].delay?.intervalHistory ?? []
   expect(history, 'intervals kept in the statistics').not.toContain(last.receivedAt - vnasSample.receivedAt)
+})
+
+/** Seconds between a parked aircraft's still samples once vNAS stops sending them at 1 Hz */
+const PARKED_GAPS_S = [6, 13, 4, 9, 7, 11]
+const LONE_GAP_S = 2.4
+const HOVER_HEIGHT_M = 40 * 0.3048
+
+/** vNAS samples standing at `eastM` at the given scenario seconds. */
+function stillAt(seconds: number[], eastM = 0): AircraftObservation[] {
+  return seconds.map((t) => sample('vnas', t, eastM, 0))
+}
+
+/** The whole seconds from `from` to `to`, both included. */
+function secondsFrom(from: number, to: number): number[] {
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i)
+}
+
+/** Whether each prefix of the samples, from the first one on, ends in a stopped sample. */
+function stoppedAfterEach(samples: AircraftObservation[]): boolean[] {
+  return samples.map((_, i) => tl.isNewestStopped(samples.slice(0, i + 1), CS, METADATA.aircraftType))
+}
+
+it('a parked aircraft whose still samples come 4-13 s apart keeps the vNAS delay target through a lone 2.4 s gap', () => {
+  const taxi = steadyVnas(9, 15)
+  const parkedEast = eastOf(taxi[taxi.length - 1])
+  const parked = stillAt(secondsFrom(10, 15), parkedEast)
+  let t = 15
+  const sparse = [...PARKED_GAPS_S, LONE_GAP_S].map((gap) => {
+    t += gap
+    return sample('vnas', t, parkedEast, 0)
+  })
+  const last = sparse[sparse.length - 1]
+  const frames = run([...taxi, ...parked, ...sparse], last.receivedAt - T0 + 1000)
+  const parkedFrames = frames.filter((f) => f.now >= parked[parked.length - 1].receivedAt)
+  expect(parkedFrames.length, 'frames once parked').toBeGreaterThan(60)
+  const targets = parkedFrames.map((f) => f.delay?.targetDelayMs ?? Number.NaN)
+  expect(Math.min(...targets), 'lowest target delay once parked').toBeCloseTo(ONE_HZ_TARGET_MS, 6)
+  expect(Math.max(...targets), 'highest target delay once parked').toBeCloseTo(ONE_HZ_TARGET_MS, 6)
+})
+
+it('an aircraft first seen parked, its still samples 5 s apart, is stopped from its second sample', () => {
+  expect(stoppedAfterEach(stillAt([0, 5, 10, 15]))).toEqual([false, true, true, true])
+})
+
+it('an aircraft with one vNAS sample is not stopped', () => {
+  expect(stoppedAfterEach(stillAt([0]))).toEqual([false])
+})
+
+it('a single repeated position 1 s apart in a takeoff roll is not a stop', () => {
+  const roll = secondsFrom(0, 8).map((t) => sample('vnas', t, 0.5 * knotsToMps(3.5) * (t + 5) ** 2, 3.5 * (t + 5)))
+  const repeated = sample('vnas', 9, eastOf(roll[roll.length - 1]), 45)
+  expect(stoppedAfterEach([...roll, repeated])).not.toContain(true)
+})
+
+it('an aircraft still for 10 s is not stopped at its next, moving sample', () => {
+  const samples = [...stillAt(secondsFrom(0, 10)), sample('vnas', 11, 4, 8)]
+  expect(stoppedAfterEach(samples).slice(-2)).toEqual([true, false])
+})
+
+it('a helicopter hovering still at 40 ft for 20 s is not stopped', () => {
+  const samples = stillAt([0, 5, 10, 15, 20]).map((s) => ({ ...s, heightAboveGround: HOVER_HEIGHT_M, onGround: false }))
+  expect(stoppedAfterEach(samples)).not.toContain(true)
+})
+
+it('still vNAS samples without a height are not stopped', () => {
+  const samples = stillAt([0, 5, 10, 15, 20]).map((s) => {
+    const { heightAboveGround: _height, ...rest } = s
+    return rest
+  })
+  expect(stoppedAfterEach(samples)).not.toContain(true)
+})
+
+const AIRBORNE_HEIGHT_M = 300
+const PARKED_MAX_DRIFT_M = 0.5
+
+/** A VATSIM report received at one scenario second and observed at another, at the origin. */
+function vatsimReport(receivedS: number, observedS: number): AircraftObservation {
+  return { ...sample('vatsim', observedS, 0, 0), receivedAt: T0 + receivedS * 1000 }
+}
+
+/** VATSIM reports received at the given seconds, each observed 1 s before vNAS's last sample at second 0. */
+function staleReports(receivedS: number[]): AircraftObservation[] {
+  return receivedS.map((t) => vatsimReport(t, -1))
+}
+
+/** Hands over what has been received by `now`, as the app does: vNAS one at a time, VATSIM in a batch. */
+function deliverUpTo(now: number, pending: AircraftObservation[]): void {
+  while (pending.length > 0 && pending[0].receivedAt <= now) {
+    const obs = pending.shift() as AircraftObservation
+    const store = tl.useAircraftTimelineStore.getState()
+    if (obs.source === 'vatsim') store.addObservationBatch([{ callsign: CS, observation: obs, metadata: METADATA }])
+    else store.addObservation(CS, obs, METADATA)
+  }
+}
+
+/** Prunes once a second from second 0 to `untilS`; the second whose prune removed the aircraft, or null when kept. */
+function removedAtSecond(samples: AircraftObservation[], untilS: number): number | null {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const store = tl.useAircraftTimelineStore
+  const pending = [...samples]
+  for (let t = 1; t <= untilS; t++) {
+    vi.setSystemTime(T0 + t * 1000)
+    deliverUpTo(T0 + t * 1000, pending)
+    store.getState().pruneStaleAircraft()
+    if (!store.getState().timelines.has(CS)) return t
+  }
+  return null
+}
+
+/** 1 Hz vNAS for the 20 s up to second 0, moving east to the origin at a constant speed and height. */
+function vnasUntilZero(speedKts: number, heightM: number): AircraftObservation[] {
+  return secondsFrom(-19, 0).map((t) => ({
+    ...sample('vnas', t, speedKts * KTS * t, speedKts),
+    heightAboveGround: heightM,
+    onGround: heightM === 0,
+  }))
+}
+
+it('a parked aircraft VATSIM lists with stale reports is drawn in place until a newer report arrives', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const store = tl.useAircraftTimelineStore
+  const parked = vnasUntilZero(0, 0)
+  const pending = [...parked, vatsimReport(5, -20), vatsimReport(20, -5), vatsimReport(35, 10)]
+  const prunes = [31, 40]
+  let previousDisplayTime = Number.NEGATIVE_INFINITY
+  let maxDrift = 0
+  for (let f = 0; f * FRAME_MS <= 60_000; f++) {
+    const now = T0 + f * FRAME_MS
+    vi.setSystemTime(now)
+    deliverUpTo(now, pending)
+    if (prunes.length > 0 && now >= T0 + prunes[0] * 1000) {
+      prunes.shift()
+      store.getState().pruneStaleAircraft()
+    }
+    const at = `at +${(f * FRAME_MS) / 1000} s`
+    const result = store.getState().getInterpolatedStates(now).get(CS)
+    if (!result) throw new Error(`not drawn ${at}`)
+    expect(result.displayTime, `drawn time ${at}`).toBeGreaterThanOrEqual(previousDisplayTime)
+    previousDisplayTime = result.displayTime
+    maxDrift = Math.max(maxDrift, metresBetween(result, parked[parked.length - 1]))
+  }
+  expect(prunes, 'prunes left to run').toEqual([])
+  expect(maxDrift, 'metres drawn from the parked spot').toBeLessThanOrEqual(PARKED_MAX_DRIFT_M)
+  const observations = store.getState().timelines.get(CS)?.observations ?? []
+  expect(observations[0], 'the first sample, still in the timeline').toBe(parked[0])
+  expect(observations[observations.length - 1].source, 'the newer report, stored').toBe('vatsim')
+})
+
+it('a parked aircraft VATSIM lists with stale reports every 15 s is kept for 3 minutes', () => {
+  const reports = staleReports(secondsFrom(0, 11).map((i) => 5 + 15 * i))
+  expect(removedAtSecond([...vnasUntilZero(0, 0), ...reports], 180)).toBeNull()
+})
+
+it('a parked aircraft with no report after its last vNAS sample is removed at the first prune after 30 s', () => {
+  expect(removedAtSecond(vnasUntilZero(0, 0), 60)).toBe(31)
+})
+
+it('a parked aircraft VATSIM stops listing at 20 s is removed at the first prune after 50 s', () => {
+  expect(removedAtSecond([...vnasUntilZero(0, 0), ...staleReports([5, 20])], 90)).toBe(51)
+})
+
+it('a taxiing aircraft with only stale reports after vNAS stops is removed at the first prune after 60 s', () => {
+  expect(removedAtSecond([...vnasUntilZero(15, 0), ...staleReports([5, 20, 35, 50, 65])], 90)).toBe(61)
+})
+
+it('an airborne aircraft with only stale reports after vNAS stops is removed at the first prune after 60 s', () => {
+  const airborne = vnasUntilZero(140, AIRBORNE_HEIGHT_M)
+  expect(removedAtSecond([...airborne, ...staleReports([5, 20, 35, 50, 65])], 90)).toBe(61)
+})
+
+it('a stale VATSIM report changes only when the aircraft was last listed', () => {
+  const store = tl.useAircraftTimelineStore
+  deliverUpTo(T0 + 1000, vnasUntilZero(0, 0))
+  const before = store.getState().timelines.get(CS)
+  const delayBefore = store.getState().dynamicDelays.get(CS)
+  if (!before || !delayBefore) throw new Error('no timeline before the stale report')
+  expect(before.lastListedAt, 'last listed before any stale report').toBeNull()
+
+  deliverUpTo(T0 + 5000, staleReports([5]))
+  const after = store.getState().timelines.get(CS)
+  expect(after?.lastListedAt, 'last listed').toBe(T0 + 5000)
+  expect(after?.lastReceivedAt, 'last received').toBe(before.lastReceivedAt)
+  expect(after?.observations, 'observations').toBe(before.observations)
+  expect(store.getState().dynamicDelays.get(CS), 'delay state').toBe(delayBefore)
+})
+
+it('a replay export of a listed aircraft does not carry when it was last listed', async () => {
+  deliverUpTo(T0 + 5000, [...vnasUntilZero(0, 0), ...staleReports([5])])
+  expect(tl.useAircraftTimelineStore.getState().timelines.get(CS)?.lastListedAt, 'last listed').toBe(T0 + 5000)
+  const blobs: Blob[] = []
+  const createUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    blobs.push(blob as Blob)
+    return 'blob:replay'
+  })
+  const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  // Vite defines the app version at build time
+  vi.stubGlobal('APP_VERSION', 'test')
+  vi.stubGlobal('document', {
+    createElement: () => ({ click: () => {} }),
+    body: { appendChild: () => {}, removeChild: () => {} },
+  })
+  try {
+    useReplayStore.getState().exportReplay()
+  } finally {
+    vi.unstubAllGlobals()
+    createUrl.mockRestore()
+    revokeUrl.mockRestore()
+  }
+  expect(blobs, 'replay files written').toHaveLength(1)
+  const exported = JSON.parse(await blobs[0].text()) as { timelines: Record<string, unknown>[] }
+  expect(exported.timelines.map((t) => t.callsign)).toEqual([CS])
+  expect(Object.keys(exported.timelines[0])).not.toContain('lastListedAt')
+})
+
+/** A groundspeed (kt) a still aircraft's newest observation can carry */
+const LEFTOVER_KTS = 4.7
+const TAXI_IN_KTS = 5
+const STILL_REPEATS_S = [-12, -8, -4, 0]
+
+/** Still vNAS samples at the origin, the newest one reporting a leftover groundspeed. */
+function sparseStill(seconds: number[]): AircraftObservation[] {
+  return seconds.map((t, i) => sample('vnas', t, 0, i === seconds.length - 1 ? LEFTOVER_KTS : 0))
+}
+
+/**
+ * Hands the vNAS store, at each receipt, an aircraft that taxis east to the origin at 1 Hz, stops there and repeats that
+ * position every 4 s up to second 0; the store measures its groundspeed. Leaves the clock at the last receipt.
+ */
+function taxiInAndPark(): void {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const stopS = STILL_REPEATS_S[0] - 4
+  const eastAt = (t: number) => TAXI_IN_KTS * KTS * Math.min(0, t - stopS)
+  for (const t of [...secondsFrom(stopS - 20, stopS), ...STILL_REPEATS_S]) {
+    const timestamp = T0 + t * 1000
+    vi.setSystemTime(timestamp + VNAS_RECEIVE_LAG_MS)
+    useVnasStore.getState().handleAircraftUpdate({
+      callsign: CS,
+      typeCode: METADATA.aircraftType,
+      isHeavy: false,
+      lat: LAT,
+      lon: LON + eastAt(t) / M_PER_DEG_LON,
+      trueHeading: 90,
+      trueGroundTrack: 90,
+      altitudeTrue: 10,
+      altitudeAgl: 0,
+      voiceType: 1,
+      timestamp,
+    })
+  }
+}
+
+/** Delivers the reports as received, prunes once a second and draws each 60 fps frame; throws when one is missing. */
+function drawnWithPrunes(reports: AircraftObservation[], untilMs: number): TimelineInterpolationResult[] {
+  const store = tl.useAircraftTimelineStore
+  const pending = [...reports]
+  const results: TimelineInterpolationResult[] = []
+  let nextPruneMs = 0
+  for (let f = Math.ceil(VNAS_RECEIVE_LAG_MS / FRAME_MS); f * FRAME_MS <= untilMs; f++) {
+    const now = T0 + f * FRAME_MS
+    vi.setSystemTime(now)
+    deliverUpTo(now, pending)
+    if (now - T0 >= nextPruneMs) {
+      nextPruneMs += 1000
+      store.getState().pruneStaleAircraft()
+    }
+    const result = store.getState().getInterpolatedStates(now).get(CS)
+    if (!result) throw new Error(`not drawn at +${(f * FRAME_MS) / 1000} s`)
+    results.push(result)
+  }
+  return results
+}
+
+function maxDriftFrom(results: TimelineInterpolationResult[], spot: AircraftObservation): number {
+  return results.reduce((m, r) => Math.max(m, metresBetween(r, spot)), 0)
+}
+
+/** Every frame drawn past the last sample, over the next `forMs`, extrapolates it. */
+function expectExtrapolatedPast(samples: AircraftObservation[], forMs: number): void {
+  const last = samples[samples.length - 1]
+  const past = pastSample(run(samples, last.receivedAt - T0 + forMs), last)
+  expect(past.length, 'frames displayed past the last sample').toBeGreaterThan(60)
+  expect(past.filter((f) => !f.result.isExtrapolating).length, 'frames past the last sample not extrapolating').toBe(0)
+}
+
+it('an aircraft that taxis in and then repeats its position every 4 s is drawn in place for 3 minutes of stale reports', () => {
+  taxiInAndPark()
+  const reports = staleReports(secondsFrom(0, 11).map((i) => 5 + 15 * i))
+  const drift = maxDriftFrom(drawnWithPrunes(reports, 180_000), sample('vnas', 0, 0, 0))
+  expect(drift, 'metres drawn from the last sample').toBeLessThanOrEqual(PARKED_MAX_DRIFT_M)
+})
+
+it('the same aircraft does not move when a newer VATSIM report at its spot arrives at 36 s', () => {
+  taxiInAndPark()
+  const results = drawnWithPrunes([...staleReports([5, 20, 35]), vatsimReport(36, 11)], 60_000)
+  const steps = results.slice(1).map((r, i) => Math.abs(eastOf(r) - eastOf(results[i])))
+  expect(Math.max(...steps), 'largest step between frames (m)').toBeLessThanOrEqual(PARKED_MAX_DRIFT_M)
+  const drift = maxDriftFrom(results, sample('vnas', 0, 0, 0))
+  expect(drift, 'metres drawn from the last sample').toBeLessThanOrEqual(PARKED_MAX_DRIFT_M)
+})
+
+it('a taxiing vNAS aircraft that repeats its position 2.5 s later is extrapolated: the still run is under 3 s', () => {
+  expectExtrapolatedPast([...steadyVnas(18, 15), sample('vnas', 20.5, 15 * KTS * 18, 15)], 5000)
+})
+
+it('a helicopter hovering at 40 ft with still samples 4 s apart is extrapolated, not held', () => {
+  const hover = sparseStill([0, 4, 8, 12, 16]).map((s) => ({
+    ...s,
+    heightAboveGround: HOVER_HEIGHT_M,
+    onGround: false,
+  }))
+  expectExtrapolatedPast(hover, 5000)
+})
+
+it('an aircraft with sparse still samples whose last step is moving is extrapolated', () => {
+  expectExtrapolatedPast([...stillAt([0, 4, 8, 12]), sample('vnas', 16, 20, 10)], 5000)
+})
+
+it('an aircraft whose newest observation is a VATSIM report after sparse still vNAS samples is extrapolated', () => {
+  expectExtrapolatedPast([...stillAt([0, 4, 8]), sample('vatsim', 45, 0, LEFTOVER_KTS)], PARKED_SILENCE_MS)
+})
+
+it('observations stored after a stale report keep when the aircraft was last listed', () => {
+  const store = tl.useAircraftTimelineStore
+  const lastListedAt = () => store.getState().timelines.get(CS)?.lastListedAt
+  deliverUpTo(T0 + 35_000, [...vnasUntilZero(0, 0), ...staleReports([5]), vatsimReport(35, 10)])
+  expect(store.getState().timelines.get(CS)?.lastReceivedAt, 'the newer report, stored').toBe(T0 + 35_000)
+  expect(lastListedAt(), 'after a stored VATSIM report').toBe(T0 + 5000)
+  store.getState().addObservation(CS, sample('vnas', 40, 0, 0), METADATA)
+  expect(store.getState().timelines.get(CS)?.lastSource, 'the vNAS sample, stored').toBe('vnas')
+  expect(lastListedAt(), 'after a stored vNAS sample').toBe(T0 + 5000)
+})
+
+it('dropping vNAS keeps when the aircraft was last listed', () => {
+  const store = tl.useAircraftTimelineStore
+  deliverUpTo(T0 + 5000, [sample('vatsim', -25, 0, 0), ...vnasUntilZero(0, 0), ...staleReports([5])])
+  store.getState().dropSourceObservations('vnas')
+  const stripped = store.getState().timelines.get(CS)
+  expect(stripped?.observations.map((o) => o.source)).toEqual(['vatsim'])
+  expect(stripped?.lastListedAt, 'last listed').toBe(T0 + 5000)
+})
+
+/** Whether the aircraft is still there after a prune `silentMs` after its last vNAS sample was received. */
+function keptAfterPruneAt(silentMs: number): boolean {
+  vi.setSystemTime(T0 + VNAS_RECEIVE_LAG_MS + silentMs)
+  const store = tl.useAircraftTimelineStore
+  store.getState().pruneStaleAircraft()
+  return store.getState().timelines.has(CS)
+}
+
+it('an unlisted aircraft is kept at exactly 30 s without data and removed 1 ms later', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  deliverUpTo(T0 + 1000, vnasUntilZero(0, 0))
+  expect([keptAfterPruneAt(30_000), keptAfterPruneAt(30_001)]).toEqual([true, false])
+})
+
+it('a listed taxiing aircraft is kept at exactly 60 s without data and removed 1 ms later', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  deliverUpTo(T0 + 50_000, [...vnasUntilZero(15, 0), ...staleReports([5, 20, 35, 50])])
+  expect([keptAfterPruneAt(60_000), keptAfterPruneAt(60_001)]).toEqual([true, false])
+})
+
+it('a diagnostic export of a listed aircraft does not carry when it was last listed', () => {
+  deliverUpTo(T0 + 5000, [...vnasUntilZero(0, 0), ...staleReports([5])])
+  expect(tl.useAircraftTimelineStore.getState().timelines.get(CS)?.lastListedAt, 'last listed').toBe(T0 + 5000)
+  // Vite defines the app version at build time
+  vi.stubGlobal('APP_VERSION', 'test')
+  try {
+    const exported = exportDiagnostic().timelines
+    expect(exported.map((t) => t.callsign)).toEqual([CS])
+    expect(Object.keys(exported[0])).not.toContain('lastListedAt')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

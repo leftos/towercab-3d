@@ -239,6 +239,12 @@ export interface AircraftTimeline {
 
   /** When we last received any data for this aircraft */
   lastReceivedAt: number
+
+  /**
+   * When a VATSIM report too old to store last named this aircraft (its receivedAt), or null when none has. Live state
+   * that only the prune rule reads: replay and diagnostic exports leave it out.
+   */
+  lastListedAt: number | null
 }
 
 /** Heights above ground (metres) of the run of samples contact is entered on while an aircraft has no resting height */

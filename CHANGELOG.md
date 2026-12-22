@@ -51,6 +51,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - vNAS no longer writes your sign-in tokens or sign-in code into the log file or into connection error messages.
 - vNAS: aircraft no longer linger in Nearby Aircraft after your CRC session ends, each update arrives once, and the connection status stays right through bursts of updates.
 - vNAS aircraft now show a steady, correct ground speed, instead of one that jumped between updates or stayed above zero after a stop.
+- Parked vNAS aircraft no longer vanish for a moment, or start their taxi in slow motion, after vNAS goes quiet.
 - Stopped vNAS aircraft no longer creep or jump around vNAS silences, show their next move up to 20 s late, or play takeoff rolls fast.
 - With weather effects on, the 3D view no longer redoes its setup every frame, which wasted processor time and memory.
 
