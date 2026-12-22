@@ -5,19 +5,19 @@
       "user": "745a7a52d6a1cad1"
     },
     "backing-store-ratio": {
-      "repo": "ffcbf509712a69a9",
+      "repo": "7fbdd3f25bcc1cea",
       "user": "c926ca623a872aa1"
     },
     "build-before-launch": {
-      "repo": "6f58968f915ec86f",
-      "user": "65124acf63e83d8b"
+      "repo": "20faa491d4c4459e",
+      "user": "77c57c91aa0d4692"
     },
     "cancel-timed-out-requests": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
       "user": "15f5c78d07fecc84"
     },
     "check-action-effects": {
-      "repo": "487d3ee9288805b1",
+      "repo": "ecaaa660131c0b9d",
       "user": "8b932e230120198d"
     },
     "coded-errors-never-throw": {
@@ -25,11 +25,11 @@
       "user": "4db7422a30f223f1"
     },
     "design-names-hook-surface": {
-      "repo": "dd7ec90102e1bbc8",
+      "repo": "b60e6f01ab99202e",
       "user": "b59f296c1d742674"
     },
     "dev-flag-gates-hook": {
-      "repo": "19d67027fff5b41b",
+      "repo": "4ca9bc6cc3dacb03",
       "user": "b96675d8e49a867d"
     },
     "discovery-file-per-pid": {
@@ -37,11 +37,11 @@
       "user": "5703da5682eac4dc"
     },
     "drive-owned-app-in-process": {
-      "repo": "05543c64b3d737c9",
+      "repo": "1a90c3aa4124ec7a",
       "user": "251b272a6a8d0e5b"
     },
     "emulation-per-call": {
-      "repo": "0fbc405eaabb5823",
+      "repo": "073aa745873ba077",
       "user": "3555c3f5e23d3374"
     },
     "error-feed-on-results": {
@@ -49,23 +49,23 @@
       "user": "779511c62a903798"
     },
     "evaluate-returns-plain-values": {
-      "repo": "090197630f336029",
+      "repo": "f7133c6d6ece349d",
       "user": "86f56e3be3b1aa32"
     },
     "fenced-hook-for-third-party-app": {
-      "repo": "dd62c966283e7ee4",
-      "user": "b80e08d4e363fb72"
+      "repo": "ea795d9f0af88726",
+      "user": "a83fd095d1eeffaf"
     },
     "fixed-tool-surface": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
       "user": "b7e1581f0b353737"
     },
     "force-conditions-dev-panel": {
-      "repo": "cae5983a59220d7d",
+      "repo": "2a70f575e02ff864",
       "user": "e626061cb2528ff1"
     },
     "friction-log-per-session": {
-      "repo": "be04f145bcb3f5e1",
+      "repo": "c10f49a784f0c7df",
       "user": "66b5cb9c7a3cbc98"
     },
     "hook-dials-in-token": {
@@ -73,11 +73,11 @@
       "user": "ea51e654378037b4"
     },
     "hook-over-scraping": {
-      "repo": "be854197529c0b49",
+      "repo": "7d6e0cf802cbca70",
       "user": "6089a9a2245a7544"
     },
     "hook-throws-when-unready": {
-      "repo": "2bdefe6f82b092d8",
+      "repo": "5fa6a66925e079ed",
       "user": "5be1f004c3b9e682"
     },
     "inject-never-commit": {
@@ -85,12 +85,12 @@
       "user": "62742adcba8347c6"
     },
     "install-owner-cleanup-own": {
-      "repo": "aafaf1ec22420627",
+      "repo": "0fc58f28dbdacf92",
       "user": "3a775768199ca968"
     },
     "launch-isolated-lifecycle": {
-      "repo": "b93a1f1293baa7e4",
-      "user": "62499bb81d1253b2"
+      "repo": "bca5aa5c16118286",
+      "user": "8bb10328030c395f"
     },
     "load-adjusted-timeouts": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
@@ -101,12 +101,12 @@
       "user": "f53fc4b0607cab57"
     },
     "merge-inherited-webview-args": {
-      "repo": "41992ed8ba70fdb9",
+      "repo": "3a09f6166c3bedb0",
       "user": "f5d059f2475ecb67"
     },
     "name-out-of-reach-ui": {
-      "repo": "c79cde183828fea2",
-      "user": "9d5aac881fd43a0c"
+      "repo": "df61f90fc8293e07",
+      "user": "bd79e3c658cdb235"
     },
     "never-block-main-thread": {
       "declined": "hook calls are short synchronous reads and sets; no waits run in it",
@@ -117,7 +117,7 @@
       "user": "ac1efb7959c65ea8"
     },
     "one-coordinate-space": {
-      "repo": "0877da3e7edae41f",
+      "repo": "0d0a4ec29788213d",
       "user": "55d55375dbbace2e"
     },
     "one-env-switch": {
@@ -125,7 +125,7 @@
       "user": "5bfa4f85ef0398a7"
     },
     "one-gate-source-pinned": {
-      "repo": "ef1c6b4872bc7852",
+      "repo": "7a57096a6fa803c7",
       "user": "8d4921b6c4fad4d3"
     },
     "one-id-registry": {
@@ -133,7 +133,7 @@
       "user": "736abd48b579b02c"
     },
     "one-typed-window-global": {
-      "repo": "0b0de7e80cda1914",
+      "repo": "367a4ca66bb29f45",
       "user": "3dfce1bce3dba534"
     },
     "opt-in-by-name": {
@@ -149,15 +149,15 @@
       "user": "cf2273232c8a49b5"
     },
     "queue-file-answers": {
-      "repo": "518821ea32dfbe9a",
+      "repo": "3976938ee147da8f",
       "user": "ebfaa4da3ea3e159"
     },
     "quiet-by-default": {
-      "repo": "0b575aaddf5d5824",
+      "repo": "689ce6fe3116947c",
       "user": "edea6a589bf0d7e2"
     },
     "real-app-over-frontend-only": {
-      "repo": "e28774e301970a04",
+      "repo": "ff3d4c97d752239b",
       "user": "8454655860f455c9"
     },
     "real-devices-leak-in": {
@@ -165,12 +165,12 @@
       "user": "61bf56170dd34fe5"
     },
     "record-and-replay": {
-      "repo": "bed8d3fa55a07831",
+      "repo": "2da117254ecbab44",
       "user": "12d9eb759d0c9de8"
     },
     "record-steady-never-minimize": {
-      "repo": "91234ae595650c55",
-      "user": "cb214e1ee0ff9370"
+      "repo": "5356eba64269a322",
+      "user": "2d3efa7c63c2884a"
     },
     "recording-shellout-hardening": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
@@ -182,19 +182,19 @@
     },
     "refusals-name-the-fix": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
-      "user": "c4299125d17cfe84"
+      "user": "d6753df696711424"
     },
     "refuse-before-pressing": {
       "declined": "no server of its own; Playwright MCP does its own actionability checks",
-      "user": "31a82a3b4c886604"
+      "user": "69a17533a2b8e658"
     },
     "run-server-from-copy": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
-      "user": "536b0d47d02cc286"
+      "user": "23cbdbc816273f73"
     },
     "say-hands-off-first": {
-      "repo": "1f101d9d63b310e1",
-      "user": "4c60944bbcac704d"
+      "repo": "a18ca792d9c6247f",
+      "user": "4d9f7e01c63ed846"
     },
     "semantic-click-first": {
       "declined": "input is Playwright CDP only",
@@ -218,40 +218,40 @@
     },
     "transport-sole-stream-disposer": {
       "declined": "no .NET in-app host: TowerCab is driven over CDP into its WebView2, with no pipe transport",
-      "user": "abda32b30dc2e4b1"
+      "user": "6b1c939f4a012c90"
     },
     "ui-post-with-request-token": {
       "declined": "no in-app request handler posting to a UI dispatcher: the window.__tc3d hook runs synchronously inside browser_evaluate",
-      "user": "d6b8e2f928716062"
+      "user": "ff6a61c4f297d19f"
     },
     "unified-log-tail": {
-      "repo": "a43af6fae7ed94e7",
+      "repo": "4a4c85f4b967b2cb",
       "user": "c3f49d783eac66ac"
     },
     "verify-foreground-before-real": {
       "declined": "input is Playwright CDP only; no OS input path",
-      "user": "e60071112c854833"
+      "user": "2b70cf6da14d0f0f"
     },
     "verify-writes-read-back": {
-      "repo": "617a6f8f40c43c0d",
+      "repo": "9a086188b45f857a",
       "user": "9775496f794e1b4d"
     },
     "wait-after-heavy-transition": {
-      "repo": "c62615fe5ee86633",
+      "repo": "ccdb70f8c617bba9",
       "user": "f211fee3057bfaec"
     },
     "wait-for-conditions": {
-      "repo": "f977169f7f40ce2a",
-      "user": "5ba0317410bb3123"
+      "repo": "7a53a31a01312e9f",
+      "user": "723c6363d6af8970"
     },
     "waits-bounded-outcome-as-data": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
       "user": "c375cca2a2c76a41"
     },
     "what-capture-misses": {
-      "repo": "c91ae80ae2183561",
-      "user": "e8eee86351ab5f92"
+      "repo": "b8a265c99dbf999e",
+      "user": "37693b40186cf09d"
     }
   },
-  "user_revision": 22
+  "user_revision": 28
 }
