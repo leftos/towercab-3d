@@ -173,6 +173,11 @@
   transition: all 0.2s ease;
 }
 
+.filter-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .filter-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.25);
@@ -183,11 +188,6 @@
   background: rgba(79, 195, 247, 0.2);
   border-color: rgba(79, 195, 247, 0.5);
   color: var(--accent);
-}
-
-.filter-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .aircraft-list {

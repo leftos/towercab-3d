@@ -276,6 +276,8 @@ export function isInsetContext(): boolean {
 
 Inset URLs look like: `/inset.html?viewportId=abc123&parentOrigin=http://localhost:1420`
 
+`inset.html` is a second entry of the production build, listed beside `index.html` in `build.rolldownOptions.input` (`vite.config.ts`). Vite ignores `build.rollupOptions` when both are set, so an input there is dropped; `builtPagesPlugin` (`scripts/dev/builtPages.ts`) fails a build that lacks either page.
+
 ## Debugging Insets
 
 ### Log Forwarding

@@ -24,6 +24,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - vNAS aircraft now rest on their wheels whichever simulator flies them, touch down and lift off with the simulator's aircraft, and raise their gear a few seconds after liftoff.
 
 ### Fixed
+- Inset viewports work in installed versions again; the page they load was missing from release builds.
 - FSLTL and AIG aircraft now use their own livery's textures instead of another livery's, and AIG models with many liveries convert again.
 - Tower mod cabs no longer float about 30 m above their tower when the airport loads before the terrain.
 - The remote access server no longer serves or writes files outside its own folders.

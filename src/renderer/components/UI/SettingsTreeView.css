@@ -45,14 +45,14 @@
   transition: all 0.15s ease;
 }
 
-.tree-toolbar-btn:hover:not(:disabled) {
-  background: var(--white-a15);
-  border-color: rgba(255, 255, 255, 0.25);
-}
-
 .tree-toolbar-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+.tree-toolbar-btn:hover:not(:disabled) {
+  background: var(--white-a15);
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .tree-toolbar-btn.icon {

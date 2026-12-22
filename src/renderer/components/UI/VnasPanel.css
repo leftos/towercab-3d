@@ -134,13 +134,18 @@
   font-family: var(--font-mono);
 }
 
-.vnas-panel-button:hover:not(:disabled) {
-  background: #444;
-}
-
 .vnas-panel-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.vnas-panel-buttons .vnas-panel-button {
+  flex: 1;
+  margin-top: 0;
+}
+
+.vnas-panel-button:hover:not(:disabled) {
+  background: #444;
 }
 
 .vnas-panel-button.primary {
@@ -197,9 +202,4 @@
   display: flex;
   gap: 8px;
   margin-top: 8px;
-}
-
-.vnas-panel-buttons .vnas-panel-button {
-  flex: 1;
-  margin-top: 0;
 }

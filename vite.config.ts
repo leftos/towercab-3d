@@ -1,6 +1,7 @@
 import { resolve, join } from 'node:path'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { builtPagesPlugin } from './scripts/dev/builtPages'
 import { chunkCyclePlugin } from './scripts/dev/chunkCycles'
 import { serveCesiumAssets } from './scripts/dev/cesiumAssets'
 import { devApiOptionsFromEnv, devApiPlugin } from './scripts/dev/devApi'
@@ -104,14 +105,12 @@ export default defineConfig({
     minify: fastDevBuild ? false : 'esbuild',
     target: 'esnext',
     sourcemap: false,
-    rollupOptions: {
+    rolldownOptions: {
       // Multi-entry build: main app + inset iframe app
       input: {
         main: resolve('src/renderer/index.html'),
         inset: resolve('src/renderer/inset.html')
-      }
-    },
-    rolldownOptions: {
+      },
       output: {
         // Replaces the deprecated manualChunks API. Each group emits a
         // standalone chunk, which keeps cesium/babylon/react cacheable
@@ -160,13 +159,8 @@ export default defineConfig({
     // (scripts/dev/devApi.ts); every other serve and every build leave it out.
     devApiPlugin((logger) => devApiOptionsFromEnv(resolve('.'), logger)),
     writeBuildModeMarker(),
-    // Cycles a shipped build already has and boots with: they are tracked as TC3D-351, so they warn
-    // here instead of failing. Remove an entry once its cycle is broken.
-    chunkCyclePlugin([
-      ['AircraftModelService', 'MSFSModelConversionService', 'index'],
-      ['AircraftModelService', 'index'],
-      ['MSFSModelConversionService', 'index']
-    ]),
+    chunkCyclePlugin([]),
+    builtPagesPlugin(['index.html', 'inset.html']),
     // Only copy Cesium assets if they don't exist (speeds up rebuilds significantly).
     //
     // The dest is `cesium-package` (NOT `cesium-package/Workers` etc) and each

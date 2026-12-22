@@ -52,6 +52,29 @@
   padding: 2px 6px;
 }
 
+.weather-debug-buttons button {
+  flex: 1;
+  padding: 6px 10px;
+  background: #333;
+  border: 1px solid #555;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.weather-debug-section-header button {
+  width: 24px;
+  height: 24px;
+  background: #333;
+  border: 1px solid #555;
+  border-radius: 4px;
+  color: #0af;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  line-height: 1;
+}
+
 .weather-debug-header button:hover {
   color: #fff;
 }
@@ -109,16 +132,6 @@
   margin-top: 12px;
 }
 
-.weather-debug-buttons button {
-  flex: 1;
-  padding: 6px 10px;
-  background: #333;
-  border: 1px solid #555;
-  border-radius: 4px;
-  color: #fff;
-  cursor: pointer;
-}
-
 .weather-debug-buttons button:hover {
   background: #444;
 }
@@ -154,26 +167,13 @@
   font-weight: bold;
 }
 
-.weather-debug-section-header button {
-  width: 24px;
-  height: 24px;
-  background: #333;
-  border: 1px solid #555;
-  border-radius: 4px;
-  color: #0af;
-  font-size: 16px;
-  font-weight: bold;
-  cursor: pointer;
-  line-height: 1;
+.weather-debug-section-header button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .weather-debug-section-header button:hover:not(:disabled) {
   background: #444;
-}
-
-.weather-debug-section-header button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .weather-debug-metar-clouds {
