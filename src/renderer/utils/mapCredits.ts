@@ -21,6 +21,10 @@ export type MapCreditEntry =
  */
 export const FIXED_MAP_CREDITS: readonly FixedMapCredit[] = [
   { text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
+  {
+    text: 'Building types near airports are derived from OpenStreetMap and are available under the ODbL.',
+    href: 'https://opendatacommons.org/licenses/odbl/1-0/',
+  },
 ]
 
 /**

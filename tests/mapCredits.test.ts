@@ -50,6 +50,11 @@ describe('buildMapCreditList', () => {
 
     expect(list).toEqual([
       { kind: 'fixed', text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
+      {
+        kind: 'fixed',
+        text: 'Building types near airports are derived from OpenStreetMap and are available under the ODbL.',
+        href: 'https://opendatacommons.org/licenses/odbl/1-0/',
+      },
     ])
   })
 

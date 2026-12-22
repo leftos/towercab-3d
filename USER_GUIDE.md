@@ -924,11 +924,11 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 
 ### About Tab
 
-The last tab (the tab bar wraps to a second row at desktop width). It shows the app version, on the desktop and in remote browsers alike, then **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
+The last tab (the tab bar wraps to a second row at desktop width). It shows the app version, on the desktop and in remote browsers alike, then **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 
 The same credits show on the main view as a one-line strip in the bottom-right corner above the controls bar: the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, the Google logo with Google imagery, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar stays clear for the strip, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the others.
 
-Links (in the strip, its full list and this tab) open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap line and "Imagery and terrain credits are unavailable."
+Links (in the strip, its full list and this tab) open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap and building-type lines and "Imagery and terrain credits are unavailable."
 
 ---
 
