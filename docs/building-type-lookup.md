@@ -1,26 +1,26 @@
 # Building-type lookup
 
-Design for TC3D-431 (pipeline and OSM context), TC3D-429 (Overture Maps places) and TC3D-430 (FAA Digital Obstacle File), the parts of TC3D-218 that type OSM buildings whose own tags say only `building=yes`. The lookup blocks the feat/osm-facades merge (TC3D-226).
+How the bundled building types are built and read: TC3D-431 (pipeline and OSM context), TC3D-429 (Overture Maps places) and TC3D-430 (FAA Digital Obstacle File), the parts of TC3D-218 that type OSM buildings whose own tags say only `building=yes`.
 
 Sources: `docs/research/2026-12-01-building-type-sources.md` (licences, vocabularies) and `docs/research/building-type-datasets.md` (the earlier KSFO/KOAK checks).
 
-Code read on feat/osm-facades: `src/renderer/utils/buildingStyle.ts` (`classify`, `classifyFeature`, `OUTLINE_TAGS`, `classifyByShape`, `classifyWithFallback`), `scripts/shipping/data-generation/extract-airport-buildings.py` (which writes `src/renderer/data/buildingOutlines.json` and `src-tauri/resources/aerodromes.json.gz`), `services/AerodromeService.ts`, the airport effect in `CesiumViewer.tsx`, and `CREDITS.md`.
+Code: `src/renderer/utils/buildingStyle.ts` (`classify`, `classifyFeature`, `classifyByShape`, `classifyWithFallback`), `scripts/shipping/data-generation/extract-aerodromes.py` (which writes `src-tauri/resources/aerodromes.json.gz`), `services/AerodromeService.ts`, the airport effect in `CesiumViewer.tsx`, and `CREDITS.md`.
 
 ## Decisions at a glance
 
 - One Python script, `scripts/shipping/data-generation/build-building-types.py`, run by hand through the gate, writes one JSON file per towered airport into `src/renderer/public/building-types/`; the outputs are committed.
 - Coverage: every towered airport (a file in `src-tauri/resources/tower-positions/`), over its OSM aerodrome boundary plus 1 km, or a 3 km circle around the tower position when OSM has no boundary.
 - Each entry maps an OSM element key (`w<id>` or `r<id>`, or `pw<id>` or `pr<id>` for a building part) to a set of **hint tags**, OSM-style tags such as `amenity=fire_station`. The app runs the hint through the same `CLASS_RULES` as a building's own tags, so the Python side never restates the class rules and a `FacadeClass` renumbering or a rule change never stales the data.
-- The lookup replaces the outline table: the grouping-relation outline tags become hints in the same files, and `buildingOutlines.json` is deleted.
+- Grouping-relation outline tags are hints in the same files; there is no separate outline table.
 - Runtime order: own tags, then the lookup hint, then the shape fallback (inside the fence) or the house size rule (outside it), then GENERIC.
 - The lookup carries evidence hints only; houses come from a runtime size rule, not from landuse priors in the lookup (section 5).
 - Hosting: the files are bundled; their total size, measured in the planet run, decides whether streaming from a CDN is worth it (section 3).
 - Overture places count only point-in-footprint, from confident places in uncrowded footprints: hotel, motel and parking outside the aerodrome, fire station anywhere; inside, a cargo or freight name types sheds of 1,500 m² or more as warehouses (section 4).
-- The data credits go on the existing About screen (section 11).
+- The data credits go on the existing About screen (section 10).
 
 ## Measurements behind the decisions
 
-The local planet cache named in the existing script (`X:\dev-data\race-anywhere-cache`) is no longer on this machine; the build downloads a new planet (section 11), so the OSM probe used the Overpass API over the same tags the pipeline will read. Areas: KSFO and KJFK, each aerodrome boundary from `aerodromes.json.gz` plus a 2 km bounding box. Overture: the current release through `overturemaps download --type=place`. FAA: the daily DOF CSV.
+The local planet cache named in the existing script (`X:\dev-data\race-anywhere-cache`) is no longer on this machine; the build downloads a new planet (section 10), so the OSM probe used the Overpass API over the same tags the pipeline will read. Areas: KSFO and KJFK, each aerodrome boundary from `aerodromes.json.gz` plus a 2 km bounding box. Overture: the current release through `overturemaps download --type=place`. FAA: the daily DOF CSV.
 
 Ground truth for precision is a proxy: for each rule, the share of hits that land on buildings OSM already types by their own tags, where the rule's class matches that typing. It measures how often the evidence agrees with mappers, not the untyped buildings themselves.
 
@@ -43,7 +43,7 @@ Findings that drive the design:
 
 ## 1. Data flow
 
-**Script:** `scripts/shipping/data-generation/build-building-types.py`, Python 3.12 under `uv run --no-project --python 3.12 --with osmium --with shapely`, the same toolchain as `extract-airport-buildings.py` (pyosmium already, shapely added for polygon joins). Python because the existing data scripts and their `unittest` fixtures are Python, and pyosmium assembles multipolygon areas for us. The places download runs the pinned `overturemaps` CLI through `uvx` (`OVERTUREMAPS_VERSION` in `overture_places.py`), so it is not a dependency of the script.
+**Script:** `scripts/shipping/data-generation/build-building-types.py`, Python 3.12 under `uv run --no-project --python 3.12 --with osmium --with shapely`, the same toolchain as `extract-aerodromes.py`, with shapely for the polygon joins. Python because the existing data scripts and their `unittest` fixtures are Python, and pyosmium assembles multipolygon areas for us. The places download runs the pinned `overturemaps` CLI through `uvx` (`OVERTUREMAPS_VERSION` in `overture_places.py`), so it is not a dependency of the script.
 
 **Inputs, each pinned by an argument and recorded in the output's `_meta`:**
 
@@ -63,9 +63,9 @@ Findings that drive the design:
 5. TC3D-430: DOF rows inside the coverage polygon, joined.
 6. Write `src/renderer/public/building-types/<ICAO>.json` and `index.json` (section 3), delete files of airports no longer covered, and print a report: per airport entries per rule, conflicts, and the attribution providers used.
 
-**Cadence:** manual, through the gate (`--slot heavy`, the planet pass is long), once before the feat/osm-facades merge and then when a release wants fresher data, like the aerodrome boundaries and the outline table today. Not on every release: the planet is about 95 GB, and a release build must not depend on a network download.
+**Cadence:** manual, through the gate (`--slot heavy`, the planet pass is long), when a release wants fresher data, like the aerodrome boundaries. Not on every release: the planet is about 95 GB, and a release build must not depend on a network download.
 
-**The existing script:** `extract-airport-buildings.py` keeps only the aerodrome boundaries and is renamed `extract-aerodromes.py`; its outline-relation code (`_BuildingFile`, `read_outline_relations`) moves into the new script, and `src/renderer/data/buildingOutlines.json` is deleted. One table, one reader.
+**Aerodrome boundaries** come from their own script, `extract-aerodromes.py`; the outline relations are read by `build-building-types.py`. One table, one reader.
 
 ## 2. Coverage
 
@@ -244,7 +244,7 @@ A file of a few kilobytes from the local asset server arrives before most tiles 
 
 A building part comes first with what it has of its own: its `part#` control tower tags (TOWER), then the hint under its part key; only when both say nothing does it go on to the unprefixed tags and the parent's hint as above.
 
-`elementKey` reads the unprefixed `elementType` (`"way"` gives `w`, `"relation"` gives `r`) and `elementId`, and returns `''` when either is missing or the type is neither. `OUTLINE_TAGS`, the `buildingOutlines.json` import and the `type === 'building'` guard go. `classifyWithFallback` runs the shape rules inside the fence and the house rule outside it, each only when `classifyFeature` still says GENERIC, so the order is own, lookup, shape or house rule, GENERIC.
+`elementKey` reads the unprefixed `elementType` (`"way"` gives `w`, `"relation"` gives `r`) and `elementId`, and returns `''` when either is missing or the type is neither. `classifyWithFallback` runs the shape rules inside the fence and the house rule outside it, each only when `classifyFeature` still says GENERIC, so the order is own, lookup, shape or house rule, GENERIC.
 
 **Cost:** one `Map.get` per GENERIC feature per style evaluation, plus a `classify` on a hit; no closure per feature (a module-level current-hint reader, as `readCurrentTag` does for own tags).
 
@@ -273,7 +273,7 @@ CDLA-Permissive 2.0 puts no restriction on Results (3.1), defined as any outcome
   Available under Apache 2.0. Foursquare data was transformed to the Overture schema." and "Data from AllThePlaces. Available under CC0 1.0." The script keeps the wording per dataset in one table (`_PROVIDERS` in `overture_places.py`), updated when the release changes; Foursquare's "Changed: <date>" suffix comes from the attribution page of the release used.
 - "Obstacle data: FAA Digital Obstacle File, Federal Aviation Administration (aeronav.faa.gov)."
 
-**CREDITS.md:** the `buildingOutlines.json` and `aerodromes.json.gz` section splits into `aerodromes.json.gz` (unchanged facts) and `building-types/` (sources, licences, recreate command), plus an Overture and an FAA paragraph.
+**CREDITS.md:** one section covers `building-types/` and `aerodromes.json.gz` (sources, licences, recreate command), with an Overture and an FAA paragraph.
 
 ## 9. Tests
 
@@ -308,37 +308,7 @@ CDLA-Permissive 2.0 puts no restriction on Results (3.1), defined as any outcome
 
 The CesiumViewer effect's ordering (one restyle after the load settles, none after a superseded airport) is pinned where that effect's other tests live, or by a headless check in step TC3D-431 (c) if it has none.
 
-## 10. Steps
-
-Each step lands on feat/osm-facades (or a child branch merged back before TC3D-226). The TC3D-218 tag-rule step should land first or alongside, or the fire-station, hotel and tank hints stay GENERIC.
-
-### TC3D-431: pipeline, OSM context and the app reader
-
-(a) Probe: headless at KSFO, check the ion tileset's `elementType` values for a way building, a multipolygon relation and a part of relation 15730419 against section 3 before the reader is written.
-
-(b) Script and data: `scripts/shipping/data-generation/build-building-types.py` (stages 1 to 3 and 6, with the two-stage extract's `--region-batch` and `--batch`), `osm_fixtures.py`, `test_build_building_types.py`; `extract-airport-buildings.py` renamed `extract-aerodromes.py` without its outline code, its test file trimmed to match; generated `src/renderer/public/building-types/*.json`; `LICENSE-ODbL-1.0.txt`, `README.txt`; `biome.json` exclusion.
-
-Proving: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-py.log --timeout 900 --slot light -- uv run --no-project --python 3.12 --with osmium --with shapely python -m unittest discover -s scripts/shipping/data-generation -p "test_*.py" -v`.
-
-Then the data run: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-build.log --timeout 7200 --slot heavy -- uv run --no-project --python 3.12 --with osmium --with shapely python scripts/shipping/data-generation/build-building-types.py --planet <pbf> --osmium <exe> --work <dir> --dof <zip> --overture-release <id>`, whose report gives the per-airport and total sizes that section 3's hosting choice rests on.
-
-(c) App: `services/BuildingTypeService.ts` and its test, `types/buildingTypes.ts`, `utils/buildingStyle.ts` (`setBuildingTypeLookup`, `elementKey`, `classifyFeature`, the house size rule in `classifyWithFallback`; `OUTLINE_TAGS` removed), `utils/buildingStyle.test.ts`, the airport effect in `components/CesiumViewer/CesiumViewer.tsx`; `src/renderer/data/buildingOutlines.json` deleted.
-
-Proving: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-ts.log --timeout 900 --slot heavy -- pnpm vitest run src/renderer/utils/buildingStyle.test.ts src/renderer/services/BuildingTypeService.test.ts`, `pnpm run typecheck` and `pnpm biome check src/` through the gate, then headless at KSFO: relation 15730419's parts still TERMINAL, a house-sized `building=yes` west of the field in Millbrae decodes HOUSE, and a named shop of that size stays generic.
-
-(d) Credits: `components/UI/SettingsAboutTab.tsx` and its tab in `SettingsModal.tsx` (after open question 4), `CREDITS.md`; docs: the "Outline fallback" and class-order paragraphs of `docs/architecture.md`'s OSM Buildings Facades section, and its Task Index row for building typing.
-
-### TC3D-429: Overture places
-
-Script stage 4 (download per bounding box into the work folder, cached by release; the join; the cargo rule's place-name half; attribution collection into `index.json`), its tests, regenerated data, `LICENSE-CDLA-Permissive-2.0.txt`, `LICENSE-Apache-2.0.txt`, `NOTICE-Foursquare.txt`, the Overture line in the About tab and `CREDITS.md`.
-
-Proving: the unittest command above, then the data run of section 11, whose report counts Overture entries per airport.
-
-### TC3D-430: FAA Digital Obstacle File
-
-Script stage 5 (read the zip's CSV, filter by coverage polygon, the join with the accuracy rule), its tests, regenerated data, the FAA line in the About tab and `CREDITS.md`. Proving: the unittest command above, then the data run with `--dof <zip>`, whose report counts DOF entries (KSFO expected 1 to 6 tanks).
-
-## 11. Owner answers
+## 10. Owner answers
 
 - OSM data: the build downloads the OSM planet to the H: drive and uses osmium-tool, installed for it (owner).
 - Data run: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-build.log --timeout 7200 --slot heavy -- uv run --no-project --python 3.12 --with osmium --with shapely python scripts/shipping/data-generation/build-building-types.py --planet <pbf> --osmium <exe> --work <dir> --dof <zip> --overture-release <id>`. `uvx` fetches the pinned `overturemaps` CLI for the places download.
@@ -350,7 +320,7 @@ Script stage 5 (read the zip's CSV, filter by coverage polygon, the join with th
 - Hybrid: houses come from a runtime size rule, not the lookup; the lookup keeps evidence hints and drops the landuse priors (owner). The rule's storeys and where it runs are orchestrator decisions.
 - House rule fences: the rule fires only for a building known to be outside every loaded boundary, and stays off at an airport without a boundary (owner).
 - House rule excludes known businesses: a name or a business key keeps a building from HOUSE (owner).
-- Credits: the About screen exists on main (TC3D-345, "Show the map data credits on the About screen"), landed after feat/osm-facades branched; the lookup's credit lines join it once the branch has main's changes (orchestrator).
+- Credits: the lookup's credit lines sit with the other map data credits on the About tab (`SettingsAboutTab.tsx`).
 
 ## Pre-existing issues seen
 

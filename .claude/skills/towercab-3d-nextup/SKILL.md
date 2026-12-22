@@ -12,9 +12,9 @@ linear: towercab-3d
 
 ## Plan and tracker
 
-- The plan lives in Linear: every task is a Linear issue in team TC3D, per `~/.claude/docs/plan-operations.md`; `docs/plans/MAIN.md` is its generated snapshot, never edited by hand. The queue is worked in project order. First come `Babylon to Cesium migration` (the owner's #1, design `docs/plans/babylon-to-cesium.md`; M2 on `feat/cesium-weather`) and `OSM buildings` (#2, design `docs/plans/osm-buildings.md`; B1 on `feat/osm-facades`).
+- The plan lives in Linear: every task is a Linear issue in team TC3D, per `~/.claude/docs/plan-operations.md`; `docs/plans/MAIN.md` is its generated snapshot, never edited by hand. The queue is worked in project order. First come `Babylon to Cesium migration` (the owner's #1, design `docs/plans/babylon-to-cesium.md`) and `OSM buildings` (#2, design `docs/plans/osm-buildings.md`).
 
-  Then `vNAS` (session lifecycle on `feat/vnas-session-lifecycle`, the YAAT room join, hardening, dual-source and reconnect), `MSFS model converter`, `Aircraft motion model` (`feat/aircraft-motion`), `Remote server hardening` and `Settings drawer` (on `feat/settings-drawer`, design `docs/plans/settings-drawer.md`).
+  Then `vNAS` (the YAAT room join, hardening, dual-source and reconnect), `MSFS model converter`, `Aircraft motion model`, `Remote server hardening` and `Settings drawer` (on `feat/settings-drawer`, design `docs/plans/settings-drawer.md`).
 
   After them: `Tower mods`, `On-plane cameras`, `Cinematic camera`, `Documentation`, `Tooling and CI`, `Dependency updates`, `Design track` (items that need a design before they take a project slot), then `Cleanup singles`.
 

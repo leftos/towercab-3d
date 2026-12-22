@@ -114,7 +114,7 @@ All five fit the level 2 shader, so they ship before the level 3 pipeline and im
 
 ## Generated data
 
-`scripts/shipping/data-generation/extract-aerodromes.py` writes `aerodromes.json.gz` from the local OSM planet (osmium-tool filter, then pyosmium). Its predecessor also wrote an outline table, which the per-airport lookup of `build-building-types.py` replaced (`docs/plans/building-type-lookup.md`). The generated files:
+`scripts/shipping/data-generation/extract-aerodromes.py` writes `aerodromes.json.gz` from the local OSM planet (osmium-tool filter, then pyosmium). Its predecessor also wrote an outline table, which the per-airport lookup of `build-building-types.py` replaced (`docs/building-type-lookup.md`). The generated files:
 
 - `src/renderer/public/building-types/`: `<ICAO>.json` per towered airport (hint tag sets keyed `w<id>`/`r<id>`) and `index.json`, written by `build-building-types.py`.
 - `src-tauri/resources/aerodromes.json.gz`: the OSM aerodrome boundary of each towered airport, 518 KB gzip. 499 of the 536 towered airports have one. The other 37 do not: 28 are an aerodrome node only, KBJC's area is a `type=public` relation, and 8 have no area carrying the code.

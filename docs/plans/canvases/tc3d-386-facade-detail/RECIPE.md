@@ -1,6 +1,6 @@
 # TC3D-386 mock: the facade art direction, prototyped
 
-The page beside this file renders the art-direction guide (`docs/plans/osm-facade-art-direction.md`) on the TC3D-376 buildings and cameras: section 5 items 1-6 (vertical fitting with base band and parapet, clustered lit windows, grime, glass interior and reflection, tint jitter, frames, recesses and sills), then each class's section-3 read, for the seven existing classes, the six TC3D-376 prototypes and two additions: CARPORT 13 (the carport look) and the static-caravan variant on HOUSE hash 3.
+The page beside this file renders the art-direction guide (`docs/osm-facade-art-direction.md`) on the TC3D-376 buildings and cameras: section 5 items 1-6 (vertical fitting with base band and parapet, clustered lit windows, grime, glass interior and reflection, tint jitter, frames, recesses and sills), then each class's section-3 read, for the seven existing classes, the six TC3D-376 prototypes and two additions: CARPORT 13 (the carport look) and the static-caravan variant on HOUSE hash 3.
 
 Each section has three lanes: **Today** and **TC3D-376 proposed** reuse that mock's stills, and **Art direction** is new. A close-up set shows the near tier at about 100 m, Today against Art direction, day and night.
 
@@ -564,7 +564,7 @@ import json
 import sys
 from pathlib import Path
 
-GUIDE = "docs/plans/osm-facade-art-direction.md"
+GUIDE = "docs/osm-facade-art-direction.md"
 
 # (section id, title, buildings, TC3D-376 lane name, art-direction class, one line on the art lane)
 SECTIONS = [
