@@ -71,12 +71,18 @@ The agent may start the dev app itself, in the background, with `WEBVIEW2_ADDITI
 
 Before this, app checks were listed in the plan as "Human: the user runs pnpm run dev"; the CDP attach turned them into agent-run "App check (tauri-app MCP)" lines. The app is ready when `window.__tc3d` exists on the attached page (the hook installs once the Cesium viewer exists), not when the process starts.
 
-The app is single-instance, so a second launch only focuses the first window, and the debugging port is fixed: one driving agent at a time, and an app the user already had running is left alone. Isolated app data is not met yet: the dev build's own identifier (`com.towercab.viewer.dev`) keeps it apart from an installed release, but a driven run reads and writes the developer's own dev settings, bookmarks and WebView2 storage.
+The app is single-instance, so a second launch only focuses the first window, and the debugging port is fixed: one driving agent at a time, and an app the user already had running is left alone.
 
-The rule is to point the app's data folder at a scratch folder through an environment variable the app honours, and to write what the session needs into that folder's settings before the launch, so the developer's own data stays untouched.
+In another project the driver server enforces that lock itself, at every site that launches, stops, adopts after a driver restart, first attaches to or drives the app, rather than leaving it to each agent's care. Not met here: nothing in the third-party `tauri-app` server or `pnpm run dev -- --agent` refuses a second driving agent, so each agent checks that port 9222 is free before it launches.
+
+Isolated app data is not met yet: the dev build's own identifier (`com.towercab.viewer.dev`) keeps it apart from an installed release, but a driven run reads and writes the developer's own dev settings, bookmarks and WebView2 storage.
+
+The rule is to point the app's data folder at a scratch folder the caller names, with no default, through an environment variable the app honours, and to write what the session needs into that folder's settings before the launch, so the developer's own data stays untouched.
+
+Give driving tools absolute paths. In another project a driver server resolved relative paths against its own checkout, so screenshots landed in the main checkout and the wrong build was launched; its launch and log tools now refuse a relative path. The Playwright servers are third-party, so here the care stays with the agent: their run-code tool reads a script file only under `X:\dev\towercab-3d`, so a worktree session copies its script there first.
 
 A stop has two traps. `CloseMainWindow()` cannot find a hidden window, so close a hidden agent app with `PostMessage(hwnd, WM_CLOSE)` or stop its process tree. And without `--agent` the window-state plugin saves the window's visible flag, so closing a window hidden with `SW_HIDE` makes the next launch start hidden: show it (`SW_SHOWNOACTIVATE`) before closing. With `--agent` no show step is needed, since the plugin does not save that window (see hidden-window-keeps-rendering).
-Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP" and "vNAS Integration"; docs/agents/orchestrator.md "App checks"; commit b39260a (plan wave lines rewritten from "Human:" to "App check"); `useAgentHarness` in src/renderer/hooks/useAgentHarness.ts; the single-instance plugin in `run()` in src-tauri/src/lib.rs; `identifier` in src-tauri/tauri.dev.conf.json; `get_global_settings_file` in src-tauri/src/settings.rs. Seen: documented.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP" and "vNAS Integration"; docs/agents/orchestrator.md "App checks"; commit b39260a (plan wave lines rewritten from "Human:" to "App check"); `useAgentHarness` in src/renderer/hooks/useAgentHarness.ts; the single-instance plugin in `run()` in src-tauri/src/lib.rs; `identifier` in src-tauri/tauri.dev.conf.json; `get_global_settings_file` in src-tauri/src/settings.rs; docs/plans/canvases/tc3d-218-part-height/RECIPE.md. Seen: documented.
 
 ### Build before launch, and build before stopping on a restart
 <!-- rule: build-before-launch -->
@@ -269,8 +275,10 @@ A CDP attach reaches only the page. Say so explicitly for each native surface: t
 
 Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet). A refused surface that still has a working route names that route beside the refusal.
 
+The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: the main viewport's MSAA samples (captured when `useCesiumViewer` first renders), `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log: `window.__tc3d` does not expose the interpolated aircraft.
+
 A surface the page's accessibility tree cannot see into (the Cesium and Babylon canvases) is read with a screenshot or `window.__tc3d.readPixels` and acted on by clicking at the point `window.__tc3d.project` returns.
-Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: documented.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `initialMsaaSamplesRef` in src/renderer/hooks/useCesiumViewer.ts; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
 
 ### Read the app's errors from the unified log, not the whole file
 <!-- rule: unified-log-tail -->
@@ -351,6 +359,14 @@ CRC, the controller client vNAS work checks against, is not ours: driven through
 
 CRC can reach the live VATSIM network, so the hook checks before each input, in the same UI-thread operation, that CRC is connected only to a local test server (a local YAAT server), and refuses otherwise, so a driver can never type into a live session; if the check ever finds otherwise it breaches loudly (every window brought forward, every call refused). A local server port only one process can hold is checked before a server is started for a run, and another session's server is left alone.
 Source: the yaat-client-driver MCP (`yaat-server/docs/client-driver-mcp.md`); docs/agents/orchestrator.md "App checks". Seen: 0 here (seeded from yaat).
+
+### Log a live sampler's observations and delay state, and save them to disk before the app closes
+<!-- rule: sampler-saves-before-close -->
+
+A live check of the display delay (a parked aircraft, a vNAS silence) needs each observation's latitude, longitude, observed and received timestamps and source, plus the delay state (intervals, target and current delay) at every sample, or the rounds cannot be compared with a replay.
+
+The sampler writes that log to a file under `.tmp/` as it runs and flushes it before the app or its window closes; samples held only in the page were lost with the window in the TC3D-373 round-3 run.
+Source: the TC3D-373 root-cause note (`.tmp/tc3d-373-371-rootcause.md`, "Lessons for the project's docs"). Seen: 1 here.
 
 ## App-side hook
 

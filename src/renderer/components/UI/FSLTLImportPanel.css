@@ -124,11 +124,6 @@
   height: 12px;
 }
 
-.fsltl-checkbox-item span:first-of-type {
-  flex: 1;
-  color: var(--text-primary);
-}
-
 .fsltl-item-count {
   color: var(--text-tertiary);
   font-size: 10px;
@@ -205,13 +200,13 @@
   color: #f44336;
 }
 
-.fsltl-cancel-button:hover:not(:disabled) {
-  background: rgba(244, 67, 54, 0.3);
-}
-
 .fsltl-cancel-button:disabled {
   opacity: 0.7;
   cursor: wait;
+}
+
+.fsltl-cancel-button:hover:not(:disabled) {
+  background: rgba(244, 67, 54, 0.3);
 }
 
 .fsltl-cancelling-hint {
@@ -394,14 +389,14 @@
     color 0.15s;
 }
 
-.msfs-arrow-btn:hover:not(:disabled) {
-  background: var(--white-a05);
-  color: var(--text-primary);
-}
-
 .msfs-arrow-btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
+}
+
+.msfs-arrow-btn:hover:not(:disabled) {
+  background: var(--white-a05);
+  color: var(--text-primary);
 }
 
 .msfs-source-checkbox {
@@ -421,6 +416,11 @@
 .msfs-source-checkbox span {
   font-size: 12px;
   font-weight: 500;
+  color: var(--text-primary);
+}
+
+.fsltl-checkbox-item span:first-of-type {
+  flex: 1;
   color: var(--text-primary);
 }
 

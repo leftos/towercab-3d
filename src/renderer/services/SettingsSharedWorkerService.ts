@@ -22,6 +22,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useWeatherStore } from '../stores/weatherStore'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
+import type { RemoteObservationData } from '../types/remote'
 import type {
   SerializedAirport,
   SerializedImagery,
@@ -35,6 +36,44 @@ import { isRemoteMode } from '../utils/remoteMode'
 import SharedDataWorkerUrl from '../workers/shared-data.worker.ts?sharedworker&url'
 
 const SETTINGS_DEBOUNCE_MS = 100
+
+/**
+ * Convert one live observation into the shape the host broadcasts to remote browsers.
+ *
+ * Ground track, vertical rate and ground state are relayed as the source reported them: null when the source gives
+ * none, so the remote timeline derives them from positions as the host does.
+ */
+export function toRemoteObservation({
+  callsign,
+  observation,
+  metadata,
+}: {
+  callsign: string
+  observation: AircraftObservation
+  metadata: AircraftMetadata
+}): RemoteObservationData {
+  return {
+    callsign,
+    latitude: observation.latitude,
+    longitude: observation.longitude,
+    altitude: observation.altitude,
+    heading: observation.heading,
+    groundspeed: observation.groundspeed,
+    groundTrack: observation.groundTrack,
+    verticalRate: observation.verticalRate,
+    onGround: observation.onGround,
+    heightAboveGround: observation.heightAboveGround,
+    pitch: observation.pitch,
+    roll: observation.roll,
+    source: observation.source,
+    observedAt: observation.observedAt,
+    receivedAt: observation.receivedAt,
+    typeCode: metadata.aircraftType,
+    origin: metadata.departure,
+    destination: metadata.arrival,
+    flightRules: null,
+  }
+}
 
 class SettingsSharedWorkerService {
   private worker: SharedWorker | null = null
@@ -411,26 +450,7 @@ class SettingsSharedWorkerService {
       const { invoke } = await import('@tauri-apps/api/core')
 
       // Convert to ObservationData format
-      const data = observations.map(({ callsign, observation, metadata }) => ({
-        callsign,
-        latitude: observation.latitude,
-        longitude: observation.longitude,
-        altitude: observation.altitude,
-        heading: observation.heading,
-        groundspeed: observation.groundspeed,
-        groundTrack: observation.groundTrack ?? observation.heading,
-        verticalRate: observation.verticalRate ?? 0,
-        onGround: observation.onGround ?? false,
-        pitch: observation.pitch,
-        roll: observation.roll,
-        source: observation.source,
-        observedAt: observation.observedAt,
-        receivedAt: observation.receivedAt,
-        typeCode: metadata.aircraftType,
-        origin: metadata.departure,
-        destination: metadata.arrival,
-        flightRules: null,
-      }))
+      const data = observations.map(toRemoteObservation)
 
       await invoke('broadcast_observations', { observations: data })
     } catch (error) {

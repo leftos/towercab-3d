@@ -59,9 +59,19 @@ export const MAX_EXTRAPOLATION_TIME = 30000 // 30 seconds
  * Time without any updates before removing aircraft from the timeline (ms).
  *
  * If we haven't received ANY data for this long, the aircraft is
- * considered gone (disconnected, out of range, etc.).
+ * considered gone (disconnected, out of range, etc.), unless VATSIM still lists it
+ * (LISTED_AIRCRAFT_TIMEOUT_MS).
  */
 export const AIRCRAFT_TIMEOUT = 30000 // 30 seconds
+
+/**
+ * Time without stored data before removing an aircraft VATSIM still lists (ms).
+ *
+ * VATSIM lists an aircraft while a report too old to store named it within AIRCRAFT_TIMEOUT. The first report newer
+ * than the last vNAS sample can arrive over 30 s after it, so a listed aircraft gets this long; one whose newest
+ * sample is stopped stays for as long as it is listed.
+ */
+export const LISTED_AIRCRAFT_TIMEOUT_MS = 60000 // 60 seconds
 
 /**
  * How long to prefer vNAS observations over VATSIM for interpolation (ms).
@@ -74,6 +84,170 @@ export const AIRCRAFT_TIMEOUT = 30000 // 30 seconds
  * only used for interpolation when vNAS data is stale.
  */
 export const VNAS_PREFERENCE_THRESHOLD_MS = 30000 // 30 seconds
+
+/**
+ * Ground contact is entered below this height over the aircraft's resting height, its own else its type's (3 ft).
+ * While the aircraft has neither, lane B decides contact instead (`DROP_CONTACT_*`) over a provisional resting height
+ * by the same rule; it also takes this as the most a settled run of samples may move and as the move that turns its
+ * descent memory.
+ */
+export const CONTACT_ENTER_HEIGHT_METERS = 3 * 0.3048
+
+/**
+ * Ground contact is left above this height over the aircraft's resting height, its own else its type's (5 ft); a
+ * stopped vNAS sample at or below it is parked. While the aircraft has neither, the parked test takes the raw height.
+ */
+export const CONTACT_EXIT_HEIGHT_METERS = 5 * 0.3048
+
+/** A vNAS sample under this groundspeed (kt) is a resting-height sample for its aircraft and its type */
+export const RESTING_HEIGHT_MAX_GROUNDSPEED_KTS = 5
+
+/** A vNAS sample below this raw height above ground (-3 ft) is never a resting-height sample */
+export const RESTING_HEIGHT_MIN_SAMPLE_METERS = -3 * 0.3048
+
+/**
+ * A vNAS sample above this raw height above ground (16 ft) is never a resting-height sample, unless of a very tall type
+ */
+export const RESTING_HEIGHT_MAX_SAMPLE_METERS = 16 * 0.3048
+
+/**
+ * A vNAS sample of a very tall type (`VERY_TALL_TYPES`) above this raw height (25 ft) is never a resting-height sample
+ */
+export const RESTING_HEIGHT_MAX_TALL_SAMPLE_METERS = 25 * 0.3048
+
+/** Type codes whose aircraft may rest above 16 ft, so they learn a resting height up to 25 ft */
+export const VERY_TALL_TYPES: ReadonlySet<string> = new Set(['MD11', 'B744', 'B748', 'A388', 'A124', 'C5M'])
+
+/** Resting-height samples kept per aircraft and per aircraft type; the resting height is their median */
+export const RESTING_HEIGHT_SAMPLE_WINDOW = 9
+
+/** Resting-height samples an aircraft or a type needs before its resting height is learned */
+export const RESTING_HEIGHT_MIN_SAMPLES = 3
+
+/**
+ * A resting height learned only from other aircraft of the type decides an aircraft's contact once two consecutive
+ * height samples of its own sit within this of it (1 ft)
+ */
+export const TYPE_REST_CONFIRM_MAX_OFFSET_METERS = 1 * 0.3048
+
+/** The two samples that confirm a type's resting height differ by no more than this (0.5 ft) */
+export const TYPE_REST_CONFIRM_MAX_STEP_METERS = 0.5 * 0.3048
+
+/** While an aircraft has no resting height, contact is entered only at or below this raw height (16 ft) */
+export const DROP_CONTACT_MAX_HEIGHT_METERS = 16 * 0.3048
+
+/**
+ * While an aircraft has no resting height, contact is left above this raw height (25 ft); out of contact, the share of
+ * its provisional resting height taken off the drawn height fades from all of it here to none at
+ * DROP_CONTACT_REST_DROP_HEIGHT_METERS
+ */
+export const DROP_CONTACT_EXIT_HEIGHT_METERS = 25 * 0.3048
+
+/** While an aircraft has no resting height, its provisional resting height is dropped above this raw height (100 ft) */
+export const DROP_CONTACT_REST_DROP_HEIGHT_METERS = 100 * 0.3048
+
+/**
+ * While an aircraft has no resting height, contact is entered on the shortest run of its height samples ending at the
+ * bracket's newest readable sample that holds at least DROP_CONTACT_SETTLE_MIN_SAMPLES samples spanning at least this
+ * long (ms)
+ */
+export const DROP_CONTACT_SETTLE_SPAN_MS = 2500
+
+/** The fewest height samples in the run contact is entered on while an aircraft has no resting height */
+export const DROP_CONTACT_SETTLE_MIN_SAMPLES = 3
+
+/**
+ * Display time going back or jumping forward more than this (ms) is a seek. While an aircraft has no resting height, a
+ * seek drops its provisional resting height and restarts its contact as at first sight; with or without one, a seek
+ * clears its contact hold (CONTACT_HOLD_MS), and one going back also its raised rest. The part of a display-time move that its offset's change explains
+ * (`displayAnchorOffsetMs`, as when the drawn list switches source or a stopped aircraft's delay snaps) is not a seek
+ */
+export const DROP_CONTACT_SEEK_MS = 2000
+
+/**
+ * An aircraft that leaves contact on a bracket whose earlier sample shows it stopped is held in contact. A held
+ * aircraft leaves contact only once its height has stayed over the contact exit height this long (ms) of display
+ * time, so a short burst of high samples (a simulator reposition or reload) never lifts a parked aircraft. The hold of
+ * a named fixed-wing aircraft goes on past it while it is slow and low (RAISED_REST_MAX_SPEED_KTS)
+ */
+export const CONTACT_HOLD_MS = 5000
+
+/**
+ * A contact hold arms only on a bracket whose horizontal step is under this (m). A parked aircraft's reload burst moves
+ * it a few metres (FDX772's burst bracket moved about 8 m); one repositioned further away (onto final, say) leaves
+ * contact as the source says. An estimate: real reload positions were never logged
+ */
+export const CONTACT_HOLD_MAX_ARM_STEP_M = 500
+
+/**
+ * While an aircraft has no resting height, a change of contact eases its drawn height over this long (ms); so does
+ * entering contact over a raised rest
+ */
+export const DROP_CONTACT_EASE_MS = 1000
+
+/**
+ * A named fixed-wing aircraft under this speed (kt) is not flying. While it is, and no higher than
+ * RAISED_REST_MAX_HEIGHT_METERS, a contact hold does not end at CONTACT_HOLD_MS, a steady wrong height is taken as its
+ * raised rest and contact over that rest is not left. An estimate between the fastest taxi and the slowest flight seen
+ */
+export const RAISED_REST_MAX_SPEED_KTS = 25
+
+/** The run of samples a raised rest is taken from spans at least this long (ms) */
+export const RAISED_REST_SPAN_MS = 5000
+
+/** Above this raw height (100 ft) an aircraft is never taken as standing: no raised rest, no hold past CONTACT_HOLD_MS */
+export const RAISED_REST_MAX_HEIGHT_METERS = 100 * 0.3048
+
+/**
+ * Out of contact, what a raised rest takes off the drawn height beyond the aircraft's own resting height is all taken
+ * off up to this height over the raised rest (50 ft), then fades to none at RAISED_REST_FADE_END_METERS
+ */
+export const RAISED_REST_FADE_START_METERS = 50 * 0.3048
+
+/** Over this height above it (200 ft) a raised rest takes nothing more off the drawn height, and ends */
+export const RAISED_REST_FADE_END_METERS = 200 * 0.3048
+
+/** Time over which an aircraft's drawn height eases when its resting height (its own, else its type's) changes (ms) */
+export const RESTING_HEIGHT_EASE_MS = 250
+
+/**
+ * Span of vNAS samples over which a sample's own speed is measured (ms).
+ *
+ * The speed is the distance from the sample at or just before this long earlier to the sample, over the time
+ * between them. Under STOPPED_SPEED_KTS the sample marks a stop: the silence after it is parking. A span rather
+ * than the last two samples, because vNAS can repeat a position for a moving aircraft.
+ *
+ * Also the least span of a trailing run of still steps that makes an aircraft's newest sample a stopped one for the
+ * display-delay and prune rules, however far apart its samples are.
+ */
+export const VNAS_STOP_WINDOW_MS = 3000 // 3 seconds
+
+/**
+ * An interval between two samples of one source up to this long (ms) counts toward the display-delay statistics
+ * whether or not the aircraft moved across it.
+ *
+ * A longer interval counts only when the aircraft moved across it (STOPPED_SPEED_KTS for vNAS and the other sources,
+ * VATSIM_MOVING_MIN_SPEED_KTS for VATSIM), so a hold does not raise the delay.
+ */
+export const CADENCE_ANY_MOTION_MAX_MS = 3000 // 3 seconds
+
+/**
+ * vNAS's sample period (ms): 1 Hz, the rate at which vNAS sends a moving aircraft's position (the 1 Hz UDP stream of
+ * the vNAS integration, against VATSIM's 15 s feed).
+ *
+ * While an aircraft's newest sample is stopped, an interval between two vNAS samples it stood still across counts
+ * toward the display-delay statistics as this when it is at most VNAS_PREFERENCE_THRESHOLD_MS (30 s) long, and the
+ * target is at least this plus
+ * DYNAMIC_DELAY_JITTER_BUFFER_MS: vNAS sends a parked aircraft's samples at irregular gaps, which are not its cadence.
+ */
+export const VNAS_CADENCE_MS = 1000
+
+/**
+ * Speed (kt), measured from the two reports' positions, at or over which an interval between two VATSIM reports longer
+ * than CADENCE_ANY_MOTION_MAX_MS counts toward the display-delay statistics. Higher than STOPPED_SPEED_KTS because a VATSIM
+ * snapshot taken during a stop can sit short of where the aircraft came to rest.
+ */
+export const VATSIM_MOVING_MIN_SPEED_KTS = 5
 
 /**
  * Minimum time between observations to consider them distinct (ms).
@@ -134,6 +308,12 @@ export const DYNAMIC_DELAY_MIN_OBSERVATIONS = 3
 export const DYNAMIC_DELAY_MAX_DECREASE_RATE = 100
 
 /**
+ * Rate at which the delay decreases (ms per second) while the aircraft's newest sample is stopped. A parked aircraft
+ * is drawn at rest whatever the delay, so a delay left high by a still gap or a dropout falls within seconds.
+ */
+export const DYNAMIC_DELAY_STOPPED_DECREASE_RATE = 1000
+
+/**
  * Maximum rate at which delay can increase (ms per second).
  * Without this, source flips like vNAS→VATSIM (target jumps from ~1.2s to ~15s
  * because the interval window now sees 15s VATSIM gaps) would snap displayTime
@@ -150,6 +330,19 @@ export const DYNAMIC_DELAY_MAX_INCREASE_RATE = 500
  * when the delay falls, 500 ms when it rises. Frames at 1 fps or faster ease at the full rate.
  */
 export const DYNAMIC_DELAY_MAX_ELAPSED_MS = 1000
+
+/**
+ * Slowest rate (displayed ms per wall-clock ms) at which a live aircraft's display time runs while its lag behind now
+ * grows: a backward change of its display-time anchor (a vNAS drop, the vNAS-silence switch to VATSIM, a prune) slows
+ * display time to this until the new lag is reached, instead of stepping it back. A forward change is instant.
+ */
+export const DISPLAY_TIME_MIN_RATE = 0.5
+
+/**
+ * How long (ms) the gap closes between where a drop hold that expired drew an aircraft and where its reports put it,
+ * while it moves on at its speed. One VATSIM cadence, so the next report's reconciliation takes over before it ends.
+ */
+export const DROP_HOLD_RELEASE_MS = 15000
 
 /**
  * Amount added to the delay target when extrapolation is detected (ms).

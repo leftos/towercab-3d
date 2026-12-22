@@ -1,16 +1,24 @@
 import { useEffect, useState } from 'react'
-import { STOPPED_SPEED_KTS } from '../constants/flightPhase'
 import {
   AOA_HIGH_SPEED_THRESHOLD_KNOTS,
   AOA_LOW_SPEED_THRESHOLD_KNOTS,
   AOA_OFFSET_HIGH_SPEED_DEGREES,
   AOA_OFFSET_LOW_SPEED_DEGREES,
+  CONTACT_ENTER_HEIGHT_METERS,
+  CONTACT_EXIT_HEIGHT_METERS,
+  CONTACT_HOLD_MS,
   DEPARTURE_BLEND_END_AGL,
   DEPARTURE_BLEND_START_AGL,
+  DROP_CONTACT_EASE_MS,
+  DROP_CONTACT_EXIT_HEIGHT_METERS,
+  DROP_CONTACT_MAX_HEIGHT_METERS,
+  DROP_CONTACT_REST_DROP_HEIGHT_METERS,
+  DROP_CONTACT_SEEK_MS,
   FALLBACK_FLARE_PITCH_DEGREES,
   FLARE_START_ALTITUDE_METERS,
   GROUND_AIRCRAFT_TERRAIN_OFFSET,
   HEIGHT_TRANSITION_LERP_FACTOR,
+  isRotorcraftType,
   LANDING_BLEND_DESCENT_RATE,
   LANDING_BLEND_END_AGL,
   LANDING_BLEND_START_AGL,
@@ -22,14 +30,39 @@ import {
   MAX_ROLL_RATE_DEG_PER_SEC,
   NOSEWHEEL_LOWERING_LERP_FACTOR,
   PITCH_RATE_MULTIPLIER,
+  RESTING_HEIGHT_EASE_MS,
   ROLL_RATE_MULTIPLIER,
+  STOPPED_SPEED_KTS,
   TERRAIN_SMOOTHING_LERP_FACTOR,
-} from '../constants/rendering'
+  TYPE_REST_CONFIRM_MAX_OFFSET_METERS,
+  TYPE_REST_CONFIRM_MAX_STEP_METERS,
+} from '@/constants'
+import {
+  endsRaisedRest,
+  entersRaisedRest,
+  isRaisedHeight,
+  isSlowAndLow,
+  isSteadyRun,
+  leavesRaisedRest,
+  loweredRaisedRest,
+  mayHaveRaisedRest,
+  raisedRestOfRun,
+  raisedRestShare,
+} from '@/utils/aircraft/raisedRest'
+import {
+  clearRaisedRest,
+  clearRaisedRests,
+  heightOverRest,
+  raisedRestFor,
+  restingHeightSourceFor,
+  setRaisedRest,
+  typeKey,
+} from '@/utils/aircraft/restingHeight'
 import { geoidService } from '../services/GeoidService'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useVatsimStore } from '../stores/vatsimStore'
-import type { TimelineInterpolationResult } from '../types/aircraft-timeline'
+import type { HeightPair, SettleRun, TimelineInterpolationResult } from '../types/aircraft-timeline'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import { angleDifference, calculateDistanceNM, calculateFlarePitch } from '../utils/geoMath'
 import { performanceMonitor } from '../utils/performanceMonitor'
@@ -71,7 +104,12 @@ const sharedAircraftDataRadiusNMRef = { current: 250 } // Default, updated from 
 interface TerrainCorrectionState {
   smoothedTerrainHeight: number
   prevClampState: boolean
-  transition: { source: number; target: number; progress: number } | null
+  /**
+   * The height easing from `source` to `target`: by HEIGHT_TRANSITION_LERP_FACTOR a frame, or, for a change of contact
+   * while the aircraft has no resting height or into contact over a raised rest, by a smoothstep over
+   * DROP_CONTACT_EASE_MS of display time from `easeStartedAt`
+   */
+  transition: { source: number; target: number; progress: number; easeStartedAt: number | null } | null
   prevCorrectedHeight: number
 }
 
@@ -99,6 +137,652 @@ interface TimelineRateState {
 const sharedTerrainStateRef = { current: new Map<string, TerrainCorrectionState>() }
 const sharedNosewheelStateRef = { current: new Map<string, NosewheelState>() }
 const sharedTimelineRateStateRef = { current: new Map<string, TimelineRateState>() }
+/** Ground contact per aircraft with a height above ground, kept for the hysteresis */
+const sharedContactStateRef = { current: new Map<string, boolean>() }
+
+/** A type's resting height an aircraft's own samples confirmed (`typeRestConfirmed`) */
+interface TypeRestConfirmation {
+  /** The type's table key (`typeKey`) when confirmed */
+  typeKey: string | null
+  /** The type's resting height when confirmed (m) */
+  meters: number
+  /** Display time of the last frame that kept it */
+  lastTime: number
+}
+
+/** Per aircraft whose resting height is only its type's and whose own samples confirmed it, the confirmation */
+const sharedTypeRestConfirmedRef = { current: new Map<string, TypeRestConfirmation>() }
+
+/** What lane B remembers of an aircraft that has no resting height of its own or a confirmed one of its type */
+interface LaneBState {
+  /**
+   * Descent memory: the lowest height (m) since the height last turned down while `descending`, else the highest since
+   * it last turned up. A move of more than CONTACT_ENTER_HEIGHT_METERS past it turns the direction.
+   */
+  reference: number
+  descending: boolean
+  /** The provisional resting height (m) taken from the run contact was entered on, or null before an entry */
+  provisionalRest: number | null
+  /** Display time of the last frame, to see it go back or jump */
+  lastTime: number
+  /** The last frame's `displayAnchorOffsetMs`, to tell display time's own moves from a seek */
+  lastAnchorOffset: number
+}
+
+/** Per aircraft with a height above ground and no resting height of its own, lane B's memory */
+const sharedLaneBStateRef = { current: new Map<string, LaneBState>() }
+
+/**
+ * What is taken off an aircraft's drawn reported height (`drawnRestOffset`): `share` of `rest`, a resting height, the
+ * share fading with the raw height when `fades` (a provisional one). With a `raised` rest, all of `rest` and `share`
+ * of what the raised rest is over it, that share fading with the raw height (`raisedRestShare`).
+ */
+interface RestOffset {
+  rest: number
+  fades: boolean
+  share: number
+  raised?: number
+}
+
+/**
+ * The last frame's offset. A change of `rest`, `fades` or `raised` leaves a `residual`, the old offset less the new
+ * one on the frame of the change (m), eased out as `progress` goes from 0 to 1.
+ */
+interface RestOffsetState extends RestOffset {
+  residual: number
+  progress: number
+  /** Frame time (ms) of the last frame, which the ease runs on */
+  lastFrameTime: number
+}
+
+/** Per aircraft, what is taken off its drawn reported height */
+const sharedRestOffsetStateRef = { current: new Map<string, RestOffsetState>() }
+
+/**
+ * What the contact hold remembers of an aircraft: whether it was in contact at its last height, and the hold
+ * itself (CONTACT_HOLD_MS).
+ */
+interface ContactHoldState {
+  /** Display time the held exit started (t_e), or null while not held */
+  heldSince: number | null
+  /** Whether the aircraft was in contact on its last frame with a height; a null height keeps it */
+  inContactAtLastHeight: boolean
+  /** False on the frame the state starts (first sight, or after a seek), on which no hold arms */
+  armable: boolean
+  /** Display time of the last frame, to see it go back or jump */
+  lastTime: number
+  /** The last frame's `displayAnchorOffsetMs`, to tell display time's own moves from a seek */
+  lastAnchorOffset: number
+}
+
+/** Per aircraft whose type is not a rotorcraft's, its contact hold */
+const sharedContactHoldStateRef = { current: new Map<string, ContactHoldState>() }
+
+/** Feed one frame's height to the descent memory. */
+function feedDescentMemory(state: LaneBState, height: number): void {
+  if (state.descending) {
+    if (height > state.reference + CONTACT_ENTER_HEIGHT_METERS) {
+      state.descending = false
+      state.reference = height
+    } else {
+      state.reference = Math.min(state.reference, height)
+    }
+  } else if (height < state.reference - CONTACT_ENTER_HEIGHT_METERS) {
+    state.descending = true
+    state.reference = height
+  } else {
+    state.reference = Math.max(state.reference, height)
+  }
+}
+
+/**
+ * Whether lane B enters contact without a provisional resting height: at or below DROP_CONTACT_MAX_HEIGHT_METERS,
+ * with the descent memory down, on a run whose highest and lowest samples are no more than CONTACT_ENTER_HEIGHT_METERS
+ * apart.
+ */
+function settlesOnRun(state: LaneBState, height: number, run: SettleRun | undefined): run is SettleRun {
+  return height <= DROP_CONTACT_MAX_HEIGHT_METERS && state.descending && run !== undefined && isSteadyRun(run)
+}
+
+/**
+ * Contact by the height over a resting height, learned or provisional: in contact, left above
+ * CONTACT_EXIT_HEIGHT_METERS over it; out of contact, entered below CONTACT_ENTER_HEIGHT_METERS over it.
+ */
+function contactOverRest(wasInContact: boolean, overRest: number): boolean {
+  return wasInContact ? overRest <= CONTACT_EXIT_HEIGHT_METERS : overRest < CONTACT_ENTER_HEIGHT_METERS
+}
+
+/** The last frame's display time and `displayAnchorOffsetMs` */
+interface LastFrameTimes {
+  lastTime: number
+  lastAnchorOffset: number
+}
+
+/** How far display time moved from the last frame (ms), beyond what its offset moved (`displayAnchorOffsetMs`). */
+function seekMs(last: LastFrameTimes, frame: ContactFrame): number {
+  return frame.displayTime - last.lastTime - (frame.displayAnchorOffsetMs - last.lastAnchorOffset)
+}
+
+/**
+ * Whether display time moved more than DROP_CONTACT_SEEK_MS either way from the last frame (`seekMs`). A move of its
+ * own (a new anchor, a snap of the delay) is not a seek.
+ */
+function isSeek(last: LastFrameTimes, frame: ContactFrame): boolean {
+  return Math.abs(seekMs(last, frame)) > DROP_CONTACT_SEEK_MS
+}
+
+/**
+ * An aircraft's lane B memory at this frame, with the frame's height fed to its descent memory. On a seek (`isSeek`)
+ * the memory restarts as at first sight, and so does what is taken off the drawn height, rather than easing out a
+ * provisional resting height the seek dropped.
+ */
+function laneBStateAt(callsign: string, height: number, frame: ContactFrame): { state: LaneBState; restarts: boolean } {
+  const time = frame.displayTime
+  const anchorOffset = frame.displayAnchorOffsetMs
+  const previous = sharedLaneBStateRef.current.get(callsign)
+  const restarts = previous !== undefined && isSeek(previous, frame)
+  if (restarts) sharedRestOffsetStateRef.current.delete(callsign)
+  const state: LaneBState =
+    previous === undefined || restarts
+      ? { reference: height, descending: true, provisionalRest: null, lastTime: time, lastAnchorOffset: anchorOffset }
+      : previous
+  feedDescentMemory(state, height)
+  state.lastTime = time
+  state.lastAnchorOffset = anchorOffset
+  sharedLaneBStateRef.current.set(callsign, state)
+  return { state, restarts }
+}
+
+/**
+ * Lane B contact without a provisional resting height: an aircraft already in contact (from a source without height,
+ * or a resting height forgotten) takes its height as it; otherwise contact is entered on a settled run
+ * (`settlesOnRun`), whose second-lowest sample becomes it.
+ */
+function laneBEntry(state: LaneBState, height: number, run: SettleRun | undefined, inContactBefore: boolean): boolean {
+  if (inContactBefore) {
+    state.provisionalRest = height
+    return true
+  }
+  if (!settlesOnRun(state, height, run)) return false
+  state.provisionalRest = run.secondLowest
+  return true
+}
+
+/**
+ * Lane B: contact while the aircraft has no resting height. Without a provisional resting height, `laneBEntry`
+ * decides. With one, contact is the learned path's (`contactOverRest`), and in contact the provisional resting height
+ * follows the run's second-lowest sample down. Above DROP_CONTACT_EXIT_HEIGHT_METERS the aircraft is out of contact,
+ * and above DROP_CONTACT_REST_DROP_HEIGHT_METERS the provisional resting height is dropped; a seek (`laneBStateAt`)
+ * drops it and restarts out of contact, as at first sight.
+ */
+function laneBContact(callsign: string, height: number, frame: ContactFrame, wasInContact: boolean): boolean {
+  const run = frame.settleRun
+  const { state, restarts } = laneBStateAt(callsign, height, frame)
+  const inContactBefore = wasInContact && !restarts
+  if (height > DROP_CONTACT_REST_DROP_HEIGHT_METERS) state.provisionalRest = null
+  if (height > DROP_CONTACT_EXIT_HEIGHT_METERS) return false
+  if (state.provisionalRest === null) return laneBEntry(state, height, run, inContactBefore)
+  if (inContactBefore && run !== undefined) {
+    state.provisionalRest = Math.min(state.provisionalRest, run.secondLowest)
+  }
+  return contactOverRest(inContactBefore, height - state.provisionalRest)
+}
+
+/**
+ * The share of a provisional resting height taken off the drawn height at a raw height above ground: all of it up to
+ * DROP_CONTACT_EXIT_HEIGHT_METERS, none from DROP_CONTACT_REST_DROP_HEIGHT_METERS, linear between.
+ */
+function provisionalRestShare(height: number): number {
+  const span = DROP_CONTACT_REST_DROP_HEIGHT_METERS - DROP_CONTACT_EXIT_HEIGHT_METERS
+  return Math.min(1, Math.max(0, (DROP_CONTACT_REST_DROP_HEIGHT_METERS - height) / span))
+}
+
+/** An aircraft's provisional resting height (m), or null while lane B has none for it. Exported for tests. */
+export function provisionalRestFor(callsign: string): number | null {
+  return sharedLaneBStateRef.current.get(callsign)?.provisionalRest ?? null
+}
+
+/**
+ * An aircraft's contact hold at this frame. On a seek (`isSeek`) the hold restarts as at first sight, not armable on its
+ * first frame. A seek back also clears the raised rest and what is taken off the drawn height; a jump forward (frames
+ * missed in a hidden window, a replay skipped ahead) keeps both. A move of display time's own keeps the hold too.
+ */
+function contactHoldAt(callsign: string, frame: ContactFrame): ContactHoldState {
+  const time = frame.displayTime
+  const anchorOffset = frame.displayAnchorOffsetMs
+  const previous = sharedContactHoldStateRef.current.get(callsign)
+  if (previous !== undefined && !isSeek(previous, frame)) {
+    previous.lastTime = time
+    previous.lastAnchorOffset = anchorOffset
+    return previous
+  }
+  if (previous !== undefined && seekMs(previous, frame) < 0) {
+    clearRaisedRest(callsign)
+    sharedRestOffsetStateRef.current.delete(callsign)
+  }
+  const state: ContactHoldState = {
+    heldSince: null,
+    inContactAtLastHeight: false,
+    armable: false,
+    lastTime: time,
+    lastAnchorOffset: anchorOffset,
+  }
+  sharedContactHoldStateRef.current.set(callsign, state)
+  return state
+}
+
+/** Whether the frame's height is one that contact would be left at, from contact. */
+function overExitHeight({ callsign, height, rest, frame }: ContactDecision): boolean {
+  const raised = raisedRestFor(callsign)
+  if (raised !== null) return leavesRaisedRest(height, raised.meters, frame.raisedRestInput?.endSpeedKts)
+  if (rest !== null) return height - rest > CONTACT_EXIT_HEIGHT_METERS
+  if (height > DROP_CONTACT_EXIT_HEIGHT_METERS) return true
+  const provisionalRest = provisionalRestFor(callsign)
+  return provisionalRest !== null && height - provisionalRest > CONTACT_EXIT_HEIGHT_METERS
+}
+
+/**
+ * Whether a hold goes on past CONTACT_HOLD_MS: the aircraft's type may have a raised rest and it is too slow and low to
+ * be flying (`isSlowAndLow`).
+ */
+function outlastsHold({ height, frame }: ContactDecision): boolean {
+  return mayHaveRaisedRest(frame.aircraftType) && isSlowAndLow(height, frame.raisedRestInput?.endSpeedKts)
+}
+
+/**
+ * Whether a running hold keeps the aircraft in contact this frame. It ends at CONTACT_HOLD_MS after the exit started
+ * unless the aircraft is slow and low (`outlastsHold`), or once the height is back under the exit height. While it
+ * holds, lane B's memory is frozen but for its frame time, so a burst neither drops nor sets a provisional resting
+ * height.
+ */
+function stillHeld(hold: ContactHoldState, decision: ContactDecision): boolean {
+  const { callsign, frame } = decision
+  if (hold.heldSince === null) return false
+  if (frame.displayTime - hold.heldSince >= CONTACT_HOLD_MS && !outlastsHold(decision)) {
+    hold.heldSince = null
+    return false
+  }
+  if (!overExitHeight(decision)) {
+    hold.heldSince = null
+    return false
+  }
+  const laneB = sharedLaneBStateRef.current.get(callsign)
+  if (laneB !== undefined) {
+    laneB.lastTime = frame.displayTime
+    laneB.lastAnchorOffset = frame.displayAnchorOffsetMs
+  }
+  return true
+}
+
+/**
+ * What `updateContact` reads of a frame: the timeline's fields of the same names. A frame without `lastTwoHeights`
+ * never confirms a type's resting height; one without `raisedRestInput` never takes a raised rest and never extends a
+ * hold.
+ */
+export type ContactFrame = Pick<
+  TimelineInterpolationResult,
+  'heightAboveGround' | 'aircraftType' | 'displayTime' | 'settleRun' | 'bracketStartStopped' | 'displayAnchorOffsetMs'
+> &
+  Partial<Pick<TimelineInterpolationResult, 'lastTwoHeights' | 'raisedRestInput'>>
+
+/** One frame's contact decision with a height. */
+interface ContactDecision {
+  callsign: string
+  height: number
+  rest: number | null
+  wasInContact: boolean
+  frame: ContactFrame
+}
+
+/**
+ * After the contact rule decided: leaving contact on a bracket whose earlier sample is stopped, not on the hold's
+ * first frame, starts a hold.
+ *
+ * @returns Whether a hold starts this frame
+ */
+function startsHold(hold: ContactHoldState, decision: ContactDecision, inContact: boolean): boolean {
+  const { frame } = decision
+  if (inContact || !hold.armable || !decision.wasInContact || !frame.bracketStartStopped) return false
+  hold.heldSince = frame.displayTime
+  return true
+}
+
+/**
+ * In contact, let the raised rest follow the samples down (`loweredRaisedRest`); then end it when it is over
+ * (`endsRaisedRest`), or when the aircraft's type may no longer have one.
+ */
+function updateRaisedRest({ callsign, height, rest, wasInContact, frame }: ContactDecision): void {
+  const previous = raisedRestFor(callsign)
+  if (previous === null) return
+  const raised = wasInContact ? loweredRaisedRest(previous, frame.raisedRestInput) : previous
+  if (!mayHaveRaisedRest(frame.aircraftType) || endsRaisedRest(height, raised.meters, rest)) clearRaisedRest(callsign)
+  else setRaisedRest(callsign, raised)
+}
+
+/**
+ * Take a raised rest when the height is raised (`isRaisedHeight`) over what the aircraft rests at so far, its raised
+ * rest, else its resting height, else lane B's provisional one, and the run shows it standing or taxiing there
+ * (`raisedRestOfRun`). It ends lane B's memory.
+ *
+ * @returns Whether one was taken, which puts the aircraft in contact
+ */
+function takesRaisedRest({ callsign, height, rest, frame }: ContactDecision): boolean {
+  const input = frame.raisedRestInput
+  if (input === undefined || !mayHaveRaisedRest(frame.aircraftType)) return false
+  const base = raisedRestFor(callsign)?.meters ?? rest ?? provisionalRestFor(callsign)
+  const meters = raisedRestOfRun(input.run)
+  if (meters === null || !isRaisedHeight(height, base)) return false
+  setRaisedRest(callsign, { meters, takenAt: input.endAt })
+  sharedLaneBStateRef.current.delete(callsign)
+  return true
+}
+
+/** The frame's contact: a raised rest taken this frame, which ends a running hold, else `heldOrRuledContact`. */
+function decidedContact(hold: ContactHoldState | null, decision: ContactDecision): boolean {
+  updateRaisedRest(decision)
+  if (!takesRaisedRest(decision)) return heldOrRuledContact(hold, decision)
+  if (hold !== null) hold.heldSince = null
+  return true
+}
+
+/** The contact rule's decision: over the raised rest while there is one, else over the resting height, else lane B's. */
+function ruledContact(decision: ContactDecision): boolean {
+  const { callsign, height, rest, wasInContact, frame } = decision
+  const raised = raisedRestFor(callsign)
+  if (raised !== null) {
+    return wasInContact
+      ? !overExitHeight(decision)
+      : entersRaisedRest(height, raised.meters, frame.raisedRestInput?.endSpeedKts)
+  }
+  return rest === null
+    ? laneBContact(callsign, height, frame, wasInContact)
+    : contactOverRest(wasInContact, height - rest)
+}
+
+/**
+ * The frame's contact: a running hold's (`stillHeld`), else the contact rule's, which an exit that starts a hold
+ * (`startsHold`) overrides, lane B keeping its memory from before the frame.
+ */
+function heldOrRuledContact(hold: ContactHoldState | null, decision: ContactDecision): boolean {
+  const { callsign, frame } = decision
+  // A hold that ends this frame does not start again on the same exit
+  const wasHeld = hold !== null && hold.heldSince !== null
+  if (hold !== null && stillHeld(hold, decision)) return true
+  const laneBBefore = laneBSnapshotOf(callsign)
+  const inContact = ruledContact(decision)
+  if (hold === null || wasHeld || !startsHold(hold, decision, inContact)) return inContact
+  // The exit frame's height is the burst's: lane B keeps its memory from before it
+  restoreLaneB(callsign, laneBBefore, frame)
+  return true
+}
+
+/**
+ * Whether an aircraft with no contact state from its height starts in contact. After a null height, it does when it
+ * was in contact at its last height and the bracket's earlier sample is stopped (it stood still through the gap).
+ * Otherwise it starts from the contact it was last drawn with (a source without height takes it from the terrain
+ * clamp), so a switch to a source with height on the ground keeps it in contact.
+ */
+function startsInContact(callsign: string, hold: ContactHoldState | null, frame: ContactFrame): boolean {
+  if (hold?.inContactAtLastHeight && frame.bracketStartStopped) return true
+  return sharedInterpolatedStates.get(callsign)?.inContact === true
+}
+
+/**
+ * Whether two consecutive height samples sit within TYPE_REST_CONFIRM_MAX_OFFSET_METERS of a type's resting height
+ * and no more than TYPE_REST_CONFIRM_MAX_STEP_METERS apart.
+ */
+function settlesOnTypeRest(pair: HeightPair | undefined, typeRest: number): boolean {
+  return (
+    pair !== undefined &&
+    Math.abs(pair.newest - typeRest) <= TYPE_REST_CONFIRM_MAX_OFFSET_METERS &&
+    Math.abs(pair.previous - typeRest) <= TYPE_REST_CONFIRM_MAX_OFFSET_METERS &&
+    Math.abs(pair.newest - pair.previous) <= TYPE_REST_CONFIRM_MAX_STEP_METERS
+  )
+}
+
+/**
+ * Whether a confirmation still stands for the aircraft's type and that type's resting height now: the type is the one
+ * confirmed, and its resting height is within TYPE_REST_CONFIRM_MAX_OFFSET_METERS of the one confirmed.
+ */
+function confirmationHolds(
+  confirmation: TypeRestConfirmation,
+  aircraftType: string | null | undefined,
+  typeRest: number,
+): boolean {
+  return (
+    confirmation.typeKey === typeKey(aircraftType) &&
+    Math.abs(typeRest - confirmation.meters) <= TYPE_REST_CONFIRM_MAX_OFFSET_METERS
+  )
+}
+
+/**
+ * Whether the aircraft's own samples have confirmed a resting height learned only from its type: on the frame whose
+ * last two heights settle on it (`settlesOnTypeRest`), and from then on while the confirmation holds
+ * (`confirmationHolds`: the same type, its resting height not moved over 1 ft) until a null height, a seek (display
+ * time moving more than DROP_CONTACT_SEEK_MS from the last frame), a playback mode change or removal. A confirmation
+ * that no longer holds is dropped; the aircraft's own samples can confirm the type's resting height again.
+ */
+function typeRestConfirmed(callsign: string, typeRest: number, frame: ContactFrame): boolean {
+  const confirmed = sharedTypeRestConfirmedRef.current
+  const confirmation = confirmed.get(callsign)
+  if (
+    confirmation !== undefined &&
+    confirmationHolds(confirmation, frame.aircraftType, typeRest) &&
+    Math.abs(frame.displayTime - confirmation.lastTime) <= DROP_CONTACT_SEEK_MS
+  ) {
+    confirmation.lastTime = frame.displayTime
+    return true
+  }
+  if (!settlesOnTypeRest(frame.lastTwoHeights, typeRest)) {
+    confirmed.delete(callsign)
+    return false
+  }
+  confirmed.set(callsign, { typeKey: typeKey(frame.aircraftType), meters: typeRest, lastTime: frame.displayTime })
+  return true
+}
+
+/**
+ * The resting height contact is decided over while the aircraft has no raised rest: the aircraft's own, else its
+ * type's once its own samples confirm it (`typeRestConfirmed`), either of which ends lane B's memory; null while lane
+ * B decides.
+ */
+function contactRestFor(callsign: string, frame: ContactFrame): number | null {
+  const known = restingHeightSourceFor(callsign, frame.aircraftType)
+  if (known === null) {
+    sharedTypeRestConfirmedRef.current.delete(callsign)
+    return null
+  }
+  if (known.source === 'type') {
+    if (!typeRestConfirmed(callsign, known.meters, frame)) return null
+    sharedLaneBStateRef.current.delete(callsign)
+    return known.meters
+  }
+  sharedTypeRestConfirmedRef.current.delete(callsign)
+  sharedLaneBStateRef.current.delete(callsign)
+  return known.meters
+}
+
+/**
+ * The resting height an aircraft is drawn by (m): its own, else its type's once its own samples confirmed it
+ * (`typeRestConfirmed`, as of the last frame `updateContact` decided) while the confirmation holds
+ * (`confirmationHolds`); null otherwise.
+ */
+function confirmedRestingHeight(callsign: string, aircraftType: string | null): number | null {
+  const known = restingHeightSourceFor(callsign, aircraftType)
+  if (known === null) return null
+  if (known.source === 'own') return known.meters
+  const confirmation = sharedTypeRestConfirmedRef.current.get(callsign)
+  return confirmation !== undefined && confirmationHolds(confirmation, aircraftType, known.meters) ? known.meters : null
+}
+
+/**
+ * Ground contact for this frame from the height above ground at the displayed instant, with hysteresis.
+ * Once the aircraft has a resting height (its own, else its type's once its own samples confirm it, `contactRestFor`),
+ * contact is entered below the entry height over it and left above the exit height over it; until then lane B decides
+ * (`laneBContact`). A slow named fixed-wing aircraft steady far over what it rests at takes that height as its raised
+ * rest, which decides in place of both until it ends (`decidedContact`). An aircraft with no earlier contact state
+ * from its height starts as `startsInContact` says.
+ *
+ * An aircraft that leaves contact on a bracket whose earlier sample is stopped is held in contact until its height has
+ * stayed over the exit height for CONTACT_HOLD_MS (`stillHeld`), unless its type is a rotorcraft's. A null height
+ * ends contact and the hold but keeps whether the aircraft was in contact and the raised rest; a seek, a playback mode
+ * change and removal clear the hold, and all but a seek forward the raised rest.
+ *
+ * Exported for tests.
+ *
+ * @param frame - The timeline's height above ground, type, display time, settle run and bracket fields
+ * @returns Whether the aircraft is in contact, or null when the source reports no height
+ */
+export function updateContact(callsign: string, frame: ContactFrame): boolean | null {
+  const hold = contactHoldFor(callsign, frame)
+  const height = frame.heightAboveGround
+  if (height === null) {
+    sharedContactStateRef.current.delete(callsign)
+    sharedLaneBStateRef.current.delete(callsign)
+    sharedTypeRestConfirmedRef.current.delete(callsign)
+    if (hold !== null) hold.heldSince = null
+    return null
+  }
+  const rest = contactRestFor(callsign, frame)
+  const wasInContact = sharedContactStateRef.current.get(callsign) ?? startsInContact(callsign, hold, frame)
+  const inContact = decidedContact(hold, { callsign, height, rest, wasInContact, frame })
+  sharedContactStateRef.current.set(callsign, inContact)
+  if (hold !== null) {
+    hold.inContactAtLastHeight = inContact
+    hold.armable = true
+  }
+  return inContact
+}
+
+/** An aircraft's contact hold; null for a rotorcraft, which is never held. */
+function contactHoldFor(callsign: string, frame: ContactFrame): ContactHoldState | null {
+  if (isRotorcraftType(frame.aircraftType)) {
+    sharedContactHoldStateRef.current.delete(callsign)
+    return null
+  }
+  return contactHoldAt(callsign, frame)
+}
+
+/** A copy of an aircraft's lane B memory, or undefined while it has none. */
+function laneBSnapshotOf(callsign: string): LaneBState | undefined {
+  const state = sharedLaneBStateRef.current.get(callsign)
+  return state === undefined ? undefined : { ...state }
+}
+
+/** Put back lane B memory copied before this frame, at this frame's time. */
+function restoreLaneB(callsign: string, snapshot: LaneBState | undefined, frame: ContactFrame): void {
+  if (snapshot === undefined) return
+  sharedLaneBStateRef.current.set(callsign, {
+    ...snapshot,
+    lastTime: frame.displayTime,
+    lastAnchorOffset: frame.displayAnchorOffsetMs,
+  })
+}
+
+/**
+ * The next progress of a height transition: a smoothstep over DROP_CONTACT_EASE_MS of display time from its start for
+ * a change of contact without a resting height or into contact over a raised rest, else HEIGHT_TRANSITION_LERP_FACTOR
+ * more than the last frame's (~15 frames, ~0.25 s at 60 fps). Exported for tests.
+ */
+export function transitionProgress(
+  transition: { progress: number; easeStartedAt: number | null },
+  displayTime: number,
+): number {
+  if (transition.easeStartedAt === null) return Math.min(1.0, transition.progress + HEIGHT_TRANSITION_LERP_FACTOR)
+  const elapsed = Math.min(1, Math.max(0, (displayTime - transition.easeStartedAt) / DROP_CONTACT_EASE_MS))
+  return elapsed * elapsed * (3 - 2 * elapsed)
+}
+
+/**
+ * Whether a change of contact moves the aircraft by an unknown height, so it eases over DROP_CONTACT_EASE_MS of display
+ * time rather than a few frames: into contact over a raised rest, or either way while the aircraft has neither that nor
+ * a resting height of its own or a confirmed one of its type.
+ */
+function easesContactChange(callsign: string, entry: InterpolatedAircraftState, clamped: boolean): boolean {
+  if (entry.heightAboveGround === null || entry.inContact !== clamped) return false
+  if (raisedRestFor(callsign) !== null) return clamped
+  return confirmedRestingHeight(callsign, entry.aircraftType) === null
+}
+
+/** The share an offset takes off at a raw height above ground (`RestOffset`). */
+function restOffsetShare(offset: RestOffset, height: number): number {
+  if (offset.raised !== undefined) return raisedRestShare(height, offset.raised)
+  return offset.fades ? provisionalRestShare(height) : 1
+}
+
+/** What an offset takes off (m) at a share of it (`RestOffset`). */
+function takenOff({ rest, raised }: RestOffset, share: number): number {
+  return raised === undefined ? rest * share : rest + (raised - rest) * share
+}
+
+/** Whether two offsets take off something else at the same height. */
+function isOtherRestOffset(a: RestOffset, b: RestOffset): boolean {
+  return a.rest !== b.rest || a.fades !== b.fades || a.raised !== b.raised
+}
+
+/**
+ * What is taken off an aircraft's drawn reported height this frame, before any ease: `share` of `rest`. When the source
+ * reports a height above ground, all of its resting height: its own, else its type's once its own samples confirm it
+ * (`confirmedRestingHeight`), else lane B's provisional resting height, its share fading with the raw height
+ * (`provisionalRestShare`), else 0; without that height, 0. While the aircraft has a raised rest, the learned one (0
+ * without) and `share` of what the raised one is over it (`raisedRestShare`). Exported for tests.
+ */
+export function restOffsetTarget(
+  callsign: string,
+  entry: Pick<InterpolatedAircraftState, 'heightAboveGround' | 'aircraftType'>,
+): RestOffset {
+  const height = entry.heightAboveGround
+  if (height === null) return { rest: 0, fades: false, share: 1 }
+  const learned = confirmedRestingHeight(callsign, entry.aircraftType)
+  const raised = raisedRestFor(callsign)?.meters
+  if (raised !== undefined) return { rest: learned ?? 0, fades: false, share: raisedRestShare(height, raised), raised }
+  if (learned !== null) return { rest: learned, fades: false, share: 1 }
+  return { rest: provisionalRestFor(callsign) ?? 0, fades: true, share: provisionalRestShare(height) }
+}
+
+/**
+ * How far below its reported height an aircraft is drawn out of contact (m): `restOffsetTarget`'s offset, so the
+ * provisional resting height's share fades from DROP_CONTACT_EXIT_HEIGHT_METERS to
+ * DROP_CONTACT_REST_DROP_HEIGHT_METERS with no ease, as a raised one's excess does. A discrete change for an aircraft
+ * already drawn (a resting height learned, a provisional or raised one taken or dropped, a switch to a source without
+ * height) eases linearly over RESTING_HEIGHT_EASE_MS of frame time from what the old resting height takes off on that
+ * frame (its share at that frame's raw height, the last frame's without one), so the drawn height never jumps, and a
+ * change where both take off the same, as a provisional one dropped where its share is 0, moves nothing. Frame time
+ * going back holds the ease where it is. A seek (`contactHoldAt`) or a playback mode change restarts the offset as at
+ * first sight.
+ */
+function drawnRestOffset(callsign: string, entry: InterpolatedAircraftState, now: number): number {
+  const next = restOffsetTarget(callsign, entry)
+  const state = sharedRestOffsetStateRef.current.get(callsign)
+  if (!state) {
+    sharedRestOffsetStateRef.current.set(callsign, { ...next, residual: 0, progress: 1, lastFrameTime: now })
+    return takenOff(next, next.share)
+  }
+  state.progress = Math.min(1, state.progress + Math.max(0, now - state.lastFrameTime) / RESTING_HEIGHT_EASE_MS)
+  state.lastFrameTime = now
+  const taken = takenOff(next, next.share)
+  if (isOtherRestOffset(next, state)) {
+    const height = entry.heightAboveGround
+    const oldTaken = takenOff(state, height === null ? state.share : restOffsetShare(state, height))
+    state.residual = oldTaken + state.residual * (1 - state.progress) - taken
+    state.progress = 0
+    state.rest = next.rest
+    state.fades = next.fades
+    state.raised = next.raised
+  }
+  state.share = next.share
+  return taken + state.residual * (1 - state.progress)
+}
+
+/**
+ * Height above ground for the flare from a source that reports one: over the height the aircraft rests at (its raised
+ * rest, else its own resting height, else its type's; never below 0) once there is one, the raw height until then.
+ */
+function flareHeightAboveGround(callsign: string, aircraftType: string | null, heightAboveGround: number): number {
+  // The flare takes the type's resting height before the aircraft's own samples confirm it (owner ruling, TC3D-397)
+  const overRest = heightOverRest(callsign, aircraftType, heightAboveGround)
+  return overRest === null ? heightAboveGround : Math.max(0, overRest)
+}
 
 // ============================================================================
 // TIMELINE FRAME TIMING
@@ -124,6 +808,7 @@ function timelineToInterpolatedState(
   now: number,
   orientationEnabled: boolean,
   orientationIntensity: number,
+  isReplay: boolean,
 ): InterpolatedAircraftState {
   const callsign = timeline.callsign
 
@@ -144,6 +829,10 @@ function timelineToInterpolatedState(
   }
 
   const lastFrameTime = sharedTimelineLastFrameTimeRef.current
+  const inContact = updateContact(callsign, timeline)
+  // On the ground for heading rate, pitch and roll: ground contact when the source reports its height above
+  // ground, otherwise the source's ground flag or a groundspeed under 40 kt
+  const isOnGround = inContact ?? (timeline.onGround === true || timeline.groundspeed < 40)
 
   // Calculate frame delta (ms)
   const frameDelta = lastFrameTime > 0 ? now - lastFrameTime : 16.67 // ~60fps default
@@ -163,7 +852,6 @@ function timelineToInterpolatedState(
     const headingBase = prevSmoothedHeading ?? targetHeading
 
     // Determine rate limit based on ground/air state
-    const isOnGround = timeline.onGround === true || timeline.groundspeed < 40
     const maxHeadingRate = isOnGround ? MAX_HEADING_RATE_DEG_PER_SEC_GROUND : MAX_HEADING_RATE_DEG_PER_SEC_AIR
 
     const dtSeconds = frameDelta / 1000
@@ -254,9 +942,6 @@ function timelineToInterpolatedState(
     rateState.prevPitch = pitch
     rateState.prevRoll = roll
   } else if (orientationEnabled) {
-    // Determine ground/air state (used for both pitch and roll)
-    const isOnGround = timeline.onGround === true || timeline.groundspeed < 40
-
     // Pitch from vertical rate (flight path angle)
     // ~1000 fpm climb = ~5 degrees pitch (standard approximation)
     // verticalRate is in m/min, convert to fpm for calculation
@@ -349,6 +1034,7 @@ function timelineToInterpolatedState(
     interpolatedLatitude: timeline.latitude,
     interpolatedLongitude: timeline.longitude,
     interpolatedAltitude: timeline.altitude,
+    reportedAltitude: timeline.altitude,
     interpolatedHeading: smoothedHeading,
     interpolatedGroundspeed: timeline.groundspeed,
 
@@ -362,13 +1048,21 @@ function timelineToInterpolatedState(
     acceleration,
     track,
 
-    // Ground detection from authoritative source (vNAS AGL, ADS-B ground bit)
+    // Source ground flag (vNAS 50/80 ft flag for labels, ADS-B ground bit); contact comes from the height
     isOnGround: timeline.onGround,
+    reportedAirborne: timeline.reportedAirborne,
+    heightAboveGround: timeline.heightAboveGround,
+    inContact,
+    // Written by the terrain pass each frame
+    groundBlendWeight: 0,
+    groundBlendDescending: false,
+    isReplay,
 
     isInterpolated: true,
 
     // Display delay
     displayDelay: timeline.displayDelay,
+    displayTime: timeline.displayTime,
   }
 }
 
@@ -415,6 +1109,15 @@ function runInterpolationFrame() {
   if (currentMode !== previousMode) {
     sharedLastPlaybackModeRef.current = currentMode
     const timelineStore = useAircraftTimelineStore.getState()
+    // Entering or leaving replay is a seek: contact and what is taken off the drawn height restart as at first sight,
+    // not from the last live frame's
+    for (const state of sharedInterpolatedStates.values()) state.inContact = null
+    sharedContactStateRef.current.clear()
+    sharedLaneBStateRef.current.clear()
+    sharedTypeRestConfirmedRef.current.clear()
+    sharedRestOffsetStateRef.current.clear()
+    sharedContactHoldStateRef.current.clear()
+    clearRaisedRests()
 
     if (currentMode === 'imported') {
       // Entering imported replay mode - timelines are already loaded by
@@ -423,7 +1126,7 @@ function runInterpolationFrame() {
     } else if (currentMode === 'replay') {
       // Entering buffer replay mode - scrub through existing timeline
       // The timeline already has live observations, no need to load anything
-      // Just clear rate tracking for fresh orientation calculations
+      // Just clear rate tracking for fresh orientation
       sharedTimelineRateStateRef.current.clear()
     } else if (currentMode === 'live' && previousMode === 'imported') {
       // Returning to live mode from imported replay - clear the data
@@ -459,8 +1162,9 @@ function runInterpolationFrame() {
     // 1 observation. vNAS doesn't send updates for stationary aircraft, so they would
     // otherwise never appear. Since they're not moving, interpolation isn't needed -
     // their VATSIM position is valid as-is. The reported speed decides, not the held groundspeed of 0, so an
-    // aircraft first seen moving is not drawn held and then hidden when display time passes its first report.
-    if (timeline.observationCount < 2 && timeline.reportedGroundspeed >= STOPPED_SPEED_KTS) {
+    // aircraft first seen moving is not drawn held and then hidden when display time passes its first report. An
+    // aircraft a vNAS drop holds is drawn at the hold's point, the only sample in its drawn list until a newer arrives.
+    if (timeline.observationCount < 2 && timeline.reportedGroundspeed >= STOPPED_SPEED_KTS && !timeline.heldAtDrop) {
       continue
     }
 
@@ -490,7 +1194,9 @@ function runInterpolationFrame() {
     activeCallsigns.add(callsign)
 
     // Convert timeline result to InterpolatedAircraftState
-    const interpolated = timelineToInterpolatedState(timeline, now, orientationEnabled, orientationIntensity)
+    // The replay flag comes from the same data-source read as `now`, so the frame's data time and flag agree
+    const isReplay = source.playbackMode !== 'live'
+    const interpolated = timelineToInterpolatedState(timeline, now, orientationEnabled, orientationIntensity, isReplay)
 
     // Reuse existing entry or create new one
     const existing = statesMap.get(callsign)
@@ -502,6 +1208,7 @@ function runInterpolationFrame() {
       existing.interpolatedLatitude = interpolated.interpolatedLatitude
       existing.interpolatedLongitude = interpolated.interpolatedLongitude
       existing.interpolatedAltitude = interpolated.interpolatedAltitude
+      existing.reportedAltitude = interpolated.reportedAltitude
       existing.interpolatedGroundspeed = interpolated.interpolatedGroundspeed
       existing.interpolatedHeading = interpolated.interpolatedHeading
       existing.interpolatedPitch = interpolated.interpolatedPitch
@@ -516,6 +1223,14 @@ function runInterpolationFrame() {
       existing.track = interpolated.track
       existing.timestamp = interpolated.timestamp
       existing.displayDelay = interpolated.displayDelay
+      existing.displayTime = interpolated.displayTime
+      existing.isOnGround = interpolated.isOnGround
+      existing.reportedAirborne = interpolated.reportedAirborne
+      existing.heightAboveGround = interpolated.heightAboveGround
+      existing.inContact = interpolated.inContact
+      existing.groundBlendWeight = interpolated.groundBlendWeight
+      existing.groundBlendDescending = interpolated.groundBlendDescending
+      existing.isReplay = interpolated.isReplay
     } else {
       statesMap.set(callsign, interpolated)
     }
@@ -555,12 +1270,17 @@ function runInterpolationFrame() {
     const sampledTerrainHeight = terrainDataForAircraft?.height
     const terrainSlopeDegrees = terrainDataForAircraft?.slopeDegrees ?? 0
 
+    // A source with a height above ground reports a reference point its resting height above the wheels:
+    // out of contact the aircraft is drawn that much lower, so its wheels sit at their true height
+    const restOffset = drawnRestOffset(callsign, entry, now)
+    const drawnReportedHeight = reportedEllipsoidHeight - restOffset
+
     // Calculate altitude above ground level (AGL) for ground detection
     // Use terrain sample if available, otherwise convert MSL ground elevation to ellipsoidal
     const altitudeAGL =
       sampledTerrainHeight !== undefined
-        ? reportedEllipsoidHeight - sampledTerrainHeight
-        : reportedEllipsoidHeight -
+        ? drawnReportedHeight - sampledTerrainHeight
+        : drawnReportedHeight -
           geoidService.mslToEllipsoidal(
             entry.interpolatedLatitude,
             entry.interpolatedLongitude,
@@ -607,29 +1327,37 @@ function runInterpolationFrame() {
       const transitionProgress = Math.min(1.0, Math.max(0, altitudeAGL / 30))
       flyingOffset = GROUND_AIRCRAFT_TERRAIN_OFFSET * (1 - transitionProgress)
     }
-    const reportedHeightWithOffset = reportedEllipsoidHeight + flyingOffset
+    const reportedHeightWithOffset = drawnReportedHeight + flyingOffset
 
     // Determine ground blend weight (0 = fully airborne/reported, 1 = fully on terrain)
     let groundBlendWeight: number
+    let groundBlendDescending = false
     const isLowSpeed = entry.interpolatedGroundspeed < 5
 
     if (isLowSpeed) {
       // Very low speed = definitely on ground, full terrain clamping
       groundBlendWeight = 1.0
+    } else if (entry.heightAboveGround !== null) {
+      // The source reports its height above ground: on the sampled terrain in contact, at the reported height
+      // otherwise (kept above the terrain). Without a terrain sample the reported height stands, since the
+      // reference airport's elevation may not be the field the aircraft is on. The landing and departure blends
+      // below are for sources without that height.
+      const sampled = sampledTerrainHeight !== undefined
+      const terrainAboveReported = sampled && terrainClampedHeight > reportedHeightWithOffset
+      groundBlendWeight = sampled && (entry.inContact || terrainAboveReported) ? 1.0 : 0
     } else if (entry.isOnGround === true && sampledTerrainHeight !== undefined) {
-      // Source data (vNAS AGL, ADS-B) confirms aircraft is on ground - trust it over computed AGL
+      // Source ground flag (RealTraffic's ADS-B ground bit) confirms aircraft is on ground - trust it over computed AGL
       // This is more reliable than altitude-based detection when MSL/ellipsoidal conversion has errors
       groundBlendWeight = 1.0
     } else if (sampledTerrainHeight !== undefined && terrainClampedHeight > reportedHeightWithOffset) {
       // Terrain higher than reported = prevent going underground
       groundBlendWeight = 1.0
     } else if (entry.isOnGround === false && altitudeAGL >= DEPARTURE_BLEND_END_AGL) {
-      // Source data (vNAS, ADS-B) confirms aircraft is airborne AND well above ground
+      // Source ground flag confirms aircraft is airborne AND well above ground
       // Skip progressive blending - trust reported altitude fully
       groundBlendWeight = 0
     } else if (entry.isOnGround === false) {
       // Source says airborne but aircraft is still very close to ground
-      // (e.g., vNAS AGL oscillating around 50ft threshold at high-elevation airports)
       // Use progressive departure blend instead of snapping to reported altitude,
       // which prevents visible oscillation when the ground flag toggles rapidly
       const blendRange = DEPARTURE_BLEND_END_AGL - DEPARTURE_BLEND_START_AGL
@@ -645,6 +1373,7 @@ function runInterpolationFrame() {
       // At LANDING_BLEND_END_AGL (10m): full ground (weight = 1)
       const blendRange = LANDING_BLEND_START_AGL - LANDING_BLEND_END_AGL
       groundBlendWeight = Math.min(1.0, Math.max(0, (LANDING_BLEND_START_AGL - altitudeAGL) / blendRange))
+      groundBlendDescending = true
     } else if (altitudeAGL < DEPARTURE_BLEND_END_AGL) {
       // GROUND/DEPARTURE: Low altitude aircraft - clamp to terrain or blend toward reported
       // This catches:
@@ -668,6 +1397,13 @@ function runInterpolationFrame() {
 
     // For state transition tracking, consider "clamped" if blend weight > 0.5
     const shouldClampToTerrain = groundBlendWeight > 0.5
+
+    // A source without a height above ground takes its contact from the drawn result, so the gear has one input
+    if (entry.heightAboveGround === null) {
+      entry.inContact = shouldClampToTerrain
+    }
+    entry.groundBlendWeight = groundBlendWeight
+    entry.groundBlendDescending = groundBlendDescending
 
     // Reset smoothed terrain height for aircraft that are truly airborne
     if (groundBlendWeight === 0 && sampledTerrainHeight !== undefined && altitudeAGL > 50) {
@@ -700,15 +1436,14 @@ function runInterpolationFrame() {
           source: sourceHeight,
           target: targetHeight,
           progress: 0,
+          easeStartedAt: easesContactChange(callsign, entry, shouldClampToTerrain) ? entry.displayTime : null,
         }
       }
     }
 
     // Apply ongoing transition if exists
     if (terrainState.transition && terrainState.transition.progress < 1.0) {
-      // Lerp from source to target over ~15 frames (~0.25 seconds at 60fps)
-      // Slower transition for smoother landing appearance
-      terrainState.transition.progress = Math.min(1.0, terrainState.transition.progress + HEIGHT_TRANSITION_LERP_FACTOR)
+      terrainState.transition.progress = transitionProgress(terrainState.transition, entry.displayTime)
       correctedHeight =
         terrainState.transition.source +
         (terrainState.transition.target - terrainState.transition.source) * terrainState.transition.progress
@@ -727,8 +1462,10 @@ function runInterpolationFrame() {
     // Update previous state
     terrainState.prevClampState = shouldClampToTerrain
 
-    // Apply corrected height to interpolated altitude
+    // Apply corrected height to interpolated altitude; the shown altitude takes back the resting height wherever the
+    // reported height is drawn, so the text matches the source
     entry.interpolatedAltitude = correctedHeight
+    entry.reportedAltitude = correctedHeight + restOffset * (1 - groundBlendWeight)
 
     // Store corrected height for next frame (used as transition source when state changes)
     terrainState.prevCorrectedHeight = correctedHeight
@@ -749,9 +1486,13 @@ function runInterpolationFrame() {
         sharedNosewheelStateRef.current.set(callsign, nosewheelState)
       }
 
-      // Calculate altitude above ground level (AGL)
-      // Use reported altitude (not corrected) since terrain height is in ellipsoid coords
-      const altitudeAGLFlare = reportedEllipsoidHeight - sampledTerrainHeight
+      // Height above ground for the flare: the source's own over the aircraft's resting height (raw until one is
+      // learned) when it reports one, else the reported altitude
+      // (not corrected) above the terrain sample, both in ellipsoid coords
+      const altitudeAGLFlare =
+        entry.heightAboveGround !== null
+          ? flareHeightAboveGround(callsign, entry.aircraftType, entry.heightAboveGround)
+          : reportedEllipsoidHeight - sampledTerrainHeight
 
       // Clear groundCommitted when clearly airborne again (handles go-around / touch-and-go)
       // Both conditions required to prevent false clears from a single noisy datum
@@ -872,6 +1613,12 @@ function runInterpolationFrame() {
       sharedTerrainStateRef.current.delete(callsign)
       sharedNosewheelStateRef.current.delete(callsign)
       sharedTimelineRateStateRef.current.delete(callsign)
+      sharedContactStateRef.current.delete(callsign)
+      sharedLaneBStateRef.current.delete(callsign)
+      sharedTypeRestConfirmedRef.current.delete(callsign)
+      sharedRestOffsetStateRef.current.delete(callsign)
+      sharedContactHoldStateRef.current.delete(callsign)
+      clearRaisedRest(callsign)
     }
   }
 

@@ -44,6 +44,17 @@ export interface AircraftObservation {
   onGround: boolean | null
 
   /**
+   * Height above the ground under it, in metres, raw as the source reports it (vNAS: the simulator's AGL of the
+   * aircraft's reference point, so an aircraft at rest reads its resting height, which varies by type and simulator).
+   * Absent for VATSIM and RealTraffic; replay carries what was recorded. Slow vNAS samples from -3 to 16 ft (25 ft for
+   * a very tall type, `VERY_TALL_TYPES`) of a type that is not a rotorcraft teach the aircraft's own resting height and
+   * its type's. The parked test and the flare use the height over the aircraft's own, else its type's
+   * (`heightOverRest`), and the raw height while it has neither. Ground contact and the drawn height use its own, else
+   * its type's once two consecutive samples of its own sit within 1 ft of it; until then lane B decides contact.
+   */
+  heightAboveGround?: number
+
+  /**
    * Pitch angle in degrees.
    * For broadcast source: pre-interpolated pitch from main app.
    * For other sources: null (calculated from vertical rate).
@@ -172,6 +183,42 @@ export interface DynamicDelayState {
    * Decays over time as observations arrive reliably.
    */
   extrapolationBumpMs: number
+  /**
+   * A vNAS drop's hold: live only, absent when there is none. Never written to a replay export.
+   */
+  dropHold?: DropHold
+  /**
+   * The display-time anchor offset the last live frame drew with: its display time less its time, plus the delay the
+   * next frame uses, so a backward anchor change is carried from it. Live only, absent until a live frame sets it; a
+   * frame outside live playback leaves the whole delay state untouched. Never written to an export.
+   */
+  lastAnchorOffsetMs?: number
+  /**
+   * The display time the last live frame drew with, where a drop freezes it. Live only, absent until a live frame sets
+   * it; a frame outside live playback leaves it untouched. Never written to an export.
+   */
+  lastDisplayTime?: number
+  /**
+   * Where the last live frame drew the aircraft: a drop's hold point and the ease toward it start here, never at a
+   * position a buffer-replay frame drew. Live only, absent until a live frame sets it; a frame outside live playback
+   * leaves it untouched. Never written to an export.
+   */
+  lastDrawnPosition?: { latitude: number; longitude: number; altitude: number }
+}
+
+/**
+ * Where a vNAS drop (hub disconnect or session end) holds an aircraft whose VATSIM pilot record is older by observed
+ * time than its last vNAS sample: drawn first, ahead of the stored reports observed after it, until display time
+ * reaches the first of those or VNAS_PREFERENCE_THRESHOLD_MS has passed since the drop.
+ */
+export interface DropHold {
+  /**
+   * The aircraft's last vNAS sample before the drop, or, for an aircraft already drawn past that sample, the sample
+   * moved to where and when the last frame drew it, so neither moves back. Never stored in its timeline.
+   */
+  point: AircraftObservation
+  /** When the drop happened (ms, the host clock) */
+  since: number
 }
 
 /**
@@ -192,6 +239,50 @@ export interface AircraftTimeline {
 
   /** When we last received any data for this aircraft */
   lastReceivedAt: number
+
+  /**
+   * When a VATSIM report too old to store last named this aircraft (its receivedAt), or null when none has. Live state
+   * that only the prune rule reads: replay and diagnostic exports leave it out.
+   */
+  lastListedAt: number | null
+}
+
+/** Heights above ground (metres) of the run of samples contact is entered on while an aircraft has no resting height */
+export interface SettleRun {
+  lowest: number
+  /** The second-lowest sample's height; the provisional resting height is taken from it */
+  secondLowest: number
+  highest: number
+}
+
+/** Heights above ground (metres) of two consecutive samples of the drawn list */
+export interface HeightPair {
+  newest: number
+  previous: number
+}
+
+/** The run of samples a raised rest is taken from: heights above ground (metres) and speed */
+export interface RaisedRestRun extends SettleRun {
+  /**
+   * The higher of the highest groundspeed of the run's samples but the oldest and the straight-line speed from its
+   * oldest sample to its newest (knots). After a silence the reported groundspeed is a seed, not a measurement
+   */
+  maxSpeedKts: number
+}
+
+/** What contact over a raised rest reads of the samples up to the bracket's newest readable one, the end sample */
+export interface RaisedRestInput {
+  /** Groundspeed of the end sample (knots) */
+  endSpeedKts: number
+  /** Observed time of the end sample (ms) */
+  endAt: number
+  /**
+   * The shortest run of at least 2 samples ending at the end sample that spans at least RAISED_REST_SPAN_MS; undefined
+   * when the samples do not span it or one in it carries no height
+   */
+  run: RaisedRestRun | undefined
+  /** Second-lowest height of the last 3 samples (metres); undefined with fewer, or when one carries no height */
+  recentSecondLowest: number | undefined
 }
 
 /**
@@ -217,10 +308,69 @@ export interface TimelineInterpolationResult {
 
   // Extended ADS-B data (passed through from observations when available)
   /**
-   * On-ground flag from ADS-B transponder.
-   * true = on ground, false = airborne, null = unknown.
+   * On-ground flag for drawing, from the source's ground flag (ADS-B ground bit, vNAS 50/80 ft flag).
+   * true = on ground, false = airborne, null = unknown. Null when the flag comes from a vNAS observation
+   * and the result has no height above ground: the vNAS flag is for labels only.
    */
   onGround: boolean | null
+
+  /**
+   * Whether the ground flag source reports the aircraft airborne (`onGround === false`) and the sample before it in
+   * the drawn list does not report it on ground (`onGround !== true`, or there is none). Two consecutive airborne
+   * samples are needed whatever the poll interval, so one wrong sample between on-ground ones never counts. False when
+   * the result has a height above ground, or the flag source is a vNAS sample (its flag is for labels only).
+   */
+  reportedAirborne: boolean
+
+  /**
+   * Height above ground in metres at the displayed instant: lerped between two samples that carry it, the last
+   * sample's while extrapolating or held. Null for sources without it, and once the samples carrying it are older
+   * than `VNAS_PREFERENCE_THRESHOLD_MS`.
+   */
+  heightAboveGround: number | null
+
+  /**
+   * The run of height samples contact is entered on while the aircraft has no resting height: the shortest run of the
+   * drawn list's samples ending at the bracket's `after` sample (its `before` sample while extrapolating or held) that
+   * holds at least DROP_CONTACT_SETTLE_MIN_SAMPLES samples spanning at least DROP_CONTACT_SETTLE_SPAN_MS. Undefined
+   * when the samples do not span it or a sample in it carries no height.
+   */
+  settleRun: SettleRun | undefined
+
+  /**
+   * The heights of the sample the settle run ends at and of the sample before it in the drawn list, on which a resting
+   * height learned only from the aircraft's type is confirmed. Undefined while the aircraft has its own resting height,
+   * and when either sample carries no height or the first has none before it.
+   */
+  lastTwoHeights: HeightPair | undefined
+
+  /**
+   * What contact over a raised rest reads, up to the sample the settle run ends at, whether or not the aircraft has a
+   * resting height of its own. Undefined while the result has no height above ground, and before the first drawn sample.
+   */
+  raisedRestInput: RaisedRestInput | undefined
+
+  /**
+   * Whether the bracket's earlier sample shows the aircraft stopped and the bracket's horizontal step is under
+   * CONTACT_HOLD_MAX_ARM_STEP_M. The sample is stopped when its last step is under STOPPED_SPEED_KTS and so is the step
+   * before it or its speed over the 3 s stop window, or when its step from the previous vNAS sample (however long
+   * before) is under STOPPED_SPEED_KTS and that sample is itself stopped. False while extrapolating or held, and for a
+   * sample from another source.
+   */
+  bracketStartStopped: boolean
+
+  /**
+   * Display time less the frame's time (ms). Every move display time makes of its own goes through it: the sample it is
+   * anchored to changing (the drawn list switching source), its delay moving (a stopped aircraft's snap included), a
+   * live aircraft's carried anchor (DISPLAY_TIME_MIN_RATE) and a drop hold. A move beyond what this moved is a seek.
+   */
+  displayAnchorOffsetMs: number
+
+  /**
+   * Whether a vNAS drop holds the aircraft (`DropHold`): it is drawn from the hold's point, so it is drawn even when
+   * that point is the only sample in its drawn list.
+   */
+  heldAtDrop: boolean
 
   /**
    * Pitch angle in degrees (interpolated from observations if available).

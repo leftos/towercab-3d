@@ -27,6 +27,14 @@
 import { create } from 'zustand'
 import {
   AIRCRAFT_TIMEOUT,
+  CADENCE_ANY_MOTION_MAX_MS,
+  CONTACT_EXIT_HEIGHT_METERS,
+  CONTACT_HOLD_MAX_ARM_STEP_M,
+  DISPLAY_TIME_MIN_RATE,
+  DROP_CONTACT_SEEK_MS,
+  DROP_CONTACT_SETTLE_MIN_SAMPLES,
+  DROP_CONTACT_SETTLE_SPAN_MS,
+  DROP_HOLD_RELEASE_MS,
   DYNAMIC_DELAY_EXTRAPOLATION_BUMP_MS,
   DYNAMIC_DELAY_EXTRAPOLATION_DECAY_RATE,
   DYNAMIC_DELAY_INTERVAL_WINDOW,
@@ -37,21 +45,44 @@ import {
   DYNAMIC_DELAY_MAX_MS,
   DYNAMIC_DELAY_MIN_MS,
   DYNAMIC_DELAY_MIN_OBSERVATIONS,
+  DYNAMIC_DELAY_STOPPED_DECREASE_RATE,
+  FEET_TO_METERS,
+  GROUNDSPEED_THRESHOLD_KNOTS,
+  LISTED_AIRCRAFT_TIMEOUT_MS,
   MAX_EXTRAPOLATION_TIME,
   MAX_OBSERVATION_AGE_MS,
   MAX_OBSERVATIONS_PER_AIRCRAFT,
   MIN_OBSERVATION_INTERVAL,
   PRUNE_INTERVAL,
+  RAISED_REST_SPAN_MS,
   SOURCE_DISPLAY_DELAYS,
+  STOPPED_SPEED_KTS,
+  VATSIM_MOVING_MIN_SPEED_KTS,
+  VNAS_CADENCE_MS,
   VNAS_PREFERENCE_THRESHOLD_MS,
-} from '../constants/aircraft-timeline'
-import { GROUNDSPEED_THRESHOLD_KNOTS } from '../constants/rendering'
+  VNAS_STOP_WINDOW_MS,
+} from '@/constants'
+import { haversineDistanceFt } from '@/utils/aircraft/geoMath'
+import {
+  forgetCallsign,
+  isRestingTypeChange,
+  namesType,
+  recordRestingSample,
+  restingHeightFor,
+  restingHeightSourceFor,
+} from '@/utils/aircraft/restingHeight'
+import { knotsToMps, mpsToKnots } from '@/utils/coordinates'
 import type {
   AircraftDataSource,
   AircraftMetadata,
   AircraftObservation,
   AircraftTimeline,
+  DropHold,
   DynamicDelayState,
+  HeightPair,
+  RaisedRestInput,
+  RaisedRestRun,
+  SettleRun,
   TimelineInterpolationResult,
 } from '../types/aircraft-timeline'
 import { mergeAircraftMetadata } from '../types/aircraft-timeline'
@@ -151,21 +182,7 @@ interface AircraftTimelineStore {
 
   // Per-aircraft reconciliation state for smooth transitions.
   // Tracks what 'after' observation we're interpolating toward and where we started from.
-  reconciliationStates: Map<
-    string,
-    {
-      // The observation time of 'after' we're currently interpolating toward
-      targetObservedAt: number
-      // Position we were at when this target was set (our starting point)
-      startLat: number
-      startLon: number
-      startAlt: number
-      // displayTime when we started interpolating toward this target
-      startDisplayTime: number
-      // Anchor (oldest obs) when this reconciliation was created
-      anchorObservedAt: number
-    }
-  >
+  reconciliationStates: Map<string, ReconciliationState>
 
   // Prune timer
   pruneTimer: number | null
@@ -203,6 +220,11 @@ interface AircraftTimelineStore {
   getInterpolatedState: (callsign: string, now: number) => TimelineInterpolationResult | null
   getInterpolatedStates: (now: number) => Map<string, TimelineInterpolationResult>
   getTimeline: (callsign: string) => AircraftTimeline | undefined
+  /**
+   * The observations an aircraft is shown from now: in live playback its drawn list, a drop hold's point included;
+   * in replay and imported playback its stored list.
+   */
+  getShownObservations: (callsign: string) => AircraftObservation[] | undefined
 
   /**
    * Get the data loading status for the overlay.
@@ -335,7 +357,7 @@ function extrapolatePosition(
   const seconds = extrapolationTimeMs / 1000
   const minutes = seconds / 60
   const track = obs.groundTrack ?? obs.heading
-  const speedMps = obs.groundspeed * 0.514444 // knots to m/s
+  const speedMps = knotsToMps(obs.groundspeed)
   const distance = speedMps * seconds
 
   // Simple flat-earth approximation (accurate for short extrapolations)
@@ -402,30 +424,475 @@ function pruneObservations(
 // DYNAMIC DISPLAY DELAY
 // ============================================================================
 
-/**
- * Calculate observation intervals from a list of observations.
- * Returns intervals between consecutive observations based on receivedAt timestamps.
- *
- * @param observations - Array of observations (oldest first), should already be
- *                       filtered to the preferred source (e.g., vNAS-only when vNAS is active)
- * @param maxIntervals - Maximum number of intervals to return
- * @returns Array of intervals in milliseconds (most recent last)
- */
-function calculateObservationIntervals(observations: AircraftObservation[], maxIntervals: number): number[] {
-  if (observations.length < 2) return []
+/** The cadence-carrying intervals of a drawn list. */
+interface CadenceIntervals {
+  /** Intervals in milliseconds (most recent last) */
+  intervals: number[]
+  /** At least one interval counted, and each was a still interval of a stopped aircraft (counted as VNAS_CADENCE_MS) */
+  allStill: boolean
+}
 
+/**
+ * The receive intervals between consecutive observations among the last `maxIntervals` that carry the source's
+ * cadence (`carriesCadence`). While the newest sample is stopped, an interval between two vNAS samples the aircraft
+ * stood still across, up to VNAS_PREFERENCE_THRESHOLD_MS, counts as VNAS_CADENCE_MS.
+ *
+ * @param observations - Array of observations (oldest first), the list the aircraft is drawn from
+ *                       (`filterObservationsForSource`)
+ * @param maxIntervals - Number of consecutive pairs, newest last, to look at
+ * @param newestStopped - Whether the list's newest sample is a stopped vNAS sample (`isNewestStopped`)
+ * @returns The intervals, and whether every one was a stopped aircraft's still interval
+ */
+function calculateObservationIntervals(
+  observations: AircraftObservation[],
+  maxIntervals: number,
+  newestStopped: boolean,
+): CadenceIntervals {
   const intervals: number[] = []
-  // Start from the end (most recent) and work backwards
+  let stillCount = 0
   const startIdx = Math.max(0, observations.length - maxIntervals - 1)
 
   for (let i = startIdx; i < observations.length - 1; i++) {
-    const interval = observations[i + 1].receivedAt - observations[i].receivedAt
-    if (interval > 0) {
+    const previous = observations[i]
+    const next = observations[i + 1]
+    const interval = next.receivedAt - previous.receivedAt
+    if (interval <= 0) continue
+    if (newestStopped && interval <= VNAS_PREFERENCE_THRESHOLD_MS && isStillVnasInterval(previous, next)) {
+      intervals.push(VNAS_CADENCE_MS)
+      stillCount++
+    } else if (carriesCadence(previous, next, interval)) {
       intervals.push(interval)
     }
   }
 
-  return intervals
+  return { intervals, allStill: stillCount > 0 && stillCount === intervals.length }
+}
+
+/** Whether two consecutive observations are vNAS samples the aircraft stood still across (under STOPPED_SPEED_KTS). */
+function isStillVnasInterval(previous: AircraftObservation, next: AircraftObservation): boolean {
+  return previous.source === 'vnas' && next.source === 'vnas' && stepSpeedKts(previous, next) < STOPPED_SPEED_KTS
+}
+
+/**
+ * Whether the newest observation of a list is a stopped vNAS sample for the display-delay and prune rules: it is one
+ * (`isStoppedVnasSample`), or it is on the ground and its trailing still run spans at least VNAS_STOP_WINDOW_MS. The
+ * stop test looks back only VNAS_STOP_WINDOW_MS, so it misses a parked aircraft whose samples come further apart; the
+ * run crosses still gaps of any length. Exported for tests.
+ */
+export function isNewestStopped(
+  observations: AircraftObservation[],
+  callsign: string,
+  aircraftType: string | null,
+): boolean {
+  const newest = observations[observations.length - 1]
+  if (newest?.source !== 'vnas') return false
+  if (isStoppedVnasSample(observations, observations.length - 1, callsign, aircraftType)) return true
+  const onGround = isAtRestingHeight(newest, restingHeightFor(callsign, aircraftType))
+  return onGround && stillRunSpanMs(observations, newest) >= VNAS_STOP_WINDOW_MS
+}
+
+/**
+ * How long a list's trailing still run (`stillRunStartAt`) spans up to its newest sample (ms). A run back to the oldest
+ * sample is measured from the list's first vNAS sample, so a lone sample spans 0.
+ */
+function stillRunSpanMs(observations: AircraftObservation[], newest: AircraftObservation): number {
+  const firstVnas = observations.find((obs) => obs.source === 'vnas') ?? newest
+  return newest.observedAt - Math.max(stillRunStartAt(observations), firstVnas.observedAt)
+}
+
+/**
+ * Whether a sample's height over the aircraft's resting height (`rest`; the raw height while it has none) is at or
+ * below the contact exit height. Never for a sample without a height.
+ */
+function isAtRestingHeight(sample: AircraftObservation, rest: number | null): boolean {
+  const height = sample.heightAboveGround
+  return height !== undefined && height - (rest ?? 0) <= CONTACT_EXIT_HEIGHT_METERS
+}
+
+/**
+ * Per sample, its still run's start (`stillRunStartAt`) and the observed time of the sample before it in the list that
+ * start was found in. A value holds no observation: each sample keeping the one before it alive would keep every pruned
+ * sample of a parked run. Exported for tests.
+ */
+export const stillRunStartCache = new WeakMap<
+  AircraftObservation,
+  { previousObservedAt: number | null; startAt: number }
+>()
+
+/**
+ * Where a list's trailing still run starts, the place the aircraft came to rest: the observed time of the run's first
+ * sample, going back from the newest sample over still vNAS steps (`isStillVnasInterval`). Display time before it
+ * still shows the aircraft moving, so the stopped delay rules wait for display time to reach it. A run back to the
+ * list's oldest sample starts at -Infinity, since before that sample the aircraft is drawn held there, at rest. Found
+ * once per sample and the sample before it in the list. Exported for tests.
+ */
+export function stillRunStartAt(observations: AircraftObservation[]): number {
+  const walked: number[] = []
+  let startAt = Number.NEGATIVE_INFINITY
+  for (let i = observations.length - 1; i >= 0; i--) {
+    const previous = i > 0 ? observations[i - 1] : null
+    const cached = stillRunStartCache.get(observations[i])
+    if (cached !== undefined && cached.previousObservedAt === (previous?.observedAt ?? null)) {
+      startAt = cached.startAt
+      break
+    }
+    walked.push(i)
+    if (previous !== null && !isStillVnasInterval(previous, observations[i])) {
+      startAt = observations[i].observedAt
+      break
+    }
+  }
+  for (const i of walked) {
+    stillRunStartCache.set(observations[i], {
+      previousObservedAt: i > 0 ? observations[i - 1].observedAt : null,
+      startAt,
+    })
+  }
+  return startAt
+}
+
+/**
+ * Whether the interval between two consecutive observations is the source's cadence: both are from the same source,
+ * it is at most VNAS_PREFERENCE_THRESHOLD_MS, and it is at most CADENCE_ANY_MOTION_MAX_MS or the aircraft moved
+ * across it. Moved is measured from the two positions, never from a groundspeed field: VATSIM_MOVING_MIN_SPEED_KTS for two VATSIM
+ * reports, STOPPED_SPEED_KTS for any other source. A still aircraft's silence, a change of source and a dropout past
+ * the source fallback are not cadence.
+ */
+function carriesCadence(previous: AircraftObservation, next: AircraftObservation, interval: number): boolean {
+  if (previous.source !== next.source || interval > VNAS_PREFERENCE_THRESHOLD_MS) return false
+  if (interval <= CADENCE_ANY_MOTION_MAX_MS) return true
+  const movingKts = next.source === 'vatsim' ? VATSIM_MOVING_MIN_SPEED_KTS : STOPPED_SPEED_KTS
+  return stepSpeedKts(previous, next) >= movingKts
+}
+
+/**
+ * Whether each sample marks a stop, decided once per sample: only the samples before it decide it. A decision made
+ * with one resting height (or none) is made again once the aircraft's resting height is another.
+ */
+const stoppedSampleCache = new WeakMap<AircraftObservation, { stopped: boolean; rest: number | null }>()
+
+/**
+ * Whether the sample at `index` is a vNAS sample of an aircraft standing on the ground, so the silence after it is
+ * parking. On the ground takes a height over the aircraft's resting height (`restingHeightFor`) at or below the
+ * contact exit height (the raw height while it has none): vNAS's ground flag is the 50/80 ft label flag, so a sample
+ * without a height is never held. Exported for tests.
+ */
+export function isStoppedVnasSample(
+  observations: AircraftObservation[],
+  index: number,
+  callsign: string,
+  aircraftType: string | null,
+): boolean {
+  const sample = observations[index]
+  const rest = restingHeightFor(callsign, aircraftType)
+  const cached = stoppedSampleCache.get(sample)
+  if (cached !== undefined && cached.rest === rest) return cached.stopped
+  const stopped = sample.source === 'vnas' && isAtRestingHeight(sample, rest) && hasStopped(observations, sample)
+  stoppedSampleCache.set(sample, { stopped, rest })
+  return stopped
+}
+
+/**
+ * Whether a vNAS sample shows the aircraft stopped: its last step is under STOPPED_SPEED_KTS, and so is the step
+ * before it or its speed over the stop window.
+ *
+ * Two slow steps catch a stop that vNAS goes quiet right after; the window catches a creep whose single steps vNAS
+ * repeats. The last step keeps a roll whose window still lags from reading as stopped. Samples are picked by time, not
+ * by their place in the timeline, so a packet received out of order does not decide it.
+ *
+ * Every speed is measured, never taken from the reported groundspeed: a sample with no vNAS sample in the
+ * VNAS_STOP_WINDOW_MS before it is not stopped. The window sample is older than the previous one, so the two slow
+ * measurements always cover two different spans.
+ */
+function hasStopped(observations: AircraftObservation[], sample: AircraftObservation): boolean {
+  const previous = newestVnasSampleIn(observations, sample.observedAt - VNAS_STOP_WINDOW_MS, sample.observedAt - 1)
+  if (!previous || stepSpeedKts(previous, sample) >= STOPPED_SPEED_KTS) return false
+  const beforePrevious = newestVnasSampleIn(
+    observations,
+    previous.observedAt - VNAS_STOP_WINDOW_MS,
+    previous.observedAt - 1,
+  )
+  if (beforePrevious && stepSpeedKts(beforePrevious, previous) < STOPPED_SPEED_KTS) return true
+  const windowStart = newestVnasSampleIn(
+    observations,
+    sample.observedAt - 2 * VNAS_STOP_WINDOW_MS,
+    Math.min(sample.observedAt - VNAS_STOP_WINDOW_MS, previous.observedAt - 1),
+  )
+  return windowStart !== null && stepSpeedKts(windowStart, sample) < STOPPED_SPEED_KTS
+}
+
+/**
+ * Forget the stop decisions of the stored samples observed after a vNAS sample that arrives late, so each is decided
+ * again with it.
+ */
+function forgetStopDecisionsAfter(observations: AircraftObservation[], late: AircraftObservation): void {
+  if (late.source !== 'vnas') return
+  for (const obs of observations) {
+    if (obs.observedAt > late.observedAt) {
+      stoppedSampleCache.delete(obs)
+      stillSampleCache.delete(obs)
+    }
+  }
+}
+
+/** `isStillVnasSample` per vNAS sample, decided once: only the samples before it decide it */
+const stillSampleCache = new WeakMap<AircraftObservation, boolean>()
+
+/**
+ * Whether a vNAS sample shows the aircraft stopped: `hasStopped` holds for it, or its step from the previous vNAS
+ * sample, however long before it, is under STOPPED_SPEED_KTS and that sample is itself stopped. The chain carries a
+ * stop across a vNAS silence to the samples after it; a takeoff's single repeated position does not chain, since the
+ * sample before it is moving.
+ */
+function isStillVnasSample(observations: AircraftObservation[], sample: AircraftObservation): boolean {
+  const cached = stillSampleCache.get(sample)
+  if (cached !== undefined) return cached
+  const previous = newestVnasSampleIn(observations, Number.NEGATIVE_INFINITY, sample.observedAt - 1)
+  const still =
+    hasStopped(observations, sample) ||
+    (previous !== null &&
+      stepSpeedKts(previous, sample) < STOPPED_SPEED_KTS &&
+      isStillVnasSample(observations, previous))
+  stillSampleCache.set(sample, still)
+  return still
+}
+
+/**
+ * Whether the bracket's earlier sample shows the aircraft stopped (`isStillVnasSample`) and the bracket's horizontal
+ * step is under CONTACT_HOLD_MAX_ARM_STEP_M. False with no bracket (extrapolating or held) and for a sample from another
+ * source.
+ */
+function bracketStartsStopped(
+  observations: AircraftObservation[],
+  before: AircraftObservation | null,
+  after: AircraftObservation | null,
+): boolean {
+  if (!before || !after || before.source !== 'vnas') return false
+  if (stepMeters(before, after) >= CONTACT_HOLD_MAX_ARM_STEP_M) return false
+  return isStillVnasSample(observations, before)
+}
+
+/**
+ * Whether a parked aircraft's bracket is held at its earlier sample until the last vNAS cadence before its later one.
+ *
+ * The earlier sample is a stopped vNAS sample (`isStoppedVnasSample`) and the later one a vNAS sample more than
+ * VNAS_CADENCE_MS after it. An aircraft drawn elsewhere through the silence (VATSIM showed it moving) is held where it
+ * was drawn: the position starts from the drawn spot (`rampStartDisplayTime`).
+ *
+ * Args:
+ *   timeline: The aircraft's timeline (callsign and type, for its resting height).
+ *   observations: The drawn list the bracket was picked from.
+ *   before: The bracket's earlier sample.
+ *   after: The bracket's later sample.
+ *
+ * Returns:
+ *   True when the bracket is held, then moved over its last cadence.
+ */
+function holdsUntilLastCadence(
+  timeline: AircraftTimeline,
+  observations: AircraftObservation[],
+  before: AircraftObservation,
+  after: AircraftObservation,
+): boolean {
+  if (before.source !== 'vnas' || after.source !== 'vnas') return false
+  if (after.observedAt - before.observedAt <= VNAS_CADENCE_MS) return false
+  const index = observations.indexOf(before)
+  return index >= 0 && isStoppedVnasSample(observations, index, timeline.callsign, timeline.metadata.aircraftType)
+}
+
+/**
+ * The fraction of a bracket drawn at a display time, read by every field lerped across the bracket.
+ *
+ * A bracket held until its last cadence (`holdsUntilLastCadence`) ramps linearly from 0 to 1 over the last
+ * VNAS_CADENCE_MS before its later sample; any other bracket's fraction is the share of the whole bracket elapsed.
+ * Both are pure functions of display time, so a display time that steps back draws what it drew going forward.
+ *
+ * Args:
+ *   timeline: The aircraft's timeline.
+ *   observations: The drawn list the bracket was picked from.
+ *   before: The bracket's earlier sample, or null without a bracket.
+ *   after: The bracket's later sample, or null without a bracket.
+ *   displayTime: The displayed instant (ms).
+ *
+ * Returns:
+ *   t: The fraction (1 without a bracket or for an empty one).
+ *   ramps: Whether the bracket is held until its last cadence.
+ *   held: Whether it is still held at the earlier sample (ramps and t is 0).
+ */
+function bracketFraction(
+  timeline: AircraftTimeline,
+  observations: AircraftObservation[],
+  before: AircraftObservation | null,
+  after: AircraftObservation | null,
+  displayTime: number,
+): { t: number; ramps: boolean; held: boolean } {
+  if (!before || !after) return { t: 1, ramps: false, held: false }
+  if (!holdsUntilLastCadence(timeline, observations, before, after)) {
+    const interval = after.observedAt - before.observedAt
+    return { t: interval > 0 ? (displayTime - before.observedAt) / interval : 1, ramps: false, held: false }
+  }
+  const rampFrom = after.observedAt - VNAS_CADENCE_MS
+  const t = Math.min(1, Math.max(0, (displayTime - rampFrom) / VNAS_CADENCE_MS))
+  return { t, ramps: true, held: t === 0 }
+}
+
+/**
+ * The ground track drawn across a bracket: lerped at the bracket fraction `t` when both samples carry one, else the
+ * carried one, else (VATSIM carries none) the bearing from the earlier sample to the later one when they lie far
+ * enough apart for a reliable bearing. While the bracket is held at its earlier sample, none, as the PARKED hold
+ * reports: the bearing never points the nose at a sample not yet moved toward.
+ */
+function bracketGroundTrack(
+  before: AircraftObservation,
+  after: AircraftObservation,
+  t: number,
+  held: boolean,
+): number | null {
+  if (held) return null
+  if (before.groundTrack !== null && after.groundTrack !== null)
+    return lerpHeading(before.groundTrack, after.groundTrack, t)
+  const carried = after.groundTrack ?? before.groundTrack
+  const interval = after.observedAt - before.observedAt
+  if (carried !== null || interval <= 0) return carried
+  const distanceMeters =
+    haversineDistanceFt(before.latitude, before.longitude, after.latitude, after.longitude) * FEET_TO_METERS
+  // At least 3 m (over typical GPS noise of 2-5 m) or 0.5 m/s on average over the interval: VATSIM's 15 s intervals
+  // meet 3 m at pushback speeds; vNAS's 1 s intervals need at least a slow taxi
+  const minDistanceForInterval = Math.max(3.0, 0.5 * (interval / 1000))
+  return distanceMeters > minDistanceForInterval
+    ? calculateBearing(before.latitude, before.longitude, after.latitude, after.longitude)
+    : null
+}
+
+/**
+ * When a reconciliation toward a bracket's later sample starts moving: at `displayTime`, or for a bracket held until
+ * its last cadence (`ramps`), no earlier than VNAS_CADENCE_MS before the later sample, so the aircraft stays where it
+ * was drawn until then.
+ */
+function rampStartDisplayTime(displayTime: number, after: AircraftObservation, ramps: boolean): number {
+  return ramps ? Math.max(displayTime, after.observedAt - VNAS_CADENCE_MS) : displayTime
+}
+
+/**
+ * The share of a reconciliation drawn at `displayTime`, from its start time to the later sample's, capped at 1. A held
+ * bracket's (`ramps`) is also floored at 0, so a display time stepped back before its start draws the start spot.
+ */
+function reconciliationFraction(
+  startDisplayTime: number,
+  after: AircraftObservation,
+  displayTime: number,
+  ramps: boolean,
+): number {
+  const duration = after.observedAt - startDisplayTime
+  if (duration <= 0) return 1
+  const fraction = Math.min(1, (displayTime - startDisplayTime) / duration)
+  return ramps ? Math.max(0, fraction) : fraction
+}
+
+/**
+ * Groundspeed and vertical rate drawn across a bracket at fraction `t`. While held at the earlier sample, both 0, as
+ * the PARKED hold reports. The vertical rate prefers the samples' own (lerped when both carry one); without them it is
+ * the altitude change over `spanMs`, the time the drawn aircraft takes to cover it.
+ */
+function bracketRates(
+  before: AircraftObservation,
+  after: AircraftObservation,
+  t: number,
+  held: boolean,
+  spanMs: number,
+): { groundspeed: number; verticalRate: number | null } {
+  if (held) return { groundspeed: 0, verticalRate: 0 }
+  const groundspeed = lerp(before.groundspeed, after.groundspeed, t)
+  if (before.verticalRate !== null && after.verticalRate !== null) {
+    return { groundspeed, verticalRate: lerp(before.verticalRate, after.verticalRate, t) }
+  }
+  const reported = after.verticalRate ?? before.verticalRate
+  if (reported !== null || spanMs <= 0) return { groundspeed, verticalRate: reported }
+  // Metres per minute, in fpm as ADS-B reports it
+  return { groundspeed, verticalRate: (after.altitude - before.altitude) / (spanMs / 60000) / 0.3048 }
+}
+
+/** The newest vNAS sample observed between `from` and `to` (inclusive, ms), wherever it sits in the timeline. */
+function newestVnasSampleIn(observations: AircraftObservation[], from: number, to: number): AircraftObservation | null {
+  let newest: AircraftObservation | null = null
+  for (const obs of observations) {
+    const inRange = obs.source === 'vnas' && obs.observedAt >= from && obs.observedAt <= to
+    if (inRange && (!newest || obs.observedAt > newest.observedAt)) newest = obs
+  }
+  return newest
+}
+
+/** Offer a stored observation to its aircraft's resting height and to that of the type it is filed under. */
+function recordObservationRest(callsign: string, observation: AircraftObservation, type: string | null): void {
+  recordRestingSample(callsign, type, observation.heightAboveGround, observation.groundspeed, observation.source)
+}
+
+/**
+ * The last real type each source named for an aircraft, by source, and the newest real type any non-vNAS source
+ * (VATSIM, RealTraffic) named.
+ */
+interface ReportedTypes {
+  bySource: Partial<Record<AircraftDataSource, string>>
+  newestNonVnas: string | null
+}
+
+/**
+ * What each source last named, per callsign, for as long as its timeline lives (`forgetAircraftRest`); never
+ * serialized.
+ */
+const reportedTypesByCallsign = new Map<string, ReportedTypes>()
+
+/** Forget an aircraft's own resting height and the types its sources named, as when its timeline is removed. */
+function forgetAircraftRest(callsign: string): void {
+  forgetCallsign(callsign)
+  reportedTypesByCallsign.delete(callsign)
+}
+
+/**
+ * Remember the type a source names for an aircraft, and forget the aircraft's own resting height when the source names
+ * a different type than it last did (`isRestingTypeChange`): vNAS (a simulator swap) always; another source (a refile)
+ * only for an aircraft vNAS has never named, since vNAS reports the aircraft actually flown. Each source is compared
+ * with its own last type only, so a source naming its first type is no change, and a missing or placeholder type never
+ * replaces the one remembered.
+ */
+function rememberReportedType(callsign: string, source: AircraftDataSource, type: string | null): ReportedTypes {
+  const reported = reportedTypesByCallsign.get(callsign) ?? { bySource: {}, newestNonVnas: null }
+  if (!namesType(type)) return reported
+  const fromVnas = source === 'vnas'
+  const comparesHere = fromVnas || reported.bySource.vnas === undefined
+  if (comparesHere && isRestingTypeChange(reported.bySource[source], type)) forgetCallsign(callsign)
+  const next: ReportedTypes = {
+    bySource: { ...reported.bySource, [source]: type },
+    newestNonVnas: fromVnas ? reported.newestNonVnas : type,
+  }
+  reportedTypesByCallsign.set(callsign, next)
+  return next
+}
+
+/**
+ * Merge an observation's metadata into its timeline's (`mergeAircraftMetadata`) and set the type the aircraft is drawn
+ * as, which also keys its resting height and files its vNAS samples: the last type vNAS named once vNAS has named one,
+ * else the newest type a non-vNAS source named, else the merged one.
+ */
+function mergeObservationMetadata(
+  callsign: string,
+  existing: AircraftMetadata | undefined,
+  observation: AircraftObservation,
+  metadata: AircraftMetadata,
+): AircraftMetadata {
+  const merged = mergeAircraftMetadata(existing, metadata)
+  const reported = rememberReportedType(callsign, observation.source, metadata.aircraftType)
+  return { ...merged, aircraftType: reported.bySource.vnas ?? reported.newestNonVnas ?? merged.aircraftType }
+}
+
+/** Horizontal distance (m) from `from` to `to`. */
+function stepMeters(from: AircraftObservation, to: AircraftObservation): number {
+  return haversineDistanceFt(from.latitude, from.longitude, to.latitude, to.longitude) * FEET_TO_METERS
+}
+
+/** Speed in knots from `from` to `to` over the time between them. */
+function stepSpeedKts(from: AircraftObservation, to: AircraftObservation): number {
+  return mpsToKnots(stepMeters(from, to) / ((to.observedAt - from.observedAt) / 1000))
 }
 
 /**
@@ -452,15 +919,254 @@ function lastObservationOfSource(
  * would return [obs, null] and extrapolate from a stationary point, freezing the
  * aircraft until the second vNAS observation arrives. Mixing in VATSIM until then
  * gives us a valid bracketing pair and continuous motion.
+ *
+ * A mixed list leaves out every other source's late report (`withoutLateReports`), so display time never moves back on
+ * one. A report received before vNAS started for the aircraft is drawn.
  */
 function filterObservationsForSource(observations: AircraftObservation[], now: number): AircraftObservation[] {
   const vnasOnly = observations.filter((o) => o.source === 'vnas')
-  if (vnasOnly.length < 2) return observations
+  if (vnasOnly.length === 0) return observations
 
   const newestVnasObs = vnasOnly[vnasOnly.length - 1]
-  if (now - newestVnasObs.receivedAt >= VNAS_PREFERENCE_THRESHOLD_MS) return observations
+  if (vnasOnly.length >= 2 && now - newestVnasObs.receivedAt < VNAS_PREFERENCE_THRESHOLD_MS) return vnasOnly
 
-  return vnasOnly
+  return withoutLateReports(observations)
+}
+
+/**
+ * The observations less every other source's late report: one received after a vNAS sample observed later than it.
+ * Observations are stored in receive order, so one pass keeps the newest observed time of the vNAS samples before
+ * each report.
+ */
+function withoutLateReports(observations: AircraftObservation[]): AircraftObservation[] {
+  const drawn: AircraftObservation[] = []
+  let newestVnasObservedAt = Number.NEGATIVE_INFINITY
+  for (const obs of observations) {
+    if (obs.source === 'vnas') {
+      newestVnasObservedAt = Math.max(newestVnasObservedAt, obs.observedAt)
+      drawn.push(obs)
+    } else if (obs.observedAt >= newestVnasObservedAt) {
+      drawn.push(obs)
+    }
+  }
+  return drawn
+}
+
+/**
+ * Whether a VATSIM report is not newer (by observedAt) than the newest stored observation, so storing it would put
+ * stale data into the middle of the timeline.
+ */
+function isStaleVatsimReport(existing: AircraftTimeline | undefined, observation: AircraftObservation): boolean {
+  if (observation.source !== 'vatsim' || !existing) return false
+  const newestExisting = existing.observations[existing.observations.length - 1]
+  return newestExisting !== undefined && observation.observedAt <= newestExisting.observedAt
+}
+
+/** When a stale VATSIM report last named the aircraft, carried to its next timeline; null for a new aircraft. */
+function carriedListedAt(existing: AircraftTimeline | undefined): number | null {
+  return existing?.lastListedAt ?? null
+}
+
+/**
+ * Whether the prune keeps a timeline: it received data within AIRCRAFT_TIMEOUT, or VATSIM listed it within
+ * AIRCRAFT_TIMEOUT (`lastListedAt`) and either its newest stored observation is stopped (`isNewestStopped`) or it
+ * received data within LISTED_AIRCRAFT_TIMEOUT_MS. So a parked aircraft stays while it is listed, and a moving one
+ * long enough for VATSIM's next newer report.
+ */
+function survivesPrune(timeline: AircraftTimeline, now: number): boolean {
+  const { callsign, observations, metadata, lastReceivedAt, lastListedAt } = timeline
+  if (now - lastReceivedAt <= AIRCRAFT_TIMEOUT) return true
+  if (lastListedAt === null || now - lastListedAt > AIRCRAFT_TIMEOUT) return false
+  return (
+    now - lastReceivedAt <= LISTED_AIRCRAFT_TIMEOUT_MS || isNewestStopped(observations, callsign, metadata.aircraftType)
+  )
+}
+
+/** The newest observation that carries a height above ground, or null when none does. */
+function newestHeightSample(observations: AircraftObservation[]): AircraftObservation | null {
+  for (let i = observations.length - 1; i >= 0; i--) {
+    if (observations[i].heightAboveGround !== undefined) return observations[i]
+  }
+  return null
+}
+
+/**
+ * Height above ground at the displayed instant.
+ *
+ * Lerped between two bracketing samples that both carry it; while extrapolating or held, the nearest sample's.
+ * Null when a bracketing sample lacks it, and once the newest sample carrying it was received
+ * `VNAS_PREFERENCE_THRESHOLD_MS` or more ago, so an aircraft fallen back to VATSIM is treated as a source
+ * without height.
+ *
+ * Args:
+ *   observations: The drawn list.
+ *   before: The bracket's earlier sample, or the sample held or extrapolated from; null before the first drawn sample.
+ *   after: The bracket's later sample, or null without a bracket; before the first drawn sample, the sample read.
+ *   t: The bracket fraction drawn (`bracketFraction`), read only with a bracket.
+ *   now: The frame's time (ms).
+ */
+function heightAboveGroundAt(
+  observations: AircraftObservation[],
+  before: AircraftObservation | null,
+  after: AircraftObservation | null,
+  t: number,
+  now: number,
+): number | null {
+  const newestWithHeight = newestHeightSample(observations)
+  if (!newestWithHeight || now - newestWithHeight.receivedAt >= VNAS_PREFERENCE_THRESHOLD_MS) return null
+
+  if (before && after) {
+    if (before.heightAboveGround === undefined || after.heightAboveGround === undefined) return null
+    return lerp(before.heightAboveGround, after.heightAboveGround, t)
+  }
+  return (before ?? after)?.heightAboveGround ?? null
+}
+
+/**
+ * The run of height samples contact is entered on while an aircraft has no resting height: going back from `end` over
+ * the drawn list, the shortest run of at least DROP_CONTACT_SETTLE_MIN_SAMPLES samples spanning at least
+ * DROP_CONTACT_SETTLE_SPAN_MS. Exported for tests.
+ *
+ * @param observations - The drawn list, oldest first
+ * @param end - The bracket's `after` sample while interpolating, else its `before` sample; null for no run
+ * @returns The run's lowest, second-lowest and highest heights, or undefined when the samples back to the list's start
+ *   do not span the run or a sample in the run carries no height
+ */
+export function settleRunEndingAt(
+  observations: AircraftObservation[],
+  end: AircraftObservation | null,
+): SettleRun | undefined {
+  if (end === null) return undefined
+  const endIndex = observations.lastIndexOf(end)
+  if (endIndex < 0) return undefined
+  const run = emptySettleRun()
+  for (let i = endIndex; i >= 0; i--) {
+    const height = observations[i].heightAboveGround
+    if (height === undefined) return undefined
+    addToSettleRun(run, height)
+    const spans = end.observedAt - observations[i].observedAt >= DROP_CONTACT_SETTLE_SPAN_MS
+    if (spans && endIndex - i + 1 >= DROP_CONTACT_SETTLE_MIN_SAMPLES) return run
+  }
+  return undefined
+}
+
+/**
+ * The heights of `end` and of the sample before it in the drawn list, on which a resting height learned only from
+ * the aircraft's type is confirmed.
+ *
+ * @param observations - The drawn list, oldest first
+ * @param end - The bracket's `after` sample while interpolating, else its `before` sample; null for no pair
+ * @returns The pair, or undefined when `end` is not in the list or is its first sample, or either carries no height
+ */
+function lastTwoHeightsEndingAt(
+  observations: AircraftObservation[],
+  end: AircraftObservation | null,
+): HeightPair | undefined {
+  if (end === null) return undefined
+  const endIndex = observations.lastIndexOf(end)
+  if (endIndex < 1) return undefined
+  const newest = end.heightAboveGround
+  const previous = observations[endIndex - 1].heightAboveGround
+  if (newest === undefined || previous === undefined) return undefined
+  return { newest, previous }
+}
+
+/** A run of samples before any is added to it (`addToSettleRun`). */
+function emptySettleRun(): SettleRun {
+  return {
+    lowest: Number.POSITIVE_INFINITY,
+    secondLowest: Number.POSITIVE_INFINITY,
+    highest: Number.NEGATIVE_INFINITY,
+  }
+}
+
+/**
+ * The run of samples a raised rest is taken from: going back over the drawn list from the sample at `endIndex`, the
+ * shortest run spanning at least RAISED_REST_SPAN_MS.
+ *
+ * @returns The run, or undefined when the samples do not span it or one in it carries no height
+ */
+function raisedRestRunEndingAt(observations: AircraftObservation[], endIndex: number): RaisedRestRun | undefined {
+  const end = observations[endIndex]
+  const run = emptySettleRun()
+  let maxSpeedKts = 0
+  for (let i = endIndex; i >= 0; i--) {
+    const sample = observations[i]
+    if (sample.heightAboveGround === undefined) return undefined
+    addToSettleRun(run, sample.heightAboveGround)
+    if (end.observedAt - sample.observedAt >= RAISED_REST_SPAN_MS) {
+      return { ...run, maxSpeedKts: Math.max(maxSpeedKts, stepSpeedKts(sample, end)) }
+    }
+    maxSpeedKts = Math.max(maxSpeedKts, sample.groundspeed)
+  }
+  return undefined
+}
+
+/** The second-lowest height of the 3 samples ending at `endIndex`; undefined with fewer or one without a height. */
+function recentSecondLowestAt(observations: AircraftObservation[], endIndex: number): number | undefined {
+  if (endIndex < 2) return undefined
+  const run = emptySettleRun()
+  for (let i = endIndex - 2; i <= endIndex; i++) {
+    const height = observations[i].heightAboveGround
+    if (height === undefined) return undefined
+    addToSettleRun(run, height)
+  }
+  return run.secondLowest
+}
+
+/**
+ * What contact over a raised rest reads of the drawn list.
+ *
+ * @param observations - The drawn list, oldest first
+ * @param end - The bracket's `after` sample while interpolating, else its `before` sample; null for no input
+ * @returns The input, or undefined when `end` is not in the list
+ */
+function raisedRestInputEndingAt(
+  observations: AircraftObservation[],
+  end: AircraftObservation | null,
+): RaisedRestInput | undefined {
+  const endIndex = end === null ? -1 : observations.lastIndexOf(end)
+  if (end === null || endIndex < 0) return undefined
+  return {
+    endSpeedKts: end.groundspeed,
+    endAt: end.observedAt,
+    run: raisedRestRunEndingAt(observations, endIndex),
+    recentSecondLowest: recentSecondLowestAt(observations, endIndex),
+  }
+}
+
+/** Take one more sample's height into a run's lowest, second-lowest and highest heights. */
+function addToSettleRun(run: SettleRun, height: number): void {
+  if (height < run.lowest) {
+    run.secondLowest = run.lowest
+    run.lowest = height
+  } else if (height < run.secondLowest) {
+    run.secondLowest = height
+  }
+  run.highest = Math.max(run.highest, height)
+}
+
+/**
+ * The interpolated state's ground flag, taken from the observation that supplies it.
+ *
+ * vNAS's flag is the 50/80 ft label hysteresis, not a ground contact, so without a height above ground at the
+ * displayed instant (a replay recorded before the field, or a bracket that mixes in a sample without it) it is
+ * null and the aircraft takes the blends of a source without ground state. The observation keeps its flag for labels.
+ */
+function drawingGroundFlag(flagSource: AircraftObservation, heightAboveGround: number | null): boolean | null {
+  if (flagSource.source === 'vnas' && heightAboveGround === null) return null
+  return flagSource.onGround
+}
+
+/**
+ * Whether the flag source reports the aircraft airborne after the sample before it in the drawn list did not report it
+ * on ground: two consecutive airborne samples, whatever the poll interval, so one wrong sample between on-ground ones
+ * never counts. False for a vNAS flag source, whose flag is for labels only.
+ */
+function reportedAirborneOf(observations: AircraftObservation[], flagSource: AircraftObservation): boolean {
+  if (flagSource.source === 'vnas' || flagSource.onGround !== false) return false
+  const index = observations.lastIndexOf(flagSource)
+  return index < 1 || observations[index - 1].onGround !== true
 }
 
 /**
@@ -468,21 +1174,35 @@ function filterObservationsForSource(observations: AircraftObservation[], now: n
  * Uses the maximum recent interval plus a jitter buffer to ensure
  * we always have enough time for interpolation.
  *
- * Until there are enough observations to measure, the source's display delay is the target.
+ * Until there are enough observations to measure, the source's display delay is the target. When no interval in the
+ * window carries cadence (a still aircraft, a change of source), the current target stays; a new aircraft takes the
+ * source's delay.
  *
- * @param observations - Observations the intervals were measured from (vNAS-filtered)
- * @param intervals - Recent observation intervals in ms
+ * While the newest sample is stopped, a measured target is at least the vNAS cadence's (VNAS_CADENCE_MS plus the
+ * jitter buffer).
+ *
+ * @param observations - Observations the intervals were measured from (the drawn list)
+ * @param intervals - Recent observation intervals in ms that carry cadence
+ * @param currentTarget - The aircraft's target delay so far, or null for a new aircraft
+ * @param newestStopped - Whether the drawn list's newest sample is a stopped vNAS sample
  * @returns Target delay in milliseconds
  */
-function calculateTargetDelay(observations: AircraftObservation[], intervals: number[]): number {
-  if (observations.length < DYNAMIC_DELAY_MIN_OBSERVATIONS || intervals.length === 0) {
+function calculateTargetDelay(
+  observations: AircraftObservation[],
+  intervals: number[],
+  currentTarget: number | null,
+  newestStopped: boolean,
+): number {
+  const tooFew = observations.length < DYNAMIC_DELAY_MIN_OBSERVATIONS
+  if (!tooFew && intervals.length === 0 && currentTarget !== null) return currentTarget
+  if (tooFew || intervals.length === 0) {
     const newest = observations[observations.length - 1]
     const sourceDelay = newest.displayDelay ?? SOURCE_DISPLAY_DELAYS[newest.source]
     return Math.max(DYNAMIC_DELAY_MIN_MS, Math.min(DYNAMIC_DELAY_MAX_MS, sourceDelay))
   }
 
   // Use max interval to handle worst-case timing
-  const maxInterval = Math.max(...intervals)
+  const maxInterval = Math.max(...intervals, newestStopped ? VNAS_CADENCE_MS : 0)
 
   // Add jitter buffer and clamp to bounds
   const targetDelay = maxInterval + DYNAMIC_DELAY_JITTER_BUFFER_MS
@@ -495,24 +1215,42 @@ function calculateTargetDelay(observations: AircraftObservation[], intervals: nu
  * Called when adding observations to update the interval history
  * and recalculate the target delay.
  *
+ * A stopped aircraft whose every counted interval is a still one takes its target at once when the delay is above it,
+ * since nothing in its window moved: an aircraft first seen parked at VATSIM's delay drops to the vNAS one as soon as
+ * its vNAS samples show the stop. It waits until display time (estimated from the last live frame's anchor
+ * offset) reaches the first sample of the still run (`stillRunStartAt`), so a taxi still being drawn is not cut short.
+ * A drop hold and the last anchor offset carry over.
+ *
  * @param existingState - Current dynamic delay state (or undefined for new aircraft)
  * @param observations - Current observation array (after adding new observation)
  * @param now - Current timestamp
+ * @param aircraft - The aircraft's callsign and type, which decide whether its newest sample is stopped
  * @returns Updated dynamic delay state
  */
 function updateDynamicDelayState(
   existingState: DynamicDelayState | undefined,
   observations: AircraftObservation[],
   now: number,
+  aircraft: { callsign: string; aircraftType: string | null },
 ): DynamicDelayState {
   // Filter observations to prefer vNAS when active (same logic as interpolation)
   const filteredObs = filterObservationsForSource(observations, now)
+  const newestStopped = isNewestStopped(filteredObs, aircraft.callsign, aircraft.aircraftType)
 
   // Calculate intervals from filtered observations
-  const intervals = calculateObservationIntervals(filteredObs, DYNAMIC_DELAY_INTERVAL_WINDOW)
+  const { intervals, allStill } = calculateObservationIntervals(
+    filteredObs,
+    DYNAMIC_DELAY_INTERVAL_WINDOW,
+    newestStopped,
+  )
 
   // Calculate target delay
-  const targetDelayMs = calculateTargetDelay(filteredObs, intervals)
+  const targetDelayMs = calculateTargetDelay(
+    filteredObs,
+    intervals,
+    existingState?.targetDelayMs ?? null,
+    newestStopped,
+  )
 
   if (!existingState) {
     // New aircraft - start at the target (the source's display delay until intervals can be measured),
@@ -527,12 +1265,20 @@ function updateDynamicDelayState(
   }
 
   // Return updated state (currentDelayMs and extrapolationBumpMs will be smoothed at interpolation time)
+  const anchor = filteredObs[0]
+  const anchorOffsetMs = existingState.lastAnchorOffsetMs ?? anchor.observedAt - anchor.receivedAt
+  const displayTime = now + anchorOffsetMs - existingState.currentDelayMs
+  const snaps = allStill && displayTime >= stillRunStartAt(filteredObs)
   return {
-    currentDelayMs: existingState.currentDelayMs,
+    currentDelayMs: snaps ? Math.min(existingState.currentDelayMs, targetDelayMs) : existingState.currentDelayMs,
     targetDelayMs,
     lastUpdateTime: existingState.lastUpdateTime,
     intervalHistory: intervals,
     extrapolationBumpMs: existingState.extrapolationBumpMs,
+    dropHold: existingState.dropHold,
+    lastAnchorOffsetMs: existingState.lastAnchorOffsetMs,
+    lastDisplayTime: existingState.lastDisplayTime,
+    lastDrawnPosition: existingState.lastDrawnPosition,
   }
 }
 
@@ -546,6 +1292,8 @@ function updateDynamicDelayState(
  *     It becomes the newest observation (replacing any stored point at or after its
  *     observedAt), so the aircraft carries on from VATSIM's latest position with that
  *     batch's receive time instead of timing out on older points.
+ *     Every observation of the dropped source goes; a hold at its newest sample lives in the delay state
+ *     (`dropHoldPoint`), never in the timeline.
  *
  * Returns:
  *   The stripped timeline with lastSource and lastReceivedAt re-derived from its newest
@@ -561,7 +1309,8 @@ function withoutSource(
   if (vatsimEntry) {
     const seed = vatsimEntry.observation
     observations = [...observations.filter((observation) => observation.observedAt < seed.observedAt), seed]
-    metadata = mergeAircraftMetadata(metadata, vatsimEntry.metadata)
+    // The seed is a VATSIM report like any other: an aircraft vNAS named keeps vNAS's type
+    metadata = mergeObservationMetadata(timeline.callsign, metadata, seed, vatsimEntry.metadata)
   }
   if (observations.length === 0) return null
 
@@ -573,6 +1322,40 @@ function withoutSource(
     lastSource: newest.source,
     lastReceivedAt: newest.receivedAt,
   }
+}
+
+/**
+ * The point a source drop holds an aircraft at (`DropHold`), when its VATSIM pilot record (the seed) is older by
+ * observed time than that point: the dropped source's newest sample, and for an aircraft the last frame drew past it,
+ * that sample at the last live frame's display time and drawn position, so the hold freezes display time where it is
+ * and neither moves back. Making the hold and releasing it use one threshold: the aircraft stays where it was last drawn until a VATSIM
+ * report is newer. Null without a pilot record, where the drop strips the source and holds nothing, and when the
+ * record is at least as new as the point.
+ */
+function dropHoldPoint(
+  timeline: AircraftTimeline,
+  source: AircraftDataSource,
+  vatsimEntry: VatsimTimelineEntry | undefined,
+  lastFrame: { displayTime: number | undefined; position: PriorFrameState['lastRenderedPos'] },
+): AircraftObservation | null {
+  if (!vatsimEntry) return null
+  const newestDropped = lastObservationOfSource(timeline.observations, source)
+  if (!newestDropped) return null
+  const point = drawnHoldPoint(newestDropped, lastFrame)
+  return vatsimEntry.observation.observedAt < point.observedAt ? point : null
+}
+
+/**
+ * The instant a drop holds an aircraft at: the dropped source's newest sample, or for an aircraft the last frame drew
+ * past it, that sample at the frame's display time and position.
+ */
+function drawnHoldPoint(
+  newestDropped: AircraftObservation,
+  lastFrame: { displayTime: number | undefined; position: PriorFrameState['lastRenderedPos'] },
+): AircraftObservation {
+  const { displayTime, position } = lastFrame
+  if (displayTime === undefined || !position || displayTime <= newestDropped.observedAt) return newestDropped
+  return { ...newestDropped, ...position, observedAt: displayTime }
 }
 
 /**
@@ -615,15 +1398,20 @@ function announceRemovals(callsigns: string[]): void {
  * The elapsed time is clamped to [0, DYNAMIC_DELAY_MAX_ELAPSED_MS], so a backward scrub never runs the
  * limit in reverse and a long gap between frames (a return to live, a hidden tab) never snaps the delay.
  *
+ * While the newest drawn sample is stopped, decreases run at DYNAMIC_DELAY_STOPPED_DECREASE_RATE instead.
+ *
  * @param state - Current dynamic delay state
  * @param now - Current timestamp
  * @param isExtrapolating - Whether we're currently extrapolating
+ * @param newestStopped - Whether the drawn list's newest sample is a stopped vNAS sample and display time has reached
+ *                        the first sample of its still run
  * @returns Updated current delay and new state
  */
 export function applyDelayTransition(
   state: DynamicDelayState,
   now: number,
   isExtrapolating: boolean,
+  newestStopped: boolean,
 ): { delayMs: number; updatedState: DynamicDelayState } {
   const { currentDelayMs, targetDelayMs, lastUpdateTime, extrapolationBumpMs } = state
   const elapsed = Math.max(0, Math.min(DYNAMIC_DELAY_MAX_ELAPSED_MS, now - lastUpdateTime))
@@ -657,7 +1445,8 @@ export function applyDelayTransition(
     newDelay = Math.min(effectiveTarget, currentDelayMs + maxIncrease)
   } else {
     // Decreasing delay - rate limit to avoid running out of buffer.
-    const maxDecrease = (elapsed / 1000) * DYNAMIC_DELAY_MAX_DECREASE_RATE
+    const rate = newestStopped ? DYNAMIC_DELAY_STOPPED_DECREASE_RATE : DYNAMIC_DELAY_MAX_DECREASE_RATE
+    const maxDecrease = (elapsed / 1000) * rate
     newDelay = Math.max(effectiveTarget, currentDelayMs - maxDecrease)
   }
 
@@ -669,6 +1458,109 @@ export function applyDelayTransition(
       lastUpdateTime: now,
       extrapolationBumpMs: newExtrapolationBump,
     },
+  }
+}
+
+/**
+ * The drop hold a live frame draws with: the state's, until VNAS_PREFERENCE_THRESHOLD_MS has passed since the drop.
+ * Null outside live playback.
+ */
+function activeDropHold(liveState: DynamicDelayState | null, now: number): DropHold | null {
+  const hold = liveState?.dropHold
+  if (!hold || now - hold.since >= VNAS_PREFERENCE_THRESHOLD_MS) return null
+  return hold
+}
+
+/**
+ * The list a frame draws an aircraft from: the stored observations `filterObservationsForSource` picks, and in front of
+ * those observed after it, a live drop hold's point.
+ */
+function drawnList(
+  allObservations: AircraftObservation[],
+  now: number,
+  liveState: DynamicDelayState | null,
+): { stored: AircraftObservation[]; hold: DropHold | null; observations: AircraftObservation[] } {
+  const stored = filterObservationsForSource(allObservations, now)
+  const hold = activeDropHold(liveState, now)
+  const observations = hold ? [hold.point, ...stored.filter((o) => o.observedAt > hold.point.observedAt)] : stored
+  return { stored, hold, observations }
+}
+
+/**
+ * The anchor offset a live frame draws with. An offset at or over the last frame's (`lastAnchorOffsetMs`) is taken at
+ * once; a lower one, which would move display time back, is reached by lowering the last one by at most
+ * (1 - DISPLAY_TIME_MIN_RATE) of the elapsed time, so display time keeps moving forward at DISPLAY_TIME_MIN_RATE or
+ * faster. The elapsed time is clamped as the delay's is (DYNAMIC_DELAY_MAX_ELAPSED_MS).
+ */
+function carriedAnchorOffset(liveState: DynamicDelayState, rawOffsetMs: number, now: number): number {
+  const last = liveState.lastAnchorOffsetMs
+  if (last === undefined || rawOffsetMs >= last) return rawOffsetMs
+  const elapsed = Math.max(0, Math.min(DYNAMIC_DELAY_MAX_ELAPSED_MS, now - liveState.lastUpdateTime))
+  return Math.max(rawOffsetMs, last - (1 - DISPLAY_TIME_MIN_RATE) * elapsed)
+}
+
+/**
+ * The displayed instant of a frame.
+ *
+ * Display time is anchored to the oldest sample of the stored drawn list, never to a drop hold's point: the anchor's
+ * observed time plus the time since its receipt, less the delay. In live playback (`liveState` set) a backward change
+ * of the anchor's offset is carried (`carriedAnchorOffset`), and display time stops at `holdUntil`, a drop hold's
+ * point while nothing newer is drawn, so the lag behind now grows 1:1 while the aircraft is held.
+ */
+function frameDisplayTime(
+  anchor: AircraftObservation,
+  now: number,
+  delayMs: number,
+  liveState: DynamicDelayState | null,
+  holdUntil: number | null,
+): number {
+  const rawOffsetMs = anchor.observedAt - anchor.receivedAt
+  const rawDisplayTime = anchor.observedAt + (now - anchor.receivedAt) - delayMs
+  const offsetMs = liveState ? carriedAnchorOffset(liveState, rawOffsetMs, now) : rawOffsetMs
+  return Math.min(rawDisplayTime + (offsetMs - rawOffsetMs), holdUntil ?? Number.POSITIVE_INFINITY)
+}
+
+/** Where a held aircraft's ease toward the hold's point starts, and the reconciliation it may carry on (`holdEaseFrom`). */
+interface HoldEase {
+  start: { latitude: number; longitude: number; altitude: number } | undefined
+  reconciliation: ReconciliationState | undefined
+}
+
+/**
+ * Where a frame draws an aircraft a drop holds while the bracket has the hold's point on one side only: eased from the
+ * last live frame's drawn position until display time reaches the point (so the step at the drop is not a jump), then
+ * at it; with no start (the first live frame after a non-live one), at the point. The reconciliation toward the point
+ * carries on from the frame before when it has the same target.
+ */
+function heldAtDropPosition(
+  point: AircraftObservation,
+  displayTime: number,
+  ease: HoldEase,
+  anchorObservedAt: number,
+): { position: { latitude: number; longitude: number; altitude: number }; reconciliation: ReconciliationState } {
+  const { reconciliation } = ease
+  const start = ease.start ?? point
+  const toPoint =
+    reconciliation?.targetObservedAt === point.observedAt
+      ? reconciliation
+      : {
+          targetObservedAt: point.observedAt,
+          startLat: start.latitude,
+          startLon: start.longitude,
+          startAlt: start.altitude,
+          startDisplayTime: displayTime,
+          anchorObservedAt,
+          ramps: false,
+        }
+  const duration = point.observedAt - toPoint.startDisplayTime
+  const t = duration > 0 ? Math.max(0, Math.min(1, (displayTime - toPoint.startDisplayTime) / duration)) : 1
+  return {
+    position: {
+      latitude: lerp(toPoint.startLat, point.latitude, t),
+      longitude: lerp(toPoint.startLon, point.longitude, t),
+      altitude: lerp(toPoint.startAlt, point.altitude, t),
+    },
+    reconciliation: toPoint,
   }
 }
 
@@ -775,6 +1667,181 @@ type ReconciliationState = {
   startAlt: number
   startDisplayTime: number // displayTime when we started
   anchorObservedAt: number // Anchor (oldest obs) when this reconciliation was created
+  holdGap?: HoldGap // Set on the reconciliation an expired drop hold starts, whose target is the extrapolated position
+  ramps: boolean // Started on a bracket held until its last cadence (`bracketFraction`)
+}
+
+/**
+ * Whether a frame starts a new reconciliation toward its bracket's later sample: none is kept, or the kept one heads
+ * for another sample, was started with another anchor, or on a bracket whose hold until its last cadence (`ramps`)
+ * differs from this frame's, since its start time and floor were chosen for that hold.
+ */
+function reconciliationRestarts(
+  reconciliation: ReconciliationState | undefined,
+  targetObservedAt: number,
+  anchorObservedAt: number,
+  ramps: boolean,
+): boolean {
+  return restartReason(reconciliation, targetObservedAt, anchorObservedAt, ramps) !== null
+}
+
+/**
+ * Why a frame starts a new reconciliation (`reconciliationRestarts`), for the debug log, or null when the kept one
+ * carries on: NEW_TARGET (none kept, or another sample), ANCHOR_SHIFT or RAMPS_CHANGED.
+ */
+function restartReason(
+  reconciliation: ReconciliationState | undefined,
+  targetObservedAt: number,
+  anchorObservedAt: number,
+  ramps: boolean,
+): 'NEW_TARGET' | 'ANCHOR_SHIFT' | 'RAMPS_CHANGED' | null {
+  if (!reconciliation || reconciliation.targetObservedAt !== targetObservedAt) return 'NEW_TARGET'
+  if (reconciliation.anchorObservedAt !== anchorObservedAt) return 'ANCHOR_SHIFT'
+  return reconciliation.ramps !== ramps ? 'RAMPS_CHANGED' : null
+}
+
+/** A position an aircraft is drawn at. */
+type DrawnPosition = { latitude: number; longitude: number; altitude: number }
+
+/** How far where an expired drop hold last drew an aircraft is off its first extrapolated position, and since when. */
+type HoldGap = DrawnPosition & { startedAt: number }
+
+/**
+ * The reconciliation of an aircraft whose drop hold expired with no report past it: however far the reports extrapolate
+ * off where the hold drew it, it starts there.
+ */
+function holdRelease(
+  held: DrawnPosition,
+  extrapolated: DrawnPosition,
+  from: AircraftObservation,
+  times: { now: number; displayTime: number; anchorObservedAt: number },
+): ReconciliationState {
+  return {
+    targetObservedAt: from.observedAt,
+    startLat: held.latitude,
+    startLon: held.longitude,
+    startAlt: held.altitude,
+    startDisplayTime: times.displayTime,
+    anchorObservedAt: times.anchorObservedAt,
+    ramps: false,
+    holdGap: {
+      latitude: held.latitude - extrapolated.latitude,
+      longitude: held.longitude - extrapolated.longitude,
+      altitude: held.altitude - extrapolated.altitude,
+      startedAt: times.now,
+    },
+  }
+}
+
+/**
+ * Where an expired drop hold's release draws an aircraft: the extrapolated position plus what is left of the gap, which
+ * closes at a constant rate over DROP_HOLD_RELEASE_MS of host time, while display time may jump. Null once it has closed.
+ */
+function positionClosingHoldGap(extrapolated: DrawnPosition, gap: HoldGap, now: number): DrawnPosition | null {
+  const left = 1 - (now - gap.startedAt) / DROP_HOLD_RELEASE_MS
+  if (left <= 0) return null
+  return {
+    latitude: extrapolated.latitude + left * gap.latitude,
+    longitude: extrapolated.longitude + left * gap.longitude,
+    altitude: extrapolated.altitude + left * gap.altitude,
+  }
+}
+
+/**
+ * Whether a live frame eases an expired drop hold's release (`holdRelease`): it comes within DROP_CONTACT_SEEK_MS of
+ * the frame before and is not the first after a non-live one (`resumesLive`). After a longer gap, such as a paused
+ * frame loop, or back from buffer replay, the aircraft snaps to the reports as on a seek.
+ */
+function easesHoldRelease(
+  liveState: DynamicDelayState | null,
+  now: number,
+  lastRenderedPos: DrawnPosition | undefined,
+): boolean {
+  if (liveState === null || now - liveState.lastUpdateTime > DROP_CONTACT_SEEK_MS) return false
+  return !resumesLive(liveState, lastRenderedPos)
+}
+
+/** Whether a live frame starts easing the release of a drop hold that has expired (`easesHoldRelease`). */
+function expiredHoldEases(
+  liveState: DynamicDelayState | null,
+  now: number,
+  lastRenderedPos: DrawnPosition | undefined,
+): boolean {
+  return liveState !== null && easesHoldRelease(liveState, now, lastRenderedPos) && liveState.dropHold !== undefined
+}
+
+/** What a frame drew, which a live frame writes into the delay state. */
+interface DrawnFrame {
+  now: number
+  isExtrapolating: boolean
+  newestStopped: boolean
+  /** The drop hold the frame leaves: null once released or expired */
+  hold: DropHold | null
+  displayTime: number
+  position: DrawnPosition
+}
+
+/**
+ * The delay state a frame leaves. A live frame moves the delay (`applyDelayTransition`) and writes its drop hold,
+ * anchor offset, display time and drawn position. A non-live frame (buffer replay) leaves the whole state untouched,
+ * so replay draws with the delay frozen at its live value and live resumes on its own clock and delay; a hold still
+ * expires on the host clock.
+ */
+function delayAfterFrame(
+  state: DynamicDelayState,
+  liveState: DynamicDelayState | null,
+  frame: DrawnFrame,
+): DynamicDelayState {
+  if (!liveState) return state
+  const { updatedState } = applyDelayTransition(state, frame.now, frame.isExtrapolating, frame.newestStopped)
+  return {
+    ...updatedState,
+    dropHold: frame.hold ?? undefined,
+    lastAnchorOffsetMs: frame.displayTime - frame.now + updatedState.currentDelayMs,
+    lastDisplayTime: frame.displayTime,
+    lastDrawnPosition: frame.position,
+  }
+}
+
+/**
+ * Whether a live frame is the first after a non-live one: a buffer-replay frame drew the aircraft elsewhere, or a replay
+ * step cleared where it was drawn, so the last rendered position is no longer the last live frame's. For a drop hold
+ * that is a seek: the aircraft is drawn at the hold's point and an expired hold's release snaps.
+ */
+function resumesLive(liveState: DynamicDelayState | null, lastRenderedPos: DrawnPosition | undefined): boolean {
+  const drawn = liveState?.lastDrawnPosition
+  if (!drawn) return false
+  if (!lastRenderedPos) return true
+  return (
+    lastRenderedPos.latitude !== drawn.latitude ||
+    lastRenderedPos.longitude !== drawn.longitude ||
+    lastRenderedPos.altitude !== drawn.altitude
+  )
+}
+
+/**
+ * Where a held aircraft's ease toward the hold's point starts, and the reconciliation it may carry on: the last live
+ * frame's drawn position and reconciliation, or, on the first live frame after a non-live one, neither, so the
+ * aircraft is drawn at the point.
+ */
+function holdEaseFrom(liveState: DynamicDelayState | null, prior: PriorFrameState): HoldEase {
+  if (resumesLive(liveState, prior.lastRenderedPos)) return { start: undefined, reconciliation: undefined }
+  return { start: liveState?.lastDrawnPosition, reconciliation: prior.reconciliation }
+}
+
+/**
+ * The prior frame an interpolation between two drawn points starts from. For an aircraft with a drop hold stored in its
+ * delay state, active or expired during buffer replay (the first live frame back clears an expired one), the first live
+ * frame after a non-live one (`resumesLive`) is a seek: no reconciliation and no rendered position, so it starts at
+ * the bracket's `before` at its observed time, never where buffer replay drew the aircraft.
+ */
+function bracketPriorFrame(
+  liveState: DynamicDelayState | null,
+  prior: PriorFrameState,
+): Pick<PriorFrameState, 'reconciliation' | 'lastRenderedPos'> {
+  if (liveState?.dropHold && resumesLive(liveState, prior.lastRenderedPos))
+    return { reconciliation: undefined, lastRenderedPos: undefined }
+  return prior
 }
 
 /** What earlier frames left for one aircraft, read by the next interpolation. */
@@ -820,10 +1887,13 @@ function interpolateTimeline(
   // VNAS_PREFERENCE_THRESHOLD_MS), we use only vNAS observations for interpolation.
   // This provides smooth 1Hz interpolation when vNAS is active, and seamless fallback
   // to VATSIM's 15s updates when vNAS goes quiet.
-  const observations = filterObservationsForSource(allObservations, now)
+  // A drop hold and a carried anchor are live only: replay, imported playback and buffer-replay seeks draw without
+  const liveState = dynamicDelay && useReplayStore.getState().playbackMode === 'live' ? dynamicDelay : null
+  const { stored, hold, observations } = drawnList(allObservations, now, liveState)
+  const holdExpired = hold === null && expiredHoldEases(liveState, now, lastRenderedPos)
 
   const newestObs = observations[observations.length - 1]
-  const oldestObs = observations[0]
+  const oldestObs = stored[0]
 
   // Display delay always comes from the dynamic-delay state, which adapts to per-aircraft
   // observation cadence and rate-limits both increases and decreases for smooth transitions.
@@ -852,12 +1922,16 @@ function interpolateTimeline(
   // By anchoring to oldestObs, displayTime advances smoothly with local time:
   //   displayTime = oldestObs.observedAt + (now - oldestObs.receivedAt) - displayDelay
   //
-  // As observations are pruned (MAX_OBSERVATIONS_PER_AIRCRAFT), the anchor stays fresh.
-  const timeSinceOldestReceived = now - oldestObs.receivedAt
-  const displayTime = oldestObs.observedAt + timeSinceOldestReceived - displayDelay
+  // As observations are pruned (MAX_OBSERVATIONS_PER_AIRCRAFT), the anchor stays fresh. A live aircraft's display
+  // time is carried over a backward change of the anchor, and held at a drop's point while nothing newer is drawn
+  // (`frameDisplayTime`). Display time reaching the first report drawn after a hold's point releases the hold.
+  const holdUntil = hold && observations.length === 1 ? hold.point.observedAt : null
+  const displayTime = frameDisplayTime(oldestObs, now, displayDelay, liveState, holdUntil)
+  const releasesHold = hold !== null && observations.length > 1 && displayTime >= observations[1].observedAt
 
   // Find bracketing observations
   const [before, after] = findBracketingObservations(observations, displayTime)
+  const { t, ramps, held } = bracketFraction(timeline, observations, before, after, displayTime)
 
   // DEBUG: Log interpolation state for ONE moving aircraft
   // Tracks position frame-to-frame to detect snaps
@@ -949,12 +2023,7 @@ function interpolateTimeline(
 
       // Calculate interpolation details
       const mode = before && after ? 'INTERP' : before ? 'EXTRAP_FWD' : after ? 'EXTRAP_BWD' : 'NONE'
-      let t = 0
-      let interval = 0
-      if (before && after) {
-        interval = after.observedAt - before.observedAt
-        t = interval > 0 ? (displayTime - before.observedAt) / interval : 1
-      }
+      const interval = before && after ? after.observedAt - before.observedAt : 0
 
       // Detect oldestObs change (anchor point shift)
       const prevOldestObsAt = debugState.__interpLastOldestObsAt as number | null
@@ -1016,7 +2085,7 @@ function interpolateTimeline(
   let altitude: number
   let groundspeed: number
   let groundTrack: number | null
-  let onGround: boolean | null
+  let groundFlagSource: AircraftObservation
   let pitch: number | null
   let roll: number | null
   let verticalRate: number | null
@@ -1024,17 +2093,15 @@ function interpolateTimeline(
   let newReconciliation: ReconciliationState | null = null
 
   if (before && after) {
-    // INTERPOLATION: displayTime is between two observations
+    // INTERPOLATION: displayTime is between two observations; back from buffer replay inside a hold, from the bracket
+    const { reconciliation, lastRenderedPos } = bracketPriorFrame(liveState, prior)
     const interval = after.observedAt - before.observedAt
-    const t = interval > 0 ? (displayTime - before.observedAt) / interval : 1
 
-    // Check if we're targeting a new 'after' observation OR if anchor shifted.
-    // Anchor shift invalidates reconciliation because startDisplayTime was calculated
-    // with the old anchor, and displayTime has now jumped to a different value.
-    const anchorChanged = reconciliation && reconciliation.anchorObservedAt !== oldestObs.observedAt
-    const isNewTarget = !reconciliation || reconciliation.targetObservedAt !== after.observedAt || anchorChanged
+    // Restart the reconciliation on a new 'after' target, a shifted anchor (startDisplayTime was taken against the old
+    // one, and displayTime has jumped), or a change of `ramps` (its start time and floor were chosen for that hold)
+    const restarts = reconciliationRestarts(reconciliation, after.observedAt, oldestObs.observedAt, ramps)
 
-    if (isNewTarget) {
+    if (restarts) {
       if (lastRenderedPos) {
         // We know exactly where the aircraft was - use that as start point
         newReconciliation = {
@@ -1042,16 +2109,19 @@ function interpolateTimeline(
           startLat: lastRenderedPos.latitude,
           startLon: lastRenderedPos.longitude,
           startAlt: lastRenderedPos.altitude,
-          startDisplayTime: displayTime,
+          startDisplayTime: rampStartDisplayTime(displayTime, after, ramps),
           anchorObservedAt: oldestObs.observedAt,
+          ramps,
         }
         // Debug: log when starting new reconciliation
         const debugState = globalThis as Record<string, unknown>
         if (callsign === debugState.__interpDebugCallsign) {
           const ts = new Date().toISOString().slice(11, 23)
-          const reason = anchorChanged ? 'ANCHOR_SHIFT' : 'NEW_TARGET'
+          const reason = restartReason(reconciliation, after.observedAt, oldestObs.observedAt, ramps)
           console.log(
-            `[Interp] ${ts} ${callsign} ${reason} - using lastRenderedPos (${lastRenderedPos.latitude.toFixed(4)}, ${lastRenderedPos.longitude.toFixed(4)}) targetObs=${after.observedAt}`,
+            `[Interp] ${ts} ${callsign} ${reason} - using lastRenderedPos ` +
+              `(${lastRenderedPos.latitude.toFixed(4)}, ${lastRenderedPos.longitude.toFixed(4)}) ` +
+              `targetObs=${after.observedAt}`,
           )
         }
       } else {
@@ -1061,15 +2131,17 @@ function interpolateTimeline(
           startLat: before.latitude,
           startLon: before.longitude,
           startAlt: before.altitude,
-          startDisplayTime: before.observedAt,
+          startDisplayTime: rampStartDisplayTime(before.observedAt, after, ramps),
           anchorObservedAt: oldestObs.observedAt,
+          ramps,
         }
         // Debug
         const debugState = globalThis as Record<string, unknown>
         if (callsign === debugState.__interpDebugCallsign) {
           const ts = new Date().toISOString().slice(11, 23)
           console.log(
-            `[Interp] ${ts} ${callsign} NEW TARGET - NO lastRenderedPos, using before (${before.latitude.toFixed(4)}, ${before.longitude.toFixed(4)}) targetObs=${after.observedAt}`,
+            `[Interp] ${ts} ${callsign} NEW TARGET - NO lastRenderedPos, using before ` +
+              `(${before.latitude.toFixed(4)}, ${before.longitude.toFixed(4)}) targetObs=${after.observedAt}`,
           )
         }
       }
@@ -1079,9 +2151,7 @@ function interpolateTimeline(
     }
 
     // Interpolate from start position to 'after' over the remaining time
-    const duration = after.observedAt - newReconciliation.startDisplayTime
-    const elapsed = displayTime - newReconciliation.startDisplayTime
-    const reconT = duration > 0 ? Math.min(1, elapsed / duration) : 1
+    const reconT = reconciliationFraction(newReconciliation.startDisplayTime, after, displayTime, ramps)
 
     latitude = lerp(newReconciliation.startLat, after.latitude, reconT)
     longitude = lerp(newReconciliation.startLon, after.longitude, reconT)
@@ -1133,72 +2203,62 @@ function interpolateTimeline(
     }
 
     altitude = lerpBlended(newReconciliation.startAlt, after.altitude, reconT, altitudeBlend)
-    groundspeed = lerp(before.groundspeed, after.groundspeed, t) // Speed uses observation-based t
-    groundTrack =
-      before.groundTrack !== null && after.groundTrack !== null
-        ? lerpHeading(before.groundTrack, after.groundTrack, t)
-        : (after.groundTrack ?? before.groundTrack)
-
-    // FALLBACK: Calculate groundTrack from position change when not provided by data source
-    // This is essential for VATSIM data which doesn't include ground track.
-    // Without this, pushback detection fails because track defaults to heading.
-    if (groundTrack === null && interval > 0) {
-      // Calculate distance moved in meters (approximate, using equirectangular projection)
-      const latDiff = after.latitude - before.latitude
-      const lonDiff = after.longitude - before.longitude
-      const avgLat = (before.latitude + after.latitude) / 2
-      const latMeters = latDiff * 111320 // 1 degree lat ≈ 111.32 km
-      const lonMeters = lonDiff * 111320 * Math.cos((avgLat * Math.PI) / 180)
-      const distanceMeters = Math.sqrt(latMeters * latMeters + lonMeters * lonMeters)
-
-      // Require minimum movement to calculate reliable bearing:
-      // - At least 3 meters total (exceeds typical GPS noise of 2-5m)
-      // - OR at least 0.5 m/s average speed (ensures meaningful movement for short intervals)
-      // This handles both:
-      // - VATSIM (15s intervals): 3m threshold easily met at pushback speeds
-      // - vNAS (1s intervals): 0.5 m/s = ~1 kt, needs at least slow taxi to calculate
-      const intervalSeconds = interval / 1000
-      const minDistanceForInterval = Math.max(3.0, 0.5 * intervalSeconds)
-
-      if (distanceMeters > minDistanceForInterval) {
-        groundTrack = calculateBearing(before.latitude, before.longitude, after.latitude, after.longitude)
-      }
-    }
+    groundTrack = bracketGroundTrack(before, after, t, held)
 
     // Interpolate ADS-B data if available on both observations
-    onGround = after.onGround // Use the later observation's ground state
+    groundFlagSource = held ? before : after // The later observation's ground state once the bracket moves
     pitch =
       before.pitch !== null && after.pitch !== null ? lerp(before.pitch, after.pitch, t) : (after.pitch ?? before.pitch)
     roll = before.roll !== null && after.roll !== null ? lerp(before.roll, after.roll, t) : (after.roll ?? before.roll)
 
-    // Vertical rate: prefer ADS-B data, otherwise calculate from observation altitude delta
-    if (before.verticalRate !== null && after.verticalRate !== null) {
-      // Both have ADS-B vertical rate - interpolate
-      verticalRate = lerp(before.verticalRate, after.verticalRate, t)
-    } else if (after.verticalRate !== null) {
-      verticalRate = after.verticalRate
-    } else if (before.verticalRate !== null) {
-      verticalRate = before.verticalRate
-    } else if (interval > 0) {
-      // No ADS-B data - calculate from observation altitude delta
-      // This gives a stable rate for the entire interpolation phase
-      const altitudeDeltaMeters = after.altitude - before.altitude
-      const intervalMinutes = interval / 60000
-      const verticalRateMetersPerMin = altitudeDeltaMeters / intervalMinutes
-      // Convert m/min to fpm for consistency with ADS-B data
-      verticalRate = verticalRateMetersPerMin / 0.3048
-    } else {
-      verticalRate = null
-    }
+    // Speed and vertical rate use the bracket fraction; a held bracket's rate spans its ramp
+    const rateSpanMs = ramps ? after.observedAt - newReconciliation.startDisplayTime : interval
+    ;({ groundspeed, verticalRate } = bracketRates(before, after, t, held, rateSpanMs))
+  } else if (hold && (before ?? after) === hold.point) {
+    // HELD AT A DROP: the hold's point with nothing on its other side, drawn as the aircraft last moved there: its
+    // speed, track and attitude. Holding is not extrapolation, so it does not bump the display delay.
+    const dropHeld = heldAtDropPosition(hold.point, displayTime, holdEaseFrom(liveState, prior), oldestObs.observedAt)
+    newReconciliation = dropHeld.reconciliation
+    latitude = dropHeld.position.latitude
+    longitude = dropHeld.position.longitude
+    altitude = dropHeld.position.altitude
+    groundspeed = hold.point.groundspeed
+    groundTrack = hold.point.groundTrack
+    groundFlagSource = hold.point
+    pitch = hold.point.pitch
+    roll = hold.point.roll
+    verticalRate = hold.point.verticalRate
+  } else if (
+    before &&
+    before === observations[observations.length - 1] &&
+    isStoppedVnasSample(observations, observations.length - 1, callsign, metadata.aircraftType)
+  ) {
+    // PARKED: vNAS goes silent for an aircraft that stands still, so the silence after a stopped sample (only the
+    // newest observation) is held at that sample, not extrapolated. Report what is drawn: no speed,
+    // no track. Holding is not extrapolation, so it does not bump the display delay.
+    latitude = before.latitude
+    longitude = before.longitude
+    altitude = before.altitude
+    groundspeed = 0
+    groundTrack = null
+    groundFlagSource = before
+    pitch = before.pitch
+    roll = before.roll
+    verticalRate = 0
   } else if (before) {
     // EXTRAPOLATION FORWARD: displayTime is after all observations
     const extrapolationTime = displayTime - before.observedAt
     const clampedExtrapolation = Math.min(extrapolationTime, MAX_EXTRAPOLATION_TIME)
 
     const extrapolated = extrapolatePosition(before, clampedExtrapolation)
-    latitude = extrapolated.latitude
-    longitude = extrapolated.longitude
-    altitude = extrapolated.altitude
+    // The frame a drop hold expires on starts its release from where the hold drew the aircraft, never in one frame
+    const times = { now, displayTime, anchorObservedAt: oldestObs.observedAt }
+    const running = easesHoldRelease(liveState, now, lastRenderedPos) && reconciliation?.holdGap ? reconciliation : null
+    const release = holdExpired && lastRenderedPos ? holdRelease(lastRenderedPos, extrapolated, before, times) : running
+    const closing = release?.holdGap ? positionClosingHoldGap(extrapolated, release.holdGap, now) : null
+    latitude = (closing ?? extrapolated).latitude
+    longitude = (closing ?? extrapolated).longitude
+    altitude = (closing ?? extrapolated).altitude
     groundspeed = before.groundspeed
     groundTrack = before.groundTrack
 
@@ -1209,13 +2269,8 @@ function interpolateTimeline(
       const obsInterval = before.observedAt - prev.observedAt
 
       if (obsInterval > 0) {
-        // Calculate distance moved in meters (approximate, using equirectangular projection)
-        const latDiff = before.latitude - prev.latitude
-        const lonDiff = before.longitude - prev.longitude
-        const avgLat = (prev.latitude + before.latitude) / 2
-        const latMeters = latDiff * 111320
-        const lonMeters = lonDiff * 111320 * Math.cos((avgLat * Math.PI) / 180)
-        const distanceMeters = Math.sqrt(latMeters * latMeters + lonMeters * lonMeters)
+        const distanceMeters =
+          haversineDistanceFt(prev.latitude, prev.longitude, before.latitude, before.longitude) * FEET_TO_METERS
 
         // Same threshold logic as interpolation case
         const intervalSeconds = obsInterval / 1000
@@ -1228,13 +2283,13 @@ function interpolateTimeline(
     }
 
     // Pass through ADS-B data from last observation
-    onGround = before.onGround
+    groundFlagSource = before
     pitch = before.pitch
     roll = before.roll
 
-    // Clear reconciliation during extrapolation - we'll start fresh when new data arrives
+    // Clear reconciliation during extrapolation, but for a drop hold's release - we'll start fresh when new data arrives
     // The lastRenderedPos (tracked by caller) will tell us where we were
-    newReconciliation = null
+    newReconciliation = closing ? release : null
 
     // Vertical rate: prefer ADS-B data, otherwise estimate from recent observations
     if (before.verticalRate !== null) {
@@ -1267,7 +2322,7 @@ function interpolateTimeline(
     groundspeed = heldOnGround ? 0 : after.groundspeed
     groundTrack = heldOnGround ? null : after.groundTrack
     // Pass through ADS-B data
-    onGround = after.onGround
+    groundFlagSource = after
     pitch = after.pitch
     roll = after.roll
     verticalRate = after.verticalRate
@@ -1285,8 +2340,6 @@ function interpolateTimeline(
   // The "unreliable" flag is for choosing which heading to trust, not for skipping interpolation.
   let finalHeading = heading
   if (before && after) {
-    const interval = after.observedAt - before.observedAt
-    const t = interval > 0 ? (displayTime - before.observedAt) / interval : 1
     // Use the headings from observations (whether true or derived) for smooth interpolation
     finalHeading = lerpHeading(before.heading, after.heading, t)
   }
@@ -1322,9 +2375,28 @@ function interpolateTimeline(
   // The updated state is returned so the caller can persist it for next frame.
   let newDynamicDelay: DynamicDelayState | null = null
   if (currentDynamicDelayState) {
-    const { updatedState } = applyDelayTransition(currentDynamicDelayState, now, isExtrapolating)
-    newDynamicDelay = updatedState
+    // The stopped rate waits until display time reaches where the aircraft came to rest
+    const newestStopped =
+      isNewestStopped(observations, callsign, metadata.aircraftType) && displayTime >= stillRunStartAt(observations)
+    newDynamicDelay = delayAfterFrame(currentDynamicDelayState, liveState, {
+      now,
+      isExtrapolating,
+      newestStopped,
+      hold: releasesHold ? null : hold,
+      displayTime,
+      position: { latitude, longitude, altitude },
+    })
   }
+
+  const heightAboveGround = heightAboveGroundAt(observations, before, after, t, now)
+  // The run and the last two heights read samples up to the bracket's `after`, never beyond; while extrapolating or
+  // held, up to `before`. Only an aircraft without a resting height of its own reads them: lane B reads the run, and
+  // the pair confirms a resting height learned only from its type
+  const laneB = heightAboveGround !== null && restingHeightSourceFor(callsign, metadata.aircraftType)?.source !== 'own'
+  const runEnd = before && after && !held ? after : before
+  const settleRun = laneB ? settleRunEndingAt(observations, runEnd) : undefined
+  const lastTwoHeights = laneB ? lastTwoHeightsEndingAt(observations, runEnd) : undefined
+  const raisedRestInput = heightAboveGround !== null ? raisedRestInputEndingAt(observations, runEnd) : undefined
 
   return {
     result: {
@@ -1337,7 +2409,15 @@ function interpolateTimeline(
       groundTrack,
       reportedGroundspeed: newestObs.groundspeed,
       // Extended ADS-B data
-      onGround,
+      onGround: drawingGroundFlag(groundFlagSource, heightAboveGround),
+      reportedAirborne: heightAboveGround === null && reportedAirborneOf(observations, groundFlagSource),
+      heightAboveGround,
+      settleRun,
+      lastTwoHeights,
+      raisedRestInput,
+      bracketStartStopped: bracketStartsStopped(observations, before, after),
+      displayAnchorOffsetMs: displayTime - now,
+      heldAtDrop: hold !== null,
       pitch,
       roll,
       verticalRate,
@@ -1380,7 +2460,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     const existing = timelines.get(callsign)
 
     // Merge metadata to preserve VATSIM flight plan data when vNAS provides positions
-    const mergedMetadata = mergeAircraftMetadata(existing?.metadata, metadata)
+    const mergedMetadata = mergeObservationMetadata(callsign, existing?.metadata, observation, metadata)
 
     let observations: AircraftObservation[]
     let pruned = false
@@ -1390,6 +2470,15 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     if (existing) {
       oldestBefore = existing.observations[0]?.observedAt ?? null
 
+      // A VATSIM report not newer than the newest stored observation: keep the metadata only (the batch path also
+      // records it in lastListedAt)
+      if (isStaleVatsimReport(existing, observation)) {
+        const updated = new Map(timelines)
+        updated.set(callsign, { ...existing, metadata: mergedMetadata })
+        set({ timelines: updated })
+        return
+      }
+
       // Check if this observation is too close to the last one from the same source
       const lastObs = lastObservationOfSource(existing.observations, observation.source)
       if (lastObs && observation.receivedAt - lastObs.receivedAt < MIN_OBSERVATION_INTERVAL) {
@@ -1398,16 +2487,13 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         // contribute a position, so its source shouldn't be propagated. Matches
         // the batch path's behavior at the equivalent skip site.
         const updated = new Map(timelines)
-        updated.set(callsign, {
-          ...existing,
-          metadata: mergedMetadata,
-          lastReceivedAt: observation.receivedAt,
-        })
+        updated.set(callsign, { ...existing, metadata: mergedMetadata, lastReceivedAt: observation.receivedAt })
         set({ timelines: updated })
         return
       }
 
       // Add to existing timeline
+      forgetStopDecisionsAfter(existing.observations, observation)
       observations = [...existing.observations, observation]
 
       // Prune old observations by age (and hard cap)
@@ -1421,10 +2507,14 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       observations = [observation]
       oldestAfter = observation.observedAt
     }
+    recordObservationRest(callsign, observation, mergedMetadata.aircraftType)
 
     // Update dynamic delay state
     const { dynamicDelays } = get()
-    const dynamicDelay = updateDynamicDelayState(dynamicDelays.get(callsign), observations, observation.receivedAt)
+    const dynamicDelay = updateDynamicDelayState(dynamicDelays.get(callsign), observations, observation.receivedAt, {
+      callsign,
+      aircraftType: mergedMetadata.aircraftType,
+    })
 
     // Debug: Log observation additions for tracked aircraft
     if (import.meta.env.DEV) {
@@ -1451,6 +2541,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       metadata: mergedMetadata,
       lastSource: observation.source,
       lastReceivedAt: observation.receivedAt,
+      lastListedAt: carriedListedAt(existing),
     })
     const updatedDelays = new Map(dynamicDelays)
     updatedDelays.set(callsign, dynamicDelay)
@@ -1467,7 +2558,10 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
     // Broadcast observation to insets and remote browsers
     if (observationBroadcastCallback) {
-      observationBroadcastCallback([{ callsign, observation, metadata: mergedMetadata }])
+      // Relay the type the source named, as the batch path relays its batch: receivers remember it as that source's
+      observationBroadcastCallback([
+        { callsign, observation, metadata: { ...mergedMetadata, aircraftType: metadata.aircraftType } },
+      ])
     }
   },
 
@@ -1484,7 +2578,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       const existing = updated.get(callsign)
 
       // Merge metadata to preserve VATSIM flight plan data when vNAS provides positions
-      const mergedMetadata = mergeAircraftMetadata(existing?.metadata, metadata)
+      const mergedMetadata = mergeObservationMetadata(callsign, existing?.metadata, observation, metadata)
 
       // Always add VATSIM observations to keep the timeline alive, even when vNAS
       // is active. This ensures we have fallback data when vNAS goes quiet for
@@ -1493,20 +2587,13 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       //
       // However, don't insert VATSIM observations that are older than our newest
       // observation - that would insert stale data into the middle of the timeline.
-      if (observation.source === 'vatsim' && existing) {
-        const newestExisting = existing.observations[existing.observations.length - 1]
-        if (newestExisting && observation.observedAt <= newestExisting.observedAt) {
-          // VATSIM observation is older than what we have - skip position but update metadata.
-          // Don't bump lastReceivedAt: we didn't actually accept new data. Bumping it would
-          // hide the staleness from the prune timer and let aircraft persist indefinitely
-          // while extrapolating from old vNAS data. Subsequent VATSIM cycles will produce
-          // observedAt > newestExisting.observedAt and refresh lastReceivedAt naturally.
-          updated.set(callsign, {
-            ...existing,
-            metadata: mergedMetadata,
-          })
-          continue
-        }
+      if (existing && isStaleVatsimReport(existing, observation)) {
+        // Older than what we have: skip the position, keep the metadata. lastReceivedAt stays, since no data was
+        // accepted, so the prune still sees how old the position is; lastListedAt records that VATSIM names the
+        // aircraft, which keeps a stopped one while it is listed and a moving one up to LISTED_AIRCRAFT_TIMEOUT_MS
+        // (`survivesPrune`). The first newer report refreshes lastReceivedAt.
+        updated.set(callsign, { ...existing, metadata: mergedMetadata, lastListedAt: observation.receivedAt })
+        continue
       }
 
       let observations: AircraftObservation[]
@@ -1531,6 +2618,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
           continue
         }
 
+        forgetStopDecisionsAfter(existing.observations, observation)
         observations = [...existing.observations, observation]
 
         // Prune old observations by age (and hard cap)
@@ -1543,9 +2631,13 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         observations = [observation]
         oldestAfter = observation.observedAt
       }
+      recordObservationRest(callsign, observation, mergedMetadata.aircraftType)
 
       // Update dynamic delay state
-      const dynamicDelay = updateDynamicDelayState(updatedDelays.get(callsign), observations, observation.receivedAt)
+      const dynamicDelay = updateDynamicDelayState(updatedDelays.get(callsign), observations, observation.receivedAt, {
+        callsign,
+        aircraftType: mergedMetadata.aircraftType,
+      })
       updatedDelays.set(callsign, dynamicDelay)
 
       // Debug: Log observation additions for tracked aircraft
@@ -1572,6 +2664,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         metadata: mergedMetadata,
         lastSource: observation.source,
         lastReceivedAt: observation.receivedAt,
+        lastListedAt: carriedListedAt(existing),
       })
     }
 
@@ -1611,6 +2704,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     } = get()
     const timeline = timelines.get(callsign)
     if (timeline) {
+      forgetAircraftRest(callsign)
       const updatedTimelines = new Map(timelines)
       updatedTimelines.delete(callsign)
 
@@ -1691,17 +2785,28 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       if (!timeline?.observations.some((observation) => observation.source === source)) continue
       changed = true
 
-      const stripped = withoutSource(timeline, source, findVatsimEntry(callsign))
+      const vatsimEntry = findVatsimEntry(callsign)
+      const stripped = withoutSource(timeline, source, vatsimEntry)
       if (stripped) {
         const newest = stripped.observations[stripped.observations.length - 1]
         updatedTimelines.set(callsign, stripped)
-        updatedDelays.set(
+        const lastDelay = dynamicDelays.get(callsign)
+        const delay = updateDynamicDelayState(lastDelay, stripped.observations, newest.receivedAt, {
           callsign,
-          updateDynamicDelayState(dynamicDelays.get(callsign), stripped.observations, newest.receivedAt),
-        )
+          aircraftType: stripped.metadata.aircraftType,
+        })
+        const holdPoint = dropHoldPoint(timeline, source, vatsimEntry, {
+          displayTime: lastDelay?.lastDisplayTime,
+          position: lastDelay?.lastDrawnPosition,
+        })
+        updatedDelays.set(callsign, {
+          ...delay,
+          dropHold: holdPoint ? { point: holdPoint, since: Date.now() } : undefined,
+        })
         continue
       }
 
+      forgetAircraftRest(callsign)
       updatedTimelines.delete(callsign)
       updatedGraveyard.set(callsign, { timeline, dynamicDelay: dynamicDelays.get(callsign), removedAt: Date.now() })
       updatedHeadings.delete(callsign)
@@ -1728,7 +2833,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
   },
 
   /**
-   * Remove aircraft that haven't received updates recently
+   * Remove aircraft that haven't received updates recently (`survivesPrune`)
    */
   pruneStaleAircraft: () => {
     // Skip pruning in replay/imported modes — all data is historical
@@ -1755,7 +2860,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
     // Move timed-out aircraft to graveyard
     for (const [callsign, timeline] of timelines) {
-      if (now - timeline.lastReceivedAt > AIRCRAFT_TIMEOUT) {
+      if (!survivesPrune(timeline, now)) {
+        forgetAircraftRest(callsign)
         updatedTimelines.delete(callsign)
         updatedGraveyard.set(callsign, { timeline, dynamicDelay: dynamicDelays.get(callsign), removedAt: now })
         updatedHeadings.delete(callsign)
@@ -1825,6 +2931,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
    * Clear all timelines
    */
   clear: () => {
+    for (const callsign of get().timelines.keys()) forgetAircraftRest(callsign)
     set({
       timelines: new Map(),
       recentlyRemoved: new Map(),
@@ -1953,6 +3060,13 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     return get().timelines.get(callsign)
   },
 
+  getShownObservations: (callsign) => {
+    const timeline = get().timelines.get(callsign)
+    if (!timeline) return undefined
+    if (useReplayStore.getState().playbackMode !== 'live') return timeline.observations
+    return drawnList(timeline.observations, Date.now(), get().dynamicDelays.get(callsign) ?? null).observations
+  },
+
   /**
    * Get the data loading status for the overlay.
    * Returns whether we have aircraft in range and whether any are ready to render.
@@ -2037,6 +3151,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
             metadata,
             lastSource: 'replay',
             lastReceivedAt: snapshotTime,
+            lastListedAt: null,
           })
         }
       }
@@ -2070,6 +3185,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         receivedAt: obs.observedAt,
         displayDelay: 0,
       }))
+      for (const obs of normalizedObs) recordObservationRest(entry.callsign, obs, entry.metadata.aircraftType)
 
       timelines.set(entry.callsign, {
         callsign: entry.callsign,
@@ -2077,6 +3193,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         metadata: { ...entry.metadata },
         lastSource: entry.lastSource,
         lastReceivedAt: entry.lastReceivedAt,
+        lastListedAt: null,
       })
     }
 

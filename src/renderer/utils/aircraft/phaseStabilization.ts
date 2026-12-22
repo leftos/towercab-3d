@@ -10,8 +10,10 @@
  */
 
 import {
+  ACCEL_WINDOW_MAX_SPAN_MS,
   ACCEL_WINDOW_MS,
   ACCELERATION_HYSTERESIS,
+  DISPLAY_TIME_REGRESSION_TOLERANCE_MS,
   DISTANCE_HYSTERESIS,
   GO_AROUND_APPROACH_WINDOW_MS,
   GO_AROUND_CLIMB_FPM,
@@ -19,11 +21,12 @@ import {
   METERS_TO_FEET,
   MIN_OBSERVATIONS_FOR_ANALYSIS,
   PHASE_DWELL_TIMES,
+  ROLL_ACCELERATION_MIN_SPEED_KTS,
   ROLL_PHASE_SCORES,
   STICKY_PHASE_EXIT_TIMES,
   SUSTAINED_APPROACH_THRESHOLD_MS,
-} from '../../constants/flightPhase'
-import type { AircraftObservation, AircraftTimeline } from '../../types/aircraft-timeline'
+} from '@/constants'
+import type { AircraftObservation } from '../../types/aircraft-timeline'
 import type { InterpolatedAircraftState } from '../../types/vatsim'
 import { haversineDistanceNm } from './geoMath'
 import type { FlightPhase, PhaseDetectionResult, RunwayProximity, SmartSortContext } from './types'
@@ -50,6 +53,8 @@ interface PhaseStabilizationState {
   candidatePhase: FlightPhase
   candidateStartTime: number
   phaseEntryTime: number
+  // The phase clock's last reading (see phaseClock)
+  lastDisplayTime: number
 
   // Hysteresis tracking
   accelState: 'accelerating' | 'decelerating' | 'neutral'
@@ -72,15 +77,15 @@ const stabilizationStates = new Map<string, PhaseStabilizationState>()
 /**
  * Get or create stabilization state for an aircraft.
  */
-function getOrCreateState(callsign: string, initialPhase: FlightPhase): PhaseStabilizationState {
+function getOrCreateState(callsign: string, initialPhase: FlightPhase, now: number): PhaseStabilizationState {
   let state = stabilizationStates.get(callsign)
   if (!state) {
-    const now = Date.now()
     state = {
       confirmedPhase: initialPhase,
       candidatePhase: initialPhase,
       candidateStartTime: now,
       phaseEntryTime: now,
+      lastDisplayTime: now,
       accelState: 'neutral',
       distanceState: 'beyond',
       rollPhaseEntrySpeed: 0,
@@ -93,6 +98,27 @@ function getOrCreateState(callsign: string, initialPhase: FlightPhase): PhaseSta
     stabilizationStates.set(callsign, state)
   }
   return state
+}
+
+/**
+ * The phase clock of an aircraft: its display time, which every dwell, sticky exit and history entry runs on. Live
+ * display time steps back a little when the timeline re-anchors; up to DISPLAY_TIME_REGRESSION_TOLERANCE_MS the clock
+ * holds at its last reading instead, so no timer restarts. A larger step back is a replay scrubbed back: the
+ * aircraft's stabilization state is dropped so it starts fresh, and `scrubbedBack` tells the caller to drop what it
+ * keeps for the aircraft too.
+ *
+ * @param callsign Aircraft callsign
+ * @param displayTime The aircraft's displayed instant (ms)
+ * @returns The clock reading, and whether the aircraft's state was dropped
+ */
+export function phaseClock(callsign: string, displayTime: number): { now: number; scrubbedBack: boolean } {
+  const state = stabilizationStates.get(callsign)
+  if (!state) return { now: displayTime, scrubbedBack: false }
+  if (state.lastDisplayTime - displayTime > DISPLAY_TIME_REGRESSION_TOLERANCE_MS) {
+    stabilizationStates.delete(callsign)
+    return { now: displayTime, scrubbedBack: true }
+  }
+  return { now: Math.max(displayTime, state.lastDisplayTime), scrubbedBack: false }
 }
 
 /**
@@ -118,60 +144,106 @@ export function clearStabilizationStates(): void {
 // ============================================================================
 
 /**
- * Compute acceleration from a window of timeline observations.
+ * Compute acceleration from a window of the shown observations ending at the display time.
  * This is much more stable than frame-to-frame acceleration.
  *
- * @returns Acceleration in knots/second and a confidence value (0-1)
+ * The window holds the observations of the ACCEL_WINDOW_MS before `displayTime`. When it holds two or more, the
+ * oldest and newest of them are the pair measured over, and observations newer than `displayTime` are left out. When
+ * it holds fewer than two, the pair is the one the drawn position lies between: the newest observation at or before
+ * `displayTime` and the next one after it, if they span at most ACCEL_WINDOW_MAX_SPAN_MS. With no later observation,
+ * or a longer span to it, the pair is the two newest observations at or before `displayTime`.
+ *
+ * Confidence is 1 for a chord spanning at least ACCEL_WINDOW_MS, however many samples it holds: density guards against
+ * a noisy short window, and a chord that long is not one. A shorter chord's confidence is its coverage times its
+ * observation density. With no observation at or before `displayTime`, or no usable pair, confidence is 0.
+ *
+ * `dense` is whether coverage times observation density is over 0.5: a dense measurement has enough samples to trust
+ * at any speed. One that is not dense but spans at least ACCEL_WINDOW_MS is sparse.
+ *
+ * @param shown The aircraft's shown observations, oldest first (`getShownObservations`)
+ * @param displayTime The displayed instant, in the observations' `observedAt` domain (ms)
+ * @returns Acceleration in knots/second, a confidence value (0-1), and whether the measurement is dense
  */
-export function computeWindowedAcceleration(timeline: AircraftTimeline | undefined): {
+export function computeWindowedAcceleration(
+  shown: AircraftObservation[] | undefined,
+  displayTime: number,
+): {
   acceleration: number
   confidence: number
+  dense: boolean
 } {
-  if (!timeline || timeline.observations.length < 2) {
-    return { acceleration: 0, confidence: 0 }
+  if (!shown) {
+    return { acceleration: 0, confidence: 0, dense: false }
   }
 
-  const now = Date.now()
-  const observations = timeline.observations
-
-  // Find observations within window
-  const windowStart = now - ACCEL_WINDOW_MS
-  const inWindow = observations.filter((obs) => obs.observedAt >= windowStart)
-
-  if (inWindow.length < 2) {
-    return { acceleration: 0, confidence: 0 }
+  const chord = accelerationChord(shown, displayTime)
+  if (!chord) {
+    return { acceleration: 0, confidence: 0, dense: false }
   }
 
-  // Get oldest and newest in window
-  const oldest = inWindow[0]
-  const newest = inWindow[inWindow.length - 1]
-
+  const { oldest, newest, count } = chord
   const timeDeltaMs = newest.observedAt - oldest.observedAt
-  if (timeDeltaMs < 500) {
+  if (timeDeltaMs < 500 || timeDeltaMs > ACCEL_WINDOW_MAX_SPAN_MS) {
     // Need at least 500ms for meaningful acceleration
-    return { acceleration: 0, confidence: 0 }
+    return { acceleration: 0, confidence: 0, dense: false }
   }
 
   const speedDelta = newest.groundspeed - oldest.groundspeed
   const acceleration = (speedDelta / timeDeltaMs) * 1000 // knots/sec
 
-  // Confidence based on number of observations and time coverage
+  // A chord spanning the window has confidence 1 and needs no density guard
   const coverage = Math.min(1, timeDeltaMs / ACCEL_WINDOW_MS)
-  const observationDensity = Math.min(1, inWindow.length / 4)
-  const confidence = coverage * observationDensity
+  const observationDensity = Math.min(1, count / 4)
+  const densityScore = coverage * observationDensity
+  const confidence = timeDeltaMs >= ACCEL_WINDOW_MS ? 1 : densityScore
 
-  return { acceleration, confidence }
+  return { acceleration, confidence, dense: densityScore > 0.5 }
+}
+
+/** The pair of observations the acceleration is measured over, and how many observations it holds. */
+interface AccelerationChord {
+  oldest: AircraftObservation
+  newest: AircraftObservation
+  count: number
 }
 
 /**
- * Get recent observations from timeline within a time window.
+ * The observations computeWindowedAcceleration measures over: the oldest and newest in the ACCEL_WINDOW_MS before
+ * `displayTime` when it holds two or more, else the pair the drawn position lies between (newest at or before
+ * `displayTime` to the next one after it, within ACCEL_WINDOW_MAX_SPAN_MS), else the two newest at or before it. Null
+ * when no observation is at or before `displayTime`, or fewer than two are usable.
  */
-function getRecentObservations(timeline: AircraftTimeline | undefined, windowMs: number): AircraftObservation[] {
-  if (!timeline) return []
+function accelerationChord(shown: AircraftObservation[], displayTime: number): AccelerationChord | null {
+  const reached = shown.filter((obs) => obs.observedAt <= displayTime)
+  if (reached.length === 0) return null
 
-  const now = Date.now()
-  const windowStart = now - windowMs
-  return timeline.observations.filter((obs) => obs.observedAt >= windowStart)
+  const windowStart = displayTime - ACCEL_WINDOW_MS
+  const inWindow = reached.filter((obs) => obs.observedAt >= windowStart)
+  if (inWindow.length >= 2) {
+    return { oldest: inWindow[0], newest: inWindow[inWindow.length - 1], count: inWindow.length }
+  }
+
+  const newestReached = reached[reached.length - 1]
+  const later = shown.find((obs) => obs.observedAt > displayTime)
+  if (later && later.observedAt - newestReached.observedAt <= ACCEL_WINDOW_MAX_SPAN_MS) {
+    return { oldest: newestReached, newest: later, count: 2 }
+  }
+  if (reached.length < 2) return null
+  return { oldest: reached[reached.length - 2], newest: newestReached, count: 2 }
+}
+
+/**
+ * Get the observations of the `windowMs` up to the display time; newer ones are not yet shown.
+ */
+function getRecentObservations(
+  shown: AircraftObservation[] | undefined,
+  windowMs: number,
+  displayTime: number,
+): AircraftObservation[] {
+  if (!shown) return []
+
+  const windowStart = displayTime - windowMs
+  return shown.filter((obs) => obs.observedAt >= windowStart && obs.observedAt <= displayTime)
 }
 
 // ============================================================================
@@ -238,7 +310,7 @@ function analyzeDistanceTrajectory(
  */
 function isValidGoAround(
   aircraft: InterpolatedAircraftState,
-  timeline: AircraftTimeline | undefined,
+  shown: AircraftObservation[] | undefined,
   nearestRunway: RunwayProximity | null,
   state: PhaseStabilizationState,
   context: SmartSortContext,
@@ -249,9 +321,9 @@ function isValidGoAround(
   // 2. Must be near runway (within 3nm)
   if (!nearestRunway || nearestRunway.distanceNm > GO_AROUND_DISTANCE_NM) return false
 
-  // 3. Check vertical trajectory from timeline
-  if (timeline) {
-    const recentObs = getRecentObservations(timeline, GO_AROUND_APPROACH_WINDOW_MS)
+  // 3. Check vertical trajectory from the shown observations
+  if (shown) {
+    const recentObs = getRecentObservations(shown, GO_AROUND_APPROACH_WINDOW_MS, aircraft.displayTime)
     if (recentObs.length >= MIN_OBSERVATIONS_FOR_ANALYSIS) {
       // Split observations: first half for approach verification, last few for current state
       const midpoint = Math.floor(recentObs.length / 2)
@@ -283,28 +355,43 @@ function isValidGoAround(
 // ============================================================================
 
 /**
+ * Score the measured acceleration for a roll classification. A dense measurement scores either sign at any speed.
+ * A sparse one (not dense, a chord spanning ACCEL_WINDOW_MS) scores either sign only at or above
+ * ROLL_ACCELERATION_MIN_SPEED_KTS; any other measurement scores nothing.
+ */
+function scoreRollAcceleration(
+  aircraft: InterpolatedAircraftState,
+  shown: AircraftObservation[] | undefined,
+): { departure: number; landing: number } {
+  const { acceleration, confidence, dense } = computeWindowedAcceleration(shown, aircraft.displayTime)
+  if (confidence <= 0.5) return { departure: 0, landing: 0 }
+  if (!dense && aircraft.interpolatedGroundspeed < ROLL_ACCELERATION_MIN_SPEED_KTS) {
+    return { departure: 0, landing: 0 }
+  }
+  if (acceleration > ACCELERATION_HYSTERESIS.accelerating.exit) {
+    return { departure: ROLL_PHASE_SCORES.acceleratingPositive, landing: 0 }
+  }
+  if (acceleration >= ACCELERATION_HYSTERESIS.decelerating.exit) return { departure: 0, landing: 0 }
+  return { departure: 0, landing: ROLL_PHASE_SCORES.acceleratingNegative }
+}
+
+/**
  * Classify roll phase using multiple signals.
  * More robust than relying solely on noisy acceleration.
  */
 function classifyRollPhase(
   aircraft: InterpolatedAircraftState,
-  timeline: AircraftTimeline | undefined,
+  shown: AircraftObservation[] | undefined,
   state: PhaseStabilizationState,
   context: SmartSortContext,
 ): 'departure_roll' | 'landing_roll' | 'ambiguous' {
   let departureScore = 0
   let landingScore = 0
 
-  // 1. Windowed acceleration (primary signal, but requires confidence)
-  const { acceleration, confidence } = computeWindowedAcceleration(timeline)
-  if (confidence > 0.5) {
-    if (acceleration > ACCELERATION_HYSTERESIS.accelerating.exit) {
-      departureScore += ROLL_PHASE_SCORES.acceleratingPositive
-    }
-    if (acceleration < ACCELERATION_HYSTERESIS.decelerating.exit) {
-      landingScore += ROLL_PHASE_SCORES.acceleratingNegative
-    }
-  }
+  // 1. Windowed acceleration (primary signal, scored only where it can be a roll's)
+  const accelerationScore = scoreRollAcceleration(aircraft, shown)
+  departureScore += accelerationScore.departure
+  landingScore += accelerationScore.landing
 
   // 2. Speed trajectory since entering runway
   if (state.rollPhaseEntrySpeed > 0) {
@@ -410,8 +497,7 @@ function updateDistanceState(
 /**
  * Update approach tracking state for go-around detection.
  */
-function updateApproachTracking(state: PhaseStabilizationState, rawPhase: FlightPhase): void {
-  const now = Date.now()
+function updateApproachTracking(state: PhaseStabilizationState, rawPhase: FlightPhase, now: number): void {
   const isOnApproach = rawPhase === 'short_final' || rawPhase === 'long_final'
 
   if (isOnApproach) {
@@ -442,6 +528,7 @@ function updateRollTracking(
   currentPhase: FlightPhase,
   newPhase: FlightPhase,
   speed: number,
+  now: number,
 ): void {
   const isEnteringRoll =
     (newPhase === 'departure_roll' || newPhase === 'landing_roll') &&
@@ -450,9 +537,21 @@ function updateRollTracking(
 
   if (isEnteringRoll) {
     state.rollPhaseEntrySpeed = speed
-    state.rollPhaseEntryTime = Date.now()
+    state.rollPhaseEntryTime = now
     state.lastPhaseBeforeRoll = currentPhase
   }
+}
+
+/**
+ * Keep a confirmed landing roll against raw phases that would end it early. Slowing below roll speed on the runway
+ * it is still rolling out, not lined up, at any speed. It does not drop to a taxi phase while still moving fast, which
+ * prevents a premature exit due to GPS position noise at the runway edge.
+ */
+function holdLandingRoll(confirmedPhase: FlightPhase, rawPhase: FlightPhase, groundspeedKts: number): FlightPhase {
+  if (confirmedPhase !== 'landing_roll') return rawPhase
+  if (rawPhase === 'lined_up') return 'landing_roll'
+  const isTaxiPhase = rawPhase === 'active_taxi' || rawPhase === 'stopped_taxi' || rawPhase === 'holding_short'
+  return isTaxiPhase && groundspeedKts > LANDING_ROLL_MIN_EXIT_SPEED_KTS ? 'landing_roll' : rawPhase
 }
 
 // ============================================================================
@@ -469,9 +568,9 @@ function updateRollTracking(
  *
  * @param callsign Aircraft callsign
  * @param rawResult Raw detection result from detectRawFlightPhase
- * @param aircraft Current interpolated aircraft state
+ * @param aircraft Current interpolated aircraft state; its `displayTime` is the clock for every timer and window
  * @param context Smart sort context (airport info, runways)
- * @param timeline Aircraft timeline for trajectory analysis
+ * @param shown The aircraft's shown observations for trajectory analysis (`getShownObservations`)
  * @param nearestRunway Nearest runway proximity info
  * @returns Stabilized phase
  */
@@ -480,18 +579,20 @@ export function stabilizePhase(
   rawResult: PhaseDetectionResult,
   aircraft: InterpolatedAircraftState,
   context: SmartSortContext,
-  timeline: AircraftTimeline | undefined,
+  shown: AircraftObservation[] | undefined,
   nearestRunway: RunwayProximity | null,
 ): FlightPhase {
-  const now = Date.now()
+  // Dwell, sticky exits and approach tracking run on the phase clock (the displayed instant), not the wall clock
+  const { now } = phaseClock(callsign, aircraft.displayTime)
   const rawPhase = rawResult.phase
-  const state = getOrCreateState(callsign, rawPhase)
+  const state = getOrCreateState(callsign, rawPhase, now)
+  state.lastDisplayTime = now
 
   // Update approach tracking for go-around detection
-  updateApproachTracking(state, rawPhase)
+  updateApproachTracking(state, rawPhase, now)
 
   // Update acceleration state with hysteresis
-  const { acceleration } = computeWindowedAcceleration(timeline)
+  const { acceleration } = computeWindowedAcceleration(shown, now)
   state.accelState = updateAccelState(state.accelState, acceleration)
 
   // Update distance state with hysteresis (for final approach phases)
@@ -501,7 +602,7 @@ export function stabilizePhase(
   // Handle roll phase with multi-signal classification
   let effectiveRawPhase = rawPhase
   if (rawPhase === 'departure_roll' || rawPhase === 'landing_roll') {
-    const rollClass = classifyRollPhase(aircraft, timeline, state, context)
+    const rollClass = classifyRollPhase(aircraft, shown, state, context)
     if (rollClass !== 'ambiguous') {
       effectiveRawPhase = rollClass
     } else {
@@ -526,7 +627,7 @@ export function stabilizePhase(
 
   // Enhanced go-around detection using trajectory
   if (effectiveRawPhase === 'go_around') {
-    if (!isValidGoAround(aircraft, timeline, nearestRunway, state, context)) {
+    if (!isValidGoAround(aircraft, shown, nearestRunway, state, context)) {
       // Not a valid go-around - might be a normal departure
       if (state.confirmedPhase === 'departure_roll' || state.confirmedPhase === 'departing_climb') {
         effectiveRawPhase = state.confirmedPhase
@@ -536,21 +637,10 @@ export function stabilizePhase(
     }
   }
 
-  // Protect landing_roll from transitioning to taxi phases if still moving fast
-  // This prevents premature exit due to GPS position noise at runway edge
-  if (state.confirmedPhase === 'landing_roll') {
-    const isTaxiPhase =
-      effectiveRawPhase === 'active_taxi' ||
-      effectiveRawPhase === 'stopped_taxi' ||
-      effectiveRawPhase === 'holding_short'
-    if (isTaxiPhase && aircraft.interpolatedGroundspeed > LANDING_ROLL_MIN_EXIT_SPEED_KTS) {
-      // Still too fast to be taxiing - stay in landing_roll
-      effectiveRawPhase = 'landing_roll'
-    }
-  }
+  effectiveRawPhase = holdLandingRoll(state.confirmedPhase, effectiveRawPhase, aircraft.interpolatedGroundspeed)
 
   // Track roll entry before updating phase
-  updateRollTracking(state, state.confirmedPhase, effectiveRawPhase, aircraft.interpolatedGroundspeed)
+  updateRollTracking(state, state.confirmedPhase, effectiveRawPhase, aircraft.interpolatedGroundspeed, now)
 
   // State machine: check if candidate phase should become confirmed
   if (effectiveRawPhase === state.candidatePhase) {
