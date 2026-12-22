@@ -4,12 +4,13 @@
 
 ### `building-types/` and `aerodromes.json.gz`
 
-Databases derived from OpenStreetMap: the per-airport building-type lookup (OSM tags around each building near a towered airport, with contributions from the FAA Digital Obstacle File), and the aerodrome boundaries of towered airports.
+Databases derived from OpenStreetMap: the per-airport building-type lookup (OSM tags around each building near a towered airport, with contributions from Overture Maps Foundation places data and the FAA Digital Obstacle File), and the aerodrome boundaries of towered airports.
 
-- **Files:** `src/renderer/public/building-types/` (`<ICAO>.json`, `index.json`, with its own `LICENSE-ODbL-1.0.txt` and `README.txt`), `src-tauri/resources/aerodromes.json.gz`
-- **Source:** [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors; the [FAA Digital Obstacle File](https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dof/) (a US government work, no licence needed)
+- **Files:** `src/renderer/public/building-types/` (`<ICAO>.json`, `index.json`, with its own `LICENSE-ODbL-1.0.txt`, `README.txt` and the Overture licence texts below), `src-tauri/resources/aerodromes.json.gz`
+- **Source:** [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors; the [FAA Digital Obstacle File](https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dof/) (a US government work, no licence needed); [Overture Maps Foundation](https://overturemaps.org) places data for the lookup
 - **License:** [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
-- **Recreate:** `scripts/shipping/data-generation/build-building-types.py` regenerates the lookup and `scripts/shipping/data-generation/extract-aerodromes.py` the boundaries, each from an OSM planet extract (ODbL 4.6).
+- **Recreate:** `scripts/shipping/data-generation/build-building-types.py` regenerates the lookup and `scripts/shipping/data-generation/extract-aerodromes.py` the boundaries, each from an OSM planet extract (ODbL 4.6); the lookup also takes a DOF zip and a dated Overture release.
+- **Overture places:** the providers behind shipped entries are credited, with their licences, in the `attribution` list of `index.json` ([Overture attribution](https://docs.overturemaps.org/attribution/)): CDLA Permissive 2.0 for most (`LICENSE-CDLA-Permissive-2.0.txt`), Apache 2.0 for Foursquare (`LICENSE-Apache-2.0.txt`, `NOTICE-Foursquare.txt`), CC0 1.0 for AllThePlaces.
 
 ## Third-party assets
 

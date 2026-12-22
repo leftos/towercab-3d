@@ -7,7 +7,8 @@ finds the untyped buildings (building=yes and no typing tag) in the airport's co
 OSM aerodrome boundary buffered by COVERAGE_MARGIN_M or a NO_BOUNDARY_RADIUS_M circle around the
 tower when there is no boundary, and gives each the hint tags of the first evidence tier that names
 one: a grouping relation's outline tags, an OSM node in the footprint, a site area around it, an FAA
-DOF obstacle, or a cargo name inside the fence. The app runs a hint through the same class
+DOF obstacle, a trusted Overture place in the footprint, or a cargo name inside the fence (the
+building's own first, else a place's). The app runs a hint through the same class
 rules as a building's own tags. The untyped building part directly under a control tower's cab part
 is typed as the tower's shaft, under a part key (pw<id> or pr<id>), and so is every untyped part below
 the highest top of a control tower mapped as a grouping relation.
@@ -18,6 +19,9 @@ Pipeline:
     - osmium tags-filter on the planet (reused when newer than the planet), then osmium extract
       --config with strategy smart in two cuts: regions (cells of a REGION_CELL_DEG grid) from the
       filtered planet, --region-batch per pass, then each airport from its region, --batch per pass;
+    - stage 4: each airport's Overture Maps places are downloaded with the pinned overturemaps CLI to
+      <work>/overture/<release>/<ICAO>.geojson, given by --overture-release (a dated release id; latest
+      is refused) and reused while bboxes.json records the same box;
     - per airport, pyosmium reads the extract with areas and shapely joins the evidence;
     - one JSON file per airport with entries and index.json are written, stale airport files deleted,
       and a report printed.
@@ -29,15 +33,16 @@ Outputs (ODbL 1.0, derived from OpenStreetMap):
 Usage:
     uv run --no-project --python 3.12 --with osmium --with shapely python \
         scripts/shipping/data-generation/build-building-types.py [--force] [--planet PBF] --dof ZIP \
-        [--osmium EXE] [--work DIR] [--batch N] [--region-batch N]
+        --overture-release ID [--osmium EXE] [--work DIR] [--batch N] [--region-batch N]
 
 Options:
     --force       Re-run the osmium filter and extracts even if their outputs are newer than their inputs
                   (an extract is also cut again when its airport's bounding box changed)
     --planet      Path to the OSM planet .osm.pbf; its name is recorded as _meta.osm
     --dof         FAA Digital Obstacle File zip (DAILY_DOF_CSV.ZIP), required; its cycle is recorded as _meta.dof
+    --overture-release ID  Overture Maps release id for the places download (required; "latest" is refused)
     --osmium      Path to osmium.exe (osmium-tool)
-    --work        Folder for the filtered planet and the per-airport extracts (created if missing)
+    --work        Folder for the filtered planet, the extracts and the Overture places (created if missing)
     --batch       Airports per osmium extract pass from a region (default EXTRACT_BATCH); osmium's memory grows with each extract
     --region-batch  Regions per osmium extract pass from the filtered planet (default REGION_BATCH)
 """
@@ -73,6 +78,14 @@ from data_common import (
     valid_points,
 )
 from faa_obstacles import Obstacle, read_obstacles
+from overture_places import (
+    Place,
+    download_places,
+    provider_lines,
+    provider_names,
+    read_places,
+    validate_release,
+)
 from shapely import STRtree
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -95,6 +108,7 @@ DEFAULT_WORK = Path("H:/osm/work/building-types")
 GENERATOR = "scripts/shipping/data-generation/build-building-types.py"
 LICENCE = "ODbL 1.0"
 OBSTACLE_ATTRIBUTION = "Obstacle data: FAA Digital Obstacle File, Federal Aviation Administration (aeronav.faa.gov)."
+OVERTURE_ATTRIBUTION_HEADER = "Building types also use Overture Maps Foundation places data (overturemaps.org):"
 
 # Coverage: the aerodrome boundary plus this margin, or this circle around the tower without one.
 COVERAGE_MARGIN_M = 1000.0
@@ -162,6 +176,15 @@ SITE_RULES: tuple[Rule, ...] = (
 )
 # Node classes that count only outside the fence.
 OUTSIDE_ONLY_NODE_CLASSES = frozenset({"retail"})
+# Trusted Overture place categories and their classes; classes that count only outside the fence;
+# minimum footprint areas; minimum place confidence; and the other-place crowd that refuses a class.
+PLACE_CLASSES = {"hotel": "hotel", "motel": "hotel", "fire_station": "fire_station", "parking": "garage"}
+PLACE_TIER_CLASSES = ("hotel", "fire_station", "garage")
+PLACE_OUTSIDE_ONLY_CLASSES = frozenset({"hotel", "garage"})
+PLACE_HOTEL_MIN_AREA_M2 = 100.0
+PLACE_GARAGE_MIN_AREA_M2 = 1000.0
+PLACE_MIN_CONFIDENCE = 0.7
+PLACE_MAX_OTHERS = 4
 # A site types its largest untyped building and every other one at least this share of its area.
 SITE_SECOND_SHARE = 0.5
 CARGO_NAME = re.compile(r"\b(cargo|freight)\b", re.IGNORECASE)
@@ -179,7 +202,7 @@ CONTROL_TOWER_MIN_HEIGHT_M = 10.0
 # A 60 m tank covers 2,827 m2; larger footprints are halls with a tank on or beside them.
 TANK_MAX_AREA_M2 = 3000.0
 # The joined tiers after the outline tier, strongest first.
-JOIN_TIERS = ("node", "site", "obstacle", "cargo")
+JOIN_TIERS = ("node", "site", "obstacle", "place", "cargo")
 
 # Any of these tags makes a building or a part a control tower, as in the app's class rules.
 TOWER_TAGS = frozenset(
@@ -496,6 +519,7 @@ class AirportHints:
     rules: Counter = field(default_factory=Counter)
     conflicts: list[Conflict] = field(default_factory=list)
     groups: Counter = field(default_factory=Counter)
+    credited_places: list[Place] = field(default_factory=list)
 
 
 @dataclass
@@ -773,30 +797,121 @@ def _obstacle_evidence(
     return evidence
 
 
+@dataclass
+class _PlaceJoin:
+    """Overture place evidence for untyped footprints: contained places, tier classes and credited places."""
+
+    contained: dict[str, list[Place]] = field(default_factory=dict)
+    classes: dict[str, list[str]] = field(default_factory=dict)
+    credits: dict[str, dict[str, list[Place]]] = field(default_factory=dict)
+
+
+def _place_class(category: str, building: _Building, is_inside: bool) -> str | None:
+    """The class a trusted Overture place category gives a footprint, or None."""
+    place_class = PLACE_CLASSES.get(category)
+    if place_class is None:
+        return None
+    if place_class in PLACE_OUTSIDE_ONLY_CLASSES and is_inside:
+        return None
+    if place_class == "hotel" and building.area_m2 < PLACE_HOTEL_MIN_AREA_M2:
+        return None
+    if place_class == "garage" and building.area_m2 < PLACE_GARAGE_MIN_AREA_M2:
+        return None
+    return place_class
+
+
+def _join_places(places: list[Place], buildings: list[_Building]) -> _PlaceJoin:
+    """Containment join of every Overture place onto the untyped footprints."""
+    join = _PlaceJoin()
+    tree = STRtree([building.geometry for building in buildings])
+    for place in places:
+        point = Point(place.lon, place.lat)
+        for index in tree.query(point, predicate="within"):
+            building = buildings[index]
+            join.contained.setdefault(building.key, []).append(place)
+    return join
+
+
+def _category_support(contained: list[Place], building: _Building, is_inside: bool, place_class: str) -> list[Place]:
+    """The places supporting a category class, unless too many other places crowd the footprint."""
+    if sum(1 for place in contained if PLACE_CLASSES.get(place.category) != place_class) >= PLACE_MAX_OTHERS:
+        return []
+    return [
+        place
+        for place in contained
+        if PLACE_CLASSES.get(place.category) == place_class
+        and place.confidence >= PLACE_MIN_CONFIDENCE
+        and _place_class(place.category, building, is_inside) == place_class
+    ]
+
+
+def _place_tier_evidence(buildings: list[_Building], inside: dict[str, bool], join: _PlaceJoin) -> None:
+    """Fill the place tier's classes and credited places, judging crowd after all places are joined."""
+    for building in buildings:
+        contained = join.contained.get(building.key)
+        if not contained:
+            continue
+        for place_class in PLACE_TIER_CLASSES:
+            support = _category_support(contained, building, inside[building.key], place_class)
+            if support:
+                join.classes.setdefault(building.key, []).append(place_class)
+                join.credits.setdefault(building.key, {})[place_class] = support
+
+
+def _cargo_name_support(contained: list[Place]) -> list[Place]:
+    """The confident cargo-named places in a footprint, unless too many non-cargo places crowd it."""
+    if sum(1 for place in contained if not CARGO_NAME.search(place.name)) >= PLACE_MAX_OTHERS:
+        return []
+    return [place for place in contained if CARGO_NAME.search(place.name) and place.confidence >= PLACE_MIN_CONFIDENCE]
+
+
+def _cargo_tier(buildings: list[_Building], inside: dict[str, bool], join: _PlaceJoin) -> dict[str, list[str]]:
+    """The cargo tier: the own cargo name first, else cargo-named places inside and large, judged per crowd."""
+    cargo: dict[str, list[str]] = {}
+    for building in buildings:
+        if not inside[building.key] or building.area_m2 < CARGO_MIN_AREA_M2:
+            continue
+        if CARGO_NAME.search(building.name):
+            cargo[building.key] = ["warehouse"]
+            continue
+        support = _cargo_name_support(join.contained.get(building.key, []))
+        if support:
+            cargo[building.key] = ["warehouse"]
+            join.credits.setdefault(building.key, {})["warehouse"] = support
+    return cargo
+
+
 def _evidence(
     data: _BuildingFile,
     airport: Airport,
     buildings: list[_Building],
     tower_only: list[_Building],
     obstacles: list[Obstacle],
-) -> dict[str, dict[str, list[str]]]:
-    """Every joined tier's evidence: tier -> building key -> the classes it names."""
+    *,
+    places: list[Place],
+) -> tuple[dict[str, dict[str, list[str]]], _PlaceJoin]:
+    """Every joined tier's evidence and the Overture place join that credits winning classes."""
     tiers: dict[str, dict[str, list[str]]] = {tier: {} for tier in JOIN_TIERS}
+    join = _PlaceJoin()
     if buildings:
         reps = [b.geometry.representative_point() for b in buildings]
         inside = {b.key: airport.inside(rep) for b, rep in zip(buildings, reps)}
         areas = list(data.areas.values())
-        cargo = {b.key: ["warehouse"] for b in buildings if inside[b.key] and b.area_m2 >= CARGO_MIN_AREA_M2 and CARGO_NAME.search(b.name)}
+        join = _join_places(places, buildings)
+        _place_tier_evidence(buildings, inside, join)
         tiers["node"] = _node_evidence(data.pois, buildings, inside)
         tiers["site"] = _site_evidence(areas, buildings, reps)
-        tiers["cargo"] = cargo
+        tiers["place"] = join.classes
+        tiers["cargo"] = _cargo_tier(buildings, inside, join)
     if obstacles:
         tiers["obstacle"] = _obstacle_evidence(obstacles, data, buildings, tower_only, airport)
-    return tiers
+    return tiers, join
 
 
-def _decide(building: _Building, evidence: dict[str, dict[str, list[str]]], result: AirportHints) -> str | None:
+def _decide(building: _Building, evidence: dict[str, dict[str, list[str]]], result: AirportHints, join: _PlaceJoin) -> str | None:
     """Give a building the hint of its first tier with evidence; within a tier the class priority decides.
+
+    A place or cargo tier that decides credits the Overture places behind the winning class.
 
     Returns:
         The rule name that decided the hint ("outline" or "<tier>:<class>"), or None when no tier named it.
@@ -813,6 +928,8 @@ def _decide(building: _Building, evidence: dict[str, dict[str, list[str]]], resu
         if len(distinct) > 1:
             result.conflicts.append(Conflict(building.key, tier, tuple(distinct)))
         result.elements[building.key] = dict(HINTS[distinct[0]])
+        if tier in ("place", "cargo"):
+            result.credited_places.extend(join.credits.get(building.key, {}).get(distinct[0], ()))
         rule = f"{tier}:{distinct[0]}"
         result.rules[rule] += 1
         return rule
@@ -917,31 +1034,33 @@ def _relation_shafts(data: _BuildingFile, airport: Airport, tower_relations: set
     return found
 
 
-def airport_hints(data: _BuildingFile, airport: Airport, obstacles: list[Obstacle]) -> AirportHints:
+def airport_hints(data: _BuildingFile, airport: Airport, obstacles: list[Obstacle], places: list[Place]) -> AirportHints:
     """Join the evidence of one airport's extract and pick each covered untyped building's hint.
 
     Tiers, first with evidence wins: the grouping relation's outline tags, an OSM node in the
-    footprint, a site area around it, an FAA DOF obstacle, a cargo name inside the fence. The control
-    towers' shafts come beside them, under part keys no building has.
+    footprint, a site area around it, an FAA DOF obstacle, a trusted Overture place in the footprint,
+    a cargo name inside the fence (the building's own first, else a place's). The control towers'
+    shafts come beside them, under part keys no building has.
 
     Args:
         data: The airport's extract, from `read_extract`.
         airport: The airport, from `make_airport`.
         obstacles: The FAA DOF obstacles, from `read_obstacles`.
+        places: The airport's Overture places, from `read_places`.
 
     Returns:
-        The airport's entries, rule counts, within-tier conflicts and grouping relation outcomes.
+        The airport's entries, rule counts, within-tier conflicts, grouping relation outcomes and credited places.
     """
     groups, counts = _group_buildings(data, airport)
     buildings = _footprints(data, airport) + groups
     joinable = [b for b in buildings if b.geometry is not None and b.outline_hint is None]
     tower_only = _tower_only_buildings(data, airport)
-    evidence = _evidence(data, airport, joinable, tower_only, obstacles)
+    evidence, join = _evidence(data, airport, joinable, tower_only, obstacles, places=places)
     result = AirportHints(groups=counts)
     group_keys = {building.key for building in groups}
     tower_relations: set[str] = set()
     for building in itertools.chain(buildings, tower_only):
-        rule = _decide(building, evidence, result)
+        rule = _decide(building, evidence, result, join)
         if rule == "obstacle:control_tower" and building.key in group_keys:
             tower_relations.add(building.key)
     for key in sorted(_cab_shafts(data, airport) | _relation_shafts(data, airport, tower_relations)):
@@ -1118,17 +1237,23 @@ def cut_extracts(
 # =============================================================================
 
 
-def build_meta(planet: Path, dof_cycle: str) -> dict[str, str]:
+def build_meta(planet: Path, dof_cycle: str, overture_release: str) -> dict[str, str]:
     """The _meta block every output file carries.
 
     Args:
         planet: The planet .osm.pbf the lookup was built from.
         dof_cycle: The DOF cycle (its largest JDATE), from `read_obstacles`.
+        overture_release: The Overture release id (--overture-release) the places came from.
 
     Returns:
-        generator, licence, osm (the planet's name, e.g. planet-261123) and dof (the cycle, e.g. 2026349).
+        generator, licence, osm (the planet's name, e.g. planet-261123), dof (the cycle, e.g. 2026349)
+        and overture (the release id, e.g. 2026-12-16.0).
     """
-    return {"generator": GENERATOR, "licence": LICENCE, "osm": planet_name(planet), "dof": dof_cycle}
+    return {"generator": GENERATOR, "licence": LICENCE, "osm": planet_name(planet), "dof": dof_cycle, "overture": overture_release}
+
+
+def _credited_datasets(results: dict[str, AirportHints]) -> set[str]:
+    return {dataset for result in results.values() for place in result.credited_places for dataset in place.datasets}
 
 
 def build_attribution(results: dict[str, AirportHints]) -> list[str]:
@@ -1138,10 +1263,18 @@ def build_attribution(results: dict[str, AirportHints]) -> list[str]:
         results: ICAO -> the airport's hints.
 
     Returns:
-        The FAA obstacle line when at least one shipped entry came from an obstacle, else [].
+        The Overture places header and one provider line per contributing dataset, in table order,
+        when at least one shipped entry came from an Overture place, then the FAA obstacle line when
+        at least one shipped entry came from an obstacle, else [].
     """
+    lines: list[str] = []
+    if any(result.credited_places for result in results.values()):
+        lines.append(OVERTURE_ATTRIBUTION_HEADER)
+        lines.extend(provider_lines(_credited_datasets(results)))
     shipped = any(count for result in results.values() for rule, count in result.rules.items() if rule.startswith("obstacle:"))
-    return [OBSTACLE_ATTRIBUTION] if shipped else []
+    if shipped:
+        lines.append(OBSTACLE_ATTRIBUTION)
+    return lines
 
 
 def airport_document(elements: dict[str, dict[str, str]], meta: dict[str, str]) -> dict:
@@ -1229,8 +1362,12 @@ def print_report(results: dict[str, AirportHints], sizes: dict[str, int], airpor
     print(f"Conflicts: {sum(len(r.conflicts) for r in results.values())}")
     print("Grouping relations: " + (", ".join(f"{k} {v}" for k, v in sorted(groups.items())) or "none"))
     print(f"Output: {sum(sizes.values()):,} bytes in {len(sizes)} files")
-    providers = "OpenStreetMap, FAA" if OBSTACLE_ATTRIBUTION in attribution else "OpenStreetMap"
-    print(f"Attribution providers: {providers}")
+    providers = ["OpenStreetMap"]
+    if OVERTURE_ATTRIBUTION_HEADER in attribution:
+        providers.append(f"Overture ({', '.join(provider_names(_credited_datasets(results)))})")
+    if OBSTACLE_ATTRIBUTION in attribution:
+        providers.append("FAA")
+    print(f"Attribution providers: {', '.join(providers)}")
 
 
 # =============================================================================
@@ -1273,13 +1410,26 @@ def load_tower_positions(directory: Path, icaos: set[str]) -> dict[str, tuple[fl
     return towers
 
 
+def _release_id(value: str) -> str:
+    try:
+        return validate_release(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build the per-airport building-type lookup from OSM")
     parser.add_argument("--force", action="store_true", help="Re-run the osmium filter and extracts")
     parser.add_argument("--planet", type=Path, default=DEFAULT_PLANET, help="OSM planet .osm.pbf")
     parser.add_argument("--dof", type=Path, required=True, help="FAA Digital Obstacle File zip (DAILY_DOF_CSV.ZIP)")
+    parser.add_argument(
+        "--overture-release",
+        type=_release_id,
+        required=True,
+        help='Overture Maps release id for the places download (required; "latest" is refused)',
+    )
     parser.add_argument("--osmium", type=Path, default=DEFAULT_OSMIUM, help="osmium-tool executable")
-    parser.add_argument("--work", type=Path, default=DEFAULT_WORK, help="Folder for the filtered planet and the extracts")
+    parser.add_argument("--work", type=Path, default=DEFAULT_WORK, help="Folder for the filtered planet, extracts and Overture places")
     parser.add_argument("--batch", type=int, default=EXTRACT_BATCH, help="Airports per osmium extract pass from a region")
     parser.add_argument("--region-batch", type=int, default=REGION_BATCH, help="Regions per osmium extract pass from the planet")
     # A trial of the cut: stop after the regions and one pass of the largest region's airports.
@@ -1315,11 +1465,19 @@ def main() -> int:
         return 0
 
     start = time.time()
+    place_paths = download_places(bboxes, args.overture_release, args.work)
+    places = {icao: read_places(path) for icao, path in place_paths.items()}
+    print(f"Overture places: {sum(len(icao_places) for icao_places in places.values()):,} read in {time.time() - start:.0f} s")
+
+    start = time.time()
     obstacles, dof_cycle = read_obstacles(args.dof)
-    results = {icao: airport_hints(read_extract(extracts[icao]), airports[icao], obstacles) for icao in sorted(airports)}
+    results = {
+        icao: airport_hints(read_extract(extracts[icao]), airports[icao], obstacles, places[icao])
+        for icao in sorted(airports)
+    }
     print(f"Joined {len(results)} airports in {time.time() - start:.0f} s")
     attribution = build_attribution(results)
-    meta = build_meta(args.planet, dof_cycle)
+    meta = build_meta(args.planet, dof_cycle, args.overture_release)
     sizes = write_outputs(OUTPUT_DIR, {icao: r.elements for icao, r in results.items()}, meta, attribution)
     print_report(results, sizes, airports, attribution)
     return 0

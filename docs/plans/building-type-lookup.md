@@ -15,7 +15,7 @@ Code read on feat/osm-facades: `src/renderer/utils/buildingStyle.ts` (`classify`
 - Runtime order: own tags, then the lookup hint, then the shape fallback (inside the fence) or the house size rule (outside it), then GENERIC.
 - The lookup carries evidence hints only; houses come from a runtime size rule, not from landuse priors in the lookup (section 5).
 - Hosting: the files are bundled; their total size, measured in the planet run, decides whether streaming from a CDN is worth it (section 3).
-- Overture places count only in four categories (hotel, motel, fire station, parking), only point-in-footprint, and only outside the aerodrome except fire stations (measured proxy precision 92%); inside, a cargo name types sheds of 1,500 m² or more as warehouses.
+- Overture places count only point-in-footprint, from confident places in uncrowded footprints: hotel, motel and parking outside the aerodrome, fire station anywhere; inside, a cargo or freight name types sheds of 1,500 m² or more as warehouses (section 4).
 - The data credits go on the existing About screen (section 11).
 
 ## Measurements behind the decisions
@@ -43,13 +43,13 @@ Findings that drive the design:
 
 ## 1. Data flow
 
-**Script:** `scripts/shipping/data-generation/build-building-types.py`, Python 3.12 under `uv run --no-project --python 3.12 --with osmium --with shapely --with overturemaps`, the same toolchain as `extract-airport-buildings.py` (pyosmium already, shapely added for polygon joins, `overturemaps` for the places download). Python because the existing data scripts and their `unittest` fixtures are Python, and pyosmium assembles multipolygon areas for us.
+**Script:** `scripts/shipping/data-generation/build-building-types.py`, Python 3.12 under `uv run --no-project --python 3.12 --with osmium --with shapely`, the same toolchain as `extract-airport-buildings.py` (pyosmium already, shapely added for polygon joins). Python because the existing data scripts and their `unittest` fixtures are Python, and pyosmium assembles multipolygon areas for us. The places download runs the pinned `overturemaps` CLI through `uvx` (`OVERTUREMAPS_VERSION` in `overture_places.py`), so it is not a dependency of the script.
 
 **Inputs, each pinned by an argument and recorded in the output's `_meta`:**
 
 - `--planet`: an OSM planet `.osm.pbf`; `--osmium`: the osmium-tool executable.
 - `src-tauri/resources/aerodromes.json.gz` (boundaries, from the existing script) and `src-tauri/resources/tower-positions/*.json` (the airport set and the tower position for airports without a boundary).
-- `--overture-release` (TC3D-429): an Overture release id, passed to the download as `--release`; the default "latest" is refused so a rerun reproduces.
+- `--overture-release` (TC3D-429): a dated Overture release id, passed to the download as `--release`. It is required and "latest" is refused, so a run is reproducible. Overture keeps only about its last two monthly releases, so a rerun of an older one works only from the cached work folder.
 - `--dof` (TC3D-430): a DOF CSV zip (`DAILY_DOF_CSV.ZIP` or a cycle's `DOF_<yymmdd>.zip`), its cycle read from the file's `JDATE` column maximum.
 
 **Stages:**
@@ -59,7 +59,7 @@ Findings that drive the design:
 
    Then a two-stage `osmium extract --config`, strategy `smart` so multipolygons crossing a box stay whole: first one extract per 10-degree region (`--region-batch` regions per pass) from the filtered planet, then one extract per airport bounding box (`--batch` airports per pass) from the region files. One pass over the filtered planet (about 42 GB) takes about 9 minutes, so the planet is read once per region batch; one pass of 100 airport extracts straight from the planet runs out of memory.
 3. Per airport, pyosmium reads the extract with areas: building footprints (ways and multipolygon relations with `building`, and `type=building` grouping relations through their `outline` member), POI nodes and site areas. Shapely `STRtree` joins them (section 5).
-4. TC3D-429: places for the airport's bounding box, downloaded once per release into the work folder as GeoParquet and joined.
+4. TC3D-429: places for each airport's bounding box (`overture_places.py`), downloaded as GeoJSON to `<work>/overture/<release>/<ICAO>.geojson`, reused while `bboxes.json` beside them records the same box, and joined.
 5. TC3D-430: DOF rows inside the coverage polygon, joined.
 6. Write `src/renderer/public/building-types/<ICAO>.json` and `index.json` (section 3), delete files of airports no longer covered, and print a report: per airport entries per rule, conflicts, and the attribution providers used.
 
@@ -74,7 +74,7 @@ Every towered airport, the set the outline table and the aerodrome boundaries al
 - With an OSM boundary: the boundary buffered by **1 km**. The facade grammar fades with the cell's on-screen size (`FACADE_FADE_START` 0.25 to `FACADE_FADE_END` 0.6 cells per pixel): at a 60 degree field of view on a 1080-pixel-high view a 3 m bay is about 3 pixels at 1 km (0.32 cells per pixel, already fading) and about 1.5 pixels at 2 km (past the fade end).
 
   A wider margin buys little visible change for several times the entries (KSFO 8,423 at 2 km against a few hundred at 1 km). The margin is a script constant (`COVERAGE_MARGIN_M`).
-- Without a boundary (37 of the towered airports today): a 3 km circle around the tower position. Rules that depend on the fence (section 4) treat these airports as having no inside: Overture's inside-only rules and the cargo rule do not run, the outside rules do.
+- Without a boundary (37 of the towered airports today): a 3 km circle around the tower position. Rules that depend on the fence (section 4) treat these airports as having no inside: the cargo rule does not run, and the outside-only rules do.
 - "Inside the aerodrome" for a building means its representative point (shapely `representative_point`) lies in the boundary, matching `AerodromeService.contains`'s even-odd test.
 
 ## 3. Format
@@ -99,7 +99,7 @@ The ion tileset's unprefixed `elementType` is the string `"way"` for a way build
 
 `index.json` is `{"_meta": {...}, "airports": [...], "attribution": [...]}`.
 
-It holds the same `_meta`, the sorted upper-case ICAOs that have a file, and `attribution`, the Overture provider lines and the FAA line for the sources that produced at least one shipped entry (section 8; empty until TC3D-429 and TC3D-430 land). The app reads the index once, so an airport without a file costs no failed fetch and the app never relies on how a missing static file answers (the remote server returns 404 for a missing `.json`; the Tauri asset protocol's answer is untested).
+It holds the same `_meta`, the sorted upper-case ICAOs that have a file, and `attribution`, the Overture header and provider lines and the FAA line, each only when that source produced at least one shipped entry (section 8). The app reads the index once, so an airport without a file costs no failed fetch and the app never relies on how a missing static file answers (the remote server returns 404 for a missing `.json`; the Tauri asset protocol's answer is untested).
 
 **Encoding:** compact, sort-keyed UTF-8 JSON with a trailing LF newline (`encode_json` plus a newline). Biome checks `src/**`, so `biome.json` excludes `src/renderer/public/building-types` (generated data; Biome's formatting would about double it).
 
@@ -146,16 +146,21 @@ Ignored, with the reason:
 
 ### Overture places (TC3D-429)
 
-Keyed on `basic_category` (the `categories` property is gone from current releases).
+Keyed on `basic_category` (the `categories` property is gone from current releases). Permanently closed places are skipped. A place types an untyped footprint only by containment (section 5).
 
 | `basic_category` | Where | Extra condition | Hint | After the tag rules |
 |---|---|---|---|---|
-| `hotel`, `motel` | outside | | `tourism=hotel` | HOTEL |
+| `hotel`, `motel` | outside | footprint at least 100 m² | `tourism=hotel` | HOTEL |
 | `fire_station` | anywhere | | `amenity=fire_station` | FIRE_STATION |
 | `parking` | outside | footprint at least 1,000 m² | `parking=multi-storey` | GARAGE |
-| any category, place name matching `\bcargo\b` | inside | footprint at least 1,500 m² | `building=warehouse` | HANGAR today, WAREHOUSE if ruled |
+| any category, place name matching `\b(cargo\|freight)\b` | inside | footprint at least 1,500 m² | `building=warehouse` | HANGAR today, WAREHOUSE if ruled |
 
-Ignored, with measured proxy precision (KSFO, KJFK): `corporate_or_business_office` to OFFICE 62%, 0%; store categories to RETAIL 46%, 64% outside; `b2b_transportation_and_storage_service`, `storage_facility`, `wholesaler`, `manufacturer` to WAREHOUSE 38%, 40%; `lodging` (lowers the hotel rule at KJFK from 81% to 75%); `airport`, `air_transport_facility_or_service`, restaurants and every other category.
+Two limits apply to every row, the constants `PLACE_MIN_CONFIDENCE` and `PLACE_MAX_OTHERS`:
+
+- A place supports a class only at confidence 0.7 or more.
+- A class gets nothing from places when four or more other places are in the footprint: a tenant's place says nothing about a shared building (offices came out as hotels, a passenger terminal as a warehouse). For the cargo row the others are the places without a cargo or freight name.
+
+Ignored, with measured proxy precision (KSFO, KJFK): `corporate_or_business_office` to OFFICE 62%, 0%; store categories to RETAIL 46%, 64% outside; `b2b_transportation_and_storage_service`, `storage_facility`, `wholesaler`, `manufacturer` to WAREHOUSE 38%, 40%; `lodging`, which gives nothing (it lowers the hotel rule at KJFK from 81% to 75%); `airport`, `air_transport_facility_or_service`, restaurants and every other category.
 
 ### FAA Digital Obstacle File (TC3D-430)
 
@@ -221,9 +226,11 @@ The earlier measurement saw businesses registered at airport addresses give fals
 | Trusted plus `lodging`, outside, confidence at least 0.7 | 55 of 61, 90% | not counted |
 | Name match against the building's own `name` | not measurable | at most 3 (KSFO) and 39 (KJFK) untyped buildings inside carry a name at all |
 
-Decision: trusted categories outside the fence, plus `fire_station` inside (ARFF stations sit inside, which is where TC3D-381 hurts; no inside fire-station place landed in a typed footprint to measure, and every inside miss was a hotel or parking place in a terminal), plus the cargo-name rule inside for footprints of 1,500 m² or more. No confidence threshold: it moved precision by two points and cost yield. No building-name match: inside the fence the buildings have no names to match.
+Decision: trusted categories outside the fence, plus `fire_station` inside (ARFF stations sit inside, which is where TC3D-381 hurts; no inside fire-station place landed in a typed footprint to measure, and every inside miss was a hotel or parking place in a terminal), plus the cargo-name rule inside for footprints of 1,500 m² or more. No building-name match: inside the fence the buildings have no names to match.
 
-Residual risk, accepted: a hotel or parking place outside the fence in a mixed building (KSFO's misses were "One Bay Plaza", an office tower, and "City of Millbrae Parking Lot", an office). The cargo rule re-skins sheds the shape fallback would already draw as hangars, so its worst case is a warehouse look on a cargo hangar.
+The table measures confidence on its own, where a 0.7 threshold moved precision by two points and cost yield. The build still requires it, together with the crowd limit and the minimum footprint areas of section 4, because containment alone let a tenant's place type a shared building.
+
+Residual risk, accepted: a hotel or parking place outside the fence in a mixed building with fewer other places than the crowd limit (KSFO's misses were "One Bay Plaza", an office tower, and "City of Millbrae Parking Lot", an office). The cargo rule re-skins sheds the shape fallback would already draw as hangars, so its worst case is a warehouse look on a cargo hangar.
 
 ## 7. App side
 
@@ -253,7 +260,7 @@ A building part comes first with what it has of its own: its `part#` control tow
 
 **Overture places:** the lookup stores computed hints, not places. The licence texts still ship, since Overture asks every user to keep the per-provider lines, and Foursquare's Apache 2.0 asks for its licence and NOTICE with redistributions: `LICENSE-CDLA-Permissive-2.0.txt`, `LICENSE-Apache-2.0.txt` and `NOTICE-Foursquare.txt` (Overture's linked NOTICE) in the same folder.
 
-Whether CDLA-Permissive 2.0 treats the hints as Results free of conditions is read against the licence text in step TC3D-429; shipping the texts is right either way. The build records which datasets (`sources[].dataset`) contributed a shipped entry; KSFO's places came from Meta, BrightQuery, Microsoft, Foursquare, AllThePlaces, Uberall, DAC, PinMeTo, Birdeye and OpenTravel, under CDLA-Permissive-2.0, Apache-2.0 and CC0-1.0.
+CDLA-Permissive 2.0 puts no restriction on Results (3.1), defined as any outcome of computational analysis of the data (5.4), which a hint is; the texts ship anyway, for the credit lines and Foursquare's terms. The build credits every place behind a shipped place or cargo-name class, and none behind a refused one: `index.json` takes one line per dataset in those places' `sources[].dataset`, and an unknown dataset fails the build. In the probe, KSFO's places came from Meta, BrightQuery, Microsoft, Foursquare, AllThePlaces, Uberall, DAC, PinMeTo, Birdeye and OpenTravel, under CDLA-Permissive-2.0, Apache-2.0 and CC0-1.0.
 
 **FAA DOF:** a US federal government work (17 U.S.C. 105), no licence duty; a courtesy line names it.
 
@@ -263,14 +270,14 @@ Whether CDLA-Permissive 2.0 treats the hints as Results free of conditions is re
 - "Building types near airports are derived from OpenStreetMap and are available under the ODbL."
 - "Building types also use Overture Maps Foundation places data (overturemaps.org):" followed by `index.json`'s provider lines, each worded as Overture's attribution page gives it, for example "Data from Meta. Available under CDLA Permissive 2.0.", "Data from Foursquare. Copyright 2024 Foursquare Labs, Inc. All rights reserved.
 
-  Available under Apache 2.0. Foursquare data was transformed to the Overture schema." and "Data from AllThePlaces. Available under CC0 1.0." The script keeps the wording per dataset in one table, updated when the release changes; Foursquare's "Changed: <date>" suffix comes from the attribution page of the release used.
+  Available under Apache 2.0. Foursquare data was transformed to the Overture schema." and "Data from AllThePlaces. Available under CC0 1.0." The script keeps the wording per dataset in one table (`_PROVIDERS` in `overture_places.py`), updated when the release changes; Foursquare's "Changed: <date>" suffix comes from the attribution page of the release used.
 - "Obstacle data: FAA Digital Obstacle File, Federal Aviation Administration (aeronav.faa.gov)."
 
 **CREDITS.md:** the `buildingOutlines.json` and `aerodromes.json.gz` section splits into `aerodromes.json.gz` (unchanged facts) and `building-types/` (sources, licences, recreate command), plus an Overture and an FAA paragraph.
 
 ## 9. Tests
 
-**Build script:** `scripts/shipping/data-generation/test_build_building_types.py`, `unittest` over hand-built OSM XML (the `OsmXml` and `square` helpers move from `test_extract_airport_buildings.py` into `osm_fixtures.py` beside them), places as small GeoJSON or Parquet written by the test, and DOF as a CSV string. Each case drives the function that owns the rule, no planet and no network:
+**Build script:** `scripts/shipping/data-generation/test_build_building_types.py`, `unittest` over hand-built OSM XML (the `OsmXml` and `square` helpers move from `test_extract_airport_buildings.py` into `osm_fixtures.py` beside them), places as small GeoJSON written by the test, and DOF as a CSV string. Each case drives the function that owns the rule, no planet and no network:
 
 - A fire-station node inside an untyped footprint gives that way `amenity=fire_station`; the same node 1 m outside gives nothing.
 - A building with `building=hangar` (or `amenity=*`) and a hotel node inside gets no entry.
@@ -283,7 +290,7 @@ Whether CDLA-Permissive 2.0 treats the hints as Results free of conditions is re
 - Tier order: a node-in-footprint hint and a site-area hint on one building give the node's.
 - A building outside the coverage polygon gets nothing; an airport without a boundary uses the 3 km circle and runs no inside rule.
 - Output: sort-keyed, LF, trailing newline, `index.json` lists exactly the written ICAOs, a stale airport file is deleted.
-- Overture (TC3D-429): a `hotel` place inside the fence gives nothing, outside it gives `tourism=hotel`; a `fire_station` place inside gives `amenity=fire_station`; a place 1 m outside every footprint gives nothing; a `parking` place in a 900 m² footprint gives nothing; a cargo-named place in a 1,600 m² footprint inside gives `building=warehouse`; `attribution` lists only datasets that produced an entry; `--overture-release latest` is refused.
+- Overture (TC3D-429): a `hotel` place inside the fence gives nothing, outside it gives `tourism=hotel`; a `fire_station` place inside gives `amenity=fire_station`; a place 1 m outside every footprint gives nothing; a `parking` place in a 900 m² footprint gives nothing; a cargo-named place in a 1,600 m² footprint inside gives `building=warehouse`; a place under the confidence threshold, a crowded footprint and a hotel under its minimum area give nothing; `attribution` lists only datasets that produced an entry; `--overture-release latest` is refused.
 - DOF (TC3D-430): `TANK` inside a footprint gives `man_made=storage_tank`; `TANK` 10 m away with accuracy `1A` joins, with `4D` does not; two footprints within 30 m give nothing; `TOWER` and `BLDG` give nothing. The size, height and stacked-tower limits of section 5 each have a case on both sides.
 
 **App reader:** `services/BuildingTypeService.test.ts` (index loaded once; an ICAO not in the index resolves `null` with no fetch; a failed load rejects and the next call retries; a malformed file rejects with the ICAO in the message) and new cases in `utils/buildingStyle.test.ts`:
@@ -313,7 +320,7 @@ Each step lands on feat/osm-facades (or a child branch merged back before TC3D-2
 
 Proving: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-py.log --timeout 900 --slot light -- uv run --no-project --python 3.12 --with osmium --with shapely python -m unittest discover -s scripts/shipping/data-generation -p "test_*.py" -v`.
 
-Then the data run: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-build.log --timeout 7200 --slot heavy -- uv run --no-project --python 3.12 --with osmium --with shapely python scripts/shipping/data-generation/build-building-types.py --planet <pbf> --osmium <exe>`, whose report gives the per-airport and total sizes that section 3's hosting choice rests on.
+Then the data run: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-build.log --timeout 7200 --slot heavy -- uv run --no-project --python 3.12 --with osmium --with shapely python scripts/shipping/data-generation/build-building-types.py --planet <pbf> --osmium <exe> --work <dir> --dof <zip> --overture-release <id>`, whose report gives the per-airport and total sizes that section 3's hosting choice rests on.
 
 (c) App: `services/BuildingTypeService.ts` and its test, `types/buildingTypes.ts`, `utils/buildingStyle.ts` (`setBuildingTypeLookup`, `elementKey`, `classifyFeature`, the house size rule in `classifyWithFallback`; `OUTLINE_TAGS` removed), `utils/buildingStyle.test.ts`, the airport effect in `components/CesiumViewer/CesiumViewer.tsx`; `src/renderer/data/buildingOutlines.json` deleted.
 
@@ -325,7 +332,7 @@ Proving: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-ts.log --timeou
 
 Script stage 4 (download per bounding box into the work folder, cached by release; the join; the cargo rule's place-name half; attribution collection into `index.json`), its tests, regenerated data, `LICENSE-CDLA-Permissive-2.0.txt`, `LICENSE-Apache-2.0.txt`, `NOTICE-Foursquare.txt`, the Overture line in the About tab and `CREDITS.md`.
 
-Proving: the unittest command above, then the data run with `--overture-release <id>` and `--with overturemaps`, whose report counts Overture entries per airport (KSFO expected around 13 outside plus any fire station inside).
+Proving: the unittest command above, then the data run of section 11, whose report counts Overture entries per airport.
 
 ### TC3D-430: FAA Digital Obstacle File
 
@@ -334,6 +341,7 @@ Script stage 5 (read the zip's CSV, filter by coverage polygon, the join with th
 ## 11. Owner answers
 
 - OSM data: the build downloads the OSM planet to the H: drive and uses osmium-tool, installed for it (owner).
+- Data run: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/bt-build.log --timeout 7200 --slot heavy -- uv run --no-project --python 3.12 --with osmium --with shapely python scripts/shipping/data-generation/build-building-types.py --planet <pbf> --osmium <exe> --work <dir> --dof <zip> --overture-release <id>`. `uvx` fetches the pinned `overturemaps` CLI for the places download.
 - Control towers get a new tower facade class with a look of its own, shaft and cab glazing, shown in a mock first: TC3D-432. The DOF `CTRL TWR` rows and OSM's control tower tags map to it (owner): `aeroway=tower` or `control_tower`, `building=control_tower`, `service=aircraft_control`, `tower:type=aircraft_control`, `air_traffic_control` or `airport_control`; the build script also counts `building:part=control_tower`. `man_made=tower` alone never counts, as it marks any mast; only a DOF `CTRL TWR` row in the footprint types such a building.
 - Precedence: own tags, then the lookup, then the shape guess, then generic (owner).
 - Index and keys: `index.json` is `{_meta, airports, attribution}`; keys are `w<id>` and `r<id>` from the tileset's `"way"` and `"relation"` (orchestrator).

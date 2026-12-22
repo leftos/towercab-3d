@@ -15,15 +15,17 @@ import math
 import os
 import subprocess
 import tempfile
+import threading
 import unittest
 import zipfile
 from collections import Counter
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import faa_obstacles
 import osmium
-
+import overture_places
 from data_common import METRES_PER_DEG_LAT, METRES_PER_DEG_LON
 from osm_fixtures import OsmXml, metres, rect_m, square
 
@@ -56,9 +58,16 @@ class _OsmCase(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def hints(self, osm: OsmXml, boundary: dict | None = BOUNDARY, tower: tuple[float, float] = TOWER, obstacles=()):
+    def hints(
+        self,
+        osm: OsmXml,
+        boundary: dict | None = BOUNDARY,
+        tower: tuple[float, float] = TOWER,
+        obstacles=(),
+        places=(),
+    ):
         data = bbt.read_extract(osm.write(self.tmp / "airport.osm"))
-        return bbt.airport_hints(data, bbt.make_airport("KXXX", boundary, tower), obstacles)
+        return bbt.airport_hints(data, bbt.make_airport("KXXX", boundary, tower), obstacles, places)
 
     def building(self, osm: OsmXml, way_id: int, ring: list[tuple[float, float]], tags: dict | None = None) -> None:
         osm.way(way_id, ring, UNTYPED if tags is None else tags)
@@ -81,29 +90,7 @@ def dof_row(
     action: str = "A",
     jdate: str = "2014138 ",
 ) -> str:
-    return ",".join(
-        [
-            oas,
-            "VERIFIED",
-            "US",
-            "CA",
-            city,
-            lat,
-            lon,
-            "373714",
-            "1222231",
-            kind,
-            "1",
-            "100",
-            "120",
-            "N",
-            accuracy,
-            "",
-            "N",
-            action,
-            jdate,
-        ]
-    )
+    return f"{oas},VERIFIED,US,CA,{city},{lat},{lon},373714,1222231,{kind},1,100,120,N,{accuracy},,N,{action},{jdate}"
 
 
 def write_dof(path: Path, rows: list[str], *, header: str = DOF_HEADER, member: str = "DOF.CSV") -> Path:
@@ -194,6 +181,299 @@ class TestFaaObstacles(_OsmCase):
         obstacles, cycle = faa_obstacles.read_obstacles(path)
         self.assertEqual(obstacles, [faa_obstacles.Obstacle("TANK", -73.2, 40.1, "1")])
         self.assertEqual(cycle, "2014138")
+
+
+class TestOverturePlaces(_OsmCase):
+    RELEASE = "2026-12-16.0"
+
+    def places_file(self, features: list[dict]) -> Path:
+        path = self.tmp / "places.geojson"
+        document = {"type": "FeatureCollection", "features": features}
+        path.write_text(json.dumps(document), encoding="utf-8")
+        return path
+
+    def point(self, lon: float, lat: float, properties: dict) -> dict:
+        return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": properties}
+
+    def test_missing_names_category_and_sources_become_empty(self):
+        features = [
+            self.point(1.0, 2.0, {"basic_category": None, "names": None, "operating_status": "open", "sources": [{"dataset": "meta"}]}),
+            self.point(3.0, 4.0, {"basic_category": "hotel", "names": {"primary": None}, "operating_status": "open", "sources": []}),
+            self.point(5.0, 6.0, {}),
+        ]
+        places = overture_places.read_places(self.places_file(features))
+        self.assertEqual([(p.category, p.name) for p in places], [("", ""), ("hotel", ""), ("", "")])
+        self.assertEqual((places[0].lon, places[0].lat), (1.0, 2.0))
+        self.assertEqual(places[0].datasets, ("meta",))
+        self.assertEqual(places[2].datasets, ())
+
+    def test_confidence_is_read_and_missing_or_null_is_zero(self):
+        features = [
+            self.point(1.0, 1.0, {"basic_category": "hotel", "confidence": 0.72}),
+            self.point(2.0, 2.0, {"basic_category": "hotel", "confidence": None}),
+            self.point(3.0, 3.0, {"basic_category": "hotel"}),
+        ]
+        places = overture_places.read_places(self.places_file(features))
+        self.assertEqual([place.confidence for place in places], [0.72, 0.0, 0.0])
+
+    def test_permanently_closed_places_are_skipped_and_open_or_null_status_kept(self):
+        features = [
+            self.point(1.0, 1.0, {"basic_category": "hotel", "names": {"primary": "Closed"}, "operating_status": "permanently_closed"}),
+            self.point(2.0, 2.0, {"basic_category": "hotel", "names": {"primary": "Open"}, "operating_status": "open"}),
+            self.point(3.0, 3.0, {"basic_category": "motel", "names": {"primary": "Unknown"}, "operating_status": None}),
+        ]
+        places = overture_places.read_places(self.places_file(features))
+        self.assertEqual([p.name for p in places], ["Open", "Unknown"])
+
+    def test_datasets_are_all_distinct_source_datasets_sorted_without_overture_itself(self):
+        properties = {
+            "basic_category": "hotel",
+            "names": {"primary": "H"},
+            "operating_status": "open",
+            "sources": [
+                {"property": "", "dataset": "meta"},
+                {"property": "", "dataset": "Overture"},
+                {"property": "/properties/operating_status", "dataset": "Microsoft"},
+                {"property": "", "dataset": "Foursquare"},
+                {"property": "", "dataset": "meta"},
+                {"property": "", "dataset": "Overture-signals"},
+            ],
+        }
+        places = overture_places.read_places(self.places_file([self.point(0.0, 0.0, properties)]))
+        self.assertEqual(places[0].datasets, ("Foursquare", "Microsoft", "meta"))
+
+    def test_non_point_geometries_are_ignored(self):
+        features = [
+            {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[0.0, 0.0], [1.0, 1.0]]}, "properties": {}},
+            self.point(5.0, 6.0, {"basic_category": "fire_station", "names": {"primary": "Fire"}, "operating_status": "open"}),
+        ]
+        places = overture_places.read_places(self.places_file(features))
+        self.assertEqual([(p.category, p.name) for p in places], [("fire_station", "Fire")])
+
+    def test_provider_table_lines_and_names_are_exact_and_in_order(self):
+        rows = (
+            ("meta", "Meta", "Data from Meta. Available under CDLA Permissive 2.0."),
+            ("microsoft", "Microsoft", "Data from Microsoft. Available under CDLA Permissive 2.0."),
+            ("pinmeto", "PinMeTo", "Data from PinMeTo. Available under CDLA Permissive 2.0."),
+            ("krick", "Krick", "Data from Krick. Available under CDLA Permissive 2.0."),
+            ("renderseo", "RenderSEO", "Data from RenderSEO. Available under CDLA Permissive 2.0."),
+            ("dac", "DAC", "Data from DAC. Available under CDLA Permissive 2.0."),
+            ("brightquery", "BrightQuery", "Data from BrightQuery. Available under CDLA Permissive 2.0."),
+            ("birdeye", "Birdeye", "Data from Birdeye. Available under CDLA Permissive 2.0."),
+            ("uberall", "Uberall", "Data from Uberall. Available under CDLA Permissive 2.0."),
+            ("opentravel", "OpenTravel Alliance", "Data from OpenTravel Alliance. Available under CDLA Permissive 2.0."),
+            (
+                "foursquare",
+                "Foursquare",
+                (
+                    "Data from Foursquare. Copyright 2024 Foursquare Labs, Inc. All rights reserved. "
+                    "Available under Apache 2.0. Foursquare data was transformed to the Overture schema. Changed: 2026-03-18."
+                ),
+            ),
+            ("alltheplaces", "AllThePlaces", "Data from AllThePlaces. Available under CC0 1.0."),
+        )
+        datasets = [row[0].upper() if index % 2 else row[0] for index, row in enumerate(reversed(rows))]
+        self.assertEqual(overture_places.provider_lines(datasets), [row[2] for row in rows])
+        self.assertEqual(overture_places.provider_names(datasets), [row[1] for row in rows])
+
+    def test_unknown_dataset_raises_naming_it_and_the_attribution_page(self):
+        with self.assertRaises(ValueError) as caught:
+            overture_places.provider_lines(["Foursquare", "MysterySource"])
+        message = str(caught.exception)
+        self.assertIn("MysterySource", message)
+        self.assertIn("https://docs.overturemaps.org/attribution/", message)
+
+    def output_path(self, command: list[str]) -> Path:
+        return Path(command[command.index("-o") + 1])
+
+    def fake_download(self, command: list[str], **kwargs) -> subprocess.CompletedProcess:
+        output = self.output_path(command)
+        output.write_text("{}", encoding="utf-8")
+        output.with_name(output.name + ".state").write_text("state", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+    def failed_download(self, command: list[str], **kwargs) -> subprocess.CompletedProcess:
+        output = self.output_path(command)
+        output.write_text("partial", encoding="utf-8")
+        output.with_name(output.name + ".state").write_text("state", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr="cloud listing failed")
+
+    def test_download_runs_pinned_overturemaps_download_through_a_partial_file(self):
+        bbox = (-122.4, 37.6, -122.3, 37.7)
+        target = self.tmp / "overture" / self.RELEASE / "KSFO.geojson"
+        with mock.patch.object(overture_places.subprocess, "run", side_effect=self.fake_download) as run:
+            outputs = overture_places.download_places({"KSFO": bbox}, self.RELEASE, self.tmp)
+        self.assertEqual(outputs, {"KSFO": target})
+        self.assertTrue(target.is_file())
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "uvx",
+                "overturemaps@2.2.0",
+                "download",
+                "--bbox=-122.4,37.6,-122.3,37.7",
+                "-f",
+                "geojson",
+                "--type=place",
+                "--release",
+                self.RELEASE,
+                "-o",
+                str(target.with_name("KSFO.geojson.partial")),
+            ],
+        )
+        self.assertFalse(target.with_name("KSFO.geojson.partial").exists())
+        self.assertEqual(list(target.parent.glob("*.state")), [])
+
+    def test_download_reuses_a_file_whose_recorded_box_matches_and_redownloads_changed_box(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        changed = (-1.0, 2.0, 3.5, 4.0)
+        with mock.patch.object(overture_places.subprocess, "run", side_effect=self.fake_download) as run:
+            first = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+            second = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+            self.assertEqual(first, second)
+            self.assertEqual(run.call_count, 1)
+            third = overture_places.download_places({"KAAA": changed}, self.RELEASE, self.tmp)
+            self.assertEqual(third, first)
+            self.assertEqual(run.call_count, 2)
+        manifest_path = self.tmp / "overture" / self.RELEASE / "bboxes.json"
+        self.assertEqual(json.loads(manifest_path.read_text(encoding="utf-8")), {"KAAA": list(changed)})
+
+    def test_missing_download_file_is_downloaded_again_though_box_matches(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        with mock.patch.object(overture_places.subprocess, "run", side_effect=self.fake_download) as run:
+            first = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+            first["KAAA"].unlink()
+            second = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+        self.assertEqual(second, first)
+        self.assertTrue(second["KAAA"].is_file())
+        self.assertEqual(run.call_count, 2)
+
+    def test_download_that_fails_once_then_succeeds_is_accepted(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        calls = []
+
+        def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+            calls.append(command)
+            partial = self.output_path(command)
+            partial.with_name(partial.name + ".state").write_text("state", encoding="utf-8")
+            if len(calls) == 1:
+                partial.write_text("partial", encoding="utf-8")
+                return subprocess.CompletedProcess(command, 1, stdout="", stderr="first failure")
+            partial.write_text("{}", encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        with mock.patch.object(overture_places.subprocess, "run", side_effect=run) as mocked:
+            outputs = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+        self.assertEqual(mocked.call_count, 2)
+        self.assertTrue(outputs["KAAA"].is_file())
+        folder = self.tmp / "overture" / self.RELEASE
+        self.assertEqual(list(folder.glob("*.state")), [])
+        self.assertEqual(list(folder.glob("*.partial")), [])
+
+    def test_exit_zero_without_a_file_is_retried_then_accepted_when_a_later_attempt_writes(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        calls = []
+
+        def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+            calls.append(command)
+            partial = self.output_path(command)
+            partial.with_name(partial.name + ".state").write_text("state", encoding="utf-8")
+            if len(calls) == 3:
+                partial.write_text("{}", encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, stdout="not yet", stderr="")
+
+        with mock.patch.object(overture_places.subprocess, "run", side_effect=run) as mocked:
+            outputs = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+        self.assertEqual(mocked.call_count, 3)
+        self.assertTrue(outputs["KAAA"].is_file())
+        folder = self.tmp / "overture" / self.RELEASE
+        self.assertEqual(list(folder.glob("*.state")), [])
+        self.assertEqual(list(folder.glob("*.partial")), [])
+        self.assertEqual(json.loads((folder / "bboxes.json").read_text(encoding="utf-8")), {"KAAA": list(bbox)})
+
+    def test_exit_zero_without_a_file_always_raises_naming_airport_and_stdout_and_leaves_no_state(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        folder = self.tmp / "overture" / self.RELEASE
+
+        def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+            partial = self.output_path(command)
+            partial.with_name(partial.name + ".state").write_text("state", encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, stdout="wrote nothing useful", stderr="some stderr")
+
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=run) as mocked,
+            self.assertRaises(RuntimeError) as caught,
+        ):
+            overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+        self.assertEqual(mocked.call_count, 3)
+        message = str(caught.exception)
+        self.assertIn("KAAA", message)
+        self.assertIn("wrote nothing useful", message)
+        self.assertIn("some stderr", message)
+        self.assertEqual(list(folder.glob("*.state")), [])
+        self.assertEqual(list(folder.glob("*.partial")), [])
+        self.assertFalse((folder / "bboxes.json").exists())
+
+    def test_first_failed_download_cancels_pending_airports(self):
+        bboxes = {f"K{number:03d}": (-1.0, 2.0 + number, 3.0, 4.0 + number) for number in range(40)}
+        attempted: set[str] = set()
+        lock = threading.Lock()
+        release_running = threading.Event()
+        real_shutdown = overture_places.ThreadPoolExecutor.shutdown
+
+        def signaling_shutdown(pool, wait=True, *, cancel_futures=False):
+            real_shutdown(pool, wait=False, cancel_futures=cancel_futures)
+            release_running.set()
+            if wait:
+                real_shutdown(pool, wait=True)
+
+        def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+            partial = self.output_path(command)
+            icao = partial.name.split(".")[0]
+            with lock:
+                attempted.add(icao)
+            if icao == "K000":
+                return subprocess.CompletedProcess(command, 1, stdout="", stderr="wrong release")
+            release_running.wait(timeout=30)
+            partial.write_text("{}", encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=run),
+            mock.patch.object(overture_places.ThreadPoolExecutor, "shutdown", new=signaling_shutdown),
+            self.assertRaises(RuntimeError),
+        ):
+            overture_places.download_places(bboxes, self.RELEASE, self.tmp)
+        self.assertLessEqual(len(attempted), overture_places.DOWNLOAD_WORKERS + 1)
+        self.assertLess(len(attempted), len(bboxes))
+        self.assertIn("K000", attempted)
+
+    def test_failed_download_is_retried_twice_then_raised_without_a_partial_left(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        folder = self.tmp / "overture" / self.RELEASE
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=self.failed_download) as run,
+            self.assertRaises(RuntimeError) as caught,
+        ):
+            overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+        self.assertEqual(run.call_count, 3)
+        message = str(caught.exception)
+        self.assertIn("KAAA", message)
+        self.assertIn("cloud listing failed", message)
+        self.assertEqual(list(folder.glob("*.partial")), [])
+        self.assertEqual(list(folder.glob("*.state")), [])
+        self.assertFalse((folder / "KAAA.geojson").exists())
+        self.assertFalse((folder / "bboxes.json").exists())
+
+    def test_latest_release_is_refused_because_a_rerun_must_reproduce(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        for release, text in (("latest", "reproduce"), ("LATEST", "reproduce"), ("", "empty")):
+            with self.subTest(release=release):
+                with mock.patch.object(overture_places.subprocess, "run") as run, self.assertRaises(ValueError) as caught:
+                    overture_places.download_places({"KAAA": bbox}, release, self.tmp)
+                run.assert_not_called()
+                self.assertIn(text, str(caught.exception))
 
 
 class TestNodeTier(_OsmCase):
@@ -702,6 +982,338 @@ class TestCargoTier(_OsmCase):
         self.assertEqual(self.hints(osm).elements, {})
 
 
+class TestPlaceTier(_OsmCase):
+    OFFSETS: ClassVar[tuple[tuple[float, float], ...]] = (
+        (-12.0, -12.0),
+        (12.0, -12.0),
+        (-12.0, 12.0),
+        (12.0, 12.0),
+        (-6.0, 0.0),
+        (6.0, 0.0),
+        (0.0, -6.0),
+        (0.0, 8.0),
+        (-6.0, -8.0),
+        (6.0, 8.0),
+    )
+
+    def place(
+        self,
+        category: str,
+        lon: float,
+        lat: float,
+        *,
+        name: str = "Place",
+        datasets: tuple[str, ...] = ("Foursquare",),
+        confidence: float = 0.9,
+    ) -> overture_places.Place:
+        return overture_places.Place(category, name, lon, lat, datasets, confidence)
+
+    def at(self, ring: list[tuple[float, float]], dx_m: float, dy_m: float) -> tuple[float, float]:
+        lon, lat = centre(ring)
+        return lon + metres(dx_m), lat + dy_m / METRES_PER_DEG_LAT
+
+    def others(
+        self,
+        ring: list[tuple[float, float]],
+        count: int,
+        *,
+        start: int = 0,
+        confidence: float = 0.9,
+    ) -> list[overture_places.Place]:
+        return [
+            self.place("restaurant", *self.at(ring, *self.OFFSETS[index]), name=f"Shop {index}", confidence=confidence)
+            for index in range(start, start + count)
+        ]
+
+    def credited_datasets(self, result: bbt.AirportHints) -> set[str]:
+        return {dataset for place in result.credited_places for dataset in place.datasets}
+
+    def test_hotel_place_inside_gives_nothing_and_outside_or_without_a_boundary_gives_tourism_hotel(self):
+        cases = (
+            ("inside", rect_m(0.002, 0.002, 20, 20), BOUNDARY, {}),
+            ("outside", rect_m(OUTSIDE_LON, 0.002, 20, 20), BOUNDARY, {"w1": {"tourism": "hotel"}}),
+            ("no_boundary", rect_m(0.002, 0.002, 20, 20), None, {"w1": {"tourism": "hotel"}}),
+        )
+        for label, ring, boundary, expected in cases:
+            with self.subTest(case=label):
+                osm = OsmXml()
+                self.building(osm, 1, ring)
+                place = self.place("hotel", *centre(ring), name="Bay Hotel", datasets=("Foursquare",))
+                result = self.hints(osm, boundary=boundary, places=[place])
+                self.assertEqual(result.elements, expected)
+                if expected:
+                    self.assertEqual(result.rules["place:hotel"], 1)
+                    self.assertEqual(result.credited_places, [place])
+                else:
+                    self.assertEqual(result.credited_places, [])
+
+    def test_motel_place_outside_gives_tourism_hotel(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 20, 20)
+        self.building(osm, 1, ring)
+        place = self.place("motel", *centre(ring), name="Roadside Motel")
+        result = self.hints(osm, places=[place])
+        self.assertEqual(result.elements, {"w1": {"tourism": "hotel"}})
+        self.assertEqual(result.rules["place:hotel"], 1)
+        self.assertEqual(result.credited_places, [place])
+
+    def test_fire_station_place_inside_types_the_footprint(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring)
+        place = self.place("fire_station", *centre(ring), name="ARFF", datasets=("Microsoft",))
+        result = self.hints(osm, places=[place])
+        self.assertEqual(result.elements, {"w1": {"amenity": "fire_station"}})
+        self.assertEqual(result.rules["place:fire_station"], 1)
+        self.assertEqual(result.credited_places, [place])
+
+    def test_place_one_metre_outside_every_footprint_gives_nothing(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring)
+        place = self.place("fire_station", *east_of(ring, 1), name="Almost")
+        result = self.hints(osm, places=[place])
+        self.assertEqual(result.elements, {})
+        self.assertEqual(result.credited_places, [])
+
+    def test_parking_place_outside_needs_a_1000_square_metre_footprint_and_gives_nothing_inside(self):
+        # 27.0 x 37.0 m is 999 m2; 40.01 x 25.0 m clears 1,000 m2 after the projection.
+        cases = (
+            ("999_m2_outside", rect_m(OUTSIDE_LON, 0.002, 27.0, 37.0), BOUNDARY, {}),
+            ("1000_m2_outside", rect_m(OUTSIDE_LON, 0.002, 40.01, 25.0), BOUNDARY, {"w1": {"parking": "multi-storey"}}),
+            ("1200_m2_inside", rect_m(0.002, 0.002, 40, 30), BOUNDARY, {}),
+        )
+        for label, ring, boundary, expected in cases:
+            with self.subTest(case=label):
+                osm = OsmXml()
+                self.building(osm, 1, ring)
+                place = self.place("parking", *centre(ring), name="Parking Garage")
+                result = self.hints(osm, boundary=boundary, places=[place])
+                self.assertEqual(result.elements, expected)
+                if expected:
+                    self.assertEqual(result.rules["place:garage"], 1)
+                    self.assertEqual(result.credited_places, [place])
+                else:
+                    self.assertEqual(result.credited_places, [])
+
+    def test_other_categories_and_empty_category_give_nothing(self):
+        osm = OsmXml()
+        first = rect_m(OUTSIDE_LON, 0.002, 20, 20)
+        second = rect_m(OUTSIDE_LON, 0.004, 20, 20)
+        self.building(osm, 1, first)
+        self.building(osm, 2, second)
+        places = [
+            self.place("restaurant", *centre(first), name="Cafe"),
+            self.place("", *centre(second), name="Uncategorised"),
+        ]
+        result = self.hints(osm, places=places)
+        self.assertEqual(result.elements, {})
+        self.assertEqual(result.credited_places, [])
+
+    def test_cargo_named_place_types_only_a_1600_square_metre_footprint_inside_the_fence(self):
+        cases = (
+            ("inside_1600", rect_m(0.002, 0.002, 40, 40), {"w1": {"building": "warehouse"}}),
+            ("inside_1400", rect_m(0.002, 0.002, 40, 35), {}),
+            ("outside_1600", rect_m(OUTSIDE_LON, 0.002, 40, 40), {}),
+        )
+        for label, ring, expected in cases:
+            with self.subTest(case=label):
+                osm = OsmXml()
+                self.building(osm, 1, ring)
+                place = self.place("corporate_or_business_office", *centre(ring), name="Acme Cargo")
+                result = self.hints(osm, places=[place])
+                self.assertEqual(result.elements, expected)
+                if expected:
+                    self.assertEqual(result.rules["cargo:warehouse"], 1)
+                    self.assertEqual(result.credited_places, [place])
+                else:
+                    self.assertEqual(result.credited_places, [])
+
+    def test_own_cargo_name_is_tried_first_and_credits_no_place(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 40, 40)
+        self.building(osm, 1, ring, {"building": "yes", "name": "Freight Shed"})
+        place = self.place("corporate_or_business_office", *centre(ring), name="Acme Cargo")
+        result = self.hints(osm, places=[place])
+        self.assertEqual(result.elements, {"w1": {"building": "warehouse"}})
+        self.assertEqual(result.rules["cargo:warehouse"], 1)
+        self.assertEqual(result.credited_places, [])
+
+    def test_typed_building_with_a_hotel_place_gets_no_entry_or_credit(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 20, 20)
+        self.building(osm, 1, ring, {"building": "hangar"})
+        place = self.place("hotel", *centre(ring), name="Hotel")
+        result = self.hints(osm, places=[place])
+        self.assertEqual(result.elements, {})
+        self.assertEqual(result.credited_places, [])
+
+    def test_tank_obstacle_beats_a_hotel_place_and_the_place_is_not_credited(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 20, 20)
+        self.building(osm, 1, ring)
+        place = self.place("hotel", *centre(ring), name="Airport Hotel")
+        obstacle = faa_obstacles.Obstacle("TANK", *centre(ring), "1")
+        result = self.hints(osm, obstacles=[obstacle], places=[place])
+        self.assertEqual(result.elements, {"w1": {"man_made": "storage_tank"}})
+        self.assertEqual(result.rules["obstacle:tank"], 1)
+        self.assertNotIn("place:hotel", result.rules)
+        self.assertEqual(result.credited_places, [])
+
+    def test_fire_station_and_hotel_places_in_one_footprint_give_fire_station_one_conflict_and_its_datasets(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 30, 30)
+        self.building(osm, 1, ring)
+        lon, lat = centre(ring)
+        fire = self.place("fire_station", lon, lat, name="Fire", datasets=("Foursquare",))
+        hotel = self.place("hotel", lon + metres(3), lat, name="Hotel", datasets=("Microsoft", "meta"))
+        result = self.hints(osm, places=[fire, hotel])
+        self.assertEqual(result.elements, {"w1": {"amenity": "fire_station"}})
+        self.assertEqual(result.rules["place:fire_station"], 1)
+        self.assertEqual(len(result.conflicts), 1)
+        self.assertEqual(result.conflicts[0].key, "w1")
+        self.assertEqual(result.conflicts[0].tier, "place")
+        self.assertEqual(result.conflicts[0].classes, ("fire_station", "hotel"))
+        self.assertEqual(result.credited_places, [fire])
+        self.assertEqual(self.credited_datasets(result), {"Foursquare"})
+
+    def test_hotel_place_needs_confidence_at_least_070(self):
+        ring = rect_m(OUTSIDE_LON, 0.002, 20, 20)
+        for confidence, expected in ((0.70, {"w1": {"tourism": "hotel"}}), (0.69, {}), (0.0, {})):
+            with self.subTest(confidence=confidence):
+                osm = OsmXml()
+                self.building(osm, 1, ring)
+                place = self.place("hotel", *centre(ring), name="Bay Hotel", confidence=confidence)
+                result = self.hints(osm, places=[place])
+                self.assertEqual(result.elements, expected)
+                self.assertEqual(result.credited_places, [place] if expected else [])
+                if expected:
+                    self.assertEqual(result.rules["place:hotel"], 1)
+
+    def test_hotel_place_needs_fewer_than_four_other_places(self):
+        ring = rect_m(OUTSIDE_LON, 0.002, 40, 40)
+        for count, expected in ((3, {"w1": {"tourism": "hotel"}}), (4, {})):
+            with self.subTest(others=count):
+                osm = OsmXml()
+                self.building(osm, 1, ring)
+                hotel = self.place("hotel", *centre(ring), name="Bay Hotel")
+                result = self.hints(osm, places=[hotel, *self.others(ring, count)])
+                self.assertEqual(result.elements, expected)
+                self.assertEqual(result.credited_places, [hotel] if expected else [])
+
+    def test_hotel_place_with_four_more_hotel_places_gives_hotel_and_credits_all_five(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 40, 40)
+        self.building(osm, 1, ring)
+        places = [self.place("hotel", *centre(ring), name="Hotel 0")]
+        places += [self.place("hotel", *self.at(ring, *self.OFFSETS[index]), name=f"Hotel {index + 1}") for index in range(4)]
+        result = self.hints(osm, places=places)
+        self.assertEqual(result.elements, {"w1": {"tourism": "hotel"}})
+        self.assertEqual(result.credited_places, places)
+        self.assertEqual(result.conflicts, [])
+
+    def test_hotel_with_three_others_and_one_low_confidence_hotel_credits_only_the_high_confidence_hotel(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 40, 40)
+        self.building(osm, 1, ring)
+        high = self.place("hotel", *centre(ring), name="Bay Hotel")
+        low = self.place("hotel", *self.at(ring, *self.OFFSETS[3]), name="Budget Hotel", confidence=0.69)
+        result = self.hints(osm, places=[high, low, *self.others(ring, 3)])
+        self.assertEqual(result.elements, {"w1": {"tourism": "hotel"}})
+        self.assertEqual(result.credited_places, [high])
+
+    def test_fire_station_refused_by_crowd_leaves_cargo_names_to_type_warehouse_and_credit_cargo_places(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 40, 40)
+        self.building(osm, 1, ring)
+        fire = self.place("fire_station", *centre(ring), name="Fire Station")
+        cargoes = [
+            self.place("corporate_or_business_office", *self.at(ring, *self.OFFSETS[index]), name=f"Acme Cargo {index}")
+            for index in range(4)
+        ]
+        cafe = self.place("restaurant", *self.at(ring, *self.OFFSETS[4]), name="Cafe")
+        result = self.hints(osm, places=[fire, *cargoes, cafe])
+        self.assertEqual(result.elements, {"w1": {"building": "warehouse"}})
+        self.assertEqual(result.rules["cargo:warehouse"], 1)
+        self.assertNotIn("place:fire_station", result.rules)
+        self.assertEqual(result.credited_places, cargoes)
+
+    def test_cargo_named_place_with_four_non_cargo_others_gives_nothing(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 40, 40)
+        self.building(osm, 1, ring)
+        cargo = self.place("corporate_or_business_office", *centre(ring), name="Acme Cargo")
+        result = self.hints(osm, places=[cargo, *self.others(ring, 4)])
+        self.assertEqual(result.elements, {})
+        self.assertEqual(result.credited_places, [])
+
+    def test_own_cargo_name_with_eight_others_is_warehouse_with_no_credit(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 40, 40)
+        self.building(osm, 1, ring, {"building": "yes", "name": "Freight Shed"})
+        result = self.hints(osm, places=self.others(ring, 8))
+        self.assertEqual(result.elements, {"w1": {"building": "warehouse"}})
+        self.assertEqual(result.rules["cargo:warehouse"], 1)
+        self.assertEqual(result.credited_places, [])
+
+    def test_hotel_place_needs_a_100_square_metre_footprint(self):
+        # 10.001 x 10 m clears 100 m2 after the projection; 9.9 x 10 m is 99 m2.
+        cases = (
+            ("100_m2", rect_m(OUTSIDE_LON, 0.002, 10.001, 10), {"w1": {"tourism": "hotel"}}),
+            ("99_m2", rect_m(OUTSIDE_LON, 0.002, 9.9, 10), {}),
+        )
+        for label, ring, expected in cases:
+            with self.subTest(case=label):
+                osm = OsmXml()
+                self.building(osm, 1, ring)
+                place = self.place("hotel", *centre(ring), name="Small Hotel")
+                result = self.hints(osm, places=[place])
+                self.assertEqual(result.elements, expected)
+                self.assertEqual(result.credited_places, [place] if expected else [])
+
+    def test_parking_and_hotel_places_with_four_others_give_nothing_and_no_conflict(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 40, 40)
+        self.building(osm, 1, ring)
+        parking = self.place("parking", *centre(ring), name="Parking Garage")
+        hotel = self.place("hotel", *self.at(ring, *self.OFFSETS[0]), name="Airport Hotel")
+        result = self.hints(osm, places=[parking, hotel, *self.others(ring, 4, start=1)])
+        self.assertEqual(result.elements, {})
+        self.assertEqual(result.conflicts, [])
+        self.assertEqual(result.credited_places, [])
+
+    def test_lodging_category_gives_nothing(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 20, 20)
+        self.building(osm, 1, ring)
+        place = self.place("lodging", *centre(ring), name="Airport Inn")
+        result = self.hints(osm, places=[place])
+        self.assertEqual(result.elements, {})
+        self.assertEqual(result.credited_places, [])
+
+    def test_freight_in_a_place_name_counts_as_cargo(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 40, 40)
+        self.building(osm, 1, ring)
+        place = self.place("corporate_or_business_office", *centre(ring), name="Acme Freight")
+        result = self.hints(osm, places=[place])
+        self.assertEqual(result.elements, {"w1": {"building": "warehouse"}})
+        self.assertEqual(result.rules["cargo:warehouse"], 1)
+        self.assertEqual(result.credited_places, [place])
+
+    def test_place_tier_ranks_above_cargo_and_credits_only_the_winning_tier_places(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 40, 40)
+        self.building(osm, 1, ring)
+        fire = self.place("fire_station", *centre(ring), name="ARFF")
+        cargo = self.place("corporate_or_business_office", *self.at(ring, *self.OFFSETS[0]), name="Acme Cargo")
+        result = self.hints(osm, places=[fire, cargo])
+        self.assertEqual(result.elements, {"w1": {"amenity": "fire_station"}})
+        self.assertEqual(result.rules["place:fire_station"], 1)
+        self.assertNotIn("cargo:warehouse", result.rules)
+        self.assertEqual(result.credited_places, [fire])
+
+
 class TestCoverage(_OsmCase):
     def test_building_outside_the_coverage_polygon_gets_nothing(self):
         osm = OsmXml()
@@ -981,7 +1593,7 @@ class TestTowerShafts(_OsmCase):
 class TestTowerRelationShafts(_OsmCase):
     """In a control tower mapped as a grouping relation, every untyped part below the highest top is the shaft."""
 
-    TOWER_OUTLINE = {"building": "yes", "aeroway": "tower"}
+    TOWER_OUTLINE: ClassVar[dict] = {"building": "yes", "aeroway": "tower"}
 
     def relation(self, parts: list[dict], outline: dict = TOWER_OUTLINE, own: dict | None = None, lon: float = 0.005) -> OsmXml:
         """A grouping relation 1 over outline way 10 and part ways 11, 12, ... of falling size, all around one point."""
@@ -1087,13 +1699,22 @@ class TestTowerRelationShafts(_OsmCase):
 
 
 class TestOutput(unittest.TestCase):
-    META = {
+    OVERTURE_RELEASE = "2026-12-16.0"
+    OVERTURE_HEADER = "Building types also use Overture Maps Foundation places data (overturemaps.org):"
+    META: ClassVar[dict] = {
         "generator": "scripts/shipping/data-generation/build-building-types.py",
         "licence": "ODbL 1.0",
         "osm": "planet-261123",
         "dof": "2026349",
+        "overture": OVERTURE_RELEASE,
     }
     OBSTACLE_LINE = "Obstacle data: FAA Digital Obstacle File, Federal Aviation Administration (aeronav.faa.gov)."
+    FOURSQUARE_LINE = (
+        "Data from Foursquare. Copyright 2024 Foursquare Labs, Inc. All rights reserved. "
+        "Available under Apache 2.0. Foursquare data was transformed to the Overture schema. Changed: 2026-03-18."
+    )
+    META_LINE = "Data from Meta. Available under CDLA Permissive 2.0."
+    MICROSOFT_LINE = "Data from Microsoft. Available under CDLA Permissive 2.0."
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -1138,8 +1759,8 @@ class TestOutput(unittest.TestCase):
         index = json.loads((self.out / "index.json").read_bytes())
         self.assertEqual(index, {"_meta": self.META, "airports": ["KAAA", "KZZZ"], "attribution": []})
 
-    def test_meta_carries_the_dof_cycle_alongside_the_planet(self):
-        self.assertEqual(bbt.build_meta(Path("planet-261123.osm.pbf"), "2026349"), self.META)
+    def test_meta_carries_the_dof_cycle_and_overture_release_alongside_the_planet(self):
+        self.assertEqual(bbt.build_meta(Path("planet-261123.osm.pbf"), "2026349", self.OVERTURE_RELEASE), self.META)
 
     def test_index_lists_the_attribution_lines_it_is_given(self):
         elements = {"KAAA": {"w1": {"building": "control_tower"}}}
@@ -1166,6 +1787,144 @@ class TestOutput(unittest.TestCase):
                 with contextlib.redirect_stdout(buffer):
                     bbt.print_report(results, sizes, airports, attribution)
                 self.assertEqual(buffer.getvalue().splitlines()[-1], expected)
+
+    def test_attribution_lists_overture_provider_lines_in_table_order_before_faa(self):
+        places = [
+            overture_places.Place("hotel", "Bay Hotel", 0.0, 0.0, ("Foursquare", "meta"), 0.9),
+            overture_places.Place("hotel", "Second Hotel", 0.001, 0.0, ("Microsoft",), 0.9),
+        ]
+        hotel = bbt.AirportHints(
+            elements={"w1": {"tourism": "hotel"}, "w2": {"tourism": "hotel"}},
+            rules=Counter({"place:hotel": 2}),
+            credited_places=places,
+        )
+        tank = bbt.AirportHints(elements={"w3": {"man_made": "storage_tank"}}, rules=Counter({"obstacle:tank": 1}))
+        self.assertEqual(
+            bbt.build_attribution({"KAAA": hotel, "KBBB": tank}),
+            [self.OVERTURE_HEADER, self.META_LINE, self.MICROSOFT_LINE, self.FOURSQUARE_LINE, self.OBSTACLE_LINE],
+        )
+
+    def test_attribution_has_no_overture_lines_when_only_an_own_name_cargo_entry_shipped(self):
+        cargo = bbt.AirportHints(elements={"w1": {"building": "warehouse"}}, rules=Counter({"cargo:warehouse": 1}))
+        self.assertEqual(bbt.build_attribution({"KAAA": cargo}), [])
+
+    def test_write_outputs_records_overture_attribution_before_faa_and_the_overture_meta(self):
+        place = overture_places.Place("hotel", "Bay Hotel", 0.0, 0.0, ("meta",), 0.9)
+        hotel = bbt.AirportHints(
+            elements={"w1": {"tourism": "hotel"}},
+            rules=Counter({"place:hotel": 1}),
+            credited_places=[place],
+        )
+        tank = bbt.AirportHints(elements={"w2": {"man_made": "storage_tank"}}, rules=Counter({"obstacle:tank": 1}))
+        attribution = bbt.build_attribution({"KAAA": hotel, "KBBB": tank})
+        bbt.write_outputs(self.out, {"KAAA": hotel.elements, "KBBB": tank.elements}, self.META, attribution)
+        index = json.loads((self.out / "index.json").read_bytes())
+        self.assertEqual(index["attribution"], [self.OVERTURE_HEADER, self.META_LINE, self.OBSTACLE_LINE])
+        self.assertEqual(index["_meta"], self.META)
+        self.assertEqual(index["_meta"]["overture"], self.OVERTURE_RELEASE)
+
+    def test_attribution_raises_for_a_dataset_missing_from_the_table_naming_it_and_the_page(self):
+        place = overture_places.Place("hotel", "Bay Hotel", 0.0, 0.0, ("MysterySource",), 0.9)
+        hotel = bbt.AirportHints(
+            elements={"w1": {"tourism": "hotel"}},
+            rules=Counter({"place:hotel": 1}),
+            credited_places=[place],
+        )
+        with self.assertRaises(ValueError) as caught:
+            bbt.build_attribution({"KAAA": hotel})
+        message = str(caught.exception)
+        self.assertIn("MysterySource", message)
+        self.assertIn("https://docs.overturemaps.org/attribution/", message)
+
+    def test_report_last_line_names_overture_datasets_in_table_order_before_faa(self):
+        hotel_places = [
+            overture_places.Place("hotel", "Bay Hotel", 0.0, 0.0, ("Foursquare", "meta"), 0.9),
+            overture_places.Place("hotel", "Second Hotel", 0.001, 0.0, ("Microsoft",), 0.9),
+        ]
+        results = {
+            "KAAA": bbt.AirportHints(
+                elements={"w1": {"tourism": "hotel"}},
+                rules=Counter({"place:hotel": 1}),
+                credited_places=hotel_places,
+            ),
+            "KBBB": bbt.AirportHints(elements={"w2": {"man_made": "storage_tank"}}, rules=Counter({"obstacle:tank": 1})),
+        }
+        sizes = {"KAAA.json": 10, "KBBB.json": 12, "index.json": 5}
+        airports = {"KAAA": bbt.make_airport("KAAA", None, TOWER), "KBBB": bbt.make_airport("KBBB", None, TOWER)}
+        attribution = [self.OVERTURE_HEADER, self.META_LINE, self.MICROSOFT_LINE, self.FOURSQUARE_LINE, self.OBSTACLE_LINE]
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            bbt.print_report(results, sizes, airports, attribution)
+        self.assertEqual(
+            buffer.getvalue().splitlines()[-1],
+            "Attribution providers: OpenStreetMap, Overture (Meta, Microsoft, Foursquare), FAA",
+        )
+
+    def test_report_last_line_uses_open_travel_alliance_as_its_provider_name(self):
+        place = overture_places.Place("fire_station", "ARFF", 0.0, 0.0, ("OpenTravel",), 0.9)
+        result = bbt.AirportHints(
+            elements={"w1": {"amenity": "fire_station"}},
+            rules=Counter({"place:fire_station": 1}),
+            credited_places=[place],
+        )
+        attribution = [self.OVERTURE_HEADER, "Data from OpenTravel Alliance. Available under CDLA Permissive 2.0."]
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            bbt.print_report(
+                {"KAAA": result},
+                {"KAAA.json": 10, "index.json": 5},
+                {"KAAA": bbt.make_airport("KAAA", None, TOWER)},
+                attribution,
+            )
+        self.assertEqual(buffer.getvalue().splitlines()[-1], "Attribution providers: OpenStreetMap, Overture (OpenTravel Alliance)")
+
+    def test_overture_release_is_required_and_latest_is_refused(self):
+        argv = ["build-building-types.py", "--dof", "dof.zip"]
+        with mock.patch.object(bbt.sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            bbt._parse_args()
+        self.assertIn("--overture-release", err.getvalue())
+        for release, text in (("latest", "reproduce"), ("LATEST", "reproduce"), ("", "empty")):
+            with self.subTest(release=release):
+                latest = argv + ["--overture-release", release]
+                with (
+                    mock.patch.object(bbt.sys, "argv", latest),
+                    contextlib.redirect_stderr(io.StringIO()) as err,
+                    self.assertRaises(SystemExit),
+                ):
+                    bbt._parse_args()
+                self.assertIn(text, err.getvalue())
+
+    def test_first_airport_pass_trial_downloads_no_places(self):
+        planet = self.out / "planet.osm.pbf"
+        osmium = self.out / "osmium.exe"
+        dof = self.out / "dof.zip"
+        for path in (planet, osmium, dof):
+            path.write_bytes(b"")
+        argv = [
+            "build-building-types.py",
+            "--planet",
+            str(planet),
+            "--osmium",
+            str(osmium),
+            "--dof",
+            str(dof),
+            "--overture-release",
+            self.OVERTURE_RELEASE,
+            "--work",
+            str(self.out / "work"),
+            "--stop-after-first-airport-pass",
+        ]
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(bbt.sys, "argv", argv))
+            stack.enter_context(mock.patch.object(bbt, "load_towered_icaos", return_value={"KAAA"}))
+            stack.enter_context(mock.patch.object(bbt, "load_boundaries", return_value={"KAAA": BOUNDARY}))
+            stack.enter_context(mock.patch.object(bbt, "load_tower_positions", return_value={"KAAA": TOWER}))
+            stack.enter_context(mock.patch.object(bbt, "run_filter"))
+            stack.enter_context(mock.patch.object(bbt, "cut_extracts", return_value={"KAAA": self.out / "KAAA.osm.pbf"}))
+            download = stack.enter_context(mock.patch.object(bbt, "download_places"))
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            self.assertEqual(bbt.main(), 0)
+        download.assert_not_called()
 
 
 OSMIUM_EXE = bbt.DEFAULT_OSMIUM
