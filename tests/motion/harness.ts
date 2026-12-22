@@ -10,6 +10,7 @@
  *   `.tmp/motion/report.txt`; without it they write no file.
  */
 import { vi } from 'vitest'
+import { SOURCE_DISPLAY_DELAYS } from '@/constants'
 import { angleDiff, arrivalFlight, departureFlight, type LevelPass, type TruthSample, truthAt } from './sim'
 
 type TimelineModule = typeof import('@/stores/aircraftTimelineStore')
@@ -78,6 +79,18 @@ export interface ScenarioOptions {
   /** Scenario second per callsign before which its vNAS feed sends nothing; the feed's usual start when omitted. */
   vnasFromS?: Partial<Record<string, number>>
   /**
+   * Feed each flight as RealTraffic does, at 1 Hz with the truth sample's own ground flag, ground track and vertical
+   * rate, no height above ground and RealTraffic's display delay, instead of the VATSIM and vNAS feeds.
+   */
+  realtraffic?: boolean
+  /** Seconds between RealTraffic samples when `realtraffic` is on; 1 when omitted. */
+  realtrafficPeriodS?: number
+  /**
+   * The ground flag of the RealTraffic sample at scenario second `tg` for `truth`; the truth sample's own when
+   * omitted.
+   */
+  realtrafficOnGround?: (callsign: string, tg: number, truth: TruthSample) => boolean
+  /**
    * Feet the phase detector's field elevation sits below the sim's ground, so every reported altitude reads that much
    * above the field (a datum above the wheels, or scenery off the airport database); 0 when omitted.
    */
@@ -134,6 +147,8 @@ export interface FrameRecord {
   isOnGroundEntry: boolean | null
   onGroundTimeline: boolean | null
   inContact: boolean | null
+  /** The surfaces' source airborne flag (`InterpolatedAircraftState.reportedAirborne`) */
+  reportedAirborne: boolean
   gearApp: number
   gearEllipsoidal: number
   /** Spoiler deployment, as useAircraftModels draws it (B738 wheel radius) */
@@ -225,7 +240,7 @@ function vatsimTimes(f: Flight, durationS: number): number[] {
 function makeObservation(
   f: Flight,
   tg: number,
-  source: 'vatsim' | 'vnas',
+  source: 'vatsim' | 'vnas' | 'realtraffic',
   groundState: boolean | null,
   groundEllip: number,
   report: FlightReport,
@@ -238,16 +253,16 @@ function makeObservation(
     altitude: groundEllip + s.agl + report.restM,
     heading: s.heading,
     groundspeed: s.gs,
-    groundTrack: source === 'vnas' ? s.course : null,
+    groundTrack: source === 'vatsim' ? null : s.course,
     headingIsTrue: true,
-    onGround: groundState,
+    onGround: source === 'realtraffic' ? s.onGround : groundState,
     pitch: null,
     roll: null,
-    verticalRate: null,
+    verticalRate: source === 'realtraffic' ? s.vs : null,
     observedAt: T0 + tg * 1000,
     receivedAt: 0,
     source,
-    displayDelay: source === 'vnas' ? 1500 : 17000,
+    displayDelay: SOURCE_DISPLAY_DELAYS[source],
     ...(source === 'vnas' ? { heightAboveGround: s.agl + report.restM } : {}),
   }
 }
@@ -265,6 +280,39 @@ function vatsimObservations(f: Flight, times: number[], groundEllip: number, rep
     observation.receivedAt = observation.observedAt + 400 + ((tg * 7919) % 1000)
     return { callsign: f.callsign, receivedAt: observation.receivedAt, isVatsim: true, observation, metadata: meta }
   })
+}
+
+/** RealTraffic samples at `opts.realtrafficPeriodS`, each carrying its own ground flag, track and vertical rate. */
+function realtrafficObservations(
+  f: Flight,
+  opts: ScenarioOptions,
+  groundEllip: number,
+  report: FlightReport,
+): Observation[] {
+  const meta = {
+    cid: 1,
+    aircraftType: report.aircraftType,
+    transponder: '1200',
+    departure: f.departure,
+    arrival: f.arrival,
+  }
+  const end = f.samples[f.samples.length - 1].t
+  const periodS = opts.realtrafficPeriodS ?? 1
+  const out: Observation[] = []
+  for (let k = 1; k * periodS < end && f.offset + k * periodS <= opts.durationS; k++) {
+    const tg = f.offset + k * periodS
+    const observation = makeObservation(f, tg, 'realtraffic', null, groundEllip, report)
+    if (opts.realtrafficOnGround) {
+      observation.onGround = opts.realtrafficOnGround(
+        f.callsign,
+        tg,
+        truthAt(f.samples, k * periodS) as TruthSample,
+      )
+    }
+    observation.receivedAt = observation.observedAt + 300
+    out.push({ callsign: f.callsign, receivedAt: observation.receivedAt, isVatsim: false, observation, metadata: meta })
+  }
+  return out
 }
 
 /** vNAS at 1 Hz, receiving 80 ms later, with the 50/80 ft ground hysteresis and silence while parked. */
@@ -304,6 +352,10 @@ function buildObservations(flights: Flight[], opts: ScenarioOptions, groundEllip
     const aircraftType = opts.aircraftTypes?.[f.callsign] ?? 'B738'
     const restFt = opts.restingByCallsignFt?.[f.callsign] ?? opts.restingHeightsFt?.[aircraftType] ?? 0
     const report: FlightReport = { aircraftType, restM: restFt * 0.3048 }
+    if (opts.realtraffic) {
+      out.push(...realtrafficObservations(f, opts, groundEllip, report))
+      continue
+    }
     const times = vatsimTimes(f, opts.durationS)
     const vnasFirstStart = opts.useVnas && opts.vnasFirst ? f.offset + 5 : 0
     const vatsimStart = Math.max(vnasFirstStart, opts.vatsimFromS?.[f.callsign] ?? 0)
@@ -443,6 +495,7 @@ function recordFrame(deps: FrameDeps, feed: FeedState, e: AircraftEntry, now: nu
     isOnGroundEntry: e.isOnGround,
     onGroundTimeline: ts.onGround,
     inContact: e.inContact,
+    reportedAirborne: e.reportedAirborne,
     gearApp: deps.gear.updateGearAnimation(
       e.callsign,
       { altitudeFt: aglFtApp, verticalRateFpm: vrFpm, inContact: onGroundApp, dataTime: e.timestamp },

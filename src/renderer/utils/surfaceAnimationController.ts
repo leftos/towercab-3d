@@ -12,7 +12,9 @@
  * - Contact is the shared contact, except that a source without a height above ground being drawn down by the landing
  *   blend is in contact only once drawn fully onto the terrain (so a VATSIM arrival deploys nothing in the air); in
  *   the departure blend and the ground cases the shared contact stands (so a rollout or taxi reported a few metres
- *   above the terrain, first seen or seeked onto, keeps it).
+ *   above the terrain, first seen or seeked onto, keeps it). Such a source that reports itself airborne in two
+ *   consecutive samples is out of contact above 60 kt whatever the blend (so a low pass deploys nothing), while at
+ *   60 kt or less its flag is not trusted and the blends stand (some transponders report airborne while taxiing).
  * - Both stow on contact loss and when the rollout ends: at 60 kt, or when the groundspeed rises 10 kt above its
  *   minimum since touchdown (a touch-and-go). A touchdown is a contact after at least 2 s out of contact, so a contact
  *   flicker on the rollout is not a second touchdown; an aircraft first seen out of contact counts as airborne long
@@ -53,6 +55,11 @@ import { isPushingBack } from '@/utils/aircraft/pushback'
 export interface SurfaceFrameInput {
   /** The shared ground contact (`InterpolatedAircraftState.inContact`) */
   inContact: boolean
+  /**
+   * Whether the source reports the aircraft airborne (`reportedAirborne`, two consecutive airborne samples without a
+   * height above ground): not trusted at or below the deploy speed, and false for a source with a height above ground
+   */
+  sourceAirborne: boolean
   /**
    * Ground blend weight (0..1) for a source without a height above ground, which in the landing blend is in contact
    * for the surfaces only at SURFACE_HEIGHTLESS_CONTACT_BLEND_WEIGHT; null for a source with that height, whose shared
@@ -153,6 +160,7 @@ const surfaceStates = new Map<string, SurfaceState>()
 export type SurfaceAircraft = Pick<
   InterpolatedAircraftState,
   | 'inContact'
+  | 'reportedAirborne'
   | 'heightAboveGround'
   | 'groundBlendWeight'
   | 'groundBlendDescending'
@@ -175,6 +183,7 @@ export function surfaceFrameFor(aircraft: SurfaceAircraft, wheelRadiusM: number)
   const heightless = aircraft.heightAboveGround === null
   return {
     inContact: aircraft.inContact === true,
+    sourceAirborne: heightless && aircraft.reportedAirborne,
     groundBlendWeight: heightless ? aircraft.groundBlendWeight : null,
     groundBlendDescending: heightless ? aircraft.groundBlendDescending : null,
     groundspeedKts: aircraft.interpolatedGroundspeed,
@@ -191,13 +200,16 @@ export function surfaceFrameFor(aircraft: SurfaceAircraft, wheelRadiusM: number)
  * keeps the shared contact. One without it (VATSIM, RealTraffic) being drawn down by the landing blend is in contact
  * only once drawn fully onto the terrain, since the shared contact ("more than halfway") passes about 30 m up on a
  * landing; in the departure blend and the ground cases the shared contact stands, since the departure blend keeps the
- * weight under 0.99 on a rollout or taxi reported a few metres above the terrain.
+ * weight under 0.99 on a rollout or taxi reported a few metres above the terrain. Such a source that reports itself
+ * airborne is out of contact above 60 kt whatever the blend, so a low pass deploys nothing; at 60 kt or less the flag
+ * is not trusted and the blends stand, since some transponders report airborne while taxiing.
  *
- * @param frame - This frame's shared contact, blend weight and which blend produced it
+ * @param frame - This frame's shared contact, source airborne flag, blend weight and which blend produced it
  * @returns Whether the surfaces see the aircraft in contact
  */
 function surfaceContactOf(frame: SurfaceFrameInput): boolean {
   if (!frame.inContact) return false
+  if (frame.sourceAirborne && frame.groundspeedKts > SURFACE_DEPLOY_MIN_GROUNDSPEED_KTS) return false
   if (frame.groundBlendWeight === null || !frame.groundBlendDescending) return true
   return frame.groundBlendWeight >= SURFACE_HEIGHTLESS_CONTACT_BLEND_WEIGHT
 }

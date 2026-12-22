@@ -285,6 +285,14 @@ export interface TimelineInterpolationResult {
   onGround: boolean | null
 
   /**
+   * Whether the ground flag source reports the aircraft airborne (`onGround === false`) and the sample before it in
+   * the drawn list does not report it on ground (`onGround !== true`, or there is none). Two consecutive airborne
+   * samples are needed whatever the poll interval, so one wrong sample between on-ground ones never counts. False when
+   * the result has a height above ground, or the flag source is a vNAS sample (its flag is for labels only).
+   */
+  reportedAirborne: boolean
+
+  /**
    * Height above ground in metres at the displayed instant: lerped between two samples that carry it, the last
    * sample's while extrapolating or held. Null for sources without it, and once the samples carrying it are older
    * than `VNAS_PREFERENCE_THRESHOLD_MS`.

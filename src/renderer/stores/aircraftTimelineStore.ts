@@ -1057,6 +1057,17 @@ function drawingGroundFlag(flagSource: AircraftObservation, heightAboveGround: n
 }
 
 /**
+ * Whether the flag source reports the aircraft airborne after the sample before it in the drawn list did not report it
+ * on ground: two consecutive airborne samples, whatever the poll interval, so one wrong sample between on-ground ones
+ * never counts. False for a vNAS flag source, whose flag is for labels only.
+ */
+function reportedAirborneOf(observations: AircraftObservation[], flagSource: AircraftObservation): boolean {
+  if (flagSource.source === 'vnas' || flagSource.onGround !== false) return false
+  const index = observations.lastIndexOf(flagSource)
+  return index < 1 || observations[index - 1].onGround !== true
+}
+
+/**
  * Calculate the target display delay from observation intervals.
  * Uses the maximum recent interval plus a jitter buffer to ensure
  * we always have enough time for interpolation.
@@ -2296,6 +2307,7 @@ function interpolateTimeline(
       reportedGroundspeed: newestObs.groundspeed,
       // Extended ADS-B data
       onGround: drawingGroundFlag(groundFlagSource, heightAboveGround),
+      reportedAirborne: heightAboveGround === null && reportedAirborneOf(observations, groundFlagSource),
       heightAboveGround,
       settleRun,
       lastTwoHeights,

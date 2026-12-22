@@ -226,9 +226,16 @@ export interface InterpolatedAircraftState extends AircraftState {
    * - true = source reports the aircraft on the ground
    * - false = source reports it airborne
    * - null = no flag (VATSIM)
-   * Ground contact for drawing and the gear is `inContact`, not this flag.
+   * Ground contact for drawing and the gear is `inContact`, not this flag; the spoilers, reversers and wheels read
+   * `reportedAirborne` instead.
    */
   isOnGround: boolean | null
+  /**
+   * Whether the source without a height above ground reports the aircraft airborne in two consecutive samples: the
+   * ground flag is read from a sample reporting airborne and the sample before it in the drawn list does not report
+   * on ground. False with a height above ground and for a vNAS flag source (its flag is for labels only).
+   */
+  reportedAirborne: boolean
   /**
    * Height above ground in metres reported by the source at the displayed instant (vNAS, raw: a reference point's
    * height), or null for sources without it (VATSIM, RealTraffic); replay carries what was recorded.

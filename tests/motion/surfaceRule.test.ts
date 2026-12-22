@@ -8,7 +8,9 @@
  * between replay and live) snaps the surfaces to their targets.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
+import { SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
 import { KNOTS_TO_MS } from '@/constants/precipitation'
+import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 import { isPushingBack } from '@/utils/aircraft/pushback'
 import {
   clearAllSurfaceStates,
@@ -21,6 +23,47 @@ import {
   wheelRadiusForWingspan,
   wheelSpinRate,
 } from '@/utils/surfaceAnimationController'
+
+// The store graph loads cold at the top level, where collection runs it with no timeout (tests/setup/hookBudget.ts).
+await import('@/stores/vnasStore')
+const tl = await import('@/stores/aircraftTimelineStore')
+
+const REPORTED_T0 = 1_000_000
+const REPORTED_METADATA: AircraftMetadata = {
+  cid: 1,
+  aircraftType: 'B738',
+  transponder: '1200',
+  departure: null,
+  arrival: null,
+}
+
+/** A timeline sample at `s` s from REPORTED_T0, with the source `onGround` flag and no height above ground unless given */
+function flagObservation(
+  source: AircraftDataSource,
+  onGround: boolean | null,
+  s: number,
+  heightAboveGround?: number,
+): AircraftObservation {
+  const observedAt = REPORTED_T0 + s * 1000
+  return {
+    latitude: 37.72,
+    longitude: -122.22,
+    altitude: 100,
+    heading: 90,
+    groundspeed: 100,
+    groundTrack: 90,
+    headingIsTrue: true,
+    onGround,
+    pitch: null,
+    roll: null,
+    verticalRate: null,
+    observedAt,
+    receivedAt: observedAt,
+    source,
+    displayDelay: SOURCE_DISPLAY_DELAYS[source],
+    ...(heightAboveGround === undefined ? {} : { heightAboveGround }),
+  }
+}
 
 const rule = (inContact: boolean, groundspeedKts: number, accelerationKtsPerSec: number, sst: number | null) => ({
   inContact,
@@ -119,6 +162,7 @@ describe('updateSurfaceAnimation', () => {
   type Step = [boolean, number, number]
   const input = ([inContact, gs, s]: Step, heading = 90, track = 90): SurfaceFrameInput => ({
     inContact,
+    sourceAirborne: false,
     groundBlendWeight: null,
     groundBlendDescending: null,
     groundspeedKts: gs,
@@ -367,8 +411,9 @@ describe('updateSurfaceAnimation', () => {
 
   describe('surfaceFrameFor', () => {
     /** An aircraft in the shared contact at a 0.9 landing-blend weight, with or without a height above ground */
-    const aircraft = (heightAboveGround: number | null) => ({
+    const aircraft = (heightAboveGround: number | null, reportedAirborne = false) => ({
       inContact: true,
+      reportedAirborne,
       heightAboveGround,
       groundBlendWeight: 0.9,
       groundBlendDescending: true,
@@ -385,6 +430,12 @@ describe('updateSurfaceAnimation', () => {
 
     it('passes null for both with a height above ground (vNAS)', () => {
       expect(surfaceFrameFor(aircraft(2), 0.55)).toMatchObject({ groundBlendWeight: null, groundBlendDescending: null })
+    })
+
+    it('marks the source airborne only without a height above ground and when reported airborne', () => {
+      expect(surfaceFrameFor(aircraft(null, true), 0.55).sourceAirborne).toBe(true)
+      expect(surfaceFrameFor(aircraft(null, false), 0.55).sourceAirborne).toBe(false)
+      expect(surfaceFrameFor(aircraft(2, true), 0.55).sourceAirborne).toBe(false)
     })
   })
 
@@ -425,5 +476,150 @@ describe('updateSurfaceAnimation', () => {
       expect(pose.wheelRevPerSec).toBeGreaterThan(0)
       expect(pose).toMatchObject({ spoiler: 0, reverser: 0 })
     })
+  })
+
+  describe('a source without a height above ground that reports itself airborne', () => {
+    /** A frame at `s` s from T0 in the departure blend at `weight`, with the source's airborne flag */
+    const frame = (sourceAirborne: boolean, gs: number, s: number, weight = 1, inContact = true): SurfaceFrameInput => ({
+      ...input([inContact, gs, s]),
+      sourceAirborne,
+      groundBlendWeight: weight,
+      groundBlendDescending: false,
+    })
+    const revPerSec = (kts: number) => (kts * KNOTS_TO_MS) / (2 * Math.PI * 0.55)
+
+    it('a low pass at 140 kt in the departure blend stays out of contact: wheels still, nothing deployed', () => {
+      updateSurfaceAnimation('RTLOW', frame(true, 140, 0, 0, false))
+      let pose: SurfacePose | null = null
+      for (let k = 1; k <= 50; k++) pose = updateSurfaceAnimation('RTLOW', frame(true, 140, k / 10))
+      expect(pose).toMatchObject({ spoiler: 0, reverser: 0, wheelRevPerSec: 0 })
+    })
+
+    it.each([
+      [61, false],
+      [60, true],
+    ])('at a 0.9 departure blend weight and %s kt, in contact is %s', (gs, contact) => {
+      updateSurfaceAnimation('RTEDGE', frame(true, gs, 0, 0.9))
+      const pose = updateSurfaceAnimation('RTEDGE', frame(true, gs, 0.1, 0.9))
+      expect(pose.wheelRevPerSec > 0).toBe(contact)
+    })
+
+    it('a landing: the flag stays false for 5 s at weight 1, then turns true at 130 kt and the surfaces touch down', () => {
+      let pose = updateSurfaceAnimation('RTLAND', frame(true, 130, 0))
+      for (let k = 1; k <= 50; k++) pose = updateSurfaceAnimation('RTLAND', frame(true, 130, k / 10))
+      expect(pose).toMatchObject({ spoiler: 0, reverser: 0, wheelRevPerSec: 0 })
+      pose = updateSurfaceAnimation('RTLAND', frame(false, 130, 5.1))
+      expect(pose.wheelRevPerSec).toBeCloseTo(revPerSec(130), 9)
+      pose = updateSurfaceAnimation('RTLAND', frame(false, 130, 6.1))
+      expect(pose.spoiler).toBe(1)
+    })
+
+    it('a rollout: a 1 s false flicker at 100 kt stows the surfaces partly and resumes the same rollout', () => {
+      fly('RTROLL', [...FINAL_AND_TOUCHDOWN, [true, 115, 8]])
+      let pose: SurfacePose | null = null
+      for (let k = 1; k <= 10; k++) pose = updateSurfaceAnimation('RTROLL', frame(true, 100, 8 + k / 10))
+      expect(pose?.spoiler).toBeCloseTo(1 - 1 / 1.5, 9)
+      expect(pose?.reverser).toBeCloseTo(1 - 1 / 2, 9)
+      expect(pose?.wheelRevPerSec).toBeCloseTo(revPerSec(115) * (1 - 0.9 / 5), 9)
+      for (let k = 1; k <= 11; k++) {
+        const s = 9 + k / 10
+        pose = updateSurfaceAnimation('RTROLL', frame(false, 100 - 3 * (s - 9.1), s))
+      }
+      expect(pose?.spoiler).toBe(1)
+      expect(pose?.reverser).toBeGreaterThan(0)
+      expect(pose?.wheelRevPerSec).toBeGreaterThan(0)
+    })
+
+    it('a takeoff: the flag stays true to 150 kt, then turns false and the wheels coast to zero in 5 s', () => {
+      let pose = updateSurfaceAnimation('RTTO', frame(false, 0, 0))
+      for (let k = 1; k <= 300; k++) pose = updateSurfaceAnimation('RTTO', frame(false, k * 0.5, k / 10))
+      expect(pose).toMatchObject({ spoiler: 0, reverser: 0 })
+      const liftoffRevPerSec = pose.wheelRevPerSec
+      expect(liftoffRevPerSec).toBeCloseTo(revPerSec(150), 9)
+      pose = updateSurfaceAnimation('RTTO', frame(true, 150, 30.1, 0.9))
+      expect(pose).toMatchObject({ spoiler: 0, reverser: 0 })
+      expect(pose.wheelRevPerSec).toBeCloseTo(liftoffRevPerSec, 9)
+      pose = updateSurfaceAnimation('RTTO', frame(true, 150, 32.6, 0.9))
+      expect(pose.wheelRevPerSec).toBeCloseTo(liftoffRevPerSec / 2, 9)
+      pose = updateSurfaceAnimation('RTTO', frame(true, 150, 35.1, 0.9))
+      expect(pose).toMatchObject({ spoiler: 0, reverser: 0, wheelRevPerSec: 0 })
+    })
+
+    it('taxi at 15 kt with the flag stuck false turns the wheels', () => {
+      updateSurfaceAnimation('RTTAXI', frame(true, 15, 0))
+      const pose = updateSurfaceAnimation('RTTAXI', frame(true, 15, 0.1))
+      expect(pose.wheelRevPerSec).toBeCloseTo(revPerSec(15), 9)
+      expect(pose).toMatchObject({ spoiler: 0, reverser: 0 })
+    })
+
+    it('a vNAS aircraft with a height above ground and isOnGround false stays in contact at 130 kt', () => {
+      const aircraft = {
+        inContact: true,
+        isOnGround: false,
+        reportedAirborne: false,
+        heightAboveGround: 2,
+        groundBlendWeight: 0.9,
+        groundBlendDescending: true,
+        interpolatedGroundspeed: 130,
+        interpolatedHeading: 90,
+        track: 90,
+        timestamp: T0,
+        isReplay: false,
+      }
+      const vnasFrame = surfaceFrameFor(aircraft, 0.55)
+      expect(vnasFrame.sourceAirborne).toBe(false)
+      updateSurfaceAnimation('VNASLABEL', vnasFrame)
+      const pose = updateSurfaceAnimation('VNASLABEL', { ...vnasFrame, dataTime: T0 + 100 })
+      expect(pose.wheelRevPerSec).toBeCloseTo(revPerSec(130), 9)
+      expect(pose).toMatchObject({ spoiler: 0, reverser: 0 })
+    })
+  })
+})
+
+describe('reportedAirborne in the timeline result', () => {
+  beforeEach(() => {
+    tl.useAircraftTimelineStore.getState().clear()
+  })
+
+  /** The reportedAirborne flag drawn at `s` s from REPORTED_T0 for `source` */
+  const reportedAt = (callsign: string, source: AircraftDataSource, s: number): boolean | undefined => {
+    const now = REPORTED_T0 + s * 1000 + SOURCE_DISPLAY_DELAYS[source]
+    return tl.useAircraftTimelineStore.getState().getInterpolatedState(callsign, now)?.reportedAirborne
+  }
+
+  it('reports the first sample ever airborne, alone', () => {
+    const store = tl.useAircraftTimelineStore.getState()
+    store.addObservation('FIRST', flagObservation('realtraffic', false, 0), REPORTED_METADATA)
+    expect(reportedAt('FIRST', 'realtraffic', -0.5)).toBe(true)
+    expect(reportedAt('FIRST', 'realtraffic', 0.5)).toBe(true)
+  })
+
+  it('reports two consecutive airborne samples airborne', () => {
+    const store = tl.useAircraftTimelineStore.getState()
+    store.addObservation('PAIR', flagObservation('realtraffic', false, 0), REPORTED_METADATA)
+    store.addObservation('PAIR', flagObservation('realtraffic', false, 3), REPORTED_METADATA)
+    expect(reportedAt('PAIR', 'realtraffic', 0)).toBe(true)
+    expect(reportedAt('PAIR', 'realtraffic', 1.5)).toBe(true)
+  })
+
+  it('is never true when samples alternate airborne and on ground', () => {
+    const store = tl.useAircraftTimelineStore.getState()
+    const flags = [false, true, false, true]
+    flags.forEach((onGround, i) => {
+      store.addObservation('ALT', flagObservation('realtraffic', onGround, i * 3), REPORTED_METADATA)
+    })
+    for (const s of [0, 0.5, 3, 3.5, 6, 6.5, 9, 9.5, 12]) {
+      expect(reportedAt('ALT', 'realtraffic', s), `at ${s} s`).toBe(false)
+    }
+  })
+
+  it('is false for a VATSIM null flag and a vNAS aircraft without a height above ground', () => {
+    const store = tl.useAircraftTimelineStore.getState()
+    store.addObservation('VAT', flagObservation('vatsim', null, 0), REPORTED_METADATA)
+    store.addObservation('VAT', flagObservation('vatsim', null, 15), REPORTED_METADATA)
+    store.addObservation('VNOH', flagObservation('vnas', false, 0), REPORTED_METADATA)
+    store.addObservation('VNOH', flagObservation('vnas', false, 1), REPORTED_METADATA)
+    expect(reportedAt('VAT', 'vatsim', 5)).toBe(false)
+    expect(reportedAt('VNOH', 'vnas', 0.5)).toBe(false)
   })
 })

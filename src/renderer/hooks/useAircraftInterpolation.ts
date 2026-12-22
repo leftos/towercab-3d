@@ -922,6 +922,7 @@ function timelineToInterpolatedState(
 
     // Source ground flag (vNAS 50/80 ft flag for labels, ADS-B ground bit); contact comes from the height
     isOnGround: timeline.onGround,
+    reportedAirborne: timeline.reportedAirborne,
     heightAboveGround: timeline.heightAboveGround,
     inContact,
     // Written by the terrain pass each frame
@@ -1095,6 +1096,7 @@ function runInterpolationFrame() {
       existing.displayDelay = interpolated.displayDelay
       existing.displayTime = interpolated.displayTime
       existing.isOnGround = interpolated.isOnGround
+      existing.reportedAirborne = interpolated.reportedAirborne
       existing.heightAboveGround = interpolated.heightAboveGround
       existing.inContact = interpolated.inContact
       existing.groundBlendWeight = interpolated.groundBlendWeight
