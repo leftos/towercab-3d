@@ -21,7 +21,9 @@ Wave names used below, from [MAIN.md](./MAIN.md): **TC3D-9** Cesium 1.145 and sh
 
 **Terms.** *Spike*: a measurement or throwaway prototype whose result decides a design question; it lands no product code. *Pool slot*: one of the 100 pre-created `Cesium.Model` instances aircraft are assigned to (`AIRCRAFT_POOL_SIZE`, `useCesiumViewer.ts:442-469`). *IBL*: image-based lighting, lighting a model from an environment map. *MSDF*: multi-channel signed distance field font rendering.
 
-**Versions checked.** Shipped: `cesium` 1.140.0 (`@cesium/engine` 24.0.0, read from `node_modules`), `@babylonjs/*` 9.28.0. Cesium facts were also read at tag `1.145` on GitHub: `ModelAnimationCollection.js`, `ModelNode.js`, `CustomShader.js`, `Atmosphere.js`, `DynamicEnvironmentMapManager.js`, `LightingStageFS.glsl`, `ModelColorStageFS.glsl` and `SunLight.js` are byte-identical to 1.140; the quoted lines of `Model.js`, `Globe.js`, `GlobeFS.glsl`, `ModelFS.glsl`, `UniformState.js`, `GlobeSurfaceShaderSet.js` and `GlobeSurfaceTileProvider.js` are unchanged at 1.145. npm `latest` is `cesium` 1.146.0 and `@babylonjs/core` 9.29.0; neither was checked.
+**Versions checked.** Shipped: `cesium` 1.140.0 (`@cesium/engine` 24.0.0, read from `node_modules`), `@babylonjs/*` 9.28.0. Cesium facts were also read at tag `1.145` on GitHub: `ModelAnimationCollection.js`, `ModelNode.js`, `CustomShader.js`, `Atmosphere.js`, `DynamicEnvironmentMapManager.js`, `LightingStageFS.glsl`, `ModelColorStageFS.glsl` and `SunLight.js` are byte-identical to 1.140.
+
+The quoted lines of `Model.js`, `Globe.js`, `GlobeFS.glsl`, `ModelFS.glsl`, `UniformState.js`, `GlobeSurfaceShaderSet.js` and `GlobeSurfaceTileProvider.js` are unchanged at 1.145. npm `latest` is `cesium` 1.146.0 and `@babylonjs/core` 9.29.0; neither was checked.
 
 **Audit references.** Re-resolved against the current tree: E1 `gearAnimationController.ts:21-27` (the note runs to :28, repeated at :257-258), E2 `useAircraftModels.ts:465-491` (the block is :463-492), E3 `useCesiumNightDarkening.ts:150-179` (writes at :150-151 and :173-174), F1 `useBabylonPrecipitation.ts:250-328` and `:496-552`, F2 `VRScene.tsx:15-18`: all current.
 
@@ -200,7 +202,9 @@ Settings: none; `weather.precipitationIntensity` keeps its meaning. Insets: each
 
 ### Engine facts
 
-- "You can use `BABYLON.GPUParticleSystem.IsSupported` to detect if GPU particles can be used"; "Sub emitters are not supported in GPU particles"; unsupported: "ManualEmitCount, disposeOnStop, Dual values per gradient …, Emit rate gradients …, Start size gradients …, Mesh emitter"; "Calling `system.stop()` on a `GPUParticleSystem` … particles will still be rendered … To completely stop a `GPUParticleSystem`, you have to call `dispose()`" (Babylon docs, `content/features/featuresDeepDive/particles/particle_system/gpu_particles.md`, Documentation repo `master`).
+- Babylon docs (`content/features/featuresDeepDive/particles/particle_system/gpu_particles.md`, Documentation repo `master`): "You can use `BABYLON.GPUParticleSystem.IsSupported` to detect if GPU particles can be used"; "Sub emitters are not supported in GPU particles".
+
+  Unsupported: "ManualEmitCount, disposeOnStop, Dual values per gradient …, Emit rate gradients …, Start size gradients …, Mesh emitter"; "Calling `system.stop()` on a `GPUParticleSystem` … particles will still be rendered … To completely stop a `GPUParticleSystem`, you have to call `dispose()`".
 - `IsSupported` reads the last created engine: `const caps = EngineStore.LastCreatedEngine.getCaps(); return caps.supportTransformFeedbacks || caps.supportComputeShaders;` (`Particles/gpuParticleSystem.pure.js:46-52`, 9.28.0). Check it after the overlay engine exists, not at module load.
 - `emitRateControl`: "When true, the GPU particle system limits the number of active particles to approximately emitRate * maxLifeTime (matching CPU particle behavior) … When false (default), all dead particles are recycled immediately" (`gpuParticleSystem.pure.d.ts:113-122`, 9.28.0). Without it, an `emitRate` fade does not thin the rain.
 - `GPUParticleSystem.fromParticleSystem(source, sceneOrEngine, options)` copies a CPU system's properties; "`emitRateControl` defaults to `true` here"; a custom `updateFunction` "will be silently dropped" (`:600-625`, 9.28.0). Usable for the spike.
@@ -211,7 +215,11 @@ Settings: none; `weather.precipitationIntensity` keeps its meaning. Insets: each
 
 ### Spike first?
 
-Yes. (1) Baseline: force heavy rain with `WeatherDebugPanel` (or `stores.weather.setState`) and record `perf()` `babylonRender` (CPU ms) and `gpuBabylonMs`, rain on vs off, at the default and at 4× `precipitationIntensity`. (2) Prototype in `browser_evaluate`: take the rain system from `__tc3d.babylon.scene.particleSystems`, `BABYLON.GPUParticleSystem.fromParticleSystem(cpu, scene)`, `start()` it, `dispose()` the CPU one, and measure again. The hook's per-frame wind updates still target the old object, so the prototype measures cost, not wind. (3) Check visibility with `__tc3d.readPixels` over a sky rectangle: rain is additive with alpha 0 and invisible to screenshots (CLAUDE.md). Build only if (2) cuts CPU time measurably at the default intensity.
+Yes. (1) Baseline: force heavy rain with `WeatherDebugPanel` (or `stores.weather.setState`) and record `perf()` `babylonRender` (CPU ms) and `gpuBabylonMs`, rain on vs off, at the default and at 4× `precipitationIntensity`.
+
+(2) Prototype in `browser_evaluate`: take the rain system from `__tc3d.babylon.scene.particleSystems`, `BABYLON.GPUParticleSystem.fromParticleSystem(cpu, scene)`, `start()` it, `dispose()` the CPU one, and measure again. The hook's per-frame wind updates still target the old object, so the prototype measures cost, not wind.
+
+(3) Check visibility with `__tc3d.readPixels` over a sky rectangle: rain is additive with alpha 0 and invisible to screenshots (`docs/DRIVING_CONVENTIONS.md` rule what-capture-misses). Build only if (2) cuts CPU time measurably at the default intensity.
 
 ### Open decisions
 

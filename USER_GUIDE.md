@@ -47,7 +47,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 ### Understanding the Display
 
 Once configured, you'll see:
-- A 3D globe with satellite imagery and terrain (the map data credits are in Settings > About)
+- A 3D globe with satellite imagery and terrain (the map credits are in a strip at the bottom-right of the view and in Settings > About)
 - Aircraft displayed as 3D models with callsign labels (datablocks)
 - Aircraft physics emulation: pitch during climbs/descents, banking in turns, landing flare
 
@@ -423,7 +423,9 @@ Connect CRC to the same YAAT server and start a session; TowerCab joins it the w
 
 On a YAAT server you can also join a room as its member, with no CRC session of your own. While neither a room nor a CRC session is open, the vNAS status reads "Waiting for a YAAT room or CRC...". If the last session ended because the room closed, the reason shows dimmed under the status while TowerCab waits for the next one. If the instructor removes you from the room, the status shows "Removed from the room by the instructor" and TowerCab disconnects.
 
-When a room's session is joined the status reads "Joining room..." and then "Connected", with the room's airport marked as a room, for example "OAK · room". TowerCab moves to the room's airport, even if you had picked another one by hand, and subscribes to it. Remote browsers do not follow the room, and RealTraffic remote browsers stay at their own airport. If the app has no tower view for the room's airport, TowerCab stays at your current airport and says so in the vNAS status and in a short message.
+When a room's session is joined the status reads "Joining room..." and then "Connected", with the room's airport marked as a room, for example "OAK · room". TowerCab moves to the room's airport, even if you had picked another one by hand, and subscribes to it.
+
+Remote browsers do not follow the room, and RealTraffic remote browsers stay at their own airport. If the app has no tower view for the room's airport, TowerCab stays at your current airport and says so in the vNAS status and in a short message.
 
 ### Changing Airports
 
@@ -768,7 +770,7 @@ The terrain flattening system:
 
 ### Coverage
 
-Terrain flattening data is available for over 15,000 airports worldwide:
+Terrain flattening data is available for airports worldwide:
 - **Runways**: Elevation data from OurAirports database
 - **Taxiways/Aprons**: Polygon data from X-Plane apt.dat files
 
@@ -791,7 +793,7 @@ Access these settings in **Settings > Graphics & Weather > Terrain**.
 
 ## Settings
 
-Access settings by clicking the gear icon in the bottom-right corner. Settings are organized into eight tabs.
+Access settings by clicking the gear icon in the bottom-right corner. Settings are organized into tabs.
 
 **Tip:** The Settings modal can be dragged by its title bar to any position on screen. Your position preference is remembered across sessions.
 
@@ -820,7 +822,7 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 3. Create a new token with default permissions
 4. Paste the token in the settings field
 
-The credits for the terrain and imagery it unlocks are in Settings > About.
+The credits for the terrain and imagery it unlocks are in the strip at the bottom-right of the main view and in Settings > About.
 
 ### Aircraft & Labels Tab
 
@@ -922,7 +924,11 @@ The credits for the terrain and imagery it unlocks are in Settings > About.
 
 ### About Tab
 
-The last tab (the tab bar wraps to a second row at desktop width). It shows the app version, on the desktop and in remote browsers alike, then **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed. Links open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap line and "Imagery and terrain credits are unavailable."
+The last tab (the tab bar wraps to a second row at desktop width). It shows the app version, on the desktop and in remote browsers alike, then **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
+
+The same credits show on the main view as a one-line strip in the bottom-right corner above the controls bar: the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, the Google logo with Google imagery, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar stays clear for the strip, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the others.
+
+Links (in the strip, its full list and this tab) open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap line and "Imagery and terrain credits are unavailable."
 
 ---
 
@@ -995,7 +1001,7 @@ Add custom control tower models for specific airports. Mods match by ICAO airpor
 
 ### Bundled Tower Positions
 
-TowerCab 3D includes accurate tower positions for **536 US airports** based on FAA obstruction data. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
+TowerCab 3D includes accurate tower positions for **US airports** based on FAA obstruction data. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
 
 ### Custom Tower Positions
 

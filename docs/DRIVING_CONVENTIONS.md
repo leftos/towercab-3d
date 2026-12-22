@@ -1,10 +1,10 @@
 # TowerCab 3D driving conventions
 
-These are the rules for letting an agent drive the running TowerCab 3D app. Agents drive it through three third-party `@playwright/mcp` servers declared in `.mcp.json`: `tauri-app` attaches to the desktop app's WebView2 over CDP (port 9222), `playwright` launches Edge against the Vite frontend alone, and `playwright-headless` runs headless Edge against `pnpm run vite:headless`, whose dev server answers `/api/*` itself.
+These are the rules for letting an agent drive the running TowerCab 3D app. Agents drive it through third-party `@playwright/mcp` servers declared in `.mcp.json`: `tauri-app` attaches to the desktop app's WebView2 over CDP (port 9222), `playwright` launches Edge against the Vite frontend alone, and `playwright-headless` runs headless Edge against `pnpm run vite:headless`, whose dev server answers `/api/*` itself.
 
-Inside the page they call the dev-only `window.__tc3d` hook, installed by `src/renderer/hooks/useAgentHarness.ts` and typed in `src/renderer/types/harness.ts`.
+Inside the page they call the dev-only `window.__tc3d` hook, installed by `src/renderer/hooks/useAgentHarness.ts` and typed by `AgentHarness` in `src/renderer/types/harness.ts`.
 
-The launch recipe, the hook's calls and the standing driving notes live in `CLAUDE.md`, section "E2E testing via Playwright MCP"; this file holds the lessons behind them.
+This file holds the launch recipes, the standing driving notes and the lessons behind them.
 
 The comment under each heading (`<!-- rule: slug -->`, with `scope: project` when the rule means nothing outside this repo) is the rule's identity for the user-level `conventions-sync` skill, which trades driving lessons with the owner's other projects. A rule that describes something this repo does not do yet says so, and its work is in the plan.
 
@@ -17,10 +17,12 @@ This repo declines the whole Server plumbing section, because it builds no MCP s
 
 Driving a desktop app from outside its process brings the window forward or moves the cursor: a survey in another project found no desktop-automation MCP server that drives from outside and fully avoids stealing focus, while the ones that never do run a hook inside the app.
 
-TowerCab 3D is driven from inside: the `tauri-app` server attaches to the app's WebView2 over CDP, input is dispatched to the page through CDP rather than through the OS cursor and keyboard, and state is read and set through the dev-only `window.__tc3d` hook from `browser_evaluate`. An app started without the debugging port cannot be attached; relaunch it with the port (see launch-isolated-lifecycle) rather than reaching for OS-level automation. A third-party app a check needs beside it (CRC, for vNAS work) is driven through its own startup hook the same way (see fenced-hook-for-third-party-app). The route is chosen per process by whether its hook answers.
+TowerCab 3D is driven from inside: the `tauri-app` server attaches to the app's WebView2 over CDP, input is dispatched to the page through CDP rather than through the OS cursor and keyboard, and state is read and set through the dev-only `window.__tc3d` hook from `browser_evaluate`.
+
+An app started without the debugging port cannot be attached; relaunch it with the port (see launch-isolated-lifecycle) rather than reaching for OS-level automation. A third-party app a check needs beside it (CRC, for vNAS work) is driven through its own startup hook the same way (see fenced-hook-for-third-party-app). The route is chosen per process by whether its hook answers.
 
 The one check worth making outside the hook is on the app's own output: the unified log file (see unified-log-tail) is read from the shell, which still works while the page is paused in a debugger or before the hook has installed.
-Source: .mcp.json:7-10; src/renderer/hooks/useAgentHarness.ts:32-84; src-tauri/src/lib.rs:789-797; CLAUDE.md:31-34; a survey of desktop-automation MCP servers in another project. Seen: 0 here (seeded from yaat).
+Source: the `tauri-app` entry in .mcp.json; `useAgentHarness` in src/renderer/hooks/useAgentHarness.ts; `set_webview2_args` in src-tauri/src/lib.rs; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; a survey of desktop-automation MCP servers in another project. Seen: 0 here (seeded from yaat).
 
 ### Attach to the real app, and know what a frontend-only browser cannot see
 <!-- rule: real-app-over-frontend-only -->
@@ -29,18 +31,38 @@ Drive the desktop app itself (WebView2 over CDP) for anything that touches the b
 
 In towercab-3d the frontend-only server gets the SPA's HTML for every `/api/*` request, so mods, tower positions, METAR and saved global settings are missing and the Cesium token lasts only until reload; worse, a plain browser counts as remote mode (`isRemoteMode()`), so the app waits for a host and never polls VATSIM, and no aircraft appear until polling is started by hand from `browser_evaluate`.
 
-The no-polling fact reached CLAUDE.md (commit 46a4598, 2026-10-02) five months after the frontend-only route was first documented (commit 66062dd, 2026-05-02), in the commit that fixed a bug found while driving. Write down, per driving route, exactly which subsystems are absent, so a run that "shows nothing" is not mistaken for a bug. CLAUDE.md "E2E testing via Playwright MCP" holds that list for each of the three routes here (`playwright-headless` has no host WebSockets or aircraft feed; `playwright` lacks every `/api/*`).
+The no-polling fact was written down long after the frontend-only route was first documented, in the commit that fixed a bug found while driving.
+
+Write down, per driving route, exactly which subsystems are absent, so a run that "shows nothing" is not mistaken for a bug. This file holds that list for each route here (`playwright-headless` has no host WebSockets or aircraft feed, see headless-first-render-checks; `playwright` lacks every `/api/*`).
+
+The frontend-only route: start `pnpm run vite:dev` (port 5173), navigate, and click "Skip for now" on the Cesium token prompt (airports load from GitHub without the token). Start polling by hand with `(await import('/stores/vatsimStore.ts')).useVatsimStore.getState().startPolling()` from `browser_evaluate`.
 
 TowerCab has no UI Automation route. Measured in another project, one would return none of the app's errors with the call (read its log instead), could not fill a native file picker, would reach only the app's own windows with posted input and no cloaked window, and would see nothing drawn on the WebGL canvas.
-Source: CLAUDE.md:29-40; .mcp.json:3-10; commits 0275468 (tauri-app server added), 46a4598 (remote-mode/no-polling note). Seen: twice (Wave 1 run moved to the real app; TC3D-5 fix).
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; the `playwright` and `tauri-app` entries in .mcp.json; commits 0275468 (tauri-app server added), 46a4598 (remote-mode/no-polling note). Seen: twice (Wave 1 run moved to the real app; TC3D-5 fix).
 
 ### Run render-only checks headless against the dev server's `/api/*`, and keep the ion token out of the transcript
 <!-- rule: headless-first-render-checks scope: project -->
 
 A check that needs only the rendered scene runs in the `playwright-headless` server against `pnpm run vite:headless` (port 5174), which opens no window on the user's desktop and answers `/api/*` with the dev build's settings, mods and METAR. Use `tauri-app` only for what needs the real app: the Rust backend, host WebSockets, the tray, native dialogs. The headless page shows the host disconnected and drops writes.
 
-The browser never holds the Cesium ion token (a placeholder plus a dev-server forwarder), and the agent never reads or prints the token, the Google Maps key or the settings file: no `/api/global-settings` read, no unfiltered network listing; `/api/dev-health` says whether a token is loaded. The recipe, defaults and the full list are in `CLAUDE.md`, section "E2E testing via Playwright MCP".
-Source: CLAUDE.md "E2E testing via Playwright MCP"; scripts/dev/devApi.ts; .mcp.json. Seen: documented.
+The browser never holds the Cesium ion token (a placeholder plus a dev-server forwarder), and the agent never reads or prints the token, the Google Maps key or the settings file: no `/api/global-settings` read, no unfiltered network listing; `/api/dev-health` says whether a token is loaded. The recipe, defaults and the full list follow.
+
+Recipe: start `pnpm run vite:headless` in the background (stop it when done), check `http://localhost:5174/api/dev-health`, then navigate to `http://localhost:5174/`. Headless Edge gets a real GPU with no extra flags.
+
+The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab.viewer.dev\global-settings.json`) and the mods in the main checkout's `src-tauri/target/debug/mods` (found through git, so a worktree reads the same mods); `TC3D_SETTINGS_FILE` and `TC3D_MODS_DIR` replace them. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
+
+`/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing }`, and the start-up log prints `mods root: found|missing`, never the path.
+
+The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/airport-surfaces` and `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once); `POST /api/global-settings` and `/api/log` are accepted and dropped, other writes get 405, and `/api/realtraffic/*` keeps Vite's proxy. The host WebSockets close at once.
+
+The page points Cesium's ion server at the dev server's `/api/ion/` route (dev builds only), which forwards `GET /v1/assets/<id>/endpoint` to ion with the real token added server-side, so the browser holds only the per-asset tokens ion returns. With a fake or missing token the forwarder answers 401 (an ion token in the dev settings is required for terrain and imagery).
+
+Only same-origin script calls are served: a request marked `Sec-Fetch-Mode: navigate` or `Sec-Fetch-Site: cross-site` gets 403 JSON (so opening an API URL with `browser_navigate` fails), a request without fetch metadata (curl, Node) is served, and the dev API answers loopback sockets only and checks `Host` and `Origin` itself.
+
+The full transcript list: never read `/api/global-settings` or the localStorage blob (`browser_evaluate` of `fetch('/api/global-settings')`, `useGlobalSettingsStore.getState()`, a whole `stores.settings.getState()`, `Ion.defaultAccessToken`), and never `curl` the settings route.
+
+Never list `browser_network_requests` unfiltered, call `browser_network_request` on an ion or `/api/global-settings` entry, or save either into the repository (Vite's `/@fs/` serves it); a console line located at a failed ion URL prints the URL. The Google key is served when Google is the imagery provider, as the desktop server serves it, so the same rules cover it.
+Source: scripts/dev/devApi.ts; .mcp.json; the `vite:headless` script in package.json. Seen: documented.
 
 ### Launch in the background with the debug port, start when the hook answers, and stop what you started
 <!-- rule: launch-isolated-lifecycle -->
@@ -54,20 +76,24 @@ The app is single-instance, so a second launch only focuses the first window, an
 The rule is to point the app's data folder at a scratch folder through an environment variable the app honours, and to write what the session needs into that folder's settings before the launch, so the developer's own data stays untouched.
 
 A stop has two traps. `CloseMainWindow()` cannot find a hidden window, so close a hidden agent app with `PostMessage(hwnd, WM_CLOSE)` or stop its process tree. And without `--agent` the window-state plugin saves the window's visible flag, so closing a window hidden with `SW_HIDE` makes the next launch start hidden: show it (`SW_SHOWNOACTIVATE`) before closing. With `--agent` no show step is needed, since the plugin does not save that window (see hidden-window-keeps-rendering).
-Source: CLAUDE.md:31-35, CLAUDE.md:109; .claude/skills/towercab-3d-nextup/SKILL.md:35; commit b39260a (plan wave lines rewritten from "Human:" to "App check"); src/renderer/hooks/useAgentHarness.ts:29-30; src-tauri/src/lib.rs:857-863; src-tauri/tauri.dev.conf.json:4; src-tauri/src/settings.rs:589. Seen: documented.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP" and "vNAS Integration"; docs/agents/orchestrator.md "App checks"; commit b39260a (plan wave lines rewritten from "Human:" to "App check"); `useAgentHarness` in src/renderer/hooks/useAgentHarness.ts; the single-instance plugin in `run()` in src-tauri/src/lib.rs; `identifier` in src-tauri/tauri.dev.conf.json; `get_global_settings_file` in src-tauri/src/settings.rs. Seen: documented.
 
 ### Build before launch, and build before stopping on a restart
 <!-- rule: build-before-launch -->
 
 A launch builds what is stale before the app starts, and a red build refuses the launch. `pnpm run dev` does this for a launch: `scripts/shipping/build/dev-wrapper.js` rebuilds the frontend when a file under `src/renderer` or a build config is newer than `dist/index.html` (or the build mode changed), builds the model converter when it is missing, and exits non-zero on a failed build; `tauri dev` then compiles the Rust side before it opens a window.
 
+Staleness is judged from what the output was built from, not from time alone: in another project a stamp held the output's size and write time and a hash of the tracked sources' paths, sizes and times, so an output another tool copied over still rebuilt and a non-compile change did not rebuild every run.
+
+Under a red build, the startup errors a missing or stale build causes are symptoms: the result reports the build's own errors as the cause. A project can route the build through its own wrapper (here `tools/gate.ps1`).
+
 A restart is not covered yet: the documented route stops the app and runs `pnpm run dev` again, so a red build leaves no app running at all. The rule is build first, then stop, then launch, so a red build leaves the old app running and its errors are read while it still runs.
-Source: scripts/shipping/build/dev-wrapper.js:41-77, 132-174; CLAUDE.md:31-34; another project's decision record and changelog fixes. Seen: 0 here (seeded from godot-mcp).
+Source: `needsRebuild()` and the frontend and converter build steps in scripts/shipping/build/dev-wrapper.js; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; another project's decision record and changelog fixes. Seen: 0 here (seeded from godot-mcp).
 
 ### Start the app quiet and out of the user's way, set at window creation
 <!-- rule: quiet-by-default -->
 
-A default driving run should be unfocused, out of sight, silent and frame-capped, with a visible run only when the user wants to watch. This is met for agent runs: `pnpm run dev -- --agent` creates the window hidden and unfocused and keeps it frame-capped (see hidden-window-keeps-rendering). Sound is not handled yet.
+A default driving run should be unfocused, out of sight, click-through, silent and frame-capped, with a visible run only when the user wants to watch. This is met for agent runs: `pnpm run dev -- --agent` creates the window hidden and unfocused and keeps it frame-capped (see hidden-window-keeps-rendering). Sound is not handled yet.
 
 Without `--agent`, `pnpm run dev` opens the window visible and focused on the user's desktop at 1600x900 (the `windows` entry in `src-tauri/tauri.conf.json` sets neither `focus` nor `visible`, and the window-state plugin restores the saved window with `show()` then `set_focus()`), so a visible run still starts with "hands off".
 
@@ -77,19 +103,26 @@ Each part has to be set when the window is created, because later is too late: m
 
 Showing a window without activating it still leaves it activatable: when the window in front of it is minimised, Windows hands the foreground to the next window in Z order, which can be the app, and only the `WS_EX_NOACTIVATE` style stops that; a window launched from a process that holds the foreground right (an agent's shell under the user's focused app) also paints above every window, so it goes to the bottom of the Z order before its first show.
 
-Turn sound off through the platform rather than the app's own mute, so the mute stays testable and nothing leaks into saved settings, and cap the frame rate: a hidden window in another project kept VSync and drew at the monitor's 239 Hz. Out of sight must still render; the host already passes `--disable-renderer-backgrounding` and `--disable-backgrounding-occluded-windows` among its WebView2 flags.
-Source: src-tauri/tauri.conf.json:13-23; src-tauri/src/lib.rs:777-778; CLAUDE.md:31, 53; other projects' decision records and window timings measured with a 5 ms poller; Windows docs for WS_EX_NOACTIVATE. Seen: 0 here (seeded from godot-mcp, yaat).
+Turn sound off through the platform rather than the app's own mute, so the mute stays testable and nothing leaks into saved settings, and cap the frame rate: a hidden window in another project kept VSync and drew at the monitor's 239 Hz.
+
+With the screen asleep, a hidden window's VSync present blocked for hundreds of ms a frame (also measured in another project), so a quiet run turns VSync off and caps the rate. Out of sight must still render; the host already passes `--disable-renderer-backgrounding` and `--disable-backgrounding-occluded-windows` among its WebView2 flags.
+Other ways out of sight, used in other projects: a hidden desktop the driver creates (`CreateProcessW` with `lpDesktop`), where screenshots, input and recording all work, and DWM cloaking set before the first show, with the app exiting when the cloak fails.
+
+Keep real input out by the window never receiving it, not by swallowing it: an always-on swallow missed handlers that run before it and killed input the app synthesises itself.
+Source: the `app.windows` entry in src-tauri/tauri.conf.json; `set_webview2_args` in src-tauri/src/lib.rs; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; other projects' decision records and window timings measured with a 5 ms poller; Windows docs for WS_EX_NOACTIVATE. Seen: 0 here (seeded from godot-mcp, yaat).
 
 ### A hidden desktop window keeps rendering: launch with --agent and drive it over CDP
 <!-- rule: hidden-window-keeps-rendering scope: project -->
 
 The desktop dev app keeps drawing at its frame cap (60 fps measured; `__tc3d.perf().window.frameInterval` median about 17 ms) while its window is hidden: created hidden by `--agent`, hidden with `ShowWindow(hwnd, SW_HIDE)`, minimized, moved off-screen past every monitor, or covered.
 
-Recipe: launch with `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9222'; pnpm --dir <tree> run dev -- --agent`, drive over CDP and never call `page.bringToFront()`. Measured over 4023 samples at 10 ms from launch to the end of the run, the window was never visible and never foreground; `frameInterval` median 16.70 ms, p95 17.10 at KOAK; CDP screenshots and input worked; the saved `.window-state.json` was byte-identical afterwards. Close it with `PostMessage(hwnd, WM_CLOSE)` or by stopping its process tree: `CloseMainWindow()` cannot find a hidden window. No show-before-close step is needed.
+Recipe: launch with `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9222'; pnpm --dir <tree> run dev -- --agent`, drive over CDP and never call `page.bringToFront()`.
+
+Measured over 4023 samples at 10 ms from launch to the end of the run, the window was never visible and never foreground; `frameInterval` median 16.70 ms, p95 17.10 at KOAK; CDP screenshots and input worked; the saved `.window-state.json` was byte-identical afterwards. Close it with `PostMessage(hwnd, WM_CLOSE)` or by stopping its process tree: `CloseMainWindow()` cannot find a hidden window. No show-before-close step is needed.
 
 The rest of this rule is for hiding a window launched without `--agent`.
 
-`document.visibilityState` stays `visible`, 100 ms timers keep pace, and CDP screenshots and CDP input (click, Escape) work without showing or focusing the window. No extra WebView2 flag is needed: the app already passes `--disable-renderer-backgrounding --disable-backgrounding-occluded-windows` (`src-tauri/src/lib.rs:777-778`) and wry never tells WebView2 the window is hidden; `--disable-features=CalculateNativeWinOcclusion` made no difference.
+`document.visibilityState` stays `visible`, 100 ms timers keep pace, and CDP screenshots and CDP input (click, Escape) work without showing or focusing the window. No extra WebView2 flag is needed: the app already passes `--disable-renderer-backgrounding --disable-backgrounding-occluded-windows` (`set_webview2_args` in `src-tauri/src/lib.rs`) and wry never tells WebView2 the window is hidden; `--disable-features=CalculateNativeWinOcclusion` made no difference.
 
 Use `SW_HIDE` (0): it is the only state with nothing on screen and no taskbar button. Recipe without `--agent`:
 1. Check ports 9222 and 5173 are free.
@@ -109,15 +142,17 @@ Without `--agent` this still needs "hands off" at launch: the window shows for a
 Wall time to budget: a fresh worktree takes about 5 minutes to set up (`pnpm install` 11 s, `vite:build` 31 s, a cold cargo build about 220 s through the gate); a launch to a responding `__tc3d` with KOAK selected takes 32 to 64 s.
 
 This is the opposite of headless Edge over raw CDP, which needs `page.bringToFront()` to render (see headless-edge-quirks).
-Source: spike TC3D-244 measurements; src-tauri/src/lib.rs:777-778; the spike's Win32 helper (FindWindow by process, ShowWindow constants) now described here. Seen: spike TC3D-244.
+Source: spike TC3D-244 measurements; `set_webview2_args` in src-tauri/src/lib.rs; the spike's Win32 helper (FindWindow by process, ShowWindow constants) now described here. Seen: spike TC3D-244.
 
 ### Say "hands off" before driving the user's window
 <!-- rule: say-hands-off-first -->
 
-Tell the user "hands off" before driving the app window: the app runs on the user's own desktop and any mouse or keyboard input from them breaks a run. The nextup profile repeats it as a step of every app check. A run the user's input cannot reach needs no warning: a `--agent` launch never shows or focuses the window (see quiet-by-default, hidden-window-keeps-rendering). A launch without `--agent` shows the window and can take the focus, so the warning stands until it is hidden; a launch that shows the window even briefly before hiding it still needs the warning.
+Tell the user "hands off" before driving the app window: the app runs on the user's own desktop and any mouse or keyboard input from them breaks a run. The orchestrator overlay's App checks (`docs/agents/orchestrator.md`) repeat it for every visible run.
+
+A run the user's input cannot reach needs no warning: a `--agent` launch never shows or focuses the window (see quiet-by-default, hidden-window-keeps-rendering). A launch without `--agent` shows the window and can take the focus, so the warning stands until it is hidden; a launch that shows the window even briefly before hiding it still needs the warning.
 
 Real OS input (`SendInput`, SendKeys) is where it bites: in another project a field's value gained stray letters in front of it because the user was typing during the run. CDP input never goes through the OS, but posted input is not fully out of reach either, since a UI framework may read Shift and Ctrl from the real keyboard (Avalonia does; it matters for CRC through the yaat client driver).
-Source: CLAUDE.md:53; .claude/skills/towercab-3d-nextup/SKILL.md:35; commit b39260a (Wave 1 friction list). Seen: Wave 1 run (2026-09-27).
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestrator.md "App checks"; commit b39260a (Wave 1 friction list). Seen: Wave 1 run (2026-09-27).
 
 ### Project world points to the page CSS pixels the input tools take, and judge visibility by that projection
 <!-- rule: one-coordinate-space -->
@@ -125,7 +160,7 @@ Source: CLAUDE.md:53; .claude/skills/towercab-3d-nextup/SKILL.md:35; commit b392
 Finding an object on screen took hand-written `Vector3.Project` math in Wave 1. The hook's `project(lat, lon, heightM)` returns a page CSS-pixel point (Cesium window coordinates offset by the canvas's `getBoundingClientRect()`), which feeds `browser_click` and friends directly, or null when the point cannot be projected.
 
 Return the coordinates the input tool consumes, in the space it consumes them, not engine-local ones. Judge whether something is on screen by that projection and the pixels there, not by an engine's own visibility test: Babylon's `camera.isInFrustum` reported the on-screen tower as not visible during Wave 1, so it was dropped as evidence of visibility.
-Source: src/renderer/hooks/useAgentHarness.ts:58-65; src/renderer/types/harness.ts:63-69; CLAUDE.md:48; commit b39260a (MAIN.md friction list). Seen: Wave 1 run.
+Source: `project` in src/renderer/hooks/useAgentHarness.ts; `AgentHarness.project` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a (MAIN.md friction list). Seen: Wave 1 run.
 
 ### Judge an action by its effect: read the value back
 <!-- rule: check-action-effects -->
@@ -133,7 +168,7 @@ Source: src/renderer/hooks/useAgentHarness.ts:58-65; src/renderer/types/harness.
 A tool that reported success is not proof the action worked. In another project a set-text call reported success on a folder box that reverted the path, and two save confirmations stacked up unseen while the agent concluded "save did nothing".
 
 After an input, read the result back before judging it: the store value through `window.__tc3d.stores` or `camera.get()`, and a fresh accessibility snapshot for any dialog or panel the action may have opened. A target that vanished because the action closed it may be success. Not met: the driving notes and the app-check step do not ask for the read-back yet.
-Source: CLAUDE.md:43-58; .claude/skills/towercab-3d-nextup/SKILL.md:35; another project's driving friction log over three sessions. Seen: 0 here (seeded from yaat).
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestrator.md "App checks"; another project's driving friction log over three sessions. Seen: 0 here (seeded from yaat).
 
 ### Wait on a condition after every action, never a sleep, and batch fixed sequences
 <!-- rule: wait-for-conditions -->
@@ -145,13 +180,13 @@ In another project, without such waits, hitting a given simulated second depende
 A wait on the app's output is checked outside the page, from the unified log (see unified-log-tail), so it works while the page is paused, and it starts from a point taken before the action (the log's length then), so a line written just before the wait still counts. Not met either: nothing waits on the log yet, so a run reads it after the fact.
 
 A fixed sequence goes through one call, so nothing goes stale between round trips: one `browser_evaluate` or `browser_run_code_unsafe` call can run several hook calls with their waits.
-Source: src/renderer/types/harness.ts:29-81; CLAUDE.md:57-58; other projects' wait and batch tools and a driving friction log. Seen: 0 here (seeded from godot-mcp, yaat).
+Source: `AgentHarness` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; other projects' wait and batch tools and a driving friction log. Seen: 0 here (seeded from godot-mcp, yaat).
 
 ### Wait out heavy transitions before reading state
 <!-- rule: wait-after-heavy-transition -->
 
 An airport switch stalls page timers for about 10 s; wait before reading state, or the reads describe the old scene or a half-loaded one. The number is a measured stall from the Wave 1 run, not a settle time the app guarantees.
-Source: CLAUDE.md:58; commit b39260a. Seen: Wave 1 run.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run.
 
 ### Read and set state through the hook, never by scraping text, timed key presses or hashed module URLs
 <!-- rule: hook-over-scraping -->
@@ -161,13 +196,25 @@ Before the hook existed, the Wave 1 run read the camera heading by scraping the 
 Do not reach app internals by their bundler-hashed module URL either. In Wave 1 the Babylon engine was reachable only by `import()` of `engineStore.js` at its exact Vite URL including `?v=<hash>`; the hash changes on every dependency re-optimize, and `performance.getEntriesByType('resource')` caps at 250 entries, so the URL had to be dug out of the console log each time.
 
 Put live engine objects on the hook instead. (Importing a source module by its dev-server source path, such as `/stores/vatsimStore.ts`, is stable and is still the documented way to start VATSIM polling in the frontend-only browser.)
-Source: commit b39260a (docs/plans/MAIN.md Wave 1 friction list, "Babylon was reachable only by import()…"); src/renderer/hooks/useAgentHarness.ts:41-57; CLAUDE.md:36. Seen: Wave 1 run; led to commit 20ccd0b.
+Source: commit b39260a (docs/plans/MAIN.md Wave 1 friction list, "Babylon was reachable only by import()…"); `stores` and `camera` in src/renderer/hooks/useAgentHarness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: Wave 1 run; led to commit 20ccd0b.
+
+### Return nothing or a small plain value from an evaluate, never a live engine object
+<!-- rule: evaluate-returns-plain-values -->
+
+Playwright copies an evaluate's return value in full, so returning a live engine object (a tileset, the viewer, a scene, a whole store state) makes the page process walk its whole object graph. Write a call that only acts as a block with no `return`, and a call that reads as a small plain object of the values needed.
+
+In the TC3D-376 mock run, `page.evaluate(() => window.__ftWrap())` returned the OSM buildings tileset 12 s after an airport was selected. At KHWD every probe after it timed out, the page process grew from 3.0 to 13.3 GB in about a minute and Edge killed it, while the GPU process stayed flat. At KVNY, with fewer tiles loaded, the same call took 11 s and returned. The same call written as a block returned in 12 ms.
+
+A page that stops answering right after an evaluate is this problem until shown otherwise, not a stuck GPU.
+Source: TC3D-384 repro (`.playwright-mcp/ft-init.js`, logs `ft-KHWD.log`, `ft-KOAK.log`). Seen: TC3D-376 mock run, every shot at KHWD, KSMF and KLAX.
 
 ### Force rare conditions through a dev-only control, and know what it replaces
 <!-- rule: force-conditions-dev-panel -->
 
 Do not wait for real weather to test weather rendering: the dev-only `WeatherDebugPanel` forces rain, snow and cloud coverage, and `stores.weather.setState` does the same from `browser_evaluate`. Its Apply replaces all weather, clouds included, so a run that applies rain over an existing overcast loses the clouds.
-Source: CLAUDE.md:41, CLAUDE.md:56; docs/plans/rendering-opportunities-design.md:214. Seen: Wave 1 run.
+
+A dev-only switch passed at launch turns on dev-only behaviour the normal build hides: `pnpm run dev -- --agent` sets `TC3D_AGENT_RUN=1`, which only debug builds read.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering-opportunities-design.md "Spike first?" under F1. Seen: Wave 1 run.
 
 ### Screenshots miss additive, zero-alpha effects: read the render buffer
 <!-- rule: what-capture-misses -->
@@ -177,25 +224,25 @@ Rain in the Babylon overlay is drawn additively with alpha 0, so CDP screenshots
 The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including the clouds and fog of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots.
 
 A render check that calls `viewer.scene.render()` to read those pixels passes `viewer.clock.currentTime`: with no argument it renders at the wall clock, not the app's fixed clock, so sun and night lighting differ from the screenshot. The plan's standing verification line says "particles and other additive effects need a video or engine.readPixels, not a screenshot".
-Source: CLAUDE.md:49; src/renderer/hooks/useAgentHarness.ts:66-81; docs/plans/rendering-opportunities-design.md:109, 214; commit 8d672dc (MAIN.md "Verification, every wave"). Seen: Wave 1 run.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `readPixels` in src/renderer/hooks/useAgentHarness.ts; docs/plans/rendering-opportunities-design.md "Spike first?" under E2 and F1; commit 8d672dc (MAIN.md "Verification, every wave"). Seen: Wave 1 run.
 
 ### CDP emulation overrides last only for the call that sets them
 <!-- rule: emulation-per-call -->
 
 CDP `Emulation.*` overrides (for example `Emulation.setDeviceMetricsOverride` with `deviceScaleFactor: 2` to test high-DPI) last only for the `browser_run_code_unsafe` call that sets them. Set the override and take every measurement that depends on it inside that one call.
-Source: CLAUDE.md:57; docs/plans/rendering-opportunities-design.md:296; commit b39260a. Seen: Wave 1 run (DPR 2 label bug verification).
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering-opportunities-design.md "Spike first?" under F3; commit b39260a. Seen: Wave 1 run (DPR 2 label bug verification).
 
 ### Record in app time with marks, and keep every drive replayable
 <!-- rule: record-and-replay -->
 
 The plan asks for a video to verify additive effects, but nothing here records a drive or replays one.
 
-The rule from another project: record on the app's own clock rather than wall time (its fixed-rate movie writer recorded a light scene at about 240 fps of wall time and a heavy one below 60), so gesture durations and waits count clip time; and cut start and stop marks into clips.
+The rule from another project: record on the app's own clock rather than wall time (its fixed-rate movie writer recorded a light scene at about 240 fps of wall time and a heavy one below 60), so gesture durations and waits count clip time; and cut start and stop marks into clips. The marks become MP4 clips when the run ends, keeping only the frames drawn while a tool call ran, so the wall time between agent calls is cut from the clip.
 
-Record injected input on the app's single clock too (merging server-logged gestures with app-logged events put two clocks a round trip apart), streamed in small batches so a capture survives a crash and replays through the input tool.
+Record injected input on the app's single clock too (merging server-logged gestures with app-logged events put two clocks a round trip apart), streamed in small batches (every 250 ms or 100 events) so a capture survives a crash and replays through the input tool.
 
-A random run draws from a seeded generator that is stable across runtime versions, so a failing seed replays exactly.
-Source: CLAUDE.md:49; commit 8d672dc (MAIN.md "Verification, every wave"); another project's architecture doc and changelog fixes. Seen: 0 here (seeded from godot-mcp).
+A random run draws from a seeded generator that is stable across runtime versions (SplitMix64, not a runtime's own seeded random), so a failing seed replays exactly.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit 8d672dc (MAIN.md "Verification, every wave"); another project's architecture doc and changelog fixes. Seen: 0 here (seeded from godot-mcp).
 
 ### Record the window on a steady clock, never minimise it, and mark with the app's clock
 <!-- rule: record-steady-never-minimize -->
@@ -205,7 +252,7 @@ There is no recorder here yet. When the window is recorded: Windows Graphics Cap
 A minimised window stopped rendering in that project and restoring it took the foreground, so hide a recorded window by DWM cloaking instead (still captured at 30 fps there), never minimise it.
 
 (This app's WebView2 keeps rendering when minimized or `SW_HIDE`-hidden, see hidden-window-keeps-rendering; whether Windows Graphics Capture can record it is not measured.) Each mark stores wall time, clip seconds and the app's own clock read through the hook, because live playback shifted the app's events 1-2 s against the wall clock in that project.
-Source: CLAUDE.md:49; another project's recording code and measurements; Windows Graphics Capture and DWM cloaking docs. Seen: 0 here (seeded from yaat).
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; another project's recording code and measurements; Windows Graphics Capture and DWM cloaking docs. Seen: 0 here (seeded from yaat).
 
 ### Answer file dialogs before the action that opens them
 <!-- rule: queue-file-answers -->
@@ -213,15 +260,17 @@ Source: CLAUDE.md:49; another project's recording code and measurements; Windows
 The folder and file pickers (`pick_folder` and `pick_files` through the Tauri dialog plugin) open native dialogs outside the webview, so a CDP attach cannot reach them and a run that hits one stops there. In another project posted typing left the native picker empty and real keys were refused because the picker held the foreground.
 
 The rule: while an agent drives a dev build, the app opens no picker; the agent queues one answer (a path or a cancel) per dialog through the hook before the action, each dialog takes the oldest, and one opened on an empty queue fails at once. Not met yet.
-Source: src-tauri/src/files.rs:21-45; CLAUDE.md:35; another project's driving friction log and dialog-queue tool. Seen: 0 here (seeded from yaat).
+Source: `pick_folder` and `pick_files` in src-tauri/src/files.rs; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; another project's driving friction log and dialog-queue tool. Seen: 0 here (seeded from yaat).
 
 ### Name what the webview cannot reach, and the shell route for each
 <!-- rule: name-out-of-reach-ui -->
 
 A CDP attach reaches only the page. Say so explicitly for each native surface: the tray menu and native file dialogs are out of reach; deep links (`start tc3d://…`), single-instance behaviour and window state are exercised from the shell instead. An agent that does not know this burns turns trying to click a native dialog.
 
-Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet).
-Source: CLAUDE.md:35. Seen: documented.
+Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet). A refused surface that still has a working route names that route beside the refusal.
+
+A surface the page's accessibility tree cannot see into (the Cesium and Babylon canvases) is read with a screenshot or `window.__tc3d.readPixels` and acted on by clicking at the point `window.__tc3d.project` returns.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: documented.
 
 ### Read the app's errors from the unified log, not the whole file
 <!-- rule: unified-log-tail -->
@@ -229,7 +278,7 @@ Source: CLAUDE.md:35. Seen: documented.
 Launched with a log path (`pnpm run dev -- temp/console.log`, which is resolved relative to `src-tauri/`, not the repo root, or `TOWERCAB_LOG_FILE`), the app writes Rust logs and the webview's console (forwarded through `log_from_frontend`, buffered to 50 lines or 2 s) into one file.
 
 Agents read `temp/console.log` without pulling it all into context, and the app logs a `[Perf]` frame-timing line there only when FPS drops below 50, so a slowdown is diagnosable from the file. Allow for the 2 s flush before concluding a line is absent.
-Source: CLAUDE.md:23-25; scripts/shipping/build/dev-wrapper.js:16-27; src/renderer/utils/fileLogger.ts:11-12, 21-30; src-tauri/src/lib.rs:119-131, 195; src/renderer/components/CesiumViewer/CesiumViewer.tsx:1001-1014; scripts/debugging/denoise-logs.cjs:10-20. Seen: documented.
+Source: CLAUDE.md@10da63e "Logs"; the usage comment of scripts/shipping/build/dev-wrapper.js; `MAX_BUFFER`, `FLUSH_INTERVAL` and `initFileLogging` in src/renderer/utils/fileLogger.ts; `init_logging` and `log_from_frontend` in src-tauri/src/lib.rs; the `[Perf]` frame-timing log in `CesiumViewer` (src/renderer/components/CesiumViewer/CesiumViewer.tsx); `NOISE_PATTERNS` in scripts/debugging/denoise-logs.cjs. Seen: documented.
 
 ### Build the hook from a real run's friction list
 <!-- rule: friction-log-per-session -->
@@ -237,7 +286,7 @@ Source: CLAUDE.md:23-25; scripts/shipping/build/dev-wrapper.js:16-27; src/render
 The harness was specified line by line from the friction the first agent-driven app run hit (hash-pinned imports, scraped heading text, key-press steering, hand-written projection, screenshots missing rain), and those notes first lived only in a gitignored scratch file before being folded into the tracked plan item.
 
 Record driving friction in the plan as it happens (an **add**, so it lands as a TC3D issue), with the tool, what happened against what was needed, and the workaround, and turn each item into a hook call or a documented driving note.
-Source: commit b39260a ("fold the Wave 1 MCP friction notes (until now only in a gitignored scratch file) into the harness item"); commit 20ccd0b; CLAUDE.md:13. Seen: once, led to the harness.
+Source: commit b39260a ("fold the Wave 1 MCP friction notes (until now only in a gitignored scratch file) into the harness item"); commit 20ccd0b; CLAUDE.md@10da63e "Plan". Seen: once, led to the harness.
 
 ### Headless Edge over raw CDP: bring it to front, drop extensions, leave Vite alone
 <!-- rule: headless-edge-quirks scope: project -->
@@ -248,20 +297,36 @@ Measured in headless checks driven over raw CDP (or `playwright-headless`):
 - Do not restart Vite while the page is open: its client threw "send was called before connect" about 295,000 times in seven minutes. Close the page first.
 - `npm i` in a driver folder fails without a `package.json`; add one first.
 - The sun direction is `viewer.scene.context.uniformState.sunDirectionWC`, not `scene.light.direction`.
-Source: headless checks of TC3D-244's session. Seen: once.
+- A fresh Edge profile opens an `edge://sync-confirmation-dialog` tab. Closing it stalled CDP on the debugging port, and the `tauri-app` calls attached there hung to their timeout. Leave the tab alone and drive the page's own tab, or use `playwright-headless`.
+- A Node driver script ends with an explicit `process.exit()`: after printing that it was done, `ft-run.cjs` stayed alive until the gate killed it as stalled.
+- The OSM Buildings tileset is ADD-refined: an airport's own terminals can sit in a coarse tile (SFO's in a depth-12 tile some 200 km across), so a check that picks tiles by their radius drops them. Pick features by their distance from the camera instead.
+- The first page load after Vite sat idle once hung over 120 s waiting for `window.__tc3d`; a reload loaded in 4 s. Bound the wait and reload once before calling a run failed.
+Source: headless checks of TC3D-244's session; the TC3D-376 mock runs; the TC3D-385 census. Seen: three times.
 
 ### Reset one-time UI flags through persisted state, then reload
 <!-- rule: reset-flags-via-storage scope: project -->
 
 First-launch tips and dismissed prompts are reset by editing the persisted Zustand blob (`localStorage['settings-store']`, `parsed.state.ui.<flag>`) from `browser_evaluate` and reloading with `browser_navigate`, not by wiping the profile.
 A reload also forgets the selected airport (it is not restored), so select it again before reading scene state.
-Source: CLAUDE.md:39; commit 66062dd. Seen: documented, used for the keyboard cheatsheet tip.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit 66062dd. Seen: documented, used for the keyboard cheatsheet tip.
 
 ### Know the two camera resets apart
 <!-- rule: camera-reset-paths scope: project -->
 
 Shift+Home resets the camera to the app default; the "Defaults" button restores the user's saved default. A run that wants a known pose uses Shift+Home (or `camera.set`), never "Defaults".
-Source: CLAUDE.md:54; commit b39260a. Seen: Wave 1 run.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run.
+
+### A second headless server needs `pnpm exec vite`, because `pnpm run` swallows the port
+<!-- rule: second-headless-server-port scope: project -->
+
+`pnpm run vite:headless -- --port N` still binds 5174: pnpm passes the `--` through to Vite, which stops reading arguments there. A second headless server (a debugger or implementer run beside the first) runs as `pnpm exec vite --mode headless --port N --strictPort`, and the dev API answers on that port.
+Source: the `vite:headless` script in package.json. Seen: TC3D-375 debugger and implementer runs.
+
+### `lookAt` aims the camera and does not move it
+<!-- rule: lookat-aims-not-moves scope: project -->
+
+`__tc3d.lookAt(lat, lon, altFt)` sets the tower camera's heading and pitch toward a point; the camera's position is unchanged. After ten `lookAt` calls the weather store's `cameraPosition` was the same, so a check that needs the camera to travel (a weather camera-position update, an auto-airport switch) must move it another way, and reads the value back to confirm.
+Source: src/renderer/hooks/useAgentHarness.ts; `lookAtPosition` in src/renderer/stores/viewportStore.ts. Seen: TC3D-375 app check.
 
 ### The dev build reads its fixtures from the build folder
 <!-- rule: dev-mods-in-target scope: project -->
@@ -271,7 +336,7 @@ The dev build reads mods from `src-tauri/target/debug/mods`; a tower model comes
 The mod repo nests the mod one level down (`KOAK/`), while the app wants `<folder>\towers\KOAK\{manifest.json, model.glb}`: lay it out that way and, for a headless run, point `TC3D_MODS_DIR` at `<folder>`.
 
 A tower-cab check also needs 3D buildings on, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it.
-Source: CLAUDE.md:55; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.
 
 ### Drive a third-party app through a hook that fences itself, never through the owner's input
 <!-- rule: fenced-hook-for-third-party-app -->
@@ -279,7 +344,7 @@ Source: CLAUDE.md:55; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.
 CRC, the controller client vNAS work checks against, is not ours: driven through UI Automation it would take the real mouse and keyboard from the user. The `yaat-client-driver` MCP's `crc_*` tools instead launch CRC with yaat's .NET startup hook, which drives it over a pipe: no real input, windows visible but never brought to the foreground, and the user's cursor snapshotted and restored around every input.
 
 CRC can reach the live VATSIM network, so the hook checks before each input, in the same UI-thread operation, that CRC is connected only to a local test server (a local YAAT server), and refuses otherwise, so a driver can never type into a live session; if the check ever finds otherwise it breaches loudly (every window brought forward, every call refused). A local server port only one process can hold is checked before a server is started for a run, and another session's server is left alone.
-Source: the yaat-client-driver MCP (`yaat/docs/client-driver-mcp.md`); .claude/skills/towercab-3d-nextup/SKILL.md "App checks". Seen: 0 here (seeded from yaat).
+Source: the yaat-client-driver MCP (`yaat-server/docs/client-driver-mcp.md`); docs/agents/orchestrator.md "App checks". Seen: 0 here (seeded from yaat).
 
 ### Log a live sampler's observations and delay state, and save them to disk before the app closes
 <!-- rule: sampler-saves-before-close -->
@@ -295,7 +360,7 @@ Source: the TC3D-373 root-cause note (`.tmp/tc3d-373-371-rootcause.md`, "Lessons
 <!-- rule: dev-flag-gates-hook -->
 
 The entire install body sits inside `if (import.meta.env.DEV)`, so Vite drops it from production bundles; there is no runtime setting or query parameter that turns it on in a release. Every extension (`perf()` exists; `settings`, `cinematic` are planned) is specified as "dev-only like the rest".
-Source: src/renderer/hooks/useAgentHarness.ts:17-18, 32; src/renderer/types/harness.ts:7-8; docs/plans/rendering-opportunities-design.md:20. Seen: documented.
+Source: the `import.meta.env.DEV` block in `useAgentHarness` (src/renderer/hooks/useAgentHarness.ts); the module comment of src/renderer/types/harness.ts; docs/plans/rendering-opportunities-design.md "Summary" (spike S0). Seen: documented.
 
 ### Put every path that activates the window behind one gate, pinned by source tests
 <!-- rule: one-gate-source-pinned -->
@@ -303,37 +368,37 @@ Source: src/renderer/hooks/useAgentHarness.ts:17-18, 32; src/renderer/types/harn
 The app brings its window forward from several places: the single-instance callback and the tray's Show item and left click each call `unminimize` and `set_focus`.
 
 A driven run needs one gate that suppresses them all while an agent drives, and a source-scanning test that fails on any raw activate call outside it, because a UI framework activates windows too (in another project the framework activated a modal's owner after it closed and on any visible window-state change, found only by decompiling it). Not met: there is no gate and no such test; it follows quiet-by-default.
-Source: src-tauri/src/lib.rs:857-863, 915-920, 935-940; another project's background-driving design and its source tests. Seen: 0 here (seeded from yaat).
+Source: the single-instance callback and the tray's `show` menu item and left-click handler in `run()` in src-tauri/src/lib.rs; another project's background-driving design and its source tests. Seen: 0 here (seeded from yaat).
 
 ### Install from the component that owns the engines, and remove only your own instance
 <!-- rule: install-owner-cleanup-own -->
 
 The hook is installed by the viewer component that creates the Cesium viewer and Babylon overlay, keyed on their identity, and its cleanup deletes the global only if it is still the same object (`if (window.__tc3d === harness)`), so a remount or a second instance never deletes a newer harness.
-Source: src/renderer/hooks/useAgentHarness.ts:29-30, 84-90; src/renderer/components/CesiumViewer/CesiumViewer.tsx:430-431. Seen: documented.
+Source: the effect and its cleanup in `useAgentHarness` (src/renderer/hooks/useAgentHarness.ts); the `useAgentHarness` call in `CesiumViewer` (src/renderer/components/CesiumViewer/CesiumViewer.tsx). Seen: documented.
 
 ### Merge inherited browser arguments in the native host instead of overwriting them
 <!-- rule: merge-inherited-webview-args -->
 
 The Tauri host set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` for its own GPU flags and discarded whatever the launching shell had set, so `--remote-debugging-port` never reached WebView2 and CDP attach was impossible. The host now appends the inherited value to its own flags. Any app that sets its webview's browser arguments must preserve the caller's.
-Source: src-tauri/src/lib.rs:767-797 (comment at 789); commit 0275468. Seen: once, blocked the first CDP attach.
+Source: `set_webview2_args` in src-tauri/src/lib.rs (its comment on keeping flags from the launching environment); commit 0275468. Seen: once, blocked the first CDP attach.
 
 ### Expose one typed window global, declared on Window
 <!-- rule: one-typed-window-global -->
 
 The hook is a single `window.__tc3d` object typed by an `AgentHarness` interface with a `declare global { interface Window { __tc3d?: AgentHarness } }`, so the shape is checked by the compiler, documented in one file, and reached from any CDP `browser_evaluate` without imports. It hands over the live engine objects (Cesium viewer, Babylon engine and scene) and the store hooks themselves (`.getState()` / `.setState()`), plus a few task helpers, rather than wrapping every engine call.
-Source: src/renderer/types/harness.ts:29-88; CLAUDE.md:43-49. Seen: documented.
+Source: `AgentHarness` and the `declare global` `Window.__tc3d` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: documented.
 
 ### Specify each feature's hook surface in its design
 <!-- rule: design-names-hook-surface -->
 
 New feature designs name the `window.__tc3d` calls that will let an agent verify them (`settings.list/get/set/reset` validated against the control's range, `cinematic.start/stop/state`, `camera.follow`; `perf()` is the model for a measurement call), with the type going into `types/harness.ts`; the hook grows with the features instead of after them.
-Source: docs/plans/settings-drawer.md:82; docs/plans/cinematic-camera.md:70; docs/plans/on-plane-cameras.md:70; docs/plans/rendering-opportunities-design.md:20; docs/plans/MAIN.md:108, 147. Seen: four designs.
+Source: docs/plans/settings-drawer.md "Agent handle"; docs/plans/cinematic-camera.md "Director runtime"; docs/plans/on-plane-cameras.md "Insets and the agent handle"; docs/plans/rendering-opportunities-design.md "Summary"; TC3D-92 and TC3D-55 in docs/plans/MAIN.md. Seen: four designs.
 
 ### Fail loudly when the hook's target is not ready
 <!-- rule: hook-throws-when-unready -->
 
 A helper whose engine is absent throws a named error ("TowerCab agent harness: Babylon engine or canvas is not available") instead of returning empty data, so an agent reading pixels too early gets a cause, not a black rectangle.
-Source: src/renderer/hooks/useAgentHarness.ts:67-70. Seen: documented.
+Source: `readPixels` in src/renderer/hooks/useAgentHarness.ts. Seen: documented.
 
 ### Convert every hook write by its declared type and read it back
 <!-- rule: verify-writes-read-back -->
@@ -341,10 +406,10 @@ Source: src/renderer/hooks/useAgentHarness.ts:67-70. Seen: documented.
 `camera.set` hands its fields to the viewport store's `setHeading`, `setPitch` and `setFov` and returns nothing, and those setters normalise the heading and clamp pitch and FOV to their limits, so a value out of range is changed with no word to the caller; writes through `stores.*.setState` are not read back either.
 
 The rule from another project, where setters given the wrong type changed nothing and logged nothing: the hook converts each value by its declared type, sets it, reads it back, and when the read-back differs puts the old value back and fails with the before and after values. Not met; the planned `settings.set`, validated against the control's range, is the natural first place.
-Source: src/renderer/hooks/useAgentHarness.ts:48-53; src/renderer/stores/viewportStore.ts:534-560; docs/plans/settings-drawer.md:82; another project's decision record. Seen: 0 here (seeded from godot-mcp).
+Source: `camera.set` in src/renderer/hooks/useAgentHarness.ts; `setHeading`, `setPitch` and `setFov` in src/renderer/stores/viewportStore.ts; docs/plans/settings-drawer.md "Agent handle"; another project's decision record. Seen: 0 here (seeded from godot-mcp).
 
 ### Convert page pixels with the canvas's own backing-store ratio, not devicePixelRatio
 <!-- rule: backing-store-ratio -->
 
 `readPixels` maps page CSS pixels to buffer pixels with `canvas.width / canvas.clientWidth`, because the engine sizes the canvas and that ratio can differ from `window.devicePixelRatio`. The repo measured exactly that mismatch at DPR 2: canvas 1596×800 against a GUI texture of 3192×1600, which drew datablocks at half size and position.
-Source: src/renderer/hooks/useAgentHarness.ts:71-78; commit b39260a (MAIN.md DPR 2 item, "measured: canvas 1596×800, GUI 3192×1600"). Seen: once (DPR 2 bug).
+Source: `readPixels` in src/renderer/hooks/useAgentHarness.ts; commit b39260a (MAIN.md DPR 2 item, "measured: canvas 1596×800, GUI 3192×1600"). Seen: once (DPR 2 bug).

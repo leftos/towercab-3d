@@ -8,6 +8,75 @@ import './AirportSelector.css'
 
 type TabId = 'favorites' | 'recent' | 'popular' | 'vnas'
 
+// Star icon SVG component
+const StarIcon = ({ filled, size = 16 }: { filled: boolean; size?: number }) => (
+  <svg
+    aria-hidden="true"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill={filled ? 'currentColor' : 'none'}
+    stroke="currentColor"
+    strokeWidth="2"
+  >
+    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+  </svg>
+)
+
+// Reusable airport item component
+const AirportItem = ({
+  airport,
+  showFavoriteToggle = true,
+  isFavorite,
+  hasVnas1Hz,
+  onSelect,
+  onToggleFavorite,
+}: {
+  airport: Airport
+  showFavoriteToggle?: boolean
+  isFavorite: boolean
+  hasVnas1Hz: boolean
+  onSelect: (icao: string) => void
+  onToggleFavorite: (icao: string, e: React.MouseEvent) => void
+}) => {
+  return (
+    <div className="airport-row">
+      <button
+        type="button"
+        className="airport-result"
+        onClick={() => onSelect(airport.icao)}
+        onKeyDown={(e) => e.key === 'Enter' && onSelect(airport.icao)}
+      >
+        <div className="result-main">
+          {hasVnas1Hz && (
+            <span className="vnas-indicator" title="1Hz real-time updates available (vNAS session)">
+              <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8">
+                <circle cx="4" cy="4" r="4" fill="#0c7" />
+              </svg>
+            </span>
+          )}
+          <span className="result-icao">{airport.icao}</span>
+          {airport.iata && <span className="result-iata">{airport.iata}</span>}
+          <span className="result-name">{airport.name}</span>
+        </div>
+        <div className="result-location">
+          {airport.city}, {airport.country}
+        </div>
+      </button>
+      {showFavoriteToggle && (
+        <button
+          type="button"
+          className={`favorite-toggle ${isFavorite ? 'is-favorite' : ''}`}
+          onClick={(e) => onToggleFavorite(airport.icao, e)}
+          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          <StarIcon filled={isFavorite} />
+        </button>
+      )}
+    </div>
+  )
+}
+
 function AirportSelector() {
   const isOpen = useAirportStore((state) => state.isAirportSelectorOpen)
   const setOpen = useAirportStore((state) => state.setAirportSelectorOpen)
@@ -184,62 +253,6 @@ function AirportSelector() {
   // Get vNAS airport details
   const vnasAirportDetails = vnasAirports.map((icao) => airports.get(icao)).filter((a): a is Airport => a !== undefined)
 
-  // Star icon SVG component
-  const StarIcon = ({ filled, size = 16 }: { filled: boolean; size?: number }) => (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill={filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-    </svg>
-  )
-
-  // Reusable airport item component
-  const AirportItem = ({ airport, showFavoriteToggle = true }: { airport: Airport; showFavoriteToggle?: boolean }) => {
-    const isFavorite = favorites.includes(airport.icao)
-    return (
-      <div className="airport-row">
-        <button
-          type="button"
-          className="airport-result"
-          onClick={() => handleSelect(airport.icao)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSelect(airport.icao)}
-        >
-          <div className="result-main">
-            {hasVnas1Hz(airport.icao) && (
-              <span className="vnas-indicator" title="1Hz real-time updates available (vNAS session)">
-                <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8">
-                  <circle cx="4" cy="4" r="4" fill="#0c7" />
-                </svg>
-              </span>
-            )}
-            <span className="result-icao">{airport.icao}</span>
-            {airport.iata && <span className="result-iata">{airport.iata}</span>}
-            <span className="result-name">{airport.name}</span>
-          </div>
-          <div className="result-location">
-            {airport.city}, {airport.country}
-          </div>
-        </button>
-        {showFavoriteToggle && (
-          <button
-            type="button"
-            className={`favorite-toggle ${isFavorite ? 'is-favorite' : ''}`}
-            onClick={(e) => toggleFavorite(airport.icao, e)}
-            title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-          >
-            <StarIcon filled={isFavorite} />
-          </button>
-        )}
-      </div>
-    )
-  }
-
   if (!isOpen) return null
 
   return (
@@ -281,7 +294,14 @@ function AirportSelector() {
               ) : (
                 <div className="airport-list">
                   {results.map((airport) => (
-                    <AirportItem key={airport.icao} airport={airport} />
+                    <AirportItem
+                      key={airport.icao}
+                      airport={airport}
+                      isFavorite={favorites.includes(airport.icao)}
+                      hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                      onSelect={handleSelect}
+                      onToggleFavorite={toggleFavorite}
+                    />
                   ))}
                 </div>
               )}
@@ -345,7 +365,14 @@ function AirportSelector() {
                     ) : (
                       <div className="airport-list">
                         {favoriteAirportDetails.map((airport) => (
-                          <AirportItem key={airport.icao} airport={airport} />
+                          <AirportItem
+                            key={airport.icao}
+                            airport={airport}
+                            isFavorite={favorites.includes(airport.icao)}
+                            hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                            onSelect={handleSelect}
+                            onToggleFavorite={toggleFavorite}
+                          />
                         ))}
                       </div>
                     )}
@@ -362,7 +389,14 @@ function AirportSelector() {
                     ) : (
                       <div className="airport-list">
                         {recentAirportDetails.map((airport) => (
-                          <AirportItem key={airport.icao} airport={airport} />
+                          <AirportItem
+                            key={airport.icao}
+                            airport={airport}
+                            isFavorite={favorites.includes(airport.icao)}
+                            hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                            onSelect={handleSelect}
+                            onToggleFavorite={toggleFavorite}
+                          />
                         ))}
                       </div>
                     )}
@@ -373,7 +407,14 @@ function AirportSelector() {
                   <div className="tab-panel">
                     <div className="airport-list">
                       {vnasAirportDetails.map((airport) => (
-                        <AirportItem key={airport.icao} airport={airport} />
+                        <AirportItem
+                          key={airport.icao}
+                          airport={airport}
+                          isFavorite={favorites.includes(airport.icao)}
+                          hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                          onSelect={handleSelect}
+                          onToggleFavorite={toggleFavorite}
+                        />
                       ))}
                     </div>
                   </div>
@@ -385,7 +426,16 @@ function AirportSelector() {
                       {popularAirports.map((icao) => {
                         const airport = airports.get(icao)
                         if (!airport) return null
-                        return <AirportItem key={airport.icao} airport={airport} />
+                        return (
+                          <AirportItem
+                            key={airport.icao}
+                            airport={airport}
+                            isFavorite={favorites.includes(airport.icao)}
+                            hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                            onSelect={handleSelect}
+                            onToggleFavorite={toggleFavorite}
+                          />
+                        )
                       })}
                     </div>
                   </div>

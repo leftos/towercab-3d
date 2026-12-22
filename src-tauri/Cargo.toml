@@ -19,27 +19,27 @@ serde_json = "1.0"
 [dependencies]
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
-quick-xml = "0.37"  # For parsing VMR files
+quick-xml = "0.39"  # For parsing VMR files
 rayon = "1.10"  # For parallel VMR file parsing
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tracing-appender = "0.2"
 reqwest = { version = "0.12", features = ["json", "native-tls", "gzip"] }
 tauri = { version = "~2.12", features = ["protocol-asset", "devtools", "tray-icon"] }
-tauri-plugin-shell = "~2.4"
-tauri-plugin-fs = "~2.6"
+tauri-plugin-shell = "~2.6"
+tauri-plugin-fs = "~2.7"
 tauri-plugin-window-state = "2"
 tauri-plugin-http = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-process = "~2.4"
-tauri-plugin-updater = "~2.10"
+tauri-plugin-updater = "~2.14"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
-tauri-plugin-deep-link = "~2.5"
+tauri-plugin-deep-link = "~2.6"
 
 # HTTP server for remote browser access
 axum = { version = "0.7", features = ["ws"] }  # ws feature for WebSocket support
 flate2 = "1.0"  # For gzip decompression (airport surfaces data)
-tower-http = { version = "0.5", features = ["cors", "fs", "trace"] }
+tower-http = { version = "0.6", features = ["cors", "fs", "trace"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "process", "time", "io-util", "macros"] }
 mime_guess = "2"
 url = "2"  # For proper URL parsing in proxy validation

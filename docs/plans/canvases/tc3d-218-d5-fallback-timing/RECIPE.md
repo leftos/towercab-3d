@@ -14,7 +14,11 @@ pnpm run vite:headless                        # port 5174, run in the background
 curl http://localhost:5174/api/dev-health     # needs ionToken: true
 ```
 
-e479e3d is `feat/osm-facades` when the media were made. Follow CLAUDE.md "E2E testing via Playwright MCP" for the transcript rules (never read the settings route, the token or the dev settings file). Drive the page with the `playwright-headless` MCP server. Its run-code tool reads a script from a file only under `X:\dev\towercab-3d`, so save the five `d5-*.js` scripts below in `X:\dev\towercab-3d\.playwright-mcp\` (gitignored) and create `.playwright-mcp\d5shots\`.
+e479e3d is `feat/osm-facades` when the media were made.
+
+Follow `docs/DRIVING_CONVENTIONS.md` rule headless-first-render-checks ("Run render-only checks headless against the dev server's `/api/*`, and keep the ion token out of the transcript") for the transcript rules (never read the settings route, the token or the dev settings file).
+
+Drive the page with the `playwright-headless` MCP server. Its run-code tool reads a script from a file only under `X:\dev\towercab-3d`, so save the five `d5-*.js` scripts below in `X:\dev\towercab-3d\.playwright-mcp\` (gitignored) and create `.playwright-mcp\d5shots\`.
 
 ## 2. Measure the lookup delay (per airport, KOAK then KSFO)
 

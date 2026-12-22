@@ -1,6 +1,7 @@
 .kbd-tip {
   position: fixed;
-  bottom: calc(var(--controls-h) + 16px);
+  /* Above the map credits band */
+  bottom: calc(var(--controls-h) + var(--map-credits-h) + 8px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -90,7 +91,7 @@
 
 @media (max-width: 600px) {
   .kbd-tip {
-    bottom: calc(var(--controls-h-mobile, var(--controls-h)) + 12px);
+    bottom: calc(var(--controls-h-mobile, var(--controls-h)) + var(--map-credits-h) + 8px);
     flex-direction: column;
     align-items: stretch;
     gap: 10px;

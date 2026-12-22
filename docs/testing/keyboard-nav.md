@@ -81,7 +81,7 @@ Open any modal (e.g. press `?` to open KeyboardCheatsheet). With the modal still
 - `Ctrl+M` — must not toggle the METAR overlay.
 - `Ctrl+0`–`Ctrl+9` — must not jump to bookmarks.
 
-These shortcuts are gated by `useUIFeedbackStore.isInputBlocked()` in `App.tsx:545-599`. If any shortcut fires while a modal is open, the gate has regressed.
+These shortcuts are gated by `useUIFeedbackStore.isInputBlocked()` in the overlay and bookmark shortcut handler (`handleKeyDown`) in `App.tsx`. If any shortcut fires while a modal is open, the gate has regressed.
 
 Also test: focus the search input inside `AircraftPanel`, type a normal character (`a`). It must appear in the input, not trigger the runway-look-at action keyed to the same letter.
 

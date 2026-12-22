@@ -20,7 +20,9 @@ Copy-Item X:\dev\towercab-3d\docs\plans\canvases\tc3d-218-part-height\recipe\moc
 pwsh -NoProfile -File X:/dev/towercab-3d/tools/gate.ps1 run --cd X:/dev/towercab-3d.wt/mock-218-parts --log X:/dev/towercab-3d.wt/mock-218-parts/.tmp/install.log --timeout 600 --slot heavy -- pnpm install --frozen-lockfile
 ```
 
-`mock218.ts` is the harness, imported from the page with `await import('/utils/mock218.ts')`: `setup` (3D buildings on, quality high, fixed time 12:00), `selectAirport`, `pose` (tower-relative offsets, or an absolute lat/lon/ellipsoid height reached through the viewport offsets), `settle` (tileset and globe loaded for 3 s), `setLane`, `onScreen` (a 16 px pick grid over the canvas: each feature hit, its tags and each lane's storeys and wall) and `scan` (a census over every selected tile, with the storey height the shader would draw per lane).
+`mock218.ts` is the harness, imported from the page with `await import('/utils/mock218.ts')`. Its setup calls are `setup` (3D buildings on, quality high, fixed time 12:00), `selectAirport`, `pose` (tower-relative offsets, or an absolute lat/lon/ellipsoid height reached through the viewport offsets) and `settle` (tileset and globe loaded for 3 s).
+
+Its lane and census calls are `setLane`, `onScreen` (a 16 px pick grid over the canvas: each feature hit, its tags and each lane's storeys and wall) and `scan` (a census over every selected tile, with the storey height the shader would draw per lane).
 
 ## 2. Dev API and page
 
@@ -29,7 +31,9 @@ pnpm run vite:headless          # port 5174, from the scratch tree
 curl http://localhost:5174/api/dev-health   # needs ionToken: true
 ```
 
-Follow CLAUDE.md "E2E testing via Playwright MCP" for the transcript rules. Drive it with the `playwright-headless` MCP server; the run-code tool reads a script from a file only under `X:\dev\towercab-3d`, so copy `recipe/init218.js`, `recipe/shoot218.js` and `recipe/scan218.js` to `X:\dev\towercab-3d\.playwright-mcp\` (gitignored), and create `.playwright-mcp\shots218\`.
+Follow `docs/DRIVING_CONVENTIONS.md` rule headless-first-render-checks ("Run render-only checks headless against the dev server's `/api/*`, and keep the ion token out of the transcript") for the transcript rules.
+
+Drive it with the `playwright-headless` MCP server; the run-code tool reads a script from a file only under `X:\dev\towercab-3d`, so copy `recipe/init218.js`, `recipe/shoot218.js` and `recipe/scan218.js` to `X:\dev\towercab-3d\.playwright-mcp\` (gitignored), and create `.playwright-mcp\shots218\`.
 
 1. `browser_navigate` to `http://localhost:5174/?airport=KSFO` (or `KOAK`).
 2. `browser_run_code_unsafe` with `filename` set to `init218.js` (loads the harness, sets noon and buildings, selects the airport from the URL, waits 12 s for the airport switch).

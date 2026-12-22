@@ -1,8 +1,12 @@
 import { AssociativeArray, Credit, CreditDisplay } from 'cesium'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildMapCreditList,
+  creditContainerFor,
   FIXED_MAP_CREDITS,
+  guardCreditLightbox,
+  openCreditLink,
+  openMapCreditLink,
   readCesiumCreditHtml,
   setMapCreditSource,
 } from '../src/renderer/utils/mapCredits'
@@ -109,5 +113,193 @@ describe('readCesiumCreditHtml', () => {
     expect(() => readCesiumCreditHtml()).toThrow(
       'Cesium credit entry has no html; map credits cannot be read (Cesium version changed?)',
     )
+  })
+})
+
+/** A document stand-in for the node test environment that records the elements it creates. */
+function recordingDocument(): { doc: Pick<Document, 'createElement'>; created: HTMLElement[] } {
+  const created: HTMLElement[] = []
+  const doc = {
+    createElement: (tagName: string) => {
+      const element = { tagName: tagName.toUpperCase(), parentNode: null } as unknown as HTMLElement
+      created.push(element)
+      return element
+    },
+  } as Pick<Document, 'createElement'>
+  return { doc, created }
+}
+
+describe('creditContainerFor', () => {
+  it('the main viewer gets undefined, so Cesium shows its own credit container', () => {
+    const { doc, created } = recordingDocument()
+
+    expect(creditContainerFor(false, doc)).toBeUndefined()
+    expect(created).toEqual([])
+  })
+
+  it('an inset gets a new detached div, so its credits stay hidden', () => {
+    const { doc, created } = recordingDocument()
+
+    const container = creditContainerFor(true, doc)
+
+    expect(created).toHaveLength(1)
+    expect(container).toBe(created[0])
+    expect(container?.tagName).toBe('DIV')
+  })
+})
+
+/** A click whose target answers closest() from a selector table, as a DOM element would. */
+function clickOn(closest: Record<string, unknown>) {
+  const target = { closest: (selector: string) => closest[selector] ?? null }
+  return { target: target as unknown as EventTarget, preventDefault: vi.fn() }
+}
+
+const CREDIT_AREAS = '.cesium-widget-credits, .cesium-credit-lightbox'
+
+describe('openCreditLink', () => {
+  it('an http link opens through the given opener and its default is prevented', () => {
+    const open = vi.fn()
+    const click = clickOn({ 'a[href]': { href: 'https://www.openstreetmap.org/copyright' } })
+
+    openCreditLink(click, open)
+
+    expect(open).toHaveBeenCalledWith('https://www.openstreetmap.org/copyright')
+    expect(click.preventDefault).toHaveBeenCalled()
+  })
+
+  it('a non-http link and a click outside any link are left alone', () => {
+    const open = vi.fn()
+    const mailto = clickOn({ 'a[href]': { href: 'mailto:someone@example.com' } })
+    const plain = clickOn({})
+
+    openCreditLink(mailto, open)
+    openCreditLink(plain, open)
+
+    expect(open).not.toHaveBeenCalled()
+    expect(mailto.preventDefault).not.toHaveBeenCalled()
+    expect(plain.preventDefault).not.toHaveBeenCalled()
+  })
+})
+
+describe('openMapCreditLink', () => {
+  it('a link inside the credit strip or the lightbox opens through the given opener', () => {
+    const open = vi.fn()
+    const click = clickOn({ 'a[href]': { href: 'https://cesium.com/' }, [CREDIT_AREAS]: {} })
+
+    openMapCreditLink(click, open)
+
+    expect(open).toHaveBeenCalledWith('https://cesium.com/')
+    expect(click.preventDefault).toHaveBeenCalled()
+  })
+
+  it('a link elsewhere in the viewer is left alone', () => {
+    const open = vi.fn()
+    const click = clickOn({ 'a[href]': { href: 'https://example.com/' } })
+
+    openMapCreditLink(click, open)
+
+    expect(open).not.toHaveBeenCalled()
+    expect(click.preventDefault).not.toHaveBeenCalled()
+  })
+})
+
+/** A stand-in element that records its listeners (capture ones under "<type>:capture") and answers contains(). */
+function fakeElement(inside?: unknown) {
+  const listeners: Record<string, (event: unknown) => void> = {}
+  return {
+    listeners,
+    tabIndex: 0,
+    addEventListener: (type: string, listener: (event: unknown) => void, options?: boolean | { capture?: boolean }) => {
+      const capture = options === true || (typeof options === 'object' && options.capture === true)
+      listeners[capture ? `${type}:capture` : type] = listener
+    },
+    contains: (node: unknown) => node !== null && node === inside,
+    blur: vi.fn(),
+  }
+}
+
+describe('guardCreditLightbox', () => {
+  function guarded() {
+    const closeButton = {}
+    const overlay = fakeElement(closeButton)
+    const expandLink = fakeElement()
+    guardCreditLightbox({ _lightbox: overlay, _expandLink: expandLink } as unknown as CreditDisplay)
+    return { closeButton, overlay, expandLink }
+  }
+
+  it('the overlay takes focus from clicks on plain lightbox text', () => {
+    const { overlay } = guarded()
+
+    expect(overlay.tabIndex).toBe(-1)
+  })
+
+  it('Escape inside the lightbox does not propagate past it; other keys do', () => {
+    const { overlay } = guarded()
+    const escape = { key: 'Escape', stopPropagation: vi.fn() }
+    const enter = { key: 'Enter', stopPropagation: vi.fn() }
+
+    overlay.listeners.keydown(escape)
+    overlay.listeners.keydown(enter)
+
+    expect(escape.stopPropagation).toHaveBeenCalled()
+    expect(enter.stopPropagation).not.toHaveBeenCalled()
+  })
+
+  it('focus Cesium restores to "Data attribution" as the lightbox closes is dropped, once', () => {
+    const { closeButton, overlay, expandLink } = guarded()
+
+    overlay.listeners['click:capture']({})
+    expandLink.listeners.focus({ relatedTarget: closeButton })
+    expect(expandLink.blur).toHaveBeenCalledTimes(1)
+
+    overlay.listeners['keydown:capture']({ key: 'Escape' })
+    expandLink.listeners.focus({ relatedTarget: closeButton })
+    expect(expandLink.blur).toHaveBeenCalledTimes(2)
+
+    expandLink.listeners.focus({ relatedTarget: closeButton })
+    expect(expandLink.blur).toHaveBeenCalledTimes(2)
+  })
+
+  it('focus tabbed onto "Data attribution", from another element or from none, is kept', () => {
+    const { overlay, expandLink } = guarded()
+
+    expandLink.listeners.focus({ relatedTarget: {} })
+    expandLink.listeners.focus({ relatedTarget: null })
+    overlay.listeners['keydown:capture']({ key: 'Tab' })
+    expandLink.listeners.focus({ relatedTarget: null })
+
+    expect(expandLink.blur).not.toHaveBeenCalled()
+  })
+
+  it('a click inside the lightbox that does not close it leaves no flag behind', () => {
+    vi.useFakeTimers()
+    try {
+      const { overlay, expandLink } = guarded()
+
+      overlay.listeners['click:capture']({})
+      vi.runAllTimers()
+      expandLink.listeners.focus({ relatedTarget: null })
+
+      expect(expandLink.blur).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('missing private elements, or ones of another type, log a warning and guard nothing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      expect(() => guardCreditLightbox({} as unknown as CreditDisplay)).not.toThrow()
+      expect(() =>
+        guardCreditLightbox({ _lightbox: {}, _expandLink: 'link' } as unknown as CreditDisplay),
+      ).not.toThrow()
+
+      expect(warn).toHaveBeenCalledTimes(2)
+      expect(warn).toHaveBeenCalledWith(
+        'Cesium CreditDisplay lightbox elements are missing; its keys are not guarded (Cesium version changed?)',
+      )
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

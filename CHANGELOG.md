@@ -9,7 +9,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - vNAS works on YAAT training servers (YAAT1, YAAT Local): it joins your CRC session or, without CRC, your YAAT room, and moves to the room's airport.
 - 3D buildings now show rows of windows on their walls, some of them lit at night.
 - New **Weather quality** setting (Low, Medium, High) under Settings → Graphics; iPads and phones start lower, and small insets step down.
-- New **About** tab in Settings shows the app version and the credits for the map, terrain, imagery and 3D building data in use.
+- New **About** tab in Settings lists the version and map data credits; required credits also show in a strip at the main view's bottom right.
 - FSLTL and AIG aircraft now deploy spoilers and thrust reversers on landing, and their wheels turn as they roll.
 
 ### Changed
@@ -49,6 +49,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - vNAS no longer writes your sign-in tokens or sign-in code into the log file or into connection error messages.
 - vNAS: aircraft no longer linger in Nearby Aircraft after your CRC session ends, each update arrives once, and the connection status stays right through bursts of updates.
 - Stopped vNAS aircraft no longer creep or jump around vNAS silences, show their next move up to 20 s late, or play takeoff rolls fast.
+- With weather effects on, the 3D view no longer redoes its setup every frame, which wasted processor time and memory.
 
 ### Removed
 - The experimental VR mode and its VR button in the controls bar.

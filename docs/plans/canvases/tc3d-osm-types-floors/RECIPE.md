@@ -20,7 +20,7 @@ pnpm exec vite --mode headless --port 5175 --strictPort
 curl http://localhost:5175/api/dev-health   # needs ionToken: true
 ```
 
-It reads the desktop dev build's settings (the Cesium ion token is required for terrain and imagery); see CLAUDE.md "E2E testing via Playwright MCP" for the transcript rules.
+It reads the desktop dev build's settings (the Cesium ion token is required for terrain and imagery); see `docs/DRIVING_CONVENTIONS.md` rule headless-first-render-checks ("Run render-only checks headless against the dev server's `/api/*`, and keep the ion token out of the transcript") for the transcript rules.
 
 ## 3. Driver
 
