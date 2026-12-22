@@ -37,11 +37,11 @@
   cursor: pointer;
 }
 
-.yaat-cid-prompt-button:hover:not(:disabled) {
-  background: var(--white-a20);
-}
-
 .yaat-cid-prompt-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.yaat-cid-prompt-button:hover:not(:disabled) {
+  background: var(--white-a20);
 }

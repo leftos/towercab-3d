@@ -180,13 +180,13 @@
   color: #fff;
 }
 
-.vnas-popover-btn:hover:not(:disabled) {
-  background: var(--white-a15);
-}
-
 .vnas-popover-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.vnas-popover-btn:hover:not(:disabled) {
+  background: var(--white-a15);
 }
 
 .vnas-popover-btn.primary {

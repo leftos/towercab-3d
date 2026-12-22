@@ -160,13 +160,7 @@ export default defineConfig({
     // (scripts/dev/devApi.ts); every other serve and every build leave it out.
     devApiPlugin((logger) => devApiOptionsFromEnv(resolve('.'), logger)),
     writeBuildModeMarker(),
-    // Cycles a shipped build already has and boots with: they are tracked as TC3D-351, so they warn
-    // here instead of failing. Remove an entry once its cycle is broken.
-    chunkCyclePlugin([
-      ['AircraftModelService', 'MSFSModelConversionService', 'index'],
-      ['AircraftModelService', 'index'],
-      ['MSFSModelConversionService', 'index']
-    ]),
+    chunkCyclePlugin([]),
     // Only copy Cesium assets if they don't exist (speeds up rebuilds significantly).
     //
     // The dest is `cesium-package` (NOT `cesium-package/Workers` etc) and each

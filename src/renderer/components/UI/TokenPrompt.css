@@ -149,14 +149,14 @@
     0 4px 12px rgba(79, 195, 247, 0.25);
 }
 
-.token-button.primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
 .token-button.primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+.token-button.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 
 .token-button.secondary {
