@@ -132,6 +132,38 @@ describe('computeFeatureStats', () => {
     expect(stats.hasGeometry[1]).toBe(0)
     expect([...lookupTexels(stats).subarray(8, 12)]).toEqual([0, 0, 0, 0])
   })
+
+  /** Feature 0's lean and its dot with north, of a box whose first vertex is on the ellipsoid at a latitude. */
+  function leanAt(latitude: number, longitude: number): { length: number; north: number } {
+    const box = geometry([{ id: 0, x: [0, 10], y: [0, 20], z: [0, 30] }])
+    const site = Cesium.Cartesian3.fromDegrees(longitude, latitude, 0)
+    const stats = computeFeatureStats([{ ...box, modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(site) }], 1)
+    const [x, y, z] = stats.lean
+    return { length: Math.hypot(x, y, z), north: x * stats.north[0] + y * stats.north[1] + z * stats.north[2] }
+  }
+
+  it('has no lean at 0°N 0°E, where the ellipsoid normal is the geocentric up', () => {
+    expect(leanAt(0, 0).length).toBeLessThan(1e-9)
+  })
+
+  it('leans by the tangent of the geodetic less the geocentric latitude, away from the equator', () => {
+    const { x: equatorial, z: polar } = Cesium.Ellipsoid.WGS84.radii
+    const geodetic = Cesium.Math.toRadians(37.618)
+    const geocentric = Math.atan((polar / equatorial) ** 2 * Math.tan(geodetic))
+    const north = leanAt(37.618, -122.375)
+    const south = leanAt(-37.618, -122.375)
+
+    expect(north.length).toBeCloseTo(Math.tan(geodetic - geocentric), 9)
+    expect(north.north).toBeGreaterThan(0)
+    expect(south.length).toBeCloseTo(north.length, 9)
+    expect(south.north).toBeLessThan(0)
+  })
+
+  it('keeps a zero lean for a feature without geometry', () => {
+    const stats = computeFeatureStats([geometry([TERMINAL])], 2)
+
+    expect([...stats.lean.subarray(3, 6)]).toEqual([0, 0, 0])
+  })
 })
 
 describe('fillTwins', () => {

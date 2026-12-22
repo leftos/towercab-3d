@@ -112,6 +112,11 @@ export interface TileFeatureStats {
   readonly up: Float64Array
   /** The feature's north: the Earth's axis made level at its first vertex, a unit vector in model coordinates, xyz per feature. */
   readonly north: Float64Array
+  /**
+   * The level offset of the feature's vertical edges per metre of height along its up, xyz per feature in model
+   * coordinates: the tiles extrude along the ellipsoid normal N, so it is N / (N · up) - up at its first vertex.
+   */
+  readonly lean: Float64Array
   /** The feature's first face in the tile's face table; a twin's is its owner's. */
   readonly faceFirst: Uint32Array
   /** The feature's faces in the table; 0 without faces, and for a vertex-less feature without a twin. */
@@ -136,6 +141,7 @@ function emptyStats(count: number): TileFeatureStats {
     hash: new Float64Array(count),
     up: new Float64Array(count * 3),
     north: new Float64Array(count * 3),
+    lean: new Float64Array(count * 3),
     faceFirst: new Uint32Array(count),
     faceCount: new Uint32Array(count),
   }
@@ -160,6 +166,20 @@ function upAt(primitive: PrimitiveGeometry, inverse: Cesium.Matrix4, point: Cesi
   return Cesium.Cartesian3.normalize(up, up)
 }
 
+/** The ellipsoid normal's level offset per metre along `up` at a model-space point, in model coordinates. */
+function leanAt(
+  primitive: PrimitiveGeometry,
+  inverse: Cesium.Matrix4,
+  point: Cesium.Cartesian3,
+  up: Cesium.Cartesian3,
+): Cesium.Cartesian3 {
+  const world = Cesium.Matrix4.multiplyByPoint(primitive.modelMatrix, point, new Cesium.Cartesian3())
+  const normal = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(world, world)
+  const along = Cesium.Matrix4.multiplyByPointAsVector(inverse, normal, normal)
+  Cesium.Cartesian3.divideByScalar(along, Cesium.Cartesian3.dot(along, up), along)
+  return Cesium.Cartesian3.subtract(along, up, along)
+}
+
 function scanVertices(primitive: PrimitiveGeometry, stats: TileFeatureStats): void {
   const inverse = Cesium.Matrix4.inverse(primitive.modelMatrix, new Cesium.Matrix4())
   const { positions, featureIds } = primitive
@@ -176,6 +196,8 @@ function scanVertices(primitive: PrimitiveGeometry, stats: TileFeatureStats): vo
       up.set([u.x, u.y, u.z], f * 3)
       const north = northAt(inverse, u)
       stats.north.set([north.x, north.y, north.z], f * 3)
+      const lean = leanAt(primitive, inverse, point, u)
+      stats.lean.set([lean.x, lean.y, lean.z], f * 3)
       stats.base[f] = Number.POSITIVE_INFINITY
       stats.roof[f] = Number.NEGATIVE_INFINITY
       stats.eave[f] = Number.POSITIVE_INFINITY

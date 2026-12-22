@@ -7,6 +7,7 @@ import {
   FACE_S_TOL_M,
   FACES_PER_FEATURE_MAX,
   FACES_PER_TILE_MAX,
+  RUN_LINK_M,
 } from '@/constants'
 import { computeFeatureStats, type TileFeatureStats } from '@/utils/buildingBaseLookup'
 import {
@@ -74,6 +75,37 @@ function build(prisms: readonly Prism[], options: PrismOptions = {}): Built {
   const stats = computeFeatureStats([geometry], Math.max(...prisms.map((p) => p.id)) + 1)
   const faces = extractFaces([geometry], stats)
   return { stats, faces, runs: (f = 0) => faceRuns(faces[f], featureFrame(stats, f)) }
+}
+
+/** The geometry with every vertex leaning north with height, as the tiles extrude walls at 37.6°N. */
+function leanedGeometry(prisms: readonly Prism[], options: PrismOptions = {}): PrismGeometry {
+  const lean = Math.tan((0.1859 * Math.PI) / 180)
+  const geometry = prismGeometry(prisms, options)
+  const positions = new Float32Array(geometry.positions)
+  for (let i = 0; i < positions.length; i += 3) positions[i + 1] += positions[i + 2] * lean
+  return { ...geometry, positions }
+}
+
+/** East-north-up on the ellipsoid at a latitude: z is the ellipsoid normal, along which the tiles extrude walls. */
+function siteFrame(latitude: number, longitude: number): Cesium.Matrix4 {
+  return Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(longitude, latitude, 0))
+}
+
+/** The frame at 37.618°N, where walls lean north of the geocentric up. */
+const FRAME_NORTH = siteFrame(37.618, -122.375)
+
+/** The frame at 37.618°S, where walls lean south of the geocentric up. */
+const FRAME_SOUTH = siteFrame(-37.618, -122.375)
+
+/** The frame at 0°N 0°E, where the ellipsoid normal is the geocentric up. */
+const FRAME_EQUATOR = siteFrame(0, 0)
+
+/** Feature 0's faces and runs of a geometry placed in `modelMatrix`. */
+function placed(geometry: Omit<PrismGeometry, 'modelMatrix'>, modelMatrix: Cesium.Matrix4) {
+  const primitive = { ...geometry, modelMatrix }
+  const stats = computeFeatureStats([primitive], 1)
+  const faces = extractFaces([primitive], stats)[0]
+  return { faces, runs: faceRuns(faces, featureFrame(stats, 0)) }
 }
 
 /** A face in the feature's model coordinates, no longer relative to its base vertex. */
@@ -477,11 +509,127 @@ describe('faceRuns', () => {
       expect(Math.hypot(start[0] - west[0], start[1] - west[1])).toBeLessThan(0.01)
     }
   })
+
+  it.each<[string, number, number, number, Cesium.Matrix4]>([
+    ['16-gon 10 m across, 7 m tall, at 37.618°N', 16, 5, 7, FRAME_NORTH],
+    ['16-gon 10 m across, 72 m tall, at 37.618°N', 16, 5, 72, FRAME_NORTH],
+    ['16-gon 10 m across, 120 m tall, at 37.618°N', 16, 5, 120, FRAME_NORTH],
+    ['17-gon 19.5 m across, 60 m tall, at 37.618°N', 17, 19.5 / 2, 60, FRAME_NORTH],
+    ['16-gon with 20 m facets, 80 m tall, at 37.618°N', 16, 10 / Math.sin(Math.PI / 16), 80, FRAME_NORTH],
+    ['16-gon 10 m across, 72 m tall, at 0°N 0°E', 16, 5, 72, FRAME_EQUATOR],
+  ])('links a %s into one closed run', (_name, sides, radius, height, frame) => {
+    const tower = prismGeometry([{ id: 0, outer: regularPolygon(sides, radius), z: [0, height] }])
+    const { runs } = placed(tower, frame)
+
+    expect(runs.map((run) => [run.faces.length, run.closed])).toEqual([[sides, true]])
+  })
+
+  /** A wall quad from one footprint point to the next, facing right of its walk, between two heights. */
+  interface WallQuad {
+    readonly from: readonly [number, number]
+    readonly to: readonly [number, number]
+    readonly z: readonly [number, number]
+  }
+
+  /** The face count of each run of one feature drawn as wall quads. */
+  function quadRuns(quads: readonly WallQuad[], frame: Cesium.Matrix4): number[] {
+    const positions = quads.flatMap(({ from, to, z }) => [
+      ...[...from, z[0]],
+      ...[...to, z[0]],
+      ...[...to, z[1]],
+      ...[...from, z[1]],
+    ])
+    const geometry = {
+      positions: new Float32Array(positions),
+      featureIds: new Float32Array(quads.length * 4),
+      indices: new Uint16Array(quads.flatMap((_, q) => [0, 1, 2, 0, 2, 3].map((v) => 4 * q + v))),
+    }
+    return placed(geometry, frame).runs.map((run) => run.faces.length)
+  }
+
+  /** The point `length` metres from `from`, `degrees` counter-clockwise of east. */
+  function walk(from: readonly [number, number], degrees: number, length: number): [number, number] {
+    const angle = (degrees * Math.PI) / 180
+    return [from[0] + length * Math.cos(angle), from[1] + length * Math.sin(angle)]
+  }
+
+  /** Two walls walked 5° either side of north, a 10° turn between them, `gap` metres apart at the corner. */
+  function northPair(length: number, z: readonly [WallQuad['z'], WallQuad['z']], gap = 0): WallQuad[] {
+    const corner = walk([0, 0], 85, length)
+    const start = walk(corner, 90, gap)
+    return [
+      { from: [0, 0], to: corner, z: z[0] },
+      { from: start, to: walk(start, 95, length), z: z[1] },
+    ]
+  }
+
+  const TALL_PAIR = northPair(40, [
+    [0, 72],
+    [0, 72],
+  ])
+
+  it('links two 72 m walls running mostly north at a 10 degree turn', () => {
+    expect(quadRuns(TALL_PAIR, FRAME_NORTH)).toEqual([2])
+  })
+
+  it('links the same two walls in the southern hemisphere', () => {
+    expect(quadRuns(TALL_PAIR, FRAME_SOUTH)).toEqual([2])
+  })
+
+  it('links an east-west wall whose bottom steps up over its last 0.25 m to its neighbour there', () => {
+    const corner = [20, 0] as const
+    const walls: WallQuad[] = [
+      { from: [0, 0], to: [19.75, 0], z: [0, 72] },
+      { from: [19.75, 0], to: corner, z: [3, 72] },
+      { from: corner, to: walk(corner, 10, 20), z: [0, 72] },
+    ]
+
+    expect(quadRuns(walls, FRAME_NORTH)).toEqual([2])
+  })
+
+  it('links a near-north wall from the ground to a wall that starts 50 m up', () => {
+    const walls = northPair(40, [
+      [50, 80],
+      [0, 80],
+    ])
+
+    expect(quadRuns(walls, FRAME_NORTH)).toEqual([2])
+  })
+
+  it('does not link two 72 m walls across a corner gap wider than RUN_LINK_M', () => {
+    const height = [0, 72] as const
+
+    expect(quadRuns(northPair(10, [height, height], RUN_LINK_M + 0.1), FRAME_NORTH)).toEqual([1, 1])
+  })
+
+  it('keeps s0 and s1 as the foot ends of a triangle standing on its tip where walls do not lean', () => {
+    const geometry = {
+      positions: new Float32Array([0, 0, 0, 0, 5, 10, 0, -5, 10]),
+      featureIds: new Float32Array(3),
+      indices: new Uint16Array([0, 1, 2]),
+    }
+    const { faces } = placed(geometry, FRAME_EQUATOR)
+
+    expect(faces).toHaveLength(1)
+    expect(faces[0].foot0).toBeCloseTo(faces[0].s0, 6)
+    expect(faces[0].foot1).toBeCloseTo(faces[0].s1, 6)
+  })
 })
 
 /** A run of `faces` copies of one 2 m face. */
 function syntheticRun(faces: number): Run {
-  const face: Face = { normal: [1, 0, 0], d: 1, s0: 0, s1: 2, h0: 0, h1: 5, endTop: 5, vertical: true }
+  const face: Face = {
+    normal: [1, 0, 0],
+    d: 1,
+    s0: 0,
+    s1: 2,
+    foot0: 0,
+    foot1: 2,
+    h0: 0,
+    h1: 5,
+    endTop: 5,
+    vertical: true,
+  }
   return {
     faces: Array<Face>(faces).fill(face),
     u0: Array.from({ length: faces }, (_, i) => 2 * i),
@@ -556,13 +704,9 @@ describe('face tops', () => {
     [0, 75],
   ]
 
-  /** Feature 0's capped faces with every vertex leaning north with height, as the tiles extrude walls at 37.6°N. */
+  /** Feature 0's capped faces of `leanedGeometry`. */
   function leaningFaces(prisms: readonly Prism[], options: PrismOptions = {}): Face[] {
-    const lean = Math.tan((0.1859 * Math.PI) / 180)
-    const geometry = prismGeometry(prisms, options)
-    const positions = new Float32Array(geometry.positions)
-    for (let i = 0; i < positions.length; i += 3) positions[i + 1] += positions[i + 2] * lean
-    return cappedFaces({ ...geometry, positions })
+    return cappedFaces(leanedGeometry(prisms, options))
   }
 
   it('caps a gable end at the eave, below its gable triangle', () => {
@@ -687,6 +831,8 @@ describe('faceTexels', () => {
       d: 1,
       s0: 0,
       s1: 2,
+      foot0: 0,
+      foot1: 2,
       h0,
       h1,
       endTop: h1,

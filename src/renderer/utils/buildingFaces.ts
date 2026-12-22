@@ -43,6 +43,12 @@ export interface Face {
   /** Start and end along `cross(up, normal)`, start below end. */
   readonly s0: number
   readonly s1: number
+  /**
+   * Start and end along `cross(up, normal)` with the walls' lean taken out: the extent of all the face's
+   * vertices, each moved along the ellipsoid normal to the base's height. Start below end.
+   */
+  readonly foot0: number
+  readonly foot1: number
   /** Bottom and top along the feature's up. */
   readonly h0: number
   readonly h1: number
@@ -84,6 +90,7 @@ export interface FaceStats {
   readonly baseMC: Float64Array
   readonly up: Float64Array
   readonly north: Float64Array
+  readonly lean: Float64Array
   readonly hasGeometry: Uint8Array
 }
 
@@ -346,8 +353,35 @@ function endTops(sh: readonly (readonly [number, number])[], s0: number, s1: num
   return [top0, top1]
 }
 
-/** A plane's faces: its member triangles' extents along the wall, merged across gaps of `FACE_JOIN_GAP_M`. */
-function planeFaces(plane: Plane, triangles: WallTriangles, up: Vec3): Face[] {
+/**
+ * A face's ends at its foot: the smallest and largest of its vertices' positions along `t`, each taken
+ * down its vertical edge to the horizontal plane through the feature's base.
+ *
+ * @param sh - The face's vertices along `t` and `up`
+ * @param slope - Metres the walls lean along `t` per metre of height
+ */
+function footEnds(sh: readonly (readonly [number, number])[], slope: number): [number, number] {
+  let foot0 = Infinity
+  let foot1 = -Infinity
+  for (const [s, h] of sh) {
+    const foot = s - h * slope
+    foot0 = Math.min(foot0, foot)
+    foot1 = Math.max(foot1, foot)
+  }
+  return [foot0, foot1]
+}
+
+/**
+ * A plane's faces: its member triangles' extents along the wall, merged across gaps of `FACE_JOIN_GAP_M`.
+ * The tiles extrude walls along the ellipsoid normal, so a vertex at height h stands `h * lean` off its
+ * foot; the foot ends take that out of every vertex, whatever the shape of the face's bottom.
+ *
+ * @param plane - The plane and its member triangles
+ * @param triangles - The tile's wall triangles
+ * @param up - The feature's up
+ * @param lean - The feature's lean: the level offset of its vertical edges per metre of height
+ */
+function planeFaces(plane: Plane, triangles: WallTriangles, up: Vec3, lean: Vec3): Face[] {
   const t = unit(cross(up, plane.normal))
   const vertical = Math.abs(dot(plane.normal, up)) <= FACE_VERTICAL_COS
   const pieces = plane.members.map((i) => pieceOf(triangles.data, i, t, up)).sort((a, b) => a.s0 - b.s0)
@@ -359,13 +393,14 @@ function planeFaces(plane: Plane, triangles: WallTriangles, up: Vec3): Face[] {
   }
   return merged.map(({ s0, s1, h0, h1, sh }) => {
     const [top0, top1] = endTops(sh, s0, s1, h0)
-    return { normal: plane.normal, d: plane.d, s0, s1, h0, h1, endTop: Math.min(top0, top1), vertical }
+    const [foot0, foot1] = footEnds(sh, dot(lean, t))
+    return { normal: plane.normal, d: plane.d, s0, s1, foot0, foot1, h0, h1, endTop: Math.min(top0, top1), vertical }
   })
 }
 
 // ---- Runs ---------------------------------------------------------------------------------------
 
-/** Each face's two ends on the horizontal plane through the base: [start, end]. */
+/** Each face's two ends, free of the walls' lean, on the horizontal plane through the base: [start, end]. */
 function faceEnds(faces: readonly Face[], up: Vec3): [Vec3, Vec3][] {
   return faces.map((face) => {
     const t = unit(cross(up, face.normal))
@@ -378,7 +413,7 @@ function faceEnds(faces: readonly Face[], up: Vec3): [Vec3, Vec3][] {
       const h = dot(p, up)
       return [p[0] - h * up[0], p[1] - h * up[1], p[2] - h * up[2]]
     }
-    return [at(face.s0), at(face.s1)]
+    return [at(face.foot0), at(face.foot1)]
   })
 }
 
@@ -718,7 +753,8 @@ export class FaceBuilder {
       const f = this.feature++
       if (this.planes[f].length === 0) continue
       const up = vec3(this.stats.up, f)
-      this.faces[f] = this.planes[f].flatMap((plane) => planeFaces(plane, this.walls, up))
+      const lean = vec3(this.stats.lean, f)
+      this.faces[f] = this.planes[f].flatMap((plane) => planeFaces(plane, this.walls, up, lean))
       const walls = this.faces[f].map(capAtEnds)
       this.runs[f] = capFeatureRuns(faceRuns(walls, featureFrame(this.stats, f)))
       this.planes[f] = []
@@ -733,7 +769,7 @@ export class FaceBuilder {
  * Every feature's wall faces in a tile, in one go.
  *
  * @param primitives - The tile's triangle-list primitives
- * @param stats - The tile's stats (`computeFeatureStats`): base, up and north per feature
+ * @param stats - The tile's stats (`computeFeatureStats`): base, up, north and lean per feature
  * @returns Faces per feature id; a feature without wall triangles has none
  */
 export function extractFaces(primitives: readonly FaceGeometry[], stats: FaceStats): Face[][] {
