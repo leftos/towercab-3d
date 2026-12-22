@@ -183,6 +183,23 @@ class TestFaaObstacles(_OsmCase):
         self.assertEqual(cycle, "2014138")
 
 
+class _RecordingEvent(threading.Event):
+    def __init__(self):
+        super().__init__()
+        self.waits: list[float | None] = []
+        self.blocking_thread: int | None = None
+        self.blocked = threading.Event()
+
+    def wait(self, timeout: float | None = None) -> bool:
+        self.waits.append(timeout)
+        if timeout is None:
+            return super().wait(timeout)
+        if self.blocking_thread is not None and threading.get_ident() == self.blocking_thread:
+            self.blocked.set()
+            return super().wait()
+        return super().wait(0)
+
+
 class TestOverturePlaces(_OsmCase):
     RELEASE = "2026-12-16.0"
 
@@ -286,6 +303,10 @@ class TestOverturePlaces(_OsmCase):
     def output_path(self, command: list[str]) -> Path:
         return Path(command[command.index("-o") + 1])
 
+    def recording_stop_event(self, event: _RecordingEvent):
+        proxy = mock.Mock(Event=lambda: event, Lock=threading.Lock)
+        return mock.patch.object(overture_places, "threading", new=proxy)
+
     def fake_download(self, command: list[str], **kwargs) -> subprocess.CompletedProcess:
         output = self.output_path(command)
         output.write_text("{}", encoding="utf-8")
@@ -363,7 +384,10 @@ class TestOverturePlaces(_OsmCase):
             partial.write_text("{}", encoding="utf-8")
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
-        with mock.patch.object(overture_places.subprocess, "run", side_effect=run) as mocked:
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=run) as mocked,
+            mock.patch.object(overture_places, "DOWNLOAD_RETRY_WAITS_S", (0, 0, 0, 0)),
+        ):
             outputs = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
         self.assertEqual(mocked.call_count, 2)
         self.assertTrue(outputs["KAAA"].is_file())
@@ -383,7 +407,10 @@ class TestOverturePlaces(_OsmCase):
                 partial.write_text("{}", encoding="utf-8")
             return subprocess.CompletedProcess(command, 0, stdout="not yet", stderr="")
 
-        with mock.patch.object(overture_places.subprocess, "run", side_effect=run) as mocked:
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=run) as mocked,
+            mock.patch.object(overture_places, "DOWNLOAD_RETRY_WAITS_S", (0, 0, 0, 0)),
+        ):
             outputs = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
         self.assertEqual(mocked.call_count, 3)
         self.assertTrue(outputs["KAAA"].is_file())
@@ -403,10 +430,11 @@ class TestOverturePlaces(_OsmCase):
 
         with (
             mock.patch.object(overture_places.subprocess, "run", side_effect=run) as mocked,
+            mock.patch.object(overture_places, "DOWNLOAD_RETRY_WAITS_S", (0, 0, 0, 0)),
             self.assertRaises(RuntimeError) as caught,
         ):
             overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
-        self.assertEqual(mocked.call_count, 3)
+        self.assertEqual(mocked.call_count, 5)
         message = str(caught.exception)
         self.assertIn("KAAA", message)
         self.assertIn("wrote nothing useful", message)
@@ -441,6 +469,7 @@ class TestOverturePlaces(_OsmCase):
 
         with (
             mock.patch.object(overture_places.subprocess, "run", side_effect=run),
+            mock.patch.object(overture_places, "DOWNLOAD_RETRY_WAITS_S", (0, 0, 0, 0)),
             mock.patch.object(overture_places.ThreadPoolExecutor, "shutdown", new=signaling_shutdown),
             self.assertRaises(RuntimeError),
         ):
@@ -449,15 +478,16 @@ class TestOverturePlaces(_OsmCase):
         self.assertLess(len(attempted), len(bboxes))
         self.assertIn("K000", attempted)
 
-    def test_failed_download_is_retried_twice_then_raised_without_a_partial_left(self):
+    def test_failed_download_is_retried_then_raised_without_a_partial_left(self):
         bbox = (-1.0, 2.0, 3.0, 4.0)
         folder = self.tmp / "overture" / self.RELEASE
         with (
             mock.patch.object(overture_places.subprocess, "run", side_effect=self.failed_download) as run,
+            mock.patch.object(overture_places, "DOWNLOAD_RETRY_WAITS_S", (0, 0, 0, 0)),
             self.assertRaises(RuntimeError) as caught,
         ):
             overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
-        self.assertEqual(run.call_count, 3)
+        self.assertEqual(run.call_count, 5)
         message = str(caught.exception)
         self.assertIn("KAAA", message)
         self.assertIn("cloud listing failed", message)
@@ -465,6 +495,87 @@ class TestOverturePlaces(_OsmCase):
         self.assertEqual(list(folder.glob("*.state")), [])
         self.assertFalse((folder / "KAAA.geojson").exists())
         self.assertFalse((folder / "bboxes.json").exists())
+
+    def test_rate_limited_download_retries_after_each_backoff_wait(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        calls = []
+        event = _RecordingEvent()
+
+        def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+            calls.append(command)
+            partial = self.output_path(command)
+            partial.with_name(partial.name + ".state").write_text("state", encoding="utf-8")
+            if len(calls) <= 4:
+                partial.write_text("partial", encoding="utf-8")
+                return subprocess.CompletedProcess(command, 1, stdout="", stderr="HTTP Error 429")
+            partial.write_text("{}", encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=run),
+            self.recording_stop_event(event),
+        ):
+            outputs = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+        self.assertTrue(outputs["KAAA"].is_file())
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(event.waits, [30, 60, 120, 240])
+
+    def test_download_that_succeeds_first_time_waits_not_at_all(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        event = _RecordingEvent()
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=self.fake_download),
+            self.recording_stop_event(event),
+        ):
+            outputs = overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+        self.assertTrue(outputs["KAAA"].is_file())
+        self.assertEqual(event.waits, [])
+
+    def test_download_failing_every_time_makes_five_attempts_and_four_waits(self):
+        bbox = (-1.0, 2.0, 3.0, 4.0)
+        event = _RecordingEvent()
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=self.failed_download) as run,
+            self.recording_stop_event(event),
+            self.assertRaises(RuntimeError) as caught,
+        ):
+            overture_places.download_places({"KAAA": bbox}, self.RELEASE, self.tmp)
+        self.assertEqual(run.call_count, 5)
+        self.assertEqual(event.waits, [30, 60, 120, 240])
+        message = str(caught.exception)
+        self.assertIn("KAAA", message)
+        self.assertIn("5 attempts", message)
+
+    def test_stopping_cancels_a_waiting_retry_without_another_attempt(self):
+        bboxes = {"KAAA": (-1.0, 2.0, 3.0, 4.0), "KBBB": (-1.0, 5.0, 3.0, 7.0)}
+        attempts: Counter[str] = Counter()
+        lock = threading.Lock()
+        b_attempted = threading.Event()
+        event = _RecordingEvent()
+
+        def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+            partial = self.output_path(command)
+            icao = partial.name.split(".")[0]
+            with lock:
+                attempts[icao] += 1
+                first = attempts[icao]
+            if icao == "KBBB":
+                if first == 1:
+                    event.blocking_thread = threading.get_ident()
+                b_attempted.set()
+            else:
+                b_attempted.wait(timeout=30)
+            return subprocess.CompletedProcess(command, 1, stdout="", stderr="HTTP Error 429")
+
+        with (
+            mock.patch.object(overture_places.subprocess, "run", side_effect=run),
+            self.recording_stop_event(event),
+            self.assertRaises(RuntimeError),
+        ):
+            overture_places.download_places(bboxes, self.RELEASE, self.tmp)
+        self.assertEqual(attempts["KAAA"], 5)
+        self.assertEqual(attempts["KBBB"], 1)
+        self.assertTrue(event.blocked.is_set())
 
     def test_latest_release_is_refused_because_a_rerun_must_reproduce(self):
         bbox = (-1.0, 2.0, 3.0, 4.0)

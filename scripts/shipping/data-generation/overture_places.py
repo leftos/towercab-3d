@@ -16,10 +16,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
-# The pinned overturemaps release (checked on PyPI) and the download pool.
+# The pinned overturemaps release (checked on PyPI), the download pool and the waits before each retry.
 OVERTUREMAPS_VERSION = "2.2.0"
-DOWNLOAD_WORKERS = 8
-DOWNLOAD_RETRIES = 2
+DOWNLOAD_WORKERS = 2
+DOWNLOAD_RETRY_WAITS_S = (30, 60, 120, 240)
 PLACES_MANIFEST = "bboxes.json"
 ATTRIBUTION_PAGE = "https://docs.overturemaps.org/attribution/"
 
@@ -223,12 +223,16 @@ def _download_error(result: subprocess.CompletedProcess, partial: Path) -> str:
     return f"exit {result.returncode}; stdout: {stdout}; stderr: {stderr}"
 
 
-def _download_one(icao: str, bbox: tuple[float, float, float, float], release: str, path: Path) -> None:
+def _download_one(
+    icao: str, bbox: tuple[float, float, float, float], release: str, path: Path, stop: threading.Event
+) -> None:
     partial = path.with_name(path.name + ".partial")
     state = partial.with_name(partial.name + ".state")
     command = _download_command(release, bbox, partial)
     error = ""
-    for _ in range(DOWNLOAD_RETRIES + 1):
+    made = 0
+    for attempt in range(len(DOWNLOAD_RETRY_WAITS_S) + 1):
+        made = attempt + 1
         partial.unlink(missing_ok=True)
         result = subprocess.run(command, capture_output=True, text=True, errors="replace", check=False)
         state.unlink(missing_ok=True)
@@ -236,9 +240,11 @@ def _download_one(icao: str, bbox: tuple[float, float, float, float], release: s
             os.replace(partial, path)
             return
         error = _download_error(result, partial)
+        if attempt < len(DOWNLOAD_RETRY_WAITS_S) and stop.wait(DOWNLOAD_RETRY_WAITS_S[attempt]):
+            break
     partial.unlink(missing_ok=True)
     state.unlink(missing_ok=True)
-    raise RuntimeError(f"Overture places download failed for {icao} after {DOWNLOAD_RETRIES + 1} attempts: {error}")
+    raise RuntimeError(f"Overture places download failed for {icao} after {made} attempts: {error}")
 
 
 def _write_manifest(path: Path, boxes: dict[str, list[float]]) -> None:
@@ -262,9 +268,10 @@ def download_places(
     bboxes.json beside it records the same bounding box and the file exists. Downloads run through
     uvx with the pinned overturemaps version, DOWNLOAD_WORKERS at a time, each writing to a .partial
     file that is renamed only on success; exit 0 without a .partial file counts as a failure. A
-    failed download is retried DOWNLOAD_RETRIES times, then raises naming the airport and the tool's
-    stdout and stderr. The first failure cancels downloads not yet started, and overturemaps's .state
-    file beside the .partial is removed after success and failure.
+    failed download waits each entry of DOWNLOAD_RETRY_WAITS_S before retrying, then raises naming
+    the airport, the attempts made and the tool's stdout and stderr. The first failure stops any
+    waiting retry, cancels downloads not yet started, and overturemaps's .state file beside the
+    .partial is removed after success and failure.
 
     Args:
         bboxes: ICAO -> (min lon, min lat, max lon, max lat).
@@ -276,7 +283,7 @@ def download_places(
 
     Raises:
         ValueError: The release is empty or "latest".
-        RuntimeError: A download failed after its retries.
+        RuntimeError: A download failed after its retries or was stopped while waiting to retry.
     """
     release_id = validate_release(release)
     folder = work_dir / "overture" / release_id
@@ -292,9 +299,10 @@ def download_places(
     if not stale:
         return outputs
     lock = threading.Lock()
+    stop = threading.Event()
 
     def download(icao: str) -> None:
-        _download_one(icao, bboxes[icao], release_id, outputs[icao])
+        _download_one(icao, bboxes[icao], release_id, outputs[icao], stop)
         with lock:
             _record_download(manifest_path, manifest, icao, bboxes[icao])
 
@@ -304,6 +312,7 @@ def download_places(
         for future in as_completed(futures):
             future.result()
     except BaseException:
+        stop.set()
         for future in futures:
             future.cancel()
         pool.shutdown(wait=True, cancel_futures=True)
