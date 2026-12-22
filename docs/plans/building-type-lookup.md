@@ -107,7 +107,7 @@ It holds the same `_meta`, the sorted upper-case ICAOs that have a file, and `at
 
 Rejected: one gzipped resource for all airports (the `aerodromes.json.gz` pattern) parses every airport to use one, needs a server route, and would pass the 500 KB large-file hook only gzipped; a bundled import like today's outline table puts megabytes into the JS bundle; Vite `import.meta.glob` chunks turn the data into hashed JS modules, which no longer read as the ODbL data file the ruling asks for.
 
-**Size and hosting:** the generated files total about 108 KB in 341 files for the 536 towered airports (planet-261123): most airports have few or no entries, since the lookup carries evidence hints only. The files stay bundled in the public folder at that size. Streaming them from a CDN instead would be a base-URL change plus a cache in the reader; the script's report prints the total so a larger lookup (Overture, DOF) can be checked against that choice.
+**Size and hosting:** the generated files total about 148 KB in 401 files for the 536 towered airports (planet-261123, Overture 2026-12-16.0, DOF 2026349): most airports have few or no entries, since the lookup carries evidence hints only. The files stay bundled in the public folder at that size. Streaming them from a CDN instead would be a base-URL change plus a cache in the reader; the script's report prints the total so a larger lookup (Overture, DOF) can be checked against that choice.
 
 ## 4. Classes
 

@@ -1,1 +1,1 @@
-{"_meta":{"generator":"scripts/shipping/data-generation/build-building-types.py","licence":"ODbL 1.0","osm":"planet-261123"},"elements":{"w746814564":0,"w942950029":1},"hints":[{"building":"retail"},{"amenity":"fire_station"}]}
+{"_meta":{"dof":"2026349","generator":"scripts/shipping/data-generation/build-building-types.py","licence":"ODbL 1.0","osm":"planet-261123","overture":"2026-12-16.0"},"elements":{"w1343884496":0,"w746814564":1,"w942950029":2},"hints":[{"tourism":"hotel"},{"building":"retail"},{"amenity":"fire_station"}]}
