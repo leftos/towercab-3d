@@ -142,7 +142,7 @@ export function chunkCyclePlugin(knownCycles: ReadonlyArray<readonly string[]>):
       }
       const split = splitKnownCycles(findChunkCycles(chunks), nameOf, knownCycles)
       for (const cycle of split.known) {
-        this.warn(`known chunk cycle (TC3D-351): ${cycle.join(' -> ')} -> ${cycle[0]}`)
+        this.warn(`known chunk cycle: ${cycle.join(' -> ')} -> ${cycle[0]}`)
       }
       for (const entry of split.gone) {
         this.warn(`known chunk cycle no longer occurs; remove it from vite.config.ts: ${entry.join(' -> ')}`)

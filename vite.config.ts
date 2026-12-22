@@ -1,6 +1,7 @@
 import { resolve, join } from 'node:path'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { builtPagesPlugin } from './scripts/dev/builtPages'
 import { chunkCyclePlugin } from './scripts/dev/chunkCycles'
 import { serveCesiumAssets } from './scripts/dev/cesiumAssets'
 import { devApiOptionsFromEnv, devApiPlugin } from './scripts/dev/devApi'
@@ -104,14 +105,12 @@ export default defineConfig({
     minify: fastDevBuild ? false : 'esbuild',
     target: 'esnext',
     sourcemap: false,
-    rollupOptions: {
+    rolldownOptions: {
       // Multi-entry build: main app + inset iframe app
       input: {
         main: resolve('src/renderer/index.html'),
         inset: resolve('src/renderer/inset.html')
-      }
-    },
-    rolldownOptions: {
+      },
       output: {
         // Replaces the deprecated manualChunks API. Each group emits a
         // standalone chunk, which keeps cesium/babylon/react cacheable
@@ -161,6 +160,7 @@ export default defineConfig({
     devApiPlugin((logger) => devApiOptionsFromEnv(resolve('.'), logger)),
     writeBuildModeMarker(),
     chunkCyclePlugin([]),
+    builtPagesPlugin(['index.html', 'inset.html']),
     // Only copy Cesium assets if they don't exist (speeds up rebuilds significantly).
     //
     // The dest is `cesium-package` (NOT `cesium-package/Workers` etc) and each

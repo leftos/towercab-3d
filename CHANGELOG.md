@@ -22,6 +22,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Tower mod `rotation` now turns the cab clockwise, as documented; a cab with a rotation other than 0 may now face a different way.
 
 ### Fixed
+- Inset viewports work in installed versions again; the page they load was missing from release builds.
 - FSLTL and AIG aircraft now use their own livery's textures instead of another livery's, and AIG models with many liveries convert again.
 - Tower mod cabs no longer float about 30 m above their tower when the airport loads before the terrain.
 - The remote access server no longer serves or writes files outside its own folders.
