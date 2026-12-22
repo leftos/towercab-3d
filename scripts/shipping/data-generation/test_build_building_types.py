@@ -7,17 +7,24 @@ Run:
         -s scripts/shipping/data-generation -p "test_*.py" -v
 """
 
+import contextlib
 import importlib.util
+import io
 import json
+import math
 import os
 import subprocess
 import tempfile
 import unittest
+import zipfile
+from collections import Counter
 from pathlib import Path
 from unittest import mock
 
+import faa_obstacles
 import osmium
 
+from data_common import METRES_PER_DEG_LAT, METRES_PER_DEG_LON
 from osm_fixtures import OsmXml, metres, rect_m, square
 
 SCRIPT = Path(__file__).parent / "build-building-types.py"
@@ -49,12 +56,144 @@ class _OsmCase(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def hints(self, osm: OsmXml, boundary: dict | None = BOUNDARY, tower: tuple[float, float] = TOWER):
+    def hints(self, osm: OsmXml, boundary: dict | None = BOUNDARY, tower: tuple[float, float] = TOWER, obstacles=()):
         data = bbt.read_extract(osm.write(self.tmp / "airport.osm"))
-        return bbt.airport_hints(data, bbt.make_airport("KXXX", boundary, tower))
+        return bbt.airport_hints(data, bbt.make_airport("KXXX", boundary, tower), obstacles)
 
     def building(self, osm: OsmXml, way_id: int, ring: list[tuple[float, float]], tags: dict | None = None) -> None:
         osm.way(way_id, ring, UNTYPED if tags is None else tags)
+
+
+DOF_HEADER = (
+    "OAS,VERIFIED STATUS,COUNTRY,STATE,CITY,LATDEC,LONDEC,DMSLAT,DMSLON,TYPE,QUANTITY,AGL,AMSL,LIGHTING,ACCURACY,MARKING,"
+    "FAA STUDY,ACTION,JDATE"
+)
+
+
+def dof_row(
+    *,
+    oas: str = "1",
+    city: str = "SAN FRANCISCO",
+    lat: str = " 37.6213",
+    lon: str = " -122.3752",
+    kind: str = "TANK  ",
+    accuracy: str = " 1A",
+    action: str = "A",
+    jdate: str = "2014138 ",
+) -> str:
+    return ",".join(
+        [
+            oas,
+            "VERIFIED",
+            "US",
+            "CA",
+            city,
+            lat,
+            lon,
+            "373714",
+            "1222231",
+            kind,
+            "1",
+            "100",
+            "120",
+            "N",
+            accuracy,
+            "",
+            "N",
+            action,
+            jdate,
+        ]
+    )
+
+
+def write_dof(path: Path, rows: list[str], *, header: str = DOF_HEADER, member: str = "DOF.CSV") -> Path:
+    text = "\n".join([header, *rows]) + "\n"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(member, text.encode("latin-1"))
+    return path
+
+
+class TestFaaObstacles(_OsmCase):
+    def read(self, *rows: str, header: str = DOF_HEADER, member: str = "DOF.CSV"):
+        return faa_obstacles.read_obstacles(write_dof(self.tmp / "dof.zip", list(rows), header=header, member=member))
+
+    def test_padded_rows_are_read_as_obstacles_with_the_latest_cycle(self):
+        obstacles, cycle = self.read(
+            dof_row(oas="1", lat=" 37.6213", lon=" -122.3752", kind="TANK  ", accuracy=" 1A", jdate="2014138 "),
+            dof_row(oas="2", lat="40.1", lon="-73.2", kind="CTRL TWR  ", accuracy=" 2B", jdate="2015001 "),
+        )
+        self.assertEqual(
+            obstacles,
+            [
+                faa_obstacles.Obstacle("TANK", -122.3752, 37.6213, "1"),
+                faa_obstacles.Obstacle("CTRL TWR", -73.2, 40.1, "2"),
+            ],
+        )
+        self.assertEqual(cycle, "2015001")
+
+    def test_accuracy_is_the_stripped_horizontal_character_or_blank(self):
+        obstacles, _ = self.read(
+            dof_row(oas="1", accuracy=" 1A"),
+            dof_row(oas="2", accuracy=" 2B"),
+            dof_row(oas="3", accuracy="    "),
+        )
+        self.assertEqual([o.accuracy for o in obstacles], ["1", "2", ""])
+
+    def test_unwanted_types_are_not_returned_but_count_for_the_cycle(self):
+        obstacles, cycle = self.read(
+            dof_row(oas="1", kind="TOWER ", jdate="2022001 "),
+            dof_row(oas="2", kind="SILO  ", jdate="2014138 "),
+            dof_row(oas="3", kind="BLDG  ", jdate="2015001 "),
+            dof_row(oas="4", kind="POLE  ", jdate="2016001 "),
+            dof_row(oas="5", kind="HANGAR", jdate="2014139 "),
+        )
+        self.assertEqual([o.kind for o in obstacles], ["SILO", "HANGAR"])
+        self.assertEqual(cycle, "2022001")
+
+    def test_action_d_rows_are_skipped(self):
+        obstacles, _ = self.read(
+            dof_row(oas="1", kind="TANK ", lat="40.1", action="A"),
+            dof_row(oas="2", kind="TANK ", lat="40.2", action="D"),
+            dof_row(oas="3", kind="SILO ", lat="40.3", action="C"),
+        )
+        self.assertEqual([o.lat for o in obstacles], [40.1, 40.3])
+
+    def test_bad_wanted_coordinate_raises_with_its_oas_and_unwanted_does_not(self):
+        for field, oas, row in (
+            ("LATDEC", "777", dof_row(oas="777", lat="oops")),
+            ("LONDEC", "778", dof_row(oas="778", lon="oops")),
+        ):
+            with self.subTest(field=field):
+                path = write_dof(self.tmp / "bad.zip", [row])
+                with self.assertRaises(ValueError) as caught:
+                    faa_obstacles.read_obstacles(path)
+                self.assertIn(oas, str(caught.exception))
+        obstacles, _ = self.read(
+            dof_row(oas="1", kind="TOWER ", lat="bad"),
+            dof_row(oas="2", lat="40.1", lon="-73.2"),
+        )
+        self.assertEqual(len(obstacles), 1)
+
+    def test_zip_without_dof_csv_raises_value_error(self):
+        with self.assertRaises(ValueError) as caught:
+            self.read(dof_row(), member="OTHER.CSV")
+        self.assertIn("DOF.CSV", str(caught.exception))
+
+    def test_header_without_a_needed_column_raises_value_error_naming_it(self):
+        header = DOF_HEADER.replace(",TYPE,", ",KIND,")
+        with self.assertRaises(ValueError) as caught:
+            self.read(dof_row(), header=header)
+        self.assertIn("TYPE", str(caught.exception))
+
+    def test_latin_1_city_byte_is_read(self):
+        row = dof_row(oas="1", city="CA\xd1ON", lat="40.1", lon="-73.2").encode("latin-1")
+        self.assertIn(b"\xd1", row)
+        path = self.tmp / "dof.zip"
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("DOF.CSV", (DOF_HEADER + "\n").encode("latin-1") + row + b"\n")
+        obstacles, cycle = faa_obstacles.read_obstacles(path)
+        self.assertEqual(obstacles, [faa_obstacles.Obstacle("TANK", -73.2, 40.1, "1")])
+        self.assertEqual(cycle, "2014138")
 
 
 class TestNodeTier(_OsmCase):
@@ -182,6 +321,379 @@ class TestSiteTier(_OsmCase):
         self.building(osm, 100, outer, {"building": "yes", "amenity": "fire_station"})
         self.building(osm, 1, rect_m(0.002 + metres(2), 0.002 + metres(2), 25, 25))
         self.assertEqual(self.hints(osm).elements, {})
+
+def east_of(ring: list[tuple[float, float]], distance_m: float) -> tuple[float, float]:
+    lons = [lon for lon, _ in ring]
+    lats = [lat for _, lat in ring]
+    return max(lons) + metres(distance_m), (min(lats) + max(lats)) / 2
+
+
+class TestObstacleTier(_OsmCase):
+    def test_tank_inside_an_untyped_footprint_gives_storage_tank_and_counts_the_rule(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring)
+        result = self.hints(osm, obstacles=[faa_obstacles.Obstacle("TANK", *centre(ring), "1")])
+        self.assertEqual(result.elements, {"w1": {"man_made": "storage_tank"}})
+        self.assertEqual(result.rules["obstacle:tank"], 1)
+
+    def test_silo_and_hangar_inside_give_storage_tank_and_aeroway_hangar(self):
+        osm = OsmXml()
+        silo = rect_m(0.002, 0.002, 20, 20)
+        hangar = rect_m(0.004, 0.002, 20, 20)
+        self.building(osm, 1, silo)
+        self.building(osm, 2, hangar)
+        obstacles = [
+            faa_obstacles.Obstacle("SILO", *centre(silo), "1"),
+            faa_obstacles.Obstacle("HANGAR", *centre(hangar), "1"),
+        ]
+        result = self.hints(osm, obstacles=obstacles)
+        self.assertEqual(result.elements, {"w1": {"man_made": "storage_tank"}, "w2": {"aeroway": "hangar"}})
+        self.assertEqual(dict(result.rules), {"obstacle:tank": 1, "obstacle:hangar": 1})
+
+    def test_tank_10_metres_outside_joins_only_with_accuracy_1_or_2(self):
+        cases = (
+            ("1", {"w1": {"man_made": "storage_tank"}}),
+            ("2", {"w1": {"man_made": "storage_tank"}}),
+            ("4", {}),
+            ("5", {}),
+            ("", {}),
+        )
+        for accuracy, expected in cases:
+            with self.subTest(accuracy=accuracy):
+                osm = OsmXml()
+                ring = rect_m(0.002, 0.002, 20, 20)
+                self.building(osm, 1, ring)
+                obstacle = faa_obstacles.Obstacle("TANK", *east_of(ring, 10), accuracy)
+                self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, expected)
+
+    def test_tank_16_metres_outside_gives_nothing(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring)
+        obstacle = faa_obstacles.Obstacle("TANK", *east_of(ring, 16), "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {})
+
+    def test_second_footprint_within_30_metres_blocks_the_nearest_and_one_at_31_does_not(self):
+        for tags, second_m, expected in (
+            (None, 25, {}),
+            (TYPED, 25, {}),
+            (None, 31, {"w1": {"man_made": "storage_tank"}}),
+            (TYPED, 31, {"w1": {"man_made": "storage_tank"}}),
+        ):
+            with self.subTest(tags=tags, second_m=second_m):
+                osm = OsmXml()
+                first = rect_m(0.002, 0.002, 20, 20)
+                self.building(osm, 1, first)
+                point = east_of(first, 10)
+                second = rect_m(point[0] + metres(second_m), 0.002, 20, 20)
+                self.building(osm, 2, second, tags)
+                obstacle = faa_obstacles.Obstacle("TANK", *point, "1")
+                self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, expected)
+
+    def test_tank_inside_a_typed_footprint_with_an_untyped_one_10_metres_away_gives_nothing(self):
+        osm = OsmXml()
+        typed = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, typed, TYPED)
+        point = centre(typed)
+        self.building(osm, 2, rect_m(point[0] + metres(10), point[1], 4, 4))
+        obstacle = faa_obstacles.Obstacle("TANK", *point, "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {})
+
+    def test_tank_inside_a_small_untyped_footprint_inside_a_larger_typed_one_types_the_small_one(self):
+        osm = OsmXml()
+        self.building(osm, 1, rect_m(0.002, 0.002, 60, 60), TYPED)
+        small = rect_m(0.002 + metres(20), 0.002 + metres(20), 20, 20)
+        self.building(osm, 2, small)
+        obstacle = faa_obstacles.Obstacle("TANK", *centre(small), "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {"w2": {"man_made": "storage_tank"}})
+
+    def test_tank_10_metres_from_a_grouping_relations_outline_way_types_both_keys(self):
+        osm = OsmXml()
+        outline = square(0.002, 0.002, 0.0002)
+        osm.way(10, outline, UNTYPED)
+        osm.way(5, square(0.00205, 0.00205, 0.00005), {"building:part": "yes"})
+        osm.relation(20, [("w", 10, "outline"), ("w", 5, "part")], {"type": "building"})
+        obstacle = faa_obstacles.Obstacle("TANK", *east_of(outline, 10), "1")
+        result = self.hints(osm, obstacles=[obstacle])
+        self.assertEqual(result.elements, {"r20": {"man_made": "storage_tank"}, "w10": {"man_made": "storage_tank"}})
+
+    def test_obstacle_outside_the_coverage_gives_nothing(self):
+        osm = OsmXml()
+        tower_lon, tower_lat = TOWER
+        ring = rect_m(tower_lon + metres(2985), tower_lat - 5 / METRES_PER_DEG_LAT, 10, 10)
+        self.building(osm, 1, ring)
+        obstacle = faa_obstacles.Obstacle("TANK", tower_lon + metres(3005), tower_lat, "1")
+        self.assertEqual(self.hints(osm, boundary=None, obstacles=[obstacle]).elements, {})
+
+    def test_fire_station_node_and_tank_in_one_footprint_give_the_fire_station_and_no_conflict(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring)
+        osm.node(*centre(ring), FIRE)
+        obstacle = faa_obstacles.Obstacle("TANK", *centre(ring), "1")
+        result = self.hints(osm, obstacles=[obstacle])
+        self.assertEqual(result.elements, {"w1": {"amenity": "fire_station"}})
+        self.assertEqual(result.conflicts, [])
+        self.assertEqual(result.rules["node:fire_station"], 1)
+        self.assertNotIn("obstacle:tank", result.rules)
+
+    def test_cargo_named_shed_with_a_hangar_row_gives_a_hangar(self):
+        osm = OsmXml()
+        shed = rect_m(0.004, 0.004, 40, 40)
+        self.building(osm, 1, shed, {"building": "yes", "name": "Cargo Shed"})
+        obstacle = faa_obstacles.Obstacle("HANGAR", *centre(shed), "1")
+        result = self.hints(osm, obstacles=[obstacle])
+        self.assertEqual(result.elements, {"w1": {"aeroway": "hangar"}})
+        self.assertEqual(result.rules["obstacle:hangar"], 1)
+
+    def test_ctrl_twr_in_600_square_metre_footprint_types_it_and_601_does_not(self):
+        cases = (
+            (0.0001796, 0.0002714, {"w1": {"building": "control_tower"}}),
+            (0.00018, 0.0002714, {}),
+        )
+        for dlon, dlat, expected in cases:
+            with self.subTest(dlon=dlon, dlat=dlat):
+                osm = OsmXml()
+                ring = [(0.002, 0.002), (0.002 + dlon, 0.002), (0.002 + dlon, 0.002 + dlat), (0.002, 0.002 + dlat)]
+                self.building(osm, 1, ring)
+                obstacle = faa_obstacles.Obstacle("CTRL TWR", *centre(ring), "1")
+                self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, expected)
+
+    def test_ctrl_twr_counts_only_when_the_height_tag_is_not_below_10_metres(self):
+        control_tower = {"w1": {"building": "control_tower"}}
+        cases = (
+            ("9", {}),
+            ("10", control_tower),
+            (None, control_tower),
+            ("30 ft", control_tower),
+        )
+        for height, expected in cases:
+            with self.subTest(height=height):
+                osm = OsmXml()
+                ring = rect_m(0.002, 0.002, 20, 20)
+                tags = UNTYPED if height is None else {"building": "yes", "height": height}
+                self.building(osm, 1, ring, tags)
+                obstacle = faa_obstacles.Obstacle("CTRL TWR", *centre(ring), "1")
+                self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, expected)
+
+    def test_ctrl_twr_types_a_building_yes_man_made_tower_floor(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring, {"building": "yes", "man_made": "tower"})
+        obstacle = faa_obstacles.Obstacle("CTRL TWR", *centre(ring), "1")
+        result = self.hints(osm, obstacles=[obstacle])
+        self.assertEqual(result.elements, {"w1": {"building": "control_tower"}})
+        self.assertEqual(result.rules["obstacle:control_tower"], 1)
+
+    def test_tank_gives_nothing_in_a_building_yes_man_made_tower_floor(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring, {"building": "yes", "man_made": "tower"})
+        obstacle = faa_obstacles.Obstacle("TANK", *centre(ring), "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {})
+
+    def test_ctrl_twr_gives_nothing_when_the_tower_building_is_typed_otherwise(self):
+        cases = (
+            {"building": "yes", "man_made": "tower", "amenity": "school"},
+            {"building": "tower", "man_made": "tower"},
+        )
+        for tags in cases:
+            with self.subTest(tags=tags):
+                osm = OsmXml()
+                ring = rect_m(0.002, 0.002, 20, 20)
+                self.building(osm, 1, ring, tags)
+                obstacle = faa_obstacles.Obstacle("CTRL TWR", *centre(ring), "1")
+                self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {})
+
+    def test_shop_node_outside_the_fence_in_a_man_made_tower_building_gives_nothing(self):
+        osm = OsmXml()
+        ring = rect_m(OUTSIDE_LON, 0.002, 20, 20)
+        self.building(osm, 1, ring, {"building": "yes", "man_made": "tower"})
+        osm.node(*centre(ring), {"shop": "convenience"})
+        self.assertEqual(self.hints(osm).elements, {})
+
+    def test_tank_and_ctrl_twr_in_one_100_square_metre_footprint_give_control_tower_and_one_conflict(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 10, 10)
+        self.building(osm, 1, ring)
+        lon, lat = centre(ring)
+        obstacles = [
+            faa_obstacles.Obstacle("TANK", lon, lat, "1"),
+            faa_obstacles.Obstacle("CTRL TWR", lon, lat, "1"),
+        ]
+        result = self.hints(osm, obstacles=obstacles)
+        self.assertEqual(result.elements, {"w1": {"building": "control_tower"}})
+        self.assertEqual(result.rules["obstacle:control_tower"], 1)
+        self.assertEqual(len(result.conflicts), 1)
+        self.assertEqual(result.conflicts[0].key, "w1")
+        self.assertEqual(result.conflicts[0].tier, "obstacle")
+        self.assertEqual(result.conflicts[0].classes, ("control_tower", "tank"))
+
+    def test_shared_geometry_types_only_the_untyped_building_in_either_read_order(self):
+        for hangar_id, untyped_id in ((1, 2), (2, 1)):
+            with self.subTest(hangar_id=hangar_id):
+                osm = OsmXml()
+                ring = rect_m(0.002, 0.002, 20, 20)
+                self.building(osm, hangar_id, ring, {"building": "hangar"})
+                self.building(osm, untyped_id, ring)
+                obstacle = faa_obstacles.Obstacle("TANK", *centre(ring), "1")
+                result = self.hints(osm, obstacles=[obstacle])
+                self.assertEqual(result.elements, {f"w{untyped_id}": {"man_made": "storage_tank"}})
+
+    def test_ctrl_twr_counts_only_when_the_readable_top_is_not_below_10_metres(self):
+        cases = (("1", {}), ("3", {}), ("4", {"w1": {"building": "control_tower"}}))
+        for levels, expected in cases:
+            with self.subTest(levels=levels):
+                osm = OsmXml()
+                ring = rect_m(0.002, 0.002, 20, 20)
+                self.building(osm, 1, ring, {"building": "yes", "building:levels": levels})
+                obstacle = faa_obstacles.Obstacle("CTRL TWR", *centre(ring), "1")
+                self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, expected)
+
+    def test_ctrl_twr_height_tag_wins_over_building_levels(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring, {"building": "yes", "height": "12", "building:levels": "1"})
+        obstacle = faa_obstacles.Obstacle("CTRL TWR", *centre(ring), "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {"w1": {"building": "control_tower"}})
+
+    def test_ctrl_twr_in_a_34_square_metre_footprint_is_blocked_by_a_second_building_from_29_metres(self):
+        for min_height, expected in (("29.5", {}), ("3", {"w1": {"building": "control_tower"}})):
+            with self.subTest(min_height=min_height):
+                osm = OsmXml()
+                base = rect_m(0.002, 0.002, 5.79, 5.91)
+                self.building(osm, 1, base, {"building": "yes", "height": "29.5"})
+                inner = rect_m(0.002 + metres(3.5), 0.002 + metres(3), 1.5, 1.5)
+                self.building(osm, 2, inner, {"building": "yes", "min_height": min_height})
+                obstacle = faa_obstacles.Obstacle("CTRL TWR", 0.002 + metres(1), 0.002 + metres(1), "1")
+                self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, expected)
+
+    def test_ctrl_twr_is_blocked_by_a_tower_part_inside_its_footprint(self):
+        osm = OsmXml()
+        base = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, base)
+        part = rect_m(0.002 + metres(14), 0.002 + metres(14), 2, 2)
+        osm.way(2, part, {"building:part": "yes", "aeroway": "tower"})
+        obstacle = faa_obstacles.Obstacle("CTRL TWR", 0.002 + metres(2), 0.002 + metres(2), "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {})
+
+    def test_ctrl_twr_passes_over_an_untagged_part_starting_at_the_ground(self):
+        osm = OsmXml()
+        base = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, base)
+        part = rect_m(0.002 + metres(14), 0.002 + metres(14), 2, 2)
+        osm.way(2, part, {"building:part": "yes", "min_height": "0"})
+        obstacle = faa_obstacles.Obstacle("CTRL TWR", 0.002 + metres(2), 0.002 + metres(2), "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {"w1": {"building": "control_tower"}})
+
+    def test_tank_and_silo_give_nothing_over_3000_square_metres_while_hangar_does(self):
+        cases = (
+            ("TANK", 0.0008982, 0.0002714, {"w1": {"man_made": "storage_tank"}}),
+            ("TANK", 0.0009013, 0.0002714, {}),
+            ("SILO", 0.0009013, 0.0002714, {}),
+        )
+        for kind, dlon, dlat, expected in cases:
+            with self.subTest(kind=kind, dlon=dlon):
+                osm = OsmXml()
+                ring = [(0.002, 0.002), (0.002 + dlon, 0.002), (0.002 + dlon, 0.002 + dlat), (0.002, 0.002 + dlat)]
+                self.building(osm, 1, ring)
+                obstacle = faa_obstacles.Obstacle(kind, *centre(ring), "1")
+                self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, expected)
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 100, 50)
+        self.building(osm, 1, ring)
+        hangar = faa_obstacles.Obstacle("HANGAR", *centre(ring), "1")
+        self.assertEqual(self.hints(osm, obstacles=[hangar]).elements, {"w1": {"aeroway": "hangar"}})
+
+    def test_ctrl_twr_gives_nothing_in_a_man_made_tower_already_tagged_a_tower(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring, {"building": "yes", "man_made": "tower", "tower:type": "aircraft_control"})
+        obstacle = faa_obstacles.Obstacle("CTRL TWR", *centre(ring), "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {})
+
+    def test_ctrl_twr_in_a_grouping_relation_gives_its_lower_part_a_tower_shaft(self):
+        osm = OsmXml()
+        outline = rect_m(0.002, 0.002, 10, 10)
+        osm.way(10, outline, UNTYPED)
+        low = rect_m(0.002 + metres(1), 0.002 + 1 / METRES_PER_DEG_LAT, 2, 2)
+        high = rect_m(0.002 + metres(5), 0.002 + 5 / METRES_PER_DEG_LAT, 2, 2)
+        osm.way(11, low, {"building:part": "yes", "height": "12"})
+        osm.way(12, high, {"building:part": "yes", "height": "60"})
+        osm.relation(1, [("w", 10, "outline"), ("w", 11, "part"), ("w", 12, "part")], {"type": "building"})
+        obstacle = faa_obstacles.Obstacle("CTRL TWR", 0.002 + metres(8), 0.002 + 2 / METRES_PER_DEG_LAT, "1")
+        result = self.hints(osm, obstacles=[obstacle])
+        self.assertEqual(
+            result.elements,
+            {
+                "r1": {"building": "control_tower"},
+                "w10": {"building": "control_tower"},
+                "pw11": {"building": "tower_shaft"},
+            },
+        )
+        self.assertEqual(result.rules["obstacle:control_tower"], 2)
+        self.assertEqual(result.rules["tower_shaft"], 1)
+
+    def test_obstacle_distance_uses_the_airports_latitude_scale(self):
+        boundary = {"polygons": [{"outer": [[0.0, 45.0], [0.01, 45.0], [0.01, 45.01], [0.0, 45.01], [0.0, 45.0]]}]}
+        osm = OsmXml()
+        ring = rect_m(0.002, 45.002, 20, 20)
+        self.building(osm, 1, ring)
+        lon = max(x for x, _ in ring) + 11 / (METRES_PER_DEG_LON * math.cos(math.radians(45.002)))
+        lat = (min(y for _, y in ring) + max(y for _, y in ring)) / 2
+        obstacle = faa_obstacles.Obstacle("TANK", lon, lat, "1")
+        self.assertEqual(self.hints(osm, boundary=boundary, obstacles=[obstacle]).elements, {"w1": {"man_made": "storage_tank"}})
+
+    def test_site_hint_beats_an_obstacle_in_the_same_footprint(self):
+        osm = OsmXml()
+        osm.way(100, square(0.002, 0.002, 0.001), FIRE)
+        ring = rect_m(0.0021, 0.0021, 30, 30)
+        self.building(osm, 1, ring)
+        obstacle = faa_obstacles.Obstacle("TANK", *centre(ring), "1")
+        result = self.hints(osm, obstacles=[obstacle])
+        self.assertEqual(result.elements, {"w1": {"amenity": "fire_station"}})
+        self.assertEqual(result.rules["site:fire_station"], 1)
+        self.assertNotIn("obstacle:tank", result.rules)
+
+    def test_man_made_tower_building_outside_the_coverage_gets_nothing(self):
+        tower_lon, tower_lat = TOWER
+        osm = OsmXml()
+        ring = rect_m(tower_lon + metres(3000.5), tower_lat - 5 / METRES_PER_DEG_LAT, 10, 10)
+        self.building(osm, 1, ring, {"building": "yes", "man_made": "tower"})
+        obstacle = faa_obstacles.Obstacle("CTRL TWR", tower_lon + metres(2995), tower_lat, "1")
+        self.assertEqual(self.hints(osm, boundary=None, obstacles=[obstacle]).elements, {})
+
+    def test_man_made_tower_buildings_still_count_as_typed_in_site_sizes(self):
+        osm = OsmXml()
+        osm.way(100, square(0.002, 0.002, 0.001), FIRE)
+        self.building(osm, 1, rect_m(0.0021, 0.0021, 40, 40), {"building": "yes", "man_made": "tower"})
+        self.building(osm, 2, rect_m(0.0026, 0.0026, 15, 15))
+        self.assertEqual(self.hints(osm).elements, {})
+
+    def test_hangar_and_ctrl_twr_in_one_footprint_give_control_tower_and_one_conflict(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 10, 10)
+        self.building(osm, 1, ring)
+        lon, lat = centre(ring)
+        obstacles = [
+            faa_obstacles.Obstacle("HANGAR", lon, lat, "1"),
+            faa_obstacles.Obstacle("CTRL TWR", lon, lat, "1"),
+        ]
+        result = self.hints(osm, obstacles=obstacles)
+        self.assertEqual(result.elements, {"w1": {"building": "control_tower"}})
+        self.assertEqual(result.rules["obstacle:control_tower"], 1)
+        self.assertEqual(len(result.conflicts), 1)
+        self.assertEqual(result.conflicts[0].tier, "obstacle")
+        self.assertEqual(result.conflicts[0].classes, ("control_tower", "hangar"))
+
+    def test_tank_inside_a_footprint_with_height_8_gives_storage_tank(self):
+        osm = OsmXml()
+        ring = rect_m(0.002, 0.002, 20, 20)
+        self.building(osm, 1, ring, {"building": "yes", "height": "8"})
+        obstacle = faa_obstacles.Obstacle("TANK", *centre(ring), "1")
+        self.assertEqual(self.hints(osm, obstacles=[obstacle]).elements, {"w1": {"man_made": "storage_tank"}})
+
 
 class TestCargoTier(_OsmCase):
     def test_cargo_named_building_under_1500_square_metres_inside_the_fence_gives_nothing(self):
@@ -575,7 +1087,13 @@ class TestTowerRelationShafts(_OsmCase):
 
 
 class TestOutput(unittest.TestCase):
-    META = {"generator": "scripts/shipping/data-generation/build-building-types.py", "licence": "ODbL 1.0", "osm": "planet-261123"}
+    META = {
+        "generator": "scripts/shipping/data-generation/build-building-types.py",
+        "licence": "ODbL 1.0",
+        "osm": "planet-261123",
+        "dof": "2026349",
+    }
+    OBSTACLE_LINE = "Obstacle data: FAA Digital Obstacle File, Federal Aviation Administration (aeronav.faa.gov)."
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -592,7 +1110,7 @@ class TestOutput(unittest.TestCase):
             "KAAA": {"w5": {"tourism": "hotel"}},
             "KEMP": {},
         }
-        bbt.write_outputs(self.out, elements, self.META)
+        bbt.write_outputs(self.out, elements, self.META, [])
         self.assertEqual(sorted(p.name for p in self.out.iterdir()), ["KAAA.json", "KBBB.json", "README.txt", "index.json"])
         for name in ("KAAA.json", "KBBB.json", "index.json"):
             raw = (self.out / name).read_bytes()
@@ -609,16 +1127,45 @@ class TestOutput(unittest.TestCase):
 
     def test_stale_lower_case_file_is_replaced_by_the_upper_case_name(self):
         (self.out / "kaaa.json").write_bytes(b"{}\n")
-        bbt.write_outputs(self.out, {"KAAA": {"w5": {"tourism": "hotel"}}}, self.META)
+        bbt.write_outputs(self.out, {"KAAA": {"w5": {"tourism": "hotel"}}}, self.META, [])
         self.assertEqual(sorted(p.name for p in self.out.iterdir()), ["KAAA.json", "index.json"])
         kaaa = json.loads((self.out / "KAAA.json").read_bytes())
         self.assertEqual(kaaa["elements"], {"w5": 0})
 
     def test_index_lists_exactly_the_written_icaos_sorted_with_the_meta_and_an_empty_attribution(self):
         elements = {"KZZZ": {"w1": {"building": "house"}}, "KAAA": {"w1": {"building": "house"}}, "KEMP": {}}
-        bbt.write_outputs(self.out, elements, self.META)
+        bbt.write_outputs(self.out, elements, self.META, [])
         index = json.loads((self.out / "index.json").read_bytes())
         self.assertEqual(index, {"_meta": self.META, "airports": ["KAAA", "KZZZ"], "attribution": []})
+
+    def test_meta_carries_the_dof_cycle_alongside_the_planet(self):
+        self.assertEqual(bbt.build_meta(Path("planet-261123.osm.pbf"), "2026349"), self.META)
+
+    def test_index_lists_the_attribution_lines_it_is_given(self):
+        elements = {"KAAA": {"w1": {"building": "control_tower"}}}
+        bbt.write_outputs(self.out, elements, self.META, [self.OBSTACLE_LINE])
+        index = json.loads((self.out / "index.json").read_bytes())
+        self.assertEqual(index, {"_meta": self.META, "airports": ["KAAA"], "attribution": [self.OBSTACLE_LINE]})
+
+    def test_attribution_holds_the_faa_line_only_when_an_obstacle_entry_shipped(self):
+        obstacle = bbt.AirportHints(elements={"w1": {"man_made": "storage_tank"}}, rules=Counter({"obstacle:tank": 1}))
+        self.assertEqual(bbt.build_attribution({"KAAA": obstacle}), [self.OBSTACLE_LINE])
+        node = bbt.AirportHints(elements={"w1": {"amenity": "fire_station"}}, rules=Counter({"node:fire_station": 1}))
+        self.assertEqual(bbt.build_attribution({"KAAA": node}), [])
+
+    def test_report_last_line_names_faa_only_when_its_attribution_line_is_present(self):
+        results = {"KAAA": bbt.AirportHints(elements={"w1": {"man_made": "storage_tank"}}, rules=Counter({"obstacle:tank": 1}))}
+        sizes = {"KAAA.json": 10, "index.json": 5}
+        airports = {"KAAA": bbt.make_airport("KAAA", None, TOWER)}
+        for attribution, expected in (
+            ([], "Attribution providers: OpenStreetMap"),
+            ([self.OBSTACLE_LINE], "Attribution providers: OpenStreetMap, FAA"),
+        ):
+            with self.subTest(expected=expected):
+                buffer = io.StringIO()
+                with contextlib.redirect_stdout(buffer):
+                    bbt.print_report(results, sizes, airports, attribution)
+                self.assertEqual(buffer.getvalue().splitlines()[-1], expected)
 
 
 OSMIUM_EXE = bbt.DEFAULT_OSMIUM

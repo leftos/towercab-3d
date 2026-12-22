@@ -164,9 +164,9 @@ The `TYPE` column of the current DOF CSV holds 51 values; these matter:
 | `TYPE` | Hint | After the tag rules |
 |---|---|---|
 | `TANK` | `man_made=storage_tank` | TANK |
-| `SILO` | `man_made=silo` | TANK (if the rule lists silo) |
+| `SILO` | `man_made=storage_tank` | TANK |
 | `HANGAR` | `aeroway=hangar` | HANGAR |
-| `CTRL TWR` | `aeroway=control_tower` | TOWER |
+| `CTRL TWR` | `building=control_tower` | TOWER |
 
 Ignored: `TOWER` (lattice and antenna towers; at KSFO 3 of 30 fell inside footprints, most likely rooftop masts), `BLDG` (says nothing about use), `BLDG-TWR`, `T-L TWR`, `STACK`, `ELEVATOR`, `COOL TWR`, `DOME`, `STADIUM`, and every pole, line, sign and fence type. Yield is small (KSFO: 9 tanks, 1 untyped in a footprint and 5 more within 30 m; KJFK: 2 tanks, 1 untyped), but it is the US fuel farms that OSM often maps as untyped buildings.
 
@@ -176,7 +176,10 @@ Ignored: `TOWER` (lattice and antenna towers; at KSFO 3 of 30 fell inside footpr
 
 - OSM nodes and Overture places: point in footprint (shapely `contains`), no nearest-footprint fallback. Places are geocoded to parcels and street fronts; a nearest match on a dense block picks the neighbour, and precision matters more than yield here.
 - OSM site areas: the footprint's representative point inside the area.
-- DOF obstacles: point in footprint; else the nearest footprint within 15 m when the row's horizontal accuracy code is 1 (±20 ft) or 2 (±50 ft) and no second footprint lies within 30 m. Rows with a coarser code (KSFO's tanks include `4D`, ±250 ft) join only by containment.
+- DOF obstacles: point in footprint; else the nearest footprint within 15 m when the row's horizontal accuracy code is 1 (±20 ft) or 2 (±50 ft) and no second footprint lies within 30 m. Rows with a coarser code (KSFO's tanks include `4D`, ±250 ft) join only by containment. The smallest footprint containing the point is the one named, and typed footprints count for both rules.
+- DOF `TANK` and `SILO` give nothing to a footprint over 3,000 m² (a 60 m tank covers 2,827 m²): those are halls with a tank on or beside them.
+- DOF `CTRL TWR` types only a footprint of at most 600 m² whose top (height, else `building:levels` at 3 m each) is unknown or at least 10 m. It gives nothing to a footprint holding another building or part that is itself tagged a control tower or starts at 10 m or higher, since that footprint is the shaft or base.
+- DOF `CTRL TWR` also types a `building=yes` footprint whose only typing tag is `man_made=tower`. A grouping relation it types gets its lower untyped parts typed as shaft, like one tagged in OSM.
 - Grouping relations: keyed by the relation id, footprint from the outline member; the outline's own tags are tier 1.
 
 **Tower shafts** stand beside the tiers: they are found from the parts themselves and stored under part keys no building has. The build script finds them because the app cannot see a part's siblings.
@@ -192,7 +195,7 @@ Ignored: `TOWER` (lattice and antenna towers; at KSFO 3 of 30 fell inside footpr
 
 OSM ranks above the other sources because its evidence is mapped onto or around the same element the tileset draws; DOF ranks above Overture because its position is surveyed and its type is the object, not a business.
 
-Within one tier, when the evidence names two classes, the hint priority decides: fire station, hotel, terminal, hangar, garage, tank, warehouse, retail (a fire station's shop or a hotel's gift shop does not win). Measured within-tier conflicts for OSM nodes: 7 buildings at KSFO, 17 at KJFK. Each conflict goes into the report.
+Within one tier, when the evidence names two classes, the hint priority decides: fire station, control tower, hotel, terminal, hangar, garage, tank, warehouse, retail (a fire station's shop or a hotel's gift shop does not win). Measured within-tier conflicts for OSM nodes: 7 buildings at KSFO, 17 at KJFK. Each conflict goes into the report.
 
 **Runtime precedence:** own tags, then the lookup hint, then the shape fallback inside the fence or the house rule outside it, then GENERIC. The hint is evidence about the building; the shape is a guess from size alone, and a fire station typed by the lookup must stop getting hangar walls from shape (TC3D-381).
 
@@ -281,7 +284,7 @@ Whether CDLA-Permissive 2.0 treats the hints as Results free of conditions is re
 - A building outside the coverage polygon gets nothing; an airport without a boundary uses the 3 km circle and runs no inside rule.
 - Output: sort-keyed, LF, trailing newline, `index.json` lists exactly the written ICAOs, a stale airport file is deleted.
 - Overture (TC3D-429): a `hotel` place inside the fence gives nothing, outside it gives `tourism=hotel`; a `fire_station` place inside gives `amenity=fire_station`; a place 1 m outside every footprint gives nothing; a `parking` place in a 900 m² footprint gives nothing; a cargo-named place in a 1,600 m² footprint inside gives `building=warehouse`; `attribution` lists only datasets that produced an entry; `--overture-release latest` is refused.
-- DOF (TC3D-430): `TANK` inside a footprint gives `man_made=storage_tank`; `TANK` 10 m away with accuracy `1A` joins, with `4D` does not; two footprints within 30 m give nothing; `TOWER` and `BLDG` give nothing.
+- DOF (TC3D-430): `TANK` inside a footprint gives `man_made=storage_tank`; `TANK` 10 m away with accuracy `1A` joins, with `4D` does not; two footprints within 30 m give nothing; `TOWER` and `BLDG` give nothing. The size, height and stacked-tower limits of section 5 each have a case on both sides.
 
 **App reader:** `services/BuildingTypeService.test.ts` (index loaded once; an ICAO not in the index resolves `null` with no fetch; a failed load rejects and the next call retries; a malformed file rejects with the ICAO in the message) and new cases in `utils/buildingStyle.test.ts`:
 
@@ -331,7 +334,7 @@ Script stage 5 (read the zip's CSV, filter by coverage polygon, the join with th
 ## 11. Owner answers
 
 - OSM data: the build downloads the OSM planet to the H: drive and uses osmium-tool, installed for it (owner).
-- Control towers get a new tower facade class with a look of its own, shaft and cab glazing, shown in a mock first: TC3D-432. The DOF `CTRL TWR` rows and OSM's control tower tags map to it (owner): `aeroway=tower` or `control_tower`, `building=control_tower`, `service=aircraft_control`, `tower:type=aircraft_control`, `air_traffic_control` or `airport_control`; the build script also counts `building:part=control_tower`. `man_made=tower` alone never counts, as it marks any mast.
+- Control towers get a new tower facade class with a look of its own, shaft and cab glazing, shown in a mock first: TC3D-432. The DOF `CTRL TWR` rows and OSM's control tower tags map to it (owner): `aeroway=tower` or `control_tower`, `building=control_tower`, `service=aircraft_control`, `tower:type=aircraft_control`, `air_traffic_control` or `airport_control`; the build script also counts `building:part=control_tower`. `man_made=tower` alone never counts, as it marks any mast; only a DOF `CTRL TWR` row in the footprint types such a building.
 - Precedence: own tags, then the lookup, then the shape guess, then generic (owner).
 - Index and keys: `index.json` is `{_meta, airports, attribution}`; keys are `w<id>` and `r<id>` from the tileset's `"way"` and `"relation"` (orchestrator).
 - Site rule: the largest building in a site area is found counting typed buildings too; only untyped buildings at least half its size are typed from the site (owner).

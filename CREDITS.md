@@ -4,10 +4,10 @@
 
 ### `building-types/` and `aerodromes.json.gz`
 
-Databases derived from OpenStreetMap: the per-airport building-type lookup (OSM tags around each building near a towered airport), and the aerodrome boundaries of towered airports.
+Databases derived from OpenStreetMap: the per-airport building-type lookup (OSM tags around each building near a towered airport, with contributions from the FAA Digital Obstacle File), and the aerodrome boundaries of towered airports.
 
 - **Files:** `src/renderer/public/building-types/` (`<ICAO>.json`, `index.json`, with its own `LICENSE-ODbL-1.0.txt` and `README.txt`), `src-tauri/resources/aerodromes.json.gz`
-- **Source:** [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors
+- **Source:** [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors; the [FAA Digital Obstacle File](https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dof/) (a US government work, no licence needed)
 - **License:** [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 - **Recreate:** `scripts/shipping/data-generation/build-building-types.py` regenerates the lookup and `scripts/shipping/data-generation/extract-aerodromes.py` the boundaries, each from an OSM planet extract (ODbL 4.6).
 
