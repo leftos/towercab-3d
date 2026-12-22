@@ -6,16 +6,26 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Added
 - New **Show Moon** setting under Settings → Graphics lets you hide the moon from the sky.
-- vNAS can join your CRC session on a YAAT training server: YAAT1, or YAAT Local when a local YAAT server is running.
+- vNAS works on YAAT training servers (YAAT1, YAAT Local): it joins your CRC session or, without CRC, your YAAT room, and moves to the room's airport.
 - 3D buildings show detailed walls by type: framed windows fitted to each wall, lighter brick and render, varied night lights, garage decks, hangar and fire station doors.
 - Small homes around airports now draw as houses, and fire stations, hotels, shops and cargo sheds near the field are recognised from nearby map data.
+- New **Weather quality** setting (Low, Medium, High) under Settings → Graphics; iPads and phones start lower, and small insets step down.
+- New **About** tab in Settings lists the version and map data credits; required credits also show in a strip at the main view's bottom right.
 
 ### Changed
 - 3D buildings and aircraft no longer have an olive-green cast on their walls and fuselages; their reflected ground light is now a neutral grey.
 - Remote access accepts only devices on your local network, unless you turn on **Allow devices outside the local network** in Settings → Configuration.
+- FSLTL and AIG model conversions now run at most two at a time and stop after five minutes; a browser connected to a busy desktop app waits and retries.
+- Clouds and fog are now drawn with the scene's depth, so aircraft, buildings and terrain in front of a cloud deck or fog bank hide it correctly. They need the logarithmic depth setting on; with it off, no clouds or weather fog are drawn.
+- Fog Intensity sets how thick the depth-drawn fog looks, and terrain in low visibility is no longer fogged twice.
+- Weather fog now fades in as visibility drops from 10 to 8 miles, and eases over six seconds when visibility changes, instead of popping.
+- Tower mod cabs now darken at night with the rest of the view and cast a shadow on the ground.
+- Tower mod `rotation` now turns the cab clockwise, as documented; a cab with a rotation other than 0 may now face a different way.
 
 ### Fixed
 - Stale sun shadows no longer darken buildings and the ground at night, or flicker across walls after switching to a night time.
+- FSLTL and AIG aircraft now use their own livery's textures instead of another livery's, and AIG models with many liveries convert again.
+- Tower mod cabs no longer float about 30 m above their tower when the airport loads before the terrain.
 - The remote access server no longer serves or writes files outside its own folders.
 - Remote browsers no longer receive your stored keys and sign-ins, such as the RealTraffic key and vNAS login.
 - Remote browsers no longer receive the host's folder locations (MSFS Community, model cache, VMR, FSLTL, mods, diagnostics) from its settings, lists or error messages.
@@ -32,6 +42,12 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Mods you turn off in Settings → Mods stay off after a restart, and stay listed so you can turn them back on.
 - Private aircraft now get their own registered FSLTL or AIG livery, and other aircraft of that type no longer borrow it.
 - A model conversion cut short no longer leaves a broken model that never converts again.
+- FSLTL and AIG liveries whose names contain dashes, slashes or other symbols now convert; every converted model converts again once after updating.
+- vNAS no longer disconnects when it receives aircraft data it cannot read that contains non-English characters.
+- An overcast now reaches the horizon and meets the distant haze in one grey, and broken layers beneath it no longer show bright horizon streaks.
+- vNAS no longer writes your sign-in tokens or sign-in code into the log file or into connection error messages.
+- vNAS: aircraft no longer linger in Nearby Aircraft after your CRC session ends, each update arrives once, and the connection status stays right through bursts of updates.
+- With weather effects on, the 3D view no longer redoes its setup every frame, which wasted processor time and memory.
 
 ### Removed
 - The experimental VR mode and its VR button in the controls bar.

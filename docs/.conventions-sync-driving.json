@@ -9,8 +9,8 @@
       "user": "c926ca623a872aa1"
     },
     "build-before-launch": {
-      "repo": "a959ceab06fb50bc",
-      "user": "b379c34bac572167"
+      "repo": "6f58968f915ec86f",
+      "user": "65124acf63e83d8b"
     },
     "cancel-timed-out-requests": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
@@ -37,8 +37,8 @@
       "user": "5703da5682eac4dc"
     },
     "drive-owned-app-in-process": {
-      "repo": "42fc6ac562805091",
-      "user": "be66d24a8139e90d"
+      "repo": "05543c64b3d737c9",
+      "user": "251b272a6a8d0e5b"
     },
     "emulation-per-call": {
       "repo": "0fbc405eaabb5823",
@@ -48,13 +48,21 @@
       "declined": "no server of its own; tool results come from the third-party Playwright MCP",
       "user": "779511c62a903798"
     },
+    "evaluate-returns-plain-values": {
+      "repo": "090197630f336029",
+      "user": "86f56e3be3b1aa32"
+    },
+    "fenced-hook-for-third-party-app": {
+      "repo": "dd62c966283e7ee4",
+      "user": "b80e08d4e363fb72"
+    },
     "fixed-tool-surface": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
       "user": "b7e1581f0b353737"
     },
     "force-conditions-dev-panel": {
-      "repo": "f54afba2a7eb765b",
-      "user": "5bab8a6ad2cb8c99"
+      "repo": "cae5983a59220d7d",
+      "user": "e626061cb2528ff1"
     },
     "friction-log-per-session": {
       "repo": "be04f145bcb3f5e1",
@@ -90,15 +98,15 @@
     },
     "mark-injected-input": {
       "declined": "input is Playwright CDP only; no OS input path",
-      "user": "77bc05c4065fa83d"
+      "user": "f53fc4b0607cab57"
     },
     "merge-inherited-webview-args": {
       "repo": "41992ed8ba70fdb9",
       "user": "f5d059f2475ecb67"
     },
     "name-out-of-reach-ui": {
-      "repo": "fff7d59dea873e93",
-      "user": "e01672b5229d4d44"
+      "repo": "c79cde183828fea2",
+      "user": "9d5aac881fd43a0c"
     },
     "never-block-main-thread": {
       "declined": "hook calls are short synchronous reads and sets; no waits run in it",
@@ -145,20 +153,20 @@
       "user": "ebfaa4da3ea3e159"
     },
     "quiet-by-default": {
-      "repo": "3b8d54433c65ffc7",
-      "user": "818b37ebe7468676"
+      "repo": "0b575aaddf5d5824",
+      "user": "edea6a589bf0d7e2"
     },
     "real-app-over-frontend-only": {
-      "repo": "3fa8b7dcd982cb4d",
-      "user": "5d6fb063892d6fe5"
+      "repo": "e28774e301970a04",
+      "user": "8454655860f455c9"
     },
     "real-devices-leak-in": {
       "declined": "input is Playwright CDP only; no device input path",
       "user": "61bf56170dd34fe5"
     },
     "record-and-replay": {
-      "repo": "302c7050c093d77d",
-      "user": "b9ad60542633fe76"
+      "repo": "bed8d3fa55a07831",
+      "user": "12d9eb759d0c9de8"
     },
     "record-steady-never-minimize": {
       "repo": "91234ae595650c55",
@@ -182,11 +190,11 @@
     },
     "run-server-from-copy": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
-      "user": "e1357ad6c047e437"
+      "user": "536b0d47d02cc286"
     },
     "say-hands-off-first": {
-      "repo": "8b9bcfa35bc0c730",
-      "user": "0a6f21fd5739c6de"
+      "repo": "1f101d9d63b310e1",
+      "user": "4c60944bbcac704d"
     },
     "semantic-click-first": {
       "declined": "input is Playwright CDP only",
@@ -207,6 +215,14 @@
     "test-server-over-stdio": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
       "user": "8c8df5532748dcfb"
+    },
+    "transport-sole-stream-disposer": {
+      "declined": "no .NET in-app host: TowerCab is driven over CDP into its WebView2, with no pipe transport",
+      "user": "abda32b30dc2e4b1"
+    },
+    "ui-post-with-request-token": {
+      "declined": "no in-app request handler posting to a UI dispatcher: the window.__tc3d hook runs synchronously inside browser_evaluate",
+      "user": "d6b8e2f928716062"
     },
     "unified-log-tail": {
       "repo": "a43af6fae7ed94e7",
@@ -233,9 +249,9 @@
       "user": "c375cca2a2c76a41"
     },
     "what-capture-misses": {
-      "repo": "9996551dea5e10f6",
-      "user": "81e92891fb8fe24c"
+      "repo": "c91ae80ae2183561",
+      "user": "e8eee86351ab5f92"
     }
   },
-  "user_revision": 11
+  "user_revision": 22
 }

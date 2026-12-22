@@ -4,6 +4,7 @@ import { geoidService } from '../services/GeoidService'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
 import type { AircraftState } from '../types/vatsim'
 import type { VnasAircraft, VnasEnvironment, VnasStatus } from '../types/vnas'
+import { urlWithoutQuery } from '../utils/redactUrl'
 import { isRemoteMode } from '../utils/remoteMode'
 import { addAircraftRemovalListener, useAircraftTimelineStore } from './aircraftTimelineStore'
 import { useSettingsStore } from './settingsStore'
@@ -49,6 +50,15 @@ function getOnGroundWithHysteresis(callsign: string, altitudeAglFt: number): boo
 
 /** Number of samples to keep in the speed history window */
 const SPEED_WINDOW_SIZE = 5
+
+/**
+ * Hub subscribes still in flight, keyed by the facility id sent to the hub.
+ * Several callers race to subscribe to the same facility (airport load, session
+ * restore, the auto-subscribe effect); only the first reaches the hub and the
+ * rest await its promise. An entry is deleted when its promise settles either way,
+ * and the whole map when the session ends.
+ */
+const inFlightSubscribes = new Map<string, Promise<void>>()
 
 // Drop per-aircraft state when the timeline removes an aircraft (explicit removal
 // or stale-prune). Without this, speedHistory and groundStateHistory grow without
@@ -121,7 +131,7 @@ function addSpeedSampleAndGetAverage(callsign: string, newSpeed: number): number
  * 2. Browser opens auth.vfsp.net, user logs in with VATSIM
  * 3. After callback, completeAuth() is called
  * 4. connect() establishes SignalR WebSocket
- * 5. subscribe() registers for TowerCabAircraft updates
+ * 5. subscribeToFacility() registers for TowerCabAircraft updates
  * 6. Aircraft updates arrive via handleAircraftUpdate()
  */
 
@@ -178,10 +188,11 @@ interface VnasStore {
   completeAuth: () => Promise<void>
   handleOAuthCallback: (callbackUrl: string) => Promise<void>
   connect: () => Promise<void>
-  /** Subscribe to a facility (replaces existing subscriptions) */
-  subscribe: (facilityId: string) => Promise<void>
-  /** Subscribe to an additional facility (additive, supports multiple) */
-  subscribeToFacility: (facilityId: string) => Promise<void>
+  /**
+   * Subscribe to a facility (additive, supports multiple). While a joined session's follow
+   * is pending, only the follow's own call (`fromFollow`) reaches the hub.
+   */
+  subscribeToFacility: (facilityId: string, options?: SubscribeOptions) => Promise<void>
   /** Unsubscribe from a facility */
   unsubscribeFromFacility: (facilityId: string) => Promise<void>
   /** Get currently subscribed facilities */
@@ -209,6 +220,22 @@ interface VnasStore {
   setSubscribedFacilities: (facilities: string[]) => void
   setSessionFacilities: (facilities: string[]) => void
   removeAircraft: (callsign: string) => void
+  // The notice that the joined YAAT room's airport has no tower view, while the room stays there
+  roomAirportNotice: string | null
+  setRoomAirportNotice: (notice: string | null) => void
+  /**
+   * Counts the sessions joined (each `subscribing`) and the disconnects, so work started
+   * for one session can tell that a newer one, or none, has replaced it
+   */
+  joinSerial: number
+  /** True from a session's `subscribing` until its follow starts; only the follow subscribes meanwhile */
+  followPending: boolean
+  /** The follow has started: subscribes from any caller reach the hub again */
+  clearFollowPending: () => void
+  // Apply a session state the host reported and re-read what goes with it
+  followSessionState: (state: VnasStatus['state']) => Promise<void>
+  /** Drop the ended session's aircraft state, facility lists and vNAS observations */
+  handleSessionEnded: () => void
 }
 
 const DEFAULT_STATUS: VnasStatus = {
@@ -217,6 +244,69 @@ const DEFAULT_STATUS: VnasStatus = {
   subscribedFacilities: [],
   error: null,
   available: true, // Assume available until we check
+  lastSessionEnd: null,
+  sessionKind: null,
+}
+
+/** How a subscribe was asked for */
+export interface SubscribeOptions {
+  /** The joined session's follow is subscribing the airport in view; it alone may while the follow is pending */
+  fromFollow?: boolean
+}
+
+/** The states in which the host drops the session's kind and subscriptions (a session ended or was replaced) */
+const SESSION_CHANGE_STATES: readonly VnasStatus['state'][] = ['disconnected', 'waitingForSession', 'subscribing']
+
+/**
+ * The store fields a session state from the host changes, by the host's own rules
+ * (`apply_session_change` in vnas.rs): a session that ends or is replaced takes its kind,
+ * subscriptions and airports with it, and joining one clears the error and a non-forcible
+ * end. A joined session (`subscribing`) also gets a new join serial and its follow pending.
+ */
+function sessionStateChange(store: VnasStore, state: VnasStatus['state']): Partial<VnasStore> {
+  if (!SESSION_CHANGE_STATES.includes(state)) {
+    return { status: { ...store.status, state } }
+  }
+  const status: VnasStatus = { ...store.status, state, subscribedFacilities: [], sessionKind: null }
+  if (state !== 'subscribing') {
+    return { status, sessionFacilities: [], followPending: false }
+  }
+  const forcibleEnd = store.status.lastSessionEnd?.forcible ? store.status.lastSessionEnd : null
+  return {
+    status: { ...status, error: null, lastSessionEnd: forcibleEnd },
+    sessionFacilities: [],
+    joinSerial: store.joinSerial + 1,
+    followPending: true,
+  }
+}
+
+/**
+ * Write a host status read into the store, all but its `state`: the host publishes every
+ * state as an event, and a snapshot that put `subscribing` in the store ahead of that event
+ * would let subscribes through before the joined session's follow is pending. The one state a
+ * snapshot does apply is a live session's while the store is `disconnected`: a frontend that
+ * loaded while the host was already in a session missed those events, and a real connect has
+ * already moved the store to `connecting`. It goes through `followSessionState`, so the host's
+ * rules apply. A read started before a join or a disconnect moved `joinSerial` describes the old
+ * session, all but the subscriptions and the error, which the host keeps current; only those are
+ * taken from it then.
+ */
+function writeStatusSnapshot(
+  set: StoreApi<VnasStore>['setState'],
+  get: () => VnasStore,
+  serial: number,
+  status: VnasStatus,
+): void {
+  if (get().joinSerial === serial) {
+    set((store) => ({ status: { ...status, state: store.status.state } }))
+    if (get().status.state === 'disconnected' && status.state !== 'disconnected') {
+      void get().followSessionState(status.state)
+    }
+    return
+  }
+  set((store) => ({
+    status: { ...store.status, subscribedFacilities: status.subscribedFacilities, error: status.error },
+  }))
 }
 
 /** The exact rejection vnas_yaat_local_sign_in sends when it has no CID to sign in with */
@@ -239,12 +329,22 @@ async function signInYaatLocal(cid: string | null, set: StoreApi<VnasStore>['set
     if (message === YAAT_LOCAL_CID_REQUIRED) {
       set((state) => ({
         yaatLocalCidRequired: true,
-        status: { ...state.status, state: 'disconnected', error: 'Enter your VATSIM CID to sign in to YAAT Local.' },
+        status: {
+          ...state.status,
+          state: 'disconnected',
+          error: 'Enter your VATSIM CID to sign in to YAAT Local.',
+          lastSessionEnd: null,
+        },
       }))
     } else {
       console.warn('[vNAS] YAAT Local sign-in failed:', message)
       set((state) => ({
-        status: { ...state.status, state: 'disconnected', error: `YAAT Local sign-in failed: ${message}` },
+        status: {
+          ...state.status,
+          state: 'disconnected',
+          error: `YAAT Local sign-in failed: ${message}`,
+          lastSessionEnd: null,
+        },
       }))
     }
     return
@@ -260,10 +360,10 @@ async function signInYaatLocal(cid: string | null, set: StoreApi<VnasStore>['set
     const currentAirport = useAirportStore.getState().currentAirport
     if (currentAirport?.icao) {
       console.log('[vNAS] Auto-subscribing to current airport:', currentAirport.icao)
-      await get().subscribe(currentAirport.icao)
+      await get().subscribeToFacility(currentAirport.icao)
     }
   } catch (error) {
-    // connect() and subscribe() have already set their own state; name YAAT Local in the error
+    // connect() and subscribeToFacility() have already set their own state; name YAAT Local in the error
     const message = error instanceof Error ? error.message : String(error)
     console.warn('[vNAS] YAAT Local connection failed:', message)
     set((state) => ({ status: { ...state.status, error: `YAAT Local sign-in failed: ${message}` } }))
@@ -278,6 +378,9 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
   sessionArtccId: null,
   lastUpdateTime: 0,
   yaatLocalCidRequired: false,
+  roomAirportNotice: null,
+  joinSerial: 0,
+  followPending: false,
 
   /**
    * Try to restore a session from stored tokens.
@@ -352,7 +455,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       const currentAirport = useAirportStore.getState().currentAirport
       if (currentAirport?.icao) {
         console.log('[vNAS] Auto-subscribing to current airport:', currentAirport.icao)
-        await get().subscribe(currentAirport.icao)
+        await get().subscribeToFacility(currentAirport.icao)
       }
 
       return true
@@ -414,6 +517,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
           ...state.status,
           state: 'disconnected',
           error: `Auth failed: ${message}`,
+          lastSessionEnd: null,
         },
       }))
       throw error
@@ -439,6 +543,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
           ...state.status,
           state: 'disconnected',
           error: `Auth completion failed: ${message}`,
+          lastSessionEnd: null,
         },
       }))
       throw error
@@ -463,7 +568,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     }
     lastProcessedOAuthCallback = callbackUrl
 
-    console.log('[vNAS] Handling OAuth callback:', callbackUrl)
+    console.log('[vNAS] Handling OAuth callback:', urlWithoutQuery(callbackUrl))
 
     // Clear any previous error when processing new callback
     set((state) => ({
@@ -487,7 +592,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       const currentAirport = useAirportStore.getState().currentAirport
       if (currentAirport?.icao) {
         console.log('[vNAS] Auto-subscribing to current airport:', currentAirport.icao)
-        await get().subscribe(currentAirport.icao)
+        await get().subscribeToFacility(currentAirport.icao)
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -497,6 +602,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
           ...state.status,
           state: 'disconnected',
           error: `OAuth callback failed: ${message}`,
+          lastSessionEnd: null,
         },
       }))
       throw error
@@ -512,6 +618,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       return
     }
 
+    const serial = get().joinSerial
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       await invoke('vnas_connect')
@@ -519,7 +626,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       // Explicitly fetch and update status after connection.
       // This ensures UI updates even if event listeners have issues.
       const status = await invoke<VnasStatus>('vnas_get_status')
-      set({ status })
+      writeStatusSnapshot(set, get, serial, status)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       set((state) => ({
@@ -527,6 +634,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
           ...state.status,
           state: 'disconnected',
           error: `Connection failed: ${message}`,
+          lastSessionEnd: null,
         },
       }))
       throw error
@@ -534,15 +642,34 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
   },
 
   /**
-   * Subscribe to TowerCabAircraft updates for a facility (replaces existing subscriptions).
+   * Subscribe to TowerCabAircraft updates for a facility (additive).
+   * Supports multiple simultaneous subscriptions within the same CRC session.
+   * Concurrent calls for one facility share a single hub subscribe.
    * @param icaoCode - ICAO code of the airport (e.g., "KSFO" or "SFO")
    *
    * Note: vNAS facility IDs don't include the K prefix for US airports.
    * This function automatically strips it (KSFO -> SFO).
    */
-  subscribe: async (icaoCode: string) => {
+  subscribeToFacility: async (icaoCode: string, options: SubscribeOptions = {}) => {
     if (isRemoteMode()) {
       // In remote mode, vNAS subscriptions are handled by the host
+      return
+    }
+
+    if (get().isSubscribedTo(icaoCode)) {
+      return
+    }
+
+    // Only a joined session takes subscribes; the follow subscribes the airport in view once one is
+    if (!get().canSubscribe()) {
+      console.debug(`[vNAS] Not subscribing ${icaoCode}: no session joined (${get().status.state})`)
+      return
+    }
+
+    // The joined session's follow ends by subscribing the airport in view, which may be
+    // the room's rather than this one: nothing is lost by leaving it to the follow.
+    if (get().followPending && !options.fromFollow) {
+      console.log(`[vNAS] Leaving ${icaoCode} to the joined session's follow`)
       return
     }
 
@@ -553,72 +680,55 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       console.log(`[vNAS] Stripped K prefix: ${icaoCode} -> ${facilityId}`)
     }
 
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-      await invoke('vnas_subscribe', { facilityId })
-
-      // Explicitly fetch and update status after subscription.
-      // This ensures UI updates even if event listeners have issues.
-      const status = await invoke<VnasStatus>('vnas_get_status')
-      set({ status })
-
-      // Broadcast updated subscriptions to remote browsers
-      invoke('broadcast_subscriptions', { facilities: status.subscribedFacilities }).catch(() => {})
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      set((state) => ({
-        status: {
-          ...state.status,
-          error: `Subscription failed: ${message}`,
-        },
-      }))
-      throw error
-    }
-  },
-
-  /**
-   * Subscribe to TowerCabAircraft updates for an additional facility (additive).
-   * Supports multiple simultaneous subscriptions within the same CRC session.
-   * @param icaoCode - ICAO code of the airport (e.g., "KSFO" or "SFO")
-   */
-  subscribeToFacility: async (icaoCode: string) => {
-    if (isRemoteMode()) {
-      // In remote mode, vNAS subscriptions are handled by the host
-      return
+    const inFlight = inFlightSubscribes.get(facilityId)
+    if (inFlight) {
+      return inFlight
     }
 
-    // vNAS facility IDs don't have K prefix for US airports (KSFO -> SFO)
-    let facilityId = icaoCode
-    if (icaoCode.startsWith('K') && icaoCode.length === 4) {
-      facilityId = icaoCode.slice(1)
-      console.log(`[vNAS] Stripped K prefix: ${icaoCode} -> ${facilityId}`)
+    const subscribeOnHub = async () => {
+      const serial = get().joinSerial
+      try {
+        const { invoke } = await import('@tauri-apps/api/core')
+        await invoke('vnas_subscribe_facility', { facilityId })
+
+        // Explicitly fetch and update status after subscription.
+        const status = await invoke<VnasStatus>('vnas_get_status')
+        writeStatusSnapshot(set, get, serial, status)
+
+        // Broadcast updated subscriptions to remote browsers
+        invoke('broadcast_subscriptions', { facilities: status.subscribedFacilities }).catch(() => {})
+      } catch (error) {
+        // A subscribe from a session that has since ended has no error to show
+        if (inFlightSubscribes.get(facilityId) === subscription) {
+          const message = error instanceof Error ? error.message : String(error)
+          set((state) => ({
+            status: {
+              ...state.status,
+              error: `Subscription failed: ${message}`,
+            },
+          }))
+        }
+        throw error
+      }
     }
 
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-      await invoke('vnas_subscribe_facility', { facilityId })
+    const subscription: Promise<void> = subscribeOnHub().finally(() => {
+      // A session that ended meanwhile cleared the map, and a newer subscribe may
+      // own this facility's entry now; only remove the entry if it is still ours.
+      if (inFlightSubscribes.get(facilityId) === subscription) {
+        inFlightSubscribes.delete(facilityId)
+      }
+    })
 
-      // Explicitly fetch and update status after subscription.
-      const status = await invoke<VnasStatus>('vnas_get_status')
-      set({ status })
-
-      // Broadcast updated subscriptions to remote browsers
-      invoke('broadcast_subscriptions', { facilities: status.subscribedFacilities }).catch(() => {})
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      set((state) => ({
-        status: {
-          ...state.status,
-          error: `Subscription failed: ${message}`,
-        },
-      }))
-      throw error
-    }
+    inFlightSubscribes.set(facilityId, subscription)
+    return subscription
   },
 
   /**
    * Unsubscribe from a facility.
    * Called when switching away from an airport.
+   * This drops the facility from the local subscribed list only — the hub-side
+   * subscription stays for the life of the session (there is no hub unsubscribe).
    */
   unsubscribeFromFacility: async (icaoCode: string) => {
     if (isRemoteMode()) {
@@ -632,13 +742,14 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       facilityId = icaoCode.slice(1)
     }
 
+    const serial = get().joinSerial
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       await invoke('vnas_unsubscribe_facility', { facilityId })
 
       // Explicitly fetch and update status after unsubscription
       const status = await invoke<VnasStatus>('vnas_get_status')
-      set({ status })
+      writeStatusSnapshot(set, get, serial, status)
 
       // Broadcast updated subscriptions to remote browsers
       invoke('broadcast_subscriptions', { facilities: status.subscribedFacilities }).catch(() => {})
@@ -674,6 +785,8 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       return
     }
 
+    // A follow still reading the joined session must not move the view after this
+    set((store) => ({ joinSerial: store.joinSerial + 1, followPending: false }))
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       await invoke('vnas_disconnect')
@@ -935,10 +1048,11 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       return get().status
     }
 
+    const serial = get().joinSerial
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       const status = await invoke<VnasStatus>('vnas_get_status')
-      set({ status })
+      writeStatusSnapshot(set, get, serial, status)
       return status
     } catch (error) {
       console.error('Failed to get vNAS status:', error)
@@ -1051,17 +1165,22 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
 
   /**
    * Get the list of airport ICAOs that support 1Hz updates in the current session.
-   * This resolves facilities (e.g., NCT TRACON) to their constituent airports.
+   * This resolves facilities (e.g., NCT TRACON) to their constituent airports. The list is
+   * kept as `sessionFacilities` only while no join or disconnect has happened since the
+   * read began (`joinSerial` unchanged); a later answer describes an ended session.
    */
   getSessionAirports: async (): Promise<string[]> => {
     if (isRemoteMode()) {
       return []
     }
 
+    const serial = get().joinSerial
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       const airports = await invoke<string[]>('vnas_get_session_airports')
-      set({ sessionFacilities: airports })
+      if (get().joinSerial === serial) {
+        set({ sessionFacilities: airports })
+      }
       console.log(`[vNAS] Session airports (1Hz): ${airports.join(', ') || '(none)'}`)
       return airports
     } catch (error) {
@@ -1135,9 +1254,14 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
   /**
    * Remove an aircraft from the store.
    * Called when the SignalR hub sends an explicit disconnect message.
-   * This allows the aircraft to fall back to VATSIM data if available.
+   * The aircraft's vNAS observations are dropped from the unified timeline, so it
+   * falls back to VATSIM data when VATSIM also reports it.
    */
   removeAircraft: (callsign: string) => {
+    // Drop the vNAS half of the timeline whether or not this store still holds the
+    // aircraft: a hub disconnect means the 1Hz feed for it is over.
+    useAircraftTimelineStore.getState().dropSourceObservations('vnas', [callsign])
+
     const { aircraftStates } = get()
 
     // Only remove if the aircraft exists
@@ -1156,4 +1280,98 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       aircraftStates: newAircraftStates,
     })
   },
+
+  /**
+   * Drop everything the ended session left behind.
+   *
+   * Called at each state that ends the session in progress (see `followSessionState`):
+   * `disconnected` (the server ended it or the user disconnected), `waitingForSession` (a
+   * room or CRC session ended and the connection stays) and `subscribing` (a new session
+   * replaced it). The per-aircraft maps, the facility lists, the subscribes in flight and
+   * the session's vNAS observations all go. Aircraft that VATSIM also reports carry on
+   * from their VATSIM timeline.
+   */
+  handleSessionEnded: () => {
+    // A subscribe still in flight belongs to the old session; the next one must reach the hub
+    inFlightSubscribes.clear()
+    speedHistory.clear()
+    groundStateHistory.clear()
+    useAircraftTimelineStore.getState().dropSourceObservations('vnas')
+    set((state) => ({
+      aircraftStates: new Map(),
+      sessionFacilities: [],
+      roomAirportNotice: null,
+      status: { ...state.status, subscribedFacilities: [] },
+    }))
+  },
+
+  setRoomAirportNotice: (notice: string | null) => {
+    set({ roomAirportNotice: notice })
+  },
+
+  clearFollowPending: () => {
+    set({ followPending: false })
+  },
+
+  /**
+   * Apply a session state from `vnas-state-changed` by the host's rules (see
+   * `sessionStateChange`), then re-read the host status that goes with it: how the last
+   * session ended (`disconnected`, `waitingForSession`) and the joined session's kind and
+   * airports (`subscribing`). Each of those three states ends the session in progress (a
+   * disconnect, a room or CRC session ending with the connection kept, or a new session
+   * replacing it), so `handleSessionEnded` drops what it left behind, its subscribes in
+   * flight included, before the join's own follow work. The state is applied before the
+   * first await, so a caller can read the new `joinSerial` as soon as this returns its promise.
+   *
+   * On `subscribing` the host already knows the session's kind (it comes with the join), so
+   * the status is read first. A room session's airports need no lookup and are awaited, since
+   * the room follow picks its airport from them; a CRC session's airports come from the Data
+   * API, so they are not awaited: the airport in view is subscribed at once and
+   * `sessionFacilities` fills in when the Data API answers.
+   */
+  followSessionState: async (state: VnasStatus['state']) => {
+    set((store) => sessionStateChange(store, state))
+    const sessionChanged = SESSION_CHANGE_STATES.includes(state)
+    if (sessionChanged) {
+      get().handleSessionEnded()
+    }
+    const serial = get().joinSerial
+    if (isRemoteMode() || !sessionChanged) {
+      return
+    }
+    await readStatusFor(state, serial, set, get)
+    if (state !== 'subscribing' || get().joinSerial !== serial) {
+      return
+    }
+    if (get().status.sessionKind === 'room') {
+      await get().getSessionAirports()
+    } else {
+      void get().getSessionAirports()
+    }
+  },
 }))
+
+/**
+ * Read what the host knows of the session `state` started, how the last one ended and
+ * the joined one's kind, into the store; the store keeps every other field, which its own
+ * events keep current. A join or a disconnect since (`joinSerial` moved past `serial`)
+ * makes the read stale, and it is dropped.
+ */
+async function readStatusFor(
+  state: VnasStatus['state'],
+  serial: number,
+  set: StoreApi<VnasStore>['setState'],
+  get: () => VnasStore,
+): Promise<void> {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    const status = await invoke<VnasStatus>('vnas_get_status')
+    if (get().joinSerial === serial) {
+      set((store) => ({
+        status: { ...store.status, lastSessionEnd: status.lastSessionEnd, sessionKind: status.sessionKind },
+      }))
+    }
+  } catch (error) {
+    console.error(`[vNAS] Failed to read the status after ${state}:`, error)
+  }
+}

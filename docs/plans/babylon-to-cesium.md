@@ -28,7 +28,7 @@ Read by: `useCesiumLabels` (everything above), `CesiumViewer.tsx` click path (la
 ## 1b. Clouds
 | File | Lines | Role |
 |---|---|---|
-| `src/renderer/hooks/useBabylonWeather.ts` | 1415 | fog dome + 4-slot cloud pool (planes, domes, above-planes), METAR smoothing reads, rotation animation (:1220-1359), label culling `isVisibleByWeather` (:1370-1401), per-type materials, night emissive |
+| `src/renderer/hooks/useBabylonWeather.ts` | 1415 | fog dome + 4-slot cloud pool (planes, domes, above-planes), METAR smoothing reads, rotation animation (:1220-1359), label culling `isVisibleByWeather` (now in `useBabylonOverlay.ts:258-272`), per-type materials, night emissive |
 | `src/renderer/hooks/weather/cloudDomeMesh.ts` | 118 | dome mesh builder (Babylon import) |
 | `src/renderer/hooks/weather/cloudTextureGenerator.ts` | 323 | procedural cloud textures (Babylon import) |
 | `src/renderer/hooks/weather/cloudNoiseGenerator.ts` | 58 | noise (no Babylon import, serves the textures) |
@@ -43,7 +43,7 @@ Read by: `useCesiumLabels` through `isVisibleByWeather` (label culling), `useBab
 ## 1c. Fog
 Same files as clouds (`useBabylonWeather.ts` fog dome effect :864-926, scale = `visibilityMeters * visibilityScale`) plus Cesium's own fog `useCesiumWeather.ts` (89 lines; `scene.fog` density from `fogDensity`, gated on `showWeatherEffects && showCesiumFog`) and `weatherStore.visibilityToFogDensity` (the spike exports it).
 Replaces it: fog in the same post-process composite, `exp(-distance/visibility)` with a height falloff (spike: 400 m scale, none at 10 SM+), replacing both the dome and the `scene.fog` tuning; also the base TC3D-70 needs.
-Read by (second copy of the culling rule): `useAircraftFiltering.ts:390-410` (Nearby Aircraft panel "weather visibility" filter reads `showCesiumFog`, `showClouds`, `visibilityScale` and repeats the visibility and cloud arithmetic). `useBabylonWeather.ts:1377` gates label culling on `showCesiumFog`, not `showBabylonFog` (TC3D-137).
+Read by (second copy of the culling rule): `useAircraftFiltering.ts:382-395` (Nearby Aircraft panel "weather visibility" filter reads `showCesiumFog`, `showClouds`, `visibilityScale` and calls the shared `isVisibleThroughWeather`). `useBabylonOverlay.ts:263` gates label culling on `showCesiumFog`, not `showBabylonFog` (TC3D-137).
 
 ## 1d. Precipitation (rain, snow, lightning)
 | File | Lines | Role |
@@ -53,7 +53,7 @@ Read by (second copy of the culling rule): `useAircraftFiltering.ts:390-410` (Ne
 
 Replaces it: depth-aware screen-space post-process or a GPU-animated instanced primitive (assessment: Cesium's `ParticleSystem` is CPU billboards, "too slow for 50,000 particles (inferred)"); spike estimate 3-5 days.
 
-Reads: `weatherStore` (`precipitation`, `wind`, `cameraPosition`), `airportStore`, settings `showWeatherEffects/showPrecipitation/precipitationIntensity/showLightning` (:177-180). Nothing else reads it; `__tc3d.readPixels` exists because this additive alpha-0 rain is invisible to screenshots (`CLAUDE.md` harness section, `docs/DRIVING_CONVENTIONS.md:124-126`).
+Reads: `weatherStore` (`precipitation`, `wind`, `cameraPosition`), `airportStore`, settings `showWeatherEffects/showPrecipitation/precipitationIntensity/showLightning` (:177-180). Nothing else reads it; `__tc3d.readPixels` exists because this additive alpha-0 rain is invisible to screenshots (`docs/DRIVING_CONVENTIONS.md` rule what-capture-misses; `src/renderer/types/harness.ts`).
 
 ## 1e. Tower cab
 | File | Lines | Role |
@@ -62,7 +62,7 @@ Reads: `weatherStore` (`precipitation`, `wind`, `cameraPosition`), `airportStore
 | `src/renderer/hooks/useBabylonScene.ts` | (above) | IBL environment `IBL_ENV_URL` = `src/renderer/public/cab-environment.env` (Babylon `studio.env`, `CREDITS.md:7-11`), `ShadowGenerator` 2048 |
 | `src/renderer/hooks/useBabylonRootNode.ts` | 289 | ENU `TransformNode`, geoid/terrain sampling for the cab and weather placement |
 
-Replaces it: Cesium `Model` as before commit 05d0611; the spike's `useTowerModel.ts` (311 lines, branch 715e42a) already does it behind a flag (the Cesium hook that existed in history).
+Replaces it: Cesium `Model` as before commit 05d0611; `hooks/useTowerModel.ts` now draws the cab in the main view (shadow, night darkening, one axis convention in `utils/modelOrientation.ts`), and `useBabylonTowerModel.ts`, `useBabylonSunDirection.ts` and the Babylon shadow generator and IBL load are deleted.
 
 Read by: `SettingsModsTab.tsx:137` (comment only: the positioning store starts at 0 and `useBabylonTowerModel` caches the terrain), `towerPositioningStore` wizard, TC3D-126 (cab unlit at night), TC3D-138 (axis convention: the Babylon path adds +90 degrees, the Cesium path would use `gltfForwardAxis = X`). Important coupling: the cab only lives in Babylon so Babylon clouds depth-test against it. The cab and the Babylon weather must leave Babylon together (see M2).
 
@@ -98,16 +98,18 @@ Replaces it: nothing needed (one camera). Night look: Cesium's own lighting (TC3
 | `src/renderer/components/UI/PerformanceHUD.tsx` | 233 | "GPU Babylon", "Babylon Sync", "Babylon Render" rows (:40-54, :134, :182-193) |
 | `src/renderer/utils/performanceMonitor.ts` | 321 | `babylonSync`, `babylonRender`, `gpuBabylonMs` metrics |
 | `CesiumViewer.tsx:808-899, 960-1020` | | Babylon GPU timer, memory counter warning (audit B3: counters are hardcoded zeros) |
-Docs/skills that mention the handle: `CLAUDE.md` ("E2E testing" section), `docs/DRIVING_CONVENTIONS.md:110-126, 222-246`, `.claude/skills/towercab-3d-nextup/SKILL.md`, `.claude/skills/prepare-release/SKILL.md`.
+Docs/skills that mention the handle: `src/renderer/types/harness.ts`, `docs/DRIVING_CONVENTIONS.md:110-126, 222-246`, `.claude/skills/towercab-3d-nextup/SKILL.md`, `.claude/skills/prepare-release/SKILL.md`.
 Replaces it: `readPixels` repoints at the Cesium canvas or is deleted, since rain and clouds become part of the Cesium frame and show in screenshots (open decision below); TC3D-55 (`perf()` on the harness) is the measurement base.
 
 ## 1i. Babylon-only settings and config
-- `types/settings.ts:742-743` `showBabylonFog` (default `:1967`); `settingsStore.ts:695` (migration repair copy; store `version: 38` at :446); `SettingsGraphicsWeatherTab.tsx:89, 860-863, 904, 921` (the checkbox, and it disables the intensity/scale sliders); `SettingsTreeBuilder.ts:113` (`fog` group lists it).
+- `types/settings.ts:742-743` `showBabylonFog` (default `:1967`); `settingsStore.ts:695` (migration repair copy; store `version` at :446); `SettingsGraphicsWeatherTab.tsx:89, 860-863, 904, 921` (the checkbox, and it disables the intensity/scale sliders); `SettingsTreeBuilder.ts:113` (`fog` group lists it).
 - Babylon-semantics settings that survive with new meaning: `cloudOpacity` (:748, "cloud plane opacity", plane meshes only), `fogIntensity` (:755, dome opacity multiplier), `visibilityScale` (:761, dome radius; also read by `useAircraftFiltering.ts:263`), `showClouds`, `showPrecipitation`, `precipitationIntensity`, `showLightning`, `showWeatherEffects`, `showCesiumFog` (also gates label culling), `enableWeatherInterpolation`. `aircraft.datablockFontSize` is read by `useBabylonOverlay.ts:185`.
 - `package.json:71-73` `@babylonjs/core`, `gui`, `loaders` (^9.28.0); no `@babylonjs/addons` yet (TC3D-61 would add it).
 - `vite.config.ts:90-95` (`optimizeDeps.exclude: ['@babylonjs/core']`), `:127-133` (`babylon` manual chunk; audit D1 baseline 8,108 kB / 1,791 kB gzip), `.github/dependabot.yml:12-14` (`babylonjs` group).
 - Asset: `src/renderer/public/cab-environment.env` and `CREDITS.md:5-11`.
-- Docs naming Babylon: `docs/architecture.md` (Babylon hook section :723-808 plus overview, flows, hook order, component tree), `docs/coordinate-systems.md` (13 mentions), `docs/inset-architecture.md:7,158,390`, `docs/msfs-model-conversion.md` (3), `README.md:299,460`, `USER_GUIDE.md` (15 incl. VR), `CLAUDE.md` (Quick reference, Modifying Aircraft Rendering/Camera/Weather, harness), `scripts/shipping/conversion/convert_fsltl_batch.py` (1, not read).
+- Docs naming Babylon: `docs/architecture.md` (Babylon hook section :723-808 plus overview, flows, hook order, component tree), `docs/coordinate-systems.md` (13 mentions), `docs/inset-architecture.md:7,158,390`, `docs/msfs-model-conversion.md` (3), `README.md:299,460`, `USER_GUIDE.md` (15 incl. VR), `scripts/shipping/conversion/convert_fsltl_batch.py` (1, not read).
+
+  Agent docs naming it: `CLAUDE.md` ("Where things are": a Babylon.js overlay draws labels and rain), the `docs/architecture.md` Task Index (aircraft rendering, camera, weather rows), and the harness in `docs/DRIVING_CONVENTIONS.md` and `src/renderer/types/harness.ts`.
 
 # 2. Milestones for "Babylon to Cesium migration"
 
@@ -123,7 +125,7 @@ Hard ordering fact: moving the cab to Cesium before Babylon clouds are gone undo
 BRANCH: no (each issue is one-site or additive; nothing changes what the user sees).
 - Land Cesium 1.145 (TC3D-9, project "Cesium 1.145 and shadow darkness", `feat/cesium-1.145`) before M2: audit A1 says 1.144 fixes a one-frame black flash from the stale framebuffer cache "post-process stages + shadow maps trigger it" and a post-process crash on large selected-feature lists. Dependency, not a new issue.
 - "Expose frame timings on the harness and fix the GPU timer" (TC3D-55 widened): `useAgentHarness.ts`, `types/harness.ts`, `performanceMonitor.ts`. Proving check: `__tc3d.perf()` returns median and p95 over 300 frames; GPU ms nonzero on the owner's desktop (spike: timer read 0 on this backend, GPU cost unmeasured, iPad unmeasured). Gate for M2's exit.
-- "Extract label weather culling into one pure module" (imperative: *Move `isVisibleByWeather` and the `useAircraftFiltering` copy into one weather-visibility function*): `useBabylonWeather.ts:1370-1401`, `useAircraftFiltering.ts:390-410`, new `utils/weatherVisibility.ts`. Proving: unit test under `tests/`; app check that labels cull the same as before. Hotspot: none. Unblocks M2 and M4 to run in parallel and absorbs TC3D-137.
+- "Extract label weather culling into one pure module" (imperative: *Move `isVisibleByWeather` and the `useAircraftFiltering` copy into one weather-visibility function*): `isVisibleByWeather` (now `useBabylonOverlay.ts:258-272`), `useAircraftFiltering.ts:382-395`, new `utils/weatherVisibility.ts`. Proving: unit test under `tests/`; app check that labels cull the same as before. Hotspot: none. Unblocks M2 and M4 to run in parallel and absorbs TC3D-137.
 Parallel with: M1 (VR). Hotspots: none (harness only overlaps TC3D-92).
 
 ## M1 Remove VR (main)
@@ -143,12 +145,12 @@ Issues (order):
 1. Port the spike's stage into production: `useCesiumWeather.ts` (or a new `useCesiumWeatherStages.ts`), `hooks/weather/cloudStage.glsl.ts` (from `spikeWeatherShaders.ts`), reads `weatherStore` + settings instead of `spikeWeatherStore`; mounts once, main viewport and insets decided (open decision).
 
    Proving: `__tc3d` camera poses of the spike's five cases (BKN025 10SM from the cab; OVC008 1/2SM; OVC015 from 5000 ft with an aircraft at 3000/1000 ft; BKN012 toward hills) match the spike's occlusion results; frame cost via `perf()`.
-2. Curve the deck with the earth, widen to ~100 km, add top relief; fold TC3D-125 (clear-sky band under OVC; dense-fog colour). Proving: EGLL case from TC3D-125 (camera ~80 m, heading 274, pitch -3, FOV 45; BKN900 + OVC2000; `fogDensity` 0.0083) shows grey horizon and grey haze.
-3. Fog in the composite replacing `scene.fog` tuning; map `fogIntensity` and `visibilityScale`; hide Cesium sky/sun/moon hack (`CesiumViewer.tsx:318-343`, `SkyBox.show` ts-expect-error from audit A1.2) only if overcast pixels now cover the sky.
+2. Curve the deck with the earth, widen to ~100 km, add top relief; fold TC3D-125 (clear-sky band under OVC; dense-fog colour). Proving: EGLL case from TC3D-125 (camera ~80 m, heading 274, pitch -3, FOV 45; BKN900 + OVC2000; `fogDensity` 0.0083) shows grey horizon and grey haze. Done (TC3D-125) for the deck and the fog colour: the deck reaches 100 km and drops with the earth (`utils/cloudDeckGeometry.ts`), undersides use the fog grey, and the render check shows no band at 10 SM and one grey for deck and fog at 5.96 SM. Tops are still flat, so top relief stays open here.
+3. Fog in the composite replacing `scene.fog` tuning; map `fogIntensity` and `visibilityScale`; hide Cesium sky/sun/moon hack (`src/renderer/components/CesiumViewer/CesiumViewer.tsx` ~:322-346, a plain `skyBox.show` assignment that hides sky box, sun and moon under an OVC layer) only if overcast pixels now cover the sky.
 4. Restore the cab as a Cesium model: bring back `useTowerModel.ts` from the spike, delete `useBabylonTowerModel.ts`; light it with Cesium (fold the "cab stays lit at night" half of TC3D-126); resolve TC3D-138's axis convention in this step (one Cesium convention for aircraft and cab, no +90 degrees special case). Proving: KOAK mod loaded, wizard live edit still moves the cab, cab hides clouds and is hidden by aircraft/terrain correctly, shadow on the tarmac.
 5. Night: already done by the weather stage, which dims cloud and fog by sun elevation itself (`daylight()` in `hooks/weather/cloudStage.glsl.ts`); `useBabylonNightLighting` never touched cloud or fog colours. Its deletion, with the dead `BABYLON_NIGHT_*` constants, goes with TC3D-149; one sun curve for every layer (the stage, the imagery, the cab) is TC3D-185's design.
-6. Quality presets and resolution: spike knobs (`steps`, `densityScale`, `radius`, `resolutionScale`, `fogExtinction`, `fogHeightScale`) become presets; ties to TC3D-12 C2 (`viewer.resolutionScale`).
-7. Delete Babylon fog dome and cloud meshes and `hooks/weather/*` (this empties `useBabylonWeather.ts` apart from `isVisibleByWeather`, which M0 already moved) and recentering in `useBabylonCameraSync.ts`.
+6. Quality presets and resolution: spike knobs (`steps`, `densityScale`, `radius`, `resolutionScale`, `fogExtinction`, `fogHeightScale`) become presets; ties to TC3D-12 C2 (`viewer.resolutionScale`). Done (TC3D-148): `WEATHER_STAGE_PRESETS` (Low, Medium, High) replaces `WEATHER_STAGE_QUALITY`; High is steps 120, resolutionScale 0.5, radius 100 km, Medium 72, 0.375, 60 km, Low 48, 0.25, 40 km, with equal look knobs. The per-browser `weather.stageQuality` (default High; settings `version` 39 migrates an iPad to Medium and a phone to Low) is a "Weather quality" select in Graphics & Weather, and the device prompt sets it. An inset picks its preset from its area against the main window (at least 50% the main preset, at least 15% one step down, else Low). The preset's `resolutionScale` is the cloud pass's own, independent of TC3D-12's canvas `viewer.resolutionScale`. Desktop GPU cost per preset is in `docs/plans/canvases/cesium-weather-stage/README.md`; the iPad figure is TC3D-150.
+7. Delete Babylon fog dome and cloud meshes and `hooks/weather/*` (this empties `useBabylonWeather.ts` apart from `isVisibleByWeather`, which M0 already moved) and recentering in `useBabylonCameraSync.ts`. Done (TC3D-149): `hooks/weather/cloudStage.glsl.ts` stays, `isVisibleByWeather` lives in `useBabylonOverlay.ts`, `useBabylonNightLighting.ts` and `BABYLON_NIGHT_*` went with it, and with the logarithmic depth buffer off the Cesium stage stays hidden (no clouds or METAR fog, only the globe's distance fog).
 8. iPad exit measurement (remote browser) at FEW/BKN/OVC and 1/4, 3, 10 SM; owner look sign-off.
 Hotspots: `CesiumViewer.tsx`, `useBabylonOverlay.ts`, `useBabylonCameraSync.ts`, `useCesiumWeather.ts`, `weatherStore.ts`; settings files only if a semantic changes (defer the key changes to M6).
 Depends on: M0 (1.145, perf harness, culling module). TC3D-141 (re-shoot "before" images) should land before the sign-off. Parallel with: M1 and M4, not with M3.
@@ -174,12 +176,14 @@ BRANCH: no. Evidence: the milestone is deletion plus a settings migration, no ne
 Issues:
 - Delete `useBabylon*.ts` (overlay, scene, root node, camera sync, night lighting, sun direction), `types/babylon.ts`, `constants/babylon.ts`, `BABYLON_NIGHT_*` in `constants/lighting.ts:62-87`, Babylon half of `utils/enuTransforms.ts`, `babylon-overlay-canvas` CSS and canvas creation (`CesiumViewer.tsx:515-542`), `CesiumViewer.tsx` Babylon GPU timer and counters (:808-899, :960-1020), and the `babylon` rows in `PerformanceHUD.tsx` and `performanceMonitor.ts`.
 - Remove deps and config: `package.json:71-73`, `vite.config.ts:90-95,127-133`, `.github/dependabot.yml:12-14`, `src/renderer/public/cab-environment.env` and `CREDITS.md:5-11`; re-measure `pnpm run vite:build` (baseline babylon chunk 8,108 kB / 1,791 kB gzip).
-- Settings migration: remove `showBabylonFog`, decide `cloudOpacity`/`fogIntensity`/`visibilityScale` mapping (bump `settingsStore.ts` version 38 to 39; follow the "Adding a New Setting" migration rules in `CLAUDE.md`); update `SettingsGraphicsWeatherTab.tsx` (or the registry entries if TC3D-86 landed), `SettingsTreeBuilder.ts:113`.
-- Harness: drop `__tc3d.babylon`, repoint or remove `readPixels` (`useAgentHarness.ts`, `types/harness.ts`), update `CLAUDE.md` and `docs/DRIVING_CONVENTIONS.md`.
+- Settings migration: remove `showBabylonFog`, decide `cloudOpacity`/`fogIntensity`/`visibilityScale` mapping (bump `settingsStore.ts` `version` by one; follow the migration rules in the `add-setting` skill); update `SettingsGraphicsWeatherTab.tsx` (or the registry entries if TC3D-86 landed), `SettingsTreeBuilder.ts:113`.
+- Harness: drop `__tc3d.babylon`, repoint or remove `readPixels` (`useAgentHarness.ts`, `types/harness.ts`), update `docs/DRIVING_CONVENTIONS.md`.
 Proving: `rg -i "babylon" src package.json vite.config.ts` returns nothing; `pnpm run check`; full app check; build size delta. Depends on: M1-M4 and the settings-drawer decisions.
 
 ## M6 Docs (main, last)
-Rewrite the rendering sections of `docs/architecture.md` (lines :723-808 and all hook-order/flow mentions), `docs/coordinate-systems.md`, `docs/inset-architecture.md:7,158,390`, `docs/msfs-model-conversion.md`, `README.md:299,460`, `USER_GUIDE.md`, `CLAUDE.md` (Quick reference, Modifying sections, harness), `docs/DRIVING_CONVENTIONS.md`; add Task Index rows (TC3D-15/123): "change weather rendering", "change datablock labels". Replaces TC3D-14. Depends on M5.
+Rewrite the rendering sections of `docs/architecture.md` (lines :723-808 and all hook-order/flow mentions), `docs/coordinate-systems.md`, `docs/inset-architecture.md:7,158,390`, `docs/msfs-model-conversion.md`, `README.md:299,460`, `USER_GUIDE.md`, `CLAUDE.md` ("Where things are"), the `docs/architecture.md` Task Index rows, `docs/DRIVING_CONVENTIONS.md` and `src/renderer/types/harness.ts`; add Task Index rows (TC3D-15/123): "change weather rendering", "change datablock labels".
+
+Replaces TC3D-14. Depends on M5.
 
 Parallelism summary: wave 1 = M0 then {M2 on `feat/cesium-weather` || M4 on main} with M1 as the rotating third slot; wave 2 = M3 after M2; wave 3 = M5 then M6. M2 and M4 conflict on `useBabylonOverlay.ts`/`CesiumViewer.tsx`, so land M4's adapter swap early.
 
@@ -192,7 +196,7 @@ Parallelism summary: wave 1 = M0 then {M2 on `feat/cesium-weather` || M4 on main
 | TC3D-12 | Render resolution slider and Cesium quick wins (C1-C6, D7) | keep but rewrite | C1-C6 are Cesium-only and stay; drop D7 (hardware scaling for the Babylon canvas) and its sentence "drives resolutionScale and Babylon hardware scaling". C2 `viewer.resolutionScale` should land with or before M2 step 6 because the cloud stage's `textureScale` and the slider interact; C1 silhouettes use a `PostProcessStageComposite`, so check stage order with the weather stages. Hotspots `CesiumViewer.tsx`, `useCesiumViewer.ts`. |
 | TC3D-14 | Rendering docs H1-H6 | cancel: superseded by migration (fold H1 into M6) | H2-H5 describe Babylon hooks that M5 deletes; H6 documents the two-canvas depth split that M2 removes. H1 (measuring tool is Cesium `Entity`, not Babylon; `architecture.md:321,548`, `coordinate-systems.md:66`) is subsumed when M6 rewrites those sections. |
 | TC3D-15 | Reshape docs/architecture.md to the entry-point template | keep but rewrite | Still wanted (no Task Index, no README), but reshape once after M5 or reshape now with a stub for rendering; its Task Index row "Babylon overlay DPR or label screen size" becomes "datablock labels" (2D layer files). It overlaps TC3D-123, TC3D-122, TC3D-16, TC3D-109 and TC3D-77; sequence them as one docs pass. |
-| TC3D-125 | Overcast clear-sky band; dense fog dark teal | fold into milestone M2 (step 2) | Both symptoms come from the Babylon dome plus the Cesium sky hack (`CesiumViewer.tsx:318-343`, `useBabylonWeather.ts`, `useCesiumWeather.ts`). The spike notes the same band exists with a flat 40 km deck and that curving/widening to ~100 km fixes it. Use the EGLL repro as the acceptance test. |
+| TC3D-125 | Overcast clear-sky band; dense fog dark teal | fold into milestone M2 (step 2) | The band was the flat 40 km cloud deck of the weather stage; the dark teal fog was not reproduced on the Cesium stage. Curving the deck and widening it to ~100 km fixed the band (done, M2 step 2; measured in the render check). Use the EGLL repro as the acceptance test. |
 | TC3D-126 | KOAK mod: camera 220 m outside cab; cab lit at night | keep but rewrite (split) | Half 1 (manifest `cameraPosition` vs `modelPosition`, or `getCameraPositionFromManifest` / `airportStore.selectAirport` at `airportStore.ts:88-125`) is engine-independent: keep as a single. Half 2 (cab stays lit at night, `useBabylonTowerModel.ts`) folds into M2 step 4/5 (Cesium model lighting). |
 | TC3D-137 | Label fog culling follows the Cesium fog toggle | fold into milestone M4 (via M0 module) | The issue says it folds into the single-engine work. With one fog, `showBabylonFog` disappears and the toggle question is moot; the shared pure function must also replace the `useAircraftFiltering.ts:390-410` copy. |
 | TC3D-138 | MODDING.md axes | keep as is | Pure doc-vs-code question, engine-independent, but its trace is simpler after M2 step 4 (one Cesium convention, no +90 degrees Babylon path). Do it with or just before M2 step 4; related to TC3D-95 (body frame). |
@@ -234,12 +238,12 @@ Other open issues that name a Babylon file or feature (from `.tmp/linear-list.js
 1. 2D label layer technology: DOM elements (native hit-testing, CSS transforms, easy outline text; risk: 100+ moving nodes on iPad, missed by video capture TC3D-72) against one 2D `<canvas>` (single draw, DPR control, hit-testing via the existing `labelBounds` map, composited in recordings) against Cesium `LabelCollection` (depth-aware, but the assessment says labels need no depth and hides them badly).
 
    Neither docs nor code settle it; the existing `labelBounds` + `findLabelAtPosition` contract favours a canvas.
-2. Babylon-semantics settings: drop or remap `showBabylonFog` (dropping merges into `showCesiumFog`; users who had Cesium fog off and Babylon on get different looks), `cloudOpacity` (plane opacity; remap to cloud density or drop), `fogIntensity`, `visibilityScale` (also drives label/panel culling). Migration at `settingsStore.ts` version 38, interplay with the registry. Not settled by docs.
+2. Babylon-semantics settings: drop or remap `showBabylonFog` (dropping merges into `showCesiumFog`; users who had Cesium fog off and Babylon on get different looks), `cloudOpacity` (plane opacity; remap to cloud density or drop), `fogIntensity`, `visibilityScale` (also drives label/panel culling). Migration at the next `settingsStore.ts` `version`, interplay with the registry. Not settled by docs.
 3. Inset and remote-browser clients: the spike disabled the stage for insets (`isInset ? null : viewer`). Each inset is its own iframe viewer (`docs/inset-architecture.md:7`) already receiving `fogDensity`/`cloudLayers`/`visib` (`useInsetStoreSync.ts:116-126`).
 
    Do insets get the post-process (second stage cost) or reduced/no weather? iPad/remote browsers run Cesium in the browser: need the exit measurement, a quality preset per device, and the existing `DeviceOptimizationPrompt` to pick it. WebGL2 availability on older Safari decides whether rain has a fallback.
 4. Rain and snow: depth-aware post-process (no geometry, cheap, but no parallax per drop) against GPU-animated instanced primitive (real streaks, depth test, more code). Needs the 1-2 day spike (assessment marks Cesium `ParticleSystem` slow as inferred, not measured).
-5. Harness: delete `readPixels` or point it at the Cesium canvas (needs `preserveDrawingBuffer` or a read inside the render tick). Screenshots now capture rain, so the `CLAUDE.md` / `DRIVING_CONVENTIONS.md:124-126` justification disappears.
+5. Harness: delete `readPixels` or point it at the Cesium canvas (needs `preserveDrawingBuffer` or a read inside the render tick). Screenshots now capture rain, so the `docs/DRIVING_CONVENTIONS.md` rule what-capture-misses justification disappears.
 6. Cesium sky/sun/moon: keep the overcast hide hack or let the cloud composite cover them (TC3D-125).
 7. Where the cab sits in the frame order relative to the composite and the silhouette stage (TC3D-12 C1 uses a `PostProcessStageComposite`); and shadows: Cesium shadow map for the cab (cab "no longer casts a shadow on the tarmac" today).
 8. Whether to land M2 behind a settings switch on main instead of a feature branch (the spike's flag pattern); the BRANCH line argues for the branch because the flag leaves two weather systems alive.
@@ -270,20 +274,20 @@ Other open issues that name a Babylon file or feature (from `.tmp/linear-list.js
 - `docs/architecture.md:881,727` LOC counts (659, 265); code is 1205 and 320. Doc wrong; M6.
 - `docs/architecture.md:612-631,674-701,887-892` settings tabs; stale (TC3D-77), owned by the drawer docs TC3D-94.
 - `docs/architecture.md:499-509` (`datablockPositionStore` "Used by useBabylonLabels") and `:75-78,98-102` (weather flows) describe Babylon as the weather and label renderer; consistent with today's code but will be wrong after M2/M4.
-- `CLAUDE.md` "Modifying Aircraft Rendering" item 3 and "Modifying Camera Behavior" item 3 point at `useBabylonOverlay.ts` for labels and camera sync: right today, wrong after M4/M5; owner CLAUDE.md.
+- The `docs/architecture.md` Task Index rows "Aircraft rendering" and "Camera behaviour" point at `useBabylonOverlay.ts` for labels and camera sync: right today, wrong after M4/M5; owner `docs/architecture.md`.
 - `docs/plans/single-engine-assessment.md:30` "16 files import Babylon (6,135 lines)": file count confirmed (16), line total not re-derived here.
 - `docs/plans/rendering-opportunities-design.md:132,145` say `useBabylonNightLighting` stays in step with the E3 curve; obsolete under the ruling; owner is that design doc (see section 4).
-- `CLAUDE.md` harness section says `readPixels` returns the Babylon canvas bytes; true today, false after M5.
+- `src/renderer/types/harness.ts` and `docs/DRIVING_CONVENTIONS.md` say `readPixels` returns the Babylon canvas bytes; true today, false after M5.
 - `docs/inset-architecture.md:7,158,390` ("Cesium/Babylon viewers", "Updates Babylon labels"); TC3D-17 already notes this doc's broadcast files are gone.
 - The `towercab-3d-nextup` profile skill's project order and implementer ceiling need the update that TC3D-62's "Next session" lists (not read; unmeasured).
 
 # TASK INDEX GAP
 
 The answer took ~20 doc reads, ~25 searches and the `git show` of the spike branch beyond a Task Index row (there is no Task Index). Rows that should exist:
-- "Change how weather is drawn (clouds, fog, rain)": `hooks/useBabylonWeather.ts` + `hooks/weather/*` + `useBabylonPrecipitation.ts` (today); `useCesiumWeather.ts`, the weather stage hooks (after M2); `stores/weatherStore.ts`, `useSmoothedWeather.ts`, `types/settings.ts` `WeatherSettings` (:735).
+- "Change how weather is drawn (clouds, fog, rain)": `hooks/useBabylonWeather.ts` + `hooks/weather/*` + `useBabylonPrecipitation.ts` (today); `useCesiumWeather.ts`, the weather stage hooks (after M2); `stores/weatherStore.ts`, `utils/weatherStage.ts` (fog fade and ease), `types/settings.ts` `WeatherSettings` (:735).
 - "Change datablock labels or leader lines": `useCesiumLabels.ts` (layout, culling) -> `useBabylonOverlay.ts` adapter -> `useBabylonLabels.ts` -> `stores/datablockPositionStore.ts` -> `CesiumViewer.tsx:1145` (click hit-test).
-- "Change the tower cab model": `useBabylonTowerModel.ts` -> `useBabylonRootNode.ts` -> `towerPositioningStore.ts` -> `airportStore.ts:88-125`.
-- "Add or change an `__tc3d` harness call": `useAgentHarness.ts`, `types/harness.ts`, `CLAUDE.md` harness list, `docs/DRIVING_CONVENTIONS.md` (TC3D-123 notes the harness is in no doc).
+- "Change the tower cab model": `hooks/useTowerModel.ts` -> `services/ModService.ts` (`getTowerPlacement`) -> `stores/towerPositioningStore.ts` -> `utils/modelOrientation.ts` -> `hooks/useAircraftModels.ts` -> `utils/nightBrightness.ts` -> `hooks/useCesiumLighting.ts` -> `MODDING.md` -> `stores/airportStore.ts` (camera default).
+- "Add or change an `__tc3d` harness call": `useAgentHarness.ts`, `types/harness.ts`, `docs/DRIVING_CONVENTIONS.md` (TC3D-123 notes the harness is in no doc).
 
 # MISSING ENTRY POINT
 

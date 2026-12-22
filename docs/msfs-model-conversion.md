@@ -24,8 +24,11 @@ Our converter transforms these into self-contained GLB files with embedded PNG t
 │  - Manages conversion queue and caching                         │
 │  - Calls Rust backend for conversion                            │
 ├─────────────────────────────────────────────────────────────────┤
+│  conversion.rs (Rust/Tauri Backend)                             │
+│  - ConversionOwner: the only place a converter is started       │
+│  - Limits, timeout, shared jobs (see "Conversion Owner")        │
+├─────────────────────────────────────────────────────────────────┤
 │  msfs.rs (Rust/Tauri Backend)                                   │
-│  - Spawns Python converter as sidecar process                   │
 │  - Handles file I/O and path resolution                         │
 │  - Caches model indexes as JSON                                 │
 ├─────────────────────────────────────────────────────────────────┤
@@ -36,6 +39,16 @@ Our converter transforms these into self-contained GLB files with embedded PNG t
 │  - Assembles GLB binary                                         │
 └─────────────────────────────────────────────────────────────────┘
 ```
+
+Entry points per layer:
+
+- `MSFSModelConversionService`: `initialize()` detects FSLTL and AIG in the Community folder and builds the model indexes. `resolveSourceModel()` finds a model by name, honouring source priority; `findModelByTypeAndAirline()` matches type and airline code; `findClosestModel()` is the dimension-based fallback with a scale factor.
+
+  `convertModel()` queues a conversion through the Rust backend: 2 at a time on the desktop, while a remote browser asks `POST /api/msfs/convert`, 1 at a time, and retries a 503 up to 3 times. The service also keeps the memory and disk cache with LRU eviction.
+- `msfs.rs`: `detect_msfs_installations()` finds the FSLTL and AIG folders; `list_fsltl_models()` / `list_aig_models()` parse `aircraft.cfg` and index liveries with their own texture folders and `texture.cfg` fallbacks. Model indexes are cached as JSON files for fast re-indexing.
+
+  `convert_msfs_model()` is the host command, awaiting the `ConversionOwner`. `scan_cache_directory()` loads pre-converted models at startup, keyed by the source and title embedded in each GLB, and `find_cached_model()` returns a livery's cached GLB, or null.
+- `fsltl_converter`: reads a JSON job (`--job`), writes a JSON result (`--result`), converts glTF plus DDS textures to GLB at the chosen texture scale (full, 2k, 1k or 512), and handles several liveries per aircraft folder. It is built with PyInstaller (`pnpm run build:converter`).
 
 ## Source Model Differences
 
@@ -536,7 +549,7 @@ FSLTL_A321/                  (base model folder)
     └── (shared textures)
 ```
 
-**Fix**: Moved model.cfg parsing to Rust backend with two new functions:
+**Fix**: Moved model.cfg parsing to Rust backend with new functions:
 
 ```rust
 /// Parse model XML to find GLTF filename from LODS section
@@ -560,15 +573,16 @@ fn resolve_gltf_via_model_cfg(aircraft_dir: &Path) -> Option<(String, PathBuf)> 
 }
 ```
 
-**--no-discovery Mode**: The converter now uses `--no-discovery` mode where Rust provides all resolved paths directly:
-- `--gltf-path`: The exact GLTF file to convert (resolved via model.cfg)
-- `--texture-dirs`: Pre-computed texture directories including base model's textures
-- Python converter uses these paths instead of doing its own discovery, but still checks that each one resolves (junctions and symlinks followed) inside the model's MSFS package, the folder holding `SimObjects/Airplanes`; a texture folder outside it is dropped with a warning, and a `--gltf-path` outside `--source`'s package exits 1
-- Every glTF buffer and image URI and every `aircraft.cfg` `texture=` value must be a single plain file name beside the glTF (no path separators, drive colon, URI scheme including `data:`, `.`/`..`, trailing dot or space, device names, or `< > " | ? *`); otherwise that livery fails
+**Job file**: The converter does no discovery; Rust hands it every resolved path in a JSON job (`--job job.json --result result.json`, see "Conversion Owner"):
+- `gltf_path`: The exact GLTF file to convert (resolved via model.cfg)
+- `texture_dirs`: Pre-computed texture directories including base model's textures
+- `liveries`: each livery's `title` and the absolute `output` path of its GLB
+- Python converter uses these paths instead of doing its own discovery, but still checks that each one resolves (junctions and symlinks followed) inside the model's MSFS package, the folder holding `SimObjects/Airplanes`; a texture folder outside it is dropped with a warning, and a `gltf_path` outside its package fails the livery
+- The converter reads no `aircraft.cfg`. Every glTF buffer and image URI must be a single plain file name beside the glTF (no path separators, drive colon, URI scheme including `data:`, `.`/`..`, trailing dot or space, device names, or `< > " | ? *`); otherwise that livery fails
 
 This ensures consistent behavior - Rust is the single source of truth for path resolution.
 
-**Texture Directory Resolution**: When resolving via model.cfg, the base model's texture directories are added as fallback:
+**Texture Directory Resolution**: When resolving via model.cfg into another aircraft folder, that folder's texture directories are added as fallback (the full order is in "Livery Texture Folder Order"):
 ```rust
 // Add model.cfg base directory texture directories
 if let Some(ref cfg_base) = model_cfg_base_dir {
@@ -639,64 +653,52 @@ The `sample_dominant_light_color()` function:
 
 **Result**: FROST areas now render with a solid color matching the aircraft's paint scheme instead of magenta placeholders.
 
-### AIG Livery Texture Priority (Fixed)
+### Livery Texture Folder Order (Fixed)
 
-**Problem**: AIG aircraft displayed wrong airline liveries. For example, Alaska Airlines EMB-175 showed American Airlines colors.
+**Problem**: AIG aircraft displayed wrong airline liveries. For example, Alaska Airlines EMB-175 showed American Airlines colors, and the model index cache file grew very large.
 
-**Root Cause**: When building the `texture_dirs` list for each livery, ALL texture directories from the aircraft folder were included for EVERY livery. The converter would pick textures alphabetically, so "AAL" (American) came before "ASA" (Alaska).
+**Root Cause**: Every livery's `texture_dirs` listed every `texture.*` folder of its aircraft folder (and of the first folder of its ICAO type). The converter takes a texture from the first folder holding the file, so `texture.AAL-American Airlines` came before `texture.ASA-Alaska Airlines` for both liveries.
 
-**Investigation**:
 ```
 aircraft.cfg for AIG EMB-175:
-  [FLTSIM.0] - Alaska Airlines
-    texture=ASA-Alaska Airlines
-  [FLTSIM.1] - American Airlines
-    texture=AAL-American Airlines
+  [FLTSIM.0] - Alaska Airlines       texture=ASA-Alaska Airlines
+  [FLTSIM.1] - American Airlines     texture=AAL-American Airlines
 
-Texture folders in aircraft directory:
+Texture folders in the aircraft directory:
   texture.AAL-American Airlines/
   texture.ASA-Alaska Airlines/
-
-Old behavior: Both liveries got texture_dirs = [AAL folder, ASA folder]
-Converter picked first match = AAL textures for both liveries!
 ```
 
-**Fix**: Build livery-specific texture_dirs that prioritizes each livery's specific texture folder:
+**Fix**: `list_models_unified` in `msfs.rs` builds each livery's `texture_dirs` in this order, the converter searching them first to last (a folder listed twice is kept once, compared case-insensitively):
 
-```rust
-// In msfs.rs, when creating SourceModelInfo for each livery:
-let mut livery_texture_dirs: Vec<String> = Vec::new();
+1. The livery's own texture folder: `texture.<texture=>` in the aircraft folder, matched case-insensitively (`texture` for an empty `texture=`), then the folders its `texture.cfg` names.
+2. The aircraft folder's own `oci*` folders.
+3. Every `texture*` and `oci*` folder of the `base_container` folder (FSLTL freighter variants).
+4. When the livery's `model.cfg` resolves into another folder, every `texture*` and `oci*` folder of that folder. When it resolves into the livery's own aircraft folder, only that folder's plain `texture` folder with its fallbacks, then its `oci*` folders: never the other liveries' folders.
+5. The base model's folders: the plain `texture` folder with its fallbacks, then the `oci*` folders, of the base folder of the same ICAO type whose name shares the longest prefix with the livery's folder name.
+6. As the last resort, the `oci*` folders of the other aircraft folders of the same ICAO type, closest folder name first. Their `texture.*` livery folders are never listed.
 
-// 1. Add livery-specific texture folder FIRST (highest priority)
-if !livery.texture_folder.is_empty() {
-    let specific = aircraft_dir.join(format!("texture.{}", livery.texture_folder));
-    if specific.exists() {
-        livery_texture_dirs.push(normalize_path_string(&specific));
-    }
-}
+A folder with no `[fltsim]` liveries gets one entry per `texture.*` folder (the same order, that folder first), or one entry with its plain `texture` folder and `oci*` folders when it has none.
 
-// 2. Add shared texture directories as fallback
-for dir in &folder_texture_dirs {
-    if !livery_texture_dirs.contains(dir) {
-        livery_texture_dirs.push(dir.clone());
-    }
-}
+**texture.cfg fallbacks**: a texture folder's `texture.cfg` (name matched case-insensitively) lists `fallback.N=<relative path>` in its `[fltsim]` section. They are followed in N order, each relative to the folder holding the cfg, with `\` or `/` separators; when that folder does not exist, the same path is tried relative to its parent, the aircraft folder.
 
-models.push(SourceModelInfo {
-    texture_dirs: livery_texture_dirs,  // Livery-specific, not folder_texture_dirs.clone()
-    // ...
-});
-```
+A fallback folder's own `texture.cfg` is followed depth-first, up to 4 cfgs deep, and a folder already listed (cycles included) is skipped. A fallback that is not a folder, or that lies outside the package (the folder holding `SimObjects/Airplanes`, junctions resolved), is dropped with a warning in the host log. AIG liveries name `..\..\..\texture`, which resolves to no folder and is dropped.
 
-**Result**: Each AIG livery now uses its own texture folder first, with shared textures as fallback. Alaska Airlines aircraft correctly display Alaska livery.
+**Model choice per livery**: each `[fltsim]` entry's own `model=` picks the glTF. An empty `model=` is the plain `model` folder. An entry with no `model=` uses the first non-empty `model=` of the file. When `model.<value>` exists in the aircraft folder only it is searched, its glTF first and then its `model.cfg`; otherwise every `model*` folder is.
 
-**Cache Invalidation**: Bumped `MODEL_CACHE_VERSION` to 8 to force re-indexing of AIG models with corrected texture directory priority.
+Then the `base_container` folder's glTF, then for AIG the folder offering `model.<value>` for the same ICAO type, then the base model of the type. Among candidate folders the one whose name shares the longest prefix with the livery's folder name wins, then the smallest name.
+
+**Order and encoding**: aircraft folders and their child folders are visited sorted by lower-case name, so the index does not depend on directory order. An `aircraft.cfg` that is not valid UTF-8 is read as Windows-1252; a UTF-8 BOM is dropped.
+
+**Result**: Each livery lists a handful of folders (its own, its fallbacks and the shared ones) instead of every texture folder of its aircraft folder, so Alaska Airlines aircraft display the Alaska livery and the index stays small.
+
+**Cache Invalidation**: `MODEL_CACHE_VERSION` changes force re-indexing whenever the indexed contents change.
 
 ### AIG Attachment GLTF Selected Instead of Main Model (Fixed)
 
 **Problem**: Some AIG freighter models (e.g., B757-200F) appeared with invisible/missing hulls — only cargo doors were visible.
 
-**Root Cause**: Two bugs in `find_gltf_in_dir` and `find_gltf_in_model_dir` (Rust):
+**Root Cause**: Bugs in `find_gltf_in_dir` and `find_gltf_in_model_dir` (Rust):
 
 1. **LOD matching only checked double-digit patterns** (`lod00`, `lod01`, etc.) but AIG models use single-digit LOD suffixes (`LOD0`, `LOD1`). Files like `AIG_B757-200_PW_LOD0.gltf` didn't match `"lod00"` and got the same fallback priority (5) as non-LOD files.
 
@@ -759,7 +761,7 @@ Converted GLB files contain embedded source metadata in `asset.extras.towercab3d
     "version": "2.0",
     "extras": {
       "towercab3d": {
-        "converterVersion": 2,
+        "converterVersion": 9,
         "source": "aig",
         "liveryTitle": "AIGAIM_United Airlines Boeing 737 MAX 8",
         "folderName": "AIGAIM_AIA_B737-MAX8",
@@ -774,7 +776,7 @@ Converted GLB files contain embedded source metadata in `asset.extras.towercab3d
 }
 ```
 
-This metadata allows tracing a converted GLB back to its source files without needing filesystem access.
+This metadata allows tracing a converted GLB back to its source files without needing filesystem access. The host source paths (`source`, `liveryTitle`, `gltfPath`, `textureDirs`) are what the app and `lookup_glb_source.py` read; the file name is only a name.
 
 ### Converter Version System
 
@@ -786,41 +788,87 @@ The `converterVersion` field tracks which version of the conversion logic was us
 - **Version 3**: Fixed steering animations by using identity quaternion frame instead of frame 0
 - **Version 4**: Fixed model.cfg parsing to read GLTF filename from XML (fixes wrong engine variant textures causing white models)
 - **Version 5**: Fixed base_container resolution for FSLTL freighter variants (e.g., B77LF, B744F)
-- **Version 6**: Added --no-discovery mode; Rust now handles model.cfg parsing (fixes wrong engine variant for liveries)
+- **Version 6**: Rust handles model.cfg parsing and hands the converter its resolved paths (fixes wrong engine variant for liveries)
 - **Version 7**: FROST materials (MSFS 2024 GeoDecalFrosted) replaced with solid color sampled from livery texture
 - **Version 8**: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching (fixes invisible hulls on freighter models)
+- **Version 9**: The app hands over a JSON job; output names are a sanitized title plus a hash of it (every GLB converted earlier is converted again once)
 
 **Implementation:**
 - Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`
 - TypeScript frontend: `CONVERTER_VERSION` constant in `MSFSModelConversionService.ts`
 
-Both must match. When loading cached models on startup, the frontend skips GLBs with old/missing converter versions, forcing automatic re-conversion when the model is next requested.
+Both must match; the Rust test `conversion::tests::converter_versions_match` checks it. When loading cached models on startup, the frontend deletes GLBs with an old or missing converter version, or with no `source` or `liveryTitle` in their extras, so the model is converted again once when it is next requested.
 
 ### Cache Integrity
 
 - **Atomic GLB writes**: the converter writes each GLB to `.{name}.{pid}.tmp` beside the final name and renames it into place, so a failed or killed conversion never leaves a truncated GLB under the loaded name. At start the converter removes `.*.tmp` files older than one hour from its output folder.
 - **Atomic index writes**: `save_model_cache` in `msfs.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
 - **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again.
-- **Index cache version**: `MODEL_CACHE_VERSION` is 10; aircraft.cfg keys are matched exactly (`atc_id_enable` no longer overwrites `atc_id`, and `model = "X"` with spaces is read), so older index caches are rebuilt once.
+- **Index cache version**: `MODEL_CACHE_VERSION` is 11; aircraft.cfg keys are matched exactly (`atc_id_enable` does not overwrite `atc_id`, and `model = "X"` with spaces is read), and each livery lists only its own texture folders (see "Livery Texture Folder Order"), so older index caches are rebuilt once.
+
+## Conversion Owner
+
+Every conversion, from the host window (`convert_msfs_model`) or a remote browser (`POST /api/msfs/convert`), runs through `ConversionOwner` in `src-tauri/src/conversion.rs`, held in Tauri managed state.
+
+It owns the converter lookup (`find_converter`), the job writer, the output-name function, and the Windows job object that kills the converter's whole process tree. There is no other way to start a converter: the batch start, cancel and progress commands, `get_converter_path` and their TypeScript wrappers are gone.
+
+- **Job and result**: the owner writes a JSON job (`job.json`: version, source, texture scale, `gltf_path`, `texture_dirs`, and each livery's title and absolute output path) into a fresh `tc3d-convert-*` folder under the system temp folder and runs `fsltl_converter --job <job> --result <result>`.
+
+  The converter writes a JSON result (a `title`, `path`, `ok` and `error` per livery, plus `errors`) and exits 0 when every livery converted, 1 when one failed, 2 when the job is invalid. The folder is removed after the run; a folder older than a day, left by a crash, is swept when an owner starts. The converter reconfigures stdout and stderr to UTF-8, so a title outside the ANSI code page does not fail a finished conversion.
+- **Output names**: `conversion::output_file_name` is the one function naming a GLB: `{fsltl|aig}_{sanitized title}-{hash}.glb`. The title keeps `[A-Za-z0-9._-]`, every other character becomes `_`, runs of `_` collapse, edge `.`, `_` and `-` go, and it is cut at 80 characters; `hash` is the FNV-1a 32-bit hash of the unsanitized title as 8 hex digits, so titles that sanitize alike stay apart. The Python never names a file; it writes the `output` path it is given.
+- **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `scan_cache_directory` lists the key `{source}_{liveryTitle}` from them, and `find_cached_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the GLB `output_file_name` names, or null.
+
+- **Limits**: at most 2 converters at once in all; remote browsers share 1 of them, so the host always has a slot. A remote caller is allowed 1 conversion in flight per device (IP) and at most 8 remote requests waiting; a request past either is refused at once.
+- **Timeouts**: a converter running past 5 minutes is killed with its process tree and its callers get "timed out". A remote request waiting past 2 minutes for a slot is refused. The host has no queue wait, since its queue is the frontend's (2 at a time).
+- **Shared jobs**: callers asking for the same output file (cache directory plus file name), host or remote, share one job; a job runs on a task the owner spawns, so a caller going away never cancels it. A host joining a remote browser's job promotes it and is never refused; a joining remote takes no remote slot.
+- **Verified output**: a conversion succeeds only when the output file exists and passes the cache scan's GLB check (`is_accepted_glb` in `msfs.rs`: the header length matches the file size). A verified file found after a kill counts as success.
+- **Remote requests**: the model is looked up in the host's index first (honouring `enableFsltl` / `enableAig`), and a GLB already in the cache that passes the check is answered without a converter. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
+- **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now without marking the model failed. A remote browser converts 1 model at a time; the desktop converts 2.
+
+## Model Matching Flow
+
+`AircraftModelService.checkMsfsModel` tries, in order, the first that matches winning:
+
+1. **User VMR rules**: the rule's alternatives, the first one with a cached or convertible model.
+2. **Registration match**: the callsign equals a private livery's `atc_id` for the type. For an aircraft with no airline code the result is cached per callsign (`{type}@{CALLSIGN}`), so two aircraft of one type do not share a livery.
+3. **Type + airline**: the exact livery.
+4. **Closest for the airline**: the airline's model closest in wingspan and length, with a scale factor.
+5. **Generic**: the type's ZZZZ (no-airline) livery.
+6. **Closest of any airline**: closest by size, skipping liveries registered to a private aircraft (no airline code, non-empty registration).
+
+With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapped or direct model, the built-in closest by size, then PA28 (GA) or B738. Reloading the MSFS model index clears the cached matches.
+
+## Settings (`GlobalSettings.msfsModels`)
+
+- `communityPath`: the MSFS Community folder.
+- `enableFsltl` / `enableAig`: turn each source on or off.
+- `priority`: source priority order (`['fsltl', 'aig']`).
+- `textureScale`: texture downscaling (`'full'` | `'2k'` | `'1k'` | `'512'`); remote conversions always use the host's.
+- `cacheDirectory`: where converted GLB files are stored.
+- `cacheLimitMB`: the cache's size limit, with LRU eviction past it.
+
+`enableFsltl`, `enableAig`, `textureScale` and `cacheLimitMB` are host-owned (a remote write keeps the host's values); `communityPath`, `cacheDirectory` and `vmrFiles` are host-private.
 
 ## File Locations
 
 | File | Purpose |
 |------|---------|
 | `scripts/shipping/conversion/convert_fsltl_batch.py` | Python converter source |
+| `scripts/shipping/conversion/test_lookup_glb_source.py` | Tests of the GLB source lookup utility |
 | `scripts/debugging/lookup_glb_source.py` | GLB source file lookup utility |
 | `scripts/shipping/build/build_converter.py` | PyInstaller build script |
 | `scripts/shipping/build/converter-requirements.txt` | Python dependencies |
 | `scripts/shipping/build/fsltl_converter.spec` | PyInstaller spec file |
 | `src-tauri/resources/fsltl_converter[.exe]` | Bundled converter (`.exe` on Windows) |
-| `src-tauri/src/msfs.rs` | Rust backend |
+| `src-tauri/src/conversion.rs` | Conversion owner: converter lookup, job file, output names, limits, timeout, job object |
+| `src-tauri/src/msfs.rs` | Rust backend: detection, indexing, the `convert_msfs_model` command, cache scan |
 | `src/renderer/services/MSFSModelConversionService.ts` | Frontend service |
 
 ## Debugging
 
 ### Lookup GLB Source Files
 ```bash
-# If GLB has embedded metadata (newer conversions):
+# The source and livery title come from the GLB's embedded extras, never from its file name:
 python scripts/debugging/lookup_glb_source.py model.glb
 
 # With custom Community folder:

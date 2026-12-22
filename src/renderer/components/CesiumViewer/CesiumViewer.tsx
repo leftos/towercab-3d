@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { aerodromeService } from '@/services/AerodromeService'
 import { buildingTypeService } from '@/services/BuildingTypeService'
 import { fenceArea, startAirportBuildingTyping } from '@/utils/airportBuildingTyping'
@@ -11,25 +12,27 @@ import {
   setShapeFallbackArea,
 } from '@/utils/buildingStyle'
 import { createFacadeShader } from '@/utils/facadeShader'
+import { openMapCreditLink } from '@/utils/mapCredits'
+import { shellApi } from '@/utils/tauriApi'
 import { useAgentHarness } from '../../hooks/useAgentHarness'
 import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { useAircraftModels } from '../../hooks/useAircraftModels'
 import { useAutoAirportSwitch } from '../../hooks/useAutoAirportSwitch'
-import { useBabylonNightLighting } from '../../hooks/useBabylonNightLighting'
 import { getMemoryCounters, useBabylonOverlay } from '../../hooks/useBabylonOverlay'
-import { useBabylonSunDirection } from '../../hooks/useBabylonSunDirection'
 import { useCesiumCamera } from '../../hooks/useCesiumCamera'
 import { useCesiumLabels } from '../../hooks/useCesiumLabels'
 import { useCesiumLighting } from '../../hooks/useCesiumLighting'
 import { useCesiumNightDarkening } from '../../hooks/useCesiumNightDarkening'
 import { useCesiumViewer } from '../../hooks/useCesiumViewer'
 import { useCesiumWeather } from '../../hooks/useCesiumWeather'
+import { useCesiumWeatherStages, useWeatherStageDriveAids } from '../../hooks/useCesiumWeatherStages'
 import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { insetLog } from '../../hooks/useSharedWorkerConsumer'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
 import { useTerrainQuality } from '../../hooks/useTerrainQuality'
+import { useTowerModel } from '../../hooks/useTowerModel'
 import { useAircraftFilterStore } from '../../stores/aircraftFilterStore'
 import { useAirportStore } from '../../stores/airportStore'
 import { useDatablockPositionStore } from '../../stores/datablockPositionStore'
@@ -42,11 +45,10 @@ import { useVatsimStore } from '../../stores/vatsimStore'
 import { useViewportStore } from '../../stores/viewportStore'
 import { useWeatherStore } from '../../stores/weatherStore'
 import { neutralEnvironmentMapOptions } from '../../utils/environmentMap'
-import { GpuFrameTimer, getRendererInfo, NO_GPU_RESULTS } from '../../utils/gpuTimer'
 import { performanceMonitor } from '../../utils/performanceMonitor'
 import { getServiceWorkerCacheStats } from '../../utils/serviceWorkerRegistration'
-import { getTowerPosition } from '../../utils/towerHeight'
-import { hasViewingContext, isOrbitFollowing, isOrbitWithoutAirport } from '../../utils/viewingContext'
+import { feetToMeters, getTowerPosition, metersToFeet } from '../../utils/towerHeight'
+import { isOrbitFollowing, isOrbitWithoutAirport } from '../../utils/viewingContext'
 import DebugCoordinateOverlay from '../UI/DebugCoordinateOverlay'
 import './CesiumViewer.css'
 
@@ -77,7 +79,8 @@ interface CesiumViewerProps {
  * 1. useCesiumViewer - core viewer initialization
  * 2. useTerrainQuality - terrain setup
  * 3. useCesiumLighting - lighting/shadows
- * 4. useCesiumWeather - weather effects
+ * 4. useCesiumWeatherStages - cloud and fog post-process stage (returns whether it draws fog), then
+ *    useCesiumWeather - Cesium scene fog, told whether the stage is drawing the fog
  * 5. useAircraftModels - aircraft model pool
  * 6. useCesiumLabels - datablock labels
  * 7. useBabylonOverlay - screen-space labels, leader lines, weather effects (requires viewer fully initialized)
@@ -227,10 +230,10 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     const towerPos = getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
     refLat = towerPos.latitude
     refLon = towerPos.longitude
-    groundElevationMeters = currentAirport.elevation ? currentAirport.elevation * 0.3048 : 0
+    groundElevationMeters = feetToMeters(currentAirport.elevation || 0)
     airportElevationFeet = currentAirport.elevation || 0
     // Tower altitude = ground elevation + tower height (convert tower height from meters to feet)
-    refAltitudeFeet = (currentAirport.elevation || 0) + towerHeight / 0.3048
+    refAltitudeFeet = (currentAirport.elevation || 0) + metersToFeet(towerHeight)
   }
 
   // =========================================================================
@@ -393,7 +396,26 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
   // =========================================================================
   // 4. Weather Effects (Fog)
   // =========================================================================
-  useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity)
+  const stageDrawsFog = useCesiumWeatherStages(viewer, {
+    airportIcao: currentAirport?.icao ?? null,
+    refLat,
+    refLon,
+    // Without an airport groundElevationMeters is the followed aircraft's altitude, not an airport elevation.
+    airportElevationM: currentAirport ? groundElevationMeters : null,
+    followedCallsign: isOrbitWithoutAirport(currentAirport, followMode, followingCallsign) ? followingCallsign : null,
+    interpolatedAircraft,
+    viewMode,
+    isInset,
+  })
+  useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
+
+  // Tower cab model; darkens at night with the imagery. Insets mount it too but draw nothing
+  // until inset windows load tower mods (only the main window calls modService.loadMods()).
+  const getTowerModel = useTowerModel(viewer, {
+    sunElevation,
+    nightDarkeningEnabled: enableNightDarkening && enableLighting,
+    nightDarkeningIntensity,
+  })
 
   // =========================================================================
   // 5. Ground Aircraft Terrain Sampling (10x per second)
@@ -426,9 +448,6 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
   // =========================================================================
   // 7. Datablock Label Rendering
   // =========================================================================
-  // Tower cab models are loaded inside the Babylon overlay (see useBabylonTowerModel
-  // composed into useBabylonOverlay below) so weather meshes can depth-test against
-  // the cab geometry. The previous Cesium-side useTowerModel hook has been removed.
   // (Reference position calculated above before hook initialization)
 
   // =========================================================================
@@ -440,23 +459,7 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
   })
 
   // Dev-only agent test harness (window.__tc3d) for MCP-driven tests
-  useAgentHarness(viewer, { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null })
-
-  // Adjust Babylon.js lighting based on sun position
-  useBabylonNightLighting(babylonOverlay?.scene ?? null, sunElevation, {
-    enabled: enableNightDarkening && enableLighting,
-  })
-
-  // Sync Babylon directional light's direction to the actual sun position so the
-  // tower cab lights and self-shadows realistically as the day progresses.
-  useBabylonSunDirection({
-    scene: babylonOverlay?.scene ?? null,
-    cesiumViewer: viewer,
-    getFixedToEnu: babylonOverlay.getFixedToEnu,
-    enabled: enableLighting,
-    timeMode,
-    fixedTimeHour,
-  })
+  useAgentHarness(viewer, { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null }, getTowerModel)
 
   useCesiumLabels({
     viewer,
@@ -486,6 +489,8 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
   // 9. Camera Controls
   // =========================================================================
   useCesiumCamera(viewer, viewportId, interpolatedAircraft, isActivated)
+  // After useCesiumCamera so the dev camera override's preRender listener runs last.
+  useWeatherStageDriveAids(isInset ? null : viewer)
 
   // =========================================================================
   // 10. Auto-Airport Switching (only on main viewport)
@@ -718,9 +723,11 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
           // Cesium's declaration for createOsmBuildingsAsync lists only its own four options, but
           // its JSDoc says "Any options allowed by the Cesium3DTileset constructor may be
           // specified here", and the tileset it builds passes them on to its environment map
-          // manager.
+          // manager. showCreditsOnScreen puts "© OpenStreetMap contributors" in the credit strip, as
+          // OSM's attribution guidelines ask, instead of only in the "Data attribution" lightbox.
           const tileset = await Cesium.createOsmBuildingsAsync({
             environmentMapOptions: neutralEnvironmentMapOptions(),
+            showCreditsOnScreen: true,
           } as unknown as Parameters<typeof Cesium.createOsmBuildingsAsync>[0])
           if (isCancelled) return
 
@@ -860,160 +867,7 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
   ])
 
   // Sync Babylon overlay and update aircraft on each render frame
-  useEffect(() => {
-    if (!viewer || viewer.isDestroyed()) return
-
-    // GPU timer queries measure real GPU execution time, which the JS-side phase timers miss:
-    // a GPU-bound frame submits its draw calls quickly (small "Draw" time) but the GPU spends
-    // far longer executing them, and that cost otherwise hides inside "Idle/VSync". Main viewport
-    // only — insets render on their own context and RAF loop.
-    let cesiumGpuTimer: GpuFrameTimer | null = null
-    let babylonGpuTimer: GpuFrameTimer | null = null
-    let cesiumGpuResults: readonly number[] = NO_GPU_RESULTS
-    let babylonGpuResults: readonly number[] = NO_GPU_RESULTS
-    let rendererLogged = false
-
-    const getCesiumGl = (): WebGL2RenderingContext | null => {
-      const gl = (viewer.scene as unknown as { context?: { _gl?: unknown } }).context?._gl
-      return gl instanceof WebGL2RenderingContext ? gl : null
-    }
-    const getBabylonGl = (): WebGL2RenderingContext | null => {
-      const engine = babylonOverlay.engine
-      const gl = engine ? (engine as unknown as { _gl?: unknown })._gl : null
-      return gl instanceof WebGL2RenderingContext ? gl : null
-    }
-
-    // Track Cesium update phase (scene graph updates, culling, animations)
-    const removePreUpdate = viewer.scene.preUpdate.addEventListener(() => {
-      performanceMonitor.startFrame()
-      performanceMonitor.markCesiumPreUpdate()
-    })
-
-    const removePostUpdate = viewer.scene.postUpdate.addEventListener(() => {
-      performanceMonitor.markCesiumPostUpdate()
-    })
-
-    // Track Cesium render/draw phase (actual GPU drawing)
-    const removePreRender = viewer.scene.preRender.addEventListener(() => {
-      performanceMonitor.markCesiumPreRender()
-
-      if (!isInset) {
-        if (!cesiumGpuTimer) {
-          const gl = getCesiumGl()
-          if (gl) {
-            cesiumGpuTimer = new GpuFrameTimer(gl)
-            if (!rendererLogged) {
-              const info = getRendererInfo(gl)
-              performanceMonitor.setRendererInfo(info.renderer)
-              // Non-reactive read: this value is for the diagnostic log only and must not
-              // re-initialize the render listeners when the user changes the setting.
-              const cappedFps = useSettingsStore.getState().graphics.maxFramerate
-              console.log(
-                `[GPU] Cesium renderer="${info.renderer}" vendor="${info.vendor}" webgl2=${info.isWebgl2} timerQuery=${cesiumGpuTimer.isSupported} maxFramerate=${cappedFps}`,
-              )
-              rendererLogged = true
-            }
-          }
-        }
-        // Read back completed results, then open this frame's query around the Cesium draw.
-        cesiumGpuResults = cesiumGpuTimer?.poll() ?? NO_GPU_RESULTS
-        cesiumGpuTimer?.begin()
-      }
-    })
-
-    // Update aircraft and sync Babylon overlay AFTER render when camera position is finalized
-    // This runs every frame (~60fps) to ensure smooth interpolated aircraft movement
-    const removePostRender = viewer.scene.postRender.addEventListener(() => {
-      // Record Cesium render time and scene statistics
-      const primitiveCount = viewer.scene.primitives.length
-      const globe = viewer.scene.globe
-      // Access tile loading stats via internal surface (may not be available in all Cesium versions)
-      const surface = (
-        globe as unknown as { _surface?: { tileProvider?: { _tilesToRenderByTextureCount?: unknown[] } } }
-      )._surface
-      const tilesLoaded = surface?.tileProvider?._tilesToRenderByTextureCount?.length ?? 0
-      const tilesLoading = (globe as unknown as { _tilesLoading?: number })._tilesLoading ?? 0
-      performanceMonitor.markCesiumPostRender(primitiveCount, tilesLoaded, tilesLoading)
-
-      // Close the Cesium GPU timer query opened in preRender.
-      cesiumGpuTimer?.end()
-
-      performanceMonitor.startTimer('babylonSync')
-      babylonOverlay.syncCamera()
-      performanceMonitor.endTimer('babylonSync')
-
-      // Lazily create the Babylon GPU timer once the overlay engine/context exists.
-      if (!isInset && !babylonGpuTimer) {
-        const gl = getBabylonGl()
-        if (gl) {
-          babylonGpuTimer = new GpuFrameTimer(gl)
-        }
-      }
-      performanceMonitor.startTimer('babylonRender')
-      babylonGpuResults = babylonGpuTimer?.poll() ?? NO_GPU_RESULTS
-      babylonGpuTimer?.begin()
-      babylonOverlay.render()
-      babylonGpuTimer?.end()
-      performanceMonitor.endTimer('babylonRender')
-
-      if (!isInset) {
-        const cesiumMs = cesiumGpuTimer?.isSupported ? cesiumGpuTimer.gpuMs : -1
-        const babylonMs = babylonGpuTimer?.isSupported ? babylonGpuTimer.gpuMs : -1
-        performanceMonitor.setGpuTimings(cesiumMs, babylonMs, cesiumMs >= 0 || babylonMs >= 0)
-        performanceMonitor.pushGpuSamples(cesiumGpuResults, babylonGpuResults)
-      }
-
-      // Update camera position for weather interpolation and auto-airport switching
-      // Track position when:
-      // 1. Weather interpolation is enabled (camera-based weather)
-      // 2. Orbit mode without airport (legacy nearest METAR mode)
-      // 3. Auto-airport switching is enabled
-      const shouldTrackCamera =
-        (showWeatherEffects && enableWeatherInterpolation) ||
-        (showWeatherEffects && isOrbitWithoutAirport(currentAirport, followMode, followingCallsign)) ||
-        enableAutoAirportSwitch
-
-      if (shouldTrackCamera) {
-        const cameraCartographic = viewer.camera.positionCartographic
-        if (cameraCartographic) {
-          const lat = Cesium.Math.toDegrees(cameraCartographic.latitude)
-          const lon = Cesium.Math.toDegrees(cameraCartographic.longitude)
-
-          // Only update state if position changed significantly (~100m threshold)
-          // This prevents React re-renders every frame
-          const POSITION_THRESHOLD_DEG = 0.001
-          const positionChanged =
-            !cameraGeoPosition ||
-            Math.abs(lat - cameraGeoPosition.lat) > POSITION_THRESHOLD_DEG ||
-            Math.abs(lon - cameraGeoPosition.lon) > POSITION_THRESHOLD_DEG
-
-          if (positionChanged) {
-            // Update local state for auto-airport switching
-            setCameraGeoPosition({ lat, lon })
-          }
-
-          // Update weather store for interpolation/nearest METAR
-          // (has its own internal throttling)
-          // Only fetch weather when viewing a specific location (not globe from space)
-          if (showWeatherEffects && hasViewingContext(currentAirport, followMode, followingCallsign)) {
-            updateCameraPosition(lat, lon)
-          }
-        }
-      }
-
-      performanceMonitor.endFrame()
-    })
-
-    return () => {
-      removePreUpdate()
-      removePostUpdate()
-      removePreRender()
-      removePostRender()
-      cesiumGpuTimer?.dispose()
-      babylonGpuTimer?.dispose()
-    }
-  }, [
-    viewer,
+  useFrameListeners(viewer, {
     babylonOverlay,
     showWeatherEffects,
     enableWeatherInterpolation,
@@ -1022,9 +876,9 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     followingCallsign,
     currentAirport,
     updateCameraPosition,
-    cameraGeoPosition,
+    setCameraGeoPosition,
     isInset,
-  ])
+  })
 
   // Memory diagnostic logging - logs counters every 5 seconds
   useEffect(() => {
@@ -1259,6 +1113,15 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
 
     return () => handler.destroy()
   }, [viewer, pendingDirection, interpolatedAircraft])
+
+  // Credit links in the strip and the lightbox open in the system browser on the desktop app (a new tab in a
+  // remote browser) instead of navigating the app's own window.
+  useEffect(() => {
+    const container = containerRef.current
+    const onClick = (event: MouseEvent) => openMapCreditLink(event, shellApi.openExternal)
+    container.addEventListener('click', onClick)
+    return () => container.removeEventListener('click', onClick)
+  }, [])
 
   return (
     <div className={`cesium-viewer-container ${isInset ? 'inset' : ''}`} ref={containerRef}>

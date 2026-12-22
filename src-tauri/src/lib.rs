@@ -14,13 +14,10 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
-#[cfg(windows)]
-use std::os::windows::io::AsRawHandle;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 use tauri::Manager;
@@ -29,6 +26,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tokio::sync::broadcast;
 
 // Module declarations
+pub mod conversion;
 pub mod files;
 pub mod mods;
 pub mod msfs;
@@ -42,59 +40,9 @@ mod vnas;
 pub use msfs::SourceModelInfo;
 pub use settings::GlobalSettings;
 
-#[cfg(windows)]
-use windows_sys::Win32::Foundation::CloseHandle;
-#[cfg(windows)]
-use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
-    SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-};
-
-// =============================================================================
-// PROCESS MANAGEMENT (for FSLTL converter)
-// =============================================================================
-
-/// Wrapper for a Windows HANDLE that is Send-safe
-/// Job handles are thread-safe kernel objects, safe to send between threads
-#[cfg(windows)]
-struct SendableHandle(*mut std::ffi::c_void);
-
-#[cfg(windows)]
-unsafe impl Send for SendableHandle {}
-
-/// Wrapper for a process and its associated job object (Windows)
-/// The job object ensures all child processes are killed when we terminate
-struct ProcessWithJob {
-    child: Child,
-    #[cfg(windows)]
-    job_handle: SendableHandle,
-}
-
-impl Drop for ProcessWithJob {
-    fn drop(&mut self) {
-        #[cfg(windows)]
-        {
-            // Closing the job handle terminates all processes in the job
-            // due to JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE flag
-            if !self.job_handle.0.is_null() {
-                unsafe { CloseHandle(self.job_handle.0) };
-            }
-        }
-        #[cfg(not(windows))]
-        {
-            // On non-Windows, explicitly kill the child process
-            let _ = self.child.kill();
-        }
-    }
-}
-
 // =============================================================================
 // GLOBAL STATE
 // =============================================================================
-
-// Global storage for the FSLTL converter process so we can cancel it
-static FSLTL_CONVERTER_PROCESS: Mutex<Option<ProcessWithJob>> = Mutex::new(None);
 
 // Global storage for the HTTP server shutdown channel
 static HTTP_SERVER_SHUTDOWN: Mutex<Option<broadcast::Sender<()>>> = Mutex::new(None);
@@ -110,14 +58,16 @@ static MINIMIZE_TO_TRAY: Mutex<bool> = Mutex::new(false);
 // =============================================================================
 
 use tracing_appender::non_blocking::WorkerGuard;
+use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 // Keep the non-blocking writer guard alive for the lifetime of the app
 static LOG_GUARD: Mutex<Option<WorkerGuard>> = Mutex::new(None);
 
-/// Initialize tracing subscriber with optional file logging.
-/// If TOWERCAB_LOG_FILE env var is set, logs go to both stdout and the file.
-fn init_logging() {
+/// The two filters every log layer sits behind: `rust_log` (the `RUST_LOG` value, or the
+/// default filter when it is unset or invalid), and a fixed filter keeping the vNAS crate's
+/// `SECRET_LOG_TARGETS` off.
+fn log_filters(rust_log: Option<&str>) -> (EnvFilter, Targets) {
     // In release builds, disable logs from the private vNAS crate to keep implementation private.
     // In debug builds, enable debug logging for both the main app and vNAS crate.
     #[cfg(debug_assertions)]
@@ -125,8 +75,100 @@ fn init_logging() {
     #[cfg(not(debug_assertions))]
     let default_filter = "info,towercab_3d=debug,towercab_3d_vnas=off";
 
-    let env_filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new(default_filter));
+    let env_filter = rust_log
+        .and_then(|directives| EnvFilter::try_new(directives).ok())
+        .unwrap_or_else(|| EnvFilter::new(default_filter));
+
+    // A second, fixed filter beside RUST_LOG's: a record passes only if both filters let it
+    // through, so no RUST_LOG directive (a field or span directive included, which EnvFilter
+    // ranks ahead of a plain `target=off`) can turn these targets back on.
+    let secret_filter = Targets::new().with_default(LevelFilter::TRACE);
+    #[cfg(feature = "vnas")]
+    let secret_filter = secret_filter.with_targets(
+        towercab_3d_vnas::SECRET_LOG_TARGETS.map(|target| (target, LevelFilter::OFF)),
+    );
+    (env_filter, secret_filter)
+}
+
+#[cfg(all(test, feature = "vnas"))]
+mod log_filter_tests {
+    use super::log_filters;
+    use tracing::callsite::{Callsite, Identifier};
+    use tracing::field::FieldSet;
+    use tracing::metadata::Kind;
+    use tracing::subscriber::Interest;
+    use tracing::{Level, Metadata, Subscriber};
+    use tracing_subscriber::layer::SubscriberExt;
+
+    /// The callsite of a `log` record bridged into tracing, whose one field is `message`.
+    struct LogRecordCallsite(&'static Metadata<'static>);
+
+    impl Callsite for LogRecordCallsite {
+        fn set_interest(&self, _interest: Interest) {}
+
+        fn metadata(&self) -> &Metadata<'_> {
+            self.0
+        }
+    }
+
+    static HANDSHAKE: LogRecordCallsite = LogRecordCallsite(&HANDSHAKE_META);
+    static HANDSHAKE_META: Metadata<'static> = Metadata::new(
+        "log event",
+        "tungstenite::handshake::client",
+        Level::TRACE,
+        None,
+        None,
+        None,
+        FieldSet::new(&["message"], Identifier(&HANDSHAKE)),
+        Kind::EVENT,
+    );
+    static APP: LogRecordCallsite = LogRecordCallsite(&APP_META);
+    static APP_META: Metadata<'static> = Metadata::new(
+        "log event",
+        "towercab_3d",
+        Level::TRACE,
+        None,
+        None,
+        None,
+        FieldSet::new(&["message"], Identifier(&APP)),
+        Kind::EVENT,
+    );
+
+    /// Whether the filters `init_logging` builds for `rust_log` let a record of `metadata`
+    /// through. Builds the subscriber without installing it anywhere.
+    fn enabled(rust_log: &str, metadata: &'static Metadata<'static>) -> bool {
+        let (env_filter, secret_filter) = log_filters(Some(rust_log));
+        let subscriber = tracing_subscriber::registry()
+            .with(env_filter)
+            .with(secret_filter);
+        subscriber.register_callsite(metadata);
+        subscriber.enabled(metadata)
+    }
+
+    #[test]
+    fn secret_log_targets_stay_off_whatever_rust_log_says() {
+        for rust_log in [
+            "trace",
+            "tungstenite=trace",
+            "tungstenite::handshake::client=trace",
+            "tungstenite::handshake::client[message]=trace",
+        ] {
+            assert!(
+                !enabled(rust_log, &HANDSHAKE_META),
+                "RUST_LOG={rust_log} let tungstenite's handshake trace through"
+            );
+        }
+        assert!(
+            enabled("trace", &APP_META),
+            "the app's own trace logs should pass RUST_LOG=trace"
+        );
+    }
+}
+
+/// Initialize tracing subscriber with optional file logging.
+/// If TOWERCAB_LOG_FILE env var is set, logs go to both stdout and the file.
+fn init_logging() {
+    let (env_filter, secret_filter) = log_filters(std::env::var("RUST_LOG").ok().as_deref());
 
     if let Ok(path) = std::env::var("TOWERCAB_LOG_FILE") {
         // Create parent directories if needed
@@ -165,6 +207,7 @@ fn init_logging() {
 
                 tracing_subscriber::registry()
                     .with(env_filter)
+                    .with(secret_filter)
                     .with(stdout_layer)
                     .with(file_layer)
                     .init();
@@ -175,6 +218,7 @@ fn init_logging() {
                 // Fall back to stdout only
                 tracing_subscriber::registry()
                     .with(env_filter)
+                    .with(secret_filter)
                     .with(fmt::layer())
                     .init();
                 tracing::warn!("Failed to open log file {}: {}", path, e);
@@ -184,6 +228,7 @@ fn init_logging() {
         // No log file configured, stdout only
         tracing_subscriber::registry()
             .with(env_filter)
+            .with(secret_filter)
             .with(fmt::layer())
             .init();
     }
@@ -558,178 +603,6 @@ pub(crate) const CONVERTER_BIN: &str = "fsltl_converter.exe";
 #[cfg(not(windows))]
 pub(crate) const CONVERTER_BIN: &str = "fsltl_converter";
 
-/// Start FSLTL conversion process in background
-#[tauri::command]
-fn start_fsltl_conversion(
-    app: tauri::AppHandle,
-    source_path: String,
-    output_path: String,
-    texture_scale: String,
-    models: Vec<String>,
-    progress_file: String,
-) -> Result<(), String> {
-    // Try multiple locations for the converter:
-    // 1. Resource directory (production build - bundled resources preserve directory structure)
-    // 2. src-tauri/resources (dev mode)
-    // 3. Fallback paths
-    let resource_path = app
-        .path()
-        .resource_dir()
-        .map_err(|e| format!("Failed to get resource directory: {}", e))?;
-
-    // In dev mode, CARGO_MANIFEST_DIR points to src-tauri/
-    let dev_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("resources")
-        .join(CONVERTER_BIN);
-
-    let possible_paths = [
-        // Production: bundled resources preserve directory structure
-        resource_path.join("resources").join(CONVERTER_BIN),
-        // Dev mode: relative to src-tauri/
-        dev_path,
-        // Fallback paths
-        PathBuf::from("src-tauri/resources").join(CONVERTER_BIN),
-        PathBuf::from(CONVERTER_BIN),
-    ];
-
-    let converter_path =
-        possible_paths
-            .iter()
-            .find(|p| p.exists())
-            .ok_or_else(|| {
-                format!(
-                    "Converter executable not found. Tried: {:?}. Run 'pnpm run build:converter' first.",
-                    possible_paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()
-                )
-            })?
-            .clone();
-
-    // Build command arguments
-    let mut cmd = Command::new(&converter_path);
-    cmd.args([
-        "--source",
-        &source_path,
-        "--output",
-        &output_path,
-        "--texture-scale",
-        &texture_scale,
-        "--progress-file",
-        &progress_file,
-    ]);
-
-    // Only pass --models if specific models are requested (not "convert all")
-    // If models list is empty, converter will auto-discover all FSLTL models
-    if !models.is_empty() {
-        // Write models to a temp file to avoid command line length limits
-        let models_file = PathBuf::from(&output_path).join("_models_list.txt");
-        fs::write(&models_file, models.join("\n"))
-            .map_err(|e| format!("Failed to write models list: {}", e))?;
-        cmd.args(["--models-file", &models_file.to_string_lossy()]);
-    }
-
-    // Hide console window on Windows (CREATE_NO_WINDOW = 0x08000000)
-    #[cfg(windows)]
-    cmd.creation_flags(0x08000000);
-
-    // Kill any existing converter process first
-    if let Ok(mut guard) = FSLTL_CONVERTER_PROCESS.lock() {
-        if let Some(proc) = guard.take() {
-            drop(proc); // Drop closes the job handle, killing all processes
-        }
-    }
-
-    // Start the new process
-    let child = cmd
-        .spawn()
-        .map_err(|e| format!("Failed to start converter: {}", e))?;
-
-    // On Windows, create a job object and assign the process to it
-    // This ensures all child processes (gltf-transform, etc.) are killed together
-    #[cfg(windows)]
-    let process_with_job = {
-        let job_handle = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
-        if job_handle.is_null() {
-            return Err("Failed to create job object".to_string());
-        }
-
-        // Configure job to kill all processes when the job handle is closed
-        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
-        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-
-        let success = unsafe {
-            SetInformationJobObject(
-                job_handle,
-                JobObjectExtendedLimitInformation,
-                &info as *const _ as *const _,
-                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-            )
-        };
-
-        if success == 0 {
-            unsafe { CloseHandle(job_handle) };
-            return Err("Failed to configure job object".to_string());
-        }
-
-        // Assign the process to the job
-        let process_handle = child.as_raw_handle();
-        let success = unsafe { AssignProcessToJobObject(job_handle, process_handle) };
-
-        if success == 0 {
-            unsafe { CloseHandle(job_handle) };
-            return Err("Failed to assign process to job object".to_string());
-        }
-
-        ProcessWithJob {
-            child,
-            job_handle: SendableHandle(job_handle),
-        }
-    };
-
-    #[cfg(not(windows))]
-    let process_with_job = ProcessWithJob { child };
-
-    if let Ok(mut guard) = FSLTL_CONVERTER_PROCESS.lock() {
-        *guard = Some(process_with_job);
-    }
-
-    Ok(())
-}
-
-/// Cancel the running FSLTL conversion process
-/// On Windows, closes the job object which terminates all child processes
-#[tauri::command]
-fn cancel_fsltl_conversion() -> Result<(), String> {
-    if let Ok(mut guard) = FSLTL_CONVERTER_PROCESS.lock() {
-        if let Some(mut proc) = guard.take() {
-            let pid = proc.child.id();
-
-            // Close job handle FIRST to kill all processes in the job
-            // The JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE flag terminates all processes
-            // when the handle is closed
-            #[cfg(windows)]
-            {
-                if !proc.job_handle.0.is_null() {
-                    unsafe { CloseHandle(proc.job_handle.0) };
-                    proc.job_handle.0 = std::ptr::null_mut(); // Prevent double-close in Drop
-                }
-            }
-
-            // On non-Windows, explicitly kill the parent process
-            #[cfg(not(windows))]
-            {
-                let _ = proc.child.kill();
-            }
-
-            // Now wait for the child process to fully exit (should be quick since we killed it)
-            let _ = proc.child.wait();
-
-            tracing::info!("FSLTL converter process tree terminated (PID {})", pid);
-            return Ok(());
-        }
-    }
-    Err("No conversion process running".to_string())
-}
-
 // =============================================================================
 // BACKWARD-COMPATIBLE COMMAND ALIASES
 // =============================================================================
@@ -875,7 +748,12 @@ pub fn run() {
                 let _ = window.set_focus();
                 let _ = window.unminimize();
             }
-            tracing::info!("Single instance triggered with args: {:?}", argv);
+            tracing::info!(
+                "Single instance triggered with args: {:?}",
+                argv.iter()
+                    .map(|arg| vnas::url_without_query(arg))
+                    .collect::<Vec<_>>()
+            );
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
@@ -883,6 +761,11 @@ pub fn run() {
         .plugin(window_state_plugin())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            // The one owner of every model conversion, for the host window and the HTTP server
+            app.manage(conversion::ConversionOwner::new(std::sync::Arc::new(
+                conversion::BundledConverter::new(app.handle().clone()),
+            )));
+
             // Register updater plugin (desktop only)
             #[cfg(desktop)]
             app.handle()
@@ -1017,26 +900,14 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            match event {
-                tauri::WindowEvent::CloseRequested { api, .. } => {
-                    // Check if minimize-to-tray is active
-                    if let Ok(guard) = MINIMIZE_TO_TRAY.lock() {
-                        if *guard {
-                            api.prevent_close();
-                            let _ = window.hide();
-                        }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // Check if minimize-to-tray is active
+                if let Ok(guard) = MINIMIZE_TO_TRAY.lock() {
+                    if *guard {
+                        api.prevent_close();
+                        let _ = window.hide();
                     }
                 }
-                tauri::WindowEvent::Destroyed => {
-                    // Kill FSLTL converter process when app window is closed
-                    if let Ok(mut guard) = FSLTL_CONVERTER_PROCESS.lock() {
-                        // Taking and dropping the ProcessWithJob terminates all child processes:
-                        // - Windows: closes job handle (JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
-                        // - Other: Drop impl calls child.kill()
-                        let _ = guard.take();
-                    }
-                }
-                _ => {}
             }
         })
         .plugin(tauri_plugin_dialog::init())
@@ -1094,17 +965,13 @@ pub fn run() {
             files::save_diagnostic,
             files::validate_fsltl_source,
             files::list_fsltl_aircraft,
-            files::get_converter_path,
-            files::read_conversion_progress,
-            // FSLTL batch conversion commands
-            start_fsltl_conversion,
-            cancel_fsltl_conversion,
             // MSFS model commands
             msfs::detect_msfs_installations,
             msfs::list_fsltl_models,
             msfs::list_aig_models,
             msfs::convert_msfs_model,
             msfs::scan_cache_directory,
+            msfs::find_cached_model,
             // Backward-compatible aliases (old names -> new implementations)
             get_fsltl_output_path,
             get_fsltl_default_output_path,
@@ -1119,7 +986,6 @@ pub fn run() {
             vnas::vnas_complete_auth,
             vnas::vnas_handle_oauth_callback,
             vnas::vnas_connect,
-            vnas::vnas_subscribe,
             vnas::vnas_subscribe_facility,
             vnas::vnas_unsubscribe_facility,
             vnas::vnas_get_subscribed_facilities,

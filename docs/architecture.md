@@ -6,6 +6,22 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 
 **Remote Browser Access:** The Tauri app runs an HTTP server (Rust axum, port 8765) serving the React app to browsers on the local network (other addresses only when `server.allowNonLocalClients` is on). Remote mode enables iPad/tablet access with touch controls while sharing global settings (minus host-only secrets) and mods from the host PC; see `remote-access-architecture.md`.
 
+## Task Index
+
+"I need to change X, which files?" Files are in the order to read them, under `src/renderer/` except `tests/motion/` and `USER_GUIDE.md`, which are at the repo root.
+
+| Task | Files, in order | Deep doc |
+|---|---|---|
+| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useBabylonOverlay.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
+| The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
+| Camera behaviour | `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
+| Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useBabylonOverlay.ts` (`isVisibleByWeather`) → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
+| The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
+| Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
+| A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
+
+The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +X axis along a compass bearing; aircraft add 180 so their nose is on -X, and the cab adds 90 (`towerModelMatrix`) so its +X faces east at manifest `rotation` 0, the convention KOAK's mod is tuned to. The cab's console lines start `[useTowerModel]`.
+
 ## Data Flow
 
 ### Remote Mode Architecture
@@ -75,7 +91,7 @@ useAircraftInterpolation() [60 Hz singleton]
          └──→ useBabylonOverlay (60Hz rendering)
                 ├─ Datablock labels in screen space
                 ├─ Leader lines from aircraft to labels
-                └─ Weather effects (fog dome, cloud layers)
+                └─ Rain, snow and lightning (clouds and METAR fog are the Cesium weather stage's)
 
 Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
 ```
@@ -93,12 +109,14 @@ weatherStore.setWeather()
     └─ ceiling (feet AGL)
          ↓
          ├──→ useCesiumWeather
-         │      └─ Applies fog density to Cesium scene
+         │      └─ Applies fog density to Cesium scene (tuned from METAR visibility only while the stage draws no fog; otherwise held at Cesium's clear-weather values so terrain is not fogged twice)
+         │
+         ├──→ useCesiumWeatherStages
+         │      └─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog)
          │
          └──→ useBabylonOverlay
-                ├─ Fog dome mesh at visibility boundary
-                ├─ Cloud layer plane meshes
-                └─ Datablock weather visibility culling
+                ├─ Rain, snow and lightning
+                └─ Datablock weather visibility culling (always on)
 ```
 
 ### Settings Persistence Flow
@@ -294,9 +312,29 @@ CesiumViewer Component Mount
     │      ├─ Sun shadows are off while sunElevationDeg is below the horizon (null keeps them on)
     │      └─ Updates runtime when settings change
     │
-    ├─ 4. useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity)
-    │      ├─ Applies fog density from METAR visibility
-    │      └─ Adjusts visual density scalar and screen space error
+    ├─ 4. useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset }), returning its gates
+    │      ├─ Adds the cloud and fog post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
+    │      ├─ Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (its area against the main window's: at least 50% the main preset, at least 15% one step down, else Low; re-read 300 ms after a resize stops).
+    │      │  A preset change rebuilds the stage only when resolutionScale changes, since Cesium reads textureScale at creation; steps, radius and the look knobs are read live
+    │      ├─ At High the cloud deck reaches 100 km (the preset's radius; Medium 60 km, Low 40 km) and curves down with the earth (d²/2R); layers are marched by base height relative to the camera on that curved datum, not by ray slope. Undersides use the fog grey so the deck meets the distant haze; tops stay flat; a layer under a BKN or OVC layer (`layerSunShade`, `u_layerShade`) gets no direct sun on its tops, which light to the underside grey.
+    │      │  CLOUD_STAGE_MAX_STEPS caps the shader's MAX_STEPS and the u_steps clamp; utils/cloudDeckGeometry.ts mirrors the shader geometry for tests
+    │      ├─ Fog density fades in linearly between 10 and 8 SM of visibility (`stageFogFade`); a change of the visibility input, METAR or interpolated, eases the drawn density over 6 s with smoothstep (`nextFogEase`, `easedFogDensity`, stepped in the stage's `preRender`), while a visibilityScale, fog toggle or top-down/3-D change applies at once
+    │      ├─ Split in one file into useWeatherAnchor, useWeatherStageFrame and useWeatherStageComposite
+    │      ├─ Reads showWeatherEffects, showClouds, showBabylonFog, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth), weatherStore.useInterpolation / interpolatedWeather.visibility; disabled when there is nothing to draw (no layers, no fog, no anchor frame)
+    │      ├─ Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged and the view shows only the globe's distance fog, with no clouds or METAR fog
+    │      ├─ Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled when the provider changes and retried each second on failure; ground changes between samples slide over 5 s; cloud noise is world-stable (origin resets past 50 km)
+    │      └─ useWeatherStageDriveAids runs after useCesiumCamera (dev camera and test-aircraft aids)
+    │
+    ├─ 4b. useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
+    │      ├─ Runs after the stage hook and takes its stageDrawsFog (its `gates.fog` with an anchor frame); scene.fog.enabled follows showWeatherEffects && showCesiumFog
+    │      ├─ Stage draws fog: scene.fog held at Cesium's clear-weather values (density 0.0006, visualDensityScalar 0.15, screenSpaceErrorFactor 2.0, minimumBrightness 0.03)
+    │      └─ Stage draws no fog (Babylon overlay draws the weather, or no log depth): applies fog density from METAR visibility, with the visual density scalar and screen space error adjusted (pure helper sceneFogValues in utils/weatherStage.ts)
+    │
+    ├─ 4c. useTowerModel(viewer, { sunElevation, nightDarkeningEnabled, nightDarkeningIntensity }), returning a getter for the dev harness' `towerModel`
+    │      ├─ Draws the tower mod's cab as a Cesium model, so it writes scene depth (the weather stage's clouds and fog stop at it) and casts and receives Cesium shadows; insets mount it but draw no cab, since inset windows never load mods
+    │      ├─ Placement from modService.getTowerPlacement; base on resolveGroundHeight (utils/towerHeight.ts: terrain sample, globe tile, else field elevation), re-placed on terrainProviderChanged; orientation through utils/modelOrientation.ts (shared with aircraft)
+    │      ├─ Darkens at night with the imagery: light colour and image-based lighting scale by cabNightFactor from the curve in utils/nightBrightness.ts, shared with useCesiumNightDarkening
+    │      └─ While the positioning wizard's model step is open for the airport, its offsets rewrite the model matrix without reloading the glTF
     │
     ├─ 5. useAircraftModels(viewer, modelPoolRefs, interpolatedAircraft, ...)
     │      ├─ Assigns aircraft to model pool slots
@@ -321,6 +359,11 @@ CesiumViewer Component Mount
            ├─ Syncs Babylon camera with Cesium camera (ENU transform)
            ├─ Renders datablock labels, leader lines, weather effects
            └─ Handles measuring tool visualizations
+
+    (after the hooks above) useFrameListeners(viewer, { babylonOverlay, ... })
+           ├─ Attaches the Cesium scene's per-frame listeners once per viewer; every option is read through a ref refreshed on each render, so a re-render never re-attaches them
+           ├─ Phase marks for performanceMonitor, GPU timers (main viewport only) and the once-per-viewer `[GPU] Cesium renderer=...` log
+           └─ In postRender: Babylon syncCamera + render, the weather store's updateCameraPosition and the auto-airport-switch position
 
 IMPORTANT: Babylon overlay MUST be initialized AFTER Cesium viewer
 is fully set up, as it depends on viewer camera for synchronization.
@@ -353,7 +396,7 @@ useBabylonOverlay
 
 ## State Management (Zustand Stores)
 
-18 Zustand stores manage application state.
+Zustand stores manage application state.
 
 ### Store Relationships
 
@@ -418,6 +461,7 @@ weatherStore
 ├─ cloudLayers: CloudLayer[]
 ├─ ceiling: number | null (feet AGL)
 ├─ fogDensity: number (0-0.015)
+├─ cameraPosition: { lat, lon } | null (written each frame through updateCameraPosition, which skips the write, and so the subscribers' re-render, when the position equals the stored one)
 └─ Used by:
      ├─ useCesiumWeather (fog effects)
      └─ useBabylonOverlay (weather visualization)
@@ -457,15 +501,34 @@ vnasStore
 ├─ sessionState: 'disconnected' | 'connecting' | 'connected' | 'waiting'
 ├─ sessionId: string | null
 ├─ lastUpdate: timestamp
+├─ subscribeToFacility(icao): the only subscribe (additive, no replace variant). Concurrent callers for one facility share one in-flight promise (`inFlightSubscribes`), so airport load, session restore and the auto-subscribe effect send one hub subscribe
+├─ handleSessionEnded(): clears the in-flight map, the per-aircraft maps, the facility lists and the session's vNAS timeline observations
 └─ Used by:
      ├─ VnasService (session management)
+     ├─ useVnasEvents (Tauri event listeners; each state goes through followSessionState, which calls handleSessionEnded at every state that ends the session in progress: disconnected, waitingForSession and subscribing; it also mirrors the host's `vnas-subscriptions-changed` list)
      └─ TopBar (connection status)
+
+vNAS backend (src-tauri/src/vnas.rs, `vnas` feature)
+├─ Subscribe claims: `try_begin_subscribe` hands out a token per facility, `finish_subscribe` releases only the claim that still owns it, so a subscribe from an ended session cannot clear a newer one's claim
+├─ One event forwarder per `vnas_connect`, started before the connect so no event is missed; a reconnect aborts and awaits the previous forwarder before the new receiver subscribes, so no event is emitted twice. The forwarder owns every status write after a successful connect.
+│  Each connect fences older writers: `begin_connect` checks the active-session guard, writes `Connecting` and bumps a connect epoch under the status lock, and that connect's later writes and its forwarder's carry the epoch (`if_epoch`), so a losing concurrent connect or a forwarder outliving a disconnect writes nothing (a disconnect's reset bumps the epoch too).
+│  When the receiver lags, the forwarder applies the events it still holds, then re-syncs once inline from the crate's current `state()` and `joined_session()` (`resync_action`): the session token decides same session or new, a new one is a dropping change that stores the crate's session, the same session never moves backwards (only `Connected` not yet reached is written), and a crate forced-end reason is shown once.
+│  A bare `SessionStateChanged(Subscribing)` (a join announces itself with `SessionJoined`) logs a warning. A failed connect before the install writes `Disconnected` with its error from the connect's own result
+├─ The joined session's airports are cached in the host, so remote browsers may subscribe only to them: every session change clears the remote allowed list, and a session's airports are cached only while its token is the host's joined session
+├─ Status is written by read-modify-write under one lock (`update_status`); a `Disconnected`, `WaitingForSession` or `Subscribing` state (the hub drops a connection's subscriptions when its session changes) drops every subscription, in-flight claim and the stored session token and kind that `subscribe_towercab` names.
+│  The join step (`VnasEvent::SessionJoined`) stores the token and kind with `Subscribing`, so a subscribe uses the stored token with no Data API lookup (`joined_session_token` reads `joined_session()` only when none is stored). A CRC join subscribes at once and its airports are filled in later from the Data API (`remember_session`, `sessionFacilities` in `vnasStore`); a room join awaits them, since its airports need no lookup
+├─ `VnasStatus.lastSessionEnd` (`{ reason, forcible }`) records a server-ended session: a non-forcible end (a YAAT room closing) clears when the next session is joined, a forcible one (a kick) at the next connect, and a kick's reason is also shown as the status error. A subscribe that fails with a stale session (token forgotten) or with no connection (a kick tore it down) is ignored, so it never overwrites that reason (`settle_subscribe_failure`)
+├─ On a session change the host emits `vnas-state-changed` first, then the cleared `vnas-subscriptions-changed` list (`session_change_events`), so the frontend has dropped the old session's airports and holds its subscribes (`canSubscribe`, until the joined session is followed) before the cleared list re-runs the subscribe effects.
+│  A `vnas_get_status` snapshot never overwrites the frontend's state, except when the frontend is still `disconnected` and the host reports a live session (a webview reload): it adopts the host's state and resubscribes the airport in view
+└─ Session end (server `HandleSessionEnded` or user disconnect) reaches the frontend as the disconnected state, or as waitingForSession when the connection stays (a YAAT room ending), or as subscribing when a room switch joins the next session at once; the crate has already torn the session down (see the crate's docs/ARCHITECTURE.md "Session teardown")
 
 aircraftTimelineStore
 ├─ isOpen: boolean
 ├─ selectedCallsign: string | null
 ├─ snapshots: AircraftSnapshot[]
+├─ dropSourceObservations(source, callsigns?): live playback only. An aircraft the latest VATSIM pilot list still reports (VATSIM polling, list younger than AIRCRAFT_TIMEOUT in constants/aircraft-timeline.ts) keeps its timeline, seeded with a VATSIM observation from that list (`pilotToTimelineEntry` in vatsimStore); otherwise a timeline left empty is removed like removeAircraft, and one holding other sources keeps them
 └─ Used by:
+     ├─ vnasStore (handleSessionEnded drops 'vnas' for all timelines; removeAircraft on a hub disconnect drops it for one)
      └─ AircraftTimelineModal (debug visualization)
 
 updateStore
@@ -528,7 +591,7 @@ requestAnimationFrame
     ├─ Renders terrain, imagery, 3D buildings
     └─ Renders aircraft models from model pool
          ↓
-3. Cesium postRender Event
+3. Cesium postRender Event (listener attached by useFrameListeners)
     ├─ useAircraftModels updates (already done in preRender)
     ├─ useBabylonOverlay.syncCamera()
     │    ├─ Reads Cesium camera matrix
@@ -538,7 +601,7 @@ requestAnimationFrame
     ├─ useBabylonOverlay.render()
     │    ├─ Renders datablock labels in screen space
     │    ├─ Renders leader lines from aircraft to labels
-    │    ├─ Renders weather effects (fog dome, clouds)
+    │    ├─ Renders weather effects (rain, snow, lightning)
     │    └─ Renders measuring tool lines
     │
     └─ performanceMonitor.endFrame()
@@ -546,7 +609,15 @@ requestAnimationFrame
 
 ### Environment-Map Lighting
 
-Cesium lights OSM buildings and aircraft models from a dynamic environment map whose ground hemisphere defaults to an olive. TowerCab 3D passes a neutral grey instead, as `environmentMapOptions` at creation (setting `groundColor` afterwards does not rebuild a computed map). The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped by `neutralEnvironmentMapOptions()` in `utils/environmentMap.ts`. Creation sites: `createOsmBuildingsAsync` in `CesiumViewer.tsx`, `Model.fromGltfAsync` in `useCesiumViewer.ts` and `useAircraftModels.ts`, and `ModelPreviewModal.tsx`. A new tileset or model creation site must pass the same options.
+Cesium lights OSM buildings and aircraft models from a dynamic environment map whose ground hemisphere defaults to an olive. TowerCab 3D passes a neutral grey instead, as `environmentMapOptions` at creation (setting `groundColor` afterwards does not rebuild a computed map).
+
+The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped by `neutralEnvironmentMapOptions()` in `utils/environmentMap.ts`. Creation sites: `createOsmBuildingsAsync` in `CesiumViewer.tsx`, `Model.fromGltfAsync` in `useCesiumViewer.ts`, `useAircraftModels.ts` and `useTowerModel.ts`, and `ModelPreviewModal.tsx`. A new tileset or model creation site must pass the same options.
+
+### Map Provider Credits
+
+The main viewer shows Cesium's own credit display as a one-line strip at its bottom-right corner, above the controls bar: the ion logo, ion's on-screen notices, "© OpenStreetMap contributors" (the OSM Buildings tileset is created with `showCreditsOnScreen`), the Google logo with Google imagery, and a "Data attribution" link to Cesium's lightbox. `creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal`, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera. The About tab reads the same display through `setMapCreditSource`.
+
+Footgun: the `--map-credits-h` token in `global.css` is the band above the controls bar kept clear for the strip. Any bottom-anchored overlay in the main view must clear it (the Nearby Aircraft panel's max height and drag bounds, the magnification readout, the command hint and the "Press ?" tip do), and the fourth default inset position in `getNextInsetPosition` ends above it.
 
 ### OSM Buildings Facades
 
@@ -557,6 +628,8 @@ With `show3DBuildings` on, the buildings effect in `CesiumViewer.tsx` creates th
 `utils/buildingStyle.ts` builds a `Cesium3DTileStyle` whose colour (a `StyleExpression` subclass reading each tag once per feature) packs the building's facade class (from `building`, `amenity`, `aeroway` and `parking` tags; red holds the class alone), storeys and a wall-height bucket into the RGB channels, each 228-255 with alpha 1 (near white, so no feature turns translucent). Styled content with no feature evaluates to white. `utils/facadeShader.ts` reads the colour back in the custom shader through `selectedFeatureIdStage()` and decodes it. `applyBuildingStyle` sets the tileset's colour blend to MIX at amount 0, so the packed colour itself is not multiplied into the lit result. The class picks the facade grammar and a wall palette; the hash (`featureHash`, a fraction of the building's latitude and longitude) is not packed but read from the tile's lookup texture (below) and picks one of four palette entries, so neighbours differ. A tile with no lookup yet draws its buildings in colour variant 0.
 
 Lookup hint: `scripts/shipping/data-generation/build-building-types.py` writes `src/renderer/public/building-types/<ICAO>.json` for each towered airport (OSM tag sets keyed `w<id>`/`r<id>`, a hint per building from a grouping-relation outline, a POI node in the footprint, a site area or a cargo name; no landuse priors) and `index.json` (`_meta`, the airports, the attribution). `services/BuildingTypeService.ts` loads the index once and the selected airport's file; `setBuildingTypeLookup` hands it to `buildingStyle.ts`. When a feature's own tags classify as GENERIC, `classifyFeature` classifies the lookup's hint tags for its element key (`elementKey`) instead. The data is ODbL, with its licence and README beside it.
+
+The data scripts' tests need `osmium` and `shapely`, and skip the osmium-tool smoke test when the tool is missing: `uv run --no-project --python 3.12 --with osmium --with shapely python -m unittest discover -s scripts/shipping/data-generation -p "test_*.py" -v`.
 
 Shape fallback: a building whose own tags and lookup hint both leave GENERIC is typed by footprint shape from its tile's stats (`getTileFeatureStats`), by where its point (`cesium#latitude`/`cesium#longitude`) lies against the aerodrome fences. The fence is three-state (`FenceSide`: INSIDE the selected airport's boundary, OUTSIDE every loaded fence with the selected airport having a boundary, or NEITHER, which includes no boundary data and another airport's fence), built by `fenceArea` in `utils/airportBuildingTyping.ts`. The hangar and garage rules fire on INSIDE only. The hangar rule runs first: area at least `SHAPE_HANGAR_MIN_AREA_M2` (1,500 m²), `cesium#estimatedHeight` at most 20 m, and storeys of 2 or fewer or untagged (a negative storey count counts as 0) gives HANGAR. Then area at least 1,000 m² with 4-8 storeys gives GARAGE, the storeys being tagged levels less `min_level`, or (tagged height less tagged `min_height`) / 3 m. The house rule fires on OUTSIDE only: an untyped `building=yes` that is not a part, with a footprint of `SHAPE_HOUSE_MIN_AREA_M2` to `SHAPE_HOUSE_MAX_AREA_M2` (50-400 m²), at most 2 storeys (tagged levels, else round((height less `min_height`) / 3 m), else `cesium#estimatedHeight` at most 8 m), and none of `name`, `shop`, `office`, `amenity`, `craft`, `tourism`, `leisure`, `healthcare`, `club`, `brand`, `operator`, gives HOUSE. The thresholds are the `SHAPE_*` constants in `buildingStyle.ts`. The class order is therefore own tags, lookup hint, shape, GENERIC.
 
@@ -648,7 +721,7 @@ App.tsx (root)
 │        └─ InsetCesiumViewer (delayed initialization)
 │             └─ CesiumViewer (isInset=true)
 │
-├─ ControlsBar (bottom HUD, ~530 LOC)
+├─ ControlsBar (bottom HUD)
 │   ├─ Mode toggle (Main Controls / Replay Controls)
 │   ├─ Main Controls Mode
 │   │   ├─ Camera info (HDG/PIT/FOV or ALT)
@@ -682,8 +755,11 @@ App.tsx (root)
 │   │   ├─ Tile cache sizes
 │   │   ├─ Aircraft data radius
 │   │   └─ Replay buffer settings
-│   └─ SettingsHelpTab
-│       └─ Keyboard shortcuts reference
+│   ├─ SettingsHelpTab
+│   │   └─ Keyboard shortcuts reference
+│   └─ SettingsAboutTab (last tab)
+│       ├─ App version
+│       └─ Map data credits (utils/mapCredits.ts; the main view's own strip is Cesium's credit display, styled in CesiumViewer.css)
 │
 ├─ ContributeDialog (tower position contribution prompt)
 │   └─ GitHub integration for sharing custom positions
@@ -709,54 +785,58 @@ App.tsx (root)
 
 ### ControlsBar Refactoring
 
-ControlsBar was refactored from a monolithic 2,308-line component into a modular system (~530 LOC orchestrator):
+ControlsBar was refactored from a monolithic component into a modular system with a small orchestrator:
 
 ```
-ControlsBar.tsx (530 LOC - main orchestrator)
+ControlsBar.tsx (main orchestrator)
     ├─ Imports specialized components based on mode
     ├─ Mode toggle state management
     └─ Delegates rendering to:
-         ├─ ReplayControls.tsx (208 LOC)
+         ├─ ReplayControls.tsx
          │    ├─ Playback controls (play/pause/step)
          │    ├─ Timeline scrubber with time display
          │    └─ Speed selector and LIVE button
          │
-         ├─ SettingsModal.tsx (89 LOC - tab container)
+         ├─ SettingsModal.tsx (tab container)
          │    ├─ Modal wrapper with tab navigation
          │    └─ Renders active tab component
          │
-         ├─ SettingsGeneralTab.tsx (203 LOC)
+         ├─ SettingsGeneralTab.tsx
          │    ├─ Cesium Ion token input
          │    ├─ Theme, camera, mouse settings
          │    └─ Import/Export functionality
          │
-         ├─ SettingsDisplayTab.tsx (209 LOC)
+         ├─ SettingsDisplayTab.tsx
          │    ├─ Label visibility controls
          │    ├─ Datablock display options
          │    ├─ Aircraft panel toggles
          │    └─ Orientation emulation settings
          │
-         ├─ SettingsGraphicsTab.tsx (18 LOC - container)
+         ├─ SettingsGraphicsTab.tsx (container)
          │    └─ Composes specialized graphics components:
-         │         ├─ TerrainSettings.tsx (44 LOC)
-         │         ├─ LightingSettings.tsx (52 LOC)
-         │         ├─ WeatherSettings.tsx (213 LOC)
-         │         └─ AdvancedGraphicsSettings.tsx (412 LOC)
+         │         ├─ TerrainSettings.tsx
+         │         ├─ LightingSettings.tsx
+         │         ├─ WeatherSettings.tsx
+         │         └─ AdvancedGraphicsSettings.tsx
          │
-         ├─ SettingsPerformanceTab.tsx (180 LOC)
+         ├─ SettingsPerformanceTab.tsx
          │    ├─ Tile cache configuration
          │    ├─ Data radius settings
          │    └─ Replay buffer management
          │
-         ├─ SettingsHelpTab.tsx (130 LOC)
+         ├─ SettingsHelpTab.tsx
          │    └─ Keyboard shortcuts reference table
          │
-         └─ ContributeDialog.tsx (73 LOC)
+         ├─ SettingsAboutTab.tsx
+         │    ├─ App version
+         │    └─ Map data credits: Cesium ion logo, © OpenStreetMap contributors, and the credits Cesium collected for the terrain and imagery in use when the tab opened (read once through utils/mapCredits.ts; the main viewer registers its CreditDisplay with setMapCreditSource in useCesiumViewer.ts)
+         │
+         └─ ContributeDialog.tsx
               └─ GitHub contribution prompt for tower positions
 ```
 
 **Utilities Created:**
-- `utils/formatting.ts` (42 LOC): Shared time/angle formatting functions (`formatTime`, `formatAngle`)
+- `utils/formatting.ts`: Shared time/angle formatting functions (`formatTime`, `formatAngle`)
 
 **Key Changes:**
 - FOV slider removed from controls bar (users use mouse wheel)
@@ -764,7 +844,7 @@ ControlsBar.tsx (530 LOC - main orchestrator)
 - Settings organized into logical tabs matching user mental models
 
 **Benefits:**
-- 77% reduction in main file size (2,308 → 530 LOC)
+- A much smaller main file
 - Settings grouped by category for better UX
 - Easier to locate and modify specific settings
 - Reduced cognitive load for developers and AI agents
@@ -774,10 +854,10 @@ ControlsBar.tsx (530 LOC - main orchestrator)
 
 ### Orchestrator Pattern
 
-useBabylonOverlay was refactored from a monolithic 889-line hook into a thin orchestrator (265 LOC) that composes specialized hooks:
+useBabylonOverlay was refactored from a monolithic hook into a thin orchestrator that composes specialized hooks:
 
 ```
-useBabylonOverlay (Orchestrator - 265 LOC)
+useBabylonOverlay (Orchestrator)
     ├─ 1. useBabylonScene({ canvas })
     │      ├─ Creates Babylon.Engine with transparent background and adaptToDeviceRatio
     │      │  (the engine sizes the canvas to CSS size × devicePixelRatio)
@@ -788,12 +868,8 @@ useBabylonOverlay (Orchestrator - 265 LOC)
     │      ├─ Adds hemispheric and directional lighting
     │      └─ Handles canvas resizing and resource disposal
     │
-    ├─ 2. useBabylonWeather({ scene })
-    │      ├─ Creates fog dome mesh (hemisphere, BACKSIDE rendering)
-    │      ├─ Creates cloud layer mesh pool (4 planes, 50km diameter)
-    │      ├─ Updates fog scale/opacity based on METAR visibility
-    │      ├─ Updates cloud positions based on METAR ceiling data
-    │      └─ Provides isVisibleByWeather() for label culling, delegating to isVisibleThroughWeather() in utils/weatherVisibility.ts (shared with useAircraftFiltering)
+    ├─ 2. isVisibleByWeather() (a callback inside useBabylonOverlay, no hook of its own)
+    │      └─ Label culling, delegating to isVisibleThroughWeather() in utils/weatherVisibility.ts (shared with useAircraftFiltering)
     │
     ├─ 3. useBabylonLabels({ guiTexture })
     │      ├─ Creates aircraft datablock labels (Rectangle + TextBlock)
@@ -810,12 +886,11 @@ useBabylonOverlay (Orchestrator - 265 LOC)
     │      ├─ Provides getters for matrices and terrain offset
     │      └─ Disposes root node on unmount or airport change
     │
-    └─ 5. useBabylonCameraSync({ cesiumViewer, camera, fogDome })
+    └─ 5. useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
            ├─ Reads Cesium camera position/rotation/FOV
            ├─ Converts ECEF → ENU using fixedToEnu matrix
            ├─ Extracts Euler angles from direction/up vectors
            ├─ Updates Babylon camera position/rotation/FOV
-           ├─ Positions fog dome at camera location
            └─ Handles both 3D perspective and top-down modes
 ```
 
@@ -824,22 +899,21 @@ useBabylonOverlay (Orchestrator - 265 LOC)
 ```typescript
 // Correct order - each hook depends on previous ones
 const { engine, scene, camera, guiTexture, sceneReady } = useBabylonScene({ canvas })
-const { fogDome, isVisibleByWeather } = useBabylonWeather({ scene })
 const { updateLabel, updateLabelPosition, removeLabel } = useBabylonLabels({ guiTexture })
 const { setupRootNode } = useBabylonRootNode({ scene, cesiumViewer })
-const { syncCamera } = useBabylonCameraSync({ cesiumViewer, camera, fogDome })
+const { syncCamera } = useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
 
 // WRONG - camera sync before scene initialization
-const { syncCamera } = useBabylonCameraSync({ cesiumViewer, camera, fogDome })  // ❌ camera is null!
+const { syncCamera } = useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })  // ❌ camera is null!
 const { camera } = useBabylonScene({ canvas })
 ```
 
 ### Benefits of Decomposition
 
 **For LLM Agents:**
-- 70% reduction in file size (889 → 265 LOC for orchestrator)
+- A much smaller orchestrator file
 - Clear hook boundaries with single responsibilities
-- Easier to locate specific functionality (search for "fog" → useBabylonWeather)
+- Easier to locate specific functionality (search for "label" → useBabylonLabels)
 - Better code search results (specialized files vs monolith)
 
 **For Developers:**
@@ -852,7 +926,6 @@ const { camera } = useBabylonScene({ canvas })
 **Memory Management:**
 Each hook manages its own resource disposal:
 - useBabylonScene → engine, scene, camera, GUI
-- useBabylonWeather → fog dome, cloud meshes
 - useBabylonLabels → labels, leader lines
 - useBabylonRootNode → root transform node
 - useBabylonCameraSync → no resources (stateless calculations)
@@ -930,22 +1003,23 @@ Terrain Sampling Failure
 src/renderer/
 ├─ components/
 │   ├─ CesiumViewer/
-│   │   └─ CesiumViewer.tsx (659 LOC, orchestrates hooks)
+│   │   └─ CesiumViewer.tsx (orchestrates hooks)
 │   ├─ UI/
-│   │   ├─ ControlsBar.tsx (530 LOC, main controls orchestrator)
-│   │   ├─ ReplayControls.tsx (208 LOC, replay UI mode)
-│   │   ├─ SettingsModal.tsx (89 LOC, tabbed modal container)
-│   │   ├─ SettingsGeneralTab.tsx (203 LOC)
-│   │   ├─ SettingsDisplayTab.tsx (209 LOC)
-│   │   ├─ SettingsGraphicsTab.tsx (18 LOC, delegates to settings/ components)
-│   │   ├─ SettingsPerformanceTab.tsx (180 LOC)
-│   │   ├─ SettingsHelpTab.tsx (130 LOC)
-│   │   ├─ ContributeDialog.tsx (73 LOC)
+│   │   ├─ ControlsBar.tsx (main controls orchestrator)
+│   │   ├─ ReplayControls.tsx (replay UI mode)
+│   │   ├─ SettingsModal.tsx (tabbed modal container)
+│   │   ├─ SettingsGeneralTab.tsx
+│   │   ├─ SettingsDisplayTab.tsx
+│   │   ├─ SettingsGraphicsTab.tsx (delegates to settings/ components)
+│   │   ├─ SettingsPerformanceTab.tsx
+│   │   ├─ SettingsHelpTab.tsx
+│   │   ├─ SettingsAboutTab.tsx (version and map data credits)
+│   │   ├─ ContributeDialog.tsx
 │   │   ├─ settings/
-│   │   │   ├─ TerrainSettings.tsx (44 LOC)
-│   │   │   ├─ LightingSettings.tsx (52 LOC)
-│   │   │   ├─ WeatherSettings.tsx (213 LOC)
-│   │   │   └─ AdvancedGraphicsSettings.tsx (412 LOC)
+│   │   │   ├─ TerrainSettings.tsx
+│   │   │   ├─ LightingSettings.tsx
+│   │   │   ├─ WeatherSettings.tsx
+│   │   │   └─ AdvancedGraphicsSettings.tsx
 │   │   └─ ... (other UI components)
 │   └─ Viewport/ (ViewportManager, ViewportContainer, InsetCesiumViewer)
 │
@@ -953,6 +1027,7 @@ src/renderer/
 │   ├─ Core Cesium hooks (useCesiumViewer, useTerrainQuality, etc.)
 │   ├─ Aircraft hooks (useAircraftInterpolation, useAircraftModels, etc.)
 │   ├─ Camera hooks (useCesiumCamera, useCameraInput, etc.)
+│   ├─ Frame hook (useFrameListeners: per-frame Babylon sync and render, GPU timers, camera-position tracking)
 │   └─ Babylon hooks (useBabylonOverlay, useBabylonCameraSync, etc.)
 │
 ├─ stores/
@@ -972,6 +1047,7 @@ src/renderer/
 │   ├─ vatsimStore.ts
 │   ├─ viewportStore.ts (PRIMARY CAMERA STORE)
 │   ├─ vnasStore.ts (vNAS connection state)
+│   ├─ weatherStageStore.ts (dev-only drive aids of the cloud and fog stage, not persisted)
 │   └─ weatherStore.ts
 │
 ├─ services/
@@ -1029,7 +1105,14 @@ src/renderer/
 ## Further Reading
 
 - [Coordinate Systems](./coordinate-systems.md) - Geographic, Cartesian3, ENU conversions
-- [CLAUDE.md](../../CLAUDE.md) - Development guide for LLM agents
+- [CLAUDE.md](../CLAUDE.md) - Development guide for LLM agents
 - [Cesium Documentation](https://cesium.com/docs/)
 - [Babylon.js Documentation](https://doc.babylonjs.com/)
-- [VATSIM Data API](https://data.vatsim.net/)
+
+External services:
+- **Cesium ion**: terrain and imagery, with a user-provided access token (a free tier exists).
+- **VATSIM data feed**: `https://data.vatsim.net/v3/vatsim-data.json`, polled every second.
+- **RealTraffic**: optional real-world ADS-B traffic with about 2-3 s updates, with a license key subscription.
+- **Airport database**: the `mwgg/Airports` raw JSON on GitHub, fetched at startup.
+- **Aviation Weather**: `https://aviationweather.gov/api/data/metar` for METAR, refreshed every 5 minutes.
+- **FSLTL and AIG models**: optional MSFS aircraft models from the Community folder, converted on the fly ([msfs-model-conversion.md](msfs-model-conversion.md)).

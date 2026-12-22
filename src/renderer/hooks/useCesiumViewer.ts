@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { useEffect, useRef, useState } from 'react'
 import { setIonAccessToken } from '@/utils/devIonServer'
+import { creditContainerFor, guardCreditLightbox, setMapCreditSource } from '@/utils/mapCredits'
 import { toCesiumShadowDarkness } from '@/utils/shadowDarkness'
 import { AIRCRAFT_POOL_SIZE, getModelColorBlendAmount, getModelColorRgb } from '../constants/rendering'
 import type { InsetGraphicsSettings } from '../types/settings'
@@ -188,6 +189,7 @@ export function useCesiumViewer(
     // If viewer already exists, destroy it before recreating
     // This handles token changes (e.g., user entering token after first launch)
     if (viewerRef.current) {
+      if (!isInset) setMapCreditSource(null)
       viewerRef.current.destroy()
       viewerRef.current = null
       setViewer(null)
@@ -239,7 +241,8 @@ export function useCesiumViewer(
       timeline: false,
       navigationHelpButton: false,
       navigationInstructionsInitiallyVisible: false,
-      creditContainer: document.createElement('div'), // Hide credits
+      // The main viewer shows Cesium's own credit strip; insets hide theirs.
+      creditContainer: creditContainerFor(isInset, document),
       msaaSamples: effectiveMsaa,
       // For insets: enable explicit render mode to bypass browser RAF throttling in iframes.
       // We control when renders happen via scene.render() calls triggered by broadcast data.
@@ -428,6 +431,10 @@ export function useCesiumViewer(
 
     viewerRef.current = newViewer
     setViewer(newViewer)
+    if (!isInset) {
+      setMapCreditSource(newViewer.creditDisplay)
+      guardCreditLightbox(newViewer.creditDisplay)
+    }
 
     // Apply debug patch to capture crash diagnostics (e.g., updateFrustums errors)
     applyCesiumDebugPatch(newViewer)
@@ -480,6 +487,7 @@ export function useCesiumViewer(
     const modelPoolLoading = modelPoolLoadingRef.current
 
     return () => {
+      if (!isInset) setMapCreditSource(null)
       newViewer.destroy()
       viewerRef.current = null
       setViewer(null)

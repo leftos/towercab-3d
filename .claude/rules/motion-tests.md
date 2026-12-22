@@ -1,0 +1,16 @@
+---
+paths:
+  - "tests/motion/**"
+  - "tests/setup/**"
+  - "src/renderer/hooks/useAircraftInterpolation.ts"
+---
+
+# Aircraft motion regression suite
+
+`tests/motion/` drives the interpolation hook, the timeline store, the phase detector and the gear controller with synthetic VATSIM (15 s) and vNAS (1 Hz) flights and compares each frame with truth. Run it with `pnpm vitest run tests/motion` through the gate; `MOTION_REPORT=1` writes `.tmp/motion/report.txt`.
+
+A motion fix lands with a red-first assertion there, turning its finding's `it.todo` into an `it`.
+
+A motion test file loads the store graph and runs its scenarios at the file's top level (`await import(...)`, top-level `const res = await runScenario(...)`), never in a hook or a test body, since collection has no timeout and a hook or test does. `tests/setup/hookBudget.ts` (a `setupFiles` entry in `vitest.config.ts`, so every test file) fails a file that puts more than 250 ms of thread CPU in its `beforeAll` hooks or a cold-loading test.
+
+Vitest hides a passing test's console output when it detects an agent environment; pass `--reporter=default` to see it, or write to a file.

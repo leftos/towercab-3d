@@ -47,7 +47,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 ### Understanding the Display
 
 Once configured, you'll see:
-- A 3D globe with satellite imagery and terrain
+- A 3D globe with satellite imagery and terrain (the map credits are in a strip at the bottom-right of the view and in Settings > About)
 - Aircraft displayed as 3D models with callsign labels (datablocks)
 - Aircraft physics emulation: pitch during climbs/descents, banking in turns, landing flare
 
@@ -112,6 +112,7 @@ On first connection from a touch device, you'll be prompted to apply optimized g
 - Reduced shadow quality for smoother performance
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
+- Lower weather quality (Medium; a low-end tablet gets the phone preset and Low)
 - Optimized for 60 FPS on mobile devices
 
 **Desktop Preset:**
@@ -168,7 +169,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 ### Limitations in Remote Mode
 
 - **Configuration Settings:** Global settings (Cesium token, MSFS paths, etc.) are managed by the host. The Configuration tab shows a notice explaining this.
-- **FSLTL Conversion:** Model conversion can only be performed on the desktop app (requires file system access)
+- **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
 - **Updates:** Update checks and downloads happen on the host PC only
 - **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
 
@@ -417,6 +418,14 @@ TowerCab can also join your CRC session on a [YAAT](https://github.com/leftos/ya
 - **YAAT Local** — a YAAT server running on your own machine in development mode. It appears in the list only while one answers at the **YAAT Local server URL** (Settings → Configuration, default `http://localhost:5130`). It signs in with your VATSIM CID: TowerCab uses the CID of your saved VATSIM login, or asks for it once if you have none.
 
 Connect CRC to the same YAAT server and start a session; TowerCab joins it the way it joins a vNAS session. YAAT sends all aircraft updates over its hub connection, so traffic keeps YAAT's own update rate.
+
+#### Joining a YAAT room
+
+On a YAAT server you can also join a room as its member, with no CRC session of your own. While neither a room nor a CRC session is open, the vNAS status reads "Waiting for a YAAT room or CRC...". If the last session ended because the room closed, the reason shows dimmed under the status while TowerCab waits for the next one. If the instructor removes you from the room, the status shows "Removed from the room by the instructor" and TowerCab disconnects.
+
+When a room's session is joined the status reads "Joining room..." and then "Connected", with the room's airport marked as a room, for example "OAK · room". TowerCab moves to the room's airport, even if you had picked another one by hand, and subscribes to it.
+
+Remote browsers do not follow the room, and RealTraffic remote browsers stay at their own airport. If the app has no tower view for the room's airport, TowerCab stays at your current airport and says so in the vNAS status and in a short message.
 
 ### Changing Airports
 
@@ -711,12 +720,14 @@ TowerCab 3D displays real-time weather based on METAR reports.
 
 **Fog Effects:**
 - Visibility-based fog that limits terrain draw distance
-- Visual fog dome at the visibility boundary
+- Visual fog at the visibility boundary, drawn behind aircraft, buildings and terrain that are closer than the fog (not drawn in top-down view)
+- Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the visibility changes (a new METAR, or a move of the interpolated visibility); the Visibility Scale slider, the fog toggle and the top-down view apply at once
 - Adjustable intensity and visibility scale
 
 **Cloud Layers:**
-- Cloud planes positioned at METAR-reported ceiling altitudes
-- Scattered (SCT), broken (BKN), and overcast (OVC) layers shown
+- Clouds positioned at METAR-reported ceiling altitudes, hidden by anything closer to the camera
+- With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
+- Scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
 - Aircraft behind clouds may have hidden datablocks
 
 ### Weather-Based Visibility
@@ -732,9 +743,10 @@ When weather effects are enabled:
 | Setting | Description |
 |---------|-------------|
 | Enable Fog | Toggle fog effects on/off |
-| Fog Intensity | Opacity of the fog dome (0.5x-2x) |
+| Fog Intensity | How thick weather fog looks (0.5x-2x) |
 | Visibility Scale | Multiplier for fog distance (2x = see twice as far as METAR) |
 | Enable Clouds | Toggle cloud layer display on/off |
+| Weather Quality | Cloud and fog detail (Low, Medium, High). Lower draws clouds nearer and coarser for a faster frame; smaller inset windows automatically use a lower quality |
 
 ### Automatic Weather Updates
 
@@ -758,7 +770,7 @@ The terrain flattening system:
 
 ### Coverage
 
-Terrain flattening data is available for over 15,000 airports worldwide:
+Terrain flattening data is available for airports worldwide:
 - **Runways**: Elevation data from OurAirports database
 - **Taxiways/Aprons**: Polygon data from X-Plane apt.dat files
 
@@ -781,7 +793,7 @@ Access these settings in **Settings > Graphics & Weather > Terrain**.
 
 ## Settings
 
-Access settings by clicking the gear icon in the bottom-right corner. Settings are organized into six tabs.
+Access settings by clicking the gear icon in the bottom-right corner. Settings are organized into tabs.
 
 **Tip:** The Settings modal can be dragged by its title bar to any position on screen. Your position preference is remembered across sessions.
 
@@ -809,6 +821,8 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 2. Go to Access Tokens
 3. Create a new token with default permissions
 4. Paste the token in the settings field
+
+The credits for the terrain and imagery it unlocks are in the strip at the bottom-right of the main view and in Settings > About.
 
 ### Aircraft & Labels Tab
 
@@ -858,6 +872,7 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 | **Fog Intensity** | Fog opacity multiplier | 1x |
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
+| **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, Medium on iPads and tablets, Low on phones and low-end tablets |
 | **Enable Precipitation** | Rain/snow particle effects | On |
 | **Enable Lightning** | Lightning flashes during storms | On |
 
@@ -906,6 +921,14 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 | **Theme** | Light or dark interface | Dark |
 | **Interpolation Debug Logs** | Log aircraft position calculations | Off |
 | **Debug Coordinate Overlay** | Show camera coordinates | Off |
+
+### About Tab
+
+The last tab (the tab bar wraps to a second row at desktop width). It shows the app version, on the desktop and in remote browsers alike, then **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
+
+The same credits show on the main view as a one-line strip in the bottom-right corner above the controls bar: the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, the Google logo with Google imagery, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar stays clear for the strip, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the others.
+
+Links (in the strip, its full list and this tab) open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap line and "Imagery and terrain credits are unavailable."
 
 ---
 
@@ -971,11 +994,11 @@ Add custom aircraft models with airline-specific liveries. Mods match by ICAO ai
 
 ### Tower Mods
 
-Add custom control tower models for specific airports. Mods match by ICAO airport code (e.g., KJFK, EGLL).
+Add custom control tower models for specific airports. Mods match by ICAO airport code (e.g., KJFK, EGLL). The tower cab appears in the main view only, hides clouds and fog behind it, casts a shadow on the ground, and darkens at night when night darkening and lighting are on. Inset windows do not show it.
 
 ### Bundled Tower Positions
 
-TowerCab 3D includes accurate tower positions for **536 US airports** based on FAA obstruction data. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
+TowerCab 3D includes accurate tower positions for **US airports** based on FAA obstruction data. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
 
 ### Custom Tower Positions
 

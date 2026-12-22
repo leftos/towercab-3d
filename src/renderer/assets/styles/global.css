@@ -57,6 +57,8 @@
   --topbar-h-mobile: 40px;
   --controls-h: 48px;
   --controls-h-compact: 44px;
+  /* Band above the controls bar kept clear for the map credits strip (bottom-right of the main view) */
+  --map-credits-h: 32px;
 
   /* Radii */
   --radius-sm: 4px;

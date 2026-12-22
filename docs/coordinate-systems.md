@@ -63,7 +63,7 @@ const { latitude, longitude, height } = cartographic
 
 ## 3. ENU (East-North-Up)
 
-**Used by**: Babylon.js overlay for weather effects (fog dome, cloud layers), measuring tool
+**Used by**: Babylon.js overlay for weather effects (rain, snow, lightning), measuring tool
 
 **Format**:
 - Local tangent plane at tower location
@@ -94,7 +94,7 @@ const enuPosition = transformPositionToENU(
 ```
 
 **When to use**:
-- Weather effect positioning (fog dome, cloud layers)
+- Weather effect positioning (rain, snow, lightning)
 - Measuring tool line placement
 - Local distance calculations
 
@@ -245,7 +245,7 @@ Babylon ENU:
 4. Sync Babylon camera matrix with ENU transform
 5. Render Babylon overlay aligned with Cesium view
 
-See `useBabylonCameraSync.ts:21` for detailed implementation.
+See `syncCamera` in `useBabylonCameraSync.ts` for detailed implementation.
 
 ### Distance Calculations
 Always use great-circle distance for geographic coords:
@@ -266,7 +266,7 @@ const distance = calculateDistanceNM(
 - **Cause**: Geoid offset not applied
 - **Fix**: Calculate `geoidOffset = terrainHeight - airportElevationMSL`
 
-**Problem**: Weather effects (fog dome, clouds) don't align with Cesium terrain
+**Problem**: Weather effects (rain, snow, lightning) don't align with Cesium terrain
 - **Cause**: Root node not set up at correct location
 - **Fix**: Call `babylonOverlay.setupRootNode(lat, lon, elevation)` after airport change
 
@@ -278,7 +278,7 @@ const distance = calculateDistanceNM(
 - **Cause**: Babylon camera not synced before projection
 - **Fix**: Ensure `babylonOverlay.syncCamera()` called before label positioning
 
-See `useCesiumLabels.ts:128` for camera sync check.
+See `render` in `useBabylonOverlay.ts`, which calls `syncCamera` before it draws the scene.
 
 ## Performance Considerations
 

@@ -28,7 +28,7 @@ Report any unresolved references with file:line.
 
 ### 2. Inline `<style>` blocks in `.tsx`
 
-CLAUDE.md forbids `<style>{...}</style>` blocks in TSX. Use `Grep` to find them:
+`.claude/rules/renderer-ui.md` forbids `<style>{...}</style>` blocks in TSX. Use `Grep` to find them:
 
 ```
 pattern: <style[^>]*>
@@ -44,7 +44,7 @@ Scan for hex colors and font-families in CSS that match defined tokens. Examples
 - `'Inter', sans-serif` → suggest `var(--font-sans)`
 - Border radius literals matching `--radius-sm/md/lg`
 
-CLAUDE.md explicitly allows bespoke per-component palettes (e.g. `SettingsModsTab.css`) to keep literals — use judgment and skip those.
+`.claude/rules/renderer-ui.md` explicitly allows bespoke per-component palettes (e.g. `SettingsModsTab.css`) to keep literals — use judgment and skip those.
 
 ## Output format
 

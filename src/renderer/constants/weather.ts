@@ -4,6 +4,8 @@
  * Configuration for METAR weather interpolation and auto-airport switching features.
  */
 
+import type { WeatherQualityPreset } from '@/types'
+
 // ============================================================================
 // WEATHER INTERPOLATION
 // ============================================================================
@@ -75,31 +77,8 @@ export const AUTO_SWITCH_HYSTERESIS_NM = 5
 export const AUTO_SWITCH_MIN_DISTANCE_NM = 2
 
 // ============================================================================
-// WEATHER SMOOTHING / HYSTERESIS
+// WEATHER HYSTERESIS
 // ============================================================================
-
-/**
- * Transition time for visibility changes (seconds)
- * Controls how fast fog opacity/scale responds to METAR updates
- * Higher = smoother but slower to respond to real weather changes
- */
-export const VISIBILITY_TRANSITION_TIME = 8.0
-
-/**
- * Transition time for fog density changes (seconds)
- */
-export const FOG_DENSITY_TRANSITION_TIME = 8.0
-
-/**
- * Transition time for wind direction changes (seconds)
- * Uses circular interpolation to handle wrap-around at 360°
- */
-export const WIND_DIRECTION_TRANSITION_TIME = 5.0
-
-/**
- * Transition time for wind speed changes (seconds)
- */
-export const WIND_SPEED_TRANSITION_TIME = 3.0
 
 /**
  * Transition time for precipitation intensity fade in/out (seconds)
@@ -130,18 +109,135 @@ export const THUNDERSTORM_ONSET_DELAY = 1.0
  */
 export const THUNDERSTORM_CESSATION_DELAY = 8.0
 
-/**
- * Minimum visibility change (statute miles) to trigger transition
- * Changes smaller than this are applied instantly
- */
-export const VISIBILITY_CHANGE_THRESHOLD = 0.1
+// ============================================================================
+// CESIUM CLOUD AND FOG STAGE
+// ============================================================================
 
 /**
- * Minimum wind direction change (degrees) to trigger transition
+ * Knobs of the Cesium cloud and fog post-process stage at one quality preset.
+ *
+ * - `steps`: raymarch steps per cloud layer crossing (shader maximum 256)
+ * - `resolutionScale`: cloud pass resolution relative to the canvas (0.25..1); read when
+ *   the stage is created, independent of the canvas's own resolution
+ * - `densityScale`: cloud extinction per meter at full density
+ * - `fogExtinction`: k in the fog transmittance exp(-k * distance / visibility)
+ * - `fogHeightScale`: height in meters over which fog density falls by 1/e
+ * - `radius`: radius in meters around the anchor that cloud layers cover
  */
-export const WIND_DIRECTION_CHANGE_THRESHOLD = 5
+export interface WeatherStageQuality {
+  readonly steps: number
+  readonly resolutionScale: number
+  readonly densityScale: number
+  readonly fogExtinction: number
+  readonly fogHeightScale: number
+  readonly radius: number
+}
 
 /**
- * Minimum wind speed change (knots) to trigger transition
+ * Knobs of the stage per quality preset. Only the cost knobs (steps, resolutionScale,
+ * radius) differ; the look knobs (densityScale, fogExtinction, fogHeightScale) are equal.
+ *
+ * High: the deck curves down with the earth, so from a tower cab an overcast base at
+ * 2,000 ft ends about 0.15 deg above the horizon at 100 km (a flat 40 km deck leaves a
+ * degree of clear sky). About 120 km would reach the horizon, but would need 144 steps at
+ * the same step length; 100 km keeps the sliver small for 120 steps, which keep the step
+ * length of 48 steps over 40 km. Medium and Low trade a wider band of clear sky at the
+ * horizon and a coarser cloud pass for frame time.
  */
-export const WIND_SPEED_CHANGE_THRESHOLD = 2
+export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, WeatherStageQuality>> = {
+  low: {
+    steps: 48,
+    resolutionScale: 0.25,
+    densityScale: 0.04,
+    fogExtinction: 1.0,
+    fogHeightScale: 400,
+    radius: 40000,
+  },
+  medium: {
+    steps: 72,
+    resolutionScale: 0.375,
+    densityScale: 0.04,
+    fogExtinction: 1.0,
+    fogHeightScale: 400,
+    radius: 60000,
+  },
+  high: {
+    steps: 120,
+    resolutionScale: 0.5,
+    densityScale: 0.04,
+    fogExtinction: 1.0,
+    fogHeightScale: 400,
+    radius: 100000,
+  },
+}
+
+/** Inset area, as a fraction of the main viewport's, from which an inset uses the main view's preset */
+export const WEATHER_STAGE_INSET_FULL_AREA_RATIO = 0.5
+
+/** Inset area fraction from which an inset uses one preset below the main view's; under it, Low */
+export const WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO = 0.15
+
+/** Quiet time after an inset resize before a changed preset rebuilds the stage, in ms */
+export const WEATHER_STAGE_INSET_RESIZE_SETTLE_MS = 300
+
+/** Cloud slab thickness in meters by METAR cover code */
+export const CLOUD_THICKNESS_BY_TYPE_M: Readonly<Record<string, number>> = {
+  FEW: 250,
+  SCT: 350,
+  BKN: 450,
+  OVC: 600,
+}
+
+/** Cloud slab thickness in meters for a cover code missing from CLOUD_THICKNESS_BY_TYPE_M */
+export const CLOUD_THICKNESS_DEFAULT_M = 400
+
+/** Cloud layers the stage shader takes (u_layer0..u_layer3) */
+export const WEATHER_STAGE_MAX_LAYERS = 4
+
+/**
+ * Coverage from which a cloud layer shades the layers under it from direct sun:
+ * 5 oktas, the lower bound of BKN
+ */
+export const WEATHER_STAGE_SUN_SHADE_COVERAGE = 5 / 8
+
+/** Visibility (statute miles) at and above which the stage draws no fog */
+export const WEATHER_STAGE_NO_FOG_VISIBILITY_SM = 10
+
+/**
+ * Visibility (statute miles) at and below which the stage draws the METAR's full fog;
+ * from here up to WEATHER_STAGE_NO_FOG_VISIBILITY_SM its density fades out linearly
+ */
+export const WEATHER_STAGE_FULL_FOG_VISIBILITY_SM = 8
+
+/** Time (ms) over which the stage's fog density eases (smoothstep) to a new METAR's */
+export const WEATHER_STAGE_FOG_EASE_MS = 6000
+
+/** Lowest visibility (statute miles) the stage's fog uses, so 0 SM stays finite */
+export const WEATHER_STAGE_MIN_VISIBILITY_SM = 0.05
+
+/**
+ * Distance in meters a followed aircraft (orbit mode without an airport) moves
+ * before the cloud anchor follows it; small against the cloud radius, large
+ * enough that a terrain sample is not taken every frame
+ */
+export const WEATHER_STAGE_REANCHOR_DISTANCE_M = 5000
+
+/**
+ * Distance in meters the reference moves within the same airport (a custom
+ * tower position, a tower switch) before the cloud anchor follows it
+ */
+export const WEATHER_STAGE_AIRPORT_REANCHOR_DISTANCE_M = 100
+
+/**
+ * Distance in meters between the anchor and the cloud noise origin past which
+ * the origin moves to the anchor: one deliberate noise pop per this distance,
+ * keeping the horizontal drift from rotated re-anchor axes under about 40 m per
+ * WEATHER_STAGE_REANCHOR_DISTANCE_M step before it
+ */
+export const WEATHER_STAGE_NOISE_ORIGIN_RESET_M = 50000
+
+/** How often (ms) the stage checks whether its anchor should move, and retries a failed terrain sample */
+export const WEATHER_STAGE_REANCHOR_CHECK_MS = 1000
+
+/** Time (ms) over which a change in the anchor's ground height blends into the cloud deck */
+export const WEATHER_STAGE_GROUND_BLEND_MS = 5000

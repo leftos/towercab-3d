@@ -103,13 +103,31 @@ export interface MSFSDetectionResult {
   aigModelCount?: number
 }
 
+/** One GLB in the host's model cache, as `scan_cache_directory` and `find_cached_model` describe it */
+interface CachedGlbInfo {
+  path: string
+  /** `{source}_{liveryTitle}` from the GLB's embedded metadata; null when it embeds neither */
+  model_key: string | null
+  file_name: string
+  file_size: number
+  converter_version: number | null
+}
+
+/** A conversion waiting for a free slot */
+interface QueuedConversion {
+  sourceInfo: SourceModelInfo
+  resolve: (result: ConversionResult) => void
+  aircraftPosition?: { lat: number; lon: number }
+  /** Times the host has refused this conversion for load so far */
+  refusals: number
+}
+
 // =============================================================================
 // Constants
 // =============================================================================
 
 /**
  * Converter version - must match CONVERTER_VERSION in convert_fsltl_batch.py
- * and CONVERTER_VERSION in msfs.rs
  * Increment this when converter logic changes to invalidate old cached GLB files
  * Version history:
  *   1: Initial version with source metadata embedding
@@ -120,8 +138,9 @@ export interface MSFSDetectionResult {
  *   6: Added --no-discovery mode; Rust now handles model.cfg parsing (fixes wrong engine variant for liveries)
  *   7: FROST materials (MSFS 2024 GeoDecalFrosted) made fully transparent instead of magenta
  *   8: Exclude cargo/attachment GTLFs from model selection; fix single-digit LOD matching
+ *   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
  */
-const CONVERTER_VERSION = 8
+const CONVERTER_VERSION = 9
 
 // =============================================================================
 // Service Class
@@ -140,18 +159,20 @@ class MSFSModelConversionServiceClass {
   /** Total size of cached models in bytes */
   private totalCacheSize = 0
 
-  /** Maximum concurrent conversions */
-  private readonly MAX_CONCURRENT = 2
+  /** Maximum concurrent conversions: the host converts one at a time per remote browser */
+  private readonly MAX_CONCURRENT = isTauri() ? 2 : 1
 
   /** Current number of active conversions */
   private activeConversions = 0
 
+  /** Times a model the host refused for load (HTTP 503) is asked for again */
+  private readonly MAX_REFUSAL_RETRIES = 3
+
+  /** Seconds to wait after a refusal that carries no usable `Retry-After` */
+  private readonly DEFAULT_RETRY_AFTER_S = 30
+
   /** Queue of pending conversion requests */
-  private conversionQueue: Array<{
-    sourceInfo: SourceModelInfo
-    resolve: (result: ConversionResult) => void
-    aircraftPosition?: { lat: number; lon: number }
-  }> = []
+  private conversionQueue: QueuedConversion[] = []
 
   /** Current camera position for distance-based queue prioritization */
   private cameraPosition: { lat: number; lon: number } | null = null
@@ -320,7 +341,7 @@ class MSFSModelConversionServiceClass {
     }
 
     // Fetch already-converted models (to populate memory cache)
-    // Response format: { model_key, file_size, converter_version } (the host sends no file path)
+    // Response format: { model_key, file_name, file_size, converter_version } (the host sends no file path)
     try {
       const modelsResponse = await fetch('/api/msfs/models')
       if (!modelsResponse.ok) {
@@ -329,7 +350,8 @@ class MSFSModelConversionServiceClass {
       }
 
       const convertedModels = (await modelsResponse.json()) as Array<{
-        model_key: string // Cache key like "fsltl_FSLTL_FAIB_B738_American"
+        model_key: string | null // Cache key from the GLB's embedded title, e.g. "fsltl_FSLTL_FAIB_B738_American"
+        file_name: string // The GLB's name in the host cache, served as /api/msfs/{file_name}
         file_size: number
         converter_version: number | null
       }>
@@ -338,17 +360,13 @@ class MSFSModelConversionServiceClass {
       let loadedCount = 0
       let skippedCount = 0
       for (const model of convertedModels) {
-        if (model.converter_version !== CONVERTER_VERSION) {
+        if (model.model_key === null || model.converter_version !== CONVERTER_VERSION) {
           skippedCount++
           continue
         }
 
-        // Build URL to serve the model from the cache
-        // Files are flat in cache dir, named {model_key}.glb
-        // URL-encode the model key to handle spaces and special characters in filenames
-        const modelUrl = `/api/msfs/${encodeURIComponent(model.model_key)}.glb`
+        const modelUrl = `/api/msfs/${encodeURIComponent(model.file_name)}`
 
-        // model_key is already in the correct format (e.g., "fsltl_FSLTL_FAIB_B738_American")
         this.memoryCache.set(model.model_key, {
           path: modelUrl,
           fileSize: model.file_size,
@@ -383,14 +401,7 @@ class MSFSModelConversionServiceClass {
     try {
       const { invoke } = await import('@tauri-apps/api/core')
 
-      const cachedModels = await invoke<
-        Array<{
-          path: string
-          model_key: string
-          file_size: number
-          converter_version: number | null
-        }>
-      >('scan_cache_directory', { cacheDir })
+      const cachedModels = await invoke<CachedGlbInfo[]>('scan_cache_directory', { cacheDir })
 
       if (cachedModels.length === 0) {
         console.log('[MSFSConversion] No cached models found')
@@ -403,15 +414,16 @@ class MSFSModelConversionServiceClass {
       let loadedCount = 0
       let deletedCount = 0
       for (const cached of cachedModels) {
-        // Delete models with old/missing converter versions
-        if (cached.converter_version !== CONVERTER_VERSION) {
+        // Delete models with old/missing converter versions, or no embedded source and title
+        if (cached.model_key === null || cached.converter_version !== CONVERTER_VERSION) {
           console.log(
-            `[MSFSConversion] Deleting outdated model ${cached.model_key} (version ${cached.converter_version ?? 'unknown'}, need ${CONVERTER_VERSION})`,
+            `[MSFSConversion] Deleting outdated model ${cached.file_name}`,
+            `(version ${cached.converter_version ?? 'unknown'}, need ${CONVERTER_VERSION})`,
           )
           try {
             await invoke<void>('delete_cache_file', { path: cached.path })
           } catch (e) {
-            console.warn(`[MSFSConversion] Failed to delete outdated model ${cached.model_key}:`, e)
+            console.warn(`[MSFSConversion] Failed to delete outdated model ${cached.file_name}:`, e)
           }
           deletedCount++
           continue
@@ -1086,11 +1098,29 @@ class MSFSModelConversionServiceClass {
       return status.promise
     }
 
-    // Check disk cache (if enabled)
+    // Record the conversion before the first await, so a second call for the same model joins it
+    const promise = this.convertUncached(sourceInfo, modelKey, aircraftPosition)
+    this.conversionStatus.set(modelKey, {
+      converting: true,
+      promise,
+      startedAt: Date.now(),
+    })
+    return promise
+  }
+
+  /**
+   * Answer from the disk cache when the model is there, else queue its conversion
+   */
+  private async convertUncached(
+    sourceInfo: SourceModelInfo,
+    modelKey: string,
+    aircraftPosition?: { lat: number; lon: number },
+  ): Promise<ConversionResult> {
     const settings = this.getSettings()
     if (settings.cacheDirectory) {
-      const diskPath = await this.checkDiskCache(modelKey, settings.cacheDirectory)
+      const diskPath = await this.checkDiskCache(sourceInfo, modelKey, settings.cacheDirectory)
       if (diskPath) {
+        this.conversionStatus.set(modelKey, { converting: false })
         return { success: true, glbPath: diskPath }
       }
     }
@@ -1113,7 +1143,7 @@ class MSFSModelConversionServiceClass {
     const promise = new Promise<ConversionResult>((resolve) => {
       // Always queue first, then let processQueue() sort by distance and start
       // This ensures closer aircraft are prioritized even when there's capacity
-      this.conversionQueue.push({ sourceInfo, resolve, aircraftPosition })
+      this.conversionQueue.push({ sourceInfo, resolve, aircraftPosition, refusals: 0 })
     })
 
     // Track conversion status
@@ -1132,25 +1162,24 @@ class MSFSModelConversionServiceClass {
   /**
    * Execute a model conversion
    */
-  private async executeConversion(
-    sourceInfo: SourceModelInfo,
-    resolve: (result: ConversionResult) => void,
-  ): Promise<void> {
+  private async executeConversion(item: QueuedConversion): Promise<void> {
+    const { sourceInfo, resolve } = item
     this.activeConversions++
     const modelKey = this.getModelKey(sourceInfo)
+    // A conversion waiting to retry after a refusal is still in progress
+    let retrying = false
 
     try {
       // In remote browser mode, use HTTP API
       if (!isTauri()) {
-        await this.executeRemoteConversion(sourceInfo, resolve, modelKey)
+        retrying = (await this.executeRemoteConversion(item, modelKey)) === 'retry'
         return
       }
 
       const { invoke } = await import('@tauri-apps/api/core')
       const settings = this.getSettings()
 
-      // Pass output DIRECTORY to Python converter (not a file path)
-      // Python will create: {outputDir}/{source}_{liveryTitle}.glb
+      // Pass the output directory; the host names the GLB and returns its path
       const outputDir = settings.cacheDirectory || (await this.getTempOutputDir())
 
       // Determine source path - use specific aircraft folder, not the entire FSLTL/AIG folder
@@ -1180,7 +1209,7 @@ class MSFSModelConversionServiceClass {
       }>('convert_msfs_model', {
         sourcePath,
         folderName: sourceInfo.folderName,
-        outputDir, // Changed: pass directory, not full file path
+        outputDir,
         textureScale: settings.textureScale,
         // Pass the specific livery title to convert only this livery
         liveryTitle: sourceInfo.modelName,
@@ -1226,7 +1255,9 @@ class MSFSModelConversionServiceClass {
       resolve({ success: false, error: message })
     } finally {
       this.activeConversions--
-      this.conversionStatus.set(modelKey, { converting: false })
+      if (!retrying) {
+        this.conversionStatus.set(modelKey, { converting: false })
+      }
 
       // Process next queued conversion
       this.processQueue()
@@ -1234,13 +1265,12 @@ class MSFSModelConversionServiceClass {
   }
 
   /**
-   * Execute model conversion via remote HTTP API (for browser mode)
+   * Execute model conversion via remote HTTP API (for browser mode).
+   * Returns 'retry' when the host refused for load (HTTP 503) and the conversion is queued
+   * again after its `Retry-After`; the caller frees the slot meanwhile.
    */
-  private async executeRemoteConversion(
-    sourceInfo: SourceModelInfo,
-    resolve: (result: ConversionResult) => void,
-    modelKey: string,
-  ): Promise<void> {
+  private async executeRemoteConversion(item: QueuedConversion, modelKey: string): Promise<'done' | 'retry'> {
+    const { sourceInfo, resolve } = item
     try {
       const settings = this.getSettings()
 
@@ -1252,6 +1282,10 @@ class MSFSModelConversionServiceClass {
           texture_scale: settings.textureScale,
         }),
       })
+
+      if (response.status === 503) {
+        return this.handleRefusal(item, modelKey, response.headers.get('Retry-After'))
+      }
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`)
@@ -1294,11 +1328,28 @@ class MSFSModelConversionServiceClass {
       console.error(`[MSFSConversion] Remote conversion failed for ${modelKey}:`, message)
       this.failedConversions.add(modelKey)
       resolve({ success: false, error: message })
-    } finally {
-      this.activeConversions--
-      this.conversionStatus.set(modelKey, { converting: false })
-      this.processQueue()
     }
+    return 'done'
+  }
+
+  /**
+   * The host refused a conversion for load: queue it again after `Retry-After` seconds, up to
+   * MAX_REFUSAL_RETRIES times, then give up for now. A refusal never marks the model failed.
+   */
+  private handleRefusal(item: QueuedConversion, modelKey: string, retryAfter: string | null): 'done' | 'retry' {
+    if (item.refusals >= this.MAX_REFUSAL_RETRIES) {
+      console.warn(`[MSFSConversion] Host stayed busy for ${modelKey}; giving up for now`)
+      item.resolve({ success: false, error: 'Host busy' })
+      return 'done'
+    }
+    const seconds = Number.parseInt(retryAfter ?? '', 10)
+    const delaySeconds = Number.isFinite(seconds) && seconds >= 0 ? seconds : this.DEFAULT_RETRY_AFTER_S
+    console.info(`[MSFSConversion] Host busy for ${modelKey}; retrying in ${delaySeconds}s`)
+    setTimeout(() => {
+      this.conversionQueue.push({ ...item, refusals: item.refusals + 1 })
+      this.processQueue()
+    }, delaySeconds * 1000)
+    return 'retry'
   }
 
   /**
@@ -1335,7 +1386,7 @@ class MSFSModelConversionServiceClass {
     while (this.activeConversions < this.MAX_CONCURRENT && this.conversionQueue.length > 0) {
       const next = this.conversionQueue.shift()
       if (next) {
-        this.executeConversion(next.sourceInfo, next.resolve)
+        this.executeConversion(next)
       }
     }
   }
@@ -1433,24 +1484,30 @@ class MSFSModelConversionServiceClass {
   }
 
   /**
-   * Check if model is in disk cache
+   * Find a model converted after the cache was loaded (by another process, or for a remote
+   * browser): the host looks the GLB up by the name it gives it. An outdated GLB is a miss, so
+   * the model is converted again over it.
    */
-  private async checkDiskCache(modelKey: string, cacheDir: string): Promise<string | null> {
+  private async checkDiskCache(
+    sourceInfo: SourceModelInfo,
+    modelKey: string,
+    cacheDir: string,
+  ): Promise<string | null> {
     if (!isTauri()) return null
 
     try {
       const { invoke } = await import('@tauri-apps/api/core')
-      const path = `${cacheDir}/${modelKey}.glb`
-
-      const exists = await invoke<boolean>('file_exists', { path })
-      if (exists) {
-        // Get file size and add to memory cache
-        const fileSize = await invoke<number>('get_file_size', { path })
-        this.addToCacheEntry(modelKey, path, fileSize, true)
-        return path
+      const cached = await invoke<CachedGlbInfo | null>('find_cached_model', {
+        cacheDir,
+        source: sourceInfo.source,
+        liveryTitle: sourceInfo.modelName,
+      })
+      if (cached && cached.converter_version === CONVERTER_VERSION) {
+        this.addToCacheEntry(modelKey, cached.path, cached.file_size, true)
+        return cached.path
       }
-    } catch {
-      // File doesn't exist or error checking
+    } catch (e) {
+      console.warn(`[MSFSConversion] Failed to look up ${modelKey} in the disk cache:`, e)
     }
 
     return null

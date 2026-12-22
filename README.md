@@ -54,12 +54,12 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 ### 3D Visualization
 - High-fidelity 3D globe with Cesium Ion satellite imagery
 - Configurable terrain quality (5 levels from Low to Ultra)
-- Terrain flattening for runways, taxiways, and aprons (15,000+ airports)
+- Terrain flattening for runways, taxiways, and aprons
 - Optional 3D OpenStreetMap buildings with configurable quality
 - Dynamic time-of-day lighting (real-time or fixed hour)
-- Aircraft rendered as 3D models with realistic type-based sizing (39 aircraft types)
+- Aircraft rendered as 3D models with realistic type-based sizing
 - Aircraft physics emulation: pitch during climbs/descents, banking in turns, landing flare
-- METAR-based weather effects: fog domes and cloud layers at real ceiling altitudes
+- METAR-based weather effects: visibility fog and cloud layers at real ceiling altitudes
 
 ### Multi-Viewport System
 - Create multiple inset viewports for simultaneous views
@@ -96,7 +96,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 
 ### Airport Selection
 - Tabbed selector: Favorites, Recent, Popular, and vNAS-enabled airports
-- Search 28,000+ airports by ICAO, IATA, name, or city
+- Search airports worldwide by ICAO, IATA, name, or city
 - Mark airports as favorites for quick access
 - Recent airports history (last 10 visited)
 - Popular airports ranked by current VATSIM traffic
@@ -300,9 +300,9 @@ towercab-3d/
 - **VATSIM**: Virtual ATC traffic from [data.vatsim.net](https://data.vatsim.net/v3/vatsim-data.json)
 - **RealTraffic**: Optional real-world ADS-B traffic (requires license key subscription)
 - **Airports**: Database from [github.com/mwgg/Airports](https://github.com/mwgg/Airports)
-- **Terrain/Imagery**: Cesium Ion World Terrain and Bing Maps Aerial
+- **Terrain/Imagery**: Cesium Ion World Terrain and Bing Maps Aerial. The main view shows the map credits in a strip at its bottom-right corner, and Settings > About lists them; [CREDITS.md](CREDITS.md) lists every data source and its licence
 - **Aircraft Dimensions**: Wingspan and length data from [FAA Aircraft Characteristics Database](https://www.faa.gov/airports/engineering/aircraft_char_database)
-- **Aircraft 3D Models**: 39 aircraft models from [Flightradar24/fr24-3d-models](https://github.com/Flightradar24/fr24-3d-models) (GPL-2.0, originally from FlightGear) - includes A320 family, B737/747/757/767/777/787, CRJ, E-Jets, Q400, and more
+- **Aircraft 3D Models**: Aircraft models from [Flightradar24/fr24-3d-models](https://github.com/Flightradar24/fr24-3d-models) (GPL-2.0, originally from FlightGear) - includes A320 family, B737/747/757/767/777/787, CRJ, E-Jets, Q400, and more
 
 ### Refreshing Aircraft Dimensions Data
 
@@ -318,7 +318,7 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are organized into six tabs: Configuration, Aircraft & Labels, Graphics & Weather, Controls & Camera, Performance, and Advanced.
+Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & Weather, Controls & Camera, Performance, and Advanced.
 
 ### Configuration Tab
 | Setting | Description | Range/Options |
