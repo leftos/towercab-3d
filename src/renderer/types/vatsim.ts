@@ -240,6 +240,8 @@ export interface InterpolatedAircraftState extends AircraftState {
    * the aircraft's resting height (its own, else its type's) and left above 5 ft over it once that is learned; until
    * then, entered at or below 16 ft after a descent once a run of samples (3 or more over 2.5 s) moves no more than
    * 3 ft, then decided the same way over a provisional resting height taken from the run, dropped above 25 ft.
+   * A named fixed-wing aircraft steady far over that height under 25 kt, at or below 100 ft, takes the height it is at
+   * as its raised rest, which decides in place of both until it ends: contact is then not left while it is that slow.
    * Otherwise from the drawn result of the landing and departure height blends (drawn more than halfway onto the
    * terrain).
    * Null only before the aircraft's first drawn frame.

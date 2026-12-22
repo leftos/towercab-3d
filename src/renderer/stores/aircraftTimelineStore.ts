@@ -54,6 +54,7 @@ import {
   MAX_OBSERVATIONS_PER_AIRCRAFT,
   MIN_OBSERVATION_INTERVAL,
   PRUNE_INTERVAL,
+  RAISED_REST_SPAN_MS,
   SOURCE_DISPLAY_DELAYS,
   STOPPED_SPEED_KTS,
   VATSIM_MOVING_MIN_SPEED_KTS,
@@ -79,6 +80,8 @@ import type {
   DropHold,
   DynamicDelayState,
   HeightPair,
+  RaisedRestInput,
+  RaisedRestRun,
   SettleRun,
   TimelineInterpolationResult,
 } from '../types/aircraft-timeline'
@@ -1036,11 +1039,7 @@ export function settleRunEndingAt(
   if (end === null) return undefined
   const endIndex = observations.lastIndexOf(end)
   if (endIndex < 0) return undefined
-  const run = {
-    lowest: Number.POSITIVE_INFINITY,
-    secondLowest: Number.POSITIVE_INFINITY,
-    highest: Number.NEGATIVE_INFINITY,
-  }
+  const run = emptySettleRun()
   for (let i = endIndex; i >= 0; i--) {
     const height = observations[i].heightAboveGround
     if (height === undefined) return undefined
@@ -1070,6 +1069,70 @@ function lastTwoHeightsEndingAt(
   const previous = observations[endIndex - 1].heightAboveGround
   if (newest === undefined || previous === undefined) return undefined
   return { newest, previous }
+}
+
+/** A run of samples before any is added to it (`addToSettleRun`). */
+function emptySettleRun(): SettleRun {
+  return {
+    lowest: Number.POSITIVE_INFINITY,
+    secondLowest: Number.POSITIVE_INFINITY,
+    highest: Number.NEGATIVE_INFINITY,
+  }
+}
+
+/**
+ * The run of samples a raised rest is taken from: going back over the drawn list from the sample at `endIndex`, the
+ * shortest run spanning at least RAISED_REST_SPAN_MS.
+ *
+ * @returns The run, or undefined when the samples do not span it or one in it carries no height
+ */
+function raisedRestRunEndingAt(observations: AircraftObservation[], endIndex: number): RaisedRestRun | undefined {
+  const end = observations[endIndex]
+  const run = emptySettleRun()
+  let maxSpeedKts = 0
+  for (let i = endIndex; i >= 0; i--) {
+    const sample = observations[i]
+    if (sample.heightAboveGround === undefined) return undefined
+    addToSettleRun(run, sample.heightAboveGround)
+    if (end.observedAt - sample.observedAt >= RAISED_REST_SPAN_MS) {
+      return { ...run, maxSpeedKts: Math.max(maxSpeedKts, stepSpeedKts(sample, end)) }
+    }
+    maxSpeedKts = Math.max(maxSpeedKts, sample.groundspeed)
+  }
+  return undefined
+}
+
+/** The second-lowest height of the 3 samples ending at `endIndex`; undefined with fewer or one without a height. */
+function recentSecondLowestAt(observations: AircraftObservation[], endIndex: number): number | undefined {
+  if (endIndex < 2) return undefined
+  const run = emptySettleRun()
+  for (let i = endIndex - 2; i <= endIndex; i++) {
+    const height = observations[i].heightAboveGround
+    if (height === undefined) return undefined
+    addToSettleRun(run, height)
+  }
+  return run.secondLowest
+}
+
+/**
+ * What contact over a raised rest reads of the drawn list.
+ *
+ * @param observations - The drawn list, oldest first
+ * @param end - The bracket's `after` sample while interpolating, else its `before` sample; null for no input
+ * @returns The input, or undefined when `end` is not in the list
+ */
+function raisedRestInputEndingAt(
+  observations: AircraftObservation[],
+  end: AircraftObservation | null,
+): RaisedRestInput | undefined {
+  const endIndex = end === null ? -1 : observations.lastIndexOf(end)
+  if (end === null || endIndex < 0) return undefined
+  return {
+    endSpeedKts: end.groundspeed,
+    endAt: end.observedAt,
+    run: raisedRestRunEndingAt(observations, endIndex),
+    recentSecondLowest: recentSecondLowestAt(observations, endIndex),
+  }
 }
 
 /** Take one more sample's height into a run's lowest, second-lowest and highest heights. */
@@ -2333,6 +2396,7 @@ function interpolateTimeline(
   const runEnd = before && after && !held ? after : before
   const settleRun = laneB ? settleRunEndingAt(observations, runEnd) : undefined
   const lastTwoHeights = laneB ? lastTwoHeightsEndingAt(observations, runEnd) : undefined
+  const raisedRestInput = heightAboveGround !== null ? raisedRestInputEndingAt(observations, runEnd) : undefined
 
   return {
     result: {
@@ -2350,6 +2414,7 @@ function interpolateTimeline(
       heightAboveGround,
       settleRun,
       lastTwoHeights,
+      raisedRestInput,
       bracketStartStopped: bracketStartsStopped(observations, before, after),
       displayAnchorOffsetMs: displayTime - now,
       heldAtDrop: hold !== null,

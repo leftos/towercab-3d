@@ -2,15 +2,16 @@
 /**
  * The contact hold (TC3D-371): an aircraft that leaves ground contact on a bracket whose earlier sample shows it
  * stopped (`bracketStartStopped`, a stop carried across a vNAS silence) and steps under 500 m stays in contact until
- * its height has stayed over the exit height for 5 s, so a short burst of high vNAS samples (a simulator reposition or
- * reload: FDX772, a B77L at rest at 13.58 ft, read 24.5, 21.4, 21.1 and 15.1 ft) never lifts a parked aircraft. A
- * takeoff, whose exit bracket starts moving, and a rotorcraft type follow the source; a seek, a playback mode change
- * and removal clear the hold, and a null height ends it but keeps whether the aircraft was in contact. Each case feeds
- * 1 Hz vNAS samples to the timeline store as they are received, interpolates 60 Hz frames and decides contact as the
- * interpolation hook does (`updateContact` on the displayed frame). Times are scenario ms.
+ * its height has stayed over the exit height for 5 s, and longer while it is slow and at or below 100 ft, so a short
+ * burst of high vNAS samples (a simulator reposition or reload: FDX772, a B77L at rest at 13.58 ft, read 24.5, 21.4,
+ * 21.1 and 15.1 ft) never lifts a parked aircraft. A takeoff, whose exit bracket starts moving, and a rotorcraft type
+ * follow the source; a seek, a playback mode change and removal clear the hold, and a null height ends it but keeps
+ * whether the aircraft was in contact. Each case feeds 1 Hz vNAS samples to the timeline store as they are received,
+ * interpolates 60 Hz frames and decides contact as the interpolation hook does (`updateContact` on the displayed
+ * frame). Times are scenario ms.
  */
 import { expect, it, vi } from 'vitest'
-import { CONTACT_EXIT_HEIGHT_METERS, CONTACT_HOLD_MS, SOURCE_DISPLAY_DELAYS } from '@/constants'
+import { CONTACT_EXIT_HEIGHT_METERS, CONTACT_HOLD_MS, RAISED_REST_SPAN_MS, SOURCE_DISPLAY_DELAYS } from '@/constants'
 import type { AircraftObservation } from '@/types/aircraft-timeline'
 import type { InterpolatedAircraftState, PilotData } from '@/types/vatsim'
 
@@ -61,6 +62,11 @@ const FDX772_BURST_GS_KTS = [3, 71, 72, 72]
 const FDX772_JUMP_STEPS_M = [8, 175, 2.6, 0]
 const SUSTAINED_FT = 24.5
 const SUSTAINED_UNTIL_S = 35
+// Too high for a standing aircraft, so its hold ends at 5 s
+const SUSTAINED_HIGH_FT = 124
+// The first displayed instant whose bracket ends on a burst sample RAISED_REST_SPAN_MS after the burst's first: the
+// burst is then taken as the aircraft's raised rest
+const QUALIFIES_MS = PARKED_S * 1000 + RAISED_REST_SPAN_MS - 1000
 // A clearing event during a sustained burst, about 1 s after its exit started
 const EVENT_MS = 20_500
 const EVENT_NULL_MS = 500
@@ -394,6 +400,7 @@ async function run(scenario: Scenario): Promise<Frame[]> {
         aircraftType: input.type,
         displayTime: input.displayTime,
         settleRun: result.settleRun,
+        raisedRestInput: result.raisedRestInput,
         bracketStartStopped: result.bracketStartStopped,
         displayAnchorOffsetMs: result.displayAnchorOffsetMs,
       })
@@ -460,8 +467,8 @@ function recorded(callsign: string, silenceS: number, restSamples: number, steps
 }
 
 /** A B77L at rest, then its height over the exit height from PARKED_S to SUSTAINED_UNTIL_S, standing still. */
-function sustained(callsign: string, input?: Scenario['input']): Scenario {
-  const burst = steady(PARKED_S, repeat(SUSTAINED_FT, SUSTAINED_UNTIL_S - PARKED_S + 1))
+function sustained(callsign: string, input?: Scenario['input'], burstFt = SUSTAINED_FT): Scenario {
+  const burst = steady(PARKED_S, repeat(burstFt, SUSTAINED_UNTIL_S - PARKED_S + 1))
   return { callsign, type: 'B77L', samples: [...steady(0, repeat(REST_FT, PARKED_S)), ...burst], input }
 }
 
@@ -501,6 +508,7 @@ const repositioned = await run({
   samples: [...steady(0, repeat(REST_FT, PARKED_S)), ...steady(PARKED_S, repeat(REPOSITION_FT, 10), REPOSITION_STEP_M)],
 })
 const heldFull = await run(sustained('HOLD1'))
+const heldHigh = await run(sustained('HOLD8', undefined, SUSTAINED_HIGH_FT))
 const stol = await run({
   callsign: 'STOL1',
   type: 'PC6',
@@ -692,12 +700,18 @@ function expectBurstHeld(frames: Frame[], resumeMs: number): void {
   expect(out.length, `frames out of contact (${((out.length * FRAME_MS) / 1000).toFixed(2)} s)`).toBe(0)
 }
 
-/** In contact from SETTLED_MS up to EVENT_MS (held), and out of contact on every frame from `fromMs`. */
-function expectHeldThenCleared(frames: Frame[], fromMs = EVENT_MS): void {
+/**
+ * In contact from SETTLED_MS up to EVENT_MS (held), out of contact on every frame from it until the burst's run
+ * qualifies as a raised rest (QUALIFIES_MS), and in contact on every frame after.
+ */
+function expectHeldThenCleared(frames: Frame[]): void {
   expect(outOfContact(between(frames, SETTLED_MS, EVENT_MS)).length, 'frames out of contact before the event').toBe(0)
-  const after = frames.filter((f) => f.ms >= fromMs)
-  expect(after.length, 'frames after the event').toBeGreaterThan(60)
-  expect(after.filter((f) => f.inContact !== false).length, 'frames still in contact after the event').toBe(0)
+  const cleared = between(frames, EVENT_MS, QUALIFIES_MS)
+  expect(cleared.length, 'frames after the event').toBeGreaterThan(60)
+  expect(cleared.filter((f) => f.inContact !== false).length, 'frames still in contact after the event').toBe(0)
+  const raised = frames.filter((f) => f.ms > QUALIFIES_MS + FRAME_MS)
+  expect(raised.length, 'frames once the run qualifies').toBeGreaterThan(60)
+  expect(outOfContact(raised).length, 'frames out of contact once the run qualifies').toBe(0)
 }
 
 const recordedResumeMs = (silenceS: number) => (STOP_SAMPLES - 1 + silenceS) * 1000
@@ -740,11 +754,13 @@ it('a parked aircraft repositioned 2 km away into the air is not held', () => {
   expect(firstOutMs(repositioned, exitMs) - exitMs, 'first frame out after the exit started').toBeLessThanOrEqual(FRAME_MS + 1)
 })
 
-it('a stopped aircraft whose height stays above the exit leaves contact 5 s after the exit first held', () => {
-  const exitMs = exitStartMs(heldFull, REST_FT)
+it('a stopped aircraft whose height stays above the exit keeps contact, and at 124 ft leaves it after 5 s', () => {
+  expect(exitStartMs(heldFull, REST_FT), 'exit start').toBeGreaterThan(SETTLED_MS)
+  expect(outOfContact(heldFull.filter((f) => f.ms >= SETTLED_MS)).length, 'frames out at 24.5 ft').toBe(0)
+  const exitMs = exitStartMs(heldHigh, REST_FT)
   expect(exitMs, 'exit start').toBeGreaterThan(SETTLED_MS)
-  expect(outOfContact(between(heldFull, SETTLED_MS, exitMs + CONTACT_HOLD_MS)).length, 'frames out while held').toBe(0)
-  const outMs = firstOutMs(heldFull, exitMs)
+  expect(outOfContact(between(heldHigh, SETTLED_MS, exitMs + CONTACT_HOLD_MS)).length, 'frames out while held').toBe(0)
+  const outMs = firstOutMs(heldHigh, exitMs)
   expect(outMs - (exitMs + CONTACT_HOLD_MS), 'first frame out after the hold').toBeGreaterThanOrEqual(0)
   expect(outMs - (exitMs + CONTACT_HOLD_MS), 'first frame out after the hold').toBeLessThanOrEqual(FRAME_MS + 1)
 })
@@ -791,11 +807,11 @@ it('a null height during a hold clears it', () => {
     'contact without a height',
   ).toBe(true)
   expect(outOfContact(between(nullHeight, SETTLED_MS, EVENT_MS)).length, 'frames out before the gap').toBe(0)
-  // Back over the exit on a stopped bracket start, it was in contact at its last height: a new hold starts there
-  const returnMs = nullHeight.find((f) => f.ms >= EVENT_MS + EVENT_NULL_MS)?.ms ?? Number.NaN
-  const outMs = firstOutMs(nullHeight, returnMs)
-  expect(outMs - (returnMs + CONTACT_HOLD_MS), 'first frame out after the new hold').toBeGreaterThanOrEqual(0)
-  expect(outMs - (returnMs + CONTACT_HOLD_MS), 'first frame out after the new hold').toBeLessThanOrEqual(FRAME_MS + 1)
+  // Back over the exit on a stopped bracket start, it was in contact at its last height: a new hold starts there, and
+  // the burst is its raised rest before that ends
+  const returned = nullHeight.filter((f) => f.ms >= EVENT_MS + EVENT_NULL_MS)
+  expect(returned.length, 'frames after the gap').toBeGreaterThan(60)
+  expect(outOfContact(returned).length, 'frames out after the gap').toBe(0)
   // Back under the exit on a stopped bracket start: in contact
   const back = nullAfterBurst.filter((f) => f.ms >= SHORT_BURST_GAP_TO_MS)
   expect(back.length, 'frames after the gap').toBeGreaterThan(60)

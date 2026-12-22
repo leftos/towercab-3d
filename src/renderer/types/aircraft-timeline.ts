@@ -261,6 +261,30 @@ export interface HeightPair {
   previous: number
 }
 
+/** The run of samples a raised rest is taken from: heights above ground (metres) and speed */
+export interface RaisedRestRun extends SettleRun {
+  /**
+   * The higher of the highest groundspeed of the run's samples but the oldest and the straight-line speed from its
+   * oldest sample to its newest (knots). After a silence the reported groundspeed is a seed, not a measurement
+   */
+  maxSpeedKts: number
+}
+
+/** What contact over a raised rest reads of the samples up to the bracket's newest readable one, the end sample */
+export interface RaisedRestInput {
+  /** Groundspeed of the end sample (knots) */
+  endSpeedKts: number
+  /** Observed time of the end sample (ms) */
+  endAt: number
+  /**
+   * The shortest run of at least 2 samples ending at the end sample that spans at least RAISED_REST_SPAN_MS; undefined
+   * when the samples do not span it or one in it carries no height
+   */
+  run: RaisedRestRun | undefined
+  /** Second-lowest height of the last 3 samples (metres); undefined with fewer, or when one carries no height */
+  recentSecondLowest: number | undefined
+}
+
 /**
  * Result of timeline interpolation/extrapolation.
  * Contains the computed position and debug info.
@@ -319,6 +343,12 @@ export interface TimelineInterpolationResult {
    * and when either sample carries no height or the first has none before it.
    */
   lastTwoHeights: HeightPair | undefined
+
+  /**
+   * What contact over a raised rest reads, up to the sample the settle run ends at, whether or not the aircraft has a
+   * resting height of its own. Undefined while the result has no height above ground, and before the first drawn sample.
+   */
+  raisedRestInput: RaisedRestInput | undefined
 
   /**
    * Whether the bracket's earlier sample shows the aircraft stopped and the bracket's horizontal step is under

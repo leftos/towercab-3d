@@ -8,6 +8,9 @@
  * type's until it has learned its own; contact and the drawn height take the type's only once two of the aircraft's
  * own samples confirm it (`useAircraftInterpolation`). An aircraft's own value lives as long as its timeline
  * (`forgetCallsign`); the type table is kept for the session.
+ *
+ * An aircraft seen standing or taxiing far over that height has a raised rest beside it (`setRaisedRest`, decided by
+ * the rules in `raisedRest`), which the parked tests and the flare take in its place (`restingHeightFor`).
  */
 
 import {
@@ -36,6 +39,17 @@ const samplesByCallsign = new Map<string, number[]>()
 
 /** The learned resting height per normalized callsign (metres): the median of its samples, once it has enough */
 const restByCallsign = new Map<string, number>()
+
+/** The height a slow aircraft was seen standing or taxiing at, far over its resting height */
+export interface RaisedRest {
+  /** Raw height above ground (metres) */
+  meters: number
+  /** Observed time of the newest sample of the run it was taken from (ms) */
+  takenAt: number
+}
+
+/** The raised rest per normalized callsign */
+const raisedByCallsign = new Map<string, RaisedRest>()
 
 /** The table key for a type code, or null for a missing or placeholder type. */
 export function typeKey(type: string | null | undefined): string | null {
@@ -160,14 +174,38 @@ export function restingHeightSourceFor(
   return typeRest === undefined ? null : { meters: typeRest, source: 'type' }
 }
 
+/** An aircraft's raised rest, or null while it has none. */
+export function raisedRestFor(callsign: string): RaisedRest | null {
+  const key = callsignKey(callsign)
+  return key === null ? null : (raisedByCallsign.get(key) ?? null)
+}
+
+/** Take a raised rest for an aircraft, in place of the one it has. */
+export function setRaisedRest(callsign: string, raised: RaisedRest): void {
+  const key = callsignKey(callsign)
+  if (key !== null) raisedByCallsign.set(key, raised)
+}
+
+/** End an aircraft's raised rest. */
+export function clearRaisedRest(callsign: string): void {
+  const key = callsignKey(callsign)
+  if (key !== null) raisedByCallsign.delete(key)
+}
+
+/** End every aircraft's raised rest, as when the playback mode changes. */
+export function clearRaisedRests(): void {
+  raisedByCallsign.clear()
+}
+
 /**
- * An aircraft's resting height (metres): its own, else its type's (`restingHeightSourceFor`). The parked test and the
- * flare take it as it is; contact and the drawn height take the type's only once the aircraft's own samples confirm it.
+ * The height (metres) an aircraft rests at: its raised rest while it has one, else its own resting height, else its
+ * type's (`restingHeightSourceFor`). The parked test and the flare take it as it is; contact and the drawn height take
+ * the type's only once the aircraft's own samples confirm it.
  *
- * @returns The resting height, or null while neither the aircraft nor its type has learned one
+ * @returns The height, or null while the aircraft has no raised rest and neither it nor its type has learned one
  */
 export function restingHeightFor(callsign: string, type: string | null | undefined): number | null {
-  return restingHeightSourceFor(callsign, type)?.meters ?? null
+  return raisedRestFor(callsign)?.meters ?? restingHeightSourceFor(callsign, type)?.meters ?? null
 }
 
 /**
@@ -180,12 +218,13 @@ export function heightOverRest(callsign: string, type: string | null | undefined
   return rest === null ? null : heightM - rest
 }
 
-/** Forget an aircraft's own samples and resting height, as when its timeline is removed or its type changes. */
+/** Forget an aircraft's own samples, resting height and raised rest, as when its timeline is removed or its type changes. */
 export function forgetCallsign(callsign: string): void {
   const key = callsignKey(callsign)
   if (key === null) return
   samplesByCallsign.delete(key)
   restByCallsign.delete(key)
+  raisedByCallsign.delete(key)
 }
 
 /** Forget every learned resting height. Tests only: the type table is kept for the session. */
@@ -194,4 +233,5 @@ export function resetRestingHeightsForTests(): void {
   restByType.clear()
   samplesByCallsign.clear()
   restByCallsign.clear()
+  raisedByCallsign.clear()
 }

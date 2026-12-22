@@ -159,7 +159,7 @@ export const DROP_CONTACT_SETTLE_MIN_SAMPLES = 3
 /**
  * Display time going back or jumping forward more than this (ms) is a seek. While an aircraft has no resting height, a
  * seek drops its provisional resting height and restarts its contact as at first sight; with or without one, a seek
- * clears its contact hold (CONTACT_HOLD_MS). The part of a display-time move that its offset's change explains
+ * clears its contact hold (CONTACT_HOLD_MS), and one going back also its raised rest. The part of a display-time move that its offset's change explains
  * (`displayAnchorOffsetMs`, as when the drawn list switches source or a stopped aircraft's delay snaps) is not a seek
  */
 export const DROP_CONTACT_SEEK_MS = 2000
@@ -167,7 +167,8 @@ export const DROP_CONTACT_SEEK_MS = 2000
 /**
  * An aircraft that leaves contact on a bracket whose earlier sample shows it stopped is held in contact. A held
  * aircraft leaves contact only once its height has stayed over the contact exit height this long (ms) of display
- * time, so a short burst of high samples (a simulator reposition or reload) never lifts a parked aircraft
+ * time, so a short burst of high samples (a simulator reposition or reload) never lifts a parked aircraft. The hold of
+ * a named fixed-wing aircraft goes on past it while it is slow and low (RAISED_REST_MAX_SPEED_KTS)
  */
 export const CONTACT_HOLD_MS = 5000
 
@@ -178,8 +179,33 @@ export const CONTACT_HOLD_MS = 5000
  */
 export const CONTACT_HOLD_MAX_ARM_STEP_M = 500
 
-/** While an aircraft has no resting height, a change of contact eases its drawn height over this long (ms) */
+/**
+ * While an aircraft has no resting height, a change of contact eases its drawn height over this long (ms); so does
+ * entering contact over a raised rest
+ */
 export const DROP_CONTACT_EASE_MS = 1000
+
+/**
+ * A named fixed-wing aircraft under this speed (kt) is not flying. While it is, and no higher than
+ * RAISED_REST_MAX_HEIGHT_METERS, a contact hold does not end at CONTACT_HOLD_MS, a steady wrong height is taken as its
+ * raised rest and contact over that rest is not left. An estimate between the fastest taxi and the slowest flight seen
+ */
+export const RAISED_REST_MAX_SPEED_KTS = 25
+
+/** The run of samples a raised rest is taken from spans at least this long (ms) */
+export const RAISED_REST_SPAN_MS = 5000
+
+/** Above this raw height (100 ft) an aircraft is never taken as standing: no raised rest, no hold past CONTACT_HOLD_MS */
+export const RAISED_REST_MAX_HEIGHT_METERS = 100 * 0.3048
+
+/**
+ * Out of contact, what a raised rest takes off the drawn height beyond the aircraft's own resting height is all taken
+ * off up to this height over the raised rest (50 ft), then fades to none at RAISED_REST_FADE_END_METERS
+ */
+export const RAISED_REST_FADE_START_METERS = 50 * 0.3048
+
+/** Over this height above it (200 ft) a raised rest takes nothing more off the drawn height, and ends */
+export const RAISED_REST_FADE_END_METERS = 200 * 0.3048
 
 /** Time over which an aircraft's drawn height eases when its resting height (its own, else its type's) changes (ms) */
 export const RESTING_HEIGHT_EASE_MS = 250
