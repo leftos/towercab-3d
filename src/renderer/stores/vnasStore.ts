@@ -15,11 +15,24 @@ const FEET_TO_METERS = 0.3048
 /** Last processed OAuth callback URL (for frontend-side deduplication) */
 let lastProcessedOAuthCallback: string | null = null
 
+/** A vNAS position sample for groundspeed: when it was observed and where. */
+interface SpeedSample {
+  time: number
+  lat: number
+  lon: number
+}
+
+/** An aircraft's recent vNAS position samples and its current groundspeed (kt). */
+interface SpeedRecord {
+  samples: SpeedSample[]
+  groundspeed: number
+}
+
 /**
- * Speed history for windowed averaging.
- * Stores recent speed samples per aircraft to smooth out GPS jitter.
+ * Groundspeed records keyed by callsign.
+ * vNAS transmits no groundspeed, so it is computed here from the aircraft's position samples.
  */
-const speedHistory = new Map<string, number[]>()
+const speedHistory = new Map<string, SpeedRecord>()
 
 /**
  * Ground state hysteresis tracking per aircraft, for the observation's `onGround` flag.
@@ -66,8 +79,23 @@ function vnasGroundFields(
   return { onGround, heightAboveGround: altitudeAglFt * FEET_TO_METERS }
 }
 
-/** Number of samples to keep in the speed history window */
-const SPEED_WINDOW_SIZE = 5
+/** Window a sample's speed is measured over (ms): the distance from the sample at or just before this long earlier. */
+const SPEED_SPAN_MS = 3000
+
+/**
+ * Deliveries this soon after the newest sample at its exact position, or at an older sample's exact position,
+ * repeat a sample already recorded (overlapping field subscriptions deliver a sample several times, sometimes late).
+ */
+const REPEAT_DELIVERY_MAX_MS = 900
+
+/** A sample at the newest sample's exact position whose speed is under this (kt) is still: a stop reads 0. */
+const STILL_SPEED_MAX_KTS = 10
+
+/** A gap this long (ms) between samples restarts the record. */
+const SPEED_GAP_MS = 5000
+
+/** A speed over this (kt) is noise or a teleport, so the previous groundspeed stays. */
+const SPEED_MAX_KTS = 600
 
 /**
  * Hub subscribes still in flight, keyed by the facility id sent to the hub.
@@ -114,27 +142,97 @@ function seedGroundspeedFromTimeline(callsign: string): number {
 }
 
 /**
- * Calculate windowed average speed for an aircraft.
- * Adds the new sample to the history and returns the average.
+ * Whether the delivery repeats a recorded sample: the newest sample's exact position or its exact time, or (within
+ * REPEAT_DELIVERY_MAX_MS of the newest) an older sample's exact position.
  */
-function addSpeedSampleAndGetAverage(callsign: string, newSpeed: number): number {
-  let history = speedHistory.get(callsign)
-  if (!history) {
-    history = []
-    speedHistory.set(callsign, history)
+function repeatsRecordedSample(record: SpeedRecord, sample: SpeedSample): boolean {
+  const newest = record.samples[record.samples.length - 1]
+  const dt = sample.time - newest.time
+  const atNewest = sample.lat === newest.lat && sample.lon === newest.lon
+  if (atNewest && Math.abs(dt) < REPEAT_DELIVERY_MAX_MS) return true
+  if (dt === 0) return true
+  return (
+    dt > 0 &&
+    dt < REPEAT_DELIVERY_MAX_MS &&
+    record.samples.slice(0, -1).some((s) => s.lat === sample.lat && s.lon === sample.lon)
+  )
+}
+
+/**
+ * Groundspeed (kt) for one vNAS delivery, from the aircraft's recorded position samples.
+ *
+ * vNAS sends no groundspeed, and overlapping subscriptions deliver each sample several times, some copies late
+ * (about a second after the first and past the next sample). A delivery that repeats a recorded sample
+ * (`repeatsRecordedSample`) changes nothing and keeps the record and groundspeed as they were. A delivery earlier
+ * than the newest sample's time restarts the record, seeded from the timeline; a gap of SPEED_GAP_MS or more
+ * restarts it too, reading 0 at the newest sample's exact position and seeding from the timeline otherwise. Any
+ * other delivery is measured over the last SPEED_SPAN_MS: the previous groundspeed stays for a span under
+ * REPEAT_DELIVERY_MAX_MS or a speed over SPEED_MAX_KTS, a still sample at the newest sample's exact position under
+ * STILL_SPEED_MAX_KTS reads 0, and otherwise the measured speed is the groundspeed. The timeline seed is the newest
+ * unified-timeline observation's groundspeed (typically VATSIM-reported), so the first vNAS sample of an airliner
+ * does not read 0.
+ */
+function nextGroundspeed(aircraft: VnasAircraft): number {
+  const sample: SpeedSample = { time: aircraft.timestamp, lat: aircraft.lat, lon: aircraft.lon }
+  const record = speedHistory.get(aircraft.callsign)
+  if (!record) {
+    return startSpeedRecord(aircraft.callsign, sample, seedGroundspeedFromTimeline(aircraft.callsign))
+  }
+  if (repeatsRecordedSample(record, sample)) {
+    return record.groundspeed
   }
 
-  // Add new sample
-  history.push(newSpeed)
+  const newest = record.samples[record.samples.length - 1]
+  const dt = sample.time - newest.time
+  if (dt < 0) {
+    return startSpeedRecord(aircraft.callsign, sample, seedGroundspeedFromTimeline(aircraft.callsign))
+  }
+  if (dt >= SPEED_GAP_MS) {
+    const atNewest = sample.lat === newest.lat && sample.lon === newest.lon
+    const groundspeed = atNewest ? 0 : seedGroundspeedFromTimeline(aircraft.callsign)
+    return startSpeedRecord(aircraft.callsign, sample, groundspeed)
+  }
+  return extendSpeedRecord(record, sample)
+}
 
-  // Keep only the most recent samples
-  while (history.length > SPEED_WINDOW_SIZE) {
-    history.shift()
+/** Restart the callsign's record with this sample and groundspeed, and return the groundspeed. */
+function startSpeedRecord(callsign: string, sample: SpeedSample, groundspeed: number): number {
+  speedHistory.set(callsign, { samples: [sample], groundspeed })
+  return groundspeed
+}
+
+/**
+ * Add a distinct sample to the record, dropping samples from the front while the second one is at least
+ * SPEED_SPAN_MS older than the sample, and return the groundspeed.
+ */
+function extendSpeedRecord(record: SpeedRecord, sample: SpeedSample): number {
+  const newest = record.samples[record.samples.length - 1]
+  const samples = [...record.samples, sample]
+  while (samples.length >= 2 && sample.time - samples[1].time >= SPEED_SPAN_MS) {
+    samples.shift()
   }
 
-  // Calculate average
-  const sum = history.reduce((acc, val) => acc + val, 0)
-  return sum / history.length
+  const front = samples[0]
+  const spanMs = sample.time - front.time
+  const speed = metersPerSecondToKnots(
+    haversineDistance(front.lat, front.lon, sample.lat, sample.lon) / (spanMs / 1000),
+  )
+  const atNewest = sample.lat === newest.lat && sample.lon === newest.lon
+
+  let groundspeed: number
+  if (spanMs < REPEAT_DELIVERY_MAX_MS) {
+    groundspeed = record.groundspeed
+  } else if (speed > SPEED_MAX_KTS) {
+    groundspeed = record.groundspeed
+  } else if (atNewest && speed < STILL_SPEED_MAX_KTS) {
+    groundspeed = 0
+  } else {
+    groundspeed = speed
+  }
+
+  record.samples = samples
+  record.groundspeed = groundspeed
+  return groundspeed
 }
 
 /**
@@ -838,37 +936,10 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     const now = Date.now()
     const { aircraftStates } = get()
 
-    // Get existing state to calculate groundspeed from position change
-    const oldState = aircraftStates.get(aircraft.callsign)
-
     // Use the Rust-side receive timestamp (more accurate than JS Date.now())
     // This is when the UDP packet was received on the backend
     const observationTime = aircraft.timestamp
-
-    // Calculate groundspeed from position change (vNAS doesn't provide it directly).
-    // Without a prior vNAS sample we fall back to the most recent observation in the
-    // unified timeline (typically a VATSIM-reported groundspeed) — otherwise the first
-    // vNAS sample for an in-flight airliner would emit gs=0, briefly tripping the
-    // <40kt "on ground" classification in the interpolator.
-    let calculatedGroundspeed = seedGroundspeedFromTimeline(aircraft.callsign)
-    if (oldState?.vnasTimestamp) {
-      const timeDeltaMs = observationTime - oldState.vnasTimestamp
-      if (timeDeltaMs > 0 && timeDeltaMs < 5000) {
-        // Sanity check: 0-5 seconds
-        const distanceMeters = haversineDistance(oldState.latitude, oldState.longitude, aircraft.lat, aircraft.lon)
-        const metersPerSecond = distanceMeters / (timeDeltaMs / 1000)
-        const instantaneousSpeed = metersPerSecondToKnots(metersPerSecond)
-
-        // Clamp to reasonable range (0-600 knots) to filter out noise/teleports
-        if (instantaneousSpeed > 600) {
-          // Keep previous average if unreasonable
-          calculatedGroundspeed = oldState.groundspeed
-        } else {
-          // Use windowed average to smooth out GPS jitter
-          calculatedGroundspeed = addSpeedSampleAndGetAverage(aircraft.callsign, instantaneousSpeed)
-        }
-      }
-    }
+    const calculatedGroundspeed = nextGroundspeed(aircraft)
 
     // Convert vNAS altitude from feet MSL to meters ellipsoidal (WGS84)
     // This matches how VATSIM and RealTraffic altitudes are processed
@@ -896,7 +967,6 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       departure: null, // Not provided by vNAS
       arrival: null, // Not provided by vNAS
       timestamp: now + 1000, // Target time (1 second from now for 1Hz updates)
-      vnasTimestamp: observationTime, // Actual observation time for groundspeed calculation
     }
 
     // Update state map (used for .has() checks to detect vNAS coverage)
@@ -954,33 +1024,8 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     const calculatedSpeeds = new Map<string, number>()
     const calculatedAltitudes = new Map<string, number>()
 
-    // Track vNAS timestamps for the observation batch
-    const vnasTimestamps = new Map<string, number>()
-
     for (const ac of batchAircraft) {
-      const oldState = aircraftStates.get(ac.callsign)
-
-      // Use the Rust-side receive timestamp for accurate time delta
-      const observationTime = ac.timestamp
-      vnasTimestamps.set(ac.callsign, observationTime)
-
-      // Calculate groundspeed from position change using actual time delta.
-      // See handleAircraftUpdate for the rationale behind seeding from the timeline.
-      let calculatedGroundspeed = seedGroundspeedFromTimeline(ac.callsign)
-      if (oldState?.vnasTimestamp) {
-        const timeDeltaMs = observationTime - oldState.vnasTimestamp
-        if (timeDeltaMs > 0 && timeDeltaMs < 5000) {
-          const distanceMeters = haversineDistance(oldState.latitude, oldState.longitude, ac.lat, ac.lon)
-          const metersPerSecond = distanceMeters / (timeDeltaMs / 1000)
-          const instantaneousSpeed = metersPerSecondToKnots(metersPerSecond)
-          if (instantaneousSpeed > 600) {
-            calculatedGroundspeed = oldState.groundspeed
-          } else {
-            // Use windowed average to smooth out GPS jitter
-            calculatedGroundspeed = addSpeedSampleAndGetAverage(ac.callsign, instantaneousSpeed)
-          }
-        }
-      }
+      const calculatedGroundspeed = nextGroundspeed(ac)
       calculatedSpeeds.set(ac.callsign, calculatedGroundspeed)
 
       // Convert vNAS altitude from feet MSL to meters ellipsoidal (WGS84)
@@ -1001,7 +1046,6 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
         departure: null,
         arrival: null,
         timestamp: now + 1000,
-        vnasTimestamp: observationTime,
       }
 
       newAircraftStates.set(ac.callsign, newState)
@@ -1021,7 +1065,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     }> = []
 
     for (const ac of batchAircraft) {
-      const observationTime = vnasTimestamps.get(ac.callsign) ?? now
+      const observationTime = ac.timestamp
       const observation: AircraftObservation = {
         latitude: ac.lat,
         longitude: ac.lon,
