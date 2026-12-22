@@ -19,8 +19,8 @@ export interface BuildingTypeIndexFile {
   _meta: Record<string, string>
   /** Sorted upper-case ICAO codes, one per `<ICAO>.json`. */
   airports: string[]
-  /** Credit lines for the sources that produced an entry; the reader ignores them. */
-  attribution?: unknown
+  /** Credit lines for the sources that produced an entry, in display order; the About tab lists them. */
+  attribution: string[]
 }
 
 /** `building-types/<ICAO>.json`: a table of hint tag sets and each element's index into it. */

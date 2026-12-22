@@ -43,13 +43,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The index's airport list, upper-cased; throws when the file has none. */
-function parseIndex(body: unknown): ReadonlySet<string> {
-  const airports = isRecord(body) ? body.airports : undefined
-  if (!Array.isArray(airports) || !airports.every((icao) => typeof icao === 'string')) {
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+/** The parsed index: the airports that have a file and the attribution lines. */
+interface ParsedIndex {
+  airports: ReadonlySet<string>
+  attribution: readonly string[]
+}
+
+/** The index's upper-cased airport list and attribution lines; throws when either is malformed. */
+function parseIndex(body: unknown): ParsedIndex {
+  const record = isRecord(body) ? body : {}
+  const { airports, attribution } = record
+  if (!isStringList(airports)) {
     throw new Error('[BuildingTypeService] Malformed building-types/index.json: no airports list')
   }
-  return new Set(airports.map((icao: string) => icao.toUpperCase()))
+  if (!isStringList(attribution)) {
+    throw new Error('[BuildingTypeService] Malformed building-types/index.json: no attribution list')
+  }
+  return {
+    airports: new Set(airports.map((icao) => icao.toUpperCase())),
+    attribution: Object.freeze([...attribution]),
+  }
 }
 
 /** One hint tag set, frozen; throws when a value is not a string. */
@@ -86,11 +103,11 @@ function parseAirport(body: unknown, icao: string): BuildingTypeLookup {
  * kept.
  */
 export class BuildingTypeService {
-  /** The airports that have a file, once the index loaded */
-  private index: ReadonlySet<string> | null = null
+  /** The airports that have a file and the attribution lines, once the index loaded */
+  private index: ParsedIndex | null = null
 
   /** The index fetch in flight */
-  private indexPromise: Promise<ReadonlySet<string>> | null = null
+  private indexPromise: Promise<ParsedIndex> | null = null
 
   /** Loaded lookups by upper-case ICAO */
   private readonly lookups = new Map<string, BuildingTypeLookup>()
@@ -106,12 +123,22 @@ export class BuildingTypeService {
    */
   async load(icao: string): Promise<BuildingTypeLookup | null> {
     const key = icao.toUpperCase()
-    const index = await this.loadIndex()
-    if (!index.has(key)) return null
+    const { airports } = await this.loadIndex()
+    if (!airports.has(key)) return null
     return this.lookups.get(key) ?? this.loadAirport(key)
   }
 
-  private loadIndex(): Promise<ReadonlySet<string>> {
+  /**
+   * Load the credit lines for the sources that produced entries in the building-type files
+   *
+   * @returns The attribution lines in display order
+   */
+  async loadAttribution(): Promise<readonly string[]> {
+    const { attribution } = await this.loadIndex()
+    return attribution
+  }
+
+  private loadIndex(): Promise<ParsedIndex> {
     if (this.index) return Promise.resolve(this.index)
     if (!this.indexPromise) {
       this.indexPromise = this.track(

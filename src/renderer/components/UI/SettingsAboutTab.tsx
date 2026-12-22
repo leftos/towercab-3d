@@ -1,12 +1,7 @@
 import * as Cesium from 'cesium'
-import { useState } from 'react'
-import {
-  buildMapCreditList,
-  FIXED_MAP_CREDITS,
-  type MapCreditEntry,
-  openCreditLink,
-  readCesiumCreditHtml,
-} from '../../utils/mapCredits'
+import { useEffect, useState } from 'react'
+import { buildingTypeService } from '../../services/BuildingTypeService'
+import { buildMapCreditList, FIXED_MAP_CREDITS, openCreditLink, readCesiumCreditHtml } from '../../utils/mapCredits'
 import { shellApi } from '../../utils/tauriApi'
 import CollapsibleSection from './settings/CollapsibleSection'
 import './SettingsAboutTab.css'
@@ -16,27 +11,24 @@ function htmlToText(html: string): string {
   return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
 }
 
-/** The merged credit list, and whether Cesium's own credits could be read. */
-interface ReadCreditsResult {
-  credits: MapCreditEntry[]
-  creditsUnavailable: boolean
+/** Cesium's own credits as read when the tab opened, and whether they could be read. */
+interface CesiumCreditSnapshot {
+  html: readonly string[]
+  unavailable: boolean
 }
 
 /**
- * Reads the credit list once, when the tab opens.
+ * Reads Cesium's credits once, when the tab opens.
  *
  * The credits belong to the viewer's last rendered frame, so this is a snapshot of what the app is
  * showing right now rather than a live subscription.
  */
-function readCredits(): ReadCreditsResult {
+function readCesiumCredits(): CesiumCreditSnapshot {
   try {
-    return {
-      credits: buildMapCreditList(FIXED_MAP_CREDITS, readCesiumCreditHtml(), htmlToText),
-      creditsUnavailable: false,
-    }
+    return { html: readCesiumCreditHtml(), unavailable: false }
   } catch (error) {
     console.error('Failed to read the Cesium imagery and terrain credits:', error)
-    return { credits: buildMapCreditList(FIXED_MAP_CREDITS, [], htmlToText), creditsUnavailable: true }
+    return { html: [], unavailable: true }
   }
 }
 
@@ -53,7 +45,29 @@ function CesiumCredit({ html }: { html: string }) {
 }
 
 function SettingsAboutTab() {
-  const [{ credits, creditsUnavailable }] = useState(readCredits)
+  const [cesiumCredits] = useState(readCesiumCredits)
+  const [buildingTypeLines, setBuildingTypeLines] = useState<readonly string[] | null>(null)
+  const [buildingTypeCreditsUnavailable, setBuildingTypeCreditsUnavailable] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    buildingTypeService.loadAttribution().then(
+      (lines) => {
+        if (cancelled) return
+        setBuildingTypeLines(lines)
+      },
+      (error: unknown) => {
+        if (cancelled) return
+        console.error('Failed to load the building type credits:', error)
+        setBuildingTypeCreditsUnavailable(true)
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const credits = buildMapCreditList(FIXED_MAP_CREDITS, buildingTypeLines ?? [], cesiumCredits.html, htmlToText)
 
   return (
     <>
@@ -74,12 +88,15 @@ function SettingsAboutTab() {
                   {credit.text}
                 </a>
               </li>
+            ) : credit.kind === 'text' ? (
+              <li key={credit.text}>{credit.text}</li>
             ) : (
               <CesiumCredit key={credit.html} html={credit.html} />
             ),
           )}
         </ul>
-        {creditsUnavailable && <p className="setting-hint">Imagery and terrain credits are unavailable.</p>}
+        {cesiumCredits.unavailable && <p className="setting-hint">Imagery and terrain credits are unavailable.</p>}
+        {buildingTypeCreditsUnavailable && <p className="setting-hint">Building type credits are unavailable.</p>}
       </CollapsibleSection>
     </>
   )

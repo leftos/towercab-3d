@@ -36,7 +36,7 @@ describe('buildMapCreditList', () => {
       { text: 'Second source', href: 'https://second.example/copyright' },
     ]
 
-    const list = buildMapCreditList(fixed, ['<a href="https://third.example">Third source</a>'], stripTags)
+    const list = buildMapCreditList(fixed, [], ['<a href="https://third.example">Third source</a>'], stripTags)
 
     expect(list).toEqual([
       { kind: 'fixed', text: 'First source', href: 'https://first.example/copyright' },
@@ -46,7 +46,7 @@ describe('buildMapCreditList', () => {
   })
 
   it('a Cesium credit with the same text as a fixed line is dropped', () => {
-    const list = buildMapCreditList(FIXED_MAP_CREDITS, ['© OpenStreetMap contributors'], stripTags)
+    const list = buildMapCreditList(FIXED_MAP_CREDITS, [], ['© OpenStreetMap contributors'], stripTags)
 
     expect(list).toEqual([
       { kind: 'fixed', text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
@@ -59,7 +59,7 @@ describe('buildMapCreditList', () => {
   })
 
   it('duplicates differing only in case and whitespace collapse to the first', () => {
-    const list = buildMapCreditList([], ['<a>Bing  Maps</a>', '<a>  bing\tmaps </a>'], stripTags)
+    const list = buildMapCreditList([], [], ['<a>Bing  Maps</a>', '<a>  bing\tmaps </a>'], stripTags)
 
     expect(list).toEqual([{ kind: 'cesium', html: '<a>Bing  Maps</a>', text: 'Bing  Maps' }])
   })
@@ -68,7 +68,7 @@ describe('buildMapCreditList', () => {
     const logo = '<a href="https://www.bing.com/maps"><img src="bing-logo.png" alt="Bing"></a>'
     const otherLogo = '<a href="https://www.google.com/maps"><img src="google-logo.png" alt="Google"></a>'
 
-    const list = buildMapCreditList([], [logo, logo, otherLogo], stripTags)
+    const list = buildMapCreditList([], [], [logo, logo, otherLogo], stripTags)
 
     expect(list).toEqual([
       { kind: 'cesium', html: logo, text: '' },
@@ -77,9 +77,70 @@ describe('buildMapCreditList', () => {
   })
 
   it('an empty text-only Cesium credit is dropped', () => {
-    const list = buildMapCreditList([], ['<a href="https://example.com"></a>', '   '], stripTags)
+    const list = buildMapCreditList([], [], ['<a href="https://example.com"></a>', '   '], stripTags)
 
     expect(list).toEqual([])
+  })
+
+  it('data lines come after the fixed lines and before the Cesium credits', () => {
+    const fixed = [{ text: 'First source', href: 'https://first.example/copyright' }]
+    const dataLines = [
+      'Data from Meta. Available under CDLA Permissive 2.0.',
+      'Data from AllThePlaces. Available under CC0 1.0.',
+    ]
+
+    const list = buildMapCreditList(fixed, dataLines, ['<a href="https://third.example">Third source</a>'], stripTags)
+
+    expect(list).toEqual([
+      { kind: 'fixed', text: 'First source', href: 'https://first.example/copyright' },
+      { kind: 'text', text: 'Data from Meta. Available under CDLA Permissive 2.0.' },
+      { kind: 'text', text: 'Data from AllThePlaces. Available under CC0 1.0.' },
+      { kind: 'cesium', html: '<a href="https://third.example">Third source</a>', text: 'Third source' },
+    ])
+  })
+
+  it('a data line matching a fixed line in other case is dropped', () => {
+    const list = buildMapCreditList(FIXED_MAP_CREDITS, ['  © openstreetmap   CONTRIBUTORS '], [], stripTags)
+
+    expect(list).toEqual([
+      { kind: 'fixed', text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
+      {
+        kind: 'fixed',
+        text: 'Building types near airports are derived from OpenStreetMap and are available under the ODbL.',
+        href: 'https://opendatacommons.org/licenses/odbl/1-0/',
+      },
+    ])
+  })
+
+  it('a Cesium credit matching a data line is dropped', () => {
+    const list = buildMapCreditList([], ['Data from Meta.'], ['<a>data from meta.</a>'], stripTags)
+
+    expect(list).toEqual([{ kind: 'text', text: 'Data from Meta.' }])
+  })
+
+  it('blank data lines are dropped', () => {
+    const list = buildMapCreditList([], ['', '   ', 'Data from Meta.', '\t\n'], [], stripTags)
+
+    expect(list).toEqual([{ kind: 'text', text: 'Data from Meta.' }])
+  })
+
+  it('no data lines gives the fixed and Cesium credits', () => {
+    const list = buildMapCreditList(
+      FIXED_MAP_CREDITS,
+      [],
+      ['<a href="https://third.example">Third source</a>'],
+      stripTags,
+    )
+
+    expect(list).toEqual([
+      { kind: 'fixed', text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
+      {
+        kind: 'fixed',
+        text: 'Building types near airports are derived from OpenStreetMap and are available under the ODbL.',
+        href: 'https://opendatacommons.org/licenses/odbl/1-0/',
+      },
+      { kind: 'cesium', html: '<a href="https://third.example">Third source</a>', text: 'Third source' },
+    ])
   })
 })
 

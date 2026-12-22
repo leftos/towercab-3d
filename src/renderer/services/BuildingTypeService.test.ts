@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BuildingTypeAirportFile, BuildingTypeIndexFile } from '@/types/buildingTypes'
 import { BuildingTypeService } from './BuildingTypeService'
 
-const INDEX: BuildingTypeIndexFile = { _meta: { licence: 'test' }, airports: ['KJFK', 'KSFO'] }
+const INDEX: BuildingTypeIndexFile = {
+  _meta: { licence: 'test' },
+  airports: ['KJFK', 'KSFO'],
+  attribution: [],
+}
 
 const KSFO: BuildingTypeAirportFile = {
   _meta: { licence: 'test' },
@@ -112,7 +116,10 @@ describe('BuildingTypeService', () => {
 
   it('rejects a malformed index naming index.json', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.stubGlobal('fetch', filesFetch({ './building-types/index.json': { _meta: {}, airports: 'KSFO' } }))
+    vi.stubGlobal(
+      'fetch',
+      filesFetch({ './building-types/index.json': { _meta: {}, airports: 'KSFO', attribution: [] } }),
+    )
     const service = new BuildingTypeService()
 
     await expect(service.load('KSFO')).rejects.toThrow('index.json')
@@ -174,5 +181,72 @@ describe('BuildingTypeService', () => {
     const service = new BuildingTypeService()
 
     await expect(service.load('KSFO')).rejects.toThrow('KSFO')
+  })
+
+  it('loadAttribution returns the index attribution lines with no airport fetch', async () => {
+    const lines = [
+      'Data from Meta. Available under CDLA Permissive 2.0.',
+      'Data from AllThePlaces. Available under CC0 1.0.',
+    ]
+    const fetchSpy = filesFetch({ './building-types/index.json': { ...INDEX, attribution: lines } })
+    vi.stubGlobal('fetch', fetchSpy)
+    const service = new BuildingTypeService()
+
+    await expect(service.loadAttribution()).resolves.toEqual(lines)
+
+    expect(calledUrls(fetchSpy)).toEqual(['./building-types/index.json'])
+  })
+
+  it('load and loadAttribution together fetch index.json once', async () => {
+    const lines = ['Data from Meta. Available under CDLA Permissive 2.0.']
+    const fetchSpy = filesFetch({ './building-types/index.json': { ...INDEX, attribution: lines } })
+    vi.stubGlobal('fetch', fetchSpy)
+    const service = new BuildingTypeService()
+
+    const [lookup, loaded] = await Promise.all([service.load('KSFO'), service.loadAttribution()])
+    const again = await service.loadAttribution()
+
+    expect(calledUrls(fetchSpy).filter((url) => url.endsWith('index.json'))).toHaveLength(1)
+    expect(lookup?.get('r15730419')).toEqual({ aeroway: 'terminal', building: 'transportation' })
+    expect(loaded).toEqual(lines)
+    expect(again).toEqual(lines)
+  })
+
+  it('rejects and logs a failed attribution load, and the next call fetches again', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const working = filesFetch()
+    const fetchSpy = vi.fn<typeof fetch>(working)
+    fetchSpy.mockResolvedValueOnce(new Response('boom', { status: 500, statusText: 'Server error' }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const service = new BuildingTypeService()
+
+    await expect(service.loadAttribution()).rejects.toThrow('HTTP 500')
+    expect(errorLog).toHaveBeenCalled()
+
+    await expect(service.loadAttribution()).resolves.toEqual([])
+    expect(calledUrls(fetchSpy).filter((url) => url.endsWith('index.json'))).toHaveLength(2)
+  })
+
+  it('an empty attribution list gives an empty list', async () => {
+    vi.stubGlobal('fetch', filesFetch())
+    const service = new BuildingTypeService()
+
+    await expect(service.loadAttribution()).resolves.toEqual([])
+  })
+
+  it.each<[string, unknown]>([
+    ['missing', undefined],
+    ['null', null],
+    ['a string', 'Data from Meta.'],
+    ['a non-string entry', [1]],
+  ])('rejects attribution that is %s with the named message', async (_name, attribution) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const body = { _meta: { licence: 'test' }, airports: ['KJFK'], attribution }
+    vi.stubGlobal('fetch', filesFetch({ './building-types/index.json': body }))
+    const service = new BuildingTypeService()
+
+    await expect(service.loadAttribution()).rejects.toThrow(
+      '[BuildingTypeService] Malformed building-types/index.json: no attribution list',
+    )
   })
 })

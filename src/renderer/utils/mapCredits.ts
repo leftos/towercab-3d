@@ -11,13 +11,14 @@ export interface FixedMapCredit {
 /** One entry of the map data credit list shown on the About tab. */
 export type MapCreditEntry =
   | { kind: 'fixed'; text: string; href: string }
+  | { kind: 'text'; text: string }
   | { kind: 'cesium'; html: string; text: string }
 
 /**
  * Credit lines the app always shows, in display order.
  *
- * Fixed entries are data so a new map source adds one entry here (the Overture Maps line arrives
- * with its places hint) instead of changing the About tab.
+ * Fixed entries are data so a new map source adds one entry here instead of changing the About tab;
+ * the sources of the building-type lookup arrive through its index instead.
  */
 export const FIXED_MAP_CREDITS: readonly FixedMapCredit[] = [
   { text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
@@ -210,17 +211,29 @@ function creditKey(text: string): string {
   return text.replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
+/** Adds an entry under its key unless an earlier one already took that key. */
+function pushUnique(entries: MapCreditEntry[], seen: Set<string>, key: string, entry: MapCreditEntry): void {
+  if (seen.has(key)) return
+  seen.add(key)
+  entries.push(entry)
+}
+
 /**
- * Merges the app's fixed credit lines with the credits Cesium collected, dropping duplicates.
+ * Merges the app's fixed credit lines, the building-type lookup's lines and the credits Cesium
+ * collected, dropping duplicates.
  *
  * @param fixed the app's own credit lines, shown first in their own order.
+ * @param dataLines credit lines from the building-type lookup's index, shown after the fixed lines;
+ *   blank lines are dropped.
  * @param cesiumHtml the html of each collected Cesium credit, in the order read.
  * @param toText extracts a credit's text from its html.
- * @returns the fixed entries, then the Cesium entries. The first occurrence of a duplicate wins, and
- *   a Cesium credit with no text is kept only when its html holds an image, keyed by that html.
+ * @returns the fixed entries, then the text entries, then the Cesium entries. The first occurrence
+ *   of a duplicate wins, and a Cesium credit with no text is kept only when its html holds an image,
+ *   keyed by that html.
  */
 export function buildMapCreditList(
   fixed: readonly FixedMapCredit[],
+  dataLines: readonly string[],
   cesiumHtml: readonly string[],
   toText: (html: string) => string,
 ): MapCreditEntry[] {
@@ -228,10 +241,13 @@ export function buildMapCreditList(
   const seen = new Set<string>()
 
   for (const credit of fixed) {
-    const key = creditKey(credit.text)
-    if (seen.has(key)) continue
-    seen.add(key)
-    entries.push({ kind: 'fixed', text: credit.text, href: credit.href })
+    pushUnique(entries, seen, creditKey(credit.text), { kind: 'fixed', text: credit.text, href: credit.href })
+  }
+
+  for (const line of dataLines) {
+    const key = creditKey(line)
+    if (key === '') continue
+    pushUnique(entries, seen, key, { kind: 'text', text: line })
   }
 
   for (const html of cesiumHtml) {
@@ -240,9 +256,7 @@ export function buildMapCreditList(
     if (text.trim() === '' && !isLogoCredit) continue
 
     const key = isLogoCredit ? html : creditKey(text)
-    if (seen.has(key)) continue
-    seen.add(key)
-    entries.push({ kind: 'cesium', html, text })
+    pushUnique(entries, seen, key, { kind: 'cesium', html, text })
   }
 
   return entries
