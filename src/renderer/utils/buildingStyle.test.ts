@@ -90,6 +90,15 @@ describe('createBuildingStyle class', () => {
     [{ building: 'transportation', aeroway: 'terminal' }, FacadeClass.TERMINAL],
     [{ building: 'bridge' }, FacadeClass.TERMINAL],
     [{ building: 'yes', aeroway: 'terminal' }, FacadeClass.TERMINAL],
+    [{ building: 'yes', aeroway: 'tower' }, FacadeClass.TOWER],
+    [{ building: 'yes', aeroway: 'control_tower' }, FacadeClass.TOWER],
+    [{ building: 'control_tower' }, FacadeClass.TOWER],
+    [{ building: 'yes', service: 'aircraft_control' }, FacadeClass.TOWER],
+    [{ building: 'yes', 'tower:type': 'aircraft_control' }, FacadeClass.TOWER],
+    [{ building: 'yes', 'tower:type': 'air_traffic_control' }, FacadeClass.TOWER],
+    [{ building: 'yes', 'tower:type': 'airport_control' }, FacadeClass.TOWER],
+    [{ building: 'yes', man_made: 'tower', 'tower:type': 'observation' }, FacadeClass.GENERIC],
+    [{ building: 'tower_shaft' }, FacadeClass.TOWER_SHAFT],
     [{ building: 'yes' }, FacadeClass.GENERIC],
     [{ building: null }, FacadeClass.GENERIC],
     [{}, FacadeClass.GENERIC],
@@ -98,6 +107,9 @@ describe('createBuildingStyle class', () => {
   })
 
   it('lets an earlier class win when tags name two', () => {
+    expect(packed({ building: 'terminal', service: 'aircraft_control' }).facadeClass).toBe(FacadeClass.TOWER)
+    expect(packed({ building: 'control_tower', aeroway: 'terminal' }).facadeClass).toBe(FacadeClass.TOWER)
+    expect(packed({ building: 'tower_shaft', aeroway: 'terminal' }).facadeClass).toBe(FacadeClass.TOWER_SHAFT)
     expect(packed({ building: 'garage', amenity: 'parking' }).facadeClass).toBe(FacadeClass.GARAGE)
     expect(packed({ building: 'house', aeroway: 'hangar' }).facadeClass).toBe(FacadeClass.HANGAR)
     expect(packed({ building: 'hotel', amenity: 'fire_station' }).facadeClass).toBe(FacadeClass.FIRE_STATION)
@@ -163,6 +175,161 @@ describe('building-type lookup', () => {
     setBuildingTypeLookup(null)
     expect(packed(GARAGE_PART).facadeClass).toBe(FacadeClass.GENERIC)
     expect(packed({ ...GARAGE_PART, building: 'hangar' }).facadeClass).toBe(FacadeClass.HANGAR)
+  })
+})
+
+/** The KSFO tower's two parts of Terminal 2: their unprefixed tags are the terminal's. */
+const KSFO_TERMINAL = {
+  ...AT_KSFO,
+  elementType: 'way',
+  elementId: 60500080,
+  building: 'transportation',
+  aeroway: 'terminal',
+}
+const KSFO_CAB = { ...KSFO_TERMINAL, 'part#elementType': 'way', 'part#elementId': 554547693, 'part#aeroway': 'tower' }
+const KSFO_SHAFT = { ...KSFO_TERMINAL, 'part#elementType': 'way', 'part#elementId': 462265110 }
+
+/** An untyped building's part, by its own number and its parent's. */
+const YES_PART = {
+  ...AT_KSFO,
+  elementType: 'way',
+  elementId: 10,
+  building: 'yes',
+  'part#elementType': 'way',
+  'part#elementId': 20,
+}
+const SHAFT_HINT = { building: 'tower_shaft' }
+
+describe('building parts of a control tower', () => {
+  afterEach(() => {
+    setBuildingTypeLookup(null)
+  })
+
+  it.each<[string, Tags, Record<string, Record<string, string>> | null, number]>([
+    ['a cab with part#aeroway=tower on a terminal is a TOWER', KSFO_CAB, null, FacadeClass.TOWER],
+    ["a cab's own tag beats its parent's hint", KSFO_CAB, { w60500080: { building: 'retail' } }, FacadeClass.TOWER],
+    ["a cab's own tag beats its part hint", KSFO_CAB, { pw554547693: SHAFT_HINT }, FacadeClass.TOWER],
+    ['part#aeroway=control_tower', { ...YES_PART, 'part#aeroway': 'control_tower' }, null, FacadeClass.TOWER],
+    ['part#building=control_tower', { ...YES_PART, 'part#building': 'control_tower' }, null, FacadeClass.TOWER],
+    [
+      'part#building:part=control_tower',
+      { ...YES_PART, 'part#building:part': 'control_tower' },
+      null,
+      FacadeClass.TOWER,
+    ],
+    [
+      'part#building:part=yes is no tower by its own tags',
+      { ...YES_PART, 'part#building:part': 'yes' },
+      null,
+      FacadeClass.GENERIC,
+    ],
+    [
+      'part#building:part=tower_shaft is no tower',
+      { ...YES_PART, 'part#building:part': 'tower_shaft' },
+      null,
+      FacadeClass.GENERIC,
+    ],
+    ['part#service=aircraft_control', { ...YES_PART, 'part#service': 'aircraft_control' }, null, FacadeClass.TOWER],
+    [
+      'part#tower:type=aircraft_control',
+      { ...YES_PART, 'part#tower:type': 'aircraft_control' },
+      null,
+      FacadeClass.TOWER,
+    ],
+    ['a hinted shaft on a terminal is a TOWER_SHAFT', KSFO_SHAFT, { pw462265110: SHAFT_HINT }, FacadeClass.TOWER_SHAFT],
+    ['an unhinted shaft keeps its parent class', KSFO_SHAFT, null, FacadeClass.TERMINAL],
+    [
+      'a part hint no rule reads falls through to the parent tags',
+      KSFO_SHAFT,
+      { pw462265110: { man_made: 'tower' } },
+      FacadeClass.TERMINAL,
+    ],
+    [
+      'a part hint no rule reads falls through to the parent hint',
+      YES_PART,
+      { pw20: { man_made: 'tower' }, w10: { amenity: 'fire_station' } },
+      FacadeClass.FIRE_STATION,
+    ],
+    [
+      'an untyped part takes the hint under its parent key',
+      YES_PART,
+      { w10: { amenity: 'fire_station' } },
+      FacadeClass.FIRE_STATION,
+    ],
+    [
+      'a part without part#elementType takes the parent path',
+      { ...KSFO_SHAFT, 'part#elementType': null },
+      { pw462265110: SHAFT_HINT },
+      FacadeClass.TERMINAL,
+    ],
+    [
+      'a part with an unknown part#elementType takes the parent path',
+      { ...KSFO_SHAFT, 'part#elementType': 'node' },
+      { pw462265110: SHAFT_HINT, p462265110: SHAFT_HINT },
+      FacadeClass.TERMINAL,
+    ],
+    [
+      'part#man_made=tower alone is no control tower (a casino)',
+      { ...YES_PART, building: 'retail', 'part#man_made': 'tower' },
+      null,
+      FacadeClass.RETAIL,
+    ],
+    [
+      'other classes are not read from part# tags',
+      { ...YES_PART, 'part#building': 'hangar' },
+      null,
+      FacadeClass.GENERIC,
+    ],
+    ['an empty part#aeroway', { ...KSFO_SHAFT, 'part#aeroway': '' }, null, FacadeClass.TERMINAL],
+    ['a null part#aeroway', { ...KSFO_SHAFT, 'part#aeroway': null }, null, FacadeClass.TERMINAL],
+    [
+      'an empty part#elementId is no part',
+      { ...KSFO_CAB, 'part#elementId': '' },
+      { pw: SHAFT_HINT },
+      FacadeClass.TERMINAL,
+    ],
+    [
+      'a relation part reads its pr key',
+      { ...KSFO_SHAFT, 'part#elementType': 'relation', 'part#elementId': 77 },
+      { pr77: SHAFT_HINT, pw77: { building: 'hangar' } },
+      FacadeClass.TOWER_SHAFT,
+    ],
+    [
+      "a building entry with the part's number is not applied to the part",
+      KSFO_SHAFT,
+      { w462265110: { building: 'hangar' } },
+      FacadeClass.TERMINAL,
+    ],
+    [
+      "a part entry with a whole building's number is not applied to the building",
+      { ...AT_KSFO, elementType: 'way', elementId: 20, building: 'yes' },
+      { pw20: SHAFT_HINT },
+      FacadeClass.GENERIC,
+    ],
+  ])('%s', (_name, tags, entries, expected) => {
+    setBuildingTypeLookup(entries === null ? null : lookupOf(entries))
+    expect(packed(tags).facadeClass).toBe(expected)
+  })
+
+  it('types a whole building from its own tags when its part# ids exist with undefined values', () => {
+    const whole = {
+      ...AT_KSFO,
+      elementType: 'way',
+      elementId: 614129592,
+      building: 'control_tower',
+      aeroway: 'tower',
+      'part#elementId': undefined,
+      'part#elementType': undefined,
+      'part#aeroway': undefined,
+    } as unknown as Tags
+    expect(packed(whole).facadeClass).toBe(FacadeClass.TOWER)
+  })
+
+  it('reads part#elementId once and no other part# class tag for a whole building', () => {
+    setBuildingTypeLookup(lookupOf({ pw20: SHAFT_HINT }))
+    const reads = new Map<string, number>()
+    evaluate({ ...AT_KSFO, elementType: 'way', elementId: 20, building: 'yes' }, reads)
+    expect([...reads].filter(([name]) => name.startsWith('part#'))).toEqual([['part#elementId', 1]])
   })
 })
 
@@ -563,11 +730,11 @@ describe('shape fallback', () => {
     expect(shapeClass(tags, M2_2000)).toBe(FacadeClass.FIRE_STATION)
   })
 
-  it('a hint no rule reads falls through to shape: control-tower hint, 2,000 m², estimated 9 m → HANGAR', () => {
+  it('a hint beats the shape fallback inside the area: control-tower hint, 2,000 m², estimated 9 m → TOWER', () => {
     setShapeFallbackArea(insideTestBox)
     setBuildingTypeLookup(lookupOf({ w24294330: { aeroway: 'tower', building: 'control_tower' } }))
     const tags = { ...UNTYPED, elementType: 'way', elementId: 24294330, 'cesium#estimatedHeight': 9 }
-    expect(shapeClass(tags, M2_2000)).toBe(FacadeClass.HANGAR)
+    expect(shapeClass(tags, M2_2000)).toBe(FacadeClass.TOWER)
   })
 
   it('untyped, 1,600 m², area null (fallback off) → GENERIC', () => {
@@ -895,12 +1062,12 @@ describe('createBuildingStyle bounds', () => {
 })
 
 describe('createBuildingStyle packing headroom', () => {
-  it('has a red code for each of 15 classes', () => {
-    expect(PACK_CODE_MAX + 1).toBeGreaterThanOrEqual(15)
+  it('has a red code for each of 17 classes', () => {
+    expect(PACK_CODE_MAX + 1).toBeGreaterThanOrEqual(17)
   })
 
   it('round-trips every class code through the packed colour', () => {
-    for (let code = 0; code < 15; code++) {
+    for (let code = 0; code < 17; code++) {
       expect(decodePackedColour([255 - code, 255 - 5, 255 - 10])).toEqual({
         facadeClass: code,
         levels: 5,

@@ -8,7 +8,9 @@ OSM aerodrome boundary buffered by COVERAGE_MARGIN_M or a NO_BOUNDARY_RADIUS_M c
 tower when there is no boundary, and gives each the hint tags of the first evidence tier that names
 one: a grouping relation's outline tags, an OSM node in the footprint, a site area around it, or a
 cargo name inside the fence. The app runs a hint through the same class
-rules as a building's own tags.
+rules as a building's own tags. The untyped building part directly under a control tower's cab part
+is typed as the tower's shaft, under a part key (pw<id> or pr<id>), and so is every untyped part below
+the highest top of a control tower mapped as a grouping relation.
 
 Pipeline:
     - coverage polygon per airport, from src-tauri/resources/aerodromes.json.gz and the tower positions;
@@ -109,6 +111,7 @@ EXTRACTS_MANIFEST = "extracts.json"
 # The planet filter: every object a rule below reads, plus the grouping relations.
 FILTER_EXPRESSIONS = (
     "nwr/building",
+    "nwr/building:part",
     "r/type=building",
     "nwr/amenity",
     "nwr/tourism",
@@ -119,7 +122,7 @@ FILTER_EXPRESSIONS = (
 )
 
 # An outline's tags the hint carries: the keys the app's class rules read.
-OUTLINE_KEYS = ("building", "aeroway", "amenity", "parking", "tourism", "man_made")
+OUTLINE_KEYS = ("building", "aeroway", "amenity", "parking", "tourism", "man_made", "service", "tower:type")
 # Any of these types a building; `building` types it only when not `yes`.
 TYPING_KEYS = ("aeroway", "amenity", "parking", "tourism", "man_made", "shop")
 
@@ -161,6 +164,30 @@ CARGO_MIN_AREA_M2 = 1500.0
 # The joined tiers after the outline tier, strongest first.
 JOIN_TIERS = ("node", "site", "cargo")
 
+# Any of these tags makes a building or a part a control tower, as in the app's class rules.
+TOWER_TAGS = frozenset(
+    {
+        ("aeroway", "tower"),
+        ("aeroway", "control_tower"),
+        ("building", "control_tower"),
+        ("building:part", "control_tower"),
+        ("service", "aircraft_control"),
+        ("tower:type", "aircraft_control"),
+        ("tower:type", "air_traffic_control"),
+        ("tower:type", "airport_control"),
+    }
+)
+# The hint of a control tower's parts below its cab, and the rule name the report counts it under.
+SHAFT_HINT = {"building": "tower_shaft"}
+SHAFT_RULE = "tower_shaft"
+# How far a shaft's top may lie from its cab's foot.
+SHAFT_TOP_TOLERANCE_M = 1.0
+# A height tag in metres, with or without the unit.
+HEIGHT_M = re.compile(r"\d+(?:\.\d+)?(?: m)?")
+# A building:levels tag that is one plain number, and the storey height that turns it into metres.
+LEVELS = re.compile(r"\d+(?:\.\d+)?")
+METRES_PER_LEVEL = 3.0
+
 
 # =============================================================================
 # Tag rules
@@ -189,6 +216,32 @@ def is_typed(tags) -> bool:
     if any(key in tags for key in TYPING_KEYS):
         return True
     return tags.get("building", "yes") != "yes"
+
+
+def is_tower(tags: dict[str, str]) -> bool:
+    """Whether a building's or a part's tags name a control tower."""
+    return any(tags.get(key) == value for key, value in TOWER_TAGS)
+
+
+def is_untyped_part(tags: dict[str, str]) -> bool:
+    """Whether tags are a building part's (building:part=yes) with no typing key and no control tower tag."""
+    return tags.get("building:part") == "yes" and not is_tower(tags) and not any(key in tags for key in TYPING_KEYS)
+
+
+def height_m(value: str | None) -> float | None:
+    """A height tag in metres ("60", "60.5", "60 m"), or None for anything else (absent, feet, a range)."""
+    if value is None or HEIGHT_M.fullmatch(value) is None:
+        return None
+    return float(value.removesuffix(" m"))
+
+
+def part_top_m(tags: dict[str, str]) -> float | None:
+    """A part's top in metres: its height, else its building:levels at METRES_PER_LEVEL, else None."""
+    height = height_m(tags.get("height"))
+    levels = tags.get("building:levels")
+    if height is not None or levels is None or LEVELS.fullmatch(levels) is None:
+        return height
+    return float(levels) * METRES_PER_LEVEL
 
 
 # =============================================================================
@@ -301,6 +354,8 @@ class _BuildingFile:
         self.areas: dict[str, _Area] = {}
         self.pois: list[tuple[list[str], Point]] = []
         self.groups: dict[int, tuple[list[tuple[str, int]], list[int]]] = {}
+        # The grouping relations' part members that are relations, read only to find a tagged cab.
+        self.relation_parts: dict[int, list[int]] = {}
 
     def read(self, path: Path) -> None:
         """Read an OSM file with areas assembled."""
@@ -331,6 +386,7 @@ class _BuildingFile:
             outlines = [(m.type, m.ref) for m in relation.members if m.role == "outline"]
             parts = [m.ref for m in relation.members if m.role == "part" and m.type == "w"]
             self.groups[relation.id] = (outlines, parts)
+            self.relation_parts[relation.id] = [m.ref for m in relation.members if m.role == "part" and m.type == "r"]
 
     def outline_tags(self, member: tuple[str, int]) -> dict[str, str] | None:
         """The tags of a grouping relation's outline member, or None when the extract lacks it."""
@@ -364,13 +420,13 @@ class _BuildingFile:
 
         Returns:
             (outcome, building): "kept" and a building whose tier-1 hint is the outline's hint keys,
-            when the outline's tags type it through those keys; "outline_unread" and None when only
+            when the outline's tags type it, or name a control tower, through those keys; "outline_unread" and None when only
             a key the hint does not carry (shop) types it, so it gets no entry; "outline_untyped"
             and a building with no hint otherwise, for the joins to type.
         """
         tags = self.outline_tags(member) or {}
         hint = {k: tags[k] for k in OUTLINE_KEYS if k in tags}
-        typed = is_typed(hint)
+        typed = is_typed(hint) or is_tower(hint)
         if is_typed(tags) and not typed:
             return "outline_unread", None
         area = self.areas.get(f"{member[0]}{member[1]}")
@@ -418,13 +474,18 @@ class AirportHints:
     groups: Counter = field(default_factory=Counter)
 
 
+def _parts_covered(data: _BuildingFile, airport: Airport, parts: list[int]) -> bool:
+    """Whether any node of a grouping relation's part ways lies in the coverage."""
+    return any(airport.covers(lon, lat) for ref in parts for lon, lat in data.way_points.get(ref, ()))
+
+
 def _group_buildings(data: _BuildingFile, airport: Airport) -> tuple[list[_Building], Counter]:
     """The grouping relations with a part way node in the coverage, and every relation's outcome."""
     buildings: list[_Building] = []
     counts: Counter = Counter()
     for rel_id, (outlines, parts) in data.groups.items():
         outcome = data.classify(rel_id, outlines, parts)
-        if outcome == "ok" and not any(airport.covers(lon, lat) for ref in parts for lon, lat in data.way_points.get(ref, ())):
+        if outcome == "ok" and not _parts_covered(data, airport, parts):
             outcome = "outside_coverage"
         if outcome == "ok":
             outcome, building = data.group_building(rel_id, outlines[0])
@@ -521,11 +582,108 @@ def _decide(building: _Building, evidence: dict[str, dict[str, list[str]]], resu
         return
 
 
+@dataclass(frozen=True)
+class _Shaft:
+    """An untyped building part that may stand under a control tower's cab."""
+
+    key: str
+    geometry: BaseGeometry
+    area_m2: float
+    foot_m: float
+    top_m: float
+
+    def carries(self, cab_foot_m: float) -> bool:
+        """Whether the part ends at a cab's foot and starts below it."""
+        return self.foot_m < cab_foot_m and abs(self.top_m - cab_foot_m) <= SHAFT_TOP_TOLERANCE_M
+
+
+def _shaft_candidate(key: str, area: _Area, airport: Airport) -> _Shaft | None:
+    """An untyped part with a known top and foot whose representative point lies in the coverage, or None."""
+    if area.geometry is None or not is_untyped_part(area.tags):
+        return None
+    foot, top = height_m(area.tags.get("min_height", "0")), height_m(area.tags.get("height"))
+    point = area.geometry.representative_point()
+    if foot is None or top is None or not airport.covers(point.x, point.y):
+        return None
+    return _Shaft(f"p{key}", area.geometry, area.area_m2, foot, top)
+
+
+def _raised_cabs(data: _BuildingFile) -> list[tuple[Point, float]]:
+    """Each control tower part that starts above the ground: its representative point and its foot in metres."""
+    cabs: list[tuple[Point, float]] = []
+    for area in data.areas.values():
+        if area.geometry is None or area.tags.get("building:part", "no") == "no" or not is_tower(area.tags):
+            continue
+        foot = height_m(area.tags.get("min_height"))
+        if foot is not None and foot > 0:
+            cabs.append((area.geometry.representative_point(), foot))
+    return cabs
+
+
+def _cab_shafts(data: _BuildingFile, airport: Airport) -> set[str]:
+    """The part keys of the control towers' shafts: per raised cab, the smallest candidate part that carries it."""
+    cabs = _raised_cabs(data)
+    if not cabs:
+        return set()
+    candidates = (_shaft_candidate(key, area, airport) for key, area in data.areas.items())
+    shafts = [shaft for shaft in candidates if shaft is not None]
+    tree = STRtree([shaft.geometry for shaft in shafts])
+    found: set[str] = set()
+    for point, foot in cabs:
+        under = [shafts[index] for index in tree.query(point, predicate="within") if shafts[index].carries(foot)]
+        if under:
+            found.add(min((shaft.area_m2, shaft.key) for shaft in under)[1])
+    return found
+
+
+def _is_tower_group(data: _BuildingFile, rel_id: int, outlines: list[tuple[str, int]]) -> bool:
+    """Whether a grouping relation's own tags, or its one outline member's, name a control tower."""
+    if is_tower(data.relation_tags.get(rel_id, {})):
+        return True
+    return len(outlines) == 1 and is_tower(data.outline_tags(outlines[0]) or {})
+
+
+def _has_tagged_cab(data: _BuildingFile, rel_id: int, parts: list[int]) -> bool:
+    """Whether a part of a grouping relation, a way or a relation, is itself tagged a control tower."""
+    ways = (data.way_tags.get(ref, {}) for ref in parts)
+    relations = (data.relation_tags.get(ref, {}) for ref in data.relation_parts[rel_id])
+    return any(is_tower(tags) for tags in itertools.chain(ways, relations))
+
+
+def _parts_below_top(data: _BuildingFile, parts: list[int]) -> set[str]:
+    """The part keys of a control tower relation's untyped parts, less every part at the highest top, which holds the cab.
+
+    Untyped parts with no readable top count as below it. None when the readable tops do not
+    differ (or fewer than two parts have one), as nothing then tells a shaft from the cab.
+    """
+    tags = {ref: data.way_tags.get(ref, {}) for ref in parts}
+    tops = {ref: top for ref, part in tags.items() if (top := part_top_m(part)) is not None}
+    if len(set(tops.values())) < 2:
+        return set()
+    highest = max(tops.values())
+    return {f"pw{ref}" for ref, part in tags.items() if tops.get(ref) != highest and is_untyped_part(part)}
+
+
+def _relation_shafts(data: _BuildingFile, airport: Airport) -> set[str]:
+    """The part keys below the highest top of every covered control tower mapped as a grouping relation.
+
+    A relation with a part tagged as a control tower is left out: `_cab_shafts` finds its shaft.
+    """
+    found: set[str] = set()
+    for rel_id, (outlines, parts) in data.groups.items():
+        if not _is_tower_group(data, rel_id, outlines) or _has_tagged_cab(data, rel_id, parts):
+            continue
+        if _parts_covered(data, airport, parts):
+            found |= _parts_below_top(data, parts)
+    return found
+
+
 def airport_hints(data: _BuildingFile, airport: Airport) -> AirportHints:
     """Join the evidence of one airport's extract and pick each covered untyped building's hint.
 
     Tiers, first with evidence wins: the grouping relation's outline tags, an OSM node in the
-    footprint, a site area around it, a cargo name inside the fence.
+    footprint, a site area around it, a cargo name inside the fence. The control towers' shafts come
+    beside them, under part keys no building has.
 
     Args:
         data: The airport's extract, from `read_extract`.
@@ -541,6 +699,9 @@ def airport_hints(data: _BuildingFile, airport: Airport) -> AirportHints:
     result = AirportHints(groups=counts)
     for building in buildings:
         _decide(building, evidence, result)
+    for key in sorted(_cab_shafts(data, airport) | _relation_shafts(data, airport)):
+        result.elements[key] = dict(SHAFT_HINT)
+        result.rules[SHAFT_RULE] += 1
     return result
 
 
@@ -728,7 +889,7 @@ def airport_document(elements: dict[str, dict[str, str]], meta: dict[str, str]) 
     """One airport's file: each element key -> an index into the shared table of hint tag sets.
 
     Args:
-        elements: Element key (w<id> or r<id>) -> hint tags.
+        elements: Element key (w<id> or r<id>, pw<id> or pr<id> for a part) -> hint tags.
         meta: The _meta block.
 
     Returns:

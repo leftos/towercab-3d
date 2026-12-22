@@ -8,6 +8,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - New **Show Moon** setting under Settings → Graphics lets you hide the moon from the sky.
 - vNAS works on YAAT training servers (YAAT1, YAAT Local): it joins your CRC session or, without CRC, your YAAT room, and moves to the room's airport.
 - 3D buildings show detailed walls by type: framed windows fitted to each wall, lighter brick and render, varied night lights, garage decks, hangar and fire station doors.
+- Control towers in the 3D buildings now draw as a concrete shaft with narrow windows and a glazed cab.
 - Small homes around airports now draw as houses, and fire stations, hotels, shops and cargo sheds near the field are recognised from nearby map data.
 - New **Weather quality** setting (Low, Medium, High) under Settings → Graphics; iPads and phones start lower, and small insets step down.
 - New **About** tab in Settings lists the version and map data credits; required credits also show in a strip at the main view's bottom right.

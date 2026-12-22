@@ -139,6 +139,8 @@ describe('facade grammars', () => {
       FacadeClass.TANK,
       FacadeClass.CARPORT,
       FacadeClass.CARAVAN,
+      FacadeClass.TOWER,
+      FacadeClass.TOWER_SHAFT,
     ]
 
     for (const code of added) {
@@ -157,6 +159,63 @@ describe('facade grammars', () => {
 
     expect(looks.length).toBeGreaterThan(1000)
     for (const name of ['positionMC', 'tangentMC', 'ground.', 'building.z']) expect(looks).not.toContain(name)
+  })
+
+  it('gives a control tower and its shaft one plain grammar, dark at night, and one concrete palette', () => {
+    expect(FACADE_GRAMMARS[FacadeClass.TOWER]).toEqual({
+      bayM: 1.5,
+      floorM: 4.5,
+      storeysFromLevels: false,
+      opening: 'none',
+      lo: [0, 0],
+      hi: [0, 0],
+      relief: 'flat',
+    })
+    expect(FACADE_GRAMMARS[FacadeClass.TOWER_SHAFT]).toEqual(FACADE_GRAMMARS[FacadeClass.TOWER])
+    expect(FACADE_LIGHTS[FacadeClass.TOWER].share).toBe(0)
+    expect(FACADE_LIGHTS[FacadeClass.TOWER_SHAFT].share).toBe(0)
+    expect(FACADE_PALETTES[FacadeClass.TOWER_SHAFT]).toEqual(FACADE_PALETTES[FacadeClass.TOWER])
+  })
+
+  it('draws a look for the control tower and one for its shaft', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    expect(text).toContain(`else if (cls == ${FacadeClass.TOWER}.0) facadeTower(c, d);`)
+    expect(text).toContain(`else if (cls == ${FacadeClass.TOWER_SHAFT}.0) facadeTowerShaft(c, d);`)
+    expect(text).toContain('look.along = run.x;')
+    expect(text).toContain('look.runLen = abs(run.y);')
+    expect(text).toContain('look.closed = run.y < 0.0 ? 1.0 : 0.0;')
+  })
+
+  it('draws the cab and the catwalk on the tower only: the shaft is concrete and strips to 0.6 m below its top', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const body = (signature: string) => {
+      const start = text.indexOf(signature)
+      expect(start, signature).toBeGreaterThan(-1)
+      return text.slice(start, text.indexOf('\n}', start))
+    }
+    const tower = body('void facadeTower(FacadeCtx c, inout FacadeDraw d)')
+    const shaft = body('void facadeTowerShaft(FacadeCtx c, inout FacadeDraw d)')
+    const strips = body('void facadeTowerStrips(FacadeCtx c, float top, inout FacadeDraw d)')
+
+    expect(shaft).toContain('facadeTowerStrips(c, c.wallH - 0.6, d);')
+    expect(tower).toContain('facadeTowerStrips(c, walkLo - 0.6, d);')
+    for (const part of ['walk', 'glass', 'mullion', 'fascia']) {
+      expect(tower).toContain(`float ${part} = `)
+      expect(shaft).not.toContain(part)
+      expect(strips).not.toContain(part)
+    }
+  })
+
+  it('keeps the tower cab dark at night and leaves no look variant to switch', () => {
+    const shader = createFacadeShader()
+    const text = shader.fragmentShaderText ?? ''
+    const start = text.indexOf('void facadeTower(')
+
+    expect(start).toBeGreaterThan(-1)
+    expect(text.slice(start, text.indexOf('\n}', start))).not.toContain('c.night')
+    expect(text).not.toMatch(/towerVariant|variantB/)
+    expect(Object.keys(shader.uniforms)).toEqual(['u_fade', 'u_fadeStart', 'u_fadeEnd', 'u_glassMean'])
   })
 
   it('draws slab lines on every grammar with openings', () => {

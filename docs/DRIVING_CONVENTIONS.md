@@ -298,6 +298,9 @@ Measured in headless checks driven over raw CDP (or `playwright-headless`):
 - Headless `requestAnimationFrame` runs at about 100 Hz while Cesium renders at 60, so a probe that steps once per frame across `perf()`'s 300-frame window steps on `scene.postRender` instead.
 - Stopping the background `pnpm run vite:headless` shell leaves the `vite.js` node process listening on 5174; stop that process too.
 - A facade check at the tower eye needs daylight: `updateCesiumSettings({ timeMode: 'fixed', fixedTimeHour: 13 })`.
+- A building part's `cesium#latitude` / `cesium#longitude` are its parent building's, so they do not locate the part.
+- To view a building from anywhere, `__tc3d.weatherStage.set({ camera: { lat, lon, heightM, heading, pitch } })` holds the camera there; `set({ camera: null })` releases it.
+- Some tileset features are duplicates with no vertices; pick the one that has geometry.
 - `npm i` in a driver folder fails without a `package.json`; add one first.
 - The sun direction is `viewer.scene.context.uniformState.sunDirectionWC`, not `scene.light.direction`.
 - A fresh Edge profile opens an `edge://sync-confirmation-dialog` tab. Closing it stalled CDP on the debugging port, and the `tauri-app` calls attached there hung to their timeout. Leave the tab alone and drive the page's own tab, or use `playwright-headless`.
@@ -338,7 +341,7 @@ The dev build reads mods from `src-tauri/target/debug/mods`; a tower model comes
 
 The mod repo nests the mod one level down (`KOAK/`), while the app wants `<folder>\towers\KOAK\{manifest.json, model.glb}`: lay it out that way and, for a headless run, point `TC3D_MODS_DIR` at `<folder>`.
 
-A tower-cab check also needs 3D buildings on, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it.
+A tower-cab check also needs 3D buildings on, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it; for a shaft that is a building part these are the parent building's, so take the centroid from its vertices.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.
 
 ### Drive a third-party app through a hook that fences itself, never through the owner's input

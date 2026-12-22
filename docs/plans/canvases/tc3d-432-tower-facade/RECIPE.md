@@ -1,6 +1,6 @@
 # TC3D-432 mock: a tower facade class for control towers
 
-The page beside this file shows the KSFO, KOAK and KSJC control towers, each from two poses (far and near) at 12:00 and 22:00. Every view has three lanes: Today (the class the tower's tags give now), Tower A and Tower B. That makes 3 fields x 2 poses x 2 hours x 3 lanes = 36 stills.
+The mock page (`index.html`, which is not committed) shows the KSFO, KOAK and KSJC control towers, each from two poses (far and near) at 12:00 and 22:00. Every view has three lanes: Today (the class the tower's tags give now), Tower A and Tower B. That makes 3 fields x 2 poses x 2 hours x 3 lanes = 36 stills.
 
 - **Prototype** (`prototype.patch`): adds class `TOWER: 15` and its shader branch `facadeTower`. A concrete shaft gets one narrow window strip centred on each run (four along a closed loop), and only when the feature is 12 m tall or more. Above the strip sits a 1 m dark catwalk band, then the cab: the top 4.5 m of the wall, glazed with dark mullions every 1.5 m under a 0.25 m dark fascia. The uniform `u_towerVariant` picks the look: 0 is A, with dark green-grey tinted glass that glows at night at a quarter of the HOTEL class's mean lit-window colour (`litMeanLinear(FACADE_LIGHTS[HOTEL])`). 1 is B, with blue-green glass whose Fresnel term is held at 0.45 or more so it reflects the sky, and no night glow. The patch adds no class rule, because the mock forces the class.
 - **Forcing**: the driver wraps the tileset style's colour and writes class 15 into the red channel of the shot's elements only. It matches a feature on its own `part#elementId` when it has one, else on `elementId`, so forcing a part never repaints its parent.
@@ -13,7 +13,7 @@ The page beside this file shows the KSFO, KOAK and KSJC control towers, each fro
 
 ## Media
 
-The 36 stills (JPEG, 1,200 px wide) total 2.2 MB, so only `index.html`, this recipe and `prototype.patch` are committed. The stills live in the untracked source folder `.tmp/mocks/tc3d-432-tower-facade-src/` of the `tc3d-432-mock` worktree, and in the review copy built from it. Every script the steps below run is reproduced at the end of this file; save each in the source folder under the name its heading gives.
+The 36 stills (JPEG, 1,200 px wide) total 2.2 MB, so they are not committed, and neither is `index.html`; this recipe, `README.md` and `prototype.patch` are. The stills live in the untracked source folder `.tmp/mocks/tc3d-432-tower-facade-src/` of the `tc3d-432-mock` worktree, and in the review copy built from it. Every script the steps below run is reproduced at the end of this file; save each in the source folder under the name its heading gives.
 
 ## 1. Prototype and dev API
 
@@ -62,7 +62,7 @@ Each camera sits `distM` from the tower on the fixed `bearingDeg` (measured from
 
 ```bash
 cd $SRC && uv run --no-project --with pillow python -I build_media.py shots.json shots .
-cp $WT/docs/plans/canvases/tc3d-432-tower-facade/index.html $SRC/
+# index.html is not committed: write the page as $SRC/index.html before the next command
 uv run --no-project python C:/Users/lefto/.claude/tools/mock-embed/embed_media.py $SRC/index.html $WT/.tmp/mocks/tc3d-432-tower-facade
 npx playwright screenshot --full-page file:///$WT/.tmp/mocks/tc3d-432-tower-facade/index.html $WT/.tmp/mocks/review.png
 ```

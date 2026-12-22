@@ -327,6 +327,34 @@ class TestGroupingRelations(_OsmCase):
         self.assertEqual(result.elements, {})
         self.assertEqual(result.groups["outline_unread"], 1)
 
+    def outline_result(self, outline_tags: dict):
+        osm = OsmXml()
+        osm.way(94, square(0.002, 0.002, 0.001), outline_tags)
+        osm.way(95, square(0.0021, 0.0021, 0.0001), {"building:part": "yes"})
+        osm.relation(12, [("w", 94, "outline"), ("w", 95, "part")], {"type": "building"})
+        return self.hints(osm)
+
+    def test_control_tower_outline_keeps_its_tower_tags_in_the_hint(self):
+        for tags in (
+            {"building": "yes", "man_made": "tower", "tower:type": "air_traffic_control"},
+            {"building": "yes", "tower:type": "aircraft_control"},
+            {"building": "yes", "service": "aircraft_control"},
+        ):
+            with self.subTest(tags=tags):
+                result = self.outline_result(tags)
+                self.assertEqual(result.elements, {"r12": tags})
+                self.assertEqual(result.groups["kept"], 1)
+
+    def test_control_tower_outline_that_also_has_a_shop_is_kept(self):
+        result = self.outline_result({"building": "yes", "shop": "gift", "service": "aircraft_control"})
+        self.assertEqual(result.elements, {"r12": {"building": "yes", "service": "aircraft_control"}})
+        self.assertEqual(result.groups["kept"], 1)
+
+    def test_outline_with_only_a_communication_tower_type_is_untyped(self):
+        result = self.outline_result({"building": "yes", "tower:type": "communication"})
+        self.assertEqual(result.elements, {})
+        self.assertEqual(result.groups["outline_untyped"], 1)
+
     def test_relation_with_no_outline_is_skipped_and_counted(self):
         osm = OsmXml()
         osm.way(80, square(0.0021, 0.0021, 0.0001), {"building:part": "yes"})
@@ -334,6 +362,216 @@ class TestGroupingRelations(_OsmCase):
         result = self.hints(osm)
         self.assertEqual(result.elements, {})
         self.assertEqual(result.groups["no_outline"], 1)
+
+
+# The KSFO shape: a cab part over a wider shaft part, both on the airport.
+CAB = {"building:part": "yes", "aeroway": "tower", "man_made": "tower", "min_height": "60", "height": "67.36"}
+SHAFT = {"building:part": "yes", "height": "60"}
+SHAFT_HINT = {"building": "tower_shaft"}
+CAB_RING = rect_m(0.005, 0.005, 15, 15)
+SHAFT_RING = rect_m(0.005 - metres(3), 0.005 - metres(3), 21, 21)
+
+
+class TestTowerShafts(_OsmCase):
+    """The untyped part directly under a control tower's cab part is typed as its shaft."""
+
+    def shaft_hints(self, cab: dict = CAB, shaft: dict = SHAFT) -> dict:
+        osm = OsmXml()
+        osm.way(1, CAB_RING, cab)
+        osm.way(2, SHAFT_RING, shaft)
+        return self.hints(osm).elements
+
+    def test_part_whose_top_is_the_cabs_foot_is_the_shaft_and_is_counted(self):
+        osm = OsmXml()
+        osm.way(1, CAB_RING, CAB)
+        osm.way(2, SHAFT_RING, SHAFT)
+        result = self.hints(osm)
+        self.assertEqual(result.elements, {"pw2": SHAFT_HINT})
+        self.assertEqual(dict(result.rules), {"tower_shaft": 1})
+
+    def test_shaft_top_may_miss_the_cabs_foot_by_up_to_a_metre(self):
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"height": "60.9"}), {"pw2": SHAFT_HINT})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"height": "61.1"}), {})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"height": "59.1"}), {"pw2": SHAFT_HINT})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"height": "58.9"}), {})
+
+    def test_each_control_tower_tag_makes_a_part_a_cab(self):
+        raised = {"building:part": "yes", "min_height": "60"}
+        for key, value in (
+            ("aeroway", "tower"),
+            ("aeroway", "control_tower"),
+            ("building", "control_tower"),
+            ("building:part", "control_tower"),
+            ("service", "aircraft_control"),
+            ("tower:type", "aircraft_control"),
+            ("tower:type", "air_traffic_control"),
+            ("tower:type", "airport_control"),
+        ):
+            with self.subTest(key=key, value=value):
+                self.assertEqual(self.shaft_hints(cab=raised | {key: value}), {"pw2": SHAFT_HINT})
+
+    def test_part_tagged_only_man_made_tower_is_no_cab(self):
+        self.assertEqual(self.shaft_hints(cab={"building:part": "yes", "man_made": "tower", "min_height": "60"}), {})
+
+    def test_shaft_that_is_typed_itself_gets_no_entry(self):
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"aeroway": "terminal"}), {})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"building:part": "column"}), {})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"service": "aircraft_control"}), {})
+
+    def test_cab_without_a_raised_foot_has_no_shaft(self):
+        grounded = {k: v for k, v in CAB.items() if k != "min_height"}
+        self.assertEqual(self.shaft_hints(cab=grounded), {})
+        self.assertEqual(self.shaft_hints(cab=CAB | {"min_height": "0"}, shaft=SHAFT | {"height": "0.5"}), {})
+
+    def test_cab_with_no_part_under_it_gives_nothing(self):
+        osm = OsmXml()
+        osm.way(1, CAB_RING, CAB)
+        osm.way(2, rect_m(0.007, 0.007, 21, 21), SHAFT)
+        self.assertEqual(self.hints(osm).elements, {})
+
+    def test_smaller_of_two_nested_parts_is_the_shaft(self):
+        osm = OsmXml()
+        osm.way(1, CAB_RING, CAB)
+        osm.way(2, rect_m(0.005 - metres(20), 0.005 - metres(20), 60, 60), SHAFT)
+        osm.way(3, SHAFT_RING, SHAFT)
+        self.assertEqual(self.hints(osm).elements, {"pw3": SHAFT_HINT})
+
+    def test_part_that_starts_at_or_above_the_cabs_foot_is_no_shaft(self):
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"min_height": "60"}), {})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"min_height": "60.5", "height": "60.8"}), {})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"min_height": "20"}), {"pw2": SHAFT_HINT})
+
+    def test_heights_are_metres_with_an_optional_unit_and_nothing_else(self):
+        self.assertEqual(self.shaft_hints(cab=CAB | {"min_height": "60 m"}, shaft=SHAFT | {"height": "60.5"}), {"pw2": SHAFT_HINT})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"height": "200 ft"}), {})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"height": "59-61"}), {})
+        self.assertEqual(self.shaft_hints(cab=CAB | {"min_height": "200 ft"}), {})
+        self.assertEqual(self.shaft_hints(shaft=SHAFT | {"min_height": "10 ft"}), {})
+        self.assertEqual(self.shaft_hints(shaft={"building:part": "yes"}), {})
+
+    def test_shaft_from_a_multipolygon_relation_gets_a_relation_part_key(self):
+        osm = OsmXml()
+        osm.way(1, CAB_RING, CAB)
+        osm.way(2, SHAFT_RING, {})
+        osm.relation(9, [("w", 2, "outer")], SHAFT | {"type": "multipolygon"})
+        self.assertEqual(self.hints(osm).elements, {"pr9": SHAFT_HINT})
+
+    def test_shaft_outside_the_coverage_gets_nothing(self):
+        osm = OsmXml()
+        osm.way(1, rect_m(0.025, 0.005, 15, 15), CAB)
+        osm.way(2, rect_m(0.025 - metres(3), 0.005 - metres(3), 21, 21), SHAFT)
+        self.assertEqual(self.hints(osm).elements, {})
+
+    def test_planet_filter_keeps_building_parts(self):
+        self.assertIn("nwr/building:part", bbt.FILTER_EXPRESSIONS)
+
+
+class TestTowerRelationShafts(_OsmCase):
+    """In a control tower mapped as a grouping relation, every untyped part below the highest top is the shaft."""
+
+    TOWER_OUTLINE = {"building": "yes", "aeroway": "tower"}
+
+    def relation(self, parts: list[dict], outline: dict = TOWER_OUTLINE, own: dict | None = None, lon: float = 0.005) -> OsmXml:
+        """A grouping relation 1 over outline way 10 and part ways 11, 12, ... of falling size, all around one point."""
+        osm = OsmXml()
+        osm.way(10, rect_m(lon, 0.005, 40, 40), outline)
+        return self.group(osm, parts, [("w", 10, "outline")], own, lon)
+
+    def group(self, osm: OsmXml, parts: list[dict], members: list[tuple], own: dict | None = None, lon: float = 0.005) -> OsmXml:
+        """Adds part ways 11, 12, ... and a grouping relation 1 over them and the given members."""
+        members = list(members)
+        for index, tags in enumerate(parts):
+            osm.way(11 + index, rect_m(lon, 0.005, 30 - 5 * index, 30 - 5 * index), {"building:part": "yes"} | tags)
+            members.append(("w", 11 + index, "part"))
+        osm.relation(1, members, {"type": "building"} | (own or {}))
+        return osm
+
+    def assert_shafts(self, osm: OsmXml, *ways: int) -> None:
+        """The part entries are exactly these ways' shaft hints, each counted once."""
+        result = self.hints(osm)
+        found = {key: hint for key, hint in result.elements.items() if key.startswith("p")}
+        self.assertEqual(found, {f"pw{way}": SHAFT_HINT for way in ways})
+        self.assertEqual(result.rules["tower_shaft"], len(ways))
+
+    def test_parts_below_the_topmost_by_levels_are_shafts(self):
+        levels = [{"building:levels": "1"}, {"building:levels": "4"}, {"building:levels": "5"}]
+        self.assert_shafts(self.relation(levels), 11, 12)
+
+    def test_tower_tag_on_the_relation_itself_counts_though_it_types_the_relation(self):
+        levels = [{"building:levels": "1"}, {"building:levels": "4"}, {"building:levels": "5"}]
+        osm = self.relation(levels, outline=UNTYPED, own={"aeroway": "tower"})
+        self.assert_shafts(osm, 11, 12)
+        result = self.hints(osm)
+        self.assertEqual(result.groups["relation_typed"], 1)
+        self.assertNotIn("r1", result.elements)
+
+    def test_heights_rank_the_parts_and_win_over_levels(self):
+        self.assert_shafts(self.relation([{"height": "12"}, {"height": "60 m"}]), 11)
+        self.assert_shafts(self.relation([{"height": "12", "building:levels": "30"}, {"building:levels": "5"}]), 11)
+
+    def test_relation_with_a_tagged_cab_part_is_left_to_the_cab_rule(self):
+        cab = {"aeroway": "tower", "min_height": "60", "height": "67"}
+        self.assert_shafts(self.relation([{"height": "10"}, {"height": "60"}, cab]), 12)
+
+    def test_one_readable_top_gives_nothing(self):
+        self.assert_shafts(self.relation([{"height": "12"}, {"height": "200 ft"}]))
+
+    def test_part_with_no_readable_top_is_a_shaft_once_the_topmost_is_known(self):
+        self.assert_shafts(self.relation([{"height": "12"}, {"height": "60"}, {"building:levels": "4;5"}]), 11, 13)
+
+    def test_typed_lower_part_gets_no_entry(self):
+        self.assert_shafts(self.relation([{"height": "12", "aeroway": "terminal"}, {"height": "60"}]))
+
+    def test_every_part_at_the_highest_top_is_topmost(self):
+        self.assert_shafts(self.relation([{"height": "60"}, {"height": "60"}, {"height": "12"}]), 13)
+        self.assert_shafts(self.relation([{"height": "90"}, {"building:levels": "30"}, {"height": "12"}]), 13)
+
+    def test_parts_that_all_reach_the_same_top_give_nothing(self):
+        slab = {"min_height": "80", "height": "90"}
+        self.assert_shafts(self.relation([slab] * 4))
+        self.assert_shafts(self.relation([slab, slab, {"height": "200 ft"}]))
+
+    def test_cab_that_is_a_relation_part_leaves_the_shaft_to_the_cab_rule(self):
+        osm = OsmXml()
+        osm.way(10, rect_m(0.005, 0.005, 40, 40), self.TOWER_OUTLINE)
+        osm.way(20, CAB_RING, {})
+        osm.relation(2, [("w", 20, "outer")], CAB | {"type": "multipolygon"})
+        self.assert_shafts(self.group(osm, [{"height": "10"}, {"height": "60"}], [("w", 10, "outline"), ("r", 2, "part")]), 12)
+
+    def test_two_outlines_count_only_through_the_relations_own_tower_tag(self):
+        parts = [{"height": "12"}, {"height": "60"}]
+        for own, shafts in ((None, ()), ({"aeroway": "tower"}, (11,))):
+            with self.subTest(own=own):
+                osm = OsmXml()
+                osm.way(10, rect_m(0.005, 0.005, 40, 40), self.TOWER_OUTLINE)
+                osm.way(30, rect_m(0.006, 0.005, 40, 40), self.TOWER_OUTLINE)
+                self.assert_shafts(self.group(osm, parts, [("w", 10, "outline"), ("w", 30, "outline")], own), *shafts)
+
+    def test_outline_missing_from_the_extract_gives_nothing(self):
+        self.assert_shafts(self.group(OsmXml(), [{"height": "12"}, {"height": "60"}], [("w", 999, "outline")]))
+
+    def test_tower_outline_that_is_a_relation_works_as_a_way_outline(self):
+        osm = OsmXml()
+        osm.way(10, rect_m(0.005, 0.005, 40, 40), {})
+        osm.relation(2, [("w", 10, "outer")], self.TOWER_OUTLINE | {"type": "multipolygon"})
+        self.assert_shafts(self.group(osm, [{"height": "12"}, {"height": "60"}], [("r", 2, "outline")]), 11)
+
+    def test_typed_topmost_part_still_ranks_above_an_untyped_one(self):
+        self.assert_shafts(self.relation([{"height": "12"}, {"height": "60", "aeroway": "terminal"}]), 11)
+
+    def test_levels_list_is_not_read_as_its_first_number(self):
+        self.assert_shafts(self.relation([{"building:levels": "4;5"}, {"height": "60"}]))
+
+    def test_terminal_relation_gets_no_part_entry(self):
+        self.assert_shafts(self.relation([{"height": "12"}, {"height": "60"}], outline=TYPED))
+
+    def test_relation_with_all_parts_outside_the_coverage_gives_nothing(self):
+        self.assert_shafts(self.relation([{"height": "12"}, {"height": "60"}], lon=0.05))
+
+    def test_part_named_by_both_shaft_rules_is_counted_once(self):
+        osm = self.relation([{"height": "60"}, {"height": "80"}])
+        osm.way(20, rect_m(0.005, 0.005, 10, 10), CAB)
+        self.assert_shafts(osm, 11)
 
 
 class TestOutput(unittest.TestCase):

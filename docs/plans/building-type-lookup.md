@@ -10,7 +10,7 @@ Code read on feat/osm-facades: `src/renderer/utils/buildingStyle.ts` (`classify`
 
 - One Python script, `scripts/shipping/data-generation/build-building-types.py`, run by hand through the gate, writes one JSON file per towered airport into `src/renderer/public/building-types/`; the outputs are committed.
 - Coverage: every towered airport (a file in `src-tauri/resources/tower-positions/`), over its OSM aerodrome boundary plus 1 km, or a 3 km circle around the tower position when OSM has no boundary.
-- Each entry maps an OSM element key (`w<id>` or `r<id>`) to a set of **hint tags**, OSM-style tags such as `amenity=fire_station`. The app runs the hint through the same `CLASS_RULES` as a building's own tags, so the Python side never restates the class rules and a `FacadeClass` renumbering or a rule change never stales the data.
+- Each entry maps an OSM element key (`w<id>` or `r<id>`, or `pw<id>` or `pr<id>` for a building part) to a set of **hint tags**, OSM-style tags such as `amenity=fire_station`. The app runs the hint through the same `CLASS_RULES` as a building's own tags, so the Python side never restates the class rules and a `FacadeClass` renumbering or a rule change never stales the data.
 - The lookup replaces the outline table: the grouping-relation outline tags become hints in the same files, and `buildingOutlines.json` is deleted.
 - Runtime order: own tags, then the lookup hint, then the shape fallback (inside the fence) or the house size rule (outside it), then GENERIC.
 - The lookup carries evidence hints only; houses come from a runtime size rule, not from landuse priors in the lookup (section 5).
@@ -55,7 +55,7 @@ Findings that drive the design:
 **Stages:**
 
 1. Coverage polygon per airport (section 2).
-2. `osmium tags-filter` on the planet for `nwr/building r/type=building nwr/amenity nwr/tourism nwr/shop nwr/aeroway nwr/man_made nwr/parking` (reused when newer than the planet, as `run_filter` does today),
+2. `osmium tags-filter` on the planet for `nwr/building nwr/building:part r/type=building nwr/amenity nwr/tourism nwr/shop nwr/aeroway nwr/man_made nwr/parking` (reused when newer than the planet, as `run_filter` does today),
 
    Then a two-stage `osmium extract --config`, strategy `smart` so multipolygons crossing a box stay whole: first one extract per 10-degree region (`--region-batch` regions per pass) from the filtered planet, then one extract per airport bounding box (`--batch` airports per pass) from the region files. One pass over the filtered planet (about 42 GB) takes about 9 minutes, so the planet is read once per region batch; one pass of 100 airport extracts straight from the planet runs out of memory.
 3. Per airport, pyosmium reads the extract with areas: building footprints (ways and multipolygon relations with `building`, and `type=building` grouping relations through their `outline` member), POI nodes and site areas. Shapely `STRtree` joins them (section 5).
@@ -81,9 +81,11 @@ Every towered airport, the set the outline table and the aerodrome boundaries al
 
 **Key:** the OSM element as `w<id>` or `r<id>`, the form Overture uses in `sources[].record_id`. Ways and relations share one number space, so the type letter is part of the key; this replaces the outline table's "only a feature tagged `type=building` is looked up" guard.
 
-The app builds the key from the feature's unprefixed `elementType` and `elementId` (a part's unprefixed id is its parent building's, so all parts of a building share its hint).
+The app builds the key from the feature's unprefixed `elementType` and `elementId` (a part's unprefixed id is its parent building's, so all parts of a building share its hint, unless a part has an entry under its part key).
 
 The ion tileset's unprefixed `elementType` is the string `"way"` for a way building and `"relation"` for a multipolygon relation building and for the parts of a relation building (each part also carries `part#elementType` `"way"` and its own `part#elementId`); `elementId` is a number. The key is `w<id>` from `"way"` and `r<id>` from `"relation"`.
+
+**Part key:** a building part with an entry of its own has `pw<id>` or `pr<id>`, from its `part#elementType` and `part#elementId`, so a part and a building of one number stay apart. Only a control tower's shaft gets one (section 4).
 
 **Value:** an index into the file's `hints` table of tag sets. Tag sets repeat (every shop hint is the same set), so the table keeps entries to a key and a small number.
 
@@ -111,13 +113,15 @@ Rejected: one gzipped resource for all airports (the `aerodromes.json.gz` patter
 
 The `hint` column is what the file stores; the lookup stores no landuse priors. The class column is what `CLASS_RULES` gives it today, and after TC3D-218's tag-rule step, which adds rows for `tourism=hotel`/`motel`, `amenity=fire_station`, `building=fire_station` and the other new looks (map open decisions 1 to 6, ruled there, not here). A hint whose tags no rule reads classifies GENERIC and falls through to the shape fallback, so the data can land before those rules.
 
-Only buildings that carry no typing tag get an entry: `building=yes` (or a grouping relation with no `building` value) and none of `aeroway`, `amenity`, `parking`, `tourism`, `man_made`, `shop`. This is the existing `_is_typed` test widened by the new keys, not a copy of the class rules; the app applies own-tags-first again at runtime.
+Apart from a control tower's shaft parts (below), only buildings that carry no typing tag get an entry: `building=yes` (or a grouping relation with no `building` value) and none of `aeroway`, `amenity`, `parking`, `tourism`, `man_made`, `shop`. This is the existing `_is_typed` test widened by the new keys, not a copy of the class rules; the app applies own-tags-first again at runtime.
 
 ### OSM (TC3D-431)
 
 | Evidence | Where | Hint | Class today | After the tag rules | Proxy precision |
 |---|---|---|---|---|---|
-| Grouping relation's `outline` member tags (the outline table today) | anywhere | the outline's rule tags | as today | as the tags say | exact (mapper's own) |
+| Grouping relation's `outline` member tags (the outline table today) | anywhere | the outline's rule tags, `service` and `tower:type` among them | as today | as the tags say | exact (mapper's own) |
+| Untyped part under a control tower's raised cab part: contains the cab's representative point, starts below its `min_height`, tops out within 1 m of it; the smallest such part | representative point in coverage | `building=tower_shaft`, under the part key | GENERIC | TOWER_SHAFT | not sampled |
+| Untyped part below the highest top of a control tower mapped as a `type=building` relation with no part tagged as a tower; the parts at the highest top hold the cab and get no entry | a part way node in coverage | `building=tower_shaft`, under the part key | GENERIC | TOWER_SHAFT | not sampled |
 | Node `amenity=fire_station` in the footprint | anywhere | `amenity=fire_station` | GENERIC | FIRE_STATION | no typed sample |
 | Node `tourism=hotel` or `motel` in the footprint | anywhere | `tourism=hotel` | GENERIC | HOTEL | 4 of 4 |
 | Node `aeroway=terminal` in the footprint | anywhere | `aeroway=terminal` | TERMINAL | TERMINAL | not sampled |
@@ -162,7 +166,7 @@ The `TYPE` column of the current DOF CSV holds 51 values; these matter:
 | `TANK` | `man_made=storage_tank` | TANK |
 | `SILO` | `man_made=silo` | TANK (if the rule lists silo) |
 | `HANGAR` | `aeroway=hangar` | HANGAR |
-| `CTRL TWR` | TOWER, the new class (TC3D-432) | |
+| `CTRL TWR` | `aeroway=control_tower` | TOWER |
 
 Ignored: `TOWER` (lattice and antenna towers; at KSFO 3 of 30 fell inside footprints, most likely rooftop masts), `BLDG` (says nothing about use), `BLDG-TWR`, `T-L TWR`, `STACK`, `ELEVATOR`, `COOL TWR`, `DOME`, `STADIUM`, and every pole, line, sign and fence type. Yield is small (KSFO: 9 tanks, 1 untyped in a footprint and 5 more within 30 m; KJFK: 2 tanks, 1 untyped), but it is the US fuel farms that OSM often maps as untyped buildings.
 
@@ -174,6 +178,8 @@ Ignored: `TOWER` (lattice and antenna towers; at KSFO 3 of 30 fell inside footpr
 - OSM site areas: the footprint's representative point inside the area.
 - DOF obstacles: point in footprint; else the nearest footprint within 15 m when the row's horizontal accuracy code is 1 (±20 ft) or 2 (±50 ft) and no second footprint lies within 30 m. Rows with a coarser code (KSFO's tanks include `4D`, ±250 ft) join only by containment.
 - Grouping relations: keyed by the relation id, footprint from the outline member; the outline's own tags are tier 1.
+
+**Tower shafts** stand beside the tiers: they are found from the parts themselves and stored under part keys no building has. The build script finds them because the app cannot see a part's siblings.
 
 **Precedence in the build**, first tier with evidence wins per building:
 
@@ -225,6 +231,8 @@ Residual risk, accepted: a hotel or parking place outside the fence in a mixed b
 A file of a few kilobytes from the local asset server arrives before most tiles of a new airport do; tiles styled before it are restyled by that one `makeStyleDirty`. The lookup needs no tile stats, so the drain's `restyleWhen` predicate is unchanged and TC3D-368's restyle cost does not grow. Insets follow the shape area's rule: every viewer sets the same lookup, only the main viewer clears it.
 
 **Reader:** `classifyFeature` becomes own tags, then, when they give GENERIC and a lookup is set, `lookup.get(elementKey(feature))` run through `classify` with the hint record as the tag source (the existing `classify((key) => outline[key])` call, fed from the lookup).
+
+A building part comes first with what it has of its own: its `part#` control tower tags (TOWER), then the hint under its part key; only when both say nothing does it go on to the unprefixed tags and the parent's hint as above.
 
 `elementKey` reads the unprefixed `elementType` (`"way"` gives `w`, `"relation"` gives `r`) and `elementId`, and returns `''` when either is missing or the type is neither. `OUTLINE_TAGS`, the `buildingOutlines.json` import and the `type === 'building'` guard go. `classifyWithFallback` runs the shape rules inside the fence and the house rule outside it, each only when `classifyFeature` still says GENERIC, so the order is own, lookup, shape or house rule, GENERIC.
 
@@ -281,7 +289,8 @@ Whether CDLA-Permissive 2.0 treats the hints as Results free of conditions is re
 - Own tags win over a hint.
 - A hint beats the shape fallback inside the area (a 2,000 m² low building with a fire-station hint is not HANGAR once the tag rule exists; until then a hint whose tags no rule reads falls through to shape).
 - A way and a relation with one number read different entries (`"way"` gives `w`, `"relation"` gives `r`; any other type gives no key).
-- A building part reads its parent's (unprefixed) key.
+- A building part reads its parent's (unprefixed) key when it has no tower tag or entry of its own; its `part#` tower tags win over its part key's hint, which wins over the inherited tags.
+- Control towers: `man_made=tower` alone is no tower; the part under a tagged cab gets `building=tower_shaft` under its part key; in a tower relation the parts at the highest top get no entry and the lower untyped ones are shaft.
 - No lookup set gives today's behaviour; the outline-table cases move to the lookup form.
 - House rule: an untyped `building=yes` of 50 to 400 m² and at most 2 storeys outside every loaded boundary is HOUSE; 49 m², 401 m², 3 storeys, a building part, an own `name` or any business key (one case per key) is not.
 - House rule storeys: tagged levels, else `round(height / 3 m)`; with neither, `cesium#estimatedHeight` of 8 m counts as low and 9 m does not.
@@ -322,7 +331,7 @@ Script stage 5 (read the zip's CSV, filter by coverage polygon, the join with th
 ## 11. Owner answers
 
 - OSM data: the build downloads the OSM planet to the H: drive and uses osmium-tool, installed for it (owner).
-- Control towers get a new tower facade class with a look of its own, shaft and cab glazing, shown in a mock first: TC3D-432. The DOF `CTRL TWR` rows and OSM's `aeroway=control_tower` / `man_made=tower` with `tower:type=airport_control` map to it (owner).
+- Control towers get a new tower facade class with a look of its own, shaft and cab glazing, shown in a mock first: TC3D-432. The DOF `CTRL TWR` rows and OSM's control tower tags map to it (owner): `aeroway=tower` or `control_tower`, `building=control_tower`, `service=aircraft_control`, `tower:type=aircraft_control`, `air_traffic_control` or `airport_control`; the build script also counts `building:part=control_tower`. `man_made=tower` alone never counts, as it marks any mast.
 - Precedence: own tags, then the lookup, then the shape guess, then generic (owner).
 - Index and keys: `index.json` is `{_meta, airports, attribution}`; keys are `w<id>` and `r<id>` from the tileset's `"way"` and `"relation"` (orchestrator).
 - Site rule: the largest building in a site area is found counting typed buildings too; only untyped buildings at least half its size are typed from the site (owner).

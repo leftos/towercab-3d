@@ -92,6 +92,8 @@ Windows: punched, bay 3.0 m, pane 0.45b wide by 0.5 storey, sill at 0.3 storey; 
 
 **OFFICE**. Reads as: horizontal bands of glass and solid. Spandrel 0.42 storey (precast or metal panel), vision glass 0.58 storey, mullions every 1.5 m (0.03b, frame colour); hash 1 is a full curtain wall: vision glass to 0.75 storey, spandrel glass `#2B3138` below. Coated glass, tinted by hash: neutral, blue-green `#1E3A3E`, bronze `#3A2E24` interiors. Ground height 4.5 m, fully glazed. Corner piers 1.0 m. Night: cool-neutral, whole floors on or off.
 
+**TOWER** (control towers) and **TOWER_SHAFT** (the part under a cab mapped on its own). Reads as: a grey concrete shaft with narrow window strips on walls of 12 m or more. TOWER adds a dark catwalk band and, over the top 4.5 m, a blue-green glazed cab that reflects the sky; TOWER_SHAFT has no cab. Night: dark.
+
 **TERMINAL** (plus skybridges, forced). Reads as: the biggest, most continuous glass on the field. Full-height curtain wall from the base band to a 1.5 to 2.5 m metal roof fascia `#C9CDD0`, mullions every 1.5 m, transoms every 2.0 m, structural columns or fins every 9 to 12 m (0.5 m, white).
 
 Coated, low-tint glass. Skybridge: a glass band between two white fascia beams of 0.7 m each; hash 2 is opaque vertical-ribbed panels with a thin glass strip (Perth reference). Night: even and bright, 0.85 lit at intensity 0.7, neutral-cool: a glowing ribbon, not a checkerboard.

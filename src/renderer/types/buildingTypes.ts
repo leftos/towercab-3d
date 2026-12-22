@@ -8,7 +8,10 @@
 /** OSM-style tags the building style classifies as if they were the building's own. */
 export type BuildingTypeHint = Readonly<Record<string, string>>
 
-/** Hints by OSM element key (`w<id>` for a way, `r<id>` for a relation). */
+/**
+ * Hints by OSM element key: `w<id>` for a building way, `r<id>` for a building relation, and `pw<id>` or
+ * `pr<id>` for a building part of its own (a control tower's shaft).
+ */
 export type BuildingTypeLookup = ReadonlyMap<string, BuildingTypeHint>
 
 /** `building-types/index.json`: the airports that have a file. */

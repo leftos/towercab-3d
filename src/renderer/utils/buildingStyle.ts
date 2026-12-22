@@ -41,6 +41,8 @@ export const FacadeClass = {
   TANK: 12,
   CARPORT: 13,
   CARAVAN: 14,
+  TOWER: 15,
+  TOWER_SHAFT: 16,
 } as const
 
 export type FacadeClassCode = (typeof FacadeClass)[keyof typeof FacadeClass]
@@ -75,6 +77,19 @@ interface ClassRule {
  * also set it. When a building's tags name two classes, the earlier rule wins.
  */
 const CLASS_RULES: readonly ClassRule[] = [
+  {
+    code: FacadeClass.TOWER,
+    buildings: ['control_tower'],
+    tags: [
+      ['aeroway', 'tower'],
+      ['aeroway', 'control_tower'],
+      ['service', 'aircraft_control'],
+      ['tower:type', 'aircraft_control'],
+      ['tower:type', 'air_traffic_control'],
+      ['tower:type', 'airport_control'],
+    ],
+  },
+  { code: FacadeClass.TOWER_SHAFT, buildings: ['tower_shaft'] },
   {
     code: FacadeClass.TERMINAL,
     buildings: ['terminal', 'transportation', 'train_station', 'bridge'],
@@ -148,6 +163,28 @@ const RULE_TAG_VALUES: readonly (readonly string[])[] = CLASS_RULES.map((rule) =
 
 /** Per-feature scratch for the rule tags, so each is read once and no Map is built. */
 const TAG_VALUES: unknown[] = new Array<unknown>(RULE_TAG_KEYS.length).fill(undefined)
+
+/**
+ * The part tags that make a part a control tower, by key, from the first class rule: the only class
+ * read from a part's own `part#` tags.
+ */
+const PART_TOWER_TAGS: ReadonlyArray<readonly [string, ReadonlySet<unknown>]> = partRuleTags(CLASS_RULES[0])
+
+/**
+ * A rule's tests as `part#` keys, each with the values that pass it. A part's `building:part` value
+ * counts as its `building` value.
+ */
+function partRuleTags(rule: ClassRule): ReadonlyArray<readonly [string, ReadonlySet<unknown>]> {
+  const values = new Map<string, Set<unknown>>([
+    ['part#building', new Set(rule.buildings)],
+    ['part#building:part', new Set(rule.buildings)],
+  ])
+  for (const [key, value] of rule.tags ?? []) {
+    const name = `part#${key}`
+    values.set(name, (values.get(name) ?? new Set()).add(value))
+  }
+  return [...values]
+}
 
 /** The height tags a building or a part carries, built once so no key is built per feature. */
 interface HeightKeys {
@@ -248,10 +285,27 @@ const ELEMENT_KEY_PREFIX: ReadonlyMap<string, string> = new Map([
  * @returns The key, or '' when the element type is unknown or either property is missing
  */
 export function elementKey(feature: Feature): string {
-  const prefix = ELEMENT_KEY_PREFIX.get(String(feature.getProperty('elementType')))
-  const id: unknown = feature.getProperty('elementId')
-  if (prefix === undefined || id === undefined || id === null || id === '') return ''
-  return prefix + String(id)
+  return typedKey(feature.getProperty('elementType'), feature.getProperty('elementId'))
+}
+
+/** Whether a property cell holds a value: a property id can exist on a feature that lacks the tag. */
+function hasValue(cell: unknown): boolean {
+  return cell !== undefined && cell !== null && cell !== ''
+}
+
+/** The type letter and number of an OSM element, or '' when the type is unknown or the number missing. */
+function typedKey(type: unknown, id: unknown): string {
+  const prefix = ELEMENT_KEY_PREFIX.get(String(type))
+  return prefix === undefined || !hasValue(id) ? '' : prefix + String(id)
+}
+
+/**
+ * A building part's own lookup key: `pw<id>` for a way, `pr<id>` for a relation, so a part and a
+ * building of one number stay apart; '' when its `part#elementType` is missing or unknown.
+ */
+function partKey(feature: Feature, id: unknown): string {
+  const key = typedKey(feature.getProperty('part#elementType'), id)
+  return key === '' ? '' : `p${key}`
 }
 
 /**
@@ -285,25 +339,47 @@ let ownBuilding: unknown
  */
 const OWN_TAG_VALUES: unknown[] = new Array<unknown>(RULE_TAG_KEYS.length).fill(undefined)
 
+/** Whether a part's own `part#` tags make it a control tower. */
+function isTowerPart(feature: Feature): boolean {
+  for (const [key, values] of PART_TOWER_TAGS) {
+    if (values.has(feature.getProperty(key))) return true
+  }
+  return false
+}
+
 /**
- * A feature's class: its own tags first, then, when they say nothing and a lookup is set, the
- * lookup's hint for its element run through the same rules.
+ * The class a part has of its own: a control tower by its `part#` tags, else its part key's hint.
+ * GENERIC when neither says anything, so the part takes the class of its parent building.
  */
-function classifyFeature(feature: Feature): FacadeClassCode {
+function classifyPart(feature: Feature): FacadeClassCode {
+  const id: unknown = feature.getProperty('part#elementId')
+  if (!hasValue(id)) return FacadeClass.GENERIC
+  if (isTowerPart(feature)) return FacadeClass.TOWER
+  const lookup = buildingTypeLookup
+  return lookup === null ? FacadeClass.GENERIC : classifyByHint(lookup, partKey(feature, id))
+}
+
+/**
+ * A feature's class: for a part, what it has of its own (`classifyPart`), as its unprefixed tags are
+ * its parent building's; then its unprefixed tags; then, when they say nothing and a lookup is set,
+ * the lookup's hint for its element run through the same rules.
+ */
+function classifyFeature(feature: Feature, isPart: boolean): FacadeClassCode {
+  const part = isPart ? classifyPart(feature) : FacadeClass.GENERIC
+  if (part !== FacadeClass.GENERIC) return part
   currentFeature = feature
   ownBuilding = feature.getProperty('building')
   const own = classify(readCurrentTag, ownBuilding)
   currentFeature = undefined
   if (own !== FacadeClass.GENERIC) return own
   for (let slot = 0; slot < RULE_TAG_KEYS.length; slot++) OWN_TAG_VALUES[slot] = TAG_VALUES[slot]
-  return classifyByHint(feature)
+  const lookup = buildingTypeLookup
+  return lookup === null ? FacadeClass.GENERIC : classifyByHint(lookup, elementKey(feature))
 }
 
-/** The class of a feature's lookup hint; GENERIC with no lookup or no hint. */
-function classifyByHint(feature: Feature): FacadeClassCode {
-  const lookup = buildingTypeLookup
-  if (lookup === null) return FacadeClass.GENERIC
-  const hint = lookup.get(elementKey(feature))
+/** The class of the lookup's hint under a key; GENERIC with no hint. */
+function classifyByHint(lookup: BuildingTypeLookup, key: string): FacadeClassCode {
+  const hint = lookup.get(key)
   if (hint === undefined) return FacadeClass.GENERIC
   currentHint = hint
   const hinted = classify(readCurrentHint)
@@ -468,7 +544,7 @@ function shapeClass(footprint: number, size: TaggedSize): FacadeClassCode {
 
 /** A feature's class from its tags and the building-type lookup, then, when still GENERIC, its shape. */
 function classifyWithFallback(feature: Feature, size: TaggedSize): FacadeClassCode {
-  const tagged = classifyFeature(feature)
+  const tagged = classifyFeature(feature, size.isPart)
   const area = shapeFallbackArea
   return tagged === FacadeClass.GENERIC && area !== null ? classifyByShape(feature, area, size) : tagged
 }
@@ -523,9 +599,9 @@ function clampCode(value: number): number {
 }
 
 /**
- * The building style's colour: reads each tag once per feature with `getProperty` and packs the
- * fields described in the module doc. It overrides the styling-language expression, whose
- * per-feature cost stalled a frame on every restyle and tile load.
+ * The building style's colour: reads each tag once per feature with `getProperty` (a part's
+ * `part#elementId` twice) and packs the fields described in the module doc. It overrides the
+ * styling-language expression, whose per-feature cost stalled a frame on every restyle and tile load.
  */
 class BuildingColour extends Cesium.StyleExpression {
   override evaluate(feature: Feature | undefined, result?: Cesium.Color): Cesium.Color {

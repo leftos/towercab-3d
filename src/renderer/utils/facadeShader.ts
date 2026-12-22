@@ -200,6 +200,16 @@ const OFFICE_GRAMMAR: FacadeGrammar = {
 /** The rectangle of a grammar without openings. */
 const PLAIN_RECT = { lo: [0, 0], hi: [0, 0] } as const
 
+/** A control tower and its shaft: no grid of openings; the look places its own strips and cab. */
+const TOWER_GRAMMAR: FacadeGrammar = {
+  bayM: 1.5,
+  floorM: 4.5,
+  storeysFromLevels: false,
+  opening: 'none',
+  ...PLAIN_RECT,
+  relief: 'flat',
+}
+
 /** The facade grammar per class. Terminals take the office grammar. */
 export const FACADE_GRAMMARS: Readonly<Record<FacadeClassCode, FacadeGrammar>> = {
   [FacadeClass.GENERIC]: {
@@ -318,6 +328,8 @@ export const FACADE_GRAMMARS: Readonly<Record<FacadeClassCode, FacadeGrammar>> =
     ...PLAIN_RECT,
     relief: 'flat',
   },
+  [FacadeClass.TOWER]: TOWER_GRAMMAR,
+  [FacadeClass.TOWER_SHAFT]: TOWER_GRAMMAR,
 }
 
 /** Mixes of lit colour: warm-led, and the cool-neutral of offices and terminals. */
@@ -349,6 +361,8 @@ export const FACADE_LIGHTS: Readonly<Record<FacadeClassCode, FacadeLight>> = {
   [FacadeClass.TANK]: DARK_LIGHT,
   [FacadeClass.CARPORT]: DARK_LIGHT,
   [FacadeClass.CARAVAN]: DARK_LIGHT,
+  [FacadeClass.TOWER]: DARK_LIGHT,
+  [FacadeClass.TOWER_SHAFT]: DARK_LIGHT,
 }
 
 /** Fresnel reflectance at normal incidence: clear glass, and the coated glass of offices and terminals. */
@@ -357,6 +371,14 @@ const GLASS_F0_COATED = 0.22
 
 /** Share of the way to white every wall tone is lightened, in sRGB. */
 const WALL_LIGHTEN = 0.25
+
+/** The grey concrete of a control tower and its shaft, before `WALL_LIGHTEN`. */
+const TOWER_TONES: readonly Vec3[] = [
+  [0.78, 0.78, 0.76],
+  [0.74, 0.74, 0.73],
+  [0.8, 0.8, 0.78],
+  [0.76, 0.76, 0.75],
+]
 
 /**
  * Wall tones per class in sRGB, one per hash state, before `WALL_LIGHTEN`, so neighbouring buildings
@@ -453,6 +475,8 @@ const WALL_TONES: Readonly<Record<FacadeClassCode, readonly Vec3[]>> = {
     [0.92, 0.91, 0.88],
     [0.86, 0.86, 0.85],
   ],
+  [FacadeClass.TOWER]: TOWER_TONES,
+  [FacadeClass.TOWER_SHAFT]: TOWER_TONES,
 }
 
 function lightened(tone: Vec3): Vec3 {
@@ -804,7 +828,8 @@ const LOOK_GLSL = /* glsl */ `
 // One wall fragment as the looks read it: q = metres into the cell, size = (bay, pitch), lo and hi =
 // the grammar's opening in metres, y = metres above the run's bottom, wallH = the run's height,
 // bands = (base band, parapet), longest = 1 on the feature's longest run, opposite = 1 on a fire station's run
-// opposite it (facadeOppositeRun), hash = the palette index.
+// opposite it (facadeOppositeRun), hash = the palette index, along = metres along the run, runLen = the run's length,
+// closed = 1 where the run is a closed loop.
 struct FacadeCtx {
   vec3 wall;
   vec3 refl;
@@ -841,6 +866,9 @@ struct FacadeCtx {
   float glassPick;
   float blindPick;
   float ribShade;
+  float along;
+  float runLen;
+  float closed;
 };
 struct FacadeDraw {
   vec3 col;
@@ -1200,6 +1228,42 @@ void facadeTank(FacadeCtx c, inout FacadeDraw d) {
   float streak = step(0.7, facadeHash12(vec2(c.id.x, c.seed)));
   d.col *= 1.0 - 0.05 * c.tierA * streak * smoothstep(T - 4.0, T - 0.9, c.y);
 }
+// A control tower's concrete with narrow window strips from 2.5 m up to top, on walls of 12 m or more: one centred on
+// each open run, four round a closed loop.
+void facadeTowerStrips(FacadeCtx c, float top, inout FacadeDraw d) {
+  d.coping = 0.0;
+  float pitch = max(c.closed > 0.5 ? 0.25 * c.runLen : c.runLen, 0.01);
+  float x = mod(c.along, pitch) - 0.5 * pitch;
+  float strip = step(12.0, c.wallH) * facadeBox(vec2(x, c.y), vec2(-0.3, 2.5), vec2(0.3, top), c.m);
+  d.col = mix(d.col, ${lin('#2A2F33')} * (1.0 - c.F), strip);
+  d.emi += strip * c.refl * c.F;
+  d.rough = mix(d.rough, ${glslFloat(GLASS_ROUGHNESS)}, strip);
+}
+void facadeTower(FacadeCtx c, inout FacadeDraw d) {
+  // The strips, a 1 m dark catwalk band, and over the top 4.5 m a cab of blue-green glass that reflects the sky, with
+  // thin mullions under a dark roof edge; unlit at night. A wall under 12 m, a cab part of its own, has no strips.
+  float my = c.m.y;
+  float T = c.wallH;
+  float cabLo = max(T - 4.5, 0.0);
+  float walkLo = max(cabLo - 1.0, 0.0);
+  float roofLo = T - 0.25;
+  facadeTowerStrips(c, walkLo - 0.6, d);
+  float walk = facadeBand(c.y, walkLo, cabLo, my);
+  float glass = facadeBand(c.y, cabLo, roofLo, my);
+  float fascia = smoothstep(roofLo - my, roofLo + my, c.y);
+  float mullion = glass * (1.0 - facadeBox(vec2(mod(c.along, 1.5), 0.5), vec2(0.05, -1.0), vec2(1.45, 2.0), c.m));
+  float F = max(c.F, 0.45);
+  d.col = mix(d.col, ${lin('#2B2D2F')}, walk);
+  d.col = mix(d.col, ${lin('#2C5A5E')} * (1.0 - F), glass);
+  d.col = mix(d.col, ${lin('#1B1D1F')}, max(mullion, fascia));
+  float pane = glass * (1.0 - mullion);
+  d.emi += pane * c.refl * vec3(0.8, 1.0, 1.0) * F;
+  d.rough = mix(d.rough, ${glslFloat(GLASS_ROUGHNESS)}, pane);
+}
+// The shaft under a cab that is a part of its own: the same concrete and strips, up to its top.
+void facadeTowerShaft(FacadeCtx c, inout FacadeDraw d) {
+  facadeTowerStrips(c, c.wallH - 0.6, d);
+}
 // The near look per class. PLAIN stays a plain wall with its base band and coping.
 void facadeLook(float cls, FacadeCtx c, inout FacadeDraw d) {
   if (cls == ${glslFloat(FacadeClass.GENERIC)}) facadeGeneric(c, d);
@@ -1216,6 +1280,8 @@ void facadeLook(float cls, FacadeCtx c, inout FacadeDraw d) {
   else if (cls == ${glslFloat(FacadeClass.HOTEL)}) facadeHotel(c, d);
   else if (cls == ${glslFloat(FacadeClass.TANK)}) facadeTank(c, d);
   else if (cls == ${glslFloat(FacadeClass.CARAVAN)}) facadeCaravan(c, d);
+  else if (cls == ${glslFloat(FacadeClass.TOWER)}) facadeTower(c, d);
+  else if (cls == ${glslFloat(FacadeClass.TOWER_SHAFT)}) facadeTowerShaft(c, d);
 }
 `
 
@@ -1437,6 +1503,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   look.glassPick = glassPick;
   look.blindPick = fract(glassPick * 23.3);
   look.ribShade = ribShade;
+  look.along = run.x;
+  look.runLen = abs(run.y);
+  look.closed = run.y < 0.0 ? 1.0 : 0.0;
 
   FacadeDraw draw;
   draw.col = wall * shade;
