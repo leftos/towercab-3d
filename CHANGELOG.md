@@ -2,7 +2,13 @@
 
 All notable changes to TowerCab 3D will be documented in this file.
 
-## [Unreleased]
+## [0.3.0-alpha] - 2026-12-21
+
+### Highlights
+- 3D buildings now have detailed walls by type: fitted windows, varied night lights, hangar and fire station doors, and control towers with glazed cabs.
+- Aircraft, buildings and terrain now correctly hide the clouds and fog behind them, and a new **Weather quality** setting suits slower devices.
+- vNAS works on YAAT training servers, with or without CRC.
+- vNAS aircraft rest on their wheels and touch down and lift off when the simulator's aircraft does, and FSLTL and AIG models deploy spoilers and reversers.
 
 ### Added
 - New **Show Moon** setting under Settings → Graphics lets you hide the moon from the sky.
