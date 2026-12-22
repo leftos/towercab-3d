@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AerodromeBoundary, AerodromeData, AerodromeRing } from '@/types/aerodromes'
+import type { AerodromeBoundary, AerodromeData, AerodromeRing } from '@/types'
 import { AerodromeService, aerodromeService, pointInBoundary } from './AerodromeService'
 
 /** A closed axis-aligned ring, counter-clockwise, as the data file holds it: [lon, lat] pairs. */

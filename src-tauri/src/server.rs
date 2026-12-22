@@ -6,7 +6,7 @@
 use std::fs;
 use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::path::{Component, PathBuf};
+use std::path::{Component, Path as FsPath, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -627,6 +627,11 @@ async fn get_aerodromes(
     Ok(cached_json_response(decompressed))
 }
 
+/// Where the installed app keeps the bundled resource `file_name`, under its resource directory.
+fn bundled_resource_path(resource_dir: &FsPath, file_name: &str) -> PathBuf {
+    resource_dir.join("resources").join(file_name)
+}
+
 /// The decompressed text of a bundled gzip resource: the dev path
 /// (`CARGO_MANIFEST_DIR/resources/`) when it exists, else the production resource
 /// directory.
@@ -647,12 +652,12 @@ fn read_bundled_gzip(
     let resource_path = if dev_path.exists() {
         dev_path
     } else {
-        let prod_path = state
+        let resource_dir = state
             .app_handle
             .path()
             .resource_dir()
-            .map_err(|e| remote_error(error, format!("Failed to get resource dir: {}", e)))?
-            .join(file_name);
+            .map_err(|e| remote_error(error, format!("Failed to get resource dir: {}", e)))?;
+        let prod_path = bundled_resource_path(&resource_dir, file_name);
 
         if !prod_path.exists() {
             return Err((StatusCode::NOT_FOUND, missing.to_string()));
@@ -2407,6 +2412,29 @@ fn tower_position_file_path(dir: &std::path::Path, icao: &str) -> Result<PathBuf
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_gzips_are_read_from_where_the_installer_puts_them() {
+        for config in [
+            include_str!("../tauri.conf.json"),
+            include_str!("../tauri.macos.conf.json"),
+        ] {
+            let config: serde_json::Value = serde_json::from_str(config).expect("config is JSON");
+            let bundled = config["bundle"]["resources"]
+                .as_array()
+                .expect("bundle.resources is an array");
+            for file_name in ["airport-surfaces.json.gz", "aerodromes.json.gz"] {
+                let path = bundled_resource_path(FsPath::new("root"), file_name);
+                assert!(
+                    bundled
+                        .iter()
+                        .any(|entry| FsPath::new("root").join(entry.as_str().unwrap()) == path),
+                    "{path:?} is not a bundled resource"
+                );
+            }
+        }
+    }
+
     use crate::settings::host_path_walk::{assert_holds_no_host_path, HOST_PATHS};
 
     #[test]

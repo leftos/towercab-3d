@@ -11,7 +11,7 @@
  * In remote browser mode: fetches from /api/aerodromes (pre-decompressed).
  */
 
-import type { AerodromeBoundary, AerodromeData, AerodromeRing } from '../types/aerodromes'
+import type { AerodromeBoundary, AerodromeData, AerodromeRing } from '@/types'
 import { isTauri } from '../utils/tauriApi'
 
 /** Timeout for fetch requests in milliseconds */

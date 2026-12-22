@@ -3,7 +3,7 @@
  * applied together once the airport's lookup load settles.
  */
 
-import type { BuildingTypeLookup } from '@/types/buildingTypes'
+import type { BuildingTypeLookup } from '@/types'
 import { FenceSide, type ShapeFallbackArea } from '@/utils/buildingStyle'
 
 /** The aerodrome boundary questions `fenceArea` asks; `AerodromeService` answers them. */

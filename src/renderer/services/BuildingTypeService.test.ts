@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { BuildingTypeAirportFile, BuildingTypeIndexFile } from '@/types/buildingTypes'
+import type { BuildingTypeAirportFile, BuildingTypeIndexFile } from '@/types'
 import { BuildingTypeService } from './BuildingTypeService'
 
 const INDEX: BuildingTypeIndexFile = {

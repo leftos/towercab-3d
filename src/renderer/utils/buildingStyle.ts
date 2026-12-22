@@ -20,7 +20,7 @@
  */
 
 import * as Cesium from 'cesium'
-import type { BuildingTypeHint, BuildingTypeLookup } from '@/types/buildingTypes'
+import type { BuildingTypeHint, BuildingTypeLookup } from '@/types'
 import { getTileFeatureStats } from '@/utils/buildingBaseLookup'
 import { isBuildingPart, tagValueNumber } from '@/utils/buildingTags'
 

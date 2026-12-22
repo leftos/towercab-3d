@@ -42,6 +42,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Datablocks on iPads and other high-resolution screens now sit on their aircraft at full size, instead of half size and in the wrong place.
 - VATSIM aircraft on iPads and other browsers now land, climb and push back as they do in the desktop app, instead of always counting as airborne.
 - Tower and aircraft mod models now load on iPads and other browsers connected to the desktop app.
+- Browsers connected to an installed desktop app now flatten the ground under taxiways and aprons, as the desktop app does.
 - vNAS aircraft whose flight plan files a different type than the one they fly now keep the flown type's model, instead of swapping every few seconds.
 - The MSFS model cache size limit, Unlimited included, now survives a restart instead of resetting and deleting converted models.
 - Converting an FSLTL or AIG model can no longer read files from outside that model's own MSFS package.

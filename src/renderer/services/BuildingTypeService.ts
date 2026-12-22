@@ -11,7 +11,7 @@
  * `index.json` lists the airports that have a file, so an airport without one costs no fetch.
  */
 
-import type { BuildingTypeAirportFile, BuildingTypeHint, BuildingTypeLookup } from '@/types/buildingTypes'
+import type { BuildingTypeAirportFile, BuildingTypeHint, BuildingTypeLookup } from '@/types'
 
 /** Timeout for fetch requests in milliseconds */
 const FETCH_TIMEOUT = 30000

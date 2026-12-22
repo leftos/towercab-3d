@@ -1,8 +1,7 @@
 import * as Cesium from 'cesium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AerodromeService } from '@/services/AerodromeService'
-import type { AerodromeRing } from '@/types/aerodromes'
-import type { BuildingTypeLookup } from '@/types/buildingTypes'
+import type { AerodromeRing, BuildingTypeLookup } from '@/types'
 import { fenceArea } from '@/utils/airportBuildingTyping'
 import { attachBuildingLookup, featureHash } from '@/utils/buildingBaseLookup'
 import { BOX_TRIANGLES, type FakeContext, fakeContext, fakeModel } from '@/utils/buildingLookupFakes.test-support'
@@ -559,7 +558,7 @@ describe('shape fallback', () => {
     const content = { _model: model, featuresLength: 1, url: 'shape.glb', getFeature }
     if (footprint !== undefined) {
       const tileset = { tileLoad: new Cesium.Event(), tileUnload: new Cesium.Event(), makeStyleDirty: () => {} }
-      const scene = { postRender: new Cesium.Event(), context: fake.context }
+      const scene = { postRender: new Cesium.Event(), context: fake.context, requestRender: () => {} }
       detachers.push(
         attachBuildingLookup(
           tileset as unknown as Cesium.Cesium3DTileset,

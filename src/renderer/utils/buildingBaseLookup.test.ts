@@ -526,7 +526,7 @@ function attachFakes(restyleWhen: () => boolean, now: () => number) {
     makeStyleDirty: vi.fn(),
     style: { name: 'building style' },
   }
-  const scene = { postRender: new Cesium.Event(), context: fake.context }
+  const scene = { postRender: new Cesium.Event(), context: fake.context, requestRender: vi.fn() }
   const textures: { destroy: ReturnType<typeof vi.fn> }[] = []
   const createTexture = vi.fn(() => {
     const texture = { destroy: vi.fn() }
@@ -541,7 +541,7 @@ function attachFakes(restyleWhen: () => boolean, now: () => number) {
     now,
   )
   const render = () => scene.postRender.raiseEvent()
-  return { fake, tileset, render, createTexture, textures, detach }
+  return { fake, tileset, scene, render, createTexture, textures, detach }
 }
 
 /** Renders until the tile's stats are published, at most `limit` times; returns the renders taken. */
@@ -742,6 +742,29 @@ describe('attachBuildingLookup', () => {
     expect(applyStyleOf(second)).not.toHaveBeenCalled()
   })
 
+  it('asks for another frame while a build is unfinished and once when it publishes, then rests', () => {
+    // An inset draws only the frames it is asked for, so nothing else brings the next pass.
+    let time = 0
+    const { fake, tileset, scene, render } = attachFakes(
+      () => true,
+      () => {
+        time += (BUILDING_LOOKUP_BUILD_BUDGET_MS + 1) / 2
+        return time
+      },
+    )
+    const tile = fakeTile(terminalModel(fake), 'a.glb')
+    render()
+    expect(scene.requestRender).not.toHaveBeenCalled()
+
+    tileset.tileLoad.raiseEvent(tile)
+    const renders = renderUntilPublished(render, tile, 50)
+
+    expect(renders).toBeGreaterThan(1)
+    expect(scene.requestRender).toHaveBeenCalledTimes(renders)
+    render()
+    expect(scene.requestRender).toHaveBeenCalledTimes(renders)
+  })
+
   it('takes the pass budget from the clock it is given, never the wall clock', () => {
     const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
     const tile = fakeTile(terminalModel(fake), 'a.glb')
@@ -904,7 +927,7 @@ describe('attachBuildingLookup', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const fake = fakeContext()
     const tileset = { tileLoad: new Cesium.Event(), tileUnload: new Cesium.Event(), makeStyleDirty: vi.fn() }
-    const scene = { postRender: new Cesium.Event(), context: fake.context }
+    const scene = { postRender: new Cesium.Event(), context: fake.context, requestRender: vi.fn() }
     const detach = smallFaceCap.attachBuildingLookup(
       tileset as unknown as Cesium.Cesium3DTileset,
       scene as unknown as Cesium.Scene,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { BuildingTypeLookup } from '@/types/buildingTypes'
+import type { BuildingTypeLookup } from '@/types'
 import { type AirportTypingTarget, fenceArea, startAirportBuildingTyping } from '@/utils/airportBuildingTyping'
 import { FenceSide, type ShapeFallbackArea } from '@/utils/buildingStyle'
 

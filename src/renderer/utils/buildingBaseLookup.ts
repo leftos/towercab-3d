@@ -931,6 +931,8 @@ export function attachBuildingLookup(
       if (outcome !== 'waiting') pending.delete(tile)
       if (outcome === 'built') built.push(tile)
     }
+    // An inset draws only the frames it is asked for: one more for the next pass, or to show what this one built.
+    if (pending.size > 0 || built.length > 0) scene.requestRender()
     const style = tileset.style
     if (built.length === 0 || style === undefined || !restyleWhen()) return
     for (const tile of built) restyleTile(tile, style)

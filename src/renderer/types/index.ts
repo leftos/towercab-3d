@@ -428,6 +428,17 @@ export type {
 } from './aerodromes'
 
 // ============================================================================
+// BUILDING TYPE LOOKUP TYPES (bundled per-airport building types)
+// ============================================================================
+
+export type {
+  BuildingTypeAirportFile,
+  BuildingTypeHint,
+  BuildingTypeIndexFile,
+  BuildingTypeLookup,
+} from './buildingTypes'
+
+// ============================================================================
 // PERFORMANCE TYPES
 // ============================================================================
 
