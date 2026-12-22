@@ -11,9 +11,9 @@ export interface RemoteObservationData {
   altitude: number
   heading: number
   groundspeed: number
-  groundTrack: number
-  verticalRate: number
-  onGround: boolean
+  groundTrack: number | null
+  verticalRate: number | null
+  onGround: boolean | null
   /** Height above ground in metres; absent for sources without it and from hosts that predate the field */
   heightAboveGround?: number | null
   pitch: number | null

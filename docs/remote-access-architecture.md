@@ -279,9 +279,10 @@ pub struct ObservationData {
     pub altitude: f64,
     pub heading: f64,
     pub groundspeed: f64,
-    pub ground_track: f64,
-    pub vertical_rate: f64,
-    pub on_ground: bool,
+    // null on the wire when the source does not report them
+    pub ground_track: Option<f64>,
+    pub vertical_rate: Option<f64>,
+    pub on_ground: Option<bool>,
     // Height above ground in metres (vNAS); "heightAboveGround" on the wire, absent when None
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height_above_ground: Option<f64>,
@@ -296,6 +297,8 @@ pub struct ObservationData {
     pub flight_rules: Option<String>,
 }
 ```
+
+`groundTrack`, `verticalRate` and `onGround` are `null` when the source gives none (VATSIM all three, vNAS the vertical rate). They are never filled with a stand-in: the remote timeline derives them from positions as the host does, so both screens draw the aircraft alike. `toRemoteObservation` in `SettingsSharedWorkerService.ts` builds the message, and a missing key reads as `null`.
 
 `heightAboveGround` carries vNAS's height above ground (metres) so a remote screen decides ground contact the same way the host does (entered below 3 ft, left above 5 ft). VATSIM and RealTraffic observations omit the key, and a remote browser treats a missing key (also what an older host sends) as no height. `SettingsSharedWorkerService.ts` puts the field on the batch it hands the host, and `toTimelineObservation` in `useRemoteObservations.ts` (typed by `RemoteObservationData` in `types/remote.ts`) copies it onto the timeline observation.
 

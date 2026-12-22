@@ -37,6 +37,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The flight phase badge now keeps pace with the aircraft you see: "Roll Out" only from touchdown to turn-off, and "Go Around" after a go-around.
 - Aircraft passing over an airport at altitude are no longer labelled "Final" or "Short Final".
 - Datablocks on iPads and other high-resolution screens now sit on their aircraft at full size, instead of half size and in the wrong place.
+- VATSIM aircraft on iPads and other browsers now land, climb and push back as they do in the desktop app, instead of always counting as airborne.
 - Tower and aircraft mod models now load on iPads and other browsers connected to the desktop app.
 - vNAS aircraft whose flight plan files a different type than the one they fly now keep the flown type's model, instead of swapping every few seconds.
 - The MSFS model cache size limit, Unlimited included, now survives a restart instead of resetting and deleting converted models.
