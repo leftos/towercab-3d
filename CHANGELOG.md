@@ -2,6 +2,12 @@
 
 All notable changes to TowerCab 3D will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
+- Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
+
 ## [0.3.0-alpha] - 2026-12-21
 
 ### Highlights

@@ -9,7 +9,7 @@
  * provisional resting height taken from the run, the drawn height easing over 1 s of display time.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { DROP_CONTACT_EASE_MS } from '@/constants'
+import { DROP_CONTACT_EASE_MS, DROP_CONTACT_REST_DROP_HEIGHT_METERS, RESTING_HEIGHT_EASE_MS } from '@/constants'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 import type { PilotData } from '@/types/vatsim'
 import {
@@ -547,6 +547,226 @@ describe("a resting height learned only from the aircraft's type (TC3D-397)", ()
     for (const [i, s] of swapped.entries()) {
       expect(s.offset / FT, `taken off at its ${i + 1}th 8.6 ft sample as an A21N (ft)`).toBeLessThanOrEqual(9.2 + 1e-6)
     }
+  })
+})
+
+/** A frame as `updateContact` reads it, its last two heights (ft) the pair a type resting height settles on. */
+const typeFrame = (
+  heightFt: number,
+  aircraftType: string,
+  displayTime: number,
+  lastTwoFt: [number, number],
+  anchorOffsetMs = 0,
+) => ({
+  heightAboveGround: heightFt * FT,
+  aircraftType,
+  displayTime,
+  settleRun: undefined,
+  bracketStartStopped: false,
+  displayAnchorOffsetMs: anchorOffsetMs,
+  lastTwoHeights: { previous: lastTwoFt[0] * FT, newest: lastTwoFt[1] * FT },
+})
+
+/** What is taken off an aircraft's drawn reported height before any ease (m): `restOffsetTarget`. */
+async function restOffsetFor(callsign: string, type: string, heightFt: number): Promise<number> {
+  const { restOffsetTarget } = await import('@/hooks/useAircraftInterpolation')
+  const target = restOffsetTarget(callsign, { heightAboveGround: heightFt * FT, aircraftType: type })
+  return target.rest * target.share
+}
+
+describe('a confirmed type resting height and a seek', () => {
+  it('keeps it on a frame whose display time and anchor offset move together by 3 s', async () => {
+    const type = 'A325'
+    await teachTypeAt('ANCHORTEACH', type, 9)
+    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const callsign = 'ANCHOR397'
+    expect(updateContact(callsign, typeFrame(9.1, type, 0, [9.1, 9.1])), 'in contact at rest').toBe(true)
+    expect(await restOffsetFor(callsign, type, 9.1), 'confirmed at rest: the type resting height (m)').toBeCloseTo(
+      9 * FT,
+      9,
+    )
+    // One frame 3 s on: display time and its anchor offset moved together, so it is no seek; the pair settles on nothing
+    expect(updateContact(callsign, typeFrame(12, type, 3000, [15, 16], 3000)), 'in contact at 12 ft').toBe(true)
+    expect(await restOffsetFor(callsign, type, 12), 'kept through the anchor-corrected move (m)').toBeCloseTo(9 * FT, 9)
+    // One ordinary step after the anchor move: the kept confirmation holds the moved anchor offset
+    expect(updateContact(callsign, typeFrame(12, type, 3100, [15, 16], 3000)), 'in contact a step on').toBe(true)
+    expect(await restOffsetFor(callsign, type, 12), 'kept a step after the move (m)').toBeCloseTo(9 * FT, 9)
+  })
+
+  it('drops it on a frame whose display time alone moves by 3 s', async () => {
+    const type = 'A326'
+    await teachTypeAt('SEEKTEACH', type, 9)
+    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const callsign = 'SEEK397'
+    expect(updateContact(callsign, typeFrame(9.1, type, 0, [9.1, 9.1])), 'in contact at rest').toBe(true)
+    expect(await restOffsetFor(callsign, type, 9.1), 'confirmed at rest: the type resting height (m)').toBeCloseTo(
+      9 * FT,
+      9,
+    )
+    // Display time alone moves 3 s on with the anchor offset unmoved: a seek. At 60 ft raw out of contact, under the
+    // 100 ft drop height, nothing is taken off only if the seek dropped the confirmation
+    expect(updateContact(callsign, typeFrame(60, type, 3000, [60, 60])), 'out of contact at 60 ft raw').toBe(false)
+    expect(await restOffsetFor(callsign, type, 60), 'dropped by the seek (m)').toBe(0)
+  })
+})
+
+// Rest at 9.1 ft, a 10 ft/s climb through 100 ft to 139 ft and back down, then rest at 9.1 ft again (1 Hz samples, ft)
+const TYPE_REST_SAMPLES_FT = [9.1, 9.1, 9.1, 9.1]
+const TYPE_CLIMB_UP_FT = [19, 29, 39, 49, 59, 69, 79, 89, 99, 109, 119, 129, 139]
+const TYPE_CLIMB_DOWN_FT = TYPE_CLIMB_UP_FT.slice(0, -1).reverse()
+const TYPE_CLIMB_FT = [...TYPE_REST_SAMPLES_FT, ...TYPE_CLIMB_UP_FT, ...TYPE_CLIMB_DOWN_FT, ...TYPE_REST_SAMPLES_FT]
+// Sample index of the first and the second rest sample after the descent, whose pair confirms the type's height again
+const TYPE_REST_AGAIN_INDEX = TYPE_REST_SAMPLES_FT.length + TYPE_CLIMB_UP_FT.length + TYPE_CLIMB_DOWN_FT.length
+
+// 140 kt east along the 37.72 degree parallel, in degrees of longitude a second, so no bracket starts stopped
+const MOVING_LONGITUDE_DEG_PER_S = (140 * 1852) / 3600 / (111_320 * Math.cos((37.72 * Math.PI) / 180))
+
+/** A moving vNAS sample at second `t` reporting `heightFt` above ground, at 1000 m up so no ground blend applies. */
+function movingSample(t: number, heightFt: number): AircraftObservation {
+  return {
+    ...stoppedVnasSample(t, heightFt),
+    longitude: -122.22 + t * MOVING_LONGITUDE_DEG_PER_S,
+    groundspeed: 140,
+    altitude: 1000 + heightFt * FT,
+  }
+}
+
+// Drawn frames come at least this far apart (ms)
+const LOOP_FRAME_MS = Math.ceil(1000 / 60)
+
+/** A frame of the interpolation loop: its drawn time, raw height (ft), what is taken off the reported height (m). */
+interface DrawnRestFrame {
+  time: number
+  rawFt: number
+  offsetM: number
+  inContact: boolean | null
+}
+
+/**
+ * Draw an aircraft live at 60 Hz over 1 Hz moving vNAS samples `heightsFt`, its type taught 9 ft first, to 3 s past
+ * the last sample. Returns the frames the loop draws.
+ */
+async function drawTypeClimb(callsign: string, type: string, heightsFt: number[]): Promise<DrawnRestFrame[]> {
+  vi.resetModules()
+  const { recordRestingSample } = await import('@/utils/aircraft/restingHeight')
+  for (let i = 0; i < 3; i++) recordRestingSample(`${type}TEACH`, type, 9 * FT, 0, 'vnas')
+  await import('@/stores/vnasStore')
+  const { useAircraftTimelineStore } = await import('@/stores/aircraftTimelineStore')
+  const { useVatsimStore } = await import('@/stores/vatsimStore')
+  const { useAircraftInterpolation } = await import('@/hooks/useAircraftInterpolation')
+  const previousRaf = globalThis.requestAnimationFrame
+  let armed: ((t: number) => void) | null = null
+  ;(globalThis as Record<string, unknown>).requestAnimationFrame = (cb: (t: number) => void) => {
+    armed = cb
+    return 1
+  }
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    useVatsimStore.setState({ referencePosition: { latitude: 37.72, longitude: -122.22 } })
+    // biome-ignore lint/correctness/useHookAtTopLevel: this is the interpolation singleton, driven outside React
+    const map = useAircraftInterpolation()
+    const samples = heightsFt.map((ft, i) => movingSample(i, ft))
+    const metadata = typed(type)
+    const store = useAircraftTimelineStore.getState()
+    const base = Date.UTC(2026, 0, 1, 12, 0, 0)
+    const end = base + samples.length * 1000 + 3000
+    const recs: DrawnRestFrame[] = []
+    let fed = 0
+    for (let i = 0; base + Math.round((i * 1000) / 60) <= end; i++) {
+      const now = base + Math.round((i * 1000) / 60)
+      vi.setSystemTime(now)
+      while (fed < samples.length && samples[fed].receivedAt <= now) {
+        store.addObservation(callsign, samples[fed++], metadata)
+      }
+      const cb = armed
+      armed = null
+      if (!cb) throw new Error('interpolation loop did not re-arm requestAnimationFrame')
+      cb(0)
+      const entry = map.get(callsign)
+      if (entry === undefined) continue
+      const raw = entry.heightAboveGround
+      recs.push({
+        time: entry.displayTime - base,
+        rawFt: raw === null ? Number.NaN : raw / FT,
+        offsetM: entry.reportedAltitude - entry.interpolatedAltitude,
+        inContact: entry.inContact,
+      })
+    }
+    return recs
+  } finally {
+    globalThis.requestAnimationFrame = previousRaf
+    vi.useRealTimers()
+  }
+}
+
+describe('a confirmed type resting height on a climb and a contact hold', () => {
+  it('keeps it out of contact at 60 ft raw', async () => {
+    const type = 'A328'
+    await teachTypeAt('SIXTYTEACH', type, 9)
+    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const callsign = 'SIXTY397'
+    expect(updateContact(callsign, typeFrame(9.1, type, 0, [9.1, 9.1])), 'in contact at rest').toBe(true)
+    expect(updateContact(callsign, typeFrame(60, type, 1000, [9.1, 60])), 'out of contact at 60 ft raw').toBe(false)
+    expect(await restOffsetFor(callsign, type, 60), 'taken off at 60 ft raw: the whole type height (m)').toBeCloseTo(
+      9 * FT,
+      9,
+    )
+  })
+
+  it('keeps it while a contact hold holds the aircraft in contact at 150 ft', async () => {
+    const type = 'A329'
+    await teachTypeAt('HOLDTEACH', type, 9)
+    const { updateContact } = await import('@/hooks/useAircraftInterpolation')
+    const callsign = 'HOLD397'
+    expect(updateContact(callsign, typeFrame(9.1, type, 0, [9.1, 9.1])), 'in contact at rest').toBe(true)
+    // A stopped bracket's exit starts a contact hold, which keeps it in contact past 100 ft
+    const burst = { ...typeFrame(150, type, 1000, [9.1, 150]), bracketStartStopped: true }
+    expect(updateContact(callsign, burst), 'held in contact at 150 ft').toBe(true)
+    expect(await restOffsetFor(callsign, type, 150), 'kept through the hold: the whole type height (m)').toBeCloseTo(
+      9 * FT,
+      9,
+    )
+    const held = { ...typeFrame(150, type, 1166, [150, 150]), bracketStartStopped: true }
+    expect(updateContact(callsign, held), 'still held a frame on').toBe(true)
+    expect(await restOffsetFor(callsign, type, 150), 'still kept a frame on (m)').toBeCloseTo(9 * FT, 9)
+  })
+
+  it('drops it above 100 ft out of contact, easing it out over 0.25 s, and confirms it again at rest', async () => {
+    const recs = await drawTypeClimb('CLIMB397', 'A327', TYPE_CLIMB_FT)
+    const restM = 9 * FT
+    const drop = recs.findIndex((r) => r.rawFt > DROP_CONTACT_REST_DROP_HEIGHT_METERS / FT)
+    expect(drop, 'a frame above 100 ft raw').toBeGreaterThan(0)
+    const sixty = recs.slice(0, drop).filter((r) => r.rawFt >= 55 && r.rawFt <= 65)
+    expect(sixty.length, 'frames climbing through 60 ft raw').toBeGreaterThan(30)
+    for (const r of sixty) {
+      expect(r.inContact, `in contact at ${r.rawFt.toFixed(1)} ft raw`).toBe(false)
+      expect(r.offsetM, `taken off at ${r.rawFt.toFixed(1)} ft raw: the confirmed height (m)`).toBeCloseTo(restM, 6)
+    }
+    // The frame above 100 ft out of contact drops it: that frame still takes off all of it, then it eases out
+    const dropped = recs[drop]
+    expect(dropped.inContact, 'in contact above 100 ft raw').toBe(false)
+    expect(dropped.offsetM, 'taken off on the drop frame: still the confirmed height (m)').toBeCloseTo(restM, 6)
+    const during = recs.slice(drop).filter((r) => r.time - dropped.time <= RESTING_HEIGHT_EASE_MS)
+    let largestStep = 0
+    for (let i = 1; i < during.length; i++) {
+      largestStep = Math.max(largestStep, Math.abs(during[i].offsetM - during[i - 1].offsetM))
+    }
+    expect(largestStep, `largest step ${largestStep.toFixed(4)} m while easing out`).toBeLessThanOrEqual(
+      (restM * LOOP_FRAME_MS) / RESTING_HEIGHT_EASE_MS + 1e-6,
+    )
+    const eased = recs.filter(
+      (r) => r.time - dropped.time >= RESTING_HEIGHT_EASE_MS && r.time < TYPE_REST_AGAIN_INDEX * 1000,
+    )
+    expect(eased.length, 'frames once eased and before the aircraft is back at rest').toBeGreaterThan(120)
+    const off = eased.reduce((m, r) => Math.max(m, Math.abs(r.offsetM)), 0)
+    expect(off, `taken off once eased: ${off.toFixed(6)} m`).toBeLessThanOrEqual(1e-6)
+    // Two samples back at rest confirm the type resting height again
+    const from = (TYPE_REST_AGAIN_INDEX + 1) * 1000 + RESTING_HEIGHT_EASE_MS
+    const again = recs.filter((r) => r.time >= from)
+    expect(again.length, 'frames after the two rest samples and the ease').toBeGreaterThan(120)
+    const gone = again.reduce((m, r) => Math.max(m, Math.abs(r.offsetM - restM)), 0)
+    expect(gone, `taken off again at rest: ${gone.toFixed(6)} m off the type height`).toBeLessThanOrEqual(1e-6)
+    expect(again.filter((r) => r.inContact === true).length, 'frames in contact again at rest').toBe(again.length)
   })
 })
 

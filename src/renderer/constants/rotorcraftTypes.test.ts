@@ -10,11 +10,13 @@ describe('isRotorcraftType', () => {
     ['H47', 'an H-coded helicopter designator'],
     ['XNON', 'a gyrocopter'],
     ['V22', 'a tiltrotor'],
+    [' r22', 'a helicopter padded on the left'],
+    ['r22 ', 'a helicopter padded on the right'],
   ])('%s, %s, is a rotorcraft', (type) => {
     expect(isRotorcraftType(type)).toBe(true)
   })
 
-  it.each([['B77L'], [''], [null], [undefined]])('%s is not a rotorcraft', (type) => {
+  it.each([['B77L'], [''], ['  '], [null], [undefined]])('%s is not a rotorcraft', (type) => {
     expect(isRotorcraftType(type)).toBe(false)
   })
 
