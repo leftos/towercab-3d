@@ -2,6 +2,8 @@
 
 A design for removing Cesium World Terrain (CWT) noise from airport surfaces while keeping their real slope, drawn up without reading the app's current terrain flattening, so the two can be compared. The spike that backs it is on branch `spike-terrain-greenfield` under `spikes/terrain-smoothing/`.
 
+**Settled:** this design replaces the current terrain flattening rather than that flattening being fixed; it is not built yet. Missing threshold elevations (TC3D-200) and the apt.dat pavement extractor (TC3D-207) need fixing either way. Before the replacement ships, explain the tower-camera lift the provider swap caused at YMML (187 m to 357 m, §4.3).
+
 ## 1. The problem, measured
 
 ### Method

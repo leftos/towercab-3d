@@ -123,12 +123,12 @@ At runtime `AerodromeService` reads the boundaries (the shape fallback's fences)
 
 ## Open questions for the owner
 
-1. **Night schedule:** (a) a fixed lit share by building class; (b) a share that follows local time through the night; (c) user-tunable.
+1. **Night schedule (settled):** the lit share follows local time by building use (terminals stay lit, offices thin after 20:00, houses a few warm windows, garages cool strips), driven by one local-hour uniform; distant lit windows get a small emissive boost instead of a bloom pass.
 2. **The generated area's extent:** (a) a fixed 3.5 km box; (b) a box shaped by content (wide for small residential buildings, tight for the rest); (c) a user-set radius by quality tier.
 3. **Trees:** (a) none; (b) the generated box only; (c) the box plus OSM-tagged trees beyond it.
 4. **Landmark overrides through mods:** (a) in scope now; (b) later; (c) no.
 5. **Photorealistic tiles:** (a) out of scope; (b) an optional desktop-only mode; (c) evaluate in a spike.
-6. **iPad parity:** (a) the iPad gets every effect; (b) a reduced tier without trees, props or AO; (c) the iPad uses the level 2 shader only.
+6. **iPad and phone parity (settled):** iPad and phones get every effect with a lower preset by default; the full preset is offered for high-end devices (iPad Pro, iPhone Pro Max and the like) through the existing device-optimisation prompt.
 
 ## Where the spike report contradicts or constrains an idea
 

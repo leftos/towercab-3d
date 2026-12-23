@@ -79,7 +79,8 @@ Every face end gets a solid pier 0.6 m wide (1.0 m on hotels and offices over 4 
 - **Unlit glass** is `#0B0E14` plus the night reflection, never pure black. **Walls** keep the scene's night lighting; add a warm wash at the base of retail, hotel, terminal and fire-station walls (emissive 0.04 times wall colour, fading out by 3 m) for street and entrance light.
 - **Lit windows vary** in three ways. Colour by hash: warm 2700 K linear `(1.0, 0.70, 0.40)` 55%, neutral 3500 K `(1.0, 0.84, 0.64)` 30%, cool 4500 K `(0.82, 0.88, 1.0)` 15% (offices and terminals: 20/40/40). Intensity 0.5 to 1.3 times the class base (base 1.3 linear). A vertical gradient in each pane, 1.0 at the top to 0.65 at the sill, for ceiling light.
 - **Clustering**: a floor or a 4-bay group is first picked lit or dark by the class share, then 80% of the windows in a lit group glow and 8% of those in a dark group do. No salt-and-pepper.
-- **Lit shares** (local evening; the time-of-night schedule is the owner's open question 1 in `osm-buildings.md`): terminal 0.85, hotel 0.5, house 0.35, generic 0.25, office 0.15, retail storefronts 0.7, school and civic (generic) 0.1 after 20:00, fire-station crew 0.4.
+- **Lit shares** follow local time by building use: terminals stay lit, offices thin after 20:00, houses keep a few warm windows and garages show cool strips. One local-hour uniform drives it, and distant lit windows get a small emissive boost instead of a bloom pass (TC3D-166).
+  Not built yet: the code holds each share constant at every hour. The local-evening shares: terminal 0.85, hotel 0.5, house 0.35, generic 0.25, office 0.15, retail storefronts 0.7, school and civic (generic) 0.1 after 20:00, fire-station crew 0.4.
 - 30% of lit hotel and house windows are curtained: intensity 0.3, warmer by one step.
 
 ## 3. Classes
