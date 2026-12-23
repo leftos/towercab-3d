@@ -192,6 +192,10 @@
       "declined": "no server of its own; drives through third-party Playwright MCP",
       "user": "23cbdbc816273f73"
     },
+    "sampler-saves-before-close": {
+      "repo": "a1ac3d4f37e75496",
+      "user": "03279514ff3a59b8"
+    },
     "say-hands-off-first": {
       "repo": "a18ca792d9c6247f",
       "user": "4d9f7e01c63ed846"
@@ -253,5 +257,5 @@
       "user": "37693b40186cf09d"
     }
   },
-  "user_revision": 28
+  "user_revision": 29
 }
