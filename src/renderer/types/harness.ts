@@ -141,6 +141,9 @@ export interface AgentHarness {
 
   /** The tower cab model of the main viewport, read live on each access */
   readonly towerModel: TowerModelHandle
+
+  /** SPIKE TC3D-152: lane and flash switch */
+  lightning: typeof import('../utils/spikeLightning').spikeLightning
 }
 
 /** State of the tower cab model drawn by `useTowerModel` */

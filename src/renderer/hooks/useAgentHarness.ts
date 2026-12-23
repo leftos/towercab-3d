@@ -5,6 +5,7 @@ import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import type { AgentHarness, TowerModelHandle } from '@/types'
 import { performanceMonitor } from '@/utils/performanceMonitor'
+import { spikeLightning } from '@/utils/spikeLightning'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useWeatherStore } from '../stores/weatherStore'
@@ -116,6 +117,7 @@ export function useAgentHarness(
             }
           },
         },
+        lightning: spikeLightning,
         get towerModel() {
           return getTowerModel()
         },

@@ -23,6 +23,9 @@ uniform mat3 u_ecefToEnu;
 uniform float u_visibility;
 uniform float u_fogExtinction;
 uniform float u_fogHeightScale;
+// SPIKE TC3D-152: flash strength, and its place in this frame (z = height above the curved datum)
+uniform float u_flash;
+uniform vec3 u_flashPos;
 in vec2 v_textureCoordinates;
 
 const float SKY_DISTANCE = 1.0e6;
@@ -182,6 +185,20 @@ float cloudDensity(vec3 p, vec4 layer) {
   return d * edge;
 }
 
+// Light of a flash inside the deck: a hot core and a wide glow, broken up by the cloud between.
+vec3 flashLight(vec3 p, vec4 layer) {
+  vec3 toFlash = u_flashPos - vec3(p.xy, deckZ(p));
+  float d = length(toFlash);
+  float glow = 1.5 * exp(-d / 1100.0) + 0.75 / pow(1.0 + (d * d) / (3200.0 * 3200.0), 2.0);
+  if (glow < 0.004) {
+    return vec3(0.0);
+  }
+  float between = cloudDensity(p + toFlash / d * min(d, 260.0), layer);
+  float lumps = fbm(vec3(p.xy + u_noiseOffset.xy, 0.0) / 1300.0 + 7.0);
+  float broken = mix(1.0, 0.3, between) * (0.35 + 1.3 * smoothstep(0.3, 0.7, lumps));
+  return u_flash * glow * broken * mix(1.0, 0.55, daylight()) * vec3(0.80, 0.87, 1.0);
+}
+
 // shade: 1 under higher cover, whose sunlit end falls to the underside grey, so its tops do not shine.
 vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
   float lightStep = layer.y * 0.3;
@@ -190,7 +207,11 @@ vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
   float hf = clamp((deckZ(p) - layer.x) / layer.y, 0.0, 1.0);
   vec3 dark = FOG_GREY;
   vec3 bright = mix(vec3(1.0, 0.98, 0.95), FOG_GREY, shade);
-  return mix(dark, bright, clamp(0.35 * hf + 0.65 * lightT, 0.0, 1.0)) * (0.08 + 0.92 * daylight());
+  vec3 lit = mix(dark, bright, clamp(0.35 * hf + 0.65 * lightT, 0.0, 1.0)) * (0.08 + 0.92 * daylight());
+  if (u_flash > 0.0) {
+    lit += flashLight(p, layer);
+  }
+  return lit;
 }
 
 vec4 layerAt(int i) {
@@ -335,13 +356,63 @@ void main() {
 export const WEATHER_COMPOSITE_FS = /* glsl */ `
 ${COMMON}
 uniform sampler2D cloudTexture;
+uniform float u_sceneFlash;
+
+vec3 scenePoint(vec2 uv) {
+  return u_camPosEnu + viewRayEnu(uv) * sceneDistance(uv);
+}
+
+// SPIKE lane C: how much flash light this pixel's surface takes, with its normal rebuilt from depth.
+float surfaceFlash(vec2 uv, float dist) {
+  vec2 px = 1.0 / czm_viewport.zw;
+  vec3 p = scenePoint(uv);
+  vec3 r = scenePoint(uv + vec2(px.x, 0.0)) - p;
+  vec3 l = p - scenePoint(uv - vec2(px.x, 0.0));
+  vec3 u = scenePoint(uv + vec2(0.0, px.y)) - p;
+  vec3 d = p - scenePoint(uv - vec2(0.0, px.y));
+  vec3 dx = dot(r, r) < dot(l, l) ? r : l;
+  vec3 dy = dot(u, u) < dot(d, d) ? u : d;
+  vec3 n = normalize(cross(dx, dy));
+  n = normalize(mix(n, vec3(0.0, 0.0, 1.0), smoothstep(1500.0, 4000.0, dist)));
+  vec3 toFlash = u_flashPos - p;
+  float range = length(toFlash);
+  // The lit cloud is broad, so its light comes from higher than the flash's centre.
+  vec3 dir = normalize(toFlash / range + vec3(0.0, 0.0, 0.45));
+  float facing = 0.3 * (0.5 + 0.5 * n.z) + 0.9 * max(dot(n, dir), 0.0);
+  return u_sceneFlash * facing / (1.0 + (range * range) / (9000.0 * 9000.0));
+}
 
 void main() {
   vec2 uv = v_textureCoordinates;
   vec4 scene = texture(colorTexture, uv);
   vec4 cloud = texture(cloudTexture, uv);
-  float fogT = fogTransmittance(u_camPosEnu, viewRayEnu(uv), sceneDistance(uv));
+  float dist = sceneDistance(uv);
+  if (u_sceneFlash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {
+    float lit = surfaceFlash(uv, dist);
+    scene.rgb = scene.rgb * (1.0 + lit * mix(2.2, 0.5, daylight())) + lit * vec3(0.045, 0.05, 0.06);
+  }
+  float fogT = fogTransmittance(u_camPosEnu, viewRayEnu(uv), dist);
   vec3 fogged = mix(fogColor(), scene.rgb, fogT);
   out_FragColor = vec4(fogged * (1.0 - cloud.a) + cloud.rgb, scene.a);
+}
+`
+
+/** SPIKE lane A: today's white flash at alpha 0.3, leaving out everything within 6 m (the cab) */
+export const LIGHTNING_SCREEN_FS = /* glsl */ `
+uniform sampler2D colorTexture;
+uniform sampler2D depthTexture;
+uniform float u_flash;
+in vec2 v_textureCoordinates;
+
+void main() {
+  vec2 uv = v_textureCoordinates;
+  vec4 scene = texture(colorTexture, uv);
+  float rawDepth = texture(depthTexture, uv).r;
+  float dist = 1.0e6;
+  if (rawDepth < 1.0) {
+    vec4 eye = czm_windowToEyeCoordinates(uv * czm_viewport.zw + czm_viewport.xy, rawDepth);
+    dist = length(eye.xyz / eye.w);
+  }
+  out_FragColor = vec4(mix(scene.rgb, vec3(1.0), dist > 6.0 ? 0.3 * u_flash : 0.0), scene.a);
 }
 `

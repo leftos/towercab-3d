@@ -7,12 +7,18 @@ import {
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   type WeatherStageQuality,
 } from '@/constants'
-import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
+import {
+  CLOUD_STAGE_FS,
+  CLOUD_STAGE_MAX_STEPS,
+  LIGHTNING_SCREEN_FS,
+  WEATHER_COMPOSITE_FS,
+} from '@/hooks/weather/cloudStage.glsl'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { ViewMode, WeatherQualityPreset } from '@/types'
 import { aircraftModelHeading } from '@/utils/modelOrientation'
+import { cloudFlash, flashEastNorth, lightningNow, sceneFlash, screenFlash } from '@/utils/spikeLightning'
 import {
   anchorGround,
   buildCloudLayerUniforms,
@@ -185,7 +191,14 @@ function createStage(
     return frameRef.current
   }
 
+  const flashPos = new Cesium.Cartesian3()
   const shared = {
+    u_flash: () => cloudFlash(),
+    u_flashPos: () => {
+      const { x, y } = flashEastNorth()
+      const top = inputsRef.current.layers[Math.max(inputsRef.current.layerCount - 1, 0)]
+      return Cesium.Cartesian3.fromElements(x, y, top.x + top.y * 0.45, flashPos)
+    },
     // The deck shift is added to the camera, which moves the whole field (noise included) relative to it.
     u_camPosEnu: () => {
       const current = frame()
@@ -215,7 +228,7 @@ function createStage(
       u_steps: () => Cesium.Math.clamp(Math.round(qualityRef.current.steps), 4, CLOUD_STAGE_MAX_STEPS),
       u_densityScale: () => qualityRef.current.densityScale,
       u_radius: () => qualityRef.current.radius,
-      u_time: () => (performance.now() - startMs) / 1000,
+      u_time: () => (lightningNow() - startMs) / 1000,
       u_noiseOffset: () => frame().noiseOffset,
     },
   })
@@ -223,7 +236,7 @@ function createStage(
   const composite = new Cesium.PostProcessStage({
     name: COMPOSITE_PASS_NAME,
     fragmentShader: WEATHER_COMPOSITE_FS,
-    uniforms: { ...shared, cloudTexture: CLOUD_PASS_NAME },
+    uniforms: { ...shared, cloudTexture: CLOUD_PASS_NAME, u_sceneFlash: () => sceneFlash() },
   })
 
   return new Cesium.PostProcessStageComposite({
@@ -417,23 +430,40 @@ function useWeatherStageComposite(
     }
     const { startMs } = startMsRef.current
     const stages = viewer.scene.postProcessStages
+    // SPIKE: lane A's stage sits after the weather stage, or the clouds would cover the flash. This effect
+    // owns the order of both, so neither chases the other.
+    let screen: Cesium.PostProcessStage | null = null
     const addStage = () => {
       refs.stage.current = stages.add(
         createStage(viewer, refs, startMs, resolutionScale),
       ) as Cesium.PostProcessStageComposite
+      screen = stages.add(
+        new Cesium.PostProcessStage({
+          name: 'tc3dSpikeLightning',
+          fragmentShader: LIGHTNING_SCREEN_FS,
+          uniforms: { u_flash: () => screenFlash() },
+        }),
+      ) as Cesium.PostProcessStage
+      screen.enabled = false
       syncStageEnabled(refs)
     }
     addStage()
+    const armScreen = viewer.scene.preRender.addEventListener(() => {
+      if (screen) screen.enabled = screenFlash() > 0
+    })
     const easeFog = viewer.scene.preRender.addEventListener(() => stepFog(refs))
     const keepLast = viewer.scene.preRender.addEventListener(() => {
       const current = refs.stage.current
-      if (!current || stages.get(stages.length - 1) === current) return
+      if (!current || stages.get(stages.length - 2) === current) return
       stages.remove(current)
+      if (screen) stages.remove(screen)
       addStage()
     })
     return () => {
       easeFog()
       keepLast()
+      armScreen()
+      if (screen && !viewer.isDestroyed()) stages.remove(screen)
       if (refs.stage.current && !viewer.isDestroyed()) {
         stages.remove(refs.stage.current)
       }
