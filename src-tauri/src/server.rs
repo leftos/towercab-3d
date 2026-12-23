@@ -35,7 +35,8 @@ use tauri::{Emitter, Manager};
 use crate::{
     conversion::{Caller, ConversionError, ConversionOwner},
     mods::{
-        discover_all_mods, find_mods_root, read_tower_positions, DiscoveredMod, TowerPositionEntry,
+        discover_all_mods, find_mods_root, get_custom_tower_position_icaos, read_tower_positions,
+        DiscoveredMod, TowerPositionEntry,
     },
     msfs::{RemoteCachedModel, RemoteModelIndex, SourceModelInfo},
     normalize_path_string,
@@ -563,6 +564,10 @@ fn create_router(state: Arc<ServerState>) -> Router {
         .route("/api/msfs/*path", get(serve_msfs_model))
         .route("/api/tower-positions", get(get_tower_positions))
         .route("/api/tower-positions/{icao}", put(update_tower_position))
+        .route(
+            "/api/tower-position-overrides",
+            get(get_tower_position_overrides),
+        )
         .route("/api/vmr-rules", get(get_vmr_rules))
         .route("/api/proxy", get(proxy_request))
         // RealTraffic proxy endpoints (to bypass CORS)
@@ -718,6 +723,8 @@ const AERODROMES_ERROR: &str = "Could not load aerodromes";
 const LIST_MODS_ERROR: &str = "Could not list mods";
 /// The 500 a remote client gets when `GET /api/tower-positions` fails.
 const READ_TOWER_POSITIONS_ERROR: &str = "Could not read tower positions";
+/// The 500 a remote client gets when `/api/tower-position-overrides` fails.
+const LIST_TOWER_POSITION_OVERRIDES_ERROR: &str = "Could not list tower position overrides";
 /// The 500 a remote client gets when `PUT /api/tower-positions/{icao}` fails.
 const SAVE_TOWER_POSITION_ERROR: &str = "Could not save the tower position";
 /// The 500 a remote client gets when `/api/vmr-rules` fails.
@@ -1220,6 +1227,16 @@ async fn get_tower_positions(
         .map_err(|e| remote_error(READ_TOWER_POSITIONS_ERROR, e))?;
 
     Ok(Json(positions))
+}
+
+/// GET /api/tower-position-overrides - ICAO codes of the airports with a user tower position
+async fn get_tower_position_overrides(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<Vec<String>>, (StatusCode, String)> {
+    let icaos = get_custom_tower_position_icaos(state.app_handle.clone())
+        .map_err(|e| remote_error(LIST_TOWER_POSITION_OVERRIDES_ERROR, e))?;
+
+    Ok(Json(icaos))
 }
 
 /// PUT /api/tower-positions/{icao} - Update a single tower position
@@ -2521,6 +2538,10 @@ mod tests {
             (AERODROMES_ERROR, "Could not load aerodromes"),
             (LIST_MODS_ERROR, "Could not list mods"),
             (READ_TOWER_POSITIONS_ERROR, "Could not read tower positions"),
+            (
+                LIST_TOWER_POSITION_OVERRIDES_ERROR,
+                "Could not list tower position overrides",
+            ),
             (
                 SAVE_TOWER_POSITION_ERROR,
                 "Could not save the tower position",

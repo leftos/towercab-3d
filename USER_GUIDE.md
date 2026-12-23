@@ -914,6 +914,12 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 - Close unused inset viewports
 - Use "Aircraft Only" shadow mode for better performance
 
+### Mods Tab
+
+Lists your installed mods. **Scenery**, above **Tower Models**, shows each scenery mod's airport, name, author, version and model count, with a **Built-in** badge on scenery shipped with the app. This version lists scenery and uses its camera position, but does not draw its models.
+
+To disable a mod, uncheck it, click **Save Changes** and restart the application. Mods that failed to load are listed under **Errors**, as are two scenery mods of your own for one airport. See [MODDING.md](MODDING.md) for the manifest formats.
+
 ### Advanced Tab
 
 | Setting | Description | Default |

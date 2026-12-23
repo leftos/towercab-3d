@@ -1,12 +1,13 @@
 # TowerCab 3D - Modding Guide
 
-This guide explains how to create custom aircraft and tower models for TowerCab 3D.
+This guide explains how to create custom aircraft, tower and scenery mods for TowerCab 3D.
 
 ## Overview
 
 TowerCab 3D supports loading custom 3D models in multiple formats. You can create:
 - **Aircraft models**: Add custom aircraft models with airline-specific liveries
 - **Tower models**: Add custom control tower models for specific airports
+- **Scenery**: Describe an airport's models in one mod (see [Scenery Mods](#scenery-mods); the models are not drawn yet)
 
 Additionally, TowerCab 3D can automatically use models from:
 - **FSLTL (FS Live Traffic Liveries)**: High-quality airline liveries for MSFS
@@ -115,7 +116,7 @@ Share the repository URL with others so they can clone it!
 - The folder name doesn't matter - TowerCab 3D reads the `manifest.json` to determine mod type
 - Git repos can contain multiple mods at any folder depth
 - The `manifest.json` file determines the mod type (in priority order):
-  1. Explicit `"type": "aircraft"` or `"type": "tower"` field (recommended)
+  1. Explicit `"type": "aircraft"`, `"type": "tower"` or `"type": "scenery"` field (recommended; required for scenery)
   2. Presence of `aircraftTypes` field → aircraft mod
   3. Presence of `airports` field → tower mod
 - Restart TowerCab 3D after cloning new repos or updating mods
@@ -309,6 +310,62 @@ TowerCab 3D includes a built-in tool to reposition tower models without manually
 
 The updated `modelPosition` and `cameraPosition` are saved directly to your manifest.json file.
 
+## Scenery Mods
+
+A scenery mod describes many models for one airport. TowerCab 3D discovers, checks and lists scenery mods (**Settings > Mods**) and uses their camera position. Drawing the models and hiding OSM buildings is not in this version yet.
+
+### Manifest Format
+
+```json
+{
+  "type": "scenery",
+  "name": "JFK Scenery",
+  "author": "Your Name",
+  "version": "1.0.0",
+  "airport": "KJFK",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "position": { "lat": 40.6413, "lon": -73.7781, "height": 0, "rotation": 90 },
+      "replaces": ["way/123"]
+    }
+  ],
+  "removes": ["relation/456"],
+  "cameraPosition": { "lat": 40.6413, "lon": -73.7781, "height": 97, "heading": 45 }
+}
+```
+
+The OSM ids above are placeholders.
+
+### Fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `type` | string | Yes | `"scenery"`. It is never inferred from other fields |
+| `name`, `author`, `version` | string | Yes | Non-empty text |
+| `description` | string | No | Brief description |
+| `airport` | string | Yes | One airport code, 3 or 4 letters or digits |
+| `models` | object[] | Yes | At least one model |
+| `models[].id` | string | Yes | Unique within the mod |
+| `models[].role` | string | No | `"tower"` marks the control tower; at most one model |
+| `models[].modelFile` | string | Yes | `.glb` or `.gltf` file inside the mod folder: a relative path with `/` separators and no `..` |
+| `models[].scale` | number | No | Above 0 (default 1) |
+| `models[].position` | object | Yes | `lat` and `lon` (required), `height` in meters above terrain and `rotation` in degrees (both default 0) |
+| `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
+| `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
+| `cameraPosition` | object | No | `lat`, `lon` and `height` above ground in meters (required), `heading` (default 0) |
+
+An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. One bad field refuses the whole mod, and **Errors** in the Mods tab names each bad field.
+
+### Precedence
+
+- Your own scenery mod replaces the built-in scenery (under `mods/tc3d-scenery/`) for its airport as a whole; the two are not merged
+- An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera
+- Of two scenery mods of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
+- Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)
+
 ## Custom Tower Positions
 
 TowerCab 3D includes bundled tower positions for **US airports** based on FAA obstruction data. These provide accurate tower cab locations and heights, with default headings pointing toward the primary runway approach.
@@ -404,10 +461,12 @@ For camera position, the system uses this priority (highest to lowest):
 
 1. **User-saved default** - Explicitly saved by clicking "Save My Default"
 2. **Last position** - Auto-saved every 5 seconds
-3. **Tower mod cabPosition** - From a tower mod manifest.json
-4. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
-5. **Bundled tower-positions** - Pre-installed data for US airports
-6. **Estimated default** - Calculated based on airport classification
+3. **Tower mod camera** - `cameraPosition` from an enabled tower mod; a tower mod without one goes to the tower-positions entry (yours, else bundled), and no scenery camera applies
+4. **User scenery** - `cameraPosition` from your own scenery mod
+5. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
+6. **Built-in scenery** - `cameraPosition` from the scenery shipped with the app, when no scenery mod of your own replaces it
+7. **Bundled tower-positions** - Pre-installed data for US airports
+8. **Estimated default** - Calculated based on airport classification
 
 ### Examples
 
@@ -548,11 +607,12 @@ For best results, convert SketchUp models to GLB:
 
 Open **Settings > Mods** to view all installed mods and their status:
 
+- **Scenery**: Lists all scenery mods with their ICAO code, name, author, version and model count; ones shipped with the app carry a **Built-in** badge
 - **Tower Models**: Lists all tower mods with their ICAO code, name, author, and position source
 - **Aircraft Models**: Lists all aircraft mods with their aircraft types
 - **VMR Files**: Shows loaded VMR files and rule counts
 - **Tower Positions**: Shows counts of bundled and custom tower positions
-- **Errors**: Lists any mods that failed to load (missing manifest, invalid model file, etc.)
+- **Errors**: Lists any mods that failed to load (missing manifest, invalid model file, etc.), and two scenery mods of your own for one airport
 
 ### Enabling/Disabling Mods
 

@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { parseSceneryManifest } from '../src/renderer/utils/sceneryManifest'
+
+function model(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { id: 'tower', modelFile: 'tower.glb', position: { lat: 37.6, lon: -122.3 }, ...overrides }
+}
+
+function manifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { type: 'scenery', name: 'KSFO', author: 'x', version: '1.0.0', airport: 'ksfo', models: [model()], ...overrides }
+}
+
+function errorsOf(raw: unknown): string[] {
+  const parsed = parseSceneryManifest(raw)
+  return parsed.ok ? [] : parsed.errors
+}
+
+describe('parseSceneryManifest', () => {
+  it('fills in the defaults', () => {
+    const parsed = parseSceneryManifest(manifest({ cameraPosition: { lat: 37.6, lon: -122.3, height: 60 } }))
+    expect(parsed).toEqual({
+      ok: true,
+      manifest: {
+        type: 'scenery',
+        name: 'KSFO',
+        author: 'x',
+        version: '1.0.0',
+        airport: 'KSFO',
+        models: [
+          {
+            id: 'tower',
+            modelFile: 'tower.glb',
+            scale: 1,
+            position: { lat: 37.6, lon: -122.3, height: 0, rotation: 0 },
+            replaces: [],
+          },
+        ],
+        removes: [],
+        cameraPosition: { lat: 37.6, lon: -122.3, height: 60, heading: 0 },
+      },
+    })
+  })
+
+  it('keeps every value given', () => {
+    const entry = model({
+      role: 'tower',
+      modelFile: 'models/Tower.GLTF',
+      scale: 0.5,
+      position: { lat: 1, lon: 2, height: -3, rotation: 90 },
+      replaces: ['way/123', 'relation/456'],
+    })
+    const parsed = parseSceneryManifest(manifest({ description: 'd', models: [entry], removes: ['way/550704745'] }))
+    expect(parsed.ok && parsed.manifest.description).toBe('d')
+    expect(parsed.ok && parsed.manifest.models).toEqual([entry])
+    expect(parsed.ok && parsed.manifest.removes).toEqual(['way/550704745'])
+  })
+
+  it.each([
+    ['a non-object', [], 'manifest: [] is not an object'],
+    ['a missing name', manifest({ name: undefined }), 'name: missing, must be text'],
+    ['a wrongly typed author', manifest({ author: 7 }), 'author: 7 is not text'],
+    ['a wrongly typed version', manifest({ version: 1 }), 'version: 1 is not text'],
+    ['a missing airport', manifest({ airport: undefined }), 'airport: missing, must be 3 or 4 letters or digits'],
+    ['a long airport', manifest({ airport: 'KSFOX' }), 'airport: "KSFOX" is not 3 or 4 letters or digits'],
+    ['missing models', manifest({ models: undefined }), 'models: missing, must be a non-empty list'],
+    ['no models', manifest({ models: [] }), 'models: [] is not a non-empty list'],
+    ['a model that is no object', manifest({ models: ['x'] }), 'models[0]: "x" is not an object'],
+    ['removes that is no list', manifest({ removes: 'way/1' }), 'removes: "way/1" is not a list'],
+    [
+      'a malformed removed id',
+      manifest({ removes: ['way/1', 'way-12'] }),
+      'removes[1]: "way-12" is not way/<number> or relation/<number>',
+    ],
+    ['a camera without height', manifest({ cameraPosition: { lat: 1, lon: 2 } }), 'cameraPosition.height: missing, must be a number'],
+  ])('refuses %s', (_name, raw, message) => {
+    expect(errorsOf(raw)).toEqual([message])
+  })
+
+  it.each([
+    [{ id: undefined }, 'id: missing, must be text'],
+    [{ role: 'gate' }, 'role: "gate" is not "tower"'],
+    [{ scale: 0 }, 'scale: 0 is not a number above 0'],
+    [{ scale: Number.POSITIVE_INFINITY }, 'scale: Infinity is not a number above 0'],
+    [{ scale: '1' }, 'scale: "1" is not a number above 0'],
+    [{ position: undefined }, 'position: missing, must be an object'],
+    [{ position: { lat: 90.1, lon: 0 } }, 'position.lat: 90.1 is not a number from -90 to 90'],
+    [{ position: { lat: 0, lon: -181 } }, 'position.lon: -181 is not a number from -180 to 180'],
+    [{ position: { lat: Number.NaN, lon: 0 } }, 'position.lat: NaN is not a number from -90 to 90'],
+    [{ replaces: 'way/1' }, 'replaces: "way/1" is not a list'],
+    [{ replaces: ['way/1', 'way-12'] }, 'replaces[1]: "way-12" is not way/<number> or relation/<number>'],
+    [{ replaces: ['node/12'] }, 'replaces[0]: "node/12" is not way/<number> or relation/<number>'],
+  ])('refuses a model with %j', (overrides, message) => {
+    expect(errorsOf(manifest({ models: [model(overrides)] }))).toEqual([`models[0].${message}`])
+  })
+
+  it.each(['tower.obj', '/tower.glb', 'C:/tower.glb', 'a\\tower.glb', '../tower.glb', 'a/../../tower.glb', ''])(
+    'refuses the model file %j',
+    (modelFile) => {
+      expect(errorsOf(manifest({ models: [model({ modelFile })] }))).toEqual([
+        `models[0].modelFile: ${JSON.stringify(modelFile)} is not a .glb or .gltf file inside the mod folder`,
+      ])
+    },
+  )
+
+  it('refuses a model id or the tower role used twice', () => {
+    const models = [model({ role: 'tower' }), model({ role: 'tower' })]
+    expect(errorsOf(manifest({ models }))).toEqual([
+      'models[1].id: "tower" is already used by models[0]',
+      'models[1].role: "tower" is already used by models[0]',
+    ])
+  })
+
+  it('refuses a building named by two models, or by a model and removes', () => {
+    const models = [model({ replaces: ['way/1', 'way/2'] }), model({ id: 'b', replaces: ['relation/1', 'way/2'] })]
+    expect(errorsOf(manifest({ models, removes: ['way/3', 'relation/1'] }))).toEqual([
+      'models[1].replaces[1]: "way/2" is already used by models[0]',
+      'removes[1]: "relation/1" is already used by models[1]',
+    ])
+  })
+
+  it('lists every bad field', () => {
+    expect(errorsOf(manifest({ name: 1, models: [model(), model({ id: 'b', scale: -1 })] }))).toEqual([
+      'name: 1 is not text',
+      'models[1].scale: -1 is not a number above 0',
+    ])
+  })
+})
