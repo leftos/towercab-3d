@@ -33,7 +33,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality presets, the device prompt) | `utils/deviceDetection.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
-| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
+| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/insetRenderLoop.ts` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +X axis along a compass bearing; aircraft add 180 so their nose is on -X, and the cab adds 90 (`towerModelMatrix`) so its +X faces east at manifest `rotation` 0, the convention KOAK's mod is tuned to. The cab's console lines start `[useTowerModel]`.
@@ -412,6 +412,7 @@ ViewportManager (renders all viewports)
              └─ <CesiumViewer viewportId="uuid-2" isInset={true} />
 
 Performance Optimizations for Insets:
+- Frames: Cesium's default render loop is off; `startInsetRenderLoop` (utils/insetRenderLoop.ts) draws up to the inset frame rate setting, whether or not the camera moves
 - MSAA: the inset MSAA setting (2x, 4x or match main)
 - Shadows, 3D buildings, outlines and tile preloading: each off unless its inset setting is on
 - Terrain screen-space error: the inset terrain setting (16, 12 or match main)

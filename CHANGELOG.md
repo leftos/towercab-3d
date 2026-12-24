@@ -34,6 +34,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A browser on another device opened while the app is still listing FSLTL and AIG models now gets the rest once the list is complete.
 - Aircraft labels no longer stay on the globe after you leave an airport.
 - An inset now keeps following the aircraft you picked in it.
+- Insets no longer freeze while their camera stands still, and they show the time of day you chose instead of the real time.
 - Aircraft labels now hide exactly where the fog you see hides the aircraft, so clear days hide none; the **Babylon Fog** setting decides it.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.
 - Airports that report visibility in metres no longer get fog and hidden labels at six miles on clear days.

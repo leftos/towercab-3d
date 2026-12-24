@@ -93,6 +93,10 @@ function installFrameQueue(): FrameQueue {
   }
 }
 
+function roundTimestamp(ms: number): number {
+  return Math.round(ms * 10) / 10
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -121,22 +125,65 @@ describe('startInsetRenderLoop', () => {
     stop()
   })
 
-  it('draws at 1000, 1040 and 1080 ms for maxFps 30 with ticks every 10 ms', () => {
+  it.each([
+    {
+      name: '1000/60 ms ticks with a cap of 60 draw every tick',
+      tickMs: 1000 / 60,
+      maxFps: 60,
+      minDraws: 600,
+      maxDraws: 600,
+    },
+    {
+      name: '1000/60 ms ticks with a cap of 30 draw every second tick',
+      tickMs: 1000 / 60,
+      maxFps: 30,
+      minDraws: 299,
+      maxDraws: 301,
+    },
+    {
+      name: '1000/144 ms ticks with a cap of 144 draw every tick',
+      tickMs: 1000 / 144,
+      maxFps: 144,
+      minDraws: 600,
+      maxDraws: 600,
+    },
+    {
+      name: '1000/120 ms ticks with a cap of 60 draw every second tick',
+      tickMs: 1000 / 120,
+      maxFps: 60,
+      minDraws: 299,
+      maxDraws: 301,
+    },
+  ])('$name', ({ tickMs, maxFps, minDraws, maxDraws }) => {
     const queue = installFrameQueue()
     const fake = createFakeViewer()
-    const stop = startInsetRenderLoop(fake.viewer, { maxFps: 30 })
+    const stop = startInsetRenderLoop(fake.viewer, { maxFps })
 
-    const drawTimes: number[] = []
-    let previousDraws = 0
-    for (let timestamp = 1000; timestamp <= 1100; timestamp += 10) {
-      queue.next(timestamp)
-      if (fake.drawCount() > previousDraws) {
-        drawTimes.push(timestamp)
-        previousDraws = fake.drawCount()
-      }
+    for (let tick = 0; tick < 600; tick++) queue.next(roundTimestamp(1000 + tick * tickMs))
+
+    expect(fake.drawCount()).toBeGreaterThanOrEqual(minDraws)
+    expect(fake.drawCount()).toBeLessThanOrEqual(maxDraws)
+    stop()
+  })
+
+  it('draws one frame after a 500 ms gap and then resumes on time', () => {
+    const queue = installFrameQueue()
+    const fake = createFakeViewer()
+    const stop = startInsetRenderLoop(fake.viewer, { maxFps: 60 })
+
+    const interval = 1000 / 60
+    let timestamp = 1000
+    queue.next(roundTimestamp(timestamp))
+    timestamp += interval
+    queue.next(roundTimestamp(timestamp))
+    timestamp += 500
+    queue.next(roundTimestamp(timestamp))
+    for (let tick = 0; tick < 3; tick++) {
+      timestamp += interval
+      queue.next(roundTimestamp(timestamp))
     }
 
-    expect(drawTimes).toEqual([1000, 1040, 1080])
+    expect(fake.drawCount()).toBe(6)
     stop()
   })
 

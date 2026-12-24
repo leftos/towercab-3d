@@ -43,6 +43,7 @@ Inset viewports are additional Cesium/Babylon viewers that run in **isolated ifr
 | `hooks/useSharedWorkerConsumer.ts` | Receives settings/weather/token from SharedWorker |
 | `hooks/useInsetStoreSync.ts` | Syncs received data to local Zustand stores |
 | `hooks/useAircraftInterpolation.ts` | In insets: registers callback to receive broadcast data (NO interpolation loop) |
+| `utils/insetRenderLoop.ts` | The inset's own render loop (`startInsetRenderLoop`), started by `CesiumViewer` |
 
 ### Shared Types
 
@@ -167,6 +168,12 @@ Insets receive **pre-interpolated** aircraft positions from the main app at ~30 
 3. Waste CPU cycles
 
 Instead, insets pass through the broadcast data directly to the rendering system.
+
+## Rendering
+
+Cesium's default render loop is off for an inset (`useDefaultRenderLoop: false` in `useCesiumViewer`, without `requestRenderMode`). `startInsetRenderLoop` calls `viewer.resize()` then `viewer.render()` on animation frames, at most the inset frame rate setting's frames a second (Match Main uses the main view's), whether or not the camera moves.
+
+`viewer.render()` advances the viewer's clock, so the inset draws the sun, sky and night at the chosen time of day, as the main view does. A scene render error stops the loop for good for that viewer and is logged once.
 
 ## Delta Compression
 
@@ -374,7 +381,7 @@ Logs appear in `temp/console.log` as: `[Inset:inset-2] [BroadcastConsumer] Updat
 │           │              ┌──────────▼──────────┐    ┌──────────────┐ │      │
 │           │              │ sharedInterpolated- │───>│ useCesium-   │ │      │
 │           │              │ States (Map)        │    │ Labels       │ │      │
-│           │              └─────────────────────┘    │ (60Hz render)│ │      │
+│           │              └─────────────────────┘    │ (per render) │ │      │
 │           │                                         └──────────────┘ │      │
 │           │              ┌─────────────────────┐                     │      │
 │           └─────────────>│ useSharedWorker-    │◄────────────────────┘      │

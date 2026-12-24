@@ -781,7 +781,7 @@ describe('attachBuildingLookup', () => {
   })
 
   it('asks for another frame while a build is unfinished and once when it publishes, then rests', () => {
-    // An inset draws only the frames it is asked for, so nothing else brings the next pass.
+    // Each unfinished pass asks for the next frame, and a publish asks for one to show what it built.
     let time = 0
     const { fake, tileset, scene, render } = attachFakes(
       () => true,
