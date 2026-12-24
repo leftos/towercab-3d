@@ -104,7 +104,7 @@ Main App                    SharedWorker                 Inset
 - `settings-update`: Graphics, camera, aircraft settings
 - `weather-update`: Fog density, visibility, cloud layers
 - `imagery-update`: Imagery provider settings
-- `airport-update`: Current airport ICAO, tower height
+- `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour) and tower height
 - `register-inset`: Inset registers with viewportId
 - `viewport-camera`: Camera state updates (inset → main)
 

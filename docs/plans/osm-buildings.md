@@ -52,8 +52,7 @@ The spike measured no frame cost: every mode hit the 240 Hz cap on the RTX 4090.
 
 ### 6. Night lighting by building use — rank 6
 - **Look.** Terminals stay brightly and evenly lit; offices thin out after 20:00; houses show a few warm windows; garages show cool LED strips at every slab; hangars show a door glow. The lit share falls through the night by local time.
-- **Build.** Both levels, extending the spike's `emissive` path using the class from idea 4. Add a uniform for the local hour. At distance, scale emissive by a small "bloom-less glow" boost so lit windows survive sub-pixel size, instead of adding Cesium's bloom stage (`PostProcessStageLibrary.createBloomStage`), which is a full-screen pass.
-- **Cost.** Same as the spike's night path, with one more uniform.
+- **Built.** `facadeShader.ts` lights each class's share of windows by the local hour (`FACADE_LIGHTS`, `u_localHour` set by `useBuildingLitHour`), with a boost on distant lit panes instead of a bloom stage. Shares and safety lights are in "Night" in `docs/osm-facade-art-direction.md`.
 - **Measure.** Night A/B on the GPU-bound pass, and the iPad night soak.
 
 ### 7. Blending the generated area's edge — rank 7 (the spike's visible problem)

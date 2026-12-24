@@ -87,6 +87,7 @@ interface SerializedAirport {
   longitude: number
   elevation: number
   towerHeight: number
+  tz: string
 }
 
 interface SerializedImagery {

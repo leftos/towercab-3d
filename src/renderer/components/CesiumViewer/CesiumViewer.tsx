@@ -19,6 +19,7 @@ import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hoo
 import { useAircraftModels } from '../../hooks/useAircraftModels'
 import { useAutoAirportSwitch } from '../../hooks/useAutoAirportSwitch'
 import { getMemoryCounters, useBabylonOverlay } from '../../hooks/useBabylonOverlay'
+import { useBuildingLitHour } from '../../hooks/useBuildingLitHour'
 import { useBuildingNightLight } from '../../hooks/useBuildingNightLight'
 import { useCesiumCamera } from '../../hooks/useCesiumCamera'
 import { useCesiumLabels } from '../../hooks/useCesiumLabels'
@@ -796,6 +797,11 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     lightingEnabled: enableLighting,
     nightDarkeningEnabled: enableNightDarkening,
     nightDarkeningIntensity,
+  })
+
+  useBuildingLitHour(viewer, buildingsTileset, {
+    airport: currentAirport,
+    fixedHour: timeMode === 'fixed' && currentAirport ? fixedTimeHour : null,
   })
 
   // The building style types untyped buildings by the selected airport's building-type lookup, then

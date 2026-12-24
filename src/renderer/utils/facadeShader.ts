@@ -13,9 +13,9 @@
  * is cut (`facadeFit.ts` holds the TypeScript twins). A fragment on no face draws plain wall. Walls take a colour from a curated palette per
  * class, picked by the building's position hash and jittered by a second hash of it, so neighbours
  * differ. Where a grid cell shrinks under a pixel, the grid can fade to a flat tint, the area-weighted
- * mean of wall and opening in linear light. At night a class's share of the windows glow, in clusters
- * of varied colour and brightness, and the flat tint glows by that share and the mean lit colour.
- * Roofs are left as the tiles draw them.
+ * mean of wall and opening in linear light. At night a class's share of the windows, following the
+ * local hour, glow in clusters of varied colour and brightness, and the flat tint glows by that share
+ * and the mean lit colour. Roofs are left as the tiles draw them.
  */
 
 import * as Cesium from 'cesium'
@@ -25,7 +25,6 @@ import {
   FACADE_FADE_END,
   FACADE_FADE_START,
   FACADE_FLOOR_HEIGHT_M,
-  FACADE_LIT_SHARE,
   FACADE_NIGHT_END_SIN,
   FACADE_NIGHT_START_SIN,
   FACADE_PARAPET_M,
@@ -54,6 +53,7 @@ import {
 } from '@/utils/buildingStyle'
 import {
   BAND_MIN_M,
+  COVER_FOOTPRINT_MIN_M,
   DOOR_OPPOSITE_COS,
   DOOR_OPPOSITE_SHARE,
   type FacadeLight,
@@ -67,8 +67,11 @@ import {
   LIT_CURTAIN_DIM,
   LIT_DARK_RATE,
   LIT_DIM,
+  LIT_DISTANT_BOOST,
   LIT_GROUP_RATE,
   LIT_GROUP_SCALE,
+  LIT_KNOT_HOURS,
+  LIT_KNOT_OFFSETS,
   LIT_NEUTRAL,
   LIT_PICKS,
   LIT_SILL_SHADE,
@@ -212,17 +215,20 @@ const TOWER_GRAMMAR: FacadeGrammar = {
   relief: 'flat',
 }
 
+/** The generic grammar: the window grid untyped buildings, schools and civic buildings share. */
+const GENERIC_GRAMMAR: FacadeGrammar = {
+  bayM: FACADE_BAY_WIDTH_M,
+  floorM: FACADE_FLOOR_HEIGHT_M,
+  storeysFromLevels: true,
+  opening: 'glass',
+  lo: FACADE_WINDOW_LO,
+  hi: FACADE_WINDOW_HI,
+  relief: 'slabs',
+}
+
 /** The facade grammar per class. Terminals take the office grammar. */
 export const FACADE_GRAMMARS: Readonly<Record<FacadeClassCode, FacadeGrammar>> = {
-  [FacadeClass.GENERIC]: {
-    bayM: FACADE_BAY_WIDTH_M,
-    floorM: FACADE_FLOOR_HEIGHT_M,
-    storeysFromLevels: true,
-    opening: 'glass',
-    lo: FACADE_WINDOW_LO,
-    hi: FACADE_WINDOW_HI,
-    relief: 'slabs',
-  },
+  [FacadeClass.GENERIC]: GENERIC_GRAMMAR,
   [FacadeClass.GARAGE]: {
     bayM: 8.0,
     floorM: 3.0,
@@ -332,6 +338,7 @@ export const FACADE_GRAMMARS: Readonly<Record<FacadeClassCode, FacadeGrammar>> =
   },
   [FacadeClass.TOWER]: TOWER_GRAMMAR,
   [FacadeClass.TOWER_SHAFT]: TOWER_GRAMMAR,
+  [FacadeClass.CIVIC]: GENERIC_GRAMMAR,
 }
 
 /** Mixes of lit colour: warm-led, and the cool-neutral of offices and terminals. */
@@ -344,27 +351,51 @@ const WHOLE_FLOOR_BAYS = 65536
 
 const CURTAINED_SHARE = 0.3
 
-const DARK_LIGHT: FacadeLight = { share: 0, ...WARM_LED, curtain: 0, groupBays: GROUP_BAYS, level: 1 }
+const DARK_LIGHT: FacadeLight = {
+  shares: [0, 0, 0, 0, 0, 0, 0],
+  ...WARM_LED,
+  curtain: 0,
+  groupBays: GROUP_BAYS,
+  level: 1,
+}
 
-/** The night lights per class; the share stays a constant of the class at any hour. */
+/** The night lights per class; each class's share of windows lit follows the local hour. */
 export const FACADE_LIGHTS: Readonly<Record<FacadeClassCode, FacadeLight>> = {
-  [FacadeClass.GENERIC]: { ...DARK_LIGHT, share: FACADE_LIT_SHARE },
+  [FacadeClass.GENERIC]: { ...DARK_LIGHT, shares: [0.25, 0.3, 0.25, 0.1, 0.05, 0.06, 0.2] },
   [FacadeClass.GARAGE]: DARK_LIGHT,
   [FacadeClass.HANGAR]: DARK_LIGHT,
-  [FacadeClass.HOUSE]: { ...DARK_LIGHT, share: 0.35, warm: 1, neutral: 0, curtain: CURTAINED_SHARE },
-  [FacadeClass.OFFICE]: { ...DARK_LIGHT, ...COOL_LED, share: 0.15, groupBays: WHOLE_FLOOR_BAYS },
-  [FacadeClass.TERMINAL]: { ...DARK_LIGHT, ...COOL_LED, share: 0.85, groupBays: 8, level: 0.55 },
+  [FacadeClass.HOUSE]: {
+    ...DARK_LIGHT,
+    shares: [0.3, 0.4, 0.3, 0.08, 0.03, 0.05, 0.25],
+    warm: 1,
+    neutral: 0,
+    curtain: CURTAINED_SHARE,
+  },
+  [FacadeClass.OFFICE]: {
+    ...DARK_LIGHT,
+    ...COOL_LED,
+    shares: [0.45, 0.25, 0.12, 0.05, 0.04, 0.06, 0.3],
+    groupBays: WHOLE_FLOOR_BAYS,
+  },
+  [FacadeClass.TERMINAL]: {
+    ...DARK_LIGHT,
+    ...COOL_LED,
+    shares: [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85],
+    groupBays: 8,
+    level: 0.55,
+  },
   [FacadeClass.PLAIN]: DARK_LIGHT,
   [FacadeClass.CANOPY]: DARK_LIGHT,
-  [FacadeClass.RETAIL]: { ...DARK_LIGHT, share: 0.7, warm: 0, neutral: 1, level: 0.7 },
+  [FacadeClass.RETAIL]: { ...DARK_LIGHT, shares: [0.8, 0.7, 0.1, 0, 0, 0, 0.3], warm: 0, neutral: 1, level: 0.7 },
   [FacadeClass.WAREHOUSE]: DARK_LIGHT,
-  [FacadeClass.FIRE_STATION]: { ...DARK_LIGHT, share: 0.4 },
-  [FacadeClass.HOTEL]: { ...DARK_LIGHT, share: 0.5, curtain: CURTAINED_SHARE },
+  [FacadeClass.FIRE_STATION]: { ...DARK_LIGHT, shares: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4] },
+  [FacadeClass.HOTEL]: { ...DARK_LIGHT, shares: [0.4, 0.5, 0.45, 0.25, 0.15, 0.15, 0.35], curtain: CURTAINED_SHARE },
   [FacadeClass.TANK]: DARK_LIGHT,
   [FacadeClass.CARPORT]: DARK_LIGHT,
   [FacadeClass.CARAVAN]: DARK_LIGHT,
   [FacadeClass.TOWER]: DARK_LIGHT,
   [FacadeClass.TOWER_SHAFT]: DARK_LIGHT,
+  [FacadeClass.CIVIC]: { ...DARK_LIGHT, shares: [0.2, 0.1, 0.03, 0.02, 0.02, 0.03, 0.25] },
 }
 
 /** Fresnel reflectance at normal incidence: clear glass, and the coated glass of offices and terminals. */
@@ -382,17 +413,20 @@ const TOWER_TONES: readonly Vec3[] = [
   [0.76, 0.76, 0.75],
 ]
 
+/** The generic wall tones, which schools and civic buildings share with untyped buildings. */
+const GENERIC_TONES: readonly Vec3[] = [
+  [0.82, 0.8, 0.76],
+  [0.74, 0.75, 0.76],
+  [0.86, 0.84, 0.8],
+  [0.78, 0.72, 0.64],
+]
+
 /**
  * Wall tones per class in sRGB, one per hash state, before `WALL_LIGHTEN`, so neighbouring buildings
  * of one class differ in tone.
  */
 const WALL_TONES: Readonly<Record<FacadeClassCode, readonly Vec3[]>> = {
-  [FacadeClass.GENERIC]: [
-    [0.82, 0.8, 0.76],
-    [0.74, 0.75, 0.76],
-    [0.86, 0.84, 0.8],
-    [0.78, 0.72, 0.64],
-  ],
+  [FacadeClass.GENERIC]: GENERIC_TONES,
   [FacadeClass.GARAGE]: [
     [0.72, 0.72, 0.7],
     [0.66, 0.66, 0.65],
@@ -479,6 +513,7 @@ const WALL_TONES: Readonly<Record<FacadeClassCode, readonly Vec3[]>> = {
   ],
   [FacadeClass.TOWER]: TOWER_TONES,
   [FacadeClass.TOWER_SHAFT]: TOWER_TONES,
+  [FacadeClass.CIVIC]: GENERIC_TONES,
 }
 
 function lightened(tone: Vec3): Vec3 {
@@ -653,9 +688,61 @@ const OPENING_RECT_GLSL = glslPerClass('facadeOpeningRect', 'vec4', 'float facad
 
 const COVER_GLSL = glslPerClass('facadeCover', 'float', 'float facadeClass', (code) => glslFloat(grammarCoverage(code)))
 
-const LIT_SHARE_GLSL = glslPerClass('facadeLitShare', 'float', 'float facadeClass', (code) =>
-  glslFloat(FACADE_LIGHTS[code].share),
-)
+const LIT_KNOTS_LO_GLSL = glslPerClass('facadeLitKnotsLo', 'vec4', 'float facadeClass', (code) => {
+  const s = FACADE_LIGHTS[code].shares
+  return glslVec4([s[0], s[1], s[2], s[3]])
+})
+
+const LIT_KNOTS_HI_GLSL = glslPerClass('facadeLitKnotsHi', 'vec3', 'float facadeClass', (code) => {
+  const s = FACADE_LIGHTS[code].shares
+  return glslVec3([s[4], s[5], s[6]])
+})
+
+/** A day's hours, closing the last lit-share segment back to its first knot. */
+const LIT_DAY_HOURS = 24
+
+/** The GLSL component holding the share of the knot at `index`: the first four in `lo`, the last three in `hi`. */
+function glslKnotComponent(index: number): string {
+  return index < 4 ? `lo.${'xyzw'[index]}` : `hi.${'xyz'[index - 4]}`
+}
+
+/**
+ * The local-hour interpolation of a class's lit-share knots, mirroring `litShareAt` in facadeFit.ts:
+ * linear between the knots at `LIT_KNOT_HOURS`, and from the last knot back to the first through the
+ * day. Branchless, so every fragment takes the same path, and every offset and segment length comes
+ * from `LIT_KNOT_OFFSETS`.
+ */
+function litHourShareGlsl(): string {
+  const starts = LIT_KNOT_OFFSETS
+  const ends = [...starts.slice(1), LIT_DAY_HOURS]
+  const segments = starts.map((start, i) => {
+    const name = `s${i}${(i + 1) % starts.length}`
+    const length = ends[i] - start
+    const span = start === 0 ? `t / ${glslFloat(length)}` : `(t - ${glslFloat(start)}) / ${glslFloat(length)}`
+    const from = glslKnotComponent(i)
+    const to = glslKnotComponent((i + 1) % starts.length)
+    return { name, line: `  float ${name} = mix(${from}, ${to}, clamp(${span}, 0.0, 1.0));` }
+  })
+  const steps = segments
+    .slice(2, -1)
+    .map(({ name }, j) => `  share = mix(share, ${name}, step(${glslFloat(ends[j + 1])}, t));`)
+  const last = segments[segments.length - 1]
+  return [
+    'float facadeLitShare(float facadeClass) {',
+    '  vec4 lo = facadeLitKnotsLo(facadeClass);',
+    '  vec3 hi = facadeLitKnotsHi(facadeClass);',
+    `  float t = mod(u_localHour - ${glslFloat(LIT_KNOT_HOURS[0])}, ${glslFloat(LIT_DAY_HOURS)});`,
+    ...segments.map(({ line }) => line),
+    `  float share = mix(${segments[0].name}, ${segments[1].name}, step(${glslFloat(ends[0])}, t));`,
+    ...steps,
+    `  return mix(share, ${last.name}, step(${glslFloat(ends[ends.length - 2])}, t));`,
+    '}',
+  ].join('\n')
+}
+
+const LIT_HOUR_SHARE_GLSL = /* glsl */ `
+${litHourShareGlsl()}
+`
 
 const LIT_LEVEL_GLSL = glslPerClass('facadeLitLevel', 'float', 'float facadeClass', (code) =>
   glslFloat(FACADE_LIGHTS[code].level),
@@ -928,6 +1015,20 @@ vec3 facadeLitGlow(vec3 picks, vec4 light, float level) {
   float scale = ${glslFloat(LIT_BASE)} * level * mix(${glslFloat(LIT_DIM)}, ${glslFloat(LIT_BRIGHT)}, picks.y);
   return mix(colour, ${glslVec3(LIT_CURTAIN)}, curtained) * scale * mix(1.0, ${glslFloat(LIT_CURTAIN_DIM)}, curtained);
 }
+// The share of a footprint m metres wide, centred on q, that the opening [lo, hi] covers: its
+// integral over the footprint, divided by its width. The opening repeats every cell when it starts
+// at or above its cell's start, and stands once, never repeating, when it starts below its cell.
+// Mirrors paneCover() in facadeFit.ts.
+float facadePaneCover(float q, float lo, float hi, float cell, float m) {
+  float width = max(m, ${glslFloat(COVER_FOOTPRINT_MIN_M)});
+  float w = hi - lo;
+  float repeat = step(0.0, lo);
+  float a = q - 0.5 * width;
+  float b = q + 0.5 * width;
+  float ia = repeat * floor(a / cell);
+  float ib = repeat * floor(b / cell);
+  return ((ib - ia) * w + clamp(b - ib * cell - lo, 0.0, w) - clamp(a - ia * cell - lo, 0.0, w)) / width;
+}
 // One framed, recessed window with its sill in the cell. sillTier: -1 none, 0 near tier only, 1 mid too.
 void facadePane(vec2 lo, vec2 hi, float sillTier, FacadeCtx c, inout FacadeDraw d) {
   vec2 q = c.q;
@@ -960,9 +1061,17 @@ void facadePane(vec2 lo, vec2 hi, float sillTier, FacadeCtx c, inout FacadeDraw 
   d.col = mix(d.col, c.wall * 0.7, sideShadow * pane);
   d.col = mix(d.col, c.frame, mullion);
   float show = pane * (1.0 - topShadow) * (1.0 - sideShadow) * (1.0 - mullion);
+  // The lit glow takes the pane's share of the pixel footprint, so a distant window dims with its
+  // size; a window under a pixel is boosted so far windows stay lit.
+  vec2 paneLo = lo + fw;
+  vec2 paneHi = hi - fw;
+  vec2 paneW = max(paneHi - paneLo, vec2(0.01));
+  float litShow = facadePaneCover(q.x, paneLo.x, paneHi.x, b, c.m.x) * facadePaneCover(q.y, paneLo.y, paneHi.y, c.size.y, c.m.y)
+    * (1.0 - topShadow) * (1.0 - sideShadow) * (1.0 - mullion);
+  float distant = mix(1.0, ${glslFloat(LIT_DISTANT_BOOST)}, smoothstep(0.5, 1.5, max(c.m.x / paneW.x, c.m.y / paneW.y)));
   d.rough = mix(d.rough, ${glslFloat(GLASS_ROUGHNESS)}, opening);
   d.emi += show * c.refl * c.F;
-  d.emi += show * c.night * (c.lit * mix(${glslFloat(LIT_SILL_SHADE)}, 1.0, fy) * c.glow + (1.0 - c.lit) * ${lin('#0B0E14')});
+  d.emi += c.night * (litShow * distant * c.lit * mix(${glslFloat(LIT_SILL_SHADE)}, 1.0, fy) * c.glow + show * (1.0 - c.lit) * ${lin('#0B0E14')});
 }
 void facadeGeneric(FacadeCtx c, inout FacadeDraw d) {
   float b = c.size.x;
@@ -1269,6 +1378,7 @@ void facadeTowerShaft(FacadeCtx c, inout FacadeDraw d) {
 // The near look per class. PLAIN stays a plain wall with its base band and coping.
 void facadeLook(float cls, FacadeCtx c, inout FacadeDraw d) {
   if (cls == ${glslFloat(FacadeClass.GENERIC)}) facadeGeneric(c, d);
+  else if (cls == ${glslFloat(FacadeClass.CIVIC)}) facadeGeneric(c, d);
   else if (cls == ${glslFloat(FacadeClass.GARAGE)}) facadeGarage(c, d);
   else if (cls == ${glslFloat(FacadeClass.HANGAR)}) facadeHangar(c, d);
   else if (cls == ${glslFloat(FacadeClass.HOUSE)}) facadeHouse(c, d);
@@ -1344,7 +1454,9 @@ ${OPENING_RECT_GLSL}
 ${COVER_GLSL}
 ${RELIEF_GLSL}
 ${WALL_GLSL}
-${LIT_SHARE_GLSL}
+${LIT_KNOTS_LO_GLSL}
+${LIT_KNOTS_HI_GLSL}
+${LIT_HOUR_SHARE_GLSL}
 ${LIT_LEVEL_GLSL}
 ${LIT_MIX_GLSL}
 ${LIT_MEAN_GLSL}
@@ -1548,8 +1660,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
  *
  * Its uniforms can be changed live with `tileset.customShader.setUniform(name, value)`:
  * `u_fade` (0, the default, keeps the full grid at any range; 1 fades it), `u_fadeStart` and
- * `u_fadeEnd` (the cell footprint range of the fade, in cells per pixel) and `u_glassMean`
- * (linear mean glass colour).
+ * `u_fadeEnd` (the cell footprint range of the fade, in cells per pixel), `u_glassMean`
+ * (linear mean glass colour) and `u_localHour` (the local hour, 0 to 24, default 20, that the lit
+ * shares follow).
  *
  * @returns A new `CustomShader` in `MODIFY_MATERIAL` mode
  */
@@ -1565,6 +1678,7 @@ export function createFacadeShader(): Cesium.CustomShader {
         type: Cesium.UniformType.VEC3,
         value: new Cesium.Cartesian3(glassMean[0], glassMean[1], glassMean[2]),
       },
+      u_localHour: { type: Cesium.UniformType.FLOAT, value: 20 },
     },
     fragmentShaderText: FACADE_FRAGMENT_SHADER,
   })

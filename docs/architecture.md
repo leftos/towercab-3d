@@ -25,6 +25,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
 | Add a facade class, or type a building from new OSM tags or a new lookup source | `utils/buildingStyle.ts` (`FacadeClass`, `CLASS_RULES`) → `utils/facadeShader.ts` (`FACADE_GRAMMARS`, `FACADE_LIGHTS`, `WALL_TONES`, `facadeLook`) → `types/buildingTypes.ts` → `services/BuildingTypeService.ts` → `scripts/shipping/data-generation/build-building-types.py` (`FILTER_EXPRESSIONS`, `OUTLINE_KEYS`, `TYPING_KEYS`, `JOIN_TIERS`), `faa_obstacles.py` and `overture_places.py` beside it → `utils/buildingStyle.test.ts`, `utils/facadeShader.test.ts`, `scripts/shipping/data-generation/test_build_building_types.py` | "OSM Buildings Facades" below, [building-type-lookup.md](building-type-lookup.md) |
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
+| What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +X axis along a compass bearing; aircraft add 180 so their nose is on -X, and the cab adds 90 (`towerModelMatrix`) so its +X faces east at manifest `rotation` 0, the convention KOAK's mod is tuned to. The cab's console lines start `[useTowerModel]`.
@@ -493,6 +494,9 @@ CesiumViewer Component Mount
     (after the buildings effects) useBuildingNightLight(viewer, buildingsTileset, { sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity })
            └─ Scales the OSM Buildings tileset's direct and ambient light (see "OSM Buildings Facades")
 
+    (then) useBuildingLitHour(viewer, buildingsTileset, { airport, fixedHour })
+           └─ Sets the facade shader's local hour, which decides how many windows are lit (see "OSM Buildings Facades")
+
     (after the hooks above) useFrameListeners(viewer, { babylonOverlay, ... })
            ├─ Attaches the Cesium scene's per-frame listeners once per viewer; every option is read through a ref refreshed on each render, so a re-render never re-attaches them
            ├─ Phase marks for performanceMonitor, GPU timers (main viewport only) and the once-per-viewer `[GPU] Cesium renderer=...` log
@@ -552,7 +556,7 @@ airportStore
 ├─ currentAirport: Airport | null
 ├─ towerHeight: number
 └─ Used by:
-     ├─ CesiumViewer (terrain offset calculation)
+     ├─ CesiumViewer (terrain offset calculation; time zone and longitude for useBuildingLitHour)
      ├─ useCesiumCamera (tower position)
      └─ useBabylonOverlay (root node setup)
 
@@ -798,19 +802,30 @@ Classes come from `CLASS_RULES` in `buildingStyle.ts`, in priority order; the ea
 - houses (house, residential, detached, semidetached_house, terrace, bungalow, dormitory, cabin): small punched windows;
 - retail (retail, supermarket, kiosk): storefronts;
 - offices (office, commercial, hospital, clinic, college, university, mixed_use): continuous window bands;
-- everything else, apartments, schools and civic buildings included: the generic window grid.
+- schools and civic buildings (`building=school`/`kindergarten`/`civic`/`public`/`government`/`library`/`community_centre`, `amenity=school`/`kindergarten`/`library`/`townhall`/`community_centre`/`courthouse`): the generic window grid and palette, with their own night lit shares;
+- everything else, apartments included: the generic window grid.
 
 Each class has its own look in `facadeShader.ts`, drawn on the fitted grid: framed, recessed windows with sills and mullions, glass, grime and contact darkening on grounded parts only (a part standing `RAISED_PART_M` above the building's ground gets none), and a per-building tint jitter (`tintFactor`, a second hash of the lookup hash) on the wall tone.
 
 Fire stations draw apparatus doors on their longest run and on an open run facing away from it (`doorRun`, `DOOR_OPPOSITE_COS`, `DOOR_OPPOSITE_SHARE`). House walls blank some whole bays and always keep one (`houseBayBlank`). Wall tones and brick are lightened (`WALL_LIGHTEN`). Static caravans get a day fill (`CARAVAN_DAY_FILL`): Cesium with HDR off applies a tonemap whose toe crushes a shaded white wall, so without the fill a shaded caravan reads grey.
 
-At night each class lights its `FACADE_LIGHTS` share of windows in clusters of `groupBays` along a row, in a warm, neutral and cool mix with some curtained (`windowLit`, `litGlow`); the far tint glows by the same share and mean colour (`litMeanLinear`). When tags name two classes, the earlier rule in `CLASS_RULES` wins. Live shader uniforms are `u_fade`, `u_fadeStart`, `u_fadeEnd` and `u_glassMean`.
+At night each class lights a share of its windows that follows the local hour: `FACADE_LIGHTS` holds the share at each of `LIT_KNOT_HOURS`, and `litShareAt` (`utils/facadeFit.ts`, mirrored by the shader's `facadeLitShare`) runs linearly between them.
+
+The lit windows cluster in `groupBays` along a row, in a warm, neutral and cool mix with some curtained (`windowLit`, `litGlow`), and a window goes dark at once, with no fade.
+
+A distant lit pane glows by its share of the pixel (`paneCover`), boosted by `LIT_DISTANT_BOOST` once under a pixel; the far tint glows by the hour's share and the mean lit colour (`litMeanLinear`), unboosted. Safety lights (garage strips, canopies, hangar and dock lamps, the terminal wall light) ignore the hour; windows and shop signs follow it.
+
+The hour is the `u_localHour` uniform, set by `useBuildingLitHour`: while fixed time is on with an airport selected, the slider's hour, which is sun time; otherwise the airport's civil hour, daylight saving included (`utils/localHour.ts`). Without a time zone or an airport it is the longitude's hour, the camera's longitude when no airport is selected. Insets get the airport's `tz` through `SerializedAirport`.
+
+When tags name two classes, the earlier rule in `CLASS_RULES` wins. Live shader uniforms are `u_fade`, `u_fadeStart`, `u_fadeEnd`, `u_glassMean` and `u_localHour`.
 
 Night light on the tileset: `useBuildingNightLight` applies `surfaceLight` (`utils/nightBrightness.ts`) through `applySurfaceLight` (`utils/surfaceLight.ts`). The sun's direct light is off at and below the horizon and fades in to full at a sine of elevation of `FACADE_NIGHT_START_SIN` (about 3 degrees), so it cannot light walls through the earth. The image-based lighting factor follows `cabNightFactor`, so buildings dim by as much as the imagery only when night darkening is on.
 
 With sun lighting off, or before the sun elevation is known, both factors are 1. Emissive lit windows are not scaled. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
 
-Grid, fade and lit-share constants are `FACADE_*` in `constants/rendering.ts`; ground-hemisphere lighting is `utils/environmentMap.ts` with `constants/lighting.ts` (see above). Tests: `utils/buildingStyle.test.ts`, `utils/buildingTags.test.ts`, `utils/facadeShader.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/environmentMap.test.ts`. Design and options: `docs/plans/osm-buildings.md`; regression captures: `docs/plans/canvases/osm-facades/`.
+Grid and fade constants are `FACADE_*` in `constants/rendering.ts`, lit-window constants `LIT_*` in `utils/facadeFit.ts` and the per-class shares `FACADE_LIGHTS` in `utils/facadeShader.ts`.
+
+The ground-hemisphere lighting is `utils/environmentMap.ts` with `constants/lighting.ts` (see above). Tests: `utils/buildingStyle.test.ts`, `utils/buildingTags.test.ts`, `utils/facadeShader.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/environmentMap.test.ts`. Design and options: `docs/plans/osm-buildings.md`; regression captures: `docs/plans/canvases/osm-facades/`.
 
 Floor lines start at each building's own ground. The ion tiles carry no base height, and a tile's model origin can sit on the ellipsoid tens of kilometres away, so `utils/buildingBaseLookup.ts` measures it: when a tile loads (`attachBuildingLookup`, called beside `applyBuildingStyle`), it reads the tile's vertex and index buffers back once (WebGL2 only; a primitive's vertex count is the largest of its position and feature-id `count`s and its largest index plus one, since a Draco-decoded attribute keeps its glTF accessor's shorter `count`, and a primitive whose attribute would run past its buffer is skipped as unreadable), takes each feature's lowest vertex along local up, and builds a per-tile two-row float lookup texture keyed by feature id (`LOOKUP_ROW_GROUND`, `LOOKUP_ROW_TOP`; the shader reads a row through `glslBuildingLookupRead(id, row)`). Row 0 holds the lowest vertex in model coordinates and the metres from the building's ground to it (a raised part's `min_height`). Row 1 holds the metres from the ground to the wall top (the eave: the lowest vertex of the feature's roof faces, those within cosine 0.6 of up as in the shader's roof test, else its highest vertex; -1 for a vertex-less feature with no twin) and the hash (`featureHash`, also `TileFeatureStats.hash`), the feature's first face index and its face count in the tile's face table (0, 0 when it has none).
 

@@ -225,6 +225,9 @@ export const LIT_CURTAIN_DIM = 0.3
 /** Glow at a pane's sill as a share of its head, for ceiling light. */
 export const LIT_SILL_SHADE = 0.65
 
+/** Brightness multiplier on a lit pane's glow once the pane is smaller than a pixel (far away). */
+export const LIT_DISTANT_BOOST = 2
+
 /** The scales that turn a window's glass and lit hashes into its colour, intensity and curtain picks. */
 export const LIT_PICKS = [7.31, 5.77, 3.17] as const
 
@@ -233,10 +236,41 @@ export const TINT_JITTER_HASH: Vec2 = [251, 419]
 export const TINT_JITTER_L = 0.12
 export const TINT_JITTER_B: Vec3 = [0.015, 0.005, -0.045]
 
+/** The local hours of a class's lit-share knots, evening to morning, in order. */
+export const LIT_KNOT_HOURS = [18, 20, 22, 0, 2, 5, 7] as const
+
+/** A class's lit-share knots, one share at each of `LIT_KNOT_HOURS`. */
+export type LitShares = readonly [number, number, number, number, number, number, number]
+
+/** The knots' offsets from the first knot hour: 0, 2, 4, 6, 8, 11, 13; 24 leads back to the first. */
+export const LIT_KNOT_OFFSETS: readonly number[] = LIT_KNOT_HOURS.map((hour) => glslMod(hour - LIT_KNOT_HOURS[0], 24))
+
+/**
+ * The share of a class's windows lit at a local hour, as the shader's `facadeLitShare` computes it:
+ * linear between the knots at `LIT_KNOT_HOURS`, and from the last knot back to the first through
+ * the day.
+ *
+ * @param shares - The class's lit-share knots, at `LIT_KNOT_HOURS`
+ * @param hour - The local hour, 0 to 24
+ * @returns The share of windows lit at that hour
+ */
+export function litShareAt(shares: LitShares, hour: number): number {
+  const t = glslMod(hour - LIT_KNOT_HOURS[0], 24)
+  for (let i = 0; i < LIT_KNOT_OFFSETS.length; i++) {
+    const start = LIT_KNOT_OFFSETS[i]
+    const end = i + 1 < LIT_KNOT_OFFSETS.length ? LIT_KNOT_OFFSETS[i + 1] : 24
+    if (t >= end) continue
+    const from = shares[i]
+    const to = shares[(i + 1) % LIT_KNOT_HOURS.length]
+    return from + ((to - from) * (t - start)) / (end - start)
+  }
+  return shares[0]
+}
+
 /** A class's night lights. */
 export interface FacadeLight {
-  /** Share of its windows lit. */
-  readonly share: number
+  /** Share of its windows lit at each of the seven `LIT_KNOT_HOURS`. */
+  readonly shares: LitShares
   /** Share of lit windows in warm and in neutral colour; the rest are cool. */
   readonly warm: number
   readonly neutral: number
@@ -251,16 +285,18 @@ export interface FacadeLight {
 /**
  * Whether a window is lit, as the shader's `facadeWindowLit`: a group of bays in a row is picked
  * lit or dark, then `LIT_GROUP_RATE` of a lit group's windows glow and `LIT_DARK_RATE` of a dark
- * group's, with the groups' share set so the class's share holds on average.
+ * group's, with the groups' share set so the class's share at that hour holds on average.
  *
  * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
  * @param run - The index of the run's first face (`FaceMatch.run`)
  * @param light - The class's night lights
+ * @param hour - The local hour, 0 to 24
  */
-export function windowLit(cell: Vec2, run: number, light: FacadeLight): boolean {
-  const rate = Math.max(LIT_GROUP_RATE, light.share)
-  const dark = Math.min(LIT_DARK_RATE, light.share)
-  const groups = (light.share - dark) / (rate - dark)
+export function windowLit(cell: Vec2, run: number, light: FacadeLight, hour: number): boolean {
+  const share = litShareAt(light.shares, hour)
+  const rate = Math.max(LIT_GROUP_RATE, share)
+  const dark = Math.min(LIT_DARK_RATE, share)
+  const groups = (share - dark) / (rate - dark)
   const group = facadeHash12([facadeHash12(groupSeed(cell, light.groupBays)), run])
   return windowHashes(cell, run).lit < (group < groups ? rate : dark)
 }
@@ -287,7 +323,8 @@ export function litGlow(cell: Vec2, run: number, light: FacadeLight): Vec3 {
 
 /**
  * The mean a lit pane glows over its height and over a class's picks, in linear light: what the far
- * tint glows by, so a tier change keeps the mean.
+ * tint glows by. The near tier boosts panes under a pixel (`LIT_DISTANT_BOOST`) and the far tint
+ * does not, so the mean is not kept across a tier change.
  *
  * @param light - The class's night lights
  */
@@ -302,6 +339,33 @@ export function litMeanLinear(light: FacadeLight): [number, number, number] {
     (open * (light.warm * LIT_WARM[i] + light.neutral * LIT_NEUTRAL[i] + cool * LIT_COOL[i]) +
       light.curtain * LIT_CURTAIN_DIM * LIT_CURTAIN[i])
   return [channel(0), channel(1), channel(2)]
+}
+
+/** Narrowest footprint, in metres, `paneCover` filters over: the shader's `look.m` is at least this. */
+export const COVER_FOOTPRINT_MIN_M = 1e-4
+
+/**
+ * The share of a footprint `footprint` metres wide, centred on `q`, that the opening [lo, hi]
+ * covers, as the shader's `facadePaneCover` computes it: the opening's integral over the footprint,
+ * divided by its width. The opening repeats every cell when `lo` is at or above its cell's start,
+ * and stands once, never repeating, when it starts below its cell.
+ *
+ * @param q - Position across the cells, metres
+ * @param lo - Start of the opening in its cell, metres
+ * @param hi - End of the opening in its cell, metres
+ * @param cell - Width of one cell, metres
+ * @param footprint - Width of the pixel footprint, metres
+ * @returns The share of the footprint the opening covers
+ */
+export function paneCover(q: number, lo: number, hi: number, cell: number, footprint: number): number {
+  const m = Math.max(footprint, COVER_FOOTPRINT_MIN_M)
+  const w = hi - lo
+  const repeat = lo < 0 ? 0 : 1
+  const integral = (x: number) => {
+    const k = repeat * Math.floor(x / cell)
+    return k * w + Math.min(Math.max(x - k * cell - lo, 0), w)
+  }
+  return (integral(q + m / 2) - integral(q - m / 2)) / m
 }
 
 /**

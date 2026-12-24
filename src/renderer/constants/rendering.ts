@@ -53,9 +53,6 @@ export const FACADE_FADE_START = 0.25
 /** Grid-cell footprint (cells per pixel) where the window grid has fully faded to the flat tint. */
 export const FACADE_FADE_END = 0.6
 
-/** Share of windows lit at night. */
-export const FACADE_LIT_SHARE = 0.28
-
 /** Metres of solid wall at each end of an open run of wall faces, where no window reaches. */
 export const FACADE_PIER_M = 0.6
 

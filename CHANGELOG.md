@@ -6,6 +6,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Changed
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
+- Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
+- Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 
 ### Fixed
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.
