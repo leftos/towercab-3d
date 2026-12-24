@@ -890,7 +890,8 @@ With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapp
 | `scripts/shipping/conversion/convert_fsltl_batch.py` | Python converter source |
 | `scripts/shipping/conversion/test_lookup_glb_source.py` | Tests of the GLB source lookup utility |
 | `scripts/debugging/lookup_glb_source.py` | GLB source file lookup utility |
-| `scripts/shipping/build/build_converter.py` | PyInstaller build script |
+| `scripts/shipping/build/build_converter.py` | PyInstaller build script; makes its environment with Python 3.12 whatever Python runs it (through `uv` when that is another version) |
+| `scripts/shipping/build/test_build_converter.py` | Its tests, stdlib `unittest` |
 | `scripts/shipping/build/converter-requirements.txt` | Python dependencies |
 | `scripts/shipping/build/fsltl_converter.spec` | PyInstaller spec file |
 | `src-tauri/resources/fsltl_converter[.exe]` | Bundled converter (`.exe` on Windows) |

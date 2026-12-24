@@ -16,7 +16,7 @@ Linear team TC3D, which also plans `../towercab-3d-vnas`; `docs/plans/MAIN.md` i
 pnpm install
 pnpm run dev            # desktop app (without vNAS)
 pnpm run dev:vnas       # desktop app with vNAS 1 Hz updates (private crate access)
-pnpm run build          # production build without vNAS (also builds the MSFS converter: Python 3 with Pillow)
+pnpm run build          # production build without vNAS (also builds the MSFS converter: Python 3.12, or `uv` to fetch it)
 pnpm run build:vnas     # production build with vNAS
 pnpm run vite:dev       # frontend only, port 5173
 pnpm run vite:headless  # frontend plus the dev-only /api/*, port 5174
