@@ -13,25 +13,33 @@ export interface InsetRenderLoopViewer {
   }
 }
 
-export interface InsetRenderLoopOptions {
+interface InsetRenderLoopOptions {
   maxFps: number
-  onFrameDrawn?: () => void
 }
 
 const FPS_LOG_INTERVAL_MS = 5000
+// Browsers round requestAnimationFrame timestamps to 0.1 ms, so a tick can arrive a fraction early.
+const FRAME_INTERVAL_SLACK_MS = 1
 const failedViewers = new WeakSet<InsetRenderLoopViewer>()
 
+/**
+ * Starts the requestAnimationFrame loop that draws an inset viewport's frames: each drawn tick calls
+ * `viewer.resize()` then `viewer.render()`, at most `maxFps` frames per second (0 means uncapped).
+ * A scene `renderError` stops the loop for good for that viewer, logging the error once; a destroyed
+ * viewer ends the loop too. Returns a stop function that cancels the pending tick and removes the
+ * render-error listener.
+ */
 export function startInsetRenderLoop(viewer: InsetRenderLoopViewer, options: InsetRenderLoopOptions): () => void {
   if (failedViewers.has(viewer) || viewer.isDestroyed()) {
     return () => {}
   }
 
-  const { maxFps, onFrameDrawn } = options
-  const minFrameInterval = maxFps > 0 ? 1000 / maxFps : 0
+  const { maxFps } = options
+  const frameInterval = maxFps > 0 ? 1000 / maxFps : 0
 
   let running = true
   let frameId: number | undefined
-  let lastRenderTime = 0
+  let lastRenderTime: number | null = null
   let renderCount = 0
   let lastFpsLogTime = performance.now()
   let removeRenderErrorListener: () => void = () => {}
@@ -81,16 +89,20 @@ export function startInsetRenderLoop(viewer: InsetRenderLoopViewer, options: Ins
       stop()
       return
     }
-    if (minFrameInterval > 0 && timestamp - lastRenderTime < minFrameInterval) {
-      requestTick()
-      return
+    if (lastRenderTime !== null && frameInterval > 0) {
+      const delta = timestamp - lastRenderTime
+      if (delta < frameInterval - FRAME_INTERVAL_SLACK_MS) {
+        requestTick()
+        return
+      }
+      lastRenderTime = timestamp - (Math.max(0, delta - frameInterval) % frameInterval)
+    } else {
+      lastRenderTime = timestamp
     }
-    lastRenderTime = timestamp
     viewer.resize()
     viewer.render()
     if (!running) return
     logFrameRate()
-    onFrameDrawn?.()
     requestTick()
   }
 
