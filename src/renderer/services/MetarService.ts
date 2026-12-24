@@ -3,7 +3,8 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT } from '@/constants'
-import type { CloudLayer, DistancedMetar, Precipitation, PrecipitationState, WindState } from '@/types'
+import type { DistancedMetar, Precipitation, PrecipitationState, WindState } from '@/types'
+import { toCloudLayers, visibilityToFogDensity } from '@/utils/metarDerived'
 import { parsePresentWeather, parseWind } from '@/utils/metarParser'
 import { isTauri } from '@/utils/tauriApi'
 
@@ -67,61 +68,6 @@ function haversineDistanceNM(lat1: number, lon1: number, lat2: number, lon2: num
     Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
   return R * c
-}
-
-/**
- * Convert visibility (statute miles) to fog density
- * Uses logarithmic scale for natural fog perception
- * @param visibility Visibility in statute miles
- * @returns Fog density (0 to ~0.015)
- */
-function visibilityToFogDensity(visibility: number): number {
-  // Clamp visibility
-  const vis = Math.max(0.25, Math.min(10, visibility))
-
-  // Logarithmic scale for natural perception
-  // At 10 SM: density = 0 (no fog)
-  // At 0.25 SM: density = 0.015 (dense fog)
-  const minVis = 0.25
-  const maxVis = 10
-  const maxDensity = 0.015
-
-  // Normalize on log scale
-  const logMin = Math.log(minVis)
-  const logMax = Math.log(maxVis)
-  const logVis = Math.log(vis)
-  const normalized = (logVis - logMin) / (logMax - logMin)
-
-  return maxDensity * (1 - normalized)
-}
-
-/**
- * Convert METAR cloud cover code to coverage decimal
- */
-function cloudCoverToCoverage(cover: string): number {
-  switch (cover.toUpperCase()) {
-    case 'FEW':
-      return 0.25
-    case 'SCT':
-      return 0.5
-    case 'BKN':
-      return 0.75
-    case 'OVC':
-      return 1.0
-    default:
-      return 0
-  }
-}
-
-/**
- * Convert MetarCloudLayer array to CloudLayer array
- */
-function convertCloudLayers(metarClouds: MetarCloudLayer[]): CloudLayer[] {
-  return metarClouds.map((c) => ({
-    altitude: c.base * 0.3048, // feet to meters
-    coverage: cloudCoverToCoverage(c.cover),
-    type: c.cover,
-  }))
 }
 
 class MetarService {
@@ -387,7 +333,7 @@ class MetarService {
           distanceNM: distance,
           visibility,
           fogDensity: visibilityToFogDensity(visibility),
-          cloudLayers: convertCloudLayers(metarClouds),
+          cloudLayers: toCloudLayers(metarClouds),
           precipitation: precipitationState,
           wind,
           rawMetar: rawOb,

@@ -426,6 +426,22 @@ describe('useCesiumWeatherStages lightning', () => {
     expect(flashPos().z).toBeCloseTo(1000 + 0.45 * 450, 6)
   })
 
+  it('keeps the flash among the four drawn layers under an overcast fifth', async () => {
+    writeMetar('KOAK', true)
+    weather.cloudLayers = [
+      { altitude: 457, coverage: 0.4375, type: 'SCT' },
+      { altitude: 914, coverage: 0.4375, type: 'SCT' },
+      { altitude: 1524, coverage: 0.4375, type: 'SCT' },
+      { altitude: 2438, coverage: 0.4375, type: 'SCT' },
+      { altitude: 7620, coverage: 1, type: 'OVC' },
+    ]
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    expect(uniform('u_skyGlowPeak')).toBe(0.35)
+    expect(flashPos().z).toBeCloseTo(2438 + 0.45 * 350, 6)
+  })
+
   const lightning = (viewer: FakeViewer) => lightningHandle(viewer as unknown as Cesium.Viewer).state()
 
   /** Draws `seconds` of frames; whether the storm was ever active, and how many frames a flash lit */

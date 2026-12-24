@@ -225,10 +225,16 @@ export const CLOUD_THICKNESS_DEFAULT_M = 400
 export const WEATHER_STAGE_MAX_LAYERS = 4
 
 /**
+ * Coverage at or above which a cloud layer is a ceiling, the lower bound of
+ * BKN (5 oktas): a layer this broken or more hides aircraft behind it
+ */
+export const CLOUD_CEILING_COVERAGE_THRESHOLD = 5 / 8
+
+/**
  * Coverage from which a cloud layer shades the layers under it from direct sun:
  * 5 oktas, the lower bound of BKN
  */
-export const WEATHER_STAGE_SUN_SHADE_COVERAGE = 5 / 8
+export const WEATHER_STAGE_SUN_SHADE_COVERAGE = CLOUD_CEILING_COVERAGE_THRESHOLD
 
 /** Visibility (statute miles) at and above which the stage draws no fog */
 export const WEATHER_STAGE_NO_FOG_VISIBILITY_SM = 10

@@ -17,7 +17,6 @@ import { type FlashSetting, flashSetting } from '@/utils/lightning'
 import { aircraftModelHeading } from '@/utils/modelOrientation'
 import {
   anchorGround,
-  buildCloudLayerUniforms,
   easedFogDensity,
   effectiveVisibilitySM,
   type FogEase,
@@ -26,12 +25,12 @@ import {
   groundBlendShift,
   groundShiftStart,
   horizontalNoiseOffset,
-  layerSunShade,
   NO_FOG_EASE,
   type NoiseOriginAnchor,
   nextFogEase,
   nextWeatherAnchor,
   noiseOriginNeedsReset,
+  stageClouds,
   stageDrawsFog,
   stageFogDensity,
   stageFogExtinction,
@@ -602,9 +601,8 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const anchor = useWeatherAnchor(viewer, options)
 
   useEffect(() => {
-    const layers = gates.clouds ? buildCloudLayerUniforms(cloudLayers, CLOUD_THICKNESS_BY_TYPE_M) : []
+    const { drawn, shade } = stageClouds(gates.clouds ? cloudLayers : [], CLOUD_THICKNESS_BY_TYPE_M)
     const visibSM = effectiveVisibilitySM({ metarSM, useInterpolation, interpolatedSM })
-    const shade = layerSunShade(layers)
     const fogDensity = gates.fog ? stageFogDensity(visibSM, visibilityScale) : 0
     // A visibility step eases over WEATHER_STAGE_FOG_EASE_MS; the scale, the gate and the view apply at once.
     const fogInput: FogEaseInput = { visibilitySM: visibSM, gateOpen: gates.fog, targetDensity: fogDensity }
@@ -612,14 +610,14 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     refs.fogInput.current = fogInput
     refs.inputs.current = {
       layers: NO_INPUTS.layers.map((inactive, index) => {
-        const layer = layers[index]
+        const layer = drawn[index]
         return layer ? new Cesium.Cartesian4(layer.base, layer.thickness, layer.coverage, 1) : inactive
       }),
       layerShade: new Cesium.Cartesian4(shade[0] ?? 0, shade[1] ?? 0, shade[2] ?? 0, shade[3] ?? 0),
-      layerCount: layers.length,
+      layerCount: drawn.length,
       fogDensity,
       fogExtinction: stageFogExtinction(quality.fogExtinction, fogIntensity),
-      ...flashSetting(layers),
+      ...flashSetting(drawn),
     }
     syncStageEnabled(refs)
   }, [

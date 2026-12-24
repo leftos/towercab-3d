@@ -104,12 +104,21 @@ describe('isVisibleThroughWeather', () => {
       expect(isVisibleThroughWeather(conditions(), cameraAtCeiling)).toBe(true)
     })
 
-    it('treats BKN (coverage 0.75) as a ceiling and SCT below it as not', () => {
+    it('treats BKN (coverage 0.6875) as a ceiling and SCT below it as not', () => {
       const across = geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 })
-      const bkn = conditions({ cloudLayers: [{ altitude: CEILING_METERS, coverage: 0.75, type: 'BKN' }] })
-      const sct = conditions({ cloudLayers: [{ altitude: CEILING_METERS, coverage: 0.74, type: 'SCT' }] })
-      expect(isVisibleThroughWeather(bkn, across)).toBe(false)
-      expect(isVisibleThroughWeather(sct, across)).toBe(true)
+      const layerAt = (coverage: number, type: string) =>
+        conditions({ cloudLayers: [{ altitude: CEILING_METERS, coverage, type }] })
+      expect(isVisibleThroughWeather(layerAt(0.6875, 'BKN'), across)).toBe(false)
+      expect(isVisibleThroughWeather(layerAt(0.625, 'BKN'), across)).toBe(false)
+      expect(isVisibleThroughWeather(layerAt(0.4375, 'SCT'), across)).toBe(true)
+      expect(isVisibleThroughWeather(layerAt(0.624, 'SCT'), across)).toBe(true)
+    })
+
+    it('shows an aircraft through a FEW layer at coverage 0.1875 between them', () => {
+      const few = conditions({ cloudLayers: [{ altitude: CEILING_METERS, coverage: 0.1875, type: 'FEW' }] })
+      expect(isVisibleThroughWeather(few, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(
+        true,
+      )
     })
 
     it('hides an aircraft when any of several layers is a ceiling between them', () => {

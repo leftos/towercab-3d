@@ -38,12 +38,12 @@ export interface CloudLayerUniform {
 }
 
 /**
- * Cloud layers for the stage: clear layers dropped, lowest first, at most the
- * four the shader takes, each with the slab thickness of its cover code.
+ * Cloud layers for the stage: clear layers dropped, lowest first, each with the
+ * slab thickness of its cover code.
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
  * @param thicknessByType - Slab thickness in meters by METAR cover code
- * @returns The layers the stage draws
+ * @returns Every layer, lowest first
  */
 export function buildCloudLayerUniforms(
   layers: readonly CloudLayer[],
@@ -52,7 +52,6 @@ export function buildCloudLayerUniforms(
   return layers
     .filter((layer) => layer.coverage > 0)
     .sort((a, b) => a.altitude - b.altitude)
-    .slice(0, WEATHER_STAGE_MAX_LAYERS)
     .map((layer) => ({
       base: layer.altitude,
       thickness: thicknessByType[layer.type] ?? CLOUD_THICKNESS_DEFAULT_M,
@@ -65,13 +64,42 @@ export function buildCloudLayerUniforms(
  * more (WEATHER_STAGE_SUN_SHADE_COVERAGE): a shaded layer's top is lit no
  * brighter than its underside, so its tops seen through gaps in it do not shine.
  *
- * @param layers - The stage's layers (`buildCloudLayerUniforms`)
+ * @param layers - Cloud layers, lowest first (`buildCloudLayerUniforms`); pass every
+ *   layer, not just the drawn ones, so a layer above the cloud pass still shades them
  * @returns Per layer, 1 when shaded and 0 when lit, in the same order
  */
 export function layerSunShade(layers: readonly CloudLayerUniform[]): number[] {
   return layers.map((layer) =>
     layers.some((above) => above.base > layer.base && above.coverage >= WEATHER_STAGE_SUN_SHADE_COVERAGE) ? 1 : 0,
   )
+}
+
+/** Cloud layers staged for the shader: the drawn layers and their sun shade */
+export interface StagedClouds {
+  /** The lowest WEATHER_STAGE_MAX_LAYERS layers the cloud pass draws */
+  drawn: CloudLayerUniform[]
+  /** Per drawn layer, 1 when shaded and 0 when lit, judged from every reported layer (`layerSunShade`) */
+  shade: number[]
+}
+
+/**
+ * Stages clouds for the shader. Sun shade is judged from every reported layer,
+ * so a layer above the cloud pass still shades the ones under it; only the
+ * lowest WEATHER_STAGE_MAX_LAYERS are returned, for the cloud pass to draw.
+ *
+ * @param layers - Weather store cloud layers (altitude in meters AGL)
+ * @param thicknessByType - Slab thickness in meters by METAR cover code
+ * @returns The drawn layers and their sun shade
+ */
+export function stageClouds(
+  layers: readonly CloudLayer[],
+  thicknessByType: Readonly<Record<string, number>>,
+): StagedClouds {
+  const all = buildCloudLayerUniforms(layers, thicknessByType)
+  return {
+    drawn: all.slice(0, WEATHER_STAGE_MAX_LAYERS),
+    shade: layerSunShade(all).slice(0, WEATHER_STAGE_MAX_LAYERS),
+  }
 }
 
 /**
@@ -293,7 +321,7 @@ const SCENE_FOG_DEFAULT = {
   minimumBrightness: 0.03,
 } as const
 
-/** Fog density the derived values reach their densest look at (see weatherStore's visibilityToFogDensity) */
+/** Fog density the derived values reach their densest look at (see metarDerived's visibilityToFogDensity) */
 const SCENE_FOG_DENSITY_MAX = 0.015
 
 /** Scene fog brightness floor while tuned from METAR visibility, so dense fog is not black */

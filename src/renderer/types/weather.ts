@@ -24,7 +24,7 @@
  * // METAR: "BKN015" = Broken clouds at 1,500 ft AGL
  * const brokenLayer: CloudLayer = {
  *   altitude: 457.2,    // 1,500 ft converted to meters
- *   coverage: 0.75,     // BKN = 0.75 (75% coverage)
+ *   coverage: 0.6875,   // BKN = 0.6875 (midpoint of 5-6 oktas)
  *   type: 'BKN'
  * }
  *
@@ -54,9 +54,9 @@ export interface CloudLayer {
    * Cloud coverage as a decimal (0-1)
    *
    * Mapping from METAR codes:
-   * - FEW: 0.25 (1-2 oktas)
-   * - SCT: 0.50 (3-4 oktas)
-   * - BKN: 0.75 (5-7 oktas)
+   * - FEW: 0.1875 (1-2 oktas)
+   * - SCT: 0.4375 (3-4 oktas)
+   * - BKN: 0.6875 (5-7 oktas)
    * - OVC: 1.00 (8 oktas)
    * - SKC/CLR/NSC/NCD: 0 (clear)
    *
@@ -269,7 +269,7 @@ export interface WindState {
  *   distanceNM: 12.5,
  *   visibility: 6,
  *   fogDensity: 0.002,
- *   cloudLayers: [{ altitude: 914, coverage: 0.75, type: 'BKN' }],
+ *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN' }],
  *   precipitation: { active: false, types: [], hasThunderstorm: false },
  *   wind: { direction: 270, speed: 15, gustSpeed: null, isVariable: false },
  *   rawMetar: 'KBOS 221854Z 27015KT 6SM BKN030 ...',

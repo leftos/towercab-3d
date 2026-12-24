@@ -129,6 +129,25 @@ describe('weatherStore request ordering', () => {
     expect(useWeatherStore.getState().precipitation.hasThunderstorm).toBe(false)
   })
 
+  it('keeps every layer of a five-layer METAR', async () => {
+    const metar: MetarData = {
+      ...makeMetar('KMET', false),
+      clouds: [
+        { cover: 'FEW', base: 1000 },
+        { cover: 'SCT', base: 2000 },
+        { cover: 'BKN', base: 3000 },
+        { cover: 'OVC', base: 4000 },
+        { cover: 'BKN', base: 5000 },
+      ],
+    }
+    vi.spyOn(metarService, 'fetchMetar').mockResolvedValue(metar)
+    const store = useWeatherStore.getState()
+
+    await store.fetchWeather('KMET')
+
+    expect(useWeatherStore.getState().cloudLayers).toHaveLength(5)
+  })
+
   it("keeps the airport's weather when an interpolated request started earlier answers last", async () => {
     const interp = deferred<DistancedMetar[]>()
     const airport = deferred<MetarData | null>()
