@@ -8,13 +8,14 @@
  * data flow to insets for:
  * - Settings (Cesium, graphics, camera, etc.)
  * - Weather data (fog, clouds)
- * - Airport info
+ * - Airport info, with the airport's scenery
  * - Aircraft observations (for inset-local interpolation)
  *
  * @see shared-data.worker.ts - SharedWorker implementation
  * @see useSharedWorkerConsumer - Inset consumer hook
  */
 
+import { modService } from '@/services/ModService'
 import { registerBroadcastCallbacks } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
@@ -361,6 +362,7 @@ class SettingsSharedWorkerService {
       longitude: airport.lon,
       elevation: airport.elevation ?? 0,
       towerHeight: airportState.towerHeight,
+      scenery: modService.getInsetScenery(airport.icao),
     }
   }
 

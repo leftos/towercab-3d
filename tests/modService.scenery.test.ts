@@ -11,6 +11,7 @@ const modsApi = vi.hoisted(() => ({
 vi.mock('@/utils/tauriApi', () => ({
   isTauri: () => false,
   joinPath: (a: string, b: string) => `${a}/${b}`,
+  convertToAssetUrlSync: (path: string) => `asset:${path}`,
   modApi: modsApi,
 }))
 vi.mock('@/stores/globalSettingsStore', () => ({
@@ -210,6 +211,61 @@ describe('ModService.getScenery', () => {
     expect(service.getModLoadingResult().scenery).toEqual([])
     expect(service.getModLoadingResult().errors).toEqual([
       { path: USER, error: 'name: 1 is not text; airport: "K" is not 3 or 4 letters or digits', type: 'scenery' },
+    ])
+  })
+})
+
+describe('ModService.getInsetScenery', () => {
+  const both = { [USER]: scenery('user', 20), [BUNDLED]: scenery('bundled') }
+
+  it('gives the scenery with its model URLs converted, the user one first', async () => {
+    const service = await load(both)
+    const registered = service.getScenery('KSFO')
+    expect(service.getInsetScenery('ksfo')).toEqual({
+      ...registered,
+      models: registered?.models.map((model) => ({ ...model, modelUrl: `asset:${model.modelUrl}` })),
+    })
+  })
+
+  it('keeps the tower model while a tower mod is on', async () => {
+    const found = (await load({ ...both, [TOWER]: tower() })).getInsetScenery('KSFO')
+    expect(found?.models.map(({ id, modelUrl }) => ({ id, modelUrl }))).toEqual([
+      { id: 'tower', modelUrl: `asset:${USER}/tower.glb` },
+      { id: 'terminal', modelUrl: `asset:${USER}/terminal.glb` },
+    ])
+    expect(found?.replacedByTowerMod).toEqual([])
+  })
+
+  it('leaves out a disabled mod, and gives null without any other', async () => {
+    const service = await load(both, [USER.toLowerCase()])
+    expect(service.getInsetScenery('KSFO')).toMatchObject({ modId: BUNDLED.toLowerCase(), bundled: true })
+    expect((await load(both, [USER.toLowerCase(), BUNDLED.toLowerCase()])).getInsetScenery('KSFO')).toBeNull()
+    expect(service.getInsetScenery('KOAK')).toBeNull()
+  })
+
+  it('gives new objects, so a change to them never reaches the registered scenery', async () => {
+    const service = await load(both)
+    const before = structuredClone(service.getScenery('KSFO'))
+    const found = service.getInsetScenery('KSFO')
+    if (!found?.cameraPosition) throw new Error('no scenery with a camera')
+    found.models[0].replacesKeys.push('w0')
+    found.models.pop()
+    found.removesKeys.push('w0')
+    found.cameraPosition.height = 0
+    expect(service.getScenery('KSFO')).toEqual(before)
+  })
+})
+
+describe('ModService.reportSceneryModelError', () => {
+  it('lists a model that failed to load once, however often it fails, apart from other models', async () => {
+    const service = await load({ [USER]: scenery('user') })
+    const id = USER.toLowerCase()
+    service.reportSceneryModelError(id, 'tower', new Error('no such file'))
+    service.reportSceneryModelError(id, 'tower', new Error('no such file, again'))
+    service.reportSceneryModelError(id, 'terminal', 'broken')
+    expect(service.getModLoadingResult().errors).toEqual([
+      { path: USER, error: 'Model "tower" failed to load: no such file', type: 'scenery' },
+      { path: USER, error: 'Model "terminal" failed to load: broken', type: 'scenery' },
     ])
   })
 })

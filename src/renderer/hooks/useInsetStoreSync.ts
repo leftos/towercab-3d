@@ -9,6 +9,7 @@
  * - globalSettingsStore: Cesium Ion token, imagery provider settings
  * - settingsStore: Graphics, cesium, aircraft, weather settings
  * - weatherStore: METAR and fog data
+ * - insetSceneryStore: the current airport's scenery
  *
  * Note: Aircraft observations are handled by useSharedWorkerConsumer which
  * feeds them to the timeline store (via enableObservationAutoFeed) for
@@ -16,6 +17,7 @@
  */
 
 import { useEffect, useRef } from 'react'
+import { useInsetSceneryStore } from '@/stores/insetSceneryStore'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -39,12 +41,29 @@ interface UseInsetStoreSyncOptions {
 }
 
 /**
+ * Holds the scenery of the airport received, or null without an airport or scenery.
+ *
+ * Every message brings a new copy, and a new object reloads the models, so an equal one is dropped: the
+ * airport is sent again on each tower height change.
+ */
+function useScenerySync(airport: SerializedAirport | null): void {
+  useEffect(() => {
+    const scenery = airport?.scenery ?? null
+    const held = useInsetSceneryStore.getState().scenery
+    if (JSON.stringify(held) !== JSON.stringify(scenery)) {
+      useInsetSceneryStore.setState({ scenery })
+    }
+  }, [airport])
+}
+
+/**
  * Synchronize SharedWorker data to local stores
  *
  * @param options - Data received from SharedWorker via useSharedWorkerConsumer
  */
 export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, airport }: UseInsetStoreSyncOptions) {
   const initializedRef = useRef(false)
+  useScenerySync(airport)
 
   // Sync Cesium Ion token to globalSettingsStore
   useEffect(() => {

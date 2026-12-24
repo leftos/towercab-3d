@@ -24,7 +24,7 @@ import {
   SUPPORTED_MODEL_FORMATS,
 } from '../types/mod'
 import { osmBuildingKeys, parseSceneryManifest } from '../utils/sceneryManifest'
-import { type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
+import { convertToAssetUrlSync, type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
 import { customVMRService } from './CustomVMRService'
 
 /** How the ids of the scenery mods shipped with the app start; any other scenery mod is the user's own. */
@@ -239,6 +239,9 @@ class ModService {
 
   // Track disabled mods (mod ids, lowercased)
   private disabledMods: Set<string> = new Set()
+
+  // Scenery models whose load failure is listed under Errors, by mod id and model id
+  private reportedSceneryModels: Set<string> = new Set()
 
   /**
    * Initialize mod loading
@@ -697,7 +700,7 @@ class ModService {
    */
   getScenery(icao: string): LoadedScenery | null {
     const key = icao.toUpperCase()
-    const scenery = (this.userScenery.get(key) ?? this.bundledScenery.get(key))?.scenery
+    const scenery = this.registeredScenery(key)
     if (!scenery) return null
     if (!this.registry.towers.has(key)) return scenery
 
@@ -706,6 +709,23 @@ class ModService {
       models: scenery.models.filter((model) => !model.isTower),
       replacedByTowerMod: scenery.models.filter((model) => model.isTower).flatMap((model) => model.replacesKeys),
     }
+  }
+
+  /**
+   * Get an airport's scenery as an inset window draws it: a copy whose model URLs load in any window
+   * Insets draw no tower mod, so the scenery keeps its own tower model even where a tower mod replaces it
+   */
+  getInsetScenery(icao: string): LoadedScenery | null {
+    const scenery = this.registeredScenery(icao.toUpperCase())
+    if (!scenery) return null
+    const copy = structuredClone(scenery)
+    for (const model of copy.models) model.modelUrl = convertToAssetUrlSync(model.modelUrl)
+    return copy
+  }
+
+  /** The scenery registered for an upper-case ICAO code: the user's own mod, else the bundled one */
+  private registeredScenery(key: string): LoadedScenery | null {
+    return (this.userScenery.get(key) ?? this.bundledScenery.get(key))?.scenery ?? null
   }
 
   /**
@@ -862,6 +882,27 @@ class ModService {
    */
   getModLoadingResult(): ModLoadingResult {
     return this.loadingResult
+  }
+
+  /**
+   * List a scenery model that failed to load under Errors in the Mods tab
+   * A model is listed once, however often its airport is selected again
+   * @param modId - The scenery's mod id (`LoadedScenery.modId`)
+   * @param modelId - The model's id in the manifest
+   * @param error - What the load failed with
+   */
+  reportSceneryModelError(modId: string, modelId: string, error: unknown): void {
+    const key = JSON.stringify([modId, modelId])
+    if (this.reportedSceneryModels.has(key)) return
+    this.reportedSceneryModels.add(key)
+
+    const mod = this.loadingResult.scenery.find((info) => info.id === modId)
+    const message = error instanceof Error ? error.message : String(error)
+    this.loadingResult.errors.push({
+      path: mod?.path ?? modId,
+      error: `Model "${modelId}" failed to load: ${message}`,
+      type: 'scenery',
+    })
   }
 }
 

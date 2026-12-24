@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { aerodromeService } from '@/services/AerodromeService'
 import { buildingTypeService } from '@/services/BuildingTypeService'
+import { modService } from '@/services/ModService'
+import { useInsetSceneryStore } from '@/stores/insetSceneryStore'
 import { fenceArea, startAirportBuildingTyping } from '@/utils/airportBuildingTyping'
 import { attachBuildingLookup, createLookupTexture, installBuildingLookupStage } from '@/utils/buildingBaseLookup'
 import {
@@ -29,6 +31,7 @@ import { useCesiumWeather } from '../../hooks/useCesiumWeather'
 import { useCesiumWeatherStages, useWeatherStageDriveAids } from '../../hooks/useCesiumWeatherStages'
 import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
+import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { insetLog } from '../../hooks/useSharedWorkerConsumer'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
@@ -418,6 +421,23 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     nightDarkeningIntensity,
   })
 
+  // Scenery models, drawn wherever this viewport draws 3D buildings. An inset window loads no mods, so
+  // the main window sends it the airport's scenery.
+  const sceneryIcao = isInset ? undefined : currentAirport?.icao
+  const mainScenery = useMemo(() => (sceneryIcao ? modService.getScenery(sceneryIcao) : null), [sceneryIcao])
+  const insetScenery = useInsetSceneryStore((state) => state.scenery)
+  const getScenery = useSceneryModels(viewer, {
+    scenery: isInset ? insetScenery : mainScenery,
+    drawn: show3DBuildings && (!isInset || insetGraphics.buildings),
+    fieldElevationFt: currentAirport?.elevation ?? 0,
+    buildingsTileset,
+    sunElevation,
+    lightingEnabled: enableLighting,
+    nightDarkeningEnabled: enableNightDarkening,
+    nightDarkeningIntensity,
+    castShadows: !aircraftShadowsOnly,
+  })
+
   // =========================================================================
   // 5. Ground Aircraft Terrain Sampling (10x per second)
   // =========================================================================
@@ -460,7 +480,12 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
   })
 
   // Dev-only agent test harness (window.__tc3d) for MCP-driven tests
-  useAgentHarness(viewer, { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null }, getTowerModel)
+  useAgentHarness(
+    viewer,
+    { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null },
+    getTowerModel,
+    getScenery,
+  )
 
   useCesiumLabels({
     viewer,

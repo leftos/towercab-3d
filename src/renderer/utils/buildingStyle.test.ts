@@ -18,6 +18,7 @@ import {
   PACK_HEIGHT_STEP_M,
   type PackedBuilding,
   setBuildingTypeLookup,
+  setHiddenBuildings,
   setShapeFallbackArea,
 } from '@/utils/buildingStyle'
 
@@ -349,6 +350,58 @@ describe('elementKey', () => {
     ['an elementType named like an Object member', { elementType: 'constructor', elementId: 1 }, ''],
   ])('%s', (_name, tags, expected) => {
     expect(keyOf(tags)).toBe(expected)
+  })
+})
+
+describe('hidden buildings', () => {
+  /** Two parts of building relation 456, by their own ids, as the tileset gives them. */
+  const PART_A = { elementType: 'relation', elementId: 456, 'part#elementType': 'way', 'part#elementId': 101 }
+  const PART_B = { ...PART_A, 'part#elementId': 102 }
+  const PARENT = { elementType: 'relation', elementId: 456 }
+
+  function shows(tags: Tags, reads?: Map<string, number>): unknown {
+    return style.show.evaluate(stubFeature(tags, reads) as unknown as Cesium.Cesium3DTileFeature)
+  }
+
+  afterEach(() => {
+    setHiddenBuildings(new Set())
+  })
+
+  it('hides a way named by its own id and no other', () => {
+    setHiddenBuildings(new Set(['w123']))
+    expect(shows({ elementType: 'way', elementId: 123 })).toBe(false)
+    expect(shows({ elementType: 'way', elementId: 124 })).toBe(true)
+  })
+
+  it('hides a part named by its part id, leaving its parent and sibling parts', () => {
+    setHiddenBuildings(new Set(['w101']))
+    expect(shows(PART_A)).toBe(false)
+    expect(shows(PART_B)).toBe(true)
+    expect(shows(PARENT)).toBe(true)
+  })
+
+  it("hides every part of a building named by the parent's id", () => {
+    setHiddenBuildings(new Set(['r456']))
+    expect([PART_A, PART_B, PARENT].map((tags) => shows(tags))).toEqual([false, false, false])
+  })
+
+  it('keeps a relation and a way of one number apart, for buildings and parts', () => {
+    setHiddenBuildings(new Set(['r7']))
+    expect(shows({ elementType: 'relation', elementId: 7 })).toBe(false)
+    expect(shows({ elementType: 'way', elementId: 7 })).toBe(true)
+    expect(shows({ ...PARENT, 'part#elementType': 'relation', 'part#elementId': 7 })).toBe(false)
+    expect(shows({ ...PARENT, 'part#elementType': 'way', 'part#elementId': 7 })).toBe(true)
+  })
+
+  it('reads no property while nothing is hidden', () => {
+    const reads = new Map<string, number>()
+    expect(shows(PART_A, reads)).toBe(true)
+    expect(reads.size).toBe(0)
+  })
+
+  it('shows tile content that has no feature', () => {
+    setHiddenBuildings(new Set(['w123']))
+    expect(style.show.evaluate(undefined as unknown as Cesium.Cesium3DTileFeature)).toBe(true)
   })
 })
 

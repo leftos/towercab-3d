@@ -4,18 +4,50 @@ import { useEffect } from 'react'
 import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import type { AgentHarness, TowerModelHandle } from '@/types'
+import type { SceneryHandle, WeatherStageHandle } from '@/types/harness'
 import { performanceMonitor } from '@/utils/performanceMonitor'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useWeatherStore } from '../stores/weatherStore'
+
+/** The cloud and fog stage's drive aids and state, for a viewer. */
+function weatherStageHandle(viewer: Cesium.Viewer): WeatherStageHandle {
+  return {
+    set: ({ camera, testAircraft }) => {
+      const state = useWeatherStageStore.getState()
+      useWeatherStageStore.setState({
+        cameraOverride: camera === undefined ? state.cameraOverride : camera,
+        testAircraft: testAircraft === undefined ? state.testAircraft : testAircraft,
+      })
+    },
+    info: () => {
+      const stages = viewer.scene.postProcessStages
+      const stageNames: string[] = []
+      let stage: { enabled: boolean } | null = null
+      for (let i = 0; i < stages.length; i++) {
+        const current = stages.get(i)
+        stageNames.push(current.name)
+        if (current.name === WEATHER_STAGE_NAME) stage = current
+      }
+      return {
+        stageInScene: stage !== null,
+        stageEnabled: stage?.enabled ?? false,
+        stageNames,
+        // Scene.numberOfFrustums is a getter Cesium leaves out of its type declarations.
+        numberOfFrustums: (viewer.scene as unknown as { numberOfFrustums: number }).numberOfFrustums,
+        logDepth: viewer.scene.logarithmicDepthBuffer,
+      }
+    },
+  }
+}
 
 /**
  * Installs the dev-only `window.__tc3d` agent test harness.
  *
  * The global exposes the Cesium viewer, the Babylon overlay engine and scene,
  * and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
- * `project`, `readPixels` and `perf` helpers and the `weatherStage` and `towerModel` handles. Agent-driven tests use it to
- * inspect and drive the running app through the `tauri-app` and `playwright`
+ * `project`, `readPixels` and `perf` helpers and the `weatherStage`, `towerModel` and `scenery` handles.
+ * Agent-driven tests use it to inspect and drive the running app through the `tauri-app` and `playwright`
  * MCP servers.
  *
  * The whole body sits behind `import.meta.env.DEV`, so Vite drops it from
@@ -24,11 +56,13 @@ import { useWeatherStore } from '../stores/weatherStore'
  * @param viewer - Cesium viewer of the main viewport, or null before it exists
  * @param babylon - Babylon overlay engine and scene (either may be null)
  * @param getTowerModel - Getter for the tower cab's state, from `useTowerModel`
+ * @param getScenery - Getter for the scenery models' state, from `useSceneryModels`
  */
 export function useAgentHarness(
   viewer: Cesium.Viewer | null,
   babylon: { engine: BABYLON.Engine | null; scene: BABYLON.Scene | null },
   getTowerModel: () => TowerModelHandle,
+  getScenery: () => SceneryHandle,
 ): void {
   const { engine, scene } = babylon
 
@@ -89,35 +123,12 @@ export function useAgentHarness(
           current: performanceMonitor.getMetrics(),
           window: performanceMonitor.getFrameWindow(),
         }),
-        weatherStage: {
-          set: ({ camera, testAircraft }) => {
-            const state = useWeatherStageStore.getState()
-            useWeatherStageStore.setState({
-              cameraOverride: camera === undefined ? state.cameraOverride : camera,
-              testAircraft: testAircraft === undefined ? state.testAircraft : testAircraft,
-            })
-          },
-          info: () => {
-            const stages = viewer.scene.postProcessStages
-            const stageNames: string[] = []
-            let stage: { enabled: boolean } | null = null
-            for (let i = 0; i < stages.length; i++) {
-              const current = stages.get(i)
-              stageNames.push(current.name)
-              if (current.name === WEATHER_STAGE_NAME) stage = current
-            }
-            return {
-              stageInScene: stage !== null,
-              stageEnabled: stage?.enabled ?? false,
-              stageNames,
-              // Scene.numberOfFrustums is a getter Cesium leaves out of its type declarations.
-              numberOfFrustums: (viewer.scene as unknown as { numberOfFrustums: number }).numberOfFrustums,
-              logDepth: viewer.scene.logarithmicDepthBuffer,
-            }
-          },
-        },
+        weatherStage: weatherStageHandle(viewer),
         get towerModel() {
           return getTowerModel()
+        },
+        get scenery() {
+          return getScenery()
         },
       }
 
@@ -127,5 +138,5 @@ export function useAgentHarness(
         if (window.__tc3d === harness) delete window.__tc3d
       }
     }
-  }, [viewer, engine, scene, getTowerModel])
+  }, [viewer, engine, scene, getTowerModel, getScenery])
 }

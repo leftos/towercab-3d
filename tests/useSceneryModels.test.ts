@@ -1,0 +1,549 @@
+import * as Cesium from 'cesium'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * Drives useSceneryModels without a DOM: react's hooks are replaced by a minimal renderer that keeps
+ * refs and effect deps by call order, runs effects after each render and cleans them up when their
+ * deps change.
+ */
+const hookState = vi.hoisted(() => {
+  type Slot = { deps?: unknown[]; cleanup?: (() => void) | undefined; ref?: { current: unknown } }
+  const slots: Slot[] = []
+  const pending: Array<() => void> = []
+  let index = 0
+  const depsChanged = (a: unknown[] | undefined, b: unknown[] | undefined) =>
+    !a || !b || a.length !== b.length || a.some((value, i) => !Object.is(value, b[i]))
+  return {
+    slots,
+    pending,
+    begin() {
+      index = 0
+    },
+    next(): Slot {
+      if (!slots[index]) slots[index] = {}
+      return slots[index++]
+    },
+    depsChanged,
+    unmount() {
+      for (const slot of slots) {
+        slot.cleanup?.()
+        slot.cleanup = undefined
+      }
+    },
+    reset() {
+      slots.length = 0
+      pending.length = 0
+      index = 0
+    },
+  }
+})
+
+vi.mock('react', () => {
+  const api = {
+    useRef: <T>(initial: T) => {
+      const slot = hookState.next()
+      if (!slot.ref) slot.ref = { current: initial }
+      return slot.ref
+    },
+    useEffect: (fn: () => (() => void) | undefined, deps?: unknown[]) => {
+      const slot = hookState.next()
+      if (!hookState.depsChanged(slot.deps, deps)) return
+      slot.deps = deps
+      hookState.pending.push(() => {
+        slot.cleanup?.()
+        slot.cleanup = fn() ?? undefined
+      })
+    },
+    useCallback: <T>(fn: T) => fn,
+  }
+  return { ...api, default: api }
+})
+
+// Field elevation becomes ellipsoidal height by a fixed 30 m undulation.
+const GEOID_UNDULATION = 30
+vi.mock('@/services/GeoidService', () => ({
+  geoidService: { mslToEllipsoidal: (_lat: number, _lon: number, msl: number) => msl + GEOID_UNDULATION },
+}))
+vi.mock('@/utils/tauriApi', () => ({
+  convertToAssetUrlSync: (url: string) => `asset:${url}`,
+  isTauri: () => false,
+  joinPath: (a: string, b: string) => `${a}/${b}`,
+  modApi: {},
+}))
+vi.mock('@/stores/globalSettingsStore', () => ({
+  useGlobalSettingsStore: { getState: () => ({ disabledMods: [] }) },
+}))
+vi.mock('@/services/CustomVMRService', () => ({ customVMRService: {} }))
+
+const cesiumFakes = vi.hoisted(() => ({ fromGltfAsync: vi.fn(), sampleTerrainMostDetailed: vi.fn() }))
+vi.mock('cesium', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('cesium')>()
+  return {
+    ...actual,
+    Model: { fromGltfAsync: cesiumFakes.fromGltfAsync },
+    sampleTerrainMostDetailed: cesiumFakes.sampleTerrainMostDetailed,
+  }
+})
+
+import { type UseSceneryModelsOptions, useSceneryModels } from '@/hooks/useSceneryModels'
+import { SCENERY_NIGHT_REFLECTION } from '@/constants'
+import { modService } from '@/services/ModService'
+import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
+import { createBuildingStyle } from '@/utils/buildingStyle'
+import { towerModelMatrix } from '@/utils/modelOrientation'
+import { facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
+import { NIGHT_GLOW_UNIFORM } from '@/utils/sceneryLight'
+
+interface LoadOptions {
+  url: string
+  modelMatrix: Cesium.Matrix4
+  shadows: Cesium.ShadowMode
+  customShader: Cesium.CustomShader
+}
+
+const TERRAIN = 5
+const loadSpy = cesiumFakes.fromGltfAsync
+
+function fakeModel(options: LoadOptions) {
+  return {
+    ...options,
+    lightColor: undefined as Cesium.Cartesian3 | undefined,
+    imageBasedLighting: { imageBasedLightingFactor: new Cesium.Cartesian2(1, 1) },
+    destroy: vi.fn(),
+    isDestroyed: () => false,
+    readyEvent: new Cesium.Event(),
+    errorEvent: new Cesium.Event(),
+  }
+}
+type FakeModel = ReturnType<typeof fakeModel>
+
+/** Whether a model can draw right after it lands; false leaves its readyEvent to the test. */
+let readyAtOnce: boolean
+
+function becomeReady(model: FakeModel) {
+  model.readyEvent.raiseEvent(model)
+}
+
+function fakeViewer() {
+  return {
+    terrainProvider: {},
+    isDestroyed: () => false,
+    scene: {
+      primitives: {
+        add: vi.fn((model: FakeModel) => {
+          if (readyAtOnce) queueMicrotask(() => becomeReady(model))
+        }),
+        remove: vi.fn(),
+      },
+      globe: { getHeight: vi.fn(() => undefined), terrainProviderChanged: new Cesium.Event() },
+      light: { color: new Cesium.Color(1, 1, 1, 1), intensity: 2 },
+      requestRender: vi.fn(),
+    },
+  }
+}
+
+function fakeTileset() {
+  return { makeStyleDirty: vi.fn(), isDestroyed: vi.fn(() => false) }
+}
+
+function sceneryModel(id: string, replacesKeys: string[]): LoadedSceneryModel {
+  return {
+    id,
+    isTower: false,
+    modelUrl: `${id}.glb`,
+    lat: 37.6,
+    lon: -122.3,
+    height: 2,
+    rotation: 40,
+    scale: 1.5,
+    replacesKeys,
+  }
+}
+
+function sceneryAt(icao: string, models: LoadedSceneryModel[], removesKeys: string[] = []): LoadedScenery {
+  return {
+    icao,
+    modId: `mods/scenery/${icao.toLowerCase()}`,
+    bundled: false,
+    models,
+    cameraPosition: null,
+    removesKeys,
+    replacedByTowerMod: [],
+  }
+}
+
+const KSFO = sceneryAt('KSFO', [sceneryModel('tower', ['w1']), sceneryModel('terminal', ['w2', 'r3'])], ['w90'])
+const KOAK = sceneryAt('KOAK', [sceneryModel('hangar', ['w7'])])
+
+let viewer: ReturnType<typeof fakeViewer>
+let tileset: ReturnType<typeof fakeTileset>
+let options: UseSceneryModelsOptions
+
+function render(changes: Partial<UseSceneryModelsOptions> = {}) {
+  options = { ...options, ...changes }
+  hookState.begin()
+  const getState = useSceneryModels(viewer as unknown as Cesium.Viewer, options)
+  const effects = hookState.pending.splice(0)
+  for (const run of effects) run()
+  return getState
+}
+
+async function flush() {
+  for (let i = 0; i < 10; i++) await Promise.resolve()
+}
+
+/** The models added to the scene so far, in order. */
+function added(): FakeModel[] {
+  return viewer.scene.primitives.add.mock.calls.map(([model]) => model as FakeModel)
+}
+
+/** Makes the load of one model wait; every other model loads at once. */
+function holdLoad(id: string) {
+  let land!: () => void
+  let fail!: (error: Error) => void
+  const held: { model: FakeModel | null } = { model: null }
+  loadSpy.mockImplementation((load: LoadOptions) => {
+    const model = fakeModel(load)
+    if (load.url !== `asset:${id}.glb`) return Promise.resolve(model)
+    held.model = model
+    return new Promise((resolve, reject) => {
+      land = () => resolve(model)
+      fail = reject
+    })
+  })
+  return { held, land: () => land(), fail: (error: Error) => fail(error) }
+}
+
+/** The errors the Mods tab lists for a scenery mod. */
+function errorsOf(scenery: LoadedScenery): string[] {
+  return modService
+    .getModLoadingResult()
+    .errors.filter(({ path }) => path === scenery.modId)
+    .map(({ error }) => error)
+}
+
+beforeEach(() => {
+  hookState.reset()
+  readyAtOnce = true
+  viewer = fakeViewer()
+  tileset = fakeTileset()
+  options = {
+    scenery: KSFO,
+    drawn: true,
+    fieldElevationFt: 13,
+    buildingsTileset: tileset as unknown as Cesium.Cesium3DTileset,
+    sunElevation: 30,
+    lightingEnabled: true,
+    nightDarkeningEnabled: false,
+    nightDarkeningIntensity: 0.7,
+    castShadows: true,
+  }
+  loadSpy.mockReset().mockImplementation(async (load: LoadOptions) => fakeModel(load))
+  cesiumFakes.sampleTerrainMostDetailed.mockReset().mockResolvedValue([{ height: TERRAIN }])
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  hookState.unmount()
+  vi.restoreAllMocks()
+})
+
+describe('useSceneryModels', () => {
+  it('draws each model once, on the ground, with its own matrix', async () => {
+    const getState = render()
+    await flush()
+    render()
+    await flush()
+    expect(loadSpy.mock.calls.map(([load]) => load.url)).toEqual(['asset:tower.glb', 'asset:terminal.glb'])
+    expect(added()).toHaveLength(2)
+    const expected = towerModelMatrix(-122.3, 37.6, TERRAIN + 2, 40, 1.5)
+    for (const model of added()) expect(Cesium.Matrix4.equals(model.modelMatrix, expected)).toBe(true)
+    expect(getState()).toEqual({
+      icao: 'KSFO',
+      models: ['tower', 'terminal'].map((id) => ({
+        id,
+        loaded: true,
+        failed: false,
+        modelMatrix: Cesium.Matrix4.toArray(expected),
+      })),
+      hiddenKeys: ['r3', 'w1', 'w2', 'w90'],
+      nightGlow: 0,
+    })
+  })
+
+  it('hides removed buildings at once and replaced ones only when their model has loaded', async () => {
+    const load = holdLoad('terminal')
+    const getState = render()
+    expect(getState().hiddenKeys).toEqual(['w90'])
+    await flush()
+    expect(getState().hiddenKeys).toEqual(['w1', 'w90'])
+    const feature = (id: number) => {
+      const tags: Record<string, unknown> = { elementType: 'way', elementId: id }
+      return { getProperty: (name: string) => tags[name] } as unknown as Cesium.Cesium3DTileFeature
+    }
+    const { show } = createBuildingStyle()
+    expect([1, 2].map((id) => show.evaluate(feature(id)))).toEqual([false, true])
+
+    load.land()
+    await flush()
+    expect(getState().hiddenKeys).toEqual(['r3', 'w1', 'w2', 'w90'])
+    expect([1, 2].map((id) => show.evaluate(feature(id)))).toEqual([false, false])
+  })
+
+  it('destroys a model that lands after the airport changed, and never hides its buildings', async () => {
+    const load = holdLoad('terminal')
+    const getState = render()
+    await flush()
+    const [towerModel] = added()
+    render({ scenery: KOAK })
+    await flush()
+    load.land()
+    await flush()
+    expect(load.held.model?.destroy).toHaveBeenCalledTimes(1)
+    expect(added().map((model) => model.url)).toEqual(['asset:tower.glb', 'asset:hangar.glb'])
+    expect(towerModel.destroy).toHaveBeenCalledTimes(1)
+    expect(getState().icao).toBe('KOAK')
+    expect(getState().hiddenKeys).toEqual(['w7'])
+  })
+
+  it('leaves the buildings of a failed model and lists the error once over two selections', async () => {
+    loadSpy.mockImplementation(async (load: LoadOptions) => {
+      if (load.url === 'asset:terminal.glb') throw new Error('bad glTF')
+      return fakeModel(load)
+    })
+    const getState = render()
+    await flush()
+    expect(getState().hiddenKeys).toEqual(['w1', 'w90'])
+    expect(getState().models[1]).toEqual({ id: 'terminal', loaded: false, failed: true, modelMatrix: null })
+
+    render({ scenery: KOAK })
+    await flush()
+    render({ scenery: KSFO })
+    await flush()
+    expect(console.error).toHaveBeenCalledTimes(2)
+    expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/terminal.*KSFO/), expect.any(Error))
+    const errors = modService.getModLoadingResult().errors.filter((error) => error.path === KSFO.modId)
+    expect(errors).toEqual([
+      { path: KSFO.modId, error: 'Model "terminal" failed to load: bad glTF', type: 'scenery' },
+    ])
+  })
+
+  it('keeps a failure that arrives after the airport changed out of the new scenery', async () => {
+    const load = holdLoad('terminal')
+    const getState = render()
+    await flush()
+    render({ scenery: KOAK })
+    await flush()
+    load.fail(new Error('late'))
+    await flush()
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(getState().hiddenKeys).toEqual(['w7'])
+  })
+
+  it('hides a replaced building only once its landed model can draw, but lights the model at landing', async () => {
+    readyAtOnce = false
+    const getState = render({ sunElevation: -30 })
+    await flush()
+    const [model] = added()
+    expect(model.lightColor?.x).toBe(0)
+    expect(getState().hiddenKeys).toEqual(['w90'])
+    expect(getState().models[0]).toEqual({ id: 'tower', loaded: false, failed: false, modelMatrix: null })
+    render({ sunElevation: 30 })
+    expect(model.lightColor?.x).toBe(2)
+
+    becomeReady(model)
+    expect(getState().hiddenKeys).toEqual(['w1', 'w90'])
+    expect(getState().models[0]).toMatchObject({ id: 'tower', loaded: true, failed: false })
+  })
+
+  it('leaves the building of a landed model that fails before it can draw, and lists the error once', async () => {
+    readyAtOnce = false
+    const scenery = sceneryAt('KBUF', [sceneryModel('tower', ['w1'])])
+    const getState = render({ scenery })
+    await flush()
+    const [model] = added()
+    model.errorEvent.raiseEvent(new Error('bad buffer'))
+    model.errorEvent.raiseEvent(new Error('bad buffer'))
+    expect(getState().hiddenKeys).toEqual([])
+    expect(getState().models).toEqual([{ id: 'tower', loaded: false, failed: true, modelMatrix: null }])
+    expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/tower.*KBUF/), expect.any(Error))
+    expect(errorsOf(scenery)).toEqual(['Model "tower" failed to load: bad buffer'])
+  })
+
+  it.each([
+    ['before', 'KTXA'],
+    ['after', 'KTXB'],
+  ])('draws a model whose texture fails %s it is ready, and lists the error once', async (order, icao) => {
+    readyAtOnce = false
+    const scenery = sceneryAt(icao, [sceneryModel('tower', ['w1'])])
+    const getState = render({ scenery })
+    await flush()
+    const [model] = added()
+    if (order === 'after') becomeReady(model)
+    model.errorEvent.raiseEvent(new Error('bad texture'))
+    if (order === 'before') becomeReady(model)
+    expect(getState().hiddenKeys).toEqual(['w1'])
+    expect(getState().models[0]).toMatchObject({ loaded: true, failed: false })
+    expect(errorsOf(scenery)).toEqual(['Model "tower" failed to load: bad texture'])
+  })
+
+  it('ignores a landed model that becomes ready or fails after the airport changed', async () => {
+    readyAtOnce = false
+    const scenery = sceneryAt('KOLD', [sceneryModel('tower', ['w1'])])
+    const getState = render({ scenery })
+    await flush()
+    const [model] = added()
+    render({ scenery: KOAK })
+    await flush()
+    becomeReady(model)
+    model.errorEvent.raiseEvent(new Error('late'))
+    expect(getState().hiddenKeys).toEqual([])
+    expect(getState().models).toEqual([{ id: 'hangar', loaded: false, failed: false, modelMatrix: null }])
+    expect(errorsOf(scenery)).toEqual([])
+  })
+
+  it('stops listening to its models when they are removed', async () => {
+    render()
+    await flush()
+    const listeners = () => added().flatMap((model) => [model.readyEvent, model.errorEvent]).map((e) => e.numberOfListeners)
+    expect(listeners()).toEqual([1, 1, 1, 1])
+    render({ drawn: false })
+    expect(listeners()).toEqual([0, 0, 0, 0])
+  })
+
+  it('removes the models and brings the buildings back when 3D buildings are turned off', async () => {
+    const getState = render()
+    await flush()
+    const models = added()
+    tileset.makeStyleDirty.mockClear()
+    render({ drawn: false })
+    expect(viewer.scene.primitives.remove.mock.calls.map(([model]) => model)).toEqual(models)
+    for (const model of models) expect(model.destroy).toHaveBeenCalledTimes(1)
+    expect(getState()).toEqual({ icao: null, models: [], hiddenKeys: [], nightGlow: 0 })
+    expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(1)
+  })
+
+  it('follows the sun with the glow and the light, without a reload', async () => {
+    const getState = render()
+    await flush()
+    const [model, other] = added()
+    expect(model.customShader).toBe(other.customShader)
+    const glow = () => model.customShader.uniforms[NIGHT_GLOW_UNIFORM].value
+    expect(glow()).toBe(0)
+    expect(model.lightColor?.x).toBe(2)
+
+    render({ sunElevation: -2, lightingEnabled: false })
+    expect(glow()).toBe(facadeNightAt(-2))
+    render({ sunElevation: -30, lightingEnabled: true })
+    expect(glow()).toBe(1)
+    expect(getState().nightGlow).toBe(1)
+    const { ambient } = surfaceLight(-30, options)
+    for (const lit of [model, other]) {
+      expect(lit.lightColor?.x).toBe(0)
+      expect(lit.imageBasedLighting.imageBasedLightingFactor.x).toBeCloseTo(ambient, 9)
+      expect(lit.imageBasedLighting.imageBasedLightingFactor.y).toBeCloseTo(ambient * SCENERY_NIGHT_REFLECTION, 9)
+    }
+    render({ sunElevation: null })
+    expect(glow()).toBe(0)
+    expect(loadSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives a model the light and shadows that hold when it lands', async () => {
+    const load = holdLoad('terminal')
+    render()
+    await flush()
+    render({ sunElevation: -30, castShadows: false })
+    load.land()
+    await flush()
+    expect(load.held.model?.lightColor?.x).toBe(0)
+    expect(load.held.model?.shadows).toBe(Cesium.ShadowMode.DISABLED)
+  })
+
+  it('follows the shadow setting without a reload', async () => {
+    render()
+    await flush()
+    const shadows = () => added().map((model) => model.shadows)
+    expect(shadows()).toEqual([Cesium.ShadowMode.ENABLED, Cesium.ShadowMode.ENABLED])
+    render({ castShadows: false })
+    expect(shadows()).toEqual([Cesium.ShadowMode.DISABLED, Cesium.ShadowMode.DISABLED])
+    render({ castShadows: true })
+    expect(shadows()).toEqual([Cesium.ShadowMode.ENABLED, Cesium.ShadowMode.ENABLED])
+    expect(loadSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('restyles the buildings only when what is hidden changed', async () => {
+    const scenery = sceneryAt('KLAX', [sceneryModel('a', ['w5']), sceneryModel('b', ['w5'])])
+    render({ scenery })
+    expect(tileset.makeStyleDirty).not.toHaveBeenCalled()
+    await flush()
+    expect(added()).toHaveLength(2)
+    expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(1)
+    render({ sunElevation: -30, castShadows: false })
+    expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a frame when its models can draw and when they are removed, with no building to hide', async () => {
+    readyAtOnce = false
+    const { requestRender } = viewer.scene
+    render({ scenery: sceneryAt('KNEW', [sceneryModel('tower', [])]) })
+    await flush()
+    requestRender.mockClear()
+    becomeReady(added()[0])
+    expect(requestRender).toHaveBeenCalledTimes(1)
+    render({ drawn: false })
+    expect(requestRender).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['light', { sunElevation: -30 }],
+    ['shadow', { castShadows: false }],
+  ])('asks for a frame when the %s on its models changes', async (_, change) => {
+    const { requestRender } = viewer.scene
+    render()
+    await flush()
+    requestRender.mockClear()
+    render(change)
+    expect(requestRender).toHaveBeenCalled()
+  })
+
+  it('asks for a frame when it hides buildings without drawing a model', () => {
+    render({ scenery: sceneryAt('KGAP', [], ['w90']) })
+    expect(tileset.makeStyleDirty).toHaveBeenCalledTimes(1)
+    expect(viewer.scene.requestRender).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks a destroyed viewer for nothing', async () => {
+    render()
+    await flush()
+    viewer.scene.requestRender.mockClear()
+    viewer.isDestroyed = () => true
+    render({ sunElevation: -30, castShadows: false, drawn: false })
+    expect(tileset.makeStyleDirty).toHaveBeenCalled()
+    expect(viewer.scene.requestRender).not.toHaveBeenCalled()
+  })
+
+  it('never restyles a missing or destroyed tileset', async () => {
+    const getState = render({ buildingsTileset: null })
+    await flush()
+    expect(getState().hiddenKeys).toContain('w1')
+    tileset.isDestroyed.mockReturnValue(true)
+    render({ buildingsTileset: tileset as unknown as Cesium.Cesium3DTileset })
+    render({ scenery: null })
+    expect(getState().hiddenKeys).toEqual([])
+    expect(tileset.makeStyleDirty).not.toHaveBeenCalled()
+  })
+
+  it('destroys the shared shader after the models on unmount', async () => {
+    const getState = render()
+    await flush()
+    const models = added()
+    const shader = models[0].customShader
+    const destroyShader = vi.spyOn(shader, 'destroy')
+    hookState.unmount()
+    expect(destroyShader).toHaveBeenCalledTimes(1)
+    for (const model of models) {
+      expect(model.destroy.mock.invocationCallOrder[0]).toBeLessThan(destroyShader.mock.invocationCallOrder[0])
+    }
+    expect(getState().hiddenKeys).toEqual([])
+  })
+})

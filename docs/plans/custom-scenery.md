@@ -48,9 +48,9 @@ Every airport's buildings come from OSM extrusions with a facade shader, so the 
 ### Behaviour
 
 - **Precedence:** bundled scenery sits in `src-tauri/mods/tc3d-scenery/{ICAO}/` (already covered by the `mods/**/*` bundle resource). A user's scenery mod replaces the bundled one whole; a user's tower mod replaces only the model with `role: tower` and that tower's camera position.
-- **Hiding OSM buildings:** a `show` expression on the building style, built like `BuildingColour` and keyed by `elementKey()` in `utils/buildingStyle.ts` (parts carry their parent's key, so they hide too). Each model lists the ids it replaces, and they are hidden only once that model has loaded, so a failed model never leaves a hole. When a user's tower mod stands in for the `tower` model, that model's ids are hidden all the same.
-- **When it draws:** in every viewport that draws 3D buildings. With **3D buildings** off, or an inset's buildings off, that viewport shows no scenery.
-- **Night lights:** the glTF emissive channel means "lit at night". A small custom shader scales it from the sun elevation, beside the existing `cabNightFactor` darkening, so modders need no naming rules.
+- **Hiding OSM buildings:** a `show` expression on the building style, built like `BuildingColour` and keyed by `elementKey()` in `utils/buildingStyle.ts` (parts carry their parent's key, so they hide too, and a part's own id hides that part alone). Each model lists the ids it replaces, and they are hidden only once that model can draw, so a failed model never leaves a hole. When a user's tower mod stands in for the `tower` model, that model's ids are hidden all the same.
+- **When it draws:** in every viewport that draws 3D buildings. With **3D buildings** off, or an inset's buildings off, that viewport shows no scenery. Insets load no mods: the main window sends them the airport's scenery, with its own `tower` model even where a user's tower mod replaces it.
+- **Night lights:** the glTF emissive channel means "lit at night". A small custom shader scales it from the sun elevation, on the facade night curve, so modders need no naming rules.
 - **View from inside the tower:** tower meshes are single-sided closed shells, so from the cab you see out through the glass and only the far window frames show. The checker rejects double-sided materials on a `tower` model.
 - **Eye height changes at these five fields.** Bundled heights look like structure tops (KSFO 74.7 m), which would put the camera in or above the modelled roof. Each manifest sets `cameraPosition` to the real cab eye height, checked against sources. Views users saved themselves are untouched.
 - **No airline logos or photo textures.** Photos are reference only.
@@ -75,7 +75,7 @@ Linear: one parent, "Custom scenery for iconic airports", in `vNext`, with the i
 **2. Rendering** (implementer, after 1)
 - New `hooks/useSceneryModels.ts`. The ground placement, night factor and load/cancel logic of `useTowerModel.ts` moves into a shared helper that both hooks use.
 - The hide set in `buildingStyle.ts`, and the night-light shader.
-- Insets load the mod registry too (`components/InsetApp`); today only `App.tsx` calls `loadMods()`. Tower mods keep their main-view-only rule.
+- Insets load no mods; the main window sends them the airport's scenery over the shared-data worker (`modService.getInsetScenery`). Tower mods keep their main-view-only rule.
 
 **3. Modelling setup**
 - `librarian`: a KSFO dossier with cited dimensions, materials, coordinates, cab eye height and the OSM ids. It checks what each id covers: when one id spans more than the modelled building, the model covers the whole footprint.

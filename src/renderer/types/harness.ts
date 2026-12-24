@@ -141,6 +141,29 @@ export interface AgentHarness {
 
   /** The tower cab model of the main viewport, read live on each access */
   readonly towerModel: TowerModelHandle
+
+  /** The scenery models of the main viewport, read live on each access */
+  readonly scenery: SceneryHandle
+}
+
+/** State of the airport scenery drawn by `useSceneryModels` */
+export interface SceneryHandle {
+  /** Airport of the scenery being drawn, or null when none is */
+  icao: string | null
+  models: Array<{
+    /** The model's id in the scenery manifest */
+    id: string
+    /** Whether the model can draw */
+    loaded: boolean
+    /** Whether its load failed */
+    failed: boolean
+    /** Column-major model matrix (`Cesium.Matrix4.toArray`), or null until it has loaded */
+    modelMatrix: number[] | null
+  }>
+  /** Keys of the hidden OSM buildings (`w123`, `r456`), sorted */
+  hiddenKeys: string[]
+  /** Share of the models' emissive light that shows: 0 by day, 1 at full night */
+  nightGlow: number
 }
 
 /** State of the tower cab model drawn by `useTowerModel` */

@@ -266,6 +266,19 @@ export function setBuildingTypeLookup(lookup: BuildingTypeLookup | null): void {
   buildingTypeLookup = lookup
 }
 
+/** The buildings this window's tileset leaves out, by `elementKey` (`w123`, `r456`). */
+let hiddenBuildings: ReadonlySet<string> = new Set()
+
+/**
+ * Sets the buildings the style hides. A key hides the building of that id with all its parts, or the
+ * one building part of that id. The tileset must be restyled (`makeStyleDirty`) for a change to show.
+ *
+ * @param keys - Element keys as `elementKey` names them; an empty set hides nothing
+ */
+export function setHiddenBuildings(keys: ReadonlySet<string>): void {
+  hiddenBuildings = keys
+}
+
 /**
  * The key prefix per unprefixed `elementType` value of the OSM Buildings tileset, read headless at
  * KSFO: a way building reads `way`; a multipolygon relation and every part of a building relation
@@ -620,15 +633,30 @@ class BuildingColour extends Cesium.StyleExpression {
   }
 }
 
+/** The building style's visibility: false for a building or part named in `hiddenBuildings`. */
+class BuildingShow extends Cesium.StyleExpression {
+  override evaluate(feature: Feature | undefined): boolean {
+    // The empty set returns first: most airports hide nothing, and each read costs time per feature.
+    if (feature === undefined || hiddenBuildings.size === 0) return true
+    if (hiddenBuildings.has(elementKey(feature))) return false
+    // A part's unprefixed id is its parent's, so its own id needs a second look.
+    return !hiddenBuildings.has(
+      typedKey(feature.getProperty('part#elementType'), feature.getProperty('part#elementId')),
+    )
+  }
+}
+
 /**
  * The style for the OSM Buildings tileset. It replaces Cesium's default style, whose
  * `cesium#color` tint the facade palette supersedes.
  *
- * @returns A new style packing class, storeys and wall height into each feature's colour
+ * @returns A new style packing class, storeys and wall height into each feature's colour, and hiding
+ * the buildings of `setHiddenBuildings`
  */
 export function createBuildingStyle(): Cesium.Cesium3DTileStyle {
   const style = new Cesium.Cesium3DTileStyle()
   style.color = new BuildingColour()
+  style.show = new BuildingShow()
   return style
 }
 

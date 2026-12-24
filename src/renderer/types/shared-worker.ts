@@ -7,6 +7,7 @@
  * - hooks/useSharedWorkerConsumer.ts (inset consumer)
  */
 
+import type { LoadedScenery } from './mod'
 import type {
   AircraftSettings,
   CameraSettings,
@@ -197,6 +198,7 @@ export interface SerializedAirport {
   longitude: number
   elevation: number // meters
   towerHeight: number // meters above ground
+  scenery: LoadedScenery | null // with model URLs the inset can load as they are
 }
 
 /**

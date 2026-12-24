@@ -68,6 +68,9 @@ export const FACADE_NIGHT_START_SIN = 0.05
 /** Sine of the sun elevation where the facade night curve reaches full night */
 export const FACADE_NIGHT_END_SIN = -0.12
 
+/** Share of their ambient reflections scenery models keep at full night, so glass does not mirror a day sky */
+export const SCENERY_NIGHT_REFLECTION = 0.1
+
 // =============================================================================
 // Performance Constants
 // =============================================================================

@@ -7,7 +7,7 @@ This guide explains how to create custom aircraft, tower and scenery mods for To
 TowerCab 3D supports loading custom 3D models in multiple formats. You can create:
 - **Aircraft models**: Add custom aircraft models with airline-specific liveries
 - **Tower models**: Add custom control tower models for specific airports
-- **Scenery**: Describe an airport's models in one mod (see [Scenery Mods](#scenery-mods); the models are not drawn yet)
+- **Scenery**: Describe an airport's models in one mod (see [Scenery Mods](#scenery-mods))
 
 Additionally, TowerCab 3D can automatically use models from:
 - **FSLTL (FS Live Traffic Liveries)**: High-quality airline liveries for MSFS
@@ -312,7 +312,7 @@ The updated `modelPosition` and `cameraPosition` are saved directly to your mani
 
 ## Scenery Mods
 
-A scenery mod describes many models for one airport. TowerCab 3D discovers, checks and lists scenery mods (**Settings > Mods**) and uses their camera position. Drawing the models and hiding OSM buildings is not in this version yet.
+A scenery mod describes many models for one airport. TowerCab 3D draws the models, hides the OSM (OpenStreetMap) buildings they replace or remove, and uses the camera position. The mod is listed under **Settings > Mods**.
 
 ### Manifest Format
 
@@ -352,17 +352,31 @@ The OSM ids above are placeholders.
 | `models[].role` | string | No | `"tower"` marks the control tower; at most one model |
 | `models[].modelFile` | string | Yes | `.glb` or `.gltf` file inside the mod folder: a relative path with `/` separators and no `..` |
 | `models[].scale` | number | No | Above 0 (default 1) |
-| `models[].position` | object | Yes | `lat` and `lon` (required), `height` in meters above terrain and `rotation` in degrees (both default 0) |
+| `models[].position` | object | Yes | `lat` and `lon` (required), `height` in meters above terrain and `rotation` in degrees, turned as a tower mod's [`modelPosition`](#model-position-configuration) (both default 0) |
 | `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
 | `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
 | `cameraPosition` | object | No | `lat`, `lon` and `height` above ground in meters (required), `heading` (default 0) |
 
 An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. One bad field refuses the whole mod, and **Errors** in the Mods tab names each bad field.
 
+### How Scenery Draws
+
+- Models are drawn wherever a view draws 3D buildings: the main view while **Show 3D Buildings** is on, and inset windows while their 3D buildings setting is on too
+- An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing
+- An id hides a building with all its parts, or the one building part that has that id
+- A model that fails to load is listed under **Errors** in the Mods tab as `Model "<id>" failed to load: <reason>`
+
+### Model Lighting
+
+- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model
+- Reflections on a model dim to a tenth at full night
+- Direct sun and ambient light follow the same rule as on 3D buildings
+- While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on
+
 ### Precedence
 
 - Your own scenery mod replaces the built-in scenery (under `mods/tc3d-scenery/`) for its airport as a whole; the two are not merged
-- An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera
+- An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
 - Of two scenery mods of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
 - Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)
 
