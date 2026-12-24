@@ -19,7 +19,7 @@ anticlockwise from +X. The glass ribbon is on -X.
 
 Sources in the comments: "brief" is docs/modelling/briefs/ksfo-tower.md, "dossier" is
 docs/modelling/dossiers/ksfo.md. There, L is lidar, P is a published figure, F is a
-photo, and J and A are the photos of June and August 2025.
+photo, J and A are the photos of June and August 2025, and D is the dusk photo of April 2018.
 """
 
 import argparse
@@ -64,7 +64,7 @@ RING = 2.49  # height of a ring of panels (L: two marked joints, six rings apart
 SLOT_TOP = 56.95  # rings are counted down from here (L: five rings above 44.5 m; J, A and F agree)
 SHORT_RING = 59.2  # one joint between the slot tops and the rim (J)
 JOINT_BEARING = 2.9  # a joint crosses SLOT_TOP here (J)
-SLOTS = [342, 6, 36, 62, 90, 120, 150, 174, 204, 236]  # bearings of their tops (J, F; the last is a guess); each takes the nearest panel
+SLOTS = [342, 6, 36, 60, 90, 120, 150, 174, 204]  # bearings of their tops (brief, from J, F and D); each takes the nearest panel
 SLOT_RINGS = 3  # so they end at 49.5 m (J, A)
 WINDOWED = [342, 6]  # these end in a window one ring high (J)
 LONG_SLOT_BELOW, LONG_SLOT_RINGS, LONG_SLOT_BEARING = 6, 7, 93  # brief and F: from ring 6 (42.0 m) to 24.6 m, two panels wide
@@ -87,9 +87,13 @@ CHEEK_RIBS_BELOW = 58.4  # plain sheet above, ribs below (J)
 PARAPET = 0.70  # width of the rim's top
 DECK_DROP = 1.50  # the two landside lobes lie this far below the rim
 BRIDGE_HALF_WIDTH, BRIDGE_RISE = 3.5, 0.80  # the strip from the ribbon to the cab, level with the rim, then rising
+KERB_WIDTH, KERB_HEIGHT = 0.15, 0.12  # along both long sides of the strip (brief)
+BRIDGE_PANEL = 1.17  # width of a panel on the strip; its length is a ring's height (brief)
 POSTS = [(-4.5, 7.4), (-4.5, -7.4)]
 POST_TOP, POST_WIDTH = 61.8, 0.25  # 1.8 m above the rim beside it (brief, A, J)
 PLANT = [(-1.5, 7.35, 4.2, 1.1, 0.95), (3.5, 7.35, 4.0, 0.9, 0.60)]  # x, y, length, width, height; both lobes
+PLANT_LID, PLANT_LIP, PLANT_FOOT = 0.06, 0.05, 0.12  # lid thickness, how far it passes the walls, plain foot (brief)
+PLANT_BLADE = 0.10  # height of a louvre blade and its gap (brief)
 
 # ---------------------------------------------------------------- cab
 CAB_OFFSET = 5.6  # brief, L
@@ -103,10 +107,16 @@ FASCIA_PANELS = 42  # J: joints 8.7 degrees apart
 ROOF_DECK, ROOF_PARAPET = 65.8, 0.35  # L; width chosen
 
 # ---------------------------------------------------------------- on the cab roof
-WHIPS = [4.5, 2.0, 3.0, 4.5, 3.0, 2.0, 4.5, 2.0, 3.0, 4.5, 3.0, 2.0]  # brief: twelve, evenly round the rim
-WHIP_WIDTH = 0.08
-LAMP_BEARINGS = [28, 208]  # brief; the real places are unconfirmed
-LAMP_POST, LAMP_SIZE = 0.5, 0.5
+# Bearing and distance from the cab's axis, and the height of the top (brief, solved from J, A and D).
+MASTS = [(b, r, 71.1) for b, r in ((42, 5.0), (90, 4.7), (152, 5.0), (194, 5.4), (238, 5.3), (271, 5.7), (325, 5.8), (354, 5.1))]
+WHIPS = [(20, 5.2, 69.4), (35, 5.5, 70.6), (256, 6.1, 69.2), (338, 5.5, 70.3)]
+ROOF_BOX = (321, 6.6, 68.1)
+CAMERAS = [(300, 6.7, 67.4), (334, 6.3, 67.5)]
+DOMES = [(46, 5.8, 69.5), (268, 6.1, 68.4)]
+MAST_WIDTH, WHIP_WIDTH, POLE_WIDTH, DOME_SIZE = 0.10, 0.05, 0.06, 0.30
+BOX_SIZE, CAMERA_SIZE = (0.25, 0.15, 0.60), (0.45, 0.20, 0.22)  # outward, across, height
+LAMP_BEARINGS = [218, 38]  # the first is lit in D, the second an estimate opposite it (brief)
+LAMP_OUT, LAMP_SIZE, LAMP_ABOVE_RIM, LAMP_STUB = 7.5, 0.5, 0.30, 0.10  # brief: from the cab's axis; its centre above the rim
 
 # ---------------------------------------------------------------- texture sheet
 # "Trim" holds one strip per surface. Along it, one tile is one ring of the shell (2.6 m)
@@ -123,6 +133,10 @@ STRIPS = {
 }
 RIBBON_ACROSS = 7.2  # metres of ribbon that its strip holds
 DARK = "#3A3C3E"
+BLADE, LOUVRE_BLADES = "#6B7075", 26  # brief; blades to a tile
+GLASS_SILL, GLASS_HEAD = "#0E2229", "#14333D"  # the green-blue of the photos (brief)
+CAB_GLOW = 0.02  # brief
+SHELL_ROUGHNESS, SHELL_REFLECTION = 0.35, 3.0  # brief: a highlight without chrome
 
 rng = np.random.default_rng(118)
 
@@ -529,11 +543,12 @@ def add_crown(shell):
     shell.flat(rim, lambda x, y: crown_plane(x), "panel", holes=[inner])
     for a, b in zip(inner, inner[1:] + inner[:1]):
         wall = [(*a, deck_height(a[0])), (*b, deck_height(b[0])), (*b, crown_plane(b[0])), (*a, crown_plane(a[0]))]
+        round_part = min(math.hypot(*a), math.hypot(*b)) > CROWN_RADIUS - PARAPET - 0.01
         shell.face(
             wall,
             "panel",
             None,
-            None,
+            [(-p[0], -p[1], 0) for p in (a, b, b, a)] if round_part else None,  # smooth, towards the axis
             [0.78, 0.78, 1, 1],
             facing=(-a[0], -a[1], 0) if math.hypot(*b) > 11 else (1, math.copysign(1, a[1] + b[1]), 0),
         )
@@ -560,32 +575,91 @@ def build_shell():
     return shell
 
 
+def build_bridge():
+    """The strip from the ribbon to the cab drum: panelled on top, with a kerb along both long sides."""
+    near, half, edge = -(RIBBON_OUT[-1][1] - 0.30), BRIDGE_HALF_WIDTH, BRIDGE_HALF_WIDTH - KERB_WIDTH
+    full_rise = CAB_OFFSET - DRUM_RADIUS + 0.30 - near
+    reach = DRUM_RADIUS - 0.12  # the far end follows the drum, just inside it
+
+    def far(y):
+        return CAB_OFFSET - math.sqrt(reach**2 - y**2)
+
+    def low(x, y=0.0):
+        return deck_height(x) - 0.1
+
+    def top(x, y=0.0):
+        return crown_plane(x) + 0.03 + BRIDGE_RISE * (x - near) / full_rise
+
+    def kerb(x, y=0.0):
+        return top(x) + KERB_HEIGHT
+
+    def wall(a, b, foot, head, facing, shades=(1, 1, 1, 1)):
+        corners = [(*a, foot(a[0])), (*b, foot(b[0])), (*b, head(b[0])), (*a, head(a[0]))]
+        bridge.face(corners, "deck", None, None, shades, facing)
+
+    bridge, dim = Solid("bridge"), (0.78, 0.78, 1, 1)
+    inner = [(far(y), y) for y in np.linspace(-edge, edge, 9)]
+    bridge.flat([(near, -edge), *inner, (near, edge)], top, "panel", uv=lambda p: (p[1] / BRIDGE_PANEL, (p[0] - near) / RING))
+    bridge.flat(
+        [(near, -half), (far(half), -half), *inner, (far(half), half), (near, half), (near, edge), (near, -edge)], low, "deck", up=False
+    )
+    wall((near, -edge), (near, edge), low, top, (-1, 0, 0), dim)
+    for a, b in pairwise(inner):
+        wall(a, b, low, top, (1, 0, 0), dim)
+    for side in (-1, 1):
+        ends = [((near, side * edge), (near, side * half), -1), ((far(edge), side * edge), (far(half), side * half), 1)]
+        for a, b, way in ends:
+            wall(a, b, low, top, (way, 0, 0), dim)
+            wall(a, b, top, kerb, (way, 0, 0))
+        (a, b, _), (c, d, _) = ends
+        wall(a, c, top, kerb, (0, -side, 0))
+        wall(b, d, low, top, (0, side, 0), dim)
+        wall(b, d, top, kerb, (0, side, 0))
+        bridge.face([(*p, kerb(p[0])) for p in (a, b, d, c)], "deck", facing=(0, 0, 1))
+    return bridge
+
+
+def build_plant(x, y, length, width, height):
+    """A low equipment box: a plain foot, louvres along both long sides, and a lid that passes the walls."""
+    walls = Solid("plant")
+    # The walls end inside the lid, so the two never share a face.
+    stops = [-0.1, PLANT_FOOT, height - PLANT_LID / 2]
+    corners = [(x + a * length / 2, y + b * width / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+    def ring(above):
+        return [(*p, deck_height(p[0]) + above) for p in corners]
+
+    for (low, high), louvred in zip(pairwise(stops), (False, True)):
+        foot, head = ring(low), ring(high)
+        for i in range(4):
+            j = (i + 1) % 4
+            cell, long_side = [foot[i], foot[j], head[j], head[i]], i in (0, 2)
+            if louvred and long_side:
+                blades = (high - low) / PLANT_BLADE / LOUVRE_BLADES
+                uvs = [(u, strip_v("louvre", part)) for u, part in ((0, 0.1), (0, 0.9), (blades, 0.9), (blades, 0.1))]
+                walls.face(cell, "dark", uvs)
+            else:
+                walls.face(cell, "steel", None, None, 1.0 if louvred else [0.78, 0.78, 1, 1])
+    walls.face(ring(stops[-1]), "steel")
+    walls.face(ring(stops[0])[::-1], "steel")
+    lid = box(
+        "plant lid",
+        (x, y),
+        (length + 2 * PLANT_LIP, width + 2 * PLANT_LIP),
+        0,
+        lambda a: deck_height(a) + height - PLANT_LID,
+        lambda a: deck_height(a) + height,
+        "deck",
+    )
+    return [walls, lid]
+
+
 def build_crown_top():
     """What stands on the crown: the strip to the cab, plant boxes and two posts."""
-    near, far = -(RIBBON_OUT[-1][1] - 0.30), CAB_OFFSET - DRUM_RADIUS + 0.30
-    corners = [(near, -BRIDGE_HALF_WIDTH), (far, -BRIDGE_HALF_WIDTH), (far, BRIDGE_HALF_WIDTH), (near, BRIDGE_HALF_WIDTH)]
-    rise = {near: 0.03, far: 0.03 + BRIDGE_RISE}
-    made = [
-        prism(
-            "bridge",
-            [(x, y, deck_height(x) - 0.1) for x, y in corners],
-            [(x, y, crown_plane(x) + rise[x]) for x, y in corners],
-            "deck",
-        )
-    ]
+    made = [build_bridge()]
     for x, y, length, width, height in PLANT:
         for side in (-1, 1):
-            made.append(
-                box(
-                    "plant",
-                    (x, side * y),
-                    (length, width),
-                    0,
-                    lambda a: deck_height(a) - 0.1,
-                    lambda a, h=height: deck_height(a) + h,
-                    "steel",
-                )
-            )
+            made += build_plant(x, side * y, length, width, height)
     for x, y in POSTS:
         ring = [(x + POST_WIDTH / 2 * math.cos(a), y + POST_WIDTH / 2 * math.sin(a)) for a in np.arange(8) * math.pi / 4]
         made.append(prism("post", [(*p, deck_height(x) - 0.15) for p in ring], [(*p, POST_TOP) for p in ring], "steel"))
@@ -682,6 +756,12 @@ def build_roof():
         low = cab_point(FASCIA_FOOT_RADIUS - ROOF_PARAPET, turn, WINDOW_HEAD)
         return top + (low - top) * (top[2] - ROOF_DECK) / (top[2] - low[2])
 
+    def inward(turn):
+        """The inner wall's smooth normal: towards the cab's axis, square to the wall's lean."""
+        up = lip(turn) - foot(turn)
+        axis = np.array([-math.cos(math.radians(turn)), -math.sin(math.radians(turn)), 0])
+        return axis - (axis @ up) / (up @ up) * up
+
     drip = around(FASCIA_FOOT_RADIUS, WINDOW_HEAD)
     soffit = around(FASCIA_FOOT_RADIUS - 0.12, WINDOW_HEAD)
     for a, b in zip(turns, turns[1:] + [360.0]):
@@ -690,7 +770,7 @@ def build_roof():
         uvs = [((t - LEAN_PER_METRE * (fascia(t, part)[2] - WINDOW_HEAD)) * FASCIA_PANELS / 360, part) for t, part in cell]
         roof.face([fascia(*p) for p in cell], "panel", uvs, [across(fascia, *p, 0.05, 0.01) for p in cell])
         roof.face([rim(a), rim(b), lip(b), lip(a)], "panel")
-        roof.face([lip(a), lip(b), foot(b), foot(a)], "panel", None, None, [1, 1, 0.78, 0.78])
+        roof.face([lip(a), lip(b), foot(b), foot(a)], "panel", None, [inward(a), inward(b), inward(b), inward(a)], [1, 1, 0.78, 0.78])
         roof.face([foot(a), foot(b), middle(b), middle(a)], "deck", None, None, [0.78, 0.78, 1, 1])
         roof.face([middle(a), middle(b), cab_point(0, 0, ROOF_DECK)], "deck")
         roof.face([drip(b), drip(a), soffit(a), soffit(b)], "panel", None, None, 0.75)
@@ -699,35 +779,34 @@ def build_roof():
 
 
 def build_rooftop():
-    """Whips, cameras, dishes and the two red lamps, all standing on the rim."""
+    """Masts, whips, a box, cameras and domes, all standing on the sunken deck, and the two red lamps on the rim."""
     made = []
-    middle = CAB_RIM_RADIUS - ROOF_PARAPET / 2
-    for i, height in enumerate(WHIPS):
-        turn = 15 + 30 * i
-        x, y, z = cab_point(middle, turn, cab_rim_plane)
-        made.append(box("whip", (x, y), (WHIP_WIDTH, WHIP_WIDTH), turn, z - 0.05, z + height, "steel"))
-    for turn, kind in ((30, "camera"), (150, "dish"), (210, "camera"), (330, "dish")):
-        x, y, z = cab_point(middle, turn, cab_rim_plane)
-        made.append(box("stem", (x, y), (0.08, 0.08), turn, z - 0.05, z + 0.45, "steel"))
-        if kind == "camera":
-            made.append(box("camera", (x, y), (0.45, 0.20), turn, z + 0.42, z + 0.64, "steel"))
-        else:
-            made.append(dish((x, y, z + 0.50), 0.24, turn))
-    for bearing in LAMP_BEARINGS:
+
+    def upright(name, bearing, out, size, foot, top, material="steel"):
         turn = AXIS - bearing
-        x, y, z = cab_point(middle, turn, cab_rim_plane)
-        made.append(box("lamp post", (x, y), (0.08, 0.08), turn, z - 0.05, z + LAMP_POST, "steel"))
-        made.append(ball("lamp", (x, y, z + LAMP_POST + LAMP_SIZE / 2 - 0.04), LAMP_SIZE / 2, "lamp"))
+        x, y, _ = cab_point(out, turn, 0)
+        made.append(box(name, (x, y), size, turn, foot, top, material))
+
+    floor = ROOF_DECK - 0.1
+    for bearing, out, top in MASTS:
+        upright("mast", bearing, out, (MAST_WIDTH, MAST_WIDTH), floor, top, "dark")
+        # The dark material reads the trim sheet, so every corner has to sit on its dark strip.
+        spot = [(0.5, strip_v("dark", 0.5))] * 3
+        made[-1].triangles = [(ids, material, spot, normals, shades) for ids, material, _, normals, shades in made[-1].triangles]
+    for bearing, out, top in WHIPS:
+        upright("whip", bearing, out, (WHIP_WIDTH, WHIP_WIDTH), floor, top)
+    for name, size, places in (("roof box", BOX_SIZE, [ROOF_BOX]), ("camera", CAMERA_SIZE, CAMERAS)):
+        for bearing, out, top in places:
+            upright("pole", bearing, out, (POLE_WIDTH, POLE_WIDTH), floor, top - size[2] / 2)
+            upright(name, bearing, out, size[:2], top - size[2], top)
+    for bearing, out, top in DOMES:
+        upright("pole", bearing, out, (POLE_WIDTH, POLE_WIDTH), floor, top - DOME_SIZE / 2)
+        made.append(ball("dome", cab_point(out, AXIS - bearing, top - DOME_SIZE / 2), DOME_SIZE / 2, "steel"))
+    for bearing in LAMP_BEARINGS:
+        x, y, rim = cab_point(LAMP_OUT, AXIS - bearing, cab_rim_plane)
+        upright("lamp stub", bearing, LAMP_OUT, (LAMP_STUB, LAMP_STUB), rim - 0.05, rim + LAMP_ABOVE_RIM)
+        made.append(ball("lamp", (x, y, rim + LAMP_ABOVE_RIM), LAMP_SIZE / 2, "lamp"))
     return made
-
-
-def dish(centre, radius, turn):
-    """A small round dish on edge, facing outward."""
-    t = math.radians(turn)
-    out, side = np.array([math.cos(t), math.sin(t), 0]), np.array([-math.sin(t), math.cos(t), 0])
-    ring = [radius * (math.cos(a) * side + math.sin(a) * np.array([0, 0, 1])) for a in np.arange(10) * math.pi / 5]
-    centre = np.array(centre)
-    return prism("dish", [centre - 0.07 * out + r for r in ring], [centre + 0.07 * out + r for r in ring], "steel")
 
 
 # ================================================================ textures and materials
@@ -766,19 +845,19 @@ def draw_trim():
     relief[rows("ribs")] = -0.012 * grooves
     colour[rows("sheet")] = rgb("#5A626B")
 
-    # Louvres: 26 blades to a ring, each leaning out towards its foot.
-    phase = (np.arange(TRIM_WIDTH) + 0.5) * 26 / TRIM_WIDTH % 1
-    colour[rows("louvre")] = blend(blank(TRIM_WIDTH, 1, rgb(DARK)), rgb("#46494C"), (phase < 0.6).astype(float)[None, :])
+    # Louvres: each blade leans out towards its foot.
+    phase = (np.arange(TRIM_WIDTH) + 0.5) * LOUVRE_BLADES / TRIM_WIDTH % 1
+    colour[rows("louvre")] = blend(blank(TRIM_WIDTH, 1, rgb(DARK)), rgb(BLADE), (phase < 0.6).astype(float)[None, :])
     relief[rows("louvre")] = 0.01 * np.where(phase < 0.6, 1 - phase / 0.6, 0)
 
     # Glass: darker at the sill than at the head. The cab's panes meet in a thin dark line.
     ramp = np.linspace(0, 1, TRIM_WIDTH)[:, None]
-    ramp = rgb("#14191C") * (1 - ramp) + rgb("#2A3338") * ramp
+    ramp = rgb(GLASS_SILL) * (1 - ramp) + rgb(GLASS_HEAD) * ramp
     for name in ("cab glass", "slot glass"):
         colour[rows(name)] = ramp
     low, high = STRIPS["cab glass"]
     colour[low - 5 : low + 1] = colour[high - 1 : high + 5] = rgb("#14191C")
-    glow[rows("cab glass")] = 0.03 * np.array([1.0, 0.70, 0.40])
+    glow[rows("cab glass")] = CAB_GLOW * np.array([1.0, 0.70, 0.40])
     return colour, textures.normal_map(relief, RING, RING * 2), to_srgb(glow)
 
 
@@ -790,7 +869,7 @@ def make_materials():
     glow = textures.image("trim_glow", glow)
     make = textures.material
     return {
-        "panel": make("shell_panel", roughness=0.40, base=panel, normal=panel_bump),
+        "panel": make("shell_panel", roughness=SHELL_ROUGHNESS, base=panel, normal=panel_bump, reflection=SHELL_REFLECTION),
         "cheek": make("notch_cheek", roughness=0.55, base=trim, normal=trim_bump),
         "ribbon": make("ribbon_glass", roughness=0.30, base=trim, normal=trim_bump, glow_image=glow, reflection=2.0),
         "glass": make("clear_glass", roughness=0.10, base=trim, glow_image=glow, reflection=2.0),
@@ -875,7 +954,6 @@ def measure_tower(path, out):
     report.near("window head height, m", foot[:, 2].mean(), 64.8, 0.10)
     report.near("window head tilt, degrees", math.degrees(math.atan(plane[1])), 0, 0.5)
     report.near("glass height along the pane, m", (foot[:, 2].mean() - z[glass].min()) / math.cos(math.radians(25)), 2.7, 0.10)
-    report.near("tallest whip, m", z.max(), 72.0, 0.72)
     posts = corners[(names == "painted_steel") & (np.abs(np.abs(y) - 7.4) < 0.2) & (np.abs(x + 4.5) < 0.2)]
     report.near("crown post above the rim beside it, m", posts[:, 2].max() - crown_plane(-4.5), 1.8, 0.10)
 
@@ -905,8 +983,11 @@ def measure_tower(path, out):
         )
 
     measure_joints(report, model, outward)
+    measure_rooftop(report, model, probe)
+    measure_crown_top(report, model)
+    measure_colours(report, model)
     measure_eye(report, probe)
-    for name, factor in (("clear_glass", 2), ("ribbon_glass", 2)):
+    for name, factor in (("clear_glass", 2), ("ribbon_glass", 2), ("shell_panel", SHELL_REFLECTION)):
         shine = model.materials[model.material_named(name)].get("extensions", {}).get("KHR_materials_specular", {})
         found = shine.get("specularFactor", 1) * min(shine.get("specularColorFactor", [1, 1, 1]))
         report.near(f"{name} reflection strength", found, factor, 0.01)
@@ -948,9 +1029,164 @@ def measure_joints(report, model, outward):
     starts = [i for i in range(1, len(turns)) if dark_at[i] and not dark_at[i - 1]]
     stops = [i for i in range(1, len(turns)) if dark_at[i - 1] and not dark_at[i]]
     found = [float((turns[a] + turns[b]) / 2) % 360 for a, b in zip(starts, stops)]
-    report.near("upper slots", len(found), 10, 0)
+    report.near("upper slots", len(found), 9, 0)
+    # From just past the slot at 204, which leans as the joints do, to the notch.
+    plain = [outward(b, h)[1] for h in np.arange(49.7, 57, 0.4) for b in np.arange(210 + LEAN_PER_METRE * (SLOT_TOP - h), 260, 0.5)]
+    report.at_most(
+        "dark spots on the skin from the slot at 204 round to the notch (none at 234)", sum(n != "shell_panel" for n in plain), 0
+    )
     for bearing, seen in zip(sorted(SLOTS, key=lambda b: (b + 40) % 360), found):
         report.near(f"slot near bearing {bearing}", seen - 360 if seen - bearing > 180 else seen, bearing, 5)
+
+
+def measure_rooftop(report, model, probe):
+    """Every shape on the cab roof, found in the file and held against the brief's table."""
+    found = []
+    for part in measure.shells(model):
+        p = model.corners[part["triangles"]].reshape(-1, 3)
+        if p[:, 2].min() < 65.5 or len(part["triangles"]) > 500:
+            continue
+        low, high = p.min(0), p.max(0)
+        x, y, _ = (low + high) / 2
+        turn = math.atan2(y, x - CAB_OFFSET)
+        across_it = p[:, :2] @ [-math.sin(turn), math.cos(turn)]
+        found.append(
+            {
+                "name": model.materials[model.material[part["triangles"][0]]]["name"],
+                "bearing": (AXIS - math.degrees(turn)) % 360,
+                "out": math.hypot(x - CAB_OFFSET, y),
+                "place": np.array([x, y]),
+                "foot": low[2],
+                "top": high[2],
+                "width": np.ptp(across_it),
+            }
+        )
+    report.near("shapes on the cab roof (8 masts, 4 whips, 5 fittings on poles, 2 lamps on stubs)", len(found), 26, 0)
+    masts = [f for f in found if f["name"] == "dark_gap"]
+    whips = [f for f in found if f["name"] == "painted_steel" and f["width"] < 0.055]
+    heads = [f for f in found if f["name"] == "painted_steel" and f["foot"] > 67]
+    poles = [f for f in found if f["name"] == "painted_steel" and 0.055 < f["width"] < 0.065]
+    lamps = [f for f in found if f["name"] == "obstruction_light"]
+    fittings = [ROOF_BOX, *CAMERAS, *DOMES]
+    for kind, group, table, wide in (
+        ("tall masts", masts, MASTS, MAST_WIDTH),
+        ("thin whips", whips, WHIPS, WHIP_WIDTH),
+        ("fittings on poles", heads, fittings, None),
+    ):
+        report.near(kind, len(group), len(table), 0)
+        away, height = [], []
+        for bearing, out, top in table:
+            place = cab_point(out, AXIS - bearing, 0)[:2]
+            nearest = min(group, key=lambda f: np.linalg.norm(f["place"] - place))
+            away.append(np.linalg.norm(nearest["place"] - place))
+            height.append(abs(nearest["top"] - top))
+        report.at_most(f"{kind}: farthest from its place in the brief, m", max(away), 0.05)
+        report.at_most(f"{kind}: largest error in the height of a top, m", max(height), 0.02)
+        if wide:
+            report.near(f"{kind}: widest, m", max(f["width"] for f in group), wide, 0.005)
+    report.near("tall masts: lowest top, m", min(f["top"] for f in masts), 71.1, 0.02)
+    report.near("highest point of the model, m", model.corners[:, :, 2].max(), 71.1, 0.02)
+    gaps = []
+    for f in masts + whips + poles:
+        way = np.array([*(f["place"] - [CAB_OFFSET, 0]) / f["out"], 0])
+        start = np.array([*f["place"], ROOF_DECK + 0.02]) + way * 0.09
+        gaps.append(float(np.linalg.norm(probe.hit(start, way)[0] - start)))
+    report.at_least("masts and poles: smallest gap to the parapet's inside, m", min(gaps), 0.02)
+    report.near("red lamps", len(lamps), 2, 0)
+    for f, bearing in zip(sorted(lamps, key=lambda f: f["bearing"]), sorted(LAMP_BEARINGS)):
+        report.near(f"red lamp near {bearing}: bearing from the cab's axis", f["bearing"], bearing, 0.5)
+        report.near(f"red lamp near {bearing}: distance from the cab's axis, m", f["out"], LAMP_OUT, 0.02)
+        centre, rim = (f["foot"] + f["top"]) / 2, cab_rim_plane(f["place"][0])
+        report.near(f"red lamp near {bearing}: centre above the rim, m", centre - rim, LAMP_ABOVE_RIM, 0.02)
+        report.near(f"red lamp near {bearing}: size, m", f["top"] - f["foot"], LAMP_SIZE, 0.02)
+
+
+def measure_crown_top(report, model):
+    """The strip and the plant boxes, and whether the round parapets are shaded smooth inside."""
+    p, normals = model.corners, model.normals
+    panel = model.material == model.material_named("shell_panel")
+    for name, middle, radius, low, high in (
+        ("crown parapet", 0.0, CROWN_RADIUS - PARAPET, 57, 62),
+        ("cab roof parapet", CAB_OFFSET, None, 65.7, 68),
+    ):
+        plan = p - [middle, 0, 0]
+        out = np.hypot(plan[:, :, 0], plan[:, :, 1])
+        unit = plan[:, :, :2] / out[:, :, None]
+        inward = np.einsum("ijk,ijk->ij", normals[:, :, :2], -unit)
+        face = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+        faces_in = np.einsum("ij,ij->i", face[:, :2], plan.mean(1)[:, :2]) < -0.5 * np.linalg.norm(face, axis=1) * out.mean(1)
+        z = p[:, :, 2]
+        chosen = panel & faces_in & (z.min(1) > low) & (z.max(1) < high)
+        chosen &= (np.abs(out - radius).max(1) < 0.02) if radius else (out.min(1) > 6.3)
+        flat = np.hypot(normals[:, :, 0], normals[:, :, 1])
+        off = np.degrees(np.arccos(np.clip(inward[chosen] / flat[chosen], -1, 1)))
+        report.at_least(f"{name}: faces round the inside", int(chosen.sum()), 160)
+        report.at_most(f"{name}: normals turned from the axis by, degrees", off.max(), 0.5)
+
+    spots = [  # name, what it should be, a point on the ground plan
+        ("strip top, middle", "shell_panel", (-3.0, 0.4), 0.03 + BRIDGE_RISE * 2.45 / 5.95),
+        ("strip kerb, one side", "white_deck", (-3.0, 3.43), 0.03 + BRIDGE_RISE * 2.45 / 5.95 + KERB_HEIGHT),
+        ("strip kerb, other side", "white_deck", (-3.0, -3.43), 0.03 + BRIDGE_RISE * 2.45 / 5.95 + KERB_HEIGHT),
+    ]
+    probe = measure.Probe(model)
+    for name, material, (x, y), above in spots:
+        point, seen, _ = probe.hit((x, y, 64), (0, 0, -1))
+        report.near(f"{name}: height above the rim plane, m", point[2] - crown_plane(x), above, 0.01)
+        report.near(f"{name}: is {material}", int(seen == material), 1, 0)
+    gap = []
+    for y in (-3.4, -3.0, 0.0, 3.0, 3.4):  # looking along the strip, it must run into the drum
+        drum = probe.hit((-4, y, 62), (1, 0, 0))[0][0]
+        gap.append(probe.hit((drum - 0.02, y, 64), (0, 0, -1))[0][2] - crown_plane(drum - 0.02))
+    report.at_least("strip where it meets the drum: lowest height above the rim plane, m", min(gap), 0.70)
+    top = probe.hit((-3.0, 0.4, 64), (0, 0, -1))[2]
+    along = np.column_stack([p[top][1:, 0] - p[top][0, 0], p[top][1:, 1] - p[top][0, 1]])
+    by = np.linalg.solve(along, model.uvs[top][1:] - model.uvs[top][0])
+    report.near("strip panel width, m", 1 / np.linalg.norm(by[:, 0]), BRIDGE_PANEL, 0.01)
+    report.near("strip panel length, m", 1 / np.linalg.norm(by[:, 1]), RING, 0.01)
+    for x, y, length, width, height in PLANT:
+        for side in (-1, 1):
+            name = f"plant box at {x}, {side * y}"
+            point, seen, _ = probe.hit((x, side * y, 64), (0, 0, -1))
+            report.near(f"{name}: height, m", point[2] - deck_height(x), height, 0.02)
+            report.near(f"{name}: white lid", int(seen == "white_deck"), 1, 0)
+            marks = []
+            for face in (-1, 1):
+                start = np.array([x, side * y + face * (width / 2 + 0.3), 0])
+                at = [probe.hit(start + [0, 0, deck_height(x) + h], (0, -face, 0)) for h in (0.06, 0.3, height - 0.03)]
+                marks += [at[0][1] == "painted_steel", at[1][1] == "dark_gap", at[2][1] == "white_deck"]
+                marks.append(abs(abs(at[1][0][1] - at[2][0][1]) - PLANT_LIP) < 0.005)
+                t = at[1][2]
+                climb = [abs(b[2] - a[2]) for a, b in ((p[t][0], p[t][1]), (p[t][1], p[t][2]), (p[t][2], p[t][0]))]
+                turn = [abs(b[0] - a[0]) for a, b in ((model.uvs[t][i], model.uvs[t][(i + 1) % 3]) for i in range(3))]
+                marks.append(abs(max(climb) / (max(turn) * LOUVRE_BLADES) - PLANT_BLADE) < 0.06)
+            report.near(f"{name}: plain foot, louvres and lid edge on both long sides", sum(marks), len(marks), 0)
+
+
+def measure_colours(report, model):
+    """Colours and night glow, read from the pictures inside the file."""
+
+    def spot(material, slot, strip, along, part=0.5):
+        holder = model.materials[model.material_named(material)]
+        texture = holder["emissiveTexture"] if slot == "glow" else holder["pbrMetallicRoughness"]["baseColorTexture"]
+        picture = model.picture(model.json["textures"][texture["index"]]["source"])
+        row, column = int(strip_v(strip, part) * picture.shape[0]), int(along * picture.shape[1])
+        return picture[row, min(column, picture.shape[1] - 1)]
+
+    def compare(name, found, wanted):
+        shown = "#" + "".join(f"{round(float(c) * 255):02X}" for c in found)
+        report.near(f"{name}: {shown}, wanted {wanted}, largest step off", float(np.abs(found - rgb(wanted)).max() * 255), 0, 1.5)
+
+    for strip in ("cab glass", "slot glass"):
+        compare(f"{strip} at the sill", spot("clear_glass", "base", strip, 0.0), GLASS_SILL)
+        compare(f"{strip} at the head", spot("clear_glass", "base", strip, 1.0), GLASS_HEAD)
+    compare("louvre blade", spot("dark_gap", "base", "louvre", 0.3 / LOUVRE_BLADES), BLADE)
+    compare("louvre gap", spot("dark_gap", "base", "louvre", 0.8 / LOUVRE_BLADES), DARK)
+    compare("tall mast", spot("dark_gap", "base", "dark", 0.5), DARK)
+    report.near("cab glass at night, linear red", float(to_linear(spot("clear_glass", "glow", "cab glass", 0.5))[0]), CAB_GLOW, 0.002)
+    report.near("slot windows at night", float(spot("clear_glass", "glow", "slot glass", 0.5).max()), 0, 0.001)
+    paint = model.materials[model.material_named("shell_panel")]["pbrMetallicRoughness"]
+    report.near("shell roughness", paint.get("roughnessFactor", 1), SHELL_ROUGHNESS, 0.001)
+    report.near("shell metallic", paint.get("metallicFactor", 1), 0, 0)
 
 
 def measure_eye(report, probe):
@@ -998,13 +1234,17 @@ VIEWS = {
     "5_plan": {"eye": (0, 0, 300), "yaw": AXIS, "pitch": -90, "flat": 80, "size": (1200, 1200), "light": NOON},
     "6_night": {"same_as": "1_landside", "night": True},
     "8_across_field": {"at": (118, 3000, 20), "target": (0, 0, 40), "view": 4, "size": (1200, 900), "light": MORNING, "silhouette": True},
-    "9_close": {"at": (330, 45, 30), "target": (0, 0, 52), "view": 60, "size": (1400, 1050), "light": AFTERNOON},
+    "9_south_west": {**photo([-97.9, -121.6, 15.1], 51.52, 9.47, 1.34, 11777 / 2, (2000, 3000)), "light": AFTERNOON},
+    "9_south_west_night": {"same_as": "9_south_west", "night": True},
+    "15_close": {"at": (330, 45, 30), "target": (0, 0, 52), "view": 60, "size": (1400, 1050), "light": AFTERNOON},
     "10_cab_close": {"at": (300, 28, 68), "target": (1, 0, 63), "view": 55, "size": (1400, 1050), "light": NOON},
     "11_front": {"at": (118, 800, 36), "target": (0, 0, 36), "flat": 84, "size": (900, 900), "light": NOON},
     "12_side": {"at": (28, 800, 36), "target": (0, 0, 36), "flat": 84, "size": (900, 900), "light": NOON},
     "13_back": {"at": (298, 800, 36), "target": (0, 0, 36), "flat": 84, "size": (900, 900), "light": NOON},
     "14_night_cab": {"at": (150, 60, 66), "target": (4, 0, 64), "view": 40, "size": (1200, 900), "night": True},
 }
+# From the controller's eye down to the plant boxes on the lobe the sun reaches.
+VIEWS["16_plant"] = {"eye": (CAB_OFFSET, 0, EYE["height"]), "yaw": 128, "pitch": -20, "view": 52, "size": (1500, 1000), "light": AFTERNOON}
 for name in ("day", "night"):
     for i in range(6):
         VIEWS[f"7_from_cab_{name}_{118 + 60 * i if i < 5 else 58}"] = {

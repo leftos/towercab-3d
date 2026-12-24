@@ -2,6 +2,8 @@
 
 import json
 import struct
+import tempfile
+from pathlib import Path
 
 import bpy
 import numpy as np
@@ -87,6 +89,19 @@ class Glb:
         view = self.json["bufferViews"][i]
         start = view.get("byteOffset", 0)
         return self.binary[start : start + view["byteLength"]]
+
+    def picture(self, i):
+        """An image in the file as rows from the bottom up, colours as stored, from 0 to 1."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "picture"
+            path.write_bytes(self._view(self.json["images"][i]["bufferView"]))
+            loaded = bpy.data.images.load(str(path))
+            width, height = loaded.size
+            pixels = np.empty(width * height * loaded.channels, "f")
+            loaded.pixels.foreach_get(pixels)
+            shape = (height, width, loaded.channels)
+            bpy.data.images.remove(loaded)
+        return pixels.reshape(shape)[:, :, :3]
 
     def accessor(self, i):
         what = self.json["accessors"][i]
