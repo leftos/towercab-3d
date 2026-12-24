@@ -154,10 +154,10 @@ export interface Ceiling {
  *
  * METAR codes mapped to precipitation types:
  * - RA → rain
- * - SN → snow
+ * - SN, SG, IC → snow
  * - DZ → drizzle (light rain)
  * - GR, GS → hail
- * - PL, SG, IC → ice (frozen precipitation)
+ * - PL → ice (ice pellets)
  * - UP → unknown precipitation
  */
 export type PrecipitationType = 'rain' | 'snow' | 'drizzle' | 'hail' | 'ice' | 'unknown'

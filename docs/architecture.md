@@ -20,6 +20,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts` | |
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
 | Rain, snow and lightning | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning) → `hooks/useBabylonOverlay.ts` → `hooks/useBabylonPrecipitation.ts` → `constants/precipitation.ts` (rain and snow) | "Weather Data Flow", "Hook Call Order" step 4 below |
+| METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, layer cap) | `utils/metarParser.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
 | MSFS model indexing: which FSLTL and AIG aircraft folders are re-indexed on start | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package` → the `tests` module) | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache" |
@@ -225,12 +226,15 @@ After a seek, or on first sight, an aircraft in contact deploys nothing for that
 ```
 Aviation Weather API (METAR)
     ↓ [fetch every 5 minutes]
-WeatherService.fetchMetar(icao)
+metarService (services/MetarService.ts): fetchMetar, fetchNearestMetar, fetchNearestMetars
+    │  present weather and wind are read from the raw report by utils/metarParser.ts
     ↓
-weatherStore.setWeather()
-    ├─ visibility (statute miles)
-    ├─ cloudLayers: Array<{type, altitude}>
-    └─ ceiling (feet AGL)
+weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchInterpolatedWeather
+    ├─ currentMetar (visibility in statute miles) or interpolatedWeather
+    ├─ fogDensity
+    ├─ cloudLayers: Array<{altitude (meters AGL), coverage, type}>
+    ├─ precipitation (types, visibilityFactor, hasThunderstorm)
+    └─ wind
          ↓
          ├──→ useCesiumWeather
          │      └─ Applies fog density to Cesium scene (tuned from METAR visibility only while the stage draws no fog; otherwise held at Cesium's clear-weather values so terrain is not fogged twice)
@@ -242,7 +246,7 @@ weatherStore.setWeather()
          │      └─ Rain and snow
          │
          └──→ useDatablockWeather
-                └─ Datablock weather visibility culling (always on)
+                └─ Datablock weather visibility culling (utils/weatherVisibility.ts, off with weather effects off; the distance cull follows the fog toggle showBabylonFog, the cloud cull showClouds and never applies in top-down)
 ```
 
 ### Settings Persistence Flow
@@ -603,9 +607,11 @@ vatsimStore
      └─ RealTrafficService (populate aircraftStates)
 
 weatherStore
-├─ visibility: number (statute miles)
+├─ currentMetar: MetarData | null (visib in statute miles)
+├─ interpolatedWeather: InterpolatedWeather | null
 ├─ cloudLayers: CloudLayer[]
-├─ ceiling: number | null (feet AGL)
+├─ precipitation: PrecipitationState
+├─ wind: WindState
 ├─ fogDensity: number (0-0.015)
 ├─ cameraPosition: { lat, lon } | null (written each frame through updateCameraPosition, which skips the write, and so the subscribers' re-render, when the position equals the stored one)
 └─ Used by:

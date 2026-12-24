@@ -175,22 +175,3 @@ export const GUST_RAMP_FRACTION = 0.3
 
 /** Variable wind direction variance (degrees, for VRB winds) */
 export const VARIABLE_WIND_VARIANCE = 60
-
-// ============================================================================
-// METAR PRECIPITATION CODES
-// ============================================================================
-
-import type { PrecipitationType } from '@/types'
-
-/** Mapping of METAR precipitation codes to precipitation types */
-export const METAR_PRECIP_CODES: Record<string, PrecipitationType> = {
-  RA: 'rain',
-  SN: 'snow',
-  DZ: 'drizzle',
-  GR: 'hail',
-  GS: 'hail',
-  PL: 'ice',
-  SG: 'snow',
-  IC: 'snow',
-  UP: 'unknown',
-}

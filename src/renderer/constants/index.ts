@@ -211,8 +211,6 @@ export {
   INTENSITY_MODERATE,
   // Wind
   KNOTS_TO_MS,
-  // METAR codes
-  METAR_PRECIP_CODES,
   PRECIP_VIS_FACTOR_MAX,
   PRECIP_VIS_FACTOR_MIN,
   // Visibility scaling
