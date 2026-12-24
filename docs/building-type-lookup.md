@@ -277,7 +277,7 @@ CDLA-Permissive 2.0 puts no restriction on Results (3.1), defined as any outcome
 
 ## 9. Tests
 
-**Build script:** `scripts/shipping/data-generation/test_build_building_types.py`, `unittest` over hand-built OSM XML (the `OsmXml` and `square` helpers move from `test_extract_airport_buildings.py` into `osm_fixtures.py` beside them), places as small GeoJSON written by the test, and DOF as a CSV string. Each case drives the function that owns the rule, no planet and no network:
+**Build script:** `scripts/shipping/data-generation/test_build_building_types.py`, `unittest` over hand-built OSM XML (the `OsmXml` and `square` helpers in `osm_fixtures.py` beside them), places as small GeoJSON written by the test, and DOF as a CSV string. Each case drives the function that owns the rule, no planet and no network:
 
 - A fire-station node inside an untyped footprint gives that way `amenity=fire_station`; the same node 1 m outside gives nothing.
 - A building with `building=hangar` (or `amenity=*`) and a hotel node inside gets no entry.

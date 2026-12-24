@@ -1,8 +1,10 @@
 # Graphics quality presets, plus Custom
 
-Design for TC3D-501. One Graphics quality choice sets every graphics setting, and reads Custom once one is changed by hand. The rulings are on the issue and win over the map below: High, Medium and Ultra turn 3D buildings on (Medium at reduced detail) and Low turns them off; outlines and HDR are off at every level; the maximum frame rate and the replay buffer are set by no level; Custom remembers the last hand-made set; an existing user's settings are never changed; everything but MSAA applies live.
+Design for TC3D-501. One Graphics quality choice sets every graphics setting, and reads Custom once one is changed by hand. The rulings are on the issue and win over the map below: High, Medium and Ultra turn 3D buildings on (Medium at reduced detail) and Low turns them off; outlines and HDR are off at every level; the maximum frame rate and the replay buffer are set by no level; Custom remembers the last hand-made set; an existing user's settings are never changed; everything a level sets applies live, MSAA included.
 
-Open: how far Ultra goes, asked with a rendered comparison and measured costs.
+Ultra is the column of the table below. The owner chose it from stills and measured costs (RTX 4090, 1080p, tower view: High 8.9 ms, Ultra 11.6 ms, everything at its highest 42.6 ms).
+
+The inventory below was written before FXAA, HDR, ambient occlusion, MSAA, outlines and the inset settings applied live; its "restart" and "viewer re-creation" entries hold only for the logarithmic depth buffer and the graphics backend.
 
 ## Graphics quality presets plus Custom: map and proposal
 
