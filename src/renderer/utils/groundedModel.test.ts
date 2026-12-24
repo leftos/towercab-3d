@@ -78,7 +78,7 @@ async function flush() {
 }
 
 /** Starts a model whose matrix carries the ground height as its z translation. */
-function start(viewer: ReturnType<typeof fakeViewer>) {
+function start(viewer: ReturnType<typeof fakeViewer>, onGltf: ((gltf: object) => void) | undefined = undefined) {
   const onLoaded = vi.fn()
   const onFailed = vi.fn()
   const handle = addGroundedModel({
@@ -93,6 +93,7 @@ function start(viewer: ReturnType<typeof fakeViewer>) {
     customShader: undefined,
     onLoaded,
     onFailed,
+    onGltf,
   })
   return { handle, onLoaded, onFailed }
 }
@@ -231,5 +232,17 @@ describe('addGroundedModel', () => {
     expect(onFailed).toHaveBeenCalledExactlyOnceWith(error)
     expect(onLoaded).not.toHaveBeenCalled()
     expect(viewer.scene.primitives.add).not.toHaveBeenCalled()
+  })
+
+  it('hands the glTF to the caller', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const onGltf = vi.fn<(gltf: object) => void>()
+    start(fakeViewer({}), onGltf)
+    await flush()
+    expect(cesiumFakes.fromGltfAsync).toHaveBeenCalledWith(expect.objectContaining({ gltfCallback: onGltf }))
+    const gltf = { materials: [] }
+    cesiumFakes.fromGltfAsync.mock.calls[0][0].gltfCallback?.(gltf)
+    expect(onGltf).toHaveBeenCalledExactlyOnceWith(gltf)
   })
 })

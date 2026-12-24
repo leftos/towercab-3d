@@ -270,6 +270,36 @@ describe('ModService.reportSceneryModelError', () => {
   })
 })
 
+describe('ModService flashing lights', () => {
+  it('carries a flashing light to the main view and to insets', async () => {
+    const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
+    const models = [
+      { id: 'tower', modelFile: 'tower.glb', position: { lat: 37.6, lon: -122.3 } },
+      { id: 'terminal', modelFile: 'terminal.glb', position: { lat: 37.61, lon: -122.31 }, flashingLight },
+    ]
+    const service = await load({ [USER]: { ...scenery('user'), models } })
+    const main = service.getScenery('KSFO')
+    expect(main?.models.map((model) => model.flashingLight)).toEqual([undefined, flashingLight])
+    expect(main && 'flashingLight' in main.models[0]).toBe(false)
+    const inset = service.getInsetScenery('KSFO')
+    expect(inset?.models.map((model) => model.flashingLight)).toEqual([undefined, flashingLight])
+  })
+
+  it('lists a missing flashing material once, apart from a load error of the same model', async () => {
+    const service = await load({ [USER]: scenery('user') })
+    const id = USER.toLowerCase()
+    service.reportSceneryModelError(id, 'tower', new Error('no such file'))
+    service.reportSceneryFlashingLightMissing(id, 'tower', 'lamp')
+    service.reportSceneryFlashingLightMissing(id, 'tower', 'lamp')
+    service.reportSceneryFlashingLightMissing(id, 'tower', 'other')
+    service.reportSceneryModelError(id, 'tower', new Error('again'))
+    expect(service.getModLoadingResult().errors).toEqual([
+      { path: USER, error: 'Model "tower" failed to load: no such file', type: 'scenery' },
+      { path: USER, error: 'Model "tower": no glowing material is named "lamp", so nothing flashes', type: 'scenery' },
+    ])
+  })
+})
+
 describe('ModService.getDefaultCamera', () => {
   it('takes an enabled tower mod camera first', async () => {
     towerPosition(30, true)

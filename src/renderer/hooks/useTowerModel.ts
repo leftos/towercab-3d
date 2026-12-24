@@ -131,6 +131,7 @@ function loadCab(
       towerModelMatrix(lon, lat, ground + height, rotation, scale),
     shadows: Cesium.ShadowMode.ENABLED,
     customShader: undefined,
+    onGltf: undefined,
     onLoaded: (model, ground) => {
       onLoaded({ icao, scale, model, groundHeight: grounded.groundHeight })
       console.log(`[useTowerModel] Tower model loaded for ${icao} at ground ${ground.toFixed(1)} m`)

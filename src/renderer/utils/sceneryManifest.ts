@@ -57,6 +57,7 @@ const NUMBER = numberRule('a number')
 const SCALE = numberRule('a number above 0', (value) => value > 0)
 const LATITUDE = numberRule('a number from -90 to 90', (value) => Math.abs(value) <= 90)
 const LONGITUDE = numberRule('a number from -180 to 180', (value) => Math.abs(value) <= 180)
+const FLASHES_PER_MINUTE = numberRule('a number above 0 and at most 60', (value) => value > 0 && value <= 60)
 
 /** Reads fields by rule, keeping a message for each that breaks its rule. */
 class FieldReader {
@@ -113,6 +114,24 @@ function refuseSharedBuildings(
   })
 }
 
+/** Keeps a message for each model whose flashing material differs from the first model's in the same file. */
+function refuseFlashingMaterialConflicts(reader: FieldReader, models: ReturnType<typeof readModel>[]): void {
+  const owner = new Map<string, { index: number; material: string }>()
+  models.forEach((model, index) => {
+    const flashingLight = model?.flashingLight
+    if (!model || !flashingLight?.material || model.modelFile === undefined) return
+    const first = owner.get(model.modelFile)
+    if (!first) {
+      owner.set(model.modelFile, { index, material: flashingLight.material })
+      return
+    }
+    if (first.material === flashingLight.material) return
+    reader.errors.push(
+      `models[${index}].flashingLight.material: ${JSON.stringify(flashingLight.material)} differs from the one models[${first.index}] flashes in the same file`,
+    )
+  })
+}
+
 /** An optional list of OSM buildings, empty when missing. */
 function readBuildings(reader: FieldReader, field: string, raw: unknown) {
   const ids = reader.optional(LIST, field, raw, [])
@@ -141,13 +160,28 @@ function readCamera(reader: FieldReader, raw: unknown) {
   }
 }
 
+function readFlashingLight(reader: FieldReader, field: string, raw: unknown) {
+  const flashingLight = reader.optional(OBJECT, `${field}.flashingLight`, raw, undefined)
+  if (!flashingLight) return undefined
+  return {
+    material: reader.required(TEXT, `${field}.flashingLight.material`, flashingLight.material),
+    flashesPerMinute: reader.required(
+      FLASHES_PER_MINUTE,
+      `${field}.flashingLight.flashesPerMinute`,
+      flashingLight.flashesPerMinute,
+    ),
+  }
+}
+
 function readModel(reader: FieldReader, field: string, raw: unknown) {
   const model = reader.required(OBJECT, field, raw)
   if (!model) return undefined
   const role = reader.optional(ROLE, `${field}.role`, model.role, undefined)
+  const flashingLight = readFlashingLight(reader, field, model.flashingLight)
   return {
     id: reader.required(TEXT, `${field}.id`, model.id),
     ...(role && { role }),
+    ...(flashingLight && { flashingLight }),
     modelFile: reader.required(MODEL_FILE, `${field}.modelFile`, model.modelFile),
     scale: reader.optional(SCALE, `${field}.scale`, model.scale, 1),
     position: readPosition(reader, `${field}.position`, model.position),
@@ -185,6 +219,7 @@ export function parseSceneryManifest(raw: unknown): ParsedSceneryManifest {
   const removes = readBuildings(reader, 'removes', source.removes)
   const replaces = models.map((model) => model?.replaces)
   refuseSharedBuildings(reader, replaces, removes)
+  refuseFlashingMaterialConflicts(reader, models)
   const cameraPosition = readCamera(reader, source.cameraPosition)
 
   if (reader.errors.length > 0) return { ok: false, errors: reader.errors }

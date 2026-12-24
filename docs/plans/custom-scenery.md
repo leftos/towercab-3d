@@ -36,7 +36,8 @@ Every airport's buildings come from OSM extrusions with a facade shader, so the 
   "models": [
     { "id": "tower", "role": "tower", "modelFile": "tower.glb", "scale": 1,
       "position": { "lat": 0, "lon": 0, "height": 0, "rotation": 0 },
-      "replaces": ["way/123", "relation/456"] }
+      "replaces": ["way/123", "relation/456"],
+      "flashingLight": { "material": "...", "flashesPerMinute": 30 } }
   ],
   "cameraPosition": { "lat": 0, "lon": 0, "height": 0, "heading": 0 }
 }
@@ -50,7 +51,7 @@ Every airport's buildings come from OSM extrusions with a facade shader, so the 
 - **Precedence:** bundled scenery sits in `src-tauri/mods/tc3d-scenery/{ICAO}/` (already covered by the `mods/**/*` bundle resource). A user's scenery mod replaces the bundled one whole; a user's tower mod replaces only the model with `role: tower` and that tower's camera position.
 - **Hiding OSM buildings:** a `show` expression on the building style, built like `BuildingColour` and keyed by `elementKey()` in `utils/buildingStyle.ts` (parts carry their parent's key, so they hide too, and a part's own id hides that part alone). Each model lists the ids it replaces, and they are hidden only once that model can draw, so a failed model never leaves a hole. When a user's tower mod stands in for the `tower` model, that model's ids are hidden all the same.
 - **When it draws:** in every viewport that draws 3D buildings. With **3D buildings** off, or an inset's buildings off, that viewport shows no scenery. Insets load no mods: the main window sends them the airport's scenery, with its own `tower` model even where a user's tower mod replaces it.
-- **Night lights:** the glTF emissive channel means "lit at night". A small custom shader scales it from the sun elevation, on the facade night curve, so modders need no naming rules.
+- **Night lights:** the glTF emissive channel means "lit at night". A small custom shader scales it from the sun elevation, on the facade night curve, so modders need no naming rules. Lamps burn steadily unless a model's optional `flashingLight` names a material that gives light: at night it is lit for the first half of each period, in step by the clock with every lamp of its rate, in the main view and insets. The rate is above 0 and at most 60.
 - **View from inside the tower:** tower meshes are single-sided closed shells, so from the cab you see out through the glass and only the far window frames show. The checker rejects double-sided materials on a `tower` model.
 - **Eye height changes at these five fields.** Bundled heights look like structure tops (KSFO 74.7 m), which would put the camera in or above the modelled roof. Each manifest sets `cameraPosition` to the real cab eye height, checked against sources. Views users saved themselves are untouched.
 - **No airline logos or photo textures.** Photos are reference only.

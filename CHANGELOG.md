@@ -5,7 +5,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Scenery mods can replace an airport's generic 3D buildings with hand-made models, lit after dusk, in the main view and in insets.
+- Scenery mods can replace an airport's generic 3D buildings with hand-made models, lit after dusk and with flashing obstruction lights, in the main view and in insets.
 
 ### Fixed
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.

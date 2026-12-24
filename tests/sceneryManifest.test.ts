@@ -54,6 +54,51 @@ describe('parseSceneryManifest', () => {
     expect(parsed.ok && parsed.manifest.removes).toEqual(['way/550704745'])
   })
 
+  it("reads a model's flashing light", () => {
+    for (const flashesPerMinute of [30, 60]) {
+      const flashingLight = { material: 'obstruction_light', flashesPerMinute }
+      const parsed = parseSceneryManifest(manifest({ models: [model({ flashingLight })] }))
+      expect(parsed.ok && parsed.manifest.models[0].flashingLight).toEqual(flashingLight)
+    }
+  })
+
+  it('refuses a flashing light with no material or a rate out of range', () => {
+    expect(errorsOf(manifest({ models: [model({ flashingLight: { flashesPerMinute: 30 } })] }))).toEqual([
+      'models[0].flashingLight.material: missing, must be text',
+    ])
+    expect(errorsOf(manifest({ models: [model({ flashingLight: { material: 'lamp' } })] }))).toEqual([
+      'models[0].flashingLight.flashesPerMinute: missing, must be a number above 0 and at most 60',
+    ])
+    for (const flashesPerMinute of [0, 61, '30']) {
+      expect(
+        errorsOf(manifest({ models: [model({ flashingLight: { material: 'lamp', flashesPerMinute } })] })),
+      ).toEqual([
+        `models[0].flashingLight.flashesPerMinute: ${JSON.stringify(flashesPerMinute)} is not a number above 0 and at most 60`,
+      ])
+    }
+  })
+
+  it('refuses two models that flash different materials of one file', () => {
+    const sameMaterial = [
+      model({ flashingLight: { material: 'lamp', flashesPerMinute: 30 } }),
+      model({ id: 'b', modelFile: 'tower.glb', flashingLight: { material: 'lamp', flashesPerMinute: 60 } }),
+    ]
+    const oneSteady = [
+      model({ flashingLight: { material: 'lamp', flashesPerMinute: 30 } }),
+      model({ id: 'b', modelFile: 'tower.glb' }),
+    ]
+    for (const models of [sameMaterial, oneSteady]) {
+      expect(parseSceneryManifest(manifest({ models })).ok).toBe(true)
+    }
+    const different = [
+      model({ flashingLight: { material: 'lamp', flashesPerMinute: 30 } }),
+      model({ id: 'b', modelFile: 'tower.glb', flashingLight: { material: 'beacon', flashesPerMinute: 30 } }),
+    ]
+    expect(errorsOf(manifest({ models: different }))).toEqual([
+      'models[1].flashingLight.material: "beacon" differs from the one models[0] flashes in the same file',
+    ])
+  })
+
   it.each([
     ['a non-object', [], 'manifest: [] is not an object'],
     ['a missing name', manifest({ name: undefined }), 'name: missing, must be text'],

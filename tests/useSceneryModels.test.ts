@@ -92,13 +92,14 @@ import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { createBuildingStyle } from '@/utils/buildingStyle'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
-import { NIGHT_GLOW_UNIFORM } from '@/utils/sceneryLight'
+import { LAMP_ON_UNIFORM, NIGHT_GLOW_UNIFORM } from '@/utils/sceneryLight'
 
 interface LoadOptions {
   url: string
   modelMatrix: Cesium.Matrix4
   shadows: Cesium.ShadowMode
   customShader: Cesium.CustomShader
+  gltfCallback?: (gltf: object) => void
 }
 
 const TERRAIN = 5
@@ -137,6 +138,7 @@ function fakeViewer() {
       },
       globe: { getHeight: vi.fn(() => undefined), terrainProviderChanged: new Cesium.Event() },
       light: { color: new Cesium.Color(1, 1, 1, 1), intensity: 2 },
+      postUpdate: new Cesium.Event(),
       requestRender: vi.fn(),
     },
   }
@@ -531,6 +533,63 @@ describe('useSceneryModels', () => {
     render({ scenery: null })
     expect(getState().hiddenKeys).toEqual([])
     expect(tileset.makeStyleDirty).not.toHaveBeenCalled()
+  })
+
+  it('turns the lamps on and off with the clock at night', async () => {
+    const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
+    const scenery = sceneryAt('KFLS', [{ ...sceneryModel('tower', ['w1']), flashingLight }])
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0)
+    render({ scenery, sunElevation: -30 })
+    await flush()
+    const [model] = added()
+    const missing = { materials: [{ name: 'glass', emissiveFactor: [1, 1, 1] }] }
+    model.gltfCallback?.(missing)
+    expect(errorsOf(scenery)).toEqual([
+      'Model "tower": no glowing material is named "obstruction_light", so nothing flashes',
+    ])
+    const marked = { materials: [{ name: 'obstruction_light', emissiveFactor: [1, 0.05, 0.02] }] }
+    model.gltfCallback?.(marked)
+    expect(marked.materials[0].emissiveFactor).toEqual([-1, -0.05, -0.02])
+
+    const lamp = () => model.customShader.uniforms[LAMP_ON_UNIFORM].value
+    const { requestRender, postUpdate } = viewer.scene
+    requestRender.mockClear()
+    expect(lamp()).toBe(1)
+    postUpdate.raiseEvent()
+    expect(requestRender).not.toHaveBeenCalled()
+    now.mockReturnValue(1000)
+    postUpdate.raiseEvent()
+    expect(lamp()).toBe(0)
+    expect(requestRender).toHaveBeenCalledTimes(1)
+    now.mockReturnValue(1500)
+    postUpdate.raiseEvent()
+    expect(requestRender).toHaveBeenCalledTimes(1)
+    now.mockReturnValue(2000)
+    postUpdate.raiseEvent()
+    expect(lamp()).toBe(1)
+    expect(requestRender).toHaveBeenCalledTimes(2)
+  })
+
+  it('listens for no frame without a flashing light', async () => {
+    render({ sunElevation: -30 })
+    await flush()
+    expect(added()).toHaveLength(2)
+    expect(viewer.scene.postUpdate.numberOfListeners).toBe(0)
+  })
+
+  it('stops listening when the scenery goes', async () => {
+    const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
+    const scenery = sceneryAt('KLSX', [{ ...sceneryModel('tower', ['w1']), flashingLight }])
+    render({ scenery, sunElevation: -30 })
+    await flush()
+    expect(viewer.scene.postUpdate.numberOfListeners).toBe(1)
+    render({ drawn: false })
+    expect(viewer.scene.postUpdate.numberOfListeners).toBe(0)
+    render({ drawn: true })
+    await flush()
+    expect(viewer.scene.postUpdate.numberOfListeners).toBe(1)
+    render({ scenery: null })
+    expect(viewer.scene.postUpdate.numberOfListeners).toBe(0)
   })
 
   it('destroys the shared shader after the models on unmount', async () => {

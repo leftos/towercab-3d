@@ -353,11 +353,12 @@ The OSM ids above are placeholders.
 | `models[].modelFile` | string | Yes | `.glb` or `.gltf` file inside the mod folder: a relative path with `/` separators and no `..` |
 | `models[].scale` | number | No | Above 0 (default 1) |
 | `models[].position` | object | Yes | `lat` and `lon` (required), `height` in meters above terrain and `rotation` in degrees, turned as a tower mod's [`modelPosition`](#model-position-configuration) (both default 0) |
+| `models[].flashingLight` | object | No | A flashing obstruction light (see [Model Lighting](#model-lighting)): `material`, the name of a glTF material, and `flashesPerMinute`, above 0 and at most 60 (both required) |
 | `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
 | `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
 | `cameraPosition` | object | No | `lat`, `lon` and `height` above ground in meters (required), `heading` (default 0) |
 
-An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. One bad field refuses the whole mod, and **Errors** in the Mods tab names each bad field.
+An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** in the Mods tab names each bad field.
 
 ### How Scenery Draws
 
@@ -369,6 +370,11 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 ### Model Lighting
 
 - The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model
+- A model's lamps burn steadily unless its `flashingLight` names their material, as in `"flashingLight": { "material": "...", "flashesPerMinute": 30 }`. At night that material's light is lit for the first half of each period and dark for the rest
+- Lamps of one rate flash in step by the clock, in the main view and in insets
+- The material must give light (an emissive factor above 0). Otherwise the model is still drawn, and **Errors** in the Mods tab lists `Model "<id>": no glowing material is named "<material>", so nothing flashes`
+- Red flashing obstruction lamps flash 30 times a minute (FAA AC 150/5345-43J, Table 3-5). Buildings normally carry steady red lights (FAA AC 70/7460-1N, section 5.7)
+- Tower mods have no `flashingLight` field
 - Reflections on a model dim to a tenth at full night
 - Direct sun and ambient light follow the same rule as on 3D buildings
 - While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on

@@ -129,6 +129,7 @@ function resolveScenery(manifest: SceneryModManifest, modInfo: DiscoveredMod): L
       ...model.position,
       scale: model.scale,
       replacesKeys: osmBuildingKeys(model.replaces),
+      ...(model.flashingLight && { flashingLight: model.flashingLight }),
     })),
     cameraPosition: manifest.cameraPosition ?? null,
     removesKeys: osmBuildingKeys(manifest.removes),
@@ -240,7 +241,7 @@ class ModService {
   // Track disabled mods (mod ids, lowercased)
   private disabledMods: Set<string> = new Set()
 
-  // Scenery models whose load failure is listed under Errors, by mod id and model id
+  // Scenery model errors listed under Errors, by mod id, kind and model id
   private reportedSceneryModels: Set<string> = new Set()
 
   /**
@@ -892,17 +893,34 @@ class ModService {
    * @param error - What the load failed with
    */
   reportSceneryModelError(modId: string, modelId: string, error: unknown): void {
-    const key = JSON.stringify([modId, modelId])
+    const message = error instanceof Error ? error.message : String(error)
+    this.reportSceneryError(modId, 'load', modelId, `Model "${modelId}" failed to load: ${message}`)
+  }
+
+  /**
+   * List a scenery model whose flashing material it does not have under Errors in the Mods tab
+   * A model is listed once, however often its airport is selected again
+   * @param modId - The scenery's mod id (`LoadedScenery.modId`)
+   * @param modelId - The model's id in the manifest
+   * @param material - Name of the material no material in the model gives light for
+   */
+  reportSceneryFlashingLightMissing(modId: string, modelId: string, material: string): void {
+    this.reportSceneryError(
+      modId,
+      'flashing',
+      modelId,
+      `Model "${modelId}": no glowing material is named "${material}", so nothing flashes`,
+    )
+  }
+
+  /** Lists one scenery model error once, apart from errors of other kinds and other models. */
+  private reportSceneryError(modId: string, kind: 'load' | 'flashing', modelId: string, message: string): void {
+    const key = JSON.stringify([modId, kind, modelId])
     if (this.reportedSceneryModels.has(key)) return
     this.reportedSceneryModels.add(key)
 
     const mod = this.loadingResult.scenery.find((info) => info.id === modId)
-    const message = error instanceof Error ? error.message : String(error)
-    this.loadingResult.errors.push({
-      path: mod?.path ?? modId,
-      error: `Model "${modelId}" failed to load: ${message}`,
-      type: 'scenery',
-    })
+    this.loadingResult.errors.push({ path: mod?.path ?? modId, error: message, type: 'scenery' })
   }
 }
 

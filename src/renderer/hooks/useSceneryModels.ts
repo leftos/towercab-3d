@@ -11,14 +11,16 @@
 
 import * as Cesium from 'cesium'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { useLampFlash } from '@/hooks/useLampFlash'
 import { modService } from '@/services/ModService'
 import type { SceneryHandle } from '@/types/harness'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { setHiddenBuildings } from '@/utils/buildingStyle'
 import { addGroundedModel, type GroundedModel } from '@/utils/groundedModel'
+import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
-import { applySceneryLight, createSceneryShader, NIGHT_GLOW_UNIFORM, sceneryNightGlow } from '@/utils/sceneryLight'
+import { applySceneryLight, SceneryShaders, sceneryNightGlow } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
 
 export interface UseSceneryModelsOptions {
@@ -58,6 +60,25 @@ interface DrawnScenery {
   scenery: LoadedScenery
   entries: SceneryEntry[]
 }
+
+/** What one model's load and callbacks share with the hook. */
+interface ModelLoadContext {
+  viewer: Cesium.Viewer
+  scenery: LoadedScenery
+  fieldElevationFt: number
+  shaders: SceneryShaders
+  current: DrawnScenery
+  drawnRef: RefObject<DrawnScenery | null>
+  latestRef: RefObject<UseSceneryModelsOptions>
+  sync: () => void
+  removeListeners: Cesium.Event.RemoveCallback[]
+}
+
+/** The load options `loadSceneryModel` takes from `addGroundedModel`. */
+type SceneryModelOptions = Pick<
+  Parameters<typeof addGroundedModel>[0],
+  'fieldElevationFt' | 'shadows' | 'customShader' | 'onGltf' | 'onLoaded' | 'onFailed'
+>
 
 function shadowMode(castShadows: boolean): Cesium.ShadowMode {
   return castShadows ? Cesium.ShadowMode.ENABLED : Cesium.ShadowMode.DISABLED
@@ -102,15 +123,60 @@ function syncHiddenBuildings(
   }
 }
 
+function reportModelError(context: ModelLoadContext, entry: SceneryEntry, error: unknown): void {
+  // A texture error leaves the model able to draw, so a ready model stays loaded.
+  entry.failed = !entry.ready
+  console.error(`[useSceneryModels] Failed to load model ${entry.id} at ${context.scenery.icao}:`, error)
+  modService.reportSceneryModelError(context.scenery.modId, entry.id, error)
+}
+
+/** Lights a landed model with what holds now and follows its ready and error events. */
+function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Cesium.Model): void {
+  const latest = context.latestRef.current
+  entry.model = model
+  model.shadows = shadowMode(latest.castShadows)
+  applySceneryLight(model, context.viewer.scene, latest.sunElevation, latest)
+  const onReady = () => {
+    if (context.drawnRef.current !== context.current) return
+    entry.ready = true
+    entry.failed = false
+    context.sync()
+    requestFrame(context.viewer)
+  }
+  const onError = (error: unknown) => {
+    if (context.drawnRef.current === context.current) reportModelError(context, entry, error)
+  }
+  context.removeListeners.push(model.readyEvent.addEventListener(onReady), model.errorEvent.addEventListener(onError))
+}
+
+/** Marks a model's flashing material in its glTF, listing it under Errors when the model has no such light. */
+function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, gltf: object): void {
+  const flashingLight = model.flashingLight
+  if (!flashingLight || markFlashingMaterial(gltf, flashingLight.material)) return
+  modService.reportSceneryFlashingLightMissing(context.scenery.modId, model.id, flashingLight.material)
+}
+
+/** The load options of one scenery model: its shader, glTF marking and load callbacks. */
+function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel): SceneryModelOptions {
+  const entry: SceneryEntry = { id: model.id, model: null, ready: false, failed: false }
+  context.current.entries.push(entry)
+  const flashingLight = model.flashingLight
+  return {
+    fieldElevationFt: context.fieldElevationFt,
+    shadows: shadowMode(context.latestRef.current.castShadows),
+    customShader: context.shaders.shaderFor(flashingLight?.flashesPerMinute ?? null),
+    onGltf: flashingLight ? (gltf) => onModelGltf(context, model, gltf) : undefined,
+    onLoaded: (sceneModel) => onModelLoaded(context, entry, sceneModel),
+    onFailed: (error) => reportModelError(context, entry, error),
+  }
+}
+
 /** Starts loading one model of an airport's scenery; the callbacks are those of `addGroundedModel`. */
 function loadSceneryModel(
   viewer: Cesium.Viewer,
   icao: string,
   { modelUrl, id, lat, lon, height, rotation, scale }: LoadedSceneryModel,
-  options: Pick<
-    Parameters<typeof addGroundedModel>[0],
-    'fieldElevationFt' | 'shadows' | 'customShader' | 'onLoaded' | 'onFailed'
-  >,
+  options: SceneryModelOptions,
 ): GroundedModel {
   return addGroundedModel({
     ...options,
@@ -139,57 +205,33 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
   latestRef.current = options
   const drawnRef = useRef<DrawnScenery | null>(null)
   const hiddenRef = useRef<ReadonlySet<string>>(new Set())
-  const shaderRef = useRef<Cesium.CustomShader | null>(null)
+  const shaderRef = useRef<SceneryShaders | null>(null)
 
   useEffect(() => {
     if (!viewer || viewer.isDestroyed() || !scenery || !drawn) {
       return
     }
-    const { icao, modId, models } = scenery
-    shaderRef.current ??= createSceneryShader(sceneryNightGlow(latestRef.current.sunElevation))
-    const customShader = shaderRef.current
+    const { icao, models } = scenery
+    if (!shaderRef.current) shaderRef.current = new SceneryShaders(sceneryNightGlow(latestRef.current.sunElevation))
     const sync = () => syncHiddenBuildings(viewer, drawnRef.current, hiddenRef, latestRef.current.buildingsTileset)
     const current: DrawnScenery = { scenery, entries: [] }
     drawnRef.current = current
-    const removeListeners: Cesium.Event.RemoveCallback[] = []
-    const reportFailure = (entry: SceneryEntry, error: unknown) => {
-      // A texture error leaves the model able to draw, so a ready model stays loaded.
-      entry.failed = !entry.ready
-      console.error(`[useSceneryModels] Failed to load model ${entry.id} at ${icao}:`, error)
-      modService.reportSceneryModelError(modId, entry.id, error)
+    const context: ModelLoadContext = {
+      viewer,
+      scenery,
+      fieldElevationFt,
+      shaders: shaderRef.current,
+      current,
+      drawnRef,
+      latestRef,
+      sync,
+      removeListeners: [],
     }
-
-    const handles = models.map((sceneryModel) => {
-      const entry: SceneryEntry = { id: sceneryModel.id, model: null, ready: false, failed: false }
-      current.entries.push(entry)
-      return loadSceneryModel(viewer, icao, sceneryModel, {
-        fieldElevationFt,
-        shadows: shadowMode(latestRef.current.castShadows),
-        customShader,
-        onLoaded: (model) => {
-          const latest = latestRef.current
-          entry.model = model
-          model.shadows = shadowMode(latest.castShadows)
-          applySceneryLight(model, viewer.scene, latest.sunElevation, latest)
-          const onReady = () => {
-            if (drawnRef.current !== current) return
-            entry.ready = true
-            entry.failed = false
-            sync()
-            requestFrame(viewer)
-          }
-          const onError = (error: unknown) => {
-            if (drawnRef.current === current) reportFailure(entry, error)
-          }
-          removeListeners.push(model.readyEvent.addEventListener(onReady), model.errorEvent.addEventListener(onError))
-        },
-        onFailed: (error) => reportFailure(entry, error),
-      })
-    })
+    const handles = models.map((model) => loadSceneryModel(viewer, icao, model, modelLoadOptions(context, model)))
     sync()
 
     return () => {
-      for (const remove of removeListeners) remove()
+      for (const remove of context.removeListeners) remove()
       for (const handle of handles) handle.dispose()
       drawnRef.current = null
       sync()
@@ -198,7 +240,7 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
   }, [viewer, scenery, drawn, fieldElevationFt])
 
   useEffect(() => {
-    shaderRef.current?.setUniform(NIGHT_GLOW_UNIFORM, sceneryNightGlow(sunElevation))
+    shaderRef.current?.setNightGlow(sceneryNightGlow(sunElevation))
     if (!viewer || viewer.isDestroyed()) {
       return
     }
@@ -218,6 +260,9 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
       requestFrame(viewer)
     }
   }, [viewer, castShadows])
+
+  const flashing = drawn && (scenery?.models.some((model) => model.flashingLight !== undefined) ?? false)
+  useLampFlash(viewer, shaderRef, flashing)
 
   // Declared after the models' effect, so on unmount the shader goes after the models that draw with it.
   useEffect(() => {

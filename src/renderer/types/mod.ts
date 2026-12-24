@@ -88,6 +88,15 @@ export interface TowerModManifest {
 }
 
 /**
+ * A flashing obstruction light in a scenery model: the glTF material that glows as the lamp, and its
+ * flash rate
+ */
+export interface SceneryFlashingLight {
+  material: string
+  flashesPerMinute: number
+}
+
+/**
  * One model of a scenery mod, as parsed: defaults filled in
  */
 export interface SceneryModelEntry {
@@ -97,6 +106,7 @@ export interface SceneryModelEntry {
   scale: number // scale factor for the model (default 1)
   position: Required<TowerModelPosition> // height and rotation default to 0
   replaces: string[] // OSM buildings the model stands in for, e.g., ["way/123", "relation/456"]
+  flashingLight?: SceneryFlashingLight // material that flashes as an obstruction light, and its rate
 }
 
 /**
@@ -127,6 +137,7 @@ export interface LoadedSceneryModel {
   rotation: number // model rotation in degrees (0=north, 90=east)
   scale: number
   replacesKeys: string[] // the OSM buildings it stands in for, as `elementKey()` names them, e.g., ["w123", "r456"]
+  flashingLight?: SceneryFlashingLight // material that flashes as an obstruction light, and its rate
 }
 
 /**

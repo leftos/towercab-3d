@@ -27,6 +27,8 @@ export interface GroundedModelOptions {
   shadows: Cesium.ShadowMode
   /** Shader the model is drawn with, or undefined for the glTF's own look; the caller destroys it */
   customShader: Cesium.CustomShader | undefined
+  /** Called with the parsed glTF JSON before its materials are read; undefined leaves it alone */
+  onGltf: ((gltf: object) => void) | undefined
   /** Called once the model is in the scene, with the ground height it stands on; never after dispose */
   onLoaded: (model: Cesium.Model, ground: number) => void
   /** Called when the load fails, also when it fails after dispose */
@@ -101,6 +103,7 @@ export function addGroundedModel(options: GroundedModelOptions): GroundedModel {
       show: true,
       shadows: options.shadows,
       customShader: options.customShader,
+      gltfCallback: options.onGltf,
       environmentMapOptions: neutralEnvironmentMapOptions(),
     })
       .then(land)
