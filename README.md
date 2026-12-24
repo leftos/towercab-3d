@@ -363,6 +363,7 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 | Terrain Blend Distance | Transition zone between flat and natural terrain | 25-100 m |
 | Show 3D Buildings | OpenStreetMap 3D buildings | On/Off |
 | Building Quality | LOD for 3D buildings | Low/Medium/High |
+| Building Detail | With 3D buildings on: Reduced draws distant walls without windows in daylight; nights look the same | Full/Reduced |
 | Time of Day | Real-time or fixed local hour | Real/0-24h |
 | Enable Shadows | Render terrain and aircraft shadows | On/Off |
 | Shadow Mode | Which objects cast shadows | All/Aircraft Only |

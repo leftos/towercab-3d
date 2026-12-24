@@ -29,6 +29,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
+| What a device gets by default (quality presets, the device prompt) | `utils/deviceDetection.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +X axis along a compass bearing; aircraft add 180 so their nose is on -X, and the cab adds 90 (`towerModelMatrix`) so its +X faces east at manifest `rotation` 0, the convention KOAK's mod is tuned to. The cab's console lines start `[useTowerModel]`.
@@ -269,6 +270,10 @@ Hooks observe changes via useSettingsStore()
 Apply settings to Cesium/Babylon
 ```
 
+**Device presets:** `SETTINGS_PRESETS` in `settingsStore.ts` holds the graphics, memory, terrain quality, building detail and weather quality values of each device class (`deviceSettingsPreset`: desktop, iPad or tablet, phone); no preset changes `show3DBuildings`. A touch device's browser is offered its preset by `DeviceOptimizationPrompt`, which lists what it changes.
+
+A new, reset or migrated install takes `defaultBuildingEffects`: `full` in the desktop app, else the device preset's (`reduced` on a touch device, `full` without touch); `defaultWeatherQuality` picks the weather quality from the same presets.
+
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
 Tauri Mode (Desktop):
@@ -506,6 +511,9 @@ CesiumViewer Component Mount
 
     (then) useBuildingLitHour(viewer, buildingsTileset, { airport, fixedHour })
            └─ Sets the facade shader's local hour, which decides how many windows are lit (see "OSM Buildings Facades")
+
+    (then) useBuildingEffects(buildingsTileset, buildingEffects)
+           └─ Sets the facade shader's distance fade from the building detail setting (see "OSM Buildings Facades")
 
     (after the hooks above) useFrameListeners(viewer, { babylonOverlay, ... })
            ├─ Attaches the Cesium scene's per-frame listeners once per viewer; every option is read through a ref refreshed on each render, so a re-render never re-attaches them
@@ -784,7 +792,7 @@ Footgun: the `--map-credits-h` token in `global.css` is the band above the contr
 
 To change how a building is typed, read `utils/buildingStyle.ts` (`classify`, `storeysAndWall`, the shape rules), `utils/buildingTags.ts`, `utils/buildingBaseLookup.ts` (`getTileFeatureStats`, the drain), `utils/buildingFaces.ts` (the face table), the tileset and airport effects in `CesiumViewer.tsx`, `utils/airportBuildingTyping.ts` (the airport effect's settle logic and `fenceArea`), `services/BuildingTypeService.ts` (the lookup), `services/AerodromeService.ts`, and the tests `utils/buildingStyle.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/buildingFaces.test.ts`, `utils/airportBuildingTyping.test.ts` and `services/BuildingTypeService.test.ts`; the lookup's data and build are in `scripts/shipping/data-generation/build-building-types.py` and `docs/building-type-lookup.md`; for how windows are fitted to a wall, `utils/facadeFit.ts` and `utils/facadeShader.ts`.
 
-With `show3DBuildings` on, the buildings effect in `CesiumViewer.tsx` creates the OSM Buildings tileset (`createOsmBuildingsAsync`) and sets both `tileset.customShader = createFacadeShader()` and the building style through `applyBuildingStyle(tileset)`. No separate setting; the facades ride `show3DBuildings`. OSM `building:colour` tints (Cesium's default `cesium#color` style) no longer show.
+With `show3DBuildings` on, the buildings effect in `CesiumViewer.tsx` creates the OSM Buildings tileset (`createOsmBuildingsAsync`) and sets both `tileset.customShader = createFacadeShader()` and the building style through `applyBuildingStyle(tileset)`. The facades have no on/off setting of their own; they ride `show3DBuildings`. OSM `building:colour` tints (Cesium's default `cesium#color` style) no longer show.
 
 `utils/buildingStyle.ts` builds a `Cesium3DTileStyle` whose colour (a `StyleExpression` subclass reading each tag once per feature) packs the building's facade class (from `building`, `amenity`, `aeroway`, `service`, `tower:type` and the other tags in `CLASS_RULES`; red holds the class alone), storeys and a wall-height bucket into the RGB channels, each 228-255 with alpha 1 (near white, so no feature turns translucent). Styled content with no feature evaluates to white. `utils/facadeShader.ts` reads the colour back in the custom shader through `selectedFeatureIdStage()` and decodes it. `applyBuildingStyle` sets the tileset's colour blend to MIX at amount 0, so the packed colour itself is not multiplied into the lit result. The class picks the facade grammar and a wall palette; the hash (`featureHash`, a fraction of the building's latitude and longitude) is not packed but read from the tile's lookup texture (below) and picks one of four palette entries, so neighbours differ. A tile with no lookup yet draws its buildings in colour variant 0.
 
@@ -839,6 +847,8 @@ A distant lit pane glows by its share of the pixel (`paneCover`), boosted by `LI
 The hour is the `u_localHour` uniform, set by `useBuildingLitHour`: while fixed time is on with an airport selected, the slider's hour, which is sun time; otherwise the airport's civil hour, daylight saving included (`utils/localHour.ts`). Without a time zone or an airport it is the longitude's hour, the camera's longitude when no airport is selected. Insets get the airport's `tz` through `SerializedAirport`.
 
 When tags name two classes, the earlier rule in `CLASS_RULES` wins. Live shader uniforms are `u_fade`, `u_fadeStart`, `u_fadeEnd`, `u_glassMean` and `u_localHour`.
+
+Building detail (`cesium.buildingEffects`, `full` or `reduced`) sets `u_fade` through `useBuildingEffects`. At `reduced`, distant walls fade to the flat tint without windows by day; the fade eases out as night comes on (`facadeNight`), so nights look the same at both.
 
 Night light on the tileset: `useBuildingNightLight` applies `surfaceLight` (`utils/nightBrightness.ts`) through `applySurfaceLight` (`utils/surfaceLight.ts`). The sun's direct light is off at and below the horizon and fades in to full at a sine of elevation of `FACADE_NIGHT_START_SIN` (about 3 degrees), so it cannot light walls through the earth. The image-based lighting factor follows `cabNightFactor`, so buildings dim by as much as the imagery only when night darkening is on.
 

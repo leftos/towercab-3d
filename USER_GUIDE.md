@@ -113,6 +113,7 @@ On first connection from a touch device, you'll be prompted to apply optimized g
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
 - Lower weather quality (Medium; a low-end tablet gets the phone preset and Low)
+- 3D building detail Reduced (phones too)
 - Optimized for 60 FPS on mobile devices
 
 **Desktop Preset:**
@@ -875,6 +876,7 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Terrain Blend Distance** | Transition zone at surface edges | 50m |
 | **Show 3D Buildings** | OpenStreetMap building models | Off |
 | **Building Quality** | LOD for 3D buildings | Low |
+| **Building Detail** | With 3D buildings on: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
 | **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On |
 | **Shadow Mode** | Which objects cast shadows | Aircraft Only |

@@ -1506,8 +1506,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec2 aa = max(metresAa / vec2(grammar.x, storey), vec2(1e-4));
   float ribCoord = s * ${glslFloat(RIBS_PER_M)};
   float ribAa = max(fwidth(ribCoord), 1e-4);
+  float night = facadeNight(fsInput.attributes.positionWC);
   float fadeDetail = 1.0 - smoothstep(u_fadeStart, u_fadeEnd, max(aa.x, aa.y));
-  float detail = mix(1.0, fadeDetail, u_fade) * step(0.0, ground.w);
+  float detail = mix(1.0, fadeDetail, u_fade * (1.0 - night)) * step(0.0, ground.w);
   float ribDetail = 1.0 - smoothstep(0.25, 0.6, ribAa);
 
   if (dot(normalWC, upWC) > ${glslFloat(FACADE_ROOF_COS)}) {
@@ -1528,7 +1529,6 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 tintJitter = (1.0 + ${glslFloat(TINT_JITTER_L)} * jitter.x) * (1.0 + ${glslVec3(TINT_JITTER_B)} * jitter.y);
   vec3 wall = facadeAlbedo(material.diffuse * facadeWallLinear(building.x, paletteIndex), tintJitter);
   float wallRoughness = material.roughness;
-  float night = facadeNight(fsInput.attributes.positionWC);
   vec3 litEmissive = facadeLitMean(building.x) * night;
   float litShare = facadeLitShare(building.x) * glassy;
 
@@ -1659,8 +1659,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
  * The facade shader for an OSM Buildings tileset whose style is `createBuildingStyle()`.
  *
  * Its uniforms can be changed live with `tileset.customShader.setUniform(name, value)`:
- * `u_fade` (0, the default, keeps the full grid at any range; 1 fades it), `u_fadeStart` and
- * `u_fadeEnd` (the cell footprint range of the fade, in cells per pixel), `u_glassMean`
+ * `u_fade` (0, the default, keeps the full grid at any range; 1 fades the grid with distance by
+ * day, and nothing fades at night), `u_fadeStart` and `u_fadeEnd` (the cell footprint range of
+ * the fade, in cells per pixel), `u_glassMean`
  * (linear mean glass colour) and `u_localHour` (the local hour, 0 to 24, default 20, that the lit
  * shares follow).
  *

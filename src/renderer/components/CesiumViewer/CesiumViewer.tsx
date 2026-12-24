@@ -19,6 +19,7 @@ import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hoo
 import { useAircraftModels } from '../../hooks/useAircraftModels'
 import { useAutoAirportSwitch } from '../../hooks/useAutoAirportSwitch'
 import { useBabylonOverlay } from '../../hooks/useBabylonOverlay'
+import { useBuildingEffects } from '../../hooks/useBuildingEffects'
 import { useBuildingLitHour } from '../../hooks/useBuildingLitHour'
 import { useBuildingNightLight } from '../../hooks/useBuildingNightLight'
 import { useCesiumCamera } from '../../hooks/useCesiumCamera'
@@ -127,6 +128,7 @@ function CesiumViewer({
   const terrainQuality = useSettingsStore((state) => state.cesium.terrainQuality)
   const show3DBuildings = useSettingsStore((state) => state.cesium.show3DBuildings)
   const buildingQuality = useSettingsStore((state) => state.cesium.buildingQuality)
+  const buildingEffects = useSettingsStore((state) => state.cesium.buildingEffects)
   const timeMode = useSettingsStore((state) => state.cesium.timeMode)
   const fixedTimeHour = useSettingsStore((state) => state.cesium.fixedTimeHour)
   const inMemoryTileCacheSize = useSettingsStore((state) => state.memory.inMemoryTileCacheSize)
@@ -817,6 +819,8 @@ function CesiumViewer({
     airport: currentAirport,
     fixedHour: timeMode === 'fixed' && currentAirport ? fixedTimeHour : null,
   })
+
+  useBuildingEffects(buildingsTileset, buildingEffects)
 
   // The building style types untyped buildings by the selected airport's building-type lookup, then
   // by shape inside its aerodrome boundary. Both are set together once the lookup load settles, with

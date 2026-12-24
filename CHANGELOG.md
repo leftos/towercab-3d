@@ -6,6 +6,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Added
 - Click or tap an aircraft's label to follow it, in the main view and in insets.
+- New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed
 - The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
@@ -14,6 +15,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 
 ### Fixed
+- Applying the suggested iPad or phone settings no longer turns 3D buildings off.
 - Map credit links open once instead of twice, middle-clicked links open in your browser, and the data attribution window is centred.
 - Rain, snow and storms now follow only the weather reported at the airport now, not the station's name, remarks, forecasts or blowing snow.
 - A livery added to an FSLTL or AIG aircraft you already have now appears the next time you start the app.

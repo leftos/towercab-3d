@@ -127,6 +127,7 @@ export type {
 export type {
   AircraftSettings,
   AxisInvertSettings,
+  BuildingEffects,
   BuildingQuality,
   CameraSettings,
   // Settings groups

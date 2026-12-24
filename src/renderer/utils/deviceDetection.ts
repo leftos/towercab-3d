@@ -99,8 +99,9 @@ export function getDevicePerformanceTier(): 'high' | 'medium' | 'low' {
  * touch input; on a touch device, mobile for a low tier or a phone, otherwise ipad
  * (an iPad, or a touch device not recognised as either).
  *
- * The device optimisation prompt suggests it, and `defaultWeatherQuality` picks the
- * weather quality of a new or migrated install from it.
+ * The device optimisation prompt suggests it, and `defaultWeatherQuality` and
+ * `defaultBuildingEffects` pick the weather quality and building detail of a new or
+ * migrated install from it.
  */
 export function deviceSettingsPreset(): SettingsPreset {
   if (!isTouchDevice()) return 'desktop'

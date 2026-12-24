@@ -21,6 +21,8 @@ The detail budget is set by pixels per metre (`1 / fwidth(metres along the wall)
 - **Tier B, mid (2 to 8 px/m):** whole window rectangles with a frame tone, storey and parapet bands, piers, bay and dock doors, sign bands, glass reflection, lit-window colour. This tier is what most of a tower view shows and gets the most care.
 - **Tier C, far (under 2 px/m):** the flat tint, the area-weighted mean of every material above in linear light, including the parapet and base bands. At night it glows by the class's lit share times its mean lit colour. A tier change must not shift the mean: a reviewer flicking between a 1 km and a 3 km still sees the same tone. Real facades at this range are pale and low in contrast (Gatwick reference, section 6), so no palette entry may be saturated enough to pop out of the band.
 
+  The shader fades the window grid to this tint with distance only at Reduced building detail (`u_fade`), and only by day: the fade eases out as night comes on. At Full, built tiles keep the grid at every range.
+
 Day and night split the budget differently. By day, glass against wall carries the read (contrast, reflection, the parapet line). At night the sun stops lighting walls, and they get only as dark as the ground does (2.6), so a lit window's colour, brightness spread and clustering are the whole look of the town at 1 to 3 km.
 
 ## 2. Shared rules for every class
@@ -164,7 +166,7 @@ Two-tone body by hash: brick lower two storeys with EIFS above, or brick vertica
 
 GPU cost is unmeasured (the GPU timer reads 0 on this desktop); every figure below is an ALU estimate per wall fragment, to be measured with the harness in `osm-buildings.md` (KSFO and KOAK cab views, noon and 22:00, `__tc3d.perf()` median and p95, `resolutionScale = 2`). The whole bundle's bar is +1.5 ms p50.
 
-**Nothing may be added to the far path** except constants folded into the flat tint. A busy field is mostly Tier C fragments, and with `u_fade` 0 they run the near work on built tiles: the `detail` early-out is taken only by tiles with no lookup, or by distant fragments once `u_fade` is 1.
+**Nothing may be added to the far path** except constants folded into the flat tint. A busy field is mostly Tier C fragments, and with `u_fade` 0 they run the near work on built tiles: the `detail` early-out is taken only by tiles with no lookup, or by distant fragments at Reduced building detail by day.
 
 Ranked by value for cost, prototype top down:
 

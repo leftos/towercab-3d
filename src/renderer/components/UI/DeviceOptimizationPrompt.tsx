@@ -11,6 +11,33 @@ import { useSettingsStore } from '../../stores/settingsStore'
 import { deviceSettingsPreset, isTouchDevice } from '../../utils/deviceDetection'
 import './DeviceOptimizationPrompt.css'
 
+/** The settings a preset changes, listed in the prompt for the chosen device class. */
+function PresetChangesList({ preset }: { preset: SettingsPreset }) {
+  return (
+    <ul className="device-opt-preset-changes">
+      {preset === 'mobile' ? (
+        <>
+          <li>Shadows: Off</li>
+          <li>Anti-aliasing: None</li>
+          <li>Terrain: Low quality</li>
+          <li>Tile cache: 200 tiles</li>
+          <li>Weather quality: Low</li>
+          <li>3D building detail: Reduced</li>
+        </>
+      ) : (
+        <>
+          <li>Shadows: Off</li>
+          <li>Anti-aliasing: 2x MSAA</li>
+          <li>Terrain: Medium quality</li>
+          <li>Tile cache: 500 tiles</li>
+          <li>Weather quality: Medium</li>
+          <li>3D building detail: Reduced</li>
+        </>
+      )}
+    </ul>
+  )
+}
+
 function DeviceOptimizationPrompt() {
   const [showPrompt, setShowPrompt] = useState(false)
   const [suggestedPreset, setSuggestedPreset] = useState<SettingsPreset>('ipad')
@@ -81,25 +108,7 @@ function DeviceOptimizationPrompt() {
         <div className="device-opt-preset-info">
           <div className="device-opt-preset-name">{presetDisplayName} Preset</div>
           <div className="device-opt-preset-desc">{presetDescription}</div>
-          <ul className="device-opt-preset-changes">
-            {suggestedPreset === 'mobile' ? (
-              <>
-                <li>Shadows: Off</li>
-                <li>Anti-aliasing: None</li>
-                <li>Terrain: Low quality</li>
-                <li>Tile cache: 200 tiles</li>
-                <li>Weather quality: Low</li>
-              </>
-            ) : (
-              <>
-                <li>Shadows: Off</li>
-                <li>Anti-aliasing: 2x MSAA</li>
-                <li>Terrain: Medium quality</li>
-                <li>Tile cache: 500 tiles</li>
-                <li>Weather quality: Medium</li>
-              </>
-            )}
-          </ul>
+          <PresetChangesList preset={suggestedPreset} />
         </div>
 
         <div className="device-opt-actions">
@@ -111,7 +120,9 @@ function DeviceOptimizationPrompt() {
           </button>
         </div>
 
-        <p className="device-opt-note">You can change these later in Settings → Graphics</p>
+        <p className="device-opt-note">
+          You can change these later in Settings → Graphics, including full building detail
+        </p>
       </div>
     </div>
   )

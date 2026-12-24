@@ -412,6 +412,18 @@ describe('createFacadeShader', () => {
     expect(text).toContain('return smoothstep(0.05, -0.12, sunUp);')
   })
 
+  it('fades the grid with distance only by day, scaling the fade by one minus the night factor', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const night = 'float night = facadeNight(fsInput.attributes.positionWC);'
+    const fadeDetail = 'float fadeDetail = 1.0 - smoothstep(u_fadeStart, u_fadeEnd, max(aa.x, aa.y));'
+    const detail = 'float detail = mix(1.0, fadeDetail, u_fade * (1.0 - night)) * step(0.0, ground.w);'
+
+    expect(text).toContain(night)
+    expect(text).toContain(detail)
+    expect(text.indexOf(night)).toBeLessThan(text.indexOf(fadeDetail))
+    expect(text.indexOf(night)).toBeLessThan(text.indexOf(detail))
+  })
+
   it('carries each class its own lit share, and the far tint glows by that share', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
 

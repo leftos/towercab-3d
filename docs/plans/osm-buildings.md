@@ -27,6 +27,7 @@ The spike measured no frame cost: every mode hit the 240 Hz cap on the RTX 4090.
 - **Look.** No moiré or "khaki blur" on distant houses (spike view 3), and no shimmer as the camera pans; at 3–5 km facades read as a calm tint that matches the near ones.
 - **Build.** Both levels, in the `CustomShader` (`CustomShaderMode.MODIFY_MATERIAL`). The spike already fades on `fwidth(cell)`. Fade to the *area-weighted average* of wall and glass (and lit-window share at night), not to bare wall. Early-out of the window math when `detail == 0` skips the hash and noise for most far fragments. At level 3, the facade textures get proper mips (`KHR_texture_basisu`, supported via `GltfLoaderUtil.js:53`).
 - **Cost.** Saves ALU at distance; one branch per fragment. iPad: a branch that's coherent across a tile is cheap on a TBDR GPU.
+- **As built.** The fade is on only at Reduced building detail (`cesium.buildingEffects`, applied by `useBuildingEffects`), and only by day; at night nothing fades.
 - **Measure.** GPU-bound pass with the shader on and the fade off, against the fade on; expect ≤0 ms. Shimmer is judged on a slow pan recorded as a clip.
 
 ### 3. Per-building colour variation from a stable hash — rank 3
@@ -126,7 +127,7 @@ At runtime `AerodromeService` reads the boundaries (the shape fallback's fences)
 3. **Trees:** (a) none; (b) the generated box only; (c) the box plus OSM-tagged trees beyond it.
 4. **Landmark overrides through mods:** (a) in scope now; (b) later; (c) no.
 5. **Photorealistic tiles:** (a) out of scope; (b) an optional desktop-only mode; (c) evaluate in a spike.
-6. **iPad and phone parity (settled):** iPad and phones get every effect with a lower preset by default; the full preset is offered for high-end devices (iPad Pro, iPhone Pro Max and the like) through the existing device-optimisation prompt.
+6. **iPad and phone parity (settled):** iPad and phones get every effect with a lower preset by default: building detail starts at Reduced in a browser on a touch device, and at Full in the desktop app and in browsers without touch. Full is chosen under Settings → Graphics, which the device-optimisation prompt names; high-end devices (iPad Pro, iPhone Pro Max and the like) are not told apart.
 
 ## Where the spike report contradicts or constrains an idea
 
