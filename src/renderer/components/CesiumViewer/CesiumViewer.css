@@ -83,6 +83,18 @@
   z-index: 1500;
 }
 
+/* Centre the expanded "Data attribution" dialog in the whole window instead of the viewer's
+   viewport. Cesium sets an inline margin-top from the viewer's height, so the zero margin needs
+   !important to win. The narrow (mobile) variant has its own class and is left alone. */
+.cesium-viewer-container .cesium-credit-lightbox-overlay .cesium-credit-lightbox-expanded {
+  top: 50%;
+  transform: translateY(-50%);
+  /* biome-ignore lint/complexity/noImportantStyles: overrides Cesium's inline margin-top */
+  margin-top: 0 !important;
+  max-height: 90vh;
+  overflow: auto;
+}
+
 /* Babylon.js overlay canvas - must be on top of Cesium */
 .babylon-overlay-canvas {
   position: absolute;

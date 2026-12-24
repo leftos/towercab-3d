@@ -14,6 +14,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 
 ### Fixed
+- Map credit links open once instead of twice, middle-clicked links open in your browser, and the data attribution window is centred.
 - Rain, snow and storms now follow only the weather reported at the airport now, not the station's name, remarks, forecasts or blowing snow.
 - A livery added to an FSLTL or AIG aircraft you already have now appears the next time you start the app.
 - Aircraft labels no longer stay on the globe after you leave an airport.
