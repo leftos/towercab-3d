@@ -1,0 +1,65 @@
+{
+  "type": "scenery",
+  "name": "KSFO",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KSFO",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.615903,
+        "lon": -122.383819,
+        "height": 0,
+        "rotation": 118
+      },
+      "replaces": [
+        "way/462265110",
+        "way/554547693"
+      ]
+    },
+    {
+      "id": "international-terminal",
+      "modelFile": "international-terminal.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.61555,
+        "lon": -122.38925,
+        "height": 0,
+        "rotation": 162.8
+      },
+      "replaces": [
+        "relation/14273628",
+        "way/1164607724",
+        "way/1164607723",
+        "way/1164338942",
+        "way/1164338943",
+        "way/1164338944",
+        "way/1164338950",
+        "relation/15731516",
+        "relation/15731158",
+        "relation/15730417",
+        "relation/15730418",
+        "relation/15731156",
+        "relation/15731157",
+        "way/1295095138",
+        "way/1295095139",
+        "way/1295095140",
+        "way/1295095141",
+        "way/1295095142"
+      ]
+    }
+  ],
+  "removes": [
+    "way/550704745"
+  ],
+  "cameraPosition": {
+    "lat": 37.615878,
+    "lon": -122.383762,
+    "height": 62,
+    "heading": 118
+  }
+}

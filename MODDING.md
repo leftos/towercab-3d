@@ -1,12 +1,13 @@
 # TowerCab 3D - Modding Guide
 
-This guide explains how to create custom aircraft and tower models for TowerCab 3D.
+This guide explains how to create custom aircraft, tower and scenery mods for TowerCab 3D.
 
 ## Overview
 
 TowerCab 3D supports loading custom 3D models in multiple formats. You can create:
 - **Aircraft models**: Add custom aircraft models with airline-specific liveries
 - **Tower models**: Add custom control tower models for specific airports
+- **Scenery**: Describe an airport's models in one mod (see [Scenery Mods](#scenery-mods))
 
 Additionally, TowerCab 3D can automatically use models from:
 - **FSLTL (FS Live Traffic Liveries)**: High-quality airline liveries for MSFS
@@ -115,7 +116,7 @@ Share the repository URL with others so they can clone it!
 - The folder name doesn't matter - TowerCab 3D reads the `manifest.json` to determine mod type
 - Git repos can contain multiple mods at any folder depth
 - The `manifest.json` file determines the mod type (in priority order):
-  1. Explicit `"type": "aircraft"` or `"type": "tower"` field (recommended)
+  1. Explicit `"type": "aircraft"`, `"type": "tower"` or `"type": "scenery"` field (recommended; required for scenery)
   2. Presence of `aircraftTypes` field → aircraft mod
   3. Presence of `airports` field → tower mod
 - Restart TowerCab 3D after cloning new repos or updating mods
@@ -171,7 +172,7 @@ One mod can match multiple aircraft types by listing them in `aircraftTypes`.
 
 ### Model Guidelines
 
-1. **Orientation**: Nose along -X and top up (in Blender: nose toward -X, Z up; export with +Y Up). A model with its nose along +X sets `rotationOffset.y` to 180
+1. **Orientation**: Nose along -Z and top up (in Blender: nose toward +Y, Z up; export with +Y Up). A model with its nose along +Z (Blender -Y) sets `rotationOffset.y` to 180
 2. **Origin**: Place the origin at the aircraft's center
 3. **Scale**: Model should be in meters (1 unit = 1 meter)
 4. **File Size**: Keep models under 5MB for best performance
@@ -247,7 +248,7 @@ Tower mods can specify an explicit model position using absolute lat/lon coordin
 | `lat` | number | Yes | Latitude of 3D model position (double precision) |
 | `lon` | number | Yes | Longitude of 3D model position (double precision) |
 | `height` | number | No | Height offset in meters above terrain (default 0) |
-| `rotation` | number | No | Clockwise turn of the model in degrees. At 0 the model's +X axis faces east, and 90 turns it to face south (default 0) |
+| `rotation` | number | No | Clockwise turn of the model in degrees. At 0 the model's +X axis faces north, and 90 turns it to face east (default 0) |
 
 **Note:** The `modelPosition` field controls where the 3D tower model renders. The `cameraPosition` field (separate) controls where the camera viewpoint is located. These can be different positions.
 
@@ -277,7 +278,7 @@ When these are set, they become the default camera position for that airport (us
 
 ### Model Guidelines
 
-1. **Orientation**: Upright, with the side that should face east at `rotation` 0 along +X (in Blender: that side toward +X, Z up; export with +Y Up)
+1. **Orientation**: Upright, with the side that should face north at `rotation` 0 along +X (in Blender: that side toward +X, Z up; export with +Y Up)
 2. **Origin**: Place at ground level, center of the tower base
 3. **Scale**: Model should be in meters
 4. **Detail**: Include cab windows and basic structure
@@ -308,6 +309,83 @@ TowerCab 3D includes a built-in tool to reposition tower models without manually
 - Press **Escape** to go back to Step 1
 
 The updated `modelPosition` and `cameraPosition` are saved directly to your manifest.json file.
+
+## Scenery Mods
+
+A scenery mod describes many models for one airport. TowerCab 3D draws the models, hides the OSM (OpenStreetMap) buildings they replace or remove, and uses the camera position. The mod is listed under **Settings > Mods**.
+
+### Manifest Format
+
+```json
+{
+  "type": "scenery",
+  "name": "JFK Scenery",
+  "author": "Your Name",
+  "version": "1.0.0",
+  "airport": "KJFK",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "position": { "lat": 40.6413, "lon": -73.7781, "height": 0, "rotation": 90 },
+      "replaces": ["way/123"]
+    }
+  ],
+  "removes": ["relation/456"],
+  "cameraPosition": { "lat": 40.6413, "lon": -73.7781, "height": 97, "heading": 45 }
+}
+```
+
+The OSM ids above are placeholders.
+
+### Fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `type` | string | Yes | `"scenery"`. It is never inferred from other fields |
+| `name`, `author`, `version` | string | Yes | Non-empty text |
+| `description` | string | No | Brief description |
+| `airport` | string | Yes | One airport code, 3 or 4 letters or digits |
+| `models` | object[] | Yes | At least one model |
+| `models[].id` | string | Yes | Unique within the mod |
+| `models[].role` | string | No | `"tower"` marks the control tower; at most one model |
+| `models[].modelFile` | string | Yes | `.glb` or `.gltf` file inside the mod folder: a relative path with `/` separators and no `..` |
+| `models[].scale` | number | No | Above 0 (default 1) |
+| `models[].position` | object | Yes | `lat` and `lon` (required), `height` in meters above terrain and `rotation` in degrees, turned as a tower mod's [`modelPosition`](#model-position-configuration) (both default 0) |
+| `models[].flashingLight` | object | No | A flashing obstruction light (see [Model Lighting](#model-lighting)): `material`, the name of a glTF material, and `flashesPerMinute`, above 0 and at most 60 (both required) |
+| `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
+| `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
+| `cameraPosition` | object | No | `lat`, `lon` and `height` above ground in meters (required), `heading` (default 0) |
+
+An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** in the Mods tab names each bad field.
+
+### How Scenery Draws
+
+- Models are drawn wherever a view draws 3D buildings: the main view while **Show 3D Buildings** is on, and inset windows while their 3D buildings setting is on too
+- An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing
+- An id hides a building with all its parts, or the one building part that has that id
+- A model that fails to load is listed under **Errors** in the Mods tab as `Model "<id>" failed to load: <reason>`
+
+### Model Lighting
+
+- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model
+- A model's lamps burn steadily unless its `flashingLight` names their material, as in `"flashingLight": { "material": "...", "flashesPerMinute": 30 }`. At night that material's light is lit for the first half of each period and dark for the rest
+- Lamps of one rate flash in step by the clock, in the main view and in insets
+- The material must give light (an emissive factor above 0). Otherwise the model is still drawn, and **Errors** in the Mods tab lists `Model "<id>": no glowing material is named "<material>", so nothing flashes`
+- Red flashing obstruction lamps flash 30 times a minute (FAA AC 150/5345-43J, Table 3-5). Buildings normally carry steady red lights (FAA AC 70/7460-1N, section 5.7)
+- Tower mods have no `flashingLight` field
+- Reflections on a model dim to a tenth at full night
+- After dusk the blue day sky light on a scenery model gives way to a neutral grey night sky, eased in with the lamps; tower mods keep the day sky
+- Direct sun and ambient light follow the same rule as on 3D buildings
+- While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on
+
+### Precedence
+
+- Your own scenery mod replaces the built-in scenery (under `mods/tc3d-scenery/`) for its airport as a whole; the two are not merged
+- An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
+- Of two scenery mods of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
+- Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)
 
 ## Custom Tower Positions
 
@@ -404,10 +482,12 @@ For camera position, the system uses this priority (highest to lowest):
 
 1. **User-saved default** - Explicitly saved by clicking "Save My Default"
 2. **Last position** - Auto-saved every 5 seconds
-3. **Tower mod cabPosition** - From a tower mod manifest.json
-4. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
-5. **Bundled tower-positions** - Pre-installed data for US airports
-6. **Estimated default** - Calculated based on airport classification
+3. **Tower mod camera** - `cameraPosition` from an enabled tower mod; a tower mod without one goes to the tower-positions entry (yours, else bundled), and no scenery camera applies
+4. **User scenery** - `cameraPosition` from your own scenery mod
+5. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
+6. **Built-in scenery** - `cameraPosition` from the scenery shipped with the app, when no scenery mod of your own replaces it
+7. **Bundled tower-positions** - Pre-installed data for US airports
+8. **Estimated default** - Calculated based on airport classification
 
 ### Examples
 
@@ -521,7 +601,7 @@ For best results, convert SketchUp models to GLB:
 
 - **Scale**: SketchUp uses inches by default. Set units to Meters (Window → Model Info → Units)
 - **Origin**: Position your model at the origin (0,0,0) for proper placement
-- **Orientation**: The side that should face east at `rotation` 0 faces the red axis (+X), with blue (+Z) up
+- **Orientation**: The side that should face north at `rotation` 0 faces the red axis (+X), with blue (+Z) up
 - **Textures**: Use simple, low-resolution textures for better performance
 - **Components**: Flatten components before export (Edit → Component → Explode)
 
@@ -548,11 +628,12 @@ For best results, convert SketchUp models to GLB:
 
 Open **Settings > Mods** to view all installed mods and their status:
 
+- **Scenery**: Lists all scenery mods with their ICAO code, name, author, version and model count; ones shipped with the app carry a **Built-in** badge
 - **Tower Models**: Lists all tower mods with their ICAO code, name, author, and position source
 - **Aircraft Models**: Lists all aircraft mods with their aircraft types
 - **VMR Files**: Shows loaded VMR files and rule counts
 - **Tower Positions**: Shows counts of bundled and custom tower positions
-- **Errors**: Lists any mods that failed to load (missing manifest, invalid model file, etc.)
+- **Errors**: Lists any mods that failed to load (missing manifest, invalid model file, etc.), and two scenery mods of your own for one airport
 
 ### Enabling/Disabling Mods
 

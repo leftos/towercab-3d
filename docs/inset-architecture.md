@@ -29,7 +29,7 @@ Inset viewports are additional Cesium/Babylon viewers that run in **isolated ifr
 |------|---------|
 | `components/Viewport/InsetCesiumViewer.tsx` | Wrapper that creates iframe, handles postMessage communication |
 | `services/AircraftBroadcastService.ts` | Broadcasts aircraft positions to insets via SharedWorker |
-| `services/SettingsSharedWorkerService.ts` | Broadcasts settings/weather/token to insets via SharedWorker |
+| `services/SettingsSharedWorkerService.ts` | Broadcasts settings/weather/token/airport to insets via SharedWorker |
 | `workers/aircraft-broadcast.worker.ts` | SharedWorker that routes aircraft broadcasts to consumers |
 | `workers/broadcast-encoder.worker.ts` | Dedicated Worker for MessagePack encoding (offloads main thread) |
 | `workers/shared-data.worker.ts` | SharedWorker for settings/weather/token/imagery/airport data |
@@ -42,6 +42,8 @@ Inset viewports are additional Cesium/Babylon viewers that run in **isolated ifr
 | `hooks/useBroadcastAircraft.ts` | Receives aircraft broadcasts, updates module-level state |
 | `hooks/useSharedWorkerConsumer.ts` | Receives settings/weather/token from SharedWorker |
 | `hooks/useInsetStoreSync.ts` | Syncs received data to local Zustand stores |
+| `stores/insetSceneryStore.ts` | Holds the airport scenery the main window sent |
+| `hooks/useSceneryModels.ts` | Draws that scenery (runs in the main window too) |
 | `hooks/useAircraftInterpolation.ts` | In insets: registers callback to receive broadcast data (NO interpolation loop) |
 
 ### Shared Types
@@ -104,7 +106,7 @@ Main App                    SharedWorker                 Inset
 - `settings-update`: Graphics, camera, aircraft settings
 - `weather-update`: Fog density, visibility, cloud layers
 - `imagery-update`: Imagery provider settings
-- `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour) and tower height
+- `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour), tower height and scenery
 - `register-inset`: Inset registers with viewportId
 - `viewport-camera`: Camera state updates (inset → main)
 
@@ -167,6 +169,12 @@ Insets receive **pre-interpolated** aircraft positions from the main app at ~30 
 3. Waste CPU cycles
 
 Instead, insets pass through the broadcast data directly to the rendering system.
+
+## Airport Scenery
+
+Inset windows load no mods, so they draw no tower cab, and the main window sends them the airport's scenery inside `airport-update`. `modService.getInsetScenery` returns a copy whose model URLs load in any window, and it keeps the scenery's own tower model even where a tower mod replaces it in the main view.
+
+`useInsetStoreSync` puts it in `insetSceneryStore`, dropping a copy equal to the one held so the models do not reload. The inset draws it while its 3D buildings setting and **Show 3D Buildings** are both on.
 
 ## Delta Compression
 

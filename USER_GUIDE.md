@@ -882,7 +882,7 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Terrain Quality** | Level of terrain detail | High (3) |
 | **Terrain Flattening** | Flatten runways/taxiways for smooth ground movement | On |
 | **Terrain Blend Distance** | Transition zone at surface edges | 50m |
-| **Show 3D Buildings** | OpenStreetMap building models | Off |
+| **Show 3D Buildings** | OpenStreetMap building models, and the models of [scenery mods](#scenery-mods): **On**, **Main Only** (not in insets) or **Off** | Off |
 | **Building Quality** | LOD for 3D buildings | Low |
 | **Building Detail** | With 3D buildings on: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
@@ -938,6 +938,12 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 - Reduce visibility range to decrease rendered aircraft
 - Close unused inset viewports
 - Use "Aircraft Only" shadow mode for better performance
+
+### Mods Tab
+
+Lists your installed mods. **Scenery**, above **Tower Models**, shows each scenery mod's airport, name, author, version and model count, with a **Built-in** badge on scenery shipped with the app. See [Scenery Mods](#scenery-mods) for what it draws.
+
+To disable a mod, uncheck it, click **Save Changes** and restart the application. Mods that failed to load are listed under **Errors**, as are two scenery mods of your own for one airport and a scenery model that fails to load, as `Model "<id>" failed to load: <reason>`. See [MODDING.md](MODDING.md) for the manifest formats.
 
 ### Advanced Tab
 
@@ -1008,7 +1014,7 @@ See [MODDING.md](MODDING.md) for VMR file format documentation.
 
 ## Modding
 
-TowerCab 3D supports custom 3D models for aircraft and control towers.
+TowerCab 3D supports custom 3D models for aircraft, control towers and airport scenery.
 
 ### Installing Custom Mods
 
@@ -1025,6 +1031,12 @@ Add custom aircraft models with airline-specific liveries. Mods match by ICAO ai
 ### Tower Mods
 
 Add custom control tower models for specific airports. Mods match by ICAO airport code (e.g., KJFK, EGLL). The tower cab appears in the main view only, hides clouds and fog behind it, casts a shadow on the ground, and darkens at night when night darkening and lighting are on. Inset windows do not show it.
+
+### Scenery Mods
+
+A scenery mod holds many models for one airport. They are drawn wherever a view draws 3D buildings: the main view, and inset windows while **Show 3D Buildings** is **On**. The OpenStreetMap buildings they replace or remove are hidden, and a replaced building stays until its model can draw.
+
+Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. Inset windows show the scenery's own tower even where a tower mod replaces it in the main view.
 
 ### Bundled Tower Positions
 

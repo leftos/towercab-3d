@@ -1,4 +1,4 @@
-// Mod loading service for custom aircraft and tower models
+// Mod loading service for custom aircraft, tower and scenery models
 
 import { TOPDOWN_ALTITUDE_DEFAULT, VNAS_RANGE_TO_ALTITUDE_MULTIPLIER } from '../constants/camera'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
@@ -7,9 +7,11 @@ import type {
   CustomTowerPosition,
   LegacyTowerPosition,
   LoadedMod,
+  LoadedScenery,
   ModRegistry,
   RawView3dPosition,
   ResolvedView2dPosition,
+  SceneryModManifest,
   TowerModManifest,
   View2dPosition,
   View3dPosition,
@@ -21,8 +23,12 @@ import {
   isSupportedModelFormat,
   SUPPORTED_MODEL_FORMATS,
 } from '../types/mod'
-import { type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
+import { osmBuildingKeys, parseSceneryManifest } from '../utils/sceneryManifest'
+import { convertToAssetUrlSync, type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
 import { customVMRService } from './CustomVMRService'
+
+/** How the ids of the scenery mods shipped with the app start; any other scenery mod is the user's own. */
+export const BUNDLED_SCENERY_PREFIX = 'mods/tc3d-scenery/'
 
 /**
  * Tower placement result with position source information
@@ -109,13 +115,35 @@ export function getCameraPositionFromManifest(manifest: TowerModManifest): {
   return null
 }
 
+/** A scenery mod's models and camera, with the URLs and keys drawing them needs */
+function resolveScenery(manifest: SceneryModManifest, modInfo: DiscoveredMod): LoadedScenery {
+  return {
+    icao: manifest.airport,
+    modId: modInfo.id,
+    bundled: modInfo.id.startsWith(BUNDLED_SCENERY_PREFIX),
+    models: manifest.models.map((model) => ({
+      id: model.id,
+      isTower: model.role === 'tower',
+      // Use joinPath to handle OS-specific separators for Tauri asset protocol
+      modelUrl: joinPath(modInfo.path, model.modelFile),
+      ...model.position,
+      scale: model.scale,
+      replacesKeys: osmBuildingKeys(model.replaces),
+      ...(model.flashingLight && { flashingLight: model.flashingLight }),
+    })),
+    cameraPosition: manifest.cameraPosition ?? null,
+    removesKeys: osmBuildingKeys(manifest.removes),
+    replacedByTowerMod: [],
+  }
+}
+
 /**
  * Mod loading error information
  */
 export interface ModError {
   path: string
   error: string
-  type: 'tower' | 'aircraft'
+  type: DiscoveredMod['modType']
 }
 
 /**
@@ -156,11 +184,28 @@ export interface AircraftModInfo {
 }
 
 /**
+ * Scenery mod information for the Mods UI
+ */
+export interface SceneryModInfo {
+  /** How `disabledMods` names the mod (`DiscoveredMod.id`) */
+  id: string
+  path: string
+  icao: string
+  manifest: SceneryModManifest
+  /** Whether the mod ships with the app */
+  bundled: boolean
+  /** Whether the mod was registered at this startup; a disabled mod is listed but not registered */
+  enabled: boolean
+  gitInfo?: ModGitInfo
+}
+
+/**
  * Complete mod loading result for the Mods UI
  */
 export interface ModLoadingResult {
   towers: TowerModInfo[]
   aircraft: AircraftModInfo[]
+  scenery: SceneryModInfo[]
   vmrFiles: string[]
   towerPositions: {
     builtin: number
@@ -174,7 +219,12 @@ class ModService {
     aircraft: new Map(),
     towers: new Map(),
   }
+  // Scenery by airport, the user's own apart from the bundled, so neither can overwrite the other
+  private userScenery: Map<string, { scenery: LoadedScenery; path: string }> = new Map()
+  private bundledScenery: Map<string, { scenery: LoadedScenery; path: string }> = new Map()
   private customTowerPositions: Map<string, CustomTowerPosition> = new Map()
+  // Airports whose tower position is the user's own (mods/tower-positions/), not a bundled one
+  private userTowerPositionIcaos: Set<string> = new Set()
   private loaded = false
   private loading = false // Guard against React StrictMode double-mount
 
@@ -182,6 +232,7 @@ class ModService {
   private loadingResult: ModLoadingResult = {
     towers: [],
     aircraft: [],
+    scenery: [],
     vmrFiles: [],
     towerPositions: { builtin: 0, custom: [] },
     errors: [],
@@ -189,6 +240,9 @@ class ModService {
 
   // Track disabled mods (mod ids, lowercased)
   private disabledMods: Set<string> = new Set()
+
+  // Scenery model errors listed under Errors, by mod id, kind and model id
+  private reportedSceneryModels: Set<string> = new Set()
 
   /**
    * Initialize mod loading
@@ -207,6 +261,7 @@ class ModService {
     this.loadingResult = {
       towers: [],
       aircraft: [],
+      scenery: [],
       vmrFiles: [],
       towerPositions: { builtin: 0, custom: [] },
       errors: [],
@@ -228,6 +283,7 @@ class ModService {
 
       // Get list of user-custom tower positions (not bundled)
       const customIcaos = await modApi.getCustomTowerPositionIcaos()
+      this.userTowerPositionIcaos = new Set(customIcaos.map((icao) => icao.toUpperCase()))
 
       this.loadingResult.towerPositions = {
         builtin: this.customTowerPositions.size,
@@ -240,31 +296,7 @@ class ModService {
       // Discover and load all mods recursively (supports git repos at any depth)
       await this.loadAllDiscoveredMods()
 
-      // Log results: disabled mods are listed in the Mods tab but counted only when loaded
-      const loadedAircraft = this.loadingResult.aircraft.filter((mod) => mod.enabled)
-      const loadedTowers = this.loadingResult.towers.filter((mod) => mod.enabled)
-      if (loadedAircraft.length > 0) {
-        console.log(`[ModService] Loaded ${loadedAircraft.length} aircraft mod(s)`)
-      }
-      if (loadedTowers.length > 0) {
-        const towerDetails = loadedTowers
-          .map((t) => {
-            const placementInfo = t.placement
-              ? `position: ${t.placement.lat.toFixed(4)}, ${t.placement.lon.toFixed(4)}, height: ${t.placement.height}m, rotation: ${t.placement.rotation}° from ${t.placement.source}`
-              : 'no position'
-            return `  - ${t.icao}: ${t.manifest.name} (${placementInfo})`
-          })
-          .join('\n')
-        console.log(`[ModService] Loaded ${loadedTowers.length} tower mod(s):\n${towerDetails}`)
-      }
-
-      // Log any errors
-      if (this.loadingResult.errors.length > 0) {
-        console.warn(`[ModService] ${this.loadingResult.errors.length} mod loading error(s):`)
-        for (const err of this.loadingResult.errors) {
-          console.warn(`  - ${err.path}: ${err.error}`)
-        }
-      }
+      this.logLoadingResult()
 
       this.loaded = true
       this.loading = false
@@ -272,6 +304,41 @@ class ModService {
       console.error('[ModService] Failed to load mods:', error)
       this.loaded = true // Mark as loaded even on error to prevent retry loops
       this.loading = false
+    }
+  }
+
+  /**
+   * Log what was loaded: disabled mods are listed in the Mods tab but counted only when loaded
+   */
+  private logLoadingResult(): void {
+    const loadedAircraft = this.loadingResult.aircraft.filter((mod) => mod.enabled)
+    const loadedTowers = this.loadingResult.towers.filter((mod) => mod.enabled)
+    const loadedScenery = this.loadingResult.scenery.filter((mod) => mod.enabled)
+    if (loadedAircraft.length > 0) {
+      console.log(`[ModService] Loaded ${loadedAircraft.length} aircraft mod(s)`)
+    }
+    if (loadedTowers.length > 0) {
+      const towerDetails = loadedTowers
+        .map((t) => {
+          const p = t.placement
+          const placementInfo = p
+            ? `position: ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}, height: ${p.height}m, ` +
+              `rotation: ${p.rotation}° from ${p.source}`
+            : 'no position'
+          return `  - ${t.icao}: ${t.manifest.name} (${placementInfo})`
+        })
+        .join('\n')
+      console.log(`[ModService] Loaded ${loadedTowers.length} tower mod(s):\n${towerDetails}`)
+    }
+    if (loadedScenery.length > 0) {
+      console.log(`[ModService] Loaded ${loadedScenery.length} scenery mod(s)`)
+    }
+
+    if (this.loadingResult.errors.length > 0) {
+      console.warn(`[ModService] ${this.loadingResult.errors.length} mod loading error(s):`)
+      for (const err of this.loadingResult.errors) {
+        console.warn(`  - ${err.path}: ${err.error}`)
+      }
     }
   }
 
@@ -285,35 +352,89 @@ class ModService {
       const discovered = await modApi.discoverAllMods()
 
       for (const modInfo of discovered) {
-        // A disabled mod is still listed in the Mods tab, but its model is not registered
-        const enabled = !this.disabledMods.has(modInfo.id.toLowerCase())
-
-        // Extract git info
-        const gitInfo: ModGitInfo = {
-          isGitRepo: modInfo.isGitRepo,
-          repoName: modInfo.repoName,
-        }
-
-        try {
-          const manifest = await modApi.readModManifest(modInfo.path)
-
-          if (modInfo.modType === 'aircraft') {
-            await this.loadAircraftMod(manifest as AircraftModManifest, modInfo, enabled, gitInfo)
-          } else if (modInfo.modType === 'tower') {
-            await this.loadTowerMod(manifest as TowerModManifest, modInfo, enabled, gitInfo)
-          }
-        } catch (error) {
-          const errorMsg = error instanceof Error ? error.message : String(error)
-          this.loadingResult.errors.push({
-            path: modInfo.path,
-            error: errorMsg.includes('manifest') ? 'Missing or invalid manifest.json' : errorMsg,
-            type: modInfo.modType === 'aircraft' ? 'aircraft' : 'tower',
-          })
-        }
+        await this.loadDiscoveredMod(modInfo)
       }
     } catch (error) {
       console.warn('Failed to discover mods:', error)
     }
+  }
+
+  /**
+   * Read a discovered mod's manifest and load the mod by its type; a failure is listed under Errors
+   */
+  private async loadDiscoveredMod(modInfo: DiscoveredMod): Promise<void> {
+    // A disabled mod is still listed in the Mods tab, but its model is not registered
+    const enabled = !this.disabledMods.has(modInfo.id.toLowerCase())
+    const gitInfo: ModGitInfo = {
+      isGitRepo: modInfo.isGitRepo,
+      repoName: modInfo.repoName,
+    }
+
+    try {
+      const manifest = await modApi.readModManifest(modInfo.path)
+
+      if (modInfo.modType === 'aircraft') {
+        await this.loadAircraftMod(manifest as AircraftModManifest, modInfo, enabled, gitInfo)
+      } else if (modInfo.modType === 'tower') {
+        await this.loadTowerMod(manifest as TowerModManifest, modInfo, enabled, gitInfo)
+      } else {
+        this.loadSceneryMod(manifest, modInfo, enabled, gitInfo)
+      }
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error)
+      this.loadingResult.errors.push({
+        path: modInfo.path,
+        error: errorMsg.includes('manifest') ? 'Missing or invalid manifest.json' : errorMsg,
+        type: modInfo.modType,
+      })
+    }
+  }
+
+  /**
+   * Validate and register a scenery mod
+   * One bad entry refuses the whole mod; a disabled mod is listed for the Mods UI, but not registered
+   */
+  private loadSceneryMod(rawManifest: unknown, modInfo: DiscoveredMod, enabled: boolean, gitInfo: ModGitInfo): void {
+    const parsed = parseSceneryManifest(rawManifest)
+    if (!parsed.ok) {
+      this.loadingResult.errors.push({ path: modInfo.path, error: parsed.errors.join('; '), type: 'scenery' })
+      return
+    }
+
+    const scenery = resolveScenery(parsed.manifest, modInfo)
+    if (enabled) this.registerScenery(scenery, modInfo.path)
+
+    this.loadingResult.scenery.push({
+      id: modInfo.id,
+      path: modInfo.path,
+      icao: scenery.icao,
+      manifest: parsed.manifest,
+      bundled: scenery.bundled,
+      enabled,
+      gitInfo,
+    })
+  }
+
+  /**
+   * Register an airport's scenery; of two mods for one airport the later by id wins, and the clash is
+   * listed under Errors. The id is the same on the desktop and in a remote browser; the path is not
+   */
+  private registerScenery(scenery: LoadedScenery, path: string): void {
+    const registered = scenery.bundled ? this.bundledScenery : this.userScenery
+    const candidate = { scenery, path }
+    const existing = registered.get(scenery.icao)
+    if (!existing) {
+      registered.set(scenery.icao, candidate)
+      return
+    }
+
+    const [loser, winner] = existing.scenery.modId < scenery.modId ? [existing, candidate] : [candidate, existing]
+    registered.set(scenery.icao, winner)
+    this.loadingResult.errors.push({
+      path: loser.path,
+      error: `Two scenery mods for ${scenery.icao}: ${loser.path} and ${winner.path}. Using ${winner.path}`,
+      type: 'scenery',
+    })
   }
 
   /**
@@ -574,6 +695,61 @@ class ModService {
   }
 
   /**
+   * Get the scenery to draw at an airport: the user's own mod whole, else the bundled one
+   * While a tower mod is registered for the airport, the scenery's own tower model is left out and the
+   * buildings it replaces are in `replacedByTowerMod`
+   */
+  getScenery(icao: string): LoadedScenery | null {
+    const key = icao.toUpperCase()
+    const scenery = this.registeredScenery(key)
+    if (!scenery) return null
+    if (!this.registry.towers.has(key)) return scenery
+
+    return {
+      ...scenery,
+      models: scenery.models.filter((model) => !model.isTower),
+      replacedByTowerMod: scenery.models.filter((model) => model.isTower).flatMap((model) => model.replacesKeys),
+    }
+  }
+
+  /**
+   * Get an airport's scenery as an inset window draws it: a copy whose model URLs load in any window
+   * Insets draw no tower mod, so the scenery keeps its own tower model even where a tower mod replaces it
+   */
+  getInsetScenery(icao: string): LoadedScenery | null {
+    const scenery = this.registeredScenery(icao.toUpperCase())
+    if (!scenery) return null
+    const copy = structuredClone(scenery)
+    for (const model of copy.models) model.modelUrl = convertToAssetUrlSync(model.modelUrl)
+    return copy
+  }
+
+  /** The scenery registered for an upper-case ICAO code: the user's own mod, else the bundled one */
+  private registeredScenery(key: string): LoadedScenery | null {
+    return (this.userScenery.get(key) ?? this.bundledScenery.get(key))?.scenery ?? null
+  }
+
+  /**
+   * Get the default 3D camera for an airport, or null when nothing defines one
+   *
+   * First match wins: a tower mod's camera (or, for a tower mod without one, the tower-positions entry), the
+   * user's scenery, the user's own tower position, the bundled scenery, the bundled tower position. The bundled
+   * scenery's camera counts only while that scenery is the one drawn.
+   */
+  getDefaultCamera(icao: string): View3dPosition | null {
+    const key = icao.toUpperCase()
+    const towerPosition = this.get3dPosition(key) ?? null
+    const towerMod = this.registry.towers.get(key)
+    if (towerMod) return getCameraPositionFromManifest(towerMod.manifest) ?? towerPosition
+
+    const scenery = this.getScenery(key)
+    const sceneryCamera = scenery?.cameraPosition ?? null
+    const isUserPosition = towerPosition !== null && this.userTowerPositionIcaos.has(key)
+    if (scenery?.bundled && isUserPosition) return towerPosition
+    return sceneryCamera ?? towerPosition
+  }
+
+  /**
    * Register an aircraft mod
    */
   registerAircraftMod(manifest: AircraftModManifest, modelUrl: string, basePath: string): void {
@@ -707,6 +883,44 @@ class ModService {
    */
   getModLoadingResult(): ModLoadingResult {
     return this.loadingResult
+  }
+
+  /**
+   * List a scenery model that failed to load under Errors in the Mods tab
+   * A model is listed once, however often its airport is selected again
+   * @param modId - The scenery's mod id (`LoadedScenery.modId`)
+   * @param modelId - The model's id in the manifest
+   * @param error - What the load failed with
+   */
+  reportSceneryModelError(modId: string, modelId: string, error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error)
+    this.reportSceneryError(modId, 'load', modelId, `Model "${modelId}" failed to load: ${message}`)
+  }
+
+  /**
+   * List a scenery model whose flashing material it does not have under Errors in the Mods tab
+   * A model is listed once, however often its airport is selected again
+   * @param modId - The scenery's mod id (`LoadedScenery.modId`)
+   * @param modelId - The model's id in the manifest
+   * @param material - Name of the material no material in the model gives light for
+   */
+  reportSceneryFlashingLightMissing(modId: string, modelId: string, material: string): void {
+    this.reportSceneryError(
+      modId,
+      'flashing',
+      modelId,
+      `Model "${modelId}": no glowing material is named "${material}", so nothing flashes`,
+    )
+  }
+
+  /** Lists one scenery model error once, apart from errors of other kinds and other models. */
+  private reportSceneryError(modId: string, kind: 'load' | 'flashing', modelId: string, message: string): void {
+    const key = JSON.stringify([modId, kind, modelId])
+    if (this.reportedSceneryModels.has(key)) return
+    this.reportedSceneryModels.add(key)
+
+    const mod = this.loadingResult.scenery.find((info) => info.id === modId)
+    this.loadingResult.errors.push({ path: mod?.path ?? modId, error: message, type: 'scenery' })
   }
 }
 

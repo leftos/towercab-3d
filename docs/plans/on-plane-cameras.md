@@ -53,7 +53,7 @@ The camera has to ride the model it is attached to, frame for frame. The HPR →
 `AircraftCameraAnchors` holds, per view, a position in model-local metres (x right, y up, z forward) and a default look (heading and pitch relative to the nose). Resolution order:
 
 1. A mod manifest's optional `cameras` block, any subset of the four views, documented in `MODDING.md`.
-2. The glTF bounds: `gltfAnimationParser.ts` exports the min/max it already computes. Cockpit = just forward of max Z at about 70% of the fuselage height; wing = above and behind the max-X tip; chase = behind min Z and above max Y; belly = under min Y (gear-up), forward of the centre.
+2. The glTF bounds: `gltfAnimationParser.ts` exports the min/max it already computes. Built-in aircraft have the nose at min Z. Cockpit = just forward of min Z at about 70% of the fuselage height; wing = above and behind the max-X tip; chase = behind max Z and above max Y; belly = under min Y (gear-up), forward of the centre.
 3. Wingspan and length from `aircraft-dimensions.json`, with the same fractions, for models whose bounds cannot be read.
 
 Each tier is scaled by `modelInfo.scale` and corrected by the model's `rotationOffset`. Anchors reach inset iframes on `InterpolatedAircraftState`, the way `broadcastModelUrl` and `broadcastModelScale` do (`types/vatsim.ts:244-254`).

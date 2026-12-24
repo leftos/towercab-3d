@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NIGHT_BRIGHTNESS_MIN, SUN_ELEVATION_CIVIL_TWILIGHT, SUN_ELEVATION_DAY } from '@/constants'
-import { cabNightFactor, nightBrightness, surfaceLight } from './nightBrightness'
+import { cabNightFactor, facadeNightAt, nightBrightness, surfaceLight } from './nightBrightness'
 
 const INTENSITY = 0.7
 const NIGHT_FLOOR = NIGHT_BRIGHTNESS_MIN + (1 - INTENSITY) * (1 - NIGHT_BRIGHTNESS_MIN)
@@ -35,6 +35,19 @@ describe('cabNightFactor', () => {
     for (const elevation of [5, -2, -7, -13, -25]) {
       expect(cabNightFactor(elevation, INTENSITY, true)).toBe(nightBrightness(elevation, INTENSITY))
     }
+  })
+})
+
+describe('facadeNightAt', () => {
+  it('is 0 by day and 1 at night', () => {
+    expect(facadeNightAt(10)).toBe(0)
+    expect(facadeNightAt(-20)).toBe(1)
+  })
+
+  it('is halfway where the sun elevation sine is halfway along the curve', () => {
+    const elevation = (Math.asin(-0.035) * 180) / Math.PI
+
+    expect(facadeNightAt(elevation)).toBeCloseTo(0.5, 12)
   })
 })
 

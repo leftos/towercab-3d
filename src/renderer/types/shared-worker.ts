@@ -7,6 +7,7 @@
  * - hooks/useSharedWorkerConsumer.ts (inset consumer)
  */
 
+import type { LoadedScenery } from './mod'
 import type {
   AircraftSettings,
   CameraSettings,
@@ -199,6 +200,7 @@ export interface SerializedAirport {
   elevation: number // meters
   towerHeight: number // meters above ground
   tz: string // IANA time zone for the airport's local hour
+  scenery: LoadedScenery | null // with model URLs the inset can load as they are
 }
 
 /**

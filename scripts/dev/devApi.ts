@@ -6,7 +6,7 @@ import type { Duplex } from 'node:stream'
 import { pipeline } from 'node:stream'
 import { createGunzip } from 'node:zlib'
 import type { Plugin } from 'vite'
-import { devModsRoot, discoverMods, isInside, readTowerPositions, realFolder } from './mods'
+import { devModsRoot, discoverMods, isInside, readTowerPositions, realFolder, towerPositionOverrides } from './mods'
 import { resolveUnderRoot } from './safePath'
 import { devSettingsFile, loadSettings, withIonPlaceholder } from './settingsView'
 import { fetchCapped, metarTarget } from './upstream'
@@ -305,6 +305,8 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
         return sendJson(res, 200, discoverMods(options.modsRoot))
       case '/api/tower-positions':
         return sendJson(res, 200, readTowerPositions(options.bundledTowerPositionsDir, options.modsRoot))
+      case '/api/tower-position-overrides':
+        return sendJson(res, 200, towerPositionOverrides(options.modsRoot))
       case '/api/airport-surfaces':
         return serveAirportSurfaces(res)
       case '/api/aerodromes':

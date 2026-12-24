@@ -472,6 +472,37 @@ describe('devApi', () => {
     ])
   })
 
+  it('discoversSceneryByItsExplicitType', async () => {
+    const manifests: Record<string, unknown> = {
+      KSFO: { type: 'scenery', airport: 'KSFO', models: [] },
+      boat: { type: 'boat', airport: 'KSFO' },
+      untyped: { airport: 'KSFO', models: [] },
+    }
+    for (const [name, manifest] of Object.entries(manifests)) {
+      mkdirSync(join(fixture.modsRoot, 'scenery', name), { recursive: true })
+      writeFileSync(join(fixture.modsRoot, 'scenery', name, 'manifest.json'), JSON.stringify(manifest))
+    }
+    const port = await listen(options())
+    const discovered: { id: string }[] = JSON.parse((await send(port, '/api/mods/discover')).body)
+    expect(discovered.filter((mod) => mod.id.startsWith('mods/scenery/'))).toEqual([
+      { id: 'mods/scenery/ksfo', path: 'mods/scenery/KSFO', modType: 'scenery', isGitRepo: false, repoName: null },
+    ])
+  })
+
+  it('towerPositionOverridesListsOnlyTheUsersFolder', async () => {
+    writeFileSync(join(fixture.modsRoot, 'tower-positions', 'EGLL.JSON'), '{}')
+    writeFileSync(join(fixture.modsRoot, 'tower-positions', 'notes.txt'), 'notes')
+    const reply = await send(await listen(options()), '/api/tower-position-overrides')
+    expect(reply.status).toBe(200)
+    expect(JSON.parse(reply.body)).toEqual(['EGLL', 'KOAK'])
+
+    for (const modsRoot of [join(fixture.dir, 'no-such-mods'), null]) {
+      const empty = await send(await listen(options({ modsRoot })), '/api/tower-position-overrides')
+      expect(empty.status).toBe(200)
+      expect(JSON.parse(empty.body)).toEqual([])
+    }
+  })
+
   it('missingModsRootListsEmpty', async () => {
     for (const modsRoot of [join(fixture.dir, 'no-such-mods'), null]) {
       const port = await listen(options({ modsRoot }))

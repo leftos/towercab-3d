@@ -53,7 +53,7 @@ The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing }`, and the start-up log prints `mods root: found|missing`, never the path.
 
-The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/airport-surfaces`, `/api/aerodromes` and `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once); `POST /api/global-settings` and `/api/log` are accepted and dropped, other writes get 405, and `/api/realtraffic/*` keeps Vite's proxy. The host WebSockets close at once.
+The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes` and `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once); `POST /api/global-settings` and `/api/log` are accepted and dropped, other writes get 405, and `/api/realtraffic/*` keeps Vite's proxy. The host WebSockets close at once.
 
 The page points Cesium's ion server at the dev server's `/api/ion/` route (dev builds only), which forwards `GET /v1/assets/<id>/endpoint` to ion with the real token added server-side, so the browser holds only the per-asset tokens ion returns. With a fake or missing token the forwarder answers 401 (an ion token in the dev settings is required for terrain and imagery).
 

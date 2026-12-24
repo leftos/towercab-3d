@@ -75,6 +75,7 @@ const SERIALIZED_AIRPORT = {
   elevation: 4,
   towerHeight: 67,
   tz: 'America/Los_Angeles',
+  scenery: null,
 }
 
 afterEach(() => {

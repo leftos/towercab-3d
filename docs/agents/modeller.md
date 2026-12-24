@@ -1,0 +1,31 @@
+# Modeller overlay: towercab-3d
+
+Read by the user-level `modeller` agent before its first edit in this repo. It says where this repo differs from the agent's own definition.
+
+## What is modelled here
+
+Exterior scenery for the custom scenery mods: control towers and airport landmarks, drawn by CesiumJS as glTF models. Only the outside is modelled.
+
+Read in this order: [scenery-art-direction.md](../scenery-art-direction.md) (the look, which takes the place of `docs/design/art-direction.md`), [the modelling guide](../modelling/README.md), the airport's dossier in `docs/modelling/dossiers/`, then the brief.
+
+**The models show the airport as it stands today.** The dossier's newest dated source wins over anything older, your own memory of the building included. A shape the dossier marks UNCONFIRMED is checked against recent footage before it is built, or reported.
+
+## Running Blender
+
+This repo has no `tools/shared/blender`. A job is a Python script under `scripts/scenery/`, run headless by `scripts/scenery/blender-job.ps1` through the gate from the worktree root:
+
+```powershell
+pwsh -NoProfile -File tools/gate.ps1 run --cd <WT> --log <WT>/.tmp/<name>.log --timeout 1200 --slot heavy -- pwsh -NoProfile -File scripts/scenery/blender-job.ps1 scripts/scenery/<airport>/<model>.py --out .tmp/scenery/<airport>
+```
+
+- The gate sends it to a builder, so it leaves this PC's graphics card alone. Paths after `--` are relative to the worktree, and everything under `.tmp/scenery/` comes back.
+- A run with `--install` writes the mod folder, which does not come back: run it here, as a second step with `--no-build --install` and `--local --reason "installs the model"` before the `--`.
+- The log's `CYCLES DEVICE` line says what drew the stills. Noise differs between graphics cards, so compare only stills drawn on one machine.
+
+- Build scripts: `scripts/scenery/{airport}/{model}.py`, sizes as named constants at the top, each with its dossier source in a comment. Helpers two models share live in `scripts/scenery/common/`.
+- Trial builds, renders and measures go to `.tmp/scenery/{airport}/`. The finished GLB goes to `src-tauri/mods/tc3d-scenery/{ICAO}/`, beside that airport's `manifest.json`.
+- The GLB is only ever the output of its script. The script runs on a clean Blender with no add-on and no file outside the repo.
+
+## What every run measures
+
+Written to a JSON file, each beside its target: the bounding box in metres, the origin, the triangle count, the texture count and largest side, the GLB's size, non-manifold and zero-area counts, materials marked double-sided, and faces whose normal points inward.
