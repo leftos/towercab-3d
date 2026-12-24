@@ -317,7 +317,6 @@ interface VnasStore {
   isSubscribedTo: (facilityId: string) => boolean
   disconnect: () => Promise<void>
   handleAircraftUpdate: (aircraft: VnasAircraft) => void
-  handleBatchUpdate: (aircraft: VnasAircraft[]) => void
   getStatus: () => Promise<VnasStatus>
   checkAvailability: () => Promise<boolean>
   isAvailable: () => boolean
@@ -1008,97 +1007,6 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     }
 
     timelineStore.addObservation(aircraft.callsign, observation, metadata)
-  },
-
-  /**
-   * Handle a batch of aircraft updates from vNAS.
-   * More efficient than individual updates for large batches.
-   */
-  handleBatchUpdate: (batchAircraft: VnasAircraft[]) => {
-    const now = Date.now()
-    const { aircraftStates } = get()
-
-    const newAircraftStates = new Map(aircraftStates)
-
-    // Track calculated values for the observation batch
-    const calculatedSpeeds = new Map<string, number>()
-    const calculatedAltitudes = new Map<string, number>()
-
-    for (const ac of batchAircraft) {
-      const calculatedGroundspeed = nextGroundspeed(ac)
-      calculatedSpeeds.set(ac.callsign, calculatedGroundspeed)
-
-      // Convert vNAS altitude from feet MSL to meters ellipsoidal (WGS84)
-      const altitudeMetersEllipsoidal = geoidService.mslToEllipsoidal(ac.lat, ac.lon, ac.altitudeTrue * FEET_TO_METERS)
-      calculatedAltitudes.set(ac.callsign, altitudeMetersEllipsoidal)
-
-      const newState: AircraftState = {
-        callsign: ac.callsign,
-        cid: 0,
-        latitude: ac.lat,
-        longitude: ac.lon,
-        altitude: altitudeMetersEllipsoidal, // Meters ellipsoidal (WGS84)
-        groundspeed: calculatedGroundspeed,
-        heading: ac.trueHeading,
-        groundTrack: ac.trueGroundTrack, // Use for extrapolation if set
-        transponder: '',
-        aircraftType: ac.typeCode || null,
-        departure: null,
-        arrival: null,
-        timestamp: now + 1000,
-      }
-
-      newAircraftStates.set(ac.callsign, newState)
-    }
-
-    set({
-      aircraftStates: newAircraftStates,
-      lastUpdateTime: now,
-    })
-
-    // Feed observations into the unified timeline store
-    const timelineStore = useAircraftTimelineStore.getState()
-    const observationBatch: Array<{
-      callsign: string
-      observation: AircraftObservation
-      metadata: AircraftMetadata
-    }> = []
-
-    for (const ac of batchAircraft) {
-      const observationTime = ac.timestamp
-      const observation: AircraftObservation = {
-        latitude: ac.lat,
-        longitude: ac.lon,
-        altitude: calculatedAltitudes.get(ac.callsign) ?? 0, // Meters ellipsoidal (WGS84)
-        heading: ac.trueHeading,
-        groundspeed: calculatedSpeeds.get(ac.callsign) ?? 0,
-        groundTrack: ac.trueGroundTrack ?? null,
-        headingIsTrue: true, // vNAS heading is always reliable (from simulator)
-        // vNAS provides AGL directly from the simulator: the height for ground contact, plus the label flag
-        ...vnasGroundFields(ac.callsign, ac.altitudeAgl),
-        pitch: null,
-        roll: null,
-        verticalRate: null,
-        observedAt: observationTime, // Use Rust-side receive time for accurate timeline
-        receivedAt: now,
-        source: 'vnas',
-        displayDelay: SOURCE_DISPLAY_DELAYS.vnas,
-      }
-
-      const metadata: AircraftMetadata = {
-        cid: 0, // vNAS doesn't provide CID
-        aircraftType: ac.typeCode || null,
-        transponder: '',
-        departure: null,
-        arrival: null,
-      }
-
-      observationBatch.push({ callsign: ac.callsign, observation, metadata })
-    }
-
-    if (observationBatch.length > 0) {
-      timelineStore.addObservationBatch(observationBatch)
-    }
   },
 
   /**
