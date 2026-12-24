@@ -46,10 +46,9 @@ The spike measured no frame cost: every mode hit the 240 Hz cap on the RTX 4090.
 
 ### 5. Curtain-wall glass with sky reflection on terminals — rank 5
 - **Look.** Terminal and tower-adjacent glass shows the sky gradient and the sun's glint, brightest at the cab's grazing angles (Fresnel). That's the single biggest "this is an airport" cue in a tower view.
-- **Build.** Both levels. No new reflection system: Cesium's PBR path already samples the dynamic environment map's specular mips (`ImageBasedLightingStageFS.glsl`, `LightingStageFS.glsl` `computeIBL`).
-  In the `CustomShader`, set `material.specular` (f0 ≈ 0.04–0.08) and `material.roughness` ≈ 0.05–0.15 on glass cells, with full-height mullion grids and spandrel bands. The map is sky plus a flat ground colour, with no neighbouring buildings or aircraft, which is right at 1–5 km. Planar or screen-space reflections cost too much.
-- **Cost.** Near zero extra per fragment, since IBL is already evaluated. On an iPad, the dynamic map needs half-float or float colour buffers (`isDynamicUpdateSupported`, `DynamicEnvironmentMapManager.js:1000`), so verify it there, and keep a fallback of an analytic sky gradient from `czm_sunDirectionEC`.
-- **Measure.** GPU-bound A/B; on the iPad, check that `isDynamicUpdateSupported` is true in the console.
+- **Built.** `facadeShader.ts` draws an analytic sky by the reflected ray's elevation as emissive reflection, weighted by Schlick Fresnel, and holds glass roughness at 0.6 so Cesium's image-based light adds no second, sun-overhead reflection ("Glass" in `docs/osm-facade-art-direction.md`).
+- **Ruled out.** A sun glint on terminal glass. Upright glass reflects a low sun downward, so the flash reaches only an eye below the lit panes; a sweep of the low-sun hours at KSFO from the default tower position found none at any heading. It shows only from cameras near the ground.
+- **Measure.** GPU-bound A/B.
 
 ### 6. Night lighting by building use — rank 6
 - **Look.** Terminals stay brightly and evenly lit; offices thin out after 20:00; houses show a few warm windows; garages show cool LED strips at every slab; hangars show a door glow. The lit share falls through the night by local time.
@@ -108,7 +107,7 @@ The spike measured no frame cost: every mode hit the 240 Hz cap on the RTX 4090.
 2. **Distance LOD fade to mean tint** (idea 2): fixes the far-field shimmer and saves cost.
 3. **Per-building colour variation** (idea 3).
 4. **Type-aware facades with packed class and levels** (idea 4): the base that ideas 5, 6 and 10 build on.
-5. **Curtain-wall glass via the existing IBL** (idea 5): the biggest airport cue for near-zero cost.
+5. **Curtain-wall glass with sky reflection** (idea 5): the biggest airport cue for near-zero cost.
 
 All five fit the level 2 shader, so they ship before the level 3 pipeline and improve every airport. Ideas 6–8 follow with level 3.
 
@@ -123,12 +122,12 @@ At runtime `AerodromeService` reads the boundaries (the shape fallback's fences)
 
 ## Open questions for the owner
 
-1. **Night schedule:** (a) a fixed lit share by building class; (b) a share that follows local time through the night; (c) user-tunable.
+1. **Night schedule (settled):** the lit share follows local time by building use (terminals stay lit, offices thin after 20:00, houses a few warm windows, garages cool strips), driven by one local-hour uniform; distant lit windows get a small emissive boost instead of a bloom pass.
 2. **The generated area's extent:** (a) a fixed 3.5 km box; (b) a box shaped by content (wide for small residential buildings, tight for the rest); (c) a user-set radius by quality tier.
 3. **Trees:** (a) none; (b) the generated box only; (c) the box plus OSM-tagged trees beyond it.
 4. **Landmark overrides through mods:** (a) in scope now; (b) later; (c) no.
 5. **Photorealistic tiles:** (a) out of scope; (b) an optional desktop-only mode; (c) evaluate in a spike.
-6. **iPad parity:** (a) the iPad gets every effect; (b) a reduced tier without trees, props or AO; (c) the iPad uses the level 2 shader only.
+6. **iPad and phone parity (settled):** iPad and phones get every effect with a lower preset by default; the full preset is offered for high-end devices (iPad Pro, iPhone Pro Max and the like) through the existing device-optimisation prompt.
 
 ## Where the spike report contradicts or constrains an idea
 

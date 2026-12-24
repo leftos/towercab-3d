@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import type { BabylonOverlayOptions, WeatherVisibilityParams } from '@/types'
-import { isVisibleThroughWeather } from '@/utils/weatherVisibility'
+import { isVisibleThroughWeather, weatherVisibilityToggles } from '@/utils/weatherVisibility'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { useWeatherStore } from '../stores/weatherStore'
@@ -195,7 +195,7 @@ export function useBabylonOverlay({ cesiumViewer, canvas }: BabylonOverlayOption
   const cloudLayers = useWeatherStore((state) => state.cloudLayers)
   const currentMetar = useWeatherStore((state) => state.currentMetar)
   const showWeatherEffects = useSettingsStore((state) => state.weather.showWeatherEffects)
-  const showCesiumFog = useSettingsStore((state) => state.weather.showCesiumFog)
+  const showBabylonFog = useSettingsStore((state) => state.weather.showBabylonFog)
   const showClouds = useSettingsStore((state) => state.weather.showClouds)
   const visibilityScale = useSettingsStore((state) => state.weather.visibilityScale)
 
@@ -259,17 +259,14 @@ export function useBabylonOverlay({ cesiumViewer, canvas }: BabylonOverlayOption
     (params: WeatherVisibilityParams): boolean =>
       isVisibleThroughWeather(
         {
-          showWeatherEffects,
-          cullBeyondVisibility: showCesiumFog,
-          showClouds,
+          ...weatherVisibilityToggles({ showWeatherEffects, showBabylonFog, showClouds, visibilityScale }),
           isTopDownView,
           visibilityStatuteMiles: currentMetar ? currentMetar.visib : null,
-          visibilityScale,
           cloudLayers,
         },
         params,
       ),
-    [showWeatherEffects, showCesiumFog, showClouds, currentMetar, cloudLayers, visibilityScale, isTopDownView],
+    [showWeatherEffects, showBabylonFog, showClouds, currentMetar, cloudLayers, visibilityScale, isTopDownView],
   )
 
   const isDatablockVisibleByWeatherAdapter = useCallback(

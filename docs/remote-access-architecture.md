@@ -237,6 +237,8 @@ Every route that builds a file path from a request resolves it with `resolve_wit
 - a source IP that is not local (`is_local_network_ip`, below);
 - a `Host` that is not a local name (`is_allowed_host`): a local-network IP literal, `localhost`, `*.local`, or a bare single-label name such as a Windows PC name (`DESKTOP-ABC`), with an optional port. A DNS-rebound page arrives under its own domain and is refused, as is a request without `Host`.
 
+The settled rule for the open work in TC3D-217, not built yet: the private LAN suffixes `.lan`, `.home`, `.home.arpa`, `.internal`, `.fritz.box` and `.local` count as local host names only when the request's source IP is also local; from a non-local source they stay refused. There is no user-maintained allow-list.
+
 With `allowNonLocalClients` on (Settings > Configuration > "Allow devices outside the local network"), any source IP and any `Host` that is present are served; this is for VPN or internet access. The field defaults to off in both Rust and TypeScript, so existing settings files that held the old `requireLocalNetwork` value restrict by default and drop that key on the next host save.
 
 **WebSocket Origin:** an upgrade (`/api/observations/ws`, `/api/presence`) is refused with 403 unless it has no `Origin` (a non-browser client), or an `http`/`https` `Origin` that is a local name (`is_local_host_name`) or equals the request's own `Host` (`is_same_origin`, the same-origin case that lets a VPN or internet client connect once non-local clients are allowed). This check applies whatever `allowNonLocalClients` says.

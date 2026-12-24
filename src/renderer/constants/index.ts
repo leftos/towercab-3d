@@ -314,6 +314,9 @@ export {
 export {
   // Cesium environment map
   ENVIRONMENT_MAP_GROUND_COLOR,
+  // Facade night curve and building direct light
+  FACADE_NIGHT_END_SIN,
+  FACADE_NIGHT_START_SIN,
   NIGHT_BRIGHTNESS_CIVIL,
   // Imagery brightness values
   NIGHT_BRIGHTNESS_MIN,

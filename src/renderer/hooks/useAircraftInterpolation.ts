@@ -141,13 +141,11 @@ const sharedTimelineRateStateRef = { current: new Map<string, TimelineRateState>
 const sharedContactStateRef = { current: new Map<string, boolean>() }
 
 /** A type's resting height an aircraft's own samples confirmed (`typeRestConfirmed`) */
-interface TypeRestConfirmation {
+interface TypeRestConfirmation extends LastFrameTimes {
   /** The type's table key (`typeKey`) when confirmed */
   typeKey: string | null
   /** The type's resting height when confirmed (m) */
   meters: number
-  /** Display time of the last frame that kept it */
-  lastTime: number
 }
 
 /** Per aircraft whose resting height is only its type's and whose own samples confirmed it, the confirmation */
@@ -558,9 +556,11 @@ function confirmationHolds(
 /**
  * Whether the aircraft's own samples have confirmed a resting height learned only from its type: on the frame whose
  * last two heights settle on it (`settlesOnTypeRest`), and from then on while the confirmation holds
- * (`confirmationHolds`: the same type, its resting height not moved over 1 ft) until a null height, a seek (display
- * time moving more than DROP_CONTACT_SEEK_MS from the last frame), a playback mode change or removal. A confirmation
- * that no longer holds is dropped; the aircraft's own samples can confirm the type's resting height again.
+ * (`confirmationHolds`: the same type, its resting height not moved over 1 ft) until a null height, a seek
+ * (`isSeek`: display time moving more than DROP_CONTACT_SEEK_MS from the last frame beyond what its offset moved), a
+ * playback mode change, removal, or a climb out of contact above DROP_CONTACT_REST_DROP_HEIGHT_METERS
+ * (`dropTypeRestConfirmation`). A confirmation that no longer holds is dropped; the aircraft's own samples can confirm
+ * the type's resting height again.
  */
 function typeRestConfirmed(callsign: string, typeRest: number, frame: ContactFrame): boolean {
   const confirmed = sharedTypeRestConfirmedRef.current
@@ -568,16 +568,22 @@ function typeRestConfirmed(callsign: string, typeRest: number, frame: ContactFra
   if (
     confirmation !== undefined &&
     confirmationHolds(confirmation, frame.aircraftType, typeRest) &&
-    Math.abs(frame.displayTime - confirmation.lastTime) <= DROP_CONTACT_SEEK_MS
+    !isSeek(confirmation, frame)
   ) {
     confirmation.lastTime = frame.displayTime
+    confirmation.lastAnchorOffset = frame.displayAnchorOffsetMs
     return true
   }
   if (!settlesOnTypeRest(frame.lastTwoHeights, typeRest)) {
     confirmed.delete(callsign)
     return false
   }
-  confirmed.set(callsign, { typeKey: typeKey(frame.aircraftType), meters: typeRest, lastTime: frame.displayTime })
+  confirmed.set(callsign, {
+    typeKey: typeKey(frame.aircraftType),
+    meters: typeRest,
+    lastTime: frame.displayTime,
+    lastAnchorOffset: frame.displayAnchorOffsetMs,
+  })
   return true
 }
 
@@ -600,6 +606,17 @@ function contactRestFor(callsign: string, frame: ContactFrame): number | null {
   sharedTypeRestConfirmedRef.current.delete(callsign)
   sharedLaneBStateRef.current.delete(callsign)
   return known.meters
+}
+
+/**
+ * Drop an aircraft's confirmed type resting height once it is out of contact and over
+ * DROP_CONTACT_REST_DROP_HEIGHT_METERS, so climbing away ends it; in contact, as through a contact hold at a burst
+ * of high heights, it stays.
+ */
+function dropTypeRestConfirmation(callsign: string, height: number, inContact: boolean): void {
+  if (!inContact && height > DROP_CONTACT_REST_DROP_HEIGHT_METERS) {
+    sharedTypeRestConfirmedRef.current.delete(callsign)
+  }
 }
 
 /**
@@ -646,6 +663,7 @@ export function updateContact(callsign: string, frame: ContactFrame): boolean | 
   const rest = contactRestFor(callsign, frame)
   const wasInContact = sharedContactStateRef.current.get(callsign) ?? startsInContact(callsign, hold, frame)
   const inContact = decidedContact(hold, { callsign, height, rest, wasInContact, frame })
+  dropTypeRestConfirmation(callsign, height, inContact)
   sharedContactStateRef.current.set(callsign, inContact)
   if (hold !== null) {
     hold.inContactAtLastHeight = inContact

@@ -237,5 +237,5 @@ export const ROTORCRAFT_TYPES: ReadonlySet<string> = new Set([
 
 /** Whether an ICAO type designator is a rotorcraft's; an unknown, null or undefined type is not. */
 export function isRotorcraftType(type: string | null | undefined): boolean {
-  return type !== null && type !== undefined && ROTORCRAFT_TYPES.has(type)
+  return type !== null && type !== undefined && ROTORCRAFT_TYPES.has(type.trim().toUpperCase())
 }

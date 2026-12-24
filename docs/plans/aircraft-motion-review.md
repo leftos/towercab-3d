@@ -144,7 +144,7 @@ The FSLTL converter bakes the neutral (or frame-0) pose of every clip into the s
 
 **5.3 VATSIM departures roll down the runway nose-up.** VATSIM has no ground flag and the takeoff roll is above 40 kt, so the hook treats it as airborne and adds the 5 deg AoA offset; terrain clamping zeroes roll but not pitch (`:862-864`). Measured: +4.7 to +4.9 deg on the runway 2-6 s before liftoff (truth 0). The same happens on a VATSIM landing rollout: +3.2-3.3 deg for 6.4 s on the runway after the early touchdown of 5.1, then a ~1 s de-rotation. Fix: no AoA offset while the height blend weight is above 0.5. One-site.
 
-**5.4 No rotation before liftoff.** Measured (vNAS): pitch 0.0 deg on the runway up to liftoff, then 2.2, 5.2, 8.2, 12.2, 17.0 deg over the next 4 s. A 737 rotates at 2-3 deg/s from VR, lifts off at 8-9 deg about 3-4 s later, and touches its tail at 11 deg. Fix: start rotation when an on-ground aircraft above ~120 kt is accelerating and the next observation (the timeline is delayed, so it is known) is airborne; ramp at 2.5 deg/s to 8 deg at liftoff. Needs the look-ahead of 5.5. Design.
+**5.4 No rotation before liftoff.** Measured (vNAS): pitch 0.0 deg on the runway up to liftoff, then 2.2, 5.2, 8.2, 12.2, 17.0 deg over the next 4 s. A 737 rotates at 2-3 deg/s from VR, lifts off at 8-9 deg about 3-4 s later, and touches its tail at 11 deg. Fix: rotate as D6 under [Owner decisions](#owner-decisions) sets it out. Needs the look-ahead of 5.5. Design.
 
 **5.5 The flare and nose-wheel emulation predate 1 Hz data.** Both run off thresholds on reported AGL because VATSIM could not show a flare. vNAS observations contain the sim's own flare (the sink-rate reduction is in the data: measured rendered vertical rate -743, -628, -413, -271, -178, -125 fpm through the flare). With the display delay, the renderer already knows the next seconds of the path; pitch can be computed as flight-path angle plus AoA with touchdown at the first observation whose AGL is about 0, and de-rotation timed from that observation. Keep the threshold emulation for VATSIM only. Design; see "What newer data and models make possible".
 
@@ -231,9 +231,19 @@ Measured before the fix: transitions are clean (5-9 changes per flight), but eve
 
 **Settled (owner ruling):** option 1, splines on the ground and in the air.
 
+**Settled:** at a source switch (vNAS starts or stops mid-segment) the spline restarts from the last drawn position, blended over one segment (reusing the reconciliation state). A VATSIM sample whose heading differs from the chord direction by more than 90 deg makes that segment a straight chord.
+
+The tangent magnitude is the reported groundspeed along the heading, reversed during pushback by the existing track-against-heading test. The spline also covers 3.3 (VATSIM bank lags and outlives the turn).
+
 **D5. Keep the harness?** The `.tmp/motion-review` harness exercised the real loop and found most of the above. 1) *Promote it to `tests/motion/` as a regression suite with assertions on the measured quantities* (recommended); worst case 10 s more test time and upkeep when the hook's internals change. 2) Leave it untracked; worst case regressions return unseen.
 
 **Settled (owner ruling):** promote the harness to `tests/motion/` as a regression suite.
+
+**D6. Orientation model: rotation, bank and flare.**
+
+**Settled:** rotation starts at the category VR (jet 150, turboprop 110, piston 65 kt) at 2.5 deg/s and stops at a liftoff pitch worked out from the observed climb gradient plus a fixed angle of attack (a category default until the gradient is known).
+
+Bank is the coordinated-turn atan(V·ω/g), capped at 30 deg. Flare entry height is per category (30 / 20 / 15 ft, from [aircraft-orientation-yaat-data.md](./aircraft-orientation-yaat-data.md)). This also covers 3.4 (approach pitch too low: +1.0 deg on the 3 deg glide at 140 kt).
 
 ## Physics references
 

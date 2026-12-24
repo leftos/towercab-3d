@@ -10,7 +10,7 @@ import type { InterpolatedAircraftState } from '@/types/vatsim'
 import { calculateDistanceNM } from '@/utils/geoMath'
 import { getTowerPosition } from '@/utils/towerHeight'
 import { isOrbitWithoutAirport } from '@/utils/viewingContext'
-import { isVisibleThroughWeather } from '@/utils/weatherVisibility'
+import { isVisibleThroughWeather, weatherVisibilityToggles } from '@/utils/weatherVisibility'
 
 interface FilteredAircraftWithDistance extends InterpolatedAircraftState {
   distance: number
@@ -247,7 +247,7 @@ export function useAircraftFiltering(
   const showGroundTraffic = useGlobalSettingsStore((state) => state.display.showGroundTraffic)
   const showAirborneTraffic = useGlobalSettingsStore((state) => state.display.showAirborneTraffic)
   const showWeatherEffects = useSettingsStore((state) => state.weather.showWeatherEffects)
-  const showCesiumFog = useSettingsStore((state) => state.weather.showCesiumFog)
+  const showBabylonFog = useSettingsStore((state) => state.weather.showBabylonFog)
   const showClouds = useSettingsStore((state) => state.weather.showClouds)
   const visibilityScale = useSettingsStore((state) => state.weather.visibilityScale)
   const maxAircraftDisplay = useSettingsStore((state) => state.aircraft.maxAircraftDisplay)
@@ -378,12 +378,9 @@ export function useAircraftFiltering(
   // Filter 3: Weather visibility (if enabled)
   if (filterWeatherVisibility && showWeatherEffects) {
     const weatherConditions: WeatherVisibilityConditions = {
-      showWeatherEffects,
-      cullBeyondVisibility: showCesiumFog,
-      showClouds,
+      ...weatherVisibilityToggles({ showWeatherEffects, showBabylonFog, showClouds, visibilityScale }),
       isTopDownView: isTopDown,
       visibilityStatuteMiles: currentMetar ? currentMetar.visib : null,
-      visibilityScale,
       cloudLayers,
     }
     filtered = filtered.filter((aircraft) =>

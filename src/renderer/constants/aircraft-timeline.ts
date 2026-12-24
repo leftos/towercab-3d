@@ -116,7 +116,20 @@ export const RESTING_HEIGHT_MAX_SAMPLE_METERS = 16 * 0.3048
 export const RESTING_HEIGHT_MAX_TALL_SAMPLE_METERS = 25 * 0.3048
 
 /** Type codes whose aircraft may rest above 16 ft, so they learn a resting height up to 25 ft */
-export const VERY_TALL_TYPES: ReadonlySet<string> = new Set(['MD11', 'B744', 'B748', 'A388', 'A124', 'C5M'])
+export const VERY_TALL_TYPES: ReadonlySet<string> = new Set([
+  'MD11',
+  'B744',
+  'B748',
+  'A388',
+  'A124',
+  'C5M',
+  'B742',
+  'B743',
+  'B74S',
+  'BLCF',
+  'A225',
+  'C5',
+])
 
 /** Resting-height samples kept per aircraft and per aircraft type; the resting height is their median */
 export const RESTING_HEIGHT_SAMPLE_WINDOW = 9
@@ -143,7 +156,10 @@ export const DROP_CONTACT_MAX_HEIGHT_METERS = 16 * 0.3048
  */
 export const DROP_CONTACT_EXIT_HEIGHT_METERS = 25 * 0.3048
 
-/** While an aircraft has no resting height, its provisional resting height is dropped above this raw height (100 ft) */
+/**
+ * While an aircraft has no resting height, its provisional resting height is dropped above this raw height (100 ft);
+ * out of contact, so is a confirmed type resting height
+ */
 export const DROP_CONTACT_REST_DROP_HEIGHT_METERS = 100 * 0.3048
 
 /**

@@ -733,7 +733,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 ### Weather-Based Visibility
 
 When weather effects are enabled:
-- Aircraft beyond the reported visibility have hidden labels
+- Aircraft beyond the reported visibility have hidden labels while Babylon Fog (Visual Atmosphere), the fog drawn over aircraft, is on
 - Aircraft above broken or overcast cloud layers have hidden labels
 - Followed aircraft are always visible regardless of weather
 - Use the "Visible" filter in Aircraft Panel to show only weather-visible aircraft
@@ -886,6 +886,8 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 **Time of Day Options:**
 - **Real Time**: Uses current UTC time for sun position
 - **Fixed Time**: Set a specific local hour (0-24) at the tower location
+
+**3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. With Night-Time Darkening off (the default), buildings keep their full ambient light at night, like the ground. With it on, their ambient light dims as much as the ground does, following Darkening Intensity. Lit windows still glow.
 
 ### Controls & Camera Tab
 

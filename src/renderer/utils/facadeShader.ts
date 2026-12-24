@@ -26,6 +26,8 @@ import {
   FACADE_FADE_START,
   FACADE_FLOOR_HEIGHT_M,
   FACADE_LIT_SHARE,
+  FACADE_NIGHT_END_SIN,
+  FACADE_NIGHT_START_SIN,
   FACADE_PARAPET_M,
   FACADE_PIER_M,
   FACADE_ROOF_COS,
@@ -1294,7 +1296,7 @@ float facadeHash12(vec2 p) {
 float facadeNight(vec3 positionWC) {
   vec3 upEC = normalize(czm_viewRotation * normalize(positionWC));
   float sunUp = dot(normalize(czm_sunDirectionEC), upEC);
-  return smoothstep(0.05, -0.12, sunUp);
+  return smoothstep(${glslFloat(FACADE_NIGHT_START_SIN)}, ${glslFloat(FACADE_NIGHT_END_SIN)}, sunUp);
 }
 float facadeBox(vec2 f, vec2 lo, vec2 hi, vec2 aa) {
   vec2 a = smoothstep(lo - aa, lo + aa, f) * (1.0 - smoothstep(hi - aa, hi + aa, f));

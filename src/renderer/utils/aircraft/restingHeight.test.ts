@@ -107,6 +107,12 @@ describe('the samples it ignores', () => {
     expect(restFt('MD11', 'AAL1'), 'its own').toBeCloseTo(ft, 9)
   })
 
+  it.each(['B742', 'B743', 'B74S', 'BLCF', 'A225', 'C5'])('a very tall type %s at 24.5 ft', (type) => {
+    record(type, [24.5, 24.5, 24.5], 0, 'vnas', `${type}OWN`)
+    expect(restFt(type), "the type's").toBeCloseTo(24.5, 9)
+    expect(restFt(type, `${type}OWN`), 'its own').toBeCloseTo(24.5, 9)
+  })
+
   it('from a rotorcraft, even at 5 ft', () => {
     record('R22', [5, 5, 5])
     expect(restFt('R22'), "the type's").toBeNull()

@@ -473,8 +473,8 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     // Leader distance setting: 4px per unit distance
     // On mobile (< 1200px width), scale down leader lines to appear proportional
     const leaderDistance = useGlobalSettingsStore.getState().display.leaderDistance ?? 2
-    const screenWidth = typeof window !== 'undefined' ? window.innerWidth : 1920
-    const screenHeight = typeof window !== 'undefined' ? window.innerHeight : 1080
+    const screenWidth = viewer.canvas.clientWidth
+    const screenHeight = viewer.canvas.clientHeight
     const mobileScale = screenWidth < 1200 ? 0.6 : 1.0 // 60% on mobile for proportional appearance
     const labelGap = Math.round(leaderDistance * 10 * mobileScale)
 

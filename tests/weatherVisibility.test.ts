@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '@/types'
 import type { WeatherVisibilityConditions, WeatherVisibilityParams } from '@/types'
-import { isVisibleThroughWeather } from '@/utils/weatherVisibility'
+import { isVisibleThroughWeather, weatherVisibilityToggles } from '@/utils/weatherVisibility'
 
 const STATUTE_MILE_METERS = 1609.34
 const CEILING_METERS = 300
@@ -136,5 +137,17 @@ describe('isVisibleThroughWeather', () => {
       const topDown = conditions({ isTopDownView: true })
       expect(isVisibleThroughWeather(topDown, geometry({ horizontalDistanceMeters: 1e6 }))).toBe(false)
     })
+  })
+})
+
+describe('weatherVisibilityToggles', () => {
+  it('culls beyond visibility when Babylon fog is on and Cesium fog is off', () => {
+    const weather = { ...DEFAULT_SETTINGS.weather, showCesiumFog: false, showBabylonFog: true }
+    expect(weatherVisibilityToggles(weather).cullBeyondVisibility).toBe(true)
+  })
+
+  it('does not cull beyond visibility when Babylon fog is off and Cesium fog is on', () => {
+    const weather = { ...DEFAULT_SETTINGS.weather, showCesiumFog: true, showBabylonFog: false }
+    expect(weatherVisibilityToggles(weather).cullBeyondVisibility).toBe(false)
   })
 })
