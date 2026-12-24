@@ -172,6 +172,8 @@ export type {
   MSFSModelSettings,
   // MSFS model types (on-the-fly conversion)
   MSFSModelSource,
+  QualityLevel,
+  QualityValues,
   RealTrafficSettings,
   // GPU rendering backend (ANGLE) selection
   RenderingBackend,
@@ -179,6 +181,7 @@ export type {
   // Main settings store (NEW grouped structure for Phase 5)
   SettingsStore,
   ShadowQuality,
+  ShownQualityLevel,
   // Quality/mode enums
   TerrainQuality,
   Theme,

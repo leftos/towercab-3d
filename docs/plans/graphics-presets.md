@@ -14,7 +14,7 @@ All paths are under `X:/dev/towercab-3d`; `src/renderer/` is omitted below.
 
 ## Answer in brief
 
-Add `QUALITY_LEVELS` (low, medium, high, ultra) over the QUALITY keys, derive the shown level with a pure function, and define the device presets as a level plus the replay length. High equals `DEFAULT_SETTINGS`, so an untouched desktop reads High and changes nothing.
+Add `QUALITY_LEVELS` (low, medium, high, ultra) over the QUALITY keys, derive the shown level with a pure function, and define the device presets as a level plus the replay length. A new or reset install takes the device's level; `DEFAULT_SETTINGS` keeps 3D buildings off, so an existing user with buildings off reads Custom and nothing changes.
 
 ## 1. Inventory
 
@@ -104,11 +104,11 @@ Not rows: `insetGraphics.enabled` is left over from the v32 migration and has no
 
 Low is compared with today's phone preset, Medium with the iPad preset, High with the desktop preset. `*` differs from what that device gets today. `+` today's preset does not set the key and the value equals the default, so a default install sees no change. Ultra has no counterpart today. `buildingEffects` does not exist in the code yet. The one `*` (Low inset MSAA) keeps insets from running 2x over a 1x main view.
 
-Rows that only matter while another is on (shadow size while shadows are off) still count towards the level, so the label stays a pure comparison. The buildings switch, its inset half and every TASTE row are never written.
+Rows that only matter while another is on (shadow size while shadows are off) still count towards the level, so the label stays a pure comparison. A level also writes the buildings switch; its inset half and every TASTE row are never written.
 
 ## 3. How Custom works
 
-**Recommendation: derive.** `matchQualityLevel(settings): 'low'|'medium'|'high'|'ultra'|'custom'` compares exactly the table's keys (insetGraphics keys one by one). Nothing is stored, no settings version bump for it, and no writer needs to know about it. The select shows the level, with "Custom" as a read-only entry.
+**Recommendation: derive.** `matchQualityLevel(settings): 'low'|'medium'|'high'|'ultra'|'custom'` compares exactly the table's keys (insetGraphics keys one by one). The level is not stored, so no settings version bump and no writer needs to know about it. The select shows the level, and "Custom" is an entry that can be picked: it brings back the last hand-made set, kept as `customQuality` when a level or a device preset replaces it.
 
 `applyQualityLevel(level)` writes graphics, cesium, weather and memory. It must deep-merge `insetGraphics`: today's `applyPreset` is a shallow spread, which would replace the whole object and lose `buildings` and `maxFramerate`. `SETTINGS_PRESETS` becomes device to level (desktop high, iPad medium, phone low) plus `maxReplayDurationMinutes`; `defaultWeatherQuality` reads through it.
 
@@ -119,12 +119,12 @@ Rows that only matter while another is on (shadow size while shadows are off) st
 | Device prompt | `DeviceOptimizationPrompt.tsx`, `applyPreset` | reads Medium or Low; its bullet list and "Keep Desktop Settings" text need updating |
 | Migrations | `migrate` (v39 sets weather quality), `migrateOldSettings`, `services/MigrationService.ts` (Electron import) | whatever the values give |
 | Import | `importSettings` via `ExportImportService.ts` | whatever the values give; see finding 5; an invalid `stageQuality` reads Custom (TC3D-309) |
-| Reset | `resetToDefaults` | desktop: High; iPad or phone remote: desktop graphics with device weather, so Custom unless reset applies the device level (decision 2) |
+| Reset | `resetToDefaults` | the device's level, and `customQuality` is cleared |
 | Insets | `hooks/useInsetStoreSync.ts:91-96` copies the main window's settings into the inset's store | same values; the inset shows no settings UI. Its copy stays in memory (`pageStorage` writes nothing in an inset), which a derived level does not care about |
 | Remote browsers | own localStorage; `settingsStore` is not synced from the host | each device has its own level; only the backend and other global settings are the host's |
 | Agent harness | `window.__tc3d.stores.settings` (`hooks/useAgentHarness.ts:46`) | dev only, same as any write |
 
-**What an existing user sees after the update.** No values change. Desktop with untouched quality settings: High. Desktop with outlines on or any other QUALITY key changed: Custom. iPad that applied the prompt and changed nothing: Medium, given TC3D-167 leaves it on reduced buildings. Phone likewise: Low (an iPad mini that took the phone preset also reads Low). iPad or phone that dismissed the prompt: Custom (decision 2). Anyone who switched an iPad preset device to full buildings: Custom.
+**What an existing user sees after the update.** No values change. Desktop with untouched quality settings and buildings on: High. Desktop with buildings off, outlines on or any other QUALITY key changed: Custom. iPad that applied the prompt and changed nothing: Medium, given TC3D-167 leaves it on reduced buildings. Phone likewise: Low (an iPad mini that took the phone preset also reads Low). iPad or phone that dismissed the prompt: Custom (decision 2). Anyone who switched an iPad preset device to full buildings: Custom.
 
 ## 4. Files, tests, overlaps, dispatches
 

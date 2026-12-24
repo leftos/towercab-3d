@@ -129,6 +129,45 @@ export type BuildingEffects = 'full' | 'reduced'
 export type SettingsPreset = 'desktop' | 'ipad' | 'mobile'
 
 /**
+ * Graphics quality level: Low, Medium, High or Ultra, each a full set of quality values.
+ */
+export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra'
+
+/**
+ * Graphics quality level a user sees: a named level, or Custom when the current
+ * quality settings match none of them.
+ */
+export type ShownQualityLevel = QualityLevel | 'custom'
+
+/**
+ * Every setting a graphics quality level sets, in the settings groups it lives in.
+ * Every key is required, so a level that omits one does not compile.
+ */
+export interface QualityValues {
+  graphics: Pick<
+    GraphicsSettings,
+    | 'msaaSamples'
+    | 'enableFxaa'
+    | 'enableHdr'
+    | 'enableAmbientOcclusion'
+    | 'enableAircraftSilhouettes'
+    | 'enableShadows'
+    | 'shadowMapSize'
+    | 'shadowMaxDistance'
+    | 'shadowSoftness'
+    | 'aircraftShadowsOnly'
+  > & {
+    insetGraphics: Pick<
+      InsetGraphicsSettings,
+      'msaa' | 'terrain' | 'cache' | 'preloadTiles' | 'shadows' | 'silhouettes'
+    >
+  }
+  cesium: Pick<CesiumSettings, 'show3DBuildings' | 'terrainQuality' | 'buildingQuality' | 'buildingEffects'>
+  weather: Pick<WeatherSettings, 'stageQuality'>
+  memory: Pick<MemorySettings, 'inMemoryTileCacheSize'>
+}
+
+/**
  * Quality preset of the Cesium cloud and fog stage; the knobs of each are in
  * `WEATHER_STAGE_PRESETS`. Lower presets march fewer steps, at a lower cloud
  * pass resolution, over a smaller cloud radius; the look knobs are the same.
@@ -242,7 +281,13 @@ export interface CesiumSettings {
   /** Enable globe lighting based on sun position (default: true) */
   enableLighting: boolean
 
-  /** Show 3D building models (OSM Buildings tileset, default: false) */
+  /**
+   * Show 3D building models (OSM Buildings tileset).
+   *
+   * A new install and a reset write the device's quality level over this default: High and
+   * Medium turn buildings on, Low turns them off. Migrations and import merge over it, so an
+   * existing user keeps false unless a level or the switch turned them on.
+   */
   show3DBuildings: boolean
 
   /**
@@ -1910,8 +1955,8 @@ export interface SettingsStore {
 /**
  * Default settings values
  *
- * Used for initialization and reset-to-defaults functionality.
- * Will be referenced by settingsStore in Phase 5.
+ * A new install and a reset write the device's quality level over these groups;
+ * migrations and import merge over them, so an existing user keeps their values.
  */
 export const DEFAULT_SETTINGS: Omit<
   SettingsStore,

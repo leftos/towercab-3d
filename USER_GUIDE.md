@@ -108,7 +108,9 @@ The round button at the right edge, above the controls bar, shows or hides the v
 
 ### Device Optimization
 
-On first connection from a touch device, you'll be prompted to apply optimized graphics settings:
+A new install starts with graphics settings chosen for the device: the desktop app and a desktop browser get full settings with 3D buildings on, iPads and other wide touch screens lighter ones with buildings on at reduced detail, and phones, Android tablets and low-end touch devices other than iPads the lightest, with buildings off.
+
+On first connection from a touch device, you'll also be prompted to apply optimized settings. Applying them leaves **Show 3D Buildings** as you have it.
 
 **iPad/Tablet Preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
 - Reduced shadow quality for smoother performance
@@ -116,11 +118,8 @@ On first connection from a touch device, you'll be prompted to apply optimized g
 - Smaller tile cache to conserve memory
 - Lower weather quality (Medium)
 - 3D building detail Reduced (phones too)
+- Replay kept for 5 minutes (3 on phones)
 - Optimized for 60 FPS on mobile devices
-
-**Desktop Preset:**
-- Full quality graphics settings maintained
-- Recommended for PCs and laptops with dedicated GPUs
 
 You can always manually adjust these settings later in the Graphics tab.
 
@@ -886,15 +885,15 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Max Framerate** | Limit rendering framerate | 60 |
-| **MSAA Samples** | Anti-aliasing quality | 4x |
-| **Terrain Quality** | Level of terrain detail | High (3) |
+| **MSAA Samples** | Anti-aliasing quality | 4x (iPad 2x, phone 1x) |
+| **Terrain Quality** | Level of terrain detail | High (3) (iPad 2, phone 1) |
 | **Terrain Flattening** | Flatten runways/taxiways for smooth ground movement | On |
 | **Terrain Blend Distance** | Transition zone at surface edges | 50m |
-| **Show 3D Buildings** | OpenStreetMap building models | Off |
+| **Show 3D Buildings** | OpenStreetMap building models | On (phone Off) |
 | **Building Quality** | LOD for 3D buildings | Low |
 | **Building Detail** | With 3D buildings on: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
-| **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On |
+| **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On (iPad and phone Off) |
 | **Shadow Mode** | Which objects cast shadows | Aircraft Only |
 | **Enable Fog** | METAR-based fog effects | On |
 | **Fog Intensity** | Fog opacity multiplier | 1x |
@@ -905,10 +904,12 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |
 
+In the Default column here and on the Performance tab, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
+
 **Terrain Quality Levels:**
 1. **Low**: Fastest loading, minimal detail
 2. **Medium-Low**: Balanced performance
-3. **High**: Good detail (default)
+3. **High**: Good detail (default on desktop)
 4. **Very High**: Detailed terrain
 5. **Ultra**: Maximum detail (may impact performance)
 
@@ -939,7 +940,7 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles |
+| **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles (iPad 500, phone 200) |
 | **Disk Cache Size** | Persistent tile cache on disk | 2 GB |
 | **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
 | **Max Aircraft Count** | Limit on aircraft shown, labels and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
