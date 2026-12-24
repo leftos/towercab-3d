@@ -12,6 +12,7 @@ import {
   setShapeFallbackArea,
 } from '@/utils/buildingStyle'
 import { createFacadeShader } from '@/utils/facadeShader'
+import { renderInsetFrame } from '@/utils/insetRenderFrame'
 import { openMapCreditLink } from '@/utils/mapCredits'
 import { shellApi } from '@/utils/tauriApi'
 import { resolveViewportGraphics } from '@/utils/viewportGraphics'
@@ -646,11 +647,11 @@ function CesiumViewer({
     ;(viewer as any).targetFrameRate = effectiveFramerate
   }, [viewer, maxFramerate, isInset])
 
-  // For inset viewports: Run our own RAF loop for vsync-aligned rendering
-  // With requestRenderMode: true, Cesium doesn't run its own RAF loop.
-  // We run a continuous RAF loop that renders at display refresh rate,
-  // reading from sharedInterpolatedStates which is updated by broadcast reception.
-  // This decouples data arrival timing from render timing for smooth animation.
+  // For inset viewports: Run our own RAF loop, capped at the inset frame rate setting.
+  // The viewer is in request-render mode, where Cesium skips a frame nobody asked for, and it does not
+  // see aircraft, labels or weather move. Each tick therefore asks for its frame, so the inset keeps
+  // drawing while its camera is still; the frame rate setting is the way to lower the cost.
+  // Drawing on our own ticks also decouples data arrival (broadcasts) from render timing.
   useEffect(() => {
     if (!viewer || viewer.isDestroyed() || !isInset) return
 
@@ -680,7 +681,7 @@ function CesiumViewer({
       }
       lastRenderTime = timestamp
 
-      viewer.scene.render()
+      renderInsetFrame(viewer.scene)
       renderCount++
 
       // Log FPS every 5 seconds
