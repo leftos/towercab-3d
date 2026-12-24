@@ -10,7 +10,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use parking_lot::Mutex;
@@ -354,10 +354,9 @@ impl FolderFingerprint {
     }
 }
 
-/// Bump when the cache format or the indexed contents change. v12: per-folder fingerprints (folder
-/// and aircraft.cfg mtime and size, aircraft type), the package path and the Airplanes folder mtime,
-/// so only changed folders are re-indexed.
-const MODEL_CACHE_VERSION: u32 = 12;
+/// Bump when the cache format or the indexed contents change. v13: index paths are lexical, as
+/// the model.cfg and base_container name them.
+const MODEL_CACHE_VERSION: u32 = 13;
 
 /// Distinguishes the temp file of each save, so two saves in one process never share one
 static CACHE_SAVE_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -1174,6 +1173,23 @@ fn join_lexically(base: &Path, relative: &str) -> PathBuf {
     joined
 }
 
+/// Join a cfg reference onto `base`, resolving `.` and `..` by name and keeping an absolute,
+/// rooted or network reference absolute; `..` never climbs past the root
+fn join_reference(base: &Path, reference: &str) -> PathBuf {
+    let joined = base.join(reference.replace('\\', "/"));
+    let mut resolved = PathBuf::new();
+    for component in joined.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            other => resolved.push(other.as_os_str()),
+        }
+    }
+    resolved
+}
+
 /// Resolve one fallback of the cfg in `cfg_dir`: relative to `cfg_dir`, else (when that folder does
 /// not exist) relative to its parent, the aircraft folder. Returns the joined and the canonical path,
 /// or `None` after a warning when neither exists or the folder lies outside the package.
@@ -1267,7 +1283,7 @@ fn find_gltf_in_model_dir(model_dir: &std::path::Path) -> Option<String> {
         .min_by_key(|e| {
             let fname = e.file_name();
             let name = fname.to_string_lossy();
-            gltf_lod_priority(&name)
+            (gltf_lod_priority(&name), name.to_lowercase())
         });
 
     exterior_gltf.map(|e| normalize_path_string(&e.path()))
@@ -1345,77 +1361,107 @@ fn parse_model_xml(xml_path: &std::path::Path) -> Option<String> {
 /// normal=..\..\FSLTL_A320\model.iae\FAIB_A320_IAE.xml
 /// ```
 ///
-/// This function:
-/// 1. Parses model.cfg to find the `normal=` line
-/// 2. Resolves the relative path to find the XML file
-/// 3. Parses the XML to get the actual GLTF filename
-///
-/// Returns the resolved GLTF path, or None.
+/// Each `normal=` line naming an `.xml` is resolved lexically from the cfg's folder; the first
+/// that resolves wins. Returns the resolved GLTF path, or None.
 fn parse_model_cfg(model_cfg_path: &std::path::Path, content: &str) -> Option<String> {
     let parent_dir = model_cfg_path.parent()?;
 
-    for line in content.lines() {
+    content.lines().find_map(|line| {
         let line = line.trim();
-        let lower = line.to_lowercase();
+        if !line.to_lowercase().starts_with("normal=") {
+            return None;
+        }
+        let reference = line.split_once('=')?.1.trim();
+        if reference.is_empty() || !reference.to_lowercase().ends_with(".xml") {
+            return None;
+        }
+        resolve_model_reference(parent_dir, reference)
+    })
+}
 
-        if lower.starts_with("normal=") {
-            // Extract the path after "normal="
-            let rel_path = line.split_once('=')?.1.trim();
-            if rel_path.is_empty() {
-                continue;
-            }
-
-            // Convert backslashes to forward slashes for path joining
-            let rel_path = rel_path.replace('\\', "/");
-
-            // The path should point to an .xml file
-            if rel_path.to_lowercase().ends_with(".xml") {
-                // Resolve relative to model.cfg's parent directory
-                let xml_path = parent_dir.join(&rel_path);
-                let xml_path = match xml_path.canonicalize() {
-                    Ok(p) => p,
-                    Err(_) => xml_path, // Try non-canonicalized if it fails
-                };
-
-                if xml_path.exists() {
-                    // Parse the XML to get the actual GLTF filename
-                    if let Some(gltf_path) = parse_model_xml(&xml_path) {
-                        return Some(gltf_path);
-                    }
-                }
-
-                // Fallback: derive GLTF name from XML name
-                // e.g., model.iae/FAIB_A320_IAE.xml -> model.iae/FAIB_A320_IAE_LOD0.gltf
-                let gltf_base = rel_path.trim_end_matches(".xml").trim_end_matches(".XML");
-                let abs_path = parent_dir.join(gltf_base);
-                if let Some(gltf_dir) = abs_path.parent() {
-                    if let Some(gltf_stem) = abs_path.file_name() {
-                        let gltf_stem = gltf_stem.to_string_lossy();
-                        // Look for LOD0 first (highest quality), then any LOD
-                        for suffix in ["_LOD0.gltf", "_LOD0.GLTF", "_LOD1.gltf", "_LOD1.GLTF"] {
-                            let candidate = gltf_dir.join(format!("{}{}", gltf_stem, suffix));
-                            if candidate.exists() {
-                                return Some(normalize_path_string(&candidate));
-                            }
-                        }
-                        // Fall back to any GLTF with matching prefix
-                        if let Ok(entries) = fs::read_dir(gltf_dir) {
-                            for entry in entries.filter_map(|e| e.ok()) {
-                                let name = entry.file_name().to_string_lossy().to_string();
-                                if name.starts_with(&*gltf_stem)
-                                    && (name.to_lowercase().ends_with(".gltf"))
-                                {
-                                    return Some(normalize_path_string(&entry.path()));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+/// Resolve one model.cfg `normal=` XML reference from `parent_dir`: the glTF the XML names when
+/// the XML exists, else a glTF found beside it by name
+fn resolve_model_reference(parent_dir: &Path, reference: &str) -> Option<String> {
+    let xml_path = join_reference(parent_dir, reference);
+    if xml_path.exists() {
+        if let Some(gltf_path) = parse_model_xml(&xml_path) {
+            return Some(gltf_path);
         }
     }
+    find_gltf_beside_xml(&xml_path)
+}
 
-    None
+/// Find a glTF beside `xml_path` named after it: `_LOD0` then `_LOD1`, else the first glTF whose
+/// name starts with the XML's stem, ordered by lower-cased file name
+fn find_gltf_beside_xml(xml_path: &Path) -> Option<String> {
+    let gltf_dir = xml_path.parent()?;
+    let file_name = xml_path.file_name()?.to_string_lossy();
+    let gltf_stem = file_name.trim_end_matches(".xml").trim_end_matches(".XML");
+    for suffix in ["_LOD0.gltf", "_LOD0.GLTF", "_LOD1.gltf", "_LOD1.GLTF"] {
+        let candidate = gltf_dir.join(format!("{gltf_stem}{suffix}"));
+        if candidate.exists() {
+            return Some(normalize_path_string(&candidate));
+        }
+    }
+    first_gltf_with_prefix(gltf_dir, gltf_stem)
+}
+
+/// The glTF in `dir` whose name starts with `stem`, ordered by lower-cased file name
+fn first_gltf_with_prefix(dir: &Path, stem: &str) -> Option<String> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot list model folder {}: {}",
+                dir.display(),
+                e
+            );
+            return None;
+        }
+    };
+    gltf_paths_with_prefix(entries, dir, stem)
+        .into_iter()
+        .min_by_key(|path| lowercased_file_name(path))
+        .map(|path| normalize_path_string(&path))
+}
+
+/// The paths in `entries` whose file name is a glTF starting with `stem`, logging and skipping
+/// entries that cannot be read
+fn gltf_paths_with_prefix(entries: fs::ReadDir, dir: &Path, stem: &str) -> Vec<PathBuf> {
+    let mut matches = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => {
+                let path = entry.path();
+                if is_gltf_with_prefix(&path, stem) {
+                    matches.push(path);
+                }
+            }
+            Err(e) => tracing::warn!(
+                "[MSFSDetection] Cannot list model folder {}: {}",
+                dir.display(),
+                e
+            ),
+        }
+    }
+    matches
+}
+
+/// Whether `path`'s file name starts with `stem` and ends with a `.gltf` extension in any case
+fn is_gltf_with_prefix(path: &Path, stem: &str) -> bool {
+    path.file_name()
+        .map(|name| {
+            let name = name.to_string_lossy();
+            name.starts_with(stem) && name.to_lowercase().ends_with(".gltf")
+        })
+        .unwrap_or(false)
+}
+
+/// `path`'s file name in lower case, empty when it has none
+fn lowercased_file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().to_lowercase())
+        .unwrap_or_default()
 }
 
 /// One model folder's model.cfg resolution, taken from the text read during the folder scan
@@ -1683,10 +1729,8 @@ impl AircraftFolder {
             .unwrap_or_else(|| parse_aircraft_type(&name, folder_prefix));
         // base_container is a relative path like "..\FSLTL_B77LF"
         let base_container = cfg.base_container.as_ref().and_then(|bc| {
-            let resolved = dir.join(bc);
-            resolved
-                .is_dir()
-                .then(|| resolved.canonicalize().unwrap_or(resolved))
+            let resolved = join_reference(dir, bc);
+            resolved.is_dir().then_some(resolved)
         });
         let ChildDirs {
             dirs: child_dirs,
@@ -4341,6 +4385,184 @@ mod tests {
             !same_folder(&missing, &missing),
             "a missing folder is never the livery's own"
         );
+    }
+
+    #[test]
+    fn index_paths_model_cfg_missing_xml_resolves_lexically() {
+        let tmp = TempFolder::new();
+        let aircraft = airplanes(tmp.path()).join("AIGAIM_T_C208");
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=C208\n[fltsim.0]\ntitle=T Pod\ntexture=POD\nmodel=cp\n",
+        );
+        write_fixture(
+            &aircraft.join("model.cp").join("model.cfg"),
+            "[models]\nnormal=..\\pod\\Pod.xml\n",
+        );
+        write_fixture(&aircraft.join("pod").join("Pod_LOD0.gltf"), "");
+
+        let models = list_models_unified(tmp.path(), &aig_config(), None, "");
+
+        let expected = normalize_path_string(&aircraft.join("pod").join("Pod_LOD0.gltf"));
+        assert_eq!(model_named(&models, "T Pod").gltf_path, expected);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn index_paths_model_cfg_keeps_cfg_case_on_windows() {
+        let tmp = TempFolder::new();
+        let aircraft = airplanes(tmp.path()).join("AIGAIM_T_C208");
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=C208\n[fltsim.0]\ntitle=T Pod\ntexture=POD\nmodel=cp\n",
+        );
+        write_fixture(
+            &aircraft.join("model.cp").join("model.cfg"),
+            "[models]\nnormal=..\\POD\\Pod.xml\n",
+        );
+        write_fixture(
+            &aircraft.join("pod").join("Pod.xml"),
+            "<ModelInfo><LODS><LOD minSize=\"0\" ModelFile=\"Pod_LOD0.gltf\"/></LODS></ModelInfo>",
+        );
+        write_fixture(&aircraft.join("pod").join("Pod_LOD0.gltf"), "");
+
+        let models = list_models_unified(tmp.path(), &aig_config(), None, "");
+
+        let expected = normalize_path_string(&aircraft.join("POD").join("Pod_LOD0.gltf"));
+        assert_eq!(model_named(&models, "T Pod").gltf_path, expected);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn index_paths_base_container_keeps_cfg_case_on_windows() {
+        let tmp = TempFolder::new();
+        let owner = airplanes(tmp.path()).join("AIGAIM_T_B738");
+        write_fixture(
+            &owner.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Owner\ntexture=TX\n",
+        );
+        write_fixture(&owner.join("model").join("B738_LOD0.gltf"), "");
+        fs::create_dir_all(owner.join("texture.BASE")).expect("create owner texture folder");
+        let follower = airplanes(tmp.path()).join("AIGAIM_T_A321");
+        write_fixture(
+            &follower.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=A321\n[VARIATION]\nbase_container=..\\aigaim_t_b738\n\
+             [fltsim.0]\ntitle=T Follower\ntexture=TX\n",
+        );
+
+        let models = list_models_unified(tmp.path(), &aig_config(), None, "");
+
+        let expected = normalize_path_string(
+            &airplanes(tmp.path())
+                .join("aigaim_t_b738")
+                .join("texture.BASE"),
+        );
+        let model = model_named(&models, "T Follower");
+        assert!(
+            model.texture_dirs.contains(&expected),
+            "base_container texture folders keep the cfg's spelling, expected {expected}, got {:?}",
+            model.texture_dirs
+        );
+    }
+
+    #[test]
+    fn index_paths_model_cfg_fallback_takes_first_by_lowercased_name() {
+        let tmp = TempFolder::new();
+        let aircraft = airplanes(tmp.path()).join("AIGAIM_T_C208");
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=C208\n[fltsim.0]\ntitle=T Pod\ntexture=POD\nmodel=cp\n",
+        );
+        write_fixture(
+            &aircraft.join("model.cp").join("model.cfg"),
+            "[models]\nnormal=..\\pod\\Pod.xml\n",
+        );
+        write_fixture(&aircraft.join("pod").join("Pod_a.gltf"), "");
+        write_fixture(&aircraft.join("pod").join("Pod__.gltf"), "");
+
+        let models = list_models_unified(tmp.path(), &aig_config(), None, "");
+
+        let expected = normalize_path_string(&aircraft.join("pod").join("Pod__.gltf"));
+        assert_eq!(model_named(&models, "T Pod").gltf_path, expected);
+    }
+
+    #[test]
+    fn index_paths_model_dir_lod_tie_takes_first_by_lowercased_name() {
+        let tmp = TempFolder::new();
+        let aircraft = airplanes(tmp.path()).join("AIGAIM_T_C208");
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=C208\n[fltsim.0]\ntitle=T Tie\ntexture=TX\n",
+        );
+        write_fixture(&aircraft.join("model").join("C208A_LOD0.gltf"), "");
+        write_fixture(&aircraft.join("model").join("C208_LOD0.gltf"), "");
+
+        let models = list_models_unified(tmp.path(), &aig_config(), None, "");
+
+        let expected = normalize_path_string(&aircraft.join("model").join("C208_LOD0.gltf"));
+        assert_eq!(model_named(&models, "T Tie").gltf_path, expected);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn index_paths_join_reference_absolute_forms() {
+        let base = Path::new(r"C:\Base\model.cp");
+        let cases = [
+            (r"C:\Base\model\A.xml", r"C:\Base\model\A.xml"),
+            (r"\\srv\share\A.xml", r"\\srv\share\A.xml"),
+            (r"\Base\A.xml", r"C:\Base\A.xml"),
+        ];
+        for (reference, expected) in cases {
+            assert_eq!(
+                join_reference(base, reference),
+                PathBuf::from(expected),
+                "{reference}"
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn index_paths_join_reference_resolves_by_name() {
+        let base = Path::new(r"C:\Base\model.cp");
+        let cases = [
+            (r"..\pod\Pod.xml", r"C:\Base\pod\Pod.xml"),
+            (r"..\pod/sub\Pod.xml", r"C:\Base\pod\sub\Pod.xml"),
+            (r"..\..\..\..\Shared\A.xml", r"C:\Shared\A.xml"),
+        ];
+        for (reference, expected) in cases {
+            assert_eq!(
+                join_reference(base, reference),
+                PathBuf::from(expected),
+                "{reference}"
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn index_paths_model_cfg_absolute_xml_path() {
+        let tmp = TempFolder::new();
+        let aircraft = airplanes(tmp.path()).join("AIGAIM_T_C208");
+        let xml_path = tmp.path().join("shared").join("Pod.xml");
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=C208\n[fltsim.0]\ntitle=T Pod\ntexture=POD\nmodel=cp\n",
+        );
+        write_fixture(
+            &aircraft.join("model.cp").join("model.cfg"),
+            &format!("[models]\nnormal={}\n", xml_path.display()),
+        );
+        write_fixture(
+            &xml_path,
+            "<ModelInfo><LODS><LOD minSize=\"0\" ModelFile=\"Pod_LOD0.gltf\"/></LODS></ModelInfo>",
+        );
+        write_fixture(&xml_path.with_file_name("Pod_LOD0.gltf"), "");
+
+        let models = list_models_unified(tmp.path(), &aig_config(), None, "");
+
+        let expected = normalize_path_string(&xml_path.with_file_name("Pod_LOD0.gltf"));
+        assert_eq!(model_named(&models, "T Pod").gltf_path, expected);
     }
 
     #[test]

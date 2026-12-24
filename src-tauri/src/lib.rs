@@ -262,8 +262,9 @@ static OBSERVATIONS_TX: Mutex<Option<broadcast::Sender<server::ObservationMessag
 /// Normalize path string by removing Windows extended path prefix (\\?\)
 pub fn normalize_path_string(path: &Path) -> String {
     let s = path.to_string_lossy().to_string();
-    // Remove \\?\ prefix that Windows uses for long paths
-    if let Some(stripped) = s.strip_prefix(r"\\?\") {
+    if let Some(unc) = s.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else if let Some(stripped) = s.strip_prefix(r"\\?\") {
         stripped.to_string()
     } else {
         s
@@ -1090,5 +1091,40 @@ mod new_window_tests {
             let url = tauri::Url::parse(raw).expect("test URL should parse");
             assert_eq!(opens_in_system_browser(&url), expected, "{raw}");
         }
+    }
+}
+
+#[cfg(test)]
+mod normalize_path_tests {
+    use super::normalize_path_string;
+    use std::path::Path;
+
+    #[test]
+    fn normalize_path_string_unc_prefix_restores_unc_path() {
+        assert_eq!(
+            normalize_path_string(Path::new(r"\\?\UNC\srv\share\a")),
+            r"\\srv\share\a"
+        );
+    }
+
+    #[test]
+    fn normalize_path_string_drive_prefix_is_stripped() {
+        assert_eq!(normalize_path_string(Path::new(r"\\?\C:\a")), r"C:\a");
+    }
+
+    #[test]
+    fn normalize_path_string_without_prefix_is_unchanged() {
+        for raw in [r"C:\a\b", r"\\srv\share\a", "relative/path"] {
+            assert_eq!(normalize_path_string(Path::new(raw)), raw);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn normalize_path_string_unc_round_trips_through_extended_length_path() {
+        use super::to_extended_length_path;
+        let extended = to_extended_length_path(r"\\srv\share\a");
+        assert_eq!(extended, r"\\?\UNC\srv\share\a");
+        assert_eq!(normalize_path_string(Path::new(&extended)), r"\\srv\share\a");
     }
 }
