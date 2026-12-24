@@ -166,6 +166,12 @@ interface ViewportStore {
   getViewportById: (id: string) => Viewport | undefined
 }
 
+/**
+ * Shared fallback for an active id that matches no viewport. Selectors such as
+ * MagnificationIndicator's must get one stable reference or they re-render forever.
+ */
+const DEFAULT_ACTIVE_CAMERA_STATE: ViewportCameraState = Object.freeze(createDefaultCameraState())
+
 // =============================================================================
 // Sync Functions (use extracted modules)
 // =============================================================================
@@ -187,6 +193,12 @@ const syncToGlobalSettings = () => {
     .catch((err) => {
       console.error('[ViewportStore] Failed to sync to global settings:', err)
     })
+}
+
+/** Loaded configs can pair a saved active id with merged global viewports that no longer contain it */
+const normalizeConfigViewports = (config: AirportViewportConfig): AirportViewportConfig => {
+  const normalized = normalizeLoadedViewports(config.viewports, config.activeViewportId)
+  return { ...config, viewports: normalized.viewports, activeViewportId: normalized.activeViewportId }
 }
 
 /**
@@ -224,7 +236,7 @@ const loadFromGlobalSettings = () => {
       if (localConfig) {
         // Have local config - merge global updates into it
         const mergedUpdates = mergeGlobalAirportConfig(localConfig, globalConfig)
-        updatedConfigs[icao] = { ...localConfig, ...mergedUpdates }
+        updatedConfigs[icao] = normalizeConfigViewports({ ...localConfig, ...mergedUpdates })
       } else {
         // No local config - need to create one and pass fallback viewport
         // so mergeGlobalAirportConfig can restore insets from global
@@ -234,11 +246,11 @@ const loadFromGlobalSettings = () => {
             : undefined
         const mainViewport = createMainViewport(undefined, orbitSettings)
         const mergedUpdates = mergeGlobalAirportConfig(undefined, globalConfig, mainViewport)
-        updatedConfigs[icao] = {
+        updatedConfigs[icao] = normalizeConfigViewports({
           viewports: mergedUpdates.viewports || [mainViewport],
           activeViewportId: mainViewport.id,
           ...mergedUpdates,
-        }
+        })
       }
     }
 
@@ -1449,7 +1461,7 @@ export const useViewportStore = create<ViewportStore>()(
           getActiveCameraState: () => {
             const state = get()
             const activeViewport = state.viewports.find((v) => v.id === state.activeViewportId)
-            return activeViewport?.cameraState || createDefaultCameraState()
+            return activeViewport?.cameraState ?? DEFAULT_ACTIVE_CAMERA_STATE
           },
 
           getMainViewport: () => {

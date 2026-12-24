@@ -105,7 +105,7 @@ export const createMainViewport = (
  */
 export const normalizeLoadedViewports = (
   viewports: Viewport[],
-  activeViewportId: string,
+  activeViewportId: string | undefined,
 ): { viewports: Viewport[]; activeViewportId: string } => {
   if (viewports.length === 0) {
     const main = createMainViewport()
@@ -124,7 +124,10 @@ export const normalizeLoadedViewports = (
   })
 
   // Update activeViewportId if it was pointing to the old main ID
-  const normalizedActiveId = activeViewportId === oldMainId ? MAIN_VIEWPORT_ID : activeViewportId
+  const candidateId = activeViewportId === oldMainId ? MAIN_VIEWPORT_ID : activeViewportId
+
+  // A saved view can name a viewport that is no longer in its list; load it with the main view active
+  const normalizedActiveId = normalizedViewports.find((v) => v.id === candidateId)?.id ?? MAIN_VIEWPORT_ID
 
   return { viewports: normalizedViewports, activeViewportId: normalizedActiveId }
 }
