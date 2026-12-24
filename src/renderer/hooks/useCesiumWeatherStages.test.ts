@@ -179,8 +179,10 @@ vi.mock('cesium', async (importOriginal) => {
   }
 })
 
-import { useCesiumWeatherStages, WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
+import { useCesiumWeatherStages, useDrawnFogSource, WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { lightningHandle } from '@/hooks/useLightning'
+import { drawnFog } from '@/utils/drawnFog'
+import { stageFogDensity } from '@/utils/weatherStage'
 
 function fakeViewer() {
   const stages = {
@@ -665,5 +667,122 @@ describe('useCesiumWeatherStages lightning', () => {
     const viewer = await litViewer()
     hookState.unmount()
     expect(viewer.scene.preRender.numberOfListeners).toBe(0)
+  })
+})
+
+describe('useCesiumWeatherStages drawn fog', () => {
+  let nowMs = 0
+
+  beforeEach(() => {
+    nowMs = 100000
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
+    return () => vi.restoreAllMocks()
+  })
+
+  /** Draws a frame `ms` later and renders what it changed. */
+  function frame(viewer: FakeViewer, ms = 0): void {
+    nowMs += ms
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+  }
+
+  function reportVisibility(visib: number): void {
+    weather.currentMetar = { icaoId: 'KOAK', visib }
+  }
+
+  it('publishes the eased density, partway through and at the end of the ease', async () => {
+    reportVisibility(2)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 0)
+    const target = stageFogDensity(2, 1)
+    expect(drawnFog()).toBeNull()
+
+    frame(viewer, 3000)
+    const halfway = drawnFog()
+    expect(halfway?.densityPerMeter).toBeGreaterThan(0)
+    expect(halfway?.densityPerMeter).toBeLessThan(target)
+    expect(halfway?.cameraPosition).toBe(viewer.camera.positionWC)
+
+    frame(viewer, 3000)
+    expect(drawnFog()?.densityPerMeter).toBeCloseTo(target, 12)
+  })
+
+  it('publishes no fog at 10 SM', async () => {
+    reportVisibility(10)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(drawnFog()).toBeNull()
+  })
+
+  it('publishes no fog at once when the fog setting is switched off', async () => {
+    reportVisibility(2)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(drawnFog()).not.toBeNull()
+
+    settings.weather.showBabylonFog = false
+    settle(viewer)
+    expect(drawnFog()).toBeNull()
+  })
+
+  it('publishes no fog at once when the view switches to top-down', async () => {
+    reportVisibility(2)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(drawnFog()).not.toBeNull()
+
+    options = { ...options, viewMode: 'topdown' }
+    settle(viewer)
+    expect(drawnFog()).toBeNull()
+  })
+
+  it('publishes no fog and reads no camera once the viewer is destroyed', async () => {
+    reportVisibility(2)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(drawnFog()).not.toBeNull()
+
+    viewer.isDestroyed = () => true
+    Object.defineProperty(viewer, 'camera', {
+      get() {
+        throw new Error('camera read on a destroyed viewer')
+      },
+    })
+    expect(() => drawnFog()).not.toThrow()
+    expect(drawnFog()).toBeNull()
+  })
+
+  it('releases the drawn fog on unmount', async () => {
+    reportVisibility(2)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(drawnFog()?.densityPerMeter).toBeCloseTo(stageFogDensity(2, 1), 12)
+    hookState.unmount()
+    expect(drawnFog()).toBeNull()
+  })
+})
+
+describe('useDrawnFogSource', () => {
+  it('releases the source on cleanup while the stage stays enabled', () => {
+    const viewer = fakeViewer()
+    const refs = {
+      stage: { current: { enabled: true } },
+      fog: { current: { density: stageFogDensity(2, 1) } },
+    } as unknown as Parameters<typeof useDrawnFogSource>[2]
+    hookState.begin()
+    hookState.clear()
+    useDrawnFogSource(viewer as unknown as Cesium.Viewer, true, refs)
+    hookState.runLayoutEffects()
+    hookState.runEffects()
+    expect(drawnFog()?.densityPerMeter).toBe(stageFogDensity(2, 1))
+
+    hookState.unmount()
+    expect(drawnFog()).toBeNull()
   })
 })

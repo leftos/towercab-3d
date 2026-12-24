@@ -1,21 +1,35 @@
+import { Cartesian3 } from 'cesium'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS } from '@/types'
-import type { WeatherVisibilityConditions, WeatherVisibilityParams } from '@/types'
-import { isVisibleThroughWeather, weatherVisibilityToggles } from '@/utils/weatherVisibility'
+import type { DrawnFog, WeatherVisibilityConditions, WeatherVisibilityParams } from '@/types'
+import { isVisibleThroughWeather } from '@/utils/weatherVisibility'
+import { stageFogDensity } from '@/utils/weatherStage'
 
-const STATUTE_MILE_METERS = 1609.34
 const CEILING_METERS = 300
 
 const ovcCeiling = { altitude: CEILING_METERS, coverage: 1.0, type: 'OVC' }
 
+const CAMERA_POSITION = new Cartesian3(0, 0, 0)
+
+function aircraftAt(distanceMeters: number): Cartesian3 {
+  return new Cartesian3(distanceMeters, 0, 0)
+}
+
+function fogAt(densityPerMeter: number): DrawnFog {
+  return { densityPerMeter, cameraPosition: CAMERA_POSITION }
+}
+
+/** The fog the stage draws for a visibility report, or null when it draws none. */
+function fogForReport(visibSM: number): DrawnFog | null {
+  const density = stageFogDensity(visibSM, 1)
+  return density > 0 ? fogAt(density) : null
+}
+
 function conditions(overrides: Partial<WeatherVisibilityConditions> = {}): WeatherVisibilityConditions {
   return {
     showWeatherEffects: true,
-    cullBeyondVisibility: true,
     showClouds: true,
     isTopDownView: false,
-    visibilityStatuteMiles: 3,
-    visibilityScale: 1,
+    fog: null,
     cloudLayers: [ovcCeiling],
     ...overrides,
   }
@@ -25,73 +39,99 @@ function geometry(overrides: Partial<WeatherVisibilityParams> = {}): WeatherVisi
   return {
     cameraAltitudeMeters: 50,
     aircraftAltitudeMeters: 100,
-    horizontalDistanceMeters: 1000,
+    aircraftPosition: aircraftAt(1000),
     ...overrides,
   }
 }
 
 describe('isVisibleThroughWeather', () => {
   it('shows an aircraft in clear weather far away and above any altitude', () => {
-    const clear = conditions({ visibilityStatuteMiles: 10, cloudLayers: [] })
-    expect(isVisibleThroughWeather(clear, geometry({ horizontalDistanceMeters: 15000, aircraftAltitudeMeters: 9000 }))).toBe(
-      true,
-    )
+    const clear = conditions({ fog: null, cloudLayers: [] })
+    expect(
+      isVisibleThroughWeather(clear, geometry({ aircraftPosition: aircraftAt(15000), aircraftAltitudeMeters: 9000 })),
+    ).toBe(true)
   })
 
   it('shows everything when weather effects are off', () => {
-    const off = conditions({ showWeatherEffects: false, visibilityStatuteMiles: 0.25 })
-    expect(isVisibleThroughWeather(off, geometry({ horizontalDistanceMeters: 50000, aircraftAltitudeMeters: 3000 }))).toBe(true)
+    const off = conditions({ showWeatherEffects: false, fog: fogForReport(2), cloudLayers: [ovcCeiling] })
+    expect(
+      isVisibleThroughWeather(off, geometry({ aircraftPosition: aircraftAt(50000), aircraftAltitudeMeters: 3000 })),
+    ).toBe(true)
   })
 
-  describe('surface visibility', () => {
-    const visibilityMeters = 3 * STATUTE_MILE_METERS
-
-    it('hides an aircraft beyond the METAR visibility', () => {
-      expect(isVisibleThroughWeather(conditions(), geometry({ horizontalDistanceMeters: visibilityMeters + 1 }))).toBe(false)
+  describe('drawn fog', () => {
+    it('shows an aircraft when no fog is drawn', () => {
+      const clear = conditions({ fog: null, cloudLayers: [] })
+      expect(isVisibleThroughWeather(clear, geometry({ aircraftPosition: aircraftAt(1e7) }))).toBe(true)
     })
 
-    it('shows an aircraft exactly at the METAR visibility', () => {
-      expect(isVisibleThroughWeather(conditions(), geometry({ horizontalDistanceMeters: visibilityMeters }))).toBe(true)
+    it('shows an aircraft at 10 SM, where the stage draws no fog', () => {
+      expect(stageFogDensity(10, 1)).toBe(0)
+      const clear = conditions({ fog: fogForReport(10), cloudLayers: [] })
+      expect(isVisibleThroughWeather(clear, geometry({ aircraftPosition: aircraftAt(30000) }))).toBe(true)
     })
 
-    it('scales the visibility distance by visibilityScale', () => {
-      const scaled = conditions({ visibilityScale: 2 })
-      expect(isVisibleThroughWeather(scaled, geometry({ horizontalDistanceMeters: visibilityMeters * 1.5 }))).toBe(true)
-      expect(isVisibleThroughWeather(scaled, geometry({ horizontalDistanceMeters: visibilityMeters * 2 + 1 }))).toBe(false)
+    it('shows an aircraft at 9 SM within the distance the drawn fog hides', () => {
+      const fog = fogForReport(9)
+      expect(fog).not.toBeNull()
+      const hazy = conditions({ fog, cloudLayers: [] })
+      expect(isVisibleThroughWeather(hazy, geometry({ aircraftPosition: aircraftAt(20000) }))).toBe(true)
     })
 
-    it('does not cull by distance when the fog toggle is off', () => {
-      const fogOff = conditions({ cullBeyondVisibility: false })
-      expect(isVisibleThroughWeather(fogOff, geometry({ horizontalDistanceMeters: visibilityMeters * 10 }))).toBe(true)
+    it('hides an aircraft at 9 SM beyond the distance the drawn fog hides', () => {
+      const fog = fogForReport(9)!
+      const hazy = conditions({ fog, cloudLayers: [] })
+      const beyond = 1 / fog.densityPerMeter + 1
+      expect(isVisibleThroughWeather(hazy, geometry({ aircraftPosition: aircraftAt(beyond) }))).toBe(false)
     })
 
-    it('culls by distance when the fog toggle is on', () => {
-      expect(isVisibleThroughWeather(conditions(), geometry({ horizontalDistanceMeters: visibilityMeters * 10 }))).toBe(false)
+    it('shows an aircraft at 2 SM exactly at the distance the drawn fog hides', () => {
+      const fog = fogForReport(2)!
+      const hazy = conditions({ fog, cloudLayers: [] })
+      const limit = 1 / fog.densityPerMeter
+      expect(isVisibleThroughWeather(hazy, geometry({ aircraftPosition: aircraftAt(limit) }))).toBe(true)
     })
 
-    it('does not cull by distance without a METAR', () => {
-      const noMetar = conditions({ visibilityStatuteMiles: null })
-      expect(isVisibleThroughWeather(noMetar, geometry({ horizontalDistanceMeters: 1e7 }))).toBe(true)
+    it('hides an aircraft at 2 SM beyond the distance the drawn fog hides', () => {
+      const fog = fogForReport(2)!
+      const hazy = conditions({ fog, cloudLayers: [] })
+      const beyond = 1 / fog.densityPerMeter + 1
+      expect(isVisibleThroughWeather(hazy, geometry({ aircraftPosition: aircraftAt(beyond) }))).toBe(false)
     })
 
-    it('treats a METAR visibility of zero as a METAR and hides any distant aircraft', () => {
-      const zero = conditions({ visibilityStatuteMiles: 0 })
-      expect(isVisibleThroughWeather(zero, geometry({ horizontalDistanceMeters: 1 }))).toBe(false)
+    it('hides an aircraft behind a cloud ceiling when no fog is drawn', () => {
+      const clear = conditions({ fog: null, cloudLayers: [ovcCeiling] })
+      expect(
+        isVisibleThroughWeather(clear, geometry({ aircraftPosition: aircraftAt(30000), aircraftAltitudeMeters: 600 })),
+      ).toBe(false)
+    })
+
+    it('shows an aircraft far away in top-down view when no fog is drawn', () => {
+      const topDown = conditions({ isTopDownView: true, fog: null, cloudLayers: [] })
+      expect(isVisibleThroughWeather(topDown, geometry({ aircraftPosition: aircraftAt(1e6) }))).toBe(true)
     })
   })
 
   describe('cloud ceiling', () => {
     it('hides an aircraft above the ceiling from a camera below it', () => {
-      expect(isVisibleThroughWeather(conditions(), geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(false)
+      expect(isVisibleThroughWeather(conditions(), geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(
+        false,
+      )
     })
 
     it('hides an aircraft below the ceiling from a camera above it', () => {
-      expect(isVisibleThroughWeather(conditions(), geometry({ cameraAltitudeMeters: 600, aircraftAltitudeMeters: 50 }))).toBe(false)
+      expect(isVisibleThroughWeather(conditions(), geometry({ cameraAltitudeMeters: 600, aircraftAltitudeMeters: 50 }))).toBe(
+        false,
+      )
     })
 
     it('shows an aircraft on the same side of the ceiling as the camera', () => {
-      expect(isVisibleThroughWeather(conditions(), geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 250 }))).toBe(true)
-      expect(isVisibleThroughWeather(conditions(), geometry({ cameraAltitudeMeters: 400, aircraftAltitudeMeters: 900 }))).toBe(true)
+      expect(isVisibleThroughWeather(conditions(), geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 250 }))).toBe(
+        true,
+      )
+      expect(isVisibleThroughWeather(conditions(), geometry({ cameraAltitudeMeters: 400, aircraftAltitudeMeters: 900 }))).toBe(
+        true,
+      )
     })
 
     it('shows an aircraft exactly at the ceiling altitude', () => {
@@ -128,35 +168,26 @@ describe('isVisibleThroughWeather', () => {
           { altitude: 800, coverage: 1.0, type: 'OVC' },
         ],
       })
-      expect(isVisibleThroughWeather(layers, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(true)
-      expect(isVisibleThroughWeather(layers, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 900 }))).toBe(false)
+      expect(isVisibleThroughWeather(layers, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(
+        true,
+      )
+      expect(isVisibleThroughWeather(layers, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 900 }))).toBe(
+        false,
+      )
     })
 
     it('does not cull by clouds when clouds are off', () => {
       const cloudsOff = conditions({ showClouds: false })
-      expect(isVisibleThroughWeather(cloudsOff, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(true)
+      expect(isVisibleThroughWeather(cloudsOff, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(
+        true,
+      )
     })
 
     it('does not cull by clouds in top-down view', () => {
       const topDown = conditions({ isTopDownView: true })
-      expect(isVisibleThroughWeather(topDown, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(true)
+      expect(isVisibleThroughWeather(topDown, geometry({ cameraAltitudeMeters: 50, aircraftAltitudeMeters: 600 }))).toBe(
+        true,
+      )
     })
-
-    it('still culls by distance in top-down view', () => {
-      const topDown = conditions({ isTopDownView: true })
-      expect(isVisibleThroughWeather(topDown, geometry({ horizontalDistanceMeters: 1e6 }))).toBe(false)
-    })
-  })
-})
-
-describe('weatherVisibilityToggles', () => {
-  it('culls beyond visibility when Babylon fog is on and Cesium fog is off', () => {
-    const weather = { ...DEFAULT_SETTINGS.weather, showCesiumFog: false, showBabylonFog: true }
-    expect(weatherVisibilityToggles(weather).cullBeyondVisibility).toBe(true)
-  })
-
-  it('does not cull beyond visibility when Babylon fog is off and Cesium fog is on', () => {
-    const weather = { ...DEFAULT_SETTINGS.weather, showCesiumFog: true, showBabylonFog: false }
-    expect(weatherVisibilityToggles(weather).cullBeyondVisibility).toBe(false)
   })
 })

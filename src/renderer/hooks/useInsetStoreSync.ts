@@ -110,8 +110,7 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
   useEffect(() => {
     if (!weather) return
 
-    // Update fog density, cloud layers, and minimal METAR for visibility culling
-    // The visibility check in isDatablockVisibleByWeather requires currentMetar.visib
+    // Update fog density, cloud layers, and minimal METAR carrying visibility for this inset's own weather stage
     useWeatherStore.setState({
       fogDensity: weather.fogDensity,
       cloudLayers: weather.cloudLayers.map((layer) => ({
@@ -119,8 +118,8 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
         coverage: layer.coverage,
         type: layer.type,
       })),
-      // Set minimal METAR with visibility for weather-based datablock culling
-      // Only the visib field is needed for the visibility check
+      // Set minimal METAR with the visibility this inset's weather stage draws fog from
+      // Only the visib field is needed
       currentMetar: {
         icaoId: '',
         visib: weather.visibility,

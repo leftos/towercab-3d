@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useAircraftFiltering } from '../../hooks/useAircraftFiltering'
 import { useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { markAircraftPanelDockUserOverride } from '../../hooks/useTabletDockBehavior'
@@ -13,6 +14,15 @@ function AircraftPanelDock() {
   const interpolatedAircraft = useAircraftInterpolation()
   const { filtered } = useAircraftFiltering(interpolatedAircraft)
   const count = Math.min(filtered.length, 50)
+
+  // Periodic refresh to recount against freshly interpolated aircraft positions and the eased fog,
+  // the same one-second refresh AircraftPanel runs while the panel shows.
+  const [, setRefreshTick] = useState(0)
+  useEffect(() => {
+    if (!showAircraftPanel || !edgeDocked) return
+    const interval = setInterval(() => setRefreshTick((t) => t + 1), 1000)
+    return () => clearInterval(interval)
+  }, [showAircraftPanel, edgeDocked])
 
   if (!showAircraftPanel || !edgeDocked) return null
 

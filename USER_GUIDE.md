@@ -754,7 +754,9 @@ TowerCab 3D displays real-time weather based on METAR reports.
 ### Weather-Based Visibility
 
 When weather effects are enabled:
-- Aircraft beyond the reported visibility have hidden labels while Babylon Fog (Visual Atmosphere), the fog drawn over aircraft, is on
+- Aircraft hidden by the drawn fog have hidden labels, and leave the Aircraft Panel list while its "Visible" filter is on. This follows the fog as drawn at that moment and the distance from the camera, not the reported visibility alone
+  - At 10 statute miles or more, no label is hidden by distance. Below that, labels go as the fog eases in; at 9 statute miles the limit is about 18 statute miles at a Visibility Scale of 1x
+  - Nothing is hidden by distance in the top-down view, with Babylon Fog (Visual Atmosphere) off, or with the Logarithmic Depth Buffer graphics setting off. Each inset viewport uses its own fog
 - Aircraft above broken or overcast cloud layers have hidden labels
 - Followed aircraft are always visible regardless of weather
 - Use the "Visible" filter in Aircraft Panel to show only weather-visible aircraft

@@ -161,7 +161,7 @@ interface UseCesiumLabelsParams {
  * ## Weather Visibility Culling
  * Labels hidden when:
  * - Aircraft is behind cloud layer (camera below cloud, aircraft above)
- * - Aircraft is beyond visibility range from METAR
+ * - Aircraft is beyond the fog the weather stage draws now
  * - Always show followed aircraft regardless of weather
  *
  * ## Dependencies
@@ -514,10 +514,10 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
       if (!data.showDatablock || !data.labelText) continue
       if (!data.cesiumPosition) continue
 
-      // Check weather visibility - hide datablocks obscured by clouds or beyond visibility range
+      // Check weather visibility - hide datablocks obscured by clouds or the fog the weather stage draws now
       if (
         !data.isFollowed &&
-        !isDatablockVisibleByWeather(cameraAltitudeAGL, data.altitudeMetersAGL, data.distanceMeters)
+        !isDatablockVisibleByWeather(cameraAltitudeAGL, data.altitudeMetersAGL, data.cesiumPosition)
       ) {
         continue // Skip this aircraft - datablock hidden by weather
       }
