@@ -44,6 +44,7 @@ export const FacadeClass = {
   TOWER: 15,
   TOWER_SHAFT: 16,
   CIVIC: 17,
+  BRIDGE: 18,
 } as const
 
 export type FacadeClassCode = (typeof FacadeClass)[keyof typeof FacadeClass]
@@ -91,9 +92,10 @@ const CLASS_RULES: readonly ClassRule[] = [
     ],
   },
   { code: FacadeClass.TOWER_SHAFT, buildings: ['tower_shaft'] },
+  { code: FacadeClass.BRIDGE, buildings: ['bridge'] },
   {
     code: FacadeClass.TERMINAL,
-    buildings: ['terminal', 'transportation', 'train_station', 'bridge'],
+    buildings: ['terminal', 'transportation', 'train_station'],
     tags: [['aeroway', 'terminal']],
   },
   {
@@ -177,10 +179,7 @@ const RULE_TAG_VALUES: readonly (readonly string[])[] = CLASS_RULES.map((rule) =
 /** Per-feature scratch for the rule tags, so each is read once and no Map is built. */
 const TAG_VALUES: unknown[] = new Array<unknown>(RULE_TAG_KEYS.length).fill(undefined)
 
-/**
- * The part tags that make a part a control tower, by key, from the first class rule: the only class
- * read from a part's own `part#` tags.
- */
+/** The part tags that make a part a control tower, by key, from the first class rule. */
 const PART_TOWER_TAGS: ReadonlyArray<readonly [string, ReadonlySet<unknown>]> = partRuleTags(CLASS_RULES[0])
 
 /**
@@ -360,14 +359,39 @@ function isTowerPart(feature: Feature): boolean {
   return false
 }
 
+/** Whether a part's own `part#building:part` or `part#building` tag calls it a bridge. */
+function isBridgePart(feature: Feature): boolean {
+  return feature.getProperty('part#building:part') === 'bridge' || feature.getProperty('part#building') === 'bridge'
+}
+
 /**
- * The class a part has of its own: a control tower by its `part#` tags, else its part key's hint.
- * GENERIC when neither says anything, so the part takes the class of its parent building.
+ * The class the feature's unprefixed tags give its parent building: its own tags, else the lookup's
+ * hint for its element run through the same rules.
+ */
+function classifyParent(feature: Feature): FacadeClassCode {
+  currentFeature = feature
+  ownBuilding = feature.getProperty('building')
+  const own = classify(readCurrentTag, ownBuilding)
+  currentFeature = undefined
+  if (own !== FacadeClass.GENERIC) return own
+  for (let slot = 0; slot < RULE_TAG_KEYS.length; slot++) OWN_TAG_VALUES[slot] = TAG_VALUES[slot]
+  const lookup = buildingTypeLookup
+  return lookup === null ? FacadeClass.GENERIC : classifyByHint(lookup, elementKey(feature))
+}
+
+/**
+ * The class a part has of its own: a control tower by its `part#` tags; a bridge part, a bridge on
+ * a terminal parent and its parent's class on any other; otherwise its part key's hint. GENERIC
+ * when none says anything, so the part takes the class of its parent building.
  */
 function classifyPart(feature: Feature): FacadeClassCode {
   const id: unknown = feature.getProperty('part#elementId')
   if (!hasValue(id)) return FacadeClass.GENERIC
   if (isTowerPart(feature)) return FacadeClass.TOWER
+  if (isBridgePart(feature)) {
+    const parent = classifyParent(feature)
+    return parent === FacadeClass.TERMINAL ? FacadeClass.BRIDGE : parent
+  }
   const lookup = buildingTypeLookup
   return lookup === null ? FacadeClass.GENERIC : classifyByHint(lookup, partKey(feature, id))
 }
@@ -379,15 +403,7 @@ function classifyPart(feature: Feature): FacadeClassCode {
  */
 function classifyFeature(feature: Feature, isPart: boolean): FacadeClassCode {
   const part = isPart ? classifyPart(feature) : FacadeClass.GENERIC
-  if (part !== FacadeClass.GENERIC) return part
-  currentFeature = feature
-  ownBuilding = feature.getProperty('building')
-  const own = classify(readCurrentTag, ownBuilding)
-  currentFeature = undefined
-  if (own !== FacadeClass.GENERIC) return own
-  for (let slot = 0; slot < RULE_TAG_KEYS.length; slot++) OWN_TAG_VALUES[slot] = TAG_VALUES[slot]
-  const lookup = buildingTypeLookup
-  return lookup === null ? FacadeClass.GENERIC : classifyByHint(lookup, elementKey(feature))
+  return part !== FacadeClass.GENERIC ? part : classifyParent(feature)
 }
 
 /** The class of the lookup's hint under a key; GENERIC with no hint. */

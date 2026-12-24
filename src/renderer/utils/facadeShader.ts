@@ -258,6 +258,7 @@ export const FACADE_GRAMMARS: Readonly<Record<FacadeClassCode, FacadeGrammar>> =
     relief: 'slabs',
   },
   [FacadeClass.OFFICE]: OFFICE_GRAMMAR,
+  [FacadeClass.BRIDGE]: OFFICE_GRAMMAR,
   [FacadeClass.TERMINAL]: OFFICE_GRAMMAR,
   [FacadeClass.PLAIN]: {
     bayM: 3.0,
@@ -378,6 +379,13 @@ export const FACADE_LIGHTS: Readonly<Record<FacadeClassCode, FacadeLight>> = {
     shares: [0.45, 0.25, 0.12, 0.05, 0.04, 0.06, 0.3],
     groupBays: WHOLE_FLOOR_BAYS,
   },
+  [FacadeClass.BRIDGE]: {
+    ...DARK_LIGHT,
+    ...COOL_LED,
+    shares: [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85],
+    groupBays: 8,
+    level: 0.55,
+  },
   [FacadeClass.TERMINAL]: {
     ...DARK_LIGHT,
     ...COOL_LED,
@@ -451,6 +459,12 @@ const WALL_TONES: Readonly<Record<FacadeClassCode, readonly Vec3[]>> = {
     [0.68, 0.72, 0.76],
     [0.86, 0.84, 0.8],
     [0.72, 0.7, 0.66],
+  ],
+  [FacadeClass.BRIDGE]: [
+    [0.88, 0.89, 0.9],
+    [0.8, 0.82, 0.84],
+    [0.9, 0.88, 0.84],
+    [0.76, 0.78, 0.8],
   ],
   [FacadeClass.TERMINAL]: [
     [0.88, 0.89, 0.9],
@@ -758,7 +772,7 @@ const LIT_MEAN_GLSL = glslPerClass('facadeLitMean', 'vec3', 'float facadeClass',
   glslVec3(litMeanLinear(FACADE_LIGHTS[code])),
 )
 
-const COATED_CLASSES: readonly FacadeClassCode[] = [FacadeClass.OFFICE, FacadeClass.TERMINAL]
+const COATED_CLASSES: readonly FacadeClassCode[] = [FacadeClass.OFFICE, FacadeClass.TERMINAL, FacadeClass.BRIDGE]
 
 const GLASS_F0_GLSL = glslPerClass('facadeGlassF0', 'float', 'float facadeClass', (code) =>
   glslFloat(COATED_CLASSES.includes(code) ? GLASS_F0_COATED : GLASS_F0_CLEAR),
@@ -766,6 +780,7 @@ const GLASS_F0_GLSL = glslPerClass('facadeGlassF0', 'float', 'float facadeClass'
 
 const WASHED_CLASSES: readonly FacadeClassCode[] = [
   FacadeClass.TERMINAL,
+  FacadeClass.BRIDGE,
   FacadeClass.RETAIL,
   FacadeClass.FIRE_STATION,
   FacadeClass.HOTEL,
@@ -919,7 +934,7 @@ const LOOK_GLSL = /* glsl */ `
 // the grammar's opening in metres, y = metres above the run's bottom, wallH = the run's height,
 // bands = (base band, parapet), longest = 1 on the feature's longest run, opposite = 1 on a fire station's run
 // opposite it (facadeOppositeRun), hash = the palette index, along = metres along the run, runLen = the run's length,
-// closed = 1 where the run is a closed loop.
+// closed = 1 where the run is a closed loop, raised = 1 on a raised part or a bridge.
 struct FacadeCtx {
   vec3 wall;
   vec3 refl;
@@ -959,6 +974,7 @@ struct FacadeCtx {
   float along;
   float runLen;
   float closed;
+  float raised;
 };
 struct FacadeDraw {
   vec3 col;
@@ -1122,8 +1138,8 @@ void facadeOffice(FacadeCtx c, inout FacadeDraw d) {
   facadePane(vec2(0.0, visionLo), vec2(b, S), -1.0, c, d);
 }
 void facadeTerminal(FacadeCtx c, inout FacadeDraw d) {
-  // A full-height curtain wall under a metal fascia; a low box, a skybridge, is a glass band between white beams.
-  float low = 1.0 - step(6.0, c.wallH);
+  // A full-height curtain wall under a metal fascia; a low raised part or a bridge is a skybridge, a glass band between white beams.
+  float low = (1.0 - step(6.0, c.wallH)) * c.raised;
   float fascia = smoothstep(c.wallH - c.bands.y - c.m.y, c.wallH - c.bands.y + c.m.y, c.y);
   d.col = mix(d.col, mix(${lin('#C9CDD0')}, ${lin('#E9E7E1')}, low), max(low, fascia));
   d.base = 1.0 - low;
@@ -1141,8 +1157,8 @@ void facadeHangar(FacadeCtx c, inout FacadeDraw d) {
   // Ribbed metal over a concrete wainscot; the door, ribbed leaves of a tone each, on the longest run only.
   d.col = mix(d.col, ${lin('#CFCBC2')}, facadeBelow(c.y, 1.0, c.m.y));
   d.emi += 0.06 * c.wall * c.night * facadeBelow(c.y, 6.0, 1.0);
-  if (c.longest < 0.5 || facadeColumn(c) < 0.5 || c.id.y > 0.5) return;
-  float S = c.size.y;
+  if (c.longest < 0.5 || facadeColumn(c) < 0.5) return;
+  float S = c.wallH - c.bands.x - c.bands.y;
   // The door runs from the wall's foot, through the base band.
   c.q.y = c.y - c.bands.x;
   float door = facadeBelow(c.q.y, 0.8 * S, c.m.y);
@@ -1385,6 +1401,7 @@ void facadeLook(float cls, FacadeCtx c, inout FacadeDraw d) {
   else if (cls == ${glslFloat(FacadeClass.HOUSE)}) facadeHouse(c, d);
   else if (cls == ${glslFloat(FacadeClass.OFFICE)}) facadeOffice(c, d);
   else if (cls == ${glslFloat(FacadeClass.TERMINAL)}) facadeTerminal(c, d);
+  else if (cls == ${glslFloat(FacadeClass.BRIDGE)}) facadeTerminal(c, d);
   else if (cls == ${glslFloat(FacadeClass.CANOPY)}) facadeCanopy(c, 0.0, d);
   else if (cls == ${glslFloat(FacadeClass.CARPORT)}) facadeCanopy(c, 1.0, d);
   else if (cls == ${glslFloat(FacadeClass.RETAIL)}) facadeRetail(c, d);
@@ -1555,6 +1572,8 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   float inside = facadeFit(matched, run, heights, h, grammar, building.y, cell, size);
   vec2 fitAa = max(metresAa / max(size, vec2(1e-4)), vec2(1e-4));
   vec2 id = floor(cell);
+  // The window picks never dip below the ground row, so the foot in the base band takes its light.
+  vec2 pickId = vec2(id.x, max(id.y, 0.0));
   vec2 f = fract(cell);
   float slab = 1.0 - 0.12 * relief.x * detail * inside * (1.0 - smoothstep(0.0, 0.06 + fitAa.y, f.y));
   float seam = mix(1.0, facadeSeam(f.x, fitAa.x), panels * detail * inside);
@@ -1563,8 +1582,8 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   float shade = slab * seam * mix(1.0, ribShade, panels);
   // The run's identity is hashed in on its own term, so no run's pattern is a shifted copy of
   // another's; mirrors windowHashes() in facadeFit.ts.
-  float glassPick = facadeHash12(vec2(facadeHash12(id), run.z));
-  float litPick = facadeHash12(vec2(facadeHash12(id * 1.37 + vec2(7.0, 3.0)), run.z));
+  float glassPick = facadeHash12(vec2(facadeHash12(pickId), run.z));
+  float litPick = facadeHash12(vec2(facadeHash12(pickId * 1.37 + vec2(7.0, 3.0)), run.z));
   vec4 lightMix = facadeLitMix(building.x);
 
   // The glass reflects an analytic sky by the reflected ray's elevation, weighted by Schlick Fresnel.
@@ -1613,7 +1632,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   look.tierA = smoothstep(6.0, 10.0, 1.0 / max(look.m.x, look.m.y));
   look.sunSide = dot((czm_inverseModel * vec4(sunWC, 0.0)).xyz, tangentMC);
   look.share = litShare;
-  look.lit = facadeWindowLit(id, run.z, litPick, litShare, lightMix.w);
+  look.lit = facadeWindowLit(pickId, run.z, litPick, litShare, lightMix.w);
   look.blinds = 1.0;
   look.pick = fract(glassPick * 13.7);
   look.glassPick = glassPick;
@@ -1622,6 +1641,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   look.along = run.x;
   look.runLen = abs(run.y);
   look.closed = run.y < 0.0 ? 1.0 : 0.0;
+  look.raised = building.x == ${glslFloat(FacadeClass.BRIDGE)} ? 1.0 : step(${glslFloat(RAISED_PART_M)}, ground.w);
 
   FacadeDraw draw;
   draw.col = wall * shade;

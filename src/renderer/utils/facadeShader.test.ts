@@ -65,6 +65,18 @@ function iecSrgbToLinear(channel: number): number {
 const GLASS_DARK_SRGB = [0.1, 0.13, 0.17]
 const GLASS_LIGHT_SRGB = [0.22, 0.27, 0.32]
 
+/** One class's value in a per-class select chain of the shader text. */
+function perClassValue(text: string, name: string, code: FacadeClassCode): string {
+  const start = text.indexOf(` ${name}(float facadeClass`)
+  expect(start, name).toBeGreaterThan(-1)
+  const body = text.slice(start, text.indexOf('\n}', start))
+  const branch = body.match(new RegExp(`facadeClass == ${code}\\.0 \\? (.+?) : `))
+  if (branch) return branch[1]
+  const fallback = body.match(/ : \(([^()]+)\)+;/)
+  if (fallback === null) throw new Error(`${name} has no generic fallback`)
+  return fallback[1]
+}
+
 describe('windowCoverage', () => {
   it('is the window rectangle area as a share of the cell', () => {
     expect(windowCoverage([0.2, 0.32], [0.8, 0.82])).toBeCloseTo(0.3, 10)
@@ -182,16 +194,6 @@ describe('facade grammars', () => {
 
   it('draws a civic building as a generic one by day', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const perClassValue = (name: string, code: FacadeClassCode): string => {
-      const start = text.indexOf(`float ${name}(float facadeClass) {`)
-      expect(start, name).toBeGreaterThan(-1)
-      const body = text.slice(start, text.indexOf('\n}', start))
-      const branch = body.match(new RegExp(`facadeClass == ${code}\\.0 \\? ([^ :]+) :`))
-      if (branch) return branch[1]
-      const fallback = body.match(/ : \(([^()]+)\)+;/)
-      if (fallback === null) throw new Error(`${name} has no generic fallback`)
-      return fallback[1]
-    }
 
     expect(FacadeClass.CIVIC).toBe(17)
     expect(FACADE_GRAMMARS[FacadeClass.CIVIC]).toBe(FACADE_GRAMMARS[FacadeClass.GENERIC])
@@ -201,9 +203,49 @@ describe('facade grammars', () => {
     expect({ ...FACADE_LIGHTS[FacadeClass.CIVIC], shares: FACADE_LIGHTS[FacadeClass.GENERIC].shares }).toEqual(
       FACADE_LIGHTS[FacadeClass.GENERIC],
     )
-    expect(perClassValue('facadeGlassF0', FacadeClass.CIVIC)).toBe(perClassValue('facadeGlassF0', FacadeClass.GENERIC))
-    expect(perClassValue('facadeWash', FacadeClass.CIVIC)).toBe(perClassValue('facadeWash', FacadeClass.GENERIC))
+    expect(perClassValue(text, 'facadeGlassF0', FacadeClass.CIVIC)).toBe(
+      perClassValue(text, 'facadeGlassF0', FacadeClass.GENERIC),
+    )
+    expect(perClassValue(text, 'facadeWash', FacadeClass.CIVIC)).toBe(
+      perClassValue(text, 'facadeWash', FacadeClass.GENERIC),
+    )
     expect(text).toContain(`else if (cls == ${FacadeClass.CIVIC}.0) facadeGeneric(c, d);`)
+  })
+
+  it('draws a bridge with the terminal grammar, lights, palette and near look', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    expect(FacadeClass.BRIDGE).toBe(18)
+    expect(FACADE_GRAMMARS[FacadeClass.BRIDGE]).toEqual(FACADE_GRAMMARS[FacadeClass.TERMINAL])
+    expect(FACADE_LIGHTS[FacadeClass.BRIDGE]).toEqual(FACADE_LIGHTS[FacadeClass.TERMINAL])
+    expect(FACADE_PALETTES[FacadeClass.BRIDGE]).toEqual(FACADE_PALETTES[FacadeClass.TERMINAL])
+    for (const name of [
+      'facadeLitLevel',
+      'facadeLitMix',
+      'facadeLitMean',
+      'facadeGlassF0',
+      'facadeWash',
+      'facadeWallLinear',
+      'facadeRelief',
+      'facadeCell',
+      'facadeOpeningRect',
+      'facadeCover',
+      'facadeLitKnotsLo',
+      'facadeLitKnotsHi',
+    ]) {
+      expect(perClassValue(text, name, FacadeClass.BRIDGE), name).toBe(perClassValue(text, name, FacadeClass.TERMINAL))
+    }
+    expect(text).toContain(`else if (cls == ${FacadeClass.BRIDGE}.0) facadeTerminal(c, d);`)
+  })
+
+  it('draws a low terminal as a skybridge only where it is raised or a bridge', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const ctx = text.slice(text.indexOf('struct FacadeCtx {'), text.indexOf('};', text.indexOf('struct FacadeCtx {')))
+    const terminal = text.slice(text.indexOf('void facadeTerminal('), text.indexOf('void facadeHangar('))
+
+    expect(ctx).toContain('float raised;')
+    expect(terminal).toContain('float low = (1.0 - step(6.0, c.wallH)) * c.raised;')
+    expect(text).toContain(`look.raised = building.x == ${FacadeClass.BRIDGE}.0 ? 1.0 : step(0.5, ground.w);`)
   })
 
   it('draws a look for the control tower and one for its shaft', () => {
@@ -623,6 +665,27 @@ describe('createFacadeShader', () => {
     expect(text).toContain('draw.grime *= grounded;')
   })
 
+  it('draws a hangar door eight tenths of the wall between its bands, across every row', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const hangar = text.slice(text.indexOf('void facadeHangar('), text.indexOf('void facadeHouse('))
+
+    expect(hangar).toContain('if (c.longest < 0.5 || facadeColumn(c) < 0.5) return;')
+    expect(hangar).toContain('float S = c.wallH - c.bands.x - c.bands.y;')
+    expect(hangar).toContain('0.8 * S')
+    expect(hangar).not.toContain('c.size.y')
+    expect(hangar).not.toContain('c.id.y > 0.5')
+  })
+
+  it('takes the row below the ground row as the ground row for the window picks', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const body = text.slice(text.indexOf('void fragmentMain('))
+
+    expect(body).toContain('vec2 pickId = vec2(id.x, max(id.y, 0.0));')
+    expect(body).toContain('float glassPick = facadeHash12(vec2(facadeHash12(pickId), run.z));')
+    expect(body).toContain('float litPick = facadeHash12(vec2(facadeHash12(pickId * 1.37 + vec2(7.0, 3.0)), run.z));')
+    expect(body).toContain('look.lit = facadeWindowLit(pickId, run.z, litPick, litShare, lightMix.w);')
+  })
+
   it("picks the wall palette entry from the lookup's hash, not from the packed colour", () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
     const decode = text.slice(text.indexOf('vec4 facadeDecode('), text.indexOf('}', text.indexOf('vec4 facadeDecode(')))
@@ -681,8 +744,8 @@ describe('createFacadeShader', () => {
     expect(text).toContain('float s = dot(p, normalize(cross(up, plane.xyz)));')
     expect(text).toContain('facadeFace(int(top.z + 0.5), int(top.w + 0.5), local, normalMC, upMC, run, heights)')
     expect(text).toContain('vec2 id = floor(cell);')
-    expect(text).toContain('float glassPick = facadeHash12(vec2(facadeHash12(id), run.z));')
-    expect(text).toContain('float litPick = facadeHash12(vec2(facadeHash12(id * 1.37 + vec2(7.0, 3.0)), run.z));')
+    expect(text).toContain('float glassPick = facadeHash12(vec2(facadeHash12(pickId), run.z));')
+    expect(text).toContain('float litPick = facadeHash12(vec2(facadeHash12(pickId * 1.37 + vec2(7.0, 3.0)), run.z));')
     expect(text).toContain(
       `  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${LIT_GROUP_SCALE} + vec2(13.0, 5.0)), runId));`,
     )

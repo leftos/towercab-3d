@@ -31,7 +31,7 @@ Day and night split the budget differently. By day, glass against wall carries t
 
 **Whole windows only.** No window, door or band is ever cut by the roof line, the ground, a building part's seam or a face's end. A wall reads from the bottom up as:
 
-1. **Base band** 0.45 m (plinth, kerb, wainscot), class colour times 0.78. Never glazed.
+1. **Base band** 0.45 m (plinth, kerb, wainscot), class colour times 0.78. Never glazed, except by an entry door running through it.
 2. **Ground storey** of the class's ground height (below), its openings sitting on the base band.
 3. **n whole storeys**: `n = floor((wallTop - base - ground - parapetMin) / storeyNominal)`, then the storey is stretched to `(wallTop - base - ground - parapetMin) / n`, clamped to 2.7 to 4.2 m (5.0 m for offices and terminals). Rounding left over goes to the parapet.
 4. **Parapet band**, at least `parapetMin` = 0.9 m (1.2 m while the top comes from the 2 m packed bucket, whose error is up to 1 m), at most 3 m; beyond 3 m the extra becomes a plain attic band with a 0.15 m reveal line, never another row of windows.
@@ -105,7 +105,7 @@ Each class must read in **one glance** from the cab, at Tier B. A class's ground
 
 **GENERIC** (untagged, plus apartments, forced). Reads as: an ordinary stucco or block building of one to four storeys. Material: stucco, precast, split-face; hash 3 a brick wainscot 1.0 m tall with stucco above (schools, civic).
 
-Windows: punched, bay 3.0 m, pane 0.45b wide by 0.5 storey, sill at 0.3 storey; hash 2 pairs windows (two panes, 0.15b apart). Ground height 3.4 m. One ground bay in 10 (by hash) is a glazed entry, 2.4 m tall, with a 0.3 m canopy line above it. Night: GENERIC's lit shares (2.6). Schools and civic buildings are their own class (CIVIC), drawn like this by day, with their own shares, nearly dark late in the evening.
+Windows: punched, bay 3.0 m, pane 0.45b wide by 0.5 storey, sill at 0.3 storey; hash 2 pairs windows (two panes, 0.15b apart). Ground height 3.4 m. One ground bay in 10 (by hash) is a glazed entry, 2.4 m tall and glazed down to the wall's foot (lit to the foot when lit), with a 0.3 m canopy line above it. Night: GENERIC's lit shares (2.6). Schools and civic buildings are their own class (CIVIC), drawn like this by day, with their own shares, nearly dark late in the evening.
 
 **OFFICE**. Reads as: horizontal bands of glass and solid. Spandrel 0.42 storey (precast or metal panel), vision glass 0.58 storey, mullions every 1.5 m (0.03b, frame colour); hash 1 is a full curtain wall: vision glass to 0.75 storey, spandrel glass `#2B3138` below. Coated glass, tinted by hash: neutral, blue-green `#1E3A3E`, bronze `#3A2E24` interiors. Ground height 4.5 m, fully glazed. Corner piers 1.0 m. Night: cool-neutral, whole floors on or off.
 
@@ -113,11 +113,15 @@ Windows: punched, bay 3.0 m, pane 0.45b wide by 0.5 storey, sill at 0.3 storey; 
 
 **TERMINAL** (plus skybridges, forced). Reads as: the biggest, most continuous glass on the field. Full-height curtain wall from the base band to a 1.5 to 2.5 m metal roof fascia `#C9CDD0`, mullions every 1.5 m, transoms every 2.0 m, structural columns or fins every 9 to 12 m (0.5 m, white).
 
-Coated, low-tint glass. Skybridge: a glass band between two white fascia beams of 0.7 m each; hash 2 is opaque vertical-ribbed panels with a thin glass strip (Perth reference). Night: even and bright, 0.85 lit at intensity 0.7, neutral-cool: a glowing ribbon, not a checkerboard.
+Coated, low-tint glass. A skybridge is a wall under 6 m that is either a terminal part raised off the ground or mapped as a bridge (with or without a height above ground); a low terminal part on the ground keeps the curtain wall.
 
-**HANGAR**. Reads as: a big ribbed shed with one huge door. Ribbed metal walls, 0.3 m pitch, over a 1.0 m concrete wainscot. Door: the full face width less two 1.5 m piers, height to 0.8 of the wall, made of ribbed leaves 4 to 6 m wide, each leaf plus or minus 3% in tone, with a 2 to 4 m header band above it; hash 1 adds a strip of glazing low on each leaf, hash 2 paints the leaves (`#3C5F8C` blue or `#E6E6E2` white) against grey cladding, as GA hangars are.
+Skybridge: a glass band between two white fascia beams of 0.7 m each; hash 2 is opaque vertical-ribbed panels with a thin glass strip (Perth reference). Night: even and bright, 0.85 lit at intensity 0.7, neutral-cool: a glowing ribbon, not a checkerboard.
 
-One row of small windows (1.2 by 0.9 m) at 2.5 m on other faces. The door belongs on one face only, which needs face data; until then, header band and ribs everywhere, no door. Night: door glazing lit cool, plus an apron flood wash on the lower 6 m (emissive 0.06 times wall).
+**HANGAR**. Reads as: a big ribbed shed with one huge door. Ribbed metal walls, 0.3 m pitch, over a 1.0 m concrete wainscot.
+
+Door: the full face width less two 1.5 m piers, from the wall's foot to 0.8 of the wall between its base band and parapet, made of ribbed leaves 4 to 6 m wide, each leaf plus or minus 3% in tone, with a 2 to 4 m header band above it; hash 1 adds a strip of glazing low on each leaf, hash 2 paints the leaves (`#3C5F8C` blue or `#E6E6E2` white) against grey cladding, as GA hangars are.
+
+One row of small windows (1.2 by 0.9 m) at 2.5 m on other faces. The door is on the longest wall run only. Night: door glazing lit cool, plus an apron flood wash on the lower 6 m (emissive 0.06 times wall).
 
 **HOUSE** (plus static caravans, forced). Reads as: small residential. Stucco in pastel and cream, or lap siding (lines every 0.2 m, Tier A); hash 3 is the caravan look: white siding `#E6E4DE`, a trim stripe 0.1 m at 1.6 m `#7A8088`, a dark skirting 0.6 m `#6D6A63`. Windows 1.2 by 1.2 m in white frames, one per 3.4 m bay, 40% of bays blank. Ground height 2.8 m. Night: warm only, lit by the house shares (2.6), a third curtained, and one porch light (a 0.2 m warm spot at 2.2 m) per face.
 

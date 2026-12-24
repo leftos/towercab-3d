@@ -177,24 +177,26 @@ export function windowHashes(cell: Vec2, run: number): { glass: number; lit: num
 
 /**
  * The points a window's glass and lit picks hash before its run's identity, as the shader seeds them:
- * two different points for every cell.
+ * two different points for every cell. The row is clamped at 0, so the foot in the base band takes
+ * the ground row's picks, as the shader's `pickId`.
  *
  * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
  */
 export function cellSeeds(cell: Vec2): { glass: Vec2; lit: Vec2 } {
-  const id: Vec2 = [Math.floor(cell[0]), Math.floor(cell[1])]
+  const id: Vec2 = [Math.floor(cell[0]), Math.max(Math.floor(cell[1]), 0)]
   return { glass: id, lit: [id[0] * 1.37 + 7, id[1] * 1.37 + 3] }
 }
 
 /**
  * The point a window's lit group hashes before its run's identity, as the shader's `facadeWindowLit`
  * seeds it: the group's place along its row and the row, scaled by `LIT_GROUP_SCALE` and offset.
+ * The row is clamped at 0 like `cellSeeds`.
  *
  * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
  * @param groupBays - Bays a lit group spans along a row (`FacadeLight.groupBays`)
  */
 export function groupSeed(cell: Vec2, groupBays: number): Vec2 {
-  const id: Vec2 = [Math.floor(cell[0]), Math.floor(cell[1])]
+  const id: Vec2 = [Math.floor(cell[0]), Math.max(Math.floor(cell[1]), 0)]
   return [Math.floor(id[0] / groupBays) * LIT_GROUP_SCALE + 13, id[1] * LIT_GROUP_SCALE + 5]
 }
 

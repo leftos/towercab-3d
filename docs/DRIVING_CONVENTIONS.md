@@ -327,6 +327,7 @@ Measured in headless checks driven over raw CDP (or `playwright-headless`):
 - Headless `requestAnimationFrame` runs at about 100 Hz while Cesium renders at 60, so a probe that steps once per frame across `perf()`'s 300-frame window steps on `scene.postRender` instead.
 - Stopping the background `pnpm run vite:headless` shell leaves the `vite.js` node process listening on 5174; stop that process too.
 - A facade check at the tower eye needs daylight: `updateCesiumSettings({ timeMode: 'fixed', fixedTimeHour: 13 })`.
+- Building types and the sun follow the selected airport, so take a before and after pair of buildings with the airport they belong to selected.
 - A building part's `cesium#latitude` / `cesium#longitude` are its parent building's, so they do not locate the part.
 - To view a building from anywhere, `__tc3d.weatherStage.set({ camera: { lat, lon, heightM, heading, pitch } })` holds the camera there; `set({ camera: null })` releases it.
 - Lightning is in the Cesium frame, so a page screenshot shows a flash. `__tc3d.lightning.setClock(performance.now())` holds the flash and cloud-drift clock; each inset frame has its own, so set it in each separately, with that frame's own `performance.now()`. With a thunderstorm active, `trigger(bearingDeg)` (or `null`) starts a flash that stays at its peak once a frame has run, `state()` reads it back, and `setClock(null)` releases the clock.

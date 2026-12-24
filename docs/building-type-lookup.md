@@ -242,7 +242,7 @@ A file of a few kilobytes from the local asset server arrives before most tiles 
 
 **Reader:** `classifyFeature` becomes own tags, then, when they give GENERIC and a lookup is set, `lookup.get(elementKey(feature))` run through `classify` with the hint record as the tag source (the existing `classify((key) => outline[key])` call, fed from the lookup).
 
-A building part comes first with what it has of its own: its `part#` control tower tags (TOWER), then the hint under its part key; only when both say nothing does it go on to the unprefixed tags and the parent's hint as above.
+A building part comes first with what it has of its own: its `part#` control tower tags (TOWER), then a `part#` bridge tag (BRIDGE in a terminal parent, else the parent's class), then the hint under its part key; only when none says anything does it go on to the unprefixed tags and the parent's hint as above.
 
 `elementKey` reads the unprefixed `elementType` (`"way"` gives `w`, `"relation"` gives `r`) and `elementId`, and returns `''` when either is missing or the type is neither. `classifyWithFallback` runs the shape rules inside the fence and the house rule outside it, each only when `classifyFeature` still says GENERIC, so the order is own, lookup, shape or house rule, GENERIC.
 

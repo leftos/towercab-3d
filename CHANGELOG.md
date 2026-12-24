@@ -18,6 +18,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
+- Low terminal parts now draw as glass walls, not skybridges, big hangars get taller doors, and lit entry doors glow down to the ground.
 
 ### Fixed
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.

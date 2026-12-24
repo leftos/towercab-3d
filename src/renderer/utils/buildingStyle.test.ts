@@ -90,7 +90,7 @@ describe('createBuildingStyle class', () => {
     [{ building: 'canopy' }, FacadeClass.CANOPY],
     [{ building: 'terminal' }, FacadeClass.TERMINAL],
     [{ building: 'transportation', aeroway: 'terminal' }, FacadeClass.TERMINAL],
-    [{ building: 'bridge' }, FacadeClass.TERMINAL],
+    [{ building: 'bridge' }, FacadeClass.BRIDGE],
     [{ building: 'yes', aeroway: 'terminal' }, FacadeClass.TERMINAL],
     [{ building: 'yes', aeroway: 'tower' }, FacadeClass.TOWER],
     [{ building: 'yes', aeroway: 'control_tower' }, FacadeClass.TOWER],
@@ -112,6 +112,7 @@ describe('createBuildingStyle class', () => {
     expect(packed({ building: 'terminal', service: 'aircraft_control' }).facadeClass).toBe(FacadeClass.TOWER)
     expect(packed({ building: 'control_tower', aeroway: 'terminal' }).facadeClass).toBe(FacadeClass.TOWER)
     expect(packed({ building: 'tower_shaft', aeroway: 'terminal' }).facadeClass).toBe(FacadeClass.TOWER_SHAFT)
+    expect(packed({ building: 'bridge', aeroway: 'terminal' }).facadeClass).toBe(FacadeClass.BRIDGE)
     expect(packed({ building: 'garage', amenity: 'parking' }).facadeClass).toBe(FacadeClass.GARAGE)
     expect(packed({ building: 'house', aeroway: 'hangar' }).facadeClass).toBe(FacadeClass.HANGAR)
     expect(packed({ building: 'hotel', amenity: 'fire_station' }).facadeClass).toBe(FacadeClass.FIRE_STATION)
@@ -332,6 +333,32 @@ describe('building parts of a control tower', () => {
     const reads = new Map<string, number>()
     evaluate({ ...AT_KSFO, elementType: 'way', elementId: 20, building: 'yes' }, reads)
     expect([...reads].filter(([name]) => name.startsWith('part#'))).toEqual([['part#elementId', 1]])
+  })
+})
+
+describe('building parts of a bridge', () => {
+  afterEach(() => {
+    setBuildingTypeLookup(null)
+  })
+
+  it.each<[string, Tags, Record<string, Record<string, string>> | null, number]>([
+    [
+      'a bridge part of a terminal is a BRIDGE, whatever its height tags say',
+      { ...KSFO_SHAFT, 'part#building:part': 'bridge', 'part#height': '4', 'part#min_height': '0' },
+      null,
+      FacadeClass.BRIDGE,
+    ],
+    [
+      'a bridge part of an office keeps the office class',
+      { ...KSFO_SHAFT, building: 'office', aeroway: null, 'part#building:part': 'bridge' },
+      null,
+      FacadeClass.OFFICE,
+    ],
+    ['an ordinary part of a terminal keeps TERMINAL', KSFO_SHAFT, null, FacadeClass.TERMINAL],
+    ['a control tower part of a terminal is still a TOWER', KSFO_CAB, null, FacadeClass.TOWER],
+  ])('%s', (_name, tags, entries, expected) => {
+    setBuildingTypeLookup(entries === null ? null : lookupOf(entries))
+    expect(packed(tags).facadeClass).toBe(expected)
   })
 })
 
