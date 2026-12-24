@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT } from '@/constants'
 import type { DistancedMetar, Precipitation, PrecipitationState, WindState } from '@/types'
 import { toCloudLayers, visibilityToFogDensity } from '@/utils/metarDerived'
-import { parsePresentWeather, parseWind } from '@/utils/metarParser'
+import { parsePresentWeather, parseVisibilitySM, parseWind } from '@/utils/metarParser'
 import { isTauri } from '@/utils/tauriApi'
 
 const METAR_API_URL = 'https://aviationweather.gov/api/data/metar'
@@ -112,7 +112,7 @@ class MetarService {
       // Parse the response into our format
       const metar: MetarData = {
         icaoId: raw.icaoId || normalizedIcao,
-        visib: this.parseVisibility(raw.visib),
+        visib: parseVisibilitySM(raw.visib),
         clouds: this.parseClouds(raw.clouds),
         fltCat: raw.fltCat || 'VFR',
         obsTime: raw.obsTime ? new Date(raw.obsTime * 1000).getTime() : now,
@@ -208,7 +208,7 @@ class MetarService {
       // Parse the response into our format
       const metar: MetarData = {
         icaoId: nearestStation.icaoId || 'UNKNOWN',
-        visib: this.parseVisibility(nearestStation.visib),
+        visib: parseVisibilitySM(nearestStation.visib),
         clouds: this.parseClouds(nearestStation.clouds),
         fltCat: nearestStation.fltCat || 'VFR',
         obsTime: nearestStation.obsTime ? new Date(nearestStation.obsTime * 1000).getTime() : now,
@@ -300,7 +300,7 @@ class MetarService {
         const rawOb = station.rawOb || ''
         const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
         const wind = parseWind(rawOb)
-        const visibility = this.parseVisibility(station.visib)
+        const visibility = parseVisibilitySM(station.visib)
         const metarClouds = this.parseClouds(station.clouds)
 
         // Build MetarData for caching
@@ -346,22 +346,6 @@ class MetarService {
       console.warn(`Failed to fetch nearest METARs:`, error)
       return []
     }
-  }
-
-  /**
-   * Parse visibility value, handling special cases
-   */
-  private parseVisibility(visib: unknown): number {
-    if (typeof visib === 'number') {
-      return visib
-    }
-    if (typeof visib === 'string') {
-      // Handle "10+" or similar
-      const num = parseFloat(visib)
-      if (!Number.isNaN(num)) return num
-    }
-    // Default to good visibility if unknown
-    return 10
   }
 
   /**

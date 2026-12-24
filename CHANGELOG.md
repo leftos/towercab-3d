@@ -34,6 +34,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - An inset now keeps following the aircraft you picked in it.
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.
+- Airports that report visibility in metres no longer get fog and hidden labels at six miles on clear days.
 - Switching airports no longer lets a slow weather report for the old one replace the new airport's clouds, fog and rain.
 - Weather around an aircraft you follow without an airport now updates every five minutes while the camera stays still.
 - 3D buildings no longer look daylit at night: the sun stops lighting them once it sets, and they dim along with the ground when night darkening is on.

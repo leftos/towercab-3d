@@ -1,5 +1,6 @@
-// Pure parsing of the present weather and wind in a raw METAR or SPECI report
+// Pure parsing of a METAR or SPECI report: present weather and wind from the raw text, visibility from the API's field
 
+import { WEATHER_STAGE_NO_FOG_VISIBILITY_SM } from '@/constants'
 import type { Precipitation, PrecipitationIntensity, PrecipitationType, WindState } from '@/types'
 
 /** What the report says is happening at the station now */
@@ -126,4 +127,27 @@ export function parseWind(rawOb: string): WindState {
     }
   }
   return { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
+}
+
+/**
+ * Parse the METAR API's `visib` field into statute miles
+ *
+ * Aviation Weather sends a number for most reports, "6+" for every report of 9999 (10 km or more) or CAVOK, and
+ * "10+" for 10SM. A value ending in "+" is a lower bound, read here as unlimited: the visibility at which the
+ * weather stage draws no fog. Non-finite numbers, unparseable strings, null and undefined give that same unlimited
+ * visibility.
+ *
+ * @param visib The report's `visib` field as the API sends it
+ */
+export function parseVisibilitySM(visib: unknown): number {
+  if (typeof visib === 'number' && Number.isFinite(visib)) return visib
+  if (typeof visib === 'string') {
+    const trimmed = visib.trim()
+    if (trimmed.endsWith('+')) return WEATHER_STAGE_NO_FOG_VISIBILITY_SM
+    if (trimmed !== '') {
+      const num = Number(trimmed)
+      if (Number.isFinite(num)) return num
+    }
+  }
+  return WEATHER_STAGE_NO_FOG_VISIBILITY_SM
 }

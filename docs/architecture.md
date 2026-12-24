@@ -230,7 +230,7 @@ After a seek, or on first sight, an aircraft in contact deploys nothing for that
 Aviation Weather API (METAR)
     ↓ [fetch every 5 minutes]
 metarService (services/MetarService.ts): fetchMetar, fetchNearestMetar, fetchNearestMetars
-    │  present weather and wind are read from the raw report by utils/metarParser.ts
+    │  present weather and wind are read from the raw report, and visibility from the API's visib field ("6+" and "10+" read as 10 SM), by utils/metarParser.ts
     ↓
 weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchInterpolatedWeather
     ├─ currentMetar (visibility in statute miles) or interpolatedWeather
