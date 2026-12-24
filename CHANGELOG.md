@@ -5,6 +5,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- San Francisco (KSFO) has its real control tower and International Terminal, modelled as they stand today and lit at night.
 - Scenery mods can replace an airport's generic 3D buildings with hand-made models, lit after dusk and with flashing obstruction lights, in the main view and in insets.
 
 ### Fixed

@@ -10,7 +10,7 @@ The buildings around a model are drawn by the OSM facade shader (OSM: OpenStreet
 
 - Exteriors only. No rooms, furniture or people.
 - The building as it stands today. Where sources disagree, recent dated footage wins.
-- No airline logos, no airport or company logos, and no photographs used as textures. Plain lettering that is part of the building (a terminal's name) is allowed, drawn as shapes.
+- No airline logos, no company logos, and no photographs used as textures. The airport's own logo is allowed where the real building carries one, and so is plain lettering that is part of the building (a terminal's name). Both are drawn as shapes.
 - The glTF **emissive** channel (light a surface gives off by itself) means "lit at night". The app keeps it off by day and fades it in after dusk. Never use it to brighten a surface by day.
 - Every material is **single-sided**: a face is drawn only from its front. A tower must be, so the controller sees out through the back of its walls.
 - Budgets: 60,000 triangles for a tower, 150,000 for a building, textures 2048 px or smaller on a side, 5 MB per GLB.
@@ -32,6 +32,7 @@ A model has more shape than its neighbours. It must not also have more brightnes
 - **Same glass.** Terminal glass meets the facade guide's targets at noon: L* 45 to 62 with b* -4 to -12 at 1 km (b* is the blue to yellow axis; negative is blue), and L* 15 to 32 within 300 m.
 - **Same foot.** The model darkens toward the ground as the OSM walls do (section 8).
 - **Same far tone.** From 1.5 km the model is a pale, low-contrast shape known by its outline. If its colour or contrast finds the eye before its outline does, it is wrong.
+- **Same windows** (proposed). A plain filler block that stands between OSM buildings carries their window grid, by day and lit at night. A blank wall is right only where a photo shows one.
 - A signature building may be the best thing in the view. It earns that by silhouette, never by saturation or glow.
 
 ## 3. Materials
@@ -47,7 +48,7 @@ A model has more shape than its neighbours. It must not also have more brightnes
 | Painted or rendered shell concrete | `#E9E6DE` (`#DAD6CB` to `#EBEBE8`) | 0.70 to 0.85 | 0 | Smooth; a curved shell shows every facet |
 | Clear glass (cab, shopfront) | `#161C20` (`#14191C` to `#2A3338`) | 0.08 to 0.15 | 0 | Section 4 |
 | Coated or tinted glass | neutral `#2B3138`, blue-green `#1E3034`, bronze `#3A2E24` | 0.10 to 0.20 | 0 | Section 4 |
-| Standing-seam roof, painted | `#C3C5C6` or the sourced colour | 0.45 to 0.60 | 0 | Raised seams every 0.4 to 0.6 m, in the normal map |
+| Standing-seam roof, painted | `#C3C5C6` or the sourced colour | 0.85 to 0.95 | 0 | Raised seams every 0.4 to 0.6 m, in the normal map |
 | Standing-seam roof, bare metal | `#A9ACAE` | 0.45 to 0.60 | 1 | Weathered zinc or aluminium, never mirror-like |
 | Tensile fabric | `#E9E6DE` (`#DAD6CB` to `#F0F0EE`) | 0.75 to 0.90 | 0 | Stretched roof membrane; two skins, section 5 |
 | Exposed steel, painted | sourced colour; white `#E4E5E3`, grey `#7F858A` | 0.45 to 0.60 | 0 | |
@@ -57,8 +58,16 @@ A model has more shape than its neighbours. It must not also have more brightnes
 
 - **White stops at `#F0F0EE`.** The app squeezes bright values, so a purer white loses its shading. **Black stops at `#14191C`**, and only for glass.
 - **Metallic is 0 or 1.** A value between is allowed only where a texture blends across an edge.
+- **Level surfaces are matt** (proposed). A roof, deck, box top or parapet top that faces the sky has roughness 0.85 to 0.95 and reflection 1, whatever its row says; the rows' figures are for walls. Seen at a low angle toward a low sun, a white roof of roughness 0.45 measured L* 93 and one of 0.65 still 88, beside concrete of 0.85 at 65. No level surface passes L* 80 in any still.
 - Nothing but glass goes under roughness 0.35: a glossy wall shows the generic sky, not the airport.
 - Use at most 12 materials per model. Each one costs a separate draw.
+
+### The app's tone curve eats dark colours
+
+The app maps light to the screen with Khronos PBR Neutral, which takes the lowest of the three channels off all three. For a colour whose lowest linear channel `m` is under 0.08, the screen shows `colour - m + 6.25 m²`. Two things follow:
+
+- **A dark tint comes out darker and far stronger than it was made.** A warm glow of (0.020, 0.014, 0.008) reaches the screen as brown paint, `#1D1301`. Keep any light or colour under 0.08 nearly neutral: lowest channel at least 0.85 of the highest.
+- **Work a dark colour out backwards,** from the screen colour wanted to the linear value that gives it, and write both in the brief. Blender's stills do not show this.
 
 ### What the renderer ignores
 
@@ -77,6 +86,7 @@ CesiumJS reads glTF base colour, metallic-roughness, normal and emissive maps, v
 - **By day** the pane shows three things: a dark interior, a vertical tone change and the reflected sky. Paint the tone change into the base colour, from `#14191C` at the sill to `#2A3338` at the head. It keeps a pane from reading as a flat navy tile.
 - Large glass walls vary pane by pane: up to 3 L* in base colour, and up to 1 in 5 panes with a pale blind (`#6B6862`) over the top 20 to 60%. Cab glass has no blinds.
 - **A tilted pane reflects what it faces.** Cab glass leans outward, so from the field it reflects ground and reads dark. That is correct; do not lighten it. Model the true lean angle.
+- **A tint seen in dated photos** may go into the base colour, up to C* 15 and no lighter than `#2A3338`. Name the photo in the brief.
 - **Never paint** a sky, clouds, a horizon, a neighbouring building or a sun glint into glass.
 - **By night** unlit glass is nearly black: L* 3 to 12 in the still. Lit glass is emissive (section 7).
 
@@ -87,6 +97,8 @@ The controller's eye is inside the tower model, so everything facing inward can 
 - Window glass is a single outward-facing surface with nothing behind it.
 - **Mullions** (the bars between panes) and corner posts are closed boxes at their real width. They show from inside, as real ones do.
 - The cab roof is a closed slab with a dark ceiling (`#3A3C3E`) no lower than the window heads. Without it, rooftop equipment shows through the roof when looking up.
+- **No ledge at the sill.** The wall under the glass and the lowest edge of the glass use the same points, so no face of any width lies between them. A ledge 4 cm wide draws a hair-thin line across the whole airfield. Round walls under flat panes change to the panes' own corners before they reach the sill.
+- **Posts and masts that stand in the controller's view** take their real colour from a photo: they are the nearest things on the screen.
 - Model no cab floor, consoles, blinds or stairs.
 - **Test:** from the manifest's `cameraPosition`, turn a full circle. Between 25° below and 15° above the horizon, only frames, outside railings and the outside deck may cross the view.
 
@@ -124,7 +136,7 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 
 ### Mesh rules
 
-- **Curves:** where straight segments stand in for a curve, the middle of each is at most 0.06 m from the true curve, which is one pixel at 100 m. A 10 m radius needs about 30 segments for a full circle. Shade curved shells smooth, with hard edges only where the building has them.
+- **Curves:** where straight segments stand in for a curve, the middle of each is at most 0.06 m from the true curve, which is one pixel at 100 m. A 10 m radius needs about 30 segments for a full circle. Shade curved shells smooth, with hard edges only where the building has them. That goes for the inner face of a round parapet too: flat faces there show as facets.
 - **Edges:** corners seen at close range get one narrow bevel (0.02 to 0.05 m) or a hard edge, not both kinds mixed on one element.
 - **Thin things need two skins.** A canopy, fin or fabric roof is a closed shape with real thickness (at least 0.05 m), because the back of a single face is invisible.
 - **Rail infill** (mesh, glass or balusters) is left out, or one flat closed panel. Nothing thinner than 0.05 m is modelled: it flickers as the camera moves.
@@ -137,7 +149,8 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 - **Texel density** (texture pixels per metre of surface): 128 on walls, roofs and trim, never under 64 or over 256. Lettering uses 256. A 2048 px texture at 128 covers 16 m, and neighbouring surfaces stay within a factor of 2 of each other.
 - **A tile must not show as a pattern.** No single mark in it may be picked out at 300 m, where a large wall shows many repeats. Break up walls longer than three repeats with vertex colour.
 - Dimensions are powers of two. At most six images per model, at most two of them 2048 px. A small file is not a small texture: every 2048 px image takes about 22 MB of graphics memory once loaded.
-- Draw joints as soft lines, never pure black: 0.85 times the wall's colour at the wall, as the OSM panels do.
+- Draw joints as soft lines, never pure black. On white and pale walls a joint is 0.92 times the wall's colour and 0.03 m wide, in the base colour only. In a still from 250 m or more, no row of pixels along a joint is more than 3 L* darker than the panel beside it.
+- **A large plain wall has a tile of its own that wraps both ways,** never a strip of the trim sheet. As the renderer shrinks a sheet, each strip's edges mix with the gutter and its neighbours: on the first terminal that drew a line 7 to 14 L* dark at every cut in the wall. On a sheet, fill each gutter with its own strip's edge colour, half to each side.
 - Normal maps use the glTF (OpenGL, green up) direction at strength 1.0 or less, with no large shapes painted in.
 - Every texture is drawn, generated, or under a licence that allows redistribution, with its source recorded beside the model.
 
@@ -163,17 +176,18 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 | Terminal glass, lit | 0.45 to 0.80, average 0.60 | At 0.60: warm `#CBAD86`, neutral `#CBBCA7`, cool `#BAC0CB` |
 | Office or shaft windows, lit | 0.40 to 0.80 | As above |
 | Entrance canopy underside | up to 0.80 | Neutral |
-| Cab glass | 0.02 to 0.06 | At 0.04, warm: `#382F22` |
+| Cab glass | (0.044, 0.041, 0.038) at the sill to (0.030, 0.028, 0.026) at the head, joints 0 | `#3B3937` to `#302F2D`; on screen about `#211D18` to `#16120E` |
 | Fabric roof lit from inside | 0.05 to 0.20 | Brightest near the masts or base, as footage shows |
 | Floodlit wall or shaft | 0.05 to 0.25 of the wall's own colour | Only where footage shows floodlighting |
 | Everything else | 0 | |
 
 - **A terminal is about 85% lit**, evenly, in runs of whole bays: a glowing ribbon, not a checkerboard. Mix about 20% warm, 40% neutral and 40% cool unless footage shows one colour.
 - **Vary each pane:** 1.0 at the head falling to 0.65 at the sill, for ceiling light. Frames stay dark, and this grid is most of what reads at night.
-- **The cab is dark.** Controllers work in dim light, so its glass barely glows. A bright cab is the commonest mistake.
+- **The cab is dark.** Controllers work in dim light, so its glass barely glows. A bright cab is the commonest mistake. The glow is nearly neutral, a little stronger at the sill where the desk lamps are, and the joints between panes stay black in the glow image: without them the band reads as one painted ring.
+- **Unlit walls are neutral at night,** like the OSM roofs and frames beside them: a white wall at L* 11 to 17 and a grey one at 6 to 13, both under C* 3. That is the app's light to get right. Never warm a wall's base colour to cancel a blue night.
 - **Floodlighting is painted as a soft gradient** from the lamp outward, since models carry no lights. It has no hard edge, and no pool of light is painted on the ground.
 - An accent colour (a lit crown or a coloured band) is allowed only from footage. Where the real one changes colour, use the one it shows most often.
-- **Obstruction lights** (red warning lamps for aircraft) go where the real ones are. Each is a closed lens 0.5 m across, larger than life so it survives at 1 km, with base colour `#5A1512` and emissive (1.0, 0.05, 0.02). They burn steadily; flashing is left out.
+- **Obstruction lights** (red warning lamps for aircraft) go where the real ones are. Each is a closed lens 0.5 m across, larger than life so it survives at 1 km, with base colour `#5A1512` and emissive (1.0, 0.05, 0.02). They flash where the real ones flash, and burn steadily where no source shows it. All of them share one material named `obstruction_light`, used on nothing else, so the app can find them; the model itself holds no animation.
 - Street lamps, apron masts and signs that are not on the building are left out.
 - **By day** nothing glows. Judge every model at noon with its lights authored, to prove it.
 
@@ -189,6 +203,9 @@ The app sets the model's origin on the terrain at one point. The terrain elsewhe
 - **Contact darkening**, in vertex colour, matches the OSM walls: 0.84 at height 0, rising to 1.0 at 1.4 m, with a further 0.7 in the bottom 0.15 m and on the whole skirt.
 - No ground plate, pavement, grass or painted shadow around the base. The satellite image is the ground.
 - The model covers the whole footprint of every OSM building it replaces, so no bare patch or old roof outline is left beside it.
+- **Look at what the app draws before counting on a neighbour.** The app leaves out some outlines that OSM holds, mostly those that also have building parts. Before a brief says a building hides a wall or carries a tower, find it in a still from straight above with the model switched off.
+- **Close the ground under an overhang.** The satellite image shows the real roof there, as a bright band inside the shade. A recess open at the front gets a floor 0.3 m up, in the dark-gap row's colour since the app's shadows can let sun in there (L* 30 at most, proposed), out to the building's edge, with its front face running down as the skirt.
+- Small OSM roofs that really stand on a raised road the app does not draw are hidden with the model.
 
 ## 9. Review checklist
 
@@ -210,15 +227,15 @@ Measure L*, b* and C* as medians over a patch of one surface, never over a whole
 | 8 | Curves at 100 m | No visible corners on the outline, no shading creases |
 | 9 | Small detail at 1 km, two stills with the camera moved 1 m | Nothing flickers, breaks up or turns to dashes |
 | 10 | Large walls at 300 m | No repeating mark |
-| 11 | Low sun | No shadow or highlight that disagrees with the sun |
+| 11 | Low sun | No shadow or highlight that disagrees with the sun; no level surface over L* 80 |
 | 12 | Noon with lights authored | Nothing glows |
-| 13 | Night, beside lit OSM windows | Average lit pane no brighter than theirs; frames dark; unlit glass L* 3 to 12 |
-| 14 | Night, the cab | Dim; darker than any lit terminal window |
+| 13 | Night, beside lit OSM windows | Average lit pane no brighter than theirs; frames dark; unlit glass L* 3 to 12; unlit walls within section 7 |
+| 14 | Night, the cab | L* 5 to 13 and C* under 8; every joint seen at 60 m; darker than any lit terminal window |
 | 15 | Night, obstruction lights | Red, visible at 1 km, in the documented places |
 | 16 | Ground line, all the way round | No gap, no floating edge, no buried door |
 | 17 | Replaced OSM buildings | None shows through; no uncovered patch |
-| 18 | View from the cab | Only frames, railings and deck cross the view (section 4) |
-| 19 | Logos and photographs | None |
+| 18 | View from the cab, at the set eye height and 1 m above and below | Only frames, railings and deck cross the view (section 4); no line at the sill |
+| 19 | Logos and photographs | No photographs, no airline or company logos; the airport's own logo only where the building has it |
 | 20 | Budgets, single-sided materials, opaque glass, no required unsupported extension | All met |
 
 A finding names the row it fails, the still and the part. A row that could not be checked is reported as unchecked, never as passed.

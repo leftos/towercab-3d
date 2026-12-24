@@ -17,11 +17,13 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 
 - One Blender unit is one metre, Z up, `scale` 1 in the manifest.
 - The origin is the centre of the footprint at ground level. The mesh goes on below it as a skirt, so ground that is not flat shows no gap.
-- The building's main axis lies along Blender +X, exported with +Y up. The manifest's `rotation` is then that axis's compass bearing less 90, since at `rotation` 0 the model's +X faces east.
+- The building's main axis lies along Blender +X, exported with +Y up. The manifest's `rotation` is then that axis's compass bearing: at `rotation` 0 CesiumJS points the model's +X north, and it turns clockwise. The first two models were built for +X facing east, and stood 90 degrees off in the app.
+- The app stands the camera on the field elevation, not on the terrain the model stands on. Compare the two at the tower before setting `cameraPosition.height`: at KSFO they are 1.0 m apart.
 
 ## Traps
 
 - **The controller stands inside the tower model.** Its meshes are closed shells with outward normals and single-sided materials, so from inside they are not drawn and the view stays clear. One double-sided material, or one flipped face, hangs in front of the controller's eyes. Render from the cab eye on every build.
 - **Glass is opaque.** Cesium draws both sides of a see-through face, so a transparent cab window would tint the controller's view. The look guide's glass section says how opaque glass still reads as glass.
+- **Export tangents.** A material with a normal map needs a tangent (the direction the map's own x runs in) at every vertex. Without them CesiumJS works them out from the texture coordinates, and faces that sit on one spot of the texture come out speckled; Blender's stills never show it. `export` in `scripts/scenery/common/glb.py` writes and mends them, and `measure.standard` fails the build when one is missing, not of unit length, or not at right angles to its normal.
 - **Emissive means lit at night.** The app fades it out by day, so a surface that should glow only after dusk needs nothing else, and one that is merely bright in daylight must not use it.
 - **The OSM id is hidden whole.** When the dossier says one id covers more than this building, the model covers that footprint too, or a hole is left.

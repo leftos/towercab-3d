@@ -12,11 +12,15 @@ Read in this order: [scenery-art-direction.md](../scenery-art-direction.md) (the
 
 ## Running Blender
 
-This repo has no `tools/shared/blender`. A job is a Python script under `scripts/scenery/`, run headless through the gate from the worktree root:
+This repo has no `tools/shared/blender`. A job is a Python script under `scripts/scenery/`, run headless by `scripts/scenery/blender-job.ps1` through the gate from the worktree root:
 
 ```powershell
-pwsh -NoProfile -File tools/gate.ps1 run --cd <WT> --log <WT>/.tmp/<name>.log --timeout 1200 --slot heavy --local --reason "Blender renders on this PC" -- "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python-exit-code 1 --python scripts/scenery/<airport>/<model>.py -- --out <WT>/.tmp/scenery/<airport>
+pwsh -NoProfile -File tools/gate.ps1 run --cd <WT> --log <WT>/.tmp/<name>.log --timeout 1200 --slot heavy -- pwsh -NoProfile -File scripts/scenery/blender-job.ps1 scripts/scenery/<airport>/<model>.py --out .tmp/scenery/<airport>
 ```
+
+- The gate sends it to a builder, so it leaves this PC's graphics card alone. Paths after `--` are relative to the worktree, and everything under `.tmp/scenery/` comes back.
+- A run with `--install` writes the mod folder, which does not come back: run it here, as a second step with `--no-build --install` and `--local --reason "installs the model"` before the `--`.
+- The log's `CYCLES DEVICE` line says what drew the stills. Noise differs between graphics cards, so compare only stills drawn on one machine.
 
 - Build scripts: `scripts/scenery/{airport}/{model}.py`, sizes as named constants at the top, each with its dossier source in a comment. Helpers two models share live in `scripts/scenery/common/`.
 - Trial builds, renders and measures go to `.tmp/scenery/{airport}/`. The finished GLB goes to `src-tauri/mods/tc3d-scenery/{ICAO}/`, beside that airport's `manifest.json`.

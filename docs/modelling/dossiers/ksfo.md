@@ -28,23 +28,34 @@ San Francisco International as it stands: the control tower (in service since Oc
 | Cab roof rim | circle, 15.4 m diameter | L |
 | Cab roof tilt | rim 67.5 m on the south-east side, 66.3 m on the north-west, about 4.5 degrees | L |
 | Cab roof deck, sunk inside the rim | 65.8 m | L |
-| Cab fascia, sloping in and down from the rim | about 2.1 m deep, in by about 1.1 m | F |
+| Cab fascia, sloping in and down from the rim | foot level at 64.8 m, so 2.7 m deep on the south-east side and 1.5 m on the north-west; in by about 1.0 m | M |
 | Cab glass | 24 panes without mullions, leaning out 25 degrees from the sill | P [HNTB](https://www.architectmagazine.com/project-gallery/sfo-airport-traffic-control-tower_o/) |
-| Cab glass height | 2.7 m along the pane (HNTB) or 3.35 m ([ENR](https://www.enr.com/articles/40307-airporttransit-best-project---sfo-replacement-airport-traffic-control-tower)) | P; the tilted roof makes the airfield side taller, which would explain both, I |
+| Cab glass height | 2.7 m along the pane (HNTB) or 3.35 m ([ENR](https://www.enr.com/articles/40307-airporttransit-best-project---sfo-replacement-airport-traffic-control-tower)) | P; the level window heads and the sill give 2.76 m all round, M, which fits HNTB |
 | Cab glass sill | 62.3 m, radius about 5.4 m | F |
 | Crown rim, the top of the flared shell | circle, 24.1 m diameter, 61.2 m on the south-east side and 59.4 m on the north-west | L |
-| Shell diameter at 47 m, 41 m, 35 m, 29 m | about 15, 12.8, 11.4, 10.6 m | F from the August 2025 photo |
-| Shell diameter at 20 to 31 m | about 10 m | L |
+| Shell diameter at 55, 50, 45, 40, 35, 30 m | 20.05, 17.0, 14.35, 12.4, 11.0, 10.2 m | M |
+| Shell diameter at 26, 20, 17.7 m | 10.0, 10.4, about 10.8 m | L, circles fitted to 50 to 110 returns each |
 | Base building roof | 14.5 m | L |
 | Base building plan | about 52 by 41 m, long side on bearing 28 | L; three storeys and 44,000 sq ft, P HNTB |
 
-- The shell narrows from the crown to a waist about 25 m up, then runs almost straight into the base roof. Photo widths read about 5 percent wider than the lidar's; use the lidar's where both exist.
-- **Notch**: the shell is a ring open on the landside. The opening runs from about bearing 265 to 330 at the crown, and its flat back stands about 6.5 m from the shell's axis (L).
-- **Glass ribbon** in that notch: 147 ft (44.8 m) tall, P FAA. That is the whole distance from the base roof to the crown. It is about 7.0 m wide at the top and 2.8 m at the bottom, in two columns of panes with rows about 1.35 m high, so about 33 rows (F).
-- **Shell panels**: about 1,500 of them, P [Metal Construction News](https://www.metalconstructionnews.com/?p=1923). Ring joints are about 2.65 m apart, two ribbon rows to a ring (F). The upright joints lean and spiral round the shell; they are not vertical.
-- **Louvre slots**: dark leaning slots under the crown, about 49 to 58 m up, some ending in a small window. One long slot runs down the lower airfield side. The [airfield-side photo](https://front.global/project/sfo-control-tower/) shows five in the upper row. The full count is UNCONFIRMED.
+- The shell narrows from the crown to a waist about 26 m up, then widens a little into the base roof.
+- **Notch**: the shell is a ring open on the landside. The opening runs from bearing 261 to 335 at the crown, 265 to 331 at 45 m and 274 to 322 at 30 m (M). Its flat back, the ribbon, stands 5.75 m from the shell's axis at the crown, 4.6 m at 44.5 m and 4.35 m at 29.5 m (L), so it is set back 0.4 m or more behind the shell's edge at every height.
+- **Crown deck** (L): the rim is a parapet about 0.7 m wide. The two landside lobes lie about 1.5 m below it. A strip 7 m wide between them, from the ribbon to the cab, is level with the rim at the ribbon and rises about 0.8 m.
+- **Glass ribbon** in that notch: 147 ft (44.8 m) tall, P FAA. That is the whole distance from the base roof to the crown. Its glass is 7.2 m wide at the top, 5.0 m at 50 m, 4.1 m at 45 m, 3.5 m at 40 m and 2.9 m at 30 m, in two columns of panes with two rows to a ring, 1.25 m each (M).
+- **Shell panels**: about 1,500 of them, P [Metal Construction News](https://www.metalconstructionnews.com/?p=1923). Ring joints are 2.49 m apart (L, M). There are 60 upright joints round a full circle; they lean one panel for each ring climbed, about 2.4 degrees a metre, towards decreasing bearing (M).
+- **Louvre slots**: dark leaning slots under the crown, one panel wide and three rings high, 49.5 to 56.95 m up (M), two of them ending in a window. One long slot runs down the lower airfield side. The [airfield-side photo](https://front.global/project/sfo-control-tower/) shows five in the upper row. The full count is UNCONFIRMED.
 - **Antennas**: about a dozen whips round the cab roof, 2 to 5 m tall, with cameras and small dishes between them (August 2025 photo).
+- **Crown rim plane**: fitted again through 905 returns, it lies 60.27 m above ground over the shell's axis and tilts 5.0 degrees; the ends in the table give 4.3.
 - [Aviation Pros in 2015](https://www.aviationpros.com/article/12146472/sfos-air-traffic-control-tower) gives 231 ft. The FAA figure and the lidar agree on 221 ft, so 231 is not used.
+
+### How the photos were measured
+
+**M** marks figures measured on 23 December 2026, while the model was built. They replace estimates that scaled a photo by eye.
+
+- **Lidar**: all 33,000 returns within 16 m of the axis were read again. The survey caught two ring joints that stand out from the skin, at 29.5 m and 44.5 m, as full outlines of the shaft with its notch.
+- **Cameras**: the place, direction and lens of three photos (2 June 2025, 12 August 2025 and Front's view from the south) were solved by fitting the lidar's crown rim and cab roof rim to their pixels, and for Front's also the two ring joints. The errors are 1.5 to 2.5 pixels, about 3 to 10 cm at the tower.
+- **Points**: each pixel was then followed back to the shell, the ribbon or the cab. Joint heights agree within 0.2 m between the photos. Widths from the August photo and from Front's airfield view agree within 0.25 m.
+- **Check**: stills of the model from the solved cameras lie on the photos to within about 0.2 m for the June photo and the south one, and 0.4 m for the August one.
 
 ### Position
 
@@ -200,7 +211,7 @@ The roof project did not change the east walls: the 2023 lidar and the photos be
 - The north end wall carries a matching strip at the same height (September 2025 photo).
 - Mullions in the strip are too fine for any image found: spacing UNCONFIRMED.
 
-**Service cores**: white shafts from the terrace to 36.9 m, standing 7 m forward of the office face, to v 45.4. A tall dark glass slot runs their full height on the east face, split by three or four white bars; its width, about a third of the face, is F. Low dark-grey boxes with pale tops stand on the terrace at both sides of each core: 8 by 13.4 m, 21.8 m high, at u -87 to -79, -69 to -61, 53 to 61 and 71 to 79 (L).
+**Service cores**: white shafts from the terrace to 36.9 m, standing 7 m forward of the office face, to v 45.4. A tall dark glass slot runs their full height on the east face, split by three or four white bars; its width, about 3.6 m, is measured on the September 2025 photo. Low dark-grey boxes with pale tops stand on the terrace at both sides of each core: 8 by 13.4 m, 21.8 m high, at u -87 to -79, -69 to -61, 53 to 61 and 71 to 79 (L).
 
 **Glass strip under the roof edge**: the hall's east wall stands at v 7.6, about 1 m inside the roof edge.
 
@@ -317,7 +328,7 @@ Judged from photos and the aerial, not measured colour.
 
 - The hall glows from within. Lamps on the ticket islands light the underside of the roof, which throws a soft light back down, P [SOM](https://www.som.com/?p=44104). So the west glass and the centre skylights glow warm white, about `#FFE9C8` (I).
 - A computer-controlled colour lighting system is fitted to the front, P [Aviation Pros, 2015](https://www.aviationpros.com/article/12146472/sfos-air-traffic-control-tower). Whether it still runs after the façade work, and in which colours, is UNCONFIRMED.
-- The obstacle file gives the lighting of both roof records as unknown. No obstruction light was identified in photos: UNCONFIRMED.
+- The obstacle file gives the lighting of both roof records as unknown. Photos show one red lamp on the control tower's cab roof rim at bearing 218, lit at dusk on 29 April 2018, and two at the International Terminal's north end (u -112, v 8.4 and v -56.7). Whether any of them flash: UNCONFIRMED.
 - No dated night photo of the exterior was found.
 
 ### What a controller would notice
@@ -331,7 +342,7 @@ Judged from photos and the aerial, not measured colour.
 ## UNCONFIRMED
 
 - Tower: published cab floor and eye height; louvre slot count; where the red lamps sit; today's night colours.
-- International Terminal: that the roof and front work is finished; colour lighting on the front; obstruction lights; floors behind the office block's grey field; mullion spacing in its window strip. Both end trellises read as the same pale grey in the September 2026 photos.
+- International Terminal: that the roof and front work is finished; colour lighting on the front; whether its two obstruction lights flash; floors behind the office block's grey field; mullion spacing in its window strip. Both end trellises read as the same pale grey in the September 2026 photos.
 - Joints: the Courtyard 4 Connector's height in December 2026 (steel was up by 19 September 2026); whether the north guideway connector still stands.
 
 ## References
