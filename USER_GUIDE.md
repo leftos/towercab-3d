@@ -47,7 +47,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 ### Understanding the Display
 
 Once configured, you'll see:
-- A 3D globe with satellite imagery and terrain (the map credits are in a strip at the bottom-right of the view and in Settings > About)
+- A 3D globe with satellite imagery and terrain (the map credits are in a strip at the bottom of the view and in Settings > About)
 - Aircraft displayed as 3D models with callsign labels (datablocks)
 - Aircraft physics emulation: pitch during climbs/descents, banking in turns, landing flare
 
@@ -102,17 +102,19 @@ Remote devices with touchscreens have specialized controls:
 | **Virtual joystick** | Move camera position (appears in bottom-left, equivalent to WASD keys) |
 | **Tap aircraft label** | Follow that aircraft |
 
+The round button at the right edge, above the controls bar, shows or hides the virtual joystick.
+
 **Virtual Joystick Sensitivity:** Adjust in Settings > General > Camera > Joystick Sensitivity (range: 1-10, default: 5)
 
 ### Device Optimization
 
 On first connection from a touch device, you'll be prompted to apply optimized graphics settings:
 
-**iPad/Tablet Preset:**
+**iPad/Tablet Preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
 - Reduced shadow quality for smoother performance
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
-- Lower weather quality (Medium; a low-end tablet gets the phone preset and Low)
+- Lower weather quality (Medium)
 - 3D building detail Reduced (phones too)
 - Optimized for 60 FPS on mobile devices
 
@@ -147,7 +149,6 @@ The following settings are synchronized across all connected devices (stored on 
 - Datablock positions (per-aircraft label placements)
 - Viewport layouts
 - Recent airports list
-- FSLTL model paths
 
 The following settings remain local to each device (stored in browser):
 - Graphics quality (terrain, shadows, MSAA)
@@ -171,6 +172,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 
 - **Configuration Settings:** Global settings (Cesium token, MSFS paths, etc.) are managed by the host. The Configuration tab shows a notice explaining this.
 - **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
+- **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
 - **Updates:** Update checks and downloads happen on the host PC only
 - **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
 
@@ -625,7 +627,7 @@ Each viewport maintains its own:
 
 ### Performance Considerations
 
-- Inset viewports use reduced quality settings for performance
+- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets in Settings > Graphics & Weather)
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 
@@ -728,6 +730,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Visual fog at the visibility boundary, drawn behind aircraft, buildings and terrain that are closer than the fog (not drawn in top-down view)
 - Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the visibility changes (a new METAR, or a move of the interpolated visibility); the Visibility Scale slider, the fog toggle and the top-down view apply at once
 - Adjustable intensity and visibility scale
+- A METAR reporting 9999, CAVOK or 10SM counts as 10 statute miles, so no fog is drawn
 
 **Cloud Layers:**
 - Clouds positioned at METAR-reported ceiling altitudes, hidden by anything closer to the camera
@@ -750,7 +753,9 @@ TowerCab 3D displays real-time weather based on METAR reports.
 ### Weather-Based Visibility
 
 When weather effects are enabled:
-- Aircraft beyond the reported visibility have hidden labels while Babylon Fog (Visual Atmosphere), the fog drawn over aircraft, is on
+- Aircraft hidden by the drawn fog have hidden labels, and leave the Aircraft Panel list while its "Visible" filter is on. This follows the fog as drawn at that moment and the distance from the camera, not the reported visibility alone
+  - At 10 statute miles or more, no label is hidden by distance. Below that, labels go as the fog eases in; at 9 statute miles the limit is about 18 statute miles at a Visibility Scale of 1x
+  - Nothing is hidden by distance in the top-down view, with Babylon Fog (Visual Atmosphere) off, or with the Logarithmic Depth Buffer graphics setting off. Each inset viewport uses its own fog
 - Aircraft above broken or overcast cloud layers have hidden labels
 - Followed aircraft are always visible regardless of weather
 - Use the "Visible" filter in Aircraft Panel to show only weather-visible aircraft
@@ -841,13 +846,13 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 3. Create a new token with default permissions
 4. Paste the token in the settings field
 
-The credits for the terrain and imagery it unlocks are in the strip at the bottom-right of the main view and in Settings > About.
+The credits for the terrain and imagery it unlocks are in the strip at the bottom of the main view and in Settings > About.
 
 ### Aircraft & Labels Tab
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Visibility Range** | How far aircraft labels appear | 30 nm |
+| **Visibility Range** | How far aircraft labels appear, including for aircraft too small on screen to draw as models; weather, Aircraft Data Radius and Max Aircraft Count can also limit them | 30 nm |
 | **Show Ground Traffic** | Display aircraft on ground | On |
 | **Show Airborne Traffic** | Display flying aircraft | On |
 | **Datablock Display** | Label detail level | Full |
@@ -892,7 +897,7 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Fog Intensity** | Fog opacity multiplier | 1x |
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
-| **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, Medium on iPads and tablets, Low on phones and low-end tablets |
+| **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
 | **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
 | **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |
@@ -903,6 +908,11 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 3. **High**: Good detail (default)
 4. **Very High**: Detailed terrain
 5. **Ultra**: Maximum detail (may impact performance)
+
+**Terrain Quality and Tile Caching in insets:** each has a Main and an Insets column, and a change applies at once. Match Main, the default, uses the main view's value.
+
+- **Terrain Quality**: Low and Medium give insets a fixed, coarser terrain that loads faster.
+- **Tile Caching**: 50 tiles or 200 tiles caps what each inset keeps in memory. An inset drops tiles beyond its size, while the main view keeps up to ten times its size before dropping any.
 
 **Time of Day Options:**
 - **Real Time**: Uses current UTC time for sun position
@@ -928,14 +938,14 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 |---------|-------------|---------|
 | **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles |
 | **Disk Cache Size** | Persistent tile cache on disk | 2 GB |
-| **Aircraft Data Radius** | Data fetch radius | 100 nm |
-| **Max Aircraft Count** | Limit displayed aircraft | 200 |
+| **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
+| **Max Aircraft Count** | Limit on aircraft shown, labels and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
 | **Max Replay Duration** | How far back replay can go | 15 min |
 
 **Performance Tips:**
 - Lower terrain quality for smoother performance on older hardware
 - Disable 3D buildings if experiencing frame drops
-- Reduce visibility range to decrease rendered aircraft
+- Reduce visibility range to show fewer labels
 - Close unused inset viewports
 - Use "Aircraft Only" shadow mode for better performance
 
@@ -959,7 +969,7 @@ The last tab (the tab bar wraps to a second row at desktop width). It shows the 
 
 Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, any source credits that come with the building-type data (plain text), and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 
-The same credits show on the main view as a one-line strip in the bottom-right corner above the controls bar: the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, the Google logo with Google imagery, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar stays clear for the strip, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the others.
+The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
 
 Links (in the strip, its full list and this tab) open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap and building-type lines and "Imagery and terrain credits are unavailable." If the building-type data's index cannot be loaded, the tab says "Building type credits are unavailable."
 
@@ -972,7 +982,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 ### How It Works
 
 1. **Automatic Detection**: TowerCab 3D scans your MSFS Community folder for FSLTL and AIG installations
-2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery appears
+2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery first has to be drawn; a label alone does not start a conversion
 3. **Smart Matching**: Aircraft are matched by type code and airline ICAO (e.g., UAL123 → United B738)
 4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses
 

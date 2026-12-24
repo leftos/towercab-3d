@@ -5,7 +5,12 @@
  * from multiple METAR stations based on distance from camera position.
  */
 
-import { CLOUD_ALTITUDE_BAND_FEET, INTERPOLATION_DISTANCE_POWER, INTERPOLATION_MIN_WEIGHT } from '@/constants'
+import {
+  CLOUD_ALTITUDE_BAND_FEET,
+  CLOUD_CEILING_COVERAGE_THRESHOLD,
+  INTERPOLATION_DISTANCE_POWER,
+  INTERPOLATION_MIN_WEIGHT,
+} from '@/constants'
 import type {
   CloudLayer,
   DistancedMetar,
@@ -163,7 +168,7 @@ function interpolateCloudLayers(metars: DistancedMetar[], weights: number[]): Cl
     // Determine type based on coverage (rounded to standard METAR codes)
     let type: string
     if (avgCoverage >= 0.875) type = 'OVC'
-    else if (avgCoverage >= 0.625) type = 'BKN'
+    else if (avgCoverage >= CLOUD_CEILING_COVERAGE_THRESHOLD) type = 'BKN'
     else if (avgCoverage >= 0.375) type = 'SCT'
     else type = 'FEW'
 

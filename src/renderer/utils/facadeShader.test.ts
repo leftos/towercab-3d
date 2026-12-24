@@ -576,23 +576,51 @@ describe('createFacadeShader', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
     const body = text.slice(text.indexOf('void fragmentMain('))
     const guard = body.indexOf(`#if defined(HAS_SELECTED_FEATURE_ID) && defined(${BUILDING_LOOKUP_DEFINE})`)
-    const read = body.indexOf(`ground = ${glslBuildingLookupRead('styled.id', '0')};`)
-    const topRead = body.indexOf(`top = ${glslBuildingLookupRead('styled.id', '1')};`)
+    const read = body.indexOf(`ground = lookupInRange ? ${glslBuildingLookupRead('styled.id', '0')} : ground;`)
+    const topRead = body.indexOf(`top = lookupInRange ? ${glslBuildingLookupRead('styled.id', '1')} : top;`)
 
     expect(guard).toBeGreaterThan(-1)
     expect(read).toBeGreaterThan(guard)
     expect(topRead).toBeGreaterThan(read)
-    expect(body.indexOf('texelFetch(')).toBe(read + 'ground = '.length)
+    expect(body.indexOf('texelFetch(')).toBe(read + 'ground = lookupInRange ? '.length)
     expect(body.indexOf('#endif', guard)).toBeGreaterThan(topRead)
   })
 
-  it('starts the base and the wall top at the no-lookup sentinels, so a tile without one never draws rows', () => {
+  it('reads the lookup only for feature ids inside the texture width, leaving the sentinel defaults outside', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const body = text.slice(text.indexOf('void fragmentMain('))
+    const width = `textureSize(${BUILDING_LOOKUP_SAMPLER}, 0).x`
+    const check = `bool lookupInRange = styled.id >= 0 && styled.id < ${width};`
+    const guard =
+      `${check}\n` +
+      `  ground = lookupInRange ? ${glslBuildingLookupRead('styled.id', '0')} : ground;\n` +
+      `  top = lookupInRange ? ${glslBuildingLookupRead('styled.id', '1')} : top;`
+    const open = body.indexOf(guard)
+
+    expect(open).toBeGreaterThan(-1)
+    expect(body.indexOf(`#if defined(HAS_SELECTED_FEATURE_ID) && defined(${BUILDING_LOOKUP_DEFINE})`)).toBeLessThan(
+      open,
+    )
+    expect(body.indexOf('#endif', open)).toBeGreaterThan(open + guard.length)
+    expect(body.indexOf('vec4 ground = vec4(0.0, 0.0, 0.0, -1.0);')).toBeLessThan(open)
+    expect(body.indexOf('vec4 top = ')).toBeLessThan(open)
+  })
+
+  it('starts the base and wall row at the no-lookup sentinels, so a tile without one never draws rows', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
     const body = text.slice(text.indexOf('void fragmentMain('))
 
     expect(text).toContain('vec4 ground = vec4(0.0, 0.0, 0.0, -1.0);')
-    expect(body.indexOf('vec4 top = vec4(-1.0, 0.0, 0.0, 0.0);')).toBeGreaterThan(-1)
-    expect(body.indexOf('vec4 top = vec4(-1.0, 0.0, 0.0, 0.0);')).toBeLessThan(body.indexOf('#if defined('))
+    expect(body.indexOf('vec4 top = vec4(0.0, 0.0, 0.0, 0.0);')).toBeGreaterThan(-1)
+    expect(body.indexOf('vec4 top = vec4(0.0, 0.0, 0.0, 0.0);')).toBeLessThan(body.indexOf('#if defined('))
+  })
+
+  it('marks a raised building part by the ground offset, which gets no base band or grime', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    expect(text).toContain('float grounded = 1.0 - step(0.5, ground.w);')
+    expect(text).toContain('draw.base *= grounded;')
+    expect(text).toContain('draw.grime *= grounded;')
   })
 
   it("picks the wall palette entry from the lookup's hash, not from the packed colour", () => {

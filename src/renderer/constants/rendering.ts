@@ -69,7 +69,7 @@ export const FACADE_PARAPET_M = 0.8
  */
 export const BUILDING_LOOKUP_BUILD_BUDGET_MS = 4
 
-/** A face whose normal is within this cosine of up is a roof: the facade shader's roof test and the eave's. */
+/** A face whose normal is within this cosine of up is a roof: the facade shader's roof test. */
 export const FACADE_ROOF_COS = 0.6
 
 /** A wall face whose normal is within this cosine of horizontal is vertical, and only vertical faces join runs. */
@@ -118,8 +118,11 @@ export const FACE_BUILD_CHUNK_TRIANGLES = 1000
 /** Wall-triangle-against-plane tests one step of a tile's face build makes before the frame budget is checked again. */
 export const FACE_BUILD_CHUNK_PLANE_TESTS = 16000
 
-/** Face pairs one step of a tile's run linking passes before it ends, after the feature that passes them. */
-export const FACE_LINK_CHUNK_PAIRS = 4000
+/**
+ * Run-linking work (wall triangles read, faces linked and candidate pairs examined) one step of a tile's face
+ * build passes before it ends, after the feature that passes it: about 60 boxes or 15 round towers.
+ */
+export const FACE_LINK_CHUNK_WORK = 1000
 
 // ============================================================================
 // SHADOW CONFIGURATION

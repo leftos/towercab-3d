@@ -80,8 +80,8 @@ export interface WeatherVisibilityParams {
   cameraAltitudeMeters: number
   /** Aircraft altitude above ground in meters (AGL) */
   aircraftAltitudeMeters: number
-  /** Horizontal distance from camera to aircraft in meters */
-  horizontalDistanceMeters: number
+  /** Aircraft position, earth-fixed, in meters */
+  aircraftPosition: Cesium.Cartesian3
 }
 
 // ============================================================================

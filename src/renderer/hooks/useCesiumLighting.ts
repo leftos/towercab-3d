@@ -138,6 +138,9 @@ export function useCesiumLighting(viewer: Cesium.Viewer | null, settings: Cesium
         viewer.shadowMap.normalOffset = shadowNormalOffset
         // RECEIVE_ONLY: terrain receives shadows from aircraft but doesn't self-shadow
         viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY
+        // Later writes of unchanged values clear the dirty flag a changed one set
+        const shadowMap = viewer.shadowMap as unknown as { dirty: boolean }
+        shadowMap.dirty = true
       } else {
         viewer.terrainShadows = Cesium.ShadowMode.DISABLED
       }

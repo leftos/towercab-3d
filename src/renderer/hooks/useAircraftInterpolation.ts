@@ -62,7 +62,8 @@ import { geoidService } from '../services/GeoidService'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useVatsimStore } from '../stores/vatsimStore'
-import type { HeightPair, SettleRun, TimelineInterpolationResult } from '../types/aircraft-timeline'
+import { useViewportStore } from '../stores/viewportStore'
+import type { DrawRange, HeightPair, SettleRun, TimelineInterpolationResult } from '../types/aircraft-timeline'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import { angleDifference, calculateDistanceNM, calculateFlarePitch } from '../utils/geoMath'
 import { performanceMonitor } from '../utils/performanceMonitor'
@@ -1097,6 +1098,27 @@ function updateInterpolation() {
   }
 }
 
+/**
+ * The range this window draws aircraft in: the data radius around the reference position, and at any distance every
+ * aircraft a viewport follows (the main window's viewports include the insets'). Null while no reference is set.
+ */
+function currentDrawRange(): DrawRange | null {
+  const reference = sharedReferencePositionRef.current
+  if (!reference) return null
+  const keepCallsigns = new Set<string>()
+  for (const { cameraState } of useViewportStore.getState().viewports) {
+    if (cameraState.followingCallsign) keepCallsigns.add(cameraState.followingCallsign)
+  }
+  const { latitude, longitude } = reference
+  return { latitude, longitude, radiusNM: sharedAircraftDataRadiusNMRef.current, keepCallsigns }
+}
+
+/** Whether an aircraft's drawn position is beyond the exact radius and no viewport follows it. */
+function isOutsideDrawRadius(state: TimelineInterpolationResult, range: DrawRange): boolean {
+  if (range.keepCallsigns.has(state.callsign)) return false
+  return calculateDistanceNM(range.latitude, range.longitude, state.latitude, state.longitude) > range.radiusNM
+}
+
 function runInterpolationFrame() {
   performanceMonitor.startTimer('interpolation')
 
@@ -1166,13 +1188,13 @@ function runInterpolationFrame() {
   //
   // The timeline store handles interpolation uniformly for all sources.
 
-  // Get interpolated states from timeline store
-  const timelineStore = useAircraftTimelineStore.getState()
-  const timelineStates = timelineStore.getInterpolatedStates(now)
+  // Get interpolated states from timeline store. With no reference position (no airport selected yet) nothing is
+  // drawn, so nothing is worked out
+  const range = currentDrawRange()
+  const timelineStates: Map<string, TimelineInterpolationResult> = range
+    ? useAircraftTimelineStore.getState().getInterpolatedStates(now, range)
+    : new Map()
 
-  // Get reference position and filter radius for distance filtering
-  const referencePosition = sharedReferencePositionRef.current
-  const aircraftDataRadiusNM = sharedAircraftDataRadiusNMRef.current
   for (const [callsign, timeline] of timelineStates) {
     // Skip aircraft with fewer than 2 observations - we need at least 2 data points
     // to interpolate smoothly. Aircraft will "spawn in" once they have enough data.
@@ -1191,21 +1213,8 @@ function runInterpolationFrame() {
       continue
     }
 
-    // Skip aircraft if no reference position is set (no airport selected yet)
-    // This prevents model matching and rendering work before airport selection
-    if (!referencePosition) {
-      continue
-    }
-
-    // Skip aircraft outside the user-configured range
-    // This ensures we only interpolate and model-match aircraft that will be rendered
-    const distance = calculateDistanceNM(
-      referencePosition.latitude,
-      referencePosition.longitude,
-      timeline.latitude,
-      timeline.longitude,
-    )
-    if (distance > aircraftDataRadiusNM) {
+    // Skip aircraft drawn outside the user-configured range: the store works out a margin beyond it
+    if (range && isOutsideDrawRadius(timeline, range)) {
       continue
     }
 

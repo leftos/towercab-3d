@@ -38,12 +38,12 @@ export interface CloudLayerUniform {
 }
 
 /**
- * Cloud layers for the stage: clear layers dropped, lowest first, at most the
- * four the shader takes, each with the slab thickness of its cover code.
+ * Cloud layers for the stage: clear layers dropped, lowest first, each with the
+ * slab thickness of its cover code.
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
  * @param thicknessByType - Slab thickness in meters by METAR cover code
- * @returns The layers the stage draws
+ * @returns Every layer, lowest first
  */
 export function buildCloudLayerUniforms(
   layers: readonly CloudLayer[],
@@ -52,7 +52,6 @@ export function buildCloudLayerUniforms(
   return layers
     .filter((layer) => layer.coverage > 0)
     .sort((a, b) => a.altitude - b.altitude)
-    .slice(0, WEATHER_STAGE_MAX_LAYERS)
     .map((layer) => ({
       base: layer.altitude,
       thickness: thicknessByType[layer.type] ?? CLOUD_THICKNESS_DEFAULT_M,
@@ -65,13 +64,42 @@ export function buildCloudLayerUniforms(
  * more (WEATHER_STAGE_SUN_SHADE_COVERAGE): a shaded layer's top is lit no
  * brighter than its underside, so its tops seen through gaps in it do not shine.
  *
- * @param layers - The stage's layers (`buildCloudLayerUniforms`)
+ * @param layers - Cloud layers, lowest first (`buildCloudLayerUniforms`); pass every
+ *   layer, not just the drawn ones, so a layer above the cloud pass still shades them
  * @returns Per layer, 1 when shaded and 0 when lit, in the same order
  */
 export function layerSunShade(layers: readonly CloudLayerUniform[]): number[] {
   return layers.map((layer) =>
     layers.some((above) => above.base > layer.base && above.coverage >= WEATHER_STAGE_SUN_SHADE_COVERAGE) ? 1 : 0,
   )
+}
+
+/** Cloud layers staged for the shader: the drawn layers and their sun shade */
+export interface StagedClouds {
+  /** The lowest WEATHER_STAGE_MAX_LAYERS layers the cloud pass draws */
+  drawn: CloudLayerUniform[]
+  /** Per drawn layer, 1 when shaded and 0 when lit, judged from every reported layer (`layerSunShade`) */
+  shade: number[]
+}
+
+/**
+ * Stages clouds for the shader. Sun shade is judged from every reported layer,
+ * so a layer above the cloud pass still shades the ones under it; only the
+ * lowest WEATHER_STAGE_MAX_LAYERS are returned, for the cloud pass to draw.
+ *
+ * @param layers - Weather store cloud layers (altitude in meters AGL)
+ * @param thicknessByType - Slab thickness in meters by METAR cover code
+ * @returns The drawn layers and their sun shade
+ */
+export function stageClouds(
+  layers: readonly CloudLayer[],
+  thicknessByType: Readonly<Record<string, number>>,
+): StagedClouds {
+  const all = buildCloudLayerUniforms(layers, thicknessByType)
+  return {
+    drawn: all.slice(0, WEATHER_STAGE_MAX_LAYERS),
+    shade: layerSunShade(all).slice(0, WEATHER_STAGE_MAX_LAYERS),
+  }
 }
 
 /**
@@ -185,11 +213,19 @@ export function nextFogEase(ease: FogEase, previous: FogEaseInput, next: FogEase
 const WARNED_INVALID_PRESETS = new Set<string>()
 
 /**
+ * Whether a value is one of `WEATHER_STAGE_PRESETS`' own keys, never an inherited
+ * object property such as "constructor" or "__proto__".
+ */
+export function isWeatherQualityPreset(value: unknown): value is WeatherQualityPreset {
+  return typeof value === 'string' && Object.hasOwn(WEATHER_STAGE_PRESETS, value)
+}
+
+/**
  * The stored preset, or High for a value that is no preset (an imported or
  * hand-edited settings file), warned about once per distinct value.
  */
 function validStagePreset(preset: WeatherQualityPreset): WeatherQualityPreset {
-  if (WEATHER_STAGE_PRESETS[preset]) return preset
+  if (isWeatherQualityPreset(preset)) return preset
   if (!WARNED_INVALID_PRESETS.has(preset)) {
     WARNED_INVALID_PRESETS.add(preset)
     console.warn(`[WeatherStage] Unknown weather quality preset "${preset}"; using High`)
@@ -214,6 +250,9 @@ const PRESET_ONE_STEP_DOWN: Readonly<Record<WeatherQualityPreset, WeatherQuality
   low: 'low',
 }
 
+/** Whether the non-positive inset or main area warning has been logged on this page */
+let warnedNonPositiveArea = false
+
 /**
  * The preset an inset viewport's stage uses, from its size against the main viewport:
  * the main view's preset from WEATHER_STAGE_INSET_FULL_AREA_RATIO of the main area, one
@@ -222,7 +261,7 @@ const PRESET_ONE_STEP_DOWN: Readonly<Record<WeatherQualityPreset, WeatherQuality
  * @param mainPreset - The main view's preset (the `stageQuality` weather setting)
  * @param insetArea - The inset's area in CSS pixels squared
  * @param mainArea - The main viewport's area in the same unit
- * @returns The inset's preset; the main preset, with a warning, when either area is not positive
+ * @returns The inset's preset; the main preset, with one warning per page, when either area is not positive
  */
 export function insetStageQuality(
   mainPreset: WeatherQualityPreset,
@@ -231,9 +270,12 @@ export function insetStageQuality(
 ): WeatherQualityPreset {
   const preset = validStagePreset(mainPreset)
   if (!(insetArea > 0) || !(mainArea > 0)) {
-    console.warn(
-      `[WeatherStage] Inset area ${insetArea} or main area ${mainArea} is not positive; using the main preset ${preset}`,
-    )
+    if (!warnedNonPositiveArea) {
+      warnedNonPositiveArea = true
+      console.warn(
+        `[WeatherStage] Inset area ${insetArea} or main area ${mainArea} is not positive; using the main preset ${preset}`,
+      )
+    }
     return preset
   }
   const ratio = insetArea / mainArea
@@ -293,7 +335,7 @@ const SCENE_FOG_DEFAULT = {
   minimumBrightness: 0.03,
 } as const
 
-/** Fog density the derived values reach their densest look at (see weatherStore's visibilityToFogDensity) */
+/** Fog density the derived values reach their densest look at (see metarDerived's visibilityToFogDensity) */
 const SCENE_FOG_DENSITY_MAX = 0.015
 
 /** Scene fog brightness floor while tuned from METAR visibility, so dense fog is not black */

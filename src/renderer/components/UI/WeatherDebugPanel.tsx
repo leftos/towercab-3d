@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { CloudLayer, PrecipitationType } from '@/types'
+import { cloudCoverage } from '@/utils/metarDerived'
 import './WeatherDebugPanel.css'
 
 type PrecipIntensity = 'none' | 'light' | 'moderate' | 'heavy'
@@ -10,18 +11,6 @@ type CloudCoverage = 'CLR' | 'FEW' | 'SCT' | 'BKN' | 'OVC'
 interface DebugCloudLayer {
   coverage: CloudCoverage
   altitudeHundreds: number // Altitude in hundreds of feet AGL
-}
-
-/** Convert coverage code to numeric value */
-function coverageToValue(coverage: CloudCoverage): number {
-  const map: Record<CloudCoverage, number> = {
-    CLR: 0,
-    FEW: 0.1875,
-    SCT: 0.4375,
-    BKN: 0.6875,
-    OVC: 1.0,
-  }
-  return map[coverage]
 }
 
 /**
@@ -82,7 +71,7 @@ export function WeatherDebugPanel() {
       .filter((l) => l.coverage !== 'CLR')
       .map((l) => ({
         type: l.coverage,
-        coverage: coverageToValue(l.coverage),
+        coverage: cloudCoverage(l.coverage),
         altitude: l.altitudeHundreds * 100 * 0.3048, // Convert hundreds of feet to meters
       }))
       .sort((a, b) => a.altitude - b.altitude)

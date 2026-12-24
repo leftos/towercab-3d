@@ -10,7 +10,7 @@
  *
  * @see useAircraftInterpolation - Provides interpolated aircraft data
  * @see useAircraftModels - Consumes filtered aircraft for 3D rendering
- * @see useCesiumLabels - Consumes filtered aircraft for label rendering
+ * @see useCesiumLabels - Consumes label aircraft for label rendering
  */
 
 import * as Cesium from 'cesium'
@@ -61,6 +61,11 @@ interface AircraftWithDistance {
   callsign: string
   aircraft: InterpolatedAircraftState
   distance: number // Distance in nautical miles
+}
+
+interface AircraftCandidate extends AircraftWithDistance {
+  /** Too small on screen to draw as a model; the label is still drawn */
+  tooSmall: boolean
 }
 
 /**
@@ -194,6 +199,113 @@ function getScreenSpacePercentage(distanceMeters: number, viewer: Cesium.Viewer)
   return screenPercentage
 }
 
+interface CandidateCamera {
+  lat: number
+  lon: number
+}
+
+/**
+ * Collect the aircraft inside the render radius and camera frustum, recording each one's
+ * distance and whether it is too small on screen to draw as a model. The always-included
+ * callsign bypasses all culling and is never too small.
+ */
+function collectCandidates(
+  viewer: Cesium.Viewer,
+  interpolatedAircraft: Map<string, InterpolatedAircraftState>,
+  camera: CandidateCamera,
+  effectiveRadiusNM: number,
+  alwaysInclude: string | null | undefined,
+): AircraftCandidate[] {
+  const candidates: AircraftCandidate[] = []
+  for (const [callsign, aircraft] of interpolatedAircraft) {
+    const isAlwaysInclude = callsign === alwaysInclude
+    const distance = calculateDistanceNM(
+      camera.lat,
+      camera.lon,
+      aircraft.interpolatedLatitude,
+      aircraft.interpolatedLongitude,
+    )
+    if (!isAlwaysInclude && distance > effectiveRadiusNM) continue
+    const inFrustum = isPointInFrustum(
+      viewer,
+      aircraft.interpolatedLatitude,
+      aircraft.interpolatedLongitude,
+      aircraft.interpolatedAltitude,
+    )
+    if (!isAlwaysInclude && !inFrustum) continue
+    const tooSmall = !isAlwaysInclude && getScreenSpacePercentage(distance * 1852, viewer) < MIN_SCREEN_PERCENTAGE
+    candidates.push({ callsign, aircraft, distance, tooSmall })
+  }
+  return candidates
+}
+
+/** Index of the farthest candidate in the list. */
+function farthestIndex(entries: AircraftCandidate[]): number {
+  let index = 0
+  for (let i = 1; i < entries.length; i++) {
+    if (entries[i].distance > entries[index].distance) index = i
+  }
+  return index
+}
+
+/**
+ * Pick up to maxAircraft closest candidates with quickselect, then make sure the
+ * always-included callsign is among them, replacing the farthest picked one if needed.
+ */
+function pickClosest(
+  candidates: AircraftCandidate[],
+  maxAircraft: number,
+  alwaysInclude: string | null | undefined,
+): AircraftCandidate[] {
+  quickselect(candidates, maxAircraft)
+  const picked = candidates.slice(0, Math.min(maxAircraft, candidates.length))
+  if (!alwaysInclude) return picked
+  const alwaysIncludeEntry = candidates.find((candidate) => candidate.callsign === alwaysInclude)
+  if (!alwaysIncludeEntry || picked.includes(alwaysIncludeEntry)) return picked
+  if (picked.length >= maxAircraft) {
+    picked[farthestIndex(picked)] = alwaysIncludeEntry
+  } else {
+    picked.push(alwaysIncludeEntry)
+  }
+  return picked
+}
+
+/**
+ * Build the label map from the picked aircraft and the model map from those not too small.
+ */
+function buildMaps(picked: AircraftCandidate[]): {
+  filteredAircraft: Map<string, InterpolatedAircraftState>
+  labelAircraft: Map<string, InterpolatedAircraftState>
+} {
+  const labelAircraft = new Map<string, InterpolatedAircraftState>()
+  const filteredAircraft = new Map<string, InterpolatedAircraftState>()
+  for (const { callsign, aircraft, tooSmall } of picked) {
+    labelAircraft.set(callsign, aircraft)
+    if (!tooSmall) filteredAircraft.set(callsign, aircraft)
+  }
+  return { filteredAircraft, labelAircraft }
+}
+
+function getCachedResult(
+  interpolatedAircraft: Map<string, InterpolatedAircraftState>,
+  frameNumber: number,
+): RenderCullingResult | null {
+  if (!cachedCullingResult) return null
+  if (cachedCullingResult.sourceMapRef !== interpolatedAircraft) return null
+  if (cachedCullingResult.frameNumber !== frameNumber) return null
+  if (frameNumber <= 0) return null
+  return cachedCullingResult.result
+}
+
+function cacheResult(
+  frameNumber: number,
+  sourceMap: Map<string, InterpolatedAircraftState>,
+  result: RenderCullingResult,
+): RenderCullingResult {
+  cachedCullingResult = { frameNumber, sourceMapRef: sourceMap, result }
+  return result
+}
+
 export interface RenderCullingOptions {
   /** Cesium viewer for camera position */
   viewer: Cesium.Viewer | null
@@ -210,8 +322,10 @@ export interface RenderCullingOptions {
 }
 
 export interface RenderCullingResult {
-  /** Filtered aircraft map for rendering (passed frustum + screen-space culling) */
+  /** Aircraft map for 3D models (passed frustum, radius, screen-space and max-count culling) */
   filteredAircraft: Map<string, InterpolatedAircraftState>
+  /** Aircraft map for labels (passed frustum, radius and max-count culling, whatever their screen size) */
+  labelAircraft: Map<string, InterpolatedAircraftState>
   /** Number of aircraft before filtering */
   totalCount: number
   /** Number of aircraft after filtering */
@@ -229,8 +343,11 @@ export interface RenderCullingResult {
  * - maxAircraftDisplay: Maximum number of aircraft to render
  * - aircraftDataRadiusNM: Maximum distance from camera to render aircraft
  *
- * Aircraft are sorted by distance from camera, closest first, then limited
- * to the max count. The followed aircraft is always included if specified.
+ * Candidates inside the render radius and camera frustum are sorted by distance
+ * from camera, closest first, then limited to the max count. The followed
+ * aircraft is always included if specified. `labelAircraft` holds those picked
+ * candidates whatever their size on screen; `filteredAircraft` holds the ones
+ * not too small on screen to draw as models.
  *
  * Results are cached for the duration of a single frame to avoid redundant
  * filtering when called from both preRender (models) and postRender (labels).
@@ -249,14 +366,8 @@ export function filterAircraftForRendering({
   // Check cache: if we filtered the same Map within the same frame, reuse result
   // We check the Map reference (not contents) since it's the same shared Map
   // that gets mutated by the interpolation loop
-  if (
-    cachedCullingResult &&
-    cachedCullingResult.sourceMapRef === interpolatedAircraft &&
-    cachedCullingResult.frameNumber === frameNumber &&
-    frameNumber > 0
-  ) {
-    return cachedCullingResult.result
-  }
+  const cached = getCachedResult(interpolatedAircraft, frameNumber)
+  if (cached) return cached
 
   // Get settings for culling limits (synchronous access from animation callback)
   const settings = useSettingsStore.getState()
@@ -271,124 +382,43 @@ export function filterAircraftForRendering({
 
   // Early exit if no filtering needed
   if (totalCount === 0) {
+    const empty = new Map<string, InterpolatedAircraftState>()
     const result: RenderCullingResult = {
-      filteredAircraft: new Map(),
+      filteredAircraft: empty,
+      labelAircraft: empty,
       totalCount: 0,
       filteredCount: 0,
     }
     // Cache even empty results
-    cachedCullingResult = { frameNumber, sourceMapRef: interpolatedAircraft, result }
-    return result
+    return cacheResult(frameNumber, interpolatedAircraft, result)
   }
 
   // Get camera position
   const cameraPos = getCameraLatLon(viewer)
-  if (!cameraPos) {
+  if (!cameraPos || !viewer) {
     // No camera position available - return all aircraft
     const result: RenderCullingResult = {
       filteredAircraft: interpolatedAircraft,
+      labelAircraft: interpolatedAircraft,
       totalCount,
       filteredCount: totalCount,
     }
-    cachedCullingResult = { frameNumber, sourceMapRef: interpolatedAircraft, result }
-    return result
+    return cacheResult(frameNumber, interpolatedAircraft, result)
   }
 
-  // Calculate distance for each aircraft and filter by radius, frustum, and screen size
-  const aircraftWithDistance: AircraftWithDistance[] = []
-
-  // Track always-include aircraft separately for guaranteed inclusion
-  let alwaysIncludeEntry: AircraftWithDistance | null = null
-
-  // Enable frustum culling by default (can be disabled via options)
-  const frustumCullingEnabled = true // Could make this a setting if needed
-
-  for (const [callsign, aircraft] of interpolatedAircraft) {
-    // Always-include callsign bypasses all culling
-    const isAlwaysInclude = callsign === alwaysInclude
-
-    // Distance-based culling
-    const distance = calculateDistanceNM(
-      cameraPos.lat,
-      cameraPos.lon,
-      aircraft.interpolatedLatitude,
-      aircraft.interpolatedLongitude,
-    )
-
-    // Skip if outside radius (unless always-include)
-    if (!isAlwaysInclude && distance > effectiveRadiusNM) {
-      continue
-    }
-
-    // Frustum culling: skip aircraft outside the camera view
-    if (!isAlwaysInclude && frustumCullingEnabled && viewer) {
-      const inFrustum = isPointInFrustum(
-        viewer,
-        aircraft.interpolatedLatitude,
-        aircraft.interpolatedLongitude,
-        aircraft.interpolatedAltitude,
-      )
-      if (!inFrustum) {
-        continue
-      }
-    }
-
-    // Screen-space size culling: skip aircraft that would be too small to see
-    // Uses percentage of screen height so it works consistently across viewport sizes
-    if (!isAlwaysInclude && viewer) {
-      const distanceMeters = distance * 1852 // NM to meters
-      const screenPercentage = getScreenSpacePercentage(distanceMeters, viewer)
-      if (screenPercentage < MIN_SCREEN_PERCENTAGE) {
-        continue
-      }
-    }
-
-    // Aircraft passed all culling checks
-    const entry = { callsign, aircraft, distance }
-    aircraftWithDistance.push(entry)
-
-    // Track always-include for later
-    if (isAlwaysInclude) {
-      alwaysIncludeEntry = entry
-    }
-  }
-
-  // Use quickselect O(n) instead of sort O(n log n) to find closest N aircraft
-  // After quickselect, arr[0..k-1] contains the k smallest elements (unordered)
-  quickselect(aircraftWithDistance, effectiveMaxAircraft)
-
-  // Take the first effectiveMaxAircraft elements (these are the closest, but unordered)
-  const finalList = aircraftWithDistance.slice(0, Math.min(effectiveMaxAircraft, aircraftWithDistance.length))
-
-  // Ensure always-include aircraft is in the final list
-  if (alwaysInclude && alwaysIncludeEntry) {
-    const alwaysIncludeInList = finalList.some((a) => a.callsign === alwaysInclude)
-    if (!alwaysIncludeInList) {
-      // Replace the last element (one of the k-th closest) with always-include
-      if (finalList.length >= effectiveMaxAircraft) {
-        finalList[finalList.length - 1] = alwaysIncludeEntry
-      } else {
-        finalList.push(alwaysIncludeEntry)
-      }
-    }
-  }
-
-  // Build filtered map
-  const filteredAircraft = new Map<string, InterpolatedAircraftState>()
-  for (const { callsign, aircraft } of finalList) {
-    filteredAircraft.set(callsign, aircraft)
-  }
+  const candidates = collectCandidates(viewer, interpolatedAircraft, cameraPos, effectiveRadiusNM, alwaysInclude)
+  const picked = pickClosest(candidates, effectiveMaxAircraft, alwaysInclude)
+  const { filteredAircraft, labelAircraft } = buildMaps(picked)
 
   const result: RenderCullingResult = {
     filteredAircraft,
+    labelAircraft,
     totalCount,
     filteredCount: filteredAircraft.size,
   }
 
   // Cache for reuse within the same frame
-  cachedCullingResult = { frameNumber, sourceMapRef: interpolatedAircraft, result }
-
-  return result
+  return cacheResult(frameNumber, interpolatedAircraft, result)
 }
 
 export default filterAircraftForRendering

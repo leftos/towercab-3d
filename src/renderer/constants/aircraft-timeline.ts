@@ -56,6 +56,12 @@ export const MAX_OBSERVATIONS_PER_AIRCRAFT = 400
 export const MAX_EXTRAPOLATION_TIME = 30000 // 30 seconds
 
 /**
+ * How far past the draw radius (NM, whatever the radius) an aircraft's position is still worked out. The range test
+ * reads its newest report, which the drawn position trails by at most speed x time: 8.75 NM at 700 kt and 45 s.
+ */
+export const DRAW_RANGE_MARGIN_NM = 10
+
+/**
  * Time without any updates before removing aircraft from the timeline (ms).
  *
  * If we haven't received ANY data for this long, the aircraft is

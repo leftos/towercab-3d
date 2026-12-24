@@ -270,6 +270,16 @@ In addition to SharedWorkers, iframes use `postMessage` for direct communication
 - `set-label-clicks-taken`: Whether clicks on labels belong to the main window's measuring tool or pending label direction
 - `request-focus`: Request iframe to take keyboard focus
 
+## Persistence
+
+An inset page saves nothing. It shares `localStorage` with the main window, so its persisted stores go through `pageStorage` (`utils/tauriApi.ts`), which reads and never writes there: an inset's older copy must not replace what the main window saved.
+
+At load it reads the main window's `viewport-store` (saved views, current airport, label position), `settings-store` and `aircraft-filter-store`. Settings the main window sends over the SharedWorker then update the inset's stores in memory only. It skips the migrations that write storage and never syncs to the global settings.
+
+What is changed in an inset is saved by the main window. The inset sends `camera-change` with the fields the main window does not hold: heading, pitch, field of view, position offsets, orbit distance, heading and pitch, followed aircraft and follow mode (`utils/insetCameraReporter.ts`). Heading and pitch that only a follow moved are not sent on their own.
+
+The main window applies them to that viewport (`applyInsetCamera`) and saves its views without the followed aircraft.
+
 ## Inset Detection
 
 Code can detect if it's running in an inset context:
@@ -287,6 +297,8 @@ Inset URLs look like: `/inset.html?viewportId=abc123&parentOrigin=http://localho
 `inset.html` is a second entry of the production build, listed beside `index.html` in `build.rolldownOptions.input` (`vite.config.ts`). Vite ignores `build.rollupOptions` when both are set, so an input there is dropped; `builtPagesPlugin` (`scripts/dev/builtPages.ts`) fails a build that lacks either page.
 
 ## Debugging Insets
+
+When driving the app, click an inset before dragging in it: the first right-drag on an inactive inset only activates it.
 
 ### Log Forwarding
 

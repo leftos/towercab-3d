@@ -32,11 +32,15 @@ For most cases, only these four edits are needed — the migration system's "rep
 - Changing defaults for existing users
 - Conditional migration logic
 
-Migration block goes in `settingsStore.ts`:
+A migration is a named function in `src/renderer/stores/settingsStore.ts`, listed in the ordered `MIGRATIONS` table as `[version, function]`, where `version` is the persist `version` you bump to. A stored state older than that version runs it, and `repairSettings` runs after the whole table.
 ```typescript
-if (version < 7) {
+// In MIGRATIONS, after the last entry
+[newVersion, migrateNewFieldName],
+
+// With the other migration functions
+function migrateNewFieldName(state: any): any {
   const oldValue = state.graphics?.oldFieldName ?? 1.0
-  state = { ...state, graphics: { ...state.graphics, newFieldName: oldValue } }
+  return { ...state, graphics: { ...state.graphics, newFieldName: oldValue } }
 }
 ```
 

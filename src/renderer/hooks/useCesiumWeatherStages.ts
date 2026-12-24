@@ -13,11 +13,11 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { ViewMode, WeatherQualityPreset } from '@/types'
+import { setDrawnFogSource } from '@/utils/drawnFog'
 import { type FlashSetting, flashSetting } from '@/utils/lightning'
 import { aircraftModelHeading } from '@/utils/modelOrientation'
 import {
   anchorGround,
-  buildCloudLayerUniforms,
   easedFogDensity,
   effectiveVisibilitySM,
   type FogEase,
@@ -26,12 +26,12 @@ import {
   groundBlendShift,
   groundShiftStart,
   horizontalNoiseOffset,
-  layerSunShade,
   NO_FOG_EASE,
   type NoiseOriginAnchor,
   nextFogEase,
   nextWeatherAnchor,
   noiseOriginNeedsReset,
+  stageClouds,
   stageDrawsFog,
   stageFogDensity,
   stageFogExtinction,
@@ -518,6 +518,32 @@ export interface WeatherStagesOptions extends ReferenceInputs {
 }
 
 /**
+ * Registers this viewport's weather stage as the source of `drawnFog` while
+ * `fogDrawn` holds and there is a viewer, releasing it on cleanup.
+ *
+ * The source reports the drawn density once the stage is enabled and draws fog
+ * above zero; it reports nothing (and reads no camera) once the viewer has been
+ * destroyed.
+ *
+ * @param viewer - Cesium viewer of this viewport (main or inset)
+ * @param fogDrawn - Whether the stage actually draws the fog now
+ * @param refs - Stage refs holding the fog state and the stage
+ * @returns `fogDrawn`, unchanged
+ */
+export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolean, refs: StageRefs): boolean {
+  useEffect(() => {
+    if (!viewer || !fogDrawn) return
+    return setDrawnFogSource(() => {
+      const stage = refs.stage.current
+      const fog = refs.fog.current
+      if (viewer.isDestroyed() || !stage?.enabled || fog.density <= 0) return null
+      return { densityPerMeter: fog.density, cameraPosition: viewer.camera.positionWC }
+    })
+  }, [viewer, fogDrawn, refs])
+  return fogDrawn
+}
+
+/**
  * Draws METAR cloud layers and visibility fog as one Cesium post-process
  * composite that stops every ray at the scene depth, so aircraft, buildings and
  * terrain in front of a cloud or fog hide it. A thunderstorm's flashes
@@ -602,9 +628,8 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const anchor = useWeatherAnchor(viewer, options)
 
   useEffect(() => {
-    const layers = gates.clouds ? buildCloudLayerUniforms(cloudLayers, CLOUD_THICKNESS_BY_TYPE_M) : []
+    const { drawn, shade } = stageClouds(gates.clouds ? cloudLayers : [], CLOUD_THICKNESS_BY_TYPE_M)
     const visibSM = effectiveVisibilitySM({ metarSM, useInterpolation, interpolatedSM })
-    const shade = layerSunShade(layers)
     const fogDensity = gates.fog ? stageFogDensity(visibSM, visibilityScale) : 0
     // A visibility step eases over WEATHER_STAGE_FOG_EASE_MS; the scale, the gate and the view apply at once.
     const fogInput: FogEaseInput = { visibilitySM: visibSM, gateOpen: gates.fog, targetDensity: fogDensity }
@@ -612,14 +637,14 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     refs.fogInput.current = fogInput
     refs.inputs.current = {
       layers: NO_INPUTS.layers.map((inactive, index) => {
-        const layer = layers[index]
+        const layer = drawn[index]
         return layer ? new Cesium.Cartesian4(layer.base, layer.thickness, layer.coverage, 1) : inactive
       }),
       layerShade: new Cesium.Cartesian4(shade[0] ?? 0, shade[1] ?? 0, shade[2] ?? 0, shade[3] ?? 0),
-      layerCount: layers.length,
+      layerCount: drawn.length,
       fogDensity,
       fogExtinction: stageFogExtinction(quality.fogExtinction, fogIntensity),
-      ...flashSetting(layers),
+      ...flashSetting(drawn),
     }
     syncStageEnabled(refs)
   }, [
@@ -646,7 +671,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
 
   useWeatherStageFrame(viewer, anchor, gates.stage, refs)
   useWeatherStageComposite(viewer, gates.stage, refs, quality.resolutionScale)
-  return stageDrawsFog(gates.fog, anchor !== null)
+  return useDrawnFogSource(viewer, stageDrawsFog(gates.fog, anchor !== null), refs)
 }
 
 /**

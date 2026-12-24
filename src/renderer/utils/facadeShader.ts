@@ -40,6 +40,7 @@ import {
 import {
   BUILDING_FACES_SAMPLER,
   BUILDING_LOOKUP_DEFINE,
+  BUILDING_LOOKUP_SAMPLER,
   glslBuildingLookupRead,
   LOOKUP_ROW_GROUND,
   LOOKUP_ROW_TOP,
@@ -1469,17 +1470,18 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   // (the building's lowest vertex in model coordinates, metres from its ground to that vertex);
   // a negative w marks no lookup (unbuilt or skipped tile, or none bound), which draws no rows.
   vec4 ground = vec4(0.0, 0.0, 0.0, -1.0);
-  // (metres from the building's ground to its wall top, -1 unknown; the hash in [0, 1)); the hash
-  // picks the wall colour variant, variant 0 until the tile's lookup is built.
-  vec4 top = vec4(-1.0, 0.0, 0.0, 0.0);
+  // (row 1: an unused first channel, the hash in [0, 1) in y, the face range in zw); the hash picks
+  // the wall colour variant, variant 0 until the tile's lookup is built.
+  vec4 top = vec4(0.0, 0.0, 0.0, 0.0);
   #ifdef HAS_SELECTED_FEATURE_ID
   SelectedFeature styled;
   selectedFeatureIdStage(styled, fsInput.featureIds);
   building = facadeDecode(styled.color.rgb);
   #endif
   #if defined(HAS_SELECTED_FEATURE_ID) && defined(${BUILDING_LOOKUP_DEFINE})
-  ground = ${glslBuildingLookupRead('styled.id', `${LOOKUP_ROW_GROUND}`)};
-  top = ${glslBuildingLookupRead('styled.id', `${LOOKUP_ROW_TOP}`)};
+  bool lookupInRange = styled.id >= 0 && styled.id < textureSize(${BUILDING_LOOKUP_SAMPLER}, 0).x;
+  ground = lookupInRange ? ${glslBuildingLookupRead('styled.id', `${LOOKUP_ROW_GROUND}`)} : ground;
+  top = lookupInRange ? ${glslBuildingLookupRead('styled.id', `${LOOKUP_ROW_TOP}`)} : top;
   #endif
   vec4 grammar = facadeCell(building.x);
   float levelsKnown = step(0.5, building.y) * step(0.5, building.z) * step(building.z, ${glslFloat(SATURATED_HEIGHT_M - 1)}) * grammar.w;

@@ -59,7 +59,7 @@ Each category file exports its sections in order; `registry/index.ts` builds the
 
 ### Shell
 
-`SettingsDrawer.tsx` replaces `SettingsModal.tsx`: rail, search field, advanced switch, the category page with sticky section headers. The open request stays the `settingsOpenRequested` pair on `uiFeedbackStore`. Keyboard: a `settingsFieldFocused` flag (set on focus-in, cleared on focus-out within the drawer) joins `isInputBlocked()` in place of the modal-stack entry. The graphics backend and Main MSAA restart dialog moves into the shell.
+`SettingsDrawer.tsx` replaces `SettingsModal.tsx`: rail, search field, advanced switch, the category page with sticky section headers. The open request stays the `settingsOpenRequested` pair on `uiFeedbackStore`. Keyboard: a `settingsFieldFocused` flag (set on focus-in, cleared on focus-out within the drawer) joins `isInputBlocked()` in place of the modal-stack entry. The restart dialog for the graphics backend moves into the shell; MSAA applies live and needs none.
 
 ### Information architecture
 
@@ -99,4 +99,4 @@ Each step is one issue and one commit on `feat/settings-drawer`.
 
 - The feature branch lives through about 17 commits while `main` keeps changing the same tabs (new settings, fixes such as TC3D-78). Rebase it onto `main` between steps, and port any setting added on `main` into the registry when its category migrates.
 - A slider with focus takes arrow keys; the focus rule must cover range inputs and selects, or arrows move both the slider and the camera.
-- The drawer covers the right part of the scene; the Babylon label layer and the aircraft panel when docked right need checking against it.
+- The drawer covers the right part of the scene; the label canvas and the aircraft panel when docked right need checking against it.

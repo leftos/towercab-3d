@@ -82,6 +82,8 @@ The rule is to point the app's data folder at a scratch folder the caller names,
 Give driving tools absolute paths. In another project a driver server resolved relative paths against its own checkout, so screenshots landed in the main checkout and the wrong build was launched; its launch and log tools now refuse a relative path. The Playwright servers are third-party, so here the care stays with the agent: their run-code tool reads a script file only under `X:\dev\towercab-3d`, so a worktree session copies its script there first.
 
 A stop has two traps. `CloseMainWindow()` cannot find a hidden window, so close a hidden agent app with `PostMessage(hwnd, WM_CLOSE)` or stop its process tree. And without `--agent` the window-state plugin saves the window's visible flag, so closing a window hidden with `SW_HIDE` makes the next launch start hidden: show it (`SW_SHOWNOACTIVATE`) before closing. With `--agent` no show step is needed, since the plugin does not save that window (see hidden-window-keeps-rendering).
+
+Stop a server or browser by the process id recorded when it was started, never by matching a path or command line: agents working side by side share the session's scratch folder and the same tools, so a match by path also stops another agent's run.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP" and "vNAS Integration"; docs/agents/orchestrator.md "App checks"; commit b39260a (plan wave lines rewritten from "Human:" to "App check"); `useAgentHarness` in src/renderer/hooks/useAgentHarness.ts; the single-instance plugin in `run()` in src-tauri/src/lib.rs; `identifier` in src-tauri/tauri.dev.conf.json; `get_global_settings_file` in src-tauri/src/settings.rs; docs/plans/canvases/tc3d-218-part-height/RECIPE.md. Seen: documented.
 
 ### Build before launch, and build before stopping on a restart
@@ -192,6 +194,8 @@ Source: `AgentHarness` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E 
 <!-- rule: wait-after-heavy-transition -->
 
 An airport switch stalls page timers for about 10 s; wait before reading state, or the reads describe the old scene or a half-loaded one. The number is a measured stall from the Wave 1 run, not a settle time the app guarantees.
+
+After a resize of the window or a viewport, let about 20 frames render before taking a still: the buffers are remade and the first frames after it show the old size or a half-built picture.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run.
 
 ### Read and set state through the hook, never by scraping text, timed key presses or hashed module URLs
@@ -202,6 +206,8 @@ Before the hook existed, the Wave 1 run read the camera heading by scraping the 
 Do not reach app internals by their bundler-hashed module URL either. In Wave 1 the Babylon engine was reachable only by `import()` of `engineStore.js` at its exact Vite URL including `?v=<hash>`; the hash changes on every dependency re-optimize, and `performance.getEntriesByType('resource')` caps at 250 entries, so the URL had to be dug out of the console log each time.
 
 Put live engine objects on the hook instead. (Importing a source module by its dev-server source path, such as `/stores/vatsimStore.ts`, is stable and is still the documented way to start VATSIM polling in the frontend-only browser.)
+
+That holds only until a hot update. After Vite hot-reloads a module, a store imported by its source path can be a second, empty copy that the app does not use, so reads look blank and writes do nothing: restart the dev server after an edit, or go through `window.__tc3d.stores`.
 Source: commit b39260a (docs/plans/MAIN.md Wave 1 friction list, "Babylon was reachable only by import()…"); `stores` and `camera` in src/renderer/hooks/useAgentHarness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: Wave 1 run; led to commit 20ccd0b.
 
 ### Return nothing or a small plain value from an evaluate, never a live engine object
@@ -218,6 +224,8 @@ Source: TC3D-384 repro (`.playwright-mcp/ft-init.js`, logs `ft-KHWD.log`, `ft-KO
 <!-- rule: force-conditions-dev-panel -->
 
 Do not wait for real weather to test weather rendering: the dev-only `WeatherDebugPanel` forces rain, snow and cloud coverage, and `stores.weather.setState` does the same from `browser_evaluate`. Rain and snow build up over a few seconds, so wait before capturing them. Its Apply replaces all weather, clouds included, so a run that applies rain over an existing overcast loses the clouds.
+
+A value forced with `setState` lasts only until the next METAR refresh writes over it, visibility included: force it again just before the still, and read it back.
 
 A dev-only switch passed at launch turns on dev-only behaviour the normal build hides: `pnpm run dev -- --agent` sets `TC3D_AGENT_RUN=1`, which only debug builds read.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering-opportunities-design.md "Spike first?" under F1. Seen: Wave 1 run.
@@ -277,10 +285,10 @@ A CDP attach reaches only the page. Say so explicitly for each native surface: t
 
 Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet). A refused surface that still has a working route names that route beside the refusal.
 
-The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: the main viewport's MSAA samples (captured when `useCesiumViewer` first renders), `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log: `window.__tc3d` does not expose the interpolated aircraft.
+The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log: `window.__tc3d` does not expose the interpolated aircraft.
 
 A surface the page's accessibility tree cannot see into (the Cesium and Babylon canvases) is read with a screenshot or `window.__tc3d.readPixels` and acted on by clicking at the point `window.__tc3d.project` returns.
-Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `initialMsaaSamplesRef` in src/renderer/hooks/useCesiumViewer.ts; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
 
 ### Read the app's errors from the unified log, not the whole file
 <!-- rule: unified-log-tail -->
@@ -289,6 +297,14 @@ Launched with a log path (`pnpm run dev -- temp/console.log`, which is resolved 
 
 Agents read `temp/console.log` without pulling it all into context, and the app logs a `[Perf]` frame-timing line there only when FPS drops below 50, so a slowdown is diagnosable from the file. Allow for the 2 s flush before concluding a line is absent.
 Source: CLAUDE.md@10da63e "Logs"; the usage comment of scripts/shipping/build/dev-wrapper.js; `MAX_BUFFER`, `FLUSH_INTERVAL` and `initFileLogging` in src/renderer/utils/fileLogger.ts; `init_logging` and `log_from_frontend` in src-tauri/src/lib.rs; the `[Perf]` frame-timing log in `CesiumViewer` (src/renderer/components/CesiumViewer/CesiumViewer.tsx); `NOISE_PATTERNS` in scripts/debugging/denoise-logs.cjs. Seen: documented.
+
+### Profile one view at a time, and time a view with traffic in it
+<!-- rule: profile-each-window-apart -->
+
+A CPU profile of the page merges every window: the main view and each inset share one page thread, so a hot function shows once for all of them. Before profiling, wrap each window's `requestAnimationFrame` callback in a function with its own name (`main`, `inset 1`), and the time splits by view.
+
+Time a view aimed at traffic. With four insets at Heathrow the same build ran at 55 to 58 fps facing away from the aircraft and 34 to 37 fps facing them. Compare two builds with the same views, the same traffic and the same number of insets.
+Source: the inset timings in TC3D-498. Seen: 1.
 
 ### Build the hook from a real run's friction list
 <!-- rule: friction-log-per-session -->
@@ -302,6 +318,7 @@ Source: commit b39260a ("fold the Wave 1 MCP friction notes (until now only in a
 <!-- rule: headless-edge-quirks scope: project -->
 
 Measured in headless checks driven over raw CDP (or `playwright-headless`):
+- An agent without the `playwright-headless` tools drives the same pages from Node with the repo's Playwright library.
 - Headless Edge renders at 1 fps until `page.bringToFront()` is called (headless only; a hidden desktop window is the opposite, see hidden-window-keeps-rendering).
 - Launch it with `--disable-extensions`: even a fresh profile loaded extensions and logged about 88,000 "Unchecked runtime.lastError" lines in two minutes.
 - Do not restart Vite while the page is open: its client threw "send was called before connect" about 295,000 times in seven minutes. Close the page first.
@@ -351,6 +368,8 @@ Source: src/renderer/hooks/useAgentHarness.ts; `lookAtPosition` in src/renderer/
 The dev build reads mods from `src-tauri/target/debug/mods`; a tower model comes from cloning `github.com/leftos/tc3d-mod-koak-tower` into its `towers/`. Without it a tower-related check has nothing to look at.
 
 The mod repo nests the mod one level down (`KOAK/`), while the app wants `<folder>\towers\KOAK\{manifest.json, model.glb}`: lay it out that way and, for a headless run, point `TC3D_MODS_DIR` at `<folder>`.
+
+The headless dev server does not serve the scenery bundled with the app. To see it, copy the bundled mods into a folder of your own and point `TC3D_MODS_DIR` at the copy.
 
 A tower-cab check also needs 3D buildings on, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it; for a shaft that is a building part these are the parent building's, so take the centroid from its vertices.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.

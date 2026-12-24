@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WindState } from '@/types'
-import { parsePresentWeather, parseWind } from '@/utils/metarParser'
+import { parsePresentWeather, parseVisibilitySM, parseWind } from '@/utils/metarParser'
 
 /** A whole report with one present-weather group (or several) in its place */
 const withWeather = (group: string) => `KMSN 261753Z 07007KT 5SM ${group} BKN020 M01/M03 A2990`
@@ -123,6 +123,25 @@ describe('parsePresentWeather', () => {
 
   it.each([[''], ['RA'], ['KMSN'], ['METAR'], ['METAR LIRA']])('reads nothing from the fragment "%s"', (rawOb) => {
     expect(summary(rawOb)).toBe('')
+  })
+})
+
+describe('parseVisibilitySM', () => {
+  it.each<[unknown, number]>([
+    ['6+', 10],
+    ['10+', 10],
+    [5.59, 5.59],
+    [0.25, 0.25],
+    [0, 0],
+    [15, 15],
+    ['3', 3],
+    ['2.5', 2.5],
+    ['', 10],
+    [null, 10],
+    [undefined, 10],
+    ['abc', 10],
+  ])('reads visib %s as %s SM', (visib, expected) => {
+    expect(parseVisibilitySM(visib)).toBe(expected)
   })
 })
 

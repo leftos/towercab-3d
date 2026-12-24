@@ -9,6 +9,8 @@
  * @see useCesiumWeatherStages - Hook that renders the cloud and fog stage
  */
 
+import type * as Cesium from 'cesium'
+
 /**
  * Cloud layer parsed from METAR data
  *
@@ -24,7 +26,7 @@
  * // METAR: "BKN015" = Broken clouds at 1,500 ft AGL
  * const brokenLayer: CloudLayer = {
  *   altitude: 457.2,    // 1,500 ft converted to meters
- *   coverage: 0.75,     // BKN = 0.75 (75% coverage)
+ *   coverage: 0.6875,   // BKN = 0.6875 (midpoint of 5-6 oktas)
  *   type: 'BKN'
  * }
  *
@@ -54,9 +56,9 @@ export interface CloudLayer {
    * Cloud coverage as a decimal (0-1)
    *
    * Mapping from METAR codes:
-   * - FEW: 0.25 (1-2 oktas)
-   * - SCT: 0.50 (3-4 oktas)
-   * - BKN: 0.75 (5-7 oktas)
+   * - FEW: 0.1875 (1-2 oktas)
+   * - SCT: 0.4375 (3-4 oktas)
+   * - BKN: 0.6875 (5-7 oktas)
    * - OVC: 1.00 (8 oktas)
    * - SKC/CLR/NSC/NCD: 0 (clear)
    *
@@ -77,7 +79,20 @@ export interface CloudLayer {
 }
 
 /**
- * Weather state and toggles that decide whether weather hides an aircraft.
+ * The fog the weather stage draws at this moment.
+ *
+ * Gives the density the stage draws now and the camera it is drawn from, so
+ * label and list culling ask the same fog that is on screen.
+ */
+export interface DrawnFog {
+  /** Fog density the stage draws now, per meter */
+  densityPerMeter: number
+  /** Camera position the fog is drawn from, earth-fixed, in meters */
+  cameraPosition: Cesium.Cartesian3
+}
+
+/**
+ * Weather state and fog that decide whether weather hides an aircraft.
  *
  * Read once per frame or filter pass by the caller and passed to
  * `isVisibleThroughWeather` alongside each aircraft's geometry.
@@ -85,16 +100,12 @@ export interface CloudLayer {
 export interface WeatherVisibilityConditions {
   /** Master weather toggle; when false nothing is culled */
   showWeatherEffects: boolean
-  /** Toggle that enables surface-visibility culling (the caller's fog setting) */
-  cullBeyondVisibility: boolean
   /** Toggle that enables cloud-ceiling culling */
   showClouds: boolean
   /** Top-down view skips cloud-ceiling culling */
   isTopDownView: boolean
-  /** METAR visibility in statute miles, or null when there is no METAR */
-  visibilityStatuteMiles: number | null
-  /** Multiplier on METAR visibility (1.0 = match METAR, 2.0 = twice as far) */
-  visibilityScale: number
+  /** The fog drawn now, or null when none is drawn */
+  fog: DrawnFog | null
   /** Current METAR cloud layers */
   cloudLayers: readonly CloudLayer[]
 }
@@ -269,7 +280,7 @@ export interface WindState {
  *   distanceNM: 12.5,
  *   visibility: 6,
  *   fogDensity: 0.002,
- *   cloudLayers: [{ altitude: 914, coverage: 0.75, type: 'BKN' }],
+ *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN' }],
  *   precipitation: { active: false, types: [], hasThunderstorm: false },
  *   wind: { direction: 270, speed: 15, gustSpeed: null, isVariable: false },
  *   rawMetar: 'KBOS 221854Z 27015KT 6SM BKN030 ...',

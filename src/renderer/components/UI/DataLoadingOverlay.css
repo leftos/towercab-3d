@@ -1,6 +1,6 @@
 .data-loading-overlay {
   position: fixed;
-  bottom: 60px; /* Above ControlsBar (48px tall) */
+  bottom: calc(var(--controls-h) + var(--map-credits-h) + 8px); /* Above ControlsBar and the map credits band */
   left: 16px;
   z-index: 150; /* Above ControlsBar (100) */
   display: flex;
@@ -11,6 +11,16 @@
   border-radius: 6px;
   pointer-events: none;
   user-select: none;
+}
+
+/* Above a joystick in either bottom corner: on a phone held upright it reaches from one side past the middle */
+:root:has(.touch-controls-container[data-corner^="B"]) .data-loading-overlay {
+  bottom: calc(var(--joystick-bottom) + var(--joystick-size) + 8px);
+}
+
+/* Beside the aircraft list's edge strip */
+:root:has(.aircraft-panel-dock[data-dock-side="left"]) .data-loading-overlay {
+  left: 62px;
 }
 
 .data-loading-spinner {

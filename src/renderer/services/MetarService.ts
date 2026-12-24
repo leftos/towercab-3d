@@ -3,8 +3,9 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT } from '@/constants'
-import type { CloudLayer, DistancedMetar, Precipitation, PrecipitationState, WindState } from '@/types'
-import { parsePresentWeather, parseWind } from '@/utils/metarParser'
+import type { DistancedMetar, Precipitation, PrecipitationState, WindState } from '@/types'
+import { toCloudLayers, visibilityToFogDensity } from '@/utils/metarDerived'
+import { parsePresentWeather, parseVisibilitySM, parseWind } from '@/utils/metarParser'
 import { isTauri } from '@/utils/tauriApi'
 
 const METAR_API_URL = 'https://aviationweather.gov/api/data/metar'
@@ -69,61 +70,6 @@ function haversineDistanceNM(lat1: number, lon1: number, lat2: number, lon2: num
   return R * c
 }
 
-/**
- * Convert visibility (statute miles) to fog density
- * Uses logarithmic scale for natural fog perception
- * @param visibility Visibility in statute miles
- * @returns Fog density (0 to ~0.015)
- */
-function visibilityToFogDensity(visibility: number): number {
-  // Clamp visibility
-  const vis = Math.max(0.25, Math.min(10, visibility))
-
-  // Logarithmic scale for natural perception
-  // At 10 SM: density = 0 (no fog)
-  // At 0.25 SM: density = 0.015 (dense fog)
-  const minVis = 0.25
-  const maxVis = 10
-  const maxDensity = 0.015
-
-  // Normalize on log scale
-  const logMin = Math.log(minVis)
-  const logMax = Math.log(maxVis)
-  const logVis = Math.log(vis)
-  const normalized = (logVis - logMin) / (logMax - logMin)
-
-  return maxDensity * (1 - normalized)
-}
-
-/**
- * Convert METAR cloud cover code to coverage decimal
- */
-function cloudCoverToCoverage(cover: string): number {
-  switch (cover.toUpperCase()) {
-    case 'FEW':
-      return 0.25
-    case 'SCT':
-      return 0.5
-    case 'BKN':
-      return 0.75
-    case 'OVC':
-      return 1.0
-    default:
-      return 0
-  }
-}
-
-/**
- * Convert MetarCloudLayer array to CloudLayer array
- */
-function convertCloudLayers(metarClouds: MetarCloudLayer[]): CloudLayer[] {
-  return metarClouds.map((c) => ({
-    altitude: c.base * 0.3048, // feet to meters
-    coverage: cloudCoverToCoverage(c.cover),
-    type: c.cover,
-  }))
-}
-
 class MetarService {
   private cache: Map<string, CachedMetar> = new Map()
   private nearestCache: NearestMetarCache | null = null
@@ -166,7 +112,7 @@ class MetarService {
       // Parse the response into our format
       const metar: MetarData = {
         icaoId: raw.icaoId || normalizedIcao,
-        visib: this.parseVisibility(raw.visib),
+        visib: parseVisibilitySM(raw.visib),
         clouds: this.parseClouds(raw.clouds),
         fltCat: raw.fltCat || 'VFR',
         obsTime: raw.obsTime ? new Date(raw.obsTime * 1000).getTime() : now,
@@ -262,7 +208,7 @@ class MetarService {
       // Parse the response into our format
       const metar: MetarData = {
         icaoId: nearestStation.icaoId || 'UNKNOWN',
-        visib: this.parseVisibility(nearestStation.visib),
+        visib: parseVisibilitySM(nearestStation.visib),
         clouds: this.parseClouds(nearestStation.clouds),
         fltCat: nearestStation.fltCat || 'VFR',
         obsTime: nearestStation.obsTime ? new Date(nearestStation.obsTime * 1000).getTime() : now,
@@ -354,7 +300,7 @@ class MetarService {
         const rawOb = station.rawOb || ''
         const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
         const wind = parseWind(rawOb)
-        const visibility = this.parseVisibility(station.visib)
+        const visibility = parseVisibilitySM(station.visib)
         const metarClouds = this.parseClouds(station.clouds)
 
         // Build MetarData for caching
@@ -387,7 +333,7 @@ class MetarService {
           distanceNM: distance,
           visibility,
           fogDensity: visibilityToFogDensity(visibility),
-          cloudLayers: convertCloudLayers(metarClouds),
+          cloudLayers: toCloudLayers(metarClouds),
           precipitation: precipitationState,
           wind,
           rawMetar: rawOb,
@@ -400,22 +346,6 @@ class MetarService {
       console.warn(`Failed to fetch nearest METARs:`, error)
       return []
     }
-  }
-
-  /**
-   * Parse visibility value, handling special cases
-   */
-  private parseVisibility(visib: unknown): number {
-    if (typeof visib === 'number') {
-      return visib
-    }
-    if (typeof visib === 'string') {
-      // Handle "10+" or similar
-      const num = parseFloat(visib)
-      if (!Number.isNaN(num)) return num
-    }
-    // Default to good visibility if unknown
-    return 10
   }
 
   /**

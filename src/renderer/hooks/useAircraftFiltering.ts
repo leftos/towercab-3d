@@ -1,3 +1,4 @@
+import * as Cesium from 'cesium'
 import { GROUNDSPEED_THRESHOLD_KNOTS } from '@/constants/rendering'
 import { useAircraftFilterStore } from '@/stores/aircraftFilterStore'
 import { useAirportStore } from '@/stores/airportStore'
@@ -7,10 +8,11 @@ import { useViewportStore } from '@/stores/viewportStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { WeatherVisibilityConditions } from '@/types'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
+import { drawnFog } from '@/utils/drawnFog'
 import { calculateDistanceNM } from '@/utils/geoMath'
 import { getTowerPosition } from '@/utils/towerHeight'
 import { isOrbitWithoutAirport } from '@/utils/viewingContext'
-import { isVisibleThroughWeather, weatherVisibilityToggles } from '@/utils/weatherVisibility'
+import { isVisibleThroughWeather } from '@/utils/weatherVisibility'
 
 interface FilteredAircraftWithDistance extends InterpolatedAircraftState {
   distance: number
@@ -110,7 +112,7 @@ interface UseAircraftFilteringOptions {
  * - **Skipped** in orbit mode without airport (show all traffic types)
  *
  * ### 3. Weather Visibility Filter (if enabled)
- * - **Surface Visibility**: Hide aircraft beyond METAR visibility range (scaled by `visibilityScale`)
+ * - **Drawn Fog**: Hide aircraft beyond the fog the weather stage draws now
  * - **Cloud Ceiling**: Hide aircraft obscured by BKN/OVC cloud layers between camera and aircraft
  * - **Top-Down Mode**: Cloud culling is disabled (clouds don't visually obscure in this view)
  * - Requires: `aircraftFilterStore.filterWeatherVisibility = true` and `settingsStore.weather.showWeatherEffects = true`
@@ -152,8 +154,8 @@ interface UseAircraftFilteringOptions {
  * ## Weather Visibility Culling
  *
  * The weather filter delegates to `isVisibleThroughWeather` in
- * `utils/weatherVisibility.ts`, which `useBabylonOverlay` shares: aircraft beyond
- * the scaled METAR visibility, or behind a BKN/OVC layer between camera and
+ * `utils/weatherVisibility.ts`, which `useDatablockWeather` shares: aircraft beyond
+ * the fog the weather stage draws now, or behind a BKN/OVC layer between camera and
  * aircraft, are hidden. Cloud culling is skipped in top-down view.
  *
  * ## Filtering Statistics
@@ -247,9 +249,7 @@ export function useAircraftFiltering(
   const showGroundTraffic = useGlobalSettingsStore((state) => state.display.showGroundTraffic)
   const showAirborneTraffic = useGlobalSettingsStore((state) => state.display.showAirborneTraffic)
   const showWeatherEffects = useSettingsStore((state) => state.weather.showWeatherEffects)
-  const showBabylonFog = useSettingsStore((state) => state.weather.showBabylonFog)
   const showClouds = useSettingsStore((state) => state.weather.showClouds)
-  const visibilityScale = useSettingsStore((state) => state.weather.visibilityScale)
   const maxAircraftDisplay = useSettingsStore((state) => state.aircraft.maxAircraftDisplay)
 
   const towerHeight = useAirportStore((state) => state.towerHeight)
@@ -271,7 +271,6 @@ export function useAircraftFiltering(
   const currentAirport = useAirportStore((state) => state.currentAirport)
 
   // Get weather data
-  const currentMetar = useWeatherStore((state) => state.currentMetar)
   const cloudLayers = useWeatherStore((state) => state.cloudLayers)
 
   // Get top-down mode status for cloud culling logic
@@ -378,16 +377,21 @@ export function useAircraftFiltering(
   // Filter 3: Weather visibility (if enabled)
   if (filterWeatherVisibility && showWeatherEffects) {
     const weatherConditions: WeatherVisibilityConditions = {
-      ...weatherVisibilityToggles({ showWeatherEffects, showBabylonFog, showClouds, visibilityScale }),
+      showWeatherEffects,
+      showClouds,
       isTopDownView: isTopDown,
-      visibilityStatuteMiles: currentMetar ? currentMetar.visib : null,
+      fog: drawnFog(),
       cloudLayers,
     }
     filtered = filtered.filter((aircraft) =>
       isVisibleThroughWeather(weatherConditions, {
         cameraAltitudeMeters,
         aircraftAltitudeMeters: aircraft.interpolatedAltitude, // Already in METERS
-        horizontalDistanceMeters: aircraft.distance * 1852, // NM to meters
+        aircraftPosition: Cesium.Cartesian3.fromDegrees(
+          aircraft.interpolatedLongitude,
+          aircraft.interpolatedLatitude,
+          aircraft.interpolatedAltitude,
+        ),
       }),
     )
   }

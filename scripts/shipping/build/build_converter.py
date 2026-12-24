@@ -6,6 +6,7 @@ This script builds convert_fsltl_batch.py into a standalone executable
 that can be bundled with the Tauri application.
 
 Uses a virtual environment to avoid affecting the global Python installation.
+The virtual environment is always built with Python 3.12, and one made by another version is made again.
 
 Usage:
     python scripts/shipping/build/build_converter.py
@@ -15,10 +16,13 @@ Output:
     src-tauri/resources/fsltl_converter.exe     (Windows)
 """
 
+import shutil
 import subprocess
 import sys
 import venv
 from pathlib import Path
+
+PYTHON_VERSION = (3, 12)
 
 
 def get_venv_python(venv_dir: Path) -> Path:
@@ -28,14 +32,77 @@ def get_venv_python(venv_dir: Path) -> Path:
     return venv_dir / "bin" / "python"
 
 
-def setup_venv(venv_dir: Path, requirements_file: Path) -> Path:
-    """Create venv and install requirements. Returns path to venv Python."""
-    python_exe = get_venv_python(venv_dir)
+def running_version() -> tuple[int, int]:
+    """Return the (major, minor) version of the Python running this script."""
+    return sys.version_info[:2]
 
-    # Create venv if it doesn't exist
-    if not python_exe.exists():
-        print(f"[build_converter] Creating virtual environment at {venv_dir}")
+
+def _parse_version(text: str) -> tuple[int, int] | None:
+    parts = text.split(".")
+    if len(parts) < 2:
+        return None
+    try:
+        return int(parts[0]), int(parts[1])
+    except ValueError:
+        return None
+
+
+def venv_version(venv_dir: Path) -> tuple[int, int] | None:
+    """Return the (major, minor) Python version recorded in a venv's pyvenv.cfg, or None."""
+    cfg = venv_dir / "pyvenv.cfg"
+    if not cfg.is_file():
+        return None
+    values = {}
+    for line in cfg.read_text(encoding="utf-8", errors="replace").splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            values[key.strip()] = value.strip()
+    for key in ("version", "version_info"):
+        if key in values:
+            return _parse_version(values[key])
+    return None
+
+
+def _creator(running: tuple[int, int]) -> str | None:
+    if running == PYTHON_VERSION:
+        return "venv"
+    if shutil.which("uv"):
+        return "uv"
+    return None
+
+
+def _create_venv(venv_dir: Path, creator: str) -> None:
+    print(f"[build_converter] Creating virtual environment at {venv_dir}")
+    if creator == "venv":
         venv.create(venv_dir, with_pip=True)
+    else:
+        subprocess.check_call(["uv", "venv", "--seed", "--python", "3.12", str(venv_dir)])
+
+
+def setup_venv(venv_dir: Path, requirements_file: Path) -> Path:
+    """Create or reuse the venv and install requirements. Returns path to venv Python."""
+    python_exe = get_venv_python(venv_dir)
+    version = venv_version(venv_dir)
+
+    if not (python_exe.exists() and version == PYTHON_VERSION):
+        running = running_version()
+        creator = _creator(running)
+        if creator is None:
+            current = f"{running[0]}.{running[1]}"
+            print(
+                f"[build_converter] ERROR: the converter needs Python 3.12, and this is {current}. "
+                "Install uv (https://docs.astral.sh/uv/) or run this script with Python 3.12.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        if venv_dir.exists():
+            made = f"{version[0]}.{version[1]}" if version else "an unknown version"
+            print(
+                f"[build_converter] {venv_dir} was made by Python {made}; "
+                "making it again with 3.12"
+            )
+            shutil.rmtree(venv_dir)
+        _create_venv(venv_dir, creator)
 
     # Install/upgrade requirements
     print(f"[build_converter] Installing requirements from {requirements_file.name}")

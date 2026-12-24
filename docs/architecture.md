@@ -13,27 +13,32 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
+| Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Aircraft Data Flow" below |
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
-| Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts` | |
+| Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts` | |
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
 | Rain, snow and lightning | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning) | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
-| METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, layer cap) | `utils/metarParser.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
+| METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, drawn layer cap) | `utils/metarParser.ts` → `utils/metarDerived.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `utils/metarDerived.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
+| Which aircraft the weather hides (labels, Nearby Aircraft filter, insets) | `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useDatablockWeather.ts` → `hooks/useCesiumLabels.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumWeatherStages.ts` → `tests/weatherVisibility.test.ts` | "Weather Data Flow" below |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
 | Scenery mods (manifest, discovery, registry, default camera, Mods tab) | `utils/sceneryManifest.ts` → `types/mod.ts` → `services/ModService.ts` (`getScenery`, `getDefaultCamera`) → `src-tauri/src/mods.rs` with `scripts/dev/mods.ts` → `components/UI/SettingsModsTab.tsx` | [MODDING.md](../MODDING.md) |
 | Drawing scenery models, hiding the buildings they replace, their night light, scenery in insets | `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` | "Hook Call Order" below, step 4d; [inset-architecture.md](inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Hook Call Order" below, step 4d |
-| MSFS model indexing: which FSLTL and AIG aircraft folders are re-indexed on start | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package` → the `tests` module) | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache" |
-| Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
+| MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/MSFSModelSettingsPanel.tsx` | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
+| MSFS model conversion: a livery fails to convert, job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [msfs-model-conversion.md](msfs-model-conversion.md), "Conversion Owner" |
+| Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
 | Add a facade class, or type a building from new OSM tags or a new lookup source | `utils/buildingStyle.ts` (`FacadeClass`, `CLASS_RULES`) → `utils/facadeShader.ts` (`FACADE_GRAMMARS`, `FACADE_LIGHTS`, `WALL_TONES`, `facadeLook`) → `types/buildingTypes.ts` → `services/BuildingTypeService.ts` → `scripts/shipping/data-generation/build-building-types.py` (`FILTER_EXPRESSIONS`, `OUTLINE_KEYS`, `TYPING_KEYS`, `JOIN_TIERS`), `faa_obstacles.py` and `overture_places.py` beside it → `utils/buildingStyle.test.ts`, `utils/facadeShader.test.ts`, `scripts/shipping/data-generation/test_build_building_types.py` | "OSM Buildings Facades" below, [building-type-lookup.md](building-type-lookup.md) |
 | Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` → `hooks/useCesiumLighting.ts` → `utils/sceneryLight.ts` → `utils/environmentMap.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality presets, the device prompt) | `utils/deviceDetection.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | Model axes and orientation (which way a model's glTF front and sides face) | `utils/modelOrientation.ts` → `utils/modelOrientation.test.ts` → `MODDING.md` | The axis convention paragraph below this table |
+| What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
+| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +Z axis along a compass bearing; aircraft add 180 so their nose is on -Z, and the cab adds 90 (`towerModelMatrix`) so its +X faces north at manifest `rotation` 0, the convention KOAK's mod is tuned to. Scenery models are placed by the same `towerModelMatrix`. The cab's console lines start `[useTowerModel]`.
@@ -110,6 +115,12 @@ useAircraftInterpolation() [60 Hz singleton]
 
 Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
 ```
+
+**Draw range.** Each frame `useAircraftInterpolation.ts` passes `getInterpolatedStates` a `DrawRange`: the reference position, the data radius (`aircraftDataRadiusNM`) and the callsigns any viewport follows, which are kept at any distance. With no reference position nothing is worked out.
+
+The store leaves out an aircraft more than `DRAW_RANGE_MARGIN_NM` past the radius before working out its position (`isBeyondDrawRange`: the newest stored observation in live playback, else the position at display time), and the hook then drops what it did work out beyond the exact radius (`isOutsideDrawRadius`).
+
+A skipped aircraft loses its last rendered position and reconciliation and, in live playback, has its display delay settled at its target (`skipAircraft`), so it comes back at its true place; its timeline, last known heading and learned resting height stay.
 
 **Ground contact and gear.** vNAS observations carry the simulator's height above ground (`heightAboveGround`, metres, 1 Hz; built in `vnasStore.ts`, carried to remote browsers by the observation messages). `aircraftTimelineStore.ts` interpolates it to the displayed instant, between the two samples bracketing it, so after a parked silence the height stays at the held sample and moves to the first one after it only over the last `VNAS_CADENCE_MS` (1 s) before it (`bracketFraction`, `holdsUntilLastCadence`). `useAircraftInterpolation.ts` turns it into `inContact` per frame.
 
@@ -233,7 +244,7 @@ After a seek, or on first sight, an aircraft in contact deploys nothing for that
 Aviation Weather API (METAR)
     ↓ [fetch every 5 minutes]
 metarService (services/MetarService.ts): fetchMetar, fetchNearestMetar, fetchNearestMetars
-    │  present weather and wind are read from the raw report by utils/metarParser.ts
+    │  present weather and wind are read from the raw report, and visibility from the API's visib field ("6+" and "10+" read as 10 SM), by utils/metarParser.ts
     ↓
 weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchInterpolatedWeather
     ├─ currentMetar (visibility in statute miles) or interpolatedWeather
@@ -252,7 +263,7 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
          │      └─ Rain and snow, with the wind, hidden behind the scene depth (main view only, not top-down)
          │
          └──→ useDatablockWeather
-                └─ Datablock weather visibility culling (utils/weatherVisibility.ts, off with weather effects off; the distance cull follows the fog toggle showBabylonFog, the cloud cull showClouds and never applies in top-down)
+                └─ Datablock weather visibility culling (utils/weatherVisibility.ts, off with weather effects off; the distance cull follows the fog the weather stage draws now, from utils/drawnFog.ts; the cloud cull follows showClouds and never applies in top-down)
 ```
 
 ### Settings Persistence Flow
@@ -274,20 +285,28 @@ Hooks observe changes via useSettingsStore()
 Apply settings to Cesium/Babylon
 ```
 
-**Device presets:** `SETTINGS_PRESETS` in `settingsStore.ts` holds the graphics, memory, terrain quality, building detail and weather quality values of each device class (`deviceSettingsPreset`: desktop, iPad or tablet, phone); no preset changes `show3DBuildings`. A touch device's browser is offered its preset by `DeviceOptimizationPrompt`, which lists what it changes.
+**Which page writes:** `settingsStore` (`settings-store`), `viewportStore` (`viewport-store`) and `aircraftFilterStore` (`aircraft-filter-store`) persist through `pageStorage` (`utils/tauriApi.ts`). An inset shares `localStorage` with the main window, so there `pageStorage` reads and never writes.
 
-A new, reset or migrated install takes `defaultBuildingEffects`: `full` in the desktop app, else the device preset's (`reduced` on a touch device, `full` without touch); `defaultWeatherQuality` picks the weather quality from the same presets.
+`viewport-store` holds each airport's views, insets, defaults, bookmarks and label position, the orbit settings and the current airport. The main page starts with no current airport (`currentAirportIcao` is null until one is picked), so picking one saves nothing over the last airport's views; an inset keeps the stored airport, which it reads its label position by.
+
+**Device presets:** `SETTINGS_PRESETS` in `settingsStore.ts` holds the graphics, memory, terrain quality, building detail and weather quality values of each device class (`deviceSettingsPreset`: desktop without touch; `ipad` for every iPad and any other touch device not classed `mobile`; `mobile` for phones, Android tablets and low-end touch devices other than iPads); no preset changes `show3DBuildings`.
+
+A touch device's browser is offered its preset by `DeviceOptimizationPrompt`, which lists what it changes.
+
+A new, reset or migrated install takes `defaultBuildingEffects`: `full` in the desktop app, else the device preset's (`reduced` on a touch device, `full` without touch); `defaultWeatherQuality` picks the weather quality from the same presets. Outside the desktop app, `storeFirstDefaults` writes a new install's defaults to `localStorage` at once, so they do not change between visits.
+
+**Migrations:** `MIGRATIONS` in `settingsStore.ts` is the ordered table of named migration functions; a stored state older than an entry's version runs it, and `repairSettings` runs last, filling missing fields from the defaults and replacing a `weather.stageQuality` that is no preset with `defaultWeatherQuality`. `importSettings` does the same for an imported weather quality.
 
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
 Tauri Mode (Desktop):
   User changes Cesium token → globalSettingsStore.updateCesiumIonToken()
       ↓
-  Tauri command: save_global_settings()
+  globalSettingsApi.write() → Tauri command: write_global_settings
       ↓
   File write: global-settings.json (app data dir)
       ↓ [on next app start or remote client connect]
-  File read: load_global_settings()
+  File read: read_global_settings
       ↓
   globalSettingsStore initialized
 
@@ -351,28 +370,31 @@ Camera State Structure:
 ### Bookmark System
 
 ```
-User types ".42." in CommandInput
+User types ".42." (CommandInput, or the touch controls)
     ↓
-viewportStore.saveBookmark(airportIcao, slot=42, viewportId)
-    ├─ Reads current cameraState for viewportId
-    └─ Calls globalSettingsStore.saveViewportBookmark()
-         ↓ [Tauri mode]
-         Tauri command saves to global-settings.json
-         ↓ [Remote mode]
-         HTTP PUT /api/settings/viewport-bookmarks
+viewportStore.saveBookmark(slot=42, name?)
+    ├─ Reads the active viewport's cameraState
+    └─ Stores it in airportViewportConfigs[current airport].bookmarks[42]
          ↓
-         Bookmarks shared across all devices
+         ├──→ persist: localStorage 'viewport-store'
+         └──→ scheduleGlobalSync (debounced; flushPendingGlobalSync on close)
+                  ↓
+              globalSettingsStore.setViewports() → globalSettingsApi.write()
+                  ├─ Desktop: write_global_settings → global-settings.json
+                  └─ Remote: POST /api/global-settings
 
 User types ".42" (no trailing dot)
     ↓
-viewportStore.loadBookmark(airportIcao, slot=42, viewportId)
-    ├─ Reads from globalSettingsStore.viewportSettings.bookmarks
-    └─ Applies to: viewports[viewportId].cameraState
+viewportStore.loadBookmark(slot=42)
+    ├─ Reads airportViewportConfigs[current airport].bookmarks[42]
+    └─ Applies it to the active viewport's cameraState
          ↓
-useCesiumCamera detects change
-    ↓
-Animates camera to bookmarked position
+useCesiumCamera detects the change and moves the camera
 ```
+
+A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads the views in `global-settings.json` when it loads (`loadFromGlobalSettings`), so another device sees a new bookmark on its next load.
+
+The sync works by comparing configs, so an action that changes a saved view builds new config objects rather than editing the stored ones. An inset never syncs, and `globalSettingsApi.write` blocks a write from one.
 
 ## Multi-Viewport Architecture
 
@@ -385,7 +407,7 @@ viewportStore
 │   ├─ { id: 'uuid-1', isInset: true, position: {...}, size: {...}, cameraState: {...} }
 │   └─ { id: 'uuid-2', isInset: true, position: {...}, size: {...}, cameraState: {...} }
 ├─ activeViewportId: 'main' | 'uuid-X'
-└─ bookmarks: Map<airport_icao, Map<slot_number, CameraState>>
+└─ airportViewportConfigs: per airport { viewports, activeViewportId, default3d, default2d, bookmarks, datablockPosition }
 
 ViewportManager (renders all viewports)
 ├─ Main Viewport (always visible)
@@ -402,11 +424,10 @@ ViewportManager (renders all viewports)
              └─ <CesiumViewer viewportId="uuid-2" isInset={true} />
 
 Performance Optimizations for Insets:
-- MSAA: 2x (vs user setting for main)
-- Shadows: Disabled
-- 3D Buildings: drawn only while the inset 3D buildings setting and Show 3D Buildings are on
-- Tile cache: 50 tiles (vs user setting)
-- Screen space error: 16 (lower quality tiles)
+- MSAA: the inset MSAA setting (2x, 4x or match main)
+- Shadows, 3D buildings, outlines and tile preloading: each off unless its inset setting is on
+- Terrain screen-space error: the inset terrain setting (16, 12 or match main)
+- Tile cache: the inset cache setting (50, 200 or match main), trimmed at exactly that size (the main view trims at ten times its size)
 ```
 
 ### Viewport Activation
@@ -439,11 +460,12 @@ CesiumViewer Component Mount
     │      ├─ Creates Cesium.Viewer instance
     │      ├─ Configures scene (lighting, fog, terrain)
     │      ├─ Initializes model pool (100 Cesium.Model primitives)
-    │      └─ Returns: { viewer, modelPoolRefs }
+    │      ├─ Applies graphics settings live (useViewportGraphics; an HDR change rebuilds every draw command) and attaches or removes the outline stage (utils/silhouetteStage.ts)
+    │      └─ Returns: { viewer, modelPoolRefs, silhouetteRefs }
     │
-    ├─ 2. useTerrainQuality(viewer, terrainQuality, inMemoryTileCacheSize)
-    │      ├─ Sets maximumScreenSpaceError based on quality (1-5)
-    │      └─ Handles runtime quality changes with cache eviction
+    ├─ 2. useTerrainQuality(viewer, terrainScreenSpaceError, tileCacheSize), both from resolveViewportGraphics (utils/viewportGraphics.ts)
+    │      ├─ Keeps maximumScreenSpaceError and tileCacheSize at this viewport's values
+    │      └─ Evicts tiles before a changed error takes effect; a change arriving meanwhile is applied when eviction ends
     │
     ├─ 3. useSunElevation(viewer) (sun from Cesium's clock, geodetic up), then useCesiumLighting(viewer, lightingSettings)
     │      ├─ Sun elevation is computed first and passed in as lightingSettings.sunElevationDeg (null until known)
@@ -455,12 +477,13 @@ CesiumViewer Component Mount
     ├─ 4. useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset }), returning its gates
     │      ├─ Adds the cloud, fog and lightning post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
     │      ├─ Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (its area against the main window's: at least 50% the main preset, at least 15% one step down, else Low; re-read 300 ms after a resize stops).
-    │      │  The default follows the device (`defaultWeatherQuality`): High on desktop, Medium on iPad (mini included), Low on phones; the desktop app is always High.
-    │      │  `deviceSettingsPreset` does not yet give every iPad that: a touch device narrower than 1024 px (an iPad mini included), or a user agent naming iPad, is classed as a phone and gets Low (TC3D-350).
+    │      │  The default follows the device (`defaultWeatherQuality`): High without touch, Medium on every iPad (mini included) and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads; the desktop app is always High.
     │      │  A preset change rebuilds the stage only when resolutionScale changes, since Cesium reads textureScale at creation; steps, radius and the look knobs are read live
-    │      ├─ At High the cloud deck reaches 100 km (the preset's radius; Medium 60 km, Low 40 km) and curves down with the earth (d²/2R); layers are marched by base height relative to the camera on that curved datum, not by ray slope. Undersides use the fog grey so the deck meets the distant haze; tops stay flat; a layer under a BKN or OVC layer (`layerSunShade`, `u_layerShade`) gets no direct sun on its tops, which light to the underside grey.
+    │      ├─ At High the cloud deck reaches 100 km (the preset's radius; Medium 60 km, Low 40 km) and curves down with the earth (d²/2R); layers are marched by base height relative to the camera on that curved datum, not by ray slope. Undersides use the fog grey so the deck meets the distant haze; tops stay flat.
+    │      │  A layer under a BKN or OVC layer (`layerSunShade`, `u_layerShade`) gets no direct sun on its tops, which light to the underside grey; `stageClouds` judges this from every reported layer and draws only the lowest `WEATHER_STAGE_MAX_LAYERS`, which also set the lightning (`flashSetting`).
     │      │  CLOUD_STAGE_MAX_STEPS caps the shader's MAX_STEPS and the u_steps clamp; utils/cloudDeckGeometry.ts mirrors the shader geometry for tests
     │      ├─ Fog density fades in linearly between 10 and 8 SM of visibility (`stageFogFade`); a change of the visibility input, METAR or interpolated, eases the drawn density over 6 s with smoothstep (`nextFogEase`, `easedFogDensity`, stepped in the stage's `preRender`), while a visibilityScale, fog toggle or top-down/3-D change applies at once
+    │      ├─ While the stage draws fog, `useDrawnFogSource` registers its eased density and camera position as the window's source for `drawnFog` (utils/drawnFog.ts), which label and Aircraft Panel culling read; an inset window has its own
     │      ├─ Lightning: useLightning (hooks/useLightning.ts, pure model in utils/lightning.ts) steps the storm and its flashes in `preRender` with no timers, ahead of the stage's own listeners; the stage's uniforms only read it
     │      │  Flashes start LIGHTNING_INTERVAL_MIN to LIGHTNING_INTERVAL_MAX apart, fixed in the world; they light the clouds from inside, then terrain, buildings and aircraft from the flash's side (nothing within 6 m, so the tower cab stays clean)
     │      │  With no BKN or OVC layer drawn, the open sky also glows low down toward the flash (`flashSetting`)
@@ -509,7 +532,7 @@ CesiumViewer Component Mount
     │
     ├─ 7. useDatablockLayer(viewer, isTopDownView) and useDatablockWeather()
     │      ├─ The layer adds a 2D canvas over Cesium, above the Babylon canvas; each draw replaces the whole picture and every label click area, in CSS pixels
-    │      └─ The weather check culls labels hidden by METAR visibility or a ceiling
+    │      └─ The weather check culls labels hidden by the drawn fog or a ceiling
     │
     ├─ 8. useCesiumLabels({ viewer, layer, isDatablockVisibleByWeather, interpolatedAircraft, ... })
     │      ├─ Generates datablock text (callsign, type, alt, speed)
@@ -582,7 +605,7 @@ globalSettingsStore (shared across devices)
 ├─ cesiumIonToken: string
 ├─ msfsModels: { communityPath, enableFsltl, enableAig, priority, textureScale, cacheDirectory, cacheLimitMB }
 ├─ airports: { defaultIcao, recentAirports }
-├─ viewportSettings: { bookmarks, datablockPositions, viewportLayouts }
+├─ viewports: { airportConfigs, orbitSettings, lastAirportIcao }
 ├─ Persisted in: Tauri file system (global-settings.json)
 ├─ Synced via: HTTP API in remote mode
 └─ Used by:
@@ -604,8 +627,8 @@ airportStore
 viewportStore (PRIMARY CAMERA STORE)
 ├─ viewports: Viewport[]
 ├─ activeViewportId: string
-├─ Bookmarks now in globalSettingsStore (shared across devices)
-├─ Viewport layouts now in globalSettingsStore (shared across devices)
+├─ airportViewportConfigs: bookmarks, default views, insets, label position
+├─ Saved in: localStorage, and synced to globalSettingsStore (shared across devices)
 └─ Used by:
      ├─ useCesiumCamera (read/write camera state)
      ├─ useCameraInput (write camera deltas, touch controls in remote mode)
@@ -613,7 +636,6 @@ viewportStore (PRIMARY CAMERA STORE)
      └─ ControlsBar (display camera state, bookmark buttons)
 
 settingsStore
-├─ Cesium Ion token
 ├─ Terrain quality (1-5)
 ├─ Graphics settings (shadows, fog, MSAA, etc.)
 ├─ Display settings (datablock mode, label distance, etc.)
@@ -803,11 +825,19 @@ The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped
 
 ### Map Provider Credits
 
-The main viewer shows Cesium's own credit display as a one-line strip at its bottom-right corner, above the controls bar: the ion logo, ion's on-screen notices, "© OpenStreetMap contributors" (the OSM Buildings tileset is created with `showCreditsOnScreen`), the Google logo with Google imagery, and a "Data attribution" link to Cesium's lightbox. `creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal` and stops the click there, since the shell plugin's own click listener on the page body would open the link a second time, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera. The About tab reads the same display through `setMapCreditSource`.
+The main viewer shows Cesium's own credit display as a strip above the controls bar, one line at the bottom right where it fits and wrapped between credits where it does not (on touch screens it starts at the bottom left and stops short of the touch button).
+
+It holds the ion logo, ion's on-screen notices, "© OpenStreetMap contributors" (the OSM Buildings tileset is created with `showCreditsOnScreen`), the Google logo and copyright line with Google imagery, and a "Data attribution" link to Cesium's lightbox.
+
+`attachGoogleCopyright` (`utils/googleCredits.ts`, attached by `useImageryProvider.ts`, never for an inset) asks `tile.googleapis.com/tile/v1/viewport` for that line: the visible rectangle top-down, else a 20 km box around the camera, when the camera settles and every 10 km of travel, at most every 30 s. The request URL holds the key, so never log it.
+
+`creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal` and stops the click there, since the shell plugin's own click listener on the page body would open the link a second time, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera. The About tab reads the same display through `setMapCreditSource`.
 
 Any other new-window request from the page (a middle-click, `window.open`) reaches `handle_new_window` in `src-tauri/src/lib.rs`: web and mail links go to the system browser, every other scheme is refused, and no second app window opens. `build_configured_windows` builds the main window in `.setup` with that handler, so the config's windows carry `create = false` at run time.
 
-Footgun: the `--map-credits-h` token in `global.css` is the band above the controls bar kept clear for the strip. Any bottom-anchored overlay in the main view must clear it (the Nearby Aircraft panel's max height and drag bounds, the magnification readout, the command hint and the "Press ?" tip do), and the fourth default inset position in `getNextInsetPosition` ends above it.
+Footgun: the `--map-credits-h` token in `global.css` is the band above the controls bar kept clear for the strip. `useMapCreditBand` sets it at run time to the strip's measured height plus a margin and sends the window event `map-credit-band`, so code that reads a token in JavaScript must listen for it.
+
+Any bottom-anchored overlay in the main view must clear the band, or `--bottom-clear` where it can also meet the touch button; the joystick tokens (`--joystick-bottom`, `--joystick-size`, `--joystick-reach`) place what must clear the joystick. The fourth default inset position in `getNextInsetPosition` is a fixed fraction, so it does not follow a wrapped strip.
 
 ### OSM Buildings Facades
 
@@ -881,23 +911,33 @@ Grid and fade constants are `FACADE_*` in `constants/rendering.ts`, lit-window c
 
 The ground-hemisphere lighting is `utils/environmentMap.ts` with `constants/lighting.ts` (see above). Tests: `utils/buildingStyle.test.ts`, `utils/buildingTags.test.ts`, `utils/facadeShader.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/environmentMap.test.ts`. Design and options: `docs/plans/osm-buildings.md`; regression captures: `docs/plans/canvases/osm-facades/`.
 
-Floor lines start at each building's own ground. The ion tiles carry no base height, and a tile's model origin can sit on the ellipsoid tens of kilometres away, so `utils/buildingBaseLookup.ts` measures it: when a tile loads (`attachBuildingLookup`, called beside `applyBuildingStyle`), it reads the tile's vertex and index buffers back once (WebGL2 only; a primitive's vertex count is the largest of its position and feature-id `count`s and its largest index plus one, since a Draco-decoded attribute keeps its glTF accessor's shorter `count`), takes each feature's lowest vertex along local up, and builds a per-tile two-row float lookup texture keyed by feature id (`LOOKUP_ROW_GROUND`, `LOOKUP_ROW_TOP`; the shader reads a row through `glslBuildingLookupRead(id, row)`). Row 0 holds the lowest vertex in model coordinates and the metres from the building's ground to it (a raised part's `min_height`). Row 1 holds the metres from the ground to the wall top (the eave: the lowest vertex of the feature's roof faces, those within cosine 0.6 of up as in the shader's roof test, else its highest vertex; -1 for a vertex-less feature with no twin) and the hash (`featureHash`, also `TileFeatureStats.hash`), the feature's first face index and its face count in the tile's face table (0, 0 when it has none).
+Floor lines start at each building's own ground. The ion tiles carry no base height, and a tile's model origin can sit on the ellipsoid tens of kilometres away, so `utils/buildingBaseLookup.ts` measures it: when a tile loads (`attachBuildingLookup`, called beside `applyBuildingStyle`), it reads the tile's vertex and index buffers back once (WebGL2 only; a primitive's vertex count is the largest of its position and feature-id `count`s and its largest index plus one, since a Draco-decoded attribute keeps its glTF accessor's shorter `count`), takes each feature's lowest vertex along local up, and builds a per-tile two-row float lookup texture keyed by feature id (`LOOKUP_ROW_GROUND`, `LOOKUP_ROW_TOP`; the shader reads a row through `glslBuildingLookupRead(id, row)`). Row 0 holds the lowest vertex in model coordinates and the metres from the building's ground to it (a raised part's `min_height`). Row 1 holds an unused first channel (written 0), the hash (`featureHash`, also `TileFeatureStats.hash`), the feature's first face index and its face count in the tile's face table (0, 0 when it has none).
 
-A tile is left without a lookup when any of its primitives cannot be read (among the reasons: an index `count` that does not match its buffer's size, an attribute that would run past its buffer, a runtime node with no primitive list) or when its primitives are drawn in different model frames. A tile with no primitives, as the tileset's empty root tile has none, is skipped without a log line. Vertices and triangles that are not finite are left out of the measurements and the face table.
+A tile is left without a lookup when any of its primitives cannot be read (among the reasons: an index `count` that does not match its buffer's size, an attribute that would run past its buffer, a runtime node with no primitive list) or when its primitives are drawn in different model frames. A tile with no primitives, as the tileset's empty root tile has none, is skipped without a log line. A tile is also left without one when its Cesium model lacks a private field the read uses ("Footgun" below). Vertices and triangles that are not finite are left out of the measurements and the face table.
 
 The face table is a second per-tile float texture, built by `utils/buildingFaces.ts`: three RGBA32F texels per face (plane n,d; s0,s1,u0,L; the run's highest h0, the run's lowest h1, the run's first face index, 0), in rows whose width is a multiple of 3. Faces come per feature from its wall triangles, sorted strong first then largest first and grouped into planes within 0.05 m; runs chain faces across turns of 25 degrees or less. A building keeps at most 256 faces (whole runs, longest first) and a tile 65,536 (features in id order). A face stops at the lower of its two end tops (`Face.endTop`, `capAtEnds`), so a gable end holds no rows above its eave. The tiles extrude walls along the ellipsoid normal while a feature's up is geocentric, so wall edges lean about 0.19 degrees from up in the Bay Area; a tolerance for a wall's top grows with height by `FACE_LEAN_SLOPE` (`endTops`), and tall leaning walls keep their full height. Runs link faces by their foot ends (`Face.foot0`, `foot1`): `footEnds` takes the lean out of every vertex, so the link limit is the same at any height. `TileFeatureStats` carries `up`, `north`, `lean`, `faceFirst` and `faceCount` for them.
 
-A custom shader has no per-tile uniform, so `installBuildingLookupStage()` wraps Cesium's private `BatchTexturePipelineStage.process`, which adds the `tc3d_buildingLookup` sampler and the `TC3D_BUILDING_LOOKUP` define to each tile's fragment shader and binds that tile's texture. The same stage binds the face table as the fragment sampler `tc3d_buildingFaces` (WebGL2; a tile with no table gets a shared 3 by 1 zero texture); the facade shader reads it (below). Builds run in `scene.postRender` under a per-frame budget (`BUILDING_LOOKUP_BUILD_BUDGET_MS`, 4 ms), and a tile builds across frames in steps: read-back; collect wall triangles (1,000 source triangles per step); group them into planes (1,000 wall triangles or 16,000 plane tests per step); link runs and caps (ending after the feature that passes 4,000 face pairs); publish. The budget is checked before every step, on the clock passed to `attachBuildingLookup` as its required fifth argument `now` (`CesiumViewer.tsx` passes `() => performance.now()`), and a tile's stats and textures appear only on its publishing render. The building lookup's build budget runs on that clock; tests pass a fixed or hand-advanced clock, never a `performance.now` spy. Textures are released as tiles unload. A tile whose lookup is not built yet, or is skipped (too many features for the texture limit, unreadable geometry, mixed model frames, no primitives, a build error, WebGL1), binds a 1 by 2 texture of `emptyLookupTexels()`, made by the same texture factory as built tiles (ground offset -1, wall top -1, hash 0) and shows the flat far tint with no floor lines, in colour variant 0. Base, roof and footprint area stay on the CPU, through `getTileFeatureStats`.
+A custom shader has no per-tile uniform, so `installBuildingLookupStage()` wraps Cesium's private `BatchTexturePipelineStage.process`, which adds the `tc3d_buildingLookup` sampler and the `TC3D_BUILDING_LOOKUP` define to each tile's fragment shader and binds that tile's texture. The shader reads it only for a feature id inside the texture's width; any other id keeps the no-lookup defaults.
+
+The same stage binds the face table as the fragment sampler `tc3d_buildingFaces` (WebGL2; a tile with no table gets a shared 3 by 1 zero texture); the facade shader reads it (below).
+
+Builds run in `scene.postRender` under a per-frame budget (`BUILDING_LOOKUP_BUILD_BUDGET_MS`, 4 ms), and a tile builds across frames in steps: read-back, collect wall triangles (1,000 source triangles per step), group them into planes, link runs and caps, publish.
+
+A grouping step sorts and groups wall triangles building by building, up to 1,000 triangles or at most 16,000 plane tests; a building over 1,000 is sorted in a step of its own, and a triangle's scan carries on in the next step. Linking finds the faces that may follow a face through a grid of face starts. A linking step ends after the building that passes 1,000 units of work (wall triangles read, faces linked and candidate pairs examined).
+
+The budget is checked before every step, on the clock passed to `attachBuildingLookup` as its required fifth argument `now` (`CesiumViewer.tsx` passes `() => performance.now()`), and a tile's stats and textures appear only on its publishing render. The building lookup's build budget runs on that clock; tests pass a fixed or hand-advanced clock, never a `performance.now` spy. Textures are released as tiles unload.
+
+A tile whose lookup is not built yet, or is skipped (too many features for the texture limit, unreadable geometry, a missing private model field, mixed model frames, no primitives, a build error, WebGL1), binds a 1 by 2 texture of `emptyLookupTexels()`, made by the same texture factory as built tiles (ground offset -1, hash 0, face range 0) and shows the flat far tint with no floor lines, in colour variant 0. Base, roof and footprint area stay on the CPU, through `getTileFeatureStats`.
 
 Window fitting: the shader matches each wall fragment to its face in the building's slice of the face table (`facadeFace`: the stored face normal gives the along-wall coordinate, the first match wins, the loop is bounded by the 256-face cap) and fits whole windows to the face's run (`facadeFit`). A wall fragment that matches no face, or a tile whose table has no faces, draws plain wall: no windows, slab lines or hangar seams. Across the run, bays n = max(1, round(span / class bay)), with a `FACADE_PIER_M` (0.6 m) pier at each end of an open run and none on a closed loop (periodic), so windows cross creases of up to 25 degrees inside a run. Rows are fixed first from the wall height (the run's lowest face top less its highest face bottom; `fittedRows`): from the packed level count when the class uses levels, at least ceil(wall / 6 m) and at most the rows that fit at 2.4 m between two thinnest bands (`STOREY_MAX_M`, `STOREY_MIN_M`, `BAND_MIN_M`), at least 1. Then the base band (`FACADE_BASE_BAND_M`, 0.4 m) and parapet (`FACADE_PARAPET_M`, 0.8 m) shrink in proportion, each to no less than `BAND_MIN_M`, before a row is dropped (`fittedBands`), so a short wall keeps a row; a wall under `WALL_MIN_M` draws no openings. Every floor and round takes `FIT_EPS_M` so float32 fits the same rows as doubles. Each run fits on its own, so rows do not continue across stacked building parts. Slab lines and hangar seams follow the fitted grid and draw only inside it. The lit and glass pattern hashes the cell and the run's identity (its first face index), so walls do not repeat each other's pattern. `utils/facadeFit.ts` holds the TypeScript twins (`matchFace`, `fitOpening`, `windowHashes`) that the shader's GLSL mirrors line for line; `utils/facadeFit.test.ts` runs them and `utils/facadeShader.test.ts` pins the GLSL bodies.
 
-Console lines from `[buildingBaseLookup]`: `a building tile has unreadable primitives (...)` and `a building tile's primitives use different frames` (each once per tileset), `a tile has N features, more than the texture limit`, `WebGL1 cannot read buffers back; building facades show no floor lines`.
+Console lines from `[buildingBaseLookup]`: `a building tile has unreadable primitives (...)` and `a building tile's primitives use different frames` (each once per tileset), `a tile has N features, more than the texture limit`, `a building tile's Cesium model is missing private field <field> (Cesium <version>)` (once per tileset), `WebGL1 cannot read buffers back; building facades show no floor lines`.
 
 A tileset also logs once `a building tile has more wall faces than the face table holds; N of its features keep none, and their walls show no windows`.
 
 A build that throws logs an error naming the tile (`the building lookup or face table build failed for tile <url>; its facades show no floor lines`).
 
-Footgun: the lookup depends on private Cesium names (`BatchTexturePipelineStage.process`, `ShaderDestination`, `Texture`, `Sampler`, and the model's `_sceneGraph._runtimeNodes` and GPU buffer fields). The bind side is checked at startup: `installBuildingLookupStage()` throws, naming the Cesium version, when a name is missing. The read side (buffers and scene graph) is not checked (TC3D-338), so a Cesium upgrade that renames one shows no floor lines, with at most the warnings above. Re-check `utils/buildingBaseLookup.ts` on every Cesium upgrade.
+Footgun: the lookup depends on private Cesium names (`BatchTexturePipelineStage.process`, `ShaderDestination`, `Texture`, `Sampler`, the tile content's `_model`, the model's `_sceneGraph._runtimeNodes`, a runtime primitive's `drawCommand` and the GPU buffer fields). The bind side is checked at startup: `installBuildingLookupStage()` throws, naming the Cesium version, when a name is missing. On the read side, a missing `_model`, `_sceneGraph`, `_runtimeNodes` or `drawCommand` logs the field and the Cesium version once per tileset and drops the tile; the GPU buffer fields are not checked by name, so a Cesium upgrade that renames one shows no floor lines, with at most the warnings above. Re-check `utils/buildingBaseLookup.ts` on every Cesium upgrade.
 
 Footgun: a resource the app bundles (such as `aerodromes.json.gz`) goes into `bundle.resources` of both `src-tauri/tauri.conf.json` and `src-tauri/tauri.macos.conf.json`. The macOS config's array replaces the base one (JSON Merge Patch), so a resource listed only in the base file is missing from the macOS bundle.
 
@@ -1151,21 +1191,25 @@ Aircraft Model Pool (100 pre-loaded models)
     └─ Cleanup: Hides unused pool slots, resets URL tracking
 
 Tile Caching Strategy
-    ├─ In-memory: 50-500 tiles (user configurable)
+    ├─ In-memory: 50-5000 tiles (user configurable)
     ├─ Service Worker: 0.1-10 GB disk cache
     └─ Terrain quality changes: Evict cache before loading new tiles
 
 Viewport Optimizations for Insets
-    ├─ Lower MSAA (2x vs user setting)
-    ├─ Shadows disabled
-    ├─ 3D Buildings only while the inset buildings setting and Show 3D Buildings are on
-    ├─ Smaller tile cache (50 tiles)
-    └─ Higher screen space error (16 vs user setting)
+    ├─ MSAA from the inset setting (2x, 4x or match main)
+    ├─ Shadows, 3D buildings, outlines and tile preloading from their inset switches
+    ├─ Terrain screen-space error from the inset setting (16, 12 or match main)
+    └─ Tile cache from the inset setting (50, 200 or match main), with no ten-times trim allowance
 
 Distance-Based Filtering
     ├─ VATSIM store filters pilots by distance from reference position
+    ├─ Interpolation works out only the draw range (the data radius plus a margin, and followed aircraft)
+    ├─ Render culling (hooks/useRenderCulling.ts) picks the closest aircraft within the data radius and camera frustum, up to the maximum count; the followed one is always among them
+    │    ├─ labelAircraft: all of those picked, whatever their size on screen
+    │    └─ filteredAircraft (models): leaves out those too small on screen (MIN_SCREEN_PERCENTAGE), never the followed one
     ├─ Labels filtered by labelVisibilityDistance setting
-    └─ Weather visibility culling hides labels beyond METAR visibility
+    ├─ A label without a model sizes its leader line from aircraftDimensionsService (hooks/labelWingspan.ts), so it starts no model conversion
+    └─ Weather visibility culling hides labels beyond the drawn fog (utils/drawnFog.ts)
 ```
 
 ### Update Frequencies

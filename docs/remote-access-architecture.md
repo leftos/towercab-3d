@@ -195,10 +195,10 @@ pub struct ServerState {
 | `/api/mods/towers` | GET | List tower mods: `[{name, manifest}]` (no `path`) |
 | `/api/mods/file/*path` | GET | Serve any file under the mods root by its relative path (GLB models, manifests) |
 | `/api/mods/aircraft/*path`, `/api/mods/towers/*path` | GET | Serve a file from one aircraft or tower mod |
-| `/api/msfs/index` | GET | List the host's FSLTL and AIG source models: `{fsltl, aig, totalCount}`, each model only `{source, modelName, aircraftType, airlineCode, atcId}` (no folder or file paths); a failure answers `Failed to get model index`, with the detail in the host log |
+| `/api/msfs/index` | GET | List the host's FSLTL and AIG source models from memory: `{fsltl, aig, totalCount, complete}`, each model only `{source, modelName, aircraftType, airlineCode, atcId}` (no folder or file paths). Only sources that are enabled and whose package is installed in the current Community folder are sent. `complete` is false until each of them has been listed in this session; meanwhile an unlisted one sends last session's models from its cache file, if any. A browser with an incomplete list, or whose first request met a network error or a 5xx, asks again every 10 seconds for at most 15 minutes, then logs a line telling the user to reload. A corrupt cache file is a logged warning and an incomplete list; a failure answers `Failed to get model index`, with the detail in the host log |
 | `/api/msfs/models` | GET | List converted MSFS models: each only `{model_key, file_name, file_size, converter_version}` (no file path); the GLB is `/api/msfs/{file_name}`, a sanitized name that is not the model key; a failure answers `Failed to list converted models`, with the detail in the host log |
 | `/api/msfs/*path` | GET | Serve converted GLB files: only a top-level name ending `.glb` that does not start with `.`, so a converter's `.{name}.{pid}.tmp` file and anything in a subfolder is 404 |
-| `/api/msfs/convert` | POST | Request on-the-fly conversion of a model by `model_name`, looked up in the host's model index (only the sources the host has enabled) before anything waits; `texture_scale` must be `full`, `2k`, `1k` or `512` (anything else is 400) but the conversion uses the host's `msfsModels.textureScale`. A GLB already in the cache that passes the cache scan's check is answered without converting. Runs through the host's conversion owner (see `docs/msfs-model-conversion.md`, "Conversion Owner"): remote browsers share 1 of the 2 converter slots, 1 in flight per device (IP), at most 8 requests waiting, a wait of over 2 minutes or a run of over 5 minutes ends the request. A refusal for load (busy, queue full, waited too long) is HTTP 503 with `Retry-After: 30` and body `{"success":false,"error":"busy"}`; the browser retries up to 3 times. Any other failure answers `error: "Model conversion failed"`, with the detail in the host log |
+| `/api/msfs/convert` | POST | Request on-the-fly conversion of a model by `model_name`, looked up in the host's model index (the sources `/api/msfs/index` sends) before anything waits; a model not found while one of them is not yet listed answers the same 503 as a refusal for load; `texture_scale` must be `full`, `2k`, `1k` or `512` (anything else is 400) but the conversion uses the host's `msfsModels.textureScale`. A GLB already in the cache that passes the cache scan's check is answered without converting. Runs through the host's conversion owner (see `docs/msfs-model-conversion.md`, "Conversion Owner"): remote browsers share 1 of the 2 converter slots, 1 in flight per device (IP), at most 8 requests waiting, a wait of over 2 minutes or a run of over 5 minutes ends the request. A refusal for load (busy, queue full, waited too long) is HTTP 503 with `Retry-After: 30` and body `{"success":false,"error":"busy"}`; the browser retries up to 3 times. Any other failure answers `error: "Model conversion failed"`, with the detail in the host log |
 | `/api/tower-positions` | GET | Read custom tower positions |
 | `/api/tower-positions/:icao` | PUT | Update tower position |
 | `/api/tower-position-overrides` | GET | List the ICAO codes with a user tower position (`mods/tower-positions/`), as a JSON array |
@@ -600,7 +600,7 @@ Host (Tauri)                            Remote (Browser)
 
 Both directions go through `remote_view` and `merge_remote_write` in `settings.rs`, so a remote browser never reads a secret or changes what only the host should hold.
 
-Host paths are not treated as secret, and converted GLBs embed their MSFS source folders (`gltfPath`, `textureDirs`, `aircraftFolder`); these responses still carry none: the shared settings, the MSFS model routes (`/api/msfs/index`, `/api/msfs/models`, `/api/msfs/convert`), the mod routes (`/api/mods/*`), `/api/diagnostic`, `/api/airport-surfaces` or `/api/aerodromes`, nor any error body:
+Host paths are not treated as secret, and converted GLBs embed their MSFS source folders (`gltfPath`, `textureDirs`); these responses still carry none: the shared settings, the MSFS model routes (`/api/msfs/index`, `/api/msfs/models`, `/api/msfs/convert`), the mod routes (`/api/mods/*`), `/api/diagnostic`, `/api/airport-surfaces` or `/api/aerodromes`, nor any error body:
 
 - **Read** (`remote_view`, used by the GET and by the POST's response): the settings with `realtraffic.licenseKey` and `vnasTokens` blanked, and `imagery.googleMapsApiKey` blanked unless `imagery.provider` is `google`. The Cesium ion token is kept: the remote viewer cannot start without it.
 
@@ -626,7 +626,7 @@ A settings export (`getSettings()`) holds no tokens, and importing one applies o
 
 ## Device Optimization
 
-Remote clients auto-detect device capabilities and suggest optimized settings:
+Remote clients auto-detect device capabilities and suggest optimized settings. `deviceSettingsPreset` gives every iPad the iPad preset, whatever its size or tier; another touch device that is low tier or mobile gets the mobile preset. A browser stores its first defaults at once (`storeFirstDefaults`), so they do not change between visits.
 
 ```typescript
 // Device tier detection

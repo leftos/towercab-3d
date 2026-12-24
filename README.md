@@ -405,7 +405,7 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 
 - Lower terrain quality for smoother performance on older hardware
 - Disable 3D buildings if experiencing frame drops
-- Reduce label visibility distance to decrease rendered aircraft
+- Reduce label visibility distance to show fewer labels
 - The application uses Service Worker caching for tile persistence
 
 ## Troubleshooting

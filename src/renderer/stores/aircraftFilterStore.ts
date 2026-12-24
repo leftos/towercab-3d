@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { pageStorage } from '@/utils/tauriApi'
 
 interface AircraftFilterStore {
   // Filter states
@@ -35,6 +36,7 @@ export const useAircraftFilterStore = create<AircraftFilterStore>()(
     }),
     {
       name: 'aircraft-filter-store',
+      storage: createJSONStorage(pageStorage),
     },
   ),
 )

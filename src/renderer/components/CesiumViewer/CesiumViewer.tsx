@@ -16,6 +16,7 @@ import {
 import { createFacadeShader } from '@/utils/facadeShader'
 import { openMapCreditLink } from '@/utils/mapCredits'
 import { shellApi } from '@/utils/tauriApi'
+import { resolveViewportGraphics } from '@/utils/viewportGraphics'
 import { useAgentHarness } from '../../hooks/useAgentHarness'
 import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { useAircraftModels } from '../../hooks/useAircraftModels'
@@ -29,7 +30,7 @@ import { useCesiumLabels } from '../../hooks/useCesiumLabels'
 import { useCesiumLighting } from '../../hooks/useCesiumLighting'
 import { useCesiumNightDarkening } from '../../hooks/useCesiumNightDarkening'
 import { useCesiumPrecipitation } from '../../hooks/useCesiumPrecipitation'
-import { useCesiumViewer } from '../../hooks/useCesiumViewer'
+import { type CesiumViewerSettings, useCesiumViewer } from '../../hooks/useCesiumViewer'
 import { useCesiumWeather } from '../../hooks/useCesiumWeather'
 import { useCesiumWeatherStages, useWeatherStageDriveAids } from '../../hooks/useCesiumWeatherStages'
 import { useDatablockLayer } from '../../hooks/useDatablockLayer'
@@ -37,6 +38,7 @@ import { useDatablockWeather } from '../../hooks/useDatablockWeather'
 import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
+import { useMapCreditBand } from '../../hooks/useMapCreditBand'
 import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { insetLog } from '../../hooks/useSharedWorkerConsumer'
 import { useSunElevation } from '../../hooks/useSunElevation'
@@ -260,7 +262,7 @@ function CesiumViewer({
   // =========================================================================
   // 1. Core Cesium Viewer Initialization
   // =========================================================================
-  const { viewer, modelPoolRefs, silhouetteRefs } = useCesiumViewer(containerRef, viewportId, {
+  const viewerSettings: CesiumViewerSettings = {
     cesiumIonToken,
     isInset,
     insetGraphics,
@@ -279,26 +281,36 @@ function CesiumViewer({
     shadowSoftness,
     shadowFadingEnabled,
     shadowNormalOffset,
+    terrainQuality,
     inMemoryTileCacheSize,
     modelBrightness: builtinModelBrightness, // Initial pool uses built-in brightness
-  })
+  }
+  const { viewer, modelPoolRefs, silhouetteRefs } = useCesiumViewer(containerRef, viewportId, viewerSettings)
 
   // =========================================================================
   // 1a. Imagery Provider Management
   // =========================================================================
   // Manages runtime switching between Cesium Ion (Bing Maps) and Google Maps imagery
-  useImageryProvider(viewer, {
-    provider: imagerySettings.provider,
-    googleMapsApiKey: imagerySettings.googleMapsApiKey,
-    cesiumIonToken,
-    cesiumAdjustments: imagerySettings.cesiumAdjustments,
-    googleAdjustments: imagerySettings.googleAdjustments,
-  })
+  useImageryProvider(
+    viewer,
+    {
+      provider: imagerySettings.provider,
+      googleMapsApiKey: imagerySettings.googleMapsApiKey,
+      cesiumIonToken,
+      cesiumAdjustments: imagerySettings.cesiumAdjustments,
+      googleAdjustments: imagerySettings.googleAdjustments,
+    },
+    isInset,
+  )
+
+  // Controls and panels above the bottom bar keep clear of the credit strip, however many lines it takes
+  useMapCreditBand(isInset ? null : viewer)
 
   // =========================================================================
   // 2. Terrain Quality Management
   // =========================================================================
-  useTerrainQuality(viewer, terrainQuality, inMemoryTileCacheSize)
+  const { terrainScreenSpaceError, tileCacheSize } = resolveViewportGraphics(viewerSettings, isInset)
+  useTerrainQuality(viewer, terrainScreenSpaceError, tileCacheSize)
 
   // =========================================================================
   // 2a. Terrain Flattening (Runway Surface Correction)
@@ -616,12 +628,6 @@ function CesiumViewer({
     }
   }, [])
 
-  // Update in-memory tile cache size when setting changes
-  useEffect(() => {
-    if (!viewer || viewer.isDestroyed()) return
-    viewer.scene.globe.tileCacheSize = inMemoryTileCacheSize
-  }, [viewer, inMemoryTileCacheSize])
-
   // Handle terrain cache clear requests from settings
   const clearTerrainCacheRequested = useUIFeedbackStore((state) => state.clearTerrainCacheRequested)
   const acknowledgeClearTerrainCache = useUIFeedbackStore((state) => state.acknowledgeClearTerrainCache)
@@ -745,13 +751,13 @@ function CesiumViewer({
   }, [viewer, timeMode, fixedTimeHour, currentAirport, towerHeight, customTowerPosition])
 
   // Manage OSM 3D Buildings tileset
-  // Skip loading buildings for inset viewports to reduce memory usage and prevent WebGL context issues
-  // Unless inset buildings setting is enabled
+  // Insets skip buildings unless their own setting is on, to reduce memory use and prevent WebGL context issues.
+  // The effect depends on this boolean because insetGraphics is a new object on every settings sync,
+  // and the main view must not reload its buildings when only the insets' switch changes.
+  const skipBuildings = isInset && !insetGraphics.buildings
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
-    // Skip buildings for insets unless buildings enabled
-    const insetBuildingsEnabled = isInset && insetGraphics.buildings
-    if (isInset && !insetBuildingsEnabled) return
+    if (skipBuildings) return
 
     // The facade shader's floor lines read each building's base from a per-tile lookup texture,
     // bound by wrapping Cesium's private BatchTexturePipelineStage.process
@@ -828,7 +834,7 @@ function CesiumViewer({
         setBuildingsTileset(null)
       }
     }
-  }, [viewer, show3DBuildings, buildingQuality, isInset, insetGraphics, aircraftShadowsOnly])
+  }, [viewer, show3DBuildings, buildingQuality, skipBuildings, aircraftShadowsOnly])
 
   // Update building shadows when aircraftShadowsOnly changes
   useEffect(() => {

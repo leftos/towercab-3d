@@ -20,17 +20,6 @@ export const CAMERA_MIN_Z = 1
 export const CAMERA_MAX_Z = 1e10
 
 // ============================================================================
-// Cloud Ceiling Visibility Culling
-// ============================================================================
-
-/**
- * Cloud coverage threshold for visibility culling (0-1).
- * Coverage >= 0.75 indicates BKN (broken) or OVC (overcast) layers
- * that block line-of-sight to aircraft.
- */
-export const CLOUD_CEILING_COVERAGE_THRESHOLD = 0.75
-
-// ============================================================================
 // Lighting Configuration
 // ============================================================================
 

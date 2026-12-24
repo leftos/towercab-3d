@@ -6,6 +6,7 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-shell'
+import type { StateStorage } from 'zustand/middleware'
 import type { GlobalSettings } from '@/types'
 import { getApiBaseUrl } from './remoteMode'
 
@@ -26,6 +27,23 @@ export function isInsetContext(): boolean {
     return params.has('viewportId') && params.has('parentOrigin')
   } catch {
     return false
+  }
+}
+
+/**
+ * The `localStorage` the persisted stores save to. An inset shares it with the main window,
+ * so there it can only be read: an inset's older copy must not replace what the main window saved.
+ */
+export function pageStorage(): StateStorage {
+  const storage = window.localStorage
+  return {
+    getItem: (name) => storage.getItem(name),
+    setItem: (name, value) => {
+      if (!isInsetContext()) storage.setItem(name, value)
+    },
+    removeItem: (name) => {
+      if (!isInsetContext()) storage.removeItem(name)
+    },
   }
 }
 

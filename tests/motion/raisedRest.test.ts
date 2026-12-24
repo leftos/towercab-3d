@@ -262,7 +262,7 @@ async function run(scenario: Scenario): Promise<Run> {
       }
       if (removes(now - T0)) store.getState().removeAircraft(CALLSIGN)
       if (!scenario.outsideLoop) runLoopFrame()
-      const result = store.getState().getInterpolatedStates(now).get(CALLSIGN)
+      const result = store.getState().getInterpolatedStates(now, null).get(CALLSIGN)
       if (!result) continue
       const ms = result.displayTime - T0
       if (ms > endMs) break

@@ -488,7 +488,7 @@ function runDrop({ vnas, vatsim, dropAtMs, untilMs, pausedMs }: DropScenario): D
       if (batch.length > 0) store.getState().addObservationBatch(batch)
       if (ms % 1000 === 0) store.getState().pruneStaleAircraft()
       if (pausedMs && ms > pausedMs[0] && ms < pausedMs[1]) continue
-      const result = store.getState().getInterpolatedStates(now).get(CS)
+      const result = store.getState().getInterpolatedStates(now, null).get(CS)
       const delay = store.getState().dynamicDelays.get(CS)
       frames.push({
         now,
@@ -586,8 +586,8 @@ describe('vNAS drop hold (TC3D-396)', () => {
     const live = frames[frames.length - 1].result?.displayTime ?? Number.NaN
     useReplayStore.setState({ playbackMode: 'replay' })
     const store = useAircraftTimelineStore.getState()
-    const seek = store.getInterpolatedStates(T0 + 10_000).get(CS)?.displayTime ?? Number.NaN
-    const further = store.getInterpolatedStates(T0 + 5000).get(CS)?.displayTime ?? Number.NaN
+    const seek = store.getInterpolatedStates(T0 + 10_000, null).get(CS)?.displayTime ?? Number.NaN
+    const further = store.getInterpolatedStates(T0 + 5000, null).get(CS)?.displayTime ?? Number.NaN
     expect(live - seek, 'display time moved back by the seek to 10 s').toBeGreaterThan(9000)
     expect(seek - further, 'display time moved back by the seek to 5 s').toBeCloseTo(5000, 3)
   })
@@ -839,7 +839,7 @@ function liveFrameAt(now: number): TimelineInterpolationResult | undefined {
   try {
     vi.setSystemTime(now)
     useReplayStore.setState({ playbackMode: 'live' })
-    return useAircraftTimelineStore.getState().getInterpolatedStates(now).get(CS)
+    return useAircraftTimelineStore.getState().getInterpolatedStates(now, null).get(CS)
   } finally {
     vi.useRealTimers()
   }
@@ -852,7 +852,7 @@ function liveFrameAt(now: number): TimelineInterpolationResult | undefined {
 function replayThenLive(replayAt: number, liveAt: number): TimelineInterpolationResult | undefined {
   useReplayStore.setState({ playbackMode: 'replay' })
   useAircraftTimelineStore.getState().clearInterpolationState()
-  useAircraftTimelineStore.getState().getInterpolatedStates(replayAt)
+  useAircraftTimelineStore.getState().getInterpolatedStates(replayAt, null)
   return liveFrameAt(liveAt)
 }
 
@@ -906,7 +906,7 @@ describe('vNAS drop hold, round 5 (TC3D-396)', () => {
     expect(frozen, 'the live delay state').toBeDefined()
     useReplayStore.setState({ playbackMode: 'replay' })
     store.getState().clearInterpolationState()
-    const replayed = [T0 + 10_000, T0 + 5000, T0 + 12_000].map((t) => store.getState().getInterpolatedStates(t).get(CS))
+    const replayed = [T0 + 10_000, T0 + 5000, T0 + 12_000].map((t) => store.getState().getInterpolatedStates(t, null).get(CS))
     for (const r of replayed) expect(r?.displayDelay, 'the delay a replay frame draws with').toBe(frozen?.currentDelayMs)
     expect(store.getState().dynamicDelays.get(CS), 'the delay state after replay').toEqual(frozen)
     const resumed = liveFrameAt(T0 + 20_100) as TimelineInterpolationResult

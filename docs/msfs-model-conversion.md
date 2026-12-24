@@ -45,7 +45,7 @@ Entry points per layer:
 - `MSFSModelConversionService`: `initialize()` detects FSLTL and AIG in the Community folder and builds the model indexes. `resolveSourceModel()` finds a model by name, honouring source priority; `findModelByTypeAndAirline()` matches type and airline code; `findClosestModel()` is the dimension-based fallback with a scale factor.
 
   `convertModel()` queues a conversion through the Rust backend: 2 at a time on the desktop, while a remote browser asks `POST /api/msfs/convert`, 1 at a time, and retries a 503 up to 3 times. The service also keeps the memory and disk cache with LRU eviction.
-- `msfs.rs`: `detect_msfs_installations()` finds the FSLTL and AIG folders; `list_fsltl_models()` / `list_aig_models()` parse `aircraft.cfg` and index liveries with their own texture folders and `texture.cfg` fallbacks. Model indexes are cached as JSON files, and only changed aircraft folders are re-indexed (see "Model Index Cache").
+- `msfs.rs`: `detect_msfs_installations()` finds the FSLTL and AIG folders; `list_fsltl_models()` / `list_aig_models()` parse `aircraft.cfg` and index liveries with their own texture folders and `texture.cfg` fallbacks. Model indexes are held in memory and cached as JSON files, and only changed aircraft folders are re-indexed (see "Model Index Cache").
 
   `convert_msfs_model()` is the host command, awaiting the `ConversionOwner`. `scan_cache_directory()` loads pre-converted models at startup, keyed by the source and title embedded in each GLB, and `find_cached_model()` returns a livery's cached GLB, or null.
 - `fsltl_converter`: reads a JSON job (`--job`), writes a JSON result (`--result`), converts glTF plus DDS textures to GLB at the chosen texture scale (full, 2k, 1k or 512), and handles several liveries per aircraft folder. It is built with PyInstaller (`pnpm run build:converter`); the build then runs it with `--self-test` and fails when it does not start.
@@ -780,10 +780,10 @@ Converted GLB files contain embedded source metadata in `asset.extras.towercab3d
         "liveryTitle": "AIGAIM_United Airlines Boeing 737 MAX 8",
         "folderName": "AIGAIM_AIA_B737-MAX8",
         "aircraftType": "B38M",
-        "icaoAirline": "UAL",
+        "icaoAirline": null,
         "gltfPath": "X:/Games/.../AIA_737-8_MAX_MSFS_LOD0.gltf",
         "textureDirs": ["X:/Games/.../texture.UAL-United Airlines", ...],
-        "aircraftFolder": "X:/Games/.../AIGAIM_AIA_B737-MAX8"
+        "aircraftFolder": null
       }
     }
   }
@@ -818,13 +818,18 @@ Both must match; the Rust test `conversion::tests::converter_versions_match` che
 - **Atomic GLB writes**: the converter writes each GLB to `.{name}.{pid}.tmp` beside the final name and renames it into place, so a failed or killed conversion never leaves a truncated GLB under the loaded name. At start the converter removes `.*.tmp` files older than one hour from its output folder.
 - **Atomic index writes**: `save_model_cache` in `msfs.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
 - **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again.
-- **Index cache version**: `MODEL_CACHE_VERSION` is 12. The listing does not use a cache of another version and rebuilds it once with a full scan.
+- **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
+- **Index cache version**: `MODEL_CACHE_VERSION` is 13. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
   The indexed contents match aircraft.cfg keys exactly (`atc_id_enable` does not overwrite `atc_id`, and `model = "X"` with spaces is read), and each livery lists only its own texture folders (see "Livery Texture Folder Order").
 
 ## Model Index Cache
 
-`index_source` in `msfs.rs` keeps one index per source (FSLTL and AIG), with a fingerprint per aircraft folder: the folder's own modification time and its `aircraft.cfg`'s modification time and size. The cache also records the package path and the `Airplanes` folder's modification time. `plan_index` picks what a listing does on start:
+`index_source` in `msfs.rs` keeps one index per source (FSLTL and AIG), with a fingerprint per aircraft folder: the folder's own modification time and its `aircraft.cfg`'s modification time and size. The cache also records the package path and the `Airplanes` folder's modification time.
+
+`ModelIndexStore`, held in Tauri managed state, keeps each source's index in memory, with the cache file as its persistence. The file is read once, on first use; a file that is missing or cannot be parsed gives no index, and a corrupt one is logged as a warning. A read that fails is tried again on the next use.
+
+One listing of a source runs at a time. It puts its index in memory first and then saves the file, and keeps it only when the listed package is the one in the Community folder the settings name. `plan_index` picks what a listing does:
 
 - **Reuse**: nothing changed, so the cached models are returned.
 - **Full scan**: there is no usable cache (none, unreadable, another version or another package), an aircraft folder was added or removed, or the `Airplanes` folder's time changed.
@@ -844,13 +849,19 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 
   The converter writes a JSON result (a `title`, `path`, `ok` and `error` per livery, plus `errors`) and exits 0 when every livery converted, 1 when one failed, 2 when the job is invalid. The folder is removed after the run; a folder older than a day, left by a crash, is swept when an owner starts. The converter reconfigures stdout and stderr to UTF-8, so a title outside the ANSI code page does not fail a finished conversion.
 - **Output names**: `conversion::output_file_name` is the one function naming a GLB: `{fsltl|aig}_{sanitized title}-{hash}.glb`. The title keeps `[A-Za-z0-9._-]`, every other character becomes `_`, runs of `_` collapse, edge `.`, `_` and `-` go, and it is cut at 80 characters; `hash` is the FNV-1a 32-bit hash of the unsanitized title as 8 hex digits, so titles that sanitize alike stay apart. The Python never names a file; it writes the `output` path it is given.
+
+  The prefix is the model index's `source` for the livery, which `convert_msfs_model` takes as an argument; the owner refuses any source but `fsltl` and `aig`.
 - **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `scan_cache_directory` lists the key `{source}_{liveryTitle}` from them, and `find_cached_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the GLB `output_file_name` names, or null.
+
+  `read_glb_extras` in `msfs.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
 
 - **Limits**: at most 2 converters at once in all; remote browsers share 1 of them, so the host always has a slot. A remote caller is allowed 1 conversion in flight per device (IP) and at most 8 remote requests waiting; a request past either is refused at once.
 - **Timeouts**: a converter running past 5 minutes is killed with its process tree and its callers get "timed out". A remote request waiting past 2 minutes for a slot is refused. The host has no queue wait, since its queue is the frontend's (2 at a time).
 - **Shared jobs**: callers asking for the same output file (cache directory plus file name), host or remote, share one job; a job runs on a task the owner spawns, so a caller going away never cancels it. A host joining a remote browser's job promotes it and is never refused; a joining remote takes no remote slot.
 - **Verified output**: a conversion succeeds only when the output file exists and passes the cache scan's GLB check (`is_accepted_glb` in `msfs.rs`: the header length matches the file size). A verified file found after a kill counts as success.
-- **Remote requests**: the model is looked up in the host's index first (honouring `enableFsltl` / `enableAig`), and a GLB already in the cache that passes the check is answered without a converter. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
+- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and a GLB already in the cache that passes the check is answered without a converter.
+
+  A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
 - **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now without marking the model failed. A remote browser converts 1 model at a time; the desktop converts 2.
 
 ## Model Matching Flow
@@ -882,9 +893,11 @@ With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapp
 | File | Purpose |
 |------|---------|
 | `scripts/shipping/conversion/convert_fsltl_batch.py` | Python converter source |
+| `scripts/shipping/conversion/test_convert_fsltl_batch.py` | Tests of the converter: package path refusal, atomic writes, the job |
 | `scripts/shipping/conversion/test_lookup_glb_source.py` | Tests of the GLB source lookup utility |
 | `scripts/debugging/lookup_glb_source.py` | GLB source file lookup utility |
-| `scripts/shipping/build/build_converter.py` | PyInstaller build script |
+| `scripts/shipping/build/build_converter.py` | PyInstaller build script; makes its environment with Python 3.12 whatever Python runs it (through `uv` when that is another version) |
+| `scripts/shipping/build/test_build_converter.py` | Its tests, stdlib `unittest` |
 | `scripts/shipping/build/converter-requirements.txt` | Python dependencies |
 | `scripts/shipping/build/fsltl_converter.spec` | PyInstaller spec file |
 | `src-tauri/resources/fsltl_converter[.exe]` | Bundled converter (`.exe` on Windows) |

@@ -285,6 +285,16 @@ export interface RaisedRestInput {
   recentSecondLowest: number | undefined
 }
 
+/** Which aircraft a window can draw: those within a radius of its reference position, and the ones it always keeps */
+export interface DrawRange {
+  /** Reference position (degrees) */
+  latitude: number
+  longitude: number
+  radiusNM: number
+  /** Callsigns kept at any distance: the aircraft a viewport follows */
+  keepCallsigns: ReadonlySet<string>
+}
+
 /**
  * Result of timeline interpolation/extrapolation.
  * Contains the computed position and debug info.

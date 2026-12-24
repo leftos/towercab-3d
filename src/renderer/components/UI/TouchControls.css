@@ -7,12 +7,12 @@
 /* Toggle button to show/hide touch controls */
 .touch-controls-toggle {
   position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Beside the map credits strip, which stops short of it */
+  bottom: calc(var(--controls-h) + 9px);
+  right: 10px;
   z-index: 1000;
-  width: 48px;
-  height: 48px;
+  width: var(--touch-toggle-size);
+  height: var(--touch-toggle-size);
   border-radius: 50%;
   background: var(--bg-overlay);
   border: 2px solid var(--white-a30);
@@ -41,12 +41,12 @@
 /* Corner anchoring driven by data-corner attribute. Default (and historical
    behaviour) is bottom-left. */
 .touch-controls-container[data-corner="BL"] {
-  bottom: 80px;
+  bottom: var(--joystick-bottom);
   left: 20px;
 }
 
 .touch-controls-container[data-corner="BR"] {
-  bottom: 80px;
+  bottom: var(--joystick-bottom);
   right: 20px;
 }
 
@@ -108,8 +108,8 @@
 /* Virtual Joystick */
 .virtual-joystick {
   position: relative;
-  width: 140px;
-  height: 140px;
+  width: var(--joystick-size);
+  height: var(--joystick-size);
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
 }
@@ -340,12 +340,10 @@
 /* Compact layout on landscape orientation on phones (too cramped) */
 @media (max-height: 500px) and (orientation: landscape) {
   .touch-controls-container[data-corner="BL"] {
-    bottom: 10px;
     left: 10px;
   }
 
   .touch-controls-container[data-corner="BR"] {
-    bottom: 10px;
     right: 10px;
   }
 
@@ -361,11 +359,6 @@
 
   .touch-controls-left {
     gap: 8px;
-  }
-
-  .virtual-joystick {
-    width: 100px;
-    height: 100px;
   }
 
   .joystick-base {
@@ -395,12 +388,6 @@
   .touch-zoom-btn svg {
     width: 18px;
     height: 18px;
-  }
-
-  .touch-controls-toggle {
-    width: 36px;
-    height: 36px;
-    bottom: 12px;
   }
 }
 

@@ -104,6 +104,8 @@ export type {
   CloudLayer,
   // Weather interpolation
   DistancedMetar,
+  // Fog the weather stage draws now
+  DrawnFog,
   // Weather classification
   FlightCategory,
   FogDensity,

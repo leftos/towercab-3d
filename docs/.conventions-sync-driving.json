@@ -61,8 +61,8 @@
       "user": "b7e1581f0b353737"
     },
     "force-conditions-dev-panel": {
-      "repo": "2a70f575e02ff864",
-      "user": "e626061cb2528ff1"
+      "repo": "46ddd1ab65e41ae0",
+      "user": "f59051fefa52992a"
     },
     "friction-log-per-session": {
       "repo": "c10f49a784f0c7df",
@@ -73,8 +73,8 @@
       "user": "ea51e654378037b4"
     },
     "hook-over-scraping": {
-      "repo": "7d6e0cf802cbca70",
-      "user": "6089a9a2245a7544"
+      "repo": "970d4ad19523fc90",
+      "user": "ac8d9ee896628ca9"
     },
     "hook-throws-when-unready": {
       "repo": "5fa6a66925e079ed",
@@ -89,8 +89,8 @@
       "user": "3a775768199ca968"
     },
     "launch-isolated-lifecycle": {
-      "repo": "bca5aa5c16118286",
-      "user": "8bb10328030c395f"
+      "repo": "9a0c9f7c44995594",
+      "user": "e92929ba69003678"
     },
     "load-adjusted-timeouts": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
@@ -105,7 +105,7 @@
       "user": "f5d059f2475ecb67"
     },
     "name-out-of-reach-ui": {
-      "repo": "df61f90fc8293e07",
+      "repo": "14e5e53514c70663",
       "user": "bd79e3c658cdb235"
     },
     "never-block-main-thread": {
@@ -147,6 +147,10 @@
     "posted-input-hygiene": {
       "declined": "input is Playwright CDP only; no OS input path",
       "user": "cf2273232c8a49b5"
+    },
+    "profile-each-window-apart": {
+      "repo": "cd9143ee9a849f08",
+      "user": "29750b41d017890d"
     },
     "queue-file-answers": {
       "repo": "3976938ee147da8f",
@@ -241,8 +245,8 @@
       "user": "9775496f794e1b4d"
     },
     "wait-after-heavy-transition": {
-      "repo": "ccdb70f8c617bba9",
-      "user": "f211fee3057bfaec"
+      "repo": "4fce119b3cae0b55",
+      "user": "445a1041ea142a39"
     },
     "wait-for-conditions": {
       "repo": "7a53a31a01312e9f",
@@ -253,9 +257,9 @@
       "user": "c375cca2a2c76a41"
     },
     "what-capture-misses": {
-      "repo": "b8a265c99dbf999e",
+      "repo": "e66d4f379ea420ff",
       "user": "37693b40186cf09d"
     }
   },
-  "user_revision": 29
+  "user_revision": 30
 }

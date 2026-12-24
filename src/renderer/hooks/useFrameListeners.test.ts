@@ -72,6 +72,7 @@ vi.mock('@/stores/settingsStore', () => ({
 }))
 
 import { useFrameListeners } from '@/hooks/useFrameListeners'
+import { GpuFrameTimer } from '@/utils/gpuTimer'
 
 /** A WebGL2 context that reports no extensions, so the GPU timers stay unsupported. */
 class FakeWebGl2 {
@@ -240,6 +241,45 @@ describe('useFrameListeners', () => {
 
     expect(first.timerRequests).toBe(1)
     expect(second.timerRequests).toBe(1)
+  })
+
+  it('disposes the Babylon GPU timer built on the old overlay GL context', () => {
+    const dispose = vi.spyOn(GpuFrameTimer.prototype, 'dispose')
+    try {
+      const viewer = fakeViewer()
+      const view = viewState({})
+      const first = new FakeWebGl2()
+      const second = new FakeWebGl2()
+      render(viewer, view.options(fakeOverlay(first)))
+      frame(viewer)
+
+      render(viewer, view.options(fakeOverlay(second)))
+      frame(viewer)
+      frame(viewer)
+
+      expect(dispose).toHaveBeenCalledTimes(1)
+      const disposed = dispose.mock.contexts[0] as unknown as { gl: FakeWebGl2 }
+      expect(disposed.gl).toBe(first)
+    } finally {
+      dispose.mockRestore()
+    }
+  })
+
+  it('keeps the Babylon GPU timer across frames on the same GL context', () => {
+    const dispose = vi.spyOn(GpuFrameTimer.prototype, 'dispose')
+    try {
+      const viewer = fakeViewer()
+      const view = viewState({})
+      const gl = new FakeWebGl2()
+      render(viewer, view.options(fakeOverlay(gl)))
+      frame(viewer)
+      frame(viewer)
+      frame(viewer)
+
+      expect(dispose).not.toHaveBeenCalled()
+    } finally {
+      dispose.mockRestore()
+    }
   })
 
   it('picks up the Babylon engine when it arrives after mount', () => {
