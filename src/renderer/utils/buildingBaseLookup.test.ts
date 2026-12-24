@@ -116,6 +116,27 @@ describe('computeFeatureStats', () => {
     expect(stats.eave[0]).toBeCloseTo(17, 3)
   })
 
+  it.each([0, 1, 2])(
+    'keeps base, roof and up finite when the first vertex coordinate %i is not a number',
+    (coordinate) => {
+      const clean = computeFeatureStats([geometry([TERMINAL])], 1)
+      const box = geometry([TERMINAL])
+      const positions = box.positions.slice()
+      positions[coordinate] = Number.NaN
+
+      const stats = computeFeatureStats([{ ...box, positions }], 1)
+
+      expect(Number.isFinite(stats.base[0])).toBe(true)
+      expect(Number.isFinite(stats.roof[0])).toBe(true)
+      expect(Math.abs(stats.base[0] - clean.base[0])).toBeLessThan(1e-3)
+      expect(Math.abs(stats.roof[0] - clean.roof[0])).toBeLessThan(1e-3)
+      for (let i = 0; i < 3; i++) {
+        expect(Number.isFinite(stats.up[i])).toBe(true)
+        expect(Math.abs(stats.up[i] - clean.up[i])).toBeLessThan(1e-3)
+      }
+    },
+  )
+
   it('keeps two features in one buffer apart', () => {
     const stats = computeFeatureStats([geometry([TERMINAL, TOWER])], 2)
 
@@ -447,6 +468,24 @@ function boxesModel(fake: FakeContext, boxes: readonly Box[], nodes: 'dense' | '
   return fakeModel(fake, { positions, featureIds: featureIds as Float32Array, indices: indices as Uint16Array }, nodes)
 }
 
+/** A ready model drawing the terminal box in two runtime nodes, the second with `second` as its frame. */
+function twoNodeModel(fake: FakeContext, second: Cesium.Matrix4, secondPrimitive?: 'lines') {
+  const model = terminalModel(fake)
+  const node = model._sceneGraph._runtimeNodes[0]!
+  const runtime = node.runtimePrimitives[0]
+  const primitive =
+    secondPrimitive === 'lines'
+      ? { ...runtime.primitive, primitiveType: Cesium.PrimitiveType.LINES }
+      : runtime.primitive
+  const other = { runtimePrimitives: [{ ...runtime, primitive, drawCommand: { modelMatrix: second } }] }
+  return { ...model, _sceneGraph: { _runtimeNodes: [node, other] } }
+}
+
+/** A ready model whose one runtime node has no primitives. */
+function emptyModel() {
+  return { ready: true, _sceneGraph: { _runtimeNodes: [{ runtimePrimitives: [] }] } }
+}
+
 /** The terminal box's buffers, typed as a fake model uploads them. */
 function terminalBuffers() {
   const { positions, featureIds, indices } = geometry([TERMINAL])
@@ -482,13 +521,61 @@ describe('readTileGeometry', () => {
     expect(computeFeatureStats(read?.primitives ?? [], 1).area[0]).toBeCloseTo(10 * 20)
   })
 
+  it('reports a runtime node without a primitive list', () => {
+    const fake = fakeContext()
+    const read = readTileGeometry(
+      { ready: true, _sceneGraph: { _runtimeNodes: [{}] } },
+      fake.context._gl as unknown as WebGL2RenderingContext,
+    )
+    expect(read).toEqual({ primitives: [], unreadable: ['runtime node has no primitive list'] })
+  })
+
+  it('refuses an index buffer whose count ends short of its bytes', () => {
+    const fake = fakeContext()
+    const model = fakeModel(fake, terminalBuffers())
+    model._sceneGraph._runtimeNodes[0]!.runtimePrimitives[0].primitive.indices.count = 33
+    const read = readTileGeometry(model, fake.context._gl as unknown as WebGL2RenderingContext)
+    expect(read).toEqual({
+      primitives: [],
+      unreadable: ['index count 33 does not match its buffer (needs 66 bytes, has 72)'],
+    })
+  })
+
+  it('refuses an index buffer whose count runs past its bytes', () => {
+    const fake = fakeContext()
+    const model = fakeModel(fake, terminalBuffers())
+    model._sceneGraph._runtimeNodes[0]!.runtimePrimitives[0].primitive.indices.count = 39
+    const read = readTileGeometry(model, fake.context._gl as unknown as WebGL2RenderingContext)
+    expect(read).toEqual({
+      primitives: [],
+      unreadable: ['index count 39 does not match its buffer (needs 78 bytes, has 72)'],
+    })
+  })
+
+  it('reads an index buffer of 32-bit indices whose count matches its bytes', () => {
+    const fake = fakeContext()
+    const { positions, featureIds, indices } = terminalBuffers()
+    const model = fakeModel(fake, { positions, featureIds, indices })
+    const indices32 = new Uint32Array(indices)
+    const primitive = model._sceneGraph._runtimeNodes[0]!.runtimePrimitives[0].primitive
+    primitive.indices = {
+      buffer: fake.upload(indices32),
+      count: indices32.length,
+      indexDatatype: Cesium.IndexDatatype.UNSIGNED_INT,
+    }
+    const read = readTileGeometry(model, fake.context._gl as unknown as WebGL2RenderingContext)
+    expect(read?.unreadable).toEqual([])
+    expect(read?.primitives[0].indices).toBeInstanceOf(Uint32Array)
+    expect(computeFeatureStats(read?.primitives ?? [], 1).area[0]).toBeCloseTo(200, 2)
+  })
+
   it('refuses a primitive whose attribute reaches past its buffer', () => {
     const fake = fakeContext()
     const model = fakeModel(fake, terminalBuffers())
     const featureId = model._sceneGraph._runtimeNodes[0]!.runtimePrimitives[0].primitive.attributes[1]
     Object.assign(featureId, { byteOffset: 4 })
     const read = readTileGeometry(model, fake.context._gl as unknown as WebGL2RenderingContext)
-    expect(read).toEqual({ primitives: [], unreadable: ['attribute past its buffer (needs 36 bytes, has 32)'] })
+    expect(read).toEqual({ primitives: [], unreadable: ['_FEATURE_ID_0 past its buffer (needs 36 bytes, has 32)'] })
   })
 })
 
@@ -962,6 +1049,94 @@ describe('attachBuildingLookup', () => {
 
     expect(error).not.toHaveBeenCalled()
     expect(createTexture).toHaveBeenCalledTimes(2)
+  })
+
+  it('logs nothing for a tile with no primitives', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { tileset, render, createTexture } = attachFakes(() => true, STILL)
+    const tile = fakeTile(emptyModel(), 'empty.glb')
+    tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(createTexture).not.toHaveBeenCalled()
+    expect(getTileFeatureStats(tile.content)).toBeUndefined()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('logs an unreadable tile that follows an empty tile', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, render } = attachFakes(() => true, STILL)
+    const short = fakeModel(fake, terminalBuffers())
+    short._sceneGraph._runtimeNodes[0]!.runtimePrimitives[0].primitive.indices.count = 33
+    tileset.tileLoad.raiseEvent(fakeTile(emptyModel(), 'empty.glb'))
+    tileset.tileLoad.raiseEvent(fakeTile(short, 'short.glb'))
+
+    render()
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0][0])).toContain(
+      'a building tile has unreadable primitives (index count 33 does not match its buffer (needs 66 bytes, has 72))',
+    )
+  })
+
+  it('leaves tiles unbuilt and warns once when a tile’s primitives use different frames', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
+    const other = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(0.001, 0, 0))
+    const tiles = ['a.glb', 'b.glb'].map((url) => fakeTile(twoNodeModel(fake, other), url))
+    for (const tile of tiles) tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(createTexture).not.toHaveBeenCalled()
+    for (const tile of tiles) expect(getTileFeatureStats(tile.content)).toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0][0])).toContain(
+      "[buildingBaseLookup] a building tile's primitives use different frames; such tiles show no floor lines",
+    )
+  })
+
+  it('leaves tiles unbuilt and warns once when one primitive is unreadable and another is read', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
+    const tiles = ['a.glb', 'b.glb'].map((url) => fakeTile(twoNodeModel(fake, ENU, 'lines'), url))
+    for (const tile of tiles) tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(createTexture).not.toHaveBeenCalled()
+    for (const tile of tiles) expect(getTileFeatureStats(tile.content)).toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0][0])).toContain(
+      '[buildingBaseLookup] a building tile has unreadable primitives (not a triangle list); such tiles show no floor lines',
+    )
+  })
+
+  it('builds a tile whose primitives use the same frame', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
+    const tile = fakeTile(twoNodeModel(fake, Cesium.Matrix4.clone(ENU)), 'a.glb')
+    tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(getTileFeatureStats(tile.content)).toBeDefined()
+    expect(createTexture).toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('builds a lookup texture three features wide for a tile of three boxes', () => {
+    const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
+    const tile = fakeTile(boxesModel(fake, [TERMINAL, TOWER, SHED]), 'a.glb')
+    Object.assign(tile.content, { featuresLength: 3 })
+    tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(createTexture).toHaveBeenCalledWith(fake.context, 3, 2, expect.any(Float32Array))
+    const texels = (createTexture.mock.calls[0] as unknown[])[3] as Float32Array
+    expect(texels).toHaveLength(3 * 2 * 4)
   })
 })
 

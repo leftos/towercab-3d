@@ -23,8 +23,10 @@ import {
 } from '@/utils/buildingFaces'
 import {
   ARC,
+  BOX_TRIANGLES,
   COMB,
   COURTYARD,
+  ENU,
   farOrigin,
   GABLE,
   KINK,
@@ -75,6 +77,18 @@ function build(prisms: readonly Prism[], options: PrismOptions = {}): Built {
   const stats = computeFeatureStats([geometry], Math.max(...prisms.map((p) => p.id)) + 1)
   const faces = extractFaces([geometry], stats)
   return { stats, faces, runs: (f = 0) => faceRuns(faces[f], featureFrame(stats, f)) }
+}
+
+/** The terminal box: a 10 x 20 x 12 m box from z = 5 to 17, in east-north-up at 0°N 0°E. */
+function terminalBox(): PrismGeometry {
+  const positions: number[] = []
+  for (const z of [5, 17]) positions.push(0, 0, z, 10, 0, z, 10, 20, z, 0, 20, z)
+  return {
+    positions: new Float32Array(positions),
+    featureIds: new Float32Array(8),
+    indices: new Uint16Array(BOX_TRIANGLES),
+    modelMatrix: ENU,
+  }
 }
 
 /** The geometry with every vertex leaning north with height, as the tiles extrude walls at 37.6°N. */
@@ -345,6 +359,29 @@ describe('extractFaces', () => {
     expect(box.faces[0].every((face) => Math.abs(face.normal[2]) < 1e-6)).toBe(true)
     expect(under.faces[0]).toHaveLength(4)
     expect(over.faces[0]).toHaveLength(0)
+  })
+
+  it.each(['z', 'x'])('keeps face extents and footprint finite when the first vertex has %s = Infinity', (axis) => {
+    const geometry = terminalBox()
+    geometry.positions[axis === 'z' ? 2 : 0] = Number.POSITIVE_INFINITY
+
+    const stats = computeFeatureStats([geometry], 1)
+    const faces = extractFaces([geometry], stats)[0]
+
+    const values = faces.flatMap((face) => [
+      face.d,
+      face.s0,
+      face.s1,
+      face.foot0,
+      face.foot1,
+      face.h0,
+      face.h1,
+      face.endTop,
+      ...face.normal,
+    ])
+    expect(faces.length).toBeGreaterThan(0)
+    for (const value of values) expect(Number.isFinite(value)).toBe(true)
+    expect(stats.area[0]).toBeCloseTo(200, 2)
   })
 
   it('gives a sloped facade face a run of its own', () => {

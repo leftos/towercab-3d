@@ -180,6 +180,11 @@ function leanAt(
   return Cesium.Cartesian3.subtract(along, up, along)
 }
 
+/** Whether every coordinate of `point` is finite. */
+function isFinitePoint(point: Cesium.Cartesian3): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z)
+}
+
 function scanVertices(primitive: PrimitiveGeometry, stats: TileFeatureStats): void {
   const inverse = Cesium.Matrix4.inverse(primitive.modelMatrix, new Cesium.Matrix4())
   const { positions, featureIds } = primitive
@@ -191,6 +196,7 @@ function scanVertices(primitive: PrimitiveGeometry, stats: TileFeatureStats): vo
     point.x = positions[v * 3]
     point.y = positions[v * 3 + 1]
     point.z = positions[v * 3 + 2]
+    if (!isFinitePoint(point)) continue
     if (stats.hasGeometry[f] === 0) {
       const u = upAt(primitive, inverse, point)
       up.set([u.x, u.y, u.z], f * 3)
@@ -265,7 +271,7 @@ function sumFootprints(primitive: PrimitiveGeometry, stats: TileFeatureStats, up
     const b = indices[t + 1]
     const c = indices[t + 2]
     const doubled = projectedDoubleArea(positions, a, b, c, up, f)
-    if (!(doubled > 0)) continue
+    if (!(doubled > 0) || !Number.isFinite(doubled)) continue
     stats.area[f] += doubled / 2
     // A roof by the facade shader's test; walls tilted a little toward up by the Earth's curvature
     // across a tile stay walls.
@@ -399,7 +405,7 @@ interface PrivatePrimitive {
 }
 
 interface PrivateRuntimeNode {
-  readonly runtimePrimitives: readonly {
+  readonly runtimePrimitives?: readonly {
     readonly primitive: PrivatePrimitive
     readonly drawCommand?: { readonly modelMatrix: Cesium.Matrix4 }
   }[]
@@ -609,10 +615,18 @@ function attributeProblem(
   return undefined
 }
 
+/** Bytes of one index of `datatype`. */
+function indexBytes(datatype: number): number {
+  if (datatype === Cesium.IndexDatatype.UNSIGNED_INT) return 4
+  if (datatype === Cesium.IndexDatatype.UNSIGNED_BYTE) return 1
+  return 2
+}
+
 function readIndices(gl: WebGL2RenderingContext, indices: NonNullable<PrivatePrimitive['indices']>): ArrayLike<number> {
   const bytes = readBack(gl, indices.buffer as PrivateBuffer)
-  if (indices.indexDatatype === Cesium.IndexDatatype.UNSIGNED_INT) return new Uint32Array(bytes, 0, indices.count)
-  if (indices.indexDatatype === Cesium.IndexDatatype.UNSIGNED_BYTE) return new Uint8Array(bytes, 0, indices.count)
+  const width = indexBytes(indices.indexDatatype)
+  if (width === 4) return new Uint32Array(bytes, 0, indices.count)
+  if (width === 1) return new Uint8Array(bytes, 0, indices.count)
   return new Uint16Array(bytes, 0, indices.count)
 }
 
@@ -645,11 +659,17 @@ function readVertices(
   indexBuffer: NonNullable<PrivatePrimitive['indices']>,
   modelMatrix: Cesium.Matrix4,
 ): PrimitiveGeometry | string {
+  const needed = indexBuffer.count * indexBytes(indexBuffer.indexDatatype)
+  const has = (indexBuffer.buffer as PrivateBuffer).sizeInBytes
+  if (needed !== has) {
+    return `index count ${indexBuffer.count} does not match its buffer (needs ${needed} bytes, has ${has})`
+  }
   const indices = readIndices(gl, indexBuffer)
   let largest = -1
   for (let i = 0; i < indices.length; i++) largest = Math.max(largest, indices[i])
   const vertices = Math.max(position.count, featureId.count, largest + 1)
-  const overrun = bufferOverrun(position, 3, vertices) ?? bufferOverrun(featureId, 1, vertices)
+  const overrun =
+    bufferOverrun(position, 'POSITION', 3, vertices) ?? bufferOverrun(featureId, '_FEATURE_ID_0', 1, vertices)
   if (overrun !== undefined) return overrun
   return {
     positions: readFloats(gl, position, 3, vertices),
@@ -659,11 +679,16 @@ function readVertices(
   }
 }
 
-/** Why `vertices` vertices of an attribute do not fit in its buffer, or undefined when they do. */
-function bufferOverrun(attribute: PrivateAttribute, components: number, vertices: number): string | undefined {
+/** Why `vertices` vertices of `name` do not fit in its buffer, or undefined when they do. */
+function bufferOverrun(
+  attribute: PrivateAttribute,
+  name: string,
+  components: number,
+  vertices: number,
+): string | undefined {
   const needed = (attribute.byteOffset ?? 0) + vertices * components * 4
   const has = (attribute.buffer as PrivateBuffer).sizeInBytes
-  return needed > has ? `attribute past its buffer (needs ${needed} bytes, has ${has})` : undefined
+  return needed > has ? `${name} past its buffer (needs ${needed} bytes, has ${has})` : undefined
 }
 
 /** `vertices` vertices of an attribute `attributeProblem` and `bufferOverrun` passed, as `components` floats each. */
@@ -693,7 +718,12 @@ export function readTileGeometry(model: PrivateModel, gl: WebGL2RenderingContext
   if (nodes === undefined) return undefined
   const geometry: TileGeometry = { primitives: [], unreadable: [] }
   for (const node of nodes) {
-    for (const runtime of node?.runtimePrimitives ?? []) {
+    if (node === undefined) continue
+    if (node.runtimePrimitives === undefined) {
+      geometry.unreadable.push('runtime node has no primitive list')
+      continue
+    }
+    for (const runtime of node.runtimePrimitives) {
       if (runtime.drawCommand === undefined) return undefined
       const read = readPrimitive(gl, runtime.primitive, runtime.drawCommand.modelMatrix)
       if (typeof read === 'string') geometry.unreadable.push(read)
@@ -741,23 +771,50 @@ interface Attachment {
   readonly createTexture: LookupTextureFactory
   /** The clock each frame's build budget is measured on. */
   readonly now: () => number
-  /** Set once a tile of this tileset had no readable primitive, so that is logged once. */
+  /** Set once a tile of this tileset had unreadable primitives, so that is logged once. */
   unreadableLogged: boolean
+  /** Set once a tile of this tileset drew its primitives in different frames, so that is logged once. */
+  framesLogged: boolean
   /** Set once a tile of this tileset passed the per-tile face cap, so that is logged once. */
   faceCapLogged: boolean
 }
 
-/** The model's readable primitives; undefined while it is not ready, empty when none can be read. */
+/** Logs once per tileset that a tile's primitives could not all be read. */
+function warnUnreadable(unreadable: readonly string[], attachment: Attachment): void {
+  if (attachment.unreadableLogged) return
+  attachment.unreadableLogged = true
+  console.warn(
+    `[buildingBaseLookup] a building tile has unreadable primitives (${unreadable.join('; ')}); such tiles show no floor lines`,
+  )
+}
+
+/** Whether the readable primitives are not all drawn in the first's model frame. */
+function haveDifferentFrames(primitives: readonly PrimitiveGeometry[]): boolean {
+  const first = primitives[0]
+  if (first === undefined) return false
+  return primitives.some((primitive) => !Cesium.Matrix4.equalsEpsilon(first.modelMatrix, primitive.modelMatrix, 1e-6))
+}
+
+/** Logs once per tileset that a tile's primitives use different model frames. */
+function warnDifferentFrames(attachment: Attachment): void {
+  if (attachment.framesLogged) return
+  attachment.framesLogged = true
+  console.warn("[buildingBaseLookup] a building tile's primitives use different frames; such tiles show no floor lines")
+}
+
+/** The model's readable primitives; undefined while it is not ready, empty when the tile must be left unbuilt. */
 function readableGeometry(model: PrivateModel, attachment: Attachment): PrimitiveGeometry[] | undefined {
   if (!model.ready) return undefined
   const geometry = readTileGeometry(model, attachment.context._gl)
   if (geometry === undefined) return undefined
-  if (geometry.primitives.length === 0 && !attachment.unreadableLogged) {
-    attachment.unreadableLogged = true
-    console.warn(
-      `[buildingBaseLookup] a building tile has no readable triangle primitive (${geometry.unreadable.join('; ') || 'none'}); ` +
-        'such tiles show no floor lines',
-    )
+  if (geometry.unreadable.length > 0) {
+    warnUnreadable(geometry.unreadable, attachment)
+    return []
+  }
+  if (geometry.primitives.length === 0) return []
+  if (haveDifferentFrames(geometry.primitives)) {
+    warnDifferentFrames(attachment)
+    return []
   }
   return geometry.primitives
 }
@@ -916,6 +973,7 @@ export function attachBuildingLookup(
     createTexture,
     now,
     unreadableLogged: false,
+    framesLogged: false,
     faceCapLogged: false,
   }
   factories.set(context, createTexture)

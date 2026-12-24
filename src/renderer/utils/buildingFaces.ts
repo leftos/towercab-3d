@@ -187,7 +187,7 @@ class WallTriangles {
     const ny = e1z * e2x - e1x * e2z
     const nz = e1x * e2y - e1y * e2x
     const doubleArea = Math.hypot(nx, ny, nz)
-    if (!(doubleArea >= DEGENERATE_DOUBLE_AREA)) return
+    if (!Number.isFinite(doubleArea) || doubleArea < DEGENERATE_DOUBLE_AREA) return
     const up = this.stats.up
     if (Math.abs(nx * up[f * 3] + ny * up[f * 3 + 1] + nz * up[f * 3 + 2]) / doubleArea > FACADE_ROOF_COS) return
     data[o + 9] = nx / doubleArea
