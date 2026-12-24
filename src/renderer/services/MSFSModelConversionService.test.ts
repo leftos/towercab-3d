@@ -196,12 +196,200 @@ describe('MSFSModelConversionService remote conversions', () => {
         const { path: _hostPath, ...remote } = listed
         return new Response(JSON.stringify([remote]), { status: 200 })
       }
-      return new Response('', { status: 500 })
+      return new Response('', { status: 404 })
     })
 
     await loaders(service).fetchRemoteModelIndex()
 
     expect(service.getCachedModel('Some Title', 'fsltl')).toBe('/api/msfs/fsltl_Some_Title-1a2b3c4d.glb')
+  })
+})
+
+describe('MSFSModelConversionService remote model index', () => {
+  const RETRY_MS = 10_000
+  const LIMIT_MS = 15 * 60_000
+
+  /** What the host answers to each index request in turn; the last answer repeats */
+  let answers: Array<() => Response>
+  let indexRequests: number
+
+  /** An index answer with FSLTL models of these names */
+  function index(names: string[], complete?: boolean): () => Response {
+    const fsltl = names.map((name) => ({
+      source: 'fsltl',
+      modelName: name,
+      aircraftType: 'B738',
+      airlineCode: 'AAL',
+      atcId: null,
+    }))
+    const body = { fsltl, aig: [], totalCount: names.length, complete }
+    return () => ({ ok: true, status: 200, json: async () => body }) as unknown as Response
+  }
+
+  const failed = () => ({ ok: false, status: 500 }) as unknown as Response
+
+  /** A fresh service on fake timers, and a spy on its dropping of cached model matches */
+  async function indexedService() {
+    const service = await freshService()
+    const clearMatches = vi
+      .spyOn(service as unknown as { clearModelMatchCache(): Promise<void> }, 'clearModelMatchCache')
+      .mockResolvedValue()
+    vi.useFakeTimers()
+    const names = () => service.getAvailableModels('fsltl').map((m) => m.modelName)
+    return { service, clearMatches, names }
+  }
+
+  beforeEach(() => {
+    answers = []
+    indexRequests = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === '/api/msfs/index') {
+          const answer = answers[Math.min(indexRequests, answers.length - 1)]
+          indexRequests++
+          return answer()
+        }
+        const { path: _hostPath, ...listed } = scanned('fsltl_Ready-1a2b3c4d.glb', 'fsltl_Ready', CURRENT_VERSION)
+        return { ok: true, status: 200, json: async () => [listed] } as unknown as Response
+      }),
+    )
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('asks again while the index is incomplete, and takes the complete one whole', async () => {
+    const { service, clearMatches, names } = await indexedService()
+    answers = [index(['Early', 'Ready'], false), index(['Ready', 'Late'], true)]
+
+    await service.initialize()
+    expect(names()).toEqual(['Early', 'Ready'])
+    clearMatches.mockClear()
+    await vi.advanceTimersByTimeAsync(RETRY_MS)
+
+    expect(names()).toEqual(['Ready', 'Late'])
+    expect(clearMatches).toHaveBeenCalledTimes(1)
+    expect(service.getCachedModel('Ready', 'fsltl')).toBe('/api/msfs/fsltl_Ready-1a2b3c4d.glb')
+    await vi.advanceTimersByTimeAsync(LIMIT_MS)
+    expect(indexRequests).toBe(2)
+  })
+
+  it.each([
+    ['says it is complete', true],
+    ['does not say, as an older host', undefined],
+  ])('asks once when the first answer %s', async (_label, complete) => {
+    const { service, names } = await indexedService()
+    answers = [index(['Only'], complete)]
+
+    await service.initialize()
+    await vi.advanceTimersByTimeAsync(LIMIT_MS)
+
+    expect(names()).toEqual(['Only'])
+    expect(indexRequests).toBe(1)
+  })
+
+  it('keeps the cached matches when the same names come again', async () => {
+    const { service, clearMatches } = await indexedService()
+    answers = [index(['Same'], false), index(['Same'], true)]
+
+    await service.initialize()
+    clearMatches.mockClear()
+    await vi.advanceTimersByTimeAsync(RETRY_MS)
+
+    expect(indexRequests).toBe(2)
+    expect(clearMatches).not.toHaveBeenCalled()
+  })
+
+  it('keeps what is loaded through a failed try, and asks again', async () => {
+    const { service, clearMatches, names } = await indexedService()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers = [index(['Early'], false), failed, index(['Early', 'Late'], true)]
+
+    await service.initialize()
+    clearMatches.mockClear()
+    await vi.advanceTimersByTimeAsync(RETRY_MS)
+    expect(indexRequests).toBe(2)
+    expect(names()).toEqual(['Early'])
+    expect(clearMatches).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(RETRY_MS)
+
+    expect(indexRequests).toBe(3)
+    expect(names()).toEqual(['Early', 'Late'])
+  })
+
+  it.each([
+    ['a server error', failed],
+    [
+      'a network error',
+      () => {
+        throw new TypeError('Failed to fetch')
+      },
+    ],
+  ])('asks again when the first answer is %s', async (_label, firstAnswer) => {
+    const { service, clearMatches, names } = await indexedService()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers = [firstAnswer, index(['Listed'], true)]
+
+    await service.initialize()
+    expect(names()).toEqual([])
+    clearMatches.mockClear()
+    await vi.advanceTimersByTimeAsync(LIMIT_MS)
+
+    expect(indexRequests).toBe(2)
+    expect(names()).toEqual(['Listed'])
+    expect(clearMatches).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a 404', () => ({ ok: false, status: 404 }) as unknown as Response],
+    ['a web page', () => new Response('<!doctype html>', { status: 200 })],
+  ])('asks once when the first answer is %s, as from a server without the route', async (_label, answer) => {
+    const { service } = await indexedService()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers = [answer]
+
+    await service.initialize()
+    await vi.advanceTimersByTimeAsync(LIMIT_MS)
+
+    expect(indexRequests).toBe(1)
+  })
+
+  it('stops asking after 15 minutes of incomplete answers, with one warning', async () => {
+    const { service, names } = await indexedService()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers = [index(['Early'], false)]
+
+    await service.initialize()
+    await vi.advanceTimersByTimeAsync(LIMIT_MS)
+    expect(indexRequests).toBe(1 + LIMIT_MS / RETRY_MS)
+    await vi.advanceTimersByTimeAsync(LIMIT_MS)
+
+    expect(indexRequests).toBe(1 + LIMIT_MS / RETRY_MS)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(names()).toEqual(['Early'])
+  })
+
+  it('initializes on the first answer and asks again on one timer only', async () => {
+    const { service } = await indexedService()
+    answers = [index(['Early'], false)]
+    let initialized = false
+
+    void service.initialize().then(() => {
+      initialized = true
+    })
+    void service.initialize()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(initialized).toBe(true)
+    expect(indexRequests).toBe(1)
+
+    await loaders(service).fetchRemoteModelIndex()
+    expect(indexRequests).toBe(2)
+    await vi.advanceTimersByTimeAsync(RETRY_MS)
+    expect(indexRequests).toBe(3)
   })
 })
 

@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use tauri::{Emitter, Manager};
 
 use crate::conversion::{Caller, ConversionOwner, ConversionRequest};
@@ -480,33 +483,41 @@ fn cache_package_path(package: &Path) -> String {
     }
 }
 
-/// Parse a model index cache file of any version, as the listing and the remote readers read it
+/// Parse a model index cache file of any version
 fn parse_model_index_cache(content: &str) -> Result<ModelIndexCache, serde_json::Error> {
     serde_json::from_str(content)
 }
 
-/// Load the model index cache when it holds the current version and describes `package`
-fn load_model_cache(
-    cache_dir: &std::path::Path,
-    package: &Path,
-    source: &str,
-) -> Option<ModelIndexCache> {
+/// Load a source's model index cache file: None when there is none, it cannot be parsed or it has
+/// another version, an error when it could not be read
+fn load_model_cache(cache_dir: &Path, source: &str) -> std::io::Result<Option<ModelIndexCache>> {
     let cache_path = get_cache_path(cache_dir, source);
-    let cache_content = match fs::read_to_string(&cache_path) {
+    let content = match fs::read_to_string(&cache_path) {
         Ok(content) => content,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
-        Err(e) => {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        // A file that is not UTF-8 is corrupt, and reading it again gives the same answer
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
             tracing::warn!(
-                "[MSFSDetection] Cannot read {} cache {}: {}",
+                "[MSFSDetection] {} cache {} is not text: {}",
                 source,
                 cache_path.display(),
                 e
             );
-            return None;
+            return Ok(None);
         }
+        Err(e) => return Err(e),
     };
-    let cache: ModelIndexCache = match parse_model_index_cache(&cache_content) {
-        Ok(cache) => cache,
+    match parse_model_index_cache(&content) {
+        Ok(cache) if cache.version == MODEL_CACHE_VERSION => Ok(Some(cache)),
+        Ok(cache) => {
+            tracing::info!(
+                "[MSFSDetection] {} cache version mismatch (have {}, need {}), will rebuild",
+                source,
+                cache.version,
+                MODEL_CACHE_VERSION
+            );
+            Ok(None)
+        }
         Err(e) => {
             tracing::warn!(
                 "[MSFSDetection] Cannot parse {} cache {}: {}",
@@ -514,29 +525,9 @@ fn load_model_cache(
                 cache_path.display(),
                 e
             );
-            return None;
+            Ok(None)
         }
-    };
-    if cache.version != MODEL_CACHE_VERSION {
-        tracing::info!(
-            "[MSFSDetection] {} cache version mismatch (have {}, need {}), will rebuild",
-            source,
-            cache.version,
-            MODEL_CACHE_VERSION
-        );
-        return None;
     }
-    let package_path = cache_package_path(package);
-    if cache.package_path != package_path {
-        tracing::info!(
-            "[MSFSDetection] {} cache is for package {}, not {}, will rebuild",
-            source,
-            cache.package_path,
-            package_path
-        );
-        return None;
-    }
-    Some(cache)
 }
 
 /// Save the model index cache, replacing any existing one atomically
@@ -607,6 +598,120 @@ fn remove_temp_cache(temp_path: &Path) {
             temp_path.display(),
             e
         );
+    }
+}
+
+/// The model index of every source
+pub struct ModelIndexStore {
+    fsltl: SourceIndex,
+    aig: SourceIndex,
+}
+
+impl ModelIndexStore {
+    /// `cache_dir` is the app data folder, which holds the cache files
+    pub fn new(cache_dir: PathBuf) -> Self {
+        ModelIndexStore {
+            fsltl: SourceIndex::new(FSLTL_SOURCE, cache_dir.clone()),
+            aig: SourceIndex::new(AIG_SOURCE, cache_dir),
+        }
+    }
+}
+
+/// One source's model index, with its cache file as the persistence
+struct SourceIndex {
+    config: SourceConfig,
+    cache_dir: PathBuf,
+    /// Held for a whole listing, the save included, so one listing runs at a time. Taken before
+    /// `held`, and never by a reader.
+    scan: Mutex<()>,
+    /// Held only to read the cache file once or to copy or replace the index, never during a scan
+    /// or a save
+    held: Mutex<HeldIndex>,
+}
+
+/// What a `SourceIndex` has in memory
+#[derive(Default)]
+struct HeldIndex {
+    /// Whether the cache file needs no more reading. A missing or unusable file is not read again:
+    /// only this process writes it, and a listing puts its index here first.
+    file_read: bool,
+    index: Option<Arc<ModelIndexCache>>,
+    /// Whether a listing of this session made or confirmed `index`. The file's index is last
+    /// session's, so models may have been added since.
+    listed: bool,
+}
+
+impl SourceIndex {
+    fn new(config: SourceConfig, cache_dir: PathBuf) -> Self {
+        SourceIndex {
+            config,
+            cache_dir,
+            scan: Mutex::new(()),
+            held: Mutex::new(HeldIndex::default()),
+        }
+    }
+
+    /// The index of the package at the canonical `package_path`, None when there is none for it
+    fn index_of(&self, package_path: &str) -> Option<Arc<ModelIndexCache>> {
+        self.index_of_with(package_path, load_model_cache)
+    }
+
+    /// `index_of`, with `read` loading the cache file
+    fn index_of_with(
+        &self,
+        package_path: &str,
+        read: impl FnOnce(&Path, &str) -> std::io::Result<Option<ModelIndexCache>>,
+    ) -> Option<Arc<ModelIndexCache>> {
+        self.held_index(package_path, read).map(|(index, _)| index)
+    }
+
+    /// Make a listing's index the one every reader gets. False, changing nothing, when the settings
+    /// name another package: the index is of a folder the user has left.
+    fn publish(&self, index: Arc<ModelIndexCache>, saved_package: SavedPackage) -> bool {
+        // Before the lock: this reads the settings file, and no reader may wait for that
+        if saved_package().as_ref() != Some(&index.package_path) {
+            return false;
+        }
+        let mut held = self.held.lock();
+        held.index = Some(index);
+        held.file_read = true;
+        held.listed = true;
+        true
+    }
+
+    /// Record that a listing found the index in memory still right. Called under `scan`, so it is
+    /// the index the listing planned from.
+    fn confirm(&self) {
+        self.held.lock().listed = true;
+    }
+
+    /// The index of the package at the canonical `package_path`, and whether it was listed in this
+    /// session. The file is read under the lock, so two first requests read it once and a slow read
+    /// never replaces a newer index.
+    fn held_index(
+        &self,
+        package_path: &str,
+        read: impl FnOnce(&Path, &str) -> std::io::Result<Option<ModelIndexCache>>,
+    ) -> Option<(Arc<ModelIndexCache>, bool)> {
+        let mut held = self.held.lock();
+        if !held.file_read {
+            match read(&self.cache_dir, self.config.source) {
+                Ok(index) => {
+                    held.index = index.map(Arc::new);
+                    held.file_read = true;
+                }
+                Err(e) => {
+                    tracing::warn!(
+                        "[MSFSDetection] Cannot read {} cache {}: {}",
+                        self.config.source,
+                        get_cache_path(&self.cache_dir, self.config.source).display(),
+                        e
+                    );
+                }
+            }
+        }
+        let index = held.index.as_ref()?;
+        (index.package_path == package_path).then(|| (Arc::clone(index), held.listed))
     }
 }
 
@@ -838,8 +943,63 @@ fn parse_aircraft_cfg_title(aircraft_dir: &std::path::Path) -> Option<String> {
 struct SourceConfig {
     /// Source identifier ("fsltl" or "aig")
     source: &'static str,
+    /// The package's folder name in the Community folder
+    package_folder: &'static str,
+    /// A path inside the package folder that must exist for the package to count as installed
+    package_marker: &'static str,
     /// Folder prefix to filter (e.g., "FSLTL_" or "AIGAIM_")
     folder_prefix: &'static str,
+}
+
+const FSLTL_SOURCE: SourceConfig = SourceConfig {
+    source: "fsltl",
+    package_folder: "fsltl-traffic-base",
+    package_marker: "FSLTL_Rules.vmr",
+    folder_prefix: "FSLTL_",
+};
+
+const AIG_SOURCE: SourceConfig = SourceConfig {
+    source: "aig",
+    package_folder: "aig-aitraffic-oci",
+    package_marker: "SimObjects/Airplanes",
+    folder_prefix: "AIGAIM_",
+};
+
+/// The source's package folder in the Community folder, None when the package is not installed
+fn source_package(community: &Path, config: &SourceConfig) -> Option<PathBuf> {
+    let package = community.join(config.package_folder);
+    package.join(config.package_marker).exists().then_some(package)
+}
+
+/// Gives the canonical path of a source's package in the Community folder the settings name at the
+/// time of the call, None when they name none or the package is not installed there
+type SavedPackage<'a> = &'a dyn Fn() -> Option<String>;
+
+/// The canonical path of the source's package in the Community folder `settings` name
+fn saved_package_path(
+    settings: &crate::settings::MsfsModelSettings,
+    config: &SourceConfig,
+) -> Option<String> {
+    let community = settings.community_path.as_deref()?;
+    source_package(Path::new(community), config).map(|package| cache_package_path(&package))
+}
+
+/// `saved_package_path` for the settings file as it is now. Settings that cannot be read name no
+/// package, so a listing never replaces an index it cannot show to be outdated.
+fn read_saved_package(app: &tauri::AppHandle, config: &SourceConfig) -> Option<String> {
+    let settings = crate::settings::get_global_settings_file(app)
+        .and_then(|file| crate::settings::read_settings_file(&file));
+    match settings {
+        Ok(settings) => saved_package_path(&settings.msfs_models, config),
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot read the Community folder setting to keep the {} index: {}",
+                config.source,
+                e
+            );
+            None
+        }
+    }
 }
 
 /// Find GLTF file in an aircraft directory
@@ -2195,25 +2355,34 @@ fn list_models_unified(
     .models
 }
 
-/// Index one MSFS source, re-indexing only the folders whose fingerprints changed
-fn index_source(
-    cache_dir: &Path,
-    package: &Path,
-    config: &SourceConfig,
-    app: Option<&tauri::AppHandle>,
-) -> Vec<SourceModelInfo> {
-    index_source_with_hook(cache_dir, package, config, app, None)
+/// Callbacks a listing runs at fixed points, so a test can act there
+#[derive(Default)]
+struct ListingHooks<'a> {
+    /// Runs right before the listing waits for the scan lock
+    before_scan_lock: Option<&'a dyn Fn()>,
+    /// Runs once during the scan, after it reads the folders
+    after_folders: Option<&'a dyn Fn()>,
 }
 
-/// Index one MSFS source, running `after_folders` once during the scan after it reads the folders
-fn index_source_with_hook(
-    cache_dir: &Path,
+/// Index one MSFS source, re-indexing only the folders whose fingerprints changed
+fn index_source(
+    source: &SourceIndex,
     package: &Path,
-    config: &SourceConfig,
     app: Option<&tauri::AppHandle>,
-    after_folders: Option<&dyn Fn()>,
+    saved_package: SavedPackage,
 ) -> Vec<SourceModelInfo> {
-    let start_time = std::time::Instant::now();
+    index_source_with_hooks(source, package, app, saved_package, ListingHooks::default())
+}
+
+/// `index_source`, running the hooks on the way
+fn index_source_with_hooks(
+    source: &SourceIndex,
+    package: &Path,
+    app: Option<&tauri::AppHandle>,
+    saved_package: SavedPackage,
+    hooks: ListingHooks,
+) -> Vec<SourceModelInfo> {
+    let config = &source.config;
     let airplanes = package.join("SimObjects").join("Airplanes");
     if !airplanes.exists() {
         tracing::info!(
@@ -2223,11 +2392,19 @@ fn index_source_with_hook(
         );
         return Vec::new();
     }
+    let package_path = cache_package_path(package);
+    if let Some(before_scan_lock) = hooks.before_scan_lock {
+        before_scan_lock();
+    }
+    // Taken before the plan, so a second listing plans from the first one's index
+    let _scan = source.scan.lock();
+    let start_time = std::time::Instant::now();
+    // Taken before anything is read, so a folder that changes during the scan differs next time
     let Ok(fingerprints) = fingerprint_folders(package, config.folder_prefix) else {
         return Vec::new();
     };
     let airplanes_mtime_ns = dir_mtime_ns(&airplanes);
-    let cached = load_model_cache(cache_dir, package, config.source);
+    let cached = source.index_of(&package_path);
     let plan = cached.as_ref().map_or(IndexPlan::Full, |cache| {
         plan_index(
             &cache.folders,
@@ -2243,59 +2420,75 @@ fn index_source_with_hook(
             cache.folders.len(),
             cache.models.len()
         );
+        source.confirm();
         return cache.models.clone();
     }
     let report = ScanReport {
         app,
         event_name: INDEX_PROGRESS_EVENT,
-        after_folders,
+        after_folders: hooks.after_folders,
     };
-    let outcome = match (&cached, &plan) {
-        (Some(cache), IndexPlan::Partial { changed }) => {
-            let partial = PartialScan {
-                cached_folders: &cache.folders,
-                changed,
-                stored_models: &cache.models,
-            };
-            let Some(outcome) = scan_package(package, config, report, Some(&partial)).ok() else {
-                return Vec::new();
-            };
-            tracing::info!(
-                "[MSFSDetection] {} partial re-index: {} of {} folders changed, {} folders re-indexed",
-                config.source,
-                changed.len(),
-                fingerprints.len(),
-                outcome.reindexed
-            );
-            outcome
-        }
-        _ => {
-            let Some(outcome) = scan_package(package, config, report, None).ok() else {
-                return Vec::new();
-            };
-            tracing::info!(
-                "[MSFSDetection] {} full re-index: {} folders re-indexed",
-                config.source,
-                outcome.reindexed
-            );
-            outcome
-        }
+    let Some(outcome) = rescan(package, config, cached.as_deref(), &plan, report) else {
+        return Vec::new();
     };
-    let cache = ModelIndexCache {
+    let index = Arc::new(ModelIndexCache {
         version: MODEL_CACHE_VERSION,
-        package_path: cache_package_path(package),
+        package_path,
         airplanes_mtime_ns,
         folders: stored_folder_fingerprints(fingerprints, &outcome.records),
         models: outcome.models,
-    };
-    save_model_cache(cache_dir, config.source, &cache);
+    });
+    // Memory first: a request during the save gets the new index, and a failed save keeps it
+    if source.publish(Arc::clone(&index), saved_package) {
+        save_model_cache(&source.cache_dir, config.source, &index);
+    } else {
+        tracing::info!(
+            "[MSFSDetection] {} index of {} not kept: it is not in the Community folder the settings name",
+            config.source,
+            index.package_path
+        );
+    }
     tracing::info!(
         "[MSFSDetection] Indexed {} {} liveries in {:?}",
-        cache.models.len(),
+        index.models.len(),
         config.source.to_uppercase(),
         start_time.elapsed()
     );
-    cache.models
+    index.models.clone()
+}
+
+/// Scan the package as `plan` says, None when its Airplanes folder could not be listed
+fn rescan(
+    package: &Path,
+    config: &SourceConfig,
+    cached: Option<&ModelIndexCache>,
+    plan: &IndexPlan,
+    report: ScanReport,
+) -> Option<ScanOutcome> {
+    if let (Some(cache), IndexPlan::Partial { changed }) = (cached, plan) {
+        let partial = PartialScan {
+            cached_folders: &cache.folders,
+            changed,
+            stored_models: &cache.models,
+        };
+        let outcome = scan_package(package, config, report, Some(&partial)).ok()?;
+        tracing::info!(
+            "[MSFSDetection] {} partial re-index: {} of {} folders changed, {} folders re-indexed",
+            config.source,
+            changed.len(),
+            cache.folders.len(),
+            outcome.reindexed
+        );
+        return Some(outcome);
+    }
+    let outcome = scan_package(package, config, report, None).ok()?;
+    tracing::info!(
+        "[MSFSDetection] {} full re-index of {}: {} folders re-indexed",
+        config.source,
+        package.display(),
+        outcome.reindexed
+    );
+    Some(outcome)
 }
 
 // =============================================================================
@@ -2323,23 +2516,14 @@ pub fn detect_msfs_installations(community_path: String) -> Result<MSFSDetection
         aig_model_count: None,
     };
 
-    // Check for FSLTL (fsltl-traffic-base folder with FSLTL_Rules.vmr)
-    let fsltl_path = base.join("fsltl-traffic-base");
-    if fsltl_path.exists() && fsltl_path.join("FSLTL_Rules.vmr").exists() {
+    // The model counts come from the listing commands, not from here
+    if let Some(package) = source_package(&base, &FSLTL_SOURCE) {
         result.fsltl_found = true;
-        result.fsltl_path = Some(normalize_path_string(&fsltl_path));
-        // Don't count here - actual count comes from list_fsltl_models
+        result.fsltl_path = Some(normalize_path_string(&package));
     }
-
-    // Check for AIG (aig-aitraffic-oci folder)
-    let aig_path = base.join("aig-aitraffic-oci");
-    if aig_path.exists() {
-        let airplanes = aig_path.join("SimObjects").join("Airplanes");
-        if airplanes.exists() {
-            result.aig_found = true;
-            result.aig_path = Some(normalize_path_string(&aig_path));
-            // Don't count here - actual count comes from list_aig_models
-        }
+    if let Some(package) = source_package(&base, &AIG_SOURCE) {
+        result.aig_found = true;
+        result.aig_path = Some(normalize_path_string(&package));
     }
 
     tracing::info!(
@@ -2366,19 +2550,12 @@ pub async fn list_fsltl_models(
 ) -> Result<Vec<SourceModelInfo>, String> {
     // Run on background thread to avoid blocking UI
     tokio::task::spawn_blocking(move || {
-        let base = PathBuf::from(&base_path);
-        let cache_dir = app
-            .path()
-            .app_data_dir()
-            .map_err(|e| format!("Failed to get app data dir: {}", e))?;
-        let config = SourceConfig {
-            source: "fsltl",
-            folder_prefix: "FSLTL_",
-        };
-        Ok(index_source(&cache_dir, &base, &config, Some(&app)))
+        let store = app.state::<ModelIndexStore>();
+        let saved_package = || read_saved_package(&app, &FSLTL_SOURCE);
+        index_source(&store.fsltl, Path::new(&base_path), Some(&app), &saved_package)
     })
     .await
-    .map_err(|e| format!("Task join error: {}", e))?
+    .map_err(|e| format!("Task join error: {}", e))
 }
 
 /// List available AIG models from source
@@ -2390,19 +2567,12 @@ pub async fn list_aig_models(
 ) -> Result<Vec<SourceModelInfo>, String> {
     // Run on background thread to avoid blocking UI
     tokio::task::spawn_blocking(move || {
-        let base = PathBuf::from(&base_path);
-        let cache_dir = app
-            .path()
-            .app_data_dir()
-            .map_err(|e| format!("Failed to get app data dir: {}", e))?;
-        let config = SourceConfig {
-            source: "aig",
-            folder_prefix: "AIGAIM_",
-        };
-        Ok(index_source(&cache_dir, &base, &config, Some(&app)))
+        let store = app.state::<ModelIndexStore>();
+        let saved_package = || read_saved_package(&app, &AIG_SOURCE);
+        index_source(&store.aig, Path::new(&base_path), Some(&app), &saved_package)
     })
     .await
-    .map_err(|e| format!("Task join error: {}", e))?
+    .map_err(|e| format!("Task join error: {}", e))
 }
 
 // =============================================================================
@@ -2724,38 +2894,62 @@ fn find_cached_model_sync(
 // SERVER API HELPERS - For remote browser access
 // =============================================================================
 
-/// Get the combined model index for remote clients: the fsltl and aig model arrays, without host paths
-pub fn get_model_index(app: &tauri::AppHandle) -> Result<RemoteModelIndex, String> {
-    let cache_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Failed to get app data dir: {}", e))?;
+/// What a remote client may use of one source
+enum SourceState {
+    Listed(Arc<ModelIndexCache>),
+    /// Installed and enabled, but not listed in this session yet: last session's index of the
+    /// package, when there is one
+    NotListed(Option<Arc<ModelIndexCache>>),
+    /// Disabled, or without a package to list
+    Absent,
+}
 
-    // Read the cached model indexes
-    let fsltl_cache_path = cache_dir.join("fsltl_model_cache.json");
-    let aig_cache_path = cache_dir.join("aig_model_cache.json");
+impl SourceState {
+    fn of(source: &SourceIndex, enabled: bool, community: Option<&str>) -> Self {
+        let package = community
+            .filter(|_| enabled)
+            .and_then(|community| source_package(Path::new(community), &source.config))
+            // Detection accepts an FSLTL package without this folder, which a listing never indexes
+            .filter(|package| package.join("SimObjects").join("Airplanes").exists());
+        let Some(package) = package else {
+            return SourceState::Absent;
+        };
+        match source.held_index(&cache_package_path(&package), load_model_cache) {
+            Some((index, true)) => SourceState::Listed(index),
+            not_listed => SourceState::NotListed(not_listed.map(|(index, _)| index)),
+        }
+    }
 
-    let fsltl_models: Vec<SourceModelInfo> = if fsltl_cache_path.exists() {
-        let content = fs::read_to_string(&fsltl_cache_path)
-            .map_err(|e| format!("Failed to read FSLTL cache: {}", e))?;
-        let cache: ModelIndexCache = parse_model_index_cache(&content)
-            .map_err(|e| format!("Failed to parse FSLTL cache: {}", e))?;
-        cache.models
-    } else {
-        Vec::new()
-    };
+    fn models(&self) -> &[SourceModelInfo] {
+        match self {
+            SourceState::Listed(index) | SourceState::NotListed(Some(index)) => &index.models,
+            SourceState::NotListed(None) | SourceState::Absent => &[],
+        }
+    }
+}
 
-    let aig_models: Vec<SourceModelInfo> = if aig_cache_path.exists() {
-        let content = fs::read_to_string(&aig_cache_path)
-            .map_err(|e| format!("Failed to read AIG cache: {}", e))?;
-        let cache: ModelIndexCache = parse_model_index_cache(&content)
-            .map_err(|e| format!("Failed to parse AIG cache: {}", e))?;
-        cache.models
-    } else {
-        Vec::new()
-    };
+/// The state of every source for the current settings, in the order a model is looked up
+fn source_states(
+    store: &ModelIndexStore,
+    settings: &crate::settings::MsfsModelSettings,
+) -> [SourceState; 2] {
+    let community = settings.community_path.as_deref();
+    [
+        SourceState::of(&store.fsltl, settings.enable_fsltl, community),
+        SourceState::of(&store.aig, settings.enable_aig, community),
+    ]
+}
 
-    Ok(remote_model_index(&fsltl_models, &aig_models))
+/// The combined model index for remote clients: the FSLTL and AIG models of the enabled sources in
+/// the current Community folder, without host paths
+pub fn remote_index(
+    store: &ModelIndexStore,
+    settings: &crate::settings::MsfsModelSettings,
+) -> RemoteModelIndex {
+    let states = source_states(store, settings);
+    let complete = !states.iter().any(|state| matches!(state, SourceState::NotListed(_)));
+    let [fsltl, aig] = &states;
+    remote_model_index(fsltl.models(), aig.models(), complete)
 }
 
 /// What a remote client learns about one source model: the name it converts the model by and the
@@ -2789,14 +2983,22 @@ pub struct RemoteModelIndex {
     pub fsltl: Vec<RemoteModelInfo>,
     pub aig: Vec<RemoteModelInfo>,
     pub total_count: usize,
+    /// False while an enabled source whose package is installed has not been listed in this session,
+    /// so the client asks again
+    pub complete: bool,
 }
 
 /// The model index a remote client receives for the host's FSLTL and AIG models.
-pub fn remote_model_index(fsltl: &[SourceModelInfo], aig: &[SourceModelInfo]) -> RemoteModelIndex {
+pub fn remote_model_index(
+    fsltl: &[SourceModelInfo],
+    aig: &[SourceModelInfo],
+    complete: bool,
+) -> RemoteModelIndex {
     RemoteModelIndex {
         fsltl: fsltl.iter().map(RemoteModelInfo::from).collect(),
         aig: aig.iter().map(RemoteModelInfo::from).collect(),
         total_count: fsltl.len() + aig.len(),
+        complete,
     }
 }
 
@@ -2824,63 +3026,34 @@ pub fn remote_cached_models(models: Vec<CachedGlbInfo>) -> Vec<RemoteCachedModel
         .collect()
 }
 
+/// What the index knows about a model a remote client asks for
+pub enum IndexLookup {
+    Found(Box<SourceModelInfo>),
+    /// No index has the model, and a source that may have it has not been listed in this session
+    NotListed,
+    Unknown,
+}
+
 /// The index entry a remote client converts by `model_name` (its `aircraft.cfg` title): the first
-/// match in the FSLTL index, then the AIG one, each read only while its source is enabled, as the
-/// host indexes them.
+/// match in the FSLTL index, then the AIG one, among the sources `remote_index` sends.
 pub fn find_index_entry(
-    app: &tauri::AppHandle,
+    store: &ModelIndexStore,
     settings: &crate::settings::MsfsModelSettings,
     model_name: &str,
-) -> Result<Option<SourceModelInfo>, String> {
-    let cache_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Failed to get app data dir: {}", e))?;
-
-    for (source, enabled) in [
-        ("fsltl", settings.enable_fsltl),
-        ("aig", settings.enable_aig),
-    ] {
-        if !enabled {
-            continue;
-        }
-        let cache_path = cache_dir.join(format!("{}_model_cache.json", source));
-        if !cache_path.exists() {
-            continue;
-        }
-        let content = match fs::read_to_string(&cache_path) {
-            Ok(content) => content,
-            Err(e) => {
-                tracing::warn!(
-                    "[MSFSConvert] Could not read the {} model index {}: {}",
-                    source,
-                    cache_path.display(),
-                    e
-                );
-                continue;
-            }
-        };
-        let cache = match parse_model_index_cache(&content) {
-            Ok(cache) => cache,
-            Err(e) => {
-                tracing::warn!(
-                    "[MSFSConvert] Could not parse the {} model index {}: {}",
-                    source,
-                    cache_path.display(),
-                    e
-                );
-                continue;
-            }
-        };
-        if let Some(model) = cache
-            .models
-            .into_iter()
-            .find(|m| m.model_name == model_name)
-        {
-            return Ok(Some(model));
-        }
+) -> IndexLookup {
+    let states = source_states(store, settings);
+    let found = states
+        .iter()
+        .flat_map(SourceState::models)
+        .find(|model| model.model_name == model_name);
+    if let Some(model) = found {
+        return IndexLookup::Found(Box::new(model.clone()));
     }
-    Ok(None)
+    if states.iter().any(|state| matches!(state, SourceState::NotListed(_))) {
+        IndexLookup::NotListed
+    } else {
+        IndexLookup::Unknown
+    }
 }
 
 #[cfg(test)]
@@ -2889,6 +3062,12 @@ mod tests {
     use crate::settings::host_path_walk::{assert_holds_no_host_path, HOST_PATHS};
     use std::collections::BTreeSet;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Bounds a wait that only a broken product reaches.
+    const HANG_GUARD: Duration = Duration::from_secs(300);
 
     /// A source model with a host path in every path field.
     fn host_model(source: &str) -> SourceModelInfo {
@@ -3248,7 +3427,7 @@ mod tests {
 
     #[test]
     fn msfs_index_response_holds_no_host_path() {
-        let index = remote_model_index(&[host_model("fsltl")], &[host_model("aig")]);
+        let index = remote_model_index(&[host_model("fsltl")], &[host_model("aig")], true);
         assert_holds_no_host_path(&serde_json::to_value(index).expect("serialise index"));
     }
 
@@ -3257,6 +3436,7 @@ mod tests {
         let index = serde_json::to_value(remote_model_index(
             &[host_model("fsltl")],
             &[host_model("aig")],
+            false,
         ))
         .expect("serialise index");
         let top: BTreeSet<String> = index
@@ -3265,8 +3445,9 @@ mod tests {
             .keys()
             .cloned()
             .collect();
-        assert_eq!(top, key_set(&["aig", "fsltl", "totalCount"]));
+        assert_eq!(top, key_set(&["aig", "complete", "fsltl", "totalCount"]));
         assert_eq!(index["totalCount"], 2);
+        assert_eq!(index["complete"], false);
         let remote_fields = key_set(&[
             "source",
             "modelName",
@@ -3386,10 +3567,7 @@ mod tests {
             return;
         }
 
-        let config = SourceConfig {
-            source: "fsltl",
-            folder_prefix: "FSLTL_",
-        };
+        let config = FSLTL_SOURCE;
 
         let models = list_models_unified(&base_path, &config, None, "");
 
@@ -3464,10 +3642,7 @@ mod tests {
             return;
         }
 
-        let config = SourceConfig {
-            source: "aig",
-            folder_prefix: "AIGAIM_",
-        };
+        let config = AIG_SOURCE;
 
         let models = list_models_unified(&base_path, &config, None, "");
 
@@ -3503,10 +3678,7 @@ mod tests {
     }
 
     fn aig_config() -> SourceConfig {
-        SourceConfig {
-            source: "aig",
-            folder_prefix: "AIGAIM_",
-        }
+        AIG_SOURCE
     }
 
     /// Write `content` to `path`, creating its parent folders.
@@ -3634,7 +3806,18 @@ mod tests {
     }
 
     fn index_aig(package: &std::path::Path, cache_dir: &std::path::Path) -> Vec<SourceModelInfo> {
-        index_source(cache_dir, package, &aig_config(), None)
+        index_aig_with_hook(package, cache_dir, None)
+    }
+
+    /// List the AIG package as a freshly started app does, with an empty memory
+    fn index_aig_with_hook(
+        package: &std::path::Path,
+        cache_dir: &std::path::Path,
+        after_folders: Option<&dyn Fn()>,
+    ) -> Vec<SourceModelInfo> {
+        let source = SourceIndex::new(aig_config(), cache_dir.to_path_buf());
+        let hooks = ListingHooks { after_folders, ..Default::default() };
+        index_source_with_hooks(&source, package, None, &|| Some(cache_package_path(package)), hooks)
     }
 
     /// Collects formatted log lines written while the current test thread logs
@@ -4237,7 +4420,7 @@ mod tests {
         let scanned = std::cell::Cell::new(false);
         let hook = || scanned.set(true);
 
-        let models = index_source_with_hook(&cache_dir, &package, &aig_config(), None, Some(&hook));
+        let models = index_aig_with_hook(&package, &cache_dir, Some(&hook));
 
         assert!(
             !scanned.get(),
@@ -4464,7 +4647,7 @@ mod tests {
             );
         };
 
-        let first = index_source_with_hook(&cache_dir, &package, &aig_config(), None, Some(&hook));
+        let first = index_aig_with_hook(&package, &cache_dir, Some(&hook));
         assert!(
             first
                 .iter()
@@ -4995,7 +5178,7 @@ mod tests {
             fs::remove_dir_all(airplanes(&package)).expect("remove Airplanes folder");
         };
 
-        let models = index_source_with_hook(&cache_dir, &package, &aig_config(), None, Some(&hook));
+        let models = index_aig_with_hook(&package, &cache_dir, Some(&hook));
 
         assert!(
             models.is_empty(),
@@ -5061,13 +5244,11 @@ mod tests {
             .with_writer(writer.clone())
             .with_ansi(false)
             .finish();
-        let config = SourceConfig {
-            source: "fsltl",
-            folder_prefix: "FSLTL_",
-        };
+        let config = FSLTL_SOURCE;
 
         let models = tracing::subscriber::with_default(subscriber, || {
-            index_source(&cache_dir, &package, &config, None)
+            let source = SourceIndex::new(config, cache_dir.clone());
+            index_source(&source, &package, None, &|| Some(cache_package_path(&package)))
         });
 
         let renamed = writer.renamed.lock().expect("lock rename result");
@@ -5175,16 +5356,717 @@ mod tests {
         );
     }
 
+    /// A Community folder and a cache folder, as a host has them
+    struct HostFolders(TempFolder);
+
+    impl HostFolders {
+        fn new() -> Self {
+            let folders = Self(TempFolder::new());
+            fs::create_dir_all(folders.community()).expect("create Community folder");
+            folders
+        }
+
+        fn community(&self) -> PathBuf {
+            self.0.path().join("Community")
+        }
+
+        fn cache_dir(&self) -> PathBuf {
+            self.0.path().join("cache")
+        }
+
+        fn aig_package(&self) -> PathBuf {
+            self.community().join("aig-aitraffic-oci")
+        }
+
+        fn fsltl_package(&self) -> PathBuf {
+            self.community().join("fsltl-traffic-base")
+        }
+
+        /// Install an FSLTL package with one B738 livery
+        fn install_fsltl(&self, title: &str) {
+            livery_folder(&self.fsltl_package(), "FSLTL_B738_T", "B738", title);
+            write_fixture(&self.fsltl_package().join("FSLTL_Rules.vmr"), "");
+        }
+
+        /// Install an AIG package with one A320 livery
+        fn install_aig(&self, title: &str) {
+            livery_folder(&self.aig_package(), "AIGAIM_T_A320", "A320", title);
+        }
+
+        /// The store of a freshly started host
+        fn store(&self) -> ModelIndexStore {
+            ModelIndexStore::new(self.cache_dir())
+        }
+
+        /// List the AIG package in another process, so that only the cache file holds the index
+        fn save_aig_index(&self) {
+            index_aig(&self.aig_package(), &self.cache_dir());
+        }
+
+        /// The AIG package in the Community folder the settings name
+        fn saved_aig(&self) -> Option<String> {
+            saved_package_path(&self.settings(), &AIG_SOURCE)
+        }
+
+        /// List the AIG package in this host
+        fn list_aig(&self, store: &ModelIndexStore) -> Vec<SourceModelInfo> {
+            index_source(&store.aig, &self.aig_package(), None, &|| self.saved_aig())
+        }
+
+        fn settings(&self) -> crate::settings::MsfsModelSettings {
+            settings_for(&self.community())
+        }
+    }
+
+    /// Settings with both sources enabled and `community` as the Community folder
+    fn settings_for(community: &Path) -> crate::settings::MsfsModelSettings {
+        crate::settings::MsfsModelSettings {
+            community_path: Some(community.to_string_lossy().into_owned()),
+            ..Default::default()
+        }
+    }
+
+    fn remote_names(models: &[RemoteModelInfo]) -> Vec<&str> {
+        models.iter().map(|m| m.model_name.as_str()).collect()
+    }
+
     #[test]
-    fn a_version_11_cache_still_gives_its_models_to_the_remote_index() {
-        let v11 = serde_json::json!({
-            "folder_mtime": 1_700_000_000u64,
-            "version": 11,
-            "models": [host_model("fsltl")],
+    fn two_index_requests_read_the_cache_file_once() {
+        let host = HostFolders::new();
+        host.install_aig("T One");
+        host.save_aig_index();
+        let store = host.store();
+
+        let first = remote_index(&store, &host.settings());
+        assert_eq!(remote_names(&first.aig), ["T One"]);
+        fs::remove_file(get_cache_path(&host.cache_dir(), "aig")).expect("remove cache file");
+        let second = remote_index(&store, &host.settings());
+
+        assert_eq!(
+            remote_names(&second.aig),
+            ["T One"],
+            "the second request must be answered from memory"
+        );
+    }
+
+    #[test]
+    fn a_refused_cache_file_is_read_once() {
+        let old_version = r#"{"version": 11, "models": []}"#;
+        for content in [None, Some("{ not json"), Some(old_version)] {
+            let host = HostFolders::new();
+            fs::create_dir_all(host.cache_dir()).expect("create cache folder");
+            if let Some(content) = content {
+                fs::write(get_cache_path(&host.cache_dir(), "aig"), content).expect("write cache");
+            }
+            let source = SourceIndex::new(AIG_SOURCE, host.cache_dir());
+            let reads = std::cell::Cell::new(0);
+            for _ in 0..2 {
+                let index = source.index_of_with("C:/package", |cache_dir, name| {
+                    reads.set(reads.get() + 1);
+                    load_model_cache(cache_dir, name)
+                });
+                assert!(index.is_none(), "{content:?} is no index");
+            }
+            assert_eq!(reads.get(), 1, "reads of a cache file holding {content:?}");
+        }
+    }
+
+    #[test]
+    fn a_cache_file_that_could_not_be_read_is_read_again() {
+        let host = HostFolders::new();
+        host.install_aig("T One");
+        host.save_aig_index();
+        let source = SourceIndex::new(AIG_SOURCE, host.cache_dir());
+        let package_path = cache_package_path(&host.aig_package());
+
+        let failed = source.index_of_with(&package_path, |_, _| {
+            Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
         });
-        let parsed =
-            parse_model_index_cache(&v11.to_string()).expect("a version 11 cache still parses");
-        let model = model_named(&parsed.models, "FSLTL_B738_Southwest");
-        assert_eq!(model.source, "fsltl");
+        assert!(failed.is_none());
+        let index = source.index_of(&package_path);
+
+        let index = index.expect("the file is read again after a read error");
+        model_named(&index.models, "T One");
+    }
+
+
+    #[test]
+    fn a_changed_community_folder_gets_no_index_of_the_old_one() {
+        let host = HostFolders::new();
+        host.install_aig("T Old Folder");
+        host.save_aig_index();
+        let store = host.store();
+        let before = remote_index(&store, &host.settings());
+        assert_eq!(remote_names(&before.aig), ["T Old Folder"]);
+        let new_community = host.0.path().join("Community-new");
+        let new_package = new_community.join("aig-aitraffic-oci");
+        livery_folder(&new_package, "AIGAIM_T_A320", "A320", "T New Folder");
+        let settings = settings_for(&new_community);
+
+        let after = remote_index(&store, &settings);
+
+        assert_eq!(remote_names(&after.aig), Vec::<&str>::new());
+        assert_eq!(after.total_count, 0);
+        assert!(!after.complete, "the new folder is not listed yet");
+        assert!(matches!(
+            find_index_entry(&store, &settings, "T Old Folder"),
+            IndexLookup::NotListed
+        ));
+    }
+
+    #[test]
+    fn an_older_cache_version_is_never_answered() {
+        let host = HostFolders::new();
+        host.install_aig("T Old Version");
+        host.save_aig_index();
+        let mut old = read_cache(&host.cache_dir(), "aig");
+        old.version = MODEL_CACHE_VERSION - 1;
+        write_cache(&host.cache_dir(), "aig", &old);
+        let store = host.store();
+
+        let index = remote_index(&store, &host.settings());
+
+        assert_eq!(remote_names(&index.aig), Vec::<&str>::new());
+        assert!(!index.complete, "the package is not listed yet");
+        assert!(matches!(
+            find_index_entry(&store, &host.settings(), "T Old Version"),
+            IndexLookup::NotListed
+        ));
+    }
+
+    #[test]
+    fn a_disabled_source_is_not_sent() {
+        let host = HostFolders::new();
+        host.install_aig("T Disabled");
+        host.save_aig_index();
+        let store = host.store();
+        let mut settings = host.settings();
+        settings.enable_aig = false;
+
+        let index = remote_index(&store, &settings);
+
+        assert_eq!(remote_names(&index.aig), Vec::<&str>::new());
+        assert_eq!(index.total_count, 0);
+        assert!(index.complete, "a disabled source is not waited for");
+        assert!(matches!(
+            find_index_entry(&store, &settings, "T Disabled"),
+            IndexLookup::Unknown
+        ));
+    }
+
+    #[test]
+    fn a_source_not_listed_yet_makes_the_index_incomplete() {
+        let host = HostFolders::new();
+        host.install_fsltl("T Not Listed");
+        host.install_aig("T Listed");
+        let store = host.store();
+        host.list_aig(&store);
+        let settings = host.settings();
+
+        let index = remote_index(&store, &settings);
+
+        assert_eq!(remote_names(&index.aig), ["T Listed"]);
+        assert!(!index.complete, "FSLTL is installed and not listed");
+        assert!(matches!(
+            find_index_entry(&store, &settings, "T Not Listed"),
+            IndexLookup::NotListed
+        ));
+        let found = find_index_entry(&store, &settings, "T Listed");
+        assert!(
+            matches!(&found, IndexLookup::Found(model) if model.model_name == "T Listed"),
+            "a model of the listed source is found while the other source is not listed"
+        );
+    }
+
+    #[test]
+    fn a_source_without_its_package_does_not() {
+        let host = HostFolders::new();
+        host.install_aig("T Removed");
+        // An FSLTL package without SimObjects/Airplanes counts as installed, but is never listed
+        write_fixture(&host.fsltl_package().join("FSLTL_Rules.vmr"), "");
+        let store = host.store();
+        host.list_aig(&store);
+        let listed = remote_index(&store, &host.settings());
+        assert_eq!(remote_names(&listed.aig), ["T Removed"]);
+        assert!(listed.complete, "FSLTL has nothing to list");
+        fs::remove_dir_all(host.aig_package()).expect("remove AIG package");
+
+        let index = remote_index(&store, &host.settings());
+
+        assert_eq!(remote_names(&index.aig), Vec::<&str>::new());
+        assert!(index.complete, "a removed package is not waited for");
+        assert!(matches!(
+            find_index_entry(&store, &host.settings(), "T Removed"),
+            IndexLookup::Unknown
+        ));
+    }
+
+    #[test]
+    fn last_sessions_index_is_sent_as_incomplete() {
+        let host = HostFolders::new();
+        host.install_aig("T Last Session");
+        host.save_aig_index();
+        let store = host.store();
+
+        let index = remote_index(&store, &host.settings());
+
+        assert_eq!(remote_names(&index.aig), ["T Last Session"]);
+        assert!(!index.complete, "the package is not listed in this session yet");
+        let found = find_index_entry(&store, &host.settings(), "T Last Session");
+        assert!(matches!(&found, IndexLookup::Found(model) if model.model_name == "T Last Session"));
+        assert!(matches!(
+            find_index_entry(&store, &host.settings(), "T Added Since"),
+            IndexLookup::NotListed
+        ));
+    }
+
+    #[test]
+    fn a_listing_that_reuses_last_sessions_index_makes_it_complete() {
+        let host = HostFolders::new();
+        host.install_aig("T Unchanged");
+        host.save_aig_index();
+        let store = host.store();
+        assert!(!remote_index(&store, &host.settings()).complete, "not listed yet");
+        let scanned = std::cell::Cell::new(false);
+        let after_folders = || scanned.set(true);
+        let hooks = ListingHooks { after_folders: Some(&after_folders), ..Default::default() };
+
+        index_source_with_hooks(&store.aig, &host.aig_package(), None, &|| host.saved_aig(), hooks);
+
+        assert!(!scanned.get(), "an unchanged package is not scanned");
+        let index = remote_index(&store, &host.settings());
+        assert_eq!(remote_names(&index.aig), ["T Unchanged"]);
+        assert!(index.complete);
+        assert!(matches!(
+            find_index_entry(&store, &host.settings(), "T Nowhere"),
+            IndexLookup::Unknown
+        ));
+    }
+
+    #[test]
+    fn a_source_switched_off_is_no_longer_waited_for() {
+        let host = HostFolders::new();
+        host.install_fsltl("T Switched Off");
+        host.install_aig("T Listed");
+        let store = host.store();
+        host.list_aig(&store);
+        let mut settings = host.settings();
+        assert!(!remote_index(&store, &settings).complete, "FSLTL is not listed yet");
+
+        settings.enable_fsltl = false;
+
+        assert!(remote_index(&store, &settings).complete);
+    }
+
+    #[test]
+    fn a_listing_replaces_the_index_requests_get() {
+        let host = HostFolders::new();
+        host.install_aig("T Before");
+        host.save_aig_index();
+        let store = host.store();
+        let before = remote_index(&store, &host.settings());
+        assert_eq!(remote_names(&before.aig), ["T Before"]);
+        livery_folder(&host.aig_package(), "AIGAIM_T_B738", "B738", "T Added");
+
+        host.list_aig(&store);
+
+        let after = remote_index(&store, &host.settings());
+        assert_eq!(remote_names(&after.aig), ["T Before", "T Added"]);
+        assert!(after.complete);
+    }
+
+    /// A log writer that records, at the warning of a failed save, whether a reader could have the
+    /// AIG index
+    #[derive(Clone)]
+    struct ProbeAtSaveWarning {
+        store: Arc<ModelIndexStore>,
+        index_free: Arc<std::sync::Mutex<Option<bool>>>,
+    }
+
+    impl std::io::Write for ProbeAtSaveWarning {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            if String::from_utf8_lossy(buf).contains("Failed to create cache directory") {
+                let free = self.store.aig.held.try_lock().is_some();
+                *self.index_free.lock().expect("lock probe result") = Some(free);
+            }
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for ProbeAtSaveWarning {
+        type Writer = ProbeAtSaveWarning;
+
+        fn make_writer(&'a self) -> Self::Writer {
+            self.clone()
+        }
+    }
+
+    #[test]
+    fn a_failed_save_still_answers_the_new_index() {
+        let host = HostFolders::new();
+        host.install_aig("T Unsaved");
+        fs::write(host.cache_dir(), "a file where the cache folder belongs").expect("write file");
+        let store = Arc::new(host.store());
+        let writer = ProbeAtSaveWarning {
+            store: Arc::clone(&store),
+            index_free: Default::default(),
+        };
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(writer.clone())
+            .with_ansi(false)
+            .finish();
+
+        tracing::subscriber::with_default(subscriber, || {
+            host.list_aig(&store);
+        });
+
+        let index = remote_index(&store, &host.settings());
+        assert_eq!(remote_names(&index.aig), ["T Unsaved"]);
+        assert!(index.complete);
+        assert_eq!(
+            *writer.index_free.lock().expect("lock probe result"),
+            Some(true),
+            "the save must fail, and must not hold the index while it runs"
+        );
+    }
+
+    #[test]
+    fn a_second_listing_plans_from_memory() {
+        let host = HostFolders::new();
+        host.install_aig("T Clean");
+        livery_folder(&host.aig_package(), "AIGAIM_T_B738", "B738", "T Dirty");
+        let store = host.store();
+        host.list_aig(&store);
+        let mut marked = read_cache(&host.cache_dir(), "aig");
+        marked.models.push(marker_model("AIGAIM_T_A320", "T Clean Marker"));
+        marked.models.push(marker_model("AIGAIM_T_B738", "T Dirty Marker"));
+        store.aig.publish(Arc::new(marked), &|| host.saved_aig());
+        fs::remove_file(get_cache_path(&host.cache_dir(), "aig")).expect("remove cache file");
+        write_fixture(
+            &airplanes(&host.aig_package()).join("AIGAIM_T_B738").join("aircraft.cfg"),
+            "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Dirty Edited\ntexture=TX\n",
+        );
+
+        let models = host.list_aig(&store);
+
+        let names: Vec<&str> = models.iter().map(|m| m.model_name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["T Clean", "T Clean Marker", "T Dirty Edited"],
+            "the unchanged folder keeps its models from memory and the edited one is read again"
+        );
+    }
+
+
+    // The race tests park one thread at a known point, see whether the lock that must cover that
+    // point is free, and pick the release order from that, so right and wrong code each run one way.
+    // The channels live inside the scope: a failed assertion drops the sender and frees the parked
+    // thread.
+
+    #[test]
+    fn two_listings_at_once_scan_once() {
+        let host = HostFolders::new();
+        host.install_aig("T One");
+        let store = host.store();
+        let source = &store.aig;
+        let package = host.aig_package();
+        let package = package.as_path();
+        let scans = AtomicUsize::new(0);
+        let scans = &scans;
+
+        let (first, second) = std::thread::scope(|scope| {
+            let (parked_tx, parked_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel::<()>();
+            let (at_lock_tx, at_lock_rx) = mpsc::channel();
+            let (scanned_tx, scanned_rx) = mpsc::channel();
+            let first = scope.spawn(move || {
+                let after_folders = || {
+                    scans.fetch_add(1, Ordering::SeqCst);
+                    parked_tx.send(()).expect("signal first scan");
+                    release_rx.recv().expect("wait for release");
+                };
+                let hooks = ListingHooks {
+                    after_folders: Some(&after_folders),
+                    ..Default::default()
+                };
+                index_source_with_hooks(source, package, None, &|| Some(cache_package_path(package)), hooks)
+            });
+            parked_rx.recv_timeout(HANG_GUARD).expect("first listing scans");
+            let second = scope.spawn(move || {
+                let before_scan_lock = || at_lock_tx.send(()).expect("signal second listing");
+                let after_folders = || {
+                    scans.fetch_add(1, Ordering::SeqCst);
+                    scanned_tx.send(()).expect("signal second scan");
+                };
+                let hooks = ListingHooks {
+                    before_scan_lock: Some(&before_scan_lock),
+                    after_folders: Some(&after_folders),
+                };
+                index_source_with_hooks(source, package, None, &|| Some(cache_package_path(package)), hooks)
+            });
+            at_lock_rx.recv_timeout(HANG_GUARD).expect("second listing starts");
+            let scan_free = source.scan.try_lock().is_some();
+            if scan_free {
+                scanned_rx.recv_timeout(HANG_GUARD).expect("second listing scans");
+            }
+            release_tx.send(()).expect("release first listing");
+            (
+                first.join().expect("first listing"),
+                second.join().expect("second listing"),
+            )
+        });
+
+        assert_eq!(scans.load(Ordering::SeqCst), 1, "scans of two listings at once");
+        model_named(&first, "T One");
+        model_named(&second, "T One");
+    }
+
+    #[test]
+    fn a_listing_of_an_older_folder_never_replaces_a_newer_one() {
+        let host = HostFolders::new();
+        host.install_aig("T Older");
+        let older = host.aig_package();
+        let older = older.as_path();
+        let newer = host.0.path().join("Community-new").join("aig-aitraffic-oci");
+        livery_folder(&newer, "AIGAIM_T_A320", "A320", "T Newer");
+        let newer_settings = settings_for(&host.0.path().join("Community-new"));
+        let saved_newer = || saved_package_path(&newer_settings, &AIG_SOURCE);
+        let saved_newer = &saved_newer;
+        let store = host.store();
+        let source = &store.aig;
+
+        let older_models = std::thread::scope(|scope| {
+            let (asked_tx, asked_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel::<()>();
+            let older_listing = scope.spawn(move || {
+                let before_scan_lock = || {
+                    asked_tx.send(()).expect("signal older listing");
+                    release_rx.recv().expect("wait for release");
+                };
+                let hooks = ListingHooks {
+                    before_scan_lock: Some(&before_scan_lock),
+                    ..Default::default()
+                };
+                index_source_with_hooks(source, older, None, saved_newer, hooks)
+            });
+            asked_rx.recv_timeout(HANG_GUARD).expect("older listing asks");
+            index_source(source, &newer, None, saved_newer);
+            release_tx.send(()).expect("release older listing");
+            older_listing.join().expect("older listing")
+        });
+
+        let newer_path = cache_package_path(&newer);
+        let index = source.index_of(&newer_path).expect("the newer folder's index is kept");
+        model_named(&index.models, "T Newer");
+        assert_eq!(read_cache(&host.cache_dir(), "aig").package_path, newer_path);
+        // The older listing still answers its own caller
+        model_named(&older_models, "T Older");
+    }
+
+    /// An older Community folder's AIG package beside the one the settings name, each with a livery
+    fn older_and_saved_packages() -> (HostFolders, PathBuf) {
+        let host = HostFolders::new();
+        host.install_aig("T Saved Folder");
+        let older = host.0.path().join("Community-older").join("aig-aitraffic-oci");
+        livery_folder(&older, "AIGAIM_T_A320", "A320", "T Older Folder");
+        (host, older)
+    }
+
+    /// Check that memory and the cache file hold the index of the folder the settings name
+    fn assert_saved_folder_kept(host: &HostFolders, store: &ModelIndexStore) {
+        let index = remote_index(store, &host.settings());
+        assert_eq!(remote_names(&index.aig), ["T Saved Folder"]);
+        assert!(index.complete, "the saved folder stays listed");
+        let file = read_cache(&host.cache_dir(), "aig");
+        assert_eq!(Some(file.package_path), host.saved_aig());
+        model_named(&file.models, "T Saved Folder");
+    }
+
+    #[test]
+    fn a_listing_of_an_older_folder_asked_for_last_is_not_kept() {
+        let (host, older) = older_and_saved_packages();
+        let store = host.store();
+        host.list_aig(&store);
+
+        let models = index_source(&store.aig, &older, None, &|| host.saved_aig());
+
+        model_named(&models, "T Older Folder");
+        assert_saved_folder_kept(&host, &store);
+    }
+
+    #[test]
+    fn an_older_folder_asked_for_during_a_scan_does_not_stop_its_publish() {
+        let (host, older) = older_and_saved_packages();
+        let store = host.store();
+        let (host, store, older) = (&host, &store, older.as_path());
+        let package = host.aig_package();
+        let package = package.as_path();
+
+        std::thread::scope(|scope| {
+            let (parked_tx, parked_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel::<()>();
+            let (asked_tx, asked_rx) = mpsc::channel();
+            let saved_listing = scope.spawn(move || {
+                let after_folders = || {
+                    parked_tx.send(()).expect("signal scan");
+                    release_rx.recv().expect("wait for release");
+                };
+                let hooks = ListingHooks {
+                    after_folders: Some(&after_folders),
+                    ..Default::default()
+                };
+                index_source_with_hooks(&store.aig, package, None, &|| host.saved_aig(), hooks)
+            });
+            parked_rx.recv_timeout(HANG_GUARD).expect("saved folder's listing scans");
+            let older_listing = scope.spawn(move || {
+                let before_scan_lock = || asked_tx.send(()).expect("signal older listing");
+                let hooks = ListingHooks {
+                    before_scan_lock: Some(&before_scan_lock),
+                    ..Default::default()
+                };
+                index_source_with_hooks(&store.aig, older, None, &|| host.saved_aig(), hooks)
+            });
+            asked_rx.recv_timeout(HANG_GUARD).expect("older listing asks");
+            release_tx.send(()).expect("release saved folder's listing");
+            saved_listing.join().expect("saved folder's listing");
+            older_listing.join().expect("older listing");
+        });
+
+        assert_saved_folder_kept(host, store);
+    }
+
+    #[test]
+    fn two_first_requests_parse_the_cache_file_once() {
+        let host = HostFolders::new();
+        host.install_aig("T One");
+        host.save_aig_index();
+        let store = host.store();
+        let source = &store.aig;
+        let package_path = cache_package_path(&host.aig_package());
+        let package_path = package_path.as_str();
+        let parses = AtomicUsize::new(0);
+        let parses = &parses;
+
+        let (first, second) = std::thread::scope(|scope| {
+            let (first_tx, first_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel::<()>();
+            let (second_tx, second_rx) = mpsc::channel();
+            let first = scope.spawn(move || {
+                source.index_of_with(package_path, |cache_dir, name| {
+                    parses.fetch_add(1, Ordering::SeqCst);
+                    first_tx.send(()).expect("signal first read");
+                    release_rx.recv().expect("wait for release");
+                    load_model_cache(cache_dir, name)
+                })
+            });
+            first_rx.recv_timeout(HANG_GUARD).expect("first request reads");
+            let index_free = source.held.try_lock().is_some();
+            let second = scope.spawn(move || {
+                source.index_of_with(package_path, |cache_dir, name| {
+                    parses.fetch_add(1, Ordering::SeqCst);
+                    second_tx.send(()).expect("signal second read");
+                    load_model_cache(cache_dir, name)
+                })
+            });
+            if index_free {
+                second_rx.recv_timeout(HANG_GUARD).expect("second request reads");
+            }
+            release_tx.send(()).expect("release first request");
+            (
+                first.join().expect("first request"),
+                second.join().expect("second request"),
+            )
+        });
+
+        assert_eq!(parses.load(Ordering::SeqCst), 1, "parses for two first requests");
+        model_named(&first.expect("first request's index").models, "T One");
+        model_named(&second.expect("second request's index").models, "T One");
+    }
+
+    #[test]
+    fn a_slow_first_load_does_not_replace_a_published_index() {
+        let host = HostFolders::new();
+        host.install_aig("T Stored");
+        host.save_aig_index();
+        let store = host.store();
+        let source = &store.aig;
+        let package_path = cache_package_path(&host.aig_package());
+        let package_path = package_path.as_str();
+        let mut published = read_cache(&host.cache_dir(), "aig");
+        published.models = vec![marker_model("AIGAIM_T_A320", "T Published")];
+        let published = Arc::new(published);
+
+        std::thread::scope(|scope| {
+            let (reading_tx, reading_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel::<()>();
+            let (published_tx, published_rx) = mpsc::channel();
+            scope.spawn(move || {
+                source.index_of_with(package_path, |cache_dir, name| {
+                    reading_tx.send(()).expect("signal read");
+                    release_rx.recv().expect("wait for release");
+                    load_model_cache(cache_dir, name)
+                })
+            });
+            reading_rx.recv_timeout(HANG_GUARD).expect("first request reads");
+            let index_free = source.held.try_lock().is_some();
+            let publisher = scope.spawn(move || {
+                source.publish(published, &|| Some(package_path.to_string()));
+                published_tx.send(()).expect("signal publish");
+            });
+            if index_free {
+                published_rx.recv_timeout(HANG_GUARD).expect("index published");
+            }
+            release_tx.send(()).expect("release first request");
+            // Joined here, while the channel the publisher signals on still exists
+            publisher.join().expect("publisher");
+        });
+
+        let index = source.index_of(package_path).expect("an index in memory");
+        let names: Vec<&str> = index.models.iter().map(|m| m.model_name.as_str()).collect();
+        assert_eq!(names, ["T Published"]);
+    }
+
+    #[test]
+    fn an_index_request_during_a_scan_gets_the_previous_index() {
+        let host = HostFolders::new();
+        host.install_aig("T Before");
+        let store = host.store();
+        let source = &store.aig;
+        let package = host.aig_package();
+        let package = package.as_path();
+        host.list_aig(&store);
+        livery_folder(package, "AIGAIM_T_B738", "B738", "T Added");
+
+        let during = std::thread::scope(|scope| {
+            let (parked_tx, parked_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel::<()>();
+            let listing = scope.spawn(move || {
+                let after_folders = || {
+                    parked_tx.send(()).expect("signal scan");
+                    release_rx.recv().expect("wait for release");
+                };
+                let hooks = ListingHooks {
+                    after_folders: Some(&after_folders),
+                    ..Default::default()
+                };
+                index_source_with_hooks(source, package, None, &|| Some(cache_package_path(package)), hooks)
+            });
+            parked_rx.recv_timeout(HANG_GUARD).expect("listing scans");
+            let index_free = source.held.try_lock().is_some();
+            let during = index_free.then(|| remote_index(&store, &host.settings()));
+            release_tx.send(()).expect("release listing");
+            listing.join().expect("listing");
+            during
+        });
+
+        let during = during.expect("a reader would wait for the scan");
+        assert_eq!(remote_names(&during.aig), ["T Before"]);
+        assert!(during.complete);
+        let after = remote_index(&store, &host.settings());
+        assert_eq!(remote_names(&after.aig), ["T Before", "T Added"]);
     }
 }

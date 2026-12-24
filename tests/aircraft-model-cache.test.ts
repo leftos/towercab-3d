@@ -183,7 +183,7 @@ describe('AircraftModelService model cache', () => {
       vi.fn(async (input: unknown) => {
         const url = String(input)
         if (url.endsWith('/api/msfs/index')) {
-          return { ok: true, json: async () => ({ fsltl: [], aig: [], totalCount: 0 }) }
+          return { ok: true, json: async () => ({ fsltl: [], aig: [], totalCount: 0, complete: true }) }
         }
         if (url.endsWith('/api/msfs/models')) {
           return { ok: true, json: async () => [] }

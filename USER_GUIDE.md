@@ -173,6 +173,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 
 - **Configuration Settings:** Global settings (Cesium token, MSFS paths, etc.) are managed by the host. The Configuration tab shows a notice explaining this.
 - **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
+- **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
 - **Updates:** Update checks and downloads happen on the host PC only
 - **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
 

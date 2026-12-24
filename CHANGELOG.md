@@ -24,6 +24,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Broken cloud layers now hide aircraft behind them everywhere, not only away from airports, and clouds look the same with weather blended between stations.
 - Rain, snow and storms now follow only the weather reported at the airport now, not the station's name, remarks, forecasts or blowing snow.
 - A livery added to an FSLTL or AIG aircraft you already have now appears the next time you start the app.
+- A browser on another device opened while the app is still listing FSLTL and AIG models now gets the rest once the list is complete.
 - Aircraft labels no longer stay on the globe after you leave an airport.
 - An inset now keeps following the aircraft you picked in it.
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.

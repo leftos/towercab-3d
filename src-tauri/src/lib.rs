@@ -826,6 +826,9 @@ pub fn run() {
                 conversion::BundledConverter::new(app.handle().clone()),
             )));
 
+            // The MSFS model index, held before any window or HTTP request can ask for it
+            app.manage(msfs::ModelIndexStore::new(app.path().app_data_dir()?));
+
             // Register updater plugin (desktop only)
             #[cfg(desktop)]
             app.handle()

@@ -37,11 +37,14 @@ use crate::{
     mods::{
         discover_all_mods, find_mods_root, read_tower_positions, DiscoveredMod, TowerPositionEntry,
     },
-    msfs::{RemoteCachedModel, RemoteModelIndex, SourceModelInfo},
+    msfs::{
+        find_index_entry, remote_index, IndexLookup, ModelIndexStore, RemoteCachedModel,
+        RemoteModelIndex, SourceModelInfo,
+    },
     normalize_path_string,
     settings::{
         apply_remote_write, get_global_settings_file, read_remote_view, read_settings_file,
-        GlobalSettings, ALLOW_NON_LOCAL_CLIENTS,
+        GlobalSettings, MsfsModelSettings, ALLOW_NON_LOCAL_CLIENTS,
     },
 };
 
@@ -750,20 +753,20 @@ async fn get_global_settings(
 ) -> Result<Json<GlobalSettings>, (StatusCode, String)> {
     let failed = |e: String| settings_error(SettingsRoute::Read, e);
     let settings_file = get_global_settings_file(&state.app_handle).map_err(failed)?;
-    let view = run_settings_io(move || read_remote_view(&settings_file))
+    let view = run_blocking(move || read_remote_view(&settings_file))
         .await
         .map_err(failed)?;
     Ok(Json(view))
 }
 
-/// Run settings file I/O, which blocks on the settings lock and the disk, off the async
-/// workers. The error is the detail for the route's error body.
-async fn run_settings_io<T: Send + 'static>(
+/// Run work that blocks on a lock or the disk, such as settings file I/O or a model index load, off
+/// the async workers. The error is the detail for the route's error body.
+async fn run_blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|e| format!("Settings file task failed: {}", e))?
+        .map_err(|e| format!("Blocking task failed: {}", e))?
 }
 
 /// POST /api/global-settings - Store a remote client's settings, keeping every host-owned
@@ -775,7 +778,7 @@ async fn update_global_settings(
     let failed = |e: String| settings_error(SettingsRoute::Write, e);
     let settings_file = get_global_settings_file(&state.app_handle).map_err(failed)?;
 
-    let view = run_settings_io(move || apply_remote_write(&settings_file, incoming))
+    let view = run_blocking(move || apply_remote_write(&settings_file, incoming))
         .await
         .map_err(failed)?;
 
@@ -1047,16 +1050,30 @@ fn is_servable_model_name(name: &str) -> bool {
 async fn get_msfs_model_index(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<RemoteModelIndex>, (StatusCode, String)> {
-    // Get the model index from the MSFS module
-    let index = crate::msfs::get_model_index(&state.app_handle).map_err(|e| {
-        tracing::error!("[Server] Reading the MSFS model index failed: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "Failed to get model index".to_string(),
-        )
-    })?;
-
+    let (_, index) = with_model_index(state.app_handle.clone(), remote_index)
+        .await
+        .map_err(|e| {
+            tracing::error!("[Server] Reading the MSFS model index failed: {}", e);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to get model index".to_string(),
+            )
+        })?;
     Ok(Json(index))
+}
+
+/// The host's MSFS settings and what `look` finds in the model index for them. A first load of the
+/// index parses its whole cache file, so both run off the async workers.
+async fn with_model_index<T: Send + 'static>(
+    app: tauri::AppHandle,
+    look: impl FnOnce(&ModelIndexStore, &MsfsModelSettings) -> T + Send + 'static,
+) -> Result<(MsfsModelSettings, T), String> {
+    run_blocking(move || {
+        let settings = read_settings_file(&get_global_settings_file(&app)?)?.msfs_models;
+        let found = look(&app.state::<ModelIndexStore>(), &settings);
+        Ok((settings, found))
+    })
+    .await
 }
 
 /// Request body for model conversion
@@ -1110,21 +1127,17 @@ async fn request_msfs_conversion(
     check_texture_scale(&request.texture_scale)?;
     let model_name = request.model_name.as_str();
 
-    let settings = match get_global_settings_file(&state.app_handle)
-        .and_then(|file| read_settings_file(&file))
-    {
-        Ok(settings) => settings.msfs_models,
+    let wanted = request.model_name.clone();
+    let look = move |store: &ModelIndexStore, settings: &MsfsModelSettings| {
+        find_index_entry(store, settings, &wanted)
+    };
+    let (settings, lookup) = match with_model_index(state.app_handle.clone(), look).await {
+        Ok(found) => found,
         Err(e) => return Ok(conversion_failed(model_name, &e)),
     };
-    let entry = match crate::msfs::find_index_entry(&state.app_handle, &settings, model_name) {
-        Ok(Some(entry)) => entry,
-        Ok(None) => {
-            return Ok(conversion_failed(
-                model_name,
-                &format!("Model not found: {}", model_name),
-            ))
-        }
-        Err(e) => return Ok(conversion_failed(model_name, &e)),
+    let entry = match entry_or_reply(model_name, lookup) {
+        Ok(entry) => entry,
+        Err(reply) => return Ok(*reply),
     };
     let Some(cache_dir) = settings.cache_directory.clone() else {
         return Ok(conversion_failed(
@@ -1143,6 +1156,28 @@ async fn request_msfs_conversion(
     )
     .await;
     Ok(conversion_response(model_name, result))
+}
+
+/// The index entry to convert, or the reply when there is none: a 503 asking the client to come back
+/// while a source that may have the model is not listed yet, else a fixed failure.
+fn entry_or_reply(
+    model_name: &str,
+    lookup: IndexLookup,
+) -> Result<Box<SourceModelInfo>, Box<Response<Body>>> {
+    match lookup {
+        IndexLookup::Found(entry) => Ok(entry),
+        IndexLookup::NotListed => {
+            tracing::info!(
+                "[Server] MSFS model {:?} asked for before its source is listed; client asks again",
+                model_name
+            );
+            Err(Box::new(come_back_later()))
+        }
+        IndexLookup::Unknown => Err(Box::new(conversion_failed(
+            model_name,
+            &format!("Model not found: {}", model_name),
+        ))),
+    }
 }
 
 /// Converts `entry` into `cache_dir` for the remote client at `ip`, answering at once with the
@@ -1185,15 +1220,20 @@ fn conversion_response(
                 model_name,
                 refusal
             );
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                [(header::RETRY_AFTER, CONVERSION_RETRY_AFTER_SECS)],
-                Json(serde_json::json!({ "success": false, "error": "busy" })),
-            )
-                .into_response()
+            come_back_later()
         }
         Err(e) => conversion_failed(model_name, &e.to_string()),
     }
+}
+
+/// The 503 a browser answers by asking again after `Retry-After`, without marking the model failed.
+fn come_back_later() -> Response<Body> {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        [(header::RETRY_AFTER, CONVERSION_RETRY_AFTER_SECS)],
+        Json(serde_json::json!({ "success": false, "error": "busy" })),
+    )
+        .into_response()
 }
 
 /// A failed remote conversion's fixed reply; the detail (the converter's stderr included) names
@@ -2618,6 +2658,64 @@ mod tests {
             body,
             serde_json::json!({ "success": false, "error": "busy" })
         );
+    }
+
+    /// The JSON body of a reply.
+    async fn json_body(response: Response<Body>) -> serde_json::Value {
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("read body");
+        serde_json::from_slice(&body).expect("JSON body")
+    }
+
+    #[tokio::test]
+    async fn a_model_of_a_source_not_listed_yet_answers_503_with_retry_after() {
+        let reply = entry_or_reply("Early", IndexLookup::NotListed).expect_err("no entry");
+
+        assert_eq!(reply.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(reply.headers()[header::RETRY_AFTER], "30");
+        assert_eq!(
+            json_body(*reply).await,
+            serde_json::json!({ "success": false, "error": "busy" })
+        );
+    }
+
+    /// Collects the log lines written while it is the thread's subscriber.
+    #[derive(Clone, Default)]
+    struct CapturedLogs(Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for CapturedLogs {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("lock logs").extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unknown_model_answers_a_failure_logged_as_model_not_found() {
+        let logs = CapturedLogs::default();
+        let writer = logs.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+
+        let reply = tracing::subscriber::with_default(subscriber, || {
+            entry_or_reply("Nowhere", IndexLookup::Unknown).expect_err("no entry")
+        });
+
+        assert_eq!(reply.status(), StatusCode::OK);
+        assert!(!reply.headers().contains_key(header::RETRY_AFTER));
+        let body = json_body(*reply).await;
+        assert_eq!(body["success"], false);
+        assert_eq!(body["error"], "Model conversion failed");
+        let logged = logs.0.lock().expect("lock logs").clone();
+        let logged = String::from_utf8(logged).expect("UTF-8 log");
+        assert!(logged.contains("Model not found: Nowhere"), "logged: {logged}");
     }
 
     #[tokio::test(start_paused = true)]

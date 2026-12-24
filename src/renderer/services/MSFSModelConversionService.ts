@@ -113,6 +113,30 @@ interface CachedGlbInfo {
   converter_version: number | null
 }
 
+/** One source model as `GET /api/msfs/index` sends it: no folder or path fields, which stay on the host */
+interface RemoteModel {
+  modelName: string
+  aircraftType: string
+  airlineCode: string | null
+  atcId: string | null
+}
+
+/** One answer of the host's model index */
+interface RemoteModelIndex {
+  fsltl: Map<string, SourceModelInfo>
+  aig: Map<string, SourceModelInfo>
+  /** False while the host has yet to list an enabled source */
+  complete: boolean
+}
+
+/** What came of asking the host for its model index once */
+interface RemoteIndexAnswer {
+  /** Null when the index could not be read */
+  index: RemoteModelIndex | null
+  /** Whether a later answer may say more: the host is still listing, or it failed to answer */
+  askAgain: boolean
+}
+
 /** A conversion waiting for a free slot */
 interface QueuedConversion {
   sourceInfo: SourceModelInfo
@@ -141,6 +165,40 @@ interface QueuedConversion {
  *   9: The app hands over a JSON job; output names are a sanitized title plus a hash of it
  */
 const CONVERTER_VERSION = 9
+
+/** How long a remote browser waits before it asks again for a model index it does not have in full */
+const REMOTE_INDEX_RETRY_MS = 10_000
+
+/** How long a remote browser goes on asking after the first answer */
+const REMOTE_INDEX_RETRY_LIMIT_MS = 15 * 60_000
+
+/**
+ * A source's models by name. The host converts a remote's model by its name, so the paths are empty;
+ * each entry gets its own array, so no two models share one.
+ */
+function remoteSourceModels(source: MSFSModelSource, models: RemoteModel[]): Map<string, SourceModelInfo> {
+  return new Map(
+    models.map((model) => [
+      model.modelName,
+      {
+        source,
+        modelName: model.modelName,
+        folderName: '',
+        aircraftFolderPath: '',
+        gltfPath: '',
+        textureDirs: [],
+        aircraftType: model.aircraftType,
+        airlineCode: model.airlineCode,
+        atcId: model.atcId,
+      },
+    ]),
+  )
+}
+
+/** Whether two source maps hold the same model names */
+function sameNames(a: Map<string, SourceModelInfo>, b: Map<string, SourceModelInfo>): boolean {
+  return a.size === b.size && [...a.keys()].every((name) => b.has(name))
+}
 
 // =============================================================================
 // Service Class
@@ -188,6 +246,9 @@ class MSFSModelConversionServiceClass {
 
   /** Initialization promise - allows multiple callers to await the same initialization */
   private initPromise: Promise<void> | null = null
+
+  /** Whether this browser is asking again for an incomplete model index; one loop at a time */
+  private refreshingRemoteIndex = false
 
   /** Whether initialization has completed (for stats/diagnostics) */
   private initCompleted = false
@@ -275,71 +336,92 @@ class MSFSModelConversionServiceClass {
   }
 
   /**
-   * Fetch model index and already-converted models from remote host (for browser mode)
+   * Fetch model index and already-converted models from remote host (for browser mode). Returns
+   * after the first index answer; an incomplete or failed one is asked for again in the background.
    */
   private async fetchRemoteModelIndex(): Promise<void> {
-    let indexLoaded = false
+    const { index, askAgain } = await this.readRemoteModelIndex()
+    if (index) this.applyRemoteModelIndex(index)
+    await this.loadRemoteConvertedModels()
 
-    // Fetch source model index (for on-demand conversion)
+    // After the converted-models fetch, so a frame resolved in that window sees the new
+    // memory cache too. A cached match must not outlive the index it was computed from.
+    if (index) await this.clearModelMatchCache()
+    if (askAgain) this.startRemoteIndexRefresh()
+  }
+
+  /**
+   * Ask the host for its model index once; a failure is logged
+   */
+  private async readRemoteModelIndex(): Promise<RemoteIndexAnswer> {
     try {
       const response = await fetch('/api/msfs/index')
       if (!response.ok) {
         console.warn('[MSFSConversion] Failed to fetch model index:', response.status)
-      } else {
-        // Rust serializes with camelCase (serde rename_all = "camelCase")
-        // The host sends no folder or path fields: a remote converts by modelName through the host.
-        type RemoteModel = {
-          source: 'fsltl' | 'aig'
-          modelName: string
-          aircraftType: string
-          airlineCode: string | null
-          atcId: string | null
-        }
-        const data = (await response.json()) as {
-          fsltl: RemoteModel[]
-          aig: RemoteModel[]
-          totalCount: number
-        }
-        // A fresh set per entry: no two models in the maps share one array.
-        const hostOnly = (): {
-          folderName: string
-          aircraftFolderPath: string
-          gltfPath: string
-          textureDirs: string[]
-        } => ({ folderName: '', aircraftFolderPath: '', gltfPath: '', textureDirs: [] })
-
-        // Populate model maps from remote index
-        for (const model of data.fsltl) {
-          this.fsltlModels.set(model.modelName, {
-            source: 'fsltl',
-            modelName: model.modelName,
-            ...hostOnly(),
-            aircraftType: model.aircraftType,
-            airlineCode: model.airlineCode,
-            atcId: model.atcId,
-          })
-        }
-
-        for (const model of data.aig) {
-          this.aigModels.set(model.modelName, {
-            source: 'aig',
-            modelName: model.modelName,
-            ...hostOnly(),
-            aircraftType: model.aircraftType,
-            airlineCode: model.airlineCode,
-            atcId: model.atcId,
-          })
-        }
-
-        console.log(
-          `[MSFSConversion] Loaded ${data.totalCount} models from remote (${data.fsltl.length} FSLTL, ${data.aig.length} AIG)`,
-        )
-        indexLoaded = true
+        // A 404 comes from a server without the route, which has no host behind it
+        return { index: null, askAgain: response.status >= 500 }
       }
+      const data = (await response.json()) as { fsltl: RemoteModel[]; aig: RemoteModel[]; complete?: boolean }
+      const index = {
+        fsltl: remoteSourceModels('fsltl', data.fsltl),
+        aig: remoteSourceModels('aig', data.aig),
+        // An older host does not say, and never lists more later
+        complete: data.complete ?? true,
+      }
+      return { index, askAgain: !index.complete }
     } catch (error) {
       console.warn('[MSFSConversion] Failed to fetch model index:', error)
+      // A body that is not JSON is a web page from a dev server without the route, not a host
+      return { index: null, askAgain: !(error instanceof SyntaxError) }
     }
+  }
 
+  /**
+   * Replace both source maps with an answer's. Returns whether the set of model names changed.
+   */
+  private applyRemoteModelIndex(index: RemoteModelIndex): boolean {
+    const changed = !sameNames(this.fsltlModels, index.fsltl) || !sameNames(this.aigModels, index.aig)
+    this.fsltlModels = index.fsltl
+    this.aigModels = index.aig
+    if (changed) {
+      console.log(
+        `[MSFSConversion] Loaded ${index.fsltl.size + index.aig.size} models from remote (${index.fsltl.size} FSLTL, ${index.aig.size} AIG)${index.complete ? '' : ', host still listing'}`,
+      )
+    }
+    return changed
+  }
+
+  /**
+   * Ask again for the model index in the background, unless that is already going on
+   */
+  private startRemoteIndexRefresh(): void {
+    if (this.refreshingRemoteIndex) return
+    this.refreshingRemoteIndex = true
+    this.refreshRemoteIndex(Date.now() + REMOTE_INDEX_RETRY_LIMIT_MS)
+      .catch((error) => console.error('[MSFSConversion] Refreshing the model index failed:', error))
+      .finally(() => {
+        this.refreshingRemoteIndex = false
+      })
+  }
+
+  /**
+   * Ask for the model index at every interval until it is complete or `deadline` has come
+   */
+  private async refreshRemoteIndex(deadline: number): Promise<void> {
+    while (Date.now() + REMOTE_INDEX_RETRY_MS <= deadline) {
+      await new Promise((resolve) => setTimeout(resolve, REMOTE_INDEX_RETRY_MS))
+      const { index } = await this.readRemoteModelIndex()
+      if (!index) continue
+      if (this.applyRemoteModelIndex(index)) await this.clearModelMatchCache()
+      if (index.complete) return
+    }
+    console.warn('[MSFSConversion] The host has not sent its complete model list; reload the page to ask again')
+  }
+
+  /**
+   * Load the host's already-converted models into the memory cache
+   */
+  private async loadRemoteConvertedModels(): Promise<void> {
     // Fetch already-converted models (to populate memory cache)
     // Response format: { model_key, file_name, file_size, converter_version } (the host sends no file path)
     try {
@@ -384,10 +466,6 @@ class MSFSModelConversionServiceClass {
       )
     } catch (error) {
       console.warn('[MSFSConversion] Failed to fetch converted models:', error)
-    } finally {
-      // After the converted-models fetch, so a frame resolved in that window sees the new
-      // memory cache too. A cached match must not outlive the index it was computed from.
-      if (indexLoaded) await this.clearModelMatchCache()
     }
   }
 
