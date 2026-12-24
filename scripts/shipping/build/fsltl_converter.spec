@@ -22,6 +22,7 @@ a = Analysis(
     datas=[],
     hiddenimports=[
         'PIL.DdsImagePlugin',  # Ensure DDS support is included
+        'secrets',  # Imported by numpy.random's compiled code, where PyInstaller cannot see it
     ] + collect_submodules('PIL'),
     hookspath=[],
     hooksconfig={},
