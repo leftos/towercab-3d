@@ -2,34 +2,11 @@
  * Babylon.js-specific type definitions
  *
  * These types define interfaces for Babylon.js rendering, including scene
- * management, aircraft labels, weather visibility culling, and camera synchronization.
+ * management, weather visibility culling, and camera synchronization.
  */
 
 import type * as BABYLON from '@babylonjs/core'
-import type * as GUI from '@babylonjs/gui'
 import type * as Cesium from 'cesium'
-
-// ============================================================================
-// Aircraft Label Types
-// ============================================================================
-
-/**
- * Aircraft datablock label with leader line in Babylon.js GUI.
- *
- * Labels are rendered as 2D GUI elements positioned at the 3D aircraft location
- * using screen-space projection. Each label consists of:
- * - Rectangle container with background color
- * - TextBlock with aircraft info (callsign, type, altitude, speed)
- * - Line connecting label to aircraft position (leader line)
- */
-export interface AircraftLabel {
-  /** Rectangle container for the label */
-  label: GUI.Rectangle
-  /** Text block displaying aircraft information */
-  labelText: GUI.TextBlock
-  /** Leader line connecting label to aircraft */
-  leaderLine: GUI.Line
-}
 
 // ============================================================================
 // Scene Initialization Types
@@ -39,8 +16,7 @@ export interface AircraftLabel {
  * Options for initializing Babylon.js overlay.
  *
  * The Babylon overlay is a transparent canvas positioned above the Cesium viewer,
- * synchronized via camera transforms. It renders screen-space elements (labels,
- * leader lines) and precipitation (rain, snow, lightning).
+ * synchronized via camera transforms. It draws nothing now: Cesium draws the rain and snow.
  */
 export interface BabylonOverlayOptions {
   /** Cesium viewer instance to synchronize with */
@@ -109,32 +85,6 @@ export interface WeatherVisibilityParams {
 }
 
 // ============================================================================
-// Memory Diagnostic Types
-// ============================================================================
-
-/**
- * Memory diagnostic counters for Babylon.js resource management.
- *
- * Tracks creation and disposal of Babylon resources to detect memory leaks.
- * All counters should increment during normal operation. Disposal counters
- * should match creation counters after cleanup.
- */
-export interface BabylonMemoryCounters {
-  /** Number of materials created */
-  materialsCreated: number
-  /** Number of materials disposed */
-  materialsDisposed: number
-  /** Number of meshes created */
-  meshesCreated: number
-  /** Number of meshes disposed */
-  meshesDisposed: number
-  /** Number of GUI controls created */
-  guiControlsCreated: number
-  /** Number of GUI controls disposed */
-  guiControlsDisposed: number
-}
-
-// ============================================================================
 // Hook Return Types
 // ============================================================================
 
@@ -150,43 +100,8 @@ export interface UseBabylonSceneResult {
   scene: BABYLON.Scene | null
   /** Babylon camera instance (or null if not initialized) */
   camera: BABYLON.FreeCamera | null
-  /** GUI texture for 2D overlays (or null if not initialized) */
-  guiTexture: GUI.AdvancedDynamicTexture | null
   /** Whether the scene is ready for rendering */
   sceneReady: boolean
-}
-
-/**
- * Return type for useBabylonLabels hook.
- *
- * Provides functions to manage aircraft datablock labels and leader lines.
- */
-export interface UseBabylonLabelsResult {
-  /** Create or update an aircraft label with text and colors */
-  updateLabel: (
-    callsign: string,
-    color: { r: number; g: number; b: number },
-    isFollowed: boolean,
-    labelText?: string,
-  ) => void
-  /** Update label position and leader line using screen coordinates */
-  updateLabelPosition: (
-    callsign: string,
-    screenX: number,
-    screenY: number,
-    labelOffsetX: number,
-    labelOffsetY: number,
-  ) => void
-  /** Remove an aircraft label and dispose resources */
-  removeLabel: (callsign: string) => void
-  /** Remove all aircraft labels and dispose all resources */
-  clearAllLabels: () => void
-  /** Get label data for a specific aircraft (or undefined if not exists) */
-  getLabel: (callsign: string) => AircraftLabel | undefined
-  /** Get array of all current aircraft callsigns with labels */
-  getAircraftCallsigns: () => string[]
-  /** Hide all labels (called at frame start before updating visible ones) */
-  hideAllLabels: () => void
 }
 
 /**

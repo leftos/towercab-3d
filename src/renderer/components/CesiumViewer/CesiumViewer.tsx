@@ -20,17 +20,23 @@ import { useAgentHarness } from '../../hooks/useAgentHarness'
 import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { useAircraftModels } from '../../hooks/useAircraftModels'
 import { useAutoAirportSwitch } from '../../hooks/useAutoAirportSwitch'
-import { getMemoryCounters, useBabylonOverlay } from '../../hooks/useBabylonOverlay'
+import { useBabylonOverlay } from '../../hooks/useBabylonOverlay'
+import { useBuildingEffects } from '../../hooks/useBuildingEffects'
+import { useBuildingLitHour } from '../../hooks/useBuildingLitHour'
 import { useBuildingNightLight } from '../../hooks/useBuildingNightLight'
 import { useCesiumCamera } from '../../hooks/useCesiumCamera'
 import { useCesiumLabels } from '../../hooks/useCesiumLabels'
 import { useCesiumLighting } from '../../hooks/useCesiumLighting'
 import { useCesiumNightDarkening } from '../../hooks/useCesiumNightDarkening'
+import { useCesiumPrecipitation } from '../../hooks/useCesiumPrecipitation'
 import { useCesiumViewer } from '../../hooks/useCesiumViewer'
 import { useCesiumWeather } from '../../hooks/useCesiumWeather'
 import { useCesiumWeatherStages, useWeatherStageDriveAids } from '../../hooks/useCesiumWeatherStages'
+import { useDatablockLayer } from '../../hooks/useDatablockLayer'
+import { useDatablockWeather } from '../../hooks/useDatablockWeather'
 import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
+import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
 import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { insetLog } from '../../hooks/useSharedWorkerConsumer'
 import { useSunElevation } from '../../hooks/useSunElevation'
@@ -50,7 +56,6 @@ import { useViewportStore } from '../../stores/viewportStore'
 import { useWeatherStore } from '../../stores/weatherStore'
 import { neutralEnvironmentMapOptions } from '../../utils/environmentMap'
 import { performanceMonitor } from '../../utils/performanceMonitor'
-import { getServiceWorkerCacheStats } from '../../utils/serviceWorkerRegistration'
 import { feetToMeters, getTowerPosition, metersToFeet } from '../../utils/towerHeight'
 import { isOrbitFollowing, isOrbitWithoutAirport } from '../../utils/viewingContext'
 import DebugCoordinateOverlay from '../UI/DebugCoordinateOverlay'
@@ -70,6 +75,11 @@ interface CesiumViewerProps {
    * Defaults to true.
    */
   isActivated?: boolean
+  /**
+   * Whether clicks belong to the measuring tool or a pending label direction.
+   * An inset is told this by the main window, where those tools live.
+   */
+  areLabelClicksTaken: boolean
   onViewerReady?: (viewer: Cesium.Viewer | null) => void
 }
 
@@ -84,12 +94,20 @@ interface CesiumViewerProps {
  * 2. useTerrainQuality - terrain setup
  * 3. useCesiumLighting - lighting/shadows
  * 4. useCesiumWeatherStages - cloud and fog post-process stage (returns whether it draws fog), then
- *    useCesiumWeather - Cesium scene fog, told whether the stage is drawing the fog
+ *    useCesiumWeather - Cesium scene fog, told whether the stage is drawing the fog, then
+ *    useCesiumPrecipitation - rain and snow, lit by the stage's lightning (main view only)
  * 5. useAircraftModels - aircraft model pool
- * 6. useCesiumLabels - datablock labels
- * 7. useBabylonOverlay - screen-space labels, leader lines, weather effects (requires viewer fully initialized)
+ * 6. useBabylonOverlay - the Babylon scene over Cesium, now empty (requires viewer fully initialized)
+ * 7. useDatablockLayer and useDatablockWeather - the canvas and the weather culling useCesiumLabels works with
+ * 8. useCesiumLabels - datablock labels and leader lines
  */
-function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true, onViewerReady }: CesiumViewerProps) {
+function CesiumViewer({
+  viewportId = 'main',
+  isInset = false,
+  isActivated = true,
+  areLabelClicksTaken,
+  onViewerReady,
+}: CesiumViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null!)
   const babylonCanvasRef = useRef<HTMLCanvasElement>(null)
   const rootNodeSetupRef = useRef(false)
@@ -115,6 +133,7 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
   const terrainQuality = useSettingsStore((state) => state.cesium.terrainQuality)
   const show3DBuildings = useSettingsStore((state) => state.cesium.show3DBuildings)
   const buildingQuality = useSettingsStore((state) => state.cesium.buildingQuality)
+  const buildingEffects = useSettingsStore((state) => state.cesium.buildingEffects)
   const timeMode = useSettingsStore((state) => state.cesium.timeMode)
   const fixedTimeHour = useSettingsStore((state) => state.cesium.fixedTimeHour)
   const inMemoryTileCacheSize = useSettingsStore((state) => state.memory.inMemoryTileCacheSize)
@@ -195,8 +214,6 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
 
   // VATSIM store for setting reference position
   const setReferencePosition = useVatsimStore((state) => state.setReferencePosition)
-  const totalPilotsFromApi = useVatsimStore((state) => state.totalPilotsFromApi)
-  const pilotsFilteredByDistance = useVatsimStore((state) => state.pilotsFilteredByDistance)
 
   // Get interpolated aircraft states (all aircraft, unfiltered)
   const interpolatedAircraft = useAircraftInterpolation()
@@ -412,6 +429,7 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     isInset,
   })
   useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
+  useCesiumPrecipitation(viewer, { isInset, isTopDownView: viewMode === 'topdown' })
 
   // Tower cab model; darkens at night with the imagery. Insets mount it too but draw nothing
   // until inset windows load tower mods (only the main window calls modService.loadMods()).
@@ -467,13 +485,37 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
   )
 
   // =========================================================================
-  // 7. Datablock Label Rendering
+  // 7. Babylon.js Overlay Initialization
   // =========================================================================
-  // (Reference position calculated above before hook initialization)
+  // Create Babylon canvas after Cesium viewer is ready, and before the datablock canvas, which it stays under
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed() || !containerRef.current || babylonCanvasCreatedRef.current) return
 
-  // =========================================================================
-  // 8. Babylon.js Overlay Initialization (before labels - labels need babylonOverlay)
-  // =========================================================================
+    // Create canvas element programmatically
+    const canvas = document.createElement('canvas')
+    canvas.className = 'babylon-overlay-canvas'
+    canvas.style.position = 'absolute'
+    canvas.style.top = '0'
+    canvas.style.left = '0'
+    canvas.style.width = '100%'
+    canvas.style.height = '100%'
+    canvas.style.pointerEvents = 'none'
+    canvas.style.zIndex = '10'
+
+    // Add canvas to the Cesium viewer's container
+    containerRef.current.appendChild(canvas)
+    babylonCanvasCreatedRef.current = true
+    babylonCanvasRef.current = canvas
+    setBabylonCanvas(canvas)
+
+    return () => {
+      if (canvas.parentNode) {
+        canvas.parentNode.removeChild(canvas)
+      }
+      babylonCanvasCreatedRef.current = false
+    }
+  }, [viewer])
+
   const babylonOverlay = useBabylonOverlay({
     cesiumViewer: viewer,
     canvas: babylonCanvas,
@@ -487,9 +529,16 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     getScenery,
   )
 
+  // =========================================================================
+  // 8. Datablock Label Rendering
+  // =========================================================================
+  const datablockLayer = useDatablockLayer(viewer, viewMode === 'topdown')
+  const isDatablockVisibleByWeather = useDatablockWeather()
+
   useCesiumLabels({
     viewer,
-    babylonOverlay, // Now passes actual babylonOverlay (may be null initially, but will update)
+    layer: datablockLayer,
+    isDatablockVisibleByWeather,
     interpolatedAircraft, // Culling happens inside the hook on every frame
     datablockMode,
     viewMode,
@@ -554,35 +603,6 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
       onViewerReady(viewer)
     }
   }, [viewer, onViewerReady])
-
-  // Create Babylon canvas after Cesium viewer is ready
-  useEffect(() => {
-    if (!viewer || viewer.isDestroyed() || !containerRef.current || babylonCanvasCreatedRef.current) return
-
-    // Create canvas element programmatically
-    const canvas = document.createElement('canvas')
-    canvas.className = 'babylon-overlay-canvas'
-    canvas.style.position = 'absolute'
-    canvas.style.top = '0'
-    canvas.style.left = '0'
-    canvas.style.width = '100%'
-    canvas.style.height = '100%'
-    canvas.style.pointerEvents = 'none'
-    canvas.style.zIndex = '10'
-
-    // Add canvas to the Cesium viewer's container
-    containerRef.current.appendChild(canvas)
-    babylonCanvasCreatedRef.current = true
-    babylonCanvasRef.current = canvas
-    setBabylonCanvas(canvas)
-
-    return () => {
-      if (canvas.parentNode) {
-        canvas.parentNode.removeChild(canvas)
-      }
-      babylonCanvasCreatedRef.current = false
-    }
-  }, [viewer])
 
   // =========================================================================
   // Orchestration Logic (remains in component)
@@ -823,6 +843,13 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     nightDarkeningIntensity,
   })
 
+  useBuildingLitHour(viewer, buildingsTileset, {
+    airport: currentAirport,
+    fixedHour: timeMode === 'fixed' && currentAirport ? fixedTimeHour : null,
+  })
+
+  useBuildingEffects(buildingsTileset, buildingEffects)
+
   // The building style types untyped buildings by the selected airport's building-type lookup, then
   // by shape inside its aerodrome boundary. Both are set together once the lookup load settles, with
   // one restyle. Each window (the main one or an inset iframe) holds its own area and lookup and
@@ -913,45 +940,10 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     isInset,
   })
 
-  // Memory diagnostic logging - logs counters every 5 seconds
+  // Periodic frame-timing summary captured to temp/console.log (only when FPS is degraded),
+  // so a slowdown can be diagnosed from the log file without watching the on-screen monitor.
   useEffect(() => {
-    let swCacheStats = { count: 0, sizeBytes: 0 }
-
-    const logMemoryCounters = async () => {
-      const counters = getMemoryCounters()
-      const babylonMeshes = babylonOverlay.getAircraftCallsigns().length
-      const poolUsed = [...modelPoolRefs.modelPoolAssignments.current.values()].filter((v) => v !== null).length
-
-      // Get Cesium tile cache size if viewer is available
-      const cesiumTileCache = viewer?.scene?.globe?.tileCacheSize ?? 0
-
-      // Get service worker cache stats (async but we use last known value to avoid blocking)
-      getServiceWorkerCacheStats().then((stats) => {
-        swCacheStats = stats
-      })
-      const cacheSizeMB = (swCacheStats.sizeBytes / (1024 * 1024)).toFixed(1)
-
-      // Calculate memory estimate (rough)
-      // StandardMaterial: ~2KB, Mesh: ~5KB, GUI Control: ~1KB
-      const estimatedLeakMB =
-        ((counters.materialsCreated - counters.materialsDisposed) * 2 +
-          (counters.meshesCreated - counters.meshesDisposed) * 5 +
-          (counters.guiControlsCreated - counters.guiControlsDisposed) * 1) /
-        1024
-
-      // Suppress verbose memory logging - only log when leak is significant
-      if (estimatedLeakMB > 50) {
-        console.warn(
-          `[Memory] Potential leak detected: ${estimatedLeakMB.toFixed(2)}MB | ` +
-            `Babylon - Mat: ${counters.materialsCreated - counters.materialsDisposed} Mesh: ${counters.meshesCreated - counters.meshesDisposed} GUI: ${counters.guiControlsCreated - counters.guiControlsDisposed} AC: ${babylonMeshes} | ` +
-            `Cesium - Pool: ${poolUsed}/100 TileCache: ${cesiumTileCache} | ` +
-            `VATSIM: ${pilotsFilteredByDistance}/${totalPilotsFromApi} | ` +
-            `SW Cache: ${swCacheStats.count} tiles ${cacheSizeMB}MB`,
-        )
-      }
-
-      // Periodic frame-timing summary captured to temp/console.log (only when FPS is degraded),
-      // so a slowdown can be diagnosed from the log file without watching the on-screen monitor.
+    const logFrameTiming = () => {
       const m = performanceMonitor.getMetrics()
       if (m.fps > 0 && m.fps < 50) {
         const presentWaitMs = Math.max(0, m.idleTime - m.blockedJsMs)
@@ -967,9 +959,9 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
       }
     }
 
-    const intervalId = setInterval(logMemoryCounters, 5000)
+    const intervalId = setInterval(logFrameTiming, 5000)
     return () => clearInterval(intervalId)
-  }, [babylonOverlay, totalPilotsFromApi, pilotsFilteredByDistance, modelPoolRefs, viewer])
+  }, [])
 
   // Measuring mode event handlers
   useEffect(() => {
@@ -1080,6 +1072,8 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     removeMeasurement,
   ])
 
+  useLabelFollowClick(viewer, isMeasuring || areLabelClicksTaken)
+
   // Datablock SLEW mode - click on aircraft to move its label position
   const pendingDirection = useDatablockPositionStore((state) => state.pendingDirection)
 
@@ -1091,10 +1085,8 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     // Helper to find aircraft near click position (checks both datablocks and aircraft models)
     const findAircraftAtPosition = (screenPos: Cesium.Cartesian2): string | null => {
       // First, check if clicking on a datablock label
-      // Label bounds are stored in device pixels, so scale click coordinates for high-DPI displays
       const datablockStore = useDatablockPositionStore.getState()
-      const dpr = window.devicePixelRatio || 1
-      const labelCallsign = datablockStore.findLabelAtPosition(screenPos.x * dpr, screenPos.y * dpr)
+      const labelCallsign = datablockStore.findLabelAtPosition(screenPos.x, screenPos.y)
       if (labelCallsign) {
         return labelCallsign
       }

@@ -21,6 +21,8 @@ The detail budget is set by pixels per metre (`1 / fwidth(metres along the wall)
 - **Tier B, mid (2 to 8 px/m):** whole window rectangles with a frame tone, storey and parapet bands, piers, bay and dock doors, sign bands, glass reflection, lit-window colour. This tier is what most of a tower view shows and gets the most care.
 - **Tier C, far (under 2 px/m):** the flat tint, the area-weighted mean of every material above in linear light, including the parapet and base bands. At night it glows by the class's lit share times its mean lit colour. A tier change must not shift the mean: a reviewer flicking between a 1 km and a 3 km still sees the same tone. Real facades at this range are pale and low in contrast (Gatwick reference, section 6), so no palette entry may be saturated enough to pop out of the band.
 
+  The shader fades the window grid to this tint with distance only at Reduced building detail (`u_fade`), and only by day: the fade eases out as night comes on. At Full, built tiles keep the grid at every range.
+
 Day and night split the budget differently. By day, glass against wall carries the read (contrast, reflection, the parapet line). At night the sun stops lighting walls, and they get only as dark as the ground does (2.6), so a lit window's colour, brightness spread and clustering are the whole look of the town at 1 to 3 km.
 
 ## 2. Shared rules for every class
@@ -79,17 +81,31 @@ Every face end gets a solid pier 0.6 m wide (1.0 m on hotels and offices over 4 
 - **Unlit glass** is `#0B0E14` plus the night reflection, never pure black. **Walls** get no direct sun at or below the horizon, and their ambient light dims only when night darkening dims the ground, by the same factor, with no darker floor of their own (`surfaceLight`); add a warm wash at the base of retail, hotel, terminal and fire-station walls (emissive 0.04 times wall colour, fading out by 3 m) for street and entrance light.
 - **Lit windows vary** in three ways. Colour by hash: warm 2700 K linear `(1.0, 0.70, 0.40)` 55%, neutral 3500 K `(1.0, 0.84, 0.64)` 30%, cool 4500 K `(0.82, 0.88, 1.0)` 15% (offices and terminals: 20/40/40). Intensity 0.5 to 1.3 times the class base (base 1.3 linear). A vertical gradient in each pane, 1.0 at the top to 0.65 at the sill, for ceiling light.
 - **Clustering**: a floor or a 4-bay group is first picked lit or dark by the class share, then 80% of the windows in a lit group glow and 8% of those in a dark group do. No salt-and-pepper.
-- **Lit shares** follow local time by building use: terminals stay lit, offices thin after 20:00, houses keep a few warm windows and garages show cool strips. One local-hour uniform drives it, and distant lit windows get a small emissive boost instead of a bloom pass (TC3D-166).
-  Not built yet: the code holds each share constant at every hour. The local-evening shares: terminal 0.85, hotel 0.5, house 0.35, generic 0.25, office 0.15, retail storefronts 0.7, school and civic (generic) 0.1 after 20:00, fire-station crew 0.4.
+- **Lit shares** follow local time by building use. One local-hour uniform (`u_localHour`) drives them, linear between the hours below and from 07:00 back to 18:00; the other classes light no windows. The values are `FACADE_LIGHTS` in `utils/facadeShader.ts`.
+
+| Class | 18:00 | 20:00 | 22:00 | 00:00 | 02:00 | 05:00 | 07:00 |
+|---|---|---|---|---|---|---|---|
+| Terminal | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 | 0.85 |
+| Office | 0.45 | 0.25 | 0.12 | 0.05 | 0.04 | 0.06 | 0.3 |
+| Hotel | 0.4 | 0.5 | 0.45 | 0.25 | 0.15 | 0.15 | 0.35 |
+| House | 0.3 | 0.4 | 0.3 | 0.08 | 0.03 | 0.05 | 0.25 |
+| Generic (apartments included) | 0.25 | 0.3 | 0.25 | 0.1 | 0.05 | 0.06 | 0.2 |
+| School and civic | 0.2 | 0.1 | 0.03 | 0.02 | 0.02 | 0.03 | 0.25 |
+| Retail storefronts | 0.8 | 0.7 | 0.1 | 0 | 0 | 0 | 0.3 |
+| Fire-station crew wing | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 |
+
+- **The hour** is the airport's civil hour, daylight saving included, or the fixed-time slider's hour, which is sun time. A window goes dark at once, with no fade.
+- **Distance**: a distant lit window glows by its pane's exact share of the pixel, with a small emissive boost (`LIT_DISTANT_BOOST`) once under a pixel, instead of a bloom pass. The flat tint does not carry the boost, the one exception to Tier C's mean rule.
+- **Safety lights** (garage strips, canopies, hangar and dock lamps, the terminal wall light) do not follow the hour; windows and shop signs do.
 - 30% of lit hotel and house windows are curtained: intensity 0.3, warmer by one step.
 
 ## 3. Classes
 
 Each class must read in **one glance** from the cab, at Tier B. A class's ground height is the ground storey in 2.1. "Hash n" is the building's packed hash state (0 to 3), which picks the palette entry and the variant together, so a variant always wears the same colour.
 
-**GENERIC** (untagged, plus apartments, schools and civic, forced). Reads as: an ordinary stucco or block building of one to four storeys. Material: stucco, precast, split-face; hash 3 a brick wainscot 1.0 m tall with stucco above (schools, civic).
+**GENERIC** (untagged, plus apartments, forced). Reads as: an ordinary stucco or block building of one to four storeys. Material: stucco, precast, split-face; hash 3 a brick wainscot 1.0 m tall with stucco above (schools, civic).
 
-Windows: punched, bay 3.0 m, pane 0.45b wide by 0.5 storey, sill at 0.3 storey; hash 2 pairs windows (two panes, 0.15b apart). Ground height 3.4 m. One ground bay in 10 (by hash) is a glazed entry, 2.4 m tall, with a 0.3 m canopy line above it. Night: generic shares; schools nearly dark.
+Windows: punched, bay 3.0 m, pane 0.45b wide by 0.5 storey, sill at 0.3 storey; hash 2 pairs windows (two panes, 0.15b apart). Ground height 3.4 m. One ground bay in 10 (by hash) is a glazed entry, 2.4 m tall, with a 0.3 m canopy line above it. Night: GENERIC's lit shares (2.6). Schools and civic buildings are their own class (CIVIC), drawn like this by day, with their own shares, nearly dark late in the evening.
 
 **OFFICE**. Reads as: horizontal bands of glass and solid. Spandrel 0.42 storey (precast or metal panel), vision glass 0.58 storey, mullions every 1.5 m (0.03b, frame colour); hash 1 is a full curtain wall: vision glass to 0.75 storey, spandrel glass `#2B3138` below. Coated glass, tinted by hash: neutral, blue-green `#1E3A3E`, bronze `#3A2E24` interiors. Ground height 4.5 m, fully glazed. Corner piers 1.0 m. Night: cool-neutral, whole floors on or off.
 
@@ -103,7 +119,7 @@ Coated, low-tint glass. Skybridge: a glass band between two white fascia beams o
 
 One row of small windows (1.2 by 0.9 m) at 2.5 m on other faces. The door belongs on one face only, which needs face data; until then, header band and ribs everywhere, no door. Night: door glazing lit cool, plus an apron flood wash on the lower 6 m (emissive 0.06 times wall).
 
-**HOUSE** (plus static caravans, forced). Reads as: small residential. Stucco in pastel and cream, or lap siding (lines every 0.2 m, Tier A); hash 3 is the caravan look: white siding `#E6E4DE`, a trim stripe 0.1 m at 1.6 m `#7A8088`, a dark skirting 0.6 m `#6D6A63`. Windows 1.2 by 1.2 m in white frames, one per 3.4 m bay, 40% of bays blank. Ground height 2.8 m. Night: warm only, 0.35 lit, a third curtained, and one porch light (a 0.2 m warm spot at 2.2 m) per face.
+**HOUSE** (plus static caravans, forced). Reads as: small residential. Stucco in pastel and cream, or lap siding (lines every 0.2 m, Tier A); hash 3 is the caravan look: white siding `#E6E4DE`, a trim stripe 0.1 m at 1.6 m `#7A8088`, a dark skirting 0.6 m `#6D6A63`. Windows 1.2 by 1.2 m in white frames, one per 3.4 m bay, 40% of bays blank. Ground height 2.8 m. Night: warm only, lit by the house shares (2.6), a third curtained, and one porch light (a 0.2 m warm spot at 2.2 m) per face.
 
 **GARAGE** (parking decks, plus staircases, forced). Reads as: horizontal concrete upstands over dark open decks. Upstand 1.05 m `#BDB8AE`, opening the rest of the storey: slab underside `#5A5A57` in the top 18%, falling to `#121212` deeper in. Columns 0.6 m every 8.5 m. Three cable lines across the opening (Tier A).
 
@@ -117,7 +133,7 @@ Posts 0.45 m white every 7 to 9 m. Carport: no fascia, a 0.3 m steel edge, PV un
 
 **RETAIL**. Reads as: a strip of shopfronts under a tall sign band. Storefront on the ground storey only: 0.5 m split-face bulkhead, glass from there to 3.0 m with aluminium mullions every 1.5 m and a transom at 2.4 m, clear glass with a lit-shop interior `#3A3833` by day. Tenant piers 0.6 m every 6, 7.5, 9 or 12 m (hash per tenant).
 
-Sign band above, 1.2 m to the parapet, EIFS; each tenant a sign block 60% of its width, 0.6 m tall, in a muted colour by hash. Upper walls blank, no ghost grid. Night: storefronts lit warm-white with per-tenant intensity (30% closed and dark), signs glowing at 0.8 times their colour.
+Sign band above, 1.2 m to the parapet, EIFS; each tenant a sign block 60% of its width, 0.6 m tall, in a muted colour by hash. Upper walls blank, no ghost grid. Night: storefronts lit warm-white with per-tenant intensity, closing by the retail shares (2.6); a lit tenant's sign glows at 0.8 times its colour.
 
 **WAREHOUSE**. Reads as: a long tilt-up box with a row of dock doors. Painted tilt-up panels 7.5 to 9 m with joints and two horizontal reveals at 1/3 and 2/3 height, or (hash 1) ribbed metal with a horizontal joint at 2/3. Hash 2 adds a clerestory band 0.8 m tall at 0.75 of the wall.
 
@@ -129,7 +145,7 @@ A header band of 1 to 2 m above, brick or metal. Crew wing at one end with punch
 
 **HOTEL**. Reads as: a tall, very regular room grid. Bay 3.8 m, one window per room 1.5 by 1.5 m with sill at 0.3 storey, adjacent rooms mirrored so windows pair across the party wall. PTAC grille 1.0 by 0.4 m under each window, wall times 0.75 (Tier A only: at Tier B it was the stills' floating dashes).
 
-Two-tone body by hash: brick lower two storeys with EIFS above, or brick vertical panels between EIFS end bays. Ground height 4.8 m with lobby glass on a third of the bays, a 1.5 to 2.5 m lighter cornice band on top, a glazed or solid core tower at one end. Night: 0.5 lit, warm, 30% curtained, lobby bright.
+Two-tone body by hash: brick lower two storeys with EIFS above, or brick vertical panels between EIFS end bays. Ground height 4.8 m with lobby glass on a third of the bays, a 1.5 to 2.5 m lighter cornice band on top, a glazed or solid core tower at one end. Night: lit by the hotel shares (2.6), warm, 30% curtained, lobby bright.
 
 **TANK**. Reads as: white cylinders with faint rings. Shell `#EDEDE9`, aged `#D9DBD7`, hash 3 a green-beige `#B9B79F`. Shell-course lines every 2.4 m at 0.95, a wind girder 0.6 m below the top (a 0.15 m band at 1.08 over a shadow line at 0.75), a 0.1 m rim at the top. Faint vertical grime streaks from the top, Tier A. The spiral stair needs a coordinate around the shell, which faceted tiles do not give; leave it out. Night: dark, with a red obstruction lamp at the rim on tanks over 15 m.
 
@@ -148,7 +164,9 @@ Two-tone body by hash: brick lower two storeys with EIFS above, or brick vertica
 
 ## 5. Cost and the order to prototype
 
-GPU cost is unmeasured (the GPU timer reads 0 on this desktop); every figure below is an ALU estimate per wall fragment, to be measured with the harness in `osm-buildings.md` (KSFO and KOAK cab views, noon and 22:00, `__tc3d.perf()` median and p95, `resolutionScale = 2`). The whole bundle's bar is +1.5 ms p50. A busy field is mostly Tier C fragments, so **nothing may be added to the far path** except constants folded into the flat tint; near work stays behind the existing `detail` early-out.
+GPU cost is unmeasured (the GPU timer reads 0 on this desktop); every figure below is an ALU estimate per wall fragment, to be measured with the harness in `osm-buildings.md` (KSFO and KOAK cab views, noon and 22:00, `__tc3d.perf()` median and p95, `resolutionScale = 2`). The whole bundle's bar is +1.5 ms p50.
+
+**Nothing may be added to the far path** except constants folded into the flat tint. A busy field is mostly Tier C fragments, and with `u_fade` 0 they run the near work on built tiles: the `detail` early-out is taken only by tiles with no lookup, or by distant fragments at Reduced building detail by day.
 
 Ranked by value for cost, prototype top down:
 

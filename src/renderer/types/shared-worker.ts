@@ -154,6 +154,7 @@ export interface CameraStateUpdate {
   positionOffsetY?: number
   positionOffsetZ?: number
   followingCallsign?: string | null
+  followMode?: 'tower' | 'orbit'
   orbitDistance?: number
   orbitHeading?: number
   orbitPitch?: number
@@ -198,6 +199,7 @@ export interface SerializedAirport {
   longitude: number
   elevation: number // meters
   towerHeight: number // meters above ground
+  tz: string // IANA time zone for the airport's local hour
   scenery: LoadedScenery | null // with model URLs the inset can load as they are
 }
 

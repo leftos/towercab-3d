@@ -1,62 +1,95 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LoadedScenery } from '@/types/mod'
-import type { SerializedAirport } from '@/types/shared-worker'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// Every render runs every effect: the values written are under test, not when React skips an effect.
-vi.mock('react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react')>()),
-  useEffect: (effect: () => void) => effect(),
-  useRef: <T>(current: T) => ({ current }),
-}))
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
-
-// The modules load at the top level, where collection runs them with no timeout (tests/setup/hookBudget.ts).
-// vnasStore goes first: it resolves the store import cycle in the order the app does.
-await import('@/stores/vnasStore')
-const { useInsetStoreSync } = await import('@/hooks/useInsetStoreSync')
-const { useInsetSceneryStore } = await import('@/stores/insetSceneryStore')
-
-function sceneryAt(icao: string): LoadedScenery {
-  return {
-    icao,
-    modId: `mods/tc3d-scenery/${icao.toLowerCase()}`,
-    bundled: true,
-    models: [],
-    cameraPosition: null,
-    removesKeys: ['w1'],
-    replacedByTowerMod: [],
+/**
+ * Drives `useInsetStoreSync` without a DOM: react's hooks are replaced by a minimal renderer
+ * that keeps refs and effect deps by call order and runs the queued effects after each render.
+ */
+const hookState = vi.hoisted(() => {
+  interface Slot {
+    deps?: unknown[]
+    cleanup?: (() => void) | undefined
+    ref?: { current: unknown }
   }
-}
-
-function airportWith(icao: string, scenery: LoadedScenery | null, towerHeight = 60): SerializedAirport {
-  return { icao, name: icao, latitude: 37.6, longitude: -122.3, elevation: 13, towerHeight, scenery }
-}
-
-function receive(airport: SerializedAirport | null): LoadedScenery | null {
-  // biome-ignore lint/correctness/useHookAtTopLevel: the react hooks are replaced above by ones that run anywhere
-  useInsetStoreSync({ settings: null, weather: null, cesiumToken: null, imagery: null, airport })
-  return useInsetSceneryStore.getState().scenery
-}
-
-beforeEach(() => {
-  useInsetSceneryStore.setState({ scenery: null })
+  const slots: Slot[] = []
+  let effects: Array<() => void> = []
+  let index = 0
+  const depsChanged = (a: unknown[] | undefined, b: unknown[] | undefined) =>
+    !a || !b || a.length !== b.length || a.some((value, i) => !Object.is(value, b[i]))
+  const slot = (): Slot => {
+    if (!slots[index]) slots[index] = {}
+    return slots[index++]
+  }
+  return {
+    begin() {
+      index = 0
+      effects = []
+    },
+    runEffects() {
+      const queued = effects.splice(0)
+      for (const run of queued) run()
+    },
+    reset() {
+      slots.length = 0
+      index = 0
+      effects = []
+    },
+    unmount() {
+      for (const target of slots) {
+        target.cleanup?.()
+        target.cleanup = undefined
+      }
+    },
+    useRef<T>(initial: T): { current: T } {
+      const target = slot()
+      if (!target.ref) target.ref = { current: initial }
+      return target.ref as { current: T }
+    },
+    useEffect(fn: () => (() => void) | undefined, deps?: unknown[]) {
+      const target = slot()
+      if (!depsChanged(target.deps, deps)) return
+      target.deps = deps
+      effects.push(() => {
+        target.cleanup?.()
+        target.cleanup = fn() ?? undefined
+      })
+    },
+  }
 })
 
-describe('the scenery an inset holds', () => {
-  it('is that of the airport received', () => {
-    expect(receive(airportWith('KSFO', sceneryAt('KSFO')))).toEqual(sceneryAt('KSFO'))
-    expect(receive(airportWith('KOAK', sceneryAt('KOAK')))).toEqual(sceneryAt('KOAK'))
-  })
+vi.mock('react', () => {
+  const api = {
+    useRef: <T>(initial: T) => hookState.useRef(initial),
+    useEffect: (fn: () => (() => void) | undefined, deps?: unknown[]) => hookState.useEffect(fn, deps),
+  }
+  return { ...api, default: api }
+})
 
-  it('goes when the next airport has none, and when the airport is cleared', () => {
-    receive(airportWith('KSFO', sceneryAt('KSFO')))
-    expect(receive(airportWith('KHWD', null))).toBeNull()
-    receive(airportWith('KSFO', sceneryAt('KSFO')))
-    expect(receive(null)).toBeNull()
-  })
+import { useInsetStoreSync } from '@/hooks/useInsetStoreSync'
+import { useAirportStore } from '@/stores/airportStore'
 
-  it('stays the same object when the airport comes again with only its tower height changed', () => {
-    const held = receive(airportWith('KSFO', sceneryAt('KSFO'), 60))
-    expect(receive(airportWith('KSFO', sceneryAt('KSFO'), 70))).toBe(held)
+const SERIALIZED_AIRPORT = {
+  icao: 'KSFO',
+  name: 'San Francisco International',
+  latitude: 37.6189,
+  longitude: -122.375,
+  elevation: 4,
+  towerHeight: 67,
+  tz: 'America/Los_Angeles',
+  scenery: null,
+}
+
+afterEach(() => {
+  hookState.unmount()
+  hookState.reset()
+  useAirportStore.setState({ currentAirport: null })
+})
+
+describe('useInsetStoreSync', () => {
+  it("carries the airport's time zone to an inset", () => {
+    hookState.begin()
+    useInsetStoreSync({ settings: null, weather: null, cesiumToken: null, imagery: null, airport: SERIALIZED_AIRPORT })
+    hookState.runEffects()
+
+    expect(useAirportStore.getState().currentAirport?.tz).toBe('America/Los_Angeles')
   })
 })

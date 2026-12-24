@@ -362,6 +362,7 @@ class SettingsSharedWorkerService {
       longitude: airport.lon,
       elevation: airport.elevation ?? 0,
       towerHeight: airportState.towerHeight,
+      tz: airport.tz ?? '',
       scenery: modService.getInsetScenery(airport.icao),
     }
   }

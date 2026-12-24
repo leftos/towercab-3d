@@ -45,15 +45,15 @@ Same files as clouds (`useBabylonWeather.ts` fog dome effect :864-926, scale = `
 Replaces it: fog in the same post-process composite, `exp(-distance/visibility)` with a height falloff (spike: 400 m scale, none at 10 SM+), replacing both the dome and the `scene.fog` tuning; also the base TC3D-70 needs.
 Read by (second copy of the culling rule): `useAircraftFiltering.ts:382-395` (Nearby Aircraft panel "weather visibility" filter reads `showCesiumFog`, `showClouds`, `visibilityScale` and calls the shared `isVisibleThroughWeather`). `useBabylonOverlay.ts:263` gates label culling on `showCesiumFog`, not `showBabylonFog` (TC3D-137).
 
-## 1d. Precipitation (rain, snow, lightning)
+## 1d. Precipitation (rain, snow)
 | File | Lines | Role |
 |---|---|---|
-| `src/renderer/hooks/useBabylonPrecipitation.ts` | 1019 | CPU `ParticleSystem` 50k capacity (rain 100k/s emit, snow 1.5k/s), stretched billboards, additive, per-frame wind rewrites (:496-552), lightning flash; texture fetched from `assets.babylonjs.com/.../flare.png` (:9, audit B4) |
+| `src/renderer/hooks/useBabylonPrecipitation.ts` | 1019 | CPU `ParticleSystem` 50k capacity (rain 100k/s emit, snow 1.5k/s), stretched billboards, additive, per-frame wind rewrites (:496-552); texture fetched from `assets.babylonjs.com/.../flare.png` (:9, audit B4) |
 | `src/renderer/constants/precipitation.ts` | 221 | rates, capacities, wind constants |
 
 Replaces it: depth-aware screen-space post-process or a GPU-animated instanced primitive (assessment: Cesium's `ParticleSystem` is CPU billboards, "too slow for 50,000 particles (inferred)"); spike estimate 3-5 days.
 
-Reads: `weatherStore` (`precipitation`, `wind`, `cameraPosition`), `airportStore`, settings `showWeatherEffects/showPrecipitation/precipitationIntensity/showLightning` (:177-180). Nothing else reads it; `__tc3d.readPixels` exists because this additive alpha-0 rain is invisible to screenshots (`docs/DRIVING_CONVENTIONS.md` rule what-capture-misses; `src/renderer/types/harness.ts`).
+Reads: `weatherStore` (`precipitation`, `wind`, `cameraPosition`), `airportStore`, settings `showWeatherEffects/showPrecipitation/precipitationIntensity` (:177-180). Nothing else reads it; `__tc3d.readPixels` exists because this additive alpha-0 rain is invisible to screenshots (`docs/DRIVING_CONVENTIONS.md` rule what-capture-misses; `src/renderer/types/harness.ts`).
 
 ## 1e. Tower cab
 | File | Lines | Role |
@@ -156,14 +156,12 @@ Hotspots: `CesiumViewer.tsx`, `useBabylonOverlay.ts`, `useBabylonCameraSync.ts`,
 Depends on: M0 (1.145, perf harness, culling module). TC3D-141 (re-shoot "before" images) should land before the sign-off. Parallel with: M1 and M4, not with M3.
 
 ## M3 Rain, snow and lightning in Cesium (main after M2 lands)
-BRANCH: no. Evidence: one new hook and one deletion (`useBabylonPrecipitation.ts` + `constants/precipitation.ts`), no hotspot. It needs M2's stage plumbing, so it starts after M2 has merged (or stacks on `feat/cesium-weather` if the owner wants it earlier).
-Issues:
-- Draw rain and snow as a depth-aware stage or GPU-animated instanced primitive (spike first, 1-2 days: rain cost, tile/building occlusion, cab interior free of rain). Proving: rain hidden behind a building and not inside the cab; `rg` pixel read or screenshot now shows rain (screenshots work, since rain is in the Cesium frame); `perf()` delta.
-- Lightning flash as a post-process uniform or full-screen flash that does not need Babylon.
-- Delete `useBabylonPrecipitation.ts`, `constants/precipitation.ts` (keep the numbers in the new hook), remove `flare.png` CDN fetch (audit B4 disappears).
-Hotspots: none besides mounting in `CesiumViewer.tsx`. Depends on: M2 stage plumbing (ENU frame, shared weather uniforms, wind). Parallel with: M4 (different files).
+Rain and snow are a GPU-animated instanced primitive in the Cesium frame (`hooks/useCesiumPrecipitation.ts`), hidden behind the scene depth and left out of the tower cab, so screenshots show them. `useBabylonPrecipitation.ts`, `constants/precipitation.ts` and the `flare.png` CDN fetch are gone; the Babylon scene still exists and draws nothing until M5.
 
+- Lightning needs no work here: the Cesium weather stage draws it (`useLightning`, `utils/lightning.ts`).
 ## M4 Labels and leader lines on a 2D layer (main)
+Done (TC3D-153, TC3D-154): `hooks/useDatablockLayer.ts` and `utils/datablockDraw.ts` draw on a 2D canvas, `hooks/useDatablockWeather.ts` culls through `utils/weatherVisibility.ts`, `useBabylonLabels.ts`, the GUI texture and `@babylonjs/gui` are gone, and a click on a label follows its aircraft. The text below is the milestone as planned.
+
 BRANCH: no. Evidence: independent of the weather stages, `useCesiumLabels` already owns projection and layout and only talks to the overlay through a 6-function adapter (`useBabylonOverlay.ts:244-275`, `useCesiumLabels.ts:63-70`), so the layer swaps behind that adapter and each step leaves the app working; visible regression risk is bounded by a toggle back to Babylon labels until M6.
 Issues:
 - Add a 2D label layer behind the existing adapter (DOM or canvas per open decision), including DPR handling, the datablock font size, followed highlight, outline for legibility (carries audit D3), and label bounds into `datablockPositionStore`. Proving: app check at a busy field (labels, leader lines, overlap layout, follow highlight, click-to-slew via `findLabelAtPosition` at `CesiumViewer.tsx:1145`, inset iframes); `readPixels`-free check by screenshot.
@@ -242,7 +240,7 @@ Other open issues that name a Babylon file or feature (from `.tmp/linear-list.js
 3. Inset and remote-browser clients: the spike disabled the stage for insets (`isInset ? null : viewer`). Each inset is its own iframe viewer (`docs/inset-architecture.md:7`) already receiving `fogDensity`/`cloudLayers`/`visib` (`useInsetStoreSync.ts:116-126`).
 
    Do insets get the post-process (second stage cost) or reduced/no weather? iPad/remote browsers run Cesium in the browser: need the exit measurement, a quality preset per device, and the existing `DeviceOptimizationPrompt` to pick it. WebGL2 availability on older Safari decides whether rain has a fallback.
-4. Rain and snow: depth-aware post-process (no geometry, cheap, but no parallax per drop) against GPU-animated instanced primitive (real streaks, depth test, more code). Needs the 1-2 day spike (assessment marks Cesium `ParticleSystem` slow as inferred, not measured).
+4. Rain and snow: decided, a GPU-animated instanced primitive (`hooks/useCesiumPrecipitation.ts`).
 5. Harness: delete `readPixels` or point it at the Cesium canvas (needs `preserveDrawingBuffer` or a read inside the render tick). Screenshots now capture rain, so the `docs/DRIVING_CONVENTIONS.md` rule what-capture-misses justification disappears.
 6. Cesium sky/sun/moon: keep the overcast hide hack or let the cloud composite cover them (TC3D-125).
 7. Where the cab sits in the frame order relative to the composite and the silhouette stage (TC3D-12 C1 uses a `PostProcessStageComposite`); and shadows: Cesium shadow map for the cab (cab "no longer casts a shadow on the tarmac" today).

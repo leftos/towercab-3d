@@ -67,7 +67,6 @@ export function WeatherDebugPanel() {
       active: precipIntensity !== 'none',
       types,
       hasThunderstorm,
-      visibilityFactor: precipIntensity === 'heavy' ? 2.0 : precipIntensity === 'moderate' ? 1.0 : 0.5,
     }
     setPrecipitation(precipState)
 

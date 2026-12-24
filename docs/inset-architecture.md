@@ -106,7 +106,7 @@ Main App                    SharedWorker                 Inset
 - `settings-update`: Graphics, camera, aircraft settings
 - `weather-update`: Fog density, visibility, cloud layers
 - `imagery-update`: Imagery provider settings
-- `airport-update`: Current airport ICAO, position, elevation, tower height and scenery
+- `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour), tower height and scenery
 - `register-inset`: Inset registers with viewportId
 - `viewport-camera`: Camera state updates (inset → main)
 
@@ -157,7 +157,7 @@ registerSharedStatesUpdater callback
        ▼
 useCesiumLabels (postRender callback)
   - Reads sharedInterpolatedStates each frame
-  - Updates Babylon labels
+  - Draws the labels on the 2D datablock canvas
 ```
 
 ### Why No Interpolation in Insets?
@@ -257,9 +257,8 @@ In addition to SharedWorkers, iframes use `postMessage` for direct communication
 
 - `inset-ready`: Cesium viewer initialized
 - `inset-focus`: User clicked in inset (for activation)
-- `camera-change`: Camera state changed
+- `camera-change`: Camera state changed, including the followed aircraft and follow mode
 - `aircraft-select`: User selected an aircraft
-- `follow-request`: User requested to follow aircraft
 - `error`: Error occurred in inset
 
 ### Main → Inset (via postMessage)
@@ -268,6 +267,7 @@ In addition to SharedWorkers, iframes use `postMessage` for direct communication
 - `follow-aircraft`: Start following an aircraft
 - `stop-following`: Stop following
 - `set-activated`: Whether this inset is the active viewport
+- `set-label-clicks-taken`: Whether clicks on labels belong to the main window's measuring tool or pending label direction
 - `request-focus`: Request iframe to take keyboard focus
 
 ## Inset Detection
@@ -397,7 +397,7 @@ Logs appear in `temp/console.log` as: `[Inset:inset-2] [BroadcastConsumer] Updat
 │                                                                             │
 │  ┌──────────────────┐                                                       │
 │  │ CesiumViewer     │  (same component as main, with isInset=true)          │
-│  │ + Babylon labels │                                                       │
+│  │ + label canvas   │                                                       │
 │  └──────────────────┘                                                       │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘

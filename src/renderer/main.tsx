@@ -77,9 +77,9 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 // This caches tiles at the HTTP layer, transparent to Cesium
 registerTileCacheServiceWorker()
 
-// Wait for self-hosted webfonts to be ready before mounting React. Babylon GUI labels
-// and AircraftTimelineModal canvas text render text via WebGL/canvas APIs, which do NOT
-// pick up CSS-loaded webfonts unless the FontFaceSet API has loaded them. Awaiting here
+// Wait for self-hosted webfonts to be ready before mounting React. The datablocks and
+// AircraftTimelineModal render text via the 2D canvas API, which does NOT pick up
+// CSS-loaded webfonts unless the FontFaceSet API has loaded them. Awaiting here
 // guarantees Geist + Geist Mono are available from the first paint. Falls back gracefully
 // on timeout so a corrupt font file can't block app boot.
 async function bootstrap() {

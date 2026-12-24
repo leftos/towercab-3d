@@ -127,6 +127,7 @@ export type {
 export type {
   AircraftSettings,
   AxisInvertSettings,
+  BuildingEffects,
   BuildingQuality,
   CameraSettings,
   // Settings groups
@@ -324,17 +325,12 @@ export {
 // ============================================================================
 
 export type {
-  // Aircraft labels
-  AircraftLabel,
-  // Memory diagnostics
-  BabylonMemoryCounters,
   // Scene initialization
   BabylonOverlayOptions,
   BabylonSceneOptions,
   // ENU transforms
   EnuTransformData,
   UseBabylonCameraSyncResult,
-  UseBabylonLabelsResult,
   UseBabylonRootNodeResult,
   // Hook return types
   UseBabylonSceneResult,
@@ -507,8 +503,8 @@ export type {
  *    - Used by: AircraftModelService, TowerModelService
  *
  * 8. **Babylon.js types** → `babylon.ts`
- *    - Babylon rendering, labels, weather visibility culling, ENU transforms
- *    - Used by: useBabylonOverlay, useBabylonScene, useBabylonLabels
+ *    - Babylon rendering, weather visibility culling, ENU transforms
+ *    - Used by: useBabylonOverlay, useBabylonScene
  *
  * 9. **FSLTL types** → `fsltl.ts`
  *    - FSLTL model conversion, registry, VMR parsing

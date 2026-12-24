@@ -113,6 +113,15 @@ export type AircraftTintColor = 'white' | 'lightBlue' | 'tan' | 'yellow' | 'oran
 export type BuildingQuality = 'low' | 'medium' | 'high'
 
 /**
+ * 3D building facade detail preset
+ *
+ * Controls how distant building walls are drawn:
+ * - 'full': Every wall draws its window grid at any distance
+ * - 'reduced': By day, distant walls lose their windows and draw as a flat tint; nights look the same
+ */
+export type BuildingEffects = 'full' | 'reduced'
+
+/**
  * Settings preset of a device class, keyed into `SETTINGS_PRESETS`: desktop,
  * iPad or tablet, phone or low-end touch device. The device optimisation prompt
  * suggests the one for the current device.
@@ -245,6 +254,15 @@ export interface CesiumSettings {
    * - 'high': Buildings stay visible longer (uses more memory)
    */
   buildingQuality: BuildingQuality
+
+  /**
+   * 3D building facade detail (default: 'full')
+   *
+   * Controls how distant building walls are drawn:
+   * - 'full': Every wall draws its window grid at any distance
+   * - 'reduced': By day, distant walls lose their windows and draw as a flat tint; nights look the same
+   */
+  buildingEffects: BuildingEffects
 
   /** Time mode for sun position: real-time or fixed (default: 'real') */
   timeMode: TimeMode
@@ -1920,6 +1938,7 @@ export const DEFAULT_SETTINGS: Omit<
     enableLighting: true,
     show3DBuildings: false,
     buildingQuality: 'low',
+    buildingEffects: 'full',
     timeMode: 'real',
     fixedTimeHour: 12,
     enableTerrainFlattening: true,

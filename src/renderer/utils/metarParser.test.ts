@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest'
+import type { WindState } from '@/types'
+import { parsePresentWeather, parseWind } from '@/utils/metarParser'
+
+/** A whole report with one present-weather group (or several) in its place */
+const withWeather = (group: string) => `KMSN 261753Z 07007KT 5SM ${group} BKN020 M01/M03 A2990`
+
+/** A whole dry report with a forecast, a remark or a last token after it */
+const withEnding = (ending: string) => `KMSN 261753Z 07007KT 10SM BKN020 M01/M03 A2990 ${ending}`
+
+/** The parsed weather as its codes in order, with a last 'TS' when the thunderstorm flag is set */
+function summary(rawOb: string): string {
+  const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
+  return [...precipitation.map((p) => p.code), ...(hasThunderstorm ? ['TS'] : [])].join(' ')
+}
+
+describe('parsePresentWeather', () => {
+  it.each([
+    ['METAR KMSN 261753Z 07007KT 10SM SCT150 BKN250', ''],
+    ['METAR COR KMSN 261753Z 07007KT 10SM SCT150 BKN250', ''],
+    ['KLBX 080721Z AUTO 09023G50KT 2SM +RA BR FEW012 OVC023 26/26 A2958 RMK AO2 PK WND 12050/0712 PRESFR P0016', '+RA'],
+    ['KMCE 130453Z AUTO 14005KT 6SM -RA BR OVC043 13/12 A3011 RMK AO2 RAB0354E08B11E21B37 SLP197 P0003', '-RA'],
+    ['KE16 130535Z AUTO 17003KT 2 1/2SM BR FEW008 OVC015 13/12 A3013 RMK AO2 PWINO PNO', ''],
+  ])('reads the real report %s as "%s"', (rawOb, expected) => {
+    expect(summary(rawOb)).toBe(expected)
+  })
+
+  it.each(['LIRA', 'EGGS', 'KSUP', 'KE16'].flatMap((id) => ['METAR ', 'SPECI ', ''].map((word) => [`${word}${id}`])))(
+    'reads no weather from the identifier in "%s"',
+    (start) => {
+      expect(summary(`${start} 261820Z 16004KT CAVOK 12/08 Q1015`)).toBe('')
+    },
+  )
+
+  it.each([['FZIC'], ['METAR FZIC'], ['SPECI FZIC'], ['METAR COR FZIC']])(
+    'drops by its position the identifier that spells a weather group in "%s"',
+    (start) => {
+      expect(summary(`${start} 261820Z 16004KT CAVOK 12/08 Q1015`)).toBe('')
+    },
+  )
+
+  it.each([
+    ['-RA', 'rain', 'light'],
+    ['RA', 'rain', 'moderate'],
+    ['+RA', 'rain', 'heavy'],
+    ['DZ', 'drizzle', 'moderate'],
+    ['SN', 'snow', 'moderate'],
+    ['SG', 'snow', 'moderate'],
+    ['IC', 'snow', 'moderate'],
+    ['PL', 'ice', 'moderate'],
+    ['GR', 'hail', 'moderate'],
+    ['GS', 'hail', 'moderate'],
+    ['UP', 'unknown', 'moderate'],
+  ])('reads %s as %s, %s', (code, type, intensity) => {
+    expect(parsePresentWeather(withWeather(code))).toEqual({
+      precipitation: [{ type, intensity, code }],
+      hasThunderstorm: false,
+    })
+  })
+
+  it.each([
+    ['RASN', 'RA SN'],
+    ['-SHRASN', '-RA -SN'],
+    ['+TSRAGRSN', '+RA +GR +SN TS'],
+    ['+TSRASNGRPL', '+RA +SN +GR +PL TS'],
+    ['TS', 'TS'],
+    ['+TS', 'TS'],
+    ['TSRA', 'RA TS'],
+    ['+TSRA', '+RA TS'],
+    ['SHRA', 'RA'],
+    ['SHSN', 'SN'],
+    ['FZRA', 'RA'],
+    ['-FZDZ', '-DZ'],
+    ['TSUP', 'UP TS'],
+    ['SHUP', 'UP'],
+    ['FZUP', 'UP'],
+    ['VCTS', 'TS'],
+    ['-RA +SN', '-RA +SN'],
+    ['TS RA', 'RA TS'],
+    ['TSFZRA', 'RA TS'],
+    ['-TSFZRA', '-RA TS'],
+    ['TSFZRAPL', 'RA PL TS'],
+    ['TSSHRA', 'RA TS'],
+    ['-RABR', '-RA'],
+    ['RAFG', 'RA'],
+    ['-SNBR', '-SN'],
+    ['-DZBR', '-DZ'],
+    ['VCSHRA', ''],
+    ['VCTSRA', 'TS'],
+    ['-VCTSRA', 'TS'],
+    ['+VCTSRA', 'TS'],
+  ])('reads the group %s as "%s"', (group, expected) => {
+    expect(summary(withWeather(group))).toBe(expected)
+  })
+
+  it.each([
+    ...['VCSH', 'VCFG', 'VCBLSN', 'VCFC'],
+    ...['BLSN', 'DRSN', 'BLDU', '+BLSN'],
+    ...['RERA', 'RESN', 'REFZRA', 'RESHRA', 'RETS', 'RETSRA'],
+    ...['MIFG', 'BCFG', 'PRFG', 'FZFG', 'FG', 'BR', 'HZ', 'FU', 'SQ', '+FC', 'DS', 'NSW', '//'],
+    ...['TSNO', 'FZRANO', 'BLU', 'WHT', '-LIRA', '+LIRA', 'NIL', '$'],
+  ])('reads nothing falling and no thunderstorm from the group %s', (group) => {
+    expect(summary(withWeather(group))).toBe('')
+  })
+
+  it.each([
+    ['BR=', ''],
+    ['RA=', 'RA'],
+    ['TEMPO +TSRA', ''],
+    ['BECMG SN', ''],
+    ['RMK AO2 TSNO', ''],
+    ['RMK FZRANO', ''],
+    ['RMK SNINCR 2/10', ''],
+    ['RMK TS OHD MOV E', ''],
+    ['RMK GR LESS THAN 1/4', ''],
+  ])('reads a report that ends in "%s" as "%s"', (ending, expected) => {
+    expect(summary(withEnding(ending))).toBe(expected)
+  })
+
+  it('keeps the weather before NOSIG', () => {
+    expect(summary('EGLL 261820Z 16004KT 5000 -RA BR NOSIG')).toBe('-RA')
+  })
+
+  it.each([[''], ['RA'], ['KMSN'], ['METAR'], ['METAR LIRA']])('reads nothing from the fragment "%s"', (rawOb) => {
+    expect(summary(rawOb)).toBe('')
+  })
+})
+
+describe('parseWind', () => {
+  const calm: WindState = { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
+
+  it.each<[string, WindState]>([
+    ['28009KT', { direction: 280, speed: 9, gustSpeed: null, isVariable: false }],
+    ['28009G15KT', { direction: 280, speed: 9, gustSpeed: 15, isVariable: false }],
+    ['VRB05KT', { direction: 0, speed: 5, gustSpeed: null, isVariable: true }],
+    ['00000KT', calm],
+    ['25005MPS', { direction: 250, speed: 10, gustSpeed: null, isVariable: false }],
+    ['25005G10MPS', { direction: 250, speed: 10, gustSpeed: 19, isVariable: false }],
+  ])('reads the wind group %s', (group, expected) => {
+    expect(parseWind(`METAR KMSN 261753Z ${group} 10SM SCT150 07/02 A2990`)).toEqual(expected)
+  })
+
+  it.each([
+    ['a missing wind before a forecast wind', 'EGLL 261820Z /////KT 9999 SCT030 12/08 Q1015 TEMPO 27030KT'],
+    ['no wind group', 'KMSN 261753Z 10SM SCT150 07/02 A2990'],
+    ['a wind-like token after RMK', 'KMSN 261753Z 10SM SCT150 07/02 A2990 RMK AO2 27030KT'],
+    ['an empty report', ''],
+  ])('gives calm for %s', (_case, rawOb) => {
+    expect(parseWind(rawOb)).toEqual(calm)
+  })
+})

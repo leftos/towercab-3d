@@ -117,6 +117,7 @@ const settings = vi.hoisted(() => ({
     visibilityScale: 1,
     fogIntensity: 1,
     stageQuality: 'high' as string,
+    showLightning: true,
   },
 }))
 vi.mock('@/stores/settingsStore', () => ({
@@ -125,9 +126,14 @@ vi.mock('@/stores/settingsStore', () => ({
 
 const weather = vi.hoisted(() => ({
   cloudLayers: [] as unknown[],
-  currentMetar: undefined as { visib?: number } | undefined,
+  currentMetar: null as { icaoId: string; visib?: number } | null,
+  lastFetchTime: 0,
+  isDebugOverriding: false,
+  error: null as string | null,
   useInterpolation: false,
-  interpolatedWeather: undefined as { visibility?: number } | undefined,
+  interpolatedWeather: null as { visibility?: number } | null,
+  precipitation: { hasThunderstorm: false },
+  cameraPosition: null as { lat: number; lon: number } | null,
 }))
 vi.mock('@/stores/weatherStore', () => ({
   useWeatherStore: (selector: (state: typeof weather) => unknown) => selector(weather),
@@ -139,7 +145,7 @@ vi.mock('@/stores/weatherStageStore', () => ({
 }))
 
 const cesiumFakes = vi.hoisted(() => ({
-  created: [] as Array<{ name: string; textureScale?: number }>,
+  created: [] as Array<{ name: string; textureScale?: number; uniforms?: Record<string, () => unknown> }>,
   sampleTerrainMostDetailed: vi.fn(async () => [{ height: 0 }]),
 }))
 
@@ -148,10 +154,12 @@ vi.mock('cesium', async (importOriginal) => {
   class FakeStage {
     name: string
     textureScale: number | undefined
+    uniforms: Record<string, () => unknown>
     enabled = true
-    constructor(options: { name: string; textureScale?: number }) {
+    constructor(options: { name: string; textureScale?: number; uniforms: Record<string, () => unknown> }) {
       this.name = options.name
       this.textureScale = options.textureScale
+      this.uniforms = options.uniforms
       cesiumFakes.created.push(this)
     }
   }
@@ -171,7 +179,8 @@ vi.mock('cesium', async (importOriginal) => {
   }
 })
 
-import { useCesiumWeatherStages } from '@/hooks/useCesiumWeatherStages'
+import { useCesiumWeatherStages, WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
+import { lightningHandle } from '@/hooks/useLightning'
 
 function fakeViewer() {
   const stages = {
@@ -194,6 +203,11 @@ function fakeViewer() {
   return {
     isDestroyed: () => false,
     terrainProvider: {},
+    camera: {
+      positionWC: Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 60),
+      heading: 0,
+      frustum: { fovy: Math.PI / 4, aspectRatio: 1.5 },
+    },
     scene: {
       postProcessStages: stages,
       preRender: new Cesium.Event(),
@@ -215,6 +229,8 @@ const OPTIONS: WeatherStagesOptions = {
   isInset: false,
 }
 
+let options = OPTIONS
+
 type FakeViewer = ReturnType<typeof fakeViewer>
 
 /** One render of the hook, with the effects it queued, and whether they left state changed. */
@@ -222,7 +238,7 @@ function renderOnce(viewer: FakeViewer): { result: boolean; dirty: boolean } {
   hookState.begin()
   hookState.clear()
   // biome-ignore lint/correctness/useHookAtTopLevel: driven by the minimal renderer above, one render per call
-  const result = useCesiumWeatherStages(viewer as unknown as Cesium.Viewer, OPTIONS)
+  const result = useCesiumWeatherStages(viewer as unknown as Cesium.Viewer, options)
   hookState.runLayoutEffects()
   hookState.runEffects()
   return { result, dirty: hookState.isDirty() }
@@ -254,11 +270,24 @@ function cloudTextures(): number[] {
   return cesiumFakes.created.flatMap((stage) => (stage.textureScale === undefined ? [] : [stage.textureScale]))
 }
 
+/** What the store's fetch writes when a station's METAR arrives */
+function writeMetar(icaoId: string, hasThunderstorm: boolean): void {
+  weather.currentMetar = { icaoId }
+  weather.lastFetchTime += 1000
+  weather.precipitation = { hasThunderstorm }
+}
+
 beforeEach(() => {
   hookState.unmount()
   hookState.reset()
   cesiumFakes.created.length = 0
-  settings.weather.stageQuality = 'high'
+  options = OPTIONS
+  Object.assign(settings.weather, { stageQuality: 'high', showClouds: true, showBabylonFog: true, showLightning: true })
+  writeMetar('KOAK', false)
+  weather.isDebugOverriding = false
+  weather.error = null
+  weather.cameraPosition = null
+  weather.cloudLayers = []
 })
 
 describe('useCesiumWeatherStages', () => {
@@ -270,5 +299,355 @@ describe('useCesiumWeatherStages', () => {
     settings.weather.stageQuality = 'low'
     await renderSettled(viewer)
     expect(cloudTextures()).toEqual([0.5, 0.25])
+  })
+})
+
+describe('useCesiumWeatherStages lightning', () => {
+  let nowMs = 0
+
+  beforeEach(() => {
+    nowMs = 100000
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
+    return () => vi.restoreAllMocks()
+  })
+
+  /** Draws a frame `ms` later and renders what it changed. */
+  function frame(viewer: FakeViewer, ms = 0): void {
+    nowMs += ms
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+  }
+
+  const weatherStage = (viewer: FakeViewer) =>
+    viewer.scene.postProcessStages.list.find((stage) => (stage as { name: string }).name === WEATHER_STAGE_NAME) as
+      | { enabled: boolean }
+      | undefined
+
+  /** Uniform of the newest stage that has it, as Cesium would read it now */
+  function uniform(name: string): unknown {
+    const stage = cesiumFakes.created.findLast((created) => created.uniforms?.[name])
+    if (!stage?.uniforms) throw new Error(`no stage has ${name}`)
+    return stage.uniforms[name]()
+  }
+
+  const flashPos = () => Cesium.Cartesian3.clone(uniform('u_flashPos') as Cesium.Cartesian3)
+
+  /** A viewer with neither clouds nor fog, in a storm, with a flash just started to the east */
+  async function litViewer(): Promise<FakeViewer> {
+    Object.assign(settings.weather, { showClouds: false, showBabylonFog: false })
+    writeMetar('KOAK', true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    await renderSettled(viewer)
+    frame(viewer, 16)
+    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(90)
+    frame(viewer, 16)
+    return viewer
+  }
+
+  it('keeps the stage enabled through the storm with no clouds and no fog, so no flash rebuilds its shaders', async () => {
+    const viewer = await litViewer()
+    expect(weatherStage(viewer)?.enabled).toBe(true)
+    expect(uniform('u_flash')).toBe(1)
+    expect(uniform('u_skyGlowPeak')).toBe(0.35)
+
+    frame(viewer, 2000)
+    expect(uniform('u_flash')).toBe(0)
+    expect(weatherStage(viewer)?.enabled).toBe(true)
+
+    frame(viewer, 12000)
+    expect(uniform('u_flash')).toBe(1)
+    expect(weatherStage(viewer)?.enabled).toBe(true)
+  })
+
+  it('keeps the flash in place while the camera moves and turns', async () => {
+    const viewer = await litViewer()
+    const before = flashPos()
+    expect(before.x).toBeGreaterThan(1900)
+    viewer.camera.positionWC = Cesium.Cartesian3.fromDegrees(-122.21, 37.73, 200)
+    viewer.camera.heading = 2
+    frame(viewer, 50)
+    expect(uniform('u_flash')).toBeGreaterThan(0)
+    expect(Cesium.Cartesian3.distance(flashPos(), before)).toBeLessThan(0.001)
+  })
+
+  it('neither restarts nor moves the flash when the stage is added again to stay last', async () => {
+    const viewer = await litViewer()
+    const before = flashPos()
+    const first = weatherStage(viewer)
+    viewer.scene.postProcessStages.add({ name: 'added later' })
+    frame(viewer, 110)
+    expect(weatherStage(viewer)).not.toBe(first)
+    expect(weatherStage(viewer)?.enabled).toBe(true)
+    expect(uniform('u_flash')).toBeLessThan(0.999)
+    expect(flashPos()).toEqual(before)
+  })
+
+  it('disables the stage in a storm while lightning is off and there is no cloud and no fog', async () => {
+    const viewer = await litViewer()
+    Object.assign(settings.weather, { showLightning: false, showBabylonFog: true })
+    settle(viewer)
+    frame(viewer, 16)
+    expect(weatherStage(viewer)?.enabled).toBe(false)
+  })
+
+  it('keeps the flash through a stage rebuilt for another quality preset', async () => {
+    const viewer = await litViewer()
+    const before = flashPos()
+    const first = weatherStage(viewer)
+    settings.weather.stageQuality = 'low'
+    settle(viewer)
+    frame(viewer, 110)
+    expect(weatherStage(viewer)).not.toBe(first)
+    expect(uniform('u_flash')).toBeCloseTo(Math.exp(-126 / 110), 1)
+    expect(uniform('u_flash')).toBeLessThan(0.999)
+    expect(flashPos()).toEqual(before)
+  })
+
+  it('takes the stage out once the storm has been over for the cessation delay', async () => {
+    const viewer = await litViewer()
+    writeMetar('KOAK', false)
+    settle(viewer)
+    frame(viewer, 16)
+    frame(viewer, 7900)
+    expect(weatherStage(viewer)).toBeDefined()
+    frame(viewer, 200)
+    expect(weatherStage(viewer)).toBeUndefined()
+  })
+
+  it('lights the drawn layer from inside, without the sky glow under a broken deck', async () => {
+    writeMetar('KOAK', true)
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    expect(uniform('u_skyGlowPeak')).toBe(0)
+    expect(flashPos().z).toBeCloseTo(1000 + 0.45 * 450, 6)
+  })
+
+  const lightning = (viewer: FakeViewer) => lightningHandle(viewer as unknown as Cesium.Viewer).state()
+
+  /** Draws `seconds` of frames; whether the storm was ever active, and how many frames a flash lit */
+  function watch(viewer: FakeViewer, seconds: number): { stormy: boolean; litFrames: number } {
+    let stormy = false
+    let litFrames = 0
+    for (let i = 0; i < seconds * 10; i++) {
+      frame(viewer, 100)
+      const { stormActive, strength } = lightning(viewer)
+      stormy ||= stormActive
+      if (strength > 0) litFrames++
+    }
+    return { stormy, litFrames }
+  }
+  const CALM = { stormy: false, litFrames: 0 }
+
+  function switchTo(viewer: FakeViewer, airportIcao: string | null): void {
+    options = { ...options, airportIcao }
+    settle(viewer)
+  }
+
+  /** Delivers a METAR and draws the next frame */
+  function deliver(viewer: FakeViewer, icaoId: string, hasThunderstorm: boolean): void {
+    writeMetar(icaoId, hasThunderstorm)
+    settle(viewer)
+    frame(viewer, 16)
+  }
+
+  it('shows no storm and no flash after switching from a storm to a clear airport', async () => {
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBe(0)
+    expect(watch(viewer, 20)).toEqual(CALM)
+    deliver(viewer, 'KSFO', false)
+    expect(lightning(viewer).stormActive).toBe(false)
+    expect(watch(viewer, 30)).toEqual(CALM)
+  })
+
+  it('flashes again without the onset delay after switching from storm to storm', async () => {
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    expect(watch(viewer, 3)).toEqual(CALM)
+    deliver(viewer, 'KSFO', true)
+    expect(lightning(viewer).stormActive).toBe(true)
+    expect(watch(viewer, 13).litFrames).toBeGreaterThan(0)
+  })
+
+  it('starts the storm without the onset delay after switching from a clear airport', async () => {
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    switchTo(viewer, 'KSFO')
+    expect(watch(viewer, 3)).toEqual(CALM)
+    deliver(viewer, 'KSFO', true)
+    expect(lightning(viewer).stormActive).toBe(true)
+  })
+
+  it('takes only the last airport after two switches before a METAR arrives', async () => {
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    frame(viewer, 100)
+    switchTo(viewer, 'KSJC')
+    deliver(viewer, 'KSFO', true)
+    expect(watch(viewer, 20)).toEqual(CALM)
+    deliver(viewer, 'KSJC', true)
+    expect(lightning(viewer).stormActive).toBe(true)
+  })
+
+  it('waits for a new METAR after switching away and back before one arrives', async () => {
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    switchTo(viewer, 'KOAK')
+    expect(watch(viewer, 20)).toEqual(CALM)
+    deliver(viewer, 'KOAK', false)
+    expect(watch(viewer, 20)).toEqual(CALM)
+  })
+
+  it("ignores the old airport's METAR arriving after the new one's", async () => {
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    deliver(viewer, 'KSFO', false)
+    deliver(viewer, 'KOAK', true)
+    expect(watch(viewer, 20)).toEqual(CALM)
+  })
+
+  it.each([true, false])('takes a cached METAR written in the same tick as the switch (storm: %s)', async (stormy) => {
+    const viewer = await litViewer()
+    writeMetar('KSFO', stormy)
+    switchTo(viewer, 'KSFO')
+    frame(viewer, 16)
+    expect(lightning(viewer)).toMatchObject({ stormActive: stormy, strength: 0 })
+    expect(watch(viewer, 13).litFrames > 0).toBe(stormy)
+  })
+
+  it('has no storm after a failed fetch, until the next one succeeds', async () => {
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    weather.error = 'Failed to fetch weather'
+    settle(viewer)
+    expect(watch(viewer, 400)).toEqual(CALM)
+    deliver(viewer, 'KSFO', true)
+    expect(lightning(viewer).stormActive).toBe(true)
+  })
+
+  const HERE = { lat: 37.72, lon: -122.22 }
+  const FAR = { lat: 38.72, lon: -122.22 }
+
+  it('drops the storm on a camera jump, for at most the 5 minutes to the next weather refresh', async () => {
+    weather.cameraPosition = HERE
+    const viewer = await litViewer()
+    frame(viewer, 20000)
+    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(90)
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBe(1)
+    weather.cameraPosition = FAR
+    settle(viewer)
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBe(0)
+    expect(watch(viewer, 299)).toEqual(CALM)
+    frame(viewer, 1000)
+    expect(lightning(viewer).stormActive).toBe(true)
+  })
+
+  it('flashes again once the wait after a camera jump is over', async () => {
+    weather.cameraPosition = HERE
+    const viewer = await litViewer()
+    frame(viewer, 20000)
+    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(90)
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBe(1)
+    weather.cameraPosition = FAR
+    settle(viewer)
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBe(0)
+    expect(watch(viewer, 299)).toEqual(CALM)
+    frame(viewer, 1000)
+    expect(lightning(viewer).stormActive).toBe(true)
+    expect(watch(viewer, 13).litFrames).toBeGreaterThan(0)
+  })
+
+  it('takes interpolated weather written with the camera jump at once', async () => {
+    weather.cameraPosition = HERE
+    options = { ...OPTIONS, airportIcao: null }
+    const viewer = await litViewer()
+    weather.currentMetar = null
+    weather.cameraPosition = FAR
+    weather.precipitation = { hasThunderstorm: true }
+    settle(viewer)
+    frame(viewer, 20000)
+    expect(lightning(viewer)).toMatchObject({ stormActive: true, strength: 0 })
+  })
+
+  it('ends the wait after a camera jump on a write that changed only the fetch time', async () => {
+    weather.cameraPosition = HERE
+    options = { ...OPTIONS, airportIcao: null }
+    const viewer = await litViewer()
+    weather.cameraPosition = FAR
+    settle(viewer)
+    frame(viewer, 16)
+    expect(lightning(viewer).stormActive).toBe(false)
+    weather.lastFetchTime += 1000
+    settle(viewer)
+    frame(viewer, 16)
+    expect(lightning(viewer).stormActive).toBe(true)
+  })
+
+  it('keeps the new storm while the camera still flies to its airport', async () => {
+    weather.cameraPosition = HERE
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    deliver(viewer, 'KSFO', true)
+    weather.cameraPosition = FAR
+    settle(viewer)
+    frame(viewer, 16)
+    expect(lightning(viewer).stormActive).toBe(true)
+  })
+
+  it('takes a storm set in the debug panel at an airport without a METAR', async () => {
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    weather.precipitation = { hasThunderstorm: true }
+    weather.isDebugOverriding = true
+    settle(viewer)
+    frame(viewer, 16)
+    expect(lightning(viewer).stormActive).toBe(true)
+  })
+
+  it('ends a storm set in the debug panel once it is cleared at an airport without a METAR', async () => {
+    const viewer = await litViewer()
+    switchTo(viewer, 'KSFO')
+    frame(viewer, 16)
+    weather.isDebugOverriding = true
+    weather.precipitation = { hasThunderstorm: true }
+    settle(viewer)
+    frame(viewer, 16)
+    expect(lightning(viewer).stormActive).toBe(true)
+    weather.isDebugOverriding = false
+    weather.precipitation = { hasThunderstorm: true }
+    settle(viewer)
+    frame(viewer, 16)
+    frame(viewer, 7900)
+    expect(lightning(viewer).stormActive).toBe(true)
+    frame(viewer, 200)
+    expect(lightning(viewer).stormActive).toBe(false)
+  })
+
+  it('ends the storm when the store is cleared at an airport', async () => {
+    const viewer = await litViewer()
+    weather.currentMetar = null
+    weather.precipitation = { hasThunderstorm: false }
+    settle(viewer)
+    frame(viewer, 16)
+    frame(viewer, 7900)
+    expect(lightning(viewer).stormActive).toBe(true)
+    frame(viewer, 200)
+    expect(lightning(viewer).stormActive).toBe(false)
+  })
+
+  it('leaves no listener behind on unmount', async () => {
+    const viewer = await litViewer()
+    hookState.unmount()
+    expect(viewer.scene.preRender.numberOfListeners).toBe(0)
   })
 })

@@ -43,6 +43,7 @@ export const FacadeClass = {
   CARAVAN: 14,
   TOWER: 15,
   TOWER_SHAFT: 16,
+  CIVIC: 17,
 } as const
 
 export type FacadeClassCode = (typeof FacadeClass)[keyof typeof FacadeClass]
@@ -142,6 +143,18 @@ const CLASS_RULES: readonly ClassRule[] = [
   {
     code: FacadeClass.OFFICE,
     buildings: ['office', 'commercial', 'hospital', 'clinic', 'college', 'university', 'mixed_use'],
+  },
+  {
+    code: FacadeClass.CIVIC,
+    buildings: ['school', 'kindergarten', 'civic', 'public', 'government', 'library', 'community_centre'],
+    tags: [
+      ['amenity', 'school'],
+      ['amenity', 'kindergarten'],
+      ['amenity', 'library'],
+      ['amenity', 'townhall'],
+      ['amenity', 'community_centre'],
+      ['amenity', 'courthouse'],
+    ],
   },
 ]
 

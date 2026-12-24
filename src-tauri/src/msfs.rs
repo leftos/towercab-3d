@@ -8,7 +8,7 @@
 //! - Model index caching for performance
 
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{Emitter, Manager};
@@ -98,18 +98,39 @@ struct ParsedAircraftCfg {
     base_container: Option<String>,
     /// All liveries from [fltsim] sections
     liveries: Vec<AircraftCfgLivery>,
+    /// Whether an aircraft.cfg exists but its content could not be read
+    unreadable: bool,
+    /// Whether the folder has no aircraft.cfg
+    missing: bool,
+}
+
+/// Read a cfg file as decoded text; None when it does not exist, Err when it cannot be read
+fn read_cfg_file(path: &std::path::Path) -> std::io::Result<Option<String>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(decode_cfg_bytes(&bytes))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// Parse aircraft.cfg once and extract all needed information
 fn parse_aircraft_cfg_unified(aircraft_dir: &std::path::Path) -> ParsedAircraftCfg {
     let cfg_path = aircraft_dir.join("aircraft.cfg");
-    if !cfg_path.exists() {
-        return ParsedAircraftCfg::default();
-    }
-
-    let content = match fs::read(&cfg_path) {
-        Ok(bytes) => decode_cfg_bytes(&bytes),
-        Err(_) => return ParsedAircraftCfg::default(),
+    let content = match read_cfg_file(&cfg_path) {
+        Ok(Some(content)) => content,
+        Ok(None) => {
+            return ParsedAircraftCfg {
+                missing: true,
+                ..Default::default()
+            }
+        }
+        Err(e) => {
+            tracing::warn!("[MSFSDetection] Cannot read {}: {}", cfg_path.display(), e);
+            return ParsedAircraftCfg {
+                unreadable: true,
+                ..Default::default()
+            };
+        }
     };
 
     parse_aircraft_cfg_str(&content)
@@ -284,31 +305,158 @@ fn extract_cfg_value_inline(line: &str) -> Option<String> {
 // MODEL INDEX CACHING
 // =============================================================================
 
-/// Cached model index with folder modification time for invalidation
+/// Cached model index with the package it describes and a fingerprint per aircraft folder
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ModelIndexCache {
-    /// Unix timestamp when the source folder was last modified
-    folder_mtime: u64,
     /// Version number for cache format - bump to invalidate old caches
     version: u32,
+    /// Canonical package path the index was built from; a cache for another package is not used
+    #[serde(default)]
+    package_path: String,
+    /// Airplanes folder modification time in nanoseconds since the Unix epoch; a version 11 cache
+    /// has none and reads as 0, which differs from any real folder
+    #[serde(default)]
+    airplanes_mtime_ns: u64,
+    /// Fingerprints of the aircraft folders, keyed by folder name
+    #[serde(default)]
+    folders: BTreeMap<String, FolderFingerprint>,
     /// The cached model list
     models: Vec<SourceModelInfo>,
 }
 
-/// Bump when the cache format or the indexed contents change. v11: each livery lists only its own
-/// texture folder, its `texture.cfg` fallbacks and the shared folders, and resolves its own `model=`.
-const MODEL_CACHE_VERSION: u32 = 11;
+/// What identifies the files of one aircraft folder that affect its indexed liveries
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct FolderFingerprint {
+    /// Folder modification time in nanoseconds since the Unix epoch
+    folder_mtime_ns: u64,
+    /// aircraft.cfg modification time in nanoseconds since the Unix epoch, None without a cfg
+    cfg_mtime_ns: Option<u64>,
+    /// aircraft.cfg size in bytes, None without a cfg
+    cfg_size: Option<u64>,
+    /// Aircraft type read during the scan, recorded for type dirty checks and never compared
+    aircraft_type: String,
+    /// Other aircraft folders the folder's cfg and model.cfg references name, for dirty checks
+    referenced_folders: BTreeSet<String>,
+    /// Whether a part of the folder could not be read, so the next listing re-reads the folder
+    incomplete: bool,
+}
+
+impl FolderFingerprint {
+    /// Whether the folder's files are unchanged; the aircraft type is recorded only, never compared
+    fn matches(&self, other: &FolderFingerprint) -> bool {
+        self.folder_mtime_ns == other.folder_mtime_ns
+            && self.cfg_mtime_ns == other.cfg_mtime_ns
+            && self.cfg_size == other.cfg_size
+            && self.incomplete == other.incomplete
+    }
+}
+
+/// Bump when the cache format or the indexed contents change. v12: per-folder fingerprints (folder
+/// and aircraft.cfg mtime and size, aircraft type), the package path and the Airplanes folder mtime,
+/// so only changed folders are re-indexed.
+const MODEL_CACHE_VERSION: u32 = 12;
 
 /// Distinguishes the temp file of each save, so two saves in one process never share one
 static CACHE_SAVE_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Get the modification time of a folder (recursive max mtime would be too slow)
-fn get_folder_mtime(path: &std::path::Path) -> Option<u64> {
-    fs::metadata(path)
-        .ok()
-        .and_then(|m| m.modified().ok())
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_secs())
+/// A path's modification time in nanoseconds since the Unix epoch, logging a read failure
+fn mtime_ns(metadata: &fs::Metadata, path: &Path) -> Option<u64> {
+    let modified = match metadata.modified() {
+        Ok(time) => time,
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot read modification time of {}: {}",
+                path.display(),
+                e
+            );
+            return None;
+        }
+    };
+    match modified.duration_since(std::time::UNIX_EPOCH) {
+        Ok(duration) => match u64::try_from(duration.as_nanos()) {
+            Ok(nanos) => Some(nanos),
+            Err(_) => {
+                tracing::warn!(
+                    "[MSFSDetection] Modification time of {} is out of range",
+                    path.display()
+                );
+                None
+            }
+        },
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Modification time of {} precedes the Unix epoch: {}",
+                path.display(),
+                e
+            );
+            None
+        }
+    }
+}
+
+/// The modification time and size of an aircraft.cfg, or None fields when there is none
+fn fingerprint_cfg(cfg_path: &Path) -> (Option<u64>, Option<u64>) {
+    let metadata = match fs::metadata(cfg_path) {
+        Ok(metadata) => metadata,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (None, None),
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot read metadata of {}: {}",
+                cfg_path.display(),
+                e
+            );
+            return (None, None);
+        }
+    };
+    (mtime_ns(&metadata, cfg_path), Some(metadata.len()))
+}
+
+/// A directory's modification time in nanoseconds since the Unix epoch, 0 with a warning when it
+/// cannot be read
+fn dir_mtime_ns(dir: &Path) -> u64 {
+    match fs::metadata(dir) {
+        Ok(metadata) => mtime_ns(&metadata, dir).unwrap_or(0),
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot read metadata of {}: {}",
+                dir.display(),
+                e
+            );
+            0
+        }
+    }
+}
+
+/// One aircraft folder's fingerprint, with the aircraft type left for the scan to fill in
+fn fingerprint_folder(dir: &Path) -> FolderFingerprint {
+    let folder_mtime_ns = dir_mtime_ns(dir);
+    let (cfg_mtime_ns, cfg_size) = fingerprint_cfg(&dir.join("aircraft.cfg"));
+    FolderFingerprint {
+        folder_mtime_ns,
+        cfg_mtime_ns,
+        cfg_size,
+        aircraft_type: String::new(),
+        referenced_folders: BTreeSet::new(),
+        incomplete: false,
+    }
+}
+
+/// Fingerprints of the package's aircraft folders by name, taken before anything is read
+fn fingerprint_folders(
+    package: &Path,
+    folder_prefix: &str,
+) -> std::io::Result<BTreeMap<String, FolderFingerprint>> {
+    let airplanes = package.join("SimObjects").join("Airplanes");
+    Ok(sorted_aircraft_folders(&airplanes, folder_prefix)?
+        .into_iter()
+        .map(|dir| {
+            let name = dir
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            (name, fingerprint_folder(&dir))
+        })
+        .collect())
 }
 
 /// Get the cache file path for a model source
@@ -317,23 +465,58 @@ fn get_cache_path(cache_dir: &std::path::Path, source: &str) -> PathBuf {
     cache_dir.join(format!("{}_model_cache.json", source))
 }
 
-/// Load model index from cache if valid
-/// cache_dir: app data directory for storing cache files
-/// base_path: source folder path (for mtime validation)
+/// The package path recorded in the cache, canonical so two spellings of one folder compare equal
+fn cache_package_path(package: &Path) -> String {
+    match package.canonicalize() {
+        Ok(canonical) => normalize_path_string(&canonical),
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot canonicalize package path {}, using it as given: {}",
+                package.display(),
+                e
+            );
+            normalize_path_string(package)
+        }
+    }
+}
+
+/// Parse a model index cache file of any version, as the listing and the remote readers read it
+fn parse_model_index_cache(content: &str) -> Result<ModelIndexCache, serde_json::Error> {
+    serde_json::from_str(content)
+}
+
+/// Load the model index cache when it holds the current version and describes `package`
 fn load_model_cache(
     cache_dir: &std::path::Path,
-    base_path: &std::path::Path,
+    package: &Path,
     source: &str,
-) -> Option<Vec<SourceModelInfo>> {
+) -> Option<ModelIndexCache> {
     let cache_path = get_cache_path(cache_dir, source);
-    if !cache_path.exists() {
-        return None;
-    }
-
-    let cache_content = fs::read_to_string(&cache_path).ok()?;
-    let cache: ModelIndexCache = serde_json::from_str(&cache_content).ok()?;
-
-    // Check version
+    let cache_content = match fs::read_to_string(&cache_path) {
+        Ok(content) => content,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot read {} cache {}: {}",
+                source,
+                cache_path.display(),
+                e
+            );
+            return None;
+        }
+    };
+    let cache: ModelIndexCache = match parse_model_index_cache(&cache_content) {
+        Ok(cache) => cache,
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot parse {} cache {}: {}",
+                source,
+                cache_path.display(),
+                e
+            );
+            return None;
+        }
+    };
     if cache.version != MODEL_CACHE_VERSION {
         tracing::info!(
             "[MSFSDetection] {} cache version mismatch (have {}, need {}), will rebuild",
@@ -343,54 +526,41 @@ fn load_model_cache(
         );
         return None;
     }
-
-    // Check if folder mtime has changed
-    let airplanes = base_path.join("SimObjects").join("Airplanes");
-    let current_mtime = get_folder_mtime(&airplanes)?;
-
-    if cache.folder_mtime != current_mtime {
-        tracing::info!("[MSFSDetection] {} folder modified, cache invalid", source);
+    let package_path = cache_package_path(package);
+    if cache.package_path != package_path {
+        tracing::info!(
+            "[MSFSDetection] {} cache is for package {}, not {}, will rebuild",
+            source,
+            cache.package_path,
+            package_path
+        );
         return None;
     }
-
-    tracing::info!(
-        "[MSFSDetection] Loaded {} models from {} cache",
-        cache.models.len(),
-        source
-    );
-    Some(cache.models)
+    Some(cache)
 }
 
-/// Save model index to cache
-/// cache_dir: app data directory for storing cache files
-/// base_path: source folder path (for mtime)
-fn save_model_cache(
-    cache_dir: &std::path::Path,
-    base_path: &std::path::Path,
-    source: &str,
-    models: &[SourceModelInfo],
-) {
-    let airplanes = base_path.join("SimObjects").join("Airplanes");
-    let Some(folder_mtime) = get_folder_mtime(&airplanes) else {
-        return;
-    };
-
-    let cache = ModelIndexCache {
-        folder_mtime,
-        version: MODEL_CACHE_VERSION,
-        models: models.to_vec(),
-    };
-
-    // Ensure cache directory exists
+/// Save the model index cache, replacing any existing one atomically
+fn save_model_cache(cache_dir: &Path, source: &str, cache: &ModelIndexCache) {
     if let Err(e) = fs::create_dir_all(cache_dir) {
-        tracing::info!("[MSFSDetection] Failed to create cache directory: {}", e);
+        tracing::warn!(
+            "[MSFSDetection] Failed to create cache directory {}: {}",
+            cache_dir.display(),
+            e
+        );
         return;
     }
-
     let cache_path = get_cache_path(cache_dir, source);
-    let Ok(content) = serde_json::to_string(&cache) else {
-        tracing::info!("[MSFSDetection] Failed to serialize {} cache", source);
-        return;
+    let content = match serde_json::to_string(cache) {
+        Ok(content) => content,
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Failed to serialize {} cache {}: {}",
+                source,
+                cache_path.display(),
+                e
+            );
+            return;
+        }
     };
     // Write beside the cache file, then rename into place, so a reader never
     // sees a half-written index
@@ -402,21 +572,213 @@ fn save_model_cache(
         serial
     ));
     if let Err(e) = fs::write(&temp_path, content) {
-        tracing::info!("[MSFSDetection] Failed to write {} cache: {}", source, e);
-        let _ = fs::remove_file(&temp_path);
+        tracing::warn!(
+            "[MSFSDetection] Failed to write {} cache {}: {}",
+            source,
+            temp_path.display(),
+            e
+        );
+        remove_temp_cache(&temp_path);
         return;
     }
     if let Err(e) = fs::rename(&temp_path, &cache_path) {
-        tracing::info!("[MSFSDetection] Failed to replace {} cache: {}", source, e);
-        let _ = fs::remove_file(&temp_path);
+        tracing::warn!(
+            "[MSFSDetection] Failed to replace {} cache {} with {}: {}",
+            source,
+            cache_path.display(),
+            temp_path.display(),
+            e
+        );
+        remove_temp_cache(&temp_path);
         return;
     }
-
     tracing::info!(
         "[MSFSDetection] Saved {} models to {} cache",
-        models.len(),
+        cache.models.len(),
         source
     );
+}
+
+/// Remove a temp cache file after a failed save, logging a failure to remove it
+fn remove_temp_cache(temp_path: &Path) {
+    if let Err(e) = fs::remove_file(temp_path) {
+        tracing::warn!(
+            "[MSFSDetection] Failed to remove temp cache file {}: {}",
+            temp_path.display(),
+            e
+        );
+    }
+}
+
+/// What a listing run must do with the cached index, decided from the folder fingerprints
+enum IndexPlan {
+    /// No folder changed: the cached models are returned as they are
+    Reuse,
+    /// No usable cache, or a folder was added or removed: scan every folder
+    Full,
+    /// Only folders present in both changed: re-index the dirty set
+    Partial { changed: BTreeSet<String> },
+}
+
+/// Decide what a listing run must do from the cached and current folder fingerprints and Airplanes
+/// folder modification times
+fn plan_index(
+    cached: &BTreeMap<String, FolderFingerprint>,
+    cached_airplanes_mtime_ns: u64,
+    current_airplanes_mtime_ns: u64,
+    current: &BTreeMap<String, FolderFingerprint>,
+) -> IndexPlan {
+    if cached_airplanes_mtime_ns != current_airplanes_mtime_ns || cached.keys().ne(current.keys()) {
+        return IndexPlan::Full;
+    }
+    let changed: BTreeSet<String> = current
+        .iter()
+        .filter(|(name, fingerprint)| {
+            cached
+                .get(name.as_str())
+                .is_some_and(|stored| !stored.matches(fingerprint))
+        })
+        .map(|(name, _)| name.clone())
+        .collect();
+    if changed.is_empty() {
+        IndexPlan::Reuse
+    } else {
+        IndexPlan::Partial { changed }
+    }
+}
+
+/// The cached index a partial scan reuses, and which folders' fingerprints changed
+struct PartialScan<'a> {
+    cached_folders: &'a BTreeMap<String, FolderFingerprint>,
+    changed: &'a BTreeSet<String>,
+    stored_models: &'a [SourceModelInfo],
+}
+
+/// The folders a partial scan re-indexes: the changed ones, folders of a changed aircraft type,
+/// folders whose stored models borrow a path from a changed folder, and folders that name one
+fn dirty_folders(
+    cached_folders: &BTreeMap<String, FolderFingerprint>,
+    present_types: &BTreeMap<String, String>,
+    changed: &BTreeSet<String>,
+    stored_models: &[SourceModelInfo],
+) -> BTreeSet<String> {
+    let changed_types = changed_types(cached_folders, present_types, changed);
+    let mut dirty = changed.clone();
+    for name in present_types.keys() {
+        if folder_has_changed_type(cached_folders, present_types, name, &changed_types) {
+            dirty.insert(name.clone());
+        }
+    }
+    dirty.extend(borrowing_folders(stored_models, changed));
+    dirty.extend(naming_folders(cached_folders, changed));
+    dirty
+}
+
+/// Folders whose stored record names one of the changed folders
+fn naming_folders(
+    cached_folders: &BTreeMap<String, FolderFingerprint>,
+    changed: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    cached_folders
+        .iter()
+        .filter(|(_, fingerprint)| {
+            fingerprint.referenced_folders.iter().any(|reference| {
+                changed
+                    .iter()
+                    .any(|name| name.eq_ignore_ascii_case(reference))
+            })
+        })
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
+/// The stored and present aircraft types of the changed folders
+fn changed_types(
+    cached_folders: &BTreeMap<String, FolderFingerprint>,
+    present_types: &BTreeMap<String, String>,
+    changed: &BTreeSet<String>,
+) -> HashSet<String> {
+    let mut types = HashSet::new();
+    for name in changed {
+        if let Some(stored) = cached_folders.get(name) {
+            types.insert(stored.aircraft_type.clone());
+        }
+        if let Some(present) = present_types.get(name) {
+            types.insert(present.clone());
+        }
+    }
+    types
+}
+
+/// Whether the folder's stored or present aircraft type is one of the changed types
+fn folder_has_changed_type(
+    cached_folders: &BTreeMap<String, FolderFingerprint>,
+    present_types: &BTreeMap<String, String>,
+    name: &str,
+    changed_types: &HashSet<String>,
+) -> bool {
+    let stored_matches = cached_folders
+        .get(name)
+        .is_some_and(|fingerprint| changed_types.contains(&fingerprint.aircraft_type));
+    let present_matches = present_types
+        .get(name)
+        .is_some_and(|aircraft_type| changed_types.contains(aircraft_type));
+    stored_matches || present_matches
+}
+
+/// Folders with a stored model whose glTF or a texture directory names a changed folder
+fn borrowing_folders(
+    stored_models: &[SourceModelInfo],
+    changed: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    stored_models
+        .iter()
+        .filter(|model| {
+            path_mentions_folder(&model.gltf_path, changed)
+                || model
+                    .texture_dirs
+                    .iter()
+                    .any(|dir| path_mentions_folder(dir, changed))
+        })
+        .map(|model| model.folder_name.clone())
+        .collect()
+}
+
+/// Whether any path component of `path` equals one of the folder names, ignoring case
+fn path_mentions_folder(path: &str, folder_names: &BTreeSet<String>) -> bool {
+    Path::new(path).components().any(|component| {
+        let name = component.as_os_str().to_string_lossy();
+        folder_names
+            .iter()
+            .any(|folder| name.eq_ignore_ascii_case(folder))
+    })
+}
+
+/// Fill each stored folder record with its aircraft type and the folder names it references;
+/// a folder whose aircraft.cfg could not be read is stored without a cfg fingerprint and one with
+/// another part that could not be read is marked, so the next listing sees the folder as changed
+fn stored_folder_fingerprints(
+    mut fingerprints: BTreeMap<String, FolderFingerprint>,
+    records: &FolderScanRecords,
+) -> BTreeMap<String, FolderFingerprint> {
+    for (name, fingerprint) in fingerprints.iter_mut() {
+        if let Some(aircraft_type) = records.aircraft_types.get(name) {
+            fingerprint.aircraft_type = aircraft_type.clone();
+        }
+        if let Some(references) = records.referenced_folders.get(name) {
+            fingerprint.referenced_folders = references.clone();
+        }
+        let cfg_unreadable = records.unreadable_cfgs.contains(name)
+            || (records.missing_cfgs.contains(name) && fingerprint.cfg_size.is_some());
+        if cfg_unreadable {
+            fingerprint.cfg_mtime_ns = None;
+            fingerprint.cfg_size = None;
+        }
+        if records.incomplete_folders.contains(name) {
+            fingerprint.incomplete = true;
+        }
+    }
+    fingerprints
 }
 
 // =============================================================================
@@ -511,6 +873,7 @@ fn is_attachment_gltf(filename: &str) -> bool {
 /// The best exterior glTF of the first `model*` folder (sorted by name, case-insensitive) that has one
 fn find_gltf_in_dir(aircraft_dir: &std::path::Path) -> Option<String> {
     sorted_child_dirs(aircraft_dir)
+        .dirs
         .into_iter()
         .filter(|(name, _)| name.starts_with("model"))
         .find_map(|(_, model_dir)| find_gltf_in_model_dir(&model_dir))
@@ -520,6 +883,7 @@ fn find_gltf_in_dir(aircraft_dir: &std::path::Path) -> Option<String> {
 /// Returns directories starting with "texture" or "oci" (case-insensitive), sorted by name case-insensitively
 fn collect_texture_dirs(dir: &std::path::Path) -> Vec<String> {
     sorted_child_dirs(dir)
+        .dirs
         .into_iter()
         .filter(|(name, _)| name.starts_with("texture") || name.starts_with("oci"))
         .map(|(_, path)| normalize_path_string(&path))
@@ -581,18 +945,30 @@ fn push_texture_cfg_fallbacks(
     }
 }
 
-/// The file in `dir` named `file_name`, the name matched case-insensitively
-fn find_child_file(dir: &Path, file_name: &str) -> Option<PathBuf> {
-    fs::read_dir(dir)
-        .ok()?
+/// The entry in `dir` named `file_name`, the name matched case-insensitively; NotFound means no
+/// entry, any other listing error is returned
+fn find_child_entry(dir: &Path, file_name: &str) -> std::io::Result<Option<PathBuf>> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    Ok(entries
         .filter_map(|e| e.ok())
         .find(|e| {
             e.file_name()
                 .to_string_lossy()
                 .eq_ignore_ascii_case(file_name)
-                && e.path().is_file()
         })
-        .map(|e| e.path())
+        .map(|e| e.path()))
+}
+
+/// The file in `dir` named `file_name`, the name matched case-insensitively
+fn find_child_file(dir: &Path, file_name: &str) -> Option<PathBuf> {
+    find_child_entry(dir, file_name)
+        .ok()
+        .flatten()
+        .filter(|path| path.is_file())
 }
 
 /// The `fallback.N` values of a `texture.cfg`'s `[fltsim]` section, ordered by N
@@ -801,7 +1177,7 @@ fn parse_model_xml(xml_path: &std::path::Path) -> Option<String> {
     None
 }
 
-/// Parse a model.cfg file to find the referenced base GLTF.
+/// Parse a model.cfg's decoded text to find the referenced base GLTF.
 ///
 /// MSFS livery folders have a model.XXX/model.cfg that points to the base model:
 /// ```ini
@@ -815,8 +1191,7 @@ fn parse_model_xml(xml_path: &std::path::Path) -> Option<String> {
 /// 3. Parses the XML to get the actual GLTF filename
 ///
 /// Returns the resolved GLTF path, or None.
-fn parse_model_cfg(model_cfg_path: &std::path::Path) -> Option<String> {
-    let content = fs::read_to_string(model_cfg_path).ok()?;
+fn parse_model_cfg(model_cfg_path: &std::path::Path, content: &str) -> Option<String> {
     let parent_dir = model_cfg_path.parent()?;
 
     for line in content.lines() {
@@ -883,27 +1258,21 @@ fn parse_model_cfg(model_cfg_path: &std::path::Path) -> Option<String> {
     None
 }
 
-/// Resolve GLTF path by checking model.cfg files in an aircraft directory.
-///
-/// This is used for livery-only folders that don't contain GLTF files directly,
-/// but have a model.XXX/model.cfg that references a base model's XML file.
-///
-/// Returns (gltf_path, base_model_dir) where base_model_dir is the parent folder
-/// of the resolved GLTF (useful for texture fallback).
-fn resolve_gltf_via_model_cfg(aircraft_dir: &std::path::Path) -> Option<(String, PathBuf)> {
-    sorted_child_dirs(aircraft_dir)
-        .into_iter()
-        .filter(|(name, _)| name.starts_with("model"))
-        .find_map(|(_, model_dir)| resolve_gltf_via_model_dir_cfg(&model_dir))
+/// One model folder's model.cfg resolution, taken from the text read during the folder scan
+struct ModelCfgResolution {
+    gltf_path: String,
+    /// The base model folder, two levels up from the GLTF file: model.xxx/file.gltf -> aircraft folder
+    base_dir: PathBuf,
 }
 
-/// Resolve the glTF one model folder's `model.cfg` (any case) references, with its base model folder
-fn resolve_gltf_via_model_dir_cfg(model_dir: &Path) -> Option<(String, PathBuf)> {
-    let model_cfg = find_child_file(model_dir, "model.cfg")?;
-    let gltf_path = parse_model_cfg(&model_cfg)?;
-    // The base model directory is two levels up from the GLTF file: model.xxx/file.gltf -> aircraft folder
+/// Resolve a model.cfg's `normal=` XML to its glTF path and base model folder from its text
+fn resolve_model_cfg(model_cfg_path: &Path, content: &str) -> Option<ModelCfgResolution> {
+    let gltf_path = parse_model_cfg(model_cfg_path, content)?;
     let base_dir = Path::new(&gltf_path).parent()?.parent()?.to_path_buf();
-    Some((gltf_path, base_dir))
+    Some(ModelCfgResolution {
+        gltf_path,
+        base_dir,
+    })
 }
 
 /// Parse aircraft type from folder name
@@ -929,18 +1298,42 @@ fn parse_aircraft_type(folder_name: &str, prefix: &str) -> String {
     }
 }
 
-/// Child folders of `dir` as (lower-case name, path), sorted by name
-fn sorted_child_dirs(dir: &Path) -> Vec<(String, PathBuf)> {
-    let mut dirs: Vec<(String, PathBuf)> = fs::read_dir(dir)
-        .ok()
-        .into_iter()
-        .flatten()
-        .filter_map(|e| e.ok())
-        .filter(|e| e.path().is_dir())
-        .map(|e| (e.file_name().to_string_lossy().to_lowercase(), e.path()))
-        .collect();
-    dirs.sort();
-    dirs
+/// The child folders found in one listing of an aircraft folder
+#[derive(Default)]
+struct ChildDirs {
+    /// Child folders as (lower-case name, path), sorted by name
+    dirs: Vec<(String, PathBuf)>,
+    /// Whether the folder or one of its entries could not be read, so `dirs` may lack some
+    incomplete: bool,
+}
+
+/// Child folders of the aircraft folder `dir`, logging and reporting a listing that failed
+fn sorted_child_dirs(dir: &Path) -> ChildDirs {
+    let mut listing = ChildDirs::default();
+    let mut failed = |e: std::io::Error| {
+        tracing::warn!(
+            "[MSFSDetection] Cannot list aircraft folder {}: {}",
+            dir.display(),
+            e
+        );
+        listing.incomplete = true;
+    };
+    match fs::read_dir(dir) {
+        Ok(entries) => {
+            for entry in entries {
+                match entry {
+                    Ok(e) if e.path().is_dir() => listing
+                        .dirs
+                        .push((e.file_name().to_string_lossy().to_lowercase(), e.path())),
+                    Ok(_) => {}
+                    Err(e) => failed(e),
+                }
+            }
+        }
+        Err(e) => failed(e),
+    }
+    listing.dirs.sort();
+    listing
 }
 
 /// Append each of `more` not already in `dirs` (compared case-insensitively, as Windows paths are)
@@ -978,6 +1371,127 @@ fn shared_prefix_len(a: &str, b: &str) -> usize {
         .count()
 }
 
+/// One `model*` folder's model.cfg as found and read during the folder scan
+enum ModelCfgRead {
+    Missing,
+    Readable { path: PathBuf, content: String },
+    Unreadable,
+}
+
+/// One model.cfg's path and decoded text, kept from the folder scan
+struct ModelCfgText {
+    path: PathBuf,
+    content: String,
+}
+
+/// What the folder's model.cfg files contributed to its scan
+#[derive(Default)]
+struct ModelCfgScan {
+    /// `normal=` reference paths from every model.cfg read
+    reference_paths: Vec<PathBuf>,
+    /// Each model* folder's model.cfg as read, keyed by its lower-case folder name
+    texts: BTreeMap<String, ModelCfgText>,
+    /// Whether a model.cfg or its model folder could not be read
+    unreadable: bool,
+}
+
+/// Read one model folder's model.cfg as decoded text, logging and reporting an unreadable one
+fn read_model_folder_cfg(model_dir: &Path) -> ModelCfgRead {
+    let model_cfg = match find_child_entry(model_dir, "model.cfg") {
+        Ok(Some(path)) => path,
+        Ok(None) => return ModelCfgRead::Missing,
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot list model folder {}: {}",
+                model_dir.display(),
+                e
+            );
+            return ModelCfgRead::Unreadable;
+        }
+    };
+    match read_cfg_file(&model_cfg) {
+        Ok(Some(content)) => ModelCfgRead::Readable {
+            path: model_cfg,
+            content,
+        },
+        Ok(None) => ModelCfgRead::Missing,
+        Err(e) => {
+            tracing::warn!("[MSFSDetection] Cannot read {}: {}", model_cfg.display(), e);
+            ModelCfgRead::Unreadable
+        }
+    }
+}
+
+/// Read each `model*` child folder's model.cfg once, taking its reference paths and keeping its
+/// decoded text for the liveries that resolve it
+fn scan_model_cfgs(child_dirs: &[(String, PathBuf)]) -> ModelCfgScan {
+    let mut scan = ModelCfgScan::default();
+    let model_dirs = child_dirs
+        .iter()
+        .filter(|(name, _)| name.starts_with("model"));
+    for (name, model_dir) in model_dirs {
+        match read_model_folder_cfg(model_dir) {
+            ModelCfgRead::Missing => {}
+            ModelCfgRead::Unreadable => scan.unreadable = true,
+            ModelCfgRead::Readable { path, content } => {
+                scan.reference_paths
+                    .extend(model_cfg_reference_paths(&path, &content));
+                scan.texts
+                    .insert(name.clone(), ModelCfgText { path, content });
+            }
+        }
+    }
+    scan
+}
+
+/// Paths an aircraft folder's cfg `base_container` and the model.cfg references name, resolved
+/// lexically from the folder so a missing target still names its folder
+fn folder_reference_paths(
+    dir: &Path,
+    cfg: &ParsedAircraftCfg,
+    mut model_reference_paths: Vec<PathBuf>,
+) -> Vec<PathBuf> {
+    if let Some(base_container) = &cfg.base_container {
+        model_reference_paths.push(join_lexically(dir, base_container));
+    }
+    model_reference_paths
+}
+
+/// The `normal=` paths a model.cfg's decoded text names, resolved lexically from the cfg's folder
+fn model_cfg_reference_paths(model_cfg_path: &Path, content: &str) -> Vec<PathBuf> {
+    let Some(parent) = model_cfg_path.parent() else {
+        return Vec::new();
+    };
+    content
+        .lines()
+        .filter_map(|line| {
+            let (key, value) = line.trim().split_once('=')?;
+            let value = value.trim();
+            (key.trim().eq_ignore_ascii_case("normal") && !value.is_empty())
+                .then(|| join_lexically(parent, value))
+        })
+        .collect()
+}
+
+/// Other present aircraft folders that the folder's reference paths name
+fn referenced_folders(
+    folder_name: &str,
+    reference_paths: &[PathBuf],
+    present_names: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    reference_paths
+        .iter()
+        .flat_map(|path| path.components())
+        .filter_map(|component| component.as_os_str().to_str().map(str::to_string))
+        .filter_map(|name| {
+            let present = present_names
+                .iter()
+                .find(|present| present.eq_ignore_ascii_case(&name))?;
+            (!present.eq_ignore_ascii_case(folder_name)).then(|| present.clone())
+        })
+        .collect()
+}
+
 /// One aircraft folder's cfg and child folders, read once and shared by its liveries
 struct AircraftFolder {
     dir: PathBuf,
@@ -988,6 +1502,12 @@ struct AircraftFolder {
     child_dirs: Vec<(String, PathBuf)>,
     /// The `base_container` folder the cfg names, when it exists
     base_container: Option<PathBuf>,
+    /// Paths the folder's cfg and model.cfg references name, whether they exist or not
+    reference_paths: Vec<PathBuf>,
+    /// Whether a part of the folder could not be read: its listing, a model folder or a model.cfg
+    incomplete: bool,
+    /// Each model* folder's model.cfg as read, keyed by its lower-case folder name
+    model_cfg_texts: BTreeMap<String, ModelCfgText>,
 }
 
 impl AircraftFolder {
@@ -1008,13 +1528,26 @@ impl AircraftFolder {
                 .is_dir()
                 .then(|| resolved.canonicalize().unwrap_or(resolved))
         });
+        let ChildDirs {
+            dirs: child_dirs,
+            incomplete: listing_failed,
+        } = sorted_child_dirs(dir);
+        let ModelCfgScan {
+            reference_paths,
+            texts,
+            unreadable,
+        } = scan_model_cfgs(&child_dirs);
+        let reference_paths = folder_reference_paths(dir, &cfg, reference_paths);
         Self {
             dir: dir.to_path_buf(),
             name,
             aircraft_type,
             cfg,
-            child_dirs: sorted_child_dirs(dir),
+            child_dirs,
             base_container,
+            reference_paths,
+            incomplete: listing_failed || unreadable,
+            model_cfg_texts: texts,
         }
     }
 
@@ -1060,19 +1593,34 @@ impl AircraftFolder {
         }
     }
 
+    /// Resolve one model* folder's model.cfg
+    fn model_cfg_model(&self, model_dir: &Path) -> Option<ModelCfgResolution> {
+        let name = model_dir.file_name()?.to_string_lossy().to_lowercase();
+        let cfg = self.model_cfg_texts.get(&name)?;
+        resolve_model_cfg(&cfg.path, &cfg.content)
+    }
+
+    /// Resolve the first model* folder's model.cfg that names a model, in folder name order
+    fn first_model_cfg_model(&self) -> Option<ModelCfgResolution> {
+        self.model_cfg_texts
+            .values()
+            .find_map(|cfg| resolve_model_cfg(&cfg.path, &cfg.content))
+    }
+
     /// The glTF the folder itself supplies, with the base folder when a model.cfg referenced it.
     ///
     /// When the livery's own model folder exists, only it is searched: its direct glTF, then its
     /// model.cfg. Otherwise every `model*` folder is, in name order: direct glTFs, then model.cfgs.
     fn own_model_gltf(&self, model_value: Option<&str>) -> Option<(String, Option<PathBuf>)> {
-        let with_base = |(gltf, base_dir): (String, PathBuf)| (gltf, Some(base_dir));
+        let with_base =
+            |resolution: ModelCfgResolution| (resolution.gltf_path, Some(resolution.base_dir));
         match self.own_model_dir(model_value) {
             Some(model_dir) => find_gltf_in_model_dir(model_dir)
                 .map(|gltf| (gltf, None))
-                .or_else(|| resolve_gltf_via_model_dir_cfg(model_dir).map(with_base)),
+                .or_else(|| self.model_cfg_model(model_dir).map(with_base)),
             None => find_gltf_in_dir(&self.dir)
                 .map(|gltf| (gltf, None))
-                .or_else(|| resolve_gltf_via_model_cfg(&self.dir).map(with_base)),
+                .or_else(|| self.first_model_cfg_model().map(with_base)),
         }
     }
 
@@ -1406,18 +1954,27 @@ impl IndexContext<'_> {
     }
 }
 
-/// Aircraft folders under `airplanes` whose name starts with `folder_prefix`, sorted case-insensitively
-fn sorted_aircraft_folders(airplanes: &Path, folder_prefix: &str) -> Vec<PathBuf> {
-    let mut folders: Vec<PathBuf> = fs::read_dir(airplanes)
-        .ok()
-        .into_iter()
-        .flatten()
+/// Aircraft folders under `airplanes` whose name starts with `folder_prefix`, sorted case-insensitively;
+/// a missing or unlistable `airplanes` folder is an error
+fn sorted_aircraft_folders(airplanes: &Path, folder_prefix: &str) -> std::io::Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(airplanes) {
+        Ok(entries) => entries,
+        Err(e) => {
+            tracing::warn!(
+                "[MSFSDetection] Cannot read aircraft folder {}: {}",
+                airplanes.display(),
+                e
+            );
+            return Err(e);
+        }
+    };
+    let mut folders: Vec<PathBuf> = entries
         .filter_map(|e| e.ok())
         .filter(|e| e.path().is_dir() && e.file_name().to_string_lossy().starts_with(folder_prefix))
         .map(|e| e.path())
         .collect();
     folders.sort_by_key(|path| path.file_name().map(|n| n.to_string_lossy().to_lowercase()));
-    folders
+    Ok(folders)
 }
 
 /// Emit indexing progress every 5% (and at the end) so the events do not flood the frontend
@@ -1447,31 +2004,103 @@ fn report_index_progress(
     }
 }
 
-/// Unified model listing for MSFS traffic sources (FSLTL and AIG)
-///
-/// 1. Read every aircraft folder once (aircraft.cfg and child folders) and register the models
-///    each offers to other folders (AIG shared models, base models)
-/// 2. Create a SourceModelInfo per livery, each resolving its own glTF and texture folders
-fn list_models_unified(
+/// Each folder's aircraft type, the other aircraft folders it references, and the folders that
+/// could not be read in full
+#[derive(Default)]
+struct FolderScanRecords {
+    aircraft_types: BTreeMap<String, String>,
+    referenced_folders: BTreeMap<String, BTreeSet<String>>,
+    unreadable_cfgs: BTreeSet<String>,
+    missing_cfgs: BTreeSet<String>,
+    /// Folders with a part other than aircraft.cfg that could not be read
+    incomplete_folders: BTreeSet<String>,
+}
+
+/// What one scan of a package produced
+#[derive(Default)]
+struct ScanOutcome {
+    /// Models in folder order, as a full scan lists them
+    models: Vec<SourceModelInfo>,
+    /// What each folder's scan recorded for the cache
+    records: FolderScanRecords,
+    /// How many folders had their liveries resolved in this run
+    reindexed: usize,
+}
+
+/// Collect each folder's aircraft type, the other aircraft folders its cfg and model.cfg references
+/// name, and the folders that could not be read in full
+fn folder_scan_records(folders: &[AircraftFolder]) -> FolderScanRecords {
+    let present_names: BTreeSet<String> = folders.iter().map(|f| f.name.clone()).collect();
+    let aircraft_types = folders
+        .iter()
+        .map(|folder| (folder.name.clone(), folder.aircraft_type.clone()))
+        .collect();
+    let referenced = folders
+        .iter()
+        .map(|folder| {
+            (
+                folder.name.clone(),
+                referenced_folders(&folder.name, &folder.reference_paths, &present_names),
+            )
+        })
+        .collect();
+    let unreadable_cfgs = folders
+        .iter()
+        .filter(|folder| folder.cfg.unreadable)
+        .map(|folder| folder.name.clone())
+        .collect();
+    let missing_cfgs = folders
+        .iter()
+        .filter(|folder| folder.cfg.missing)
+        .map(|folder| folder.name.clone())
+        .collect();
+    let incomplete_folders = folders
+        .iter()
+        .filter(|folder| folder.incomplete)
+        .map(|folder| folder.name.clone())
+        .collect();
+    FolderScanRecords {
+        aircraft_types,
+        referenced_folders: referenced,
+        unreadable_cfgs,
+        missing_cfgs,
+        incomplete_folders,
+    }
+}
+
+/// Indexing progress event sent to the frontend
+const INDEX_PROGRESS_EVENT: &str = "msfs-indexing-progress";
+
+/// Where a scan sends progress and the callback it runs once after reading the folders
+#[derive(Clone, Copy)]
+struct ScanReport<'a> {
+    app: Option<&'a tauri::AppHandle>,
+    event_name: &'a str,
+    after_folders: Option<&'a dyn Fn()>,
+}
+
+/// Read every aircraft folder, register the models each offers, and resolve the liveries of dirty
+/// folders, or of every folder in a full scan
+fn scan_package(
     base_path: &std::path::Path,
     config: &SourceConfig,
-    app: Option<&tauri::AppHandle>,
-    event_name: &str,
-) -> Vec<SourceModelInfo> {
+    report: ScanReport,
+    partial: Option<&PartialScan>,
+) -> std::io::Result<ScanOutcome> {
     let total_start = std::time::Instant::now();
     let airplanes = base_path.join("SimObjects").join("Airplanes");
-    if !airplanes.exists() {
-        return Vec::new();
-    }
     let package_root = base_path
         .canonicalize()
         .unwrap_or_else(|_| base_path.to_path_buf());
 
     let parse_start = std::time::Instant::now();
-    let folders: Vec<AircraftFolder> = sorted_aircraft_folders(&airplanes, config.folder_prefix)
+    let folders: Vec<AircraftFolder> = sorted_aircraft_folders(&airplanes, config.folder_prefix)?
         .iter()
         .map(|dir| AircraftFolder::scan(dir, config.folder_prefix))
         .collect();
+    if let Some(after_folders) = report.after_folders {
+        after_folders();
+    }
     println!("[TIMING] Found {} folders to process", folders.len());
     let mut registry = ModelRegistry::default();
     for folder in &folders {
@@ -1479,19 +2108,45 @@ fn list_models_unified(
     }
     let parse_duration = parse_start.elapsed();
 
+    let records = folder_scan_records(&folders);
+    let dirty: Option<BTreeSet<String>> = partial.map(|partial| {
+        dirty_folders(
+            partial.cached_folders,
+            &records.aircraft_types,
+            partial.changed,
+            partial.stored_models,
+        )
+    });
+
     let livery_start = std::time::Instant::now();
     let context = IndexContext {
         registry: &registry,
         config,
         package_root: &package_root,
     };
+    let stored: &[SourceModelInfo] = partial.map_or(&[], |partial| partial.stored_models);
     let mut models = Vec::new();
+    let mut reindexed = 0;
     let mut last_reported_pct = 0;
     for (index, folder) in folders.iter().enumerate() {
-        models.extend(context.folder_models(folder));
+        let fresh = match &dirty {
+            Some(dirty) => dirty.contains(&folder.name),
+            None => true,
+        };
+        if fresh {
+            reindexed += 1;
+            models.extend(context.folder_models(folder));
+        } else {
+            models.extend(
+                stored
+                    .iter()
+                    .filter(|model| model.folder_name == folder.name)
+                    .cloned(),
+            );
+        }
         report_index_progress(
-            app,
-            event_name,
+            report.app,
+            report.event_name,
             index + 1,
             folders.len(),
             &mut last_reported_pct,
@@ -1506,7 +2161,141 @@ fn list_models_unified(
         livery_start.elapsed()
     );
 
-    models
+    sorted_aircraft_folders(&airplanes, config.folder_prefix)?;
+    Ok(ScanOutcome {
+        models,
+        records,
+        reindexed,
+    })
+}
+
+/// Unified model listing for MSFS traffic sources (FSLTL and AIG)
+///
+/// 1. Read every aircraft folder once (aircraft.cfg and child folders) and register the models
+///    each offers to other folders (AIG shared models, base models)
+/// 2. Create a SourceModelInfo per livery, each resolving its own glTF and texture folders
+#[cfg(test)]
+fn list_models_unified(
+    base_path: &std::path::Path,
+    config: &SourceConfig,
+    app: Option<&tauri::AppHandle>,
+    event_name: &str,
+) -> Vec<SourceModelInfo> {
+    scan_package(
+        base_path,
+        config,
+        ScanReport {
+            app,
+            event_name,
+            after_folders: None,
+        },
+        None,
+    )
+    .expect("scan package aircraft folders")
+    .models
+}
+
+/// Index one MSFS source, re-indexing only the folders whose fingerprints changed
+fn index_source(
+    cache_dir: &Path,
+    package: &Path,
+    config: &SourceConfig,
+    app: Option<&tauri::AppHandle>,
+) -> Vec<SourceModelInfo> {
+    index_source_with_hook(cache_dir, package, config, app, None)
+}
+
+/// Index one MSFS source, running `after_folders` once during the scan after it reads the folders
+fn index_source_with_hook(
+    cache_dir: &Path,
+    package: &Path,
+    config: &SourceConfig,
+    app: Option<&tauri::AppHandle>,
+    after_folders: Option<&dyn Fn()>,
+) -> Vec<SourceModelInfo> {
+    let start_time = std::time::Instant::now();
+    let airplanes = package.join("SimObjects").join("Airplanes");
+    if !airplanes.exists() {
+        tracing::info!(
+            "[MSFSDetection] {} package has no {}; leaving the model cache alone",
+            config.source,
+            airplanes.display()
+        );
+        return Vec::new();
+    }
+    let Ok(fingerprints) = fingerprint_folders(package, config.folder_prefix) else {
+        return Vec::new();
+    };
+    let airplanes_mtime_ns = dir_mtime_ns(&airplanes);
+    let cached = load_model_cache(cache_dir, package, config.source);
+    let plan = cached.as_ref().map_or(IndexPlan::Full, |cache| {
+        plan_index(
+            &cache.folders,
+            cache.airplanes_mtime_ns,
+            airplanes_mtime_ns,
+            &fingerprints,
+        )
+    });
+    if let (Some(cache), IndexPlan::Reuse) = (&cached, &plan) {
+        tracing::info!(
+            "[MSFSDetection] {} index unchanged: {} folders, reusing {} cached models",
+            config.source,
+            cache.folders.len(),
+            cache.models.len()
+        );
+        return cache.models.clone();
+    }
+    let report = ScanReport {
+        app,
+        event_name: INDEX_PROGRESS_EVENT,
+        after_folders,
+    };
+    let outcome = match (&cached, &plan) {
+        (Some(cache), IndexPlan::Partial { changed }) => {
+            let partial = PartialScan {
+                cached_folders: &cache.folders,
+                changed,
+                stored_models: &cache.models,
+            };
+            let Some(outcome) = scan_package(package, config, report, Some(&partial)).ok() else {
+                return Vec::new();
+            };
+            tracing::info!(
+                "[MSFSDetection] {} partial re-index: {} of {} folders changed, {} folders re-indexed",
+                config.source,
+                changed.len(),
+                fingerprints.len(),
+                outcome.reindexed
+            );
+            outcome
+        }
+        _ => {
+            let Some(outcome) = scan_package(package, config, report, None).ok() else {
+                return Vec::new();
+            };
+            tracing::info!(
+                "[MSFSDetection] {} full re-index: {} folders re-indexed",
+                config.source,
+                outcome.reindexed
+            );
+            outcome
+        }
+    };
+    let cache = ModelIndexCache {
+        version: MODEL_CACHE_VERSION,
+        package_path: cache_package_path(package),
+        airplanes_mtime_ns,
+        folders: stored_folder_fingerprints(fingerprints, &outcome.records),
+        models: outcome.models,
+    };
+    save_model_cache(cache_dir, config.source, &cache);
+    tracing::info!(
+        "[MSFSDetection] Indexed {} {} liveries in {:?}",
+        cache.models.len(),
+        config.source.to_uppercase(),
+        start_time.elapsed()
+    );
+    cache.models
 }
 
 // =============================================================================
@@ -1582,32 +2371,11 @@ pub async fn list_fsltl_models(
             .path()
             .app_data_dir()
             .map_err(|e| format!("Failed to get app data dir: {}", e))?;
-
-        // Try to load from cache first (much faster on subsequent launches)
-        if let Some(cached) = load_model_cache(&cache_dir, &base, "fsltl") {
-            return Ok(cached);
-        }
-
-        let start_time = std::time::Instant::now();
-
         let config = SourceConfig {
             source: "fsltl",
             folder_prefix: "FSLTL_",
         };
-
-        let models = list_models_unified(&base, &config, Some(&app), "msfs-indexing-progress");
-
-        let elapsed = start_time.elapsed();
-        tracing::info!(
-            "[MSFSDetection] Indexed {} FSLTL liveries in {:?}",
-            models.len(),
-            elapsed
-        );
-
-        // Save to cache for faster subsequent launches
-        save_model_cache(&cache_dir, &base, "fsltl", &models);
-
-        Ok(models)
+        Ok(index_source(&cache_dir, &base, &config, Some(&app)))
     })
     .await
     .map_err(|e| format!("Task join error: {}", e))?
@@ -1627,32 +2395,11 @@ pub async fn list_aig_models(
             .path()
             .app_data_dir()
             .map_err(|e| format!("Failed to get app data dir: {}", e))?;
-
-        // Try to load from cache first
-        if let Some(cached) = load_model_cache(&cache_dir, &base, "aig") {
-            return Ok(cached);
-        }
-
-        let start_time = std::time::Instant::now();
-
         let config = SourceConfig {
             source: "aig",
             folder_prefix: "AIGAIM_",
         };
-
-        let models = list_models_unified(&base, &config, Some(&app), "msfs-indexing-progress");
-
-        let elapsed = start_time.elapsed();
-        tracing::info!(
-            "[MSFSDetection] Indexed {} AIG liveries in {:?}",
-            models.len(),
-            elapsed
-        );
-
-        // Save to cache for faster subsequent launches
-        save_model_cache(&cache_dir, &base, "aig", &models);
-
-        Ok(models)
+        Ok(index_source(&cache_dir, &base, &config, Some(&app)))
     })
     .await
     .map_err(|e| format!("Task join error: {}", e))?
@@ -1991,7 +2738,7 @@ pub fn get_model_index(app: &tauri::AppHandle) -> Result<RemoteModelIndex, Strin
     let fsltl_models: Vec<SourceModelInfo> = if fsltl_cache_path.exists() {
         let content = fs::read_to_string(&fsltl_cache_path)
             .map_err(|e| format!("Failed to read FSLTL cache: {}", e))?;
-        let cache: ModelIndexCache = serde_json::from_str(&content)
+        let cache: ModelIndexCache = parse_model_index_cache(&content)
             .map_err(|e| format!("Failed to parse FSLTL cache: {}", e))?;
         cache.models
     } else {
@@ -2001,7 +2748,7 @@ pub fn get_model_index(app: &tauri::AppHandle) -> Result<RemoteModelIndex, Strin
     let aig_models: Vec<SourceModelInfo> = if aig_cache_path.exists() {
         let content = fs::read_to_string(&aig_cache_path)
             .map_err(|e| format!("Failed to read AIG cache: {}", e))?;
-        let cache: ModelIndexCache = serde_json::from_str(&content)
+        let cache: ModelIndexCache = parse_model_index_cache(&content)
             .map_err(|e| format!("Failed to parse AIG cache: {}", e))?;
         cache.models
     } else {
@@ -2113,7 +2860,7 @@ pub fn find_index_entry(
                 continue;
             }
         };
-        let cache = match serde_json::from_str::<ModelIndexCache>(&content) {
+        let cache = match parse_model_index_cache(&content) {
             Ok(cache) => cache,
             Err(e) => {
                 tracing::warn!(
@@ -2474,16 +3221,21 @@ mod tests {
     #[test]
     fn save_model_cache_replaces_existing_and_leaves_no_temp() {
         let folder = TempFolder::new();
-        fs::create_dir_all(folder.path().join("SimObjects").join("Airplanes"))
-            .expect("create Airplanes folder");
         let cache_dir = folder.path().join("cache");
+        let cache = |models: Vec<SourceModelInfo>| ModelIndexCache {
+            version: MODEL_CACHE_VERSION,
+            package_path: "C:\\package".to_string(),
+            airplanes_mtime_ns: 0,
+            folders: BTreeMap::new(),
+            models,
+        };
 
-        save_model_cache(&cache_dir, folder.path(), "fsltl", &[host_model("fsltl")]);
+        save_model_cache(&cache_dir, "fsltl", &cache(vec![host_model("fsltl")]));
         let cache_path = cache_dir.join("fsltl_model_cache.json");
         let first = fs::read_to_string(&cache_path).expect("read first cache");
         assert!(first.contains("FSLTL_B738_Southwest"));
 
-        save_model_cache(&cache_dir, folder.path(), "fsltl", &[]);
+        save_model_cache(&cache_dir, "fsltl", &cache(Vec::new()));
         let names: Vec<String> = fs::read_dir(&cache_dir)
             .expect("read cache folder")
             .flatten()
@@ -2784,6 +3536,128 @@ mod tests {
                     models.iter().map(|m| &m.model_name).collect::<Vec<_>>()
                 )
             })
+    }
+
+    fn read_cache(cache_dir: &std::path::Path, source: &str) -> ModelIndexCache {
+        let path = get_cache_path(cache_dir, source);
+        let content = fs::read_to_string(&path).expect("read cache file");
+        serde_json::from_str(&content).expect("parse cache file")
+    }
+
+    fn write_cache(cache_dir: &std::path::Path, source: &str, cache: &ModelIndexCache) {
+        fs::create_dir_all(cache_dir).expect("create cache folder");
+        let path = get_cache_path(cache_dir, source);
+        let content = serde_json::to_string(cache).expect("serialize cache");
+        fs::write(path, content).expect("write cache file");
+    }
+
+    /// A model added to a cached folder's stored models, to prove whether that folder was re-indexed.
+    fn marker_model(folder_name: &str, name: &str) -> SourceModelInfo {
+        SourceModelInfo {
+            source: "aig".to_string(),
+            model_name: name.to_string(),
+            folder_name: folder_name.to_string(),
+            aircraft_folder_path: String::new(),
+            gltf_path: String::new(),
+            texture_dirs: Vec::new(),
+            aircraft_type: String::new(),
+            airline_code: None,
+            atc_id: None,
+        }
+    }
+
+    fn add_marker(cache_dir: &std::path::Path, folder_name: &str, name: &str) {
+        let mut cache = read_cache(cache_dir, "aig");
+        cache.models.push(marker_model(folder_name, name));
+        write_cache(cache_dir, "aig", &cache);
+    }
+
+    /// Lower a cached folder's stored modification time, so the next listing sees the folder as
+    /// changed at any clock step
+    fn age_stored_folder_mtime(cache_dir: &std::path::Path, folder_name: &str) {
+        let mut cache = read_cache(cache_dir, "aig");
+        let record = cache
+            .folders
+            .get_mut(folder_name)
+            .unwrap_or_else(|| panic!("no saved record for {folder_name}"));
+        record.folder_mtime_ns = record.folder_mtime_ns.saturating_sub(1_000_000_000);
+        write_cache(cache_dir, "aig", &cache);
+    }
+
+    /// Lower the saved Airplanes folder modification time, so a new direct child is seen as a
+    /// change at any clock step
+    fn age_stored_airplanes_mtime(cache_dir: &std::path::Path) {
+        let path = get_cache_path(cache_dir, "aig");
+        let content = fs::read_to_string(&path).expect("read cache file");
+        let mut value: serde_json::Value = serde_json::from_str(&content).expect("parse cache");
+        let stored = value["airplanes_mtime_ns"].as_u64().unwrap_or(0);
+        value["airplanes_mtime_ns"] = serde_json::json!(stored.saturating_sub(1_000_000_000));
+        fs::write(
+            &path,
+            serde_json::to_string(&value).expect("serialize cache"),
+        )
+        .expect("write cache file");
+    }
+
+    fn model_with_paths(
+        folder_name: &str,
+        gltf_path: &str,
+        texture_dirs: &[&str],
+    ) -> SourceModelInfo {
+        SourceModelInfo {
+            source: "aig".to_string(),
+            model_name: "T Model".to_string(),
+            folder_name: folder_name.to_string(),
+            aircraft_folder_path: String::new(),
+            gltf_path: gltf_path.to_string(),
+            texture_dirs: texture_dirs.iter().map(|dir| dir.to_string()).collect(),
+            aircraft_type: String::new(),
+            airline_code: None,
+            atc_id: None,
+        }
+    }
+
+    /// Write an AIG aircraft folder with one livery, its own model folder and its own `texture.TX`.
+    fn livery_folder(package: &std::path::Path, name: &str, icao_type: &str, title: &str) {
+        let dir = airplanes(package).join(name);
+        write_fixture(
+            &dir.join("aircraft.cfg"),
+            &format!(
+                "[General]\nicao_type_designator={icao_type}\n[fltsim.0]\ntitle={title}\ntexture=TX\n"
+            ),
+        );
+        write_fixture(
+            &dir.join("model").join(format!("{icao_type}_LOD0.gltf")),
+            "",
+        );
+        fs::create_dir_all(dir.join("texture.TX")).expect("create texture folder");
+    }
+
+    fn index_aig(package: &std::path::Path, cache_dir: &std::path::Path) -> Vec<SourceModelInfo> {
+        index_source(cache_dir, package, &aig_config(), None)
+    }
+
+    /// Collects formatted log lines written while the current test thread logs
+    #[derive(Clone, Default)]
+    struct CapturedLogs(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for CapturedLogs {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("lock logs").extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for CapturedLogs {
+        type Writer = CapturedLogs;
+
+        fn make_writer(&'a self) -> Self::Writer {
+            self.clone()
+        }
     }
 
     #[test]
@@ -3304,5 +4178,1013 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_livery_added_inside_an_indexed_folder_is_indexed_on_the_next_scan() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_B738", "B738", "T One");
+        let aircraft = airplanes(&package).join("AIGAIM_T_B738");
+
+        let first = index_aig(&package, &cache_dir);
+        model_named(&first, "T One");
+        fs::create_dir_all(aircraft.join("texture.NEW")).expect("create new texture folder");
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T One\ntexture=TX\n\
+             [fltsim.1]\ntitle=T New\ntexture=NEW\n",
+        );
+
+        let second = index_aig(&package, &cache_dir);
+        model_named(&second, "T New");
+    }
+
+    #[test]
+    fn an_edited_aircraft_cfg_is_reindexed() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_E190", "E190", "T Original");
+        let first = index_aig(&package, &cache_dir);
+        model_named(&first, "T Original");
+        write_fixture(
+            &airplanes(&package)
+                .join("AIGAIM_T_E190")
+                .join("aircraft.cfg"),
+            "[General]\nicao_type_designator=E190\n[fltsim.0]\ntitle=T Renamed Livery\ntexture=TX\n",
+        );
+
+        let second = index_aig(&package, &cache_dir);
+
+        model_named(&second, "T Renamed Livery");
+        assert!(
+            second.iter().all(|model| model.model_name != "T Original"),
+            "old title should be gone, got {:?}",
+            second.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn an_unchanged_package_is_not_scanned_again() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Clean");
+        index_aig(&package, &cache_dir);
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Marker");
+        let scanned = std::cell::Cell::new(false);
+        let hook = || scanned.set(true);
+
+        let models = index_source_with_hook(&cache_dir, &package, &aig_config(), None, Some(&hook));
+
+        assert!(
+            !scanned.get(),
+            "an unchanged package must not run a scan, not even an empty partial"
+        );
+        model_named(&models, "T Marker");
+    }
+
+    #[test]
+    fn a_partial_scan_reindexes_only_the_dirty_folders() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Clean");
+        livery_folder(&package, "AIGAIM_T_B738", "B738", "T Dirty");
+        index_aig(&package, &cache_dir);
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Clean Marker");
+        add_marker(&cache_dir, "AIGAIM_T_B738", "T Dirty Marker");
+        write_fixture(
+            &airplanes(&package)
+                .join("AIGAIM_T_B738")
+                .join("aircraft.cfg"),
+            "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Dirty Edited\ntexture=TX\n",
+        );
+
+        let models = index_aig(&package, &cache_dir);
+
+        model_named(&models, "T Clean Marker");
+        model_named(&models, "T Dirty Edited");
+        assert!(
+            models
+                .iter()
+                .all(|model| model.model_name != "T Dirty Marker"),
+            "changed folder marker should be gone, got {:?}",
+            models.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_change_reindexes_folders_of_the_same_type_and_its_borrowers() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_B738", "B738", "T Changed");
+        livery_folder(&package, "AIGAIM_T_B738S", "B738", "T Same");
+        livery_folder(&package, "AIGAIM_T_C172", "C172", "T Unrelated");
+        let borrower = airplanes(&package).join("AIGAIM_T_A320");
+        write_fixture(
+            &borrower.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Borrows\ntexture=BB\n",
+        );
+        write_fixture(&borrower.join("model").join("A320_LOD0.gltf"), "");
+        write_fixture(
+            &borrower.join("texture.BB").join("texture.cfg"),
+            "[fltsim]\nfallback.1=..\\..\\AIGAIM_T_B738\\texture.TX\n",
+        );
+        let first = index_aig(&package, &cache_dir);
+        assert!(
+            model_named(&first, "T Borrows")
+                .texture_dirs
+                .iter()
+                .any(|dir| has_component(dir, "AIGAIM_T_B738")),
+            "borrower should store a texture dir in the changed folder"
+        );
+        add_marker(&cache_dir, "AIGAIM_T_B738S", "T Same Marker");
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Borrows Marker");
+        add_marker(&cache_dir, "AIGAIM_T_C172", "T Unrelated Marker");
+        write_fixture(
+            &airplanes(&package)
+                .join("AIGAIM_T_B738")
+                .join("aircraft.cfg"),
+            "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Changed Edited\ntexture=TX\n",
+        );
+
+        let models = index_aig(&package, &cache_dir);
+
+        model_named(&models, "T Changed Edited");
+        model_named(&models, "T Unrelated Marker");
+        for marker in ["T Same Marker", "T Borrows Marker"] {
+            assert!(
+                models.iter().all(|model| model.model_name != marker),
+                "{marker} should be gone, got {:?}",
+                models.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    #[test]
+    fn a_changed_type_reindexes_both_the_old_and_the_new_type() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Changes Type");
+        livery_folder(&package, "AIGAIM_T_A320O", "A320", "T Old Type");
+        livery_folder(&package, "AIGAIM_T_B738N", "B738", "T New Type");
+        livery_folder(&package, "AIGAIM_T_C172", "C172", "T Other Type");
+        index_aig(&package, &cache_dir);
+        add_marker(&cache_dir, "AIGAIM_T_A320O", "T Old Type Marker");
+        add_marker(&cache_dir, "AIGAIM_T_B738N", "T New Type Marker");
+        add_marker(&cache_dir, "AIGAIM_T_C172", "T Other Type Marker");
+        write_fixture(
+            &airplanes(&package)
+                .join("AIGAIM_T_A320")
+                .join("aircraft.cfg"),
+            "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Changed Aircraft Type Now\n\
+             texture=TX\n",
+        );
+
+        let models = index_aig(&package, &cache_dir);
+
+        assert_eq!(
+            model_named(&models, "T Changed Aircraft Type Now").aircraft_type,
+            "B738"
+        );
+        model_named(&models, "T Other Type Marker");
+        for marker in ["T Old Type Marker", "T New Type Marker"] {
+            assert!(
+                models.iter().all(|model| model.model_name != marker),
+                "{marker} should be gone, got {:?}",
+                models.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    #[test]
+    fn a_partial_index_equals_a_full_index() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T A320 One");
+        livery_folder(&package, "AIGAIM_T_B738", "B738", "T B738 One");
+        livery_folder(&package, "AIGAIM_T_B738X", "B738", "T B738 Two");
+        index_aig(&package, &cache_dir);
+        fs::create_dir_all(airplanes(&package).join("AIGAIM_T_A320").join("texture.TW"))
+            .expect("create texture folder");
+        write_fixture(
+            &airplanes(&package)
+                .join("AIGAIM_T_A320")
+                .join("aircraft.cfg"),
+            "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T A320 One\ntexture=TX\n\
+             [fltsim.1]\ntitle=T A320 Two\ntexture=TW\n",
+        );
+
+        let partial = index_aig(&package, &cache_dir);
+        let full = list_models_unified(&package, &aig_config(), None, "");
+
+        model_named(&partial, "T A320 Two");
+        assert_eq!(
+            serde_json::to_value(&partial).expect("serialize partial"),
+            serde_json::to_value(&full).expect("serialize full")
+        );
+    }
+
+    #[test]
+    fn an_added_or_removed_folder_scans_everything() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Kept");
+        livery_folder(&package, "AIGAIM_T_B738", "B738", "T Also Kept");
+        index_aig(&package, &cache_dir);
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Marker Added");
+        livery_folder(&package, "AIGAIM_T_C172", "C172", "T Added");
+
+        let added = index_aig(&package, &cache_dir);
+
+        model_named(&added, "T Added");
+        assert!(
+            added
+                .iter()
+                .all(|model| model.model_name != "T Marker Added"),
+            "added folder should scan everything, got {:?}",
+            added.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Marker Removed");
+        fs::remove_dir_all(airplanes(&package).join("AIGAIM_T_C172")).expect("remove folder");
+
+        let removed = index_aig(&package, &cache_dir);
+
+        model_named(&removed, "T Kept");
+        for gone in ["T Added", "T Marker Removed"] {
+            assert!(
+                removed.iter().all(|model| model.model_name != gone),
+                "{gone} should be gone, got {:?}",
+                removed.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    #[test]
+    fn plan_index_scans_everything_when_a_folder_is_added_or_removed() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T One");
+        livery_folder(&package, "AIGAIM_T_B738", "B738", "T Two");
+        let both = fingerprint_folders(&package, "AIGAIM_").expect("fingerprint folders");
+        fs::remove_dir_all(airplanes(&package).join("AIGAIM_T_B738")).expect("remove folder");
+        let only_a320 = fingerprint_folders(&package, "AIGAIM_").expect("fingerprint folders");
+        let mtime = dir_mtime_ns(&airplanes(&package));
+
+        assert!(
+            matches!(plan_index(&only_a320, mtime, mtime, &both), IndexPlan::Full),
+            "an added folder must scan everything with equal Airplanes times"
+        );
+        assert!(
+            matches!(plan_index(&both, mtime, mtime, &only_a320), IndexPlan::Full),
+            "a removed folder must scan everything with equal Airplanes times"
+        );
+    }
+
+    #[test]
+    fn a_folder_changed_during_a_scan_is_seen_next_time() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Before");
+        let aircraft = airplanes(&package).join("AIGAIM_T_A320");
+        let hook = || {
+            fs::create_dir_all(aircraft.join("texture.NEW")).expect("create new texture folder");
+            write_fixture(
+                &aircraft.join("aircraft.cfg"),
+                "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Before\ntexture=TX\n\
+                 [fltsim.1]\ntitle=T Changed During Scan\ntexture=NEW\n",
+            );
+        };
+
+        let first = index_source_with_hook(&cache_dir, &package, &aig_config(), None, Some(&hook));
+        assert!(
+            first
+                .iter()
+                .all(|model| model.model_name != "T Changed During Scan"),
+            "the scan read the folder before the hook changed it"
+        );
+        let second = index_aig(&package, &cache_dir);
+
+        model_named(&second, "T Changed During Scan");
+    }
+
+    #[test]
+    fn a_cache_of_another_package_or_version_is_not_used() {
+        let tmp = TempFolder::new();
+        let package_one = tmp.path().join("pkg-one");
+        let package_two = tmp.path().join("pkg-two");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package_one, "AIGAIM_T_A320", "A320", "T Package One");
+        livery_folder(&package_two, "AIGAIM_T_A320", "A320", "T Package Two");
+
+        let first = index_aig(&package_one, &cache_dir);
+        model_named(&first, "T Package One");
+        let mut foreign = read_cache(&cache_dir, "aig");
+        foreign.package_path = cache_package_path(&package_one);
+        foreign.folders =
+            fingerprint_folders(&package_two, "AIGAIM_").expect("fingerprint package folders");
+        foreign.airplanes_mtime_ns = dir_mtime_ns(&airplanes(&package_two));
+        foreign.models = vec![marker_model("AIGAIM_T_A320", "T Foreign Package Marker")];
+        write_cache(&cache_dir, "aig", &foreign);
+
+        let second = index_aig(&package_two, &cache_dir);
+
+        model_named(&second, "T Package Two");
+        assert!(
+            second
+                .iter()
+                .all(|model| model.model_name != "T Foreign Package Marker"),
+            "another package's cache should not be used, got {:?}",
+            second.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Version Marker");
+        let mut old = read_cache(&cache_dir, "aig");
+        old.version = MODEL_CACHE_VERSION - 1;
+        write_cache(&cache_dir, "aig", &old);
+        let third = index_aig(&package_two, &cache_dir);
+        model_named(&third, "T Package Two");
+        assert!(
+            third
+                .iter()
+                .all(|model| model.model_name != "T Version Marker"),
+            "an old cache version should not be used, got {:?}",
+            third.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_folder_mtime_change_alone_reindexes_the_folder() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        let aircraft = airplanes(&package).join("AIGAIM_T_E190");
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=E190\n[fltsim.0]\ntitle=T Needs Texture\ntexture=NEW\n",
+        );
+        write_fixture(&aircraft.join("model").join("E190_LOD0.gltf"), "");
+        let first = index_aig(&package, &cache_dir);
+        assert!(
+            model_named(&first, "T Needs Texture")
+                .texture_dirs
+                .is_empty(),
+            "no texture folder exists yet"
+        );
+        fs::create_dir_all(aircraft.join("texture.NEW")).expect("create texture folder");
+        age_stored_folder_mtime(&cache_dir, "AIGAIM_T_E190");
+
+        let second = index_aig(&package, &cache_dir);
+
+        assert!(
+            model_named(&second, "T Needs Texture")
+                .texture_dirs
+                .iter()
+                .any(|dir| dir.ends_with("texture.NEW")),
+            "the new texture folder should be indexed"
+        );
+    }
+
+    #[test]
+    fn borrowing_folders_follows_gltf_paths_of_stored_models() {
+        let stored = [model_with_paths(
+            "AIGAIM_T_A320",
+            "/pkg/SimObjects/Airplanes/AIGAIM_T_B738/model/B738_LOD0.gltf",
+            &[],
+        )];
+        let changed: BTreeSet<String> = ["AIGAIM_T_B738".to_string()].into_iter().collect();
+
+        assert!(borrowing_folders(&stored, &changed).contains("AIGAIM_T_A320"));
+    }
+
+    #[test]
+    fn borrowing_folders_matches_whole_path_components_only() {
+        let stored = [model_with_paths(
+            "AIGAIM_T_A320",
+            "/pkg/SimObjects/Airplanes/AIGAIM_T_B738S/model/B738_LOD0.gltf",
+            &["/pkg/SimObjects/Airplanes/AIGAIM_T_B738S/texture.TX"],
+        )];
+        let changed: BTreeSet<String> = ["AIGAIM_T_B738".to_string()].into_iter().collect();
+
+        assert!(
+            borrowing_folders(&stored, &changed).is_empty(),
+            "a folder name that is only a prefix of a component must not dirty the folder"
+        );
+    }
+
+    #[test]
+    fn borrowing_folders_ignores_case_in_path_components() {
+        let stored = [
+            model_with_paths(
+                "AIGAIM_T_A320",
+                "/pkg/SimObjects/Airplanes/aigaim_t_b738/model/B738_LOD0.gltf",
+                &[],
+            ),
+            model_with_paths(
+                "AIGAIM_T_B738S",
+                "/pkg/model/B738_LOD0.gltf",
+                &["/pkg/SimObjects/Airplanes/aigaim_t_b738/texture.TX"],
+            ),
+        ];
+        let changed: BTreeSet<String> = ["AIGAIM_T_B738".to_string()].into_iter().collect();
+
+        let dirty = borrowing_folders(&stored, &changed);
+
+        assert!(dirty.contains("AIGAIM_T_A320"), "gltf path case ignored");
+        assert!(
+            dirty.contains("AIGAIM_T_B738S"),
+            "texture path case ignored"
+        );
+    }
+
+    #[test]
+    fn a_borrower_is_reindexed_when_the_folder_it_names_gets_its_model_back() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        let owner = airplanes(&package).join("AIGAIM_T_B738");
+        write_fixture(
+            &owner.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Owner\ntexture=TX\n",
+        );
+        fs::create_dir_all(owner.join("texture.TX")).expect("create owner texture folder");
+        let borrower = airplanes(&package).join("AIGAIM_T_A320");
+        write_fixture(
+            &borrower.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Borrower\ntexture=TX\n\
+             model=cp\n",
+        );
+        write_fixture(
+            &borrower.join("model.cp").join("model.cfg"),
+            "[models]\nnormal=..\\..\\AIGAIM_T_B738\\model\\B738.xml\n",
+        );
+        fs::create_dir_all(borrower.join("texture.TX")).expect("create borrower texture folder");
+
+        let first = index_aig(&package, &cache_dir);
+        assert!(
+            first.iter().all(|model| model.model_name != "T Borrower"),
+            "borrower has no model before the owner gets one, got {:?}",
+            first.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+        write_fixture(
+            &owner.join("model").join("B738.xml"),
+            "<ModelInfo><LODS><LOD minSize=\"0\" ModelFile=\"B738_LOD0.gltf\"/></LODS></ModelInfo>",
+        );
+        write_fixture(&owner.join("model").join("B738_LOD0.gltf"), "");
+        age_stored_folder_mtime(&cache_dir, "AIGAIM_T_B738");
+
+        let second = index_aig(&package, &cache_dir);
+
+        let model = model_named(&second, "T Borrower");
+        assert!(
+            has_component(&model.gltf_path, "AIGAIM_T_B738"),
+            "borrower should resolve the owner's model, got {}",
+            model.gltf_path
+        );
+    }
+
+    #[test]
+    fn a_missing_airplanes_folder_leaves_the_cache_alone() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        fs::create_dir_all(&package).expect("create package folder");
+        let cache_dir = tmp.path().join("cache");
+        fs::create_dir_all(&cache_dir).expect("create cache folder");
+        let cache_path = get_cache_path(&cache_dir, "aig");
+        fs::write(&cache_path, "sentinel cache").expect("write sentinel cache");
+
+        let models = index_aig(&package, &cache_dir);
+
+        assert!(models.is_empty());
+        assert_eq!(
+            fs::read_to_string(&cache_path).expect("read cache"),
+            "sentinel cache"
+        );
+        fs::remove_file(&cache_path).expect("remove sentinel cache");
+        let missing = index_aig(&package, &cache_dir);
+        assert!(missing.is_empty());
+        assert!(
+            !cache_path.exists(),
+            "a missing Airplanes folder must not create a cache file"
+        );
+    }
+
+    #[test]
+    fn an_unreadable_aircraft_cfg_is_reindexed_on_the_next_listing() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        let aircraft = airplanes(&package).join("AIGAIM_T_A320");
+        fs::create_dir_all(aircraft.join("aircraft.cfg")).expect("make aircraft.cfg a directory");
+        write_fixture(&aircraft.join("model").join("A320_LOD0.gltf"), "");
+        fs::create_dir_all(aircraft.join("texture.TX")).expect("create texture folder");
+
+        index_aig(&package, &cache_dir);
+        let saved = read_cache(&cache_dir, "aig");
+        let record = saved
+            .folders
+            .get("AIGAIM_T_A320")
+            .expect("saved folder record");
+        assert_eq!(record.cfg_mtime_ns, None);
+        assert_eq!(record.cfg_size, None);
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Unreadable Marker");
+
+        let second = index_aig(&package, &cache_dir);
+
+        assert!(
+            second
+                .iter()
+                .all(|model| model.model_name != "T Unreadable Marker"),
+            "the marked record should make the next listing re-read the folder, got {:?}",
+            second.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn an_unreadable_model_cfg_is_reindexed_on_the_next_listing() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Model Cfg");
+        let aircraft = airplanes(&package).join("AIGAIM_T_A320");
+        fs::create_dir_all(aircraft.join("model").join("model.cfg"))
+            .expect("make model.cfg a directory");
+
+        index_aig(&package, &cache_dir);
+        let saved = read_cache(&cache_dir, "aig");
+        let record = saved
+            .folders
+            .get("AIGAIM_T_A320")
+            .expect("saved folder record");
+        let record_json = serde_json::to_value(record).expect("serialize record");
+        assert_eq!(
+            record_json.get("incomplete"),
+            Some(&serde_json::json!(true)),
+            "the saved record should mark the unreadable model.cfg: {record_json}"
+        );
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Model Cfg Marker");
+
+        let second = index_aig(&package, &cache_dir);
+
+        assert!(
+            second
+                .iter()
+                .all(|model| model.model_name != "T Model Cfg Marker"),
+            "the marked record should make the next listing re-read the folder, got {:?}",
+            second.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+    }
+
+    /// A denial of listing one folder to the current user, removed when dropped
+    #[cfg(windows)]
+    struct ListingDenial {
+        folder: PathBuf,
+        user: String,
+        active: bool,
+    }
+
+    #[cfg(windows)]
+    impl ListingDenial {
+        fn new(folder: &std::path::Path) -> Self {
+            let user = std::env::var("USERNAME").expect("USERNAME is set");
+            let mut denial = Self {
+                folder: folder.to_path_buf(),
+                user,
+                active: true,
+            };
+            let rule = format!("{}:(RD)", denial.user);
+            denial.active = denial.icacls("/deny", &rule);
+            assert!(denial.active, "icacls should deny listing the folder");
+            denial
+        }
+
+        fn icacls(&self, action: &str, rule: &str) -> bool {
+            std::process::Command::new("icacls")
+                .arg(&self.folder)
+                .args([action, rule])
+                .status()
+                .is_ok_and(|status| status.success())
+        }
+
+        fn remove(mut self) {
+            self.active = !self.icacls("/remove:d", &self.user);
+            assert!(!self.active, "icacls should remove the denial");
+        }
+    }
+
+    #[cfg(windows)]
+    impl Drop for ListingDenial {
+        fn drop(&mut self) {
+            if self.active && !self.icacls("/remove:d", &self.user) {
+                eprintln!("cannot remove the denial on {}", self.folder.display());
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_unlistable_aircraft_folder_is_reindexed_on_the_next_listing() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Unlistable");
+        let denial = ListingDenial::new(&airplanes(&package).join("AIGAIM_T_A320"));
+
+        index_aig(&package, &cache_dir);
+        assert!(
+            read_cache(&cache_dir, "aig").folders["AIGAIM_T_A320"].incomplete,
+            "the saved record should mark the folder that could not be listed"
+        );
+        denial.remove();
+
+        let second = index_aig(&package, &cache_dir);
+
+        model_named(&second, "T Unlistable");
+    }
+
+    #[test]
+    fn a_model_cfg_in_windows_1252_is_read_and_not_reindexed_each_time() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_B738", "B738", "T Owner");
+        write_fixture(
+            &airplanes(&package)
+                .join("AIGAIM_T_B738")
+                .join("model")
+                .join("B738.xml"),
+            "<ModelInfo><LODS><LOD minSize=\"0\" ModelFile=\"B738_LOD0.gltf\"/></LODS></ModelInfo>",
+        );
+        let borrower = airplanes(&package).join("AIGAIM_T_A320");
+        write_fixture(
+            &borrower.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Encoded Model\n\
+             texture=TX\nmodel=cp\n",
+        );
+        let model_cfg = borrower.join("model.cp").join("model.cfg");
+        fs::create_dir_all(model_cfg.parent().expect("model.cfg parent"))
+            .expect("create model folder");
+        fs::write(
+            &model_cfg,
+            b"; caf\xE9 comment\n[models]\nnormal=..\\..\\AIGAIM_T_B738\\model\\B738.xml\n",
+        )
+        .expect("write model.cfg");
+        fs::create_dir_all(borrower.join("texture.TX")).expect("create texture folder");
+
+        let first = index_aig(&package, &cache_dir);
+        let model = model_named(&first, "T Encoded Model");
+        assert!(
+            has_component(&model.gltf_path, "AIGAIM_T_B738"),
+            "the encoded model.cfg should still resolve the model, got {}",
+            model.gltf_path
+        );
+        let saved = read_cache(&cache_dir, "aig");
+        assert!(
+            !saved.folders["AIGAIM_T_A320"].incomplete,
+            "a Windows-1252 model.cfg is readable and must not be marked"
+        );
+        add_marker(&cache_dir, "AIGAIM_T_A320", "T Reuse Marker");
+
+        let second = index_aig(&package, &cache_dir);
+
+        model_named(&second, "T Reuse Marker");
+        model_named(&second, "T Encoded Model");
+    }
+
+    #[test]
+    fn a_variation_base_container_is_recorded_and_reindexes_the_follower() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        let owner = airplanes(&package).join("AIGAIM_T_B738");
+        write_fixture(
+            &owner.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=B738\n[fltsim.0]\ntitle=T Owner\ntexture=TX\n",
+        );
+        fs::create_dir_all(owner.join("texture.TX")).expect("create owner texture folder");
+        let follower = airplanes(&package).join("AIGAIM_T_A321");
+        write_fixture(
+            &follower.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=A321\n[VARIATION]\nbase_container=..\\AIGAIM_T_B738\n\
+             [fltsim.0]\ntitle=T Follower\ntexture=TX\n",
+        );
+        fs::create_dir_all(follower.join("texture.TX")).expect("create follower texture folder");
+        let first = index_aig(&package, &cache_dir);
+        assert!(
+            first.iter().all(|model| model.model_name != "T Follower"),
+            "owner has no model yet, got {:?}",
+            first.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+        let saved = read_cache(&cache_dir, "aig");
+        assert!(
+            saved.folders["AIGAIM_T_A321"]
+                .referenced_folders
+                .contains("AIGAIM_T_B738"),
+            "the base_container folder should be recorded as a reference"
+        );
+        add_marker(&cache_dir, "AIGAIM_T_A321", "T Follower Marker");
+        write_fixture(&owner.join("model").join("B738_LOD0.gltf"), "");
+        age_stored_folder_mtime(&cache_dir, "AIGAIM_T_B738");
+
+        let second = index_aig(&package, &cache_dir);
+
+        let model = model_named(&second, "T Follower");
+        assert!(
+            has_component(&model.gltf_path, "AIGAIM_T_B738"),
+            "follower should resolve the owner's model through base_container, got {}",
+            model.gltf_path
+        );
+        assert!(
+            second
+                .iter()
+                .all(|model| model.model_name != "T Follower Marker"),
+            "the follower should be re-indexed when the folder it names changes, got {:?}",
+            second.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_new_unprefixed_folder_named_by_a_model_cfg_is_found_on_the_next_index() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        let borrower = airplanes(&package).join("AIGAIM_T_A320");
+        write_fixture(
+            &borrower.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Borrows External\n\
+             texture=TX\nmodel=cp\n",
+        );
+        write_fixture(
+            &borrower.join("model.cp").join("model.cfg"),
+            "[models]\nnormal=..\\..\\SharedBase\\model\\B738.xml\n",
+        );
+        fs::create_dir_all(borrower.join("texture.TX")).expect("create borrower texture folder");
+        let first = index_aig(&package, &cache_dir);
+        assert!(
+            first
+                .iter()
+                .all(|model| model.model_name != "T Borrows External"),
+            "the unprefixed folder does not exist yet, got {:?}",
+            first.iter().map(|m| &m.model_name).collect::<Vec<_>>()
+        );
+        let shared = airplanes(&package).join("SharedBase");
+        write_fixture(
+            &shared.join("model").join("B738.xml"),
+            "<ModelInfo><LODS><LOD minSize=\"0\" ModelFile=\"B738_LOD0.gltf\"/></LODS></ModelInfo>",
+        );
+        write_fixture(&shared.join("model").join("B738_LOD0.gltf"), "");
+        age_stored_airplanes_mtime(&cache_dir);
+
+        let second = index_aig(&package, &cache_dir);
+
+        let model = model_named(&second, "T Borrows External");
+        assert!(
+            has_component(&model.gltf_path, "SharedBase"),
+            "borrower should resolve the unprefixed folder's model, got {}",
+            model.gltf_path
+        );
+    }
+
+    #[test]
+    fn an_unlistable_airplanes_path_saves_nothing() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Before");
+        index_aig(&package, &cache_dir);
+        let cache_path = get_cache_path(&cache_dir, "aig");
+        let before = fs::read_to_string(&cache_path).expect("read cache");
+        fs::remove_dir_all(airplanes(&package)).expect("remove Airplanes folder");
+        fs::write(airplanes(&package), "not a folder").expect("write file at Airplanes path");
+
+        let models = index_aig(&package, &cache_dir);
+
+        assert!(
+            models.is_empty(),
+            "an unlistable Airplanes path gives no index"
+        );
+        assert_eq!(
+            fs::read_to_string(&cache_path).expect("read cache"),
+            before,
+            "an unlistable Airplanes path must leave the saved cache untouched"
+        );
+        fs::remove_file(&cache_path).expect("remove cache");
+        let fresh = index_aig(&package, &cache_dir);
+        assert!(fresh.is_empty());
+        assert!(
+            !cache_path.exists(),
+            "an unlistable Airplanes path must not create a cache file"
+        );
+    }
+
+    #[test]
+    fn an_airplanes_folder_that_disappears_before_the_scan_saves_nothing() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Before");
+        let hook = || {
+            fs::remove_dir_all(airplanes(&package)).expect("remove Airplanes folder");
+        };
+
+        let models = index_source_with_hook(&cache_dir, &package, &aig_config(), None, Some(&hook));
+
+        assert!(
+            models.is_empty(),
+            "an Airplanes folder gone before the scan gives no index"
+        );
+        let cache_path = get_cache_path(&cache_dir, "aig");
+        assert!(
+            !cache_path.exists(),
+            "an Airplanes folder gone before the scan must not create a cache file"
+        );
+    }
+
+    /// A log writer that renames a folder away at the first log line naming a texture fallback
+    #[derive(Clone)]
+    struct RenameAtFallbackLog {
+        from: PathBuf,
+        to: PathBuf,
+        renamed: std::sync::Arc<std::sync::Mutex<Option<std::io::Result<()>>>>,
+    }
+
+    impl std::io::Write for RenameAtFallbackLog {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let mut renamed = self.renamed.lock().expect("lock rename result");
+            if renamed.is_none() && String::from_utf8_lossy(buf).contains("names fallback") {
+                *renamed = Some(fs::rename(&self.from, &self.to));
+            }
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for RenameAtFallbackLog {
+        type Writer = RenameAtFallbackLog;
+
+        fn make_writer(&'a self) -> Self::Writer {
+            self.clone()
+        }
+    }
+
+    #[test]
+    fn an_airplanes_folder_that_disappears_while_liveries_resolve_saves_nothing() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let cache_dir = tmp.path().join("cache");
+        livery_folder(&package, "FSLTL_A320_ONE", "A320", "T One");
+        livery_folder(&package, "FSLTL_B738_TWO", "B738", "T Two");
+        write_fixture(
+            &airplanes(&package)
+                .join("FSLTL_A320_ONE")
+                .join("texture.TX")
+                .join("texture.cfg"),
+            "[fltsim]\nfallback.1=..\\nope\n",
+        );
+        let writer = RenameAtFallbackLog {
+            from: airplanes(&package),
+            to: tmp.path().join("Airplanes-away"),
+            renamed: Default::default(),
+        };
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(writer.clone())
+            .with_ansi(false)
+            .finish();
+        let config = SourceConfig {
+            source: "fsltl",
+            folder_prefix: "FSLTL_",
+        };
+
+        let models = tracing::subscriber::with_default(subscriber, || {
+            index_source(&cache_dir, &package, &config, None)
+        });
+
+        let renamed = writer.renamed.lock().expect("lock rename result");
+        assert!(
+            matches!(*renamed, Some(Ok(()))),
+            "the Airplanes folder should be renamed while liveries resolve, got {renamed:?}"
+        );
+        assert!(
+            !get_cache_path(&cache_dir, "fsltl").exists(),
+            "an Airplanes folder gone while liveries resolve must not create a cache file"
+        );
+        assert!(
+            models.is_empty(),
+            "an Airplanes folder gone while liveries resolve gives no index"
+        );
+    }
+
+    #[test]
+    fn an_aircraft_cfg_that_disappears_during_the_scan_is_reindexed() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        let aircraft = airplanes(&package).join("AIGAIM_T_A320");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Disappears");
+        let fingerprints = fingerprint_folders(&package, "AIGAIM_").expect("fingerprint folders");
+        assert!(fingerprints["AIGAIM_T_A320"].cfg_size.is_some());
+        fs::remove_file(aircraft.join("aircraft.cfg")).expect("remove aircraft.cfg");
+        let folders = vec![AircraftFolder::scan(&aircraft, "AIGAIM_")];
+        let records = folder_scan_records(&folders);
+        let stored = stored_folder_fingerprints(fingerprints, &records);
+        let record = &stored["AIGAIM_T_A320"];
+        assert_eq!(record.cfg_mtime_ns, None);
+        assert_eq!(record.cfg_size, None);
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=A320\n[fltsim.0]\ntitle=T Restored\ntexture=TX\n",
+        );
+        let current = fingerprint_folders(&package, "AIGAIM_").expect("fingerprint folders");
+        let mtime = dir_mtime_ns(&airplanes(&package));
+        assert!(
+            matches!(
+                plan_index(&stored, mtime, mtime, &current),
+                IndexPlan::Partial { changed } if changed.contains("AIGAIM_T_A320")
+            ),
+            "the next plan must re-read the folder whose aircraft.cfg disappeared"
+        );
+    }
+
+    #[test]
+    fn an_unreadable_aircraft_cfg_is_stored_without_a_cfg_fingerprint() {
+        let tmp = TempFolder::new();
+        let package = tmp.path().join("pkg");
+        livery_folder(&package, "AIGAIM_T_A320", "A320", "T Unreadable");
+        livery_folder(&package, "AIGAIM_T_B738", "B738", "T Readable");
+        let current =
+            fingerprint_folders(&package, "AIGAIM_").expect("fingerprint package folders");
+        assert!(current["AIGAIM_T_A320"].cfg_mtime_ns.is_some());
+        assert!(current["AIGAIM_T_A320"].cfg_size.is_some());
+        let unreadable: BTreeSet<String> = ["AIGAIM_T_A320".to_string()].into_iter().collect();
+        let records = FolderScanRecords {
+            unreadable_cfgs: unreadable,
+            ..Default::default()
+        };
+
+        let stored = stored_folder_fingerprints(current.clone(), &records);
+
+        let unreadable_record = &stored["AIGAIM_T_A320"];
+        assert_eq!(unreadable_record.cfg_mtime_ns, None);
+        assert_eq!(unreadable_record.cfg_size, None);
+        assert_eq!(
+            stored["AIGAIM_T_B738"].cfg_size,
+            current["AIGAIM_T_B738"].cfg_size
+        );
+        let mtime = dir_mtime_ns(&airplanes(&package));
+        assert!(
+            matches!(
+                plan_index(&stored, mtime, mtime, &current),
+                IndexPlan::Partial { changed } if changed.contains("AIGAIM_T_A320")
+            ),
+            "the next listing must see the unreadable cfg as changed"
+        );
+    }
+
+    #[test]
+    fn cache_package_path_logs_a_failed_canonicalize() {
+        let tmp = TempFolder::new();
+        let missing = tmp.path().join("missing-package");
+        let logs = CapturedLogs::default();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(logs.clone())
+            .with_ansi(false)
+            .finish();
+
+        let path = tracing::subscriber::with_default(subscriber, || cache_package_path(&missing));
+
+        assert_eq!(path, normalize_path_string(&missing));
+        let output =
+            String::from_utf8(logs.0.lock().expect("lock logs").clone()).expect("utf8 log");
+        assert!(
+            output.contains(&missing.display().to_string()),
+            "the warning should name the path: {output}"
+        );
+        assert!(
+            output.contains("Cannot canonicalize"),
+            "the warning should say the canonicalize failed: {output}"
+        );
+    }
+
+    #[test]
+    fn a_version_11_cache_still_gives_its_models_to_the_remote_index() {
+        let v11 = serde_json::json!({
+            "folder_mtime": 1_700_000_000u64,
+            "version": 11,
+            "models": [host_model("fsltl")],
+        });
+        let parsed =
+            parse_model_index_cache(&v11.to_string()).expect("a version 11 cache still parses");
+        let model = model_named(&parsed.models, "FSLTL_B738_Southwest");
+        assert_eq!(model.source, "fsltl");
     }
 }

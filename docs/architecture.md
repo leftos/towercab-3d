@@ -2,7 +2,7 @@
 
 ## Overview
 
-TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3D rendering engines (CesiumJS for globe/terrain/aircraft, Babylon.js for screen-space labels and weather effects) and real-time VATSIM data integration.
+TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3D rendering engines (CesiumJS for globe/terrain/aircraft, Babylon.js as an overlay that draws nothing), a 2D canvas for aircraft labels, and real-time VATSIM data integration.
 
 **Remote Browser Access:** The Tauri app runs an HTTP server (Rust axum, port 8765) serving the React app to browsers on the local network (other addresses only when `server.allowNonLocalClients` is on). Remote mode enables iPad/tablet access with touch controls while sharing global settings (minus host-only secrets) and mods from the host PC; see `remote-access-architecture.md`.
 
@@ -12,21 +12,27 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 
 | Task | Files, in order | Deep doc |
 |---|---|---|
-| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useBabylonOverlay.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
+| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
-| Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `utils/labelLayout.ts` → `hooks/useBabylonOverlay.ts` → `hooks/useBabylonLabels.ts` → `stores/datablockPositionStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `utils/weatherVisibility.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts` | |
-| Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useBabylonOverlay.ts` (`isVisibleByWeather`) → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
+| Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts` | |
+| Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
+| Rain, snow and lightning | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning) | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
+| METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, layer cap) | `utils/metarParser.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
 | Scenery mods (manifest, discovery, registry, default camera, Mods tab) | `utils/sceneryManifest.ts` → `types/mod.ts` → `services/ModService.ts` (`getScenery`, `getDefaultCamera`) → `src-tauri/src/mods.rs` with `scripts/dev/mods.ts` → `components/UI/SettingsModsTab.tsx` | [MODDING.md](../MODDING.md) |
 | Drawing scenery models, hiding the buildings they replace, their night light, scenery in insets | `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` | "Hook Call Order" below, step 4d; [inset-architecture.md](inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Hook Call Order" below, step 4d |
+| MSFS model indexing: which FSLTL and AIG aircraft folders are re-indexed on start | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package` → the `tests` module) | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache" |
 | Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
 | Add a facade class, or type a building from new OSM tags or a new lookup source | `utils/buildingStyle.ts` (`FacadeClass`, `CLASS_RULES`) → `utils/facadeShader.ts` (`FACADE_GRAMMARS`, `FACADE_LIGHTS`, `WALL_TONES`, `facadeLook`) → `types/buildingTypes.ts` → `services/BuildingTypeService.ts` → `scripts/shipping/data-generation/build-building-types.py` (`FILTER_EXPRESSIONS`, `OUTLINE_KEYS`, `TYPING_KEYS`, `JOIN_TIERS`), `faa_obstacles.py` and `overture_places.py` beside it → `utils/buildingStyle.test.ts`, `utils/facadeShader.test.ts`, `scripts/shipping/data-generation/test_build_building_types.py` | "OSM Buildings Facades" below, [building-type-lookup.md](building-type-lookup.md) |
+| Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
+| What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
+| What a device gets by default (quality presets, the device prompt) | `utils/deviceDetection.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +X axis along a compass bearing; aircraft add 180 so their nose is on -X, and the cab adds 90 (`towerModelMatrix`) so its +X faces east at manifest `rotation` 0, the convention KOAK's mod is tuned to. Scenery models are placed by the same `towerModelMatrix`. The cab's console lines start `[useTowerModel]`.
@@ -95,12 +101,11 @@ useAircraftInterpolation() [60 Hz singleton]
          │      ├─ useAircraftModels
          │      │    └─ Updates Cesium.Model pool positions
          │      └─ useCesiumLabels
-         │           └─ Projects labels with overlap detection
+         │           ├─ Projects labels with overlap detection
+         │           └─ useDatablockLayer draws labels and leader lines on a 2D canvas
          │
          └──→ useBabylonOverlay (60Hz rendering)
-                ├─ Datablock labels in screen space
-                ├─ Leader lines from aircraft to labels
-                └─ Rain, snow and lightning (clouds and METAR fog are the Cesium weather stage's)
+                └─ Babylon scene, which draws nothing (rain and snow are useCesiumPrecipitation's; clouds, METAR fog and lightning the Cesium weather stage's)
 
 Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
 ```
@@ -226,22 +231,27 @@ After a seek, or on first sight, an aircraft in contact deploys nothing for that
 ```
 Aviation Weather API (METAR)
     ↓ [fetch every 5 minutes]
-WeatherService.fetchMetar(icao)
+metarService (services/MetarService.ts): fetchMetar, fetchNearestMetar, fetchNearestMetars
+    │  present weather and wind are read from the raw report by utils/metarParser.ts
     ↓
-weatherStore.setWeather()
-    ├─ visibility (statute miles)
-    ├─ cloudLayers: Array<{type, altitude}>
-    └─ ceiling (feet AGL)
+weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchInterpolatedWeather
+    ├─ currentMetar (visibility in statute miles) or interpolatedWeather
+    ├─ fogDensity
+    ├─ cloudLayers: Array<{altitude (meters AGL), coverage, type}>
+    ├─ precipitation (types, hasThunderstorm)
+    └─ wind
          ↓
          ├──→ useCesiumWeather
          │      └─ Applies fog density to Cesium scene (tuned from METAR visibility only while the stage draws no fog; otherwise held at Cesium's clear-weather values so terrain is not fogged twice)
          │
          ├──→ useCesiumWeatherStages
-         │      └─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog)
+         │      └─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog), and a thunderstorm's lightning (not in insets)
          │
-         └──→ useBabylonOverlay
-                ├─ Rain, snow and lightning
-                └─ Datablock weather visibility culling (always on)
+         ├──→ useCesiumPrecipitation
+         │      └─ Rain and snow, with the wind, hidden behind the scene depth (main view only, not top-down)
+         │
+         └──→ useDatablockWeather
+                └─ Datablock weather visibility culling (utils/weatherVisibility.ts, off with weather effects off; the distance cull follows the fog toggle showBabylonFog, the cloud cull showClouds and never applies in top-down)
 ```
 
 ### Settings Persistence Flow
@@ -262,6 +272,10 @@ Hooks observe changes via useSettingsStore()
     ↓
 Apply settings to Cesium/Babylon
 ```
+
+**Device presets:** `SETTINGS_PRESETS` in `settingsStore.ts` holds the graphics, memory, terrain quality, building detail and weather quality values of each device class (`deviceSettingsPreset`: desktop, iPad or tablet, phone); no preset changes `show3DBuildings`. A touch device's browser is offered its preset by `DeviceOptimizationPrompt`, which lists what it changes.
+
+A new, reset or migrated install takes `defaultBuildingEffects`: `full` in the desktop app, else the device preset's (`reduced` on a touch device, `full` without touch); `defaultWeatherQuality` picks the weather quality from the same presets.
 
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
@@ -438,7 +452,7 @@ CesiumViewer Component Mount
     │      └─ Updates runtime when settings change
     │
     ├─ 4. useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset }), returning its gates
-    │      ├─ Adds the cloud and fog post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
+    │      ├─ Adds the cloud, fog and lightning post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
     │      ├─ Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (its area against the main window's: at least 50% the main preset, at least 15% one step down, else Low; re-read 300 ms after a resize stops).
     │      │  The default follows the device (`defaultWeatherQuality`): High on desktop, Medium on iPad (mini included), Low on phones; the desktop app is always High.
     │      │  `deviceSettingsPreset` does not yet give every iPad that: a touch device narrower than 1024 px (an iPad mini included), or a user agent naming iPad, is classed as a phone and gets Low (TC3D-350).
@@ -446,16 +460,27 @@ CesiumViewer Component Mount
     │      ├─ At High the cloud deck reaches 100 km (the preset's radius; Medium 60 km, Low 40 km) and curves down with the earth (d²/2R); layers are marched by base height relative to the camera on that curved datum, not by ray slope. Undersides use the fog grey so the deck meets the distant haze; tops stay flat; a layer under a BKN or OVC layer (`layerSunShade`, `u_layerShade`) gets no direct sun on its tops, which light to the underside grey.
     │      │  CLOUD_STAGE_MAX_STEPS caps the shader's MAX_STEPS and the u_steps clamp; utils/cloudDeckGeometry.ts mirrors the shader geometry for tests
     │      ├─ Fog density fades in linearly between 10 and 8 SM of visibility (`stageFogFade`); a change of the visibility input, METAR or interpolated, eases the drawn density over 6 s with smoothstep (`nextFogEase`, `easedFogDensity`, stepped in the stage's `preRender`), while a visibilityScale, fog toggle or top-down/3-D change applies at once
+    │      ├─ Lightning: useLightning (hooks/useLightning.ts, pure model in utils/lightning.ts) steps the storm and its flashes in `preRender` with no timers, ahead of the stage's own listeners; the stage's uniforms only read it
+    │      │  Flashes start LIGHTNING_INTERVAL_MIN to LIGHTNING_INTERVAL_MAX apart, fixed in the world; they light the clouds from inside, then terrain, buildings and aircraft from the flash's side (nothing within 6 m, so the tower cab stays clean)
+    │      │  With no BKN or OVC layer drawn, the open sky also glows low down toward the flash (`flashSetting`)
+    │      │  The storm follows weatherStore's thunderstorm report after THUNDERSTORM_ONSET_DELAY and THUNDERSTORM_CESSATION_DELAY; an airport change ends it until weather for the new airport is written,
+    │      │  and a camera jump (WEATHER_CAMERA_JUMP_DEG) until the next weather write or WEATHER_REFRESH_INTERVAL; the first weather after either applies without a delay (`nextStormReport`)
     │      ├─ Split in one file into useWeatherAnchor, useWeatherStageFrame and useWeatherStageComposite
-    │      ├─ Reads showWeatherEffects, showClouds, showBabylonFog, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth), weatherStore.useInterpolation / interpolatedWeather.visibility; disabled when there is nothing to draw (no layers, no fog, no anchor frame)
-    │      ├─ Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged and the view shows only the globe's distance fog, with no clouds or METAR fog
+    │      ├─ Reads showWeatherEffects, showClouds, showBabylonFog, showLightning, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth), weatherStore.useInterpolation / interpolatedWeather.visibility; disabled when there is nothing to draw (no anchor frame, or no layers, no fog and no storm that can flash; it stays enabled between flashes, since Cesium frees a disabled stage's shaders)
+    │      ├─ Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged if clouds or fog are wanted, and the view shows only the globe's distance fog, with no clouds, METAR fog or lightning
     │      ├─ Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled when the provider changes and retried each second on failure; ground changes between samples slide over 5 s; cloud noise is world-stable (origin resets past 50 km)
     │      └─ useWeatherStageDriveAids runs after useCesiumCamera (dev camera and test-aircraft aids)
     │
     ├─ 4b. useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
     │      ├─ Runs after the stage hook and takes its stageDrawsFog (its `gates.fog` with an anchor frame); scene.fog.enabled follows showWeatherEffects && showCesiumFog
     │      ├─ Stage draws fog: scene.fog held at Cesium's clear-weather values (density 0.0006, visualDensityScalar 0.15, screenSpaceErrorFactor 2.0, minimumBrightness 0.03)
-    │      └─ Stage draws no fog (Babylon overlay draws the weather, or no log depth): applies fog density from METAR visibility, with the visual density scalar and screen space error adjusted (pure helper sceneFogValues in utils/weatherStage.ts)
+    │      └─ Stage draws no fog (including with no log depth): applies fog density from METAR visibility, with the visual density scalar and screen space error adjusted (pure helper sceneFogValues in utils/weatherStage.ts)
+    │
+    ├─ (then) useCesiumPrecipitation(viewer, { isInset, isTopDownView }) (rain and snow; main view only, hidden in top-down)
+    │      ├─ Instanced drops in boxes round the camera, one draw command each for rain and snow in Cesium's overlay pass, after every post-process stage (GLSL in hooks/weather/precipitation.glsl.ts; counts, sizes, ramps and wind in utils/precipitationDrops.ts)
+    │      ├─ The shader discards drops behind the scene depth, and, while the camera is inside the dry cylinder round the tower viewpoint, drops inside it; lightning lights them (lightningStrength)
+    │      ├─ Counts follow the METAR intensity as a rain rate (RAIN_RATE_MM_H) times the precipitationIntensity setting, building up over DROP_BUILD_UP_S and thinning out over DROP_THIN_OUT_S
+    │      └─ Uses private Cesium renderer classes and fields: a missing one, or a shader error, draws no drops and logs once
     │
     ├─ 4c. useTowerModel(viewer, { sunElevation, nightDarkeningEnabled, nightDarkeningIntensity }), returning a getter for the dev harness' `towerModel`
     │      ├─ Draws the tower mod's cab as a Cesium model, so it writes scene depth (the weather stage's clouds and fog stop at it) and casts and receives Cesium shadows; insets mount it but draw no cab, since inset windows never load mods
@@ -476,31 +501,43 @@ CesiumViewer Component Mount
     │      ├─ Dynamically loads aircraft-specific models
     │      └─ Applies non-uniform scaling per aircraft type
     │
-    ├─ 6. useCesiumLabels(viewer, babylonOverlay, interpolatedAircraft, ...)
+    ├─ 6. useBabylonOverlay({ cesiumViewer: viewer, canvas })
+    │      ├─ Creates Babylon.js scene on top of Cesium
+    │      ├─ Syncs Babylon camera with Cesium camera (ENU transform)
+    │      └─ Renders the scene, which draws nothing
+    │
+    ├─ 7. useDatablockLayer(viewer, isTopDownView) and useDatablockWeather()
+    │      ├─ The layer adds a 2D canvas over Cesium, above the Babylon canvas; each draw replaces the whole picture and every label click area, in CSS pixels
+    │      └─ The weather check culls labels hidden by METAR visibility or a ceiling
+    │
+    ├─ 8. useCesiumLabels({ viewer, layer, isDatablockVisibleByWeather, interpolatedAircraft, ... })
     │      ├─ Generates datablock text (callsign, type, alt, speed)
     │      ├─ Filters labels by distance/weather/search
-    │      ├─ Calculates label positions with overlap detection
-    │      └─ Coordinates with Babylon for label rendering
+    │      ├─ Calculates label positions with overlap detection, from each label's measured size
+    │      └─ In its own postRender listener, hands the frame's labels to the layer; with no reference position it clears them
     │
-    ├─ 7. useCesiumCamera(viewer, viewportId, interpolatedAircraft)
-    │      ├─ Syncs Cesium camera with viewport camera state
-    │      ├─ Implements tower-based camera positioning
-    │      ├─ Handles aircraft following (tower/orbit modes)
-    │      └─ Manages smooth camera transitions
-    │
-    └─ 8. useBabylonOverlay({ cesiumViewer: viewer, canvas })
-           ├─ Creates Babylon.js scene on top of Cesium
-           ├─ Syncs Babylon camera with Cesium camera (ENU transform)
-           ├─ Renders datablock labels, leader lines, weather effects
-           └─ Handles measuring tool visualizations
+    └─ 9. useCesiumCamera(viewer, viewportId, interpolatedAircraft)
+           ├─ Syncs Cesium camera with viewport camera state
+           ├─ Implements tower-based camera positioning
+           ├─ Handles aircraft following (tower/orbit modes)
+           └─ Manages smooth camera transitions
 
     (after the buildings effects) useBuildingNightLight(viewer, buildingsTileset, { sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity })
            └─ Scales the OSM Buildings tileset's direct and ambient light (see "OSM Buildings Facades")
+
+    (then) useBuildingLitHour(viewer, buildingsTileset, { airport, fixedHour })
+           └─ Sets the facade shader's local hour, which decides how many windows are lit (see "OSM Buildings Facades")
+
+    (then) useBuildingEffects(buildingsTileset, buildingEffects)
+           └─ Sets the facade shader's distance fade from the building detail setting (see "OSM Buildings Facades")
 
     (after the hooks above) useFrameListeners(viewer, { babylonOverlay, ... })
            ├─ Attaches the Cesium scene's per-frame listeners once per viewer; every option is read through a ref refreshed on each render, so a re-render never re-attaches them
            ├─ Phase marks for performanceMonitor, GPU timers (main viewport only) and the once-per-viewer `[GPU] Cesium renderer=...` log
            └─ In postRender: Babylon syncCamera + render, the weather store's updateCameraPosition and the auto-airport-switch position
+
+    (after the hooks above) useLabelFollowClick(viewer, areClicksTaken)
+           └─ A click or one-finger tap on a label follows its aircraft, except while measuring or waiting for a label direction
 
 IMPORTANT: Babylon overlay MUST be initialized AFTER Cesium viewer
 is fully set up, as it depends on viewer camera for synchronization.
@@ -513,22 +550,24 @@ useAircraftInterpolation (singleton, runs independently)
     └─ Provides interpolatedAircraft to:
          ├─ useAircraftModels
          ├─ useCesiumLabels
-         ├─ useCesiumCamera (for follow mode)
-         └─ useBabylonOverlay
+         └─ useCesiumCamera (for follow mode)
 
 useCesiumViewer
     └─ Provides viewer to:
          ├─ useTerrainQuality
          ├─ useCesiumLighting
          ├─ useCesiumWeather
+         ├─ useCesiumPrecipitation
          ├─ useAircraftModels (also needs modelPoolRefs)
          ├─ useCesiumLabels
          └─ useCesiumCamera
 
 useBabylonOverlay
-    ├─ Depends on: cesiumViewer (must be initialized first)
-    └─ Provides babylonOverlay to:
-         └─ useCesiumLabels (for label rendering and leader lines)
+    └─ Depends on: cesiumViewer (must be initialized first)
+
+useDatablockLayer and useDatablockWeather
+    └─ Provide the layer and the weather check to:
+         └─ useCesiumLabels
 ```
 
 ## State Management (Zustand Stores)
@@ -556,9 +595,10 @@ airportStore
 ├─ currentAirport: Airport | null
 ├─ towerHeight: number
 └─ Used by:
-     ├─ CesiumViewer (terrain offset calculation)
+     ├─ CesiumViewer (terrain offset calculation; time zone and longitude for useBuildingLitHour)
      ├─ useCesiumCamera (tower position)
-     └─ useBabylonOverlay (root node setup)
+     ├─ useCesiumPrecipitation (tower viewpoint of the dry cylinder)
+      └─ useBabylonOverlay (root node setup)
 
 viewportStore (PRIMARY CAMERA STORE)
 ├─ viewports: Viewport[]
@@ -594,14 +634,17 @@ vatsimStore
      └─ RealTrafficService (populate aircraftStates)
 
 weatherStore
-├─ visibility: number (statute miles)
+├─ currentMetar: MetarData | null (visib in statute miles)
+├─ interpolatedWeather: InterpolatedWeather | null
 ├─ cloudLayers: CloudLayer[]
-├─ ceiling: number | null (feet AGL)
+├─ precipitation: PrecipitationState
+├─ wind: WindState
 ├─ fogDensity: number (0-0.015)
 ├─ cameraPosition: { lat, lon } | null (written each frame through updateCameraPosition, which skips the write, and so the subscribers' re-render, when the position equals the stored one)
 └─ Used by:
      ├─ useCesiumWeather (fog effects)
-     └─ useBabylonOverlay (weather visualization)
+     ├─ useDatablockWeather (label culling)
+     └─ useCesiumPrecipitation (rain and snow)
 
 measureStore
 ├─ isActive: boolean
@@ -699,8 +742,10 @@ datablockPositionStore
 ├─ autoRearrange: boolean
 ├─ Per-aircraft positions now in globalSettingsStore (shared across devices)
 └─ Used by:
-     ├─ useBabylonLabels (datablock positioning)
+     ├─ useDatablockLayer (publishes each frame's label click areas)
      ├─ useCesiumLabels (label positioning)
+     ├─ useLabelFollowClick, CesiumViewer (click hit-testing, label moving)
+     ├─ useInsetLabelClickGuard (tells insets a direction is pending)
      └─ CommandInput (numpad position commands)
 
 runwayStore
@@ -739,10 +784,10 @@ requestAnimationFrame
     │    └─ Updates Babylon camera
     │
     ├─ useBabylonOverlay.render()
-    │    ├─ Renders datablock labels in screen space
-    │    ├─ Renders leader lines from aircraft to labels
-    │    ├─ Renders weather effects (rain, snow, lightning)
-    │    └─ Renders measuring tool lines
+    │    └─ Renders the Babylon scene, which draws nothing
+    │
+    ├─ useCesiumLabels (its own listener) lays out the frame's labels
+    │    └─ useDatablockLayer.draw() redraws labels and leader lines on the 2D canvas
     │
     └─ performanceMonitor.endFrame()
 ```
@@ -755,7 +800,9 @@ The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped
 
 ### Map Provider Credits
 
-The main viewer shows Cesium's own credit display as a one-line strip at its bottom-right corner, above the controls bar: the ion logo, ion's on-screen notices, "© OpenStreetMap contributors" (the OSM Buildings tileset is created with `showCreditsOnScreen`), the Google logo with Google imagery, and a "Data attribution" link to Cesium's lightbox. `creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal`, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera. The About tab reads the same display through `setMapCreditSource`.
+The main viewer shows Cesium's own credit display as a one-line strip at its bottom-right corner, above the controls bar: the ion logo, ion's on-screen notices, "© OpenStreetMap contributors" (the OSM Buildings tileset is created with `showCreditsOnScreen`), the Google logo with Google imagery, and a "Data attribution" link to Cesium's lightbox. `creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal` and stops the click there, since the shell plugin's own click listener on the page body would open the link a second time, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera. The About tab reads the same display through `setMapCreditSource`.
+
+Any other new-window request from the page (a middle-click, `window.open`) reaches `handle_new_window` in `src-tauri/src/lib.rs`: web and mail links go to the system browser, every other scheme is refused, and no second app window opens. `build_configured_windows` builds the main window in `.setup` with that handler, so the config's windows carry `create = false` at run time.
 
 Footgun: the `--map-credits-h` token in `global.css` is the band above the controls bar kept clear for the strip. Any bottom-anchored overlay in the main view must clear it (the Nearby Aircraft panel's max height and drag bounds, the magnification readout, the command hint and the "Press ?" tip do), and the fourth default inset position in `getNextInsetPosition` ends above it.
 
@@ -763,7 +810,7 @@ Footgun: the `--map-credits-h` token in `global.css` is the band above the contr
 
 To change how a building is typed, read `utils/buildingStyle.ts` (`classify`, `storeysAndWall`, the shape rules), `utils/buildingTags.ts`, `utils/buildingBaseLookup.ts` (`getTileFeatureStats`, the drain), `utils/buildingFaces.ts` (the face table), the tileset and airport effects in `CesiumViewer.tsx`, `utils/airportBuildingTyping.ts` (the airport effect's settle logic and `fenceArea`), `services/BuildingTypeService.ts` (the lookup), `services/AerodromeService.ts`, and the tests `utils/buildingStyle.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/buildingFaces.test.ts`, `utils/airportBuildingTyping.test.ts` and `services/BuildingTypeService.test.ts`; the lookup's data and build are in `scripts/shipping/data-generation/build-building-types.py` and `docs/building-type-lookup.md`; for how windows are fitted to a wall, `utils/facadeFit.ts` and `utils/facadeShader.ts`.
 
-With `show3DBuildings` on, the buildings effect in `CesiumViewer.tsx` creates the OSM Buildings tileset (`createOsmBuildingsAsync`) and sets both `tileset.customShader = createFacadeShader()` and the building style through `applyBuildingStyle(tileset)`. No separate setting; the facades ride `show3DBuildings`. OSM `building:colour` tints (Cesium's default `cesium#color` style) no longer show.
+With `show3DBuildings` on, the buildings effect in `CesiumViewer.tsx` creates the OSM Buildings tileset (`createOsmBuildingsAsync`) and sets both `tileset.customShader = createFacadeShader()` and the building style through `applyBuildingStyle(tileset)`. The facades have no on/off setting of their own; they ride `show3DBuildings`. OSM `building:colour` tints (Cesium's default `cesium#color` style) no longer show.
 
 `utils/buildingStyle.ts` builds a `Cesium3DTileStyle` whose colour (a `StyleExpression` subclass reading each tag once per feature) packs the building's facade class (from `building`, `amenity`, `aeroway`, `service`, `tower:type` and the other tags in `CLASS_RULES`; red holds the class alone), storeys and a wall-height bucket into the RGB channels, each 228-255 with alpha 1 (near white, so no feature turns translucent). Styled content with no feature evaluates to white. `utils/facadeShader.ts` reads the colour back in the custom shader through `selectedFeatureIdStage()` and decodes it. `applyBuildingStyle` sets the tileset's colour blend to MIX at amount 0, so the packed colour itself is not multiplied into the lit result. The class picks the facade grammar and a wall palette; the hash (`featureHash`, a fraction of the building's latitude and longitude) is not packed but read from the tile's lookup texture (below) and picks one of four palette entries, so neighbours differ. A tile with no lookup yet draws its buildings in colour variant 0.
 
@@ -804,29 +851,48 @@ Classes come from `CLASS_RULES` in `buildingStyle.ts`, in priority order; the ea
 - houses (house, residential, detached, semidetached_house, terrace, bungalow, dormitory, cabin): small punched windows;
 - retail (retail, supermarket, kiosk): storefronts;
 - offices (office, commercial, hospital, clinic, college, university, mixed_use): continuous window bands;
-- everything else, apartments, schools and civic buildings included: the generic window grid.
+- schools and civic buildings (`building=school`/`kindergarten`/`civic`/`public`/`government`/`library`/`community_centre`, `amenity=school`/`kindergarten`/`library`/`townhall`/`community_centre`/`courthouse`): the generic window grid and palette, with their own night lit shares;
+- everything else, apartments included: the generic window grid.
 
 Each class has its own look in `facadeShader.ts`, drawn on the fitted grid: framed, recessed windows with sills and mullions, glass, grime and contact darkening on grounded parts only (a part standing `RAISED_PART_M` above the building's ground gets none), and a per-building tint jitter (`tintFactor`, a second hash of the lookup hash) on the wall tone.
 
 Fire stations draw apparatus doors on their longest run and on an open run facing away from it (`doorRun`, `DOOR_OPPOSITE_COS`, `DOOR_OPPOSITE_SHARE`). House walls blank some whole bays and always keep one (`houseBayBlank`). Wall tones and brick are lightened (`WALL_LIGHTEN`). Static caravans get a day fill (`CARAVAN_DAY_FILL`): Cesium with HDR off applies a tonemap whose toe crushes a shaded white wall, so without the fill a shaded caravan reads grey.
 
-At night each class lights its `FACADE_LIGHTS` share of windows in clusters of `groupBays` along a row, in a warm, neutral and cool mix with some curtained (`windowLit`, `litGlow`); the far tint glows by the same share and mean colour (`litMeanLinear`). When tags name two classes, the earlier rule in `CLASS_RULES` wins. Live shader uniforms are `u_fade`, `u_fadeStart`, `u_fadeEnd` and `u_glassMean`.
+At night each class lights a share of its windows that follows the local hour: `FACADE_LIGHTS` holds the share at each of `LIT_KNOT_HOURS`, and `litShareAt` (`utils/facadeFit.ts`, mirrored by the shader's `facadeLitShare`) runs linearly between them.
+
+The lit windows cluster in `groupBays` along a row, in a warm, neutral and cool mix with some curtained (`windowLit`, `litGlow`), and a window goes dark at once, with no fade.
+
+A distant lit pane glows by its share of the pixel (`paneCover`), boosted by `LIT_DISTANT_BOOST` once under a pixel; the far tint glows by the hour's share and the mean lit colour (`litMeanLinear`), unboosted. Safety lights (garage strips, canopies, hangar and dock lamps, the terminal wall light) ignore the hour; windows and shop signs follow it.
+
+The hour is the `u_localHour` uniform, set by `useBuildingLitHour`: while fixed time is on with an airport selected, the slider's hour, which is sun time; otherwise the airport's civil hour, daylight saving included (`utils/localHour.ts`). Without a time zone or an airport it is the longitude's hour, the camera's longitude when no airport is selected. Insets get the airport's `tz` through `SerializedAirport`.
+
+When tags name two classes, the earlier rule in `CLASS_RULES` wins. Live shader uniforms are `u_fade`, `u_fadeStart`, `u_fadeEnd`, `u_glassMean` and `u_localHour`.
+
+Building detail (`cesium.buildingEffects`, `full` or `reduced`) sets `u_fade` through `useBuildingEffects`. At `reduced`, distant walls fade to the flat tint without windows by day; the fade eases out as night comes on (`facadeNight`), so nights look the same at both.
 
 Night light on the tileset: `useBuildingNightLight` applies `surfaceLight` (`utils/nightBrightness.ts`) through `applySurfaceLight` (`utils/surfaceLight.ts`). The sun's direct light is off at and below the horizon and fades in to full at a sine of elevation of `FACADE_NIGHT_START_SIN` (about 3 degrees), so it cannot light walls through the earth. The image-based lighting factor follows `cabNightFactor`, so buildings dim by as much as the imagery only when night darkening is on.
 
 With sun lighting off, or before the sun elevation is known, both factors are 1. Emissive lit windows are not scaled. `applySurfaceLight` always assigns `lightColor`, even at full light, because flipping it between defined and undefined rebuilds the draw commands of every drawn tile.
 
-Grid, fade and lit-share constants are `FACADE_*` in `constants/rendering.ts`; ground-hemisphere lighting is `utils/environmentMap.ts` with `constants/lighting.ts` (see above). Tests: `utils/buildingStyle.test.ts`, `utils/buildingTags.test.ts`, `utils/facadeShader.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/environmentMap.test.ts`. Design and options: `docs/plans/osm-buildings.md`; regression captures: `docs/plans/canvases/osm-facades/`.
+Grid and fade constants are `FACADE_*` in `constants/rendering.ts`, lit-window constants `LIT_*` in `utils/facadeFit.ts` and the per-class shares `FACADE_LIGHTS` in `utils/facadeShader.ts`.
 
-Floor lines start at each building's own ground. The ion tiles carry no base height, and a tile's model origin can sit on the ellipsoid tens of kilometres away, so `utils/buildingBaseLookup.ts` measures it: when a tile loads (`attachBuildingLookup`, called beside `applyBuildingStyle`), it reads the tile's vertex and index buffers back once (WebGL2 only; a primitive's vertex count is the largest of its position and feature-id `count`s and its largest index plus one, since a Draco-decoded attribute keeps its glTF accessor's shorter `count`, and a primitive whose attribute would run past its buffer is skipped as unreadable), takes each feature's lowest vertex along local up, and builds a per-tile two-row float lookup texture keyed by feature id (`LOOKUP_ROW_GROUND`, `LOOKUP_ROW_TOP`; the shader reads a row through `glslBuildingLookupRead(id, row)`). Row 0 holds the lowest vertex in model coordinates and the metres from the building's ground to it (a raised part's `min_height`). Row 1 holds the metres from the ground to the wall top (the eave: the lowest vertex of the feature's roof faces, those within cosine 0.6 of up as in the shader's roof test, else its highest vertex; -1 for a vertex-less feature with no twin) and the hash (`featureHash`, also `TileFeatureStats.hash`), the feature's first face index and its face count in the tile's face table (0, 0 when it has none).
+The ground-hemisphere lighting is `utils/environmentMap.ts` with `constants/lighting.ts` (see above). Tests: `utils/buildingStyle.test.ts`, `utils/buildingTags.test.ts`, `utils/facadeShader.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/environmentMap.test.ts`. Design and options: `docs/plans/osm-buildings.md`; regression captures: `docs/plans/canvases/osm-facades/`.
+
+Floor lines start at each building's own ground. The ion tiles carry no base height, and a tile's model origin can sit on the ellipsoid tens of kilometres away, so `utils/buildingBaseLookup.ts` measures it: when a tile loads (`attachBuildingLookup`, called beside `applyBuildingStyle`), it reads the tile's vertex and index buffers back once (WebGL2 only; a primitive's vertex count is the largest of its position and feature-id `count`s and its largest index plus one, since a Draco-decoded attribute keeps its glTF accessor's shorter `count`), takes each feature's lowest vertex along local up, and builds a per-tile two-row float lookup texture keyed by feature id (`LOOKUP_ROW_GROUND`, `LOOKUP_ROW_TOP`; the shader reads a row through `glslBuildingLookupRead(id, row)`). Row 0 holds the lowest vertex in model coordinates and the metres from the building's ground to it (a raised part's `min_height`). Row 1 holds the metres from the ground to the wall top (the eave: the lowest vertex of the feature's roof faces, those within cosine 0.6 of up as in the shader's roof test, else its highest vertex; -1 for a vertex-less feature with no twin) and the hash (`featureHash`, also `TileFeatureStats.hash`), the feature's first face index and its face count in the tile's face table (0, 0 when it has none).
+
+A tile is left without a lookup when any of its primitives cannot be read (among the reasons: an index `count` that does not match its buffer's size, an attribute that would run past its buffer, a runtime node with no primitive list) or when its primitives are drawn in different model frames. A tile with no primitives, as the tileset's empty root tile has none, is skipped without a log line. Vertices and triangles that are not finite are left out of the measurements and the face table.
 
 The face table is a second per-tile float texture, built by `utils/buildingFaces.ts`: three RGBA32F texels per face (plane n,d; s0,s1,u0,L; the run's highest h0, the run's lowest h1, the run's first face index, 0), in rows whose width is a multiple of 3. Faces come per feature from its wall triangles, sorted strong first then largest first and grouped into planes within 0.05 m; runs chain faces across turns of 25 degrees or less. A building keeps at most 256 faces (whole runs, longest first) and a tile 65,536 (features in id order). A face stops at the lower of its two end tops (`Face.endTop`, `capAtEnds`), so a gable end holds no rows above its eave. The tiles extrude walls along the ellipsoid normal while a feature's up is geocentric, so wall edges lean about 0.19 degrees from up in the Bay Area; a tolerance for a wall's top grows with height by `FACE_LEAN_SLOPE` (`endTops`), and tall leaning walls keep their full height. Runs link faces by their foot ends (`Face.foot0`, `foot1`): `footEnds` takes the lean out of every vertex, so the link limit is the same at any height. `TileFeatureStats` carries `up`, `north`, `lean`, `faceFirst` and `faceCount` for them.
 
-A custom shader has no per-tile uniform, so `installBuildingLookupStage()` wraps Cesium's private `BatchTexturePipelineStage.process`, which adds the `tc3d_buildingLookup` sampler and the `TC3D_BUILDING_LOOKUP` define to each tile's fragment shader and binds that tile's texture. The same stage binds the face table as the fragment sampler `tc3d_buildingFaces` (WebGL2; a tile with no table gets a shared 3 by 1 zero texture); the facade shader reads it (below). Builds run in `scene.postRender` under a per-frame budget (`BUILDING_LOOKUP_BUILD_BUDGET_MS`, 4 ms), and a tile builds across frames in steps: read-back; collect wall triangles (1,000 source triangles per step); group them into planes (1,000 wall triangles or 16,000 plane tests per step); link runs and caps (ending after the feature that passes 4,000 face pairs); publish. The budget is checked before every step, on the clock passed to `attachBuildingLookup` as its required fifth argument `now` (`CesiumViewer.tsx` passes `() => performance.now()`), and a tile's stats and textures appear only on its publishing render. The building lookup's build budget runs on that clock; tests pass a fixed or hand-advanced clock, never a `performance.now` spy. Textures are released as tiles unload. A tile whose lookup is not built yet, or is skipped (too many features for the texture limit, unreadable geometry, a build error, WebGL1), binds a 1 by 2 texture of `emptyLookupTexels()`, made by the same texture factory as built tiles (ground offset -1, wall top -1, hash 0) and shows the flat far tint with no floor lines, in colour variant 0. Base, roof and footprint area stay on the CPU, through `getTileFeatureStats`.
+A custom shader has no per-tile uniform, so `installBuildingLookupStage()` wraps Cesium's private `BatchTexturePipelineStage.process`, which adds the `tc3d_buildingLookup` sampler and the `TC3D_BUILDING_LOOKUP` define to each tile's fragment shader and binds that tile's texture. The same stage binds the face table as the fragment sampler `tc3d_buildingFaces` (WebGL2; a tile with no table gets a shared 3 by 1 zero texture); the facade shader reads it (below). Builds run in `scene.postRender` under a per-frame budget (`BUILDING_LOOKUP_BUILD_BUDGET_MS`, 4 ms), and a tile builds across frames in steps: read-back; collect wall triangles (1,000 source triangles per step); group them into planes (1,000 wall triangles or 16,000 plane tests per step); link runs and caps (ending after the feature that passes 4,000 face pairs); publish. The budget is checked before every step, on the clock passed to `attachBuildingLookup` as its required fifth argument `now` (`CesiumViewer.tsx` passes `() => performance.now()`), and a tile's stats and textures appear only on its publishing render. The building lookup's build budget runs on that clock; tests pass a fixed or hand-advanced clock, never a `performance.now` spy. Textures are released as tiles unload. A tile whose lookup is not built yet, or is skipped (too many features for the texture limit, unreadable geometry, mixed model frames, no primitives, a build error, WebGL1), binds a 1 by 2 texture of `emptyLookupTexels()`, made by the same texture factory as built tiles (ground offset -1, wall top -1, hash 0) and shows the flat far tint with no floor lines, in colour variant 0. Base, roof and footprint area stay on the CPU, through `getTileFeatureStats`.
 
 Window fitting: the shader matches each wall fragment to its face in the building's slice of the face table (`facadeFace`: the stored face normal gives the along-wall coordinate, the first match wins, the loop is bounded by the 256-face cap) and fits whole windows to the face's run (`facadeFit`). A wall fragment that matches no face, or a tile whose table has no faces, draws plain wall: no windows, slab lines or hangar seams. Across the run, bays n = max(1, round(span / class bay)), with a `FACADE_PIER_M` (0.6 m) pier at each end of an open run and none on a closed loop (periodic), so windows cross creases of up to 25 degrees inside a run. Rows are fixed first from the wall height (the run's lowest face top less its highest face bottom; `fittedRows`): from the packed level count when the class uses levels, at least ceil(wall / 6 m) and at most the rows that fit at 2.4 m between two thinnest bands (`STOREY_MAX_M`, `STOREY_MIN_M`, `BAND_MIN_M`), at least 1. Then the base band (`FACADE_BASE_BAND_M`, 0.4 m) and parapet (`FACADE_PARAPET_M`, 0.8 m) shrink in proportion, each to no less than `BAND_MIN_M`, before a row is dropped (`fittedBands`), so a short wall keeps a row; a wall under `WALL_MIN_M` draws no openings. Every floor and round takes `FIT_EPS_M` so float32 fits the same rows as doubles. Each run fits on its own, so rows do not continue across stacked building parts. Slab lines and hangar seams follow the fitted grid and draw only inside it. The lit and glass pattern hashes the cell and the run's identity (its first face index), so walls do not repeat each other's pattern. `utils/facadeFit.ts` holds the TypeScript twins (`matchFace`, `fitOpening`, `windowHashes`) that the shader's GLSL mirrors line for line; `utils/facadeFit.test.ts` runs them and `utils/facadeShader.test.ts` pins the GLSL bodies.
 
-Console lines from `[buildingBaseLookup]`: `a building tile has no readable triangle primitive (...)` (once per tileset; it fires for the tileset's geometry-free root tile, so seeing it once is normal), `a tile has N features, more than the texture limit`, `WebGL1 cannot read buffers back; building facades show no floor lines`, `a building tile has more wall faces than the face table holds; N of its features keep none, and their walls show no windows` (once per tileset), and an error naming the tile when a build throws (`the building lookup or face table build failed for tile <url>; its facades show no floor lines`).
+Console lines from `[buildingBaseLookup]`: `a building tile has unreadable primitives (...)` and `a building tile's primitives use different frames` (each once per tileset), `a tile has N features, more than the texture limit`, `WebGL1 cannot read buffers back; building facades show no floor lines`.
+
+A tileset also logs once `a building tile has more wall faces than the face table holds; N of its features keep none, and their walls show no windows`.
+
+A build that throws logs an error naming the tile (`the building lookup or face table build failed for tile <url>; its facades show no floor lines`).
 
 Footgun: the lookup depends on private Cesium names (`BatchTexturePipelineStage.process`, `ShaderDestination`, `Texture`, `Sampler`, and the model's `_sceneGraph._runtimeNodes` and GPU buffer fields). The bind side is checked at startup: `installBuildingLookupStage()` throws, naming the Cesium version, when a name is missing. The read side (buffers and scene graph) is not checked (TC3D-338), so a Cesium upgrade that renames one shows no floor lines, with at most the warnings above. Re-check `utils/buildingBaseLookup.ts` on every Cesium upgrade.
 
@@ -846,13 +912,13 @@ VATSIM Data (Geographic)
          │      ↓
          │   Aircraft model/Camera positioning in Cesium
          │
-         └──→ Babylon Screen Space Path
+         └──→ Datablock Screen Space Path
                 ↓
              viewer.scene.cartesianToCanvasCoordinates()
                 ↓
-             Screen Coordinates {x, y}
+             Screen Coordinates {x, y} (CSS pixels)
                 ↓
-             Label/leader line positioning in screen space
+             Label/leader line positioning on the 2D canvas
 
 See: docs/coordinate-systems.md for detailed explanation
 ```
@@ -869,7 +935,8 @@ App.tsx (root)
 ├─ ViewportManager
 │   ├─ Main CesiumViewer (always visible, full screen)
 │   │   ├─ Cesium container
-│   │   └─ Babylon canvas overlay
+│   │   ├─ Babylon canvas overlay (draws nothing)
+│   │   └─ Datablock canvas (labels and leader lines)
 │   │
 │   └─ Inset viewports (array, draggable/resizable)
 │        └─ InsetCesiumViewer (delayed initialization)
@@ -1018,30 +1085,17 @@ useBabylonOverlay (Orchestrator)
     │      │  (the engine sizes the canvas to CSS size × devicePixelRatio)
     │      ├─ Creates Babylon.Scene with MSAA 4x anti-aliasing
     │      ├─ Creates FreeCamera (synchronized with Cesium)
-    │      ├─ Creates GUI AdvancedDynamicTexture for 2D overlays, in device pixels
-    │      │  (useBabylonLabels scales label positions and sizes by devicePixelRatio)
     │      ├─ Adds hemispheric and directional lighting
     │      └─ Handles canvas resizing and resource disposal
     │
-    ├─ 2. isVisibleByWeather() (a callback inside useBabylonOverlay, no hook of its own)
-    │      └─ Label culling, delegating to isVisibleThroughWeather() in utils/weatherVisibility.ts (shared with useAircraftFiltering); weatherVisibilityToggles() there ties the visibility cull to showBabylonFog, the toggle of the fog the stage draws
-    │
-    ├─ 3. useBabylonLabels({ guiTexture })
-    │      ├─ Creates aircraft datablock labels (Rectangle + TextBlock)
-    │      ├─ Creates leader lines (Line connecting label to aircraft)
-    │      ├─ Updates label colors and followed aircraft highlighting
-    │      ├─ Positions labels with screen-space coordinates
-    │      ├─ Calculates leader line endpoints (ray-rectangle intersection)
-    │      └─ Disposes labels when aircraft disappear
-    │
-    ├─ 4. useBabylonRootNode({ scene, cesiumViewer })
+    ├─ 2. useBabylonRootNode({ scene, cesiumViewer })
     │      ├─ Creates root TransformNode at ENU origin (tower location)
     │      ├─ Setups ENU transformation matrices (enuToFixed, fixedToEnu)
     │      ├─ Samples Cesium terrain for geoid offset calculation
     │      ├─ Provides getters for matrices and terrain offset
     │      └─ Disposes root node on unmount or airport change
     │
-    └─ 5. useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
+    └─ 3. useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
            ├─ Reads Cesium camera position/rotation/FOV
            ├─ Converts ECEF → ENU using fixedToEnu matrix
            ├─ Extracts Euler angles from direction/up vectors
@@ -1053,8 +1107,7 @@ useBabylonOverlay (Orchestrator)
 
 ```typescript
 // Correct order - each hook depends on previous ones
-const { engine, scene, camera, guiTexture, sceneReady } = useBabylonScene({ canvas })
-const { updateLabel, updateLabelPosition, removeLabel } = useBabylonLabels({ guiTexture })
+const { engine, scene, camera, sceneReady } = useBabylonScene({ canvas })
 const { setupRootNode } = useBabylonRootNode({ scene, cesiumViewer })
 const { syncCamera } = useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
 
@@ -1068,20 +1121,19 @@ const { camera } = useBabylonScene({ canvas })
 **For LLM Agents:**
 - A much smaller orchestrator file
 - Clear hook boundaries with single responsibilities
-- Easier to locate specific functionality (search for "label" → useBabylonLabels)
+- Easier to locate specific functionality (search for "root node" → useBabylonRootNode)
 - Better code search results (specialized files vs monolith)
 
 **For Developers:**
 - Modular architecture (test hooks independently)
 - Reusable hooks (use useBabylonScene alone for non-overlay cases)
-- Clear separation of concerns (scene vs weather vs labels)
+- Clear separation of concerns (scene vs transforms vs camera)
 - Easier to add features (modify one hook, not monolith)
 - Simpler debugging (smaller scope per hook)
 
 **Memory Management:**
 Each hook manages its own resource disposal:
-- useBabylonScene → engine, scene, camera, GUI
-- useBabylonLabels → labels, leader lines
+- useBabylonScene → engine, scene, camera
 - useBabylonRootNode → root transform node
 - useBabylonCameraSync → no resources (stateless calculations)
 
@@ -1123,7 +1175,7 @@ Aircraft Interpolation: 60 Hz (every frame)
 Aircraft Models: 60 Hz position updates
 Aircraft Labels: 60 Hz projection updates
 AircraftPanel List: 1 Hz refresh tick (UI only)
-Memory Diagnostics: 5 second interval
+Frame-timing log: 5 second interval, written only below 50 FPS
 ```
 
 ## Error Handling
@@ -1230,7 +1282,7 @@ src/renderer/
 ├─ types/
 │   ├─ aircraft-timeline.ts (debug timeline snapshots)
 │   ├─ airport.ts (Airport data structures, tower height)
-│   ├─ babylon.ts (labels, weather meshes, scene options, ENU transforms)
+│   ├─ babylon.ts (scene options, ENU transforms, weather visibility)
 │   ├─ camera.ts (ViewMode, FollowMode, CameraState, etc.)
 │   ├─ exportImport.ts (settings backup/restore)
 │   ├─ fsltl.ts (MSFS model types, MSFSModelSettings)
@@ -1248,10 +1300,10 @@ src/renderer/
 │   ├─ api.ts (endpoints, poll intervals)
 │   ├─ babylon.ts (scene/camera settings, visibility thresholds, lighting)
 │   ├─ camera.ts (FOV/pitch limits, speeds)
-│   ├─ precipitation.ts (rain/snow particles, wind effects)
+│   ├─ units.ts (unit conversions, KNOTS_TO_MS)
 │   ├─ rendering.ts (model pool, shadows, colors)
 │   ├─ replay.ts (buffer size, snapshot interval)
-│   └─ weather.ts (cloud/fog params, layer geometry, animation)
+│   └─ weather.ts (cloud/fog and lightning params, layer geometry, animation)
 │
 └─ docs/
     ├─ coordinate-systems.md (detailed coordinate system documentation)

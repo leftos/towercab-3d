@@ -5,7 +5,7 @@
  * viewer, Babylon overlay and a few Zustand stores, so a test can read camera
  * state, aim the camera, project a coordinate to a screen point, read back
  * rendered pixels, read frame timings, drive the Cesium cloud and fog stage
- * (camera override, test aircraft) and read the tower cab's state. It is installed by `useAgentHarness`
+ * (camera override, test aircraft) and its lightning, and read the tower cab's state. It is installed by `useAgentHarness`
  * and only exists in dev builds; production bundles drop it.
  *
  * @see useAgentHarness - Hook that installs the global
@@ -139,6 +139,9 @@ export interface AgentHarness {
   /** The Cesium cloud and fog stage: drive aids and state */
   weatherStage: WeatherStageHandle
 
+  /** The main viewport's lightning, read live on each access */
+  readonly lightning: LightningHandle
+
   /** The tower cab model of the main viewport, read live on each access */
   readonly towerModel: TowerModelHandle
 
@@ -219,6 +222,29 @@ export interface WeatherStageHandle {
     numberOfFrustums: number
     logDepth: boolean
   }
+}
+
+/** Dev handle on the lightning of the main viewport */
+export interface LightningHandle {
+  /**
+   * Starts a flash on the next frame, in place of one in progress.
+   *
+   * @param bearingDeg - Degrees clockwise from north seen from the camera, or null to draw one
+   * @throws Error while no storm is active or flashes are not drawn (settings, top-down view)
+   */
+  trigger: (bearingDeg: number | null) => void
+  /** The storm, the flash's strength and bearing this frame, and the time to the next; null for none */
+  state: () => {
+    stormActive: boolean
+    strength: number
+    bearingDeg: number | null
+    nextInMs: number | null
+  }
+  /**
+   * Holds the time the flashes and the cloud drift run on, so a flash can be looked at at its peak;
+   * null returns it to `performance.now()`, the timeline the held time is on too.
+   */
+  setClock: (ms: number | null) => void
 }
 
 declare global {

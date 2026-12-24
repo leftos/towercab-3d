@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { SettingsPreset, WeatherQualityPreset } from '@/types'
+import type { BuildingEffects, SettingsPreset, WeatherQualityPreset } from '@/types'
 import { deviceSettingsPreset } from '@/utils/deviceDetection'
 import { isTauri } from '@/utils/tauriApi'
 import type {
@@ -54,7 +54,7 @@ export const SETTINGS_PRESETS: Record<SettingsPreset, PresetSettings> = {
     },
     cesium: {
       terrainQuality: 3,
-      show3DBuildings: false,
+      buildingEffects: 'full',
     },
     weather: {
       stageQuality: 'high',
@@ -75,7 +75,7 @@ export const SETTINGS_PRESETS: Record<SettingsPreset, PresetSettings> = {
     },
     cesium: {
       terrainQuality: 2,
-      show3DBuildings: false,
+      buildingEffects: 'reduced',
     },
     weather: {
       stageQuality: 'medium',
@@ -97,7 +97,7 @@ export const SETTINGS_PRESETS: Record<SettingsPreset, PresetSettings> = {
     },
     cesium: {
       terrainQuality: 1,
-      show3DBuildings: false,
+      buildingEffects: 'reduced',
     },
     weather: {
       stageQuality: 'low',
@@ -118,6 +118,28 @@ export function defaultWeatherQuality(): WeatherQualityPreset {
   if (typeof window === 'undefined') return SETTINGS_PRESETS.desktop.weather.stageQuality
   if (isTauri()) return 'high'
   return SETTINGS_PRESETS[deviceSettingsPreset()].weather.stageQuality
+}
+
+/** The building effects a device preset sets; every preset defines one. */
+function presetBuildingEffects(preset: SettingsPreset): BuildingEffects {
+  const effects = SETTINGS_PRESETS[preset].cesium?.buildingEffects
+  if (!effects) throw new Error(`Settings preset '${preset}' has no buildingEffects`)
+  return effects
+}
+
+/**
+ * The building detail a new install starts at, and the one a reset or a settings
+ * migration gives it: Full in the desktop app, whatever touch screen the machine
+ * reports, since the app runs only on desktops; in a remote browser, the device
+ * preset's (`SETTINGS_PRESETS`): Reduced on an iPad or tablet and on a phone.
+ * Outside a browser (a test run in Node), where there is no device to ask, it is Desktop's.
+ *
+ * @returns The `cesium.buildingEffects` a new or reset install takes
+ */
+export function defaultBuildingEffects(): BuildingEffects {
+  if (typeof window === 'undefined') return presetBuildingEffects('desktop')
+  if (isTauri()) return 'full'
+  return presetBuildingEffects(deviceSettingsPreset())
 }
 
 /**
@@ -184,6 +206,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
   persist(
     (set, get) => ({
       ...DEFAULT_SETTINGS,
+      cesium: { ...DEFAULT_SETTINGS.cesium, buildingEffects: defaultBuildingEffects() },
       weather: { ...DEFAULT_SETTINGS.weather, stageQuality: defaultWeatherQuality() },
 
       // ========================================================================
@@ -362,7 +385,11 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
       // ========================================================================
 
       resetToDefaults: () =>
-        set({ ...DEFAULT_SETTINGS, weather: { ...DEFAULT_SETTINGS.weather, stageQuality: defaultWeatherQuality() } }),
+        set({
+          ...DEFAULT_SETTINGS,
+          cesium: { ...DEFAULT_SETTINGS.cesium, buildingEffects: defaultBuildingEffects() },
+          weather: { ...DEFAULT_SETTINGS.weather, stageQuality: defaultWeatherQuality() },
+        }),
 
       // ========================================================================
       // EXPORT / IMPORT
@@ -465,7 +492,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     }),
     {
       name: 'settings-store',
-      version: 39,
+      version: 40,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -596,6 +623,12 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
           state = { ...state, weather: { ...state.weather, stageQuality } }
         }
 
+        // v39 → v40: Building detail preset for this device's class (iPad and phone Reduced, desktop Full;
+        // the desktop app stays Full, whatever touch screen the machine reports)
+        if (version < 40) {
+          state = migrateBuildingEffects(state)
+        }
+
         // ========================================================================
         // REPAIR STEP: Auto-fill missing settings from defaults
         // ========================================================================
@@ -633,6 +666,16 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
 )
 
 /**
+ * Gives a persisted state this device's default building detail: the v39 → v40 migration.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateBuildingEffects(state: any): any {
+  const buildingEffects = defaultBuildingEffects()
+  console.log(`[Settings] Migrating v39 to v40: building effects ${buildingEffects} for this device`)
+  return { ...state, cesium: { ...state.cesium, buildingEffects } }
+}
+
+/**
  * Migrate old flat settings structure to new grouped structure
  *
  * Preserves all user settings during migration from v1 (flat) to v2 (grouped).
@@ -650,6 +693,7 @@ function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       enableLighting: oldSettings.enableLighting ?? DEFAULT_SETTINGS.cesium.enableLighting,
       show3DBuildings: oldSettings.show3DBuildings ?? DEFAULT_SETTINGS.cesium.show3DBuildings,
       buildingQuality: oldSettings.buildingQuality ?? DEFAULT_SETTINGS.cesium.buildingQuality,
+      buildingEffects: defaultBuildingEffects(),
       timeMode: oldSettings.timeMode ?? DEFAULT_SETTINGS.cesium.timeMode,
       fixedTimeHour: oldSettings.fixedTimeHour ?? DEFAULT_SETTINGS.cesium.fixedTimeHour,
       enableTerrainFlattening: oldSettings.enableTerrainFlattening ?? DEFAULT_SETTINGS.cesium.enableTerrainFlattening,

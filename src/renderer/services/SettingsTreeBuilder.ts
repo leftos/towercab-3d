@@ -32,7 +32,7 @@ export const SUBCATEGORY_MAPPINGS: Record<string, Record<string, { label: string
     // NOTE: cesiumIonToken intentionally excluded - personal API key should never be exported
     terrain: {
       label: 'Terrain',
-      properties: ['terrainQuality', 'show3DBuildings'],
+      properties: ['terrainQuality', 'show3DBuildings', 'buildingEffects'],
     },
     timeLighting: {
       label: 'Time & Lighting',

@@ -217,7 +217,11 @@ describe('creditContainerFor', () => {
 /** A click whose target answers closest() from a selector table, as a DOM element would. */
 function clickOn(closest: Record<string, unknown>) {
   const target = { closest: (selector: string) => closest[selector] ?? null }
-  return { target: target as unknown as EventTarget, preventDefault: vi.fn() }
+  return {
+    target: target as unknown as EventTarget,
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+  }
 }
 
 const CREDIT_AREAS = '.cesium-widget-credits, .cesium-credit-lightbox'
@@ -231,6 +235,7 @@ describe('openCreditLink', () => {
 
     expect(open).toHaveBeenCalledWith('https://www.openstreetmap.org/copyright')
     expect(click.preventDefault).toHaveBeenCalled()
+    expect(click.stopPropagation).toHaveBeenCalled()
   })
 
   it('a non-http link and a click outside any link are left alone', () => {
@@ -243,7 +248,9 @@ describe('openCreditLink', () => {
 
     expect(open).not.toHaveBeenCalled()
     expect(mailto.preventDefault).not.toHaveBeenCalled()
+    expect(mailto.stopPropagation).not.toHaveBeenCalled()
     expect(plain.preventDefault).not.toHaveBeenCalled()
+    expect(plain.stopPropagation).not.toHaveBeenCalled()
   })
 })
 

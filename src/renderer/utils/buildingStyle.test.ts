@@ -71,8 +71,11 @@ describe('createBuildingStyle class', () => {
     [{ building: 'detached' }, FacadeClass.HOUSE],
     [{ building: 'office' }, FacadeClass.OFFICE],
     [{ building: 'commercial' }, FacadeClass.OFFICE],
-    [{ building: 'school' }, FacadeClass.GENERIC],
-    [{ building: 'government' }, FacadeClass.GENERIC],
+    [{ building: 'school' }, FacadeClass.CIVIC],
+    [{ building: 'government' }, FacadeClass.CIVIC],
+    [{ building: 'yes', amenity: 'library' }, FacadeClass.CIVIC],
+    [{ building: 'college' }, FacadeClass.OFFICE],
+    [{ building: 'civic', amenity: 'parking' }, FacadeClass.GARAGE],
     [{ building: 'hotel' }, FacadeClass.HOTEL],
     [{ building: 'motel' }, FacadeClass.HOTEL],
     [{ building: 'yes', tourism: 'hotel' }, FacadeClass.HOTEL],
@@ -1113,13 +1116,15 @@ describe('createBuildingStyle bounds', () => {
   })
 })
 
+const FACADE_CLASS_COUNT = Object.keys(FacadeClass).length
+
 describe('createBuildingStyle packing headroom', () => {
-  it('has a red code for each of 17 classes', () => {
-    expect(PACK_CODE_MAX + 1).toBeGreaterThanOrEqual(17)
+  it(`has a red code for each of ${FACADE_CLASS_COUNT} classes`, () => {
+    expect(PACK_CODE_MAX + 1).toBeGreaterThanOrEqual(FACADE_CLASS_COUNT)
   })
 
   it('round-trips every class code through the packed colour', () => {
-    for (let code = 0; code < 17; code++) {
+    for (let code = 0; code < FACADE_CLASS_COUNT; code++) {
       expect(decodePackedColour([255 - code, 255 - 5, 255 - 10])).toEqual({
         facadeClass: code,
         levels: 5,

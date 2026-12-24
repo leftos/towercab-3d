@@ -3,8 +3,6 @@ import type { LabelAircraftData, LayoutConfig } from '@/utils/labelLayout'
 import { layoutLabels } from '@/utils/labelLayout'
 
 const baseConfig: Omit<LayoutConfig, 'screenHeight'> = {
-  labelWidth: 90,
-  labelHeight: 36,
   labelGap: 20,
   labelMargin: 3,
   screenWidth: 1000,
@@ -20,6 +18,8 @@ const nearBottomLabel: LabelAircraftData = {
   isFollowed: false,
   isAirborne: true,
   distanceMeters: 5000,
+  labelWidth: 90,
+  labelHeight: 36,
 }
 
 // Preferred place below the aircraft: modelRadius 15 + labelGap 20 + half the

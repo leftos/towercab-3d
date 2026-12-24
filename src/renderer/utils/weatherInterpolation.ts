@@ -205,7 +205,6 @@ function selectPrecipitation(metars: DistancedMetar[]): PrecipitationState {
   return {
     active: false,
     types: [],
-    visibilityFactor: 1,
     hasThunderstorm: false,
   }
 }

@@ -291,7 +291,7 @@ towercab-3d/
 | **React 19** | UI framework |
 | **TypeScript 5** | Type-safe development |
 | **CesiumJS 1.136** | 3D globe rendering |
-| **Babylon.js 8** | Screen-space labels, leader lines, weather effects |
+| **Babylon.js 8** | Overlay scene, which draws nothing |
 | **Zustand 5** | State management |
 | **Vite 7** | Build tool |
 
@@ -363,6 +363,7 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 | Terrain Blend Distance | Transition zone between flat and natural terrain | 25-100 m |
 | Show 3D Buildings | OpenStreetMap 3D buildings | On/Off |
 | Building Quality | LOD for 3D buildings | Low/Medium/High |
+| Building Detail | With 3D buildings on: Reduced draws distant walls without windows in daylight; nights look the same | Full/Reduced |
 | Time of Day | Real-time or fixed local hour | Real/0-24h |
 | Enable Shadows | Render terrain and aircraft shadows | On/Off |
 | Shadow Mode | Which objects cast shadows | All/Aircraft Only |
@@ -370,7 +371,8 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 | Fog Intensity | Fog opacity multiplier | 0.5x-2x |
 | Visibility Scale | Fog distance multiplier | 0.5x-2x |
 | Enable Clouds | Cloud layers at METAR ceilings | On/Off |
-| Enable Precipitation | Rain/snow particle effects | On/Off |
+| Show Precipitation (Rain/Snow) | Rain and snow from the METAR | On/Off |
+| Precipitation Intensity | Multiplier for the number of drops and flakes | 0.5x-2x |
 | Enable Lightning | Lightning flashes during storms | On/Off |
 
 ### Controls & Camera Tab

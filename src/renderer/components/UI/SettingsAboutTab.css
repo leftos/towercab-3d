@@ -19,12 +19,13 @@
   align-items: center;
 }
 
-.about-credit-list a {
+.about-credit-list li a,
+.about-credit-list li a:visited {
   color: var(--accent);
   text-decoration: none;
 }
 
-.about-credit-list a:hover {
+.about-credit-list li a:hover {
   text-decoration: underline;
 }
 

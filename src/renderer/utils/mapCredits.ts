@@ -47,6 +47,7 @@ export function creditContainerFor(isInset: boolean, doc: Pick<Document, 'create
 export interface CreditLinkClick {
   target: EventTarget | null
   preventDefault(): void
+  stopPropagation(): void
 }
 
 /** The credit areas of Cesium's credit display: the on-screen strip and the "Data attribution" lightbox. */
@@ -61,7 +62,11 @@ function clickTarget(event: CreditLinkClick): Element | null {
 /**
  * Opens a clicked credit link through the given opener instead of letting the webview follow it.
  *
- * @param event the click; its default is prevented only when a link is opened.
+ * The shell plugin's click listener on the page body opens every `a[target="_blank"]` with a web address and
+ * never checks whether the click was already handled, so a desktop click would open the link twice. The
+ * app's handlers run below the body's, so stopping propagation keeps the click from reaching the plugin.
+ *
+ * @param event the click; its default is prevented and its propagation stopped only when a link is opened.
  * @param open opens a URL: `shellApi.openExternal`, the system browser on the desktop app and a new tab in a
  *   remote browser.
  */
@@ -71,6 +76,7 @@ export function openCreditLink(event: CreditLinkClick, open: (href: string) => u
   if (typeof href !== 'string' || !(href.startsWith('http://') || href.startsWith('https://'))) return
 
   event.preventDefault()
+  event.stopPropagation()
   void open(href)
 }
 

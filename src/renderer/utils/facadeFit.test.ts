@@ -19,7 +19,7 @@ import {
   U,
   wallSamples,
 } from '@/utils/buildingLookupFakes.test-support'
-import { FacadeClass } from '@/utils/buildingStyle'
+import { FacadeClass, type FacadeClassCode } from '@/utils/buildingStyle'
 import {
   bayPick,
   bayPickSeed,
@@ -34,9 +34,13 @@ import {
   fittedRows,
   groupSeed,
   houseBayBlank,
+  LIT_KNOT_HOURS,
+  LIT_KNOT_OFFSETS,
   litGlow,
   litMeanLinear,
+  litShareAt,
   matchFace,
+  paneCover,
   tintFactor,
   windowHashes,
   windowLit,
@@ -539,7 +543,7 @@ describe('houseBayBlank', () => {
       for (let run = 0; run < 2000; run++) {
         if (houseBayBlank(bay, 3, run)) continue
         shown++
-        if (windowLit([bay + 0.5, 0.5], run, light)) lit++
+        if (windowLit([bay + 0.5, 0.5], run, light, 20)) lit++
       }
       return lit / shown
     })
@@ -577,18 +581,19 @@ describe('windowLit', () => {
 
   it("keeps every class's lit share on average, clusters and all", () => {
     for (const light of Object.values(FACADE_LIGHTS)) {
+      const share = litShareAt(light.shares, 20)
       let lit = 0
       let all = 0
       cells((cell, run) => {
         all++
-        if (windowLit(cell, run, light)) lit++
+        if (windowLit(cell, run, light, 20)) lit++
       })
-      expect(Math.abs(lit / all - light.share), `share ${light.share}`).toBeLessThan(0.03)
+      expect(Math.abs(lit / all - share), `share at 20:00 ${share}`).toBeLessThan(0.03)
     }
   })
 
   it('lights nothing for a dark class', () => {
-    cells((cell, run) => expect(windowLit(cell, run, FACADE_LIGHTS[FacadeClass.WAREHOUSE])).toBe(false))
+    cells((cell, run) => expect(windowLit(cell, run, FACADE_LIGHTS[FacadeClass.WAREHOUSE], 20)).toBe(false))
   })
 
   it('clusters lit windows by group: a group is mostly lit or mostly dark, never salt and pepper', () => {
@@ -598,7 +603,7 @@ describe('windowLit', () => {
       for (let row = 0; row < 6; row++) {
         for (let group = 0; group < 3; group++) {
           let lit = 0
-          for (let i = 0; i < 4; i++) if (windowLit([group * 4 + i + 0.5, row + 0.5], run * 7, light)) lit++
+          for (let i = 0; i < 4; i++) if (windowLit([group * 4 + i + 0.5, row + 0.5], run * 7, light, 20)) lit++
           mostly[lit >= 3 ? 1 : 0]++
         }
       }
@@ -612,7 +617,7 @@ describe('windowLit', () => {
     const shares: number[] = []
     for (let row = 0; row < 200; row++) {
       let lit = 0
-      for (let i = 0; i < 40; i++) if (windowLit([i + 0.5, row + 0.5], 11, light)) lit++
+      for (let i = 0; i < 40; i++) if (windowLit([i + 0.5, row + 0.5], 11, light, 20)) lit++
       shares.push(lit / 40)
     }
     expect(shares.filter((share) => share > 0.5).length).toBeGreaterThan(0)
@@ -620,9 +625,150 @@ describe('windowLit', () => {
   })
 })
 
+describe('litShareAt', () => {
+  it('keeps a terminal lit all night', () => {
+    const terminal = FACADE_LIGHTS[FacadeClass.TERMINAL].shares
+
+    for (let hour = 0; hour < 24; hour += 0.25) {
+      expect(litShareAt(terminal, hour), `hour ${hour}`).toBeCloseTo(0.85, 12)
+    }
+  })
+
+  it('thins an office after 20:00', () => {
+    const office = FACADE_LIGHTS[FacadeClass.OFFICE].shares
+
+    expect(litShareAt(office, 20)).toBeCloseTo(0.25, 12)
+    expect(litShareAt(office, 22)).toBeCloseTo(0.12, 12)
+    expect(litShareAt(office, 24)).toBeCloseTo(0.05, 12)
+    expect(litShareAt(office, 26)).toBeCloseTo(0.04, 12)
+    let previous = litShareAt(office, 20)
+    for (let hour = 20.25; hour <= 26; hour += 0.25) {
+      const share = litShareAt(office, hour)
+      expect(share, `hour ${hour}`).toBeLessThanOrEqual(previous)
+      previous = share
+    }
+  })
+
+  it('is continuous across midnight and through the day', () => {
+    for (const light of Object.values(FACADE_LIGHTS)) {
+      let previous = litShareAt(light.shares, 0)
+      for (let hour = 0.01; hour < 24; hour += 0.01) {
+        const share = litShareAt(light.shares, hour)
+        expect(Math.abs(share - previous), `shares ${light.shares.join(', ')} at ${hour}`).toBeLessThan(0.005)
+        previous = share
+      }
+      expect(Math.abs(litShareAt(light.shares, 23.99) - litShareAt(light.shares, 0.01))).toBeLessThan(0.005)
+    }
+    const office = FACADE_LIGHTS[FacadeClass.OFFICE].shares
+    expect(litShareAt(office, 24)).toBeCloseTo(litShareAt(office, 0), 12)
+    expect(litShareAt(office, 12.5)).toBeGreaterThan(0.3)
+    expect(litShareAt(office, 12.5)).toBeLessThan(0.45)
+  })
+
+  it('gives each class its share at every knot hour', () => {
+    const expected: Readonly<Record<FacadeClassCode, readonly number[]>> = {
+      [FacadeClass.GENERIC]: [0.25, 0.3, 0.25, 0.1, 0.05, 0.06, 0.2],
+      [FacadeClass.GARAGE]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.HANGAR]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.HOUSE]: [0.3, 0.4, 0.3, 0.08, 0.03, 0.05, 0.25],
+      [FacadeClass.OFFICE]: [0.45, 0.25, 0.12, 0.05, 0.04, 0.06, 0.3],
+      [FacadeClass.TERMINAL]: [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85],
+      [FacadeClass.PLAIN]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.CANOPY]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.RETAIL]: [0.8, 0.7, 0.1, 0, 0, 0, 0.3],
+      [FacadeClass.WAREHOUSE]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.FIRE_STATION]: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4],
+      [FacadeClass.HOTEL]: [0.4, 0.5, 0.45, 0.25, 0.15, 0.15, 0.35],
+      [FacadeClass.TANK]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.CARPORT]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.CARAVAN]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.TOWER]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.TOWER_SHAFT]: [0, 0, 0, 0, 0, 0, 0],
+      [FacadeClass.CIVIC]: [0.2, 0.1, 0.03, 0.02, 0.02, 0.03, 0.25],
+    }
+
+    expect(LIT_KNOT_HOURS).toEqual([18, 20, 22, 0, 2, 5, 7])
+    expect(LIT_KNOT_OFFSETS).toEqual([0, 2, 4, 6, 8, 11, 13])
+    for (const [key, shares] of Object.entries(expected)) {
+      const code = Number(key) as FacadeClassCode
+      const light = FACADE_LIGHTS[code]
+      expect(light.shares, `class ${key}`).toEqual(shares)
+      for (let i = 0; i < LIT_KNOT_HOURS.length; i++) {
+        expect(litShareAt(light.shares, LIT_KNOT_HOURS[i]), `class ${key} at ${LIT_KNOT_HOURS[i]}:00`).toBeCloseTo(
+          shares[i] as number,
+          12,
+        )
+      }
+    }
+  })
+
+  it('never relights a window while the share falls', () => {
+    const peaks = [
+      [FacadeClass.HOUSE, 20],
+      [FacadeClass.OFFICE, 18],
+      [FacadeClass.GENERIC, 20],
+      [FacadeClass.HOTEL, 20],
+      [FacadeClass.CIVIC, 18],
+    ] as const
+    const toTwo = (peakHour: number) => Array.from({ length: (26 - peakHour) * 2 + 1 }, (_, i) => peakHour + i * 0.5)
+
+    for (const [code, peakHour] of peaks) {
+      const light = FACADE_LIGHTS[code]
+      const timeline = toTwo(peakHour)
+      for (let run = 0; run < 80; run++) {
+        for (let i = 0; i < 8; i++) {
+          for (let j = 0; j < 4; j++) {
+            const cell = [i + 0.5, j + 0.5] as const
+            for (let step = 1; step < timeline.length; step++) {
+              if (!windowLit(cell, run, light, timeline[step])) continue
+              expect(
+                windowLit(cell, run, light, timeline[step - 1]),
+                `class ${code}, cell ${cell}, run ${run}, hour ${timeline[step]}`,
+              ).toBe(true)
+            }
+          }
+        }
+      }
+    }
+    // Shops pick a tenant's lights by the shader's step(1.0 - share, pick), which follows the
+    // falling share just as windowLit does.
+    const retail = FACADE_LIGHTS[FacadeClass.RETAIL].shares
+    const shops = toTwo(18)
+    const shopLit = (hour: number, pick: number) => pick >= 1 - litShareAt(retail, hour)
+    for (let n = 0; n < 200; n++) {
+      const pick = (n + 0.5) / 200
+      for (let step = 1; step < shops.length; step++) {
+        if (!shopLit(shops[step], pick)) continue
+        expect(shopLit(shops[step - 1], pick), `pick ${pick}, hour ${shops[step]}`).toBe(true)
+      }
+    }
+  })
+})
+
+describe('paneCover', () => {
+  const cell = 2.6
+  const lo = 0.2 * cell
+  const hi = 0.8 * cell
+  const w = hi - lo
+
+  it('covers a pane fully up close and by its share of the cell far away', () => {
+    expect(paneCover(lo + 0.2 * w, lo, hi, cell, 1e-3)).toBeCloseTo(1, 6)
+    expect(paneCover(0.9 * cell, lo, hi, cell, 1e-3)).toBeCloseTo(0, 6)
+    expect(paneCover(lo, lo, hi, cell, 1e-3)).toBeCloseTo(0.5, 3)
+    expect(paneCover(hi, lo, hi, cell, 1e-3)).toBeCloseTo(0.5, 3)
+    expect(paneCover(lo + 0.5 * w, lo, hi, cell, 0)).toBeCloseTo(1, 6)
+    expect(paneCover(0.37 * cell, lo, hi, cell, 10 * cell)).toBeCloseTo(w / cell, 10)
+
+    let sum = 0
+    const n = 4096
+    for (let i = 0; i < n; i++) sum += paneCover(((i + 0.5) / n) * cell, lo, hi, cell, cell * 0.01)
+    expect(sum / n).toBeCloseTo(w / cell, 2)
+  })
+})
+
 describe('litGlow', () => {
   it("averages to the far tint's lit colour for every lit class", () => {
-    for (const light of Object.values(FACADE_LIGHTS).filter(({ share }) => share > 0)) {
+    for (const light of Object.values(FACADE_LIGHTS).filter(({ shares }) => shares.some((share) => share > 0))) {
       const sum = [0, 0, 0]
       const samples = 90000
       for (let n = 0; n < samples; n++) {
@@ -630,7 +776,9 @@ describe('litGlow', () => {
         for (let k = 0; k < 3; k++) sum[k] += (glow[k] * (1 + 0.65)) / 2 / samples
       }
       const mean = litMeanLinear(light)
-      for (let k = 0; k < 3; k++) expect(Math.abs(sum[k] / mean[k] - 1), `share ${light.share}`).toBeLessThan(0.05)
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs(sum[k] / mean[k] - 1), `shares ${light.shares.join(', ')}`).toBeLessThan(0.05)
+      }
     }
   })
 

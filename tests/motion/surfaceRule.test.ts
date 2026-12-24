@@ -9,7 +9,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
-import { KNOTS_TO_MS } from '@/constants/precipitation'
+import { KNOTS_TO_MS } from '@/constants/units'
 import type { AircraftDataSource, AircraftMetadata, AircraftObservation } from '@/types/aircraft-timeline'
 import { isPushingBack } from '@/utils/aircraft/pushback'
 import {

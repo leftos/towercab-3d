@@ -159,8 +159,9 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
     if (!airport) return
 
     // Create airport object matching Airport interface
-    // Non-essential fields (iata, city, state, country, tz) use defaults since
-    // they're not needed for the inset's rendering - only position/elevation matter
+    // Non-essential fields (iata, city, state, country) use defaults since they're not needed for
+    // the inset's rendering; position, elevation and time zone come from the main app, the time
+    // zone because the building lights follow the airport's local hour
     const airportData = {
       icao: airport.icao,
       iata: '',
@@ -171,7 +172,7 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
       lat: airport.latitude,
       lon: airport.longitude,
       elevation: airport.elevation,
-      tz: '',
+      tz: airport.tz,
     }
 
     // Update airport store with received airport

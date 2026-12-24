@@ -33,7 +33,7 @@ Cargo in a fresh tree: `TC3D_CHECK_BUILD=1`; vNAS cargo only through `node scrip
 
 ## Where things are
 
-- Architecture: `docs/architecture.md` (data flow, stores, hook order, rendering pipeline; `docs/coordinate-systems.md` for transforms). React 19 frontend; CesiumJS draws globe, terrain and aircraft, a Babylon.js overlay draws labels and rain; all camera state lives in `viewportStore`; `remoteMode.ts` tells the desktop app from a remote browser. `@/` maps to `src/renderer/`.
+- Architecture: `docs/architecture.md` (data flow, stores, hook order, rendering pipeline; `docs/coordinate-systems.md` for transforms). React 19 frontend; CesiumJS draws globe, terrain and aircraft, a 2D canvas draws labels and leader lines, CesiumJS also draws rain and snow, and the Babylon.js overlay draws nothing; all camera state lives in `viewportStore`; `remoteMode.ts` tells the desktop app from a remote browser. `@/` maps to `src/renderer/`.
 - Task Index: to change rendering, camera, weather, viewports, the tower cab or a shortcut, start from the `docs/architecture.md` Task Index.
 - Driving the app (E2E through `playwright-headless`, `tauri-app` or `playwright`; `window.__tc3d`): read `docs/DRIVING_CONVENTIONS.md` first. Never read or print the Cesium ion token, the Google key or `/api/global-settings`; ask `/api/dev-health` whether a token is loaded.
 - Settings: add one with the `add-setting` skill; a global setting also needs the Rust struct and `FIELD_CLASSES`.

@@ -1,6 +1,6 @@
 {
   "name": "towercab-3d",
-  "version": "0.3.0-alpha",
+  "version": "0.3.1-alpha",
   "description": "3D Tower Cab View for VATSIM Controllers",
   "type": "module",
   "packageManager": "pnpm@10.26.1",
@@ -70,7 +70,6 @@
   },
   "dependencies": {
     "@babylonjs/core": "^9.38.1",
-    "@babylonjs/gui": "^9.38.1",
     "@babylonjs/loaders": "^9.38.1",
     "@msgpack/msgpack": "^3.1.3",
     "@tauri-apps/api": "~2.13.0",

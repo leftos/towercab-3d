@@ -4,6 +4,7 @@ import { useGlobalSettingsStore } from '../../stores/globalSettingsStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useWeatherStore } from '../../stores/weatherStore'
 import type {
+  BuildingEffects,
   BuildingQuality,
   InsetCachePreset,
   InsetFrameratePreset,
@@ -52,6 +53,7 @@ function SettingsGraphicsWeatherTab() {
   const terrainQuality = useSettingsStore((state) => state.cesium.terrainQuality)
   const show3DBuildings = useSettingsStore((state) => state.cesium.show3DBuildings)
   const buildingQuality = useSettingsStore((state) => state.cesium.buildingQuality)
+  const buildingEffects = useSettingsStore((state) => state.cesium.buildingEffects)
   const enableTerrainFlattening = useSettingsStore((state) => state.cesium.enableTerrainFlattening)
   const terrainBlendDistance = useSettingsStore((state) => state.cesium.terrainBlendDistance)
   const updateCesiumSettings = useSettingsStore((state) => state.updateCesiumSettings)
@@ -349,20 +351,37 @@ function SettingsGraphicsWeatherTab() {
         </div>
 
         {show3DBuildings && (
-          <div className="setting-item">
-            <span>Building Quality</span>
-            <select
-              value={buildingQuality ?? 'low'}
-              onChange={(e) => updateCesiumSettings({ buildingQuality: e.target.value as BuildingQuality })}
-            >
-              <option value="low">Low (save memory)</option>
-              <option value="medium">Medium (balanced)</option>
-              <option value="high">High (stay visible when zoomed out)</option>
-            </select>
-            <p className="setting-hint">
-              Higher quality keeps buildings visible at greater zoom distances but uses more memory.
-            </p>
-          </div>
+          <>
+            <div className="setting-item">
+              <span>Building Quality</span>
+              <select
+                value={buildingQuality ?? 'low'}
+                onChange={(e) => updateCesiumSettings({ buildingQuality: e.target.value as BuildingQuality })}
+              >
+                <option value="low">Low (save memory)</option>
+                <option value="medium">Medium (balanced)</option>
+                <option value="high">High (stay visible when zoomed out)</option>
+              </select>
+              <p className="setting-hint">
+                Higher quality keeps buildings visible at greater zoom distances but uses more memory.
+              </p>
+            </div>
+
+            <div className="setting-item">
+              <span>Building Detail</span>
+              <select
+                value={buildingEffects}
+                onChange={(e) => updateCesiumSettings({ buildingEffects: e.target.value as BuildingEffects })}
+              >
+                <option value="full">Full</option>
+                <option value="reduced">Reduced (plain far walls by day)</option>
+              </select>
+              <p className="setting-hint">
+                Reduced draws distant walls without windows in daylight, which is faster on tablets and phones. Nights
+                look the same.
+              </p>
+            </div>
+          </>
         )}
 
         <div className="setting-item">
@@ -982,7 +1001,6 @@ function SettingsGraphicsWeatherTab() {
                   type="checkbox"
                   checked={showLightning}
                   onChange={(e) => updateWeatherSettings({ showLightning: e.target.checked })}
-                  disabled={!showPrecipitation}
                 />
                 Show Lightning (Thunderstorms)
               </label>

@@ -21,7 +21,7 @@ export type DatablockPosition = 1 | 2 | 3 | 4 | 6 | 7 | 8 | 9
 /** Pending direction input (includes 5 for "reset to default") */
 export type PendingDirection = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
-/** Label screen bounds for click detection */
+/** Label screen bounds for click detection, in CSS pixels from the top left of the view */
 export interface LabelBounds {
   x: number
   y: number
@@ -47,7 +47,8 @@ interface DatablockPositionStore {
   /**
    * Label screen bounds for click detection (session-only)
    * Key: callsign, Value: screen bounds { x, y, width, height }
-   * Updated each frame by useBabylonLabels
+   * Replaced on every frame by useDatablockLayer with the boxes it drew, in CSS pixels and in
+   * drawing order, so the last entry is the topmost label
    */
   labelBounds: Map<string, LabelBounds>
 
@@ -58,8 +59,8 @@ interface DatablockPositionStore {
   clearAllOverrides: () => void
   getAircraftPosition: (callsign: string) => DatablockPosition | null
   setLabelBounds: (callsign: string, bounds: LabelBounds) => void
-  clearLabelBounds: (callsign: string) => void
   clearAllLabelBounds: () => void
+  /** The topmost label at a point in CSS pixels */
   findLabelAtPosition: (x: number, y: number) => string | null
 }
 
@@ -93,22 +94,18 @@ export const useDatablockPositionStore = create<DatablockPositionStore>((set, ge
     // The bounds map is mutated in place since we only need it for click detection
   },
 
-  clearLabelBounds: (callsign) => {
-    const labelBounds = get().labelBounds
-    labelBounds.delete(callsign)
-  },
-
   clearAllLabelBounds: () => {
     get().labelBounds.clear()
   },
 
   findLabelAtPosition: (x, y) => {
     const { labelBounds } = get()
+    let topmost: string | null = null
     for (const [callsign, bounds] of labelBounds) {
       if (x >= bounds.x && x <= bounds.x + bounds.width && y >= bounds.y && y <= bounds.y + bounds.height) {
-        return callsign
+        topmost = callsign
       }
     }
-    return null
+    return topmost
   },
 }))

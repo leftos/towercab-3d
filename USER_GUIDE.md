@@ -113,6 +113,7 @@ On first connection from a touch device, you'll be prompted to apply optimized g
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
 - Lower weather quality (Medium; a low-end tablet gets the phone preset and Low)
+- 3D building detail Reduced (phones too)
 - Optimized for 60 FPS on mobile devices
 
 **Desktop Preset:**
@@ -355,7 +356,9 @@ In Orbit mode, the camera circles around the aircraft, keeping it centered in vi
 ### Following an Aircraft
 
 **Method 1: Click the Label**
-- Click on any aircraft's callsign label in the 3D view
+- Click (or tap with one finger) any aircraft's callsign label, in the main view or an inset; an inset follows in its own view
+- While you are measuring, or a label direction is waiting for an aircraft, clicks on labels do not follow
+- The followed aircraft's label is cyan on a dark blue box
 
 **Method 2: Aircraft Panel**
 - Click the target icon on any aircraft in the right panel
@@ -687,6 +690,8 @@ The measuring tool allows you to measure distances on the terrain.
 2. The cursor changes to indicate measuring mode
 3. Click to place measurement points
 
+While measuring mode is on, clicking a label does not follow the aircraft, in the main view or in insets.
+
 ### Taking Measurements
 
 1. **First click**: Sets the starting point
@@ -730,6 +735,18 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
 - Aircraft behind clouds may have hidden datablocks
 
+**Rain and Snow:**
+- Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow
+- Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
+- Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
+- Not drawn in inset viewports or the top-down view
+
+**Lightning:**
+- In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
+- With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
+- After switching airports, flashes wait for the new airport's weather; after a camera jump they wait for the next weather update, at most 5 minutes
+- Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off
+
 ### Weather-Based Visibility
 
 When weather effects are enabled:
@@ -747,6 +764,8 @@ When weather effects are enabled:
 | Visibility Scale | Multiplier for fog distance (2x = see twice as far as METAR) |
 | Enable Clouds | Toggle cloud layer display on/off |
 | Weather Quality | Cloud and fog detail (Low, Medium, High). Lower draws clouds nearer and coarser for a faster frame; smaller inset windows automatically use a lower quality |
+| Show Precipitation (Rain/Snow) | Toggle rain and snow on/off |
+| Precipitation Intensity | Multiplier for the number of drops and flakes (0.5x-2x) |
 
 ### Automatic Weather Updates
 
@@ -865,6 +884,7 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Terrain Blend Distance** | Transition zone at surface edges | 50m |
 | **Show 3D Buildings** | OpenStreetMap building models, and the models of [scenery mods](#scenery-mods): **On**, **Main Only** (not in insets) or **Off** | Off |
 | **Building Quality** | LOD for 3D buildings | Low |
+| **Building Detail** | With 3D buildings on: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
 | **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On |
 | **Shadow Mode** | Which objects cast shadows | Aircraft Only |
@@ -873,7 +893,8 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
 | **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, Medium on iPads and tablets, Low on phones and low-end tablets |
-| **Enable Precipitation** | Rain/snow particle effects | On |
+| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
+| **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |
 
 **Terrain Quality Levels:**
@@ -888,6 +909,8 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 - **Fixed Time**: Set a specific local hour (0-24) at the tower location
 
 **3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. With Night-Time Darkening off (the default), buildings keep their full ambient light at night, like the ground. With it on, their ambient light dims as much as the ground does, following Darkening Intensity. Lit windows still glow.
+
+How many windows are lit follows the airport's local time (the slider's hour while Fixed time is on).
 
 ### Controls & Camera Tab
 

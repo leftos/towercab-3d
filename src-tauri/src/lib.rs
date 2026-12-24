@@ -721,6 +721,60 @@ fn window_state_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     builder.build()
 }
 
+/// Whether a link a webview asks to open in a new window should go to the system browser.
+///
+/// Web addresses and mailto links are handed to the system; every other scheme is refused.
+fn opens_in_system_browser(url: &tauri::Url) -> bool {
+    matches!(url.scheme(), "http" | "https" | "mailto")
+}
+
+/// Opens a URL in the system browser through the shell plugin. Logs only the scheme, never the URL.
+#[allow(deprecated)] // the app's other links use this plugin too, though its `open` is deprecated in favour of tauri-plugin-opener
+fn open_in_system_browser<R: tauri::Runtime>(app: &tauri::AppHandle<R>, url: &tauri::Url) {
+    use tauri_plugin_shell::ShellExt;
+
+    if let Err(e) = app.shell().open(url.as_str(), None) {
+        tracing::warn!(
+            "Failed to open a new-window link ({}) in the system browser: {}",
+            url.scheme(),
+            e
+        );
+    }
+}
+
+/// Handles a webview's new-window request: opens an allowed link in the system browser on a
+/// background thread and always denies the in-app window, so the window's main thread does not
+/// wait for the browser to start. Without a handler, Tauri drops the request and nothing opens.
+/// Logs only the scheme, never the URL.
+fn handle_new_window<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    url: tauri::Url,
+) -> tauri::webview::NewWindowResponse<R> {
+    if opens_in_system_browser(&url) {
+        let app = app.clone();
+        std::thread::spawn(move || open_in_system_browser(&app, &url));
+    } else {
+        tracing::warn!(
+            "Refused to open a new-window link with scheme {}",
+            url.scheme()
+        );
+    }
+    tauri::webview::NewWindowResponse::Deny
+}
+
+/// Builds every window in the app config with the new-window handler that sends links to the
+/// system browser.
+fn build_configured_windows<R: tauri::Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
+    let windows = app.config().app.windows.clone();
+    for window_config in &windows {
+        let handle = app.handle().clone();
+        tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
+            .on_new_window(move |url, _features| handle_new_window(&handle, url))
+            .build()?;
+    }
+    Ok(())
+}
+
 // =============================================================================
 // APP ENTRY POINT
 // =============================================================================
@@ -732,7 +786,13 @@ pub fn run() {
 
     // Build the Tauri context up front so we can read the bundle identifier (used to locate
     // global-settings.json) before the WebView2 process — and its GPU backend — is created.
-    let context = tauri::generate_context!();
+    let mut context = tauri::generate_context!();
+
+    // Build the configured windows in `.setup` so each gets a new-window handler; Tauri must not
+    // create them itself first.
+    for window in context.config_mut().app.windows.iter_mut() {
+        window.create = false;
+    }
 
     // Set WebView2 GPU flags before creating the window
     set_webview2_args(&context.config().identifier);
@@ -770,6 +830,10 @@ pub fn run() {
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
+
+            // Build every configured window (their config sets `create = false`) with the
+            // new-window handler that sends links to the system browser.
+            build_configured_windows(app)?;
 
             // Set window title with version from config
             if let Some(window) = app.get_webview_window("main") {
@@ -1000,4 +1064,28 @@ pub fn run() {
         ])
         .run(context)
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod new_window_tests {
+    use super::opens_in_system_browser;
+
+    #[test]
+    fn opens_in_system_browser_only_for_web_and_mailto_links() {
+        let cases = [
+            ("http://example.com/", true),
+            ("https://example.com/", true),
+            ("mailto:someone@example.com", true),
+            ("javascript:alert(1)", false),
+            ("file:///C:/temp/note.txt", false),
+            ("data:text/plain,hello", false),
+            ("about:blank", false),
+            ("tc3d://airport/KJFK", false),
+            ("tel:+15551234567", false),
+        ];
+        for (raw, expected) in cases {
+            let url = tauri::Url::parse(raw).expect("test URL should parse");
+            assert_eq!(opens_in_system_browser(&url), expected, "{raw}");
+        }
+    }
 }

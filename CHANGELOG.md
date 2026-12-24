@@ -7,13 +7,38 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Added
 - San Francisco (KSFO) has its real control tower and International Terminal, modelled as they stand today and lit at night.
 - Scenery mods can replace an airport's generic 3D buildings with hand-made models, lit after dusk and with flashing obstruction lights, in the main view and in insets.
+- Click or tap an aircraft's label to follow it, in the main view and in insets.
+- New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
+
+### Changed
+- Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.
+- The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
+- Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
+- Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
+- Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 
 ### Fixed
+- Applying the suggested iPad or phone settings no longer turns 3D buildings off.
+- Map credit links open once instead of twice, middle-clicked links open in your browser, and the data attribution window is centred.
+- Rain, snow and storms now follow only the weather reported at the airport now, not the station's name, remarks, forecasts or blowing snow.
+- A livery added to an FSLTL or AIG aircraft you already have now appears the next time you start the app.
+- Aircraft labels no longer stay on the globe after you leave an airport.
+- An inset now keeps following the aircraft you picked in it.
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.
+- Switching airports no longer lets a slow weather report for the old one replace the new airport's clouds, fog and rain.
+- Weather around an aircraft you follow without an airport now updates every five minutes while the camera stays still.
 - 3D buildings no longer look daylit at night: the sun stops lighting them once it sets, and they dim along with the ground when night darkening is on.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
+
+## [0.3.1-alpha] - 2026-12-23
+
+### Highlights
+- FSLTL and AIG aircraft models convert again.
+
+### Fixed
+- FSLTL and AIG aircraft models convert again: in 0.3.0 every new conversion failed, leaving only models converted earlier.
 
 ## [0.3.0-alpha] - 2026-12-21
 

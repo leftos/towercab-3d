@@ -30,7 +30,10 @@ import {
   HOUSE_BAYS_MAX,
   HOUSE_BLANK_SHARE,
   jitterFactor,
+  LIT_DISTANT_BOOST,
   LIT_GROUP_SCALE,
+  litShareAt,
+  paneCover,
   STOREY_MAX_M,
   STOREY_MIN_M,
   WALL_MIN_M,
@@ -172,9 +175,35 @@ describe('facade grammars', () => {
       relief: 'flat',
     })
     expect(FACADE_GRAMMARS[FacadeClass.TOWER_SHAFT]).toEqual(FACADE_GRAMMARS[FacadeClass.TOWER])
-    expect(FACADE_LIGHTS[FacadeClass.TOWER].share).toBe(0)
-    expect(FACADE_LIGHTS[FacadeClass.TOWER_SHAFT].share).toBe(0)
+    expect(FACADE_LIGHTS[FacadeClass.TOWER].shares).toEqual([0, 0, 0, 0, 0, 0, 0])
+    expect(FACADE_LIGHTS[FacadeClass.TOWER_SHAFT].shares).toEqual([0, 0, 0, 0, 0, 0, 0])
     expect(FACADE_PALETTES[FacadeClass.TOWER_SHAFT]).toEqual(FACADE_PALETTES[FacadeClass.TOWER])
+  })
+
+  it('draws a civic building as a generic one by day', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const perClassValue = (name: string, code: FacadeClassCode): string => {
+      const start = text.indexOf(`float ${name}(float facadeClass) {`)
+      expect(start, name).toBeGreaterThan(-1)
+      const body = text.slice(start, text.indexOf('\n}', start))
+      const branch = body.match(new RegExp(`facadeClass == ${code}\\.0 \\? ([^ :]+) :`))
+      if (branch) return branch[1]
+      const fallback = body.match(/ : \(([^()]+)\)+;/)
+      if (fallback === null) throw new Error(`${name} has no generic fallback`)
+      return fallback[1]
+    }
+
+    expect(FacadeClass.CIVIC).toBe(17)
+    expect(FACADE_GRAMMARS[FacadeClass.CIVIC]).toBe(FACADE_GRAMMARS[FacadeClass.GENERIC])
+    expect(FACADE_PALETTES[FacadeClass.CIVIC]).toEqual(FACADE_PALETTES[FacadeClass.GENERIC])
+    expect(grammarCoverage(FacadeClass.CIVIC)).toBeCloseTo(grammarCoverage(FacadeClass.GENERIC), 12)
+    expect(openingMeanLinear(FacadeClass.CIVIC)).toEqual(openingMeanLinear(FacadeClass.GENERIC))
+    expect({ ...FACADE_LIGHTS[FacadeClass.CIVIC], shares: FACADE_LIGHTS[FacadeClass.GENERIC].shares }).toEqual(
+      FACADE_LIGHTS[FacadeClass.GENERIC],
+    )
+    expect(perClassValue('facadeGlassF0', FacadeClass.CIVIC)).toBe(perClassValue('facadeGlassF0', FacadeClass.GENERIC))
+    expect(perClassValue('facadeWash', FacadeClass.CIVIC)).toBe(perClassValue('facadeWash', FacadeClass.GENERIC))
+    expect(text).toContain(`else if (cls == ${FacadeClass.CIVIC}.0) facadeGeneric(c, d);`)
   })
 
   it('draws a look for the control tower and one for its shaft', () => {
@@ -215,7 +244,7 @@ describe('facade grammars', () => {
     expect(start).toBeGreaterThan(-1)
     expect(text.slice(start, text.indexOf('\n}', start))).not.toContain('c.night')
     expect(text).not.toMatch(/towerVariant|variantB/)
-    expect(Object.keys(shader.uniforms)).toEqual(['u_fade', 'u_fadeStart', 'u_fadeEnd', 'u_glassMean'])
+    expect(Object.keys(shader.uniforms)).toEqual(['u_fade', 'u_fadeStart', 'u_fadeEnd', 'u_glassMean', 'u_localHour'])
   })
 
   it('draws slab lines on every grammar with openings', () => {
@@ -383,15 +412,120 @@ describe('createFacadeShader', () => {
     expect(text).toContain('return smoothstep(0.05, -0.12, sunUp);')
   })
 
+  it('fades the grid with distance only by day, scaling the fade by one minus the night factor', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const night = 'float night = facadeNight(fsInput.attributes.positionWC);'
+    const fadeDetail = 'float fadeDetail = 1.0 - smoothstep(u_fadeStart, u_fadeEnd, max(aa.x, aa.y));'
+    const detail = 'float detail = mix(1.0, fadeDetail, u_fade * (1.0 - night)) * step(0.0, ground.w);'
+
+    expect(text).toContain(night)
+    expect(text).toContain(detail)
+    expect(text.indexOf(night)).toBeLessThan(text.indexOf(fadeDetail))
+    expect(text.indexOf(night)).toBeLessThan(text.indexOf(detail))
+  })
+
   it('carries each class its own lit share, and the far tint glows by that share', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
 
-    expect(FACADE_LIGHTS[FacadeClass.TERMINAL].share).toBe(0.85)
-    expect(FACADE_LIGHTS[FacadeClass.HOTEL].share).toBe(0.5)
-    expect(FACADE_LIGHTS[FacadeClass.OFFICE].share).toBe(0.15)
+    expect(litShareAt(FACADE_LIGHTS[FacadeClass.TERMINAL].shares, 20)).toBe(0.85)
+    expect(litShareAt(FACADE_LIGHTS[FacadeClass.HOTEL].shares, 20)).toBe(0.5)
+    expect(litShareAt(FACADE_LIGHTS[FacadeClass.OFFICE].shares, 20)).toBe(0.25)
     expect(text).toContain('float litShare = facadeLitShare(building.x) * glassy;')
     expect(text).toContain('vec3 farEmissive = litEmissive * cover * litShare;')
     expect(text).toContain('vec3 litEmissive = facadeLitMean(building.x) * night;')
+  })
+
+  it("scales each class's lit share by the local hour", () => {
+    const shader = createFacadeShader()
+    const text = shader.fragmentShaderText ?? ''
+    const interpolate = [
+      'float facadeLitShare(float facadeClass) {',
+      '  vec4 lo = facadeLitKnotsLo(facadeClass);',
+      '  vec3 hi = facadeLitKnotsHi(facadeClass);',
+      '  float t = mod(u_localHour - 18.0, 24.0);',
+      '  float s01 = mix(lo.x, lo.y, clamp(t / 2.0, 0.0, 1.0));',
+      '  float s12 = mix(lo.y, lo.z, clamp((t - 2.0) / 2.0, 0.0, 1.0));',
+      '  float s23 = mix(lo.z, lo.w, clamp((t - 4.0) / 2.0, 0.0, 1.0));',
+      '  float s34 = mix(lo.w, hi.x, clamp((t - 6.0) / 2.0, 0.0, 1.0));',
+      '  float s45 = mix(hi.x, hi.y, clamp((t - 8.0) / 3.0, 0.0, 1.0));',
+      '  float s56 = mix(hi.y, hi.z, clamp((t - 11.0) / 2.0, 0.0, 1.0));',
+      '  float s60 = mix(hi.z, lo.x, clamp((t - 13.0) / 11.0, 0.0, 1.0));',
+      '  float share = mix(s01, s12, step(2.0, t));',
+      '  share = mix(share, s23, step(4.0, t));',
+      '  share = mix(share, s34, step(6.0, t));',
+      '  share = mix(share, s45, step(8.0, t));',
+      '  share = mix(share, s56, step(11.0, t));',
+      '  return mix(share, s60, step(13.0, t));',
+      '}',
+    ]
+
+    expect(shader.uniforms.u_localHour.type).toBe(Cesium.UniformType.FLOAT)
+    expect(shader.uniforms.u_localHour.value).toBe(20)
+    expect(text).toContain(interpolate.join('\n'))
+    expect(text).toContain('facadeClass == 4.0 ? vec4(0.45, 0.25, 0.12, 0.05) :')
+    expect(text).toContain('facadeClass == 4.0 ? vec3(0.04, 0.06, 0.3) :')
+    expect(text).toContain('facadeClass == 17.0 ? vec4(0.2, 0.1, 0.03, 0.02) :')
+    expect(text).toContain('facadeClass == 17.0 ? vec3(0.02, 0.03, 0.25) :')
+    expect(text).toContain('facadeClass == 8.0 ? vec4(0.8, 0.7, 0.1, 0.0) :')
+    expect(text).toContain('facadeClass == 8.0 ? vec3(0.0, 0.0, 0.3) :')
+  })
+
+  it('raises the glow of a window smaller than a pixel', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const cover = [
+      'float facadePaneCover(float q, float lo, float hi, float cell, float m) {',
+      '  float width = max(m, 0.0001);',
+      '  float w = hi - lo;',
+      '  float repeat = step(0.0, lo);',
+      '  float a = q - 0.5 * width;',
+      '  float b = q + 0.5 * width;',
+      '  float ia = repeat * floor(a / cell);',
+      '  float ib = repeat * floor(b / cell);',
+      '  return ((ib - ia) * w + clamp(b - ib * cell - lo, 0.0, w) - clamp(a - ia * cell - lo, 0.0, w)) / width;',
+      '}',
+    ]
+    const glow = [
+      '  vec2 paneLo = lo + fw;',
+      '  vec2 paneHi = hi - fw;',
+      '  vec2 paneW = max(paneHi - paneLo, vec2(0.01));',
+      '  float litShow = facadePaneCover(q.x, paneLo.x, paneHi.x, b, c.m.x) * facadePaneCover(q.y, paneLo.y, paneHi.y, c.size.y, c.m.y)',
+      '    * (1.0 - topShadow) * (1.0 - sideShadow) * (1.0 - mullion);',
+      '  float distant = mix(1.0, 2.0, smoothstep(0.5, 1.5, max(c.m.x / paneW.x, c.m.y / paneW.y)));',
+    ]
+
+    expect(LIT_DISTANT_BOOST).toBe(2)
+    expect(text).toContain(cover.join('\n'))
+    expect(text).toContain('float show = pane * (1.0 - topShadow) * (1.0 - sideShadow) * (1.0 - mullion);')
+    expect(text).toContain('d.emi += show * c.refl * c.F;')
+    expect(text).toContain(glow.join('\n'))
+    expect(text).toContain(
+      'd.emi += c.night * (litShow * distant * c.lit * mix(0.65, 1.0, fy) * c.glow + show * (1.0 - c.lit) * ',
+    )
+  })
+
+  it('draws a door that starts below its cell once, with no line at the cell edge', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const cell = 3.2
+    const lo = -0.31
+    const hi = 2.4
+
+    expect(text).toContain('float repeat = step(0.0, lo);')
+    expect(text).toContain('float ia = repeat * floor(a / cell);')
+    expect(text).toContain('float ib = repeat * floor(b / cell);')
+    for (let i = 0; i <= 50; i++) {
+      const q = -0.2 + i * 0.05
+      expect(paneCover(q, lo, hi, cell, 0.01), `q ${q}`).toBeCloseTo(1, 6)
+    }
+    expect(paneCover(3.19, lo, hi, cell, 0.01)).toBeCloseTo(0, 6)
+    expect(paneCover(3.25, lo, hi, cell, 0.01)).toBeCloseTo(0, 6)
+    for (const footprint of [0.01, 0.1, 0.3, 1]) {
+      for (let i = 0; i <= 200; i++) {
+        const q = -2 + i * 0.05
+        const cover = paneCover(q, lo, hi, cell, footprint)
+        expect(cover, `footprint ${footprint}, q ${q}`).toBeGreaterThanOrEqual(0)
+        expect(cover, `footprint ${footprint}, q ${q}`).toBeLessThanOrEqual(1 + 1e-9)
+      }
+    }
   })
 
   it('folds no constant into the far wall', () => {

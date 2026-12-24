@@ -42,6 +42,8 @@ export interface LabelAircraftData {
   isFollowed: boolean // True if camera is following this aircraft
   isAirborne: boolean // True if aircraft is in the air
   distanceMeters: number // Distance from camera
+  labelWidth: number // Size of this aircraft's own label
+  labelHeight: number
 }
 
 /** Result of label placement */
@@ -51,14 +53,12 @@ export interface LabelPlacement {
   aircraftY: number
   labelX: number
   labelY: number
-  offsetX: number
-  offsetY: number
+  labelWidth: number
+  labelHeight: number
 }
 
 /** Configuration for the layout algorithm */
 export interface LayoutConfig {
-  labelWidth: number
-  labelHeight: number
   labelGap: number // Preferred gap (from leader line setting)
   labelMargin: number // Margin between labels
   screenWidth: number
@@ -118,30 +118,30 @@ function labelEdgeDistance(angle: number, labelWidth: number, labelHeight: numbe
 }
 
 /**
- * Calculate label position given angle and distance from aircraft
- * Returns top-left corner of label rectangle
+ * Calculate the label rectangle that leaves a gap between the aircraft model and the label's own edge
  */
-function calculateLabelPosition(
-  aircraftX: number,
-  aircraftY: number,
-  angle: number,
-  distance: number,
-  labelWidth: number,
-  labelHeight: number,
-): { x: number; y: number; offsetX: number; offsetY: number } {
-  // Calculate center point of label at given angle/distance
-  const centerX = aircraftX + Math.cos(angle) * distance
-  const centerY = aircraftY + Math.sin(angle) * distance
-
-  // Convert to top-left corner
-  const x = centerX - labelWidth / 2
-  const y = centerY - labelHeight / 2
+function calculateLabelPosition(data: LabelAircraftData, angle: number, gap: number): Rect {
+  const { labelWidth: width, labelHeight: height } = data
+  // Distance from aircraft center to label center
+  const distance = data.modelRadius + gap + labelEdgeDistance(angle, width, height)
 
   return {
-    x,
-    y,
-    offsetX: x - aircraftX,
-    offsetY: y - aircraftY,
+    x: data.aircraftScreenX + Math.cos(angle) * distance - width / 2,
+    y: data.aircraftScreenY + Math.sin(angle) * distance - height / 2,
+    width,
+    height,
+  }
+}
+
+function toPlacement(data: LabelAircraftData, rect: Rect): LabelPlacement {
+  return {
+    callsign: data.callsign,
+    aircraftX: data.aircraftScreenX,
+    aircraftY: data.aircraftScreenY,
+    labelX: rect.x,
+    labelY: rect.y,
+    labelWidth: rect.width,
+    labelHeight: rect.height,
   }
 }
 
@@ -160,21 +160,14 @@ function rectsOverlap(a: Rect, b: Rect, margin: number): boolean {
 /**
  * Check if a label overlaps with an aircraft model (circle)
  */
-function labelOverlapsAircraft(
-  labelX: number,
-  labelY: number,
-  labelWidth: number,
-  labelHeight: number,
-  aircraftX: number,
-  aircraftY: number,
-  modelRadius: number,
-): boolean {
+function labelOverlapsAircraft(label: Rect, aircraft: LabelAircraftData): boolean {
+  const { aircraftScreenX, aircraftScreenY, modelRadius } = aircraft
   // Find closest point on rectangle to circle center
-  const closestX = Math.max(labelX, Math.min(aircraftX, labelX + labelWidth))
-  const closestY = Math.max(labelY, Math.min(aircraftY, labelY + labelHeight))
+  const closestX = Math.max(label.x, Math.min(aircraftScreenX, label.x + label.width))
+  const closestY = Math.max(label.y, Math.min(aircraftScreenY, label.y + label.height))
 
-  const distX = aircraftX - closestX
-  const distY = aircraftY - closestY
+  const distX = aircraftScreenX - closestX
+  const distY = aircraftScreenY - closestY
 
   return distX * distX + distY * distY < modelRadius * modelRadius
 }
@@ -203,33 +196,38 @@ function calculatePriority(data: LabelAircraftData): number {
 }
 
 /**
+ * Check screen bounds (allow partial off-screen but not completely)
+ */
+function isOnScreen(label: Rect, config: LayoutConfig): boolean {
+  const margin = 10
+  return (
+    label.x + label.width >= margin &&
+    label.x <= config.screenWidth - margin &&
+    label.y + label.height >= margin &&
+    label.y <= config.screenHeight - margin
+  )
+}
+
+/**
  * Check if a position is valid (no overlaps)
  */
 function isValidPosition(
-  labelX: number,
-  labelY: number,
+  label: Rect,
+  currentCallsign: string,
   config: LayoutConfig,
   placedLabels: LabelPlacement[],
   allAircraft: LabelAircraftData[],
-  currentCallsign: string,
 ): boolean {
-  const labelRect: Rect = {
-    x: labelX,
-    y: labelY,
-    width: config.labelWidth,
-    height: config.labelHeight,
-  }
-
   // Check overlap with already placed labels
   for (const placed of placedLabels) {
     const placedRect: Rect = {
       x: placed.labelX,
       y: placed.labelY,
-      width: config.labelWidth,
-      height: config.labelHeight,
+      width: placed.labelWidth,
+      height: placed.labelHeight,
     }
 
-    if (rectsOverlap(labelRect, placedRect, config.labelMargin)) {
+    if (rectsOverlap(label, placedRect, config.labelMargin)) {
       return false
     }
   }
@@ -239,17 +237,7 @@ function isValidPosition(
     // Skip own aircraft - we handle that separately with modelRadius in distance calculation
     if (aircraft.callsign === currentCallsign) continue
 
-    if (
-      labelOverlapsAircraft(
-        labelX,
-        labelY,
-        config.labelWidth,
-        config.labelHeight,
-        aircraft.aircraftScreenX,
-        aircraft.aircraftScreenY,
-        aircraft.modelRadius,
-      )
-    ) {
+    if (labelOverlapsAircraft(label, aircraft)) {
       return false
     }
   }
@@ -290,68 +278,16 @@ function findBestPosition(
         angleOffset === 0 ? [preferredAngle] : [preferredAngle + angleOffset, preferredAngle - angleOffset]
 
       for (const angle of anglesToTry) {
-        // Calculate distance from aircraft center to label center
-        // = model radius + gap + distance from label center to label edge
-        const edgeDist = labelEdgeDistance(angle, config.labelWidth, config.labelHeight)
-        const distance = data.modelRadius + gap + edgeDist
-
-        const pos = calculateLabelPosition(
-          data.aircraftScreenX,
-          data.aircraftScreenY,
-          angle,
-          distance,
-          config.labelWidth,
-          config.labelHeight,
-        )
-
-        // Check screen bounds (allow partial off-screen but not completely)
-        const margin = 10
-        if (
-          pos.x + config.labelWidth < margin ||
-          pos.x > config.screenWidth - margin ||
-          pos.y + config.labelHeight < margin ||
-          pos.y > config.screenHeight - margin
-        ) {
-          continue
-        }
-
-        // Check for overlaps
-        if (isValidPosition(pos.x, pos.y, config, placedLabels, allAircraft, data.callsign)) {
-          return {
-            callsign: data.callsign,
-            aircraftX: data.aircraftScreenX,
-            aircraftY: data.aircraftScreenY,
-            labelX: pos.x,
-            labelY: pos.y,
-            offsetX: pos.offsetX,
-            offsetY: pos.offsetY,
-          }
+        const rect = calculateLabelPosition(data, angle, gap)
+        if (isOnScreen(rect, config) && isValidPosition(rect, data.callsign, config, placedLabels, allAircraft)) {
+          return toPlacement(data, rect)
         }
       }
     }
   }
 
   // No valid position found - use preferred position anyway (overlap is better than hiding)
-  const fallbackEdgeDist = labelEdgeDistance(preferredAngle, config.labelWidth, config.labelHeight)
-  const fallbackDistance = data.modelRadius + baseGap + fallbackEdgeDist
-  const fallbackPos = calculateLabelPosition(
-    data.aircraftScreenX,
-    data.aircraftScreenY,
-    preferredAngle,
-    fallbackDistance,
-    config.labelWidth,
-    config.labelHeight,
-  )
-
-  return {
-    callsign: data.callsign,
-    aircraftX: data.aircraftScreenX,
-    aircraftY: data.aircraftScreenY,
-    labelX: fallbackPos.x,
-    labelY: fallbackPos.y,
-    offsetX: fallbackPos.offsetX,
-    offsetY: fallbackPos.offsetY,
-  }
+  return toPlacement(data, calculateLabelPosition(data, preferredAngle, baseGap))
 }
 
 /**
@@ -385,29 +321,7 @@ export function layoutLabels(aircraftData: LabelAircraftData[], config: LayoutCo
  * Simple layout without overlap avoidance - just use preferred positions
  */
 export function layoutLabelsSimple(aircraftData: LabelAircraftData[], config: LayoutConfig): LabelPlacement[] {
-  return aircraftData.map((data) => {
-    const preferredAngle = numpadToAngle(data.preferredPosition)
-    // Distance = model radius + user's gap + label edge distance (varies by angle)
-    const edgeDist = labelEdgeDistance(preferredAngle, config.labelWidth, config.labelHeight)
-    const distance = data.modelRadius + config.labelGap + edgeDist
-
-    const pos = calculateLabelPosition(
-      data.aircraftScreenX,
-      data.aircraftScreenY,
-      preferredAngle,
-      distance,
-      config.labelWidth,
-      config.labelHeight,
-    )
-
-    return {
-      callsign: data.callsign,
-      aircraftX: data.aircraftScreenX,
-      aircraftY: data.aircraftScreenY,
-      labelX: pos.x,
-      labelY: pos.y,
-      offsetX: pos.offsetX,
-      offsetY: pos.offsetY,
-    }
-  })
+  return aircraftData.map((data) =>
+    toPlacement(data, calculateLabelPosition(data, numpadToAngle(data.preferredPosition), config.labelGap)),
+  )
 }
