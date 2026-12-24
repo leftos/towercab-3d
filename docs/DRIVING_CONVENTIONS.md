@@ -227,7 +227,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering
 
 Rain in the Babylon overlay is drawn additively with alpha 0, so CDP screenshots and canvas `drawImage` both miss it. Verify such effects with the hook's `readPixels(x, y, w, h)` on the Babylon canvas (RGBA, bottom-left row order) or a video, never a still screenshot.
 
-The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including the clouds, fog and lightning of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots.
+The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including the clouds, fog and lightning of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots, as are the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`).
 
 A render check that calls `viewer.scene.render()` to read those pixels passes `viewer.clock.currentTime`: with no argument it renders at the wall clock, not the app's fixed clock, so sun and night lighting differ from the screenshot. The plan's standing verification line says "particles and other additive effects need a video or engine.readPixels, not a screenshot".
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `readPixels` in src/renderer/hooks/useAgentHarness.ts; docs/plans/rendering-opportunities-design.md "Spike first?" under E2 and F1; commit 8d672dc (MAIN.md "Verification, every wave"). Seen: Wave 1 run.

@@ -11,9 +11,9 @@ Status: design agreed, not started. Linear project `On-plane cameras`, queued af
 - No model carries anchor points. Converted FSLTL/AIG models have their interior and cockpit meshes dropped (`scripts/shipping/conversion/convert_fsltl_batch.py:915-916`). The only geometry extracted from a glTF is the gear-up and gear-down minimum Y (`utils/gltfAnimationParser.ts:724, 828`); the bounds computed in `computeMinYAtGearState` are not exported. Per-type wingspan and length are in `public/aircraft-dimensions.json` (`AircraftDimensionsService.ts`).
 - Mod manifests (`types/mod.ts:21-35`) have `modelFile`, `aircraftTypes`, `scale` and `rotationOffset`; no camera fields.
 - The camera is clamped to terrain + `CAMERA_MIN_AGL` = 5 m (`constants/camera.ts:244`) in every branch.
-- The followed aircraft's datablock is always shown, cyan and 1.2× (`useCesiumLabels.ts:253-255`, `useBabylonLabels.ts:344`).
+- The followed aircraft's datablock is always shown, cyan on a dark blue box (`useCesiumLabels.ts`; `FOLLOWED_BOX_COLOR` in `useDatablockLayer.ts`).
 - Babylon follows the Cesium camera from `positionWC`, `direction` and `up` (`utils/enuTransforms.ts:210-237`), so a rolled Cesium camera carries its roll to the overlay.
-- Insets are iframes, each with its own `useCesiumCamera`; camera fields cross in `camera-update` (`components/Viewport/InsetCesiumViewer.tsx:239-255`) and `camera-change` (`components/InsetApp.tsx:214-243`). `camera-change` puts `followMode` in its change-detection key but never sends it.
+- Insets are iframes, each with its own `useCesiumCamera`; camera fields cross in `camera-update` (`components/Viewport/InsetCesiumViewer.tsx:239-255`) and `camera-change` (`components/InsetApp.tsx:214-243`). `camera-change` sends `followingCallsign` and `followMode` together when either changes.
 - No test covers camera math. `utils/cameraGeometry.ts` and `utils/geoMath.ts` are pure and testable.
 
 ## Decisions

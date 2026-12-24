@@ -1,5 +1,4 @@
 import * as BABYLON from '@babylonjs/core'
-import * as GUI from '@babylonjs/gui'
 import { useEffect, useRef, useState } from 'react'
 import {
   CAMERA_MAX_Z,
@@ -18,13 +17,12 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * - Create scene with MSAA 4x anti-aliasing and transparent clear color
  * - Create FreeCamera synchronized with Cesium (not user-controlled)
  * - Setup hemispheric and directional lighting for realistic shading
- * - Create GUI AdvancedDynamicTexture for 2D label overlays
  * - Handle canvas resizing and maintain correct aspect ratio
  * - Dispose all resources on unmount
  *
  * ## Dependencies
  * - Requires: HTMLCanvasElement for rendering (must be valid and visible)
- * - Writes: Creates and manages Babylon.js engine, scene, camera, GUI texture
+ * - Writes: Creates and manages Babylon.js engine, scene, camera
  *
  * ## Call Order
  * This hook should be called early in the Babylon overlay setup, before any hooks
@@ -32,16 +30,13 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * ```typescript
  * function BabylonOverlay({ canvas }) {
  *   // 1. Initialize scene first
- *   const { engine, scene, camera, guiTexture, sceneReady } = useBabylonScene({ canvas })
+ *   const { engine, scene, camera, sceneReady } = useBabylonScene({ canvas })
  *
  *   // 2. Setup camera synchronization (needs camera from scene)
  *   const cameraSync = useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
  *
  *   // 3. Create precipitation effects (needs scene and camera)
  *   const precipitation = useBabylonPrecipitation({ scene, camera, isTopDownView })
- *
- *   // 4. Setup labels (needs guiTexture and scene)
- *   const labels = useBabylonLabels({ guiTexture, scene })
  * }
  * ```
  *
@@ -89,14 +84,7 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * - **Intensity**: 0.6 (configurable via DIRECTIONAL_LIGHT_INTENSITY)
  *
  * Both lights keep a constant intensity day and night; nothing the overlay draws
- * (labels, rain, snow) is lit by them.
- *
- * ## GUI Texture
- *
- * Creates a fullscreen GUI AdvancedDynamicTexture for rendering 2D labels:
- * - Covers entire canvas
- * - Adapts to canvas size automatically
- * - Used by useBabylonLabels for aircraft datablock labels
+ * (rain, snow) is lit by them.
  *
  * ## Resize Handling
  *
@@ -113,20 +101,19 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  *
  * All Babylon resources are properly disposed on unmount:
  * 1. Remove resize event listener
- * 2. Dispose GUI texture
- * 3. Dispose scene (automatically disposes lights, camera, materials, meshes)
- * 4. Dispose engine
- * 5. Clear all refs
+ * 2. Dispose scene (automatically disposes lights, camera, materials, meshes)
+ * 3. Dispose engine
+ * 4. Clear all refs
  *
  * **Note:** Scene disposal automatically handles child resources (lights, cameras),
- * but external hooks (useBabylonPrecipitation, useBabylonLabels) are responsible for
- * disposing their own resources before scene disposal.
+ * but external hooks (useBabylonPrecipitation) are responsible for disposing their own
+ * resources before scene disposal.
  *
  * ## Scene Ready State
  *
  * The `sceneReady` boolean indicates when the scene is fully initialized:
  * - `false` during initialization
- * - `true` after engine, scene, camera, and GUI texture are created
+ * - `true` after engine, scene, and camera are created
  * - `false` again on unmount
  *
  * Other hooks should check `sceneReady` before creating meshes:
@@ -156,7 +143,7 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * function BabylonOverlay() {
  *   const canvasRef = useRef<HTMLCanvasElement>(null)
  *
- *   const { engine, scene, camera, guiTexture, sceneReady } = useBabylonScene({
+ *   const { engine, scene, camera, sceneReady } = useBabylonScene({
  *     canvas: canvasRef.current
  *   })
  *
@@ -178,7 +165,7 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  *
  * @example
  * // Using scene with other hooks
- * const { scene, camera, guiTexture, sceneReady } = useBabylonScene({ canvas })
+ * const { scene, camera, sceneReady } = useBabylonScene({ canvas })
  *
  * // Camera sync (requires camera)
  * const cameraSync = useBabylonCameraSync({
@@ -189,12 +176,8 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * // Precipitation effects (requires scene and camera)
  * const precipitation = useBabylonPrecipitation({ scene, camera, isTopDownView })
  *
- * // Labels (requires guiTexture and scene)
- * const labels = useBabylonLabels({ guiTexture, scene })
- *
  * @see useBabylonCameraSync - For camera synchronization with Cesium
  * @see useBabylonPrecipitation - For rain and snow effects
- * @see useBabylonLabels - For aircraft datablock labels
  */
 export function useBabylonScene(options: BabylonSceneOptions): UseBabylonSceneResult {
   const { canvas, antialias = true, transparent = true } = options
@@ -202,7 +185,6 @@ export function useBabylonScene(options: BabylonSceneOptions): UseBabylonSceneRe
   const engineRef = useRef<BABYLON.Engine | null>(null)
   const sceneRef = useRef<BABYLON.Scene | null>(null)
   const cameraRef = useRef<BABYLON.FreeCamera | null>(null)
-  const guiTextureRef = useRef<GUI.AdvancedDynamicTexture | null>(null)
   const [sceneReady, setSceneReady] = useState(false)
   // Track when canvas has valid dimensions (needed for freshly created canvases)
   const [canvasReady, setCanvasReady] = useState(false)
@@ -277,10 +259,6 @@ export function useBabylonScene(options: BabylonSceneOptions): UseBabylonSceneRe
     camera.maxZ = CAMERA_MAX_Z
     cameraRef.current = camera
 
-    // Create fullscreen GUI texture for labels
-    const guiTexture = GUI.AdvancedDynamicTexture.CreateFullscreenUI('UI', true, scene)
-    guiTextureRef.current = guiTexture
-
     setSceneReady(true)
 
     // Add hemispheric ambient light
@@ -319,13 +297,11 @@ export function useBabylonScene(options: BabylonSceneOptions): UseBabylonSceneRe
       resizeObserver.disconnect()
       window.removeEventListener('resize', handleResize)
 
-      guiTexture.dispose()
       scene.dispose()
       engine.dispose()
       engineRef.current = null
       sceneRef.current = null
       cameraRef.current = null
-      guiTextureRef.current = null
       setSceneReady(false)
     }
   }, [canvas, canvasReady, antialias, transparent])
@@ -334,7 +310,6 @@ export function useBabylonScene(options: BabylonSceneOptions): UseBabylonSceneRe
     engine: engineRef.current,
     scene: sceneRef.current,
     camera: cameraRef.current,
-    guiTexture: guiTextureRef.current,
     sceneReady,
   }
 }

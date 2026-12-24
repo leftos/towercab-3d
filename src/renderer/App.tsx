@@ -616,7 +616,9 @@ function App() {
       <DataLoadingOverlay />
       <TowerPositioningOverlay />
       <div className="main-content">
-        <ViewportManager mainViewportContent={<CesiumViewer onViewerReady={handleViewerReady} />}>
+        <ViewportManager
+          mainViewportContent={<CesiumViewer areLabelClicksTaken={false} onViewerReady={handleViewerReady} />}
+        >
           <CommandInput />
           {(currentAirport || followingCallsign) && (
             <>

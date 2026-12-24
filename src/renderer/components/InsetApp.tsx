@@ -18,6 +18,8 @@ import { useInsetStoreSync } from '../hooks/useInsetStoreSync'
 import { enableObservationAutoFeed, useSharedWorkerConsumer } from '../hooks/useSharedWorkerConsumer'
 import { useViewportStore } from '../stores/viewportStore'
 import type { CameraStateUpdate } from '../types/shared-worker'
+import { applyInsetCameraMessage, type InsetCameraMessage } from '../utils/insetCamera'
+import { createInsetCameraReporter, type InsetCameraReporter } from '../utils/insetCameraReporter'
 import CesiumViewer from './CesiumViewer/CesiumViewer'
 
 // Enable automatic feeding of observations to the timeline store
@@ -33,7 +35,7 @@ interface InsetAppProps {
  * Message types sent from inset to parent
  */
 interface InsetToParentMessage {
-  type: 'inset-ready' | 'inset-focus' | 'camera-change' | 'aircraft-select' | 'follow-request' | 'error'
+  type: 'inset-ready' | 'inset-focus' | 'camera-change' | 'aircraft-select' | 'error'
   viewportId: string
   payload?: unknown
   /** When true, manipulation has ended and this is the final state to persist */
@@ -44,7 +46,14 @@ interface InsetToParentMessage {
  * Message types received from parent
  */
 interface ParentToInsetMessage {
-  type: 'camera-update' | 'follow-aircraft' | 'stop-following' | 'settings-override' | 'set-activated' | 'request-focus'
+  type:
+    | 'camera-update'
+    | 'follow-aircraft'
+    | 'stop-following'
+    | 'settings-override'
+    | 'set-activated'
+    | 'set-label-clicks-taken'
+    | 'request-focus'
   viewportId: string
   payload?: unknown
 }
@@ -55,6 +64,8 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
   // Track whether this inset is the activated viewport in the parent
   // Only process camera input when activated
   const [isActivatedByParent, setIsActivatedByParent] = useState(false)
+  // Clicks on labels belong to the main window's measuring tool or pending label direction
+  const [areLabelClicksTaken, setAreLabelClicksTaken] = useState(false)
 
   // Get settings/weather/token/airport/imagery from SharedWorker
   // Aircraft observations are automatically fed to the timeline store via enableObservationAutoFeed()
@@ -72,8 +83,9 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
 
   // Track if we've initialized the viewport
   const viewportInitializedRef = useRef(false)
-  // Track last sent camera state to avoid redundant updates
-  const lastSentCameraRef = useRef<string>('')
+  // Compares each camera state with the one the main window is known to hold
+  const reporterRef = useRef<InsetCameraReporter | null>(null)
+  if (!reporterRef.current) reporterRef.current = createInsetCameraReporter()
   // Track mouse/pointer button state for manipulation detection
   const isManipulatingRef = useRef(false)
   // Store pending camera update to send when manipulation ends
@@ -198,75 +210,36 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
     }
   }, [viewportId, sendToParent])
 
-  // Subscribe to camera state changes and send to main app
-  useEffect(() => {
-    const unsubscribe = useViewportStore.subscribe((state, prevState) => {
-      // Find this viewport's camera state
-      const viewport = state.viewports.find((v) => v.id === viewportId)
-      const prevViewport = prevState.viewports.find((v) => v.id === viewportId)
-
-      if (!viewport || !prevViewport) return
-
-      const camera = viewport.cameraState
-      const prevCamera = prevViewport.cameraState
-
-      // Check if camera state actually changed
-      const cameraKey = JSON.stringify({
-        heading: camera.heading,
-        pitch: camera.pitch,
-        fov: camera.fov,
-        positionOffsetX: camera.positionOffsetX,
-        positionOffsetY: camera.positionOffsetY,
-        positionOffsetZ: camera.positionOffsetZ,
-        followingCallsign: camera.followingCallsign,
-        followMode: camera.followMode,
-        orbitDistance: camera.orbitDistance,
-        orbitHeading: camera.orbitHeading,
-        orbitPitch: camera.orbitPitch,
-      })
-
-      if (cameraKey === lastSentCameraRef.current) return
-      lastSentCameraRef.current = cameraKey
-
-      // Build update object with only changed fields
-      const updates: CameraStateUpdate = {}
-      if (camera.heading !== prevCamera.heading) updates.heading = camera.heading
-      if (camera.pitch !== prevCamera.pitch) updates.pitch = camera.pitch
-      if (camera.fov !== prevCamera.fov) updates.fov = camera.fov
-      if (camera.positionOffsetX !== prevCamera.positionOffsetX) updates.positionOffsetX = camera.positionOffsetX
-      if (camera.positionOffsetY !== prevCamera.positionOffsetY) updates.positionOffsetY = camera.positionOffsetY
-      if (camera.positionOffsetZ !== prevCamera.positionOffsetZ) updates.positionOffsetZ = camera.positionOffsetZ
-      if (camera.followingCallsign !== prevCamera.followingCallsign)
-        updates.followingCallsign = camera.followingCallsign
-      if (camera.orbitDistance !== prevCamera.orbitDistance) updates.orbitDistance = camera.orbitDistance
-      if (camera.orbitHeading !== prevCamera.orbitHeading) updates.orbitHeading = camera.orbitHeading
-      if (camera.orbitPitch !== prevCamera.orbitPitch) updates.orbitPitch = camera.orbitPitch
-
-      // Only send if there are actual changes
-      if (Object.keys(updates).length > 0) {
-        if (isManipulatingRef.current) {
-          // During manipulation, store update but don't mark as final
-          pendingCameraUpdateRef.current = { ...pendingCameraUpdateRef.current, ...updates }
-          sendToParent({
-            type: 'camera-change',
-            viewportId,
-            payload: updates,
-            final: false,
-          })
-        } else {
-          // Not manipulating (e.g., keyboard input, follow mode) - send as final immediately
-          sendToParent({
-            type: 'camera-change',
-            viewportId,
-            payload: updates,
-            final: true,
-          })
-        }
+  // Send a camera change to the main window, deferring persistence while the pointer is down
+  const sendCameraChange = useCallback(
+    (updates: CameraStateUpdate | null) => {
+      if (!updates) return
+      if (isManipulatingRef.current) {
+        pendingCameraUpdateRef.current = { ...pendingCameraUpdateRef.current, ...updates }
+        sendToParent({ type: 'camera-change', viewportId, payload: updates, final: false })
+      } else {
+        sendToParent({ type: 'camera-change', viewportId, payload: updates, final: true })
       }
-    })
+    },
+    [viewportId, sendToParent],
+  )
 
+  const readInsetCamera = useCallback(
+    () => useViewportStore.getState().viewports.find((v) => v.id === viewportId)?.cameraState,
+    [viewportId],
+  )
+
+  // Subscribe to camera state changes and send what the main window is not known to hold
+  useEffect(() => {
+    const reporter = reporterRef.current
+    if (!reporter) return
+    const unsubscribe = useViewportStore.subscribe((state) => {
+      const viewport = state.viewports.find((v) => v.id === viewportId)
+      if (!viewport) return
+      sendCameraChange(reporter.report(viewport.cameraState))
+    })
     return () => unsubscribe()
-  }, [viewportId, sendToParent])
+  }, [viewportId, sendCameraChange])
 
   // Handle aircraft selection in this inset (for future use)
   const _handleAircraftSelect = useCallback(
@@ -280,21 +253,10 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
     [viewportId, sendToParent],
   )
 
-  // Handle follow request - updates viewportStore which triggers camera sync
-  const _handleFollowRequest = useCallback(
-    (callsign: string) => {
-      useViewportStore.getState().followAircraft(callsign)
-      sendToParent({
-        type: 'follow-request',
-        viewportId,
-        payload: { callsign },
-      })
-    },
-    [viewportId, sendToParent],
-  )
-
   // Listen for messages from parent
   useEffect(() => {
+    const reporter = reporterRef.current
+    if (!reporter) return
     const handleMessage = (event: MessageEvent<ParentToInsetMessage>) => {
       // Verify origin
       if (event.origin !== parentOrigin) return
@@ -304,81 +266,44 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
       // Ignore messages for other viewports
       if (msgViewportId !== viewportId) return
 
-      const store = useViewportStore.getState()
-
       switch (type) {
         case 'camera-update':
           // Parent is updating our camera state (e.g., loading bookmark, follow aircraft, look at runway)
           if (payload && typeof payload === 'object') {
-            const updates = payload as CameraStateUpdate & {
-              followingCallsign?: string | null
-              followMode?: 'tower' | 'orbit'
-              pendingLookAtPosition?: { lat: number; lon: number; altitudeFt: number } | null
-              orbitDistance?: number
-              orbitHeading?: number
-              orbitPitch?: number
-            }
-
-            // Handle following state changes
-            if ('followingCallsign' in updates) {
-              if (updates.followingCallsign) {
-                // Start following - use followMode if specified
-                if (updates.followMode === 'orbit') {
-                  store.followAircraftInOrbit(updates.followingCallsign)
-                } else {
-                  store.followAircraft(updates.followingCallsign)
-                }
-              } else {
-                // Stop following
-                store.stopFollowing()
-              }
-            }
-
-            // Handle look-at position - the inset calculates its own heading/pitch
-            // from the geographic coordinates based on its camera position
-            let hasLookAtPosition = false
-            if ('pendingLookAtPosition' in updates) {
-              if (updates.pendingLookAtPosition) {
-                const { lat, lon, altitudeFt } = updates.pendingLookAtPosition
-                store.lookAtPosition(lat, lon, altitudeFt)
-                hasLookAtPosition = true
-              } else {
-                store.clearLookAtTarget()
-              }
-            }
-
-            // Handle basic camera parameters
-            // Skip heading/pitch when processing a look-at position - the inset calculates
-            // its own heading/pitch from the geographic coordinates, so we don't want to
-            // overwrite them with the main app's values (which might be stale/different)
-            if (!hasLookAtPosition) {
-              if (updates.heading !== undefined) store.setHeading(updates.heading)
-              if (updates.pitch !== undefined) store.setPitch(updates.pitch)
-            }
-            if (updates.fov !== undefined) store.setFov(updates.fov)
-
-            // Handle position offsets (camera 6DOF position)
-            if (updates.positionOffsetX !== undefined) store.setPositionOffsetX(updates.positionOffsetX)
-            if (updates.positionOffsetY !== undefined) store.setPositionOffsetY(updates.positionOffsetY)
-            if (updates.positionOffsetZ !== undefined) store.setPositionOffsetZ(updates.positionOffsetZ)
-
-            // Handle orbit parameters
-            if (updates.orbitDistance !== undefined) store.setOrbitDistance(updates.orbitDistance)
-            if (updates.orbitHeading !== undefined) store.setOrbitHeading(updates.orbitHeading)
-            if (updates.orbitPitch !== undefined) store.setOrbitPitch(updates.orbitPitch)
+            const updates = payload as InsetCameraMessage
+            sendCameraChange(
+              reporter.handleMainWindowMessage(
+                updates,
+                () => applyInsetCameraMessage(useViewportStore.getState(), updates),
+                readInsetCamera,
+              ),
+            )
           }
           break
 
         case 'follow-aircraft':
           // Parent wants us to follow an aircraft
           if (payload && typeof payload === 'object' && 'callsign' in payload) {
-            store.followAircraft((payload as { callsign: string }).callsign)
+            const callsign = (payload as { callsign: string }).callsign
+            sendCameraChange(
+              reporter.handleMainWindowMessage(
+                { followingCallsign: callsign },
+                () => useViewportStore.getState().followAircraft(callsign),
+                readInsetCamera,
+              ),
+            )
           }
           break
 
         case 'stop-following':
           // Parent wants us to stop following
-          store.stopFollowing()
+          sendCameraChange(
+            reporter.handleMainWindowMessage(
+              { followingCallsign: null },
+              () => useViewportStore.getState().stopFollowing(),
+              readInsetCamera,
+            ),
+          )
           break
 
         case 'set-activated':
@@ -393,6 +318,12 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
           }
           break
 
+        case 'set-label-clicks-taken':
+          if (payload && typeof payload === 'object' && 'taken' in payload) {
+            setAreLabelClicksTaken((payload as { taken: boolean }).taken)
+          }
+          break
+
         case 'request-focus':
           // Parent is requesting we focus this iframe (e.g., after a UI action targeted this inset)
           window.focus()
@@ -402,7 +333,7 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
 
     window.addEventListener('message', handleMessage)
     return () => window.removeEventListener('message', handleMessage)
-  }, [viewportId, parentOrigin])
+  }, [viewportId, parentOrigin, sendCameraChange, readInsetCamera])
 
   // Report errors to parent
   useEffect(() => {
@@ -560,6 +491,7 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
         viewportId={viewportId}
         isInset={true}
         isActivated={isActivatedByParent}
+        areLabelClicksTaken={areLabelClicksTaken}
         onViewerReady={handleViewerReady}
       />
       {/* Loading overlay until Cesium is ready */}

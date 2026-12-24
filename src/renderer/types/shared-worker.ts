@@ -153,6 +153,7 @@ export interface CameraStateUpdate {
   positionOffsetY?: number
   positionOffsetZ?: number
   followingCallsign?: string | null
+  followMode?: 'tower' | 'orbit'
   orbitDistance?: number
   orbitHeading?: number
   orbitPitch?: number

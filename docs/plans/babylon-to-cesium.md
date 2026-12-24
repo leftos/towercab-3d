@@ -164,6 +164,8 @@ Issues:
 Hotspots: none besides mounting in `CesiumViewer.tsx`. Depends on: M2 stage plumbing (ENU frame, shared weather uniforms, wind). Parallel with: M4 (different files).
 
 ## M4 Labels and leader lines on a 2D layer (main)
+Done (TC3D-153, TC3D-154): `hooks/useDatablockLayer.ts` and `utils/datablockDraw.ts` draw on a 2D canvas, `hooks/useDatablockWeather.ts` culls through `utils/weatherVisibility.ts`, `useBabylonLabels.ts`, the GUI texture and `@babylonjs/gui` are gone, and a click on a label follows its aircraft. The text below is the milestone as planned.
+
 BRANCH: no. Evidence: independent of the weather stages, `useCesiumLabels` already owns projection and layout and only talks to the overlay through a 6-function adapter (`useBabylonOverlay.ts:244-275`, `useCesiumLabels.ts:63-70`), so the layer swaps behind that adapter and each step leaves the app working; visible regression risk is bounded by a toggle back to Babylon labels until M6.
 Issues:
 - Add a 2D label layer behind the existing adapter (DOM or canvas per open decision), including DPR handling, the datablock font size, followed highlight, outline for legibility (carries audit D3), and label bounds into `datablockPositionStore`. Proving: app check at a busy field (labels, leader lines, overlap layout, follow highlight, click-to-slew via `findLabelAtPosition` at `CesiumViewer.tsx:1145`, inset iframes); `readPixels`-free check by screenshot.

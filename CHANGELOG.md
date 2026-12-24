@@ -4,13 +4,19 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Click or tap an aircraft's label to follow it, in the main view and in insets.
+
 ### Changed
+- The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 
 ### Fixed
 - A livery added to an FSLTL or AIG aircraft you already have now appears the next time you start the app.
+- Aircraft labels no longer stay on the globe after you leave an airport.
+- An inset now keeps following the aircraft you picked in it.
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.
 - Switching airports no longer lets a slow weather report for the old one replace the new airport's clouds, fog and rain.

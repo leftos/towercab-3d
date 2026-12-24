@@ -10,8 +10,11 @@ import type { ViewMode } from '../types'
 import type { InsetDisplaySettings } from '../types/settings'
 import { DEFAULT_INSET_DISPLAY_SETTINGS } from '../types/settings'
 import type { InterpolatedAircraftState } from '../types/vatsim'
+import { createEmptyLabelDrawer, type EmptyLabelDrawer } from '../utils/emptyLabelDraw'
 import { calculateDistanceNM } from '../utils/geoMath'
 import { type LabelAircraftData, type LayoutConfig, layoutLabels, layoutLabelsSimple } from '../utils/labelLayout'
+import type { DatablockLayer } from './useDatablockLayer'
+import type { DatablockWeatherCheck } from './useDatablockWeather'
 import type { TerrainData } from './useGroundAircraftTerrain'
 import { filterAircraftForRendering } from './useRenderCulling'
 
@@ -60,22 +63,45 @@ function isGroundAircraftInCrucialPhase(aircraft: InterpolatedAircraftState): bo
   return false
 }
 
-interface BabylonOverlay {
-  updateAircraftLabel: (callsign: string, text: string, r: number, g: number, b: number) => void
-  hideAllLabels: () => void
-  updateLeaderLine: (callsign: string, aircraftX: number, aircraftY: number, offsetX: number, offsetY: number) => void
-  getAircraftCallsigns: () => string[]
-  removeAircraftLabel: (callsign: string) => void
-  isDatablockVisibleByWeather: (
-    cameraAltitudeAGL: number,
-    aircraftAltitudeAGL: number,
-    distanceMeters: number,
-  ) => boolean
+/** An aircraft that gets a label this frame: what the layout needs, and what to draw. */
+interface VisibleLabel extends LabelAircraftData {
+  text: string
+  color: string
+}
+
+/** Places the labels and draws them as this frame's whole picture. */
+function layOutAndDraw(
+  layer: DatablockLayer,
+  labels: VisibleLabel[],
+  layoutConfig: LayoutConfig,
+  autoAvoidOverlaps: boolean,
+): void {
+  const placements = autoAvoidOverlaps ? layoutLabels(labels, layoutConfig) : layoutLabelsSimple(labels, layoutConfig)
+  const byCallsign = new Map(labels.map((label) => [label.callsign, label]))
+
+  layer.draw(
+    placements.map((placement) => {
+      const { text, color, isFollowed } = byCallsign.get(placement.callsign)!
+      return {
+        callsign: placement.callsign,
+        text,
+        color,
+        isFollowed,
+        aircraftX: placement.aircraftX,
+        aircraftY: placement.aircraftY,
+        labelX: placement.labelX,
+        labelY: placement.labelY,
+        width: placement.labelWidth,
+        height: placement.labelHeight,
+      }
+    }),
+  )
 }
 
 interface UseCesiumLabelsParams {
   viewer: Cesium.Viewer | null
-  babylonOverlay: BabylonOverlay | null
+  layer: DatablockLayer | null
+  isDatablockVisibleByWeather: DatablockWeatherCheck
   interpolatedAircraft: Map<string, InterpolatedAircraftState>
   datablockMode: DatablockMode
   viewMode: ViewMode
@@ -109,7 +135,7 @@ interface UseCesiumLabelsParams {
  * - Filter labels by distance, ground/airborne, search query, airport traffic
  * - Calculate label positions with overlap avoidance
  * - Apply weather-based visibility culling (clouds, fog)
- * - Coordinate with Babylon overlay for label rendering and leader lines
+ * - Hand each frame's labels to the datablock layer, which draws them and their leader lines
  *
  * ## Label Filtering System
  * Labels are filtered through multiple passes:
@@ -139,7 +165,8 @@ interface UseCesiumLabelsParams {
  * - Always show followed aircraft regardless of weather
  *
  * ## Dependencies
- * - Requires: useBabylonOverlay for label rendering
+ * - Requires: useDatablockLayer for label sizes and drawing
+ * - Requires: useDatablockWeather for weather culling
  * - Requires: useAircraftInterpolation for aircraft positions
  * - Reads: weatherStore for visibility and cloud data
  * - Reads: settingsStore for label filter settings
@@ -147,12 +174,14 @@ interface UseCesiumLabelsParams {
  * @example
  * ```tsx
  * const viewer = useCesiumViewer(...)
- * const babylonOverlay = useBabylonOverlay(...)
+ * const layer = useDatablockLayer(viewer, false)
+ * const isDatablockVisibleByWeather = useDatablockWeather()
  * const interpolatedAircraft = useAircraftInterpolation()
  *
  * useCesiumLabels({
  *   viewer,
- *   babylonOverlay,
+ *   layer,
+ *   isDatablockVisibleByWeather,
  *   interpolatedAircraft,
  *   datablockMode: 'full',
  *   viewMode: '3d',
@@ -173,7 +202,8 @@ interface UseCesiumLabelsParams {
 export function useCesiumLabels(params: UseCesiumLabelsParams) {
   const {
     viewer,
-    babylonOverlay,
+    layer,
+    isDatablockVisibleByWeather,
     interpolatedAircraft,
     datablockMode,
     viewMode,
@@ -194,9 +224,17 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     isInset = false,
   } = params
 
+  const emptyLabelDrawerRef = useRef<EmptyLabelDrawer | null>(null)
+  if (!emptyLabelDrawerRef.current) emptyLabelDrawerRef.current = createEmptyLabelDrawer()
+  const { arm: armLabelDraw, clearIfMissingReference: clearLabelsIfMissingReference } = emptyLabelDrawerRef.current
+
   // Update labels
   const updateLabels = useCallback(() => {
-    if (!viewer || !babylonOverlay || !refLat || !refLon || !refAltitudeFeet) return
+    if (!viewer || !layer || !refLat || !refLon || !refAltitudeFeet) {
+      clearLabelsIfMissingReference(layer)
+      return
+    }
+    armLabelDraw()
 
     // Apply render culling: filter by distance from camera and max aircraft limit
     // This runs every frame to keep the closest aircraft visible as camera moves
@@ -213,7 +251,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     const aircraftData: Array<{
       callsign: string
       labelText: string
-      labelColor: { r: number; g: number; b: number }
+      labelColor: string
       cesiumPosition: Cesium.Cartesian3 | null
       wingspanMeters: number
       heightAboveEllipsoid: number
@@ -226,12 +264,8 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
       showDatablock: boolean
     }> = []
 
-    const seenCallsigns = new Set<string>()
-
     // Iterate over culled/filtered aircraft (closest to camera, up to max limit)
     for (const aircraft of filteredAircraft.values()) {
-      seenCallsigns.add(aircraft.callsign)
-
       // Calculate distance from reference position
       const distance = calculateDistanceNM(
         refLat,
@@ -406,15 +440,15 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
       }
 
       // Get color
-      let babylonColor: { r: number; g: number; b: number }
+      let labelColor: string
       if (isFollowed) {
-        babylonColor = { r: 0, g: 1, b: 1 } // Cyan for followed
+        labelColor = '#00ffff' // Cyan for followed
       } else if (!aircraft.isInterpolated) {
-        babylonColor = { r: 1, g: 1, b: 0 } // Yellow for not interpolated (new/stale)
+        labelColor = '#ffff00' // Yellow for not interpolated (new/stale)
       } else if (isAirborne) {
-        babylonColor = { r: 0, g: 1, b: 0 } // Green for airborne
+        labelColor = '#00ff00' // Green for airborne
       } else {
-        babylonColor = { r: 1, g: 0.5, b: 0 } // Orange for ground
+        labelColor = '#ff8000' // Orange for ground
       }
 
       // Calculate positions using interpolated altitude (already terrain-corrected)
@@ -440,7 +474,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
       aircraftData.push({
         callsign: aircraft.callsign,
         labelText,
-        labelColor: babylonColor,
+        labelColor,
         cesiumPosition,
         wingspanMeters,
         heightAboveEllipsoid,
@@ -452,23 +486,13 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
         isAirborne,
         showDatablock,
       })
-
-      // Update or create label in Babylon
-      if (showDatablock && labelText) {
-        babylonOverlay.updateAircraftLabel(aircraft.callsign, labelText, babylonColor.r, babylonColor.g, babylonColor.b)
-      }
     }
-
-    // Hide all labels first, then show only visible ones
-    babylonOverlay.hideAllLabels()
 
     // Get camera altitude for weather visibility checks
     const cameraCartographic = viewer.camera.positionCartographic
     const cameraAltitudeAGL = cameraCartographic ? cameraCartographic.height - groundElevationMeters : towerHeight
 
     // Second pass: Project aircraft to screen and prepare for layout algorithm
-    const labelWidth = 90
-    const labelHeight = 36
     const modelRadius = viewMode === 'topdown' ? 15 : 15
     // Leader distance setting: 4px per unit distance
     // On mobile (< 1200px width), scale down leader lines to appear proportional
@@ -484,7 +508,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     const globalPos = viewportStore.getDatablockPosition()
 
     // Build data for layout algorithm
-    const labelAircraftData: LabelAircraftData[] = []
+    const visibleLabels: VisibleLabel[] = []
 
     for (const data of aircraftData) {
       if (!data.showDatablock || !data.labelText) continue
@@ -493,7 +517,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
       // Check weather visibility - hide datablocks obscured by clouds or beyond visibility range
       if (
         !data.isFollowed &&
-        !babylonOverlay.isDatablockVisibleByWeather(cameraAltitudeAGL, data.altitudeMetersAGL, data.distanceMeters)
+        !isDatablockVisibleByWeather(cameraAltitudeAGL, data.altitudeMetersAGL, data.distanceMeters)
       ) {
         continue // Skip this aircraft - datablock hidden by weather
       }
@@ -554,8 +578,13 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
         aircraftScreenY = aircraftWindowPos.y
       }
 
-      labelAircraftData.push({
+      const size = layer.measure(data.labelText)
+      visibleLabels.push({
         callsign: data.callsign,
+        text: data.labelText,
+        color: data.labelColor,
+        labelWidth: size.width,
+        labelHeight: size.height,
         aircraftScreenX: aircraftWindowPos.x,
         aircraftScreenY,
         modelRadius,
@@ -569,34 +598,17 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
 
     // Layout configuration
     const layoutConfig: LayoutConfig = {
-      labelWidth,
-      labelHeight,
       labelGap,
       labelMargin: 3, // Small margin between labels
       screenWidth,
       screenHeight,
     }
 
-    // Run layout algorithm
-    const labelPositions = autoAvoidOverlaps
-      ? layoutLabels(labelAircraftData, layoutConfig)
-      : layoutLabelsSimple(labelAircraftData, layoutConfig)
-
-    // Update leader lines with calculated offsets
-    for (const pos of labelPositions) {
-      babylonOverlay.updateLeaderLine(pos.callsign, pos.aircraftX, pos.aircraftY, pos.offsetX, pos.offsetY)
-    }
-
-    // Clean up any Babylon labels that are no longer in the visible set
-    const babylonCallsigns = babylonOverlay.getAircraftCallsigns()
-    for (const callsign of babylonCallsigns) {
-      if (!seenCallsigns.has(callsign)) {
-        babylonOverlay.removeAircraftLabel(callsign)
-      }
-    }
+    layOutAndDraw(layer, visibleLabels, layoutConfig, autoAvoidOverlaps)
   }, [
     viewer,
-    babylonOverlay,
+    layer,
+    isDatablockVisibleByWeather,
     interpolatedAircraft,
     datablockMode,
     viewMode,
@@ -614,6 +626,8 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     filterAirportTraffic,
     isOrbitModeWithoutAirport,
     isInset,
+    armLabelDraw,
+    clearLabelsIfMissingReference,
   ])
 
   // Keep callback in a ref so the listener doesn't need to be re-attached when dependencies change

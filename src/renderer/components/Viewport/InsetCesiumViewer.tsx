@@ -14,8 +14,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useInsetLabelClickGuard } from '../../hooks/useInsetLabelClickGuard'
 import { useViewportStore } from '../../stores/viewportStore'
 import type { CameraStateUpdate } from '../../types/shared-worker'
+import { applyInsetCamera } from '../../utils/insetCamera'
 
 interface InsetCesiumViewerProps {
   viewportId: string
@@ -25,7 +27,7 @@ interface InsetCesiumViewerProps {
  * Message types received from inset iframe
  */
 interface InsetMessage {
-  type: 'inset-ready' | 'inset-focus' | 'camera-change' | 'aircraft-select' | 'follow-request' | 'error' | 'debug-log'
+  type: 'inset-ready' | 'inset-focus' | 'camera-change' | 'aircraft-select' | 'error' | 'debug-log'
   viewportId: string
   payload?: unknown
   /** When true, manipulation has ended and this is the final state to persist */
@@ -115,18 +117,7 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
               const updatedViewports = [...store.viewports]
               updatedViewports[viewportIndex] = {
                 ...updatedViewports[viewportIndex],
-                cameraState: {
-                  ...updatedViewports[viewportIndex].cameraState,
-                  ...(cameraUpdate.heading !== undefined && { heading: cameraUpdate.heading }),
-                  ...(cameraUpdate.pitch !== undefined && { pitch: cameraUpdate.pitch }),
-                  ...(cameraUpdate.fov !== undefined && { fov: cameraUpdate.fov }),
-                  ...(cameraUpdate.positionOffsetX !== undefined && { positionOffsetX: cameraUpdate.positionOffsetX }),
-                  ...(cameraUpdate.positionOffsetY !== undefined && { positionOffsetY: cameraUpdate.positionOffsetY }),
-                  ...(cameraUpdate.positionOffsetZ !== undefined && { positionOffsetZ: cameraUpdate.positionOffsetZ }),
-                  ...(cameraUpdate.orbitDistance !== undefined && { orbitDistance: cameraUpdate.orbitDistance }),
-                  ...(cameraUpdate.orbitHeading !== undefined && { orbitHeading: cameraUpdate.orbitHeading }),
-                  ...(cameraUpdate.orbitPitch !== undefined && { orbitPitch: cameraUpdate.orbitPitch }),
-                },
+                cameraState: applyInsetCamera(updatedViewports[viewportIndex].cameraState, cameraUpdate),
               }
 
               if (isFinal) {
@@ -164,16 +155,6 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
         case 'aircraft-select':
           // Propagate aircraft selection to main app
           // TODO: This should update the selected aircraft in the main UI
-          break
-
-        case 'follow-request':
-          // Start following aircraft in this viewport
-          if (payload && typeof payload === 'object' && 'callsign' in payload) {
-            const callsign = (payload as { callsign: string }).callsign
-            const store = useViewportStore.getState()
-            store.setActiveViewport(viewportId)
-            store.followAircraft(callsign)
-          }
           break
 
         case 'error':
@@ -230,6 +211,8 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
 
     return unsubscribe
   }, [viewportId, iframeReady, sendToIframe])
+
+  useInsetLabelClickGuard(iframeReady, sendToIframe)
 
   // Subscribe to viewport store changes to forward camera updates to iframe
   useEffect(() => {

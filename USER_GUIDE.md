@@ -355,7 +355,9 @@ In Orbit mode, the camera circles around the aircraft, keeping it centered in vi
 ### Following an Aircraft
 
 **Method 1: Click the Label**
-- Click on any aircraft's callsign label in the 3D view
+- Click (or tap with one finger) any aircraft's callsign label, in the main view or an inset; an inset follows in its own view
+- While you are measuring, or a label direction is waiting for an aircraft, clicks on labels do not follow
+- The followed aircraft's label is cyan on a dark blue box
 
 **Method 2: Aircraft Panel**
 - Click the target icon on any aircraft in the right panel
@@ -686,6 +688,8 @@ The measuring tool allows you to measure distances on the terrain.
 1. Click the **Measure** button in the controls bar, or press **M**
 2. The cursor changes to indicate measuring mode
 3. Click to place measurement points
+
+While measuring mode is on, clicking a label does not follow the aircraft, in the main view or in insets.
 
 ### Taking Measurements
 

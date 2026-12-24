@@ -274,12 +274,6 @@ const distance = calculateDistanceNM(
 - **Cause**: Viewport camera state not preserved
 - **Fix**: Each viewport maintains independent camera state in `viewportStore`
 
-**Problem**: Labels appear at screen center incorrectly
-- **Cause**: Babylon camera not synced before projection
-- **Fix**: Ensure `babylonOverlay.syncCamera()` called before label positioning
-
-See `render` in `useBabylonOverlay.ts`, which calls `syncCamera` before it draws the scene.
-
 ## Performance Considerations
 
 - **ENU Transform**: Create once per airport, reuse for all aircraft

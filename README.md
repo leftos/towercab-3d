@@ -291,7 +291,7 @@ towercab-3d/
 | **React 19** | UI framework |
 | **TypeScript 5** | Type-safe development |
 | **CesiumJS 1.136** | 3D globe rendering |
-| **Babylon.js 8** | Screen-space labels, leader lines, weather effects |
+| **Babylon.js 8** | Rain and snow effects |
 | **Zustand 5** | State management |
 | **Vite 7** | Build tool |
 

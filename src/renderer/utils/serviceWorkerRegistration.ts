@@ -67,30 +67,3 @@ export async function clearServiceWorkerCache(): Promise<boolean> {
     setTimeout(() => resolve(false), 5000)
   })
 }
-
-/**
- * Gets cache statistics from the service worker cache.
- */
-export async function getServiceWorkerCacheStats(): Promise<{ count: number; sizeBytes: number }> {
-  if (!('caches' in window)) {
-    return { count: 0, sizeBytes: 0 }
-  }
-
-  try {
-    const cache = await caches.open('cesium-tiles-v1')
-    const keys = await cache.keys()
-
-    let totalSize = 0
-    for (const request of keys) {
-      const response = await cache.match(request)
-      if (response) {
-        const blob = await response.clone().blob()
-        totalSize += blob.size
-      }
-    }
-
-    return { count: keys.length, sizeBytes: totalSize }
-  } catch {
-    return { count: 0, sizeBytes: 0 }
-  }
-}

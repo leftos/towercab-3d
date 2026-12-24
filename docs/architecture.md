@@ -2,7 +2,7 @@
 
 ## Overview
 
-TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3D rendering engines (CesiumJS for globe/terrain/aircraft, Babylon.js for screen-space labels and weather effects) and real-time VATSIM data integration.
+TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3D rendering engines (CesiumJS for globe/terrain/aircraft, Babylon.js for rain and snow), a 2D canvas for aircraft labels, and real-time VATSIM data integration.
 
 **Remote Browser Access:** The Tauri app runs an HTTP server (Rust axum, port 8765) serving the React app to browsers on the local network (other addresses only when `server.allowNonLocalClients` is on). Remote mode enables iPad/tablet access with touch controls while sharing global settings (minus host-only secrets) and mods from the host PC; see `remote-access-architecture.md`.
 
@@ -12,13 +12,13 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 
 | Task | Files, in order | Deep doc |
 |---|---|---|
-| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useBabylonOverlay.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
+| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
-| Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `utils/labelLayout.ts` → `hooks/useBabylonOverlay.ts` → `hooks/useBabylonLabels.ts` → `stores/datablockPositionStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `utils/weatherVisibility.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts` | |
-| Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useBabylonOverlay.ts` (`isVisibleByWeather`) → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
+| Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts` | |
+| Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
 | Rain, snow and lightning | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning) → `hooks/useBabylonOverlay.ts` → `hooks/useBabylonPrecipitation.ts` → `constants/precipitation.ts` (rain and snow) | "Weather Data Flow", "Hook Call Order" step 4 below |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
@@ -95,11 +95,10 @@ useAircraftInterpolation() [60 Hz singleton]
          │      ├─ useAircraftModels
          │      │    └─ Updates Cesium.Model pool positions
          │      └─ useCesiumLabels
-         │           └─ Projects labels with overlap detection
+         │           ├─ Projects labels with overlap detection
+         │           └─ useDatablockLayer draws labels and leader lines on a 2D canvas
          │
          └──→ useBabylonOverlay (60Hz rendering)
-                ├─ Datablock labels in screen space
-                ├─ Leader lines from aircraft to labels
                 └─ Rain and snow (clouds, METAR fog and lightning are the Cesium weather stage's)
 
 Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
@@ -239,8 +238,10 @@ weatherStore.setWeather()
          ├──→ useCesiumWeatherStages
          │      └─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog), and a thunderstorm's lightning (not in insets)
          │
-         └──→ useBabylonOverlay
-                ├─ Rain and snow
+         ├──→ useBabylonOverlay
+         │      └─ Rain and snow
+         │
+         └──→ useDatablockWeather
                 └─ Datablock weather visibility culling (always on)
 ```
 
@@ -474,23 +475,26 @@ CesiumViewer Component Mount
     │      ├─ Dynamically loads aircraft-specific models
     │      └─ Applies non-uniform scaling per aircraft type
     │
-    ├─ 6. useCesiumLabels(viewer, babylonOverlay, interpolatedAircraft, ...)
+    ├─ 6. useBabylonOverlay({ cesiumViewer: viewer, canvas })
+    │      ├─ Creates Babylon.js scene on top of Cesium
+    │      ├─ Syncs Babylon camera with Cesium camera (ENU transform)
+    │      └─ Renders rain and snow
+    │
+    ├─ 7. useDatablockLayer(viewer, isTopDownView) and useDatablockWeather()
+    │      ├─ The layer adds a 2D canvas over Cesium, above the Babylon canvas; each draw replaces the whole picture and every label click area, in CSS pixels
+    │      └─ The weather check culls labels hidden by METAR visibility or a ceiling
+    │
+    ├─ 8. useCesiumLabels({ viewer, layer, isDatablockVisibleByWeather, interpolatedAircraft, ... })
     │      ├─ Generates datablock text (callsign, type, alt, speed)
     │      ├─ Filters labels by distance/weather/search
-    │      ├─ Calculates label positions with overlap detection
-    │      └─ Coordinates with Babylon for label rendering
+    │      ├─ Calculates label positions with overlap detection, from each label's measured size
+    │      └─ In its own postRender listener, hands the frame's labels to the layer; with no reference position it clears them
     │
-    ├─ 7. useCesiumCamera(viewer, viewportId, interpolatedAircraft)
-    │      ├─ Syncs Cesium camera with viewport camera state
-    │      ├─ Implements tower-based camera positioning
-    │      ├─ Handles aircraft following (tower/orbit modes)
-    │      └─ Manages smooth camera transitions
-    │
-    └─ 8. useBabylonOverlay({ cesiumViewer: viewer, canvas })
-           ├─ Creates Babylon.js scene on top of Cesium
-           ├─ Syncs Babylon camera with Cesium camera (ENU transform)
-           ├─ Renders datablock labels, leader lines, weather effects
-           └─ Handles measuring tool visualizations
+    └─ 9. useCesiumCamera(viewer, viewportId, interpolatedAircraft)
+           ├─ Syncs Cesium camera with viewport camera state
+           ├─ Implements tower-based camera positioning
+           ├─ Handles aircraft following (tower/orbit modes)
+           └─ Manages smooth camera transitions
 
     (after the buildings effects) useBuildingNightLight(viewer, buildingsTileset, { sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity })
            └─ Scales the OSM Buildings tileset's direct and ambient light (see "OSM Buildings Facades")
@@ -503,6 +507,9 @@ CesiumViewer Component Mount
            ├─ Phase marks for performanceMonitor, GPU timers (main viewport only) and the once-per-viewer `[GPU] Cesium renderer=...` log
            └─ In postRender: Babylon syncCamera + render, the weather store's updateCameraPosition and the auto-airport-switch position
 
+    (after the hooks above) useLabelFollowClick(viewer, areClicksTaken)
+           └─ A click or one-finger tap on a label follows its aircraft, except while measuring or waiting for a label direction
+
 IMPORTANT: Babylon overlay MUST be initialized AFTER Cesium viewer
 is fully set up, as it depends on viewer camera for synchronization.
 ```
@@ -514,8 +521,7 @@ useAircraftInterpolation (singleton, runs independently)
     └─ Provides interpolatedAircraft to:
          ├─ useAircraftModels
          ├─ useCesiumLabels
-         ├─ useCesiumCamera (for follow mode)
-         └─ useBabylonOverlay
+         └─ useCesiumCamera (for follow mode)
 
 useCesiumViewer
     └─ Provides viewer to:
@@ -527,9 +533,11 @@ useCesiumViewer
          └─ useCesiumCamera
 
 useBabylonOverlay
-    ├─ Depends on: cesiumViewer (must be initialized first)
-    └─ Provides babylonOverlay to:
-         └─ useCesiumLabels (for label rendering and leader lines)
+    └─ Depends on: cesiumViewer (must be initialized first)
+
+useDatablockLayer and useDatablockWeather
+    └─ Provide the layer and the weather check to:
+         └─ useCesiumLabels
 ```
 
 ## State Management (Zustand Stores)
@@ -602,7 +610,8 @@ weatherStore
 ├─ cameraPosition: { lat, lon } | null (written each frame through updateCameraPosition, which skips the write, and so the subscribers' re-render, when the position equals the stored one)
 └─ Used by:
      ├─ useCesiumWeather (fog effects)
-     └─ useBabylonOverlay (weather visualization)
+     ├─ useDatablockWeather (label culling)
+     └─ useBabylonPrecipitation (rain and snow)
 
 measureStore
 ├─ isActive: boolean
@@ -700,8 +709,10 @@ datablockPositionStore
 ├─ autoRearrange: boolean
 ├─ Per-aircraft positions now in globalSettingsStore (shared across devices)
 └─ Used by:
-     ├─ useBabylonLabels (datablock positioning)
+     ├─ useDatablockLayer (publishes each frame's label click areas)
      ├─ useCesiumLabels (label positioning)
+     ├─ useLabelFollowClick, CesiumViewer (click hit-testing, label moving)
+     ├─ useInsetLabelClickGuard (tells insets a direction is pending)
      └─ CommandInput (numpad position commands)
 
 runwayStore
@@ -740,10 +751,10 @@ requestAnimationFrame
     │    └─ Updates Babylon camera
     │
     ├─ useBabylonOverlay.render()
-    │    ├─ Renders datablock labels in screen space
-    │    ├─ Renders leader lines from aircraft to labels
-    │    ├─ Renders weather effects (rain, snow)
-    │    └─ Renders measuring tool lines
+    │    └─ Renders weather effects (rain, snow)
+    │
+    ├─ useCesiumLabels (its own listener) lays out the frame's labels
+    │    └─ useDatablockLayer.draw() redraws labels and leader lines on the 2D canvas
     │
     └─ performanceMonitor.endFrame()
 ```
@@ -856,13 +867,13 @@ VATSIM Data (Geographic)
          │      ↓
          │   Aircraft model/Camera positioning in Cesium
          │
-         └──→ Babylon Screen Space Path
+         └──→ Datablock Screen Space Path
                 ↓
              viewer.scene.cartesianToCanvasCoordinates()
                 ↓
-             Screen Coordinates {x, y}
+             Screen Coordinates {x, y} (CSS pixels)
                 ↓
-             Label/leader line positioning in screen space
+             Label/leader line positioning on the 2D canvas
 
 See: docs/coordinate-systems.md for detailed explanation
 ```
@@ -879,7 +890,8 @@ App.tsx (root)
 ├─ ViewportManager
 │   ├─ Main CesiumViewer (always visible, full screen)
 │   │   ├─ Cesium container
-│   │   └─ Babylon canvas overlay
+│   │   ├─ Babylon canvas overlay (rain and snow)
+│   │   └─ Datablock canvas (labels and leader lines)
 │   │
 │   └─ Inset viewports (array, draggable/resizable)
 │        └─ InsetCesiumViewer (delayed initialization)
@@ -1028,30 +1040,20 @@ useBabylonOverlay (Orchestrator)
     │      │  (the engine sizes the canvas to CSS size × devicePixelRatio)
     │      ├─ Creates Babylon.Scene with MSAA 4x anti-aliasing
     │      ├─ Creates FreeCamera (synchronized with Cesium)
-    │      ├─ Creates GUI AdvancedDynamicTexture for 2D overlays, in device pixels
-    │      │  (useBabylonLabels scales label positions and sizes by devicePixelRatio)
     │      ├─ Adds hemispheric and directional lighting
     │      └─ Handles canvas resizing and resource disposal
     │
-    ├─ 2. isVisibleByWeather() (a callback inside useBabylonOverlay, no hook of its own)
-    │      └─ Label culling, delegating to isVisibleThroughWeather() in utils/weatherVisibility.ts (shared with useAircraftFiltering); weatherVisibilityToggles() there ties the visibility cull to showBabylonFog, the toggle of the fog the stage draws
+    ├─ 2. useBabylonPrecipitation({ scene, camera, isTopDownView })
+    │      └─ Rain and snow from METAR data
     │
-    ├─ 3. useBabylonLabels({ guiTexture })
-    │      ├─ Creates aircraft datablock labels (Rectangle + TextBlock)
-    │      ├─ Creates leader lines (Line connecting label to aircraft)
-    │      ├─ Updates label colors and followed aircraft highlighting
-    │      ├─ Positions labels with screen-space coordinates
-    │      ├─ Calculates leader line endpoints (ray-rectangle intersection)
-    │      └─ Disposes labels when aircraft disappear
-    │
-    ├─ 4. useBabylonRootNode({ scene, cesiumViewer })
+    ├─ 3. useBabylonRootNode({ scene, cesiumViewer })
     │      ├─ Creates root TransformNode at ENU origin (tower location)
     │      ├─ Setups ENU transformation matrices (enuToFixed, fixedToEnu)
     │      ├─ Samples Cesium terrain for geoid offset calculation
     │      ├─ Provides getters for matrices and terrain offset
     │      └─ Disposes root node on unmount or airport change
     │
-    └─ 5. useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
+    └─ 4. useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
            ├─ Reads Cesium camera position/rotation/FOV
            ├─ Converts ECEF → ENU using fixedToEnu matrix
            ├─ Extracts Euler angles from direction/up vectors
@@ -1063,8 +1065,7 @@ useBabylonOverlay (Orchestrator)
 
 ```typescript
 // Correct order - each hook depends on previous ones
-const { engine, scene, camera, guiTexture, sceneReady } = useBabylonScene({ canvas })
-const { updateLabel, updateLabelPosition, removeLabel } = useBabylonLabels({ guiTexture })
+const { engine, scene, camera, sceneReady } = useBabylonScene({ canvas })
 const { setupRootNode } = useBabylonRootNode({ scene, cesiumViewer })
 const { syncCamera } = useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
 
@@ -1078,20 +1079,20 @@ const { camera } = useBabylonScene({ canvas })
 **For LLM Agents:**
 - A much smaller orchestrator file
 - Clear hook boundaries with single responsibilities
-- Easier to locate specific functionality (search for "label" → useBabylonLabels)
+- Easier to locate specific functionality (search for "precipitation" → useBabylonPrecipitation)
 - Better code search results (specialized files vs monolith)
 
 **For Developers:**
 - Modular architecture (test hooks independently)
 - Reusable hooks (use useBabylonScene alone for non-overlay cases)
-- Clear separation of concerns (scene vs weather vs labels)
+- Clear separation of concerns (scene vs weather vs camera)
 - Easier to add features (modify one hook, not monolith)
 - Simpler debugging (smaller scope per hook)
 
 **Memory Management:**
 Each hook manages its own resource disposal:
-- useBabylonScene → engine, scene, camera, GUI
-- useBabylonLabels → labels, leader lines
+- useBabylonScene → engine, scene, camera
+- useBabylonPrecipitation → particle systems and their textures
 - useBabylonRootNode → root transform node
 - useBabylonCameraSync → no resources (stateless calculations)
 
@@ -1133,7 +1134,7 @@ Aircraft Interpolation: 60 Hz (every frame)
 Aircraft Models: 60 Hz position updates
 Aircraft Labels: 60 Hz projection updates
 AircraftPanel List: 1 Hz refresh tick (UI only)
-Memory Diagnostics: 5 second interval
+Frame-timing log: 5 second interval, written only below 50 FPS
 ```
 
 ## Error Handling
@@ -1239,7 +1240,7 @@ src/renderer/
 ├─ types/
 │   ├─ aircraft-timeline.ts (debug timeline snapshots)
 │   ├─ airport.ts (Airport data structures, tower height)
-│   ├─ babylon.ts (labels, weather meshes, scene options, ENU transforms)
+│   ├─ babylon.ts (scene options, ENU transforms, weather visibility)
 │   ├─ camera.ts (ViewMode, FollowMode, CameraState, etc.)
 │   ├─ exportImport.ts (settings backup/restore)
 │   ├─ fsltl.ts (MSFS model types, MSFSModelSettings)
