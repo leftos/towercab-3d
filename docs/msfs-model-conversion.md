@@ -45,7 +45,7 @@ Entry points per layer:
 - `MSFSModelConversionService`: `initialize()` detects FSLTL and AIG in the Community folder and builds the model indexes. `resolveSourceModel()` finds a model by name, honouring source priority; `findModelByTypeAndAirline()` matches type and airline code; `findClosestModel()` is the dimension-based fallback with a scale factor.
 
   `convertModel()` queues a conversion through the Rust backend: 2 at a time on the desktop, while a remote browser asks `POST /api/msfs/convert`, 1 at a time, and retries a 503 up to 3 times. The service also keeps the memory and disk cache with LRU eviction.
-- `msfs.rs`: `detect_msfs_installations()` finds the FSLTL and AIG folders; `list_fsltl_models()` / `list_aig_models()` parse `aircraft.cfg` and index liveries with their own texture folders and `texture.cfg` fallbacks. Model indexes are cached as JSON files for fast re-indexing.
+- `msfs.rs`: `detect_msfs_installations()` finds the FSLTL and AIG folders; `list_fsltl_models()` / `list_aig_models()` parse `aircraft.cfg` and index liveries with their own texture folders and `texture.cfg` fallbacks. Model indexes are cached as JSON files, and only changed aircraft folders are re-indexed (see "Model Index Cache").
 
   `convert_msfs_model()` is the host command, awaiting the `ConversionOwner`. `scan_cache_directory()` loads pre-converted models at startup, keyed by the source and title embedded in each GLB, and `find_cached_model()` returns a livery's cached GLB, or null.
 - `fsltl_converter`: reads a JSON job (`--job`), writes a JSON result (`--result`), converts glTF plus DDS textures to GLB at the chosen texture scale (full, 2k, 1k or 512), and handles several liveries per aircraft folder. It is built with PyInstaller (`pnpm run build:converter`); the build then runs it with `--self-test` and fails when it does not start.
@@ -669,7 +669,7 @@ Texture folders in the aircraft directory:
   texture.ASA-Alaska Airlines/
 ```
 
-**Fix**: `list_models_unified` in `msfs.rs` builds each livery's `texture_dirs` in this order, the converter searching them first to last (a folder listed twice is kept once, compared case-insensitively):
+**Fix**: `IndexContext` in `msfs.rs` builds each livery's `texture_dirs` in this order, the converter searching them first to last (a folder listed twice is kept once, compared case-insensitively):
 
 1. The livery's own texture folder: `texture.<texture=>` in the aircraft folder, matched case-insensitively (`texture` for an empty `texture=`), then the folders its `texture.cfg` names.
 2. The aircraft folder's own `oci*` folders.
@@ -818,7 +818,21 @@ Both must match; the Rust test `conversion::tests::converter_versions_match` che
 - **Atomic GLB writes**: the converter writes each GLB to `.{name}.{pid}.tmp` beside the final name and renames it into place, so a failed or killed conversion never leaves a truncated GLB under the loaded name. At start the converter removes `.*.tmp` files older than one hour from its output folder.
 - **Atomic index writes**: `save_model_cache` in `msfs.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
 - **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again.
-- **Index cache version**: `MODEL_CACHE_VERSION` is 11; aircraft.cfg keys are matched exactly (`atc_id_enable` does not overwrite `atc_id`, and `model = "X"` with spaces is read), and each livery lists only its own texture folders (see "Livery Texture Folder Order"), so older index caches are rebuilt once.
+- **Index cache version**: `MODEL_CACHE_VERSION` is 12. The listing does not use a cache of another version and rebuilds it once with a full scan.
+
+  The indexed contents match aircraft.cfg keys exactly (`atc_id_enable` does not overwrite `atc_id`, and `model = "X"` with spaces is read), and each livery lists only its own texture folders (see "Livery Texture Folder Order").
+
+## Model Index Cache
+
+`index_source` in `msfs.rs` keeps one index per source (FSLTL and AIG), with a fingerprint per aircraft folder: the folder's own modification time and its `aircraft.cfg`'s modification time and size. The cache also records the package path and the `Airplanes` folder's modification time. `plan_index` picks what a listing does on start:
+
+- **Reuse**: nothing changed, so the cached models are returned.
+- **Full scan**: there is no usable cache (none, unreadable, another version or another package), an aircraft folder was added or removed, or the `Airplanes` folder's time changed.
+- **Partial re-index**: some folders' fingerprints changed. `scan_package` still reads every aircraft folder, but resolves liveries again only for the changed folders, the folders of their old and new ICAO types, and the folders that borrow a model or texture from them or name them (`base_container`, `model.cfg`). The other folders keep their cached models.
+
+A livery added inside an existing aircraft folder appears on the next start when it changes that folder's fingerprint, as an edit to `aircraft.cfg` does. An in-place edit of a `texture.cfg` or `model.cfg` alone changes no fingerprint and is not noticed.
+
+A folder that could not be read in full (its listing, its `aircraft.cfg` or a `model.cfg`) is saved so that the next start reads it again. A missing or unlistable `Airplanes` folder, at any point of the scan, returns no models and saves nothing.
 
 ## Conversion Owner
 

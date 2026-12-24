@@ -10,6 +10,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 
 ### Fixed
+- A livery added to an FSLTL or AIG aircraft you already have now appears the next time you start the app.
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.
 - Switching airports no longer lets a slow weather report for the old one replace the new airport's clouds, fog and rain.
