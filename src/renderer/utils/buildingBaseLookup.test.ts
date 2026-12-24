@@ -104,7 +104,7 @@ describe('computeFeatureStats', () => {
     expect(stats.area[0]).toBeCloseTo(200, 0)
   })
 
-  it('keeps the footprint and eave finite when one vertex is not a number', () => {
+  it('keeps the footprint finite when one vertex is not a number', () => {
     const box = geometry([TERMINAL])
     const positions = box.positions.slice()
     // Vertex 1, a bottom corner: the feature's up comes from vertex 0, and the roof triangles skip it.
@@ -113,7 +113,6 @@ describe('computeFeatureStats', () => {
     const stats = computeFeatureStats([{ ...box, positions }], 1)
 
     expect(stats.area[0]).toBeCloseTo(200, 2)
-    expect(stats.eave[0]).toBeCloseTo(17, 3)
   })
 
   it.each([0, 1, 2])(
@@ -276,9 +275,8 @@ describe('lookupTexels', () => {
     expect(texels[7]).toBe(6)
   })
 
-  it("holds row 1 after it: each feature's wall top above its ground and its hash, a twin's from its owner", () => {
+  it("holds row 1 after it: each feature's hash and face range, its first channel unused and written 0", () => {
     const stats = computeFeatureStats([geometry([TERMINAL, TOWER])], 3)
-    stats.groundOffset.set([2, 6, 2])
     stats.hash.set([0.25, 0.75, 0.25])
     fillTwins(stats, ['w1', 'w2', 'w1'])
 
@@ -286,11 +284,11 @@ describe('lookupTexels', () => {
     const row1 = [...texels.subarray(3 * 4)]
 
     expect(row1).toHaveLength(3 * 4)
-    expect(row1[0]).toBeCloseTo(17 - 5 + 2, 3)
+    expect(row1[0]).toBe(0)
     expect(row1.slice(1, 4)).toEqual([0.25, 0, 0])
-    expect(row1[4]).toBeCloseTo(30 - 0 + 6, 3)
+    expect(row1[4]).toBe(0)
     expect(row1.slice(5, 8)).toEqual([0.75, 0, 0])
-    expect(row1[8]).toBeCloseTo(17 - 5 + 2, 3)
+    expect(row1[8]).toBe(0)
     expect(row1.slice(9, 12)).toEqual([0.25, 0, 0])
   })
 })
@@ -309,59 +307,9 @@ describe('lookupTexels face range', () => {
   })
 })
 
-describe('lookupTexels wall top', () => {
-  /** A gabled house: walls from 0 to 6 m, two sloped roof faces meeting at a 9 m ridge. */
-  function gabledHouse(): PrimitiveGeometry {
-    const positions = [
-      [0, 0, 0],
-      [10, 0, 0],
-      [10, 8, 0],
-      [0, 8, 0],
-      [0, 0, 6],
-      [10, 0, 6],
-      [10, 8, 6],
-      [0, 8, 6],
-      [0, 4, 9],
-      [10, 4, 9],
-    ].flat()
-    return {
-      positions: new Float32Array(positions),
-      featureIds: new Float32Array(10),
-      indices: new Uint16Array([0, 1, 5, 0, 5, 4, 4, 5, 9, 4, 9, 8, 6, 7, 8, 6, 8, 9]),
-      modelMatrix: ENU,
-    }
-  }
-
-  const wallTop = (stats: ReturnType<typeof computeFeatureStats>, f: number) =>
-    lookupTexels(stats)[stats.count * 4 + f * 4]
-
-  it('puts the wall top of a flat box at its roof, above the ground offset', () => {
-    const stats = computeFeatureStats([geometry([{ id: 0, x: [0, 10], y: [0, 20], z: [0, 10] }])], 1)
-    stats.groundOffset[0] = 2
-
-    expect(wallTop(stats, 0)).toBeCloseTo(12, 3)
-  })
-
-  it('puts the wall top of a gabled house at its eaves, not its ridge', () => {
-    const stats = computeFeatureStats([gabledHouse()], 1)
-
-    expect(stats.roof[0]).toBeCloseTo(9, 3)
-    expect(wallTop(stats, 0)).toBeCloseTo(6, 3)
-  })
-
-  it("gives a twin its owner's wall top, and a feature with no vertices and no twin -1", () => {
-    const stats = computeFeatureStats([gabledHouse()], 3)
-    stats.groundOffset.set([1, 1, 4])
-    fillTwins(stats, ['w1', 'w1', 'w2'])
-
-    expect(wallTop(stats, 1)).toBeCloseTo(7, 3)
-    expect(wallTop(stats, 2)).toBe(-1)
-  })
-})
-
 describe('emptyLookupTexels', () => {
-  it('carries the no-lookup sentinels: a negative ground offset, an unknown wall top and hash 0', () => {
-    expect([...emptyLookupTexels()]).toEqual([0, 0, 0, -1, -1, 0, 0, 0])
+  it('carries the no-lookup sentinels: ground offset -1, an unused 0, hash 0 and face range 0', () => {
+    expect([...emptyLookupTexels()]).toEqual([0, 0, 0, -1, 0, 0, 0, 0])
   })
 })
 
@@ -591,6 +539,9 @@ function applyStyleOf(tile: Cesium.Cesium3DTile) {
 
 /** A clock that stands still, so a pass's budget never runs out. */
 const STILL = () => 0
+
+/** The Cesium version the lookup warnings name. */
+const CESIUM_VERSION = (Cesium as unknown as { VERSION?: string }).VERSION ?? '(unknown version)'
 
 /**
  * A clock that moves a little over half the budget at each read, so each render's pass takes one
@@ -1113,6 +1064,83 @@ describe('attachBuildingLookup', () => {
     )
   })
 
+  it('warns once and drops a ready tile whose model has no scene graph, instead of waiting for it', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, scene, render, createTexture } = attachFakes(() => true, STILL)
+    const tile = fakeTile({ ...terminalModel(fake), _sceneGraph: undefined }, 'a.glb')
+    tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    const message = String(warn.mock.calls[0][0])
+    expect(message).toContain('[buildingBaseLookup] ')
+    expect(message).toContain('_sceneGraph')
+    expect(message).toContain('show no floor lines')
+    expect(message).toContain(`Cesium ${CESIUM_VERSION}`)
+    expect(createTexture).not.toHaveBeenCalled()
+    expect(getTileFeatureStats(tile.content)).toBeUndefined()
+    expect(scene.requestRender).not.toHaveBeenCalled()
+
+    render()
+
+    expect(scene.requestRender).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('warns once and drops a ready tile whose primitive has no draw command', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, scene, render, createTexture } = attachFakes(() => true, STILL)
+    const model = terminalModel(fake)
+    Object.assign(model._sceneGraph._runtimeNodes[0]!.runtimePrimitives[0], { drawCommand: undefined })
+    const tile = fakeTile(model, 'a.glb')
+    tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0][0])).toContain('drawCommand')
+    expect(createTexture).not.toHaveBeenCalled()
+    expect(getTileFeatureStats(tile.content)).toBeUndefined()
+    expect(scene.requestRender).not.toHaveBeenCalled()
+
+    render()
+
+    expect(scene.requestRender).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips a tile with features and no model, warning once for two such tiles', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
+    const tiles = ['a.glb', 'b.glb'].map((url) => {
+      const tile = fakeTile(terminalModel(fake), url)
+      Object.assign(tile.content, { _model: undefined })
+      return tile
+    })
+    for (const tile of tiles) tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0][0])).toContain('_model')
+    expect(createTexture).not.toHaveBeenCalled()
+    for (const tile of tiles) expect(getTileFeatureStats(tile.content)).toBeUndefined()
+  })
+
+  it('skips a tile with no features silently, with no model to read', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
+    const tile = fakeTile(terminalModel(fake), 'a.glb')
+    Object.assign(tile.content, { featuresLength: 0, _model: undefined })
+    tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(warn).not.toHaveBeenCalled()
+    expect(createTexture).not.toHaveBeenCalled()
+  })
+
   it('builds a tile whose primitives use the same frame', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
@@ -1138,6 +1166,55 @@ describe('attachBuildingLookup', () => {
     const texels = (createTexture.mock.calls[0] as unknown[])[3] as Float32Array
     expect(texels).toHaveLength(3 * 2 * 4)
   })
+
+  it('skips a tile past the texture limit with a warning and builds no texture', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fake, tileset, render, createTexture } = attachFakes(() => true, STILL)
+    const tile = fakeTile(terminalModel(fake), 'big.glb')
+    Object.assign(tile.content, { featuresLength: 4097 })
+    tileset.tileLoad.raiseEvent(tile)
+
+    render()
+
+    expect(createTexture).not.toHaveBeenCalled()
+    expect(getTileFeatureStats(tile.content)).toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0][0])).toContain(
+      '[buildingBaseLookup] a tile has 4097 features, more than the texture limit; its facades show no floor lines',
+    )
+  })
+
+  it('warns on a WebGL1 context, adds no listeners and returns a function that can be called', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const fake = fakeContext()
+    const tileset = {
+      tileLoad: new Cesium.Event(),
+      tileUnload: new Cesium.Event(),
+      style: { name: 'building style' },
+    }
+    const scene = {
+      postRender: new Cesium.Event(),
+      context: { ...fake.context, webgl2: false },
+      requestRender: vi.fn(),
+    }
+    const createTexture = vi.fn()
+
+    const detach = attachBuildingLookup(
+      tileset as unknown as Cesium.Cesium3DTileset,
+      scene as unknown as Cesium.Scene,
+      createTexture,
+      () => true,
+      STILL,
+    )
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0][0])).toContain('[buildingBaseLookup] WebGL1')
+    expect(tileset.tileLoad.numberOfListeners).toBe(0)
+    expect(tileset.tileUnload.numberOfListeners).toBe(0)
+    expect(scene.postRender.numberOfListeners).toBe(0)
+    expect(createTexture).not.toHaveBeenCalled()
+    expect(() => detach()).not.toThrow()
+  })
 })
 
 describe('glslBuildingLookupRead', () => {
@@ -1149,7 +1226,7 @@ describe('glslBuildingLookupRead', () => {
     expect(glslBuildingLookupRead('id', '0')).toContain(', 0), 0)')
   })
 
-  it('names row 0 the ground row and row 1 the wall-top row', () => {
+  it('names row 0 the ground row and row 1 the hash and face-range row', () => {
     expect([LOOKUP_ROW_GROUND, LOOKUP_ROW_TOP]).toEqual([0, 1])
   })
 })

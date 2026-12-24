@@ -11,14 +11,12 @@
  *
  * The lookup texture is two rows of `featuresLength` RGBA float texels. Row 0 holds each
  * feature's lowest vertex in the tile's model coordinates and the metres from the building's
- * ground to that vertex (a raised part's `min_height`). Row 1 holds the metres from the building's
- * ground to the lowest vertex of the feature's upward faces (its wall top: the eave of a sloped
- * roof, the roof of a flat one; -1 when unknown), the feature's hash (`featureHash`), which picks
- * its wall colour variant, and the feature's first face and face count in the tile's face table.
- * A tile without a lookup (not built yet, or skipped) binds a single column whose ground offset is
- * -1, the sentinel on which the shader draws no floor lines, whose wall top is -1 (unknown), whose
- * hash is 0 and whose face count is 0. The base and roof heights and the footprint area stay on
- * the CPU (`getTileFeatureStats`).
+ * ground to that vertex (a raised part's `min_height`). Row 1 holds an unused first channel
+ * (written 0), the feature's hash (`featureHash`), which picks its wall colour variant, and the
+ * feature's first face and face count in the tile's face table. A tile without a lookup (not built
+ * yet, or skipped) binds a single column whose ground offset is -1, the sentinel on which the
+ * shader draws no floor lines, whose hash is 0 and whose face range is 0. The base and roof
+ * heights and the footprint area stay on the CPU (`getTileFeatureStats`).
  *
  * Beside the lookup each tile binds its face table (`buildingFaces.ts`): every wall face of every
  * feature, three RGBA float texels per face. Both are built over several frames, a step at a time
@@ -26,7 +24,7 @@
  * binds a shared empty face table.
  */
 import * as Cesium from 'cesium'
-import { BUILDING_LOOKUP_BUILD_BUDGET_MS, FACADE_ROOF_COS, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
+import { BUILDING_LOOKUP_BUILD_BUDGET_MS, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
 import { capTileRuns, FACE_TEXELS, FaceBuilder, faceTexels, type Run } from '@/utils/buildingFaces'
 import { isBuildingPart, tagValueNumber } from '@/utils/buildingTags'
 
@@ -42,7 +40,7 @@ export const BUILDING_LOOKUP_DEFINE = 'TC3D_BUILDING_LOOKUP'
 /** The lookup row holding each feature's lowest vertex and ground offset. */
 export const LOOKUP_ROW_GROUND = 0
 
-/** The lookup row holding each feature's wall top and hash. */
+/** The lookup row holding each feature's hash and face range; its first channel is unused. */
 export const LOOKUP_ROW_TOP = 1
 
 /** Rows of the lookup texture. */
@@ -62,10 +60,10 @@ export function glslBuildingLookupRead(id: string, row: string): string {
 
 /**
  * The texels bound where a tile has no lookup, one per row: ground offset -1, the shader's
- * sentinel for no floor lines, then wall top -1 (unknown) and hash 0 (colour variant 0).
+ * sentinel for no floor lines, then an unused 0, hash 0 (colour variant 0) and face range 0.
  */
 export function emptyLookupTexels(): Float32Array {
-  return Float32Array.of(0, 0, 0, -1, -1, 0, 0, 0)
+  return Float32Array.of(0, 0, 0, -1, 0, 0, 0, 0)
 }
 
 /** The face table bound where a tile has none: one face of zeros, which no feature's range reaches. */
@@ -94,12 +92,6 @@ export interface TileFeatureStats {
   readonly base: Float64Array
   /** The highest vertex's height along the feature's up, in model coordinates (metres). */
   readonly roof: Float64Array
-  /**
-   * The lowest vertex of the feature's upward faces, along its up in model coordinates (metres):
-   * the eave of a sloped roof, the roof of a flat one, `roof` when no face points up; NaN for a
-   * feature without vertices until `fillTwins` gives it its twin's.
-   */
-  readonly eave: Float64Array
   /** Footprint area in m²: the upward faces projected on the horizontal. */
   readonly area: Float64Array
   /** Metres from the building's ground to the feature's base: a raised part's `min_height`. */
@@ -134,7 +126,6 @@ function emptyStats(count: number): TileFeatureStats {
     baseMC: new Float64Array(count * 3),
     base: new Float64Array(count),
     roof: new Float64Array(count),
-    eave: new Float64Array(count).fill(Number.NaN),
     area: new Float64Array(count),
     groundOffset: new Float64Array(count),
     hasGeometry: new Uint8Array(count),
@@ -206,7 +197,6 @@ function scanVertices(primitive: PrimitiveGeometry, stats: TileFeatureStats): vo
       stats.lean.set([lean.x, lean.y, lean.z], f * 3)
       stats.base[f] = Number.POSITIVE_INFINITY
       stats.roof[f] = Number.NEGATIVE_INFINITY
-      stats.eave[f] = Number.POSITIVE_INFINITY
       stats.hasGeometry[f] = 1
     }
     const h = point.x * up[f * 3] + point.y * up[f * 3 + 1] + point.z * up[f * 3 + 2]
@@ -242,26 +232,6 @@ function projectedDoubleArea(
   return nx * up[f * 3] + ny * up[f * 3 + 1] + nz * up[f * 3 + 2]
 }
 
-/** Twice the triangle's area. */
-function doubleArea(positions: Float32Array, a: number, b: number, c: number): number {
-  const ax = positions[a * 3]
-  const ay = positions[a * 3 + 1]
-  const az = positions[a * 3 + 2]
-  const e1x = positions[b * 3] - ax
-  const e1y = positions[b * 3 + 1] - ay
-  const e1z = positions[b * 3 + 2] - az
-  const e2x = positions[c * 3] - ax
-  const e2y = positions[c * 3 + 1] - ay
-  const e2z = positions[c * 3 + 2] - az
-  return Math.hypot(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x)
-}
-
-/** Lowers feature `f`'s eave to vertex `v`'s height along its up. */
-function lowerEave(stats: TileFeatureStats, positions: Float32Array, v: number, up: Float64Array, f: number): void {
-  const h = positions[v * 3] * up[f * 3] + positions[v * 3 + 1] * up[f * 3 + 1] + positions[v * 3 + 2] * up[f * 3 + 2]
-  stats.eave[f] = Math.min(stats.eave[f], h)
-}
-
 function sumFootprints(primitive: PrimitiveGeometry, stats: TileFeatureStats, up: Float64Array): void {
   const { positions, featureIds, indices } = primitive
   for (let t = 0; t + 2 < indices.length; t += 3) {
@@ -273,17 +243,11 @@ function sumFootprints(primitive: PrimitiveGeometry, stats: TileFeatureStats, up
     const doubled = projectedDoubleArea(positions, a, b, c, up, f)
     if (!(doubled > 0) || !Number.isFinite(doubled)) continue
     stats.area[f] += doubled / 2
-    // A roof by the facade shader's test; walls tilted a little toward up by the Earth's curvature
-    // across a tile stay walls.
-    if (doubled <= FACADE_ROOF_COS * doubleArea(positions, a, b, c)) continue
-    lowerEave(stats, positions, a, up, f)
-    lowerEave(stats, positions, b, up, f)
-    lowerEave(stats, positions, c, up, f)
   }
 }
 
 /**
- * Base, roof, eave and footprint area of every feature in a tile's primitives.
+ * Base, roof and footprint area of every feature in a tile's primitives.
  *
  * A feature's up is the geocentric up at its first vertex, as the shader's is at each fragment.
  * The footprint is the sum of its upward faces projected on the horizontal, which covers the
@@ -297,9 +261,6 @@ export function computeFeatureStats(primitives: readonly PrimitiveGeometry[], co
   const stats = emptyStats(count)
   for (const primitive of primitives) scanVertices(primitive, stats)
   for (const primitive of primitives) sumFootprints(primitive, stats, stats.up)
-  for (let f = 0; f < count; f++) {
-    if (stats.eave[f] === Number.POSITIVE_INFINITY) stats.eave[f] = stats.roof[f]
-  }
   return stats
 }
 
@@ -336,7 +297,7 @@ export function featureHash(feature: FeatureProperties): number {
 }
 
 /**
- * Gives each vertex-less feature its twin's base, roof, eave and footprint. Every element appears twice
+ * Gives each vertex-less feature its twin's base, roof and footprint. Every element appears twice
  * in a tile, with identical properties, and one of the two owns no vertices.
  *
  * @param stats - The tile's stats, filled in place
@@ -352,7 +313,6 @@ export function fillTwins(stats: TileFeatureStats, keys: readonly string[]): voi
     if (twin === undefined) continue
     stats.base[f] = stats.base[twin]
     stats.roof[f] = stats.roof[twin]
-    stats.eave[f] = stats.eave[twin]
     stats.area[f] = stats.area[twin]
     stats.faceFirst[f] = stats.faceFirst[twin]
     stats.faceCount[f] = stats.faceCount[twin]
@@ -361,9 +321,8 @@ export function fillTwins(stats: TileFeatureStats, keys: readonly string[]): voi
 }
 
 /**
- * The lookup texture's texels, two rows of `count` RGBA floats (see the module comment). The wall
- * top is the eave above the building's ground, `eave - base + groundOffset`, and -1 (unknown) for
- * a feature without vertices or a twin.
+ * The lookup texture's texels, two rows of `count` RGBA floats (see the module comment). Row 1's
+ * first channel is unused and written 0.
  */
 export function lookupTexels(stats: TileFeatureStats): Float32Array {
   const { count } = stats
@@ -373,9 +332,7 @@ export function lookupTexels(stats: TileFeatureStats): Float32Array {
   for (let f = 0; f < count; f++) {
     const offset = stats.groundOffset[f]
     texels.set([stats.baseMC[f * 3], stats.baseMC[f * 3 + 1], stats.baseMC[f * 3 + 2], offset], ground + f * 4)
-    const eave = stats.eave[f]
-    const wallTop = Number.isNaN(eave) ? -1 : eave - stats.base[f] + offset
-    texels.set([wallTop, stats.hash[f], stats.faceFirst[f], stats.faceCount[f]], top + f * 4)
+    texels.set([0, stats.hash[f], stats.faceFirst[f], stats.faceCount[f]], top + f * 4)
   }
   return texels
 }
@@ -414,7 +371,7 @@ interface PrivateRuntimeNode {
 interface PrivateModel {
   readonly ready: boolean
   /** Cesium leaves a slot empty for a node it skips, so the list can be sparse. */
-  readonly _sceneGraph?: { readonly _runtimeNodes: readonly (PrivateRuntimeNode | undefined)[] }
+  readonly _sceneGraph?: { readonly _runtimeNodes?: readonly (PrivateRuntimeNode | undefined)[] }
 }
 
 /** A Cesium texture, as far as the lookup uses it. */
@@ -502,7 +459,7 @@ function modelOf(content: Cesium.Cesium3DTileContent | undefined): (PrivateModel
 }
 
 /**
- * The per-feature base, roof, eave and footprint area of a loaded tile, once its lookup is built.
+ * The per-feature base, roof and footprint area of a loaded tile, once its lookup is built.
  *
  * @param content - A tile's content
  * @returns The stats, or undefined before the tile's lookup is built or for a tile without one
@@ -711,7 +668,8 @@ export interface TileGeometry {
 /**
  * Reads a ready model's triangle primitives back from the GPU.
  *
- * @returns The geometry, or undefined while the model has no draw commands yet
+ * @returns The geometry, or undefined when a private field the read relies on (`_sceneGraph`,
+ *   `_runtimeNodes` or a primitive's `drawCommand`) is missing, as when a Cesium upgrade renames it
  */
 export function readTileGeometry(model: PrivateModel, gl: WebGL2RenderingContext): TileGeometry | undefined {
   const nodes = model._sceneGraph?._runtimeNodes
@@ -777,6 +735,18 @@ interface Attachment {
   framesLogged: boolean
   /** Set once a tile of this tileset passed the per-tile face cap, so that is logged once. */
   faceCapLogged: boolean
+  /** Set once a tile of this tileset lacked a private Cesium model field, so that is logged once. */
+  missingFieldLogged: boolean
+}
+
+/** Logs once per tileset that a private Cesium model field the lookup reads is missing. */
+function warnMissingField(field: string, attachment: Attachment): void {
+  if (attachment.missingFieldLogged) return
+  attachment.missingFieldLogged = true
+  console.warn(
+    `[buildingBaseLookup] a building tile's Cesium model is missing private field ${field} ` +
+      `(Cesium ${PRIVATE.VERSION ?? '(unknown version)'}); such tiles show no floor lines`,
+  )
 }
 
 /** Logs once per tileset that a tile's primitives could not all be read. */
@@ -802,11 +772,21 @@ function warnDifferentFrames(attachment: Attachment): void {
   console.warn("[buildingBaseLookup] a building tile's primitives use different frames; such tiles show no floor lines")
 }
 
+/** The private field whose absence leaves `readTileGeometry` undefined. */
+function missingGeometryField(model: PrivateModel): string {
+  if (model._sceneGraph === undefined) return '_sceneGraph'
+  if (model._sceneGraph._runtimeNodes === undefined) return '_runtimeNodes'
+  return 'drawCommand'
+}
+
 /** The model's readable primitives; undefined while it is not ready, empty when the tile must be left unbuilt. */
 function readableGeometry(model: PrivateModel, attachment: Attachment): PrimitiveGeometry[] | undefined {
   if (!model.ready) return undefined
   const geometry = readTileGeometry(model, attachment.context._gl)
-  if (geometry === undefined) return undefined
+  if (geometry === undefined) {
+    warnMissingField(missingGeometryField(model), attachment)
+    return []
+  }
   if (geometry.unreadable.length > 0) {
     warnUnreadable(geometry.unreadable, attachment)
     return []
@@ -865,7 +845,12 @@ function publishTables(
 function startBuild(tile: Cesium.Cesium3DTile, attachment: Attachment): BuildJob | 'skipped' | 'waiting' {
   const model = modelOf(tile.content)
   const count = tile.content?.featuresLength ?? 0
-  if (model === undefined || count === 0 || lookups.has(model)) return 'skipped'
+  if (count === 0) return 'skipped'
+  if (model === undefined) {
+    warnMissingField('_model', attachment)
+    return 'skipped'
+  }
+  if (lookups.has(model)) return 'skipped'
   if (count > attachment.maxTextureSize) {
     console.warn(
       `[buildingBaseLookup] a tile has ${count} features, more than the texture limit; its facades show no floor lines`,
@@ -975,6 +960,7 @@ export function attachBuildingLookup(
     unreadableLogged: false,
     framesLogged: false,
     faceCapLogged: false,
+    missingFieldLogged: false,
   }
   factories.set(context, createTexture)
   const pending = new Set<Cesium.Cesium3DTile>()

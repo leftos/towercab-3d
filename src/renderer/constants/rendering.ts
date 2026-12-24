@@ -69,7 +69,7 @@ export const FACADE_PARAPET_M = 0.8
  */
 export const BUILDING_LOOKUP_BUILD_BUDGET_MS = 4
 
-/** A face whose normal is within this cosine of up is a roof: the facade shader's roof test and the eave's. */
+/** A face whose normal is within this cosine of up is a roof: the facade shader's roof test. */
 export const FACADE_ROOF_COS = 0.6
 
 /** A wall face whose normal is within this cosine of horizontal is vertical, and only vertical faces join runs. */
