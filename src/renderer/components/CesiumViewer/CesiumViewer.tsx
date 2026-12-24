@@ -12,7 +12,7 @@ import {
   setShapeFallbackArea,
 } from '@/utils/buildingStyle'
 import { createFacadeShader } from '@/utils/facadeShader'
-import { renderInsetFrame } from '@/utils/insetRenderFrame'
+import { startInsetRenderLoop } from '@/utils/insetRenderLoop'
 import { openMapCreditLink } from '@/utils/mapCredits'
 import { shellApi } from '@/utils/tauriApi'
 import { resolveViewportGraphics } from '@/utils/viewportGraphics'
@@ -38,7 +38,6 @@ import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
 import { useMapCreditBand } from '../../hooks/useMapCreditBand'
-import { insetLog } from '../../hooks/useSharedWorkerConsumer'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
 import { useTerrainQuality } from '../../hooks/useTerrainQuality'
@@ -647,63 +646,15 @@ function CesiumViewer({
     ;(viewer as any).targetFrameRate = effectiveFramerate
   }, [viewer, maxFramerate, isInset])
 
-  // For inset viewports: Run our own RAF loop, capped at the inset frame rate setting.
-  // The viewer is in request-render mode, where Cesium skips a frame nobody asked for, and it does not
-  // see aircraft, labels or weather move. Each tick therefore asks for its frame, so the inset keeps
-  // drawing while its camera is still; the frame rate setting is the way to lower the cost.
-  // Drawing on our own ticks also decouples data arrival (broadcasts) from render timing.
+  // For inset viewports: run our own render loop, since Cesium's default loop is off for insets and the
+  // inset frame rate setting decides how often it draws.
   useEffect(() => {
     if (!viewer || viewer.isDestroyed() || !isInset) return
 
-    // Calculate effective frame rate for insets
-    // 'match' uses main viewport's maxFramerate setting, otherwise use the explicit value
-    // Default to 'match' if maxFramerate field is missing (old settings)
+    // 'match' uses the main viewport's maxFramerate setting; a missing field counts as 'match' (old settings).
     const insetFramerateSetting = insetGraphics?.maxFramerate ?? 'match'
     const insetMaxFps = insetFramerateSetting === 'match' ? maxFramerate : insetFramerateSetting
-    // 0 means unlimited (render every RAF frame)
-    const minFrameInterval = insetMaxFps > 0 ? 1000 / insetMaxFps : 0
-
-    let running = true
-    let frameId: number
-    let lastRenderTime = 0
-
-    // FPS tracking for monitoring
-    let renderCount = 0
-    let lastFpsLogTime = performance.now()
-
-    const renderLoop = (timestamp: number) => {
-      if (!running || viewer.isDestroyed()) return
-
-      // Frame rate limiting: skip render if not enough time has passed
-      if (minFrameInterval > 0 && timestamp - lastRenderTime < minFrameInterval) {
-        frameId = requestAnimationFrame(renderLoop)
-        return
-      }
-      lastRenderTime = timestamp
-
-      renderInsetFrame(viewer.scene)
-      renderCount++
-
-      // Log FPS every 5 seconds
-      const now = performance.now()
-      if (now - lastFpsLogTime >= 5000) {
-        const fps = (renderCount / (now - lastFpsLogTime)) * 1000
-        insetLog(
-          `[Inset FPS] ${fps.toFixed(1)} FPS (${renderCount} frames in ${((now - lastFpsLogTime) / 1000).toFixed(1)}s)`,
-        )
-        renderCount = 0
-        lastFpsLogTime = now
-      }
-
-      frameId = requestAnimationFrame(renderLoop)
-    }
-
-    frameId = requestAnimationFrame(renderLoop)
-
-    return () => {
-      running = false
-      cancelAnimationFrame(frameId)
-    }
+    return startInsetRenderLoop(viewer, { maxFps: insetMaxFps })
   }, [viewer, isInset, insetGraphics?.maxFramerate, maxFramerate])
 
   // Time of day control (real time vs fixed time)
