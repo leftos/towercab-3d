@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { BuildingEffects, SettingsPreset, WeatherQualityPreset } from '@/types'
 import { deviceSettingsPreset } from '@/utils/deviceDetection'
 import { isTauri } from '@/utils/tauriApi'
+import { isWeatherQualityPreset } from '@/utils/weatherStage'
 import type {
   AdvancedSettings,
   AircraftSettings,
@@ -174,6 +175,37 @@ interface SettingsStoreWithPresets {
   importSettings: (json: string) => boolean
   applyPreset: (preset: SettingsPreset) => void
 }
+
+// biome-ignore lint/suspicious/noExplicitAny: migrations pass along arbitrary persisted state
+type MigrationStep = (state: any) => any
+
+// ============================================================================
+// MIGRATIONS WITH CUSTOM LOGIC
+// ============================================================================
+// Only explicit migrations are needed when:
+// 1. Converting from flat to grouped structure (v1 → v2)
+// 2. Renaming/splitting a field (v7: modelBrightness → builtin/fsltl)
+// 3. Conditionally updating a value (v12: increase cache if user never changed it)
+// 4. Changing defaults for existing users (v25: shadow/night defaults)
+//
+// For simple "add new setting with default value" changes:
+// 1. Add the field to the interface in types/settings.ts
+// 2. Add the default value to DEFAULT_SETTINGS in types/settings.ts
+// 3. Bump the persist `version` below (in the store's options)
+// That's it - the repair step merges defaults automatically.
+// ============================================================================
+
+/** Ordered [version, migration] steps; a stored state older than a version runs its step */
+const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = [
+  [2, migrateFlatStructure],
+  [7, migrateModelBrightness],
+  [12, migrateTileCacheSize],
+  [25, migrateShadowAndNightDefaults],
+  [31, migrateHighQualityInsets],
+  [32, migrateInsetGraphicsToggle],
+  [39, migrateWeatherQuality],
+  [40, migrateBuildingEffects],
+]
 
 /**
  * Settings store with grouped structure
@@ -442,7 +474,13 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             updates.camera = { ...DEFAULT_SETTINGS.camera, ...imported.camera }
           }
           if (imported.weather && typeof imported.weather === 'object') {
-            updates.weather = { ...DEFAULT_SETTINGS.weather, ...imported.weather }
+            updates.weather = {
+              ...DEFAULT_SETTINGS.weather,
+              ...imported.weather,
+              stageQuality: isWeatherQualityPreset(imported.weather.stageQuality)
+                ? imported.weather.stageQuality
+                : defaultWeatherQuality(),
+            }
           }
           if (imported.memory && typeof imported.memory === 'object') {
             updates.memory = { ...DEFAULT_SETTINGS.memory, ...imported.memory }
@@ -492,178 +530,164 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     }),
     {
       name: 'settings-store',
-      version: 40,
+      version: 41,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
 
-        // ========================================================================
-        // MIGRATIONS WITH CUSTOM LOGIC
-        // ========================================================================
-        // Only explicit migrations are needed when:
-        // 1. Converting from flat to grouped structure (v1 → v2)
-        // 2. Renaming/splitting a field (v7: modelBrightness → builtin/fsltl)
-        // 3. Conditionally updating a value (v12: increase cache if user never changed it)
-        // 4. Changing defaults for existing users (v25: shadow/night defaults)
-        //
-        // For simple "add new setting with default value" changes:
-        // - Just add the field to the interface and DEFAULT_SETTINGS
-        // - Bump the version number
-        // - The repair step at the end handles it automatically
-        // ========================================================================
-
-        // v1 → v2: Convert flat structure to grouped structure
-        if (version < 2) {
-          console.log('[Settings] Migrating from flat structure (v1) to grouped structure (v2)')
-          state = migrateOldSettings(state)
-        }
-
-        // v6 → v7: Split modelBrightness into separate builtin/fsltl settings
-        if (version < 7) {
-          console.log('[Settings] Migrating v6 to v7: splitting model brightness into built-in and FSLTL')
-          const oldBrightness = state.graphics?.modelBrightness ?? 1.0
-          state = {
-            ...state,
-            graphics: {
-              ...state.graphics,
-              builtinModelBrightness: oldBrightness,
-              fsltlModelBrightness: DEFAULT_SETTINGS.graphics.fsltlModelBrightness,
-            },
+        for (const [targetVersion, run] of MIGRATIONS) {
+          if (version < targetVersion) {
+            state = run(state)
           }
         }
 
-        // v11 → v12: Increase default tile cache, but preserve user's value if they lowered it
-        if (version < 12) {
-          console.log('[Settings] Migrating v11 to v12: increasing default tile cache size')
-          const currentCache = state.memory?.inMemoryTileCacheSize ?? 500
-          // Only increase if user was at or above the old default (500)
-          if (currentCache >= 500) {
-            state = {
-              ...state,
-              memory: { ...state.memory, inMemoryTileCacheSize: 2000 },
-            }
-          }
-        }
-
-        // v24 → v25: Change defaults for existing users (shadow/night darkening)
-        if (version < 25) {
-          console.log('[Settings] Migrating v24 to v25: changing shadow and night darkening defaults')
-          state = {
-            ...state,
-            graphics: {
-              ...state.graphics,
-              aircraftShadowsOnly: true,
-              enableNightDarkening: false,
-            },
-          }
-        }
-
-        // v30 → v31: Convert highQualityInsets boolean to insetGraphics object
-        if (version < 31) {
-          console.log('[Settings] Migrating v30 to v31: converting highQualityInsets to insetGraphics settings')
-          const hadHighQuality = state.graphics?.highQualityInsets ?? false
-          // If user had highQualityInsets enabled, convert to "match main viewport" settings
-          const insetGraphics: InsetGraphicsSettings = hadHighQuality
-            ? {
-                enabled: true,
-                buildings: true,
-                shadows: true,
-                silhouettes: true,
-                msaa: 'match',
-                terrain: 'match',
-                cache: 'match',
-                preloadTiles: true,
-                maxFramerate: 'match',
-              }
-            : DEFAULT_INSET_GRAPHICS_SETTINGS
-
-          state = {
-            ...state,
-            graphics: {
-              ...state.graphics,
-              insetGraphics,
-            },
-          }
-          // Remove old highQualityInsets property
-          delete state.graphics.highQualityInsets
-        }
-
-        // v31 → v32: Remove insetGraphics.enabled master toggle - now individual settings control insets directly
-        // If enabled was false, ensure all individual settings are set to minimal (main viewport only)
-        if (version < 32) {
-          console.log('[Settings] Migrating v31 to v32: removing insetGraphics.enabled master toggle')
-          const insetGraphics = state.graphics?.insetGraphics
-          if (insetGraphics && !insetGraphics.enabled) {
-            // User had "performance mode" - set all individual settings to minimal
-            state = {
-              ...state,
-              graphics: {
-                ...state.graphics,
-                insetGraphics: {
-                  ...insetGraphics,
-                  buildings: false,
-                  shadows: false,
-                  silhouettes: false,
-                  msaa: 'low',
-                  terrain: 'low',
-                  cache: 'minimal',
-                  preloadTiles: false,
-                  maxFramerate: 60, // Reasonable default for performance mode
-                },
-              },
-            }
-          }
-        }
-
-        // v38 → v39: Weather stage quality preset for this device's class (iPad Medium, phone Low, desktop High;
-        // the desktop app stays High, whatever touch screen the machine reports)
-        if (version < 39) {
-          const stageQuality = defaultWeatherQuality()
-          console.log(`[Settings] Migrating v38 to v39: weather quality ${stageQuality} for this device`)
-          state = { ...state, weather: { ...state.weather, stageQuality } }
-        }
-
-        // v39 → v40: Building detail preset for this device's class (iPad and phone Reduced, desktop Full;
-        // the desktop app stays Full, whatever touch screen the machine reports)
-        if (version < 40) {
-          state = migrateBuildingEffects(state)
-        }
-
-        // ========================================================================
-        // REPAIR STEP: Auto-fill missing settings from defaults
-        // ========================================================================
-        // This handles all simple "new setting with default" migrations.
-        // When you add a new setting:
-        // 1. Add the field to the interface in types/settings.ts
-        // 2. Add the default value to DEFAULT_SETTINGS in types/settings.ts
-        // 3. Bump the version number here
-        // That's it - this repair step merges defaults automatically.
-        // ========================================================================
-        const repaired = {
-          ...state,
-          cesium: { ...DEFAULT_SETTINGS.cesium, ...state.cesium },
-          graphics: {
-            ...DEFAULT_SETTINGS.graphics,
-            ...state.graphics,
-            // Deep merge nested objects that may have new fields
-            insetGraphics: { ...DEFAULT_INSET_GRAPHICS_SETTINGS, ...state.graphics?.insetGraphics },
-          },
-          camera: { ...DEFAULT_SETTINGS.camera, ...state.camera },
-          weather: { ...DEFAULT_SETTINGS.weather, ...state.weather },
-          memory: { ...DEFAULT_SETTINGS.memory, ...state.memory },
-          fsltl: { ...DEFAULT_SETTINGS.fsltl, ...state.fsltl },
-          aircraft: { ...DEFAULT_SETTINGS.aircraft, ...state.aircraft },
-          ui: { ...DEFAULT_SETTINGS.ui, ...state.ui },
-          realtraffic: { ...DEFAULT_SETTINGS.realtraffic, ...state.realtraffic },
-          advanced: { ...DEFAULT_SETTINGS.advanced, ...state.advanced },
-          vnas: { ...DEFAULT_SETTINGS.vnas, ...state.vnas },
-        }
-
-        return repaired as SettingsStoreWithPresets
+        return repairSettings(state) as SettingsStoreWithPresets
       },
     },
   ),
 )
+
+/**
+ * Outside the desktop app, stores an untouched first default right after creation,
+ * so the device it was computed for does not move it on a later load. In the desktop
+ * app the defaults do not depend on the device, and `globalSettingsStore` reads a
+ * stored settings-store as an old install's, so nothing is written there.
+ */
+function storeFirstDefaults(): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (typeof window.localStorage === 'undefined' || isTauri()) return
+    if (window.localStorage.getItem('settings-store') !== null) return
+    useSettingsStore.setState({})
+  } catch (error) {
+    console.warn('[Settings] First defaults were not stored:', error)
+  }
+}
+
+storeFirstDefaults()
+
+/** v1 → v2: Convert flat structure to grouped structure */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateFlatStructure(state: any): any {
+  console.log('[Settings] Migrating from flat structure (v1) to grouped structure (v2)')
+  return migrateOldSettings(state)
+}
+
+/** v6 → v7: Split modelBrightness into separate builtin/fsltl settings */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateModelBrightness(state: any): any {
+  console.log('[Settings] Migrating v6 to v7: splitting model brightness into built-in and FSLTL')
+  const oldBrightness = state.graphics?.modelBrightness ?? 1.0
+  return {
+    ...state,
+    graphics: {
+      ...state.graphics,
+      builtinModelBrightness: oldBrightness,
+      fsltlModelBrightness: DEFAULT_SETTINGS.graphics.fsltlModelBrightness,
+    },
+  }
+}
+
+/** v11 → v12: Increase default tile cache, but preserve user's value if they lowered it */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateTileCacheSize(state: any): any {
+  console.log('[Settings] Migrating v11 to v12: increasing default tile cache size')
+  const currentCache = state.memory?.inMemoryTileCacheSize ?? 500
+  // Only increase if user was at or above the old default (500)
+  if (currentCache >= 500) {
+    return {
+      ...state,
+      memory: { ...state.memory, inMemoryTileCacheSize: 2000 },
+    }
+  }
+  return state
+}
+
+/** v24 → v25: Change defaults for existing users (shadow/night darkening) */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateShadowAndNightDefaults(state: any): any {
+  console.log('[Settings] Migrating v24 to v25: changing shadow and night darkening defaults')
+  return {
+    ...state,
+    graphics: {
+      ...state.graphics,
+      aircraftShadowsOnly: true,
+      enableNightDarkening: false,
+    },
+  }
+}
+
+/** v30 → v31: Convert highQualityInsets boolean to insetGraphics object */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateHighQualityInsets(state: any): any {
+  console.log('[Settings] Migrating v30 to v31: converting highQualityInsets to insetGraphics settings')
+  const hadHighQuality = state.graphics?.highQualityInsets ?? false
+  // If user had highQualityInsets enabled, convert to "match main viewport" settings
+  const insetGraphics: InsetGraphicsSettings = hadHighQuality
+    ? {
+        enabled: true,
+        buildings: true,
+        shadows: true,
+        silhouettes: true,
+        msaa: 'match',
+        terrain: 'match',
+        cache: 'match',
+        preloadTiles: true,
+        maxFramerate: 'match',
+      }
+    : DEFAULT_INSET_GRAPHICS_SETTINGS
+
+  const migrated = {
+    ...state,
+    graphics: {
+      ...state.graphics,
+      insetGraphics,
+    },
+  }
+  // Remove old highQualityInsets property
+  delete migrated.graphics.highQualityInsets
+  return migrated
+}
+
+/**
+ * v31 → v32: Remove insetGraphics.enabled master toggle - now individual settings control insets directly.
+ * If enabled was false, ensure all individual settings are set to minimal (main viewport only)
+ */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateInsetGraphicsToggle(state: any): any {
+  console.log('[Settings] Migrating v31 to v32: removing insetGraphics.enabled master toggle')
+  const insetGraphics = state.graphics?.insetGraphics
+  if (!(insetGraphics && !insetGraphics.enabled)) return state
+  // User had "performance mode" - set all individual settings to minimal
+  return {
+    ...state,
+    graphics: {
+      ...state.graphics,
+      insetGraphics: {
+        ...insetGraphics,
+        buildings: false,
+        shadows: false,
+        silhouettes: false,
+        msaa: 'low',
+        terrain: 'low',
+        cache: 'minimal',
+        preloadTiles: false,
+        maxFramerate: 60, // Reasonable default for performance mode
+      },
+    },
+  }
+}
+
+/**
+ * v38 → v39: Weather stage quality preset for this device's class (iPad Medium, phone Low, desktop High;
+ * the desktop app stays High, whatever touch screen the machine reports)
+ */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateWeatherQuality(state: any): any {
+  const stageQuality = defaultWeatherQuality()
+  console.log(`[Settings] Migrating v38 to v39: weather quality ${stageQuality} for this device`)
+  return { ...state, weather: { ...state.weather, stageQuality } }
+}
 
 /**
  * Gives a persisted state this device's default building detail: the v39 → v40 migration.
@@ -673,6 +697,38 @@ function migrateBuildingEffects(state: any): any {
   const buildingEffects = defaultBuildingEffects()
   console.log(`[Settings] Migrating v39 to v40: building effects ${buildingEffects} for this device`)
   return { ...state, cesium: { ...state.cesium, buildingEffects } }
+}
+
+// ============================================================================
+// REPAIR STEP: Fills missing settings from the defaults
+// ============================================================================
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function repairSettings(state: any): any {
+  return {
+    ...state,
+    cesium: { ...DEFAULT_SETTINGS.cesium, ...state.cesium },
+    graphics: {
+      ...DEFAULT_SETTINGS.graphics,
+      ...state.graphics,
+      // Deep merge nested objects that may have new fields
+      insetGraphics: { ...DEFAULT_INSET_GRAPHICS_SETTINGS, ...state.graphics?.insetGraphics },
+    },
+    camera: { ...DEFAULT_SETTINGS.camera, ...state.camera },
+    weather: {
+      ...DEFAULT_SETTINGS.weather,
+      ...state.weather,
+      stageQuality: isWeatherQualityPreset(state.weather?.stageQuality)
+        ? state.weather.stageQuality
+        : defaultWeatherQuality(),
+    },
+    memory: { ...DEFAULT_SETTINGS.memory, ...state.memory },
+    fsltl: { ...DEFAULT_SETTINGS.fsltl, ...state.fsltl },
+    aircraft: { ...DEFAULT_SETTINGS.aircraft, ...state.aircraft },
+    ui: { ...DEFAULT_SETTINGS.ui, ...state.ui },
+    realtraffic: { ...DEFAULT_SETTINGS.realtraffic, ...state.realtraffic },
+    advanced: { ...DEFAULT_SETTINGS.advanced, ...state.advanced },
+    vnas: { ...DEFAULT_SETTINGS.vnas, ...state.vnas },
+  }
 }
 
 /**

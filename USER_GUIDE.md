@@ -110,11 +110,11 @@ The round button at the right edge, above the controls bar, shows or hides the v
 
 On first connection from a touch device, you'll be prompted to apply optimized graphics settings:
 
-**iPad/Tablet Preset:**
+**iPad/Tablet Preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
 - Reduced shadow quality for smoother performance
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
-- Lower weather quality (Medium; a low-end tablet gets the phone preset and Low)
+- Lower weather quality (Medium)
 - 3D building detail Reduced (phones too)
 - Optimized for 60 FPS on mobile devices
 
@@ -895,7 +895,7 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Fog Intensity** | Fog opacity multiplier | 1x |
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
-| **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, Medium on iPads and tablets, Low on phones and low-end tablets |
+| **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
 | **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
 | **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |

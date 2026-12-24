@@ -97,6 +97,21 @@ describe('weatherStageQuality', () => {
   it('falls back to High for a stored value that is no preset', () => {
     expect(weatherStageQuality('ultra' as WeatherQualityPreset)).toBe(WEATHER_STAGE_PRESETS.high)
   })
+
+  it.each(['constructor', 'toString', '__proto__'] as const)(
+    'reads inherited object property %s as High with one warning',
+    (name) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const invalid = name as WeatherQualityPreset
+        expect(weatherStageQuality(invalid)).toBe(WEATHER_STAGE_PRESETS.high)
+        expect(weatherStageQuality(invalid)).toBe(WEATHER_STAGE_PRESETS.high)
+        expect(warn).toHaveBeenCalledTimes(1)
+      } finally {
+        warn.mockRestore()
+      }
+    },
+  )
 })
 
 describe('insetStageQuality', () => {
@@ -128,6 +143,19 @@ describe('insetStageQuality', () => {
     [Number.NaN, MAIN],
   ])('keeps the main preset for inset area %s and main area %s', (insetArea, mainArea) => {
     expect(insetStageQuality('medium', insetArea, mainArea)).toBe('medium')
+  })
+
+  it('warns once per page that an inset or main area is not positive', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      vi.resetModules()
+      const fresh = await import('@/utils/weatherStage')
+      expect(fresh.insetStageQuality('medium', 0, MAIN)).toBe('medium')
+      expect(fresh.insetStageQuality('medium', 0, MAIN)).toBe('medium')
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 

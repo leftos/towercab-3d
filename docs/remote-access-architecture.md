@@ -621,7 +621,7 @@ A settings export (`getSettings()`) holds no tokens, and importing one applies o
 
 ## Device Optimization
 
-Remote clients auto-detect device capabilities and suggest optimized settings:
+Remote clients auto-detect device capabilities and suggest optimized settings. `deviceSettingsPreset` gives every iPad the iPad preset, whatever its size or tier; another touch device that is low tier or mobile gets the mobile preset. A browser stores its first defaults at once (`storeFirstDefaults`), so they do not change between visits.
 
 ```typescript
 // Device tier detection

@@ -271,9 +271,13 @@ Hooks observe changes via useSettingsStore()
 Apply settings to Cesium/Babylon
 ```
 
-**Device presets:** `SETTINGS_PRESETS` in `settingsStore.ts` holds the graphics, memory, terrain quality, building detail and weather quality values of each device class (`deviceSettingsPreset`: desktop, iPad or tablet, phone); no preset changes `show3DBuildings`. A touch device's browser is offered its preset by `DeviceOptimizationPrompt`, which lists what it changes.
+**Device presets:** `SETTINGS_PRESETS` in `settingsStore.ts` holds the graphics, memory, terrain quality, building detail and weather quality values of each device class (`deviceSettingsPreset`: desktop without touch; `ipad` for every iPad and any other touch device not classed `mobile`; `mobile` for phones, Android tablets and low-end touch devices other than iPads); no preset changes `show3DBuildings`.
 
-A new, reset or migrated install takes `defaultBuildingEffects`: `full` in the desktop app, else the device preset's (`reduced` on a touch device, `full` without touch); `defaultWeatherQuality` picks the weather quality from the same presets.
+A touch device's browser is offered its preset by `DeviceOptimizationPrompt`, which lists what it changes.
+
+A new, reset or migrated install takes `defaultBuildingEffects`: `full` in the desktop app, else the device preset's (`reduced` on a touch device, `full` without touch); `defaultWeatherQuality` picks the weather quality from the same presets. Outside the desktop app, `storeFirstDefaults` writes a new install's defaults to `localStorage` at once, so they do not change between visits.
+
+**Migrations:** `MIGRATIONS` in `settingsStore.ts` is the ordered table of named migration functions; a stored state older than an entry's version runs it, and `repairSettings` runs last, filling missing fields from the defaults and replacing a `weather.stageQuality` that is no preset with `defaultWeatherQuality`. `importSettings` does the same for an imported weather quality.
 
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
@@ -453,8 +457,7 @@ CesiumViewer Component Mount
     ├─ 4. useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset }), returning its gates
     │      ├─ Adds the cloud, fog and lightning post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
     │      ├─ Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (its area against the main window's: at least 50% the main preset, at least 15% one step down, else Low; re-read 300 ms after a resize stops).
-    │      │  The default follows the device (`defaultWeatherQuality`): High on desktop, Medium on iPad (mini included), Low on phones; the desktop app is always High.
-    │      │  `deviceSettingsPreset` does not yet give every iPad that: a touch device narrower than 1024 px (an iPad mini included), or a user agent naming iPad, is classed as a phone and gets Low (TC3D-350).
+    │      │  The default follows the device (`defaultWeatherQuality`): High without touch, Medium on every iPad (mini included) and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads; the desktop app is always High.
     │      │  A preset change rebuilds the stage only when resolutionScale changes, since Cesium reads textureScale at creation; steps, radius and the look knobs are read live
     │      ├─ At High the cloud deck reaches 100 km (the preset's radius; Medium 60 km, Low 40 km) and curves down with the earth (d²/2R); layers are marched by base height relative to the camera on that curved datum, not by ray slope. Undersides use the fog grey so the deck meets the distant haze; tops stay flat.
     │      │  A layer under a BKN or OVC layer (`layerSunShade`, `u_layerShade`) gets no direct sun on its tops, which light to the underside grey; `stageClouds` judges this from every reported layer and draws only the lowest `WEATHER_STAGE_MAX_LAYERS`, which also set the lightning (`flashSetting`).

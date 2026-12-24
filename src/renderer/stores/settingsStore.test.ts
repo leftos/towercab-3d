@@ -57,6 +57,42 @@ const IPAD: DeviceStub = {
   touch: true,
 }
 
+const IPAD_MINI: DeviceStub = {
+  ...IPAD,
+  innerWidth: 744,
+}
+
+const OLD_IPAD: DeviceStub = {
+  userAgent: 'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+  maxTouchPoints: 5,
+  hardwareConcurrency: 4,
+  innerWidth: 768,
+  touch: true,
+}
+
+const LOW_POWER_IPAD: DeviceStub = {
+  ...IPAD,
+  hardwareConcurrency: 2,
+}
+
+const ANDROID_TABLET: DeviceStub = {
+  userAgent:
+    'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36',
+  maxTouchPoints: 5,
+  hardwareConcurrency: 8,
+  innerWidth: 1340,
+  touch: true,
+}
+
+const MAC: DeviceStub = {
+  userAgent:
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36',
+  maxTouchPoints: 0,
+  hardwareConcurrency: 16,
+  innerWidth: 1920,
+  touch: false,
+}
+
 const PHONE: DeviceStub = {
   userAgent:
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
@@ -124,9 +160,14 @@ describe('deviceSettingsPreset', () => {
   it.each([
     ['a desktop', 'desktop', DESKTOP],
     ['an iPad', 'ipad', IPAD],
+    ['an iPad mini', 'ipad', IPAD_MINI],
+    ['an old iPad', 'ipad', OLD_IPAD],
+    ['a low-power iPad', 'ipad', LOW_POWER_IPAD],
     ['a phone', 'mobile', PHONE],
     ['a low-end touch tablet', 'mobile', LOW_END_TABLET],
-    ['an unknown large touch device', 'ipad', TOUCH_LAPTOP],
+    ['an Android tablet', 'mobile', ANDROID_TABLET],
+    ['a touch laptop', 'ipad', TOUCH_LAPTOP],
+    ['a Mac without touch', 'desktop', MAC],
   ] as const)('maps %s to the %s preset', (_name, expected, device) => {
     stubDevice(device)
     expect(deviceSettingsPreset()).toBe(expected)
@@ -293,6 +334,72 @@ describe('settings migration to version 40', () => {
   })
 })
 
+describe('settings migration to version 12 tile cache', () => {
+  function v11State(inMemoryTileCacheSize: unknown): Record<string, unknown> {
+    return {
+      ...structuredClone(DEFAULT_SETTINGS),
+      memory: { ...DEFAULT_SETTINGS.memory, inMemoryTileCacheSize },
+    }
+  }
+
+  it.each([
+    ['abc', 'abc'],
+    [499, 499],
+    [500, 2000],
+  ] as const)('turns a version 11 tile cache size of %s into %s', (stored, expected) => {
+    stubDevice(IPAD)
+    expect(migrate(v11State(stored), 11).memory.inMemoryTileCacheSize).toBe(expected)
+  })
+})
+
+describe('weather quality validation to version 41', () => {
+  const INVALID = [undefined, null, 7, 'ultra', 'constructor', '__proto__'] as const
+
+  function storedWeather(stageQuality: unknown): Record<string, unknown> {
+    const weather: Record<string, unknown> = { ...structuredClone(DEFAULT_SETTINGS.weather) }
+    if (stageQuality === undefined) {
+      delete weather.stageQuality
+    } else {
+      weather.stageQuality = stageQuality
+    }
+    return weather
+  }
+
+  const v40State = (stageQuality: unknown) => ({
+    ...structuredClone(DEFAULT_SETTINGS),
+    weather: storedWeather(stageQuality),
+  })
+  const importWeather = (stageQuality: unknown) => JSON.stringify({ weather: storedWeather(stageQuality) })
+
+  it.each(['low', 'medium', 'high'] as const)('keeps a stored %s weather quality on an iPad', (quality) => {
+    stubDevice(IPAD)
+    expect(migrate(v40State(quality), 40).weather.stageQuality).toBe(quality)
+    expect(useSettingsStore.getState().importSettings(importWeather(quality))).toBe(true)
+    expect(useSettingsStore.getState().weather.stageQuality).toBe(quality)
+  })
+
+  it.each(INVALID)('gives an iPad Medium for a stored weather quality of %s', (stored) => {
+    stubDevice(IPAD)
+    expect(migrate(v40State(stored), 40).weather.stageQuality).toBe('medium')
+    expect(useSettingsStore.getState().importSettings(importWeather(stored))).toBe(true)
+    expect(useSettingsStore.getState().weather.stageQuality).toBe('medium')
+  })
+
+  it.each(INVALID)('gives the desktop app High for a stored weather quality of %s', (stored) => {
+    stubDevice({ ...IPAD, tauri: true })
+    expect(migrate(v40State(stored), 40).weather.stageQuality).toBe('high')
+    expect(useSettingsStore.getState().importSettings(importWeather(stored))).toBe(true)
+    expect(useSettingsStore.getState().weather.stageQuality).toBe('high')
+  })
+
+  it('leaves the weather settings alone on an import without a weather group', () => {
+    stubDevice(IPAD)
+    useSettingsStore.getState().updateWeatherSettings({ stageQuality: 'low' })
+    expect(useSettingsStore.getState().importSettings(JSON.stringify({ cesium: { terrainQuality: 2 } }))).toBe(true)
+    expect(useSettingsStore.getState().weather.stageQuality).toBe('low')
+  })
+})
+
 describe('new install building effects', () => {
   it.each([
     ['an iPad', 'reduced', IPAD],
@@ -306,11 +413,112 @@ describe('new install building effects', () => {
   })
 })
 
+describe('new install weather quality', () => {
+  it('gives a new install on an iPad Medium and stores it', async () => {
+    stubDevice(IPAD)
+    storageState.items.clear()
+    vi.resetModules()
+    const fresh = await import('@/stores/settingsStore')
+    expect(fresh.useSettingsStore.getState().weather.stageQuality).toBe('medium')
+    const stored = storageState.items.get('settings-store')
+    expect(stored).toBeDefined()
+    const persisted = JSON.parse(stored ?? '{}')
+    expect(persisted.version).toBe(41)
+    expect(persisted.state.weather.stageQuality).toBe('medium')
+  })
+
+  it('keeps the stored default when a later load reports a phone', async () => {
+    stubDevice(IPAD)
+    storageState.items.clear()
+    vi.resetModules()
+    await import('@/stores/settingsStore')
+    expect(storageState.items.has('settings-store')).toBe(true)
+
+    stubDevice(PHONE)
+    vi.resetModules()
+    const phoneLoad = await import('@/stores/settingsStore')
+    expect(phoneLoad.useSettingsStore.getState().weather.stageQuality).toBe('medium')
+  })
+
+  it('stores nothing in the desktop app', async () => {
+    stubDevice({ ...IPAD, tauri: true })
+    storageState.items.clear()
+    vi.resetModules()
+    const fresh = await import('@/stores/settingsStore')
+    expect(fresh.useSettingsStore.getState().weather.stageQuality).toBe('high')
+    expect(storageState.items.has('settings-store')).toBe(false)
+  })
+})
+
+describe('storing first defaults when storage is unavailable', () => {
+  it('loads the store with this device defaults and warns when reading localStorage throws', async () => {
+    stubDevice(IPAD)
+    storageState.items.clear()
+    vi.stubGlobal('window', {
+      innerWidth: IPAD.innerWidth,
+      ontouchstart: null,
+      get localStorage(): Storage {
+        throw new Error('SecurityError: site data is blocked')
+      },
+    })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      vi.resetModules()
+      const fresh = await import('@/stores/settingsStore')
+      expect(fresh.useSettingsStore.getState().weather.stageQuality).toBe('medium')
+      expect(fresh.useSettingsStore.getState().cesium.buildingEffects).toBe('reduced')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith('[Settings] First defaults were not stored:', expect.any(Error))
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('loads the store with this device defaults and warns when writing localStorage throws', async () => {
+    stubDevice(IPAD)
+    storageState.items.clear()
+    const storage: Storage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError')
+      },
+      removeItem: () => {},
+      clear: () => {},
+      key: () => null,
+      length: 0,
+    }
+    vi.stubGlobal('window', {
+      innerWidth: IPAD.innerWidth,
+      ontouchstart: null,
+      localStorage: storage,
+    })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      vi.resetModules()
+      const fresh = await import('@/stores/settingsStore')
+      expect(fresh.useSettingsStore.getState().weather.stageQuality).toBe('medium')
+      expect(fresh.useSettingsStore.getState().cesium.buildingEffects).toBe('reduced')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith('[Settings] First defaults were not stored:', expect.any(Error))
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})
+
 describe('old flat settings migration building effects', () => {
   it('gives a flat settings import on an iPad Reduced', () => {
     stubDevice(IPAD)
     expect(useSettingsStore.getState().importSettings(JSON.stringify({ cesiumIonToken: '' }))).toBe(true)
     expect(useSettingsStore.getState().cesium.buildingEffects).toBe('reduced')
+  })
+})
+
+describe('old flat settings migration weather quality', () => {
+  it('gives a flat settings import on an iPad Medium', () => {
+    stubDevice(IPAD)
+    expect(useSettingsStore.getState().importSettings(JSON.stringify({ cesiumIonToken: '' }))).toBe(true)
+    expect(useSettingsStore.getState().weather.stageQuality).toBe('medium')
   })
 })
 
