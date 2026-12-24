@@ -1,0 +1,32 @@
+[
+  {
+    "id": "cab",
+    "hour": 13,
+    "pose": {
+      "heading": 78,
+      "pitch": -9,
+      "fov": 55
+    }
+  },
+  {
+    "id": "hills",
+    "hour": 13,
+    "pose": {
+      "heading": 330,
+      "pitch": -0.5,
+      "fov": 18
+    }
+  },
+  {
+    "id": "evening",
+    "hour": 16,
+    "pose": {
+      "lat": 37.652,
+      "lon": -122.418,
+      "heightM": 120,
+      "heading": 335,
+      "pitch": -4,
+      "fov": 50
+    }
+  }
+]

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TC3D-501: terrain detail in insets</title>
+<style>
+  :root { --bg: #f5f5f2; --panel: #fff; --text: #1d1f22; --muted: #5a6068; --rule: #d6d9dd; --accent: #0b62ba; --same: #ecebe4; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #131518; --panel: #1b1e22; --text: #e8eaed; --muted: #a0a7b0; --rule: #32373e; --accent: #7bbcff; --same: #262a2f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { width: 1493px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; }
+  h2 { font-size: 1.2rem; margin: 30px 0 6px; }
+  h3 { font-size: 1.15rem; margin: 0; }
+  h4 { font-size: 0.95rem; margin: 0 0 4px; }
+  p { max-width: 1050px; margin: 0 0 10px; }
+  ul { margin: 0; padding-left: 18px; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .lanes { display: grid; grid-template-columns: repeat(3, 479px); column-gap: 12px; }
+  .lane { display: grid; grid-template-rows: subgrid; row-gap: 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px; }
+  figure { margin: 0; }
+  figure img { display: block; width: 457px; height: auto; border-radius: 3px; }
+  figcaption { font-size: 0.9rem; margin-top: 4px; }
+  .same { background: var(--same); border-radius: 4px; padding: 1px 5px; }
+  .big { font-size: 1.35rem; font-weight: 650; }
+  table { border-collapse: collapse; margin: 6px 0 10px; }
+  th, td { border: 1px solid var(--rule); padding: 5px 11px; text-align: left; vertical-align: top; }
+  th { font-weight: 600; }
+  .flip { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px; }
+  .flip img { display: block; width: 100%; height: auto; }
+  .flip .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .flip button { font: inherit; padding: 5px 14px; border: 1px solid var(--rule); border-radius: 5px; background: var(--bg); color: var(--text); cursor: pointer; }
+  .flip button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  .flip button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .flip .gap { width: 20px; }
+  .lane { grid-row: span 5; }
+  .window { width: 100%; }
+  .window img { width: 100%; }
+</style>
+</head>
+<body>
+<main>
+<h1>How sharp should the ground be in an inset?</h1>
+<p>Insets have their own Terrain Quality and Tile Caching settings, but today those do nothing: the main view&rsquo;s values overwrite them. Fixing that would make insets follow their own defaults, which are much lower. These lanes show one inset of the default size at KSFO, looking at San Bruno Mountain, at its real size on a 1920&times;1080 window.</p>
+
+<h2>The three lanes</h2>
+<div class="lanes">
+<section class="lane" id="lane-today">
+<div><h3>1. As insets draw today</h3><div>The main view’s Terrain Quality (High) and Tile Caching (2000 tiles). The inset’s own settings are ignored.</div></div>
+<div><span class="big">130 / 234</span><div class="muted">pieces of ground held in memory, wide / zoomed view (31 / 36 of them drawn)</div></div>
+<div><h4>Wide view</h4><figure><img id="wide-today" src="wide-today.webp" alt="Inset looking north-west from KSFO, wide view, As insets draw today"><figcaption>The sharpest: taxiway lines and grass edges are clear.</figcaption></figure></div>
+<div><h4>Zoomed in on the hills</h4><figure><img id="zoomed-today" src="zoomed-today.webp" alt="Inset zoomed in on San Bruno Mountain, As insets draw today"><figcaption>The sharpest: the ridges and gullies are clear.</figcaption></figure></div>
+</section>
+<section class="lane" id="lane-low">
+<div><h3>2. Their own default settings</h3><div>Terrain Low, 50 tiles: what insets would draw once the fault is fixed.</div></div>
+<div><span class="big">82 / 114</span><div class="muted">pieces of ground held in memory, wide / zoomed view (20 / 23 of them drawn)</div></div>
+<div><h4>Wide view</h4><figure><img id="wide-low" src="wide-low.webp" alt="Inset looking north-west from KSFO, wide view, Their own default settings"><figcaption>The near taxiways and grass are plainly blurred.</figcaption></figure></div>
+<div><h4>Zoomed in on the hills</h4><figure><img id="zoomed-low" src="zoomed-low.webp" alt="Inset zoomed in on San Bruno Mountain, Their own default settings"><figcaption>The hill is softer, and its left shoulder turns pale green.</figcaption></figure></div>
+</section>
+<section class="lane" id="lane-medium">
+<div><h3>3. The medium step</h3><div>Terrain Medium, 200 tiles.</div></div>
+<div><span class="big">90 / 142</span><div class="muted">pieces of ground held in memory, wide / zoomed view (20 / 23 of them drawn)</div></div>
+<div><h4>Wide view</h4><figure><img id="wide-medium" src="wide-medium.webp" alt="Inset looking north-west from KSFO, wide view, The medium step"><figcaption>Slightly sharper than lane 2 at the bottom edge, still blurred next to lane 1. Hard to tell from lane 2.</figcaption></figure></div>
+<div><h4>Zoomed in on the hills</h4><figure><img id="zoomed-medium" src="zoomed-medium.webp" alt="Inset zoomed in on San Bruno Mountain, The medium step"><figcaption><span class="same">Identical to lane 2, pixel for pixel</span></figcaption></figure></div>
+</section>
+</div>
+
+<h2>The inset in the whole window</h2>
+<figure class="window"><img src="window.webp" alt="The app with one inset at the top left, over the main view of San Bruno Mountain"><figcaption>As insets draw today, zoomed view.</figcaption></figure>
+
+<h2>Good to know</h2>
+<ul>
+<li>For lanes 2 and 3 the two values were set by hand on the inset after it loaded, and read back when each picture was taken: they had held.</li>
+<li>Memory in megabytes was not measured for the inset alone; the count of ground pieces stands in for it. No drawing times were measured.</li>
+<li>Buildings and shadows are off in insets by default, so none show here.</li>
+</ul>
+</main>
+</body>
+</html>

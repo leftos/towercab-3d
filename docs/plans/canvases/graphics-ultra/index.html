@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TC3D-501: how far should Ultra go?</title>
+<style>
+  :root { --bg: #f5f5f2; --panel: #fff; --text: #1d1f22; --muted: #5a6068; --rule: #d6d9dd; --accent: #0b62ba; --same: #ecebe4; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #131518; --panel: #1b1e22; --text: #e8eaed; --muted: #a0a7b0; --rule: #32373e; --accent: #7bbcff; --same: #262a2f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { width: 1890px; margin: 0 auto; padding: 24px 6px 60px; }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; }
+  h2 { font-size: 1.2rem; margin: 30px 0 6px; }
+  h3 { font-size: 1.15rem; margin: 0; }
+  h4 { font-size: 0.95rem; margin: 0 0 4px; }
+  p { max-width: 1050px; margin: 0 0 10px; }
+  ul { margin: 0; padding-left: 18px; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .lanes { display: grid; grid-template-columns: repeat(4, 462px); column-gap: 10px; }
+  .lane { display: grid; grid-template-rows: subgrid; row-gap: 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px; }
+  figure { margin: 0; }
+  figure img { display: block; width: 440px; height: auto; border-radius: 3px; }
+  figcaption { font-size: 0.9rem; margin-top: 4px; }
+  .same { background: var(--same); border-radius: 4px; padding: 1px 5px; }
+  .big { font-size: 1.35rem; font-weight: 650; }
+  table { border-collapse: collapse; margin: 6px 0 10px; }
+  th, td { border: 1px solid var(--rule); padding: 5px 11px; text-align: left; vertical-align: top; }
+  th { font-weight: 600; }
+  .flip { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px; }
+  .flip img { display: block; width: 100%; height: auto; }
+  .flip .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .flip button { font: inherit; padding: 5px 14px; border: 1px solid var(--rule); border-radius: 5px; background: var(--bg); color: var(--text); cursor: pointer; }
+  .flip button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  .flip button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .flip .gap { width: 20px; }
+  .lane { grid-row: span 10; }
+</style>
+</head>
+<body>
+<main>
+<h1>How far should the Ultra graphics level go?</h1>
+<p>TC3D-501 adds one Graphics quality choice: Low, Medium, High and Ultra. High is what a desktop gets today, with 3D buildings on. These four lanes show what Ultra could raise above it. Each lane adds to the one before it; what it adds is in bold. &ldquo;Table&rdquo; is the Ultra column of the design&rsquo;s own table.</p>
+
+<h2>Flip between them</h2>
+<p class="muted">The same camera and the same moment in every lane. Pick a view, then switch lanes in place to see what changes.</p>
+<div class="flip" data-no-lightbox>
+<div class="bar"><span id="views" style="display:contents"></span><span class="gap"></span><span id="picks" style="display:contents"></span></div>
+<img id="flip" alt="The chosen view in the chosen lane">
+</div>
+
+<h2>What each one costs</h2>
+<table>
+<tr><th></th><th>High</th><th>Lean</th><th>Table</th><th>Max</th></tr>
+<tr><th>Time to draw a frame, tower cab</th><td>8.9 ms</td><td>10.3 ms</td><td>11.6 ms</td><td>42.6 ms</td></tr>
+<tr><th>Time to draw a frame, low evening view</th><td>2.5 ms</td><td>3.0 ms</td><td>5.3 ms</td><td>32.7 ms</td></tr>
+<tr><th>Does a typical frame reach 60 a second?</th><td>Yes</td><td>Yes</td><td>Yes</td><td>No: about 23 in the cab, 31 in the evening view</td></tr>
+<tr><th>Graphics card memory used</th><td>1.1 to 1.2 GB</td><td>1.5 to 1.6 GB</td><td>1.7 to 2.1 GB</td><td>2.3 to 3.2 GB</td></tr>
+<tr><th>Pieces of ground drawn, cab / evening</th><td>119 / 126</td><td>119 / 126</td><td>332 / 348</td><td>978 / 1,075</td></tr>
+<tr><th>Building data held, cab / evening</th><td>23 / 25 MB</td><td>23 / 25 MB</td><td>26 / 49 MB</td><td>26 / 49 MB</td></tr>
+</table>
+<p>Lower is better; a frame must take under 16.7 ms to reach 60 a second. Measured on this PC: an NVIDIA RTX 4090 at 1920&times;1080 with the frame limit off.</p>
+<p><b>How far to trust the times.</b> Other work was running on the PC. High alone varied from 7.7 to 11.6 ms in the cab and from 2.4 to 3.2 ms in the evening view, so in the cab High, Lean and Table are too close to rank. In the evening view Table is slower than High and Lean. Max is several times slower than the rest in both. The slowest one frame in twenty took longer than 16.7 ms in the cab in some runs of every lane.</p>
+<p>An earlier session was set aside because High read 15.8 ms in the cab at its start and 9.3 ms at its end. Table read 16.3 ms there. Only Max&rsquo;s figures from it are quoted below, as a second look at the slowest lane.</p>
+<p><b>What was not measured.</b> No other graphics card and no higher resolution, so nothing here says how a mid-range card or a 4K screen copes. This is the development version of the app; the released one may be quicker. Max&rsquo;s two additions were measured together, so its cost is not split between them.</p>
+
+<h2>The four lanes</h2>
+<div class="lanes">
+<section class="lane" id="lane-high">
+<div><h3>1. High</h3><div>Today’s desktop settings with 3D buildings on, at full detail.</div></div>
+<ul><li>MSAA Samples 4x</li><li>Shadow Map Size 2048 (Medium)</li><li>Aircraft Shadows Only: on</li><li>Terrain Quality High</li><li>Building Quality Low</li><li>Tile Caching 2000 tiles</li><li>Insets: MSAA 2x, Terrain Low, 50 tiles, no preloading, no shadows</li></ul>
+<div><span class="big">8.9 ms</span> a frame in the cab<div class="muted">three runs: 7.7, 8.9 and 11.6</div><span class="big">2.5 ms</span> a frame in the evening view<div class="muted">three runs: 2.4, 2.5 and 3.2</div></div>
+<div><h4>Tower cab, 13:00</h4><figure><img id="cab-high" src="cab-high.webp" alt="KSFO from the tower cab, looking east over the ramp, High lane"><figcaption>The starting point. The parked aircraft’s shadows have stair-stepped edges.</figcaption></figure></div>
+<div><h4>Low view, 16:00</h4><figure><img id="evening-high" src="evening-high.webp" alt="South San Francisco at 16:00 with a low sun, High lane"><figcaption>The starting point. No building or hill casts a shadow, and houses far from the camera are missing.</figcaption></figure></div>
+<div><h4>Hills from the cab, 13:00</h4><figure><img id="hills-high" src="hills-high.webp" alt="San Bruno Mountain from the KSFO tower cab, zoomed in, High lane"><figcaption>The starting point.</figcaption></figure></div>
+<div><h4>At 100%: aircraft and its shadow</h4><figure><img id="crop-aircraft-high" src="crop-aircraft-high.webp" alt="Cut from the tower cab view, High lane"><figcaption>Stair-steps along the shadow’s edge.</figcaption></figure></div>
+<div><h4>At 100%: building edges</h4><figure><img id="crop-building-high" src="crop-building-high.webp" alt="Cut from the low view, High lane"><figcaption>The starting point.</figcaption></figure></div>
+<div><h4>At 100%: the far town</h4><figure><img id="crop-town-high" src="crop-town-high.webp" alt="Cut from the low view, High lane"><figcaption>The far streets have no houses standing on them, only the aerial photo.</figcaption></figure></div>
+<div><h4>At 100%: the hillside</h4><figure><img id="crop-hill-high" src="crop-hill-high.webp" alt="Cut from the hills view, High lane"><figcaption>Lettering and paths are soft.</figcaption></figure></div>
+</section>
+<section class="lane" id="lane-lean">
+<div><h3>2. Lean</h3><div>High, with smoother edges and sharper shadows.</div></div>
+<ul><li><b>MSAA Samples 8x</b></li><li><b>Shadow Map Size 4096 (High)</b></li><li>Aircraft Shadows Only: on</li><li>Terrain Quality High</li><li>Building Quality Low</li><li>Tile Caching 2000 tiles</li><li>Insets as in High</li></ul>
+<div><span class="big">10.3 ms</span> a frame in the cab<div class="muted">two runs: 10.1 and 10.5</div><span class="big">3.0 ms</span> a frame in the evening view<div class="muted">two runs: 3.0 and 3.0</div></div>
+<div><h4>Tower cab, 13:00</h4><figure><img id="cab-lean" src="cab-lean.webp" alt="KSFO from the tower cab, looking east over the ramp, Lean lane"><figcaption>Smoother aircraft shadows. Otherwise <span class="same">same as High</span></figcaption></figure></div>
+<div><h4>Low view, 16:00</h4><figure><img id="evening-lean" src="evening-lean.webp" alt="South San Francisco at 16:00 with a low sun, Lean lane"><figcaption><span class="same">Cannot be told apart from High</span></figcaption></figure></div>
+<div><h4>Hills from the cab, 13:00</h4><figure><img id="hills-lean" src="hills-lean.webp" alt="San Bruno Mountain from the KSFO tower cab, zoomed in, Lean lane"><figcaption><span class="same">Cannot be told apart from High</span></figcaption></figure></div>
+<div><h4>At 100%: aircraft and its shadow</h4><figure><img id="crop-aircraft-lean" src="crop-aircraft-lean.webp" alt="Cut from the tower cab view, Lean lane"><figcaption>The shadow’s edge is much smoother. The aircraft’s own edges look the same as High.</figcaption></figure></div>
+<div><h4>At 100%: building edges</h4><figure><img id="crop-building-lean" src="crop-building-lean.webp" alt="Cut from the low view, Lean lane"><figcaption><span class="same">Cannot be told apart from High</span></figcaption></figure></div>
+<div><h4>At 100%: the far town</h4><figure><img id="crop-town-lean" src="crop-town-lean.webp" alt="Cut from the low view, Lean lane"><figcaption><span class="same">Cannot be told apart from High</span></figcaption></figure></div>
+<div><h4>At 100%: the hillside</h4><figure><img id="crop-hill-lean" src="crop-hill-lean.webp" alt="Cut from the hills view, Lean lane"><figcaption><span class="same">Cannot be told apart from High</span></figcaption></figure></div>
+</section>
+<section class="lane" id="lane-table">
+<div><h3>3. Table</h3><div>Lean, with more detail in the ground and the buildings.</div></div>
+<ul><li>MSAA Samples 8x</li><li>Shadow Map Size 4096 (High)</li><li>Aircraft Shadows Only: on</li><li><b>Terrain Quality VHigh</b></li><li><b>Building Quality High</b></li><li><b>Tile Caching 4000 tiles</b></li><li><b>Insets: MSAA 4x, Terrain Medium, 200 tiles, preloading, shadows</b></li></ul>
+<div><span class="big">11.6 ms</span> a frame in the cab<div class="muted">two runs: 11.5 and 11.8</div><span class="big">5.3 ms</span> a frame in the evening view<div class="muted">two runs: 4.8 and 5.9</div></div>
+<div><h4>Tower cab, 13:00</h4><figure><img id="cab-table" src="cab-table.webp" alt="KSFO from the tower cab, looking east over the ramp, Table lane"><figcaption>Sharper taxiway lines and far hills than Lean.</figcaption></figure></div>
+<div><h4>Low view, 16:00</h4><figure><img id="evening-table" src="evening-table.webp" alt="South San Francisco at 16:00 with a low sun, Table lane"><figcaption>Many more houses, on the hillside and out to the far left. Sharper ground.</figcaption></figure></div>
+<div><h4>Hills from the cab, 13:00</h4><figure><img id="hills-table" src="hills-table.webp" alt="San Bruno Mountain from the KSFO tower cab, zoomed in, Table lane"><figcaption>Sharper lettering, paths and ridges than Lean. Easiest to see at full size.</figcaption></figure></div>
+<div><h4>At 100%: aircraft and its shadow</h4><figure><img id="crop-aircraft-table" src="crop-aircraft-table.webp" alt="Cut from the tower cab view, Table lane"><figcaption>The painted lines on the ground are crisper than in Lean.</figcaption></figure></div>
+<div><h4>At 100%: building edges</h4><figure><img id="crop-building-table" src="crop-building-table.webp" alt="Cut from the low view, Table lane"><figcaption>A few more small houses around it. The building itself looks the same.</figcaption></figure></div>
+<div><h4>At 100%: the far town</h4><figure><img id="crop-town-table" src="crop-town-table.webp" alt="Cut from the low view, Table lane"><figcaption>The far streets are filled with houses.</figcaption></figure></div>
+<div><h4>At 100%: the hillside</h4><figure><img id="crop-hill-table" src="crop-hill-table.webp" alt="Cut from the hills view, Table lane"><figcaption>Lettering and paths are sharper.</figcaption></figure></div>
+</section>
+<section class="lane" id="lane-max">
+<div><h3>4. Max</h3><div>Table, with the finest ground, and shadows cast by hills and buildings.</div></div>
+<ul><li>MSAA Samples 8x</li><li>Shadow Map Size 4096 (High)</li><li><b>Aircraft Shadows Only: off</b></li><li><b>Terrain Quality Ultra</b></li><li>Building Quality High</li><li>Tile Caching 4000 tiles</li><li>Insets as in Table</li></ul>
+<div><span class="big">42.6 ms</span> a frame in the cab<div class="muted">one run (47.4 in an earlier session)</div><span class="big">32.7 ms</span> a frame in the evening view<div class="muted">one run (41.1 in an earlier session)</div></div>
+<div><h4>Tower cab, 13:00</h4><figure><img id="cab-max" src="cab-max.webp" alt="KSFO from the tower cab, looking east over the ramp, Max lane"><figcaption>The far hills are a little darker. The airport itself <span class="same">looks the same as Table</span></figcaption></figure></div>
+<div><h4>Low view, 16:00</h4><figure><img id="evening-max" src="evening-max.webp" alt="South San Francisco at 16:00 with a low sun, Max lane"><figcaption>Hills and buildings cast shadows: the gullies and streets darken.</figcaption></figure></div>
+<div><h4>Hills from the cab, 13:00</h4><figure><img id="hills-max" src="hills-max.webp" alt="San Bruno Mountain from the KSFO tower cab, zoomed in, Max lane"><figcaption><span class="same">Cannot be told apart from Table</span> at this time of day.</figcaption></figure></div>
+<div><h4>At 100%: aircraft and its shadow</h4><figure><img id="crop-aircraft-max" src="crop-aircraft-max.webp" alt="Cut from the tower cab view, Max lane"><figcaption>The shadow’s edge is slightly cleaner than in Table.</figcaption></figure></div>
+<div><h4>At 100%: building edges</h4><figure><img id="crop-building-max" src="crop-building-max.webp" alt="Cut from the low view, Max lane"><figcaption>The shadow of a neighbour falls across the right-hand building, the road and the car park.</figcaption></figure></div>
+<div><h4>At 100%: the far town</h4><figure><img id="crop-town-max" src="crop-town-max.webp" alt="Cut from the low view, Max lane"><figcaption>A little darker between the houses than Table.</figcaption></figure></div>
+<div><h4>At 100%: the hillside</h4><figure><img id="crop-hill-max" src="crop-hill-max.webp" alt="Cut from the hills view, Max lane"><figcaption><span class="same">Cannot be told apart from Table</span></figcaption></figure></div>
+</section>
+</div>
+
+<h2>Good to know</h2>
+<ul>
+<li><b>MSAA 8x:</b> no difference from 4x could be seen on aircraft or building edges, even at 100%. FXAA, which also smooths edges, is on in every lane.</li>
+<li><b>Insets:</b> the raised inset Terrain and Tile Caching in Table and Max do nothing today, because the main view&rsquo;s values overwrite them. No inset is open in these pictures, so none of the inset settings is shown or measured.</li>
+<li><b>Loading:</b> Max took much longer to finish loading, over three minutes for the hills view against 9 to 25 seconds in the other lanes. That depends on the network, so it is a note, not a measurement.</li>
+<li><b>The pictures:</b> ten test aircraft are parked at KSFO. The pale blue ones are the app&rsquo;s; the white ones are part of the aerial photo, shadows included. Weather and labels are off. The date is 24 December, so the sun is low.</li>
+</ul>
+</main>
+<script>
+  const VIEWS = { cab: 'Tower cab', evening: 'Low evening view', hills: 'Hills' }
+  const LANES = { high: 'High', lean: 'Lean', table: 'Table', max: 'Max' }
+  const now = { view: 'evening', lane: 'high' }
+  function show() {
+    document.getElementById('flip').src = document.getElementById(now.view + '-' + now.lane).src
+    for (const b of document.querySelectorAll('.flip button')) b.setAttribute('aria-pressed', String(now[b.dataset.kind] === b.dataset.value))
+  }
+  function add(where, kind, names) {
+    for (const [value, label] of Object.entries(names)) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.textContent = label
+      b.dataset.kind = kind
+      b.dataset.value = value
+      b.addEventListener('click', () => { now[kind] = value; show() })
+      document.getElementById(where).append(b)
+    }
+  }
+  add('views', 'view', VIEWS)
+  add('picks', 'lane', LANES)
+  show()
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+[
+  {
+    "callsign": "TST1",
+    "type": "B738",
+    "lat": 37.616012,
+    "lon": -122.382113,
+    "heading": 300
+  },
+  {
+    "callsign": "TST2",
+    "type": "A320",
+    "lat": 37.615606,
+    "lon": -122.3815,
+    "heading": 30
+  },
+  {
+    "callsign": "TST3",
+    "type": "B77W",
+    "lat": 37.616012,
+    "lon": -122.380733,
+    "heading": 335
+  },
+  {
+    "callsign": "TST4",
+    "type": "A320",
+    "lat": 37.617069,
+    "lon": -122.379863,
+    "heading": 10
+  },
+  {
+    "callsign": "TST5",
+    "type": "E75L",
+    "lat": 37.615281,
+    "lon": -122.382625,
+    "heading": 120
+  },
+  {
+    "callsign": "TST6",
+    "type": "B789",
+    "lat": 37.61845,
+    "lon": -122.383187,
+    "heading": 205
+  },
+  {
+    "callsign": "TST7",
+    "type": "A321",
+    "lat": 37.618978,
+    "lon": -122.382625,
+    "heading": 25
+  },
+  {
+    "callsign": "TST8",
+    "type": "B738",
+    "lat": 37.615281,
+    "lon": -122.378431,
+    "heading": 28
+  },
+  {
+    "callsign": "TST9",
+    "type": "CRJ9",
+    "lat": 37.615037,
+    "lon": -122.380784,
+    "heading": 60
+  },
+  {
+    "callsign": "TST10",
+    "type": "B739",
+    "lat": 37.618206,
+    "lon": -122.38017,
+    "heading": 340
+  }
+]
