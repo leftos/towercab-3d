@@ -2657,8 +2657,12 @@ pub(crate) struct GlbExtras {
     pub livery_title: Option<String>,
 }
 
-/// The converter's metadata in a GLB's JSON chunk (read up to 1 MB), or None when the file has
-/// no readable JSON chunk or the chunk no `asset.extras.towercab3d` object.
+/// The most bytes a GLB JSON chunk may declare; a longer one is refused without allocating.
+const MAX_GLB_JSON_BYTES: usize = 64 * 1024 * 1024;
+
+/// The converter's metadata in a GLB's JSON chunk (read to the length its chunk header declares,
+/// up to `MAX_GLB_JSON_BYTES`), or None when the file has no readable JSON chunk or the chunk no
+/// `asset.extras.towercab3d` object.
 pub(crate) fn read_glb_extras(glb_path: &std::path::Path) -> Option<GlbExtras> {
     use std::io::Read;
 
@@ -2695,10 +2699,27 @@ pub(crate) fn read_glb_extras(glb_path: &std::path::Path) -> Option<GlbExtras> {
         return None;
     }
 
-    // Read JSON data (limit to 1MB to avoid huge allocations)
-    let json_length = json_length.min(1024 * 1024) as usize;
+    // Refuse a chunk over the ceiling or past the file's end before allocating.
+    let file_length = match file.metadata() {
+        Ok(metadata) => metadata.len(),
+        Err(e) => {
+            return refuse_glb(
+                glb_path,
+                &format!("Could not read the GLB metadata ({e})"),
+            );
+        }
+    };
+    let json_length = match glb_json_length(json_length, file_length) {
+        Ok(length) => length,
+        Err(reason) => return refuse_glb(glb_path, &reason),
+    };
     let mut json_bytes = vec![0u8; json_length];
-    file.read_exact(&mut json_bytes).ok()?;
+    if let Err(e) = file.read_exact(&mut json_bytes) {
+        return refuse_glb(
+            glb_path,
+            &format!("Could not read the GLB JSON chunk ({e})"),
+        );
+    }
 
     // Parse JSON
     let json_str = String::from_utf8(json_bytes).ok()?;
@@ -2714,6 +2735,36 @@ pub(crate) fn read_glb_extras(glb_path: &std::path::Path) -> Option<GlbExtras> {
         source: text("source"),
         livery_title: text("liveryTitle"),
     })
+}
+
+/// Logs that the GLB at `glb_path` was refused for `reason` and returns None for the caller.
+fn refuse_glb(glb_path: &Path, reason: &str) -> Option<GlbExtras> {
+    tracing::warn!(
+        "[MSFSDetection] {}, reconverting: {}",
+        reason,
+        glb_path.display()
+    );
+    None
+}
+
+/// The JSON chunk length `declared` is read as, refused when it exceeds `MAX_GLB_JSON_BYTES` or
+/// the `file_length`-byte file's bytes after its 20 header bytes.
+fn glb_json_length(declared: u32, file_length: u64) -> Result<usize, String> {
+    let declared_usize = declared as usize;
+    if declared_usize > MAX_GLB_JSON_BYTES {
+        return Err(format!(
+            "GLB JSON chunk length {} exceeds the {} byte limit",
+            declared, MAX_GLB_JSON_BYTES
+        ));
+    }
+    let available = file_length.saturating_sub(20);
+    if declared_usize as u64 > available {
+        return Err(format!(
+            "GLB JSON chunk length {} exceeds the {} bytes after the header",
+            declared, available
+        ));
+    }
+    Ok(declared_usize)
 }
 
 /// The total length the GLB header declares (bytes 8..12), or None when it cannot be read
@@ -3317,6 +3368,87 @@ mod tests {
             assert_eq!(model.model_key, None, "{}", model.file_name);
             assert_eq!(model.converter_version, None, "{}", model.file_name);
         }
+    }
+
+    #[test]
+    fn read_glb_extras_reads_a_json_chunk_over_one_megabyte() {
+        let folder = TempFolder::new();
+        let extras = serde_json::json!({
+            "converterVersion": 9,
+            "source": "fsltl",
+            "liveryTitle": "T",
+            "padding": "x".repeat(1_200_000),
+        });
+        let glb = glb_with_extras(&extras, 64);
+        let json_length = u32::from_le_bytes([glb[12], glb[13], glb[14], glb[15]]);
+        assert!(json_length > 1024 * 1024, "{json_length}");
+        let path = folder.path().join("fsltl_large.glb");
+        fs::write(&path, glb).expect("write GLB");
+        assert_eq!(
+            read_glb_extras(&path),
+            Some(GlbExtras {
+                converter_version: Some(9),
+                source: Some("fsltl".to_string()),
+                livery_title: Some("T".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn read_glb_extras_refuses_a_declared_json_length_of_u32_max() {
+        let folder = TempFolder::new();
+        let mut glb = minimal_glb(9, 64);
+        glb[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+        let path = folder.path().join("fsltl_huge_json.glb");
+        fs::write(&path, glb).expect("write GLB");
+        assert_eq!(read_glb_extras(&path), None);
+    }
+
+    #[test]
+    fn read_glb_extras_refuses_a_json_length_past_the_end_of_the_file() {
+        let folder = TempFolder::new();
+        let glb = minimal_glb(9, 64);
+        let json_length = u32::from_le_bytes([glb[12], glb[13], glb[14], glb[15]]);
+        let mut cut = glb[..20 + json_length as usize].to_vec();
+        cut[12..16].copy_from_slice(&(json_length + 1).to_le_bytes());
+        let path = folder.path().join("fsltl_cut_json.glb");
+        fs::write(&path, cut).expect("write GLB");
+        assert_eq!(read_glb_extras(&path), None);
+    }
+
+    #[test]
+    fn glb_json_length_accepts_exactly_the_ceiling_when_the_file_holds_it() {
+        let ceiling = u32::try_from(MAX_GLB_JSON_BYTES).expect("ceiling fits u32");
+        assert_eq!(
+            glb_json_length(ceiling, 20 + u64::from(ceiling)),
+            Ok(MAX_GLB_JSON_BYTES)
+        );
+    }
+
+    #[test]
+    fn glb_json_length_refuses_one_byte_over_the_ceiling_in_a_file_that_holds_it() {
+        let over = u32::try_from(MAX_GLB_JSON_BYTES + 1).expect("fits u32");
+        assert!(glb_json_length(over, 20 + u64::from(over)).is_err());
+    }
+
+    #[test]
+    fn glb_json_length_accepts_exactly_the_bytes_after_the_header() {
+        assert_eq!(glb_json_length(100, 120), Ok(100));
+    }
+
+    #[test]
+    fn glb_json_length_refuses_one_byte_past_the_bytes_after_the_header() {
+        assert!(glb_json_length(101, 120).is_err());
+    }
+
+    #[test]
+    fn glb_json_length_refuses_a_file_shorter_than_its_header() {
+        assert!(glb_json_length(1, 19).is_err());
+    }
+
+    #[test]
+    fn glb_json_length_refuses_u32_max_in_a_file_that_holds_it() {
+        assert!(glb_json_length(u32::MAX, 20 + u64::from(u32::MAX)).is_err());
     }
 
     /// Writes the GLB the converter makes for `source` `title`, with `extras_title` embedded.
