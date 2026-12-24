@@ -27,6 +27,7 @@ SECRET_MARKER = b"TC3D-270-SECRET-MARKER"
 SECRET_COLOUR = (12, 34, 56)
 OK_COLOUR = (200, 100, 50)
 PLACEHOLDER_COLOUR = (255, 0, 255)
+UNDECODABLE_COLOUR = (128, 128, 128)
 UP_TO_COMMUNITY = "../../../../../"
 
 
@@ -44,6 +45,13 @@ def write_gltf(path: Path, buffer_uri: str, image_uri: str) -> None:
         "images": [{"uri": image_uri}],
     }
     path.write_text(json.dumps(gltf), encoding="utf-8")
+
+
+def write_undecodable_dds(path: Path) -> None:
+    """Writes a 4x4 DDS with a valid header whose pixel format (FourCC `ZZZZ`) Pillow does not know."""
+    fourcc_flag = 0x4
+    header = struct.pack("<7I44x2I4s5I20x", 124, 0x1007, 4, 4, 0, 0, 0, 32, fourcc_flag, b"ZZZZ", *[0] * 5)
+    path.write_bytes(b"DDS " + header)
 
 
 def build_package(parent: Path) -> Path:
@@ -427,6 +435,16 @@ class ConverterJobTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(len(result["errors"]), 1)
         self.assertTrue(result["errors"][0].startswith(f"{title}: "), result["errors"])
+
+    def test_an_undecodable_texture_named_outside_the_code_page_still_converts(self) -> None:
+        name = "Łódź → tail.DDS"
+        write_undecodable_dds(self.aircraft / "TEXTURE" / name)
+        write_gltf(self.aircraft / "model" / "t.gltf", "t.bin", name)
+        output = str(self.output_dir / "fsltl_T-00000004.glb")
+        code, result = self.run_job_on_a_cp1252_console(self.job([{"title": "T", "output": output}]))
+        self.assertEqual(result["outputs"], [{"title": "T", "path": output, "ok": True, "error": None}])
+        self.assertEqual(code, 0)
+        self.assertEqual(embedded_colours(Path(output)), [UNDECODABLE_COLOUR])
 
 
 if __name__ == "__main__":
