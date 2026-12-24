@@ -24,7 +24,7 @@
  * binds a shared empty face table.
  */
 import * as Cesium from 'cesium'
-import { BUILDING_LOOKUP_BUILD_BUDGET_MS, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
+import { BUILDING_LOOKUP_BUILD_BUDGET_MS, FACE_BUILD_CHUNK_PLANE_TESTS, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
 import { capTileRuns, FACE_TEXELS, FaceBuilder, faceTexels, type Run } from '@/utils/buildingFaces'
 import { isBuildingPart, tagValueNumber } from '@/utils/buildingTags'
 
@@ -878,7 +878,7 @@ function buildStep(tile: Cesium.Cesium3DTile, attachment: Attachment): StepOutco
     return 'progress'
   }
   if (!job.faces.done) {
-    job.faces.step(FACE_BUILD_CHUNK_TRIANGLES)
+    job.faces.step({ triangles: FACE_BUILD_CHUNK_TRIANGLES, planeTests: FACE_BUILD_CHUNK_PLANE_TESTS })
     return 'progress'
   }
   attachment.jobs.delete(tile)

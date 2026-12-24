@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FACADE_PIER_M, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
+import { FACADE_PIER_M, FACE_BUILD_CHUNK_PLANE_TESTS, FACE_BUILD_CHUNK_TRIANGLES } from '@/constants'
 import { computeFeatureStats, type TileFeatureStats } from '@/utils/buildingBaseLookup'
 import { FACE_TEXELS, FaceBuilder, type FaceTable, faceTexels } from '@/utils/buildingFaces'
 import {
@@ -65,7 +65,8 @@ function tableOf(prisms: readonly Prism[], options: PrismOptions = {}): Table {
   const geometry = prismGeometry(prisms, options)
   const stats = computeFeatureStats([geometry], 1)
   const builder = new FaceBuilder([geometry], stats)
-  while (!builder.done) builder.step(FACE_BUILD_CHUNK_TRIANGLES)
+  while (!builder.done)
+    builder.step({ triangles: FACE_BUILD_CHUNK_TRIANGLES, planeTests: FACE_BUILD_CHUNK_PLANE_TESTS })
   return { stats, table: faceTexels(builder.runs, 4096) }
 }
 
@@ -844,7 +845,8 @@ describe('windowHashes', () => {
     const geometry = prismGeometry([RECT[0], shifted])
     const stats = computeFeatureStats([geometry], 2)
     const builder = new FaceBuilder([geometry], stats)
-    while (!builder.done) builder.step(FACE_BUILD_CHUNK_TRIANGLES)
+    while (!builder.done)
+      builder.step({ triangles: FACE_BUILD_CHUNK_TRIANGLES, planeTests: FACE_BUILD_CHUNK_PLANE_TESTS })
     const table = faceTexels(builder.runs, 4096)
     const faces = table.count[0] + table.count[1]
     const runs = [...new Set(Array.from({ length: faces }, (_, i) => table.texels[(i * FACE_TEXELS + 2) * 4 + 2]))]

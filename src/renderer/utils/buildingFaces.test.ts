@@ -1,8 +1,10 @@
 import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
 import {
+  FACE_BUILD_CHUNK_PLANE_TESTS,
   FACE_BUILD_CHUNK_TRIANGLES,
   FACE_GATE_COS,
+  FACE_LINK_CHUNK_WORK,
   FACE_PLANE_TOL_M,
   FACE_S_TOL_M,
   FACES_PER_FEATURE_MAX,
@@ -16,6 +18,8 @@ import {
   extractFaces,
   type Face,
   FaceBuilder,
+  type FaceStepLimits,
+  type FaceStepWork,
   faceRuns,
   faceTexels,
   featureFrame,
@@ -639,6 +643,94 @@ describe('faceRuns', () => {
     expect(quadRuns(northPair(10, [height, height], RUN_LINK_M + 0.1), FRAME_NORTH)).toEqual([1, 1])
   })
 
+  /** The runs of 10 m high walls walked from point to point, each run's face count, closure and length. */
+  function wallRuns(walls: readonly (readonly [readonly [number, number], readonly [number, number]])[]) {
+    const faces = walls.map(([a, b]): Face => {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const t = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+      const s0 = a[0] * t[0] + a[1] * t[1]
+      const s1 = b[0] * t[0] + b[1] * t[1]
+      const d = a[0] * t[1] - a[1] * t[0]
+      return { normal: [t[1], -t[0], 0], d, s0, s1, foot0: s0, foot1: s1, h0: 0, h1: 10, endTop: 10, vertical: true }
+    })
+    return faceRuns(faces, { up: [0, 0, 1], north: [0, 1, 0] }).map((run) => ({
+      faces: run.faces.length,
+      closed: run.closed,
+      length: Number(run.length.toFixed(6)),
+    }))
+  }
+
+  it('links two walls exactly RUN_LINK_M apart on either side of a link cell boundary', () => {
+    const runs = wallRuns([
+      [
+        [-10, 0],
+        [-RUN_LINK_M, 0],
+      ],
+      [
+        [0, 0],
+        [10, 0],
+      ],
+    ])
+
+    expect(runs.map((run) => run.faces)).toEqual([2])
+  })
+
+  it('links two walls RUN_LINK_M apart by rounding, the first ending a hair short of a cell boundary', () => {
+    // The gap rounds to exactly RUN_LINK_M; in cells of that size the end and the start would be two cells apart.
+    const runs = wallRuns([
+      [
+        [-10, 0],
+        [-1e-18, 0],
+      ],
+      [
+        [RUN_LINK_M, 0],
+        [10 + RUN_LINK_M, 0],
+      ],
+    ])
+
+    expect(runs.map((run) => run.faces)).toEqual([2])
+  })
+
+  it('links the first of two walls that start equally near an end at the same turn', () => {
+    // The first wall lies north of the end and the second south, the side whose cells are probed first.
+    const runs = wallRuns([
+      [
+        [-10, 0],
+        [0, 0],
+      ],
+      [
+        [0, 0.1],
+        [10, 0.1],
+      ],
+      [
+        [0, -0.1],
+        [7, -0.1],
+      ],
+    ])
+
+    expect(runs.map((run) => [run.faces, run.length])).toEqual([
+      [2, 20],
+      [1, 7],
+    ])
+  })
+
+  it('gives an outline the same runs moved by half a link cell and turned to negative coordinates', () => {
+    // A round building with a 0.1 m gap at every joint, clear of both axes.
+    const ring = regularPolygon(16, 10, [12, 12])
+    const outline = (place: (v: number) => number) =>
+      ring.map(([x, y], i) => {
+        const [bx, by] = ring[(i + 1) % ring.length]
+        const gap = 0.1 / Math.hypot(bx - x, by - y)
+        const start = [place(x + (bx - x) * gap), place(y + (by - y) * gap)] as const
+        return [start, [place(bx), place(by)] as const] as const
+      })
+    const runs = wallRuns(outline((v) => v))
+
+    expect(runs.map((run) => [run.faces, run.closed])).toEqual([[16, true]])
+    expect(wallRuns(outline((v) => v + (RUN_LINK_M + 0.001) / 2))).toEqual(runs)
+    expect(wallRuns(outline((v) => -v))).toEqual(runs)
+  })
+
   it('keeps s0 and s1 as the foot ends of a triangle standing on its tip where walls do not lean', () => {
     const geometry = {
       positions: new Float32Array([0, 0, 0, 0, 5, 10, 0, -5, 10]),
@@ -709,12 +801,94 @@ describe('face caps', () => {
   })
 })
 
+describe('FaceBuilder steps', () => {
+  const NORMAL: FaceStepLimits = { triangles: FACE_BUILD_CHUNK_TRIANGLES, planeTests: FACE_BUILD_CHUNK_PLANE_TESTS }
+
+  /** The prisms' faces and runs built within `limits`, and the work of every step. */
+  function stepped(prisms: readonly Prism[], limits: FaceStepLimits, options: PrismOptions = {}) {
+    const geometry = prismGeometry(prisms, options)
+    const stats = computeFeatureStats([geometry], prisms.length)
+    const builder = new FaceBuilder([geometry], stats)
+    const work: FaceStepWork[] = []
+    while (!builder.done) work.push(builder.step(limits))
+    return { built: { faces: builder.faces, runs: builder.runs }, work }
+  }
+
+  it('stops a plane scan at the step limit and goes on from the same plane', () => {
+    const { built, work } = stepped(ROUND16, { ...NORMAL, planeTests: 5 })
+
+    expect(Math.max(...work.map((done) => done.planeTests))).toBe(5)
+    expect(built.faces[0]).toHaveLength(16)
+    expect(built).toEqual(stepped(ROUND16, NORMAL).built)
+  })
+
+  it('starts a wall triangle at the first plane after one that matched in the middle of its scan', () => {
+    // Quads of the two long walls come in turns, so a match on the second plane is followed by a triangle of the first.
+    const options: PrismOptions = { walls: { cols: 4, rows: 2 } }
+    const { built } = stepped(RECT, { ...NORMAL, planeTests: 1 }, options)
+
+    expect(built.faces[0]).toHaveLength(4)
+    expect(built).toEqual(stepped(RECT, NORMAL, options).built)
+  })
+
+  it('links a tile of 100 boxes in more than one step, none past the limit before its last box', () => {
+    const boxes = Array.from({ length: 100 }, (_, id): Prism => {
+      return { id, outer: RECT[0].outer.map(([x, y]) => [x + 40 * id, y] as const), z: [0, 10] }
+    })
+    const linking = stepped(boxes, NORMAL).work.filter((done) => done.linkWork > 0)
+
+    expect(linking.length).toBeGreaterThan(1)
+    for (const done of linking) {
+      expect(done.linkWork - done.lastFeatureLinkWork).toBeLessThanOrEqual(FACE_LINK_CHUNK_WORK)
+    }
+    // Each box: 8 wall triangles, 4 faces and 4 candidate pairs.
+    expect(linking.reduce((sum, done) => sum + done.linkWork, 0)).toBe(1600)
+  })
+
+  /** Each grouping step's sorted and grouped wall triangles. */
+  const grouping = (work: readonly FaceStepWork[]) =>
+    work
+      .filter((done) => done.sortedTriangles > 0 || done.wallTriangles > 0)
+      .map((done) => [done.sortedTriangles, done.wallTriangles])
+
+  it("never sorts one building's triangles in a step that has grouped another's past the limit", () => {
+    const pair: Prism[] = [
+      { id: 0, outer: regularPolygon(3, 20), z: [0, 10] },
+      { id: 1, outer: regularPolygon(3, 20, [100, 0]), z: [0, 10] },
+    ]
+    // Three walls of 10 x 5 quads: 300 wall triangles each.
+    const options: PrismOptions = { walls: { cols: 10, rows: 5 } }
+    const { built, work } = stepped(pair, { ...NORMAL, triangles: 400 }, options)
+
+    expect(grouping(work)).toEqual([
+      [300, 300],
+      [300, 300],
+    ])
+    expect(built).toEqual(stepped(pair, NORMAL, options).built)
+  })
+
+  it('groups nothing in the step that sorts a building past the limit', () => {
+    const building: Prism[] = [{ id: 0, outer: regularPolygon(3, 20), z: [0, 10] }]
+    // Three walls of 10 x 10 quads: 600 wall triangles.
+    const options: PrismOptions = { walls: { cols: 10, rows: 10 } }
+    const { built, work } = stepped(building, { ...NORMAL, triangles: 400 }, options)
+
+    expect(grouping(work)).toEqual([
+      [600, 0],
+      [0, 400],
+      [0, 200],
+    ])
+    expect(built).toEqual(stepped(building, NORMAL, options).built)
+  })
+})
+
 describe('face tops', () => {
   /** Feature 0's faces as the table build caps them. */
   function cappedFaces(geometry: PrismGeometry): Face[] {
     const stats = computeFeatureStats([geometry], 1)
     const builder = new FaceBuilder([geometry], stats)
-    while (!builder.done) builder.step(FACE_BUILD_CHUNK_TRIANGLES)
+    while (!builder.done)
+      builder.step({ triangles: FACE_BUILD_CHUNK_TRIANGLES, planeTests: FACE_BUILD_CHUNK_PLANE_TESTS })
     return builder.runs[0].flatMap((run) => [...run.faces])
   }
 

@@ -4,7 +4,7 @@ import {
   BUILDING_LOOKUP_BUILD_BUDGET_MS,
   FACE_BUILD_CHUNK_PLANE_TESTS,
   FACE_BUILD_CHUNK_TRIANGLES,
-  FACE_LINK_CHUNK_PAIRS,
+  FACE_LINK_CHUNK_WORK,
 } from '@/constants'
 import {
   attachBuildingLookup,
@@ -894,8 +894,8 @@ describe('attachBuildingLookup', () => {
     tileset.tileLoad.raiseEvent(tile)
 
     // 2,500 wall triangles and a small roof: one read-back step, three steps collecting the wall
-    // triangles, three grouping them into faces, one linking the runs, one publish step.
-    for (let pass = 0; pass < 8; pass++) render()
+    // triangles, one sorting them, three grouping them into faces, one linking the runs, one publish step.
+    for (let pass = 0; pass < 9; pass++) render()
     expect(createTexture).not.toHaveBeenCalled()
     render()
 
@@ -922,9 +922,10 @@ describe('attachBuildingLookup', () => {
       expect(done.sourceTriangles).toBeLessThanOrEqual(FACE_BUILD_CHUNK_TRIANGLES)
       expect(done.wallTriangles).toBeLessThanOrEqual(FACE_BUILD_CHUNK_TRIANGLES)
       expect(done.planeTests).toBeLessThanOrEqual(FACE_BUILD_CHUNK_PLANE_TESTS)
-      expect(done.facePairs - done.lastFeaturePairs).toBeLessThanOrEqual(FACE_LINK_CHUNK_PAIRS)
+      expect(done.linkWork - done.lastFeatureLinkWork).toBeLessThanOrEqual(FACE_LINK_CHUNK_WORK)
     }
-    expect(work.reduce((sum, done) => sum + done.facePairs, 0)).toBe(3000 * 3000)
+    // 6,000 wall triangles and 3,000 faces, each with its one neighbour as a candidate.
+    expect(work.reduce((sum, done) => sum + done.linkWork, 0)).toBe(12000)
   })
 
   it('destroys the lookup texture and publishes nothing when the face table texture cannot be made', () => {

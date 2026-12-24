@@ -22,7 +22,7 @@ import {
   FACE_GATE_COS,
   FACE_JOIN_GAP_M,
   FACE_LEAN_SLOPE,
-  FACE_LINK_CHUNK_PAIRS,
+  FACE_LINK_CHUNK_WORK,
   FACE_PLANE_MERGE_M,
   FACE_STRONG_ALTITUDE_M,
   FACE_VERTICAL_COS,
@@ -155,6 +155,8 @@ class WallTriangles {
   /** Each feature's first and last wall triangle, or -1. */
   private readonly head: Int32Array
   private readonly tail: Int32Array
+  /** Each feature's number of wall triangles, known before its sort. */
+  private readonly counts: Uint32Array
 
   constructor(
     capacity: number,
@@ -167,6 +169,7 @@ class WallTriangles {
     this.nextInFeature = new Int32Array(capacity)
     this.head = new Int32Array(stats.count).fill(-1)
     this.tail = new Int32Array(stats.count).fill(-1)
+    this.counts = new Uint32Array(stats.count)
   }
 
   /** Adds triangle `t` (the indices at t, t + 1, t + 2) of feature `f` when it is a wall and not degenerate. */
@@ -210,13 +213,17 @@ class WallTriangles {
     if (this.head[f] === -1) this.head[f] = i
     else this.nextInFeature[this.tail[f]] = i
     this.tail[f] = i
+    this.counts[f]++
+  }
+
+  /** How many wall triangles feature `f` has. */
+  countOf(f: number): number {
+    return this.counts[f]
   }
 
   /** Feature `f`'s wall triangles in grouping order (`compare`). */
   sortedOf(f: number): Uint32Array {
-    let length = 0
-    for (let i = this.head[f]; i !== -1; i = this.nextInFeature[i]) length++
-    const order = new Uint32Array(length)
+    const order = new Uint32Array(this.counts[f])
     let at = 0
     for (let i = this.head[f]; i !== -1; i = this.nextInFeature[i]) order[at++] = i
     return order.sort((a, b) => this.compare(a, b))
@@ -251,6 +258,8 @@ interface Plane {
 /** Groups one feature's wall triangles, in grouping order, into planes. */
 class PlaneGrouper {
   readonly planes: Plane[] = []
+  /** The next plane to test the triangle being added against: 0 unless its scan stopped at a step's end. */
+  private nextPlane = 0
 
   constructor(
     readonly feature: number,
@@ -259,24 +268,31 @@ class PlaneGrouper {
 
   /**
    * Adds wall triangle `i` to the first plane that holds it, or starts a plane with it when it is strong.
+   * A scan that reaches `maxTests` first keeps its place: call again with the same `i` to go on. Planes
+   * are only added when a scan ends, so a scan in pieces ends as an unbroken one does.
    *
-   * @returns The planes it was tested against
+   * @returns The planes tested in this call, and whether the triangle's scan has ended
    */
-  add(i: number): number {
-    const data = this.walls.data
-    const o = i * STRIDE
-    const strong = this.walls.strong[i] === 1
-    let tests = 0
-    for (const plane of this.planes) {
-      tests++
-      const n = plane.normal
-      if (strong && data[o + 9] * n[0] + data[o + 10] * n[1] + data[o + 11] * n[2] < FACE_GATE_COS) continue
-      if (this.onPlane(o, plane)) {
-        plane.members.push(i)
-        return tests
-      }
+  add(i: number, maxTests: number): { tests: number; ended: boolean } {
+    const from = this.nextPlane
+    const end = Math.min(this.planes.length, from + maxTests)
+    for (let p = from; p < end; p++) {
+      if (!this.holds(this.planes[p], i)) continue
+      this.planes[p].members.push(i)
+      this.nextPlane = 0
+      return { tests: p + 1 - from, ended: true }
     }
-    if (strong) {
+    const ended = end === this.planes.length
+    this.nextPlane = ended ? 0 : end
+    if (ended) this.startPlane(i)
+    return { tests: end - from, ended }
+  }
+
+  /** Starts a plane with wall triangle `i` when it is strong. */
+  private startPlane(i: number): void {
+    if (this.walls.strong[i] === 1) {
+      const data = this.walls.data
+      const o = i * STRIDE
       const normal: Vec3 = [data[o + 9], data[o + 10], data[o + 11]]
       this.planes.push({
         normal,
@@ -284,7 +300,16 @@ class PlaneGrouper {
         members: [i],
       })
     }
-    return tests
+  }
+
+  /** Whether `plane` holds all of wall triangle `i`, which when strong must also face its way. */
+  private holds(plane: Plane, i: number): boolean {
+    const data = this.walls.data
+    const o = i * STRIDE
+    const n = plane.normal
+    const strong = this.walls.strong[i] === 1
+    if (strong && data[o + 9] * n[0] + data[o + 10] * n[1] + data[o + 11] * n[2] < FACE_GATE_COS) return false
+    return this.onPlane(o, plane)
   }
 
   private onPlane(o: number, plane: Plane): boolean {
@@ -426,29 +451,100 @@ interface Link {
   readonly gap: number
 }
 
-/** Links each vertical face's end to the next one's start, smallest turn first, each end once. */
-function linkFaces(faces: readonly Face[], ends: readonly [Vec3, Vec3][]): Int32Array {
-  const links: Link[] = []
-  const maxTurn = (RUN_TURN_DEG * Math.PI) / 180
-  for (let from = 0; from < faces.length; from++) {
-    if (!faces[from].vertical) continue
-    for (let to = 0; to < faces.length; to++) {
-      if (to === from || !faces[to].vertical) continue
-      const gap = distance(ends[from][1], ends[to][0])
-      if (gap > RUN_LINK_M) continue
-      const turn = Math.acos(Math.min(1, dot(faces[from].normal, faces[to].normal)))
-      if (turn <= maxTurn) links.push({ from, to, turn, gap })
-    }
+/** Side of a link cell: a millimetre over `RUN_LINK_M`, so rounding never puts a gap of exactly that two cells away. */
+const LINK_CELL_M = RUN_LINK_M + 0.001
+
+const linkCell = (metres: number) => Math.floor(metres / LINK_CELL_M)
+
+/** One number per cell; the offset keeps a negative `iy` from reaching the next `ix`'s keys. */
+const linkCellKey = (ix: number, iy: number) => ix * 2 ** 26 + iy + 2 ** 25
+
+/** The vertical faces' starts by horizontal cell, so an end is compared with the starts near it only. */
+class StartGrid {
+  private readonly cells = new Map<number, number[]>()
+  private readonly east: Vec3
+  private readonly north: Vec3
+
+  constructor(faces: readonly Face[], ends: readonly [Vec3, Vec3][], frame: FeatureFrame) {
+    this.east = cross(frame.north, frame.up)
+    this.north = frame.north
+    faces.forEach((face, i) => {
+      if (!face.vertical) return
+      const [ix, iy] = this.cellOf(ends[i][0])
+      const key = linkCellKey(ix, iy)
+      const cell = this.cells.get(key)
+      if (cell === undefined) this.cells.set(key, [i])
+      else cell.push(i)
+    })
   }
-  links.sort((a, b) => a.turn - b.turn || a.gap - b.gap)
-  const next = new Int32Array(faces.length).fill(-1)
-  const taken = new Uint8Array(faces.length)
+
+  private cellOf(p: Vec3): [number, number] {
+    return [linkCell(dot(p, this.east)), linkCell(dot(p, this.north))]
+  }
+
+  /** The faces starting in the 9 cells round `p`: every start within `RUN_LINK_M` of it, and some farther. */
+  near(p: Vec3): number[] {
+    const [ix, iy] = this.cellOf(p)
+    const found: number[] = []
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const i of this.cells.get(linkCellKey(ix + dx, iy + dy)) ?? []) found.push(i)
+      }
+    }
+    return found
+  }
+}
+
+/** The link from one face's end to another's start, when the gap and the turn between them allow it. */
+function linkBetween(
+  faces: readonly Face[],
+  ends: readonly [Vec3, Vec3][],
+  from: number,
+  to: number,
+): Link | undefined {
+  const gap = distance(ends[from][1], ends[to][0])
+  if (gap > RUN_LINK_M) return undefined
+  const turn = Math.acos(Math.min(1, dot(faces[from].normal, faces[to].normal)))
+  return turn <= (RUN_TURN_DEG * Math.PI) / 180 ? { from, to, turn, gap } : undefined
+}
+
+/** Takes the links in order, each end once: each of the `count` faces' next face, or -1. */
+function takeLinks(links: readonly Link[], count: number): Int32Array {
+  const next = new Int32Array(count).fill(-1)
+  const taken = new Uint8Array(count)
   for (const { from, to } of links) {
     if (next[from] !== -1 || taken[to] === 1) continue
     next[from] = to
     taken[to] = 1
   }
   return next
+}
+
+/**
+ * Links each vertical face's end to the next one's start, smallest turn first, each end once.
+ *
+ * @returns Each face's next face, or -1, and how many candidate pairs were examined
+ */
+function linkFaces(
+  faces: readonly Face[],
+  ends: readonly [Vec3, Vec3][],
+  frame: FeatureFrame,
+): { next: Int32Array; candidates: number } {
+  const starts = new StartGrid(faces, ends, frame)
+  const links: Link[] = []
+  let candidates = 0
+  for (let from = 0; from < faces.length; from++) {
+    if (!faces[from].vertical) continue
+    for (const to of starts.near(ends[from][1])) {
+      if (to === from) continue
+      candidates++
+      const link = linkBetween(faces, ends, from, to)
+      if (link !== undefined) links.push(link)
+    }
+  }
+  // Ties end on the face indices, so the runs do not depend on the order the cells are probed in.
+  links.sort((a, b) => a.turn - b.turn || a.gap - b.gap || a.from - b.from || a.to - b.to)
+  return { next: takeLinks(links, faces.length), candidates }
 }
 
 function makeRun(
@@ -497,16 +593,10 @@ function capAtEnds(face: Face): Face {
   return face.endTop < face.h1 ? { ...face, h1: Math.max(face.endTop, face.h0) } : face
 }
 
-/**
- * Chains a feature's faces into runs: open runs from each unlinked start, then closed loops of
- * what is left. A face that is not vertical is a run of its own.
- *
- * @param faces - The feature's faces (`extractFaces`)
- * @param frame - The feature's up and north (`featureFrame`)
- */
-export function faceRuns(faces: readonly Face[], frame: FeatureFrame): Run[] {
+/** `faceRuns`, with the number of candidate pairs its linking examined. */
+function chainFaces(faces: readonly Face[], frame: FeatureFrame): { runs: Run[]; candidates: number } {
   const ends = faceEnds(faces, frame.up)
-  const next = linkFaces(faces, ends)
+  const { next, candidates } = linkFaces(faces, ends, frame)
   const hasPrevious = new Uint8Array(faces.length)
   for (const to of next) if (to !== -1) hasPrevious[to] = 1
   const visited = new Uint8Array(faces.length)
@@ -525,7 +615,18 @@ export function faceRuns(faces: readonly Face[], frame: FeatureFrame): Run[] {
   for (let i = 0; i < faces.length; i++) {
     if (visited[i] === 0) runs.push(makeRun(faces, ends, seamFirst(walk(i), ends, frame), true))
   }
-  return runs
+  return { runs, candidates }
+}
+
+/**
+ * Chains a feature's faces into runs: open runs from each unlinked start, then closed loops of
+ * what is left. A face that is not vertical is a run of its own.
+ *
+ * @param faces - The feature's faces (`extractFaces`)
+ * @param frame - The feature's up and north (`featureFrame`)
+ */
+export function faceRuns(faces: readonly Face[], frame: FeatureFrame): Run[] {
+  return chainFaces(faces, frame).runs
 }
 
 // ---- Caps and the table -------------------------------------------------------------------------
@@ -624,24 +725,36 @@ export function faceTexels(runs: readonly (readonly Run[])[], maxTextureSize: nu
 export interface FaceStepWork {
   /** Source triangles read while collecting wall triangles. */
   sourceTriangles: number
+  /** Wall triangles put in grouping order, whole features at a time. */
+  sortedTriangles: number
   /** Wall triangles grouped into planes. */
   wallTriangles: number
   /** Tests of a wall triangle against a plane while grouping. */
   planeTests: number
-  /** Face pairs the run linking can examine: the square of each linked feature's faces. */
-  facePairs: number
-  /** The face pairs of the step's last linked feature, the one that may take it past `FACE_LINK_CHUNK_PAIRS`. */
-  lastFeaturePairs: number
+  /** Wall triangles read, faces linked and candidate pairs examined while linking runs. */
+  linkWork: number
+  /** The same for the step's last linked feature, the one that may take it past `FACE_LINK_CHUNK_WORK`. */
+  lastFeatureLinkWork: number
+}
+
+/** The most work one `FaceBuilder.step` does, each at least 1. */
+export interface FaceStepLimits {
+  /** Source triangles to collect, or wall triangles to group. */
+  readonly triangles: number
+  /** Tests of a wall triangle against a plane while grouping. */
+  readonly planeTests: number
 }
 
 type Phase = 'collect' | 'group' | 'link' | 'done'
 
 /**
  * Builds a tile's faces and runs a bounded piece at a time, so the work can spread over frames.
- * Each `step` does one of: collect the wall triangles of the next `limit` source triangles; group
- * the next `limit` wall triangles into planes, ending early before `FACE_BUILD_CHUNK_PLANE_TESTS`
- * plane tests; or link and cap the runs of the next features, ending after the feature that passes
- * `FACE_LINK_CHUNK_PAIRS` face pairs.
+ * Each `step` does one of:
+ * - collect the wall triangles of the next `limits.triangles` source triangles;
+ * - sort features' wall triangles and group the next `limits.triangles` of them into planes, ending at
+ *   `limits.planeTests` plane tests, a feature past the limit sorted in a step of its own;
+ * - link and cap the runs of the next features, ending after the feature that passes
+ *   `FACE_LINK_CHUNK_WORK` wall triangles, faces and candidate pairs.
  */
 export class FaceBuilder {
   /** Each feature's faces, filled as features are linked. */
@@ -679,19 +792,20 @@ export class FaceBuilder {
   /**
    * Takes the next step of the build.
    *
-   * @param limit - Source triangles to collect, or wall triangles to group, in this step
+   * @param limits - The most work the step does
    * @returns The work the step did
    */
-  step(limit: number): FaceStepWork {
+  step(limits: FaceStepLimits): FaceStepWork {
     const work: FaceStepWork = {
       sourceTriangles: 0,
+      sortedTriangles: 0,
       wallTriangles: 0,
       planeTests: 0,
-      facePairs: 0,
-      lastFeaturePairs: 0,
+      linkWork: 0,
+      lastFeatureLinkWork: 0,
     }
-    if (this.phase === 'collect') this.collect(limit, work)
-    else if (this.phase === 'group') this.group(limit, work)
+    if (this.phase === 'collect') this.collect(limits.triangles, work)
+    else if (this.phase === 'group') this.group(limits, work)
     else if (this.phase === 'link') this.link(work)
     return work
   }
@@ -718,48 +832,68 @@ export class FaceBuilder {
     return f >= 0 && f < this.stats.count && this.stats.hasGeometry[f] !== 0
   }
 
-  private group(limit: number, work: FaceStepWork): void {
-    while (work.wallTriangles < limit && this.nextTriangle()) {
+  private group(limits: FaceStepLimits, work: FaceStepWork): void {
+    while (
+      work.wallTriangles < limits.triangles &&
+      work.planeTests < limits.planeTests &&
+      this.nextTriangle(limits, work)
+    ) {
       const grouper = this.grouper as PlaneGrouper
-      if (work.planeTests > 0 && work.planeTests + grouper.planes.length > FACE_BUILD_CHUNK_PLANE_TESTS) return
-      work.planeTests += grouper.add(this.order[this.position++])
+      const { tests, ended } = grouper.add(this.order[this.position], limits.planeTests - work.planeTests)
+      work.planeTests += tests
+      if (!ended) return
+      this.position++
       work.wallTriangles++
     }
   }
 
   /**
-   * Whether a wall triangle is left to group: keeps the planes of a feature whose triangles are all
-   * grouped and starts the next feature with any, and moves on to linking when none is left.
+   * Whether this step has a wall triangle to group: keeps the planes of a feature whose triangles are
+   * all grouped and starts the next feature with any, and moves on to linking when none is left.
    */
-  private nextTriangle(): boolean {
-    for (;;) {
-      if (this.grouper !== undefined && this.position < this.order.length) return true
-      if (this.grouper !== undefined) this.planes[this.grouper.feature] = this.grouper.planes
+  private nextTriangle(limits: FaceStepLimits, work: FaceStepWork): boolean {
+    if (this.grouper !== undefined) {
+      if (this.position < this.order.length) return true
+      this.planes[this.grouper.feature] = this.grouper.planes
       this.grouper = undefined
-      if (this.feature >= this.stats.count) {
-        this.phase = 'link'
-        this.feature = 0
-        return false
-      }
-      const f = this.feature++
-      this.order = this.walls.sortedOf(f)
-      this.position = 0
-      if (this.order.length > 0) this.grouper = new PlaneGrouper(f, this.walls)
     }
+    while (this.feature < this.stats.count && this.walls.countOf(this.feature) === 0) this.feature++
+    if (this.feature < this.stats.count) return this.startFeature(limits, work)
+    this.phase = 'link'
+    this.feature = 0
+    return false
+  }
+
+  /**
+   * Sorts the next feature's wall triangles, unless the step's work so far leaves no room for them.
+   * A sort is never split, so one past the limit has a step to itself.
+   *
+   * @returns Whether the step may go on to group them
+   */
+  private startFeature(limits: FaceStepLimits, work: FaceStepWork): boolean {
+    const count = this.walls.countOf(this.feature)
+    const before = work.sortedTriangles + work.wallTriangles
+    if (before > 0 && before + count > limits.triangles) return false
+    this.grouper = new PlaneGrouper(this.feature, this.walls)
+    this.order = this.walls.sortedOf(this.feature++)
+    this.position = 0
+    work.sortedTriangles += count
+    return count <= limits.triangles
   }
 
   private link(work: FaceStepWork): void {
-    while (this.feature < this.stats.count && work.facePairs <= FACE_LINK_CHUNK_PAIRS) {
+    while (this.feature < this.stats.count && work.linkWork <= FACE_LINK_CHUNK_WORK) {
       const f = this.feature++
       if (this.planes[f].length === 0) continue
       const up = vec3(this.stats.up, f)
       const lean = vec3(this.stats.lean, f)
       this.faces[f] = this.planes[f].flatMap((plane) => planeFaces(plane, this.walls, up, lean))
       const walls = this.faces[f].map(capAtEnds)
-      this.runs[f] = capFeatureRuns(faceRuns(walls, featureFrame(this.stats, f)))
+      const { runs, candidates } = chainFaces(walls, featureFrame(this.stats, f))
+      this.runs[f] = capFeatureRuns(runs)
       this.planes[f] = []
-      work.lastFeaturePairs = this.faces[f].length ** 2
-      work.facePairs += work.lastFeaturePairs
+      work.lastFeatureLinkWork = this.walls.countOf(f) + walls.length + candidates
+      work.linkWork += work.lastFeatureLinkWork
     }
     if (this.feature >= this.stats.count) this.phase = 'done'
   }
@@ -774,6 +908,7 @@ export class FaceBuilder {
  */
 export function extractFaces(primitives: readonly FaceGeometry[], stats: FaceStats): Face[][] {
   const builder = new FaceBuilder(primitives, stats)
-  while (!builder.done) builder.step(FACE_BUILD_CHUNK_TRIANGLES)
+  const limits = { triangles: FACE_BUILD_CHUNK_TRIANGLES, planeTests: FACE_BUILD_CHUNK_PLANE_TESTS }
+  while (!builder.done) builder.step(limits)
   return builder.faces
 }

@@ -118,8 +118,11 @@ export const FACE_BUILD_CHUNK_TRIANGLES = 1000
 /** Wall-triangle-against-plane tests one step of a tile's face build makes before the frame budget is checked again. */
 export const FACE_BUILD_CHUNK_PLANE_TESTS = 16000
 
-/** Face pairs one step of a tile's run linking passes before it ends, after the feature that passes them. */
-export const FACE_LINK_CHUNK_PAIRS = 4000
+/**
+ * Run-linking work (wall triangles read, faces linked and candidate pairs examined) one step of a tile's face
+ * build passes before it ends, after the feature that passes it: about 60 boxes or 15 round towers.
+ */
+export const FACE_LINK_CHUNK_WORK = 1000
 
 // ============================================================================
 // SHADOW CONFIGURATION
