@@ -377,6 +377,12 @@ describe('createFacadeShader', () => {
     expect(uniforms.u_glassMean.type).toBe(Cesium.UniformType.VEC3)
   })
 
+  it('switches the facade night curve at the shared sun elevation sine thresholds', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    expect(text).toContain('return smoothstep(0.05, -0.12, sunUp);')
+  })
+
   it('carries each class its own lit share, and the far tint glows by that share', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
 

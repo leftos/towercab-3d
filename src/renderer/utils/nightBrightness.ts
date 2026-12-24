@@ -1,12 +1,13 @@
 /**
- * The sun-elevation brightness curve shared by the imagery night darkening and the tower cab.
+ * The sun-elevation brightness curve shared by the imagery night darkening, the tower cab and buildings.
  *
  * One curve keeps the cab as dark as the ground around it: `useCesiumNightDarkening` writes it into
- * the base imagery layer's brightness and `useTowerModel` into the cab model's light colour and
- * image-based lighting factor.
+ * the base imagery layer's brightness, `useTowerModel` into the cab model's light colour and
+ * image-based lighting factor, and `useBuildingNightLight` scales buildings' direct and ambient light.
  */
 
 import {
+  FACADE_NIGHT_START_SIN,
   NIGHT_BRIGHTNESS_CIVIL,
   NIGHT_BRIGHTNESS_MIN,
   NIGHT_BRIGHTNESS_TWILIGHT,
@@ -84,4 +85,28 @@ export function cabNightFactor(sunElevation: number | null, intensity: number, e
     return 1.0
   }
   return nightBrightness(sunElevation, intensity)
+}
+
+/**
+ * Direct and ambient light factors for a building surface at a sun elevation.
+ *
+ * Direct light is 0 at and below the horizon, so the sun cannot light walls through the earth, and
+ * rises to 1 just above it. Ambient image-based light follows `cabNightFactor`, so buildings dim only
+ * when night darkening dims the ground, and by as much.
+ *
+ * @param sunElevationDeg - Sun elevation in degrees, or null before it is known
+ * @param options - Lighting and night darkening settings
+ * @returns Direct and ambient light factors, both 1 when lighting is off or the sun is unknown
+ */
+export function surfaceLight(
+  sunElevationDeg: number | null,
+  options: { lightingEnabled: boolean; nightDarkeningEnabled: boolean; nightDarkeningIntensity: number },
+): { direct: number; ambient: number } {
+  if (!options.lightingEnabled || sunElevationDeg === null) {
+    return { direct: 1, ambient: 1 }
+  }
+  const sunUp = Math.sin((sunElevationDeg * Math.PI) / 180)
+  const direct = smoothstep(0, FACADE_NIGHT_START_SIN, sunUp)
+  const ambient = cabNightFactor(sunElevationDeg, options.nightDarkeningIntensity, options.nightDarkeningEnabled)
+  return { direct, ambient }
 }

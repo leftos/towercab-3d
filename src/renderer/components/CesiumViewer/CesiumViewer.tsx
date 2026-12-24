@@ -19,6 +19,7 @@ import { setInterpolationTerrainData, useAircraftInterpolation } from '../../hoo
 import { useAircraftModels } from '../../hooks/useAircraftModels'
 import { useAutoAirportSwitch } from '../../hooks/useAutoAirportSwitch'
 import { getMemoryCounters, useBabylonOverlay } from '../../hooks/useBabylonOverlay'
+import { useBuildingNightLight } from '../../hooks/useBuildingNightLight'
 import { useCesiumCamera } from '../../hooks/useCesiumCamera'
 import { useCesiumLabels } from '../../hooks/useCesiumLabels'
 import { useCesiumLighting } from '../../hooks/useCesiumLighting'
@@ -789,6 +790,13 @@ function CesiumViewer({ viewportId = 'main', isInset = false, isActivated = true
     if (!buildingsTileset) return
     buildingsTileset.shadows = aircraftShadowsOnly ? Cesium.ShadowMode.DISABLED : Cesium.ShadowMode.ENABLED
   }, [buildingsTileset, aircraftShadowsOnly])
+
+  useBuildingNightLight(viewer, buildingsTileset, {
+    sunElevation,
+    lightingEnabled: enableLighting,
+    nightDarkeningEnabled: enableNightDarkening,
+    nightDarkeningIntensity,
+  })
 
   // The building style types untyped buildings by the selected airport's building-type lookup, then
   // by shape inside its aerodrome boundary. Both are set together once the lookup load settles, with

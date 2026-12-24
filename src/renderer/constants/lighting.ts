@@ -59,6 +59,16 @@ export const NIGHT_BRIGHTNESS_CIVIL = 0.6
 export const NIGHT_GAMMA_BOOST = 1.15
 
 // =============================================================================
+// Facade Night Curve and Building Direct Light
+// =============================================================================
+
+/** Sine of the sun elevation where the facade night curve starts and building direct light is full */
+export const FACADE_NIGHT_START_SIN = 0.05
+
+/** Sine of the sun elevation where the facade night curve reaches full night */
+export const FACADE_NIGHT_END_SIN = -0.12
+
+// =============================================================================
 // Performance Constants
 // =============================================================================
 

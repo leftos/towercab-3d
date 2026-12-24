@@ -887,6 +887,8 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 - **Real Time**: Uses current UTC time for sun position
 - **Fixed Time**: Set a specific local hour (0-24) at the tower location
 
+**3D buildings at night:** With Globe Lighting on, the sun does not light 3D buildings while it is at or below the horizon, and its direct light fades in over about the first 3 degrees above it. With Night-Time Darkening off (the default), buildings keep their full ambient light at night, like the ground. With it on, their ambient light dims as much as the ground does, following Darkening Intensity. Lit windows still glow.
+
 ### Controls & Camera Tab
 
 | Setting | Description | Default |
