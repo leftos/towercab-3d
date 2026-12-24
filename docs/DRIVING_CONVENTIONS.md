@@ -298,6 +298,14 @@ Launched with a log path (`pnpm run dev -- temp/console.log`, which is resolved 
 Agents read `temp/console.log` without pulling it all into context, and the app logs a `[Perf]` frame-timing line there only when FPS drops below 50, so a slowdown is diagnosable from the file. Allow for the 2 s flush before concluding a line is absent.
 Source: CLAUDE.md@10da63e "Logs"; the usage comment of scripts/shipping/build/dev-wrapper.js; `MAX_BUFFER`, `FLUSH_INTERVAL` and `initFileLogging` in src/renderer/utils/fileLogger.ts; `init_logging` and `log_from_frontend` in src-tauri/src/lib.rs; the `[Perf]` frame-timing log in `CesiumViewer` (src/renderer/components/CesiumViewer/CesiumViewer.tsx); `NOISE_PATTERNS` in scripts/debugging/denoise-logs.cjs. Seen: documented.
 
+### Profile one view at a time, and time a view with traffic in it
+<!-- rule: profile-each-window-apart -->
+
+A CPU profile of the page merges every window: the main view and each inset share one page thread, so a hot function shows once for all of them. Before profiling, wrap each window's `requestAnimationFrame` callback in a function with its own name (`main`, `inset 1`), and the time splits by view.
+
+Time a view aimed at traffic. With four insets at Heathrow the same build ran at 55 to 58 fps facing away from the aircraft and 34 to 37 fps facing them. Compare two builds with the same views, the same traffic and the same number of insets.
+Source: the inset timings in TC3D-498. Seen: 1.
+
 ### Build the hook from a real run's friction list
 <!-- rule: friction-log-per-session -->
 
@@ -310,6 +318,7 @@ Source: commit b39260a ("fold the Wave 1 MCP friction notes (until now only in a
 <!-- rule: headless-edge-quirks scope: project -->
 
 Measured in headless checks driven over raw CDP (or `playwright-headless`):
+- An agent without the `playwright-headless` tools drives the same pages from Node with the repo's Playwright library.
 - Headless Edge renders at 1 fps until `page.bringToFront()` is called (headless only; a hidden desktop window is the opposite, see hidden-window-keeps-rendering).
 - Launch it with `--disable-extensions`: even a fresh profile loaded extensions and logged about 88,000 "Unchecked runtime.lastError" lines in two minutes.
 - Do not restart Vite while the page is open: its client threw "send was called before connect" about 295,000 times in seven minutes. Close the page first.
