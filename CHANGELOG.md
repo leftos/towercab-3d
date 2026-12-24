@@ -8,7 +8,6 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 
 ### Fixed
-- FSLTL and AIG aircraft models convert again: in 0.3.0 every new conversion failed, leaving only models converted earlier.
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.
 - Switching airports no longer lets a slow weather report for the old one replace the new airport's clouds, fog and rain.
@@ -16,6 +15,14 @@ All notable changes to TowerCab 3D will be documented in this file.
 - 3D buildings no longer look daylit at night: the sun stops lighting them once it sets, and they dim along with the ground when night darkening is on.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
+
+## [0.3.1-alpha] - 2026-12-23
+
+### Highlights
+- FSLTL and AIG aircraft models convert again.
+
+### Fixed
+- FSLTL and AIG aircraft models convert again: in 0.3.0 every new conversion failed, leaving only models converted earlier.
 
 ## [0.3.0-alpha] - 2026-12-21
 
