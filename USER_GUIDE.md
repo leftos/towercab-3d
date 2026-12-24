@@ -149,7 +149,6 @@ The following settings are synchronized across all connected devices (stored on 
 - Datablock positions (per-aircraft label placements)
 - Viewport layouts
 - Recent airports list
-- FSLTL model paths
 
 The following settings remain local to each device (stored in browser):
 - Graphics quality (terrain, shadows, MSAA)

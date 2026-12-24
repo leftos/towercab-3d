@@ -881,7 +881,6 @@ export async function repairSettingsMigration(): Promise<{
       'globalSettingsMigrationDone',
       'globalSettingsDisplayMigrationDone',
       'globalSettingsMsfsMigrationDone',
-      'viewport-store-bookmark-migration-v1',
       'viewport-store-global-migration-v1',
     ]
     for (const key of migrationKeys) {
@@ -922,22 +921,6 @@ export async function repairSettingsMigration(): Promise<{
         }
       } catch (e) {
         errors.push(`Failed to parse settings-store: ${e}`)
-      }
-    }
-
-    // Read camera bookmarks from old cameraStore
-    const cameraStoreRaw = localStorage.getItem('camera-store')
-    if (cameraStoreRaw) {
-      try {
-        const parsed = JSON.parse(cameraStoreRaw)
-        const airportSettings = parsed?.state?.airportSettings
-
-        if (airportSettings && Object.keys(airportSettings).length > 0) {
-          // The viewport migration will pick this up now that keys are cleared
-          recovered.push(`Camera bookmarks for ${Object.keys(airportSettings).length} airports (pending sync)`)
-        }
-      } catch (e) {
-        errors.push(`Failed to parse camera-store: ${e}`)
       }
     }
 

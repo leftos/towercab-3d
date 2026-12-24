@@ -32,7 +32,11 @@ vi.mock('@/stores/airportStore', () => ({
 vi.mock('@/stores/vatsimStore', () => ({
   useVatsimStore: { getState: () => ({ allPilots: [], setReferencePosition: () => {} }) },
 }))
-vi.mock('@/utils/tauriApi', () => ({ isTauri: () => false }))
+vi.mock('@/utils/tauriApi', () => ({
+  isTauri: () => false,
+  isInsetContext: () => false,
+  pageStorage: () => window.localStorage,
+}))
 
 import { createMainViewport } from '@/stores/viewport/viewportHelpers'
 import { useViewportStore } from '@/stores/viewportStore'

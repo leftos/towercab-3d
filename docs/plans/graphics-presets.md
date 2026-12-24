@@ -120,7 +120,7 @@ Rows that only matter while another is on (shadow size while shadows are off) st
 | Migrations | `migrate` (v39 sets weather quality), `migrateOldSettings`, `services/MigrationService.ts` (Electron import) | whatever the values give |
 | Import | `importSettings` via `ExportImportService.ts` | whatever the values give; see finding 5; an invalid `stageQuality` reads Custom (TC3D-309) |
 | Reset | `resetToDefaults` | desktop: High; iPad or phone remote: desktop graphics with device weather, so Custom unless reset applies the device level (decision 2) |
-| Insets | `hooks/useInsetStoreSync.ts:91-96` copies the main window's settings into the inset's store | same values; the inset shows no settings UI. It persists to the same origin's storage, which a derived level does not care about |
+| Insets | `hooks/useInsetStoreSync.ts:91-96` copies the main window's settings into the inset's store | same values; the inset shows no settings UI. Its copy stays in memory (`pageStorage` writes nothing in an inset), which a derived level does not care about |
 | Remote browsers | own localStorage; `settingsStore` is not synced from the host | each device has its own level; only the backend and other global settings are the host's |
 | Agent harness | `window.__tc3d.stores.settings` (`hooks/useAgentHarness.ts:46`) | dev only, same as any write |
 

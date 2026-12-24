@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist, subscribeWithSelector } from 'zustand/middleware'
+import { createJSONStorage, persist, subscribeWithSelector } from 'zustand/middleware'
 import {
   FOLLOW_ZOOM_DEFAULT,
   FOLLOW_ZOOM_MAX,
@@ -35,6 +35,7 @@ import type {
 import { DEFAULT_GLOBAL_VIEWPORT_SETTINGS } from '../types'
 import { calculateBearing, haversineDistanceNm } from '../utils/aircraft/geoMath'
 import { applyPositionOffsets } from '../utils/cameraGeometry'
+import { isInsetContext, pageStorage } from '../utils/tauriApi'
 import { getTowerPosition } from '../utils/towerHeight'
 import { updateUrlParams } from '../utils/urlParams'
 import { useAirportStore } from './airportStore'
@@ -60,7 +61,7 @@ import {
   updateViewportCameraState,
   type ViewModeDefaults,
 } from './viewport/viewportHelpers'
-import { migrateCameraStoreBookmarks, migrateToGlobalSettings } from './viewport/viewportMigrations'
+import { migrateToGlobalSettings } from './viewport/viewportMigrations'
 
 // Re-export types for consumers
 export type { AirportViewportConfig, GlobalOrbitSettings, ViewModeDefaults }
@@ -270,6 +271,38 @@ const loadFromGlobalSettings = () => {
   } finally {
     setIsLoadingFromGlobal(false)
   }
+}
+
+/**
+ * Migrate the saved views to the global settings, then load from them, once those are initialized.
+ * An inset only loads, since the migration writes localStorage directly.
+ *
+ * Persist calls this while useViewportStore is still being created, so nothing here may use the store
+ * before the microtask or the subscription runs.
+ */
+const loadGlobalSettingsWhenReady = () => {
+  const migrateAndLoad = () => {
+    if (!isInsetContext()) {
+      migrateToGlobalSettings(
+        () => useGlobalSettingsStore.getState(),
+        () => useViewportStore.getState(),
+        syncToGlobalSettings,
+      )
+    }
+    loadFromGlobalSettings()
+  }
+
+  if (useGlobalSettingsStore.getState().initialized) {
+    queueMicrotask(migrateAndLoad)
+    return
+  }
+
+  const unsubscribe = useGlobalSettingsStore.subscribe((globalState) => {
+    if (globalState.initialized) {
+      unsubscribe()
+      migrateAndLoad()
+    }
+  })
 }
 
 export const useViewportStore = create<ViewportStore>()(
@@ -1082,12 +1115,9 @@ export const useViewportStore = create<ViewportStore>()(
             const activeViewport = state.viewports.find((v) => v.id === state.activeViewportId)
             if (!activeViewport) return
 
-            const airportViewportConfigs = { ...state.airportViewportConfigs }
-            if (!airportViewportConfigs[icao]) {
-              airportViewportConfigs[icao] = {
-                viewports: state.viewports,
-                activeViewportId: state.activeViewportId,
-              }
+            const existingConfig = state.airportViewportConfigs[icao] ?? {
+              viewports: state.viewports,
+              activeViewportId: state.activeViewportId,
             }
 
             const cam = activeViewport.cameraState
@@ -1101,14 +1131,14 @@ export const useViewportStore = create<ViewportStore>()(
               topdownAltitude: cam.topdownAltitude,
             }
 
-            // Save to the appropriate view mode slot
-            if (cam.viewMode === 'topdown') {
-              airportViewportConfigs[icao].default2d = defaults
-            } else {
-              airportViewportConfigs[icao].default3d = defaults
-            }
-
-            set({ airportViewportConfigs })
+            // A new config object, or the sync to the global settings sees no change
+            const viewModeSlot = cam.viewMode === 'topdown' ? 'default2d' : 'default3d'
+            set({
+              airportViewportConfigs: {
+                ...state.airportViewportConfigs,
+                [icao]: { ...existingConfig, [viewModeSlot]: defaults },
+              },
+            })
           },
 
           resetToDefault: () => {
@@ -1277,19 +1307,17 @@ export const useViewportStore = create<ViewportStore>()(
               topdownAltitude: cam.topdownAltitude,
             }
 
-            const airportViewportConfigs = { ...state.airportViewportConfigs }
-            if (!airportViewportConfigs[icao]) {
-              airportViewportConfigs[icao] = {
-                viewports: state.viewports,
-                activeViewportId: state.activeViewportId,
-              }
+            // New config and bookmark objects, or the sync to the global settings sees no change
+            const existingConfig = state.airportViewportConfigs[icao] ?? {
+              viewports: state.viewports,
+              activeViewportId: state.activeViewportId,
             }
-            if (!airportViewportConfigs[icao].bookmarks) {
-              airportViewportConfigs[icao].bookmarks = {}
-            }
-            airportViewportConfigs[icao].bookmarks![slot] = bookmark
-
-            set({ airportViewportConfigs })
+            set({
+              airportViewportConfigs: {
+                ...state.airportViewportConfigs,
+                [icao]: { ...existingConfig, bookmarks: { ...existingConfig.bookmarks, [slot]: bookmark } },
+              },
+            })
           },
 
           // Load a bookmark slot (0-99), returns true if bookmark exists
@@ -1479,75 +1507,21 @@ export const useViewportStore = create<ViewportStore>()(
       },
       {
         name: 'viewport-store',
+        storage: createJSONStorage(pageStorage),
         partialize: (state) => ({
           airportViewportConfigs: state.airportViewportConfigs,
           currentAirportIcao: state.currentAirportIcao,
           globalOrbitSettings: state.globalOrbitSettings,
         }),
-        onRehydrateStorage: () => (state) => {
-          // After rehydration, load the saved viewport config for the current airport
-          if (state?.currentAirportIcao) {
-            const icao = state.currentAirportIcao
-            const savedConfig = state.airportViewportConfigs[icao]
-            if (savedConfig) {
-              // Normalize to ensure main viewport has fixed ID (migration from old configs)
-              const normalized = normalizeLoadedViewports(savedConfig.viewports, savedConfig.activeViewportId)
-              useViewportStore.setState({
-                viewports: normalized.viewports,
-                activeViewportId: normalized.activeViewportId,
-              })
-            }
-          }
-
-          // Apply persisted globalOrbitSettings to all viewports
-          // This ensures last-used orbit distance/heading/pitch persists across app restarts
-          if (state?.globalOrbitSettings) {
-            const { distance, heading, pitch } = state.globalOrbitSettings
-            useViewportStore.setState((current) => ({
-              viewports: current.viewports.map((v) => ({
-                ...v,
-                cameraState: {
-                  ...v.cameraState,
-                  orbitDistance: distance,
-                  orbitHeading: heading,
-                  orbitPitch: pitch,
-                },
-              })),
-            }))
-          }
-
-          // Migrate bookmarks from cameraStore if not already migrated
-          if (state) {
-            migrateCameraStoreBookmarks(
-              () => useViewportStore.getState(),
-              (newState) => useViewportStore.setState(newState),
-              syncToGlobalSettings,
-            )
-          }
-
-          // After rehydration, try to migrate to global settings and/or load from global
-          // This runs after globalSettingsStore is initialized
-          const globalState = useGlobalSettingsStore.getState()
-          const runMigrations = () => {
-            migrateToGlobalSettings(
-              () => useGlobalSettingsStore.getState(),
-              () => useViewportStore.getState(),
-              syncToGlobalSettings,
-            )
-            loadFromGlobalSettings()
-          }
-
-          if (globalState.initialized) {
-            // Defer to next microtask to ensure useViewportStore is fully initialized
-            queueMicrotask(() => runMigrations())
-          } else {
-            const unsubscribe = useGlobalSettingsStore.subscribe((newState) => {
-              if (newState.initialized) {
-                unsubscribe()
-                runMigrations()
-              }
-            })
-          }
+        // The main page starts with no airport picked, or picking one would save the views not loaded
+        // yet over the last airport's. An inset reads its label position by the stored airport.
+        merge: (persisted, current) => {
+          const merged = { ...current, ...(persisted as Partial<ViewportStore> | undefined) }
+          return isInsetContext() ? merged : { ...merged, currentAirportIcao: null }
+        },
+        onRehydrateStorage: () => (_state, error) => {
+          if (error) console.error('[ViewportStore] Failed to read the saved views:', error)
+          loadGlobalSettingsWhenReady()
         },
       },
     ),
@@ -1561,6 +1535,8 @@ useViewportStore.subscribe(
     activeViewportId: state.activeViewportId,
   }),
   () => {
+    if (isInsetContext()) return
+
     scheduleAutoSave(() => {
       const state = useViewportStore.getState()
       const icao = state.currentAirportIcao
@@ -1568,14 +1544,12 @@ useViewportStore.subscribe(
 
       const airportViewportConfigs = { ...state.airportViewportConfigs }
       airportViewportConfigs[icao] = {
+        ...airportViewportConfigs[icao],
         viewports: state.viewports.map((v) => ({
           ...v,
           cameraState: { ...v.cameraState, followingCallsign: null, preFollowState: null },
         })),
         activeViewportId: state.activeViewportId,
-        defaultConfig: airportViewportConfigs[icao]?.defaultConfig,
-        bookmarks: airportViewportConfigs[icao]?.bookmarks, // Preserve bookmarks
-        datablockPosition: airportViewportConfigs[icao]?.datablockPosition, // Preserve datablock position
       }
 
       useViewportStore.setState({ airportViewportConfigs })
@@ -1600,14 +1574,7 @@ useViewportStore.subscribe(
 
     // Don't sync from inset iframes - they should never write to global settings
     // Insets receive data from the main app via SharedWorker, not from disk
-    try {
-      const params = new URLSearchParams(window.location.search)
-      if (params.has('viewportId') && params.has('parentOrigin')) {
-        return // In inset mode, skip sync
-      }
-    } catch {
-      // Ignore URL parsing errors
-    }
+    if (isInsetContext()) return
 
     // Debounce the sync to avoid too many writes
     scheduleGlobalSync(syncToGlobalSettings)

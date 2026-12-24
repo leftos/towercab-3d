@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import type { BuildingEffects, SettingsPreset, WeatherQualityPreset } from '@/types'
 import { deviceSettingsPreset } from '@/utils/deviceDetection'
-import { isTauri } from '@/utils/tauriApi'
+import { isInsetContext, isTauri, pageStorage } from '@/utils/tauriApi'
 import { isWeatherQualityPreset } from '@/utils/weatherStage'
 import type {
   AdvancedSettings,
@@ -531,6 +531,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     }),
     {
       name: 'settings-store',
+      storage: createJSONStorage(pageStorage),
       version: 42,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
@@ -552,10 +553,11 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
  * Outside the desktop app, stores an untouched first default right after creation,
  * so the device it was computed for does not move it on a later load. In the desktop
  * app the defaults do not depend on the device, and `globalSettingsStore` reads a
- * stored settings-store as an old install's, so nothing is written there.
+ * stored settings-store as an old install's, so nothing is written there. An inset leaves
+ * the first defaults to the main window.
  */
 function storeFirstDefaults(): void {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || isInsetContext()) return
   try {
     if (typeof window.localStorage === 'undefined' || isTauri()) return
     if (window.localStorage.getItem('settings-store') !== null) return

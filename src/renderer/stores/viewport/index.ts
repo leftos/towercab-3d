@@ -36,7 +36,4 @@ export {
 } from './viewportHelpers'
 
 // Migrations
-export {
-  migrateCameraStoreBookmarks,
-  migrateToGlobalSettings,
-} from './viewportMigrations'
+export { migrateToGlobalSettings } from './viewportMigrations'

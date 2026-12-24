@@ -20,6 +20,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Fixed
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
+- Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.
+- Picking a different airport after a restart no longer resets the last airport's saved view and insets.
+- Bookmarks and default views are now always kept after a restart, also when you change nothing else.
 - The app no longer crashes at start when an airport's saved view names an inset that is gone.
 - The Insets choices for Terrain Quality and Tile Caching now take effect; they start at Match Main, which looks the same as before.
 - Changing terrain quality and tile caching together now keeps both.

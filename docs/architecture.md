@@ -33,6 +33,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality presets, the device prompt) | `utils/deviceDetection.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
+| What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
 | Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
@@ -280,6 +281,10 @@ Hooks observe changes via useSettingsStore()
 Apply settings to Cesium/Babylon
 ```
 
+**Which page writes:** `settingsStore` (`settings-store`), `viewportStore` (`viewport-store`) and `aircraftFilterStore` (`aircraft-filter-store`) persist through `pageStorage` (`utils/tauriApi.ts`). An inset shares `localStorage` with the main window, so there `pageStorage` reads and never writes.
+
+`viewport-store` holds each airport's views, insets, defaults, bookmarks and label position, the orbit settings and the current airport. The main page starts with no current airport (`currentAirportIcao` is null until one is picked), so picking one saves nothing over the last airport's views; an inset keeps the stored airport, which it reads its label position by.
+
 **Device presets:** `SETTINGS_PRESETS` in `settingsStore.ts` holds the graphics, memory, terrain quality, building detail and weather quality values of each device class (`deviceSettingsPreset`: desktop without touch; `ipad` for every iPad and any other touch device not classed `mobile`; `mobile` for phones, Android tablets and low-end touch devices other than iPads); no preset changes `show3DBuildings`.
 
 A touch device's browser is offered its preset by `DeviceOptimizationPrompt`, which lists what it changes.
@@ -293,11 +298,11 @@ A new, reset or migrated install takes `defaultBuildingEffects`: `full` in the d
 Tauri Mode (Desktop):
   User changes Cesium token → globalSettingsStore.updateCesiumIonToken()
       ↓
-  Tauri command: save_global_settings()
+  globalSettingsApi.write() → Tauri command: write_global_settings
       ↓
   File write: global-settings.json (app data dir)
       ↓ [on next app start or remote client connect]
-  File read: load_global_settings()
+  File read: read_global_settings
       ↓
   globalSettingsStore initialized
 
@@ -361,28 +366,31 @@ Camera State Structure:
 ### Bookmark System
 
 ```
-User types ".42." in CommandInput
+User types ".42." (CommandInput, or the touch controls)
     ↓
-viewportStore.saveBookmark(airportIcao, slot=42, viewportId)
-    ├─ Reads current cameraState for viewportId
-    └─ Calls globalSettingsStore.saveViewportBookmark()
-         ↓ [Tauri mode]
-         Tauri command saves to global-settings.json
-         ↓ [Remote mode]
-         HTTP PUT /api/settings/viewport-bookmarks
+viewportStore.saveBookmark(slot=42, name?)
+    ├─ Reads the active viewport's cameraState
+    └─ Stores it in airportViewportConfigs[current airport].bookmarks[42]
          ↓
-         Bookmarks shared across all devices
+         ├──→ persist: localStorage 'viewport-store'
+         └──→ scheduleGlobalSync (debounced; flushPendingGlobalSync on close)
+                  ↓
+              globalSettingsStore.setViewports() → globalSettingsApi.write()
+                  ├─ Desktop: write_global_settings → global-settings.json
+                  └─ Remote: POST /api/global-settings
 
 User types ".42" (no trailing dot)
     ↓
-viewportStore.loadBookmark(airportIcao, slot=42, viewportId)
-    ├─ Reads from globalSettingsStore.viewportSettings.bookmarks
-    └─ Applies to: viewports[viewportId].cameraState
+viewportStore.loadBookmark(slot=42)
+    ├─ Reads airportViewportConfigs[current airport].bookmarks[42]
+    └─ Applies it to the active viewport's cameraState
          ↓
-useCesiumCamera detects change
-    ↓
-Animates camera to bookmarked position
+useCesiumCamera detects the change and moves the camera
 ```
+
+A saved default view (`saveCurrentAsDefault`) takes the same path. A page reads the views in `global-settings.json` when it loads (`loadFromGlobalSettings`), so another device sees a new bookmark on its next load.
+
+The sync works by comparing configs, so an action that changes a saved view builds new config objects rather than editing the stored ones. An inset never syncs, and `globalSettingsApi.write` blocks a write from one.
 
 ## Multi-Viewport Architecture
 
@@ -395,7 +403,7 @@ viewportStore
 │   ├─ { id: 'uuid-1', isInset: true, position: {...}, size: {...}, cameraState: {...} }
 │   └─ { id: 'uuid-2', isInset: true, position: {...}, size: {...}, cameraState: {...} }
 ├─ activeViewportId: 'main' | 'uuid-X'
-└─ bookmarks: Map<airport_icao, Map<slot_number, CameraState>>
+└─ airportViewportConfigs: per airport { viewports, activeViewportId, default3d, default2d, bookmarks, datablockPosition }
 
 ViewportManager (renders all viewports)
 ├─ Main Viewport (always visible)
@@ -586,7 +594,7 @@ globalSettingsStore (shared across devices)
 ├─ cesiumIonToken: string
 ├─ msfsModels: { communityPath, enableFsltl, enableAig, priority, textureScale, cacheDirectory, cacheLimitMB }
 ├─ airports: { defaultIcao, recentAirports }
-├─ viewportSettings: { bookmarks, datablockPositions, viewportLayouts }
+├─ viewports: { airportConfigs, orbitSettings, lastAirportIcao }
 ├─ Persisted in: Tauri file system (global-settings.json)
 ├─ Synced via: HTTP API in remote mode
 └─ Used by:
@@ -608,8 +616,8 @@ airportStore
 viewportStore (PRIMARY CAMERA STORE)
 ├─ viewports: Viewport[]
 ├─ activeViewportId: string
-├─ Bookmarks now in globalSettingsStore (shared across devices)
-├─ Viewport layouts now in globalSettingsStore (shared across devices)
+├─ airportViewportConfigs: bookmarks, default views, insets, label position
+├─ Saved in: localStorage, and synced to globalSettingsStore (shared across devices)
 └─ Used by:
      ├─ useCesiumCamera (read/write camera state)
      ├─ useCameraInput (write camera deltas, touch controls in remote mode)
@@ -617,7 +625,6 @@ viewportStore (PRIMARY CAMERA STORE)
      └─ ControlsBar (display camera state, bookmark buttons)
 
 settingsStore
-├─ Cesium Ion token
 ├─ Terrain quality (1-5)
 ├─ Graphics settings (shadows, fog, MSAA, etc.)
 ├─ Display settings (datablock mode, label distance, etc.)

@@ -37,6 +37,7 @@ Component-specific one-off colours (such as the bespoke palette in `SettingsMods
 
 - `viewportStore` holds all camera state for every viewport; there is no `cameraStore`.
 - `settingsStore` is per-browser, `globalSettingsStore` is shared across devices through the Rust backend: pick deliberately when adding a setting (the `add-setting` skill).
+- A persisted store takes `storage: createJSONStorage(pageStorage)` (`utils/tauriApi.ts`): an inset shares `localStorage` with the main window and must not write it.
 - `remoteStatusStore` holds observation freshness and health for remote-browser clients, updated by `useRemoteObservations`.
 - `towerPositioningStore` holds the tower mod placement wizard's state (model and camera steps).
 - `datablockPositionStore` holds label positions (a global default plus per-aircraft overrides).
