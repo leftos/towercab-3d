@@ -7,6 +7,22 @@ Issue TC3D-466 (Model KSFO scenery). What this model needs beyond the [look guid
 - **Axis:** Blender +X points to bearing 118, the airfield side. Manifest `rotation` is 28.
 - **Basis letters** P, L, A, F, I are the dossier's. **D** is measured for this brief from the listed photo; **S** is settled here, to be judged on the stills. **M** was measured while the model was built, on 23 December 2026, and replaces an earlier figure here: see [how](../dossiers/ksfo.md#how-the-photos-were-measured).
 
+## Review of the first build, 23 December 2026
+
+The shape is approved: flare, notch, tilts, joints and slots lie on the photos. The fixes below are wanted before it ships; each value is also in its section. Nothing else changes.
+
+| Part | Fix | Why |
+|---|---|---|
+| Slot at bearing 234 | Remove it, leaving nine | The dusk photo of 29 April 2018 looks straight at that place and shows plain skin |
+| Whips | The table under "Cab": eight tall masts inside the rim, all ending at 71.1 m, and four thin ones | Solved from the June and August 2025 photos; the first brief had them evenly on the rim |
+| Red lamps | Bearings 218 and 38, on the rim itself, no posts | The 2018 dusk photo shows one lit at 218 |
+| Cab glass, slot windows | `#0E2229` at the sill to `#14333D` at the head | Photos show dark green-blue; the build is neutral grey |
+| Louvre blades | `#6B7075` on gaps of `#3A3C3E` | In sun the real blades are far lighter than the build's |
+| Shell | Roughness 0.35, reflection 3, still metallic 0 | More highlight without chrome |
+| Cab glass at night | 0.02, not 0.03 | At 0.03 the band reads as brown paint |
+| Inside faces of the roof parapet and the crown parapet | Smooth normals pointing at the axis | Flat faces show as facets |
+| Crown strip and plant boxes | Kerbs and joints; lids and louvred sides | Plain blocks, 10 m from the controller's eye |
+
 ## Five things that must be right
 
 1. **The cab is off-centre.** Its centre is 5.6 m from the shell's axis towards 118, so on the airfield side it stands almost over the crown's edge and on the landside a wide deck lies open.
@@ -37,6 +53,8 @@ A round shell about a vertical axis, open on the landside.
 Run one smooth curve through the table; do not join the points with straight lines.
 
 - **Crown deck** (M, lidar): the rim is the top of a parapet 0.7 m wide that also runs along both cheeks and the ribbon. Behind it the two landside lobes lie 1.5 m below the rim and parallel to it. Between them a strip 7 m wide runs from the ribbon to the cab drum, level with the rim at the ribbon and rising 0.8 m. Plain, with four low plant boxes under 1 m on the lobes.
+- **Strip:** a kerb 0.15 m wide and 0.12 m high along both long sides, and the shell's panel tile on top, 1.17 m by 2.49 m (S).
+- **Plant boxes:** a lid 0.06 m thick, 0.05 m past the walls all round, in the deck's white. The two long sides carry the louvre strip, one blade every 0.10 m, above a plain foot of 0.12 m (S). The aerial shows grey equipment there, too coarse to copy.
 - **Crown posts:** the short pale post on each landside lobe is in both 2025 photos. Each stands 4.5 m towards the ribbon and 7.4 m to the side of the axis, with its top at 61.8 m, 1.8 m above the rim beside it, and is 0.25 m thick (M).
 
 ### Notch and ribbon
@@ -65,7 +83,7 @@ All M except where noted.
 
 - **Ring joints:** level, 2.49 m apart, counted down from the slot tops at 56.95 m. Above them come two shorter rings, with one joint at 59.2 m, and only these follow the crown's tilt.
 - **Upright joints:** 60 round a full circle, the same number in every ring, so panels are narrow at the waist and wide at the crown. They move one panel round for each ring climbed, 2.4 degrees a metre, towards **decreasing** bearing. One crosses the slot tops at bearing 3.
-- **Upper louvre slots:** ten (S), each exactly one panel wide and three rings high, from 56.95 m down to 49.5 m. Tops at bearings 342, 6, 36, 60, 90, 120, 150, 174, 204 and 234. The one at 60 is from the earlier brief and the one at 234 continues the spacing; the others are measured.
+- **Upper louvre slots:** nine (M), each exactly one panel wide and three rings high, from 56.95 m down to 49.5 m. Tops at bearings 342, 6, 36, 60, 90, 120, 150, 174 and 204. The September 2025 photo from the north shows the one at 60. **None at 234:** the skin from 204 round to the notch is plain.
 - The slots at 342 and 6 end in a window over their lowest ring, in a pale frame flush with the skin. The slot at 36 has no window.
 - **Long slot:** one, two panels wide, over seven rings: from 42.0 m at bearing 93 down to 24.6 m at bearing 135.
 
@@ -78,7 +96,17 @@ Centred at X +5.6, Y 0.
 - **Panes butt together.** Draw each joint as a dark line 0.03 m wide in the base colour. There are no mullions, so this cab has none of the guide's closed mullion boxes.
 - **Fascia:** from the roof rim, 15.4 m diameter, down to the window heads and in by about 1.0 m. Rim 67.5 m at bearing 118 and 66.3 m at 298, so it is 2.7 m deep on the airfield side and 1.5 m on the landside (M). Its joints lean like the shell's, about 42 round.
 - **Roof:** deck at 65.8 m, sunk inside the rim, and a dark ceiling at the window heads. Together they form a closed slab.
-- **Antennas:** twelve vertical whips evenly round the rim, square in section, 0.08 m thick. Four are tall (4.5 m, tops at about 72 m), four 3 m and four 2 m, mixed. Add four camera or dish shapes under 0.8 m. Nothing else.
+- **Masts and fittings** stand on the roof deck at 65.8 m, inside the rim, at this distance from the cab's axis. Positions are solved from the 2 June and 12 August 2025 photos, checked on the dusk photo of 29 April 2018, and hold to about 0.5 m; the two marked S are seen in one photo only. Nothing else goes on the roof.
+
+| Kind | Bearing / distance from the cab's axis, m | Top | Form |
+|---|---|---|---|
+| Tall masts, eight | 42 / 5.0, 90 / 4.7, 152 / 5.0, 194 / 5.4, 238 / 5.3, 271 / 5.7, 325 / 5.8, 354 / 5.1 | 71.1 m, all | 0.10 m square, `#3A3C3E` |
+| Thin whips, four | 20 / 5.2, 35 / 5.5 (S), 256 / 6.1, 338 / 5.5 (S) | 69.4, 70.6, 69.2, 70.3 m | 0.05 m square, `#7F858A` |
+| Box on a pole | 321 / 6.6 | 68.1 m | Box 0.25 by 0.15 by 0.60 m, pole 0.06 m |
+| Cameras on poles, two | 300 / 6.7, 334 / 6.3 | 67.4, 67.5 m | Box 0.45 by 0.20 by 0.22 m, pole 0.06 m |
+| Domes on poles, two | 46 / 5.8, 268 / 6.1 | 69.5, 68.4 m | Ball 0.30 m, pole 0.06 m |
+
+- The lidar's highest return, 71.1 m, is the top of the tall masts. The rods above them, to about 72 m, are too thin to model.
 
 ### Base building and Terminal 2
 
@@ -99,16 +127,17 @@ Centred at X +5.6, Y 0.
 
 | Part | Guide row | Colour here |
 |---|---|---|
-| Shell, fascia, drum | Grey painted panel, metallic-flake note | `#B4B9BE`, roughness 0.40, metallic 0 |
+| Shell, fascia, drum | Grey painted panel, metallic-flake note | `#B4B9BE`, roughness 0.35, metallic 0, reflection 3 |
 | Cheeks | Grey painted panel | `#5A626B`, roughness 0.55; darker than the row, from the photos |
 | Ribbon | Own material; no guide row fits frosted glass | `#6F9CA3`, roughness 0.30, metallic 0, clear-glass reflection |
-| Cab glass, slot windows | Clear glass | `#14191C` at the sill to `#2A3338` at the head |
-| Louvre slots, ribbon bars, joints | Dark gaps, louvres | `#3A3C3E` |
+| Cab glass, slot windows | Clear glass, with the photos' green-blue tint | `#0E2229` at the sill to `#14333D` at the head, roughness 0.10, reflection 2 |
+| Louvre slots | Dark gaps, louvres | Blades `#6B7075` over 60 percent of the pitch, gaps `#3A3C3E` |
+| Ribbon bars, joints, tall masts | Dark gaps | `#3A3C3E` |
 | Crown deck, cab roof | White metal panel | `#D9DAD8` |
 | Ceiling | Dark gaps | `#3A3C3E` |
-| Whips, posts, cameras | Exposed steel, painted | `#7F858A` |
+| Thin whips, posts, cameras, domes | Exposed steel, painted | `#7F858A` |
 
-- **The shell must not look like chrome.** Photos show broad soft highlights. Do not make it metallic to get them.
+- **The shell must not look like chrome.** Photos show broad soft highlights. Do not make it metallic to get them: in a trial still metallic 1 turned the shaded side a flat dark grey. Reflection is the `reflection` argument of `common/textures.py`'s `material`. In Blender 0.40 and 0.35 look nearly alike, so the shell's final look is settled in the app.
 - The ribbon's colour is a documented accent, so it may pass the guide's chroma limit. By day it reads as pale green-blue frosted glass, lighter than the cheeks and never dark like a window.
 
 ## Geometry, normal map, left out
@@ -135,8 +164,9 @@ Use at least 96 segments round the shell and 48 round the cab roof, with at leas
 ## Night
 
 - **Ribbon:** soft blue over its full height, `#9CCBFF` scaled to 0.45 of its linear value, even from top to bottom, bars dark. It is the one bright part of the tower. This accent comes from the dossier's dusk photo.
-- **Cab glass:** 0.03, warm. **Slot windows:** dark. **Shell and cheeks:** dark; no floodlight and no blue spill painted on them.
-- **Obstruction lights:** two, on 0.5 m posts on the cab roof rim at bearings 28 and 208, so one shows from any side. They have a material of their own, `obstruction_light`, so the app can find them. Whether the real ones flash is unconfirmed; they burn steadily until it is known.
+- **Cab glass:** 0.02, warm. **Slot windows:** dark. **Shell and cheeks:** dark; no floodlight and no blue spill painted on them.
+- **Obstruction lights:** two, on top of the cab roof rim at bearings 218 and 38, 7.5 m from the cab's axis. Each is a 0.5 m ball with its centre 0.30 m above the rim, on a stub 0.10 m thick, no post. The one at 218 is lit red in the 29 April 2018 dusk photo; the one opposite is an estimate, so one shows from any side.
+- They have a material of their own, `obstruction_light`, so the app can find them. The owner has ruled that lamps flash where the real ones do. No source shows whether these flash, so they burn steadily.
 
 ## Views
 
@@ -152,6 +182,7 @@ Each still is set beside its photo. The photos are in the dossier's references; 
 | 6. Night, landside | as view 1 | Front dusk photo, `f5.jpg`: ribbon colour only |
 | 7. From the cab | `cameraPosition`, full turn, day and night | the guide's test |
 | 8. Across the field | 3 km on bearing 118 | outline only |
+| 9. South-west side | Solved from the photo: eye -97.9, -121.6, 15.1; yaw 51.52, pitch 9.47, roll 1.34; focal 11777 px on 4000 by 6000 | 29 April 2018, `dusk18.jpg`: two slots and a third on the edge, none beside the notch; eight masts; the red lamp |
 
 **From the cab:** the window heads are level, so the roof edge stands 15 degrees above the horizon all the way round.
 
@@ -159,11 +190,10 @@ Each still is set beside its photo. The photos are in the dossier's references; 
 
 | Item | Build |
 |---|---|
-| Louvre slot count | Ten, as listed |
 | Cab floor and eye height | Eye 63 m. Expect to move it by up to 1 m after the cab view is seen; the glass stays put |
-| Slots at bearings 60 and 234 | As listed: no photo shows them clearly |
 | Whether the red lamps flash | Steady |
-| Place of the red lamps | Two on the roof rim, as above |
+| The second red lamp | At bearing 38, opposite the one that is seen |
+| Masts at 90, 152 and 194 | As listed: each is seen in two photos, its height taken as the others' 71.1 m |
 | Today's night colours | The resting blue |
 | Bottom of the notch and ribbon | As in the table: measured down to 29 m, assumed below; the block hides everything below 20 m |
 

@@ -211,7 +211,7 @@ The roof project did not change the east walls: the 2023 lidar and the photos be
 - The north end wall carries a matching strip at the same height (September 2025 photo).
 - Mullions in the strip are too fine for any image found: spacing UNCONFIRMED.
 
-**Service cores**: white shafts from the terrace to 36.9 m, standing 7 m forward of the office face, to v 45.4. A tall dark glass slot runs their full height on the east face, split by three or four white bars; its width, about a third of the face, is F. Low dark-grey boxes with pale tops stand on the terrace at both sides of each core: 8 by 13.4 m, 21.8 m high, at u -87 to -79, -69 to -61, 53 to 61 and 71 to 79 (L).
+**Service cores**: white shafts from the terrace to 36.9 m, standing 7 m forward of the office face, to v 45.4. A tall dark glass slot runs their full height on the east face, split by three or four white bars; its width, about 3.6 m, is measured on the September 2025 photo. Low dark-grey boxes with pale tops stand on the terrace at both sides of each core: 8 by 13.4 m, 21.8 m high, at u -87 to -79, -69 to -61, 53 to 61 and 71 to 79 (L).
 
 **Glass strip under the roof edge**: the hall's east wall stands at v 7.6, about 1 m inside the roof edge.
 
@@ -328,7 +328,7 @@ Judged from photos and the aerial, not measured colour.
 
 - The hall glows from within. Lamps on the ticket islands light the underside of the roof, which throws a soft light back down, P [SOM](https://www.som.com/?p=44104). So the west glass and the centre skylights glow warm white, about `#FFE9C8` (I).
 - A computer-controlled colour lighting system is fitted to the front, P [Aviation Pros, 2015](https://www.aviationpros.com/article/12146472/sfos-air-traffic-control-tower). Whether it still runs after the façade work, and in which colours, is UNCONFIRMED.
-- The obstacle file gives the lighting of both roof records as unknown. No obstruction light was identified in photos: UNCONFIRMED.
+- The obstacle file gives the lighting of both roof records as unknown. Photos show one red lamp on the control tower's cab roof rim at bearing 218, lit at dusk on 29 April 2018, and two at the International Terminal's north end (u -112, v 8.4 and v -56.7). Whether any of them flash: UNCONFIRMED.
 - No dated night photo of the exterior was found.
 
 ### What a controller would notice
@@ -342,7 +342,7 @@ Judged from photos and the aerial, not measured colour.
 ## UNCONFIRMED
 
 - Tower: published cab floor and eye height; louvre slot count; where the red lamps sit; today's night colours.
-- International Terminal: that the roof and front work is finished; colour lighting on the front; obstruction lights; floors behind the office block's grey field; mullion spacing in its window strip. Both end trellises read as the same pale grey in the September 2026 photos.
+- International Terminal: that the roof and front work is finished; colour lighting on the front; whether its two obstruction lights flash; floors behind the office block's grey field; mullion spacing in its window strip. Both end trellises read as the same pale grey in the September 2026 photos.
 - Joints: the Courtyard 4 Connector's height in December 2026 (steel was up by 19 September 2026); whether the north guideway connector still stands.
 
 ## References

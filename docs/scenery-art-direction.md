@@ -10,7 +10,7 @@ The buildings around a model are drawn by the OSM facade shader (OSM: OpenStreet
 
 - Exteriors only. No rooms, furniture or people.
 - The building as it stands today. Where sources disagree, recent dated footage wins.
-- No airline logos, no airport or company logos, and no photographs used as textures. Plain lettering that is part of the building (a terminal's name) is allowed, drawn as shapes.
+- No airline logos, no company logos, and no photographs used as textures. The airport's own logo is allowed where the real building carries one, and so is plain lettering that is part of the building (a terminal's name). Both are drawn as shapes.
 - The glTF **emissive** channel (light a surface gives off by itself) means "lit at night". The app keeps it off by day and fades it in after dusk. Never use it to brighten a surface by day.
 - Every material is **single-sided**: a face is drawn only from its front. A tower must be, so the controller sees out through the back of its walls.
 - Budgets: 60,000 triangles for a tower, 150,000 for a building, textures 2048 px or smaller on a side, 5 MB per GLB.
@@ -77,6 +77,7 @@ CesiumJS reads glTF base colour, metallic-roughness, normal and emissive maps, v
 - **By day** the pane shows three things: a dark interior, a vertical tone change and the reflected sky. Paint the tone change into the base colour, from `#14191C` at the sill to `#2A3338` at the head. It keeps a pane from reading as a flat navy tile.
 - Large glass walls vary pane by pane: up to 3 L* in base colour, and up to 1 in 5 panes with a pale blind (`#6B6862`) over the top 20 to 60%. Cab glass has no blinds.
 - **A tilted pane reflects what it faces.** Cab glass leans outward, so from the field it reflects ground and reads dark. That is correct; do not lighten it. Model the true lean angle.
+- **A tint seen in dated photos** may go into the base colour, up to C* 15 and no lighter than `#2A3338`. Name the photo in the brief.
 - **Never paint** a sky, clouds, a horizon, a neighbouring building or a sun glint into glass.
 - **By night** unlit glass is nearly black: L* 3 to 12 in the still. Lit glass is emissive (section 7).
 
@@ -124,7 +125,7 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 
 ### Mesh rules
 
-- **Curves:** where straight segments stand in for a curve, the middle of each is at most 0.06 m from the true curve, which is one pixel at 100 m. A 10 m radius needs about 30 segments for a full circle. Shade curved shells smooth, with hard edges only where the building has them.
+- **Curves:** where straight segments stand in for a curve, the middle of each is at most 0.06 m from the true curve, which is one pixel at 100 m. A 10 m radius needs about 30 segments for a full circle. Shade curved shells smooth, with hard edges only where the building has them. That goes for the inner face of a round parapet too: flat faces there show as facets.
 - **Edges:** corners seen at close range get one narrow bevel (0.02 to 0.05 m) or a hard edge, not both kinds mixed on one element.
 - **Thin things need two skins.** A canopy, fin or fabric roof is a closed shape with real thickness (at least 0.05 m), because the back of a single face is invisible.
 - **Rail infill** (mesh, glass or balusters) is left out, or one flat closed panel. Nothing thinner than 0.05 m is modelled: it flickers as the camera moves.
@@ -173,7 +174,7 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 - **The cab is dark.** Controllers work in dim light, so its glass barely glows. A bright cab is the commonest mistake.
 - **Floodlighting is painted as a soft gradient** from the lamp outward, since models carry no lights. It has no hard edge, and no pool of light is painted on the ground.
 - An accent colour (a lit crown or a coloured band) is allowed only from footage. Where the real one changes colour, use the one it shows most often.
-- **Obstruction lights** (red warning lamps for aircraft) go where the real ones are. Each is a closed lens 0.5 m across, larger than life so it survives at 1 km, with base colour `#5A1512` and emissive (1.0, 0.05, 0.02). They burn steadily; flashing is left out.
+- **Obstruction lights** (red warning lamps for aircraft) go where the real ones are. Each is a closed lens 0.5 m across, larger than life so it survives at 1 km, with base colour `#5A1512` and emissive (1.0, 0.05, 0.02). They flash where the real ones flash, and burn steadily where no source shows it. All of them share one material named `obstruction_light`, used on nothing else, so the app can find them; the model itself holds no animation.
 - Street lamps, apron masts and signs that are not on the building are left out.
 - **By day** nothing glows. Judge every model at noon with its lights authored, to prove it.
 
@@ -218,7 +219,7 @@ Measure L*, b* and C* as medians over a patch of one surface, never over a whole
 | 16 | Ground line, all the way round | No gap, no floating edge, no buried door |
 | 17 | Replaced OSM buildings | None shows through; no uncovered patch |
 | 18 | View from the cab | Only frames, railings and deck cross the view (section 4) |
-| 19 | Logos and photographs | None |
+| 19 | Logos and photographs | No photographs, no airline or company logos; the airport's own logo only where the building has it |
 | 20 | Budgets, single-sided materials, opaque glass, no required unsupported extension | All met |
 
 A finding names the row it fails, the still and the part. A row that could not be checked is reported as unchecked, never as passed.
