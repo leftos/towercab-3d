@@ -89,8 +89,8 @@ Not rows: `insetGraphics.enabled` is left over from the v32 migration and has no
 | graphics.shadowSoftness | true + | true + | true + | true |
 | graphics.aircraftShadowsOnly | true + | true + | true + | true |
 | graphics.insetGraphics.msaa | match * | low + | low + | medium |
-| graphics.insetGraphics.terrain | low + | low + | low + | medium |
-| graphics.insetGraphics.cache | minimal + | minimal + | minimal + | standard |
+| graphics.insetGraphics.terrain | match | match | match | match |
+| graphics.insetGraphics.cache | match | match | match | match |
 | graphics.insetGraphics.preloadTiles | false + | false + | false + | true |
 | graphics.insetGraphics.shadows | false + | false + | false + | true |
 | graphics.insetGraphics.silhouettes | false + | false + | false + | false |
