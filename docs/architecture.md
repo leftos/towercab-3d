@@ -2,7 +2,7 @@
 
 ## Overview
 
-TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3D rendering engines (CesiumJS for globe/terrain/aircraft, Babylon.js for rain and snow), a 2D canvas for aircraft labels, and real-time VATSIM data integration.
+TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3D rendering engines (CesiumJS for globe/terrain/aircraft, Babylon.js as an overlay that draws nothing), a 2D canvas for aircraft labels, and real-time VATSIM data integration.
 
 **Remote Browser Access:** The Tauri app runs an HTTP server (Rust axum, port 8765) serving the React app to browsers on the local network (other addresses only when `server.allowNonLocalClients` is on). Remote mode enables iPad/tablet access with touch controls while sharing global settings (minus host-only secrets) and mods from the host PC; see `remote-access-architecture.md`.
 
@@ -19,7 +19,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
 | Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts` | |
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
-| Rain, snow and lightning | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning) → `hooks/useBabylonOverlay.ts` → `hooks/useBabylonPrecipitation.ts` → `constants/precipitation.ts` (rain and snow) | "Weather Data Flow", "Hook Call Order" step 4 below |
+| Rain, snow and lightning | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning) | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
 | METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, layer cap) | `utils/metarParser.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
@@ -102,7 +102,7 @@ useAircraftInterpolation() [60 Hz singleton]
          │           └─ useDatablockLayer draws labels and leader lines on a 2D canvas
          │
          └──→ useBabylonOverlay (60Hz rendering)
-                └─ Rain and snow (clouds, METAR fog and lightning are the Cesium weather stage's)
+                └─ Babylon scene, which draws nothing (rain and snow are useCesiumPrecipitation's; clouds, METAR fog and lightning the Cesium weather stage's)
 
 Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
 ```
@@ -235,7 +235,7 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
     ├─ currentMetar (visibility in statute miles) or interpolatedWeather
     ├─ fogDensity
     ├─ cloudLayers: Array<{altitude (meters AGL), coverage, type}>
-    ├─ precipitation (types, visibilityFactor, hasThunderstorm)
+    ├─ precipitation (types, hasThunderstorm)
     └─ wind
          ↓
          ├──→ useCesiumWeather
@@ -244,8 +244,8 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
          ├──→ useCesiumWeatherStages
          │      └─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog), and a thunderstorm's lightning (not in insets)
          │
-         ├──→ useBabylonOverlay
-         │      └─ Rain and snow
+         ├──→ useCesiumPrecipitation
+         │      └─ Rain and snow, with the wind, hidden behind the scene depth (main view only, not top-down)
          │
          └──→ useDatablockWeather
                 └─ Datablock weather visibility culling (utils/weatherVisibility.ts, off with weather effects off; the distance cull follows the fog toggle showBabylonFog, the cloud cull showClouds and never applies in top-down)
@@ -471,7 +471,13 @@ CesiumViewer Component Mount
     ├─ 4b. useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
     │      ├─ Runs after the stage hook and takes its stageDrawsFog (its `gates.fog` with an anchor frame); scene.fog.enabled follows showWeatherEffects && showCesiumFog
     │      ├─ Stage draws fog: scene.fog held at Cesium's clear-weather values (density 0.0006, visualDensityScalar 0.15, screenSpaceErrorFactor 2.0, minimumBrightness 0.03)
-    │      └─ Stage draws no fog (Babylon overlay draws the weather, or no log depth): applies fog density from METAR visibility, with the visual density scalar and screen space error adjusted (pure helper sceneFogValues in utils/weatherStage.ts)
+    │      └─ Stage draws no fog (including with no log depth): applies fog density from METAR visibility, with the visual density scalar and screen space error adjusted (pure helper sceneFogValues in utils/weatherStage.ts)
+    │
+    ├─ (then) useCesiumPrecipitation(viewer, { isInset, isTopDownView }) (rain and snow; main view only, hidden in top-down)
+    │      ├─ Instanced drops in boxes round the camera, one draw command each for rain and snow in Cesium's overlay pass, after every post-process stage (GLSL in hooks/weather/precipitation.glsl.ts; counts, sizes, ramps and wind in utils/precipitationDrops.ts)
+    │      ├─ The shader discards drops behind the scene depth, and, while the camera is inside the dry cylinder round the tower viewpoint, drops inside it; lightning lights them (lightningStrength)
+    │      ├─ Counts follow the METAR intensity as a rain rate (RAIN_RATE_MM_H) times the precipitationIntensity setting, building up over DROP_BUILD_UP_S and thinning out over DROP_THIN_OUT_S
+    │      └─ Uses private Cesium renderer classes and fields: a missing one, or a shader error, draws no drops and logs once
     │
     ├─ 4c. useTowerModel(viewer, { sunElevation, nightDarkeningEnabled, nightDarkeningIntensity }), returning a getter for the dev harness' `towerModel`
     │      ├─ Draws the tower mod's cab as a Cesium model, so it writes scene depth (the weather stage's clouds and fog stop at it) and casts and receives Cesium shadows; insets mount it but draw no cab, since inset windows never load mods
@@ -488,7 +494,7 @@ CesiumViewer Component Mount
     ├─ 6. useBabylonOverlay({ cesiumViewer: viewer, canvas })
     │      ├─ Creates Babylon.js scene on top of Cesium
     │      ├─ Syncs Babylon camera with Cesium camera (ENU transform)
-    │      └─ Renders rain and snow
+    │      └─ Renders the scene, which draws nothing
     │
     ├─ 7. useDatablockLayer(viewer, isTopDownView) and useDatablockWeather()
     │      ├─ The layer adds a 2D canvas over Cesium, above the Babylon canvas; each draw replaces the whole picture and every label click area, in CSS pixels
@@ -541,6 +547,7 @@ useCesiumViewer
          ├─ useTerrainQuality
          ├─ useCesiumLighting
          ├─ useCesiumWeather
+         ├─ useCesiumPrecipitation
          ├─ useAircraftModels (also needs modelPoolRefs)
          ├─ useCesiumLabels
          └─ useCesiumCamera
@@ -580,7 +587,8 @@ airportStore
 └─ Used by:
      ├─ CesiumViewer (terrain offset calculation; time zone and longitude for useBuildingLitHour)
      ├─ useCesiumCamera (tower position)
-     └─ useBabylonOverlay (root node setup)
+     ├─ useCesiumPrecipitation (tower viewpoint of the dry cylinder)
+      └─ useBabylonOverlay (root node setup)
 
 viewportStore (PRIMARY CAMERA STORE)
 ├─ viewports: Viewport[]
@@ -626,7 +634,7 @@ weatherStore
 └─ Used by:
      ├─ useCesiumWeather (fog effects)
      ├─ useDatablockWeather (label culling)
-     └─ useBabylonPrecipitation (rain and snow)
+     └─ useCesiumPrecipitation (rain and snow)
 
 measureStore
 ├─ isActive: boolean
@@ -766,7 +774,7 @@ requestAnimationFrame
     │    └─ Updates Babylon camera
     │
     ├─ useBabylonOverlay.render()
-    │    └─ Renders weather effects (rain, snow)
+    │    └─ Renders the Babylon scene, which draws nothing
     │
     ├─ useCesiumLabels (its own listener) lays out the frame's labels
     │    └─ useDatablockLayer.draw() redraws labels and leader lines on the 2D canvas
@@ -915,7 +923,7 @@ App.tsx (root)
 ├─ ViewportManager
 │   ├─ Main CesiumViewer (always visible, full screen)
 │   │   ├─ Cesium container
-│   │   ├─ Babylon canvas overlay (rain and snow)
+│   │   ├─ Babylon canvas overlay (draws nothing)
 │   │   └─ Datablock canvas (labels and leader lines)
 │   │
 │   └─ Inset viewports (array, draggable/resizable)
@@ -1068,17 +1076,14 @@ useBabylonOverlay (Orchestrator)
     │      ├─ Adds hemispheric and directional lighting
     │      └─ Handles canvas resizing and resource disposal
     │
-    ├─ 2. useBabylonPrecipitation({ scene, camera, isTopDownView })
-    │      └─ Rain and snow from METAR data
-    │
-    ├─ 3. useBabylonRootNode({ scene, cesiumViewer })
+    ├─ 2. useBabylonRootNode({ scene, cesiumViewer })
     │      ├─ Creates root TransformNode at ENU origin (tower location)
     │      ├─ Setups ENU transformation matrices (enuToFixed, fixedToEnu)
     │      ├─ Samples Cesium terrain for geoid offset calculation
     │      ├─ Provides getters for matrices and terrain offset
     │      └─ Disposes root node on unmount or airport change
     │
-    └─ 4. useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
+    └─ 3. useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
            ├─ Reads Cesium camera position/rotation/FOV
            ├─ Converts ECEF → ENU using fixedToEnu matrix
            ├─ Extracts Euler angles from direction/up vectors
@@ -1104,20 +1109,19 @@ const { camera } = useBabylonScene({ canvas })
 **For LLM Agents:**
 - A much smaller orchestrator file
 - Clear hook boundaries with single responsibilities
-- Easier to locate specific functionality (search for "precipitation" → useBabylonPrecipitation)
+- Easier to locate specific functionality (search for "root node" → useBabylonRootNode)
 - Better code search results (specialized files vs monolith)
 
 **For Developers:**
 - Modular architecture (test hooks independently)
 - Reusable hooks (use useBabylonScene alone for non-overlay cases)
-- Clear separation of concerns (scene vs weather vs camera)
+- Clear separation of concerns (scene vs transforms vs camera)
 - Easier to add features (modify one hook, not monolith)
 - Simpler debugging (smaller scope per hook)
 
 **Memory Management:**
 Each hook manages its own resource disposal:
 - useBabylonScene → engine, scene, camera
-- useBabylonPrecipitation → particle systems and their textures
 - useBabylonRootNode → root transform node
 - useBabylonCameraSync → no resources (stateless calculations)
 
@@ -1283,7 +1287,7 @@ src/renderer/
 │   ├─ api.ts (endpoints, poll intervals)
 │   ├─ babylon.ts (scene/camera settings, visibility thresholds, lighting)
 │   ├─ camera.ts (FOV/pitch limits, speeds)
-│   ├─ precipitation.ts (rain/snow particles, wind effects)
+│   ├─ units.ts (unit conversions, KNOTS_TO_MS)
 │   ├─ rendering.ts (model pool, shadows, colors)
 │   ├─ replay.ts (buffer size, snapshot interval)
 │   └─ weather.ts (cloud/fog and lightning params, layer geometry, animation)

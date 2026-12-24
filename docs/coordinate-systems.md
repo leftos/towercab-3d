@@ -63,7 +63,7 @@ const { latitude, longitude, height } = cartographic
 
 ## 3. ENU (East-North-Up)
 
-**Used by**: Babylon.js overlay for weather effects (rain, snow), measuring tool
+**Used by**: Babylon.js overlay scene (which draws nothing), rain and snow (`hooks/useCesiumPrecipitation.ts`, in Cesium's own east-north-up frame, Z up), measuring tool
 
 **Format**:
 - Local tangent plane at tower location
@@ -94,7 +94,6 @@ const enuPosition = transformPositionToENU(
 ```
 
 **When to use**:
-- Weather effect positioning (rain, snow)
 - Measuring tool line placement
 - Local distance calculations
 
@@ -265,10 +264,6 @@ const distance = calculateDistanceNM(
 **Problem**: Aircraft appear 30 meters above/below terrain
 - **Cause**: Geoid offset not applied
 - **Fix**: Calculate `geoidOffset = terrainHeight - airportElevationMSL`
-
-**Problem**: Weather effects (rain, snow) don't align with Cesium terrain
-- **Cause**: Root node not set up at correct location
-- **Fix**: Call `babylonOverlay.setupRootNode(lat, lon, elevation)` after airport change
 
 **Problem**: Camera jumps when switching viewports
 - **Cause**: Viewport camera state not preserved

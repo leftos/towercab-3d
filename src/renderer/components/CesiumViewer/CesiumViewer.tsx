@@ -26,6 +26,7 @@ import { useCesiumCamera } from '../../hooks/useCesiumCamera'
 import { useCesiumLabels } from '../../hooks/useCesiumLabels'
 import { useCesiumLighting } from '../../hooks/useCesiumLighting'
 import { useCesiumNightDarkening } from '../../hooks/useCesiumNightDarkening'
+import { useCesiumPrecipitation } from '../../hooks/useCesiumPrecipitation'
 import { useCesiumViewer } from '../../hooks/useCesiumViewer'
 import { useCesiumWeather } from '../../hooks/useCesiumWeather'
 import { useCesiumWeatherStages, useWeatherStageDriveAids } from '../../hooks/useCesiumWeatherStages'
@@ -90,9 +91,10 @@ interface CesiumViewerProps {
  * 2. useTerrainQuality - terrain setup
  * 3. useCesiumLighting - lighting/shadows
  * 4. useCesiumWeatherStages - cloud and fog post-process stage (returns whether it draws fog), then
- *    useCesiumWeather - Cesium scene fog, told whether the stage is drawing the fog
+ *    useCesiumWeather - Cesium scene fog, told whether the stage is drawing the fog, then
+ *    useCesiumPrecipitation - rain and snow, lit by the stage's lightning (main view only)
  * 5. useAircraftModels - aircraft model pool
- * 6. useBabylonOverlay - rain and snow (requires viewer fully initialized)
+ * 6. useBabylonOverlay - the Babylon scene over Cesium, now empty (requires viewer fully initialized)
  * 7. useDatablockLayer and useDatablockWeather - the canvas and the weather culling useCesiumLabels works with
  * 8. useCesiumLabels - datablock labels and leader lines
  */
@@ -424,6 +426,7 @@ function CesiumViewer({
     isInset,
   })
   useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
+  useCesiumPrecipitation(viewer, { isInset, isTopDownView: viewMode === 'topdown' })
 
   // Tower cab model; darkens at night with the imagery. Insets mount it too but draw nothing
   // until inset windows load tower mods (only the main window calls modService.loadMods()).

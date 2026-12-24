@@ -47,7 +47,7 @@ const CLEAR_STATION: DistancedMetar = {
   visibility: 10,
   fogDensity: 0,
   cloudLayers: [],
-  precipitation: { active: false, types: [], visibilityFactor: 1, hasThunderstorm: false },
+  precipitation: { active: false, types: [], hasThunderstorm: false },
   wind: { direction: 270, speed: 10, gustSpeed: null, isVariable: false },
   rawMetar: 'KSFO 121200Z 27010KT 10SM SKC',
   obsTime: 0,
@@ -62,7 +62,6 @@ const STORM_STATION: DistancedMetar = {
   precipitation: {
     active: true,
     types: [{ type: 'rain', intensity: 'heavy', code: '+TSRA' }],
-    visibilityFactor: 2,
     hasThunderstorm: true,
   },
   rawMetar: 'KOAK 121200Z 27010KT 2SM +TSRA BKN010',

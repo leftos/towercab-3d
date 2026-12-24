@@ -3,10 +3,6 @@ import {
   INTERPOLATION_POSITION_THRESHOLD_DEG,
   NEAREST_METAR_THROTTLE,
   POSITION_CHANGE_THRESHOLD,
-  PRECIP_VIS_FACTOR_MAX,
-  PRECIP_VIS_FACTOR_MIN,
-  PRECIP_VIS_THRESHOLD_HIGH,
-  PRECIP_VIS_THRESHOLD_LOW,
   WEATHER_REFRESH_INTERVAL,
 } from '../constants'
 import { type MetarData, metarService } from '../services/MetarService'
@@ -139,27 +135,12 @@ function parseCloudLayers(metar: MetarData): CloudLayer[] {
 }
 
 /**
- * Calculate visibility factor for precipitation particles
- * Lower visibility = more particles (higher factor)
- */
-function calculateVisibilityFactor(visibSM: number): number {
-  if (visibSM >= PRECIP_VIS_THRESHOLD_HIGH) return PRECIP_VIS_FACTOR_MIN
-  if (visibSM <= PRECIP_VIS_THRESHOLD_LOW) return PRECIP_VIS_FACTOR_MAX
-
-  // Linear interpolation between thresholds
-  const range = PRECIP_VIS_THRESHOLD_HIGH - PRECIP_VIS_THRESHOLD_LOW
-  const t = (visibSM - PRECIP_VIS_THRESHOLD_LOW) / range
-  return PRECIP_VIS_FACTOR_MAX - t * (PRECIP_VIS_FACTOR_MAX - PRECIP_VIS_FACTOR_MIN)
-}
-
-/**
  * Build precipitation state from METAR data
  */
 function parsePrecipitationState(metar: MetarData): PrecipitationState {
   return {
     active: metar.precipitation.length > 0,
     types: metar.precipitation,
-    visibilityFactor: calculateVisibilityFactor(metar.visib),
     hasThunderstorm: metar.hasThunderstorm,
   }
 }
@@ -168,7 +149,6 @@ function parsePrecipitationState(metar: MetarData): PrecipitationState {
 const DEFAULT_PRECIPITATION: PrecipitationState = {
   active: false,
   types: [],
-  visibilityFactor: 1.0,
   hasThunderstorm: false,
 }
 

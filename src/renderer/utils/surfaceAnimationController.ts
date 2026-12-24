@@ -29,7 +29,6 @@
  * way. Live, a longer gap just continues. The gear's own transition stays on the wall clock.
  */
 
-import { KNOTS_TO_MS } from '@/constants/precipitation'
 import {
   REVERSER_DELAY_SECONDS,
   REVERSER_TRAVEL_SECONDS,
@@ -48,6 +47,7 @@ import {
   WHEEL_RADIUS_REGIONAL_MAX_WINGSPAN_M,
   WHEEL_RADIUS_WIDEBODY_M,
 } from '@/constants/rendering'
+import { KNOTS_TO_MS } from '@/constants/units'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
 import { isPushingBack } from '@/utils/aircraft/pushback'
 

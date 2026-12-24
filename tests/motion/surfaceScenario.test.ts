@@ -6,7 +6,7 @@
  * go-around never touches down and deploys nothing.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { KNOTS_TO_MS } from '@/constants/precipitation'
+import { KNOTS_TO_MS } from '@/constants/units'
 import {
   buildFlights,
   type Flight,

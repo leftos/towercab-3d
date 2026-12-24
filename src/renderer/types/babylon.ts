@@ -16,7 +16,7 @@ import type * as Cesium from 'cesium'
  * Options for initializing Babylon.js overlay.
  *
  * The Babylon overlay is a transparent canvas positioned above the Cesium viewer,
- * synchronized via camera transforms. It renders precipitation (rain, snow).
+ * synchronized via camera transforms. It draws nothing now: Cesium draws the rain and snow.
  */
 export interface BabylonOverlayOptions {
   /** Cesium viewer instance to synchronize with */

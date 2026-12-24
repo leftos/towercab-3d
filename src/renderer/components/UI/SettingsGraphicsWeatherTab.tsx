@@ -1001,7 +1001,6 @@ function SettingsGraphicsWeatherTab() {
                   type="checkbox"
                   checked={showLightning}
                   onChange={(e) => updateWeatherSettings({ showLightning: e.target.checked })}
-                  disabled={!showPrecipitation}
                 />
                 Show Lightning (Thunderstorms)
               </label>

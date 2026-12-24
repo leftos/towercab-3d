@@ -735,6 +735,12 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
 - Aircraft behind clouds may have hidden datablocks
 
+**Rain and Snow:**
+- Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow
+- Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
+- Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
+- Not drawn in inset viewports or the top-down view
+
 **Lightning:**
 - In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
 - With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
@@ -758,6 +764,8 @@ When weather effects are enabled:
 | Visibility Scale | Multiplier for fog distance (2x = see twice as far as METAR) |
 | Enable Clouds | Toggle cloud layer display on/off |
 | Weather Quality | Cloud and fog detail (Low, Medium, High). Lower draws clouds nearer and coarser for a faster frame; smaller inset windows automatically use a lower quality |
+| Show Precipitation (Rain/Snow) | Toggle rain and snow on/off |
+| Precipitation Intensity | Multiplier for the number of drops and flakes (0.5x-2x) |
 
 ### Automatic Weather Updates
 
@@ -885,7 +893,8 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
 | **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, Medium on iPads and tablets, Low on phones and low-end tablets |
-| **Enable Precipitation** | Rain/snow particle effects | On |
+| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
+| **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |
 
 **Terrain Quality Levels:**

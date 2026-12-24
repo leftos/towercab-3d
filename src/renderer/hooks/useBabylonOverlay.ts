@@ -1,8 +1,6 @@
 import { useCallback } from 'react'
 import type { BabylonOverlayOptions } from '@/types'
-import { useViewportStore } from '../stores/viewportStore'
 import { useBabylonCameraSync } from './useBabylonCameraSync'
-import { useBabylonPrecipitation } from './useBabylonPrecipitation'
 import { useBabylonRootNode } from './useBabylonRootNode'
 import { useBabylonScene } from './useBabylonScene'
 
@@ -10,7 +8,7 @@ import { useBabylonScene } from './useBabylonScene'
  * Orchestrator hook for Babylon.js overlay rendering synchronized with Cesium.
  *
  * ## Responsibilities
- * - Initialize and coordinate all Babylon.js subsystems (scene, precipitation, transforms)
+ * - Initialize and coordinate all Babylon.js subsystems (scene, transforms)
  * - Provide unified API for CesiumViewer to manage the overlay
  * - Delegate to specialized hooks for specific functionality
  * - Maintain backward-compatible interface for existing code
@@ -20,9 +18,8 @@ import { useBabylonScene } from './useBabylonScene'
  * This hook is a **thin orchestrator** that composes specialized hooks:
  *
  * 1. **useBabylonScene**: Engine, scene, camera initialization
- * 2. **useBabylonPrecipitation**: Rain and snow from METAR data
- * 3. **useBabylonRootNode**: ENU coordinate system and transformation matrices
- * 4. **useBabylonCameraSync**: Camera synchronization with Cesium
+ * 2. **useBabylonRootNode**: ENU coordinate system and transformation matrices
+ * 3. **useBabylonCameraSync**: Camera synchronization with Cesium
  *
  * Each specialized hook manages its own resources and lifecycle, making the
  * codebase more modular, testable, and maintainable.
@@ -46,16 +43,12 @@ import { useBabylonScene } from './useBabylonScene'
  *
  * ### Initialization (happens in specialized hooks)
  * 1. **Scene**: Create Babylon engine with transparent clear color, MSAA 4x
- * 2. **Precipitation**: Create rain and snow effects
- * 3. **Root Node**: Setup ENU coordinate system at tower location
- * 4. **Camera Sync**: Prepare camera transform calculations
+ * 2. **Root Node**: Setup ENU coordinate system at tower location
+ * 3. **Camera Sync**: Prepare camera transform calculations
  *
  * ### Per-Frame Update (called by CesiumViewer)
  * 1. Call `syncCamera()` to update Babylon camera from Cesium camera
  * 2. Call `render()` to render the Babylon scene
- *
- * Precipitation effects (rain, snow) update automatically via React effects
- * when METAR data or settings change.
  *
  * ## Coordinate System
  *
@@ -86,7 +79,6 @@ import { useBabylonScene } from './useBabylonScene'
  *
  * All specialized hooks handle their own resource disposal:
  * - **useBabylonScene**: Disposes engine, scene, camera on unmount
- * - **useBabylonPrecipitation**: Disposes particle systems and their textures
  * - **useBabylonRootNode**: Disposes root node
  * - **useBabylonCameraSync**: No resources (stateless calculations)
  *
@@ -119,17 +111,12 @@ import { useBabylonScene } from './useBabylonScene'
  * }, [babylon.sceneReady])
  *
  * @see useBabylonScene - Scene initialization hook
- * @see useBabylonPrecipitation - Rain and snow hook
  * @see useBabylonRootNode - ENU coordinate system hook
  * @see useBabylonCameraSync - Camera synchronization hook
  * @see docs/coordinate-systems.md - Coordinate system explanation
  * @see docs/architecture.md - Architecture overview
  */
 export function useBabylonOverlay({ cesiumViewer, canvas }: BabylonOverlayOptions) {
-  // Get view mode for precipitation effects
-  const viewMode = useViewportStore((state) => state.viewports.find((v) => v.id === 'main')?.cameraState.viewMode)
-  const isTopDownView = viewMode === 'topdown'
-
   // 1. Initialize scene (engine, scene, camera, lighting)
   const { engine, scene, camera, sceneReady } = useBabylonScene({
     canvas: canvas!,
@@ -137,19 +124,12 @@ export function useBabylonOverlay({ cesiumViewer, canvas }: BabylonOverlayOption
     transparent: true,
   })
 
-  // 2. Initialize precipitation effects (rain, snow)
-  useBabylonPrecipitation({
-    scene,
-    camera,
-    isTopDownView,
-  })
-
-  // 3. Initialize ENU root node (coordinate system, transforms)
+  // 2. Initialize ENU root node (coordinate system, transforms)
   const { setupRootNode, getFixedToEnu } = useBabylonRootNode({
     scene,
   })
 
-  // 4. Initialize camera synchronization (the tower cab is a Cesium model, see useTowerModel)
+  // 3. Initialize camera synchronization (the tower cab is a Cesium model, see useTowerModel)
   const { syncCamera: syncCameraInternal } = useBabylonCameraSync({
     cesiumViewer,
     camera,

@@ -197,7 +197,6 @@ export interface Precipitation {
  * const state: PrecipitationState = {
  *   active: true,
  *   types: [{ type: 'rain', intensity: 'heavy', code: '+RA' }],
- *   visibilityFactor: 1.5,
  *   hasThunderstorm: true
  * }
  */
@@ -206,8 +205,6 @@ export interface PrecipitationState {
   active: boolean
   /** Array of precipitation types (can have multiple, e.g., rain+snow) */
   types: Precipitation[]
-  /** Visibility-based particle multiplier (lower vis = more particles) */
-  visibilityFactor: number
   /** Whether thunderstorm (TS) code is present - triggers lightning */
   hasThunderstorm: boolean
 }
@@ -273,7 +270,7 @@ export interface WindState {
  *   visibility: 6,
  *   fogDensity: 0.002,
  *   cloudLayers: [{ altitude: 914, coverage: 0.75, type: 'BKN' }],
- *   precipitation: { active: false, types: [], visibilityFactor: 1, hasThunderstorm: false },
+ *   precipitation: { active: false, types: [], hasThunderstorm: false },
  *   wind: { direction: 270, speed: 15, gustSpeed: null, isVariable: false },
  *   rawMetar: 'KBOS 221854Z 27015KT 6SM BKN030 ...',
  *   obsTime: 1703266440000

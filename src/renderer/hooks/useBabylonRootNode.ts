@@ -34,9 +34,6 @@ interface UseBabylonRootNodeOptions {
  *
  *   // 2. Setup root node (needs scene)
  *   const rootNode = useBabylonRootNode({ scene })
- *
- *   // 3. Create precipitation (can use rootNode transforms)
- *   const precipitation = useBabylonPrecipitation({ scene, camera, isTopDownView })
  * }
  * ```
  *

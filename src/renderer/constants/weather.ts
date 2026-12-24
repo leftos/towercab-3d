@@ -81,25 +81,6 @@ export const AUTO_SWITCH_MIN_DISTANCE_NM = 2
 // ============================================================================
 
 /**
- * Transition time for precipitation intensity fade in/out (seconds)
- * Controls how fast rain/snow particles ramp up or down
- */
-export const PRECIPITATION_FADE_TIME = 4.0
-
-/**
- * Hysteresis threshold for precipitation activation (seconds)
- * Precipitation must be reported for this long before showing
- * Prevents flickering when hovering near boundary between stations
- */
-export const PRECIPITATION_ONSET_DELAY = 2.0
-
-/**
- * Hysteresis threshold for precipitation deactivation (seconds)
- * Precipitation must be absent for this long before hiding
- */
-export const PRECIPITATION_CESSATION_DELAY = 5.0
-
-/**
  * Hysteresis threshold for thunderstorm activation (seconds)
  */
 export const THUNDERSTORM_ONSET_DELAY = 1.0

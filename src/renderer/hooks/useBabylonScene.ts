@@ -34,9 +34,6 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  *
  *   // 2. Setup camera synchronization (needs camera from scene)
  *   const cameraSync = useBabylonCameraSync({ cesiumViewer, camera, getFixedToEnu })
- *
- *   // 3. Create precipitation effects (needs scene and camera)
- *   const precipitation = useBabylonPrecipitation({ scene, camera, isTopDownView })
  * }
  * ```
  *
@@ -83,8 +80,8 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * - **Direction**: (-1, -2, -1) pointing down and southwest
  * - **Intensity**: 0.6 (configurable via DIRECTIONAL_LIGHT_INTENSITY)
  *
- * Both lights keep a constant intensity day and night; nothing the overlay draws
- * (rain, snow) is lit by them.
+ * Both lights keep a constant intensity day and night; the overlay draws nothing
+ * they light.
  *
  * ## Resize Handling
  *
@@ -106,7 +103,7 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * 4. Clear all refs
  *
  * **Note:** Scene disposal automatically handles child resources (lights, cameras),
- * but external hooks (useBabylonPrecipitation) are responsible for disposing their own
+ * but external hooks are responsible for disposing their own
  * resources before scene disposal.
  *
  * ## Scene Ready State
@@ -173,11 +170,7 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  *   camera: camera
  * })
  *
- * // Precipitation effects (requires scene and camera)
- * const precipitation = useBabylonPrecipitation({ scene, camera, isTopDownView })
- *
  * @see useBabylonCameraSync - For camera synchronization with Cesium
- * @see useBabylonPrecipitation - For rain and snow effects
  */
 export function useBabylonScene(options: BabylonSceneOptions): UseBabylonSceneResult {
   const { canvas, antialias = true, transparent = true } = options

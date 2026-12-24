@@ -91,8 +91,18 @@ function stepFrame(lightning: Lightning, camera: Cesium.Camera): void {
   lightning.strength = next.flash ? flashStrength(next.flash, nowMs) : 0
 }
 
-/** Dev-only: the lightning of each mounted viewer, for `window.__tc3d.lightning` */
+/** The lightning of each mounted viewer */
 const lightningByViewer = new WeakMap<Cesium.Viewer, Lightning>()
+
+/**
+ * Strength of a viewer's flash this frame, for what draws outside the weather stage.
+ *
+ * @param viewer - Cesium viewer of a viewport
+ * @returns 0 to 1; 0 between flashes, with lightning off and when `useLightning` does not run for the viewer
+ */
+export function lightningStrength(viewer: Cesium.Viewer): number {
+  return lightningByViewer.get(viewer)?.strength ?? 0
+}
 
 /**
  * The dev harness's handle on a viewer's lightning.
@@ -160,7 +170,7 @@ export function useLightning(
 
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
-    if (import.meta.env.DEV) lightningByViewer.set(viewer, lightning)
+    lightningByViewer.set(viewer, lightning)
     const removeStep = viewer.scene.preRender.addEventListener(() => {
       stepFrame(lightning, viewer.camera)
       setStormActive(lightning.timeline.storm.active)

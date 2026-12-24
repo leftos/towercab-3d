@@ -377,7 +377,6 @@ class MetarService {
         const precipitationState: PrecipitationState = {
           active: precipitation.length > 0,
           types: precipitation,
-          visibilityFactor: visibility < 3 ? Math.max(1, 4 - visibility) : 1,
           hasThunderstorm,
         }
 
