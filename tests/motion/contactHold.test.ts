@@ -377,7 +377,7 @@ async function run(scenario: Scenario): Promise<Frame[]> {
         }
       }
       if (scenario.drawnByLoop) runLoopFrame()
-      const result = store.getState().getInterpolatedStates(now).get(cs)
+      const result = store.getState().getInterpolatedStates(now, null).get(cs)
       if (!result) continue
       const ms = result.displayTime - T0
       if (ms > endMs) break

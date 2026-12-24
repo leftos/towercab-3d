@@ -109,7 +109,7 @@ function runAs(metadata: AircraftMetadata, samples: AircraftObservation[], until
       store.getState().addObservation(CS, samples[next], metadata)
       next++
     }
-    const result = store.getState().getInterpolatedStates(now).get(CS)
+    const result = store.getState().getInterpolatedStates(now, null).get(CS)
     if (result) frames.push({ now, result, delay: store.getState().dynamicDelays.get(CS) })
   }
   return frames
@@ -544,7 +544,7 @@ it('a parked aircraft VATSIM lists with stale reports is drawn in place until a 
       store.getState().pruneStaleAircraft()
     }
     const at = `at +${(f * FRAME_MS) / 1000} s`
-    const result = store.getState().getInterpolatedStates(now).get(CS)
+    const result = store.getState().getInterpolatedStates(now, null).get(CS)
     if (!result) throw new Error(`not drawn ${at}`)
     expect(result.displayTime, `drawn time ${at}`).toBeGreaterThanOrEqual(previousDisplayTime)
     previousDisplayTime = result.displayTime
@@ -674,7 +674,7 @@ function drawnWithPrunes(reports: AircraftObservation[], untilMs: number): Timel
       nextPruneMs += 1000
       store.getState().pruneStaleAircraft()
     }
-    const result = store.getState().getInterpolatedStates(now).get(CS)
+    const result = store.getState().getInterpolatedStates(now, null).get(CS)
     if (!result) throw new Error(`not drawn at +${(f * FRAME_MS) / 1000} s`)
     results.push(result)
   }

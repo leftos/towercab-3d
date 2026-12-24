@@ -31,6 +31,7 @@ import {
   CONTACT_EXIT_HEIGHT_METERS,
   CONTACT_HOLD_MAX_ARM_STEP_M,
   DISPLAY_TIME_MIN_RATE,
+  DRAW_RANGE_MARGIN_NM,
   DROP_CONTACT_SEEK_MS,
   DROP_CONTACT_SETTLE_MIN_SAMPLES,
   DROP_CONTACT_SETTLE_SPAN_MS,
@@ -77,6 +78,7 @@ import type {
   AircraftMetadata,
   AircraftObservation,
   AircraftTimeline,
+  DrawRange,
   DropHold,
   DynamicDelayState,
   HeightPair,
@@ -89,6 +91,7 @@ import { mergeAircraftMetadata } from '../types/aircraft-timeline'
 import type { SerializedTimeline } from '../types/diagnostic'
 import type { VatsimSnapshot } from '../types/replay'
 import { calculateBearing } from '../utils/aircraft/geoMath'
+import { calculateDistanceNM } from '../utils/geoMath'
 import { useReplayStore } from './replayStore'
 import { useSettingsStore } from './settingsStore'
 import { pilotToTimelineEntry, useVatsimStore, type VatsimTimelineEntry } from './vatsimStore'
@@ -218,7 +221,12 @@ interface AircraftTimelineStore {
 
   // Getters - called by rendering
   getInterpolatedState: (callsign: string, now: number) => TimelineInterpolationResult | null
-  getInterpolatedStates: (now: number) => Map<string, TimelineInterpolationResult>
+  /**
+   * One frame's interpolated state of every aircraft that can be drawn in `range`; null works out every aircraft. An
+   * aircraft beyond the range is left out before its position is worked out: its last rendered position and
+   * reconciliation are dropped, and in live playback its display delay is settled at its target.
+   */
+  getInterpolatedStates: (now: number, range: DrawRange | null) => Map<string, TimelineInterpolationResult>
   getTimeline: (callsign: string) => AircraftTimeline | undefined
   /**
    * The observations an aircraft is shown from now: in live playback its drawn list, a drop hold's point included;
@@ -1844,6 +1852,112 @@ function bracketPriorFrame(
   return prior
 }
 
+/**
+ * The display delay an aircraft is drawn with: its dynamic delay, or, for replay and imported timelines that have none,
+ * the delay recorded with its newest drawn observation (0 for replay).
+ */
+function displayDelayFor(
+  newest: AircraftObservation,
+  lastSource: AircraftDataSource,
+  dynamicDelay: DynamicDelayState | undefined,
+): number {
+  if (dynamicDelay) return dynamicDelay.currentDelayMs
+  return newest.displayDelay ?? SOURCE_DISPLAY_DELAYS[lastSource]
+}
+
+/**
+ * Where a frame outside live playback has the aircraft at display time: between the samples around it at the
+ * fraction drawing uses (`bracketFraction`, which holds a parked vNAS aircraft), or at the nearest one before the first
+ * or past the last. The newest sample can be hours from the displayed instant there.
+ */
+function replayPositionAt(
+  timeline: AircraftTimeline,
+  now: number,
+  dynamicDelay: DynamicDelayState | undefined,
+): { latitude: number; longitude: number } | null {
+  const { stored } = drawnList(timeline.observations, now, null)
+  if (stored.length === 0) return null
+  const delayMs = displayDelayFor(stored[stored.length - 1], timeline.lastSource, dynamicDelay)
+  const displayTime = frameDisplayTime(stored[0], now, delayMs, null, null)
+  const [before, after] = findBracketingObservations(stored, displayTime)
+  if (!before || !after) return before ?? after
+  const { t } = bracketFraction(timeline, stored, before, after, displayTime)
+  return {
+    latitude: lerp(before.latitude, after.latitude, t),
+    longitude: lerp(before.longitude, after.longitude, t),
+  }
+}
+
+/**
+ * Whether an aircraft is too far away to be drawn in the range, from a position that costs no interpolation: in live
+ * playback its newest stored observation, else where it is at display time.
+ */
+function isBeyondDrawRange(
+  timeline: AircraftTimeline,
+  now: number,
+  range: DrawRange,
+  dynamicDelay: DynamicDelayState | undefined,
+): boolean {
+  if (range.keepCallsigns.has(timeline.callsign)) return false
+  const isLive = useReplayStore.getState().playbackMode === 'live'
+  const position = isLive
+    ? timeline.observations[timeline.observations.length - 1]
+    : replayPositionAt(timeline, now, dynamicDelay)
+  if (!position) return false
+  const distanceNM = calculateDistanceNM(range.latitude, range.longitude, position.latitude, position.longitude)
+  return distanceNM > range.radiusNM + DRAW_RANGE_MARGIN_NM
+}
+
+/** Whether a delay state is already as `settledDelay` leaves it. */
+function isDelaySettled(state: DynamicDelayState): boolean {
+  return (
+    state.currentDelayMs === state.targetDelayMs &&
+    state.extrapolationBumpMs === 0 &&
+    state.dropHold === undefined &&
+    state.lastAnchorOffsetMs === undefined &&
+    state.lastDisplayTime === undefined &&
+    state.lastDrawnPosition === undefined
+  )
+}
+
+/** The delay state of an aircraft no live frame draws: at its target, with nothing left of where it was last drawn. */
+function settledDelay(state: DynamicDelayState): DynamicDelayState {
+  return {
+    ...state,
+    currentDelayMs: state.targetDelayMs,
+    extrapolationBumpMs: 0,
+    dropHold: undefined,
+    lastAnchorOffsetMs: undefined,
+    lastDisplayTime: undefined,
+    lastDrawnPosition: undefined,
+  }
+}
+
+/** The per-aircraft maps one frame updates, and which of them it changed */
+interface FrameUpdate {
+  positions: AircraftTimelineStore['lastRenderedPositions']
+  reconciliations: AircraftTimelineStore['reconciliationStates']
+  delays: AircraftTimelineStore['dynamicDelays']
+  positionsChanged: boolean
+  reconciliationsChanged: boolean
+  delaysChanged: boolean
+}
+
+/**
+ * Leave a skipped aircraft so that it comes back at its true place: without a rendered position or a reconciliation to
+ * glide from and, in live playback, with its delay settled. The delay entry itself stays, since only a report creates
+ * it, and a replay frame leaves it untouched. Nothing is marked changed for an aircraft that already is so.
+ */
+function skipAircraft(callsign: string, update: FrameUpdate): void {
+  if (update.positions.delete(callsign)) update.positionsChanged = true
+  if (update.reconciliations.delete(callsign)) update.reconciliationsChanged = true
+  if (useReplayStore.getState().playbackMode !== 'live') return
+  const delay = update.delays.get(callsign)
+  if (!delay || isDelaySettled(delay)) return
+  update.delays.set(callsign, settledDelay(delay))
+  update.delaysChanged = true
+}
+
 /** What earlier frames left for one aircraft, read by the next interpolation. */
 interface PriorFrameState {
   /** Previously known reliable heading (for stationary aircraft) */
@@ -1899,15 +2013,7 @@ function interpolateTimeline(
   // observation cadence and rate-limits both increases and decreases for smooth transitions.
   // Replay/imported timelines have no dynamicDelay state — fall back to the observation's
   // recorded displayDelay (0 for replay).
-  let displayDelay: number
-  let currentDynamicDelayState: DynamicDelayState | undefined
-
-  if (dynamicDelay) {
-    displayDelay = dynamicDelay.currentDelayMs
-    currentDynamicDelayState = dynamicDelay
-  } else {
-    displayDelay = newestObs.displayDelay ?? SOURCE_DISPLAY_DELAYS[lastSource]
-  }
+  const displayDelay = displayDelayFor(newestObs, lastSource, dynamicDelay)
 
   // Calculate displayTime in the observation's time domain (server time) to handle clock skew.
   //
@@ -2374,11 +2480,11 @@ function interpolateTimeline(
   // This applies smooth transitions and handles extrapolation bumps.
   // The updated state is returned so the caller can persist it for next frame.
   let newDynamicDelay: DynamicDelayState | null = null
-  if (currentDynamicDelayState) {
+  if (dynamicDelay) {
     // The stopped rate waits until display time reaches where the aircraft came to rest
     const newestStopped =
       isNewestStopped(observations, callsign, metadata.aircraftType) && displayTime >= stillRunStartAt(observations)
-    newDynamicDelay = delayAfterFrame(currentDynamicDelayState, liveState, {
+    newDynamicDelay = delayAfterFrame(dynamicDelay, liveState, {
       now,
       isExtrapolating,
       newestStopped,
@@ -2974,21 +3080,30 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
   },
 
   /**
-   * Get interpolated states for all aircraft
+   * Get interpolated states for the aircraft that can be drawn in the range, or for all of them when it is null.
+   *
+   * An aircraft beyond the range (`isBeyondDrawRange`) costs only the test. Its timeline, last known heading and
+   * learned resting height stay; what a later frame would glide from does not (`skipAircraft`).
    */
-  getInterpolatedStates: (now) => {
+  getInterpolatedStates: (now, range) => {
     const { timelines, lastKnownHeadings, lastRenderedPositions, dynamicDelays, reconciliationStates } = get()
     const results = new Map<string, TimelineInterpolationResult>()
     const updatedHeadings = new Map(lastKnownHeadings)
-    const updatedPositions = new Map(lastRenderedPositions)
-    const updatedDelays = new Map(dynamicDelays)
-    const updatedReconciliations = new Map(reconciliationStates)
+    const update: FrameUpdate = {
+      positions: new Map(lastRenderedPositions),
+      reconciliations: new Map(reconciliationStates),
+      delays: new Map(dynamicDelays),
+      positionsChanged: false,
+      reconciliationsChanged: false,
+      delaysChanged: false,
+    }
     let headingsChanged = false
-    let positionsChanged = false
-    let reconciliationsChanged = false
-    let delaysChanged = false
 
     for (const [callsign, timeline] of timelines) {
+      if (range && isBeyondDrawRange(timeline, now, range, dynamicDelays.get(callsign))) {
+        skipAircraft(callsign, update)
+        continue
+      }
       const lastKnownHeading = lastKnownHeadings.get(callsign) ?? null
       const reconciliation = reconciliationStates.get(callsign)
       const interpolation = interpolateTimeline(timeline, now, {
@@ -3016,37 +3131,37 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
           prevPos.longitude !== longitude ||
           prevPos.altitude !== altitude
         ) {
-          updatedPositions.set(callsign, { latitude, longitude, altitude })
-          positionsChanged = true
+          update.positions.set(callsign, { latitude, longitude, altitude })
+          update.positionsChanged = true
         }
 
         // Update reconciliation state
         if (interpolation.newReconciliation !== reconciliation) {
           if (interpolation.newReconciliation) {
-            updatedReconciliations.set(callsign, interpolation.newReconciliation)
+            update.reconciliations.set(callsign, interpolation.newReconciliation)
           } else {
-            updatedReconciliations.delete(callsign)
+            update.reconciliations.delete(callsign)
           }
-          reconciliationsChanged = true
+          update.reconciliationsChanged = true
         }
 
         // Save the dynamic delay state every frame, even when the delay itself is steady:
         // applyDelayTransition rate-limits by the time since lastUpdateTime, so a stale
         // lastUpdateTime would let the first change after a steady period jump in one frame.
         if (interpolation.newDynamicDelay) {
-          updatedDelays.set(callsign, interpolation.newDynamicDelay)
-          delaysChanged = true
+          update.delays.set(callsign, interpolation.newDynamicDelay)
+          update.delaysChanged = true
         }
       }
     }
 
     // Batch update state if anything changed
-    if (headingsChanged || positionsChanged || reconciliationsChanged || delaysChanged) {
+    if (headingsChanged || update.positionsChanged || update.reconciliationsChanged || update.delaysChanged) {
       set({
         lastKnownHeadings: headingsChanged ? updatedHeadings : lastKnownHeadings,
-        lastRenderedPositions: positionsChanged ? updatedPositions : lastRenderedPositions,
-        reconciliationStates: reconciliationsChanged ? updatedReconciliations : reconciliationStates,
-        dynamicDelays: delaysChanged ? updatedDelays : dynamicDelays,
+        lastRenderedPositions: update.positionsChanged ? update.positions : lastRenderedPositions,
+        reconciliationStates: update.reconciliationsChanged ? update.reconciliations : reconciliationStates,
+        dynamicDelays: update.delaysChanged ? update.delays : dynamicDelays,
       })
     }
 

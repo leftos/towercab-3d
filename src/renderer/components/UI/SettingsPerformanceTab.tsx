@@ -101,8 +101,8 @@ function SettingsPerformanceTab() {
             <span>{aircraftDataRadiusNM} nm</span>
           </div>
           <p className="setting-hint">
-            Discard aircraft data beyond this radius to save memory. Should be larger than Visibility Range in Aircraft
-            & Labels tab.
+            Leave out aircraft beyond this radius, except ones you follow. Should be larger than Visibility Range in
+            Aircraft & Labels tab.
           </p>
         </div>
       </CollapsibleSection>

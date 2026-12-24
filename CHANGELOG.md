@@ -9,6 +9,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed
+- The app runs much smoother with insets open, because aircraft too far away to be drawn no longer take up time.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
 - Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.
 - The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
@@ -17,6 +18,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 
 ### Fixed
+- An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - The app no longer crashes at start when an airport's saved view names an inset that is gone.
 - The Insets choices for Terrain Quality and Tile Caching now take effect; they start at Match Main, which looks the same as before.
 - Changing terrain quality and tile caching together now keeps both.

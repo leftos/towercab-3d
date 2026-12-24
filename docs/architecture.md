@@ -13,6 +13,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Task | Files, in order | Deep doc |
 |---|---|---|
 | Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
+| Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Aircraft Data Flow" below |
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
@@ -109,6 +110,12 @@ useAircraftInterpolation() [60 Hz singleton]
 
 Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
 ```
+
+**Draw range.** Each frame `useAircraftInterpolation.ts` passes `getInterpolatedStates` a `DrawRange`: the reference position, the data radius (`aircraftDataRadiusNM`) and the callsigns any viewport follows, which are kept at any distance. With no reference position nothing is worked out.
+
+The store leaves out an aircraft more than `DRAW_RANGE_MARGIN_NM` past the radius before working out its position (`isBeyondDrawRange`: the newest stored observation in live playback, else the position at display time), and the hook then drops what it did work out beyond the exact radius (`isOutsideDrawRadius`).
+
+A skipped aircraft loses its last rendered position and reconciliation and, in live playback, has its display delay settled at its target (`skipAircraft`), so it comes back at its true place; its timeline, last known heading and learned resting height stay.
 
 **Ground contact and gear.** vNAS observations carry the simulator's height above ground (`heightAboveGround`, metres, 1 Hz; built in `vnasStore.ts`, carried to remote browsers by the observation messages). `aircraftTimelineStore.ts` interpolates it to the displayed instant, between the two samples bracketing it, so after a parked silence the height stays at the held sample and moves to the first one after it only over the last `VNAS_CADENCE_MS` (1 s) before it (`bracketFraction`, `holdsUntilLastCadence`). `useAircraftInterpolation.ts` turns it into `inContact` per frame.
 
@@ -1174,6 +1181,7 @@ Viewport Optimizations for Insets
 
 Distance-Based Filtering
     ├─ VATSIM store filters pilots by distance from reference position
+    ├─ Interpolation works out only the draw range (the data radius plus a margin, and followed aircraft)
     ├─ Labels filtered by labelVisibilityDistance setting
     └─ Weather visibility culling hides labels beyond the drawn fog (utils/drawnFog.ts)
 ```

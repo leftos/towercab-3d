@@ -939,7 +939,7 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 |---------|-------------|---------|
 | **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles |
 | **Disk Cache Size** | Persistent tile cache on disk | 2 GB |
-| **Aircraft Data Radius** | Data fetch radius | 100 nm |
+| **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
 | **Max Aircraft Count** | Limit displayed aircraft | 200 |
 | **Max Replay Duration** | How far back replay can go | 15 min |
 

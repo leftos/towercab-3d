@@ -251,7 +251,7 @@ async function runFeeds(
   return frames
 
   function redraw(now: number): Frame | undefined {
-    const result = store.getState().getInterpolatedStates(now).get(CS)
+    const result = store.getState().getInterpolatedStates(now, null).get(CS)
     if (!result) return undefined
     return {
       now,

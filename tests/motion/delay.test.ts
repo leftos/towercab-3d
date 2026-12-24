@@ -91,7 +91,7 @@ it('1.1 saving the display delay every frame does not replace the timelines map 
   const unsubscribe = store.subscribe((state, prev) => {
     if (state.timelines !== prev.timelines) notified++
   })
-  for (let i = 1; i <= 10; i++) store.getState().getInterpolatedStates(T0 + 500 + i * FRAME_MS)
+  for (let i = 1; i <= 10; i++) store.getState().getInterpolatedStates(T0 + 500 + i * FRAME_MS, null)
   unsubscribe()
   expect(notified, 'timelines notifications across 10 frames with no new observation').toBe(0)
 })
@@ -101,7 +101,7 @@ it('1.1 an aircraft held before its first report keeps its source delay, with no
   store.getState().addObservation('AAL1', observation('vatsim'), METADATA)
   const delays = new Set<number>()
   for (let t = T0 + 500; t <= T0 + 5500; t += FRAME_MS) {
-    const result = store.getState().getInterpolatedStates(t).get('AAL1')
+    const result = store.getState().getInterpolatedStates(t, null).get('AAL1')
     if (result) delays.add(result.displayDelay)
   }
   expect([...delays]).toEqual([SOURCE_DISPLAY_DELAYS.vatsim])
@@ -175,7 +175,7 @@ it('1.6 after vNAS is lost the display delay rises at 500 ms/s and stops guessin
       store.getState().addObservation('AAL1', feeds[next].observation, METADATA)
       next++
     }
-    const result = store.getState().getInterpolatedStates(now).get('AAL1')
+    const result = store.getState().getInterpolatedStates(now, null).get('AAL1')
     const delayState = store.getState().dynamicDelays.get('AAL1')
     if (!result || !delayState) continue
     frames.push({
