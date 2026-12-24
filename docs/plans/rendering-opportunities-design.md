@@ -48,7 +48,7 @@ The quoted lines of `Model.js`, `Globe.js`, `GlobeFS.glsl`, `ModelFS.glsl`, `Uni
 3. Keep `updateGearAnimation` per frame (it advances the hysteresis state); delete `applyGearAnimation`, `applyGearAnimationsPercent`, `applyAnimationPercent`, `applyCachedGearTransforms`, `applyAnimationPercentWithCache`, the transform cache and `parseAnimationSetFromUrl` with its caches. Keep `parseAnimations` (ground data uses it). This also removes `G8`'s parameter.
 4. Rewrite the header docblock of `gearAnimationController.ts` to describe the native path.
 
-Insets: they run the same hook in their own iframe with `requestRenderMode: true` (`useCesiumViewer.ts:243`); the callback is evaluated whenever the inset renders, which is when it renders aircraft anyway. Remote browsers: no difference; one fewer GLB fetch per model. No settings.
+Insets: they run the same hook in their own iframe, drawn by their own render loop (`startInsetRenderLoop`); the callback is evaluated on each frame the inset renders. Remote browsers: no difference; one fewer GLB fetch per model. No settings.
 
 ### Engine facts
 
@@ -146,7 +146,7 @@ Replace the imagery fake with Cesium's own lighting, in one hook `useCesiumScene
 4. **Per-model environment maps.** Per E3-b, pass `environmentMapOptions: { enabled: false }` to the pool's `fromGltfAsync` calls if the spike shows cost.
 5. Keep `useBabylonNightLighting` driven by the same curve. Delete the imagery brightness/gamma writes.
 
-Settings: keep `graphics.enableNightDarkening` and `nightDarkeningIntensity` with the same keys, so no migration; a default change (E3-d) needs a `settingsStore` version bump (currently 38, `settingsStore.ts:446`) and a migration step. Insets: the hook runs per viewer; insets render on demand, so a light change shows on their next render. Remote browsers: per-browser settings; dynamic environment maps need `EXT_color_buffer_float` or `_half_float` and switch themselves off where missing (iPad: not checked).
+Settings: keep `graphics.enableNightDarkening` and `nightDarkeningIntensity` with the same keys, so no migration; a default change (E3-d) needs a `settingsStore` version bump (currently 38, `settingsStore.ts:446`) and a migration step. Insets: the hook runs per viewer; insets draw from their own render loop, so a light change shows on their next frame. Remote browsers: per-browser settings; dynamic environment maps need `EXT_color_buffer_float` or `_half_float` and switch themselves off where missing (iPad: not checked).
 
 ### Engine facts
 

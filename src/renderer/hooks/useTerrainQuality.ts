@@ -22,7 +22,7 @@ function evictTiles(viewer: Viewer, onEvicted: () => void, onDestroyed: () => vo
       onDestroyed()
       return
     }
-    // An inset renders on request only, so render() alone would skip the frame
+    // Request then render the frame so the eviction pass runs even on a request-render viewer
     scene.requestRender()
     scene.render()
     renderCount++
