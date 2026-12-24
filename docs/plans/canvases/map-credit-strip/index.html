@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TC3D-436: map credits on narrow windows</title>
+<style>
+  body { margin: 0; padding: 28px 32px 80px; background: #17191f; color: #e8eaee; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  h2 { font-size: 21px; margin: 0 0 4px; }
+  h3 { font-size: 15px; margin: 22px 0 10px; color: #b9c0cc; font-weight: 600; }
+  p { margin: 0 0 8px; max-width: 900px; }
+  .lane { border-top: 1px solid #3a3f4a; margin-top: 36px; padding-top: 22px; }
+  .row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  figure { margin: 0; max-width: 100%; }
+  figcaption { font-size: 13px; line-height: 1.45; margin-top: 8px; }
+  figcaption b { display: block; }
+  .bad { color: #ffb4a8; }
+  .good { color: #a9dcae; }
+  .scroll { overflow-x: auto; }
+  iframe { display: block; border: 0; outline: 1px solid #596070; }
+  .filters { padding: 10px 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .filters div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .filters button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 6px; border: 1px solid #596070; background: transparent; color: inherit; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: #e8eaee; color: #17191f; }
+  /* With one window size chosen, the options stand side by side with their frames level. */
+  .compare { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--frame-w)), var(--frame-w))); column-gap: 28px; }
+  .compare .lane { display: grid; grid-row: span 4; grid-template-rows: subgrid; min-width: 0; }
+  [hidden] { display: none !important; }
+</style>
+
+<!-- The app's own rules, copied from the files each block names, only those that match something in a frame. -->
+<style id="app-css" media="not all">
+/* ---- copied from cesium/Build/Cesium/Widgets/widgets.css ---- */
+.cesium-widget { font-family: sans-serif; font-size: 16px; overflow: hidden; display: block; position: relative; top: 0px; left: 0px; width: 100%; height: 100%; }
+.cesium-widget, .cesium-widget canvas { width: 100%; height: 100%; touch-action: none; }
+.cesium-widget-credits { display: block; position: absolute; bottom: 0px; left: 0px; color: rgb(255, 255, 255); font-size: 10px; text-shadow: rgb(0, 0, 0) 0px 0px 2px; padding-right: 5px; }
+.cesium-viewer { font-family: sans-serif; font-size: 16px; overflow: hidden; display: block; position: relative; top: 0px; left: 0px; width: 100%; height: 100%; }
+.cesium-viewer-cesiumWidgetContainer { width: 100%; height: 100%; }
+.cesium-viewer-bottom { display: block; position: absolute; bottom: 0px; left: 0px; padding-right: 5px; }
+.cesium-viewer .cesium-widget-credits { display: inline; position: static; bottom: auto; left: auto; padding-right: 0px; color: rgb(255, 255, 255); font-size: 10px; text-shadow: rgb(0, 0, 0) 0px 0px 2px; }
+.cesium-viewer-toolbar { display: block; position: absolute; top: 5px; right: 5px; }
+
+/* ---- copied from @cesium/engine/Source/Scene/CreditDisplay.js (appendCss) ---- */
+.cesium-credit-expand-link { padding-left: 5px; cursor: pointer; text-decoration: underline; color: rgb(255, 255, 255); }
+.cesium-credit-delimiter { padding: 0px 5px; }
+.cesium-credit-textContainer *, .cesium-credit-logoContainer * { display: inline; }
+.cesium-credit-textContainer .cesium-credit-wrapper:first-of-type { padding-left: 5px; }
+
+/* ---- copied from src/renderer/assets/styles/global.css ---- */
+@font-face { font-family: Geist; src: url("Geist-Variable.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("GeistMono-Variable.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
+:root { --bg-app: #0a0a0f; --bg-panel: rgba(20, 20, 30, 0.95); --bg-panel-strong: rgba(30, 30, 40, 0.98); --bg-overlay: rgba(0, 0, 0, 0.6); --white-a05: rgba(255, 255, 255, 0.05); --white-a08: rgba(255, 255, 255, 0.08); --white-a10: rgba(255, 255, 255, 0.1); --white-a15: rgba(255, 255, 255, 0.15); --white-a20: rgba(255, 255, 255, 0.2); --white-a30: rgba(255, 255, 255, 0.3); --text-primary: rgba(255, 255, 255, 0.95); --text-secondary: rgba(255, 255, 255, 0.7); --text-tertiary: rgba(255, 255, 255, 0.5); --text-muted: rgba(255, 255, 255, 0.4); --accent: #4fc3f7; --accent-warn: #ffb300; --accent-danger: #ef5350; --accent-ok: #81c784; --accent-pending: #fff176; --topbar-h: 48px; --topbar-h-compact: 44px; --topbar-h-mobile: 40px; --controls-h: 48px; --controls-h-compact: 44px; --map-credits-h: 32px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px; --blur: blur(10px); --blur-strong: blur(12px); --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans",
+    "Droid Sans", "Helvetica Neue", sans-serif; --font-mono: "Geist Mono", "JetBrains Mono", "Fira Code", "Consolas", "Monaco", monospace; }
+* { margin: 0px; padding: 0px; box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; overflow: hidden; }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; background: var(--bg-app); color: white; }
+.app { width: 100%; height: 100%; position: relative; }
+.main-content { position: absolute; top: var(--topbar-h); left: 0px; right: 0px; bottom: var(--controls-h); }
+@media (prefers-reduced-motion: reduce) {
+*, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---- copied from src/renderer/components/CesiumViewer/CesiumViewer.css ---- */
+.cesium-viewer-container { position: absolute; inset: 0px; overflow: hidden; touch-action: none; }
+.cesium-viewer-container .cesium-viewer { width: 100%; height: 100%; }
+.cesium-viewer-container .cesium-viewer-bottom { display: flex; justify-content: flex-end; z-index: 11; padding: 0px 6px 4px; pointer-events: none; }
+.cesium-viewer-container .cesium-viewer-bottom .cesium-widget-credits { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; max-width: 100%; padding: 2px 6px; background: var(--bg-overlay); color: var(--text-secondary); font-family: var(--font-sans); font-size: 11px; line-height: 16px; white-space: nowrap; text-shadow: none; border-radius: var(--radius-sm); pointer-events: auto; }
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-logoContainer img { height: 16px; width: auto; vertical-align: middle; }
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-textContainer { overflow: hidden; text-overflow: ellipsis; }
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-text, .cesium-viewer-container .cesium-viewer-bottom .cesium-credit-wrapper a, .cesium-viewer-container .cesium-viewer-bottom .cesium-credit-expand-link { color: var(--text-secondary); }
+
+/* ---- copied from src/renderer/components/UI/AircraftPanel.css ---- */
+.aircraft-panel { position: fixed; max-height: calc(100vh - var(--topbar-h) - var(--controls-h) - var(--map-credits-h) - 20px); background: var(--bg-panel); border: 1px solid var(--white-a10); border-radius: 8px; z-index: 90; backdrop-filter: var(--blur); display: flex; flex-direction: column; }
+.panel-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--white-a10); cursor: grab; touch-action: none; user-select: none; }
+.panel-header .header-left { display: flex; align-items: center; gap: 8px; }
+.panel-header h3 { margin: 0px; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, 0.9); }
+.panel-header .header-right { display: flex; align-items: center; gap: 8px; }
+.panel-header .aircraft-count { background: rgba(79, 195, 247, 0.2); color: var(--accent); padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.collapse-btn { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: var(--white-a10); border: 1px solid var(--white-a15); border-radius: 4px; color: rgba(255, 255, 255, 0.6); cursor: pointer; transition: 0.2s; }
+.panel-controls { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--white-a10); }
+.search-input { width: 100%; padding: 8px 12px; background: var(--white-a08); border: 1px solid var(--white-a15); border-radius: 6px; color: rgba(255, 255, 255, 0.9); font-size: 12px; outline: none; transition: 0.2s; }
+.search-input::placeholder { color: rgba(255, 255, 255, 0.4); }
+.sort-controls { display: flex; align-items: center; gap: 8px; }
+.sort-label { font-size: 11px; color: rgba(255, 255, 255, 0.5); text-transform: uppercase; letter-spacing: 0.5px; }
+.sort-select { flex: 1 1 0%; padding: 5px 8px; background: var(--white-a08); border: 1px solid var(--white-a15); border-radius: 4px; color: rgba(255, 255, 255, 0.9); font-size: 11px; cursor: pointer; outline: none; transition: 0.2s; }
+.sort-select option { background: rgb(26, 26, 46); color: rgba(255, 255, 255, 0.9); }
+.filter-controls { display: flex; gap: 6px; }
+.filter-btn { flex: 1 1 0%; padding: 5px 8px; background: var(--white-a08); border: 1px solid var(--white-a15); border-radius: 4px; color: rgba(255, 255, 255, 0.6); font-size: 11px; font-weight: 500; cursor: pointer; transition: 0.2s; }
+.filter-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.aircraft-list { flex: 1 1 0%; overflow-y: auto; padding: 8px; }
+.aircraft-item { display: block; width: 100%; box-sizing: border-box; text-align: left; background: var(--white-a05); border-width: medium; border-style: none; border-color: currentcolor; border-image: none; border-radius: 6px; padding: 10px 12px; margin-bottom: 6px; color: inherit; font: inherit; cursor: pointer; transition: 0.2s; }
+.aircraft-item:last-child { margin-bottom: 0px; }
+.aircraft-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.callsign { font-weight: 700; font-size: 14px; color: var(--accent); }
+.aircraft-type { font-size: 11px; color: rgba(255, 255, 255, 0.5); background: var(--white-a10); padding: 2px 6px; border-radius: 3px; }
+.aircraft-details { display: flex; gap: 12px; margin-bottom: 6px; }
+.detail-row { display: flex; flex-direction: column; gap: 2px; }
+.detail-row .label { font-size: 9px; color: rgba(255, 255, 255, 0.4); text-transform: uppercase; letter-spacing: 0.5px; }
+.detail-row .value { font-size: 12px; color: rgba(255, 255, 255, 0.9); font-family: var(--font-mono); }
+.aircraft-position { display: flex; gap: 12px; margin-bottom: 6px; }
+.distance, .bearing { font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+.aircraft-route { display: flex; align-items: center; gap: 6px; font-size: 11px; color: rgba(255, 255, 255, 0.5); }
+.route-from, .route-to { font-weight: 600; }
+.route-arrow { color: var(--white-a30); }
+.aircraft-header-right { display: flex; align-items: center; gap: 8px; }
+.follow-btn { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: var(--white-a10); border: 1px solid var(--white-a20); border-radius: 4px; color: rgba(255, 255, 255, 0.6); cursor: pointer; transition: 0.2s; }
+.callsign-group { display: flex; align-items: center; gap: 8px; flex: 1 1 0%; min-width: 0px; }
+.phase-badge { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; padding: 2px 6px; border-radius: 3px; white-space: nowrap; }
+.phase-badge .runway-ident { opacity: 0.7; font-weight: 500; }
+.phase-badge.priority-medium { background: rgba(255, 235, 59, 0.2); color: var(--accent-pending); border: 1px solid rgba(255, 235, 59, 0.3); }
+.phase-badge.priority-low { background: var(--white-a08); color: rgba(255, 255, 255, 0.5); border: 1px solid var(--white-a15); }
+.aircraft-item.priority-medium { border-left: 3px solid var(--accent-pending); }
+.aircraft-item.priority-low { border-left: 3px solid var(--white-a20); }
+.aircraft-item.clickable { cursor: pointer; }
+.resize-handle { position: absolute; z-index: 100; touch-action: none; -webkit-tap-highlight-color: transparent; opacity: 0; transition: opacity 0.2s; }
+.resize-handle-width { top: 0px; bottom: 0px; width: 16px; cursor: ew-resize; left: -8px; }
+.resize-handle-width::after { content: ""; position: absolute; top: 50%; transform: translateY(-50%); width: 4px; height: 40px; background: rgba(79, 195, 247, 0.6); border-radius: 2px; left: 6px; }
+.resize-handle-bottom { left: 0px; right: 0px; bottom: -8px; height: 16px; cursor: ns-resize; }
+.resize-handle-bottom::after { content: ""; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: 40px; height: 4px; background: rgba(79, 195, 247, 0.6); border-radius: 2px; }
+.resize-handle-corner { bottom: -8px; width: 24px; height: 24px; cursor: nesw-resize; left: -8px; }
+.resize-handle-corner::after { content: ""; position: absolute; bottom: 8px; width: 12px; height: 12px; border-bottom: 3px solid rgba(79, 195, 247, 0.6); border-radius: 0px 0px 0px 4px; left: 8px; border-left: 3px solid rgba(79, 195, 247, 0.6); }
+@media (pointer: coarse) {
+.resize-handle-width { left: -16px; width: 32px; }
+.resize-handle-bottom { bottom: -16px; height: 32px; }
+.resize-handle-corner { left: -16px; bottom: -16px; width: 40px; height: 40px; }
+.aircraft-panel .resize-handle { opacity: 0.7; }
+.resize-handle-width::after { height: 60px; width: 6px; }
+.resize-handle-bottom::after { width: 60px; height: 6px; }
+.resize-handle-corner::after { width: 18px; height: 18px; border-width: 4px; }
+}
+@media (max-width: 1100px) {
+.aircraft-panel { max-height: calc(100vh - var(--topbar-h) - var(--controls-h) - var(--map-credits-h) - 30px); }
+.aircraft-panel .panel-header { padding: 14px 16px; }
+.aircraft-panel .collapse-btn { width: 32px; height: 32px; }
+}
+.data-source-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 3px; letter-spacing: 0.3px; }
+.data-source-badge.fallback { background: var(--white-a08); color: rgba(255, 255, 255, 0.5); border: 1px solid var(--white-a15); }
+.live-indicator { display: inline-flex; align-items: center; flex-shrink: 0; }
+
+/* ---- copied from src/renderer/components/UI/AircraftPanelDock.css ---- */
+.aircraft-panel-dock { position: fixed; top: calc(var(--topbar-h) + 10px); bottom: calc(var(--controls-h) + 100px); width: 44px; background: var(--bg-panel); border: 1px solid var(--white-a10); border-radius: 8px; z-index: 90; backdrop-filter: var(--blur); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 12px 0px; gap: 10px; cursor: pointer; color: rgba(255, 255, 255, 0.85); -webkit-tap-highlight-color: transparent; animation: 0.15s ease-out 0s 1 normal none running aircraft-panel-dock-slide-in; transition: background 0.15s, border-color 0.15s; }
+.aircraft-panel-dock[data-dock-side="right"] { right: 10px; }
+.aircraft-panel-dock-icon { flex-shrink: 0; color: var(--accent); }
+.aircraft-panel-dock-count { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 2px 6px; background: rgba(79, 195, 247, 0.2); color: var(--accent); border-radius: 10px; font-size: 12px; font-weight: 600; font-family: var(--font-mono); }
+.aircraft-panel-dock-chevron { margin-top: auto; opacity: 0.7; }
+
+/* ---- copied from src/renderer/components/UI/AirportSelector.css ---- */
+.search-input { width: 100%; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--white-a20); border-radius: 8px; padding: 12px 16px 12px 44px; font-size: 15px; color: white; outline: none; transition: border-color 0.2s; }
+.search-input::placeholder { color: var(--white-a30); }
+
+/* ---- copied from src/renderer/components/UI/CommandInput.css ---- */
+.command-input-container { position: fixed; top: 0px; left: 0px; right: 0px; z-index: 1000; pointer-events: none; }
+.command-idle-hint { position: fixed; bottom: calc(var(--controls-h) + var(--map-credits-h) + 8px); left: 50%; transform: translateX(-50%); font-family: var(--font-sans); font-size: 11px; color: var(--text-muted); background: var(--bg-overlay); border: 1px solid var(--white-a08); border-radius: var(--radius-sm); padding: 4px 10px; pointer-events: none; z-index: 90; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.command-idle-hint kbd { display: inline-block; padding: 0px 4px; background: var(--white-a08); border: 1px solid var(--white-a15); border-radius: 2px; font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); }
+@media (max-width: 800px) {
+.command-idle-hint { display: none; }
+}
+
+/* ---- copied from src/renderer/components/UI/ControlsBar.css ---- */
+.controls-bar { position: fixed; bottom: 0px; left: 0px; right: 0px; height: var(--controls-h); background: var(--bg-panel); border-top: 1px solid var(--white-a10); display: flex; align-items: center; justify-content: space-between; padding: 0px 16px; z-index: 100; backdrop-filter: var(--blur); }
+.controls-left, .controls-right { flex: 1 1 0%; display: flex; align-items: center; gap: 16px; }
+.controls-right { justify-content: flex-end; }
+.controls-center { flex: 0 0 auto; }
+.control-button { display: flex; align-items: center; gap: 2px; background: var(--white-a10); border: 1px solid var(--white-a20); border-radius: 6px; padding: 8px 12px; color: white; cursor: pointer; font-size: 13px; transition: 0.2s; }
+.camera-info { display: flex; align-items: center; gap: 12px; }
+.camera-info .info-item { font-family: var(--font-mono); font-size: 12px; color: rgba(255, 255, 255, 0.7); background: var(--white-a08); padding: 4px 8px; border-radius: 4px; text-align: center; }
+.mode-toggle-btn { flex-shrink: 0; width: 32px; height: 32px; background: var(--white-a10); border: 1px solid var(--white-a20); border-radius: 6px; color: rgba(255, 255, 255, 0.7); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; margin-right: 8px; }
+.defaults-dropdown { position: relative; }
+.runway-dropdown { position: relative; }
+.runway-dropdown .control-button { min-width: 120px; }
+@media (max-width: 1199px) {
+.controls-left .hide-on-mobile, .controls-right .hide-on-mobile { display: none; }
+.controls-bar { padding: 0px 12px; gap: 6px; }
+.controls-left, .controls-right { gap: 8px; }
+.control-button { padding: 6px 10px; font-size: 12px; }
+.control-button .button-label { display: none; }
+}
+@media (max-width: 1049px) {
+.controls-bar { padding: 0px 10px; gap: 4px; }
+.controls-left, .controls-right { gap: 6px; }
+.control-button { padding: 6px 8px; }
+.camera-info { display: none; }
+}
+@media (max-width: 799px) {
+.controls-bar { padding: 0px 8px; }
+.controls-left, .controls-right { gap: 4px; }
+.control-button { padding: 6px; min-width: auto; }
+.mode-toggle-btn { width: 28px; height: 28px; margin-right: 2px; }
+.controls-center { display: flex; align-items: center; justify-content: center; }
+}
+@media (max-width: 499px) {
+.controls-bar { padding: 0px 4px; height: 44px; }
+.controls-left, .controls-right { gap: 2px; }
+.control-button { padding: 4px 6px; }
+.mode-toggle-btn { width: 26px; height: 26px; margin-right: 2px; }
+.mode-toggle-btn svg { width: 14px; height: 14px; }
+.control-button svg { width: 16px; height: 16px; }
+}
+
+/* ---- copied from src/renderer/components/UI/GlobalSearchPanel.css ---- */
+.global-search-btn { display: flex; align-items: center; gap: 8px; background: var(--white-a10); border: 1px solid var(--white-a20); border-radius: 6px; padding: 6px 12px; color: rgba(255, 255, 255, 0.8); font-size: 12px; cursor: pointer; transition: 0.2s; }
+.search-btn-text { font-weight: 500; }
+.search-shortcut { font-size: 10px; color: var(--text-muted); background: var(--white-a10); padding: 2px 6px; border-radius: 3px; }
+
+/* ---- copied from src/renderer/components/UI/ImportModal.css ---- */
+.airport-icao { font-family: var(--font-mono); font-weight: 600; color: var(--accent); min-width: 50px; }
+
+/* ---- copied from src/renderer/components/UI/MobileToolsFlyout.css ---- */
+.mobile-tools-flyout { position: relative; display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.mobile-tools-indicators { display: flex; flex-direction: column; gap: 4px; }
+.mobile-indicator-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.mobile-indicator-dot.connected { background: rgb(76, 175, 80); box-shadow: rgba(76, 175, 80, 0.7) 0px 0px 8px; }
+.mobile-indicator-dot.disconnected { background: rgb(244, 67, 54); box-shadow: rgba(244, 67, 54, 0.6) 0px 0px 8px; }
+.mobile-tools-toggle { width: 40px; height: 40px; border-radius: 10px; background: var(--bg-overlay); border: 1px solid var(--white-a10); color: rgba(255, 255, 255, 0.8); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; -webkit-tap-highlight-color: transparent; }
+@media (max-height: 500px) and (orientation: landscape) {
+.mobile-tools-toggle { width: 36px; height: 36px; }
+}
+
+/* ---- copied from src/renderer/components/UI/MoreMenu.css ---- */
+.more-menu { position: relative; }
+.more-menu-toggle { }
+@media (min-width: 1200px) {
+.more-menu { display: none; }
+}
+
+/* ---- copied from src/renderer/components/UI/RemoteStatusIndicator.css ---- */
+.remote-status-indicator { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; background: rgba(0, 0, 0, 0.3); }
+.remote-status-indicator__dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.remote-status-indicator__label { color: rgb(204, 204, 204); }
+.remote-status-indicator--disconnected .remote-status-indicator__dot { background: rgb(239, 68, 68); box-shadow: rgba(239, 68, 68, 0.5) 0px 0px 6px; }
+.remote-status-indicator--disconnected .remote-status-indicator__label { color: rgb(239, 68, 68); }
+
+/* ---- copied from src/renderer/components/UI/TopBar.css ---- */
+.top-bar { position: fixed; top: 0px; left: 0px; right: 0px; height: var(--topbar-h); background: var(--bg-panel); border-bottom: 1px solid var(--white-a10); display: flex; align-items: center; justify-content: space-between; padding: 0px 16px; z-index: 100; backdrop-filter: var(--blur); }
+.top-bar-left, .top-bar-right { flex: 1 1 0%; display: flex; align-items: center; }
+.top-bar-right { justify-content: flex-end; gap: 12px; }
+.top-bar-center { flex: 0 0 auto; }
+.compass-direction { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--accent); min-width: 24px; text-align: center; margin-right: 12px; }
+.airport-button { background: var(--white-a10); border: 1px solid var(--white-a20); border-radius: var(--radius-md); padding: 8px 16px; color: white; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: 0.2s; }
+.airport-icao { font-weight: 700; font-size: 16px; color: var(--accent); }
+.airport-name { font-size: 14px; color: rgba(255, 255, 255, 0.8); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.help-button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: var(--white-a08); border: 1px solid var(--white-a15); border-radius: var(--radius-sm); color: var(--text-secondary); font-family: var(--font-mono); font-size: 14px; font-weight: 700; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; -webkit-tap-highlight-color: transparent; }
+.zulu-time { font-family: var(--font-mono); font-size: 20px; font-weight: 600; color: var(--accent); letter-spacing: 1px; }
+.aircraft-count { font-size: 13px; color: var(--text-secondary); }
+@media (max-width: 899px) {
+.top-bar { padding: 0px 10px; height: var(--topbar-h-compact); }
+.compass-direction { font-size: 12px; margin-right: 8px; min-width: 20px; }
+.airport-button { padding: 6px 10px; gap: 8px; }
+.airport-icao { font-size: 14px; }
+.airport-name { font-size: 12px; max-width: 120px; }
+.zulu-time { font-size: 16px; }
+.aircraft-count { font-size: 11px; }
+}
+@media (max-width: 600px) {
+.top-bar { padding: 0px 8px; height: var(--topbar-h-mobile); }
+.compass-direction { display: none; }
+.airport-button { padding: 4px 8px; gap: 6px; }
+.airport-icao { font-size: 13px; }
+.airport-name { max-width: 100px; font-size: 11px; }
+.zulu-time { font-size: 14px; letter-spacing: 0.5px; }
+.aircraft-count { display: none; }
+}
+
+/* ---- copied from src/renderer/components/UI/TouchControls.css ---- */
+.touch-controls-toggle { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; width: 48px; height: 48px; border-radius: 50%; background: var(--bg-overlay); border: 2px solid var(--white-a30); color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; -webkit-tap-highlight-color: transparent; }
+.touch-controls-toggle:hover, .touch-controls-toggle.active { background: rgba(0, 0, 0, 0.8); border-color: rgba(79, 195, 247, 0.6); }
+.touch-controls-container { position: fixed; pointer-events: none; z-index: 999; }
+.touch-controls-container[data-corner="BL"] { bottom: 80px; left: 20px; }
+.touch-controls-container[data-corner="BR"] { bottom: 80px; right: 20px; }
+.touch-controls-left { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
+.touch-zoom-buttons { display: flex; flex-direction: column; gap: 8px; }
+.touch-zoom-btn { width: 52px; height: 52px; border-radius: 12px; background: rgba(0, 0, 0, 0.5); border: 2px solid var(--white-a30); color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background 0.15s, border-color 0.15s; }
+.touch-zoom-btn svg { pointer-events: none; }
+.virtual-joystick { position: relative; width: 140px; height: 140px; -webkit-tap-highlight-color: transparent; touch-action: none; }
+.joystick-base { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 120px; height: 120px; border-radius: 50%; background: rgba(0, 0, 0, 0.4); border: 2px solid var(--white-a30); }
+.joystick-knob { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; border-radius: 50%; background: rgba(79, 195, 247, 0.6); border: 2px solid var(--text-tertiary); transition: transform 0.05s ease-out; }
+.joystick-labels { position: absolute; top: 0px; left: 0px; width: 100%; height: 100%; pointer-events: none; font-size: 12px; color: var(--text-tertiary); font-weight: bold; }
+.joystick-label-up { position: absolute; top: 5px; left: 50%; transform: translateX(-50%); }
+.joystick-label-down { position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); }
+.joystick-label-left { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); }
+.joystick-label-right { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); }
+@media (max-height: 500px) and (orientation: landscape) {
+.touch-controls-container[data-corner="BL"] { bottom: 10px; left: 10px; }
+.touch-controls-container[data-corner="BR"] { bottom: 10px; right: 10px; }
+.touch-controls-left { gap: 8px; }
+.virtual-joystick { width: 100px; height: 100px; }
+.joystick-base { width: 80px; height: 80px; }
+.joystick-knob { width: 35px; height: 35px; }
+.joystick-labels { display: none; }
+.touch-zoom-buttons { gap: 4px; }
+.touch-zoom-btn { width: 38px; height: 38px; border-radius: 8px; }
+.touch-zoom-btn svg { width: 18px; height: 18px; }
+.touch-controls-toggle { width: 36px; height: 36px; bottom: 12px; }
+}
+
+/* ---- copied from src/renderer/components/UI/TowerPositioningOverlay.css ---- */
+kbd { background: var(--white-a15); border: 1px solid var(--white-a30); border-radius: 3px; padding: 1px 5px; font-size: 10px; font-family: inherit; }
+
+/* ---- copied from src/renderer/components/Viewport/ViewportContainer.css ---- */
+.viewport-container { position: relative; box-sizing: border-box; border: 2px solid transparent; transition: border-color 0.2s, box-shadow 0.2s; overflow: hidden; }
+.viewport-container.main { width: 100%; height: 100%; }
+.viewport-container.active { border-color: rgb(0, 255, 255); box-shadow: rgba(0, 255, 255, 0.4) 0px 0px 15px, rgba(0, 255, 255, 0.1) 0px 0px 8px inset; }
+.viewport-content { width: 100%; height: 100%; position: relative; }
+.active-indicator { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; background: rgb(0, 255, 255); border-radius: 50%; box-shadow: rgba(0, 255, 255, 0.8) 0px 0px 8px; z-index: 100; pointer-events: none; }
+.resize-handle { position: absolute; z-index: 20; }
+
+/* ---- copied from src/renderer/components/Viewport/ViewportManager.css ---- */
+.viewport-manager { position: relative; width: 100%; height: 100%; }
+
+</style>
+
+<!-- The mock's stand-in for the live map. -->
+<style id="mock-css" media="not all">
+.mock-still { position: absolute; inset: 0; background: -2px -50px / 100vw 100vh no-repeat; }
+/* Boxes are measured right after a move, so nothing may still be sliding there. */
+* { transition: none !important; animation: none !important; }
+</style>
+
+<!-- What every option changes: credits may wrap between one credit and the next, nothing is cut,
+     and Google's logo is 16 px high with its clear space (10 px left, right and top, 5 px below). -->
+<style id="shared-css" media="not all">
+.cesium-viewer-container .cesium-viewer-bottom .cesium-widget-credits { display: block; white-space: normal; text-align: right; }
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-textContainer { overflow: visible; }
+.cesium-viewer-bottom .cesium-credit-wrapper { white-space: nowrap; }
+.cesium-viewer-bottom .google-copyright { white-space: normal; }
+.cesium-viewer-bottom .cesium-credit-textContainer::before, .cesium-viewer-bottom .cesium-credit-delimiter::after { content: "\200B"; }
+.cesium-viewer-bottom .cesium-credit-textContainer { margin-right: 6px; }
+.cesium-viewer-bottom .cesium-credit-expand-link { padding-left: 0; display: inline-block !important; }
+.cesium-viewer-bottom .cesium-credit-logoContainer img { vertical-align: -4px !important; }
+.cesium-viewer-bottom .cesium-credit-textContainer img { height: 16px; width: auto; margin: 10px 10px 5px; vertical-align: -9px !important; }
+.app:has(.touch-controls-toggle) { --toggle: 48px; --joystick: 140px; }
+@media (max-height: 500px) and (orientation: landscape) { .app:has(.touch-controls-toggle) { --toggle: 36px; --joystick: 100px; } }
+.app .touch-controls-container[data-corner="BL"], .app .touch-controls-container[data-corner="BR"] { bottom: var(--joystick-bottom); }
+.app:has(.touch-controls-container[data-corner="BR"]) .aircraft-panel-dock { bottom: calc(var(--joystick-bottom) + var(--joystick) + 10px); }
+</style>
+
+<!-- A: right-aligned strip; touch button, then hint, above it. On a phone held upright the joystick goes above the button too. -->
+<style id="lane-a" media="not all">
+.app:has(.touch-controls-toggle) { --above-strip: calc(var(--controls-h) + var(--map-credits-h)); --joystick-bottom: var(--above-strip); }
+.app .touch-controls-toggle { bottom: calc(var(--above-strip) + 8px); }
+.app:has(.touch-controls-toggle) .command-idle-hint { bottom: calc(var(--above-strip) + var(--toggle) + 16px); }
+@media (max-width: 511px) { .app:has(.touch-controls-toggle) { --joystick-bottom: calc(var(--above-strip) + var(--toggle) + 16px); } }
+</style>
+
+<!-- B: on touch screens the strip is left-aligned and stops short of the touch button, which sits at the right edge. -->
+<style id="lane-b" media="not all">
+.app:has(.touch-controls-toggle) { --joystick-bottom: calc(var(--controls-h) + var(--map-credits-h)); }
+.app:has(.touch-controls-container[data-corner="BR"]) { --joystick-bottom: calc(var(--controls-h) + max(var(--map-credits-h), var(--toggle) + 17px)); }
+.app .touch-controls-toggle { left: auto; right: 10px; transform: none; bottom: calc(var(--controls-h) + 9px); }
+.app:has(.touch-controls-toggle) .cesium-viewer-container .cesium-viewer-bottom { justify-content: flex-start; padding-right: calc(var(--toggle) + 16px); }
+.app:has(.touch-controls-toggle) .cesium-viewer-container .cesium-viewer-bottom .cesium-widget-credits { text-align: left; }
+</style>
+
+<!-- C: as A, with 9 px type when the credits do not fit on one line at 11 px (the page script adds .small, as the app would have to). -->
+<style id="lane-c" media="not all">
+.cesium-viewer-container .cesium-viewer-bottom .cesium-widget-credits.small { font-size: 9px; line-height: 13px; }
+</style>
+</head>
+<body>
+<h1>Map credits on narrow windows</h1>
+<p>The credit strip in the map's bottom corner must show every credit in full. This page shows what happens today and three ways to lay it out when the window is too narrow for one line. In all of them the strip is one line wherever it fits.</p>
+<p>Every frame is at real size. The map picture is the same Bing still in all of them, also under "Google imagery", since the test machine has no Google key; Google's copyright line is a long example. 3D buildings are on. "Upgrade for commercial use." comes from Cesium with free accounts. Bing's own credits sit behind "Data attribution", as they do now.</p>
+<p>In every option, when the joystick is at the bottom right, it moves off the bottom bar and the aircraft list's edge strip ends above it.</p>
+<p>The line under each frame is measured by the page from what it drew.</p>
+<div class="filters" id="filters"></div>
+<div id="lanes"></div>
+
+<div hidden id="assets">
+  <img id="img-ion" alt="" src="ion-credit.png">
+  <img id="img-google" alt="" src="google-credit.png">
+  <img id="still-phone-portrait" alt="" src="phone-portrait-still.jpg">
+  <img id="still-phone-landscape" alt="" src="phone-landscape-still.jpg">
+  <img id="still-ipad" alt="" src="ipad-still.jpg">
+  <img id="still-desktop" alt="" src="desktop-still.jpg">
+</div>
+<!-- The app's own page content, captured from the running app at 390 x 844 (touch) and 1440 x 900. -->
+<template id="dom-touch"><div class="app"><div class="top-bar"><div class="top-bar-left"><span class="compass-direction">E</span><button type="button" class="airport-button"><span class="airport-icao">KSFO</span><span class="airport-name">San Francisco International Airport</span></button></div><div class="top-bar-center"><span class="zulu-time">07:45:00Z</span></div><div class="top-bar-right"><button type="button" class="help-button" title="Keyboard shortcuts (?)">?</button><div class="mobile-tools-flyout "><div class="mobile-tools-indicators"><span class="mobile-indicator-dot disconnected" title="VATSIM: Disconnected"></span><span class="mobile-indicator-dot connected" title="Remote Server: Connected"></span></div><button type="button" class="mobile-tools-toggle " title="Show tools"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div></div></div><div class="main-content"><div class="viewport-manager"><div class="viewport-container active main  " data-viewport-id="main"><div class="viewport-content"><div class="cesium-viewer-container "><div class="cesium-viewer"><div class="cesium-viewer-cesiumWidgetContainer"><div class="cesium-widget"><div class="mock-still"></div></div></div><div class="cesium-viewer-bottom" style="left: 5px; bottom: 3px; right: 0px;">%STRIP%</div><div class="cesium-viewer-toolbar"></div></div></div></div><div class="active-indicator"></div></div><div class="command-input-container"></div><div class="command-idle-hint" aria-hidden="true">Press <kbd>.</kbd> for commands · Press <kbd>?</kbd> for help</div><button type="button" class="aircraft-panel-dock" data-dock-side="right" title="Expand aircraft panel" aria-label="Expand aircraft panel (5 aircraft)"><svg class="aircraft-panel-dock-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"></path></svg><span class="aircraft-panel-dock-count">5</span><svg class="aircraft-panel-dock-chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button></div></div><div class="controls-bar  "><button type="button" class="mode-toggle-btn " title="Show replay controls"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg></button><div class="controls-left"><button type="button" class="control-button" title="Toggle View Mode (T)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg><span class="button-label">3D</span></button><div class="defaults-dropdown"><button type="button" class="control-button  " title="Default View Options — Shift+click items to access tower-position presets"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span class="button-label">Defaults</span></button></div><div class="runway-dropdown "><button type="button" class="control-button " title="Look at Runway"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg><span class="button-label">Look at Rwy</span></button></div><span class="hide-on-mobile"><button type="button" class="global-search-btn" title="Global Aircraft Search (Ctrl+K)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg><span class="search-btn-text">Flights</span><span class="search-shortcut">Ctrl+K</span></button></span><div class="more-menu more-menu-left"><button type="button" class="more-menu-toggle control-button " title="More options"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div><div class="camera-info"><span class="info-item" title="Heading">HDG 097</span><span class="info-item" title="Pitch">PIT -2°</span><span class="info-item" title="Field of View">FOV 60°</span></div></div><div class="controls-center"></div><div class="controls-right"><button type="button" class="control-button hide-on-mobile " title="Measuring Tool (M)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M12 2v20M6 6l12 12M18 6L6 18"></path></svg></button><button type="button" class="control-button hide-on-mobile" title="Bookmark Manager (Ctrl+B) — type . for command grammar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"></path><path d="M19 4l-5 5M19 10l-5 5M19 16l-5 5"></path></svg></button><button type="button" class="control-button hide-on-mobile" title="Add Inset Viewport (0 active)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><rect x="12" y="3" width="9" height="9" rx="1" ry="1"></rect></svg></button><div class="more-menu more-menu-right"><button type="button" class="more-menu-toggle control-button " title="More options"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div><button type="button" class="control-button" title="Back to Main Menu"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg></button><button type="button" class="control-button" title="Settings (Ctrl+,)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button></div></div><button type="button" class="touch-controls-toggle active" title="Hide joystick"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg></button><div class="touch-controls-container" data-corner="%CORNER%"><div class="touch-controls-left"><div class="virtual-joystick"><div class="joystick-base"><div class="joystick-knob"></div></div><div class="joystick-labels"><span class="joystick-label-up">W</span><span class="joystick-label-down">S</span><span class="joystick-label-left">A</span><span class="joystick-label-right">D</span></div></div><div class="touch-zoom-buttons"><button type="button" class="touch-zoom-btn zoom-in"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button><button type="button" class="touch-zoom-btn zoom-out"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button></div></div></div></div></template>
+<template id="dom-desktop"><div class="app"><div class="top-bar"><div class="top-bar-left"><span class="compass-direction">E</span><button type="button" class="airport-button"><span class="airport-icao">KSFO</span><span class="airport-name">San Francisco International Airport</span></button></div><div class="top-bar-center"><span class="zulu-time">07:45:00Z</span></div><div class="top-bar-right"><button type="button" class="help-button" title="Keyboard shortcuts (?)">?</button><div class="remote-status-indicator remote-status-indicator--disconnected"><span class="remote-status-indicator__dot"></span><span class="remote-status-indicator__label">Disconnected</span></div></div></div><div class="main-content"><div class="viewport-manager"><div class="viewport-container active main  " data-viewport-id="main"><div class="viewport-content"><div class="cesium-viewer-container "><div class="cesium-viewer"><div class="cesium-viewer-cesiumWidgetContainer"><div class="cesium-widget"><div class="mock-still"></div></div></div><div class="cesium-viewer-bottom" style="left: 5px; bottom: 3px; right: 0px;">%STRIP%</div><div class="cesium-viewer-toolbar"></div></div></div></div><div class="active-indicator"></div></div><div class="command-input-container"></div><div class="command-idle-hint" aria-hidden="true">Press <kbd>.</kbd> for commands · Press <kbd>?</kbd> for help</div><div class="aircraft-panel  " data-dock-side="right" style="width: 280px; top: calc(var(--topbar-h) + 10px + 0px); right: 10px; left: auto;"><div class="resize-handle resize-handle-width" title="Drag to resize width"></div><div class="resize-handle resize-handle-bottom" title="Drag to resize height"></div><div class="resize-handle resize-handle-corner" title="Drag to resize"></div><div class="panel-header"><div class="header-left"><h3>Nearby Aircraft</h3><span class="data-source-badge fallback" title="Using 15-second VATSIM polling">15s</span></div><div class="header-right"><span class="aircraft-count">5</span><button type="button" class="collapse-btn" title="Dock to edge"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button></div></div><div class="panel-controls"><input class="search-input" placeholder="Search callsign, type, route (affects map)..." type="text" value="" style=""><div class="filter-controls"><button type="button" class="filter-btn " title="Only show aircraft visible through weather (affects both list and map)" disabled="">Visible</button><button type="button" class="filter-btn " title="Only show aircraft departing from or arriving at this airport (affects both list and map)">KSFO</button></div><div class="sort-controls"><span class="sort-label">Sort:</span><select class="sort-select"><option value="smart">Smart</option><option value="distance">Distance (Airport)</option><option value="cameraDistance">Distance (Camera)</option><option value="callsign">Callsign</option><option value="altitude">Altitude</option><option value="speed">Speed</option></select></div></div><div class="aircraft-list"><div role="button" tabindex="0" class="aircraft-item  priority-medium clickable" title="Tap to look at aircraft · long-press to toggle follow"><div class="aircraft-header"><div class="callsign-group"><span class="live-indicator" title="Display delay: 17.0s"><svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="#fc0"></circle></svg></span><span class="callsign">UAL189</span><span class="aircraft-type">B77W</span><span class="phase-badge priority-medium">Taxi</span></div><div class="aircraft-header-right"><button type="button" class="follow-btn " title="Follow aircraft"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg></button></div></div><div class="aircraft-details"><div class="detail-row"><span class="label">ALT</span><span class="value">10 ft</span></div><div class="detail-row"><span class="label">GS</span><span class="value">12 kts</span></div><div class="detail-row"><span class="label">HDG</span><span class="value">112°</span></div></div><div class="aircraft-position"><span class="distance">0.3 nm</span><span class="bearing">059°</span></div><div class="aircraft-route"><span class="route-from">KSFO</span><span class="route-arrow">→</span><span class="route-to">RPLL</span></div></div><div role="button" tabindex="0" class="aircraft-item  priority-medium clickable" title="Tap to look at aircraft · long-press to toggle follow"><div class="aircraft-header"><div class="callsign-group"><span class="live-indicator" title="Display delay: 17.0s"><svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="#fc0"></circle></svg></span><span class="callsign">SJX011</span><span class="aircraft-type">A359</span><span class="phase-badge priority-medium">Taxi</span></div><div class="aircraft-header-right"><button type="button" class="follow-btn " title="Follow aircraft"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg></button></div></div><div class="aircraft-details"><div class="detail-row"><span class="label">ALT</span><span class="value">13 ft</span></div><div class="detail-row"><span class="label">GS</span><span class="value">9 kts</span></div><div class="detail-row"><span class="label">HDG</span><span class="value">017°</span></div></div><div class="aircraft-position"><span class="distance">1.2 nm</span><span class="bearing">103°</span></div><div class="aircraft-route"><span class="route-from">KSFO</span><span class="route-arrow">→</span><span class="route-to">RCTP</span></div></div><div role="button" tabindex="0" class="aircraft-item  priority-medium clickable" title="Tap to look at aircraft · long-press to toggle follow"><div class="aircraft-header"><div class="callsign-group"><span class="live-indicator" title="Display delay: 17.0s"><svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="#fc0"></circle></svg></span><span class="callsign">THY22</span><span class="aircraft-type">A359</span><span class="phase-badge priority-medium">Climbing<span class="runway-ident"> 28L</span></span></div><div class="aircraft-header-right"><button type="button" class="follow-btn " title="Follow aircraft"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg></button></div></div><div class="aircraft-details"><div class="detail-row"><span class="label">ALT</span><span class="value">1,762 ft</span></div><div class="detail-row"><span class="label">GS</span><span class="value">205 kts</span></div><div class="detail-row"><span class="label">HDG</span><span class="value">298°</span></div></div><div class="aircraft-position"><span class="distance">3.0 nm</span><span class="bearing">305°</span></div><div class="aircraft-route"><span class="route-from">KSFO</span><span class="route-arrow">→</span><span class="route-to">LTFM</span></div></div><div role="button" tabindex="0" class="aircraft-item  priority-low clickable" title="Tap to look at aircraft · long-press to toggle follow"><div class="aircraft-header"><div class="callsign-group"><span class="live-indicator" title="Display delay: 17.0s"><svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="#fc0"></circle></svg></span><span class="callsign">N172SP</span><span class="aircraft-type">C172</span><span class="phase-badge priority-low">Climbing<span class="runway-ident"> 19R</span></span></div><div class="aircraft-header-right"><button type="button" class="follow-btn " title="Follow aircraft"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg></button></div></div><div class="aircraft-details"><div class="detail-row"><span class="label">ALT</span><span class="value">2,289 ft</span></div><div class="detail-row"><span class="label">GS</span><span class="value">99 kts</span></div><div class="detail-row"><span class="label">HDG</span><span class="value">208°</span></div></div><div class="aircraft-position"><span class="distance">3.0 nm</span><span class="bearing">001°</span></div><div class="aircraft-route"><span class="route-from">????</span><span class="route-arrow">→</span><span class="route-to">KSFO</span></div></div><div role="button" tabindex="0" class="aircraft-item  priority-low clickable" title="Tap to look at aircraft · long-press to toggle follow"><div class="aircraft-header"><div class="callsign-group"><span class="live-indicator" title="Display delay: 17.0s"><svg aria-hidden="true" width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="#fc0"></circle></svg></span><span class="callsign">AAL10</span><span class="aircraft-type">???</span><span class="phase-badge priority-low">Stopped</span></div><div class="aircraft-header-right"><button type="button" class="follow-btn " title="Follow aircraft"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg></button></div></div><div class="aircraft-details"><div class="detail-row"><span class="label">ALT</span><span class="value">11 ft</span></div><div class="detail-row"><span class="label">GS</span><span class="value">0 kts</span></div><div class="detail-row"><span class="label">HDG</span><span class="value">139°</span></div></div><div class="aircraft-position"><span class="distance">0.2 nm</span><span class="bearing">030°</span></div></div></div></div></div></div><div class="controls-bar  "><button type="button" class="mode-toggle-btn " title="Show replay controls"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg></button><div class="controls-left"><button type="button" class="control-button" title="Toggle View Mode (T)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg><span class="button-label">3D</span></button><div class="defaults-dropdown"><button type="button" class="control-button  " title="Default View Options — Shift+click items to access tower-position presets"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span class="button-label">Defaults</span></button></div><div class="runway-dropdown "><button type="button" class="control-button " title="Look at Runway"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg><span class="button-label">Look at Rwy</span></button></div><span class="hide-on-mobile"><button type="button" class="global-search-btn" title="Global Aircraft Search (Ctrl+K)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg><span class="search-btn-text">Flights</span><span class="search-shortcut">Ctrl+K</span></button></span><div class="more-menu more-menu-left"><button type="button" class="more-menu-toggle control-button " title="More options"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div><div class="camera-info"><span class="info-item" title="Heading">HDG 097</span><span class="info-item" title="Pitch">PIT -2°</span><span class="info-item" title="Field of View">FOV 60°</span></div></div><div class="controls-center"></div><div class="controls-right"><button type="button" class="control-button hide-on-mobile " title="Measuring Tool (M)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M12 2v20M6 6l12 12M18 6L6 18"></path></svg></button><button type="button" class="control-button hide-on-mobile" title="Bookmark Manager (Ctrl+B) — type . for command grammar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"></path><path d="M19 4l-5 5M19 10l-5 5M19 16l-5 5"></path></svg></button><button type="button" class="control-button hide-on-mobile" title="Add Inset Viewport (0 active)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><rect x="12" y="3" width="9" height="9" rx="1" ry="1"></rect></svg></button><div class="more-menu more-menu-right"><button type="button" class="more-menu-toggle control-button " title="More options"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div><button type="button" class="control-button" title="Back to Main Menu"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg></button><button type="button" class="control-button" title="Settings (Ctrl+,)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button></div></div></div></template>
+
+<script>
+const SIZES = [
+  { id: 'phone-portrait', name: 'Phone upright', w: 390, h: 844, touch: true, corner: 'BL' },
+  { id: 'phone-landscape', name: 'Phone sideways, joystick bottom right', w: 844, h: 390, touch: true, corner: 'BR' },
+  { id: 'ipad', name: 'iPad', w: 820, h: 1180, touch: true, corner: 'BL' },
+  { id: 'desktop', name: 'Desktop, no touch', w: 1440, h: 900, touch: false, corner: 'BL' },
+];
+const MAPS = [{ id: 'bing', name: 'Bing imagery' }, { id: 'google', name: 'Google imagery' }];
+const LANES = [
+  { id: 'today', title: 'Today', css: [], text: 'What the app draws now, for reference. The strip never wraps, so a credit that does not fit is cut. With Google imagery, Google\'s copyright line is not shown at all.' },
+  { id: 'a', title: 'A: wrap, controls move up', css: ['shared-css', 'lane-a'], text: 'The strip wraps to as many lines as it needs, against the right edge. The touch button and the joystick sit above it. On a phone held upright the joystick also goes above the button, since there is no room for both side by side. The "Press . for commands" hint moves above the button.' },
+  { id: 'b', title: 'B: wrap on the left, button on the right', css: ['shared-css', 'lane-b'], text: 'On touch screens the strip wraps against the left edge and the touch button sits beside it at the right edge. The joystick stays just above the strip, or above the button when it is on the right. Without touch the strip stays on the right, as today.' },
+  { id: 'c', title: 'C: smaller type first, then wrap', css: ['shared-css', 'lane-a', 'lane-c'], text: 'Where the strip does not fit on one line, its type shrinks from 11 to 9 px; it wraps only if that is still too long. The controls move up as in A. Google\'s logo cannot shrink: 16 px is Google\'s minimum.' },
+];
+const LONG = 'Imagery ©2026 Airbus, CNES / Airbus, Maxar Technologies, Vexcel Imaging US, Inc., Map data ©2026 Google';
+const $ = (id) => document.getElementById(id);
+const css = (id) => $(id).textContent;
+const wrap = (html) => '<div class="cesium-credit-wrapper" style="display: inline;">' + html + '</div>';
+
+function stripHtml(map, lane) {
+  const ion = wrap('<a><img src="' + $('img-ion').src + '" style="vertical-align: -7px" title="Cesium ion"></a>');
+  const credits = [];
+  if (map === 'google') {
+    credits.push(wrap('<img alt="Google Maps logo" src="' + $('img-google').src + '" style="vertical-align:-6px">'));
+    if (lane !== 'today') credits.push(wrap('<span class="google-copyright">' + LONG + '</span>'));
+  }
+  credits.push(wrap('<a href="#">Upgrade for commercial use.</a>'), wrap('<span>© <a href="#">OpenStreetMap</a> contributors</span>'));
+  return '<div class="cesium-widget-credits"><div class="cesium-credit-logoContainer" style="display: inline;">' + ion + '</div>' +
+    '<div class="cesium-credit-textContainer" style="display: inline;">' + credits.join('<span class="cesium-credit-delimiter">•</span>') + '</div>' +
+    '<a class="cesium-credit-expand-link" style="display: inline;">Data attribution</a></div>';
+}
+
+function frameHtml(lane, size, map) {
+  const dom = $(size.touch ? 'dom-touch' : 'dom-desktop').innerHTML.replace('%STRIP%', () => stripHtml(map.id, lane.id)).replace('%CORNER%', size.corner);
+  const still = '.mock-still { background-image: url("' + $('still-' + size.id).src + '"); }';
+  return '<!doctype html><html><head><meta charset="utf-8"><style>' + [css('app-css'), css('mock-css'), still, ...lane.css.map(css)].join('\n') +
+    '</style></head><body><div id="root">' + dom + '</div></body></html>';
+}
+
+/** The boxes of everything drawn inside the strip: each run of text and each logo. */
+function contentRects(doc, node) {
+  const range = doc.createRange();
+  range.selectNodeContents(node);
+  return [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+}
+function lineCount(doc, strip) {
+  const mids = contentRects(doc, strip).map((r) => r.top + r.height / 2).sort((x, y) => x - y);
+  let lines = 0, last = -Infinity;
+  for (const m of mids) { if (m - last > 7) lines++; last = m; }
+  return lines;
+}
+const visible = (doc, sel) => [...doc.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+
+function measure(frame, lane) {
+  const doc = frame.contentDocument;
+  const strip = doc.querySelector('.cesium-widget-credits');
+  if (lane.id !== 'today') {
+    if (lane.id === 'c') { strip.classList.remove('small'); if (lineCount(doc, strip) > 1) strip.classList.add('small'); }
+    // The band kept clear for the strip: its height plus today's 9 px of space below it (23 + 9 = 32 today).
+    doc.documentElement.style.setProperty('--map-credits-h', strip.getBoundingClientRect().height + 9 + 'px');
+  }
+  const box = strip.getBoundingClientRect();
+  const map = doc.querySelector('.main-content').getBoundingClientRect();
+  const text = doc.querySelector('.cesium-credit-textContainer');
+  const edge = lane.id === 'today' ? text.getBoundingClientRect().right : box.right;
+  const cut = [...strip.querySelectorAll('.cesium-credit-wrapper')]
+    .filter((w) => text.contains(w) && contentRects(doc, w).some((r) => r.right > edge + 0.5 || r.left < box.left - 0.5 || r.bottom > box.bottom + 0.5))
+    .map((w) => w.textContent || 'Google Maps logo');
+  const things = [
+    ['credit strip', [box], 'strip'], ['touch button', visible(doc, '.touch-controls-toggle'), 'button'],
+    ['joystick', visible(doc, '.joystick-base'), 'joy'], ['zoom buttons', visible(doc, '.touch-zoom-btn'), 'joy'],
+    ['aircraft list', visible(doc, '.aircraft-panel-dock, .aircraft-panel'), 'list'], ['command hint', visible(doc, '.command-idle-hint'), 'hint'],
+    ['bottom bar buttons', visible(doc, '.controls-bar button'), 'bar'],
+  ];
+  const overlaps = [];
+  things.forEach(([an, ar, ag], i) => things.slice(i + 1).forEach(([bn, br, bg]) => {
+    if (ag === bg) return;
+    let best = null;
+    for (const a of ar) for (const b of br) {
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (w > 0.5 && h > 0.5 && (!best || w * h > best.w * best.h)) best = { w, h };
+    }
+    if (best) overlaps.push({ a: an, b: bn, w: Math.round(best.w), h: Math.round(best.h) });
+  }));
+  return { lines: lineCount(doc, strip), height: Math.round(box.height), width: Math.round(box.width), type: doc.defaultView.getComputedStyle(strip).fontSize,
+    percent: (100 * box.width * box.height) / (map.width * map.height), cut, overlaps, strip: [box.x, box.y, box.width, box.height] };
+}
+
+function sentence(m) {
+  const lines = m.lines === 1 ? 'one line' : m.lines + ' lines';
+  const small = m.type === '11px' ? '' : ' at ' + m.type.replace('px', ' px') + ' type';
+  let out = 'Strip: ' + lines + small + ', ' + m.height + ' px high, covers ' + m.percent.toFixed(1) + '% of the map. ';
+  if (m.cut.length) out += '<span class="bad">Cut off: ' + m.cut.join(', ') + '.</span> ';
+  out += m.overlaps.length
+    ? '<span class="bad">Overlaps: ' + m.overlaps.map((o) => o.a + ' and ' + o.b + ' (' + o.w + ' × ' + o.h + ' px)').join('; ') + '.</span>'
+    : '<span class="good">Nothing overlaps.</span>';
+  return out;
+}
+
+window.mockResults = {};
+for (const lane of LANES) {
+  const section = document.createElement('section');
+  section.className = 'lane'; section.id = lane.id;
+  section.innerHTML = '<h2>' + lane.title + '</h2><p>' + lane.text + '</p>';
+  for (const map of MAPS) {
+    const group = document.createElement('div');
+    group.dataset.map = map.id;
+    group.innerHTML = '<h3>' + map.name + '</h3><div class="row"></div>';
+    for (const size of SIZES) {
+      const figure = document.createElement('figure');
+      figure.dataset.size = size.id;
+      figure.style.width = size.w + 'px';
+      figure.innerHTML = '<div class="scroll"><iframe scrolling="no" width="' + size.w + '" height="' + size.h + '" title="' + lane.title + ', ' + size.name + '"></iframe></div>' +
+        '<figcaption><b>' + size.name + ', ' + size.w + ' × ' + size.h + '</b><span></span></figcaption>';
+      const frame = figure.querySelector('iframe');
+      const report = () => {
+        const m = measure(frame, lane);
+        window.mockResults[[lane.id, map.id, size.id].join('/')] = m;
+        figure.querySelector('span').innerHTML = sentence(m);
+      };
+      frame.addEventListener('load', () => { report(); frame.contentDocument.fonts.ready.then(report); });
+      frame.srcdoc = frameHtml(lane, size, map);
+      group.lastElementChild.append(figure);
+    }
+    section.append(group);
+  }
+  $('lanes').append(section);
+}
+
+const chosen = { size: 'all', map: 'all' };
+function filterRow(key, label, options) {
+  const row = document.createElement('div');
+  row.append(label);
+  for (const [id, name] of [['all', 'All'], ...options]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', String(id === 'all'));
+    b.addEventListener('click', () => {
+      chosen[key] = id;
+      if (key === 'size') {
+        $('lanes').classList.toggle('compare', id !== 'all');
+        $('lanes').style.setProperty('--frame-w', (SIZES.find((s) => s.id === id)?.w ?? 0) + 'px');
+      }
+      row.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      document.querySelectorAll('[data-' + key + ']').forEach((e) => { e.hidden = id !== 'all' && e.dataset[key] !== id; });
+    });
+    row.append(b);
+  }
+  $('filters').append(row);
+}
+filterRow('size', 'Window:', SIZES.map((s) => [s.id, s.name.split(',')[0]]));
+filterRow('map', 'Map:', MAPS.map((m) => [m.id, m.name.split(' ')[0]]));
+</script>
+</body>
+</html>

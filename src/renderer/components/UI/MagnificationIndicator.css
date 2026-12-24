@@ -1,6 +1,6 @@
 .magnification-indicator {
   position: fixed;
-  bottom: calc(var(--controls-h) + var(--map-credits-h) + 8px); /* Above ControlsBar and the map credits band */
+  bottom: calc(var(--bottom-clear) + 8px); /* Above ControlsBar, the map credits band and the touch button */
   right: 12px;
   z-index: 100;
   padding: 4px 10px;
@@ -14,4 +14,10 @@
   pointer-events: none;
   user-select: none;
   text-shadow: 0 0 6px rgba(255, 255, 255, 0.2);
+}
+
+/* Beside a joystick at the bottom right, at its middle: above it is the aircraft list's edge strip */
+:root:has(.touch-controls-container[data-corner="BR"]) .magnification-indicator {
+  right: calc(var(--joystick-reach) + 8px);
+  bottom: calc(var(--joystick-bottom) + var(--joystick-size) / 2);
 }

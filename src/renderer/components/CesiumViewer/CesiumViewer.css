@@ -21,14 +21,15 @@
   height: 100%;
 }
 
-/* Map data credits: Cesium's credit display as a compact one-line strip in the main view's
-   bottom-right corner, above the Babylon overlay. Only the strip takes pointer events, so the map
-   around it stays draggable. Insets keep their credits in a detached div and show no strip. */
+/* Map data credits: Cesium's credit display as a compact strip at the bottom of the main view, above
+   the Babylon overlay: one line at the right where it fits, else wrapped between credits, since every
+   credit must be readable in full. Only the strip takes pointer events, so the map around it stays
+   draggable. Insets keep their credits in a detached div and show no strip. */
 .cesium-viewer-container .cesium-viewer-bottom {
   display: flex;
   justify-content: flex-end;
   z-index: 11;
-  /* The strip (23 px) sits inside the --map-credits-h band above the controls bar */
+  /* useMapCreditBand adds this space to the strip's height to set --map-credits-h */
   padding: 0 6px 4px;
   pointer-events: none;
 }
@@ -37,11 +38,14 @@
   display: none;
 }
 
+/* On touch screens the strip starts at the left and stops short of the touch button beside it */
+:root:has(.touch-controls-toggle) .cesium-viewer-container .cesium-viewer-bottom {
+  justify-content: flex-start;
+  padding-right: calc(var(--touch-toggle-size) + 16px);
+}
+
 .cesium-viewer-container .cesium-viewer-bottom .cesium-widget-credits {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
+  display: block;
   max-width: 100%;
   padding: 2px 6px;
   background: var(--bg-overlay);
@@ -49,7 +53,7 @@
   font-family: var(--font-sans);
   font-size: 11px;
   line-height: 16px;
-  white-space: nowrap;
+  text-align: left;
   text-shadow: none;
   border-radius: var(--radius-sm);
   pointer-events: auto;
@@ -58,12 +62,42 @@
 .cesium-viewer-container .cesium-viewer-bottom .cesium-credit-logoContainer img {
   height: 16px;
   width: auto;
-  vertical-align: middle;
+  /* biome-ignore lint/complexity/noImportantStyles: overrides the credit's inline vertical-align */
+  vertical-align: -4px !important;
+}
+
+/* Google's logo: 16 px is its smallest allowed height, and the margins are the clear space Google asks for */
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-textContainer img {
+  height: 16px;
+  width: auto;
+  margin: 10px 10px 5px;
+  /* biome-ignore lint/complexity/noImportantStyles: overrides the credit's inline vertical-align */
+  vertical-align: -9px !important;
 }
 
 .cesium-viewer-container .cesium-viewer-bottom .cesium-credit-textContainer {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-right: 6px;
+}
+
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-wrapper,
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-expand-link {
+  white-space: nowrap;
+}
+
+/* Google's copyright line alone can be longer than a phone is wide */
+.cesium-viewer-container .cesium-viewer-bottom .google-copyright {
+  white-space: normal;
+}
+
+/* Cesium puts no space between credits, so these zero-width spaces are where a line may break */
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-textContainer::before,
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-textContainer::after,
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-delimiter::after {
+  content: "\200B";
+}
+
+.cesium-viewer-container .cesium-viewer-bottom .cesium-credit-expand-link {
+  padding-left: 0;
 }
 
 .cesium-viewer-container .cesium-viewer-bottom .cesium-credit-text,

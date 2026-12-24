@@ -35,6 +35,7 @@ import { useDatablockWeather } from '../../hooks/useDatablockWeather'
 import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
+import { useMapCreditBand } from '../../hooks/useMapCreditBand'
 import { insetLog } from '../../hooks/useSharedWorkerConsumer'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
@@ -284,13 +285,20 @@ function CesiumViewer({
   // 1a. Imagery Provider Management
   // =========================================================================
   // Manages runtime switching between Cesium Ion (Bing Maps) and Google Maps imagery
-  useImageryProvider(viewer, {
-    provider: imagerySettings.provider,
-    googleMapsApiKey: imagerySettings.googleMapsApiKey,
-    cesiumIonToken,
-    cesiumAdjustments: imagerySettings.cesiumAdjustments,
-    googleAdjustments: imagerySettings.googleAdjustments,
-  })
+  useImageryProvider(
+    viewer,
+    {
+      provider: imagerySettings.provider,
+      googleMapsApiKey: imagerySettings.googleMapsApiKey,
+      cesiumIonToken,
+      cesiumAdjustments: imagerySettings.cesiumAdjustments,
+      googleAdjustments: imagerySettings.googleAdjustments,
+    },
+    isInset,
+  )
+
+  // Controls and panels above the bottom bar keep clear of the credit strip, however many lines it takes
+  useMapCreditBand(isInset ? null : viewer)
 
   // =========================================================================
   // 2. Terrain Quality Management

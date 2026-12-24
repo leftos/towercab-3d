@@ -47,7 +47,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 ### Understanding the Display
 
 Once configured, you'll see:
-- A 3D globe with satellite imagery and terrain (the map credits are in a strip at the bottom-right of the view and in Settings > About)
+- A 3D globe with satellite imagery and terrain (the map credits are in a strip at the bottom of the view and in Settings > About)
 - Aircraft displayed as 3D models with callsign labels (datablocks)
 - Aircraft physics emulation: pitch during climbs/descents, banking in turns, landing flare
 
@@ -101,6 +101,8 @@ Remote devices with touchscreens have specialized controls:
 | **Two-finger rotate** | Adjust heading/bearing |
 | **Virtual joystick** | Move camera position (appears in bottom-left, equivalent to WASD keys) |
 | **Tap aircraft label** | Follow that aircraft |
+
+The round button at the right edge, above the controls bar, shows or hides the virtual joystick.
 
 **Virtual Joystick Sensitivity:** Adjust in Settings > General > Camera > Joystick Sensitivity (range: 1-10, default: 5)
 
@@ -841,7 +843,7 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 3. Create a new token with default permissions
 4. Paste the token in the settings field
 
-The credits for the terrain and imagery it unlocks are in the strip at the bottom-right of the main view and in Settings > About.
+The credits for the terrain and imagery it unlocks are in the strip at the bottom of the main view and in Settings > About.
 
 ### Aircraft & Labels Tab
 
@@ -953,7 +955,7 @@ The last tab (the tab bar wraps to a second row at desktop width). It shows the 
 
 Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, any source credits that come with the building-type data (plain text), and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 
-The same credits show on the main view as a one-line strip in the bottom-right corner above the controls bar: the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, the Google logo with Google imagery, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar stays clear for the strip, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the others.
+The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
 
 Links (in the strip, its full list and this tab) open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap and building-type lines and "Imagery and terrain credits are unavailable." If the building-type data's index cannot be loaded, the tab says "Building type credits are unavailable."
 

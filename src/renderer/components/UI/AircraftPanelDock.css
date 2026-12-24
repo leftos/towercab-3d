@@ -6,7 +6,8 @@
 .aircraft-panel-dock {
   position: fixed;
   top: calc(var(--topbar-h) + 10px);
-  bottom: calc(var(--controls-h) + 100px);
+  /* The second value leaves room for the zoom readout, which moves up with the map credits band */
+  bottom: max(calc(var(--controls-h) + 100px), calc(var(--bottom-clear) + 43px));
   width: 44px;
   background: var(--bg-panel);
   border: 1px solid var(--white-a10);
@@ -96,4 +97,10 @@
     opacity: 1;
     transform: translateX(0);
   }
+}
+
+/* A joystick in the bottom corner on the strip's side stands under the strip, so the strip ends above it */
+:root:has(.touch-controls-container[data-corner="BL"]) .aircraft-panel-dock[data-dock-side="left"],
+:root:has(.touch-controls-container[data-corner="BR"]) .aircraft-panel-dock[data-dock-side="right"] {
+  bottom: calc(var(--joystick-bottom) + var(--joystick-size) + 10px);
 }

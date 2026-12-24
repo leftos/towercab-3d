@@ -1,9 +1,13 @@
 import { type PointerEvent as ReactPointerEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { MAP_CREDIT_BAND_EVENT } from '@/hooks/useMapCreditBand'
 import { useSettingsStore } from '../stores/settingsStore'
 
 type Offset = { x: number; y: number }
 
 const ANCHOR_INSET_PX = 10
+
+/** Space between the controls bar and the touch button, as in TouchControls.css. */
+const TOUCH_BUTTON_GAP_PX = 9
 
 function readPxVar(name: string, fallback: number): number {
   if (typeof document === 'undefined') return fallback
@@ -17,8 +21,12 @@ function getTopInset(): number {
 }
 
 function getBottomInset(): number {
-  // The panel also stays above the map credits band
-  return readPxVar('--controls-h', 48) + readPxVar('--map-credits-h', 32) + ANCHOR_INSET_PX
+  // The panel also stays above the map credits band and the touch button. This repeats --bottom-clear in
+  // global.css, which its max-height uses: a script can get that token as calc() text instead of pixels.
+  const band = readPxVar('--map-credits-h', 32)
+  const hasTouchButton = document.querySelector('.touch-controls-toggle') !== null
+  const touchButton = hasTouchButton ? readPxVar('--touch-toggle-size', 48) + TOUCH_BUTTON_GAP_PX : 0
+  return readPxVar('--controls-h', 48) + Math.max(band, touchButton) + ANCHOR_INSET_PX
 }
 
 /**
@@ -34,7 +42,8 @@ function getBottomInset(): number {
  *   to recompute or reset.
  *
  * Constraint: keeps panel within window bounds minus the topbar/controls
- * insets and a 10px margin, re-clamping on resize.
+ * insets and a 10px margin, re-clamping on resize and when the map credits
+ * band changes height.
  *
  * @param panelRef Ref to the panel element — used to read the actual
  *   rendered height (which can differ from `panelHeight` when that is 0).
@@ -134,7 +143,12 @@ export function useAircraftPanelDrag(panelRef: RefObject<HTMLDivElement | null>)
   useEffect(() => {
     const handler = () => setPosition((prev) => constrain(prev))
     window.addEventListener('resize', handler)
-    return () => window.removeEventListener('resize', handler)
+    // The band is measured after the window's resize event, so that event alone would clamp to the old height
+    window.addEventListener(MAP_CREDIT_BAND_EVENT, handler)
+    return () => {
+      window.removeEventListener('resize', handler)
+      window.removeEventListener(MAP_CREDIT_BAND_EVENT, handler)
+    }
   }, [constrain])
 
   useEffect(() => {

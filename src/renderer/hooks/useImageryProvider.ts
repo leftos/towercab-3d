@@ -1,7 +1,8 @@
 import * as Cesium from 'cesium'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { ImageryAdjustments, ImageryProviderType } from '@/types'
 import { DEFAULT_IMAGERY_ADJUSTMENTS } from '@/types'
+import { attachGoogleCopyright } from '@/utils/googleCredits'
 
 export interface ImagerySettings {
   /** Selected imagery provider */
@@ -27,6 +28,64 @@ function applyAdjustments(layer: Cesium.ImageryLayer, adjustments: ImageryAdjust
 }
 
 /**
+ * Ties Google's copyright line to the imagery on screen.
+ *
+ * @returns a function to call at the start of each provider switch. It removes the current line and returns a
+ *   function that shows the line for a Google provider, and does nothing once a later switch has started, the
+ *   viewer is gone, or for an inset.
+ */
+function useGoogleCopyright(viewer: Cesium.Viewer | null, isInset: boolean) {
+  const detachRef = useRef<(() => void) | null>(null)
+  const switchRef = useRef<object | null>(null)
+
+  const beginSwitch = useCallback(() => {
+    const thisSwitch = {}
+    switchRef.current = thisSwitch
+    detachRef.current?.()
+    detachRef.current = null
+
+    return (googleProvider: Cesium.Google2DImageryProvider) => {
+      if (!viewer || viewer.isDestroyed() || isInset || switchRef.current !== thisSwitch) return
+      detachRef.current = attachGoogleCopyright(viewer, googleProvider)
+    }
+  }, [viewer, isInset])
+
+  useEffect(() => {
+    if (!viewer) return
+    return () => {
+      switchRef.current = null
+      detachRef.current?.()
+      detachRef.current = null
+    }
+  }, [viewer])
+
+  return beginSwitch
+}
+
+/**
+ * Adds Google's 2D satellite imagery as the base layer.
+ */
+async function addGoogleLayer(viewer: Cesium.Viewer, apiKey: string) {
+  Cesium.GoogleMaps.defaultApiKey = apiKey
+  const googleProvider = await Cesium.Google2DImageryProvider.fromUrl({ mapType: 'satellite' })
+
+  // Add at index 0 (base layer for night darkening compatibility)
+  // Type assertion needed due to Cesium type definition mismatch
+  const layer = new Cesium.ImageryLayer(googleProvider as unknown as Cesium.ImageryProvider)
+  viewer.imageryLayers.add(layer, 0)
+  return { layer, googleProvider }
+}
+
+/**
+ * Adds Cesium Ion's default imagery (asset 2, Bing Maps Aerial) as the base layer.
+ */
+async function addBingLayer(viewer: Cesium.Viewer): Promise<Cesium.ImageryLayer> {
+  const layer = await Cesium.ImageryLayer.fromProviderAsync(Cesium.IonImageryProvider.fromAssetId(2))
+  viewer.imageryLayers.add(layer, 0)
+  return layer
+}
+
+/**
  * Manages imagery provider switching at runtime
  *
  * ## How It Works
@@ -48,6 +107,7 @@ function applyAdjustments(layer: Cesium.ImageryLayer, adjustments: ImageryAdjust
  *
  * @param viewer - Initialized Cesium.Viewer instance
  * @param settings - Imagery provider settings
+ * @param isInset - Whether the viewer is an inset, which shows no credits and so asks Google for none
  *
  * @example
  * ```tsx
@@ -60,10 +120,11 @@ function applyAdjustments(layer: Cesium.ImageryLayer, adjustments: ImageryAdjust
  * })
  * ```
  */
-export function useImageryProvider(viewer: Cesium.Viewer | null, settings: ImagerySettings): void {
+export function useImageryProvider(viewer: Cesium.Viewer | null, settings: ImagerySettings, isInset = false): void {
   const { provider, googleMapsApiKey, cesiumIonToken, cesiumAdjustments, googleAdjustments } = settings
   const currentProviderRef = useRef<string | null>(null)
   const isInitializedRef = useRef(false)
+  const beginCopyrightSwitch = useGoogleCopyright(viewer, isInset)
 
   // Get adjustments for current provider
   const currentAdjustments = provider === 'google' ? googleAdjustments : cesiumAdjustments
@@ -89,6 +150,8 @@ export function useImageryProvider(viewer: Cesium.Viewer | null, settings: Image
       return
     }
 
+    const showGoogleCopyright = beginCopyrightSwitch()
+
     const updateImageryProvider = async () => {
       try {
         const imageryLayers = viewer.imageryLayers
@@ -101,24 +164,12 @@ export function useImageryProvider(viewer: Cesium.Viewer | null, settings: Image
         let newLayer: Cesium.ImageryLayer
 
         if (provider === 'google') {
-          // Set Google Maps API key
-          Cesium.GoogleMaps.defaultApiKey = googleMapsApiKey
-
-          // Create Google 2D satellite imagery provider
-          const googleProvider = await Cesium.Google2DImageryProvider.fromUrl({
-            mapType: 'satellite',
-          })
-
-          // Add at index 0 (base layer for night darkening compatibility)
-          // Type assertion needed due to Cesium type definition mismatch
-          newLayer = new Cesium.ImageryLayer(googleProvider as unknown as Cesium.ImageryProvider)
-          imageryLayers.add(newLayer, 0)
+          const google = await addGoogleLayer(viewer, googleMapsApiKey)
+          newLayer = google.layer
+          showGoogleCopyright(google.googleProvider)
           console.log('[useImageryProvider] Switched to Google Maps satellite imagery')
         } else {
-          // Use Cesium Ion default (Bing Maps)
-          // Asset ID 2 is the default Bing Maps Aerial imagery
-          newLayer = await Cesium.ImageryLayer.fromProviderAsync(Cesium.IonImageryProvider.fromAssetId(2))
-          imageryLayers.add(newLayer, 0)
+          newLayer = await addBingLayer(viewer)
           console.log('[useImageryProvider] Switched to Cesium Ion (Bing Maps)')
         }
 
@@ -135,9 +186,7 @@ export function useImageryProvider(viewer: Cesium.Viewer | null, settings: Image
         if (provider === 'google') {
           console.log('[useImageryProvider] Falling back to Cesium Ion')
           try {
-            const imageryLayers = viewer.imageryLayers
-            const fallbackLayer = await Cesium.ImageryLayer.fromProviderAsync(Cesium.IonImageryProvider.fromAssetId(2))
-            imageryLayers.add(fallbackLayer, 0)
+            const fallbackLayer = await addBingLayer(viewer)
             // Apply cesium adjustments for fallback
             applyAdjustments(fallbackLayer, cesiumAdjustments ?? DEFAULT_IMAGERY_ADJUSTMENTS)
             currentProviderRef.current = 'cesium'
@@ -150,7 +199,7 @@ export function useImageryProvider(viewer: Cesium.Viewer | null, settings: Image
     }
 
     updateImageryProvider()
-  }, [viewer, provider, googleMapsApiKey, cesiumIonToken, cesiumAdjustments, googleAdjustments])
+  }, [viewer, provider, googleMapsApiKey, cesiumIonToken, cesiumAdjustments, googleAdjustments, beginCopyrightSwitch])
 
   // Effect for adjustment changes (updates existing layer without recreating)
   useEffect(() => {
