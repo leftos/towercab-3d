@@ -63,6 +63,49 @@ class LookupGlbSourceTests(unittest.TestCase):
         self.assertEqual(code, 1)
         find.assert_called_once_with(self.community, "aig", "Some Title")
 
+    def test_a_node_index_out_of_range_exits_1(self) -> None:
+        glb = self.convert("aig_Some_Title-1a2b3c4d.glb", None)
+        code, out = self.run_main("--node", "999", str(glb))
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "Error: Node 999 not found (max: -1)\n")
+
+    def test_a_found_livery_prints_its_source_files(self) -> None:
+        (self.aircraft / "aircraft.cfg").write_text(
+            "[General]\nicao_type_designator=b738\n[fltsim.0]\ntitle=Some Title\ntexture=AAL\nicao_airline=aal\n",
+            encoding="utf-8",
+        )
+        (self.aircraft / "texture.AAL").mkdir()
+        glb = self.convert("fsltl_Some_Title-1a2b3c4d.glb", {"source": "fsltl", "livery_title": "Some Title"})
+        code, out = self.run_main("--community", str(self.community), str(glb))
+        self.assertEqual(code, 0)
+        self.assertIn("Source: fsltl\nLivery Title: Some Title\n", out)
+        self.assertIn(f"\nCommunity Path: {self.community}\n\n=== Source Files Found", out)
+        found = out[out.index("=== Source Files Found") :]
+        expected = [
+            "=== Source Files Found (via filesystem lookup) ===",
+            f"Aircraft Folder: {self.aircraft}",
+            f"GLTF Path: {self.aircraft / 'model' / 't.gltf'}",
+            "",
+            "Texture Directories:",
+            f"  - {self.aircraft / 'texture.AAL'}",
+            "",
+            "Livery Info:",
+            "  title: Some Title",
+            "  texture_folder: AAL",
+            "  icao_airline: AAL",
+            "  icao_type: B738",
+            "",
+            "=== Source GLTF ===",
+            f"Path: {self.aircraft / 'model' / 't.gltf'}",
+            "Nodes: 0",
+            "Meshes: 0",
+            "Materials: 0",
+            "Animations: 0",
+            "Skins: 0",
+            "Extensions Used: []",
+        ]
+        self.assertEqual(found.splitlines(), expected)
+
 
 if __name__ == "__main__":
     unittest.main()

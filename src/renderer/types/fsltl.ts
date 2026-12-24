@@ -68,52 +68,6 @@ export const DEFAULT_FSLTL_SETTINGS: FSLTLSettings = {
 }
 
 /**
- * Metadata for a successfully converted model (from progress file)
- */
-export interface ConvertedModelInfo {
-  modelName: string
-  modelPath: string
-  aircraftType: string
-  airlineCode: string | null
-  textureSize: TextureScale
-  hasAnimations: boolean
-  fileSize: number
-  convertedAt: number
-}
-
-/**
- * Conversion progress state
- */
-export interface ConversionProgress {
-  /** Current status */
-  status: 'idle' | 'scanning' | 'converting' | 'complete' | 'error' | 'cancelled'
-  /** Total models to convert */
-  total: number
-  /** Models converted so far */
-  completed: number
-  /** Currently converting model name */
-  current: string | null
-  /** List of error messages */
-  errors: string[]
-  /** List of successfully converted models with metadata */
-  converted?: ConvertedModelInfo[]
-  /** Startup error details if converter failed to initialize */
-  startup_error?: string
-}
-
-/**
- * Default conversion progress state
- */
-export const DEFAULT_CONVERSION_PROGRESS: ConversionProgress = {
-  status: 'idle',
-  total: 0,
-  completed: 0,
-  current: null,
-  errors: [],
-  converted: [],
-}
-
-/**
  * A rule parsed from FSLTL_Rules.vmr
  *
  * Example VMR entries:

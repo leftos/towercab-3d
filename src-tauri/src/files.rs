@@ -194,22 +194,8 @@ pub fn check_path_writable(path: String) -> bool {
 }
 
 // =============================================================================
-// FSLTL LEGACY COMMANDS (kept for backward compatibility)
+// CONVERTED MODELS FOLDER
 // =============================================================================
-
-/// FSLTL converted model info
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FSLTLConvertedModel {
-    pub model_name: String,
-    pub model_path: String,
-    pub aircraft_type: String,
-    pub airline_code: Option<String>,
-    pub texture_size: String,
-    pub has_animations: bool,
-    pub file_size: u64,
-    pub converted_at: u64,
-}
 
 /// Get smart default output path for converted MSFS models
 /// Returns (default_path, is_writable)

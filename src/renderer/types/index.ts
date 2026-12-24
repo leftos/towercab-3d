@@ -264,9 +264,6 @@ export {
 // ============================================================================
 
 export type {
-  // Conversion progress
-  ConversionProgress,
-  ConvertedModelInfo,
   FSLTLAircraftInfo,
   FSLTLAirlineInfo,
   // Model types
@@ -283,7 +280,6 @@ export type {
 
 export {
   createEmptyRegistry,
-  DEFAULT_CONVERSION_PROGRESS,
   // Default values
   DEFAULT_FSLTL_SETTINGS,
   parseModelName,

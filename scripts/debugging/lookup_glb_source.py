@@ -308,7 +308,7 @@ def dump_node_tree(gltf: dict, node_idx: int, indent: int = 0):
         dump_node_tree(gltf, child_idx, indent + 1)
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description='Look up source files for a converted MSFS GLB model',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -323,58 +323,67 @@ def main():
                         help='Dump the node hierarchy from the GLB file')
     parser.add_argument('--node', type=int,
                         help='Inspect a specific node by index')
+    return parser
 
-    args = parser.parse_args()
 
-    glb_path = Path(args.glb_file)
-
-    # If dumping GLTF/nodes, just read the GLB and print info
-    if args.dump_gltf or args.dump_nodes or args.node is not None:
-        if not glb_path.exists():
-            print(f"Error: File not found: {glb_path}")
-            sys.exit(1)
-
-        gltf = read_glb_gltf(glb_path)
-        if not gltf:
-            sys.exit(1)
-
-        if args.dump_gltf:
-            print(json.dumps(gltf, indent=2))
-
-        if args.dump_nodes:
-            print("\n=== Node Hierarchy ===")
-            scenes = gltf.get('scenes', [])
-            if scenes:
-                for root_idx in scenes[0].get('nodes', []):
-                    dump_node_tree(gltf, root_idx)
-
-        if args.node is not None:
-            nodes = gltf.get('nodes', [])
-            if args.node >= len(nodes):
-                print(f"Error: Node {args.node} not found (max: {len(nodes)-1})")
-                sys.exit(1)
-
-            node = nodes[args.node]
-            print(f"\n=== Node {args.node} ===")
-            print(json.dumps(node, indent=2))
-
-            # If node has a mesh, show mesh details
-            if 'mesh' in node:
-                mesh_idx = node['mesh']
-                meshes = gltf.get('meshes', [])
-                if mesh_idx < len(meshes):
-                    mesh = meshes[mesh_idx]
-                    print(f"\n=== Mesh {mesh_idx} ===")
-                    print(f"Name: {mesh.get('name', '(unnamed)')}")
-                    print(f"Primitives: {len(mesh.get('primitives', []))}")
-                    for i, prim in enumerate(mesh.get('primitives', [])):
-                        print(f"  Primitive {i}:")
-                        print(f"    Attributes: {list(prim.get('attributes', {}).keys())}")
-                        if 'material' in prim:
-                            print(f"    Material: {prim['material']}")
-
+def print_mesh(gltf: dict, mesh_idx: int) -> None:
+    """Print a mesh's name and primitives; nothing when the index is out of range."""
+    meshes = gltf.get('meshes', [])
+    if mesh_idx >= len(meshes):
         return
 
+    mesh = meshes[mesh_idx]
+    print(f"\n=== Mesh {mesh_idx} ===")
+    print(f"Name: {mesh.get('name', '(unnamed)')}")
+    print(f"Primitives: {len(mesh.get('primitives', []))}")
+    for i, prim in enumerate(mesh.get('primitives', [])):
+        print(f"  Primitive {i}:")
+        print(f"    Attributes: {list(prim.get('attributes', {}).keys())}")
+        if 'material' in prim:
+            print(f"    Material: {prim['material']}")
+
+
+def print_node(gltf: dict, node_idx: int) -> None:
+    """Print one node and its mesh; exits 1 when the index is out of range."""
+    nodes = gltf.get('nodes', [])
+    if node_idx >= len(nodes):
+        print(f"Error: Node {node_idx} not found (max: {len(nodes)-1})")
+        sys.exit(1)
+
+    node = nodes[node_idx]
+    print(f"\n=== Node {node_idx} ===")
+    print(json.dumps(node, indent=2))
+
+    if 'mesh' in node:
+        print_mesh(gltf, node['mesh'])
+
+
+def dump_glb(args: argparse.Namespace, glb_path: Path) -> None:
+    """Print the parts of the GLB's glTF JSON the dump flags ask for; exits 1 when it cannot be read."""
+    if not glb_path.exists():
+        print(f"Error: File not found: {glb_path}")
+        sys.exit(1)
+
+    gltf = read_glb_gltf(glb_path)
+    if not gltf:
+        sys.exit(1)
+
+    if args.dump_gltf:
+        print(json.dumps(gltf, indent=2))
+
+    if args.dump_nodes:
+        print("\n=== Node Hierarchy ===")
+        scenes = gltf.get('scenes', [])
+        root_nodes = scenes[0].get('nodes', []) if scenes else []
+        for root_idx in root_nodes:
+            dump_node_tree(gltf, root_idx)
+
+    if args.node is not None:
+        print_node(gltf, args.node)
+
+
+def require_livery_identity(glb_path: Path) -> dict:
+    """The livery identity embedded in the GLB; exits 1 when the file or its identity is missing."""
     if not glb_path.exists():
         print(f"Error: File not found: {glb_path}")
         print("Give the path of a converted GLB: its source and livery title are read from inside it")
@@ -385,8 +394,11 @@ def main():
         print(f"Error: {glb_path.name} embeds no source and liveryTitle in asset.extras.towercab3d")
         print("It was written by an older converter; let the app convert the model again")
         sys.exit(1)
+    return info
 
-    embedded = get_embedded_source_metadata(glb_path)
+
+def print_embedded(embedded: dict, info: dict) -> None:
+    """Print the source metadata embedded in the GLB."""
     print("=== Embedded Source Metadata (from GLB) ===")
     print(f"Converter Version: {embedded.get('converterVersion', 'unknown')}")
     print(f"Source: {info['source']}")
@@ -402,37 +414,16 @@ def main():
         print(f"  - {tex_dir}")
     print()
 
-    if embedded.get('gltfPath'):
-        print("(Source paths were embedded during conversion - no lookup needed)")
-        return
 
-    print("(No source paths embedded - searching the Community folder by the embedded livery title)")
-    print()
+def resolve_community(community_path: Path | None) -> Path | None:
+    """The given Community folder, else the first default one; None when it does not exist."""
+    if community_path:
+        return community_path if community_path.exists() else None
+    return next((path for path in DEFAULT_COMMUNITY_PATHS if path.exists()), None)
 
-    # Find community folder
-    community_path = args.community
-    if not community_path:
-        for path in DEFAULT_COMMUNITY_PATHS:
-            if path.exists():
-                community_path = path
-                break
 
-    if not community_path or not community_path.exists():
-        print("Error: Could not find MSFS Community folder")
-        print("Use --community to specify the path")
-        sys.exit(1)
-
-    print(f"Community Path: {community_path}")
-    print()
-
-    # Look up the source
-    result = find_source_for_livery(community_path, info['source'], info['livery_title'])
-
-    if not result:
-        print("Error: Could not find source files for this livery")
-        print(f"Searched in: {community_path}")
-        sys.exit(1)
-
+def print_found(result: dict) -> None:
+    """Print the source files `find_source_for_livery` found."""
     print("=== Source Files Found (via filesystem lookup) ===")
     print(f"Aircraft Folder: {result['aircraft_folder']}")
     print(f"GLTF Path: {result['gltf_path']}")
@@ -445,24 +436,66 @@ def main():
     for key, value in result['livery_info'].items():
         print(f"  {key}: {value}")
 
-    # Also show the source GLTF's node structure if requested
-    if result['gltf_path'] and result['gltf_path'].exists():
-        print("\n=== Source GLTF ===")
-        print(f"Path: {result['gltf_path']}")
 
-        # Read and show basic info
-        try:
-            with open(result['gltf_path'], 'r', encoding='utf-8') as f:
-                source_gltf = json.load(f)
+def print_source_gltf(gltf_path: Path | None) -> None:
+    """Print the source glTF's element counts; nothing when there is no such file."""
+    if not gltf_path or not gltf_path.exists():
+        return
 
-            print(f"Nodes: {len(source_gltf.get('nodes', []))}")
-            print(f"Meshes: {len(source_gltf.get('meshes', []))}")
-            print(f"Materials: {len(source_gltf.get('materials', []))}")
-            print(f"Animations: {len(source_gltf.get('animations', []))}")
-            print(f"Skins: {len(source_gltf.get('skins', []))}")
-            print(f"Extensions Used: {source_gltf.get('extensionsUsed', [])}")
-        except Exception as e:
-            print(f"Could not read source GLTF: {e}")
+    print("\n=== Source GLTF ===")
+    print(f"Path: {gltf_path}")
+
+    try:
+        with open(gltf_path, 'r', encoding='utf-8') as f:
+            source_gltf = json.load(f)
+
+        print(f"Nodes: {len(source_gltf.get('nodes', []))}")
+        print(f"Meshes: {len(source_gltf.get('meshes', []))}")
+        print(f"Materials: {len(source_gltf.get('materials', []))}")
+        print(f"Animations: {len(source_gltf.get('animations', []))}")
+        print(f"Skins: {len(source_gltf.get('skins', []))}")
+        print(f"Extensions Used: {source_gltf.get('extensionsUsed', [])}")
+    except Exception as e:
+        print(f"Could not read source GLTF: {e}")
+
+
+def main():
+    args = build_parser().parse_args()
+    glb_path = Path(args.glb_file)
+
+    # If dumping GLTF/nodes, just read the GLB and print info
+    if args.dump_gltf or args.dump_nodes or args.node is not None:
+        dump_glb(args, glb_path)
+        return
+
+    info = require_livery_identity(glb_path)
+    embedded = get_embedded_source_metadata(glb_path)
+    print_embedded(embedded, info)
+
+    if embedded.get('gltfPath'):
+        print("(Source paths were embedded during conversion - no lookup needed)")
+        return
+
+    print("(No source paths embedded - searching the Community folder by the embedded livery title)")
+    print()
+
+    community_path = resolve_community(args.community)
+    if not community_path:
+        print("Error: Could not find MSFS Community folder")
+        print("Use --community to specify the path")
+        sys.exit(1)
+
+    print(f"Community Path: {community_path}")
+    print()
+
+    result = find_source_for_livery(community_path, info['source'], info['livery_title'])
+    if not result:
+        print("Error: Could not find source files for this livery")
+        print(f"Searched in: {community_path}")
+        sys.exit(1)
+
+    print_found(result)
+    print_source_gltf(result['gltf_path'])
 
 
 if __name__ == '__main__':
