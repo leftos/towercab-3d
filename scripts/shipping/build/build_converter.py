@@ -105,6 +105,13 @@ def main():
         print(f"[build_converter] ERROR: Output file not found at {output_bin}")
         return 1
 
+    # PyInstaller succeeds even when a module the converter needs is missing from the bundle
+    result = subprocess.run([str(output_bin), "--self-test"], cwd=project_root)
+    if result.returncode != 0:
+        print(f"[build_converter] ERROR: {output_bin} does not start (--self-test exited {result.returncode})")
+        output_bin.unlink()
+        return 1
+
     size_mb = output_bin.stat().st_size / (1024 * 1024)
     print(f"[build_converter] SUCCESS: {output_bin} ({size_mb:.1f} MB)")
 

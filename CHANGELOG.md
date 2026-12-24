@@ -2,6 +2,11 @@
 
 All notable changes to TowerCab 3D will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- FSLTL and AIG aircraft models convert again: in 0.3.0 every new conversion failed, leaving only models converted earlier.
+
 ## [0.3.0-alpha] - 2026-12-21
 
 ### Highlights
