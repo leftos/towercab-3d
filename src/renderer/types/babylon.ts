@@ -40,7 +40,7 @@ export interface AircraftLabel {
  *
  * The Babylon overlay is a transparent canvas positioned above the Cesium viewer,
  * synchronized via camera transforms. It renders screen-space elements (labels,
- * leader lines) and precipitation (rain, snow, lightning).
+ * leader lines) and precipitation (rain, snow).
  */
 export interface BabylonOverlayOptions {
   /** Cesium viewer instance to synchronize with */

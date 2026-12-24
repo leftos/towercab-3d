@@ -89,7 +89,7 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * - **Intensity**: 0.6 (configurable via DIRECTIONAL_LIGHT_INTENSITY)
  *
  * Both lights keep a constant intensity day and night; nothing the overlay draws
- * (labels, rain, snow, lightning) is lit by them.
+ * (labels, rain, snow) is lit by them.
  *
  * ## GUI Texture
  *
@@ -193,7 +193,7 @@ import type { BabylonSceneOptions, UseBabylonSceneResult } from '@/types'
  * const labels = useBabylonLabels({ guiTexture, scene })
  *
  * @see useBabylonCameraSync - For camera synchronization with Cesium
- * @see useBabylonPrecipitation - For rain, snow and lightning effects
+ * @see useBabylonPrecipitation - For rain and snow effects
  * @see useBabylonLabels - For aircraft datablock labels
  */
 export function useBabylonScene(options: BabylonSceneOptions): UseBabylonSceneResult {

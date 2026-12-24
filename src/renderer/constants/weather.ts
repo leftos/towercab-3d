@@ -109,6 +109,55 @@ export const THUNDERSTORM_ONSET_DELAY = 1.0
  */
 export const THUNDERSTORM_CESSATION_DELAY = 8.0
 
+/** Camera move between two weather updates, in degrees of latitude (about 5 NM), that counts as a jump */
+export const WEATHER_CAMERA_JUMP_DEG = 0.083
+
+// ============================================================================
+// LIGHTNING
+// ============================================================================
+
+/** Shortest time from one flash's start to the next (seconds) */
+export const LIGHTNING_INTERVAL_MIN = 4
+
+/** Longest time from one flash's start to the next (seconds) */
+export const LIGHTNING_INTERVAL_MAX = 12
+
+/** Chance that a flash falls within the camera's horizontal field of view instead of anywhere around */
+export const LIGHTNING_IN_VIEW_PROBABILITY = 0.5
+
+/** Chance of each further stroke after a flash's first */
+export const LIGHTNING_MULTI_FLASH_PROBABILITY = 0.3
+
+/** Most strokes in one flash */
+export const LIGHTNING_MULTI_FLASH_MAX = 3
+
+/** Time from one stroke of a flash to the next (milliseconds) */
+export const LIGHTNING_STROKE_SPACING_MS = 180
+
+/** Time over which a stroke's light falls to 1/e (milliseconds) */
+export const LIGHTNING_STROKE_DECAY_MS = 110
+
+/** Weakest a further stroke can be, against the first stroke's 1 */
+export const LIGHTNING_STROKE_STRENGTH_MIN = 0.6
+
+/** Strength below which a flash counts as dark, so the weather stage stops drawing it */
+export const LIGHTNING_STRENGTH_FLOOR = 0.004
+
+/** Nearest a flash falls to the camera (meters) */
+export const LIGHTNING_DISTANCE_MIN_M = 2000
+
+/** Farthest a flash falls from the camera (meters) */
+export const LIGHTNING_DISTANCE_MAX_M = 20000
+
+/** Height of a flash inside the top cloud layer, as a fraction of its thickness above its base */
+export const LIGHTNING_CLOUD_HEIGHT_FRACTION = 0.45
+
+/** Height of a flash above the ground when no cloud layer is drawn (meters) */
+export const LIGHTNING_NO_CLOUD_HEIGHT_M = 1800
+
+/** Mix toward white at the center of the sky glow, at full strength, when no broken or overcast layer is drawn */
+export const LIGHTNING_SKY_GLOW_PEAK = 0.35
+
 // ============================================================================
 // CESIUM CLOUD AND FOG STAGE
 // ============================================================================

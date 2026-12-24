@@ -1,7 +1,7 @@
 /**
  * Precipitation and weather effects constants
  *
- * Configuration for rain, snow, and lightning particle effects
+ * Configuration for rain and snow particle effects
  * based on METAR weather data.
  *
  * @see useBabylonPrecipitation - Hook that uses these constants
@@ -147,31 +147,6 @@ export const PRECIP_VIS_FACTOR_MIN = 0.5
 
 /** Maximum visibility factor (applied at low visibility) */
 export const PRECIP_VIS_FACTOR_MAX = 2.0
-
-// ============================================================================
-// LIGHTNING CONFIGURATION
-// ============================================================================
-
-/** Minimum interval between lightning flashes (seconds) */
-export const LIGHTNING_INTERVAL_MIN = 30
-
-/** Maximum interval between lightning flashes (seconds) */
-export const LIGHTNING_INTERVAL_MAX = 90
-
-/** Duration of a single lightning flash (milliseconds) */
-export const LIGHTNING_FLASH_DURATION_MS = 100
-
-/** Light intensity multiplier during flash (base is 1.0) */
-export const LIGHTNING_FLASH_INTENSITY = 3.0
-
-/** Probability of multi-flash (0-1) - simulates multiple strokes */
-export const LIGHTNING_MULTI_FLASH_PROBABILITY = 0.3
-
-/** Delay between flashes in a multi-flash sequence (milliseconds) */
-export const LIGHTNING_MULTI_FLASH_DELAY_MS = 80
-
-/** Maximum number of flashes in a multi-flash sequence */
-export const LIGHTNING_MULTI_FLASH_MAX = 3
 
 // ============================================================================
 // WIND CONFIGURATION

@@ -45,15 +45,15 @@ Same files as clouds (`useBabylonWeather.ts` fog dome effect :864-926, scale = `
 Replaces it: fog in the same post-process composite, `exp(-distance/visibility)` with a height falloff (spike: 400 m scale, none at 10 SM+), replacing both the dome and the `scene.fog` tuning; also the base TC3D-70 needs.
 Read by (second copy of the culling rule): `useAircraftFiltering.ts:382-395` (Nearby Aircraft panel "weather visibility" filter reads `showCesiumFog`, `showClouds`, `visibilityScale` and calls the shared `isVisibleThroughWeather`). `useBabylonOverlay.ts:263` gates label culling on `showCesiumFog`, not `showBabylonFog` (TC3D-137).
 
-## 1d. Precipitation (rain, snow, lightning)
+## 1d. Precipitation (rain, snow)
 | File | Lines | Role |
 |---|---|---|
-| `src/renderer/hooks/useBabylonPrecipitation.ts` | 1019 | CPU `ParticleSystem` 50k capacity (rain 100k/s emit, snow 1.5k/s), stretched billboards, additive, per-frame wind rewrites (:496-552), lightning flash; texture fetched from `assets.babylonjs.com/.../flare.png` (:9, audit B4) |
+| `src/renderer/hooks/useBabylonPrecipitation.ts` | 1019 | CPU `ParticleSystem` 50k capacity (rain 100k/s emit, snow 1.5k/s), stretched billboards, additive, per-frame wind rewrites (:496-552); texture fetched from `assets.babylonjs.com/.../flare.png` (:9, audit B4) |
 | `src/renderer/constants/precipitation.ts` | 221 | rates, capacities, wind constants |
 
 Replaces it: depth-aware screen-space post-process or a GPU-animated instanced primitive (assessment: Cesium's `ParticleSystem` is CPU billboards, "too slow for 50,000 particles (inferred)"); spike estimate 3-5 days.
 
-Reads: `weatherStore` (`precipitation`, `wind`, `cameraPosition`), `airportStore`, settings `showWeatherEffects/showPrecipitation/precipitationIntensity/showLightning` (:177-180). Nothing else reads it; `__tc3d.readPixels` exists because this additive alpha-0 rain is invisible to screenshots (`docs/DRIVING_CONVENTIONS.md` rule what-capture-misses; `src/renderer/types/harness.ts`).
+Reads: `weatherStore` (`precipitation`, `wind`, `cameraPosition`), `airportStore`, settings `showWeatherEffects/showPrecipitation/precipitationIntensity` (:177-180). Nothing else reads it; `__tc3d.readPixels` exists because this additive alpha-0 rain is invisible to screenshots (`docs/DRIVING_CONVENTIONS.md` rule what-capture-misses; `src/renderer/types/harness.ts`).
 
 ## 1e. Tower cab
 | File | Lines | Role |
@@ -159,7 +159,7 @@ Depends on: M0 (1.145, perf harness, culling module). TC3D-141 (re-shoot "before
 BRANCH: no. Evidence: one new hook and one deletion (`useBabylonPrecipitation.ts` + `constants/precipitation.ts`), no hotspot. It needs M2's stage plumbing, so it starts after M2 has merged (or stacks on `feat/cesium-weather` if the owner wants it earlier).
 Issues:
 - Draw rain and snow as a depth-aware stage or GPU-animated instanced primitive (spike first, 1-2 days: rain cost, tile/building occlusion, cab interior free of rain). Proving: rain hidden behind a building and not inside the cab; `rg` pixel read or screenshot now shows rain (screenshots work, since rain is in the Cesium frame); `perf()` delta.
-- Lightning flash as a post-process uniform or full-screen flash that does not need Babylon.
+- Lightning needs no work here: the Cesium weather stage draws it (`useLightning`, `utils/lightning.ts`).
 - Delete `useBabylonPrecipitation.ts`, `constants/precipitation.ts` (keep the numbers in the new hook), remove `flare.png` CDN fetch (audit B4 disappears).
 Hotspots: none besides mounting in `CesiumViewer.tsx`. Depends on: M2 stage plumbing (ENU frame, shared weather uniforms, wind). Parallel with: M4 (different files).
 

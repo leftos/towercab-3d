@@ -513,10 +513,19 @@ describe('weatherStageGates', () => {
     showBabylonFog: true,
     viewMode: '3d',
     logDepth: true,
+    showLightning: true,
+    stormActive: false,
+    isInset: false,
   }
 
   it('draws clouds and fog with everything on', () => {
-    expect(weatherStageGates(allOn)).toEqual({ stage: true, clouds: true, fog: true, missingLogDepth: false })
+    expect(weatherStageGates(allOn)).toEqual({
+      stage: true,
+      clouds: true,
+      fog: true,
+      lightning: false,
+      missingLogDepth: false,
+    })
   })
 
   it('maps showClouds to clouds and showBabylonFog to fog', () => {
@@ -540,6 +549,7 @@ describe('weatherStageGates', () => {
       stage: false,
       clouds: false,
       fog: false,
+      lightning: false,
       missingLogDepth: false,
     })
   })
@@ -549,12 +559,53 @@ describe('weatherStageGates', () => {
       stage: false,
       clouds: false,
       fog: false,
+      lightning: false,
       missingLogDepth: true,
     })
   })
 
   it('does not flag missing log depth when the stage is not wanted anyway', () => {
     expect(weatherStageGates({ ...allOn, logDepth: false, showWeatherEffects: false }).missingLogDepth).toBe(false)
+  })
+
+  const storm = { ...allOn, stormActive: true }
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])('draws flashes in a storm with clouds %s and fog %s', (showClouds, showBabylonFog) => {
+    expect(weatherStageGates({ ...storm, showClouds, showBabylonFog })).toEqual({
+      stage: true,
+      clouds: showClouds,
+      fog: showBabylonFog,
+      lightning: true,
+      missingLogDepth: false,
+    })
+  })
+
+  const noClouds = { showClouds: false, showBabylonFog: false }
+  it.each([
+    ['without a storm', { stormActive: false }],
+    ['with lightning off', { showLightning: false }],
+    ['in an inset', { isInset: true }],
+  ])('draws as without a storm %s', (_reason, change) => {
+    expect(weatherStageGates({ ...storm, ...change })).toEqual(weatherStageGates(allOn))
+    expect(weatherStageGates({ ...storm, ...noClouds, ...change }).stage).toBe(false)
+  })
+
+  it.each([
+    ['the master weather switch is off', { showWeatherEffects: false }],
+    ['the view is top-down', { viewMode: 'topdown' as const }],
+    ['the logarithmic depth buffer is off', { logDepth: false }],
+  ])('draws no storm at all when %s', (_reason, change) => {
+    expect(weatherStageGates({ ...storm, ...change })).toMatchObject({ stage: false, lightning: false })
+    expect(weatherStageGates({ ...storm, ...noClouds, ...change })).toMatchObject({ stage: false, lightning: false })
+  })
+
+  it('flags missing log depth in a storm only when clouds or fog are wanted', () => {
+    expect(weatherStageGates({ ...storm, logDepth: false }).missingLogDepth).toBe(true)
+    expect(weatherStageGates({ ...storm, ...noClouds, logDepth: false }).missingLogDepth).toBe(false)
   })
 })
 
@@ -796,16 +847,19 @@ describe('effectiveVisibilitySM', () => {
 })
 
 describe('weatherStageHasWork', () => {
-  it('is false with no cloud layers and no fog', () => {
-    expect(weatherStageHasWork(0, 0, true)).toBe(false)
+  const nothing = { layerCount: 0, fogDensity: 0, lightning: false, hasFrame: true }
+
+  it('is false with no cloud layers, no fog and no lightning', () => {
+    expect(weatherStageHasWork(nothing)).toBe(false)
   })
 
-  it('is true with clouds or with fog', () => {
-    expect(weatherStageHasWork(1, 0, true)).toBe(true)
-    expect(weatherStageHasWork(0, 800, true)).toBe(true)
+  it('is true with clouds, with fog or through a storm with lightning, lit or not', () => {
+    expect(weatherStageHasWork({ ...nothing, layerCount: 1 })).toBe(true)
+    expect(weatherStageHasWork({ ...nothing, fogDensity: 800 })).toBe(true)
+    expect(weatherStageHasWork({ ...nothing, lightning: true })).toBe(true)
   })
 
   it('is false without a frame to draw in, whatever the weather', () => {
-    expect(weatherStageHasWork(1, 800, false)).toBe(false)
+    expect(weatherStageHasWork({ layerCount: 1, fogDensity: 800, lightning: true, hasFrame: false })).toBe(false)
   })
 })

@@ -4,6 +4,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
+
 ### Fixed
 - Aircraft labels now hide in the fog you see: the **Babylon Fog** setting decides it, not the separate distance fade.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.

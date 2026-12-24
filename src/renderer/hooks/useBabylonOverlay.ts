@@ -24,7 +24,7 @@ import { useBabylonScene } from './useBabylonScene'
  * This hook is a **thin orchestrator** that composes specialized hooks:
  *
  * 1. **useBabylonScene**: Engine, scene, camera, GUI initialization
- * 2. **useBabylonPrecipitation**: Rain, snow and lightning from METAR data
+ * 2. **useBabylonPrecipitation**: Rain and snow from METAR data
  * 3. **useBabylonLabels**: Aircraft datablock labels and leader lines
  * 4. **useBabylonRootNode**: ENU coordinate system and transformation matrices
  * 5. **useBabylonCameraSync**: Camera synchronization with Cesium
@@ -53,7 +53,7 @@ import { useBabylonScene } from './useBabylonScene'
  *
  * ### Initialization (happens in specialized hooks)
  * 1. **Scene**: Create Babylon engine with transparent clear color, MSAA 4x
- * 2. **Precipitation**: Create rain, snow and lightning effects
+ * 2. **Precipitation**: Create rain and snow effects
  * 3. **Labels**: Initialize GUI texture for 2D overlays
  * 4. **Root Node**: Setup ENU coordinate system at tower location
  * 5. **Camera Sync**: Prepare camera transform calculations
@@ -63,7 +63,7 @@ import { useBabylonScene } from './useBabylonScene'
  * 2. Update aircraft labels via `updateAircraftLabel()` + `updateLeaderLine()`
  * 3. Call `render()` to render the Babylon scene
  *
- * Precipitation effects (rain, snow, lightning) update automatically via React effects
+ * Precipitation effects (rain, snow) update automatically via React effects
  * when METAR data or settings change.
  *
  * ## Coordinate System
@@ -168,7 +168,7 @@ import { useBabylonScene } from './useBabylonScene'
  * }
  *
  * @see useBabylonScene - Scene initialization hook
- * @see useBabylonPrecipitation - Rain, snow and lightning hook
+ * @see useBabylonPrecipitation - Rain and snow hook
  * @see utils/weatherVisibility.ts - Label weather culling rules
  * @see useBabylonLabels - Label management hook
  * @see useBabylonRootNode - ENU coordinate system hook
@@ -199,7 +199,7 @@ export function useBabylonOverlay({ cesiumViewer, canvas }: BabylonOverlayOption
   const showClouds = useSettingsStore((state) => state.weather.showClouds)
   const visibilityScale = useSettingsStore((state) => state.weather.visibilityScale)
 
-  // 3. Initialize precipitation effects (rain, snow, lightning)
+  // 3. Initialize precipitation effects (rain, snow)
   useBabylonPrecipitation({
     scene,
     camera,

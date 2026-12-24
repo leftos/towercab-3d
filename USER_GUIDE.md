@@ -730,6 +730,12 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
 - Aircraft behind clouds may have hidden datablocks
 
+**Lightning:**
+- In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
+- With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
+- After switching airports, flashes wait for the new airport's weather; after a camera jump they wait for the next weather update, at most 5 minutes
+- Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off
+
 ### Weather-Based Visibility
 
 When weather effects are enabled:

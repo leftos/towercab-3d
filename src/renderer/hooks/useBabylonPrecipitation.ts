@@ -23,14 +23,6 @@ import {
   INTENSITY_MODERATE,
   // Wind
   KNOTS_TO_MS,
-  LIGHTNING_FLASH_DURATION_MS,
-  LIGHTNING_FLASH_INTENSITY,
-  LIGHTNING_INTERVAL_MAX,
-  // Lightning
-  LIGHTNING_INTERVAL_MIN,
-  LIGHTNING_MULTI_FLASH_DELAY_MS,
-  LIGHTNING_MULTI_FLASH_MAX,
-  LIGHTNING_MULTI_FLASH_PROBABILITY,
   // Pre-warm jump detection
   PARTICLE_PREWARM_JUMP_THRESHOLD,
   PRECIPITATION_CESSATION_DELAY,
@@ -67,9 +59,8 @@ import {
   SNOW_PARTICLE_SIZE_MIN,
   SNOW_VELOCITY,
   SNOW_WIND_GRAVITY,
-  THUNDERSTORM_CESSATION_DELAY,
-  THUNDERSTORM_ONSET_DELAY,
   VARIABLE_WIND_VARIANCE,
+  WEATHER_CAMERA_JUMP_DEG,
   WIND_EFFECT_SCALE,
 } from '@/constants'
 
@@ -86,20 +77,16 @@ interface ParticleSystemData {
 }
 
 /**
- * Manages METAR-based precipitation effects (rain, snow, lightning)
+ * Manages METAR-based precipitation effects (rain, snow)
  *
  * Creates and manages Babylon.js particle systems for precipitation that:
  * - Follow the camera position
  * - Scale intensity based on METAR precipitation codes
  * - Apply wind effects based on METAR wind data
  * - Simulate gusty conditions with variable wind speeds
- * - Flash lightning during thunderstorms
  */
 export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions) {
   const { scene, camera, isTopDownView = false } = options
-
-  // Lightning flash plane reference
-  const lightningPlaneRef = useRef<BABYLON.Mesh | null>(null)
 
   // Particle system references
   const particleSystemsRef = useRef<Map<string, ParticleSystemData>>(new Map())
@@ -116,17 +103,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
     nextGustTime: 0, // When next gust should start
     isVariable: false, // Whether wind is variable direction
   })
-
-  // Lightning state
-  const lightningStateRef = useRef({
-    nextFlashTime: 0,
-    isFlashing: false,
-    flashCount: 0,
-    originalIntensity: 1.0,
-  })
-
-  // Lightning timeout refs for cleanup
-  const lightningTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
 
   // Babylon render observer reference for cleanup
   const renderObserverRef = useRef<BABYLON.Observer<BABYLON.Scene> | null>(null)
@@ -152,11 +128,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
     precipCessationTime: null as number | null,
     // Whether precipitation is logically active (after hysteresis)
     precipActive: false,
-    // Thunderstorm smoothing
-    thunderstormOnsetTime: null as number | null,
-    thunderstormCessationTime: null as number | null,
-    thunderstormActive: false,
-    thunderstormFactor: 0,
     // Initialization flag
     initialized: false,
   })
@@ -177,7 +148,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
   const showWeatherEffects = useSettingsStore((state) => state.weather.showWeatherEffects)
   const showPrecipitation = useSettingsStore((state) => state.weather.showPrecipitation)
   const precipitationIntensity = useSettingsStore((state) => state.weather.precipitationIntensity)
-  const showLightning = useSettingsStore((state) => state.weather.showLightning) ?? true
 
   // Detect airport changes and reset smoothing (instant weather changes when switching airports)
   useEffect(() => {
@@ -191,18 +161,10 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
       smoothing.targetIntensity = smoothing.currentIntensity
       smoothing.precipOnsetTime = null
       smoothing.precipCessationTime = null
-
-      // Reset thunderstorm smoothing
-      smoothing.thunderstormActive = precipitation.hasThunderstorm
-      smoothing.thunderstormFactor = precipitation.hasThunderstorm ? 1 : 0
-      smoothing.thunderstormOnsetTime = null
-      smoothing.thunderstormCessationTime = null
     }
-  }, [currentAirportIcao, precipitation.active, precipitation.hasThunderstorm])
+  }, [currentAirportIcao, precipitation.active])
 
   // Detect camera position jumps and reset smoothing (instant weather when teleporting)
-  // Threshold: ~5 nautical miles (0.083 degrees latitude ≈ 5nm)
-  const POSITION_JUMP_THRESHOLD_DEG = 0.083
   useEffect(() => {
     if (!cameraPosition) return
 
@@ -212,7 +174,7 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
       const lonDiff = Math.abs(cameraPosition.lon - prev.lon) * Math.cos((cameraPosition.lat * Math.PI) / 180)
       const distance = Math.sqrt(latDiff * latDiff + lonDiff * lonDiff)
 
-      if (distance > POSITION_JUMP_THRESHOLD_DEG) {
+      if (distance > WEATHER_CAMERA_JUMP_DEG) {
         // Position jumped significantly - reset precipitation smoothing
         const smoothing = precipSmoothingRef.current
         smoothing.precipActive = precipitation.active
@@ -220,15 +182,11 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
         smoothing.targetIntensity = smoothing.currentIntensity
         smoothing.precipOnsetTime = null
         smoothing.precipCessationTime = null
-        smoothing.thunderstormActive = precipitation.hasThunderstorm
-        smoothing.thunderstormFactor = precipitation.hasThunderstorm ? 1 : 0
-        smoothing.thunderstormOnsetTime = null
-        smoothing.thunderstormCessationTime = null
       }
     }
 
     prevCameraPositionRef.current = { ...cameraPosition }
-  }, [cameraPosition, precipitation.active, precipitation.hasThunderstorm])
+  }, [cameraPosition, precipitation.active])
 
   /**
    * Convert meteorological wind direction to particle velocity direction
@@ -552,104 +510,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
   )
 
   /**
-   * Create lightning flash plane if it doesn't exist
-   */
-  const ensureLightningPlane = useCallback(() => {
-    if (!scene || !camera || lightningPlaneRef.current) return
-
-    // Create a full-screen plane for lightning flash effect
-    const plane = BABYLON.MeshBuilder.CreatePlane('lightningFlash', { size: 1000 }, scene)
-
-    // Create unlit material that's pure white
-    const material = new BABYLON.StandardMaterial('lightningMat', scene)
-    material.emissiveColor = new BABYLON.Color3(1, 1, 1)
-    material.disableLighting = true
-    material.alpha = 0 // Start invisible
-
-    plane.material = material
-    plane.isPickable = false
-    plane.renderingGroupId = 2 // Render on top of everything
-
-    // Parent to camera so it always faces the viewer
-    plane.parent = camera
-    plane.position = new BABYLON.Vector3(0, 0, 50) // 50 units in front of camera
-
-    lightningPlaneRef.current = plane
-  }, [scene, camera])
-
-  /**
-   * Handle lightning flash effect - creates visible screen flash
-   * Uses smoothed thunderstorm state to prevent sudden lightning changes
-   */
-  const updateLightning = useCallback(() => {
-    if (!scene || !camera) return
-
-    const smoothing = precipSmoothingRef.current
-
-    // Use smoothed thunderstorm state for more gradual onset/cessation
-    // Only show lightning if thunderstorm factor is above threshold
-    if (smoothing.thunderstormFactor < 0.5 || !showLightning) {
-      return
-    }
-
-    // Ensure flash plane exists
-    ensureLightningPlane()
-
-    const ls = lightningStateRef.current
-    const now = performance.now()
-
-    if (ls.isFlashing) {
-      // Currently flashing - handled by setTimeout
-      return
-    }
-
-    if (now >= ls.nextFlashTime) {
-      // Time for a flash
-      ls.isFlashing = true
-      ls.flashCount = 0
-
-      const plane = lightningPlaneRef.current
-      const material = plane?.material as BABYLON.StandardMaterial | null
-      const timeouts = lightningTimeoutsRef.current
-
-      const doFlash = () => {
-        if (!material) return
-
-        // Flash bright - make plane visible
-        // Scale intensity by thunderstorm factor for gradual ramp-up
-        const scaledIntensity = (LIGHTNING_FLASH_INTENSITY / 10) * smoothing.thunderstormFactor
-        material.alpha = scaledIntensity
-
-        const timeout1 = setTimeout(() => {
-          timeouts.delete(timeout1)
-          if (!material) return
-
-          // Return to invisible
-          material.alpha = 0
-          ls.flashCount++
-
-          // Check for multi-flash
-          if (Math.random() < LIGHTNING_MULTI_FLASH_PROBABILITY && ls.flashCount < LIGHTNING_MULTI_FLASH_MAX) {
-            const timeout2 = setTimeout(() => {
-              timeouts.delete(timeout2)
-              doFlash()
-            }, LIGHTNING_MULTI_FLASH_DELAY_MS)
-            timeouts.add(timeout2)
-          } else {
-            ls.isFlashing = false
-            // Schedule next flash
-            ls.nextFlashTime =
-              now + (LIGHTNING_INTERVAL_MIN + Math.random() * (LIGHTNING_INTERVAL_MAX - LIGHTNING_INTERVAL_MIN)) * 1000
-          }
-        }, LIGHTNING_FLASH_DURATION_MS)
-        timeouts.add(timeout1)
-      }
-
-      doFlash()
-    }
-  }, [scene, camera, showLightning, ensureLightningPlane])
-
-  /**
    * Main update function - called by Babylon's render observable for perfect sync
    */
   const updatePrecipitation = useCallback(() => {
@@ -707,35 +567,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
       }
     }
 
-    // Handle thunderstorm hysteresis
-    if (precipitation.hasThunderstorm) {
-      if (!smoothing.thunderstormActive && smoothing.thunderstormOnsetTime === null) {
-        smoothing.thunderstormOnsetTime = now
-      }
-      smoothing.thunderstormCessationTime = null
-    } else {
-      if (smoothing.thunderstormActive && smoothing.thunderstormCessationTime === null) {
-        smoothing.thunderstormCessationTime = now
-      }
-      smoothing.thunderstormOnsetTime = null
-    }
-
-    if (smoothing.thunderstormOnsetTime !== null) {
-      const elapsed = (now - smoothing.thunderstormOnsetTime) / 1000
-      if (elapsed >= THUNDERSTORM_ONSET_DELAY) {
-        smoothing.thunderstormActive = true
-        smoothing.thunderstormOnsetTime = null
-      }
-    }
-
-    if (smoothing.thunderstormCessationTime !== null) {
-      const elapsed = (now - smoothing.thunderstormCessationTime) / 1000
-      if (elapsed >= THUNDERSTORM_CESSATION_DELAY) {
-        smoothing.thunderstormActive = false
-        smoothing.thunderstormCessationTime = null
-      }
-    }
-
     // Set target intensity based on hysteresis-processed active state
     smoothing.targetIntensity = smoothing.precipActive ? 1 : 0
 
@@ -745,14 +576,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
       smoothing.currentIntensity += (smoothing.targetIntensity - smoothing.currentIntensity) * fadeLerpFactor
     } else {
       smoothing.currentIntensity = smoothing.targetIntensity
-    }
-
-    // Smooth thunderstorm factor
-    const targetThunder = smoothing.thunderstormActive ? 1 : 0
-    if (Math.abs(smoothing.thunderstormFactor - targetThunder) > 0.01) {
-      smoothing.thunderstormFactor += (targetThunder - smoothing.thunderstormFactor) * fadeLerpFactor
-    } else {
-      smoothing.thunderstormFactor = targetThunder
     }
 
     smoothing.initialized = true
@@ -777,18 +600,7 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
       // This creates gradual fade in/out of precipitation
       data.system.emitRate = data.baseEmitRate * smoothing.currentIntensity
     })
-
-    // Update lightning
-    updateLightning()
-  }, [
-    scene,
-    camera,
-    precipitation.active,
-    precipitation.hasThunderstorm,
-    updateWindState,
-    applyWindToSystem,
-    updateLightning,
-  ])
+  }, [scene, camera, precipitation.active, updateWindState, applyWindToSystem])
 
   /**
    * Main effect: create/update/dispose particle systems based on weather
@@ -801,10 +613,8 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
 
     // Capture ref values for cleanup (React hooks exhaustive-deps best practice)
     const systems = particleSystemsRef.current
-    const timeouts = lightningTimeoutsRef.current
 
     const shouldShowPrecip = showWeatherEffects && showPrecipitation && precipitation.active && !isTopDownView
-    const shouldShowLightning = showWeatherEffects && showLightning && precipitation.hasThunderstorm && !isTopDownView
 
     // Sync smoothing state with store state when effect runs
     // This fixes race conditions where the airport change effect snaps smoothing to false
@@ -851,20 +661,11 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
       particleSystemsRef.current.clear()
     }
 
-    // Handle case where we only need lightning (no precipitation)
-    if (!shouldShowPrecip && !shouldShowLightning) {
+    if (!shouldShowPrecip) {
       // Remove render observer - nothing to update
       if (renderObserverRef.current) {
         scene.onBeforeRenderObservable.remove(renderObserverRef.current)
         renderObserverRef.current = null
-      }
-      return
-    }
-
-    // Register observer for lightning-only case (no precipitation but has thunderstorm)
-    if (!shouldShowPrecip && shouldShowLightning) {
-      if (!renderObserverRef.current) {
-        renderObserverRef.current = scene.onBeforeRenderObservable.add(updatePrecipitation)
       }
       return
     }
@@ -945,9 +746,7 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
       if (aborted) return
 
       // Register render observer if not already running
-      // Need observer for precipitation particles AND/OR lightning
-      const needsObserver = particleSystemsRef.current.size > 0 || precipitation.hasThunderstorm
-      if (!renderObserverRef.current && needsObserver) {
+      if (!renderObserverRef.current && particleSystemsRef.current.size > 0) {
         renderObserverRef.current = scene.onBeforeRenderObservable.add(updatePrecipitation)
       }
     }
@@ -964,22 +763,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
         renderObserverRef.current = null
       }
 
-      // Clear all lightning timeouts
-      for (const timeout of timeouts) {
-        clearTimeout(timeout)
-      }
-      timeouts.clear()
-
-      // Dispose lightning plane and its material
-      if (lightningPlaneRef.current) {
-        const material = lightningPlaneRef.current.material
-        lightningPlaneRef.current.dispose()
-        if (material) {
-          material.dispose()
-        }
-        lightningPlaneRef.current = null
-      }
-
       // Dispose particle systems and their textures
       systems.forEach((data) => {
         disposeSystem(data)
@@ -991,7 +774,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
     camera,
     showWeatherEffects,
     showPrecipitation,
-    showLightning,
     precipitation,
     precipitationIntensity,
     isTopDownView,
@@ -1002,13 +784,6 @@ export function useBabylonPrecipitation(options: UseBabylonPrecipitationOptions)
     getIntensityMultiplier,
     updatePrecipitation,
   ])
-
-  // Initialize lightning timing
-  useEffect(() => {
-    lightningStateRef.current.nextFlashTime =
-      performance.now() +
-      (LIGHTNING_INTERVAL_MIN + Math.random() * (LIGHTNING_INTERVAL_MAX - LIGHTNING_INTERVAL_MIN)) * 1000
-  }, [])
 
   return {
     particleSystems: particleSystemsRef.current,

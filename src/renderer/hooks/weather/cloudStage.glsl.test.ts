@@ -78,3 +78,40 @@ describe('cloud deck shader', () => {
     expect(lightsWithShade(CLOUD_STAGE_FS.replace(', shade)', ', 0.0)'))).toBe(false)
   })
 })
+
+describe('lightning shader', () => {
+  const composite = glslFunction(WEATHER_COMPOSITE_FS, 'void main(')
+
+  it('runs no flash code while no flash is lit', () => {
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')).toMatch(
+      /if \(u_flash > 0\.0\) \{\s*lit \+= flashLight\(p, layer\);\s*\}/,
+    )
+    expect(CLOUD_STAGE_FS.match(/flashLight\(/g)).toHaveLength(2)
+    expect(WEATHER_COMPOSITE_FS.match(/surfaceFlash\(/g)).toHaveLength(2)
+    expect(WEATHER_COMPOSITE_FS.match(/skyGlowAt\(/g)).toHaveLength(2)
+    expect(composite).toContain('if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {')
+    expect(composite).toContain('if (u_flash > 0.0 && dist >= SKY_DISTANCE) {')
+  })
+
+  it('holds the added light back on what is already bright', () => {
+    expect(composite).toContain('vec3 added = scene.rgb * gain + vec3(0.045, 0.05, 0.06) * lit;')
+    expect(composite).toContain('float room = max(0.95 - max(scene.r, max(scene.g, scene.b)), 0.0);')
+    expect(composite).toMatch(/if \(room > 0\.0\) \{\s*scene\.rgb \+= room \* \(1\.0 - exp\(-added \/ room\)\);\s*\}/)
+  })
+
+  it('lights the ground and the sky before the fog, so it swallows both, and behind the clouds', () => {
+    expect(composite).toContain('scene.rgb = mix(scene.rgb, vec3(1.0), skyGlowAt(rd));')
+    const order = ['surfaceFlash(', 'skyGlowAt(', 'mix(fogColor()', '(1.0 - cloud.a)'].map((part) =>
+      composite.indexOf(part),
+    )
+    expect(order.every((index) => index >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('takes an upward normal where the depth jumps by over 5 percent on both sides of a pixel', () => {
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'bool isolated(')).toContain('> 0.05 * dist')
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec3 surfaceNormal(')).toMatch(
+      /if \(isolated\([^;]*\|\| isolated\([^;]*\) \{\s*return vec3\(0\.0, 0\.0, 1\.0\);/,
+    )
+  })
+})

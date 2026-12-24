@@ -4,7 +4,9 @@
  * Both stages work in a local east-north-up frame anchored on the airport's
  * ground (z = meters above the airport). The camera position in that frame is
  * computed on the CPU in double precision and passed as `u_camPosEnu`; ray
- * directions come from Cesium's inverse projection and inverse view. Cloud
+ * directions come from Cesium's inverse projection and inverse view. A flash of
+ * lightning lights the clouds in the cloud pass, and the scene and the open sky
+ * in the composite, only while `u_flash` is above 0. Cloud
  * layers sit on a datum that falls away with the earth's curvature (`deckZ`),
  * mirrored on the CPU in `utils/cloudDeckGeometry.ts`.
  *
@@ -23,6 +25,9 @@ uniform mat3 u_ecefToEnu;
 uniform float u_visibility;
 uniform float u_fogExtinction;
 uniform float u_fogHeightScale;
+// Lightning: strength of the flash (0 for none) and its place, z being the height above the curved datum.
+uniform float u_flash;
+uniform vec3 u_flashPos;
 in vec2 v_textureCoordinates;
 
 const float SKY_DISTANCE = 1.0e6;
@@ -182,6 +187,20 @@ float cloudDensity(vec3 p, vec4 layer) {
   return d * edge;
 }
 
+// Light of a flash inside the deck: a hot core and a wide glow, broken up by the cloud between.
+vec3 flashLight(vec3 p, vec4 layer) {
+  vec3 toFlash = u_flashPos - vec3(p.xy, deckZ(p));
+  float d = length(toFlash);
+  float glow = 1.5 * exp(-d / 1100.0) + 0.75 / pow(1.0 + (d * d) / (3200.0 * 3200.0), 2.0);
+  if (glow < 0.004) {
+    return vec3(0.0);
+  }
+  float between = cloudDensity(p + toFlash / max(d, 1.0) * min(d, 260.0), layer);
+  float lumps = fbm(vec3(p.xy + u_noiseOffset.xy, 0.0) / 1300.0 + 7.0);
+  float broken = mix(1.0, 0.3, between) * (0.35 + 1.3 * smoothstep(0.3, 0.7, lumps));
+  return u_flash * glow * broken * mix(1.0, 0.55, daylight()) * vec3(0.80, 0.87, 1.0);
+}
+
 // shade: 1 under higher cover, whose sunlit end falls to the underside grey, so its tops do not shine.
 vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
   float lightStep = layer.y * 0.3;
@@ -190,7 +209,11 @@ vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
   float hf = clamp((deckZ(p) - layer.x) / layer.y, 0.0, 1.0);
   vec3 dark = FOG_GREY;
   vec3 bright = mix(vec3(1.0, 0.98, 0.95), FOG_GREY, shade);
-  return mix(dark, bright, clamp(0.35 * hf + 0.65 * lightT, 0.0, 1.0)) * (0.08 + 0.92 * daylight());
+  vec3 lit = mix(dark, bright, clamp(0.35 * hf + 0.65 * lightT, 0.0, 1.0)) * (0.08 + 0.92 * daylight());
+  if (u_flash > 0.0) {
+    lit += flashLight(p, layer);
+  }
+  return lit;
 }
 
 vec4 layerAt(int i) {
@@ -335,12 +358,89 @@ void main() {
 export const WEATHER_COMPOSITE_FS = /* glsl */ `
 ${COMMON}
 uniform sampler2D cloudTexture;
+// Peak of the glow a flash adds to open sky, 0 under a broken or overcast layer.
+uniform float u_skyGlowPeak;
+
+// Soft glow low in the sky, gone 20 degrees either side of the flash and 20 degrees up.
+float skyGlowAt(vec3 rd) {
+  float up = degrees(asin(clamp(rd.z, 0.0, 1.0))) / 20.0;
+  if (up >= 1.0) {
+    return 0.0;
+  }
+  vec2 toFlash = normalize(u_flashPos.xy - u_camPosEnu.xy);
+  float across = degrees(acos(clamp(dot(normalize(rd.xy), toFlash), -1.0, 1.0))) / 20.0;
+  float fall = max(1.0 - across * across - up * up, 0.0);
+  return u_flash * u_skyGlowPeak * fall * fall;
+}
+
+vec3 scenePoint(vec2 uv, float dist) {
+  return u_camPosEnu + viewRayEnu(uv) * dist;
+}
+
+// Whether the depth jumps on both sides of a pixel along one screen axis.
+bool isolated(float before, float after, float dist) {
+  return min(abs(before - dist), abs(after - dist)) > 0.05 * dist;
+}
+
+// Surface normal rebuilt from the depth around the pixel, taking the nearer neighbour on each axis.
+// A pixel with no neighbour on its own surface (an aircraft's or roof's edge) has no usable slope and
+// would flare as a white dot, so it faces up.
+vec3 surfaceNormal(vec2 uv, float dist, vec3 p) {
+  vec2 px = 1.0 / czm_viewport.zw;
+  vec2 right = vec2(px.x, 0.0);
+  vec2 up = vec2(0.0, px.y);
+  float distL = sceneDistance(uv - right);
+  float distR = sceneDistance(uv + right);
+  float distD = sceneDistance(uv - up);
+  float distU = sceneDistance(uv + up);
+  if (isolated(distL, distR, dist) || isolated(distD, distU, dist)) {
+    return vec3(0.0, 0.0, 1.0);
+  }
+  vec3 r = scenePoint(uv + right, distR) - p;
+  vec3 l = p - scenePoint(uv - right, distL);
+  vec3 u = scenePoint(uv + up, distU) - p;
+  vec3 d = p - scenePoint(uv - up, distD);
+  vec3 dx = dot(r, r) < dot(l, l) ? r : l;
+  vec3 dy = dot(u, u) < dot(d, d) ? u : d;
+  return normalize(cross(dx, dy));
+}
+
+// How much of the flash's light the surface at this pixel takes.
+float surfaceFlash(vec2 uv, float dist) {
+  vec3 p = scenePoint(uv, dist);
+  vec3 n = surfaceNormal(uv, dist, p);
+  n = normalize(mix(n, vec3(0.0, 0.0, 1.0), smoothstep(1500.0, 4000.0, dist)));
+  vec3 toFlash = u_flashPos - p;
+  float range = length(toFlash);
+  // The lit cloud is broad, so its light comes from higher than the flash's centre.
+  vec3 dir = normalize(toFlash / range + vec3(0.0, 0.0, 0.45));
+  float facing = 0.3 * (0.5 + 0.5 * n.z) + 0.9 * max(dot(n, dir), 0.0);
+  return u_flash * facing / (1.0 + (range * range) / (9000.0 * 9000.0));
+}
 
 void main() {
   vec2 uv = v_textureCoordinates;
   vec4 scene = texture(colorTexture, uv);
   vec4 cloud = texture(cloudTexture, uv);
-  float fogT = fogTransmittance(u_camPosEnu, viewRayEnu(uv), sceneDistance(uv));
+  float dist = sceneDistance(uv);
+  vec3 rd = viewRayEnu(uv);
+  // Nothing nearer than 6 m is lit, so the tower cab stays as it is.
+  if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {
+    float lit = surfaceFlash(uv, dist);
+    float gain = lit * mix(2.2, 0.5, daylight());
+    vec3 added = scene.rgb * gain + vec3(0.045, 0.05, 0.06) * lit;
+    // A soft shoulder: dark ground takes the light in full, and nothing passes 0.95 however near the
+    // flash, so pavement stays below white and lit windows do not blow out.
+    float room = max(0.95 - max(scene.r, max(scene.g, scene.b)), 0.0);
+    if (room > 0.0) {
+      scene.rgb += room * (1.0 - exp(-added / room));
+    }
+  }
+  // Before the fog, so that the fog swallows the glow together with the skyline in front of it.
+  if (u_flash > 0.0 && dist >= SKY_DISTANCE) {
+    scene.rgb = mix(scene.rgb, vec3(1.0), skyGlowAt(rd));
+  }
+  float fogT = fogTransmittance(u_camPosEnu, rd, dist);
   vec3 fogged = mix(fogColor(), scene.rgb, fogT);
   out_FragColor = vec4(fogged * (1.0 - cloud.a) + cloud.rgb, scene.a);
 }
