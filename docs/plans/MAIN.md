@@ -11,9 +11,8 @@
   - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext
   - [ ] TC3D-471 Scenery modder kit: MODDING.md guide, KSFO example and a mod checker · release vNext
   - [ ] TC3D-472 Merge feat/custom-scenery to main (#277) · release vNext
-  - [ ] TC3D-485 Light scenery models with neutral light at night, so unlit walls stop turning navy · release vNext
+  - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
-- [ ] TC3D-484 Correct the documented model axes: +X faces north at rotation 0, not east · release vNext
 
 ## Babylon to Cesium migration
 
@@ -47,10 +46,7 @@
 ### No milestone
 - [ ] TC3D-309 Clean invalid weather quality values and split the settings migrate function · release vNext
 - [ ] TC3D-310 Size an inset's weather quality against the main viewport, not the window · release vNext
-- [ ] TC3D-320 BKN never counts as a ceiling for aircraft culling · release vNext
 - [ ] TC3D-321 Aircraft culling ignores the fog fade and ease · release vNext
-- [ ] TC3D-322 Cloud shading misses an overcast above the fourth layer · release vNext
-- [ ] TC3D-326 Keep one METAR cover table and one precipitation visibilityFactor · release vNext
 - [ ] TC3D-327 Calibrate the weather stage fog to METAR visibility (WMO 5% contrast) · release vNext
 - [ ] TC3D-328 Tint the weather fog from the sun, the sky and the obscuration type · release vNext
 - [ ] TC3D-329 Labels are hidden beyond 10 SM in clear air · release vNext
@@ -81,17 +77,16 @@
 - [ ] TC3D-174 Spike photorealistic 3D Tiles near the field as a desktop mode
 
 ### No milestone
-- [ ] TC3D-338 Make building floor-line lookup failures visible and tested · release vNext
 - [ ] TC3D-355 Find aerodrome boundaries by tower position when no area carries the airport code · release vNext
 - [ ] TC3D-367 Harden the building shape fallback: per-tileset area, boundary load retry, WebGL1 and part heights · release vNext
 - [ ] TC3D-368 Measure and cut the building restyle cost while the shape fallback is on · release vNext
 - [ ] TC3D-404 Link a building's facade faces in bounded steps (grid index on face ends) · release vNext
-- [ ] TC3D-406 Drop the unused wall top from the building lookup and pin the raised-part rule · release vNext
 - [ ] TC3D-417 Facade shader follow-ups from TC3D-386's first review · release vNext
 - [ ] TC3D-428 Face end tops: other sections' vertices, a podium's flush tower, and twin seed literals · release vNext
 - [ ] TC3D-435 Measure landuse areas the lookup extracts drop when no vertex lies in the box · release vNext
 - [ ] TC3D-445 Round control towers with a corner over 25 degrees get one window strip instead of four · release vNext
 - [ ] TC3D-477 Redraw an inset when its 3D buildings are turned off · release vNext+1
+- [ ] TC3D-510 Log when the building lookup cannot read a GPU buffer because Cesium renamed it · release vNext+1
 
 ## vNAS
 
@@ -127,7 +122,7 @@
 ## MSFS model converter
 
 ### Livery indexing (3/7 done)
-- [ ] TC3D-308 Keep the MSFS model index in memory in the host · release vNext
+- [/] TC3D-308 Keep the MSFS model index in memory in the host · release vNext
 - [ ] TC3D-300 Stop treating every glTF named cargo as an attachment · release vNext
 - [ ] TC3D-301 Split parse_aircraft_cfg_str under the function limits · release vNext
 - [ ] TC3D-306 Keep the MSFS index paths in one form and sort the remaining read_dir choices · release vNext
@@ -150,6 +145,7 @@
 - [ ] TC3D-344 Delete the dead batch-conversion progress state and split lookup_glb_source main · release vNext
 - [ ] TC3D-347 Test the converter's UTF-8 stdout with a non-cp1252 DDS file name · release vNext
 - [ ] TC3D-496 Mark an MSFS aircraft folder for re-reading whenever any read in it fails · release vNext+1
+- [ ] TC3D-514 Convert MSFS models for remote browsers when no cache folder is set · release vNext+1
 
 ## Aircraft motion model
 
@@ -241,6 +237,10 @@
 - [ ] TC3D-106 Restore or remove the camera near-plane setting · release vNext+2
 - [ ] TC3D-215 Leader distance of 1.5 fails the settings save; orbit pitch defaults differ · release vNext+2
 - [ ] TC3D-501 Add graphics quality presets that set every graphics setting, plus Custom · release vNext
+  - [ ] TC3D-504 Make insets use their own terrain and tile cache settings, and keep a cache size set with a terrain change · release vNext
+  - [ ] TC3D-505 Add the graphics quality levels and the remembered Custom set to the settings store · release vNext
+  - [ ] TC3D-506 Show the Graphics quality choice at the top of Settings, Graphics · release vNext
+  - [ ] TC3D-511 Stop an inset reloading its 3D buildings whenever any setting changes
 
 ## Tower mods
 
@@ -348,8 +348,6 @@
 - [ ] TC3D-107 Reconcile the orbit camera defaults and fix wrong camera comments
 - [ ] TC3D-389 Test that the frame-listener hook disposes the old Babylon GPU timer · release vNext
 - [ ] TC3D-434 Replace the default Bing imagery before Cesium ion retires it
-- [ ] TC3D-436 Wrap the map credit strip on narrow windows instead of cutting credits · release vNext
-- [ ] TC3D-437 Show Google's tile copyrights on screen with Google imagery · release vNext
 - [ ] TC3D-440 Main view stops rendering with six inset viewports open at 1280x720
 - [ ] TC3D-454 Remove the unused vNAS batch update handler · release vNext
 - [ ] TC3D-478 Stop the app crashing when the saved active view no longer exists · release vNext+1
@@ -364,9 +362,15 @@
 - [ ] TC3D-492 Keep the top bar heading current while an inset follows an aircraft · release vNext+1
 - [ ] TC3D-493 Put the camera at the cab at once after an airport is selected · release vNext+1
 - [ ] TC3D-494 Load an inset viewport after the page is reloaded · release vNext+1
-- [ ] TC3D-498 Keep insets drawing while their camera is still · release vNext+1
+- [ ] TC3D-498 Keep insets drawing while their camera is still · release vNext
 - [ ] TC3D-499 Give an inset the keyboard back when you click into it · release vNext+1
 - [ ] TC3D-503 Draw insets at the fixed time, not the real one · release vNext+1
+
+## No project
+
+- [ ] TC3D-509 Light tower cabs and aircraft with a night sky instead of a blue day sky at night · release vNext+1
+- [ ] TC3D-512 Keep the chosen map imagery when a slow Google load finishes late or the viewer is rebuilt · release vNext+1
+- [ ] TC3D-513 Stop the tower camera jumping up about 290 m while terrain loads · release vNext+1
 
 ## Design files
 
@@ -375,7 +379,7 @@
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, TC3D-332, TC3D-334, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, TC3D-108, Cinematic camera
-- [graphics-presets.md](graphics-presets.md) — TC3D-501
+- [graphics-presets.md](graphics-presets.md) — TC3D-501, TC3D-505
 - [macos-release.md](macos-release.md) — TC3D-24
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-106, TC3D-107, On-plane cameras
