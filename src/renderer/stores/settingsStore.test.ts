@@ -400,6 +400,66 @@ describe('weather quality validation to version 41', () => {
   })
 })
 
+describe('settings migration to version 42 inset terrain and cache', () => {
+  type StoredInset = Partial<typeof DEFAULT_SETTINGS.graphics.insetGraphics>
+
+  function groupedState(insetGraphics?: StoredInset): Record<string, unknown> {
+    const { insetGraphics: _dropped, ...graphics } = structuredClone(DEFAULT_SETTINGS.graphics)
+    return {
+      ...structuredClone(DEFAULT_SETTINGS),
+      graphics: insetGraphics ? { ...graphics, insetGraphics } : graphics,
+    }
+  }
+
+  const storedInset = (overrides: StoredInset): StoredInset => ({
+    ...DEFAULT_SETTINGS.graphics.insetGraphics,
+    ...overrides,
+  })
+
+  it('defaults new installs to Match Main', () => {
+    expect(DEFAULT_SETTINGS.graphics.insetGraphics).toMatchObject({ terrain: 'match', cache: 'match' })
+  })
+
+  it.each([
+    ['a version 41 state with low and minimal', 41, groupedState(storedInset({ terrain: 'low', cache: 'minimal' }))],
+    [
+      'a version 41 state with medium and standard',
+      41,
+      groupedState(storedInset({ terrain: 'medium', cache: 'standard' })),
+    ],
+    ['a version 41 state without inset settings', 41, groupedState()],
+    ['a version 1 flat state', 1, { cesiumIonToken: '', terrainQuality: 2 }],
+    ['a version 31 performance mode state', 31, groupedState(storedInset({ enabled: false }))],
+  ] as const)('moves %s to Match Main', (_name, version, state) => {
+    stubDevice(DESKTOP)
+    const { insetGraphics } = migrate(state, version).graphics
+    expect(insetGraphics).toMatchObject({ terrain: 'match', cache: 'match' })
+  })
+
+  it('leaves the other inset settings alone', () => {
+    stubDevice(DESKTOP)
+    const stored = storedInset({ buildings: true, msaa: 'medium', terrain: 'low', cache: 'minimal' })
+    expect(migrate(groupedState(stored), 41).graphics.insetGraphics).toEqual({
+      ...stored,
+      terrain: 'match',
+      cache: 'match',
+    })
+  })
+
+  it('leaves a version 42 choice alone', () => {
+    stubDevice(DESKTOP)
+    const stored = storedInset({ terrain: 'low', cache: 'minimal' })
+    expect(migrate(groupedState(stored), 42).graphics.insetGraphics).toEqual(stored)
+  })
+
+  it('keeps the low and minimal an imported settings file names', () => {
+    stubDevice(DESKTOP)
+    const imported = groupedState(storedInset({ terrain: 'low', cache: 'minimal' }))
+    expect(useSettingsStore.getState().importSettings(JSON.stringify(imported))).toBe(true)
+    expect(useSettingsStore.getState().graphics.insetGraphics).toMatchObject({ terrain: 'low', cache: 'minimal' })
+  })
+})
+
 describe('new install building effects', () => {
   it.each([
     ['an iPad', 'reduced', IPAD],
@@ -423,7 +483,7 @@ describe('new install weather quality', () => {
     const stored = storageState.items.get('settings-store')
     expect(stored).toBeDefined()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(41)
+    expect(persisted.version).toBe(42)
     expect(persisted.state.weather.stageQuality).toBe('medium')
   })
 

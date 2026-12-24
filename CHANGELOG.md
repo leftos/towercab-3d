@@ -18,6 +18,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Fixed
 - The app no longer crashes at start when an airport's saved view names an inset that is gone.
+- The Insets choices for Terrain Quality and Tile Caching now take effect; they start at Match Main, which looks the same as before.
+- Changing terrain quality and tile caching together now keeps both.
+- Insets with 3D buildings on no longer reload them each time you change another setting.
 - Map credits wrap instead of being cut off on narrow windows, and on touch screens the camera button moved to the right edge, clear of them.
 - With Google imagery, the map now shows the copyright line for the area in view.
 - Applying the suggested iPad or phone settings no longer turns 3D buildings off.

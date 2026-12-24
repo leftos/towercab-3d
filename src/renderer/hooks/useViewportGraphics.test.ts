@@ -68,6 +68,8 @@ const OFF: ViewportGraphics = {
   ambientOcclusion: false,
   preloadTiles: false,
   outlines: false,
+  terrainScreenSpaceError: 16,
+  tileCacheSize: 50,
 }
 
 const ALL_ON: ViewportGraphics = {
@@ -77,6 +79,8 @@ const ALL_ON: ViewportGraphics = {
   ambientOcclusion: true,
   preloadTiles: true,
   outlines: true,
+  terrainScreenSpaceError: 2,
+  tileCacheSize: 2000,
 }
 
 function recordingTarget<T extends Record<string, unknown>>(initial: T, writes: string[], prefix: string): T {

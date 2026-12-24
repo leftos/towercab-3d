@@ -628,7 +628,7 @@ Each viewport maintains its own:
 
 ### Performance Considerations
 
-- Inset viewports use reduced quality settings for performance
+- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets in Settings > Graphics & Weather)
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 
@@ -906,6 +906,11 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 3. **High**: Good detail (default)
 4. **Very High**: Detailed terrain
 5. **Ultra**: Maximum detail (may impact performance)
+
+**Terrain Quality and Tile Caching in insets:** each has a Main and an Insets column, and a change applies at once. Match Main, the default, uses the main view's value.
+
+- **Terrain Quality**: Low and Medium give insets a fixed, coarser terrain that loads faster.
+- **Tile Caching**: 50 tiles or 200 tiles caps what each inset keeps in memory. An inset drops tiles beyond its size, while the main view keeps up to ten times its size before dropping any.
 
 **Time of Day Options:**
 - **Real Time**: Uses current UTC time for sun position

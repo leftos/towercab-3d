@@ -1,119 +1,104 @@
 import type { Viewer } from 'cesium'
 import { useEffect, useRef } from 'react'
 
+/** Forced frames per flush; Cesium only evicts tiles while it renders */
+const FLUSH_FRAMES = 10
+
 /**
- * Maps terrain quality (1-5) to Cesium's maximumScreenSpaceError
- * Lower error = higher quality but more tiles to load
+ * Hides the globe and forces renders with a one-tile cache, so Cesium drops the tiles it holds.
+ *
+ * @param viewer - Viewer to flush
+ * @param onEvicted - Runs once the tiles are gone, with the globe still hidden
+ * @param onDestroyed - Runs instead when the viewer is destroyed on the way
  */
-function getScreenSpaceError(quality: number): number {
-  const qualityMap: Record<number, number> = {
-    1: 16, // Low - fast loading, blurry at distance
-    2: 8, // Medium - balanced
-    3: 4, // High - good quality
-    4: 2, // Very High - excellent quality (Cesium default)
-    5: 1, // Ultra - maximum quality, slower
+function evictTiles(viewer: Viewer, onEvicted: () => void, onDestroyed: () => void): void {
+  const { scene } = viewer
+  scene.globe.show = false
+  scene.globe.tileCacheSize = 1
+
+  let renderCount = 0
+  const forceEviction = () => {
+    if (viewer.isDestroyed()) {
+      onDestroyed()
+      return
+    }
+    // An inset renders on request only, so render() alone would skip the frame
+    scene.requestRender()
+    scene.render()
+    renderCount++
+    if (renderCount < FLUSH_FRAMES) {
+      requestAnimationFrame(forceEviction)
+    } else {
+      onEvicted()
+    }
   }
-  return qualityMap[quality] ?? 4
+  requestAnimationFrame(forceEviction)
 }
 
 /**
- * Manages terrain quality settings for a Cesium viewer
+ * Keeps a viewer's terrain detail and in-memory tile cache at the given values
  *
- * ## Responsibilities
- * - Configure Cesium terrain tile detail level (1-5 quality scale)
- * - Synchronize in-memory tile cache size with settings
- * - Handle runtime terrain quality changes with proper cache eviction
- *
- * ## Quality Change Strategy
- * When user changes quality at runtime, we must evict old tiles before loading
+ * ## Error Change Strategy
+ * When the error changes at runtime, we must evict old tiles before loading
  * new ones to prevent memory spikes. The eviction process:
  * 1. Hide globe to stop new tile requests
  * 2. Reduce cache to 1 tile to force eviction
  * 3. Force 10 render cycles (Cesium only evicts during renders)
- * 4. Change quality setting
- * 5. Restore cache size and show globe
+ * 4. Set the newest wanted error and cache size, and show the globe
  *
- * This prevents the scenario where both old (high-quality) and new (low-quality)
- * tiles compete for memory, potentially causing 2-3x memory usage spikes.
+ * This prevents the scenario where both old and new tiles compete for memory,
+ * potentially causing 2-3x memory usage spikes. A change that arrives during the
+ * process is not written at once: step 4 picks it up.
  *
  * @param viewer - Initialized Cesium.Viewer instance
- * @param terrainQuality - Quality level (1=Low to 5=Ultra)
- * @param inMemoryTileCacheSize - Number of tiles to cache in memory
+ * @param screenSpaceError - Cesium's maximumScreenSpaceError for this viewport
+ * @param tileCacheSize - Number of tiles this viewport caches in memory
  *
  * @example
  * ```tsx
- * const viewer = useCesiumViewer(...)
- * useTerrainQuality(viewer, settings.terrainQuality, settings.inMemoryTileCacheSize)
+ * const { terrainScreenSpaceError, tileCacheSize } = resolveViewportGraphics(settings, isInset)
+ * useTerrainQuality(viewer, terrainScreenSpaceError, tileCacheSize)
  * ```
  */
-export function useTerrainQuality(viewer: Viewer | null, terrainQuality: number, inMemoryTileCacheSize: number) {
-  // Track the last terrain quality to detect actual user changes vs initial mount
-  const lastTerrainQualityRef = useRef<number | null>(null)
-  const qualityChangeInProgressRef = useRef(false)
+export function useTerrainQuality(viewer: Viewer | null, screenSpaceError: number, tileCacheSize: number) {
+  const wantedErrorRef = useRef(screenSpaceError)
+  const wantedCacheSizeRef = useRef(tileCacheSize)
+  const mountedViewerRef = useRef<Viewer | null>(null)
+  // Keyed by viewer, so a flush cut short by a viewer's destruction cannot block its replacement
+  const flushingViewersRef = useRef(new WeakSet<Viewer>())
 
-  // Update terrain quality when setting changes - only flush cache on actual user changes
   useEffect(() => {
-    if (!viewer || viewer.isDestroyed() || qualityChangeInProgressRef.current) return
+    wantedErrorRef.current = screenSpaceError
+    if (!viewer || viewer.isDestroyed()) return
+    const flushing = flushingViewersRef.current
+    if (flushing.has(viewer)) return
 
-    const newError = getScreenSpaceError(terrainQuality)
-
-    // On first mount, just set the quality without flushing
-    if (lastTerrainQualityRef.current === null) {
-      viewer.scene.globe.maximumScreenSpaceError = newError
-      lastTerrainQualityRef.current = terrainQuality
+    const { scene } = viewer
+    // A new viewer holds no tiles worth evicting
+    if (mountedViewerRef.current !== viewer) {
+      mountedViewerRef.current = viewer
+      scene.globe.maximumScreenSpaceError = screenSpaceError
       return
     }
+    if (scene.globe.maximumScreenSpaceError === screenSpaceError) return
 
-    // Only flush cache if the user actually changed the terrain quality setting
-    if (lastTerrainQualityRef.current !== terrainQuality) {
-      const originalCacheSize = viewer.scene.globe.tileCacheSize
+    flushing.add(viewer)
+    evictTiles(
+      viewer,
+      () => {
+        flushing.delete(viewer)
+        scene.globe.maximumScreenSpaceError = wantedErrorRef.current
+        scene.globe.tileCacheSize = wantedCacheSizeRef.current
+        scene.globe.show = true
+        scene.requestRender()
+      },
+      () => flushing.delete(viewer),
+    )
+  }, [viewer, screenSpaceError])
 
-      qualityChangeInProgressRef.current = true
-
-      // CRITICAL: Evict tiles BEFORE changing quality to prevent memory spike
-      // Step 1: Hide globe to stop new tile requests
-      viewer.scene.globe.show = false
-
-      // Step 2: Aggressively reduce cache to force eviction
-      viewer.scene.globe.tileCacheSize = 1
-
-      // Step 3: Force multiple render cycles to actually evict tiles
-      // Cesium only evicts tiles during render cycles, so we must render
-      let renderCount = 0
-      const forceEviction = () => {
-        if (viewer.isDestroyed()) return
-
-        // Force a render to trigger tile eviction
-        viewer.scene.render()
-        renderCount++
-
-        if (renderCount < 10) {
-          // Continue forcing renders to ensure tiles are evicted
-          requestAnimationFrame(forceEviction)
-        } else {
-          // Step 4: After eviction, change quality and restore
-          // Now change the quality setting (no old tiles to compete with)
-          viewer.scene.globe.maximumScreenSpaceError = newError
-          lastTerrainQualityRef.current = terrainQuality
-
-          // Restore cache size
-          viewer.scene.globe.tileCacheSize = originalCacheSize
-
-          // Show globe again - will load fresh tiles at new quality
-          viewer.scene.globe.show = true
-
-          qualityChangeInProgressRef.current = false
-        }
-      }
-
-      // Start the eviction process
-      requestAnimationFrame(forceEviction)
-    }
-  }, [viewer, terrainQuality])
-
-  // Update in-memory tile cache size when setting changes
   useEffect(() => {
-    if (!viewer || viewer.isDestroyed()) return
-    viewer.scene.globe.tileCacheSize = inMemoryTileCacheSize
-  }, [viewer, inMemoryTileCacheSize])
+    wantedCacheSizeRef.current = tileCacheSize
+    if (!viewer || viewer.isDestroyed() || flushingViewersRef.current.has(viewer)) return
+    viewer.scene.globe.tileCacheSize = tileCacheSize
+  }, [viewer, tileCacheSize])
 }

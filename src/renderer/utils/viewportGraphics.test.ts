@@ -9,6 +9,8 @@ const baseInset = {
   silhouettes: false,
   msaa: 'low' as const,
   preloadTiles: false,
+  terrain: 'low' as const,
+  cache: 'minimal' as const,
 }
 
 function settings(overrides: Partial<ResolverSettings> = {}): ResolverSettings {
@@ -19,6 +21,8 @@ function settings(overrides: Partial<ResolverSettings> = {}): ResolverSettings {
     enableAmbientOcclusion: false,
     enableAircraftSilhouettes: false,
     insetGraphics: baseInset,
+    terrainQuality: 3,
+    inMemoryTileCacheSize: 500,
     ...overrides,
   }
 }
@@ -42,6 +46,8 @@ describe('resolveViewportGraphics', () => {
       ambientOcclusion: true,
       preloadTiles: true,
       outlines: true,
+      terrainScreenSpaceError: 4,
+      tileCacheSize: 500,
     })
   })
 
@@ -63,6 +69,8 @@ describe('resolveViewportGraphics', () => {
       ambientOcclusion: false,
       preloadTiles: true,
       outlines: false,
+      terrainScreenSpaceError: 4,
+      tileCacheSize: 500,
     })
   })
 
@@ -79,6 +87,8 @@ describe('resolveViewportGraphics', () => {
       ambientOcclusion: false,
       preloadTiles: false,
       outlines: false,
+      terrainScreenSpaceError: 16,
+      tileCacheSize: 50,
     })
   })
 
@@ -91,6 +101,8 @@ describe('resolveViewportGraphics', () => {
       ambientOcclusion: false,
       preloadTiles,
       outlines: false,
+      terrainScreenSpaceError: 16,
+      tileCacheSize: 50,
     })
   })
 
@@ -118,5 +130,44 @@ describe('resolveViewportGraphics', () => {
       true,
     )
     expect(resolved.outlines).toBe(expected)
+  })
+
+  it.each([
+    [1, 16],
+    [2, 8],
+    [3, 4],
+    [4, 2],
+    [5, 1],
+  ])('maps main terrain quality %i to a screen space error of %i', (terrainQuality, expected) => {
+    const resolved = resolveViewportGraphics(settings({ terrainQuality }), false)
+    expect(resolved.terrainScreenSpaceError).toBe(expected)
+  })
+
+  it.each([
+    ['low', 16],
+    ['medium', 12],
+    ['match', 2],
+  ] as const)('maps an inset terrain preset of %s to an error of %i when the main view uses 2', (terrain, expected) => {
+    const resolved = resolveViewportGraphics(
+      settings({ terrainQuality: 4, insetGraphics: { ...baseInset, terrain } }),
+      true,
+    )
+    expect(resolved.terrainScreenSpaceError).toBe(expected)
+  })
+
+  it.each([
+    ['minimal', 50],
+    ['standard', 200],
+    ['match', 2000],
+  ] as const)('maps an inset cache preset of %s to %i tiles when the main view keeps 2000', (cache, expected) => {
+    const resolved = resolveViewportGraphics(
+      settings({ inMemoryTileCacheSize: 2000, insetGraphics: { ...baseInset, cache } }),
+      true,
+    )
+    expect(resolved.tileCacheSize).toBe(expected)
+  })
+
+  it('takes the main view tile cache size as it is', () => {
+    expect(resolveViewportGraphics(settings({ inMemoryTileCacheSize: 2000 }), false).tileCacheSize).toBe(2000)
   })
 })

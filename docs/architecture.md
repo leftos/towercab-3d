@@ -404,10 +404,9 @@ ViewportManager (renders all viewports)
 
 Performance Optimizations for Insets:
 - MSAA: the inset MSAA setting (2x, 4x or match main)
-- Shadows: Disabled
-- 3D Buildings: Disabled
-- Tile cache: 50 tiles (vs user setting)
-- Screen space error: 16 (lower quality tiles)
+- Shadows, 3D buildings, outlines and tile preloading: each off unless its inset setting is on
+- Terrain screen-space error: the inset terrain setting (16, 12 or match main)
+- Tile cache: the inset cache setting (50, 200 or match main), trimmed at exactly that size (the main view trims at ten times its size)
 ```
 
 ### Viewport Activation
@@ -443,9 +442,9 @@ CesiumViewer Component Mount
     │      ├─ Applies graphics settings live (useViewportGraphics; an HDR change rebuilds every draw command) and attaches or removes the outline stage (utils/silhouetteStage.ts)
     │      └─ Returns: { viewer, modelPoolRefs, silhouetteRefs }
     │
-    ├─ 2. useTerrainQuality(viewer, terrainQuality, inMemoryTileCacheSize)
-    │      ├─ Sets maximumScreenSpaceError based on quality (1-5)
-    │      └─ Handles runtime quality changes with cache eviction
+    ├─ 2. useTerrainQuality(viewer, terrainScreenSpaceError, tileCacheSize), both from resolveViewportGraphics (utils/viewportGraphics.ts)
+    │      ├─ Keeps maximumScreenSpaceError and tileCacheSize at this viewport's values
+    │      └─ Evicts tiles before a changed error takes effect; a change arriving meanwhile is applied when eviction ends
     │
     ├─ 3. useSunElevation(viewer) (sun from Cesium's clock, geodetic up), then useCesiumLighting(viewer, lightingSettings)
     │      ├─ Sun elevation is computed first and passed in as lightingSettings.sunElevationDeg (null until known)
@@ -1160,16 +1159,15 @@ Aircraft Model Pool (100 pre-loaded models)
     └─ Cleanup: Hides unused pool slots, resets URL tracking
 
 Tile Caching Strategy
-    ├─ In-memory: 50-500 tiles (user configurable)
+    ├─ In-memory: 50-5000 tiles (user configurable)
     ├─ Service Worker: 0.1-10 GB disk cache
     └─ Terrain quality changes: Evict cache before loading new tiles
 
 Viewport Optimizations for Insets
     ├─ MSAA from the inset setting (2x, 4x or match main)
-    ├─ Shadows disabled
-    ├─ 3D Buildings disabled
-    ├─ Smaller tile cache (50 tiles)
-    └─ Higher screen space error (16 vs user setting)
+    ├─ Shadows, 3D buildings, outlines and tile preloading from their inset switches
+    ├─ Terrain screen-space error from the inset setting (16, 12 or match main)
+    └─ Tile cache from the inset setting (50, 200 or match main), with no ten-times trim allowance
 
 Distance-Based Filtering
     ├─ VATSIM store filters pilots by distance from reference position

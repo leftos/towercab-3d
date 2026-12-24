@@ -42,8 +42,8 @@ UI tabs: "G&W" = Graphics & Weather (`components/UI/SettingsGraphicsWeatherTab.t
 | Max Framerate main (G&W) | graphics.maxFramerate | 30,60,120,144,0 | 60 | - | caps GPU use and heat | live | TASTE: display (decision 5) |
 | Max Framerate insets | insetGraphics.maxFramerate | those or match | match | - | unmeasured | live | TASTE: with main |
 | MSAA insets | insetGraphics.msaa | low(2),medium(4),match | low | - | unmeasured | inset re-creation | QUALITY |
-| Terrain Quality insets | insetGraphics.terrain | low,medium,match | low | - | SSE 16/12; see finding 2 | inset re-creation | QUALITY |
-| Tile Caching insets | insetGraphics.cache | minimal(50),standard(200),match | minimal | - | RAM; see finding 2 | inset re-creation | QUALITY |
+| Terrain Quality insets | insetGraphics.terrain | low,medium,match | match | - | SSE 16/12 | live | QUALITY |
+| Tile Caching insets | insetGraphics.cache | minimal(50),standard(200),match | match | - | RAM | live | QUALITY |
 | Preload tiles (insets) | insetGraphics.preloadTiles | bool | false | - | "Low-Medium" bandwidth and memory (comment) | inset re-creation | QUALITY |
 | Shadows On / Main Only / Off (G&W) | graphics.enableShadows + insetGraphics.shadows | bool, bool | true; false | T/F/F; - | "High" for insets (comment) | live | QUALITY both |
 | Outlines in insets | insetGraphics.silhouettes | bool | false | - | "Medium-High" (comment) | inset re-creation | QUALITY |
@@ -69,7 +69,7 @@ Not rows: `insetGraphics.enabled` is left over from the v32 migration and has no
 ## Findings that shape the feature (read, not run)
 
 1. **FXAA, HDR, log depth, AO apply only when the viewer is created** (`hooks/useCesiumViewer.ts:283-286`, effect deps at `:506` are token, isInset, viewportId); no other writer of these scene flags exists in the main view. The outline stage is created only if outlines were on at creation (`useCesiumViewer.ts:293-330`). The UI only warns for MSAA and backend.
-2. **Inset terrain and cache settings look overridden.** `useCesiumViewer.ts` sets them at creation, then `useTerrainQuality` (`components/CesiumViewer/CesiumViewer.tsx:294`, no inset guard) and the effect at `:592` set the main view's values. Needs an app check before filing; if true, those two QUALITY rows do nothing until fixed.
+2. **Inset terrain and cache settings.** Each inset uses its own, live, and starts at Match Main (TC3D-504).
 3. **Today's presets switch 3D buildings off** on all three devices, against the settled rule; TC3D-167 removes it.
 4. **Phone tile cache 200 has no option** in the G&W select (500/1000/2000/4000): TC3D-78. Low makes it visible to more users.
 5. **Selective import resets unselected keys**: export keeps only selected keys (`services/ExportImportService.ts:109-137`), and `importSettings` merges each group over defaults (`settingsStore.ts:~405-440`). `insetGraphics` and `buildingQuality` are not in `SettingsTreeBuilder`'s lists, so importing graphics or cesium resets them. The level then shows whatever results.
@@ -145,7 +145,7 @@ Rows that only matter while another is on (shadow size while shadows are off) st
 3. UI. Files: `SettingsGraphicsWeatherTab.tsx`, `ControlsBar.css`, `DeviceOptimizationPrompt.tsx`. Steps: Graphics quality select with Custom; restart notice on level change; prompt wording; app check on desktop and an emulated iPad.
 4. Docs. Files: `USER_GUIDE.md`, `CHANGELOG.md`, `docs/architecture.md`. Steps: guide; changelog; settings Task Index row and inset drift fix.
 
-Separate items, ahead of 3 if decision 6(a): live FXAA/HDR/AO/outlines (`useCesiumViewer.ts`); verify and fix inset terrain/cache (`CesiumViewer.tsx`); selective import merge (`settingsStore.ts`).
+Separate items, ahead of 3 if decision 6(a): live FXAA/HDR/AO/outlines (`useCesiumViewer.ts`); selective import merge (`settingsStore.ts`).
 
 ## DEPENDS ON
 
@@ -175,7 +175,6 @@ Main, cut after TC3D-167 lands, one feature worktree for dispatches 1-4. Not `fe
 
 ## DOC DRIFT
 
-- `docs/architecture.md:395-398` and `:1121-1124` say insets have MSAA 2x, no shadows, no buildings, 50 tiles; these are user settings (`CesiumViewer.tsx:723`, `useCesiumViewer.ts:207-375`). Doc wrong; owner docs/architecture.md.
 - `USER_GUIDE.md:733,741` describe the log depth setting as live; code applies it only at viewer creation (`useCesiumViewer.ts:283`). Code or guide; needs the app check.
 - The Camera Near Plane control (G&W) has no effect (`CesiumViewer.tsx:~376-407`, effect commented out). Code wrong or the control should go.
 - `types/settings.ts:825` describes a disk tile cache size nothing reads (search of renderer and src-tauri for `diskCache`). Code or comment wrong.

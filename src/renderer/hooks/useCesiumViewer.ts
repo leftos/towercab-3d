@@ -48,7 +48,9 @@ export interface CesiumViewerSettings {
   shadowFadingEnabled: boolean
   /** Shadow normal offset */
   shadowNormalOffset: boolean
-  /** In-memory tile cache size */
+  /** Main view terrain quality (1=Low to 5=Ultra) */
+  terrainQuality: number
+  /** Main view in-memory tile cache size */
   inMemoryTileCacheSize: number
   /** Model brightness multiplier (0.5-1.5) */
   modelBrightness: number
@@ -93,12 +95,8 @@ export interface SilhouetteRefs {
  * - Shadow casting enabled
  *
  * ## Performance Optimizations
- * Inset viewports use reduced settings:
- * - MSAA: 2x instead of user setting
- * - Shadows: Disabled
- * - Tile cache: 50 tiles instead of user setting
- * - Screen space error: 16 (lower quality)
- * - Tile preloading: Disabled
+ * Inset viewports take MSAA, shadows, terrain detail, tile cache and preloading from their own
+ * inset settings, each of which can follow the main view.
  *
  * ## Initialization Order
  * 1. Set Cesium Ion token
@@ -150,7 +148,6 @@ export function useCesiumViewer(
     shadowSoftness,
     shadowFadingEnabled,
     shadowNormalOffset,
-    inMemoryTileCacheSize,
     modelBrightness,
   } = settings
 
@@ -287,30 +284,12 @@ export function useCesiumViewer(
       }
     }
 
-    // In-memory tile cache - based on inset settings
-    // 'minimal': 50 tiles, 'standard': 200 tiles, 'match': use main viewport setting
-    let effectiveTileCache = inMemoryTileCacheSize
-    if (isInset) {
-      switch (insetGraphics.cache) {
-        case 'minimal':
-          effectiveTileCache = 50
-          break
-        case 'standard':
-          effectiveTileCache = 200
-          break
-        case 'match':
-          effectiveTileCache = inMemoryTileCacheSize
-          break
-      }
-    }
-    newViewer.scene.globe.tileCacheSize = effectiveTileCache
+    newViewer.scene.globe.tileCacheSize = graphics.tileCacheSize
 
-    // Patch Cesium's tile eviction to be less aggressive (main viewport or insets with standard/match cache)
-    // Cesium's TileReplacementQueue.trimTiles() evicts tiles every frame when
-    // the count exceeds tileCacheSize. By overriding it to use 10x the limit,
-    // we dramatically reduce eviction frequency and keep more tiles in memory.
-    const useAggressiveCaching = !isInset || insetGraphics.cache !== 'minimal'
-    if (useAggressiveCaching) {
+    // Cesium's TileReplacementQueue.trimTiles() evicts tiles every frame when the count exceeds
+    // tileCacheSize. The main view trims at 10x the limit, to evict far less often. Insets trim at
+    // the limit itself, so that several of them do not each hold ten times the main view's tiles.
+    if (!isInset) {
       const surface = (
         newViewer.scene.globe as unknown as {
           _surface?: { _tileReplacementQueue?: { trimTiles: (max: number) => void } }
@@ -326,20 +305,7 @@ export function useCesiumViewer(
       }
     }
 
-    // Tile quality - based on inset terrain setting
-    // 'low': SSE 16 (lower quality), 'medium': SSE 12, 'match': default (typically 2)
-    if (isInset) {
-      switch (insetGraphics.terrain) {
-        case 'low':
-          newViewer.scene.globe.maximumScreenSpaceError = 16
-          break
-        case 'medium':
-          newViewer.scene.globe.maximumScreenSpaceError = 12
-          break
-        case 'match':
-          /* leave default */ break
-      }
-    }
+    newViewer.scene.globe.maximumScreenSpaceError = graphics.terrainScreenSpaceError
 
     // Preload nearby tiles for smoother camera movement (based on inset settings)
     newViewer.scene.globe.preloadAncestors = graphics.preloadTiles

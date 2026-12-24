@@ -205,6 +205,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [32, migrateInsetGraphicsToggle],
   [39, migrateWeatherQuality],
   [40, migrateBuildingEffects],
+  [42, migrateInsetTerrainAndCache],
 ]
 
 /**
@@ -530,7 +531,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     }),
     {
       name: 'settings-store',
-      version: 41,
+      version: 42,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -697,6 +698,22 @@ function migrateBuildingEffects(state: any): any {
   const buildingEffects = defaultBuildingEffects()
   console.log(`[Settings] Migrating v39 to v40: building effects ${buildingEffects} for this device`)
   return { ...state, cesium: { ...state.cesium, buildingEffects } }
+}
+
+/**
+ * v41 → v42: Insets used the main view's terrain detail and tile cache whatever their own settings said.
+ * Now that those settings work, Match Main keeps the picture as it was.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateInsetTerrainAndCache(state: any): any {
+  console.log('[Settings] Migrating v41 to v42: inset terrain and tile cache match the main view')
+  return {
+    ...state,
+    graphics: {
+      ...state.graphics,
+      insetGraphics: { ...state.graphics?.insetGraphics, terrain: 'match', cache: 'match' },
+    },
+  }
 }
 
 // ============================================================================

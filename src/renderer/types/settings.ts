@@ -347,7 +347,7 @@ export interface InsetGraphicsSettings {
    * Master toggle for enhanced inset rendering (default: false)
    *
    * When enabled, the individual settings below control inset quality.
-   * When disabled, all insets use performance mode (all features off, 2x MSAA, minimal cache).
+   * When disabled, all insets use performance mode (all features off, 2x MSAA).
    *
    * TIP: Enable this first, then customize individual settings below.
    */
@@ -388,17 +388,17 @@ export interface InsetGraphicsSettings {
   msaa: InsetMsaaPreset
 
   /**
-   * Terrain detail level for insets (default: 'low')
+   * Terrain detail level for insets (default: 'match')
    *
-   * Controls terrain tile quality and loading priority:
-   * - 'low': Load less detailed tiles (faster)
-   * - 'medium': Balanced detail
+   * Controls the screen-space error threshold for terrain tiles:
+   * - 'low': SSE 16 (least detail, fastest loading)
+   * - 'medium': SSE 12
    * - 'match': Same as main viewport setting
    */
   terrain: InsetTerrainPreset
 
   /**
-   * Tile caching for insets (default: 'minimal')
+   * Tile caching for insets (default: 'match')
    *
    * Controls how many terrain/imagery tiles are cached in memory:
    * - 'minimal': 50 tiles (lowest memory usage)
@@ -427,7 +427,7 @@ export interface InsetGraphicsSettings {
 }
 
 /**
- * Default inset graphics settings (performance mode)
+ * Default inset graphics settings: costly features off, terrain and tile cache as in the main view
  */
 export const DEFAULT_INSET_GRAPHICS_SETTINGS: InsetGraphicsSettings = {
   enabled: false,
@@ -435,8 +435,8 @@ export const DEFAULT_INSET_GRAPHICS_SETTINGS: InsetGraphicsSettings = {
   shadows: false,
   silhouettes: false,
   msaa: 'low',
-  terrain: 'low',
-  cache: 'minimal',
+  terrain: 'match',
+  cache: 'match',
   preloadTiles: false,
   maxFramerate: 'match',
 }
