@@ -47,7 +47,7 @@ The spike measured no frame cost: every mode hit the 240 Hz cap on the RTX 4090.
 ### 5. Curtain-wall glass with sky reflection on terminals — rank 5
 - **Look.** Terminal and tower-adjacent glass shows the sky gradient and the sun's glint, brightest at the cab's grazing angles (Fresnel). That's the single biggest "this is an airport" cue in a tower view.
 - **Built.** `facadeShader.ts` draws an analytic sky by the reflected ray's elevation as emissive reflection, weighted by Schlick Fresnel, and holds glass roughness at 0.6 so Cesium's image-based light adds no second, sun-overhead reflection ("Glass" in `docs/osm-facade-art-direction.md`).
-- **Open.** A sun glint on terminal glass.
+- **Ruled out.** A sun glint on terminal glass. Upright glass reflects a low sun downward, so the flash reaches only an eye below the lit panes; a sweep of the low-sun hours at KSFO from the default tower position found none at any heading. It shows only from cameras near the ground.
 - **Measure.** GPU-bound A/B.
 
 ### 6. Night lighting by building use — rank 6
