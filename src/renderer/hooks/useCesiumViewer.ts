@@ -217,11 +217,8 @@ export function useCesiumViewer(
       // The main viewer shows Cesium's own credit strip; insets hide theirs.
       creditContainer: creditContainerFor(isInset, document),
       msaaSamples: graphics.msaaSamples,
-      // For insets: enable explicit render mode to bypass browser RAF throttling in iframes.
-      // We control when renders happen via scene.render() calls triggered by broadcast data.
-      requestRenderMode: isInset,
-      // When using requestRenderMode, set max render rate (0 = unlimited when explicitly requested)
-      maximumRenderTimeChange: isInset ? Infinity : undefined,
+      // Insets run their own render loop (startInsetRenderLoop) so they keep drawing while the camera is still.
+      useDefaultRenderLoop: !isInset,
       // WebGL context options - desynchronized hints browser to skip VSync
       // powerPreference ensures discrete GPU is used
       contextOptions: {
