@@ -201,6 +201,7 @@ pub struct ServerState {
 | `/api/msfs/convert` | POST | Request on-the-fly conversion of a model by `model_name`, looked up in the host's model index (only the sources the host has enabled) before anything waits; `texture_scale` must be `full`, `2k`, `1k` or `512` (anything else is 400) but the conversion uses the host's `msfsModels.textureScale`. A GLB already in the cache that passes the cache scan's check is answered without converting. Runs through the host's conversion owner (see `docs/msfs-model-conversion.md`, "Conversion Owner"): remote browsers share 1 of the 2 converter slots, 1 in flight per device (IP), at most 8 requests waiting, a wait of over 2 minutes or a run of over 5 minutes ends the request. A refusal for load (busy, queue full, waited too long) is HTTP 503 with `Retry-After: 30` and body `{"success":false,"error":"busy"}`; the browser retries up to 3 times. Any other failure answers `error: "Model conversion failed"`, with the detail in the host log |
 | `/api/tower-positions` | GET | Read custom tower positions |
 | `/api/tower-positions/:icao` | PUT | Update tower position |
+| `/api/tower-position-overrides` | GET | List the ICAO codes with a user tower position (`mods/tower-positions/`), as a JSON array |
 | `/api/vmr-rules` | GET | Parse and serve VMR rules |
 | `/api/aerodromes` | GET | The bundled OSM aerodrome boundaries of towered airports, decompressed from `aerodromes.json.gz`; a missing file answers 404, a read failure `Could not load aerodromes` |
 | `/api/observations/ws` | WS | Observations WebSocket |
@@ -210,7 +211,9 @@ pub struct ServerState {
 | `/api/log` | POST | Remote client logging endpoint |
 | `/api/diagnostic` | POST | Save a diagnostic file on the host; answers `{filename}` only. A remote browser's Export Diagnostic dialog reads "Saved on the host as:" and the file name |
 
-Dev builds only: under `pnpm run vite:headless` (port 5174; never `pnpm run dev`, `vite preview` or a build) the Vite dev server answers a read-only subset of this table itself, for headless agent checks (`scripts/dev/devApi.ts`; recipe in `DRIVING_CONVENTIONS.md`, rule headless-first-render-checks). It serves `/api/global-settings` GET, the mod routes, `/api/tower-positions` GET, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`, and passes `/api/realtraffic/*` to Vite's proxy.
+Dev builds only: under `pnpm run vite:headless` (port 5174; never `pnpm run dev`, `vite preview` or a build) the Vite dev server answers a read-only subset of this table itself, for headless agent checks (`scripts/dev/devApi.ts`; recipe in `DRIVING_CONVENTIONS.md`, rule headless-first-render-checks).
+
+It serves `/api/global-settings` GET, the mod routes, `/api/tower-positions` GET, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`, and passes `/api/realtraffic/*` to Vite's proxy.
 
 It differs from the desktop server: loopback sockets only (no private LAN ranges) with its own `Host` and `Origin` check, a 403 for `Sec-Fetch-Mode: navigate` and cross-site requests, `/api/proxy` limited to the METAR URL, `POST /api/global-settings` and `/api/log` answered 204 and dropped, other writes 405, WebSocket upgrades under `/api/` closed, and the ion token replaced by a placeholder with `/api/ion/v1/assets/<id>/endpoint` forwarding to Cesium ion.
 
@@ -606,6 +609,8 @@ Host paths are not treated as secret, and converted GLBs embed their MSFS source
 - Every field has a class in `FIELD_CLASSES`: **public** (remote clients see and change it), **host-owned** (they see it but never change it), **host-private** (a path on the host: they neither see nor change it) or **secret** (hidden unless they need it, never changed). A test in `settings.rs` walks every JSON path of a fully populated `GlobalSettings` and requires each to be classed, so a new field fails it until classified.
 - `GET /api/global-settings` answers a 500 with exactly `Could not read the settings`, and `POST` with exactly `Could not save the settings`; the host log gets `[Server] Could not read the settings: <detail>` (or `Could not save ...`) at error level, since the detail can name the settings file's path.
 - Every other remote-reachable 500 body is fixed text too, with the detail in the host log as `[Server] <message>: <detail>`. The texts: `/api/airport-surfaces` "Could not load airport surfaces"; `/api/aerodromes` "Could not load aerodromes"; the mod routes "Could not list mods"; `GET /api/tower-positions` "Could not read tower positions" and `PUT` "Could not save the tower position"; `/api/vmr-rules` "Could not read VMR rules".
+
+  `/api/tower-position-overrides` answers "Could not list tower position overrides".
 
   `/api/diagnostic` answers "Could not save the diagnostic" (a remote browser shows it as the toast "Could not save the diagnostic"), and file serving and path checks "Could not read the file".
 - `disabledMods` is a shared setting holding mod ids (`DiscoveredMod.id`, e.g. `mods/aircraft/b738`), never host paths. Saved absolute entries (a Windows drive, `\\?\`, UNC, or a macOS `/…` path) are rewritten to ids when the settings file is read and on a remote write; an entry with no `mods` folder or with `.`/`..` is dropped, logged once per process as `[Settings] Dropped <n> disabled-mod entries that name no mod folder`.

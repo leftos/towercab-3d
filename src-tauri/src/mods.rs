@@ -24,7 +24,7 @@ pub struct DiscoveredMod {
     /// the path a remote client is sent in place of `path`
     #[serde(skip)]
     pub mods_path: String,
-    /// Detected mod type: "aircraft" or "tower"
+    /// Detected mod type: "aircraft", "tower" or "scenery"
     pub mod_type: String,
     /// Whether this is inside a git repository
     pub is_git_repo: bool,
@@ -441,14 +441,15 @@ fn parse_manifest_for_discovery(mod_dir: &Path, mods_root: &Path) -> Result<Disc
 
     // Determine mod type:
     // 1. Check explicit "type" field first (preferred)
-    // 2. Fall back to heuristics based on aircraftTypes/airports fields
+    // 2. Fall back to heuristics based on aircraftTypes/airports fields (never for scenery)
     let mod_type = if let Some(type_field) = manifest.get("type").and_then(|v| v.as_str()) {
         match type_field {
             "aircraft" => "aircraft",
             "tower" => "tower",
+            "scenery" => "scenery",
             _ => {
                 return Err(format!(
-                    "Invalid mod type: '{}'. Must be 'aircraft' or 'tower'",
+                    "Invalid mod type: '{}'. Must be 'aircraft', 'tower' or 'scenery'",
                     type_field
                 ))
             }
@@ -733,6 +734,37 @@ mod tests {
         let found = found.expect("mod is discovered");
         assert_eq!(found.mods_path, "mods/Aircraft/B738");
         assert_eq!(found.id, "mods/aircraft/b738");
+    }
+
+    /// What discovery makes of a mod folder named `name` holding `manifest`.
+    fn discover_manifest(name: &str, manifest: &str) -> Result<DiscoveredMod, String> {
+        let root = std::env::temp_dir().join(format!("tc3d-mods-{}-{}", name, std::process::id()));
+        let dir = root.join(name);
+        fs::create_dir_all(&dir).expect("create mod folder");
+        fs::write(dir.join("manifest.json"), manifest).expect("write manifest");
+
+        let found = parse_manifest_for_discovery(&dir, &root);
+        if let Err(e) = fs::remove_dir_all(&root) {
+            eprintln!("failed to remove temp dir {:?}: {}", root, e);
+        }
+        found
+    }
+
+    #[test]
+    fn scenery_manifest_is_discovered_as_scenery() {
+        let found = discover_manifest("scenery-ksfo", r#"{"type":"scenery","airport":"KSFO"}"#)
+            .expect("mod is discovered");
+        assert_eq!(found.mod_type, "scenery");
+        assert_eq!(found.id, "mods/scenery-ksfo");
+    }
+
+    #[test]
+    fn unknown_mod_type_is_refused_naming_the_three_types() {
+        let refused = discover_manifest("boat", r#"{"type":"boat"}"#);
+        assert_eq!(
+            refused.err().as_deref(),
+            Some("Invalid mod type: 'boat'. Must be 'aircraft', 'tower' or 'scenery'")
+        );
     }
 
     #[test]

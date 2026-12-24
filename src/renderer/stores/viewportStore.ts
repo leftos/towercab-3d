@@ -408,8 +408,8 @@ export const useViewportStore = create<ViewportStore>()(
                     updates.positionOffsetZ = state.savedMode3dState.positionOffsetZ
                     updates.topdownAltitude = state.savedMode3dState.topdownAltitude
                   } else {
-                    // No saved 3D state - use defaults from tower-positions or app defaults
-                    const position3d = currentAirportIcao ? modService.get3dPosition(currentAirportIcao) : null
+                    // No saved 3D state - use the airport's default camera or app defaults
+                    const position3d = currentAirportIcao ? modService.getDefaultCamera(currentAirportIcao) : null
                     updates.heading = position3d?.heading ?? HEADING_DEFAULT
                     updates.pitch = PITCH_DEFAULT
                     updates.fov = FOV_DEFAULT
@@ -430,7 +430,7 @@ export const useViewportStore = create<ViewportStore>()(
                   } else {
                     // No saved 2D state - use defaults from tower-positions or app defaults
                     const position2d = currentAirportIcao ? modService.get2dPosition(currentAirportIcao) : null
-                    const position3d = currentAirportIcao ? modService.get3dPosition(currentAirportIcao) : null
+                    const position3d = currentAirportIcao ? modService.getDefaultCamera(currentAirportIcao) : null
                     updates.heading = position2d?.heading ?? position3d?.heading ?? HEADING_DEFAULT
                     updates.pitch = -90 // 2D looks straight down
                     updates.fov = FOV_DEFAULT
@@ -488,8 +488,8 @@ export const useViewportStore = create<ViewportStore>()(
                     updates.positionOffsetZ = state.savedMode3dState.positionOffsetZ
                     updates.topdownAltitude = state.savedMode3dState.topdownAltitude
                   } else {
-                    // No saved 3D state - use defaults from tower-positions or app defaults
-                    const position3d = currentAirportIcao ? modService.get3dPosition(currentAirportIcao) : null
+                    // No saved 3D state - use the airport's default camera or app defaults
+                    const position3d = currentAirportIcao ? modService.getDefaultCamera(currentAirportIcao) : null
                     updates.heading = position3d?.heading ?? HEADING_DEFAULT
                     updates.pitch = PITCH_DEFAULT
                     updates.fov = FOV_DEFAULT
@@ -510,7 +510,7 @@ export const useViewportStore = create<ViewportStore>()(
                   } else {
                     // No saved 2D state - use defaults from tower-positions or app defaults
                     const position2d = currentAirportIcao ? modService.get2dPosition(currentAirportIcao) : null
-                    const position3d = currentAirportIcao ? modService.get3dPosition(currentAirportIcao) : null
+                    const position3d = currentAirportIcao ? modService.getDefaultCamera(currentAirportIcao) : null
                     updates.heading = position2d?.heading ?? position3d?.heading ?? HEADING_DEFAULT
                     updates.pitch = -90 // 2D looks straight down
                     updates.fov = FOV_DEFAULT
@@ -1137,7 +1137,7 @@ export const useViewportStore = create<ViewportStore>()(
 
           resetToAppDefault: () => {
             // Reset active viewport to app defaults based on current view mode
-            // Uses view-specific settings from tower-positions if available
+            // Uses the airport's default 3D camera and its 2D tower-positions view if available
             // Only updates the active viewport's camera state, preserves other viewports
             const state = get()
             const icao = state.currentAirportIcao
@@ -1148,11 +1148,11 @@ export const useViewportStore = create<ViewportStore>()(
 
             const currentViewMode = activeViewport.cameraState.viewMode
 
-            // Get view-specific defaults from tower-positions
-            const position3d = modService.get3dPosition(icao)
+            // Get view-specific defaults
+            const position3d = modService.getDefaultCamera(icao)
             const position2d = modService.get2dPosition(icao)
 
-            // Update airportStore with tower position data so camera uses it
+            // Update airportStore with the default camera so the view uses it
             if (position3d) {
               useAirportStore.setState({
                 customTowerPosition: position3d,

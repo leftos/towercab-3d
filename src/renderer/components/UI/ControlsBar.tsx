@@ -322,12 +322,12 @@ function ControlsBar() {
           await modApi.updateTowerPosition(icao, { view2d: fileContent.view2d })
           console.log(`[TowerPositions] Saved 2D position for ${icao}:`, shareablePos)
         } else {
-          // Save 3D position
+          // Save 3D position: the offsets are from the camera position in use, which can come from a mod
           const shareablePos = calculateShareable3dPosition(
             currentAirport.lat,
             currentAirport.lon,
             towerHeight,
-            existing3d ?? null,
+            useAirportStore.getState().customTowerPosition,
             positionOffsetX,
             positionOffsetY,
             positionOffsetZ,

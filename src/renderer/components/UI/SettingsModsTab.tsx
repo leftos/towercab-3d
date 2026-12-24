@@ -6,6 +6,7 @@ import {
   type ModError,
   type ModLoadingResult,
   modService,
+  type SceneryModInfo,
   type TowerModInfo,
 } from '../../services/ModService'
 import { useAirportStore } from '../../stores/airportStore'
@@ -184,10 +185,20 @@ function SettingsModsTab({ onRequestClose }: SettingsModsTabProps) {
   modResult?.aircraft.forEach((a) => {
     if (a.gitInfo?.repoName) gitRepoNames.add(a.gitInfo.repoName)
   })
+  modResult?.scenery.forEach((s) => {
+    if (s.gitInfo?.repoName) gitRepoNames.add(s.gitInfo.repoName)
+  })
   const gitRepoCount = gitRepoNames.size
 
   return (
     <>
+      <ScenerySection
+        mods={modResult?.scenery}
+        isModDisabled={isModDisabled}
+        onToggle={toggleMod}
+        pendingChanges={pendingChanges}
+      />
+
       {/* Tower Models Section */}
       <CollapsibleSection title={`Tower Models (${modResult?.towers.length ?? 0})`} defaultExpanded>
         {modResult?.towers.length === 0 ? (
@@ -323,6 +334,87 @@ function SettingsModsTab({ onRequestClose }: SettingsModsTabProps) {
         </div>
       )}
     </>
+  )
+}
+
+/**
+ * Scenery section component; `mods` is undefined until the mods are loaded
+ */
+function ScenerySection({
+  mods,
+  isModDisabled,
+  onToggle,
+  pendingChanges,
+}: {
+  mods: SceneryModInfo[] | undefined
+  isModDisabled: (id: string) => boolean
+  onToggle: (id: string) => void
+  pendingChanges: Set<string>
+}) {
+  return (
+    <CollapsibleSection title={`Scenery (${mods?.length ?? 0})`} defaultExpanded>
+      {mods?.length === 0 ? (
+        <p className="setting-hint">No scenery installed</p>
+      ) : (
+        <div className="mods-list">
+          {mods?.map((scenery) => (
+            <SceneryModItem
+              key={scenery.id}
+              scenery={scenery}
+              isDisabled={isModDisabled(scenery.id)}
+              onToggle={() => onToggle(scenery.id)}
+              hasPendingChange={pendingChanges.has(scenery.id.toLowerCase())}
+            />
+          ))}
+        </div>
+      )}
+    </CollapsibleSection>
+  )
+}
+
+/**
+ * Scenery mod item component
+ */
+function SceneryModItem({
+  scenery,
+  isDisabled,
+  onToggle,
+  hasPendingChange,
+}: {
+  scenery: SceneryModInfo
+  isDisabled: boolean
+  onToggle: () => void
+  hasPendingChange: boolean
+}) {
+  const modelCount = scenery.manifest.models.length
+
+  return (
+    <div className="mod-item">
+      <label className="mod-checkbox">
+        <input type="checkbox" checked={!isDisabled} onChange={onToggle} />
+        <span className="mod-name">{scenery.manifest.name}</span>
+        {scenery.bundled && (
+          <span className="mod-repo-badge" title="Included with the app">
+            Built-in
+          </span>
+        )}
+        {scenery.gitInfo?.isGitRepo && scenery.gitInfo.repoName && (
+          <span className="mod-repo-badge" title="From git repository">
+            {scenery.gitInfo.repoName}
+          </span>
+        )}
+        {hasPendingChange && <span className="pending-badge">*</span>}
+      </label>
+      <div className="mod-details">
+        <span className="mod-author">by {scenery.manifest.author}</span>
+        <span className="mod-version">v{scenery.manifest.version}</span>
+      </div>
+      <div className="mod-details">
+        <span className="mod-stats">
+          {scenery.icao} · {modelCount} {modelCount === 1 ? 'model' : 'models'}
+        </span>
+      </div>
+    </div>
   )
 }
 

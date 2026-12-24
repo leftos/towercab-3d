@@ -8,7 +8,7 @@ export interface DiscoveredMod {
   id: string
   /** `mods/` and the folder's path under the mods root, with `/` separators. */
   path: string
-  modType: 'aircraft' | 'tower'
+  modType: 'aircraft' | 'tower' | 'scenery'
   isGitRepo: boolean
   repoName: string | null
 }
@@ -66,7 +66,7 @@ function fileInside(path: string, realRoot: string): string | null {
 }
 
 function modType(manifest: Json): DiscoveredMod['modType'] | null {
-  if (manifest.type === 'aircraft' || manifest.type === 'tower') return manifest.type
+  if (manifest.type === 'aircraft' || manifest.type === 'tower' || manifest.type === 'scenery') return manifest.type
   if (manifest.type !== undefined) return null
   if ('aircraftTypes' in manifest) return 'aircraft'
   if ('airports' in manifest) return 'tower'
@@ -128,7 +128,7 @@ function discoverUnder(dir: string, realRoot: string, visited: Set<string>, foun
 /**
  * Every folder under the mods root holding a `manifest.json`, as mods.rs `discover_all_mods` finds
  * them: dot-folders and `tower-positions` skipped, the type taken from the manifest's `type`, else
- * `aircraftTypes`, else `airports`. Links and junctions are followed only to folders inside the root,
+ * `aircraftTypes`, else `airports` (scenery needs the explicit `type`). Links and junctions are followed only to folders inside the root,
  * and paths are given relative to it, so no host path leaves the server.
  */
 export function discoverMods(modsRoot: string | null): DiscoveredMod[] {
@@ -184,6 +184,21 @@ export function readTowerPositions(bundledDir: string, modsRoot: string | null):
     for (const [icao, position] of Object.entries(legacy)) positions[icao.toUpperCase()] = position
   }
   return { ...positions, ...readPositionsDir(join(realRoot, 'tower-positions'), realRoot) }
+}
+
+/**
+ * The airports with a tower position of the user's own, as mods.rs `get_custom_tower_position_icaos`
+ * lists them: the names of `mods/tower-positions/*.json`, upper-cased and sorted. A file counts only
+ * when it resolves inside the mods root.
+ */
+export function towerPositionOverrides(modsRoot: string | null): string[] {
+  const realRoot = realFolder(modsRoot)
+  const dir = realRoot && folderInside(join(realRoot, 'tower-positions'), realRoot)
+  if (!realRoot || !dir) return []
+  return readdirSync(dir)
+    .filter((name) => extname(name).toLowerCase() === '.json' && fileInside(join(dir, name), realRoot))
+    .map((name) => basename(name, extname(name)).toUpperCase())
+    .sort()
 }
 
 /**

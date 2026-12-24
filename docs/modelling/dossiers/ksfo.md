@@ -6,7 +6,7 @@ San Francisco International as it stands: the control tower (in service since Oc
 
 - **P** is published, **L** is measured in the USGS lidar, **A** is measured on the aerial, **F** is estimated from a photo scaled by the lidar, **I** is inferred. Anything whose present state no source shows is marked UNCONFIRMED.
 - **Lidar**: [USGS 3DEP CA_CaliforniaGaps_3_B23](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_CaliforniaGaps_3_B23/ept.json), points over the terminals flown between 18 September and 28 November 2023. Solid roofs are good to about 0.1 m in height and 0.3 m in plan. Vertical faces, glass and whip antennas return few points.
-- **Aerial**: [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer), Vantor image of **19 March 2026**, 0.34 m pixels, stated accuracy 8.5 m. It is the newest view of both structures from above.
+- **Aerial**: [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer), Vantor image of **19 March 2026**, 0.34 m pixels, stated accuracy 8.5 m. It is the newest straight-down view. [Oblique aerial photos of 19 September 2026](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_01.jpg) are newer.
 - **Heights** are metres above local ground. Ground is 3.0 m at the tower (2.9 airside, 3.2 kerbside) and 2.5 m at the International Terminal, in the lidar's own datum (NAVD88 by 3DEP practice). Add the ground figure to get elevation.
 - **OSM** ids, tags and geometry were read from Overpass on 23 December 2026.
 
@@ -110,7 +110,7 @@ Hex values are judged from photos under mixed light, not measured colour.
 - The colours are programmable and change for holidays and teams, P [Airport Improvement](https://airportimprovement.com/article/san-francisco-intl-makes-design-statement-new-control-tower/). Blue is the safe default.
 - The shell is not lit in the dusk photos. The cab is dark.
 - The obstacle file lists the tower as lit red. Where the lamps sit is UNCONFIRMED; the cab roof rim is the likely place.
-- No night photo later than 2016 was found, so today's colour programme is UNCONFIRMED.
+- A [dusk photo of 29 April 2018](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_-_April_2018_%280463%29.jpg) shows the ribbon in a stronger blue, about `#4A90F0`. No later night photo was found, so today's colour programme is UNCONFIRMED.
 
 ### What a controller would notice
 
@@ -126,9 +126,10 @@ Renamed for Senator Dianne Feinstein; it opened in December 2000.
 
 ### Present state
 
-- Newest imagery: aerial of 19 March 2026; [Webcor's project photos](https://www.webcor.com/projects/sfo-international-terminal-building-itb-roof-upgrade-project), undated on the page and uploaded about June 2026 by their file ids.
+- Newest imagery: [aerial photos of 19 September 2026](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_03.jpg), looking west; aerial of 19 March 2026; [Webcor's project photos](https://www.webcor.com/projects/sfo-international-terminal-building-itb-roof-upgrade-project), undated on the page and uploaded about June 2026 by their file ids.
 - **The roof is new, and older pictures are wrong for it.** A project [launched in May 2024](https://www.flysfo.com/about/media/press-releases/sfo-launches-project-upgrade-roof-senator-dianne-feinstein-international) replaced the roofing, added solar panels and restored the exterior steel and mullion caps. The old roof was dark grey; the new one is white with black panels.
-- The west front stood behind scaffolding in four phases. The March 2026 aerial shows none that can be made out, and both wings are finished. SFO [expected completion in mid-2026](https://www.flysfo.com/about/media/press-releases/sfo-celebrates-quarter-century-international-terminal). No completion notice was found, so the finish is UNCONFIRMED. Model it without scaffolding.
+- The west front stood behind scaffolding in four phases. The March 2026 aerial shows none that can be made out, and both wings are finished. SFO [expected completion in mid-2026](https://www.flysfo.com/about/media/press-releases/sfo-celebrates-quarter-century-international-terminal). The September 2026 photos show the finished white roof and no scaffold on the roof or the east side; the west front is out of view.
+- No completion notice was found, so the finish is UNCONFIRMED. Model it without scaffolding.
 - The new Terminal 3 connector is going up against the north-east corner; see "Where the building ends".
 
 ### Local frame
@@ -147,7 +148,7 @@ Positions below use metres in a frame with its zero at 37.615550, -122.389250. *
 | Great hall | up to 25 m (83 ft) inside | 215 by 64 m (705 by 210 ft) | P [SEAONC](https://legacy.seaonc.org/structure/sfo-international-terminal/) |
 | Office block behind the hall | 30.9 m | 214 by 29 m, v 9.6 to 38.5 | L |
 | Plant boxes on it | 34.0 m | four, in a line at v 10 to 19 | L |
-| Two service cores | 35.6 m, tops 36.9 m | 8.3 by 14 m each, at u -74 and 66 | L |
+| Two service cores | 35.6 m, tops 36.9 m | 8.3 by 14 m each, v 31.4 to 45.4, at u -74 and 66 | L |
 | East terrace, with a concave curved edge | 18.2 m | v 38 to about 51 in the middle, 74 at the ends | L |
 | AirTrain station roofs, north and south | 25.7 m | 15.4 by 113 m and 15.3 by 117 m | L |
 | Departures road | 13.3 m | v -57 to -85 | L |
@@ -171,6 +172,57 @@ Positions below use metres in a frame with its zero at 37.615550, -122.389250. *
 - Each roof end beyond the glass, about 19 m long, is an open louvred trellis, not solid roof.
 
 **Roof surface** (A and Webcor's photos): four long strips of black solar panels on each wing, lying between the five truss lines, cut across by white walkways. A narrow glazed skylight follows each truss line. Five pointed-oval skylights of blue-green glass fill the centre. The office block carries panels too.
+
+### East side, the one the tower sees
+
+Read from three sources that agree: a [departing-flight photo of 9 September 2025](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG), looking roughly south-west over Terminal 2 with the whole east side in view; [aerial photos of 19 September 2026](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_03.jpg), looking west; and the 2023 lidar, whose returns show where panel stops and glass starts.
+
+The roof project did not change the east walls: the 2023 lidar and the photos before, during and after it show the same bands. In September 2025 hoists and scaffold towers stood against the office block. In September 2026 none can be seen, so leave them out.
+
+**It steps back in three tiers**: the curved terrace block in front, the office block behind it, and the hall's glass strip and roof edge above that.
+
+**Terrace block**: two main levels standing on columns over an open service yard. Its curved face, from the ground up (L, checked on the photo):
+
+| Height | What it is |
+|---|---|
+| 0 to 7.0 m | open, dark; round columns at about u -57, -25, -5, 17, 31 and 49, closer together towards the ends |
+| 7.0 to 8.5 m | white panel band |
+| 8.5 to 12.6 m | one continuous blue-green glass band, with rails at 9.2, 10.7 and 12.2 m |
+| 12.6 to 15.2 m | white panel band, ending in a narrow ledge |
+| 15.2 to 18.1 m | set-back strip in deep shadow, grey-brown with a few darker glass patches |
+| 18.1 m | thin pale roof edge, oversailing the strip |
+
+- The bands run unbroken along the whole curve, u -104 to 100. The last 6 m or so at each end is solid white.
+- The edge's plan, u then v: -108, 74.4; -80, 63.3; -60, 57.4; -40, 53.5; -20, 51.3; -4, 50.8; 20, 52.0; 40, 54.9; 60, 59.5; 80, 65.9; 100, 74.4 (L).
+- The terrace deck is brown-grey. No railing shows in the photos.
+
+**Office block**: its face is at v 38.4, from 18.2 to 31.4 m. The two service cores cut it into three lengths. Each length is a white frame round a sunken-looking panel:
+
+| Height | What it is |
+|---|---|
+| 18.2 to 19.9 m | recess in shadow, dark openings between paler lengths |
+| 19.9 to 21.7 m | white band |
+| 21.7 to 27.0 m | plain mid-grey field, no windows |
+| 27.2 to 29.2 m | one long dark window strip, with a pale sill and a rail at 28.6 m |
+| 29.2 to 31.4 m | white band and parapet |
+
+- The grey field and the window strip share the same ends: u -105 to -87 north, -62 to 55 in the middle, 79 to 97 south. Between those ends and the cores or corners the wall is solid white, 6 to 9 m wide.
+- So the tower sees **one** window strip on the offices, not a stack of floors. How many floors lie behind the grey field is UNCONFIRMED.
+- The north end wall carries a matching strip at the same height (September 2025 photo).
+- Mullions in the strip are too fine for any image found: spacing UNCONFIRMED.
+
+**Service cores**: white shafts from the terrace to 36.9 m, standing 7 m forward of the office face, to v 45.4. A tall dark glass slot runs their full height on the east face, split by three or four white bars; its width, about a third of the face, is F. Low dark-grey boxes with pale tops stand on the terrace at both sides of each core: 8 by 13.4 m, 21.8 m high, at u -87 to -79, -69 to -61, 53 to 61 and 71 to 79 (L).
+
+**Glass strip under the roof edge**: the hall's east wall stands at v 7.6, about 1 m inside the roof edge.
+
+- It is glass from the office roof up to the curved roof, so its top follows the three arches: tallest under the wing crests, almost nothing at u -31 and 24.
+- Uprights are 6.1 m apart, with level rails at 34.1 and 36.9 m (L).
+- The four plant boxes hide its lower part. From the east the glass shows above 34 m, up to about 39.5 m at the crests, as a dark grey-green band under a thin pale roof edge.
+- The plant boxes read as grey walls with bright white tops, at u -105 to -92, -56 to -19, 11 to 48 and 84 to 97 (L).
+
+**Blocks G and A, east ends**: white panel walls with two long window strips one above the other, and a recessed dark glass top storey under a flat roof edge. Block G's lower strip has a larger blue-green pane.
+
+An oblique 3D view dated October 2023, before the project, is on page 6 of [SFO's concept deck](https://www.sf.gov/sites/default/files/2024-02/240214_CDRC_CONCEPT_PHASE.pdf). Use it for shape only, since it shows the old roof.
 
 ### Position
 
@@ -199,11 +251,12 @@ Main axis: 162.8 (or 342.8), fitted to both long roof edges to within 0.02 degre
 **Terminal 3, at the north-east corner: a building site.**
 
 - The March 2026 aerial shows bare ground and cranes between Block G and Terminal 3. The old Terminal 3 west end is stripped, with new dark roofs reaching west of its old outline.
-- An interim walkway (way/550704742 and way/1339740188) runs round the site from Block G to the Boarding Area F rotunda. A second (way/1339740182) runs from Terminal 3 East to the rotunda. Both were standing in March 2026.
-- The low connector along the north guideway, v 72 to 135, was still there in March 2026. SFO now [sends people walking to the International Terminal outdoors](https://www.flysfo.com/about/construction/terminal-3-construction) (page dated 19 October 2026), so its present state is UNCONFIRMED.
-- The Terminal 3 AirTrain station (way/220838193) has been [closed since 4 November 2025](https://www.flysfo.com/about/media/press-releases/sfo-outlines-changes-coming-next-phase-terminal-3-west-project) until 2027. It was still standing in March 2026.
+- An interim walkway (way/550704742 and way/1339740188) runs round the site from Block G to the Boarding Area F rotunda. A second (way/1339740182) runs from Terminal 3 East to the rotunda. Both were still standing in September 2026.
+- The low connector along the north guideway, v 72 to 135, was still there in March 2026. SFO now [sends people walking to the International Terminal outdoors](https://www.flysfo.com/about/construction/terminal-3-construction) (page dated 19 October 2026), so its present state is UNCONFIRMED. The new frame hides it in the September 2026 photos.
+- The Terminal 3 AirTrain station (way/220838193) has been [closed since 4 November 2025](https://www.flysfo.com/about/media/press-releases/sfo-outlines-changes-coming-next-phase-terminal-3-west-project) until 2027. It was still standing in September 2026.
 - **The Courtyard 4 Connector (C4C)** will fill the gap, centred near 37.6173, -122.3884. Its [November 2025 drawings](https://media.api.sf.gov/documents/251117_CRDC_CD_Phase_III_C4C.pdf) give a roof 38.2 m and a plant room top 44.3 m above ground, taller than the International Terminal, with a lower wing along Block G's end.
-- SFO plans to open the main expansion in autumn 2027 and the six-storey building in early 2028. How far C4C had risen by December 2026 is UNCONFIRMED. The latest view shows no building, so leave it out.
+- SFO plans to open the main expansion in autumn 2027 and the six-storey building in early 2028. **It is now going up.** The [19 September 2026 photo](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_01.jpg) shows its steel frame and first decks filling the corner against Block G, with columns standing above them and a crane.
+- The top deck then sat a little below Block G's roof, so roughly 18 to 24 m up (F). Its height in December 2026 is UNCONFIRMED. Leaving the corner empty matches March 2026, not today; whether to stand in a plain frame there is the owner's call.
 
 ### OpenStreetMap
 
@@ -261,6 +314,13 @@ Judged from photos and the aerial, not measured colour.
 | Centre patterned glass | grey-green | `#7E9496` |
 | Clear upper glass | darker blue-green | `#4C6468` |
 | Roof underside | ribbed grey metal | `#8C8F8C` |
+| East side, white bands and cores | smooth white panels, `#B6B6B1` in the overcast photo | `#E6E6E1` |
+| East side, office grey field | plain grey panel | `#8A8784` |
+| East side, office window strip | dark green-grey glass | `#46534D` |
+| East side, terrace glass band | blue-green glass | `#637A7E` |
+| East side, terrace shadow strip | grey-brown | `#65636A` |
+| East side, glass under the roof edge | dark grey-green | `#5B6162` |
+| Plant box walls, boxes by the cores | mid to dark grey | `#706A6B` |
 | Solid walls, Blocks G and A, stations | smooth white panels with dark joints | `#F2F3F0` |
 | Roofs of Blocks G and A | grey-beige | `#AEAF9F` |
 
@@ -282,8 +342,8 @@ Judged from photos and the aerial, not measured colour.
 ## UNCONFIRMED
 
 - Tower: published cab floor and eye height; louvre slot count; where the red lamps sit; today's night colours.
-- International Terminal: that the roof and front work is finished; colour lighting on the front; obstruction lights; whether both end trellises still look the same after the work (the north one reads glassy and the south one solid in the March 2026 aerial).
-- Joints: how far the Courtyard 4 Connector had risen by December 2026; whether the north guideway connector still stands.
+- International Terminal: that the roof and front work is finished; colour lighting on the front; obstruction lights; floors behind the office block's grey field; mullion spacing in its window strip. Both end trellises read as the same pale grey in the September 2026 photos.
+- Joints: the Courtyard 4 Connector's height in December 2026 (steel was up by 19 September 2026); whether the north guideway connector still stands.
 
 ## References
 
@@ -296,6 +356,11 @@ Links only. The photos are copyrighted and are not committed.
 | [Tower over the Terminal 2 AirTrain station](https://commons.wikimedia.org/wiki/File:2025-08-12_09_12_06_View_of_AirTrain_SFO%27s_Terminal_2_station_and_the_control_tower_at_San_Francisco_International_Airport_in_San_Mateo_County,_California.jpg) | nearly level view of the ribbon and profile | 12 August 2025 |
 | [Front, tower gallery](https://front.global/project/sfo-control-tower/) | airfield side, dusk glow, view up the ribbon | about 2015 to 2016 |
 | [Webcor, roof project](https://www.webcor.com/projects/sfo-international-terminal-building-itb-roof-upgrade-project) | new roof close up; whole west front, part scaffolded | uploaded about June 2026 |
+| [Departing flight, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG) | **whole east side**, close to the tower's view, looking roughly south-west; hoists of the roof project in place | 9 September 2025 |
+| [Aerial 01, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_01.jpg) | terminals from the north-east; new roof, terrace curve, C4C steel | 19 September 2026 |
+| [Aerial 03, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_03.jpg) | east side square on, looking west; no scaffold | 19 September 2026 |
+| [Tower at dusk, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_-_April_2018_%280463%29.jpg) | ribbon lit blue, from the south-west | 29 April 2018 |
+| [Terminal 3 West concept deck](https://www.sf.gov/sites/default/files/2024-02/240214_CDRC_CONCEPT_PHASE.pdf) | page 6, oblique 3D view of the east side before the roof project | October 2023 |
 | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | both structures from above | 19 March 2026 |
 | [West front from the kerb, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:SFO_IT_%2835656942334%29.jpg) | trusses, columns, shield and lettering, looking along the front; before the roof work | 10 August 2017 |
 | [Great hall, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:2025-08-12_09_20_15_View_of_the_G_gate_side_of_the_International_Terminal_at_San_Francisco_International_Airport_in_San_Mateo_County,_California.jpg) | columns, trusses and skylights from inside | 12 August 2025 |

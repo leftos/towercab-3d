@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { requestRemoteAirportChange } from '../hooks/useRemoteObservations'
-import { getCameraPositionFromManifest, modService } from '../services/ModService'
+import { modService } from '../services/ModService'
 import type { Airport } from '../types/airport'
 import { getEstimatedTowerHeight } from '../types/airport'
 import type { ResolvedView2dPosition, View3dPosition } from '../types/mod'
@@ -42,7 +42,7 @@ interface AirportStore {
   // Current selection
   currentAirport: Airport | null
   towerHeight: number // meters above ground
-  customTowerPosition: View3dPosition | null // Custom 3D tower position from tower mod or tower-positions
+  customTowerPosition: View3dPosition | null // Default 3D camera from a tower mod, scenery or tower-positions
   custom2dPosition: ResolvedView2dPosition | null // Custom 2D view position from tower-positions (center point, altitude, heading)
   customHeading: number | null // Custom default heading in degrees, or null to use app default
 
@@ -112,36 +112,8 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
     const airport = airports.get(icao.toUpperCase())
 
     if (airport) {
-      // Check for custom tower position from tower mod or tower-positions.json
-      // Priority: tower mod cameraPosition > tower-positions.json
-      let customTowerPosition: View3dPosition | null = null
-      let customHeading: number | null = null
-
-      // Check tower mod first (higher priority)
-      // Uses getCameraPositionFromManifest for backward compatibility with cabPosition/cabHeading
-      const towerMod = modService.getTowerModel(icao)
-      if (towerMod) {
-        const cameraPos = getCameraPositionFromManifest(towerMod.manifest)
-        if (cameraPos) {
-          customTowerPosition = {
-            lat: cameraPos.lat,
-            lon: cameraPos.lon,
-            height: cameraPos.height,
-            heading: cameraPos.heading,
-          }
-          customHeading = cameraPos.heading
-        }
-      }
-
-      // Fall back to tower-positions if no tower mod position
-      if (!customTowerPosition) {
-        // Get 3D view position from tower-positions
-        const view3dPos = modService.get3dPosition(icao)
-        if (view3dPos) {
-          customTowerPosition = view3dPos
-          customHeading = view3dPos.heading ?? 0
-        }
-      }
+      const customTowerPosition = modService.getDefaultCamera(icao)
+      const customHeading = customTowerPosition ? (customTowerPosition.heading ?? 0) : null
 
       // Get 2D view position from tower-positions (separate from 3D)
       const custom2dPosition = modService.get2dPosition(icao) ?? null
