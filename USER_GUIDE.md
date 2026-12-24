@@ -852,7 +852,7 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Visibility Range** | How far aircraft labels appear | 30 nm |
+| **Visibility Range** | How far aircraft labels appear, including for aircraft too small on screen to draw as models; weather, Aircraft Data Radius and Max Aircraft Count can also limit them | 30 nm |
 | **Show Ground Traffic** | Display aircraft on ground | On |
 | **Show Airborne Traffic** | Display flying aircraft | On |
 | **Datablock Display** | Label detail level | Full |
@@ -939,13 +939,13 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 | **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles |
 | **Disk Cache Size** | Persistent tile cache on disk | 2 GB |
 | **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
-| **Max Aircraft Count** | Limit displayed aircraft | 200 |
+| **Max Aircraft Count** | Limit on aircraft shown, labels and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
 | **Max Replay Duration** | How far back replay can go | 15 min |
 
 **Performance Tips:**
 - Lower terrain quality for smoother performance on older hardware
 - Disable 3D buildings if experiencing frame drops
-- Reduce visibility range to decrease rendered aircraft
+- Reduce visibility range to show fewer labels
 - Close unused inset viewports
 - Use "Aircraft Only" shadow mode for better performance
 
@@ -976,7 +976,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 ### How It Works
 
 1. **Automatic Detection**: TowerCab 3D scans your MSFS Community folder for FSLTL and AIG installations
-2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery appears
+2. **On-Demand Conversion**: Models are converted automatically when an aircraft with that livery first has to be drawn; a label alone does not start a conversion
 3. **Smart Matching**: Aircraft are matched by type code and airline ICAO (e.g., UAL123 → United B738)
 4. **Caching**: Converted models are cached to disk for instant loading on subsequent uses
 

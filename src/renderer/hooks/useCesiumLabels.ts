@@ -1,7 +1,6 @@
 import * as Cesium from 'cesium'
 import { useCallback, useEffect, useRef } from 'react'
 import { DATABLOCK_LEADER_LINE_HEIGHT_MULTIPLIER, GROUNDSPEED_THRESHOLD_KNOTS } from '../constants/rendering'
-import { aircraftModelService } from '../services/AircraftModelService'
 import { geoidService } from '../services/GeoidService'
 import { useDatablockPositionStore } from '../stores/datablockPositionStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
@@ -13,6 +12,7 @@ import type { InterpolatedAircraftState } from '../types/vatsim'
 import { createEmptyLabelDrawer, type EmptyLabelDrawer } from '../utils/emptyLabelDraw'
 import { calculateDistanceNM } from '../utils/geoMath'
 import { type LabelAircraftData, type LayoutConfig, layoutLabels, layoutLabelsSimple } from '../utils/labelLayout'
+import { wingspanForLabel } from './labelWingspan'
 import type { DatablockLayer } from './useDatablockLayer'
 import type { DatablockWeatherCheck } from './useDatablockWeather'
 import type { TerrainData } from './useGroundAircraftTerrain'
@@ -236,9 +236,9 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
     }
     armLabelDraw()
 
-    // Apply render culling: filter by distance from camera and max aircraft limit
+    // Apply render culling for labels: closest aircraft within the camera radius and frustum, up to max limit
     // This runs every frame to keep the closest aircraft visible as camera moves
-    const { filteredAircraft } = filterAircraftForRendering({
+    const { labelAircraft, filteredAircraft } = filterAircraftForRendering({
       viewer,
       interpolatedAircraft,
       alwaysInclude: followingCallsign,
@@ -264,8 +264,8 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
       showDatablock: boolean
     }> = []
 
-    // Iterate over culled/filtered aircraft (closest to camera, up to max limit)
-    for (const aircraft of filteredAircraft.values()) {
+    // Iterate over label aircraft (closest to camera, up to max limit, whatever their screen size)
+    for (const aircraft of labelAircraft.values()) {
       // Calculate distance from reference position
       const distance = calculateDistanceNM(
         refLat,
@@ -464,8 +464,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
       // Labels are positioned in screen-space relative to the model position
       // No separate labelPosition - all offsets applied in screen coordinates
       // This ensures labels are always positioned relative to where the model actually renders
-      const modelInfo = aircraftModelService.getModelInfo(aircraft.aircraftType)
-      const wingspanMeters = modelInfo.dimensions.wingspan
+      const wingspanMeters = wingspanForLabel(aircraft.aircraftType, filteredAircraft.has(aircraft.callsign))
 
       // Calculate AGL in meters (both altitudeMeters and groundElevationMeters are in meters)
       const altitudeMetersAGL = altitudeMeters - groundElevationMeters

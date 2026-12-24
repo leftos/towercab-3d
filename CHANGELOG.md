@@ -39,6 +39,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Aircraft labels no longer stay on the globe after you leave an airport.
 - An inset now keeps following the aircraft you picked in it.
 - Aircraft labels now hide exactly where the fog you see hides the aircraft, so clear days hide none; the **Babylon Fog** setting decides it.
+- On clear days, aircraft labels now show out to your Visibility Range, even when the aircraft itself is too small to see.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.
 - Airports that report visibility in metres no longer get fog and hidden labels at six miles on clear days.
 - Switching airports no longer lets a slow weather report for the old one replace the new airport's clouds, fog and rain.
