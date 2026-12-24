@@ -5,7 +5,6 @@
 ## Custom scenery
 
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
-  - [/] TC3D-463 Load scenery mods: manifest, discovery, registry and Mods tab · release vNext
   - [ ] TC3D-464 Draw scenery models in the main view and insets, lit at night · release vNext
   - [/] TC3D-466 Model KSFO scenery: torch-shaped control tower and the International Terminal · release vNext
   - [ ] TC3D-467 Model KLAX scenery: control tower and the Theme Building · release vNext
@@ -35,7 +34,7 @@
 
 ### M3 Rain, snow and lightning (0/2 done)
 - [ ] TC3D-151 Draw rain and snow in Cesium, depth-aware · release vNext
-- [/] TC3D-152 Flash lightning without Babylon · release vNext
+- [ ] TC3D-152 Flash lightning without Babylon · release vNext
 
 ### M4 Labels on a 2D layer (0/5 done)
 - [ ] TC3D-153 Draw datablocks and leader lines on a 2D layer · release vNext
@@ -206,7 +205,6 @@
 - [ ] TC3D-378 Hold a vNAS aircraft whose firm stop the stop test misses, instead of extrapolating it · release vNext
 - [ ] TC3D-379 Keep a hovering helicopter out of lane B contact entry · release vNext
 - [ ] TC3D-391 Tidy the contact hold's stillness limits after TC3D-371 · release vNext
-- [/] TC3D-403 Harden the type resting-height confirmation: level floats, anchor seeks, type keys · release vNext
 - [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext
 - [ ] TC3D-408 Draw a moving aircraft left with one sample after a vNAS drop · release vNext
 - [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext
