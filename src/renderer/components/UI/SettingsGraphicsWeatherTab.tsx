@@ -864,7 +864,10 @@ function SettingsGraphicsWeatherTab() {
                 />
                 Babylon Fog (Visual Atmosphere)
               </label>
-              <p className="setting-hint">Adds visible fog effect to aircraft and overlays.</p>
+              <p className="setting-hint">
+                Draws visible fog over aircraft, buildings and terrain, and hides the labels of aircraft beyond the
+                reported visibility.
+              </p>
             </div>
 
             <div className="setting-item">

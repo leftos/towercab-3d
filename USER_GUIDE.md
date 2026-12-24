@@ -733,7 +733,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 ### Weather-Based Visibility
 
 When weather effects are enabled:
-- Aircraft beyond the reported visibility have hidden labels
+- Aircraft beyond the reported visibility have hidden labels while Babylon Fog (Visual Atmosphere), the fog drawn over aircraft, is on
 - Aircraft above broken or overcast cloud layers have hidden labels
 - Followed aircraft are always visible regardless of weather
 - Use the "Visible" filter in Aircraft Panel to show only weather-visible aircraft

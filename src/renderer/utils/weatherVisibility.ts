@@ -1,5 +1,35 @@
 import { CLOUD_CEILING_COVERAGE_THRESHOLD, STATUTE_MILES_TO_METERS } from '@/constants'
-import type { WeatherVisibilityConditions, WeatherVisibilityParams } from '@/types'
+import type { WeatherSettings, WeatherVisibilityConditions, WeatherVisibilityParams } from '@/types'
+
+/** Weather toggles shared by every weather-visibility caller, with the fog choice resolved once. */
+export type WeatherVisibilityToggles = Pick<
+  WeatherVisibilityConditions,
+  'showWeatherEffects' | 'cullBeyondVisibility' | 'showClouds' | 'visibilityScale'
+>
+
+/**
+ * Reads the weather settings group into the toggles that gate weather effects.
+ *
+ * The fog drawn over aircraft, buildings and terrain is `showBabylonFog`, so that
+ * toggle also decides whether aircraft beyond the reported visibility are hidden;
+ * `showCesiumFog` has no say in it.
+ *
+ * Args:
+ *   weather: Weather settings group, or the fields read here.
+ *
+ * Returns:
+ *   The shared toggles, with `cullBeyondVisibility` following `showBabylonFog`.
+ */
+export function weatherVisibilityToggles(
+  weather: Pick<WeatherSettings, 'showWeatherEffects' | 'showBabylonFog' | 'showClouds' | 'visibilityScale'>,
+): WeatherVisibilityToggles {
+  return {
+    showWeatherEffects: weather.showWeatherEffects,
+    cullBeyondVisibility: weather.showBabylonFog,
+    showClouds: weather.showClouds,
+    visibilityScale: weather.visibilityScale,
+  }
+}
 
 /**
  * Decides whether weather leaves an aircraft visible from the camera.
