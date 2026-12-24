@@ -1260,32 +1260,13 @@ class MSFSModelConversionServiceClass {
       // Pass the output directory; the host names the GLB and returns its path
       const outputDir = settings.cacheDirectory || (await this.getTempOutputDir())
 
-      // Determine source path - use specific aircraft folder, not the entire FSLTL/AIG folder
-      let sourcePath: string
-      if (sourceInfo.aircraftFolderPath) {
-        // Use the full path if available
-        sourcePath = sourceInfo.aircraftFolderPath
-      } else {
-        // Reconstruct from gltfPath by getting the aircraft folder
-        // gltfPath is like: .../SimObjects/Airplanes/FSLTL_A320/model/model.gltf
-        // We want: .../SimObjects/Airplanes/FSLTL_A320
-        const parts = sourceInfo.gltfPath.split(/[/\\]/)
-        parts.pop() // Remove 'model.gltf'
-        parts.pop() // Remove 'model' folder
-        sourcePath = parts.join('\\') // Use backslashes for Windows
-      }
-
-      if (!sourcePath) {
-        throw new Error(`Cannot determine source path for model conversion`)
-      }
-
       const result = await invoke<{
         success: boolean
         outputPath?: string
         error?: string
         durationMs: number
       }>('convert_msfs_model', {
-        sourcePath,
+        source: sourceInfo.source,
         folderName: sourceInfo.folderName,
         outputDir,
         textureScale: settings.textureScale,
@@ -1319,7 +1300,9 @@ class MSFSModelConversionServiceClass {
         console.warn(
           `[MSFSConversion] Conversion failed for ${modelKey} (${result.durationMs}ms): ${result.error || 'No output file'}`,
         )
-        console.warn(`[MSFSConversion] Source: ${sourcePath}, Output dir: ${outputDir}`)
+        console.warn(
+          `[MSFSConversion] Source: ${sourceInfo.source}, Folder: ${sourceInfo.folderName}, Output dir: ${outputDir}`,
+        )
         resolve({
           success: false,
           error: result.error || 'Unknown conversion error',

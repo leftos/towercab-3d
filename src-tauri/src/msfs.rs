@@ -2583,7 +2583,7 @@ pub async fn list_aig_models(
 /// This is used for on-the-fly conversion when an aircraft first appears
 ///
 /// Arguments:
-/// - source_path: Path to aircraft folder (source/SimObjects/Airplanes/FSLTL_B738_AAL).
+/// - source: The model index's source for the livery ("fsltl" or "aig")
 /// - folder_name: Aircraft folder name (used for logging, e.g., "FSLTL_B738_AAL")
 /// - output_dir: Output directory for converted models (the conversion owner names the GLB; see `conversion::output_file_name`)
 /// - texture_scale: Texture scaling ("full", "2k", "1k", "512")
@@ -2596,7 +2596,7 @@ pub async fn list_aig_models(
 #[tauri::command]
 pub async fn convert_msfs_model(
     owner: tauri::State<'_, ConversionOwner>,
-    source_path: String,
+    source: String,
     folder_name: String,
     output_dir: String,
     texture_scale: String,
@@ -2606,7 +2606,7 @@ pub async fn convert_msfs_model(
 ) -> Result<MSFSConversionResult, String> {
     let start_time = std::time::Instant::now();
     let request = ConversionRequest {
-        source_path,
+        source,
         livery_title,
         gltf_path: gltf_path.unwrap_or_default(),
         texture_dirs: texture_dirs.unwrap_or_default(),

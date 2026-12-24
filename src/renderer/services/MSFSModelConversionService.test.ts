@@ -457,4 +457,20 @@ describe('MSFSModelConversionService host cache', () => {
 
     expect(host.invoke).toHaveBeenCalledWith('convert_msfs_model', expect.anything())
   })
+
+  it('sends the index source and no source path to convert_msfs_model', async () => {
+    const service = await freshService()
+    host.invoke.mockImplementation(async (command) => {
+      if (command === 'convert_msfs_model') {
+        return { success: false, error: 'stopped', durationMs: 0 }
+      }
+      return null
+    })
+
+    await service.convertModel(model('Disk Model'))
+
+    const args = host.invoke.mock.calls.find(([command]) => command === 'convert_msfs_model')?.[1]
+    expect(args).toHaveProperty('source', 'fsltl')
+    expect(args).not.toHaveProperty('sourcePath')
+  })
 })

@@ -61,8 +61,8 @@ pub enum Caller {
 /// One livery to convert, as the model index describes it.
 #[derive(Debug, Clone)]
 pub struct ConversionRequest {
-    /// The livery's aircraft folder; its name decides the output's source prefix (the converter never reads it)
-    pub source_path: String,
+    /// `fsltl` or `aig`, from the model index; it starts the output's file name
+    pub source: String,
     /// The livery title (`aircraft.cfg` title), which the output name is made from
     pub livery_title: String,
     /// The glTF the index resolved for the livery; a request without one is refused
@@ -83,7 +83,7 @@ impl ConversionRequest {
         texture_scale: &str,
     ) -> Self {
         ConversionRequest {
-            source_path: entry.aircraft_folder_path.clone(),
+            source: entry.source.clone(),
             livery_title: entry.model_name.clone(),
             gltf_path: entry.gltf_path.clone(),
             texture_dirs: entry.texture_dirs.clone(),
@@ -92,22 +92,9 @@ impl ConversionRequest {
         }
     }
 
-    /// `fsltl` for an aircraft folder whose name starts with `fsltl` (any case), `aig` otherwise.
-    pub fn source(&self) -> &'static str {
-        let folder_name = Path::new(&self.source_path)
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        if folder_name.to_lowercase().starts_with("fsltl") {
-            "fsltl"
-        } else {
-            "aig"
-        }
-    }
-
     /// The file name the converter writes for this request (see `output_file_name`).
     pub fn output_file_name(&self) -> String {
-        output_file_name(self.source(), &self.livery_title)
+        output_file_name(&self.source, &self.livery_title)
     }
 }
 
@@ -162,7 +149,7 @@ fn job_json(request: &ConversionRequest, output: &Path) -> serde_json::Value {
         .collect();
     serde_json::json!({
         "version": JOB_VERSION,
-        "source": request.source(),
+        "source": request.source,
         "texture_scale": request.texture_scale,
         "gltf_path": to_extended_length_path(&request.gltf_path),
         "texture_dirs": texture_dirs,
@@ -493,12 +480,19 @@ impl ConversionOwner {
     /// The job runs on the owner's own task, so this future going away cancels nothing. The host
     /// is never refused: a host that joined a remote job just as it was refused starts again.
     /// A request the index resolved no glTF or texture folder for fails without converting.
+    /// A request whose source is neither `fsltl` nor `aig` fails without converting too.
     pub async fn convert(&self, request: ConversionRequest, caller: Caller) -> JobResult {
         if request.gltf_path.is_empty() || request.texture_dirs.is_empty() {
             return Err(ConversionError::Failed(format!(
                 "{}: this livery has no glTF model or texture folders in the model index; \
                  reload the MSFS model index",
                 request.livery_title
+            )));
+        }
+        if !matches!(request.source.as_str(), "fsltl" | "aig") {
+            return Err(ConversionError::Failed(format!(
+                "unknown model source \"{}\": expected fsltl or aig",
+                request.source
             )));
         }
         let (key, converted) = output_paths(&request).map_err(ConversionError::Failed)?;
@@ -1239,7 +1233,7 @@ pub(crate) mod test_support {
     pub(crate) fn request(dir: &Path, title: &str) -> ConversionRequest {
         let folder = "C:/Community/fsltl-traffic-base/SimObjects/Airplanes/FSLTL_B738_ZZZZ";
         ConversionRequest {
-            source_path: folder.to_string(),
+            source: "fsltl".to_string(),
             livery_title: title.to_string(),
             gltf_path: format!("{folder}/model/B738.gltf"),
             texture_dirs: vec![format!("{folder}/texture.AAL")],
@@ -1570,17 +1564,37 @@ mod tests {
         assert!(device.starts_with("fsltl_CON-"), "{device}");
     }
 
+    /// An index entry whose source is `source` and whose aircraft folder is `folder`.
+    fn index_entry(source: &str, folder: &str) -> SourceModelInfo {
+        let base = format!("C:/Community/SimObjects/Airplanes/{folder}");
+        SourceModelInfo {
+            source: source.to_string(),
+            model_name: "Lufthansa D-AIZA".to_string(),
+            folder_name: folder.to_string(),
+            aircraft_folder_path: base.clone(),
+            gltf_path: format!("{base}/model/B738.gltf"),
+            texture_dirs: vec![format!("{base}/texture.AAL")],
+            aircraft_type: "B738".to_string(),
+            airline_code: Some("AAL".to_string()),
+            atc_id: None,
+        }
+    }
+
     #[test]
-    fn the_source_prefix_follows_the_aircraft_folder() {
+    fn the_output_name_starts_with_the_index_entrys_source() {
         let dir = PathBuf::from("C:/cache");
-        assert_eq!(request(&dir, "X").source(), "fsltl");
-        let mut aig = request(&dir, "Lufthansa D-AIZA");
-        aig.source_path =
-            "C:/Community/aig/SimObjects/Airplanes/AIGAIM_Airbus_A320-200_CFM".to_string();
-        assert_eq!(aig.source(), "aig");
-        assert_eq!(
-            aig.output_file_name(),
-            expected_name("aig", "Lufthansa_D-AIZA", "Lufthansa D-AIZA")
+        let fsltl =
+            ConversionRequest::from_index_entry(&index_entry("fsltl", "X_B738"), dir.clone(), "1k");
+        assert!(
+            fsltl.output_file_name().starts_with("fsltl_"),
+            "{}",
+            fsltl.output_file_name()
+        );
+        let aig = ConversionRequest::from_index_entry(&index_entry("aig", "FSLTL_B738"), dir, "1k");
+        assert!(
+            aig.output_file_name().starts_with("aig_"),
+            "{}",
+            aig.output_file_name()
         );
     }
 
@@ -1614,7 +1628,7 @@ mod tests {
         let jobs = TempDir::new("job-fields-root");
         let (owner, mut control) = owner_in(&jobs.0);
         let mut two_dirs = request(&dir.0, "Two Dirs, One Comma");
-        let folder = two_dirs.source_path.clone();
+        let folder = "C:/Community/fsltl-traffic-base/SimObjects/Airplanes/FSLTL_B738_ZZZZ";
         two_dirs.texture_dirs = vec![format!("{folder}/texture.A,B"), format!("{folder}/texture")];
         let output = dir
             .0
@@ -1655,6 +1669,22 @@ mod tests {
                 "Bare: this livery has no glTF model or texture folders in the model index; \
                  reload the MSFS model index"
                     .to_string()
+            ))
+        );
+        assert_eq!(control.spawn_count(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unknown_source_is_refused_before_a_converter_starts() {
+        let dir = TempDir::new("unknown-source");
+        let (owner, control) = owner();
+        let mut bad = request(&dir.0, "Evil");
+        bad.source = "../evil".to_string();
+        let refused = owner.convert(bad, Caller::Host).await;
+        assert_eq!(
+            refused,
+            Err(ConversionError::Failed(
+                "unknown model source \"../evil\": expected fsltl or aig".to_string()
             ))
         );
         assert_eq!(control.spawn_count(), 0);

@@ -780,10 +780,10 @@ Converted GLB files contain embedded source metadata in `asset.extras.towercab3d
         "liveryTitle": "AIGAIM_United Airlines Boeing 737 MAX 8",
         "folderName": "AIGAIM_AIA_B737-MAX8",
         "aircraftType": "B38M",
-        "icaoAirline": "UAL",
+        "icaoAirline": null,
         "gltfPath": "X:/Games/.../AIA_737-8_MAX_MSFS_LOD0.gltf",
         "textureDirs": ["X:/Games/.../texture.UAL-United Airlines", ...],
-        "aircraftFolder": "X:/Games/.../AIGAIM_AIA_B737-MAX8"
+        "aircraftFolder": null
       }
     }
   }
@@ -848,7 +848,11 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
 
   The converter writes a JSON result (a `title`, `path`, `ok` and `error` per livery, plus `errors`) and exits 0 when every livery converted, 1 when one failed, 2 when the job is invalid. The folder is removed after the run; a folder older than a day, left by a crash, is swept when an owner starts. The converter reconfigures stdout and stderr to UTF-8, so a title outside the ANSI code page does not fail a finished conversion.
 - **Output names**: `conversion::output_file_name` is the one function naming a GLB: `{fsltl|aig}_{sanitized title}-{hash}.glb`. The title keeps `[A-Za-z0-9._-]`, every other character becomes `_`, runs of `_` collapse, edge `.`, `_` and `-` go, and it is cut at 80 characters; `hash` is the FNV-1a 32-bit hash of the unsanitized title as 8 hex digits, so titles that sanitize alike stay apart. The Python never names a file; it writes the `output` path it is given.
+
+  The prefix is the model index's `source` for the livery, which `convert_msfs_model` takes as an argument; the owner refuses any source but `fsltl` and `aig`.
 - **Finding a cached GLB**: the file name cannot be read back as the title, so the app reads each GLB's embedded `source` and `liveryTitle`: `scan_cache_directory` lists the key `{source}_{liveryTitle}` from them, and `find_cached_model` (Tauri command; `source` must be `fsltl` or `aig`, else null) returns the GLB `output_file_name` names, or null.
+
+  `read_glb_extras` in `msfs.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
 
 - **Limits**: at most 2 converters at once in all; remote browsers share 1 of them, so the host always has a slot. A remote caller is allowed 1 conversion in flight per device (IP) and at most 8 remote requests waiting; a request past either is refused at once.
 - **Timeouts**: a converter running past 5 minutes is killed with its process tree and its callers get "timed out". A remote request waiting past 2 minutes for a slot is refused. The host has no queue wait, since its queue is the frontend's (2 at a time).
@@ -888,6 +892,7 @@ With no MSFS match, `getModelInfo` goes on to custom VMR mods, the built-in mapp
 | File | Purpose |
 |------|---------|
 | `scripts/shipping/conversion/convert_fsltl_batch.py` | Python converter source |
+| `scripts/shipping/conversion/test_convert_fsltl_batch.py` | Tests of the converter: package path refusal, atomic writes, the job |
 | `scripts/shipping/conversion/test_lookup_glb_source.py` | Tests of the GLB source lookup utility |
 | `scripts/debugging/lookup_glb_source.py` | GLB source file lookup utility |
 | `scripts/shipping/build/build_converter.py` | PyInstaller build script; makes its environment with Python 3.12 whatever Python runs it (through `uv` when that is another version) |
