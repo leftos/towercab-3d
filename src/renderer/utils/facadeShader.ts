@@ -911,6 +911,39 @@ float facadeHouseBlank(FacadeCtx c) {
 float facadeColumn(FacadeCtx c) {
   return step(1e-4, c.size.x) * step(0.0, c.id.x) * step(c.id.x, c.bays - 1.0);
 }
+// SPIKE TC3D-166. The lit share by local hour: knots at 18, 20, 22, 0, 2, 5 and 7, back to 18 through the day.
+// u_litLane: 0 = quiet, 1 = twice the quiet share from 22:00 on (shops and civic as in 0), 2 = the constant share.
+float facadeSpikeShare(float cls, float civic) {
+  if (u_litLane > 2.5) return 0.0;
+  if (u_litLane > 1.5 || cls == ${glslFloat(FacadeClass.TERMINAL)} || cls == ${glslFloat(FacadeClass.FIRE_STATION)}) return facadeLitShare(cls);
+  float s[7];
+  float late = 1.0 + step(0.5, u_litLane);
+  if (civic > 0.5) { s = float[7](0.2, 0.1, 0.03, 0.02, 0.02, 0.03, 0.25); late = 1.0; }
+  else if (cls == ${glslFloat(FacadeClass.OFFICE)}) s = float[7](0.45, 0.25, 0.12, 0.05, 0.04, 0.06, 0.3);
+  else if (cls == ${glslFloat(FacadeClass.HOUSE)}) s = float[7](0.3, 0.4, 0.3, 0.08, 0.03, 0.05, 0.25);
+  else if (cls == ${glslFloat(FacadeClass.GENERIC)}) s = float[7](0.25, 0.3, 0.25, 0.1, 0.05, 0.06, 0.2);
+  else if (cls == ${glslFloat(FacadeClass.HOTEL)}) s = float[7](0.4, 0.5, 0.45, 0.25, 0.15, 0.15, 0.35);
+  else if (cls == ${glslFloat(FacadeClass.RETAIL)}) { s = float[7](0.8, 0.7, 0.1, 0.0, 0.0, 0.0, 0.3); late = 1.0; }
+  else return facadeLitShare(cls);
+  for (int i = 2; i < 7; i++) s[i] *= late;
+  float t = mod(u_localHour - 18.0, 24.0);
+  if (t < 2.0) return mix(s[0], s[1], t / 2.0);
+  if (t < 4.0) return mix(s[1], s[2], (t - 2.0) / 2.0);
+  if (t < 6.0) return mix(s[2], s[3], (t - 4.0) / 2.0);
+  if (t < 8.0) return mix(s[3], s[4], (t - 6.0) / 2.0);
+  if (t < 11.0) return mix(s[4], s[5], (t - 8.0) / 3.0);
+  if (t < 13.0) return mix(s[5], s[6], (t - 11.0) / 2.0);
+  return mix(s[6], s[0], (t - 13.0) / 11.0);
+}
+// SPIKE. The share of a footprint m wide, centred on q, that an opening [lo, hi] repeated every cell covers.
+float facadeSpikeCover(float q, float lo, float hi, float cell, float m) {
+  float c = hi - lo;
+  float a = q - 0.5 * m;
+  float b = q + 0.5 * m;
+  float ia = floor(a / cell);
+  float ib = floor(b / cell);
+  return ((ib - ia) * c + clamp(b - ib * cell - lo, 0.0, c) - clamp(a - ia * cell - lo, 0.0, c)) / m;
+}
 // Mirrors windowLit() in facadeFit.ts: a group of bays in a row is picked lit or dark, then most of a
 // lit group's windows glow and few of a dark group's, keeping the class's share on average.
 float facadeWindowLit(vec2 id, float runId, float litPick, float share, float groupBays) {
@@ -962,7 +995,20 @@ void facadePane(vec2 lo, vec2 hi, float sillTier, FacadeCtx c, inout FacadeDraw 
   float show = pane * (1.0 - topShadow) * (1.0 - sideShadow) * (1.0 - mullion);
   d.rough = mix(d.rough, ${glslFloat(GLASS_ROUGHNESS)}, opening);
   d.emi += show * c.refl * c.F;
-  d.emi += show * c.night * (c.lit * mix(${glslFloat(LIT_SILL_SHADE)}, 1.0, fy) * c.glow + (1.0 - c.lit) * ${lin('#0B0E14')});
+  // SPIKE. u_litBoost: 0 = as today, 1 = the pane's true share of the pixel, 2 = twice that once it is under a pixel.
+  float litShow = show;
+  float lit = c.lit;
+  if (u_litBoost > 0.5) {
+    vec2 w = max(hi - lo - 2.0 * fw, vec2(0.01));
+    litShow = facadeSpikeCover(q.x, lo.x + fw, hi.x - fw, b, c.m.x) * facadeSpikeCover(q.y, lo.y + fw, hi.y - fw, c.size.y, c.m.y)
+      * (1.0 - topShadow) * (1.0 - sideShadow) * (1.0 - mullion);
+    float small = smoothstep(0.5, 1.5, max(c.m.x / w.x, c.m.y / w.y));
+    litShow *= mix(1.0, u_litBoost, small);
+    // u_litSteady: a cell under a pixel takes its class's mean light instead of its own on or off.
+    vec2 cells = c.m / vec2(b, c.size.y);
+    lit = mix(lit, c.share, u_litSteady * smoothstep(0.5, 1.5, max(cells.x, cells.y)));
+  }
+  d.emi += c.night * (litShow * lit * mix(${glslFloat(LIT_SILL_SHADE)}, 1.0, fy) * c.glow + show * (1.0 - lit) * ${lin('#0B0E14')});
 }
 void facadeGeneric(FacadeCtx c, inout FacadeDraw d) {
   float b = c.size.x;
@@ -1354,6 +1400,7 @@ ${FACE_FIT_GLSL}
 ${LOOK_GLSL}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec4 building = vec4(0.0);
+  float civic = 0.0;
   // (the building's lowest vertex in model coordinates, metres from its ground to that vertex);
   // a negative w marks no lookup (unbuilt or skipped tile, or none bound), which draws no rows.
   vec4 ground = vec4(0.0, 0.0, 0.0, -1.0);
@@ -1364,6 +1411,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   SelectedFeature styled;
   selectedFeatureIdStage(styled, fsInput.featureIds);
   building = facadeDecode(styled.color.rgb);
+  // SPIKE. Class 17 = school or civic: drawn as GENERIC, lit by its own schedule.
+  civic = step(16.5, building.x);
+  building.x *= 1.0 - civic;
   #endif
   #if defined(HAS_SELECTED_FEATURE_ID) && defined(${BUILDING_LOOKUP_DEFINE})
   ground = ${glslBuildingLookupRead('styled.id', `${LOOKUP_ROW_GROUND}`)};
@@ -1418,7 +1468,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   float wallRoughness = material.roughness;
   float night = facadeNight(fsInput.attributes.positionWC);
   vec3 litEmissive = facadeLitMean(building.x) * night;
-  float litShare = facadeLitShare(building.x) * glassy;
+  float litShare = facadeSpikeShare(building.x, civic) * glassy;
 
   vec3 farWall = wall * mix(1.0, ${glslFloat(RIB_SHADE_MEAN)}, panels);
   vec3 farColour = mix(farWall, mix(u_glassMean, gap, gappy), cover);
@@ -1559,6 +1609,10 @@ export function createFacadeShader(): Cesium.CustomShader {
     mode: Cesium.CustomShaderMode.MODIFY_MATERIAL,
     uniforms: {
       u_fade: { type: Cesium.UniformType.FLOAT, value: 0 },
+      u_localHour: { type: Cesium.UniformType.FLOAT, value: 23 },
+      u_litLane: { type: Cesium.UniformType.FLOAT, value: 2 },
+      u_litBoost: { type: Cesium.UniformType.FLOAT, value: 0 },
+      u_litSteady: { type: Cesium.UniformType.FLOAT, value: 0 },
       u_fadeStart: { type: Cesium.UniformType.FLOAT, value: FACADE_FADE_START },
       u_fadeEnd: { type: Cesium.UniformType.FLOAT, value: FACADE_FADE_END },
       u_glassMean: {

@@ -143,6 +143,19 @@ const CLASS_RULES: readonly ClassRule[] = [
     code: FacadeClass.OFFICE,
     buildings: ['office', 'commercial', 'hospital', 'clinic', 'college', 'university', 'mixed_use'],
   },
+  {
+    // SPIKE TC3D-166: schools and civic buildings, drawn as GENERIC with their own lit share.
+    code: 17 as unknown as FacadeClassCode,
+    buildings: ['school', 'kindergarten', 'civic', 'public', 'government', 'library', 'community_centre'],
+    tags: [
+      ['amenity', 'school'],
+      ['amenity', 'kindergarten'],
+      ['amenity', 'library'],
+      ['amenity', 'townhall'],
+      ['amenity', 'community_centre'],
+      ['amenity', 'courthouse'],
+    ],
+  },
 ]
 
 /** Rule index per `building` value. */
