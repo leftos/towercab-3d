@@ -64,7 +64,7 @@ import { getModelInfoForCallsign, insetLog } from './useSharedWorkerConsumer'
  * 3. **Scale**: Non-uniform per-axis scaling from model metadata
  *
  * ## Coordinate System Notes
- * - Cesium models typically face +X axis (east)
+ * - Models face their glTF +Z along the heading; built-in aircraft have the nose on -Z
  * - Heading adjustment: -90° + 180° to convert from compass (north=0)
  * - Pitch/roll: Negated due to Cesium's coordinate conventions
  *

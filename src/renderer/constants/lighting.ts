@@ -74,6 +74,12 @@ export const SCENERY_LAMP_LIT_SHARE = 0.5
 /** Share of their ambient reflections scenery models keep at full night, so glass does not mirror a day sky */
 export const SCENERY_NIGHT_REFLECTION = 0.1
 
+/** Grey night light on scenery walls from the side, so unlit walls do not stay blue at night */
+export const SCENERY_NIGHT_SKY_SIDE = 0.158
+
+/** Grey night light on scenery roofs and decks from above, so flat surfaces do not stay blue at night */
+export const SCENERY_NIGHT_SKY_ABOVE = 0.2
+
 // =============================================================================
 // Performance Constants
 // =============================================================================

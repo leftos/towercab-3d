@@ -16,9 +16,24 @@ const NIGHT = -30
 const DUSK = -2
 const LIGHT = { lightingEnabled: true, nightDarkeningEnabled: true, nightDarkeningIntensity: 0.7 }
 
+/** The sky CesiumJS lights models with at every hour, measured at KSFO: blue above, grey below. */
+const daySky = () =>
+  [
+    [0.108, 0.1364, 0.1766],
+    [0.0841, 0.1071, 0.1441],
+    [-0.0008, -0.0007, -0.0007],
+    [0.0009, 0.0009, 0.0009],
+    [-0.0003, -0.0003, -0.0003],
+    [0.0003, 0.0002, 0.0001],
+    [-0.0126, -0.0101, -0.0103],
+    [0.0014, 0.0011, 0.0008],
+    [-0.03, -0.0258, -0.0258],
+  ].map(([r, g, b]) => new Cesium.Cartesian3(r, g, b))
+
 function lit(sunElevation: number | null, settings = LIGHT) {
   const model = {
     lightColor: new Cesium.Cartesian3(),
+    environmentMapManager: { sphericalHarmonicCoefficients: daySky() },
     imageBasedLighting: { imageBasedLightingFactor: new Cesium.Cartesian2(1, 1) },
   }
   const scene = { light: { color: new Cesium.Color(1, 1, 1, 1), intensity: 2 } }
@@ -121,5 +136,118 @@ describe('applySceneryLight', () => {
     const dusk = lit(DUSK)
     const share = 1 - (1 - SCENERY_NIGHT_REFLECTION) * facadeNightAt(DUSK)
     expect(dusk.reflection).toBeCloseTo(dusk.diffuse * share, 9)
+  })
+})
+
+function modelUnder(sky: Cesium.Cartesian3[]) {
+  return {
+    lightColor: new Cesium.Cartesian3(),
+    environmentMapManager: { sphericalHarmonicCoefficients: sky },
+    imageBasedLighting: {
+      imageBasedLightingFactor: new Cesium.Cartesian2(1, 1),
+      sphericalHarmonicCoefficients: undefined as Cesium.Cartesian3[] | undefined,
+    },
+  }
+}
+const scene = { light: { color: new Cesium.Color(1, 1, 1, 1), intensity: 2 } } as unknown as Cesium.Scene
+const light = (model: ReturnType<typeof modelUnder>, sun: number | null) =>
+  applySceneryLight(model as unknown as Cesium.Model, scene, sun, LIGHT)
+const tint = (c: Cesium.Cartesian3) => Math.max(c.x, c.y, c.z) - Math.min(c.x, c.y, c.z)
+
+/**
+ * What Cesium's ImageBasedLighting.update does with the harmonics on its next frame; true when it
+ * sees a change that rebuilds the draw commands.
+ */
+function nextFrame(lighting: Cesium.ImageBasedLighting): boolean {
+  const fields = lighting as unknown as {
+    _previousSphericalHarmonicCoefficients: Cesium.Cartesian3[] | undefined
+    _sphericalHarmonicCoefficients: Cesium.Cartesian3[] | undefined
+  }
+  const previous = fields._previousSphericalHarmonicCoefficients
+  const current = fields._sphericalHarmonicCoefficients
+  if (previous === current) return false
+  fields._previousSphericalHarmonicCoefficients = current
+  return (previous !== undefined) !== (current !== undefined)
+}
+
+describe('applySceneryLight night sky', () => {
+  it('lights an unlit wall with neutral light at full night', () => {
+    const model = modelUnder(daySky())
+    light(model, NIGHT)
+    const sky = model.imageBasedLighting.sphericalHarmonicCoefficients
+    expect(sky).toHaveLength(9)
+    for (const c of sky ?? []) expect(tint(c)).toBeLessThan(1e-9)
+    expect(sky?.[0].x).toBeCloseTo(0.158, 9)
+    expect(sky?.[1].x).toBeCloseTo(0.042, 9)
+    for (const c of (sky ?? []).slice(2)) expect(Cesium.Cartesian3.magnitude(c)).toBeLessThan(1e-9)
+  })
+
+  it("leaves CesiumJS's own sky by day and while the sun is unknown", () => {
+    for (const sun of [DAY, null]) {
+      const model = modelUnder(daySky())
+      light(model, sun)
+      expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBeUndefined()
+    }
+  })
+
+  it('eases at dusk and edits the array in place, since Cesium keeps the first one it is given', () => {
+    const model = modelUnder(daySky())
+    light(model, DUSK)
+    const first = model.imageBasedLighting.sphericalHarmonicCoefficients
+    const dusk = tint(first?.[0] ?? new Cesium.Cartesian3())
+    expect(dusk).toBeGreaterThan(0)
+    expect(dusk).toBeLessThan(tint(daySky()[0]))
+    light(model, NIGHT)
+    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBe(first)
+    expect(tint((first as Cesium.Cartesian3[])[0])).toBeLessThan(1e-9)
+  })
+
+  it('sets neutral coefficients again when night follows a day', () => {
+    const model = modelUnder(daySky())
+    light(model, NIGHT)
+    light(model, DAY)
+    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBeUndefined()
+    light(model, NIGHT)
+    const sky = model.imageBasedLighting.sphericalHarmonicCoefficients
+    expect(sky).toHaveLength(9)
+    for (const c of sky ?? []) expect(tint(c)).toBeLessThan(1e-9)
+    expect(sky?.[0].x).toBeGreaterThan(0)
+  })
+
+  it("uses the night set alone for a model still on CesiumJS's default harmonics at dusk", () => {
+    const model = modelUnder(Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS.slice())
+    light(model, DUSK)
+    const sky = model.imageBasedLighting.sphericalHarmonicCoefficients
+    expect(sky).toHaveLength(9)
+    for (const c of sky ?? []) expect(tint(c)).toBeLessThan(1e-9)
+    expect(sky?.[0].x).toBeCloseTo(0.158, 9)
+    expect(sky?.[1].x).toBeCloseTo(0.042, 9)
+  })
+
+  it('leaves a model without an environment map manager alone', () => {
+    const model = {
+      lightColor: new Cesium.Cartesian3(),
+      imageBasedLighting: {
+        imageBasedLightingFactor: new Cesium.Cartesian2(1, 1),
+        sphericalHarmonicCoefficients: undefined as Cesium.Cartesian3[] | undefined,
+      },
+    }
+    expect(() => applySceneryLight(model as unknown as Cesium.Model, scene, NIGHT, LIGHT)).not.toThrow()
+    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBeUndefined()
+  })
+
+  it('keeps a day change pending when a second day update arrives before the next frame', () => {
+    const lighting = new Cesium.ImageBasedLighting()
+    const model = {
+      lightColor: new Cesium.Cartesian3(),
+      environmentMapManager: { sphericalHarmonicCoefficients: daySky() },
+      imageBasedLighting: lighting,
+    }
+    const apply = (sun: number) => applySceneryLight(model as unknown as Cesium.Model, scene, sun, LIGHT)
+    apply(NIGHT)
+    expect(nextFrame(lighting)).toBe(true)
+    apply(DAY)
+    apply(DAY)
+    expect(nextFrame(lighting)).toBe(true)
   })
 })

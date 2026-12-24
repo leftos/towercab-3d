@@ -20,7 +20,7 @@ import { addGroundedModel, type GroundedModel } from '@/utils/groundedModel'
 import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
-import { applySceneryLight, SceneryShaders, sceneryNightGlow } from '@/utils/sceneryLight'
+import { applySceneryLight, SceneryShaders, sceneryNightGlow, stillOnDefaultHarmonics } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
 
 export interface UseSceneryModelsOptions {
@@ -130,6 +130,29 @@ function reportModelError(context: ModelLoadContext, entry: SceneryEntry, error:
   modService.reportSceneryModelError(context.scenery.modId, entry.id, error)
 }
 
+/**
+ * Reapplies a new model's light once its own environment-map harmonics replace Cesium's default,
+ * since the full night set it gets until then would otherwise hold while the sun stands still.
+ */
+function watchDefaultHarmonics(context: ModelLoadContext, model: Cesium.Model): void {
+  if (!stillOnDefaultHarmonics(model)) return
+  const { viewer } = context
+  let remove = () => {}
+  const stop = () => {
+    const unsubscribe = remove
+    remove = () => {}
+    unsubscribe()
+  }
+  remove = viewer.scene.postRender.addEventListener(() => {
+    if (stillOnDefaultHarmonics(model)) return
+    stop()
+    const latest = context.latestRef.current
+    applySceneryLight(model, viewer.scene, latest.sunElevation, latest)
+    requestFrame(viewer)
+  })
+  context.removeListeners.push(stop)
+}
+
 /** Lights a landed model with what holds now and follows its ready and error events. */
 function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Cesium.Model): void {
   const latest = context.latestRef.current
@@ -147,6 +170,7 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
     if (context.drawnRef.current === context.current) reportModelError(context, entry, error)
   }
   context.removeListeners.push(model.readyEvent.addEventListener(onReady), model.errorEvent.addEventListener(onError))
+  watchDefaultHarmonics(context, model)
 }
 
 /** Marks a model's flashing material in its glTF, listing it under Errors when the model has no such light. */

@@ -4,7 +4,7 @@
  */
 
 import * as Cesium from 'cesium'
-import { SCENERY_NIGHT_REFLECTION } from '@/constants'
+import { SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_ABOVE, SCENERY_NIGHT_SKY_SIDE } from '@/constants'
 import { lampLit } from '@/utils/lampFlash'
 import { facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
 import { applySurfaceLight } from '@/utils/surfaceLight'
@@ -123,6 +123,72 @@ export class SceneryShaders {
   }
 }
 
+/** The parts of a Cesium model that scenery light touches. */
+type SceneryLightModel = Pick<Cesium.Model, 'lightColor' | 'imageBasedLighting'> & {
+  environmentMapManager?: unknown
+}
+
+/** Cesium's type file declares the harmonics always set, though unset selects the sky of the atmosphere. */
+type SceneryLighting = {
+  imageBasedLightingFactor: Cesium.Cartesian2
+  sphericalHarmonicCoefficients?: Cesium.Cartesian3[]
+}
+
+/** A model's environment-map harmonics, which Cesium leaves out of its type file. */
+type EnvironmentMapManager = {
+  sphericalHarmonicCoefficients?: Cesium.Cartesian3[]
+}
+
+/**
+ * Whether a model's environment-map harmonics are still Cesium's default, which they hold until its
+ * map is built.
+ *
+ * @param model - Model whose environment map to read
+ * @returns True while the first coefficient is absent or Cesium's default
+ */
+export function stillOnDefaultHarmonics(model: { environmentMapManager?: unknown }): boolean {
+  const manager = model.environmentMapManager as EnvironmentMapManager | undefined
+  const first = manager?.sphericalHarmonicCoefficients?.[0]
+  const fallback = Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS[0]
+  return first === undefined || Cesium.Cartesian3.equalsEpsilon(first, fallback, Cesium.Math.EPSILON14)
+}
+
+/** Blends the grey night sky into the model's own harmonics, which are blue by day. */
+function writeNightSky(target: Cesium.Cartesian3[], own: Cesium.Cartesian3[] | undefined, weight: number): void {
+  for (let i = 0; i < target.length; i++) {
+    const sky = own?.[i]
+    const night = i === 0 ? SCENERY_NIGHT_SKY_SIDE : i === 1 ? SCENERY_NIGHT_SKY_ABOVE - SCENERY_NIGHT_SKY_SIDE : 0
+    const x = sky?.x ?? 0
+    const y = sky?.y ?? 0
+    const z = sky?.z ?? 0
+    target[i].x = x + (night - x) * weight
+    target[i].y = y + (night - y) * weight
+    target[i].z = z + (night - z) * weight
+  }
+}
+
+/**
+ * Swaps Cesium's day sky for the grey night sky as the glow rises, editing one coefficient array per
+ * model because Cesium ignores a replacement array once it has been given one.
+ */
+function applyNightSky(model: SceneryLightModel, glow: number): void {
+  const lighting = model.imageBasedLighting as unknown as SceneryLighting
+  if (glow <= 0) {
+    // Cesium's setter shifts the current array into the field its frame compares against, so a
+    // second write before that frame hides the change it has already taken.
+    if (lighting.sphericalHarmonicCoefficients !== undefined) lighting.sphericalHarmonicCoefficients = undefined
+    return
+  }
+  const manager = model.environmentMapManager as EnvironmentMapManager | undefined
+  if (!manager) return
+  const own = manager.sphericalHarmonicCoefficients
+  const weight = stillOnDefaultHarmonics(model) ? 1 : glow
+  if (!lighting.sphericalHarmonicCoefficients) {
+    lighting.sphericalHarmonicCoefficients = Array.from({ length: 9 }, () => new Cesium.Cartesian3())
+  }
+  writeNightSky(lighting.sphericalHarmonicCoefficients, own, weight)
+}
+
 /**
  * Lights a scenery model like the buildings around it, with its reflections cut further at night.
  *
@@ -132,7 +198,7 @@ export class SceneryShaders {
  * @param settings - Lighting and night darkening settings, as `surfaceLight` takes them
  */
 export function applySceneryLight(
-  model: Pick<Cesium.Model, 'lightColor' | 'imageBasedLighting'>,
+  model: SceneryLightModel,
   scene: Cesium.Scene,
   sunElevation: number | null,
   settings: Parameters<typeof surfaceLight>[1],
@@ -140,6 +206,8 @@ export function applySceneryLight(
   applySurfaceLight(model, scene, surfaceLight(sunElevation, settings))
   // Cesium's factor holds the diffuse part in x and the reflected part in y.
   const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
-  const reflection = 1 - (1 - SCENERY_NIGHT_REFLECTION) * sceneryNightGlow(sunElevation)
+  const glow = sceneryNightGlow(sunElevation)
+  const reflection = 1 - (1 - SCENERY_NIGHT_REFLECTION) * glow
   model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(x, y * reflection)
+  applyNightSky(model, glow)
 }
