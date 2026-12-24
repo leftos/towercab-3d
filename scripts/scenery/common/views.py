@@ -152,18 +152,30 @@ def camera(eye, target=None, view=60.0, yaw=None, pitch=None, roll=0.0, flat_wid
     scene.camera = item
 
 
+def cycles_device(scene):
+    """Picks the first GPU backend with a device here, else the CPU, and reports the choice."""
+    wanted = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "METAL"):
+        try:
+            wanted.compute_device_type = kind
+        except TypeError:
+            continue
+        wanted.refresh_devices()
+        if not any(device.type == kind for device in wanted.devices):
+            continue
+        for device in wanted.devices:
+            device.use = device.type == kind
+        scene.cycles.device = "GPU"
+        print("CYCLES DEVICE", kind)
+        return
+    scene.cycles.device = "CPU"
+    print("CYCLES DEVICE", "CPU")
+
+
 def settings(samples=96, exposure=0.0):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    wanted = bpy.context.preferences.addons["cycles"].preferences
-    try:
-        wanted.compute_device_type = "OPTIX"
-        wanted.refresh_devices()
-        for device in wanted.devices:
-            device.use = device.type == "OPTIX"
-        scene.cycles.device = "GPU"
-    except TypeError:
-        scene.cycles.device = "CPU"
+    cycles_device(scene)
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
     scene.cycles.transparent_max_bounces = 64

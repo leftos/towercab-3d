@@ -1,0 +1,6 @@
+[tools]
+pwsh = "7.4"
+blender = "5.3"
+
+[env]
+BLENDER_EXE = "blender"
