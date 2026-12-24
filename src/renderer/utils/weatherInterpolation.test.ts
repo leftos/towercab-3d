@@ -71,6 +71,61 @@ describe('interpolateWeather precipitation', () => {
   })
 })
 
+describe('interpolateWeather wind', () => {
+  const fixed = { direction: 270, speed: 10, gustSpeed: null, isVariable: false }
+  const variable = { direction: 0, speed: 10, gustSpeed: null, isVariable: true }
+  const calm = { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
+  const vrb6 = { direction: 0, speed: 6, gustSpeed: null, isVariable: true }
+
+  it('calls a blended wind variable only when every station reports a variable wind', () => {
+    const mixed = [
+      station({ icao: 'KONE', wind: fixed }),
+      station({ icao: 'KTWO', wind: variable }),
+      station({ icao: 'KTHREE', wind: fixed }),
+    ]
+    expect(interpolateWeather(mixed)?.wind.isVariable).toBe(false)
+
+    const allVariable = mixed.map((metar) => ({ ...metar, wind: variable }))
+    expect(interpolateWeather(allVariable)?.wind.isVariable).toBe(true)
+  })
+
+  it('blends a variable wind with a calm station as variable at the weighted speed', () => {
+    // Inverse-square weights 0.6 and 0.4 for distances 10 and 10 * sqrt(1.5).
+    const blended = interpolateWeather([
+      station({ icao: 'KONE', distanceNM: 10, wind: vrb6 }),
+      station({ icao: 'KTWO', distanceNM: 10 * Math.sqrt(1.5), wind: calm }),
+    ])?.wind
+    expect(blended?.isVariable).toBe(true)
+    expect(blended?.speed).toBe(4) // 6 kt * 0.6 = 3.6 kt before rounding
+  })
+
+  it('leaves a calm station out of the direction average', () => {
+    const blended = interpolateWeather([
+      station({ icao: 'KONE', distanceNM: 10, wind: fixed }),
+      station({ icao: 'KTWO', distanceNM: 10, wind: calm }),
+    ])?.wind
+    expect(blended?.direction).toBe(270)
+    expect(blended?.isVariable).toBe(false)
+  })
+
+  it('keeps a steady wind beside a variable one, not variable', () => {
+    const blended = interpolateWeather([
+      station({ icao: 'KONE', distanceNM: 10, wind: fixed }),
+      station({ icao: 'KTWO', distanceNM: 10, wind: variable }),
+    ])?.wind
+    expect(blended?.direction).toBe(270)
+    expect(blended?.isVariable).toBe(false)
+  })
+
+  it('reports calm, not variable, when every station is calm', () => {
+    const blended = interpolateWeather([
+      station({ icao: 'KONE', distanceNM: 10, wind: calm }),
+      station({ icao: 'KTWO', distanceNM: 10, wind: calm }),
+    ])?.wind
+    expect(blended).toEqual({ direction: 0, speed: 0, gustSpeed: null, isVariable: false })
+  })
+})
+
 describe('interpolateWeather cloud cover', () => {
   const layer = (coverage: number, type: string) => ({ altitude: 600, coverage, type })
 

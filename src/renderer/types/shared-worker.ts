@@ -20,6 +20,7 @@ import type {
   WeatherSettings,
 } from './settings'
 import type { AircraftState } from './vatsim'
+import type { WindState } from './weather'
 
 /**
  * Message types for SharedWorker communication
@@ -125,6 +126,8 @@ export interface SerializedWeather {
     coverage: number
     type: string
   }>
+  /** Wind the inset's clouds drift with */
+  wind: WindState
 }
 
 /**

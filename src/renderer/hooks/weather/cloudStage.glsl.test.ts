@@ -66,6 +66,20 @@ describe('cloud deck shader', () => {
     expect(glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')).toContain('vec3 dark = FOG_GREY;')
   })
 
+  it('drifts each layer with its own offset instead of a fixed time term', () => {
+    expect(CLOUD_STAGE_FS).not.toContain('u_time * 0.004')
+    expect(CLOUD_STAGE_FS).not.toContain('u_time * 0.002')
+    expect(glslFunction(CLOUD_STAGE_FS, 'float cloudDensity(')).toContain(
+      'vec3 world = vec3(p.xy + g_drift, z) + u_noiseOffset;',
+    )
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec3 flashLight(')).toContain(
+      'float lumps = fbm(vec3(p.xy + g_drift + u_noiseOffset.xy, 0.0) / 1300.0 + 7.0);',
+    )
+    const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
+    expect(main).toContain('g_drift = layerDrift(i);')
+    expect(main.indexOf('g_drift = layerDrift(i);')).toBeLessThan(main.indexOf('marchLayer('))
+  })
+
   it('marches each layer with the sun shade its layer data gives it', () => {
     const passesShade = (source: string) => glslFunction(source, 'void main(').includes('layerAt(i), layerShade(i),')
     expect(passesShade(CLOUD_STAGE_FS)).toBe(true)

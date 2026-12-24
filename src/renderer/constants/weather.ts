@@ -221,6 +221,12 @@ export const CLOUD_THICKNESS_BY_TYPE_M: Readonly<Record<string, number>> = {
 /** Cloud slab thickness in meters for a cover code missing from CLOUD_THICKNESS_BY_TYPE_M */
 export const CLOUD_THICKNESS_DEFAULT_M = 400
 
+/** Time constant (seconds) over which cloud decks ease to a change of wind */
+export const CLOUD_DRIFT_EASE_S = 20
+
+/** Height above the ground (meters) at which a cloud deck drifts at twice the reported ground wind */
+export const CLOUD_DRIFT_SHEAR_TOP_M = 3000
+
 /** Cloud layers the stage shader takes (u_layer0..u_layer3) */
 export const WEATHER_STAGE_MAX_LAYERS = 4
 

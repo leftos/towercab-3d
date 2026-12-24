@@ -133,6 +133,7 @@ const weather = vi.hoisted(() => ({
   useInterpolation: false,
   interpolatedWeather: null as { visibility?: number } | null,
   precipitation: { hasThunderstorm: false },
+  wind: { direction: 0, speed: 0, gustSpeed: null as number | null, isVariable: false },
   cameraPosition: null as { lat: number; lon: number } | null,
 }))
 vi.mock('@/stores/weatherStore', () => ({
@@ -179,6 +180,7 @@ vi.mock('cesium', async (importOriginal) => {
   }
 })
 
+import { KNOTS_TO_MS } from '@/constants'
 import { useCesiumWeatherStages, useDrawnFogSource, WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { lightningHandle } from '@/hooks/useLightning'
 import { drawnFog } from '@/utils/drawnFog'
@@ -290,6 +292,7 @@ beforeEach(() => {
   weather.error = null
   weather.cameraPosition = null
   weather.cloudLayers = []
+  weather.wind = { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
 })
 
 describe('useCesiumWeatherStages', () => {
@@ -301,6 +304,52 @@ describe('useCesiumWeatherStages', () => {
     settings.weather.stageQuality = 'low'
     await renderSettled(viewer)
     expect(cloudTextures()).toEqual([0.5, 0.25])
+  })
+})
+
+describe('useCesiumWeatherStages cloud drift', () => {
+  function uniform(name: string): Cesium.Cartesian4 {
+    const stage = cesiumFakes.created.findLast((created) => created.uniforms?.[name])
+    if (!stage?.uniforms) throw new Error(`no stage has ${name}`)
+    return stage.uniforms[name]() as Cesium.Cartesian4
+  }
+
+  it('drifts each deck at its wind-eased speed and shear on the flash clock', async () => {
+    weather.wind = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
+    weather.cloudLayers = [
+      { altitude: 1000, coverage: 0.6875, type: 'BKN' },
+      { altitude: 3000, coverage: 0.6875, type: 'BKN' },
+    ]
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    const clock = lightningHandle(viewer as unknown as Cesium.Viewer)
+    clock.setClock(0)
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+    clock.setClock(60000)
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+
+    // Closed form from rest over 60 s with a 20 s ease and a 3,000 m shear top.
+    const eased = 25 * KNOTS_TO_MS * (60 - 20 * (1 - Math.exp(-60 / 20)))
+    const expectedAt = (baseM: number) => -eased * (1 + Math.min(baseM / 3000, 1))
+    const eastX = uniform('u_layerDriftX').x
+    const eastY = uniform('u_layerDriftX').y
+    const northX = uniform('u_layerDriftY').x
+    const northY = uniform('u_layerDriftY').y
+    expect(Math.abs(eastX - expectedAt(1000))).toBeLessThan(1)
+    expect(Math.abs(eastY - expectedAt(3000))).toBeLessThan(1)
+    expect(Math.abs(northX)).toBeLessThan(1e-6)
+    expect(Math.abs(northY)).toBeLessThan(1e-6)
+
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+    expect(uniform('u_layerDriftX').x).toBeCloseTo(eastX, 9)
+    expect(uniform('u_layerDriftX').y).toBeCloseTo(eastY, 9)
+    expect(uniform('u_layerDriftY').x).toBeCloseTo(northX, 9)
+    expect(uniform('u_layerDriftY').y).toBeCloseTo(northY, 9)
   })
 })
 

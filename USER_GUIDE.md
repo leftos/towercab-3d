@@ -737,6 +737,9 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
 - Scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
 - Aircraft behind clouds may have hidden datablocks
+- Drift with the reported wind (between stations, the interpolated one), easing to a new wind over about a minute; with no wind they come to a stop, after about 100 seconds. Gusts are left out
+- A layer moves at the reported speed at ground level, rising evenly to twice that at 3,000 m above the ground and higher
+- With variable wind the clouds keep the last known direction at the new speed, or stand still if none is known
 
 **Rain and Snow:**
 - Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow

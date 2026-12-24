@@ -66,6 +66,19 @@ vi.mock('react', () => {
 
 import { useInsetStoreSync } from '@/hooks/useInsetStoreSync'
 import { useAirportStore } from '@/stores/airportStore'
+import { useWeatherStore } from '@/stores/weatherStore'
+
+await import('@/stores/vnasStore')
+const { settingsSharedWorkerService } = await import('@/services/SettingsSharedWorkerService')
+const { useViewportStore } = await import('@/stores/viewportStore')
+
+const WIND = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
+const WEATHER = {
+  fogDensity: 0.001,
+  visibility: 6,
+  cloudLayers: [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }],
+  wind: WIND,
+}
 
 const SERIALIZED_AIRPORT = {
   icao: 'KSFO',
@@ -81,6 +94,8 @@ afterEach(() => {
   hookState.unmount()
   hookState.reset()
   useAirportStore.setState({ currentAirport: null })
+  useWeatherStore.setState({ wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false } })
+  vi.unstubAllGlobals()
 })
 
 describe('useInsetStoreSync', () => {
@@ -90,5 +105,34 @@ describe('useInsetStoreSync', () => {
     hookState.runEffects()
 
     expect(useAirportStore.getState().currentAirport?.tz).toBe('America/Los_Angeles')
+  })
+
+  it('puts the wind the main window sends into the inset weather store', () => {
+    hookState.begin()
+    useInsetStoreSync({ settings: null, weather: WEATHER, cesiumToken: null, imagery: null, airport: null })
+    hookState.runEffects()
+
+    expect(useWeatherStore.getState().wind).toEqual(WIND)
+  })
+
+  it('sends the wind with the weather message to insets', () => {
+    const posted: Array<{ type: string; payload?: { wind?: unknown } }> = []
+    vi.stubGlobal(
+      'SharedWorker',
+      class {
+        port = {
+          start: () => {},
+          postMessage: (message: { type: string; payload?: { wind?: unknown } }) => posted.push(message),
+        }
+        onerror: unknown = null
+      },
+    )
+    const main = useViewportStore.getState().viewports[0]
+    useViewportStore.setState({ viewports: [main, { ...main, id: 'inset-1' }] })
+    settingsSharedWorkerService.initialize()
+    useWeatherStore.setState({ wind: WIND, fogDensity: 0.002 })
+    const weatherMessage = posted.findLast((message) => message.type === 'weather-update')
+    expect(weatherMessage?.payload?.wind).toEqual(WIND)
+    useViewportStore.setState({ viewports: [main] })
   })
 })

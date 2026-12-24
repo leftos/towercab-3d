@@ -176,6 +176,8 @@ Source: `project` in src/renderer/hooks/useAgentHarness.ts; `AgentHarness.projec
 A tool that reported success is not proof the action worked. In another project a set-text call reported success on a folder box that reverted the path, and two save confirmations stacked up unseen while the agent concluded "save did nothing".
 
 After an input, read the result back before judging it: the store value through `window.__tc3d.stores` or `camera.get()`, and a fresh accessibility snapshot for any dialog or panel the action may have opened. A target that vanished because the action closed it may be success. Not met: the driving notes and the app-check step do not ask for the read-back yet.
+
+What a shader is being given is read from the stage itself: each pass of the weather stage (a composite in `viewer.scene.postProcessStages`) holds its uniforms in `_actualUniforms`. A function uniform sits there as the function, so call it, and copy the numbers out, since it may return a reused object.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestrator.md "App checks"; another project's driving friction log over three sessions. Seen: 0 here (seeded from yaat).
 
 ### Wait on a condition after every action, never a sleep, and batch fixed sequences
@@ -225,7 +227,7 @@ Source: TC3D-384 repro (`.playwright-mcp/ft-init.js`, logs `ft-KHWD.log`, `ft-KO
 
 Do not wait for real weather to test weather rendering: the dev-only `WeatherDebugPanel` forces rain, snow and cloud coverage, and `stores.weather.setState` does the same from `browser_evaluate`. Rain and snow build up over a few seconds, so wait before capturing them. Its Apply replaces all weather, clouds included, so a run that applies rain over an existing overcast loses the clouds.
 
-A value forced with `setState` lasts only until the next METAR refresh writes over it, visibility included: force it again just before the still, and read it back.
+A value forced with `setState` lasts only until the next METAR refresh writes over it, visibility included: force it again just before the still, and read it back. `stores.weather.getState().setDebugOverriding(true)` keeps refreshes from replacing the cloud layers, precipitation and wind; they still write the METAR and fog density, so visibility is forced again as above.
 
 A dev-only switch passed at launch turns on dev-only behaviour the normal build hides: `pnpm run dev -- --agent` sets `TC3D_AGENT_RUN=1`, which only debug builds read.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering-opportunities-design.md "Spike first?" under F1. Seen: Wave 1 run.
@@ -327,7 +329,7 @@ Measured in headless checks driven over raw CDP (or `playwright-headless`):
 - A facade check at the tower eye needs daylight: `updateCesiumSettings({ timeMode: 'fixed', fixedTimeHour: 13 })`.
 - A building part's `cesium#latitude` / `cesium#longitude` are its parent building's, so they do not locate the part.
 - To view a building from anywhere, `__tc3d.weatherStage.set({ camera: { lat, lon, heightM, heading, pitch } })` holds the camera there; `set({ camera: null })` releases it.
-- Lightning is in the Cesium frame, so a page screenshot shows a flash. With a thunderstorm active, `__tc3d.lightning.setClock(performance.now())` holds the flash and cloud-drift clock, `trigger(bearingDeg)` (or `null`) starts a flash that stays at its peak once a frame has run, `state()` reads it back, and `setClock(null)` releases the clock.
+- Lightning is in the Cesium frame, so a page screenshot shows a flash. `__tc3d.lightning.setClock(performance.now())` holds the flash and cloud-drift clock; each inset frame has its own, so set it in each separately, with that frame's own `performance.now()`. With a thunderstorm active, `trigger(bearingDeg)` (or `null`) starts a flash that stays at its peak once a frame has run, `state()` reads it back, and `setClock(null)` releases the clock.
 - Some tileset features are duplicates with no vertices; pick the one that has geometry.
 - `npm i` in a driver folder fails without a `package.json`; add one first.
 - The sun direction is `viewer.scene.context.uniformState.sunDirectionWC`, not `scene.light.direction`.
@@ -422,6 +424,8 @@ Source: `set_webview2_args` in src-tauri/src/lib.rs (its comment on keeping flag
 <!-- rule: one-typed-window-global -->
 
 The hook is a single `window.__tc3d` object typed by an `AgentHarness` interface with a `declare global { interface Window { __tc3d?: AgentHarness } }`, so the shape is checked by the compiler, documented in one file, and reached from any CDP `browser_evaluate` without imports. It hands over the live engine objects (Cesium viewer, Babylon engine and scene) and the store hooks themselves (`.getState()` / `.setState()`), plus a few task helpers, rather than wrapping every engine call.
+
+Each inset runs in its own frame with its own `window.__tc3d` (`iframe.contentWindow.__tc3d`), over that frame's viewer and stores.
 Source: `AgentHarness` and the `declare global` `Window.__tc3d` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: documented.
 
 ### Specify each feature's hook surface in its design

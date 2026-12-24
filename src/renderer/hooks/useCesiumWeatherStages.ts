@@ -12,7 +12,8 @@ import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/h
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import { useWeatherStore } from '@/stores/weatherStore'
-import type { ViewMode, WeatherQualityPreset } from '@/types'
+import type { ViewMode, WeatherQualityPreset, WindState } from '@/types'
+import { type CloudDriftState, createCloudDrift, stepCloudDrift } from '@/utils/cloudDrift'
 import { setDrawnFogSource } from '@/utils/drawnFog'
 import { type FlashSetting, flashSetting } from '@/utils/lightning'
 import { aircraftModelHeading } from '@/utils/modelOrientation'
@@ -102,6 +103,12 @@ interface StageRefs {
   /** Inputs of the last effect run, which decide the next ease (`nextFogEase`) */
   fogInput: { current: FogEaseInput }
   stage: { current: Cesium.PostProcessStageComposite | null }
+  /** Cloud drift: eased wind and per-layer offsets, stepped in `preRender` (`stepCloudDrift`) */
+  drift: { current: CloudDriftState }
+  /** `lightningNow` of the last drift step, or null before the first */
+  driftTimeMs: { current: number | null }
+  /** The weather store's wind, read when stepping the drift */
+  wind: { current: WindState }
   /** Stepped by `useLightning`; only read here */
   lightning: Lightning
   /** Knobs of this viewport's preset; the uniform callbacks read them live */
@@ -163,6 +170,16 @@ function stepFog(refs: StageRefs): void {
   syncStageEnabled(refs)
 }
 
+/** Advances the cloud drift by the seconds since the last frame, on the flash clock */
+function stepDrift(refs: StageRefs): void {
+  const nowMs = lightningNow(refs.lightning)
+  const lastMs = refs.driftTimeMs.current
+  refs.driftTimeMs.current = nowMs
+  const dtS = lastMs === null ? 0 : Math.max(0, (nowMs - lastMs) / 1000)
+  const layers = refs.inputs.current.layers.map((layer) => ({ baseM: layer.x, active: layer.w > 0 }))
+  stepCloudDrift(refs.drift.current, refs.wind.current, layers, dtS)
+}
+
 function setFrame(refs: StageRefs, frame: EnuFrame | null): void {
   refs.frame.current = frame
   syncStageEnabled(refs)
@@ -175,7 +192,7 @@ function setFrame(refs: StageRefs, frame: EnuFrame | null): void {
  *
  * The cloud pass resolution is fixed here; the other knobs are read live from `refs.quality`.
  *
- * @param startMs - Time the cloud drift counts from; kept for the viewer's lifetime so the drift does not snap back
+ * @param startMs - Time the march jitter counts from; kept for the viewer's lifetime so the jitter does not snap back
  * @param resolutionScale - Cloud pass resolution relative to the canvas, the preset's `resolutionScale`
  */
 function createStage(
@@ -184,10 +201,19 @@ function createStage(
   startMs: number,
   resolutionScale: number,
 ): Cesium.PostProcessStageComposite {
-  const { frame: frameRef, inputs: inputsRef, fog: fogRef, quality: qualityRef, lightning } = refs
+  const { frame: frameRef, inputs: inputsRef, fog: fogRef, quality: qualityRef, lightning, drift: driftRef } = refs
   const scratchCam = new Cesium.Cartesian3()
   const scratchFlash = new Cesium.Cartesian3()
+  const scratchDriftX = new Cesium.Cartesian4()
+  const scratchDriftY = new Cesium.Cartesian4()
   const layerUniform = (index: number) => () => inputsRef.current.layers[index]
+  const driftUniform = (offsets: readonly number[], target: Cesium.Cartesian4) => () => {
+    target.x = offsets[0]
+    target.y = offsets[1]
+    target.z = offsets[2]
+    target.w = offsets[3]
+    return target
+  }
   const frame = (): EnuFrame => {
     if (!frameRef.current) {
       throw new Error('[WeatherStage] Stage drawn without a frame; syncStageEnabled should have disabled it')
@@ -233,6 +259,8 @@ function createStage(
       u_radius: () => qualityRef.current.radius,
       u_time: () => (lightningNow(lightning) - startMs) / 1000,
       u_noiseOffset: () => frame().noiseOffset,
+      u_layerDriftX: driftUniform(driftRef.current.offsetEastM, scratchDriftX),
+      u_layerDriftY: driftUniform(driftRef.current.offsetNorthM, scratchDriftY),
     },
   })
 
@@ -415,8 +443,8 @@ function useWeatherStageFrame(
  * added a few frames after the viewer) would draw over the clouds and fog.
  * Removing destroys a stage, so a fresh one is added at the end. A new cloud
  * pass resolution rebuilds the stage, since Cesium reads it at creation. The
- * cloud drift start time is held for the viewer's lifetime, so neither
- * re-creation nor the stage going off and on snaps the drift back.
+ * march jitter's start time is held for the viewer's lifetime, so neither
+ * re-creation nor the stage going off and on snaps its phase.
  */
 function useWeatherStageComposite(
   viewer: Cesium.Viewer | null,
@@ -440,7 +468,10 @@ function useWeatherStageComposite(
       syncStageEnabled(refs)
     }
     addStage()
-    const easeFog = viewer.scene.preRender.addEventListener(() => stepFog(refs))
+    const easeFog = viewer.scene.preRender.addEventListener(() => {
+      stepFog(refs)
+      stepDrift(refs)
+    })
     const keepLast = viewer.scene.preRender.addEventListener(() => {
       const current = refs.stage.current
       if (!current || stages.get(stages.length - 1) === current) return
@@ -592,6 +623,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const metarSM = useWeatherStore((state) => state.currentMetar?.visib)
   const useInterpolation = useWeatherStore((state) => state.useInterpolation)
   const interpolatedSM = useWeatherStore((state) => state.interpolatedWeather?.visibility)
+  const wind = useWeatherStore((state) => state.wind)
 
   // The scene's flag is fixed when the viewer is created; it is false without fragmentDepth too.
   const logDepth = viewer && !viewer.isDestroyed() ? viewer.scene.logarithmicDepthBuffer : true
@@ -615,12 +647,18 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     fog: { current: { ease: NO_FOG_EASE, density: 0 } },
     fogInput: { current: INITIAL_FOG_INPUT },
     stage: { current: null },
+    drift: { current: createCloudDrift() },
+    driftTimeMs: { current: null },
+    wind: { current: wind },
     lightning,
     quality: { current: quality },
   }).current
   useLayoutEffect(() => {
     refs.quality.current = quality
   }, [quality, refs])
+  useLayoutEffect(() => {
+    refs.wind.current = wind
+  }, [wind, refs])
   useLayoutEffect(() => {
     lightning.enabled = gates.lightning
   }, [lightning, gates.lightning])

@@ -119,9 +119,14 @@ uniform float u_time;
 // Horizontal position of this frame's origin from a fixed noise origin, in this frame's axes,
 // so the noise field stays put horizontally when the anchor moves; vertically it follows the deck.
 uniform vec3 u_noiseOffset;
+// Per layer slot (x..w = layer 0..3): the noise field's offset with the wind, in meters east and north.
+uniform vec4 u_layerDriftX;
+uniform vec4 u_layerDriftY;
 
 const int MAX_STEPS = ${CLOUD_STAGE_MAX_STEPS};
 const float EARTH_R = 6371000.0;
+// Offset of the noise field east and north, in meters, for the layer being marched.
+vec2 g_drift = vec2(0.0);
 
 float hash13(vec3 p3) {
   p3 = fract(p3 * 0.1031);
@@ -177,8 +182,8 @@ float cloudDensity(vec3 p, vec4 layer) {
     return 0.0;
   }
   float shape = smoothstep(0.0, 0.12, hf) * (1.0 - smoothstep(0.5, 1.0, hf));
-  vec3 world = vec3(p.xy, z) + u_noiseOffset;
-  vec3 q = vec3(world.xy / 1800.0, world.z / 600.0) + vec3(u_time * 0.004, u_time * 0.002, 0.0);
+  vec3 world = vec3(p.xy + g_drift, z) + u_noiseOffset;
+  vec3 q = vec3(world.xy / 1800.0, world.z / 600.0);
   // fbm of value noise clusters around 0.5; stretch it so the coverage threshold
   // leaves roughly the reported fraction of sky covered.
   float n = clamp((fbm(q) - 0.3) / 0.4, 0.0, 1.0);
@@ -196,7 +201,7 @@ vec3 flashLight(vec3 p, vec4 layer) {
     return vec3(0.0);
   }
   float between = cloudDensity(p + toFlash / max(d, 1.0) * min(d, 260.0), layer);
-  float lumps = fbm(vec3(p.xy + u_noiseOffset.xy, 0.0) / 1300.0 + 7.0);
+  float lumps = fbm(vec3(p.xy + g_drift + u_noiseOffset.xy, 0.0) / 1300.0 + 7.0);
   float broken = mix(1.0, 0.3, between) * (0.35 + 1.3 * smoothstep(0.3, 0.7, lumps));
   return u_flash * glow * broken * mix(1.0, 0.55, daylight()) * vec3(0.80, 0.87, 1.0);
 }
@@ -228,6 +233,13 @@ float layerShade(int i) {
   if (i == 1) return u_layerShade.y;
   if (i == 2) return u_layerShade.z;
   return u_layerShade.w;
+}
+
+vec2 layerDrift(int i) {
+  if (i == 0) return vec2(u_layerDriftX.x, u_layerDriftY.x);
+  if (i == 1) return vec2(u_layerDriftX.y, u_layerDriftY.y);
+  if (i == 2) return vec2(u_layerDriftX.z, u_layerDriftY.z);
+  return vec2(u_layerDriftX.w, u_layerDriftY.w);
 }
 
 // Exit distance of the ray from the cylinder of radius u_radius around the airport.
@@ -343,6 +355,7 @@ void main() {
       break;
     }
     int i = k < below ? below - 1 - k : k;
+    g_drift = layerDrift(i);
     marchLayer(ro, rd, tScene, layerAt(i), layerShade(i), jitter, sun, transmittance, color, weightedT, weightSum);
   }
 

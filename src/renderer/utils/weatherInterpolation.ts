@@ -220,16 +220,18 @@ function selectPrecipitation(metars: DistancedMetar[]): PrecipitationState {
  * Uses vector averaging for direction to properly handle wrap-around
  * (e.g., 350° and 10° should average to 0°, not 180°).
  *
- * Speed and gust are simple weighted averages.
+ * Speed and gust are simple weighted averages. A calm station has no direction:
+ * it counts in the speed, but not in the direction average and not in whether
+ * the blend is variable. The blend is variable when at least one station has
+ * wind and every station with wind is variable.
  */
 function interpolateWind(metars: DistancedMetar[], weights: number[]): WindState {
   if (metars.length === 0) {
     return { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
   }
 
-  // Check if any/all stations report variable wind
-  const anyVariable = metars.some((m) => m.wind.isVariable)
-  const allVariable = metars.every((m) => m.wind.isVariable)
+  const withWind = metars.filter((m) => m.wind.speed > 0)
+  const variable = withWind.length > 0 && withWind.every((m) => m.wind.isVariable)
 
   // Vector average for direction
   // Convert to unit vectors, weight, sum, convert back
@@ -237,20 +239,18 @@ function interpolateWind(metars: DistancedMetar[], weights: number[]): WindState
   let ySum = 0
 
   metars.forEach((m, i) => {
-    // Skip variable winds in direction calculation
-    if (!m.wind.isVariable) {
+    // Skip calm and variable winds in direction calculation
+    if (m.wind.speed > 0 && !m.wind.isVariable) {
       const rad = m.wind.direction * DEG_TO_RAD
       xSum += weights[i] * Math.sin(rad)
       ySum += weights[i] * Math.cos(rad)
     }
   })
 
-  // If all stations have variable winds, use nearest station's direction as fallback
-  // (or 0 if truly undefined) and mark as variable
+  // If every station with wind is variable, use the nearest such station's reported direction
   let direction: number
-  if (allVariable) {
-    // Use the nearest station's reported direction (even if variable)
-    direction = metars[0].wind.direction
+  if (variable) {
+    direction = withWind[0].wind.direction
   } else {
     direction = Math.atan2(xSum, ySum) * RAD_TO_DEG
     if (direction < 0) direction += 360
@@ -275,6 +275,6 @@ function interpolateWind(metars: DistancedMetar[], weights: number[]): WindState
     direction: Math.round(direction),
     speed: Math.round(speed),
     gustSpeed: gustSpeed !== null ? Math.round(gustSpeed) : null,
-    isVariable: anyVariable,
+    isVariable: variable,
   }
 }
