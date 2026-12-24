@@ -9,6 +9,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed
+- Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
 - Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.
 - The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.

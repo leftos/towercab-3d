@@ -1,8 +1,11 @@
 import * as Cesium from 'cesium'
 import { useEffect, useRef, useState } from 'react'
+import { useViewportGraphics } from '@/hooks/useViewportGraphics'
 import { setIonAccessToken } from '@/utils/devIonServer'
 import { creditContainerFor, guardCreditLightbox, setMapCreditSource } from '@/utils/mapCredits'
 import { toCesiumShadowDarkness } from '@/utils/shadowDarkness'
+import { attachSilhouetteStage } from '@/utils/silhouetteStage'
+import { resolveViewportGraphics } from '@/utils/viewportGraphics'
 import { AIRCRAFT_POOL_SIZE, getModelColorBlendAmount, getModelColorRgb } from '../constants/rendering'
 import type { InsetGraphicsSettings } from '../types/settings'
 import { applyCesiumDebugPatch } from '../utils/cesiumDebugPatch'
@@ -137,13 +140,8 @@ export function useCesiumViewer(
     cesiumIonToken,
     isInset,
     insetGraphics,
-    msaaSamples,
     enableLighting,
     enableLogDepth,
-    enableHdr,
-    enableFxaa,
-    enableAmbientOcclusion,
-    enableAircraftSilhouettes,
     enableGroundAtmosphere,
     enableShadows,
     shadowMapSize,
@@ -170,17 +168,16 @@ export function useCesiumViewer(
   const edgeDetectionRef = useRef<Cesium.PostProcessStage | null>(null)
   const silhouetteStageRef = useRef<Cesium.PostProcessStageComposite | null>(null)
 
-  // Capture initial MSAA value - changing MSAA requires app restart
-  // (WebGL context cannot change MSAA samples after creation)
-  const initialMsaaSamplesRef = useRef(msaaSamples)
+  // Graphics flags resolved for this viewport. Creation uses them for initial values and the
+  // live effects below keep them current.
+  const graphics = resolveViewportGraphics(settings, isInset)
+  const outlines = graphics.outlines
 
   // Initialize Cesium viewer.
-  // MSAA is captured at first render - changes require app restart.
-  // Graphics settings (shadows/lighting/fog/silhouettes/etc.) are applied at init AND have
-  // dedicated runtime-update effects further down; including them in deps would destroy and
-  // rebuild the entire WebGL context every time a slider moves, evicting terrain tiles and
-  // the aircraft model pool.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: graphics settings are applied at init only and updated live by other effects below; cesiumIonToken/isInset/viewportId are the only triggers that should rebuild the viewer
+  // Graphics settings are applied at init AND have dedicated runtime-update effects further down;
+  // including them in deps would destroy and rebuild the entire WebGL context every time a slider
+  // moves, evicting terrain tiles and the aircraft model pool.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: graphics settings are applied at init and updated live by the effects below; cesiumIonToken/isInset/viewportId are the only triggers that should rebuild the viewer
   useEffect(() => {
     // Require a valid Cesium Ion token before creating the viewer
     // Without a token, terrain and imagery loading will fail
@@ -198,27 +195,6 @@ export function useCesiumViewer(
       modelPoolUrlsRef.current.clear()
       modelPoolLoadingRef.current.clear()
       modelPoolReadyRef.current = false
-      edgeDetectionRef.current = null
-      silhouetteStageRef.current = null
-    }
-
-    // Determine effective MSAA for insets based on insetGraphics settings
-    // Use initial MSAA value - changes require app restart (WebGL limitation)
-    // Insets use msaa preset ('low'=2, 'medium'=4, 'match'=main setting)
-    const initialMsaa = initialMsaaSamplesRef.current
-    let effectiveMsaa = initialMsaa
-    if (isInset) {
-      switch (insetGraphics.msaa) {
-        case 'low':
-          effectiveMsaa = 2
-          break
-        case 'medium':
-          effectiveMsaa = 4
-          break
-        case 'match':
-          effectiveMsaa = initialMsaa
-          break
-      }
     }
 
     // Set Ion access token
@@ -243,7 +219,7 @@ export function useCesiumViewer(
       navigationInstructionsInitiallyVisible: false,
       // The main viewer shows Cesium's own credit strip; insets hide theirs.
       creditContainer: creditContainerFor(isInset, document),
-      msaaSamples: effectiveMsaa,
+      msaaSamples: graphics.msaaSamples,
       // For insets: enable explicit render mode to bypass browser RAF throttling in iframes.
       // We control when renders happen via scene.render() calls triggered by broadcast data.
       requestRenderMode: isInset,
@@ -281,54 +257,9 @@ export function useCesiumViewer(
 
     // Rendering quality improvements - from settings
     newViewer.scene.logarithmicDepthBuffer = enableLogDepth
-    newViewer.scene.highDynamicRange = enableHdr
-    newViewer.scene.postProcessStages.fxaa.enabled = enableFxaa
-    newViewer.scene.postProcessStages.ambientOcclusion.enabled = enableAmbientOcclusion
-
-    // Aircraft silhouette outlines - creates edge detection for built-in models
-    // The selected array will be populated by useAircraftModels with built-in models only
-    // Deferred with multiple render frames to avoid shader cache initialization race condition
-    // (Cesium bug: "Cannot set properties of undefined (setting 'czm_edge_detection_combine')")
-    // Enabled for main viewports or insets with silhouettes enabled
-    const insetSilhouettesEnabled = isInset && insetGraphics.silhouettes
-    if ((!isInset || insetSilhouettesEnabled) && enableAircraftSilhouettes) {
-      let frameCount = 0
-      const initSilhouetteStage = () => {
-        // Wait for several frames to ensure WebGL context and shader cache are ready
-        frameCount++
-        if (frameCount < 5) {
-          requestAnimationFrame(initSilhouetteStage)
-          return
-        }
-
-        // Verify scene is still valid and context has shader cache
-        const context = (newViewer.scene as unknown as { context?: { _shaderCache?: unknown } }).context
-        if (!context?._shaderCache) {
-          console.warn('[useCesiumViewer] Shader cache not ready, skipping silhouette stage')
-          return
-        }
-
-        try {
-          const edgeDetection = Cesium.PostProcessStageLibrary.createEdgeDetectionStage()
-          edgeDetection.uniforms.color = Cesium.Color.BLACK
-          edgeDetection.uniforms.length = 0.5 // Outline width in pixels
-          edgeDetection.selected = [] // Will be populated by useAircraftModels
-
-          const silhouetteStage = newViewer.scene.postProcessStages.add(
-            Cesium.PostProcessStageLibrary.createSilhouetteStage([edgeDetection]),
-          ) as Cesium.PostProcessStageComposite
-          silhouetteStage.enabled = true
-
-          edgeDetectionRef.current = edgeDetection
-          silhouetteStageRef.current = silhouetteStage
-        } catch (err) {
-          console.warn('[useCesiumViewer] Failed to create silhouette stage:', err)
-        }
-      }
-
-      // Start deferred initialization after viewer is set up
-      requestAnimationFrame(initSilhouetteStage)
-    }
+    newViewer.scene.highDynamicRange = graphics.hdr
+    newViewer.scene.postProcessStages.fxaa.enabled = graphics.fxaa
+    newViewer.scene.postProcessStages.ambientOcclusion.enabled = graphics.ambientOcclusion
 
     // Improve texture quality - helps reduce mipmap banding
     newViewer.scene.globe.showGroundAtmosphere = enableGroundAtmosphere
@@ -411,9 +342,8 @@ export function useCesiumViewer(
     }
 
     // Preload nearby tiles for smoother camera movement (based on inset settings)
-    const enablePreloading = !isInset || insetGraphics.preloadTiles
-    newViewer.scene.globe.preloadAncestors = enablePreloading
-    newViewer.scene.globe.preloadSiblings = enablePreloading
+    newViewer.scene.globe.preloadAncestors = graphics.preloadTiles
+    newViewer.scene.globe.preloadSiblings = graphics.preloadTiles
 
     // Suppress verbose tile loading errors (transient, Cesium retries automatically)
     const imageryLayers = newViewer.imageryLayers
@@ -479,7 +409,7 @@ export function useCesiumViewer(
         })
     }
 
-    // Cleanup on unmount or when MSAA changes
+    // Cleanup on unmount or when the viewer is recreated
     // Capture refs at effect time for cleanup (intentionally clearing them)
     const modelPool = modelPoolRef.current
     const modelPoolAssignments = modelPoolAssignmentsRef.current
@@ -498,12 +428,21 @@ export function useCesiumViewer(
       modelPoolUrls.clear()
       modelPoolLoading.clear()
       modelPoolReadyRef.current = false
-
-      // Reset silhouette refs
-      edgeDetectionRef.current = null
-      silhouetteStageRef.current = null
     }
   }, [cesiumIonToken, isInset, viewportId])
+
+  // Apply the resolved graphics flags live whenever the viewer or a flag changes
+  useViewportGraphics(viewer, graphics)
+
+  // Attach or detach the silhouette outline stage as the outlines flag changes
+  useEffect(() => {
+    if (!viewer || !outlines) return
+    return attachSilhouetteStage(
+      viewer,
+      { edgeDetection: edgeDetectionRef, silhouetteStage: silhouetteStageRef },
+      requestAnimationFrame,
+    )
+  }, [viewer, outlines])
 
   // Update model colors and blend amount when brightness setting changes
   useEffect(() => {
@@ -520,13 +459,6 @@ export function useCesiumViewer(
       model.colorBlendAmount = newBlendAmount
     })
   }, [viewer, modelBrightness])
-
-  // Update silhouette enabled state when setting changes
-  useEffect(() => {
-    if (silhouetteStageRef.current) {
-      silhouetteStageRef.current.enabled = enableAircraftSilhouettes
-    }
-  }, [enableAircraftSilhouettes])
 
   return {
     viewer,

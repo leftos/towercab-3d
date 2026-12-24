@@ -277,10 +277,10 @@ A CDP attach reaches only the page. Say so explicitly for each native surface: t
 
 Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet). A refused surface that still has a working route names that route beside the refusal.
 
-The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: the main viewport's MSAA samples (captured when `useCesiumViewer` first renders), `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log: `window.__tc3d` does not expose the interpolated aircraft.
+The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log: `window.__tc3d` does not expose the interpolated aircraft.
 
 A surface the page's accessibility tree cannot see into (the Cesium and Babylon canvases) is read with a screenshot or `window.__tc3d.readPixels` and acted on by clicking at the point `window.__tc3d.project` returns.
-Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `initialMsaaSamplesRef` in src/renderer/hooks/useCesiumViewer.ts; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
+Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
 
 ### Read the app's errors from the unified log, not the whole file
 <!-- rule: unified-log-tail -->

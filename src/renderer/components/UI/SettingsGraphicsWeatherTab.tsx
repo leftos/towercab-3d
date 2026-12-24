@@ -202,10 +202,7 @@ function SettingsGraphicsWeatherTab() {
               <div className="setting-column-label">Main</div>
               <select
                 value={msaaSamples}
-                onChange={(e) => {
-                  updateGraphicsSettings({ msaaSamples: Number(e.target.value) as 1 | 2 | 4 | 8 })
-                  setShowRestartDialog(true)
-                }}
+                onChange={(e) => updateGraphicsSettings({ msaaSamples: Number(e.target.value) as 1 | 2 | 4 | 8 })}
                 className="select-input"
               >
                 <option value={1}>Off</option>
@@ -231,9 +228,7 @@ function SettingsGraphicsWeatherTab() {
               </select>
             </div>
           </div>
-          <p className="setting-hint">
-            Multisample anti-aliasing. Higher values reduce jagged edges. Main viewport changes require restart.
-          </p>
+          <p className="setting-hint">Multisample anti-aliasing. Higher values reduce jagged edges.</p>
         </div>
 
         <div className="setting-item">
@@ -1051,7 +1046,7 @@ function SettingsGraphicsWeatherTab() {
         </div>
       </CollapsibleSection>
 
-      {/* Restart required dialog for MSAA changes */}
+      {/* Restart required dialog for Graphics Backend changes */}
       {showRestartDialog && (
         // biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop
         <div className="modal-overlay" role="presentation" onClick={() => setShowRestartDialog(false)}>
