@@ -43,10 +43,8 @@
 
 ### No milestone
 - [ ] TC3D-310 Size an inset's weather quality against the main viewport, not the window · release vNext
-- [/] TC3D-321 Aircraft culling ignores the fog fade and ease · release vNext
 - [ ] TC3D-327 Calibrate the weather stage fog to METAR visibility (WMO 5% contrast) · release vNext
 - [ ] TC3D-328 Tint the weather fog from the sun, the sky and the obscuration type · release vNext
-- [/] TC3D-329 Labels are hidden beyond 10 SM in clear air · release vNext
 - [ ] TC3D-330 Draw rain, snow and lightning in inset viewports · release vNext
 - [ ] TC3D-331 Add a quality preset for rain and snow · release vNext
 - [ ] TC3D-332 Draw cloud types from METAR cover and CB/TCU · release vNext
@@ -57,7 +55,7 @@
 - [ ] TC3D-337 Draw rain droplets on the tower cab glass · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
 - [ ] TC3D-500 Read cloud types, vertical visibility, unlimited visibility, variable wind and obscurations from METARs · release vNext
-  - [/] TC3D-520 Read 9999 and CAVOK as unlimited visibility, not 6 miles · release vNext
+- [ ] TC3D-525 Keep the labels of aircraft too small to draw, out to the Visibility Range setting · release vNext
 
 ## OSM buildings
 
@@ -80,8 +78,7 @@
 - [ ] TC3D-368 Measure and cut the building restyle cost while the shape fallback is on · release vNext
 - [ ] TC3D-417 Facade shader follow-ups from TC3D-386's first review · release vNext
 - [ ] TC3D-428 Face end tops: other sections' vertices, a podium's flush tower, and twin seed literals · release vNext
-- [ ] TC3D-435 Measure landuse areas the lookup extracts drop when no vertex lies in the box · release vNext
-- [ ] TC3D-445 Round control towers with a corner over 25 degrees get one window strip instead of four · release vNext
+- [/] TC3D-445 Round control towers with a corner over 25 degrees get one window strip instead of four · release vNext
 - [ ] TC3D-477 Redraw an inset when its 3D buildings are turned off · release vNext+1
 - [ ] TC3D-510 Log when the building lookup cannot read a GPU buffer because Cesium renamed it · release vNext+1
 
@@ -135,8 +132,6 @@
 
 ### No milestone
 - [ ] TC3D-315 Harden the conversion owner: bounded kill, orphaned remote jobs, case-insensitive dedupe · release vNext
-- [/] TC3D-341 Read a GLB's whole JSON chunk when verifying a conversion · release vNext
-- [/] TC3D-343 Take a converted model's source prefix from the index, not the folder name · release vNext
 - [ ] TC3D-344 Delete the dead batch-conversion progress state and split lookup_glb_source main · release vNext
 - [ ] TC3D-347 Test the converter's UTF-8 stdout with a non-cp1252 DDS file name · release vNext
 - [ ] TC3D-496 Mark an MSFS aircraft folder for re-reading whenever any read in it fails · release vNext+1
@@ -195,8 +190,8 @@
 - [ ] TC3D-456 Stop a taxiing vNAS aircraft where its samples end instead of sliding on · release vNext
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height · release vNext
 - [ ] TC3D-458 Stop vNAS departures slowing onto the runway from reading Roll Out · release vNext
-- [/] TC3D-518 Skip aircraft out of range before working out their drawn positions · release vNext
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
+- [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
 
 ## Remote server hardening
 
@@ -310,7 +305,6 @@
 - [ ] TC3D-400 Keep the vNAS repo token out of the runner's global git config in CI
 - [ ] TC3D-402 Make the dev API proxy test prove its 403 came from the dev server
 - [ ] TC3D-420 Run the crate's tests with cargo-nextest and a test-release profile · release vNext
-- [ ] TC3D-460 Build the converter's virtual environment with Python 3.12 whatever the system Python · release vNext
 - [ ] TC3D-462 Route vNAS builds and checks: paired worktrees, a loud vNAS skip, no --local
 - [ ] TC3D-502 Route the app's debug cargo builds to the builder instead of --local · release vNext+1
 
