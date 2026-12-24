@@ -1,4 +1,4 @@
-import type { QualityLevel, QualityValues } from '@/types/settings'
+import type { QualityLevel, QualityValues, SettingsPreset } from '@/types/settings'
 
 /**
  * Settings values of each graphics quality level.
@@ -143,4 +143,17 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       inMemoryTileCacheSize: 4000,
     },
   },
+}
+
+/**
+ * Device presets: the graphics quality level and the replay length each device
+ * class takes.
+ *
+ * A preset writes its level's values except the 3D buildings switch, which stays
+ * as the user had it, and sets the replay length.
+ */
+export const SETTINGS_PRESETS: Record<SettingsPreset, { level: QualityLevel; maxReplayDurationMinutes: number }> = {
+  desktop: { level: 'high', maxReplayDurationMinutes: 15 },
+  ipad: { level: 'medium', maxReplayDurationMinutes: 5 },
+  mobile: { level: 'low', maxReplayDurationMinutes: 3 },
 }

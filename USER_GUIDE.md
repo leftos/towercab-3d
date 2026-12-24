@@ -110,10 +110,12 @@ The round button at the right edge, above the controls bar, shows or hides the v
 
 A new install starts with graphics settings chosen for the device: the desktop app and a desktop browser get full settings with 3D buildings on, iPads and other wide touch screens lighter ones with buildings on at reduced detail, and phones, Android tablets and low-end touch devices other than iPads the lightest, with buildings off.
 
-On first connection from a touch device, you'll also be prompted to apply optimized settings. Applying them leaves **Show 3D Buildings** as you have it.
+A new install and a reset also set the replay length: 15 minutes in the desktop app and a desktop browser, 5 on an iPad or other wide touch screen, 3 on a phone.
+
+In a browser on a touch device, you may also be offered optimized settings, but only when applying them would change something; a new iPad or phone already has them and sees no window. The window lists what it sets. **Apply Optimizations** leaves **Show 3D Buildings** as you have it, and **Keep My Settings** closes it. The desktop app never shows it.
 
 **iPad/Tablet Preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
-- Reduced shadow quality for smoother performance
+- Shadows off for smoother performance
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
 - Lower weather quality (Medium)
@@ -121,7 +123,7 @@ On first connection from a touch device, you'll also be prompted to apply optimi
 - Replay kept for 5 minutes (3 on phones)
 - Optimized for 60 FPS on mobile devices
 
-You can always manually adjust these settings later in the Graphics tab.
+You can change these later in **Settings > Graphics & Weather**, by hand or with [Graphics Quality](#graphics--weather-tab).
 
 ### URL Bookmarks (Direct Links)
 
@@ -882,6 +884,19 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 
 ### Graphics & Weather Tab
 
+**Graphics Quality**, at the top of the tab, sets the graphics settings all at once:
+
+| Level | For |
+|-------|-----|
+| **Low** | Phones and slow computers: no 3D buildings or shadows |
+| **Medium** | Tablets and laptops: simpler 3D buildings, no shadows |
+| **High** | The standard look: detailed 3D buildings and shadows |
+| **Ultra** | A strong graphics card: sharper ground, more houses and smoother edges |
+
+It reads **Custom** as soon as a setting that a level sets is changed by hand. Picking a level over a Custom mix keeps that mix, and picking **Custom** brings it back; Custom is greyed out while there is none to bring back. A reset forgets it, and settings export leaves it out.
+
+A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length or 3D buildings in insets.
+
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Max Framerate** | Limit rendering framerate | 60 |
@@ -944,7 +959,7 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 | **Disk Cache Size** | Persistent tile cache on disk | 2 GB |
 | **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
 | **Max Aircraft Count** | Limit on aircraft shown, labels and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
-| **Max Replay Duration** | How far back replay can go | 15 min |
+| **Max Replay Duration** | How far back replay can go | 15 min (iPad 5, phone 3) |
 
 **Performance Tips:**
 - Lower terrain quality for smoother performance on older hardware

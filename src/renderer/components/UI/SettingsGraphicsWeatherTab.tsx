@@ -16,6 +16,7 @@ import { formatTimeHour } from '../../utils/formatting'
 import { performanceMonitor } from '../../utils/performanceMonitor'
 import { isTauri } from '../../utils/tauriApi'
 import CollapsibleSection from './settings/CollapsibleSection'
+import GraphicsQualitySelect from './settings/GraphicsQualitySelect'
 import './ControlsBar.css'
 
 /** Renderer strings that indicate the GPU fell back to CPU/software rasterization. */
@@ -111,6 +112,7 @@ function SettingsGraphicsWeatherTab() {
 
   return (
     <>
+      <GraphicsQualitySelect />
       <CollapsibleSection title="Rendering Quality">
         <div className="setting-item">
           <span>Graphics Backend</span>

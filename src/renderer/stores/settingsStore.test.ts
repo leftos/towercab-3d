@@ -1,14 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { QUALITY_LEVELS } from '@/constants'
-import {
-  defaultBuildingEffects,
-  defaultWeatherQuality,
-  SETTINGS_PRESETS,
-  useSettingsStore,
-} from '@/stores/settingsStore'
+import { QUALITY_LEVELS, SETTINGS_PRESETS } from '@/constants'
+import { defaultBuildingEffects, defaultWeatherQuality, useSettingsStore } from '@/stores/settingsStore'
 import type { QualityLevel, QualityValues } from '@/types'
 import { DEFAULT_SETTINGS } from '@/types/settings'
 import { deviceSettingsPreset } from '@/utils/deviceDetection'
+import { presetWouldChange } from '@/utils/devicePreset'
 import { matchQualityLevel, qualityValuesOf, withQualityValues } from '@/utils/qualityLevel'
 
 // The persist middleware attaches `persist` (and its migrate option) only when `window.localStorage` exists at store creation.
@@ -533,6 +529,24 @@ describe('new install quality level', () => {
   })
 })
 
+describe('new install replay length', () => {
+  it.each([
+    [15, 'the desktop app', { ...DESKTOP, tauri: true }],
+    [15, 'the desktop app on an iPad', { ...IPAD, tauri: true }],
+    [15, 'the desktop app on a touch laptop', { ...TOUCH_LAPTOP, tauri: true }],
+    [15, 'a desktop browser', DESKTOP],
+    [5, 'a remote browser on a touch laptop', TOUCH_LAPTOP],
+    [5, 'a remote browser on an iPad', IPAD],
+    [3, 'a remote browser on a phone', PHONE],
+  ] as const)('starts a new install at %s minutes in %s', async (minutes, _name, device) => {
+    stubDevice(device)
+    storageState.items.clear()
+    vi.resetModules()
+    const fresh = await import('@/stores/settingsStore')
+    expect(fresh.useSettingsStore.getState().memory.maxReplayDurationMinutes).toBe(minutes)
+  })
+})
+
 describe('storing first defaults when storage is unavailable', () => {
   it('loads the store with this device defaults and warns when reading localStorage throws', async () => {
     stubDevice(IPAD)
@@ -774,6 +788,44 @@ describe('resetToDefaults quality level', () => {
     expect(state.cesium.show3DBuildings).toBe(buildings)
     expect(state.customQuality).toBeNull()
   })
+})
+
+describe('resetToDefaults replay length', () => {
+  it.each([
+    [15, 'the desktop app', { ...DESKTOP, tauri: true }],
+    [15, 'the desktop app on an iPad', { ...IPAD, tauri: true }],
+    [15, 'the desktop app on a touch laptop', { ...TOUCH_LAPTOP, tauri: true }],
+    [15, 'a desktop browser', DESKTOP],
+    [5, 'a remote browser on a touch laptop', TOUCH_LAPTOP],
+    [5, 'a remote browser on an iPad', IPAD],
+    [3, 'a remote browser on a phone', PHONE],
+  ] as const)('resets the replay length to %s minutes in %s', (minutes, _name, device) => {
+    stubDevice(device)
+    useSettingsStore.getState().updateMemorySettings({ maxReplayDurationMinutes: minutes === 15 ? 3 : 15 })
+    useSettingsStore.getState().resetToDefaults()
+    expect(useSettingsStore.getState().memory.maxReplayDurationMinutes).toBe(minutes)
+  })
+})
+
+describe('presetWouldChange after applyPreset', () => {
+  it.each(['desktop', 'ipad', 'mobile'] as const)('is false after applying the %s preset from any start', (preset) => {
+    for (const level of ['low', 'medium', 'high', 'ultra'] as const) {
+      startAt(level)
+      useSettingsStore.getState().updateMemorySettings({ maxReplayDurationMinutes: 30 })
+      useSettingsStore.getState().applyPreset(preset)
+      expect(presetWouldChange(useSettingsStore.getState(), preset)).toBe(false)
+    }
+  })
+
+  it.each(['desktop', 'ipad', 'mobile'] as const)(
+    'is false after applying the %s preset over a hand-made set',
+    (preset) => {
+      startAt('ultra')
+      useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false })
+      useSettingsStore.getState().applyPreset(preset)
+      expect(presetWouldChange(useSettingsStore.getState(), preset)).toBe(false)
+    },
+  )
 })
 
 describe('customQuality on export and import', () => {

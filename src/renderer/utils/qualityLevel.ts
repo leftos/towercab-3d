@@ -37,7 +37,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Deep value equality over every key the two objects hold */
-function sameValues(a: unknown, b: unknown): boolean {
+export function sameValues(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true
   if (!isRecord(a) || !isRecord(b)) return false
   const keys = Object.keys(a)

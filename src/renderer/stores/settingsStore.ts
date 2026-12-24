@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { QUALITY_LEVELS } from '@/constants'
+import { QUALITY_LEVELS, SETTINGS_PRESETS } from '@/constants'
 import type {
   BuildingEffects,
   QualityLevel,
@@ -9,8 +9,8 @@ import type {
   ShownQualityLevel,
   WeatherQualityPreset,
 } from '@/types'
-import { deviceSettingsPreset } from '@/utils/deviceDetection'
-import { matchQualityLevel, qualityValuesOf, withQualityValues } from '@/utils/qualityLevel'
+import { defaultSettingsPreset, presetApplied } from '@/utils/devicePreset'
+import { matchQualityLevel, type QualitySettingsGroups, qualityValuesOf, withQualityValues } from '@/utils/qualityLevel'
 import { isInsetContext, isTauri, pageStorage } from '@/utils/tauriApi'
 import { isWeatherQualityPreset } from '@/utils/weatherStage'
 import type {
@@ -29,23 +29,6 @@ import type {
 } from '../types/settings'
 import { DEFAULT_INSET_GRAPHICS_SETTINGS, DEFAULT_SETTINGS } from '../types/settings'
 
-// ============================================================================
-// Preset System Types and Constants
-// ============================================================================
-
-/**
- * Device presets: the graphics quality level and the replay length each device
- * class takes.
- *
- * A preset writes its level's values except the 3D buildings switch, which stays
- * as the user had it, and sets the replay length.
- */
-export const SETTINGS_PRESETS: Record<SettingsPreset, { level: QualityLevel; maxReplayDurationMinutes: number }> = {
-  desktop: { level: 'high', maxReplayDurationMinutes: 15 },
-  ipad: { level: 'medium', maxReplayDurationMinutes: 5 },
-  mobile: { level: 'low', maxReplayDurationMinutes: 3 },
-}
-
 /**
  * The graphics quality level a new install starts at, and the one a reset gives it:
  * High in the desktop app, whatever touch screen the machine reports, since the app
@@ -57,8 +40,20 @@ export const SETTINGS_PRESETS: Record<SettingsPreset, { level: QualityLevel; max
  * @returns The quality level a new or reset install takes
  */
 export function defaultQualityLevel(): QualityLevel {
-  if (typeof window === 'undefined' || isTauri()) return 'high'
-  return SETTINGS_PRESETS[deviceSettingsPreset()].level
+  return SETTINGS_PRESETS[defaultSettingsPreset()].level
+}
+
+/**
+ * The quality groups a new install starts with and a reset writes: the default
+ * level's values and the default preset's replay length.
+ */
+function defaultQualityGroups(): QualitySettingsGroups {
+  const spec = SETTINGS_PRESETS[defaultSettingsPreset()]
+  const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[spec.level])
+  return {
+    ...groups,
+    memory: { ...groups.memory, maxReplayDurationMinutes: spec.maxReplayDurationMinutes },
+  }
 }
 
 /**
@@ -180,7 +175,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     (set, get) => ({
       ...DEFAULT_SETTINGS,
       // DEFAULT_SETTINGS keeps existing users' values for migrations and import; only a new install or a reset writes the device's quality level.
-      ...withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[defaultQualityLevel()]),
+      ...defaultQualityGroups(),
       customQuality: null,
 
       // ========================================================================
@@ -361,7 +356,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
       resetToDefaults: () =>
         set({
           ...DEFAULT_SETTINGS,
-          ...withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[defaultQualityLevel()]),
+          ...defaultQualityGroups(),
           customQuality: null,
         }),
 
@@ -479,18 +474,9 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
         if (!preset) return
 
         set((state) => {
-          const level = QUALITY_LEVELS[preset.level]
-          const values: QualityValues = {
-            ...level,
-            cesium: { ...level.cesium, show3DBuildings: state.cesium.show3DBuildings },
-          }
-          const next = withQualityValues(state, values)
+          const next = presetApplied(state, presetName)
           const kept = matchQualityLevel(state) === 'custom' ? { customQuality: qualityValuesOf(state) } : {}
-          return {
-            ...next,
-            memory: { ...next.memory, maxReplayDurationMinutes: preset.maxReplayDurationMinutes },
-            ...kept,
-          }
+          return { ...next, ...kept }
         })
       },
     }),

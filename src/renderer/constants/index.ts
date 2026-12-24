@@ -370,7 +370,7 @@ export {
 // GRAPHICS QUALITY LEVELS
 // ============================================================================
 
-export { QUALITY_LEVELS } from './qualityLevels'
+export { QUALITY_LEVELS, SETTINGS_PRESETS } from './qualityLevels'
 
 // ============================================================================
 // ROTORCRAFT TYPES (generated)

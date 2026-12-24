@@ -7,6 +7,8 @@
 
 import { useEffect, useState } from 'react'
 import type { SettingsPreset } from '@/types'
+import { devicePromptChoice, presetChangesList } from '@/utils/devicePreset'
+import { isTauri } from '@/utils/tauriApi'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { deviceSettingsPreset, isTouchDevice } from '../../utils/deviceDetection'
 import './DeviceOptimizationPrompt.css'
@@ -15,25 +17,9 @@ import './DeviceOptimizationPrompt.css'
 function PresetChangesList({ preset }: { preset: SettingsPreset }) {
   return (
     <ul className="device-opt-preset-changes">
-      {preset === 'mobile' ? (
-        <>
-          <li>Shadows: Off</li>
-          <li>Anti-aliasing: None</li>
-          <li>Terrain: Low quality</li>
-          <li>Tile cache: 200 tiles</li>
-          <li>Weather quality: Low</li>
-          <li>3D building detail: Reduced</li>
-        </>
-      ) : (
-        <>
-          <li>Shadows: Off</li>
-          <li>Anti-aliasing: 2x MSAA</li>
-          <li>Terrain: Medium quality</li>
-          <li>Tile cache: 500 tiles</li>
-          <li>Weather quality: Medium</li>
-          <li>3D building detail: Reduced</li>
-        </>
-      )}
+      {presetChangesList(preset).map((line) => (
+        <li key={line}>{line}</li>
+      ))}
     </ul>
   )
 }
@@ -47,19 +33,26 @@ function DeviceOptimizationPrompt() {
   const applyPreset = useSettingsStore((state) => state.applyPreset)
 
   useEffect(() => {
-    // Only show prompt on touch devices that haven't dismissed it
     if (deviceOptimizationPromptDismissed) return
-    if (!isTouchDevice()) return
-
-    setSuggestedPreset(deviceSettingsPreset())
 
     // Small delay to avoid flash on load
     const timer = setTimeout(() => {
-      setShowPrompt(true)
+      const state = useSettingsStore.getState()
+      const preset = deviceSettingsPreset()
+      const choice = devicePromptChoice(
+        state.ui.deviceOptimizationPromptDismissed,
+        isTouchDevice(),
+        isTauri(),
+        state,
+        preset,
+      )
+      if (choice === 'skip') updateUISettings({ deviceOptimizationPromptDismissed: true })
+      setShowPrompt(choice === 'show')
+      setSuggestedPreset(preset)
     }, 1500)
 
     return () => clearTimeout(timer)
-  }, [deviceOptimizationPromptDismissed])
+  }, [deviceOptimizationPromptDismissed, updateUISettings])
 
   const handleApplyOptimizations = () => {
     applyPreset(suggestedPreset)
@@ -116,12 +109,12 @@ function DeviceOptimizationPrompt() {
             Apply Optimizations
           </button>
           <button type="button" className="device-opt-btn device-opt-btn-secondary" onClick={handleDismiss}>
-            Keep Desktop Settings
+            Keep My Settings
           </button>
         </div>
 
         <p className="device-opt-note">
-          You can change these later in Settings → Graphics, including full building detail
+          You can change these later in Settings → Graphics, or pick another Graphics Quality there
         </p>
       </div>
     </div>
