@@ -227,360 +227,409 @@ function interpolatedWeatherEqual(a: InterpolatedWeather, b: InterpolatedWeather
   )
 }
 
-export const useWeatherStore = create<WeatherState>((set, get) => ({
-  // Initial state
-  currentMetar: null,
-  lastFetchTime: 0,
-  isLoading: false,
-  error: null,
-  fogDensity: 0,
-  cloudLayers: [],
-  precipitation: DEFAULT_PRECIPITATION,
-  wind: DEFAULT_WIND,
-  cameraPosition: null,
-  useNearestMetar: false,
-  nearbyMetars: [],
-  interpolatedWeather: null,
-  lastInterpolationPosition: null,
-  lastInterpolationTime: 0,
-  useInterpolation: false,
-  refreshIntervalId: null,
-  isDebugOverriding: false,
+interface InterpolatedAnswer {
+  nearbyMetars: DistancedMetar[]
+  interpolated: InterpolatedWeather
+  lat: number
+  lon: number
+  now: number
+}
 
-  fetchWeather: async (icao: string) => {
-    set({ isLoading: true, error: null, useNearestMetar: false })
+function shouldSkipInterpolationFetch(state: WeatherState, lat: number, lon: number, now: number): boolean {
+  const lastPosition = state.lastInterpolationPosition
+  if (!lastPosition) return false
 
-    try {
-      const metar = await metarService.fetchMetar(icao)
+  const latDiff = Math.abs(lat - lastPosition.lat)
+  const lonDiff = Math.abs(lon - lastPosition.lon)
+  if (latDiff >= INTERPOLATION_POSITION_THRESHOLD_DEG || lonDiff >= INTERPOLATION_POSITION_THRESHOLD_DEG) {
+    return false
+  }
 
-      if (metar) {
-        const state = get()
-        // When debug override is active, only update METAR data and fog density
-        // Don't overwrite precipitation, wind, or cloud layers
-        if (state.isDebugOverriding) {
-          set({
-            currentMetar: metar,
-            lastFetchTime: Date.now(),
-            isLoading: false,
-            error: null,
-            fogDensity: visibilityToFogDensity(metar.visib),
-          })
-        } else {
-          const newPrecip = parsePrecipitationState(metar)
-          set({
-            currentMetar: metar,
-            lastFetchTime: Date.now(),
-            isLoading: false,
-            error: null,
-            fogDensity: visibilityToFogDensity(metar.visib),
-            cloudLayers: parseCloudLayers(metar),
-            precipitation: newPrecip,
-            wind: metar.wind,
-          })
-        }
-      } else {
-        set({
-          isLoading: false,
-          error: 'No METAR data available',
-        })
-      }
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch weather',
-      })
-    }
-  },
+  return now - state.lastInterpolationTime < WEATHER_REFRESH_INTERVAL
+}
 
-  fetchNearestWeather: async (lat: number, lon: number) => {
-    set({ isLoading: true, error: null, useNearestMetar: true })
+function interpolatedAnswerUpdate(state: WeatherState, answer: InterpolatedAnswer): Partial<WeatherState> {
+  const { nearbyMetars, interpolated, lat, lon, now } = answer
+  const stored = state.interpolatedWeather
+  const stillShowingInterpolation =
+    stored !== null &&
+    interpolatedWeatherEqual(interpolated, stored) &&
+    state.precipitation === stored.precipitation &&
+    state.cloudLayers === stored.cloudLayers
 
-    try {
-      const metar = await metarService.fetchNearestMetar(lat, lon, 100)
-
-      if (metar) {
-        const state = get()
-        // When debug override is active, only update METAR data and fog density
-        // Don't overwrite precipitation, wind, or cloud layers
-        if (state.isDebugOverriding) {
-          set({
-            currentMetar: metar,
-            lastFetchTime: Date.now(),
-            isLoading: false,
-            error: null,
-            fogDensity: visibilityToFogDensity(metar.visib),
-            cameraPosition: { lat, lon },
-          })
-        } else {
-          set({
-            currentMetar: metar,
-            lastFetchTime: Date.now(),
-            isLoading: false,
-            error: null,
-            fogDensity: visibilityToFogDensity(metar.visib),
-            cloudLayers: parseCloudLayers(metar),
-            precipitation: parsePrecipitationState(metar),
-            wind: metar.wind,
-            cameraPosition: { lat, lon },
-          })
-        }
-      } else {
-        set({
-          isLoading: false,
-          error: 'No nearby METAR stations',
-        })
-      }
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch nearest weather',
-      })
-    }
-  },
-
-  fetchInterpolatedWeather: async (lat: number, lon: number) => {
-    const state = get()
-    const now = Date.now()
-
-    // Check if position changed enough to warrant a new fetch
-    // Time-based refresh is handled separately by auto-refresh (5 minute interval)
-    // This prevents unnecessary API calls and state updates when camera is stationary
-    if (state.lastInterpolationPosition) {
-      const latDiff = Math.abs(lat - state.lastInterpolationPosition.lat)
-      const lonDiff = Math.abs(lon - state.lastInterpolationPosition.lon)
-
-      // Skip if position hasn't changed much - no need for time check here
-      // Auto-refresh handles periodic updates, this is for position-based updates only
-      if (latDiff < INTERPOLATION_POSITION_THRESHOLD_DEG && lonDiff < INTERPOLATION_POSITION_THRESHOLD_DEG) {
-        return
-      }
-    }
-
-    set({ isLoading: true, error: null, useInterpolation: true })
-
-    try {
-      const nearbyMetars = await metarService.fetchNearestMetars(lat, lon)
-
-      if (nearbyMetars.length > 0) {
-        const interpolated = interpolateWeather(nearbyMetars)
-
-        if (interpolated && !state.isDebugOverriding) {
-          // Check if values actually changed - skip update if identical
-          // This prevents unnecessary React re-renders and cloud layer matching
-          if (state.interpolatedWeather && interpolatedWeatherEqual(interpolated, state.interpolatedWeather)) {
-            // Values unchanged, just update position/timestamp without triggering weather re-render
-            set({
-              lastInterpolationPosition: { lat, lon },
-              lastInterpolationTime: now,
-              cameraPosition: { lat, lon },
-              lastFetchTime: now,
-              isLoading: false,
-            })
-            return
-          }
-
-          set({
-            nearbyMetars,
-            interpolatedWeather: interpolated,
-            lastInterpolationPosition: { lat, lon },
-            lastInterpolationTime: now,
-            cameraPosition: { lat, lon },
-            lastFetchTime: now,
-            isLoading: false,
-            error: null,
-            // Apply interpolated values to active weather state
-            fogDensity: interpolated.fogDensity,
-            cloudLayers: interpolated.cloudLayers,
-            precipitation: interpolated.precipitation,
-            wind: interpolated.wind,
-          })
-        } else if (interpolated) {
-          // Debug override mode - don't overwrite weather effects
-          set({
-            nearbyMetars,
-            interpolatedWeather: interpolated,
-            lastInterpolationPosition: { lat, lon },
-            lastInterpolationTime: now,
-            cameraPosition: { lat, lon },
-            lastFetchTime: now,
-            isLoading: false,
-            error: null,
-            fogDensity: interpolated.fogDensity,
-          })
-        }
-      } else {
-        set({
-          nearbyMetars: [],
-          interpolatedWeather: null,
-          isLoading: false,
-          error: 'No nearby METAR stations for interpolation',
-        })
-      }
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch interpolated weather',
-      })
-    }
-  },
-
-  updateCameraPosition: (lat: number, lon: number) => {
-    const state = get()
-    const oldPos = state.cameraPosition
-
-    // Write only a moved position: every write re-renders the components that select it
-    if (!oldPos || oldPos.lat !== lat || oldPos.lon !== lon) {
-      set({ cameraPosition: { lat, lon } })
-    }
-
-    // Handle interpolation mode
-    if (state.useInterpolation) {
-      // Interpolation handles its own throttling in fetchInterpolatedWeather
-      state.fetchInterpolatedWeather(lat, lon)
-      return
-    }
-
-    // Handle nearest METAR mode (legacy)
-    if (!state.useNearestMetar) {
-      return
-    }
-
-    // Check if position changed enough to warrant a new fetch
-    if (oldPos) {
-      const latDiff = Math.abs(lat - oldPos.lat)
-      const lonDiff = Math.abs(lon - oldPos.lon)
-
-      if (latDiff < POSITION_CHANGE_THRESHOLD && lonDiff < POSITION_CHANGE_THRESHOLD) {
-        // Position hasn't changed much, no need to refetch
-        return
-      }
-    }
-
-    // Throttle fetches - only fetch if last fetch was > NEAREST_METAR_THROTTLE ms ago
-    const timeSinceLastFetch = Date.now() - state.lastFetchTime
-    if (timeSinceLastFetch > NEAREST_METAR_THROTTLE) {
-      state.fetchNearestWeather(lat, lon)
-    }
-  },
-
-  startAutoRefresh: (icao: string) => {
-    const state = get()
-
-    // Clear any existing interval
-    if (state.refreshIntervalId) {
-      clearInterval(state.refreshIntervalId)
-    }
-
-    // Start new refresh interval
-    const intervalId = setInterval(() => {
-      get().fetchWeather(icao)
-    }, WEATHER_REFRESH_INTERVAL)
-
-    set({ refreshIntervalId: intervalId, useNearestMetar: false })
-  },
-
-  startNearestAutoRefresh: () => {
-    const state = get()
-
-    // Clear any existing interval
-    if (state.refreshIntervalId) {
-      clearInterval(state.refreshIntervalId)
-    }
-
-    // Start new refresh interval for nearest METAR
-    const intervalId = setInterval(() => {
-      const currentState = get()
-      if (currentState.cameraPosition && currentState.useNearestMetar) {
-        currentState.fetchNearestWeather(currentState.cameraPosition.lat, currentState.cameraPosition.lon)
-      }
-    }, WEATHER_REFRESH_INTERVAL)
-
-    set({ refreshIntervalId: intervalId, useNearestMetar: true })
-  },
-
-  startInterpolatedAutoRefresh: () => {
-    const state = get()
-
-    // Clear any existing interval
-    if (state.refreshIntervalId) {
-      clearInterval(state.refreshIntervalId)
-    }
-
-    // Start new refresh interval for interpolated weather
-    const intervalId = setInterval(() => {
-      const currentState = get()
-      if (currentState.cameraPosition && currentState.useInterpolation) {
-        // Force refetch by clearing last interpolation time
-        set({ lastInterpolationTime: 0 })
-        currentState.fetchInterpolatedWeather(currentState.cameraPosition.lat, currentState.cameraPosition.lon)
-      }
-    }, WEATHER_REFRESH_INTERVAL)
-
-    set({ refreshIntervalId: intervalId, useInterpolation: true, useNearestMetar: false })
-  },
-
-  stopAutoRefresh: () => {
-    const state = get()
-    if (state.refreshIntervalId) {
-      clearInterval(state.refreshIntervalId)
-      set({ refreshIntervalId: null })
-    }
-  },
-
-  clearWeather: () => {
-    const state = get()
-    if (state.refreshIntervalId) {
-      clearInterval(state.refreshIntervalId)
-    }
-    set({
-      currentMetar: null,
-      lastFetchTime: 0,
+  if (stillShowingInterpolation) {
+    return {
+      cameraPosition: { lat, lon },
+      lastFetchTime: now,
       isLoading: false,
-      error: null,
-      fogDensity: 0,
-      cloudLayers: [],
-      precipitation: DEFAULT_PRECIPITATION,
-      wind: DEFAULT_WIND,
-      cameraPosition: null,
-      useNearestMetar: false,
-      nearbyMetars: [],
-      interpolatedWeather: null,
-      lastInterpolationPosition: null,
-      lastInterpolationTime: 0,
-      useInterpolation: false,
-      refreshIntervalId: null,
-    })
-  },
+    }
+  }
 
-  setUseInterpolation: (useInterpolation: boolean) => {
-    set({ useInterpolation, useNearestMetar: false })
-  },
+  const base: Partial<WeatherState> = {
+    nearbyMetars,
+    interpolatedWeather: interpolated,
+    cameraPosition: { lat, lon },
+    lastFetchTime: now,
+    isLoading: false,
+    error: null,
+  }
 
-  // Debug overrides - allow dev panel to set weather state directly
-  setDebugOverriding: (isOverriding: boolean) => {
-    set({ isDebugOverriding: isOverriding })
-    // When clearing override, restore weather data from current METAR
-    if (!isOverriding) {
-      const state = get()
-      if (state.currentMetar) {
+  if (state.isDebugOverriding) {
+    return { ...base, fogDensity: interpolated.fogDensity }
+  }
+
+  return {
+    ...base,
+    fogDensity: interpolated.fogDensity,
+    cloudLayers: interpolated.cloudLayers,
+    precipitation: interpolated.precipitation,
+    wind: interpolated.wind,
+  }
+}
+
+export const useWeatherStore = create<WeatherState>((set, get) => {
+  let latestRequest = 0
+
+  function releaseDroppedAttempt(attemptPosition: { lat: number; lon: number }, attemptTime: number): void {
+    const state = get()
+    if (!state.useInterpolation) return
+    const stillRecorded =
+      state.lastInterpolationPosition === attemptPosition && state.lastInterpolationTime === attemptTime
+    if (!stillRecorded) return
+    // A superseded request writes nothing, except forgetting its own attempt: otherwise a
+    // dropped answer holds off the next interpolation fetch for a full refresh interval.
+    set({ lastInterpolationPosition: null })
+  }
+
+  return {
+    // Initial state
+    currentMetar: null,
+    lastFetchTime: 0,
+    isLoading: false,
+    error: null,
+    fogDensity: 0,
+    cloudLayers: [],
+    precipitation: DEFAULT_PRECIPITATION,
+    wind: DEFAULT_WIND,
+    cameraPosition: null,
+    useNearestMetar: false,
+    nearbyMetars: [],
+    interpolatedWeather: null,
+    lastInterpolationPosition: null,
+    lastInterpolationTime: 0,
+    useInterpolation: false,
+    refreshIntervalId: null,
+    isDebugOverriding: false,
+
+    fetchWeather: async (icao: string) => {
+      const request = ++latestRequest
+      set({ isLoading: true, error: null, useNearestMetar: false })
+
+      try {
+        const metar = await metarService.fetchMetar(icao)
+        if (request !== latestRequest) return
+
+        if (metar) {
+          const state = get()
+          // When debug override is active, only update METAR data and fog density
+          // Don't overwrite precipitation, wind, or cloud layers
+          if (state.isDebugOverriding) {
+            set({
+              currentMetar: metar,
+              lastFetchTime: Date.now(),
+              isLoading: false,
+              error: null,
+              fogDensity: visibilityToFogDensity(metar.visib),
+            })
+          } else {
+            const newPrecip = parsePrecipitationState(metar)
+            set({
+              currentMetar: metar,
+              lastFetchTime: Date.now(),
+              isLoading: false,
+              error: null,
+              fogDensity: visibilityToFogDensity(metar.visib),
+              cloudLayers: parseCloudLayers(metar),
+              precipitation: newPrecip,
+              wind: metar.wind,
+            })
+          }
+        } else {
+          set({
+            isLoading: false,
+            error: 'No METAR data available',
+          })
+        }
+      } catch (error) {
+        if (request !== latestRequest) return
         set({
-          cloudLayers: parseCloudLayers(state.currentMetar),
-          precipitation: parsePrecipitationState(state.currentMetar),
-          wind: state.currentMetar.wind,
+          isLoading: false,
+          error: error instanceof Error ? error.message : 'Failed to fetch weather',
         })
       }
-    }
-  },
+    },
 
-  setPrecipitation: (precipitation: PrecipitationState) => {
-    set({ precipitation })
-  },
+    fetchNearestWeather: async (lat: number, lon: number) => {
+      const request = ++latestRequest
+      set({ isLoading: true, error: null, useNearestMetar: true })
 
-  setWind: (wind: WindState) => {
-    set({ wind })
-  },
+      try {
+        const metar = await metarService.fetchNearestMetar(lat, lon, 100)
+        if (request !== latestRequest) return
 
-  setCloudLayers: (cloudLayers: CloudLayer[]) => {
-    set({ cloudLayers })
-  },
-}))
+        if (metar) {
+          const state = get()
+          // When debug override is active, only update METAR data and fog density
+          // Don't overwrite precipitation, wind, or cloud layers
+          if (state.isDebugOverriding) {
+            set({
+              currentMetar: metar,
+              lastFetchTime: Date.now(),
+              isLoading: false,
+              error: null,
+              fogDensity: visibilityToFogDensity(metar.visib),
+              cameraPosition: { lat, lon },
+            })
+          } else {
+            set({
+              currentMetar: metar,
+              lastFetchTime: Date.now(),
+              isLoading: false,
+              error: null,
+              fogDensity: visibilityToFogDensity(metar.visib),
+              cloudLayers: parseCloudLayers(metar),
+              precipitation: parsePrecipitationState(metar),
+              wind: metar.wind,
+              cameraPosition: { lat, lon },
+            })
+          }
+        } else {
+          set({
+            isLoading: false,
+            error: 'No nearby METAR stations',
+          })
+        }
+      } catch (error) {
+        if (request !== latestRequest) return
+        set({
+          isLoading: false,
+          error: error instanceof Error ? error.message : 'Failed to fetch nearest weather',
+        })
+      }
+    },
+
+    fetchInterpolatedWeather: async (lat: number, lon: number) => {
+      const now = Date.now()
+      if (shouldSkipInterpolationFetch(get(), lat, lon, now)) return
+
+      const attemptPosition = { lat, lon }
+      const request = ++latestRequest
+      set({
+        isLoading: true,
+        error: null,
+        useInterpolation: true,
+        lastInterpolationPosition: attemptPosition,
+        lastInterpolationTime: now,
+      })
+
+      try {
+        const nearbyMetars = await metarService.fetchNearestMetars(lat, lon)
+        if (request !== latestRequest) {
+          releaseDroppedAttempt(attemptPosition, now)
+          return
+        }
+        if (!get().useInterpolation) {
+          set({ isLoading: false })
+          return
+        }
+
+        if (nearbyMetars.length > 0) {
+          const interpolated = interpolateWeather(nearbyMetars)
+          if (interpolated) {
+            set(interpolatedAnswerUpdate(get(), { nearbyMetars, interpolated, lat, lon, now }))
+          }
+        } else {
+          set({
+            isLoading: false,
+            error: 'No nearby METAR stations for interpolation',
+          })
+        }
+      } catch (error) {
+        if (request !== latestRequest) {
+          releaseDroppedAttempt(attemptPosition, now)
+          return
+        }
+        set({
+          isLoading: false,
+          error: error instanceof Error ? error.message : 'Failed to fetch interpolated weather',
+        })
+      }
+    },
+
+    updateCameraPosition: (lat: number, lon: number) => {
+      const state = get()
+      const oldPos = state.cameraPosition
+
+      // Write only a moved position: every write re-renders the components that select it
+      if (!oldPos || oldPos.lat !== lat || oldPos.lon !== lon) {
+        set({ cameraPosition: { lat, lon } })
+      }
+
+      // Handle interpolation mode
+      if (state.useInterpolation) {
+        // Interpolation handles its own throttling in fetchInterpolatedWeather
+        state.fetchInterpolatedWeather(lat, lon)
+        return
+      }
+
+      // Handle nearest METAR mode (legacy)
+      if (!state.useNearestMetar) {
+        return
+      }
+
+      // Check if position changed enough to warrant a new fetch
+      if (oldPos) {
+        const latDiff = Math.abs(lat - oldPos.lat)
+        const lonDiff = Math.abs(lon - oldPos.lon)
+
+        if (latDiff < POSITION_CHANGE_THRESHOLD && lonDiff < POSITION_CHANGE_THRESHOLD) {
+          // Position hasn't changed much, no need to refetch
+          return
+        }
+      }
+
+      // Throttle fetches - only fetch if last fetch was > NEAREST_METAR_THROTTLE ms ago
+      const timeSinceLastFetch = Date.now() - state.lastFetchTime
+      if (timeSinceLastFetch > NEAREST_METAR_THROTTLE) {
+        state.fetchNearestWeather(lat, lon)
+      }
+    },
+
+    startAutoRefresh: (icao: string) => {
+      const state = get()
+
+      // Clear any existing interval
+      if (state.refreshIntervalId) {
+        clearInterval(state.refreshIntervalId)
+      }
+
+      // Start new refresh interval
+      const intervalId = setInterval(() => {
+        get().fetchWeather(icao)
+      }, WEATHER_REFRESH_INTERVAL)
+
+      set({ refreshIntervalId: intervalId, useNearestMetar: false })
+    },
+
+    startNearestAutoRefresh: () => {
+      const state = get()
+
+      // Clear any existing interval
+      if (state.refreshIntervalId) {
+        clearInterval(state.refreshIntervalId)
+      }
+
+      // Start new refresh interval for nearest METAR
+      const intervalId = setInterval(() => {
+        const currentState = get()
+        if (currentState.cameraPosition && currentState.useNearestMetar) {
+          currentState.fetchNearestWeather(currentState.cameraPosition.lat, currentState.cameraPosition.lon)
+        }
+      }, WEATHER_REFRESH_INTERVAL)
+
+      set({ refreshIntervalId: intervalId, useNearestMetar: true })
+    },
+
+    startInterpolatedAutoRefresh: () => {
+      const state = get()
+
+      // Clear any existing interval
+      if (state.refreshIntervalId) {
+        clearInterval(state.refreshIntervalId)
+      }
+
+      // Start new refresh interval for interpolated weather
+      const intervalId = setInterval(() => {
+        const currentState = get()
+        if (currentState.cameraPosition && currentState.useInterpolation) {
+          // Force refetch by clearing last interpolation time
+          set({ lastInterpolationTime: 0 })
+          currentState.fetchInterpolatedWeather(currentState.cameraPosition.lat, currentState.cameraPosition.lon)
+        }
+      }, WEATHER_REFRESH_INTERVAL)
+
+      set({ refreshIntervalId: intervalId, useInterpolation: true, useNearestMetar: false })
+    },
+
+    stopAutoRefresh: () => {
+      const state = get()
+      if (state.refreshIntervalId) {
+        clearInterval(state.refreshIntervalId)
+        set({ refreshIntervalId: null })
+      }
+    },
+
+    clearWeather: () => {
+      ++latestRequest
+      const state = get()
+      if (state.refreshIntervalId) {
+        clearInterval(state.refreshIntervalId)
+      }
+      set({
+        currentMetar: null,
+        lastFetchTime: 0,
+        isLoading: false,
+        error: null,
+        fogDensity: 0,
+        cloudLayers: [],
+        precipitation: DEFAULT_PRECIPITATION,
+        wind: DEFAULT_WIND,
+        cameraPosition: null,
+        useNearestMetar: false,
+        nearbyMetars: [],
+        interpolatedWeather: null,
+        lastInterpolationPosition: null,
+        lastInterpolationTime: 0,
+        useInterpolation: false,
+        refreshIntervalId: null,
+      })
+    },
+
+    setUseInterpolation: (useInterpolation: boolean) => {
+      const entering = useInterpolation && !get().useInterpolation
+      if (entering) {
+        set({ useInterpolation, useNearestMetar: false, lastInterpolationPosition: null })
+        return
+      }
+      set({ useInterpolation, useNearestMetar: false })
+    },
+
+    // Debug overrides - allow dev panel to set weather state directly
+    setDebugOverriding: (isOverriding: boolean) => {
+      set({ isDebugOverriding: isOverriding })
+      // When clearing override, restore weather data from current METAR
+      if (!isOverriding) {
+        const state = get()
+        if (state.currentMetar) {
+          set({
+            cloudLayers: parseCloudLayers(state.currentMetar),
+            precipitation: parsePrecipitationState(state.currentMetar),
+            wind: state.currentMetar.wind,
+          })
+        }
+      }
+    },
+
+    setPrecipitation: (precipitation: PrecipitationState) => {
+      set({ precipitation })
+    },
+
+    setWind: (wind: WindState) => {
+      set({ wind })
+    },
+
+    setCloudLayers: (cloudLayers: CloudLayer[]) => {
+      set({ cloudLayers })
+    },
+  }
+})
