@@ -26,7 +26,9 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 
   Profiling and timing runs stay on this PC, never on a builder: `--slot critical --alone --local` with a `--reason`, 5 to 10 minutes at a time (owner). Build before, in a heavy slot, so the critical slot holds measuring alone, and cut the cases until a run fits.
 
-  A run that draws the globe on the Windows builder (a set of stills) goes through `scripts/dev/gate-with-ion-token.ps1` in place of `tools/gate.ps1 run` (`docs/DRIVING_CONVENTIONS.md`, the headless rule); app stills stay on this PC until a tracked script takes them there (TC3D-556, Take app stills on a gate builder with the Cesium token passed safely).
+  A run that draws the globe on the Windows builder (a set of stills) goes through `scripts/dev/gate-with-ion-token.ps1` in place of `tools/gate.ps1 run` (`docs/DRIVING_CONVENTIONS.md`, the headless rule).
+
+  App stills are taken there too: `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>]` (`docs/DRIVING_CONVENTIONS.md`, "Take app stills with the tracked script").
 - A Blender run through `scripts/scenery/blender-job.ps1` carries neither `--desktop hidden` nor `--local`, `--install` included.
 - A commit, whose prek hook runs Biome on staged files: `--log .tmp/commit.log --timeout 300 --slot light -- git commit -F .tmp/msg-<slug>.txt`. A push runs bare (`git push`), never under the gate: its pre-push hooks run their type check and clippy through the gate themselves (clippy with `TC3D_CHECK_BUILD=1`), and a nested gate is refused.
 

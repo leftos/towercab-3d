@@ -66,6 +66,24 @@ The full transcript list: never read `/api/global-settings` or the localStorage 
 Never list `browser_network_requests` unfiltered, call `browser_network_request` on an ion or `/api/global-settings` entry, or save either into the repository (Vite's `/@fs/` serves it); a console line located at a failed ion URL prints the URL. The Google key is served when Google is the imagery provider, as the desktop server serves it, so the same rules cover it.
 Source: scripts/dev/devApi.ts; .mcp.json; the `vite:headless` script in package.json. Seen: documented.
 
+### Take app stills with the tracked script
+<!-- rule: app-stills-script scope: project -->
+
+Stills of the running app come from `scripts/dev/stills/shoot.ts`, which reads a small JSON plan (`scripts/dev/stills/plans/example.json`; the fields are in `scripts/dev/stills/plan.ts`), starts its own dev server and headless browser and stops them. It runs on the Windows gate builder:
+
+`pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>] [--out <folder>]`
+
+A run on this PC goes through `tools/gate.ps1 run` with `--local` and a `--reason`.
+
+The pictures and `report.json` come back to `.tmp/routed/stills/<plan name>/` unless `--out` names another folder; the selected views' old pictures and the old report are deleted first.
+
+Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole. The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
+
+`--cost` reads what a view costs in graphics time. It is a timing run, so it runs on this PC (`--slot critical --alone --local` with a `--reason`) through `tools/gate.ps1 run`, not the token launcher: the script refuses `--cost` on a builder or with `TC3D_ION_TOKEN` set.
+
+The token reaches only the script and its dev server, never the browser, git, a log, the report or a picture. Any other child process that the script or the dev server starts takes its environment from `withoutIonToken` (`scripts/dev/childEnv.ts`).
+Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/childEnv.ts; scripts/dev/gate-with-ion-token.ps1. Seen: documented.
+
 ### Launch in the background with the debug port, start when the hook answers, and stop what you started
 <!-- rule: launch-isolated-lifecycle -->
 
