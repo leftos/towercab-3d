@@ -203,7 +203,7 @@ export function VnasStatusPopover({ onClose, toggleRef }: VnasStatusPopoverProps
         {vnasStatus.state === 'disconnected' && !isAuthenticating && (
           <div className="vnas-popover-env">
             <span>Environment</span>
-            <VnasEnvironmentSelect value={selectedEnv} onChange={setSelectedEnv} />
+            <VnasEnvironmentSelect value={selectedEnv} onChange={setSelectedEnv} ariaLabel="vNAS environment" />
           </div>
         )}
 

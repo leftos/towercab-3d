@@ -7,6 +7,7 @@ import type {
   TextSpec,
   ToggleSpec,
 } from '@/components/UI/settings/registry/types'
+import { SecretInput } from '@/components/UI/settings/SecretInput'
 import { axisFieldId } from '@/components/UI/settings/settingAccess'
 import { formatSettingValue } from '@/components/UI/settings/settingFormat'
 import type { AxisInvertSettings } from '@/types/settings'
@@ -195,18 +196,30 @@ export function TextControlView(props: TextControlViewProps) {
         if (draft !== value) onChange(draft)
       }}
     >
-      <input
-        id={id}
-        type={spec.secret ? 'password' : 'text'}
-        aria-label={label}
-        aria-describedby={describedBy}
-        placeholder={spec.placeholder}
-        autoComplete="off"
-        spellCheck={false}
-        disabled={disabled}
-        value={draft}
-        onChange={(event) => onDraft(event.target.value)}
-      />
+      {spec.secret ? (
+        <SecretInput
+          id={id}
+          label={label}
+          describedBy={describedBy}
+          placeholder={spec.placeholder}
+          disabled={disabled}
+          value={draft}
+          onChange={onDraft}
+        />
+      ) : (
+        <input
+          id={id}
+          type="text"
+          aria-label={label}
+          aria-describedby={describedBy}
+          placeholder={spec.placeholder}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={disabled}
+          value={draft}
+          onChange={(event) => onDraft(event.target.value)}
+        />
+      )}
       <button
         type="submit"
         aria-label={`Save ${label}`}

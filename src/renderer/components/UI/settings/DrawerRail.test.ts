@@ -11,7 +11,7 @@ describe('DrawerRail', () => {
   it('has a named button with a tooltip for each category, in order', () => {
     const names = [
       'General',
-      'Configuration',
+      'Connections',
       'Traffic &amp; Labels',
       'Aircraft Models',
       'Graphics',

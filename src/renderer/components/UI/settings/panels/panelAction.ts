@@ -17,3 +17,20 @@ export function trackPanelLoad(panel: string, load: Promise<unknown>): Promise<v
     },
   )
 }
+
+/**
+ * Saves a panel's value; a failure is logged in full, and the panel shows only what was not saved.
+ *
+ * @param what - What is saved, as a sentence names it: `the token`
+ * @param write - The save
+ * @returns The text to show, or null once it is saved
+ */
+export async function trySave(what: string, write: () => Promise<void>): Promise<string | null> {
+  try {
+    await write()
+    return null
+  } catch (error) {
+    console.error(`[Settings] Could not save ${what}:`, error)
+    return `Could not save ${what}`
+  }
+}

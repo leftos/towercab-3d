@@ -13,7 +13,6 @@ import { DRAWER_MIN_WIDTH } from '@/components/UI/settings/drawerRules'
 import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import SettingsAboutTab from './SettingsAboutTab'
-import SettingsConfigurationTab from './SettingsConfigurationTab'
 import SettingsGraphicsWeatherTab from './SettingsGraphicsWeatherTab'
 import SettingsModsTab from './SettingsModsTab'
 import './ControlsBar.css'
@@ -30,8 +29,7 @@ type PanelProps = PageProps & { category: DrawerCategoryId; onSelect: (id: Drawe
 
 function DrawerPage({ category, ...props }: PageProps & { category: DrawerCategoryId }) {
   switch (category) {
-    case 'configuration':
-      return <SettingsConfigurationTab />
+    case 'connections':
     case 'labels':
     case 'models':
     case 'developer':
@@ -142,7 +140,7 @@ function RestartDialog({ onClose }: { onClose: () => void }) {
 
 /** The settings, docked to the right edge beside a scene that stays live, and the restart notice they raise */
 function SettingsDrawer({ isOpen, ...page }: SettingsDrawerProps) {
-  const [category, setCategory] = useState<DrawerCategoryId>('configuration')
+  const [category, setCategory] = useState<DrawerCategoryId>('connections')
   const [showRestartDialog, setShowRestartDialog] = useState(false)
 
   return (

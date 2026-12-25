@@ -199,7 +199,7 @@ export function VnasPanel() {
               <>
                 <div className="vnas-panel-row">
                   <span>Environment</span>
-                  <VnasEnvironmentSelect value={selectedEnv} onChange={setSelectedEnv} />
+                  <VnasEnvironmentSelect value={selectedEnv} onChange={setSelectedEnv} ariaLabel="vNAS environment" />
                 </div>
 
                 <button type="button" className="vnas-panel-button primary" onClick={handleStartAuth}>

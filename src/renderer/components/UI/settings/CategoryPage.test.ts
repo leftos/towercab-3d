@@ -69,7 +69,7 @@ describe('CategoryPage', () => {
 const DesktopPanel = () => createElement('div', { 'data-panel': 'desktop' })
 const SharedPanel = () => createElement('div', { 'data-panel': 'shared' })
 
-describe('panels for the desktop app alone', () => {
+describe('panels and rows for the desktop app alone', () => {
   const desktop: PanelItem = {
     kind: 'panel',
     id: 'test.desktop',
@@ -78,14 +78,15 @@ describe('panels for the desktop app alone', () => {
     Component: DesktopPanel,
   }
   const shared: PanelItem = { kind: 'panel', id: 'test.shared', label: 'Shared', Component: SharedPanel }
+  const hostRow = { ...toggle('test.hostRow'), tauriOnly: true }
   const sections: readonly SettingSection[] = [
-    { title: 'Mixed', items: [toggle('test.row'), desktop, shared] },
+    { title: 'Mixed', items: [toggle('test.row'), hostRow, desktop, shared] },
     { title: 'Desktop', items: [desktop] },
   ]
   const page = () => shown(renderToStaticMarkup(createElement(CategoryPage, { sections })))
 
   it('are shown in the desktop app', () => {
-    expect(page()).toEqual(['Mixed', 'test.row', 'desktop', 'shared', 'Desktop', 'desktop'])
+    expect(page()).toEqual(['Mixed', 'test.row', 'test.hostRow', 'desktop', 'shared', 'Desktop', 'desktop'])
   })
 
   it('are left out in a remote browser, with the title of a section that has nothing else', () => {
