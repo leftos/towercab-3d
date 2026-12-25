@@ -6,6 +6,7 @@
 //! - Settings shared across all browsers/devices
 
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -934,6 +935,31 @@ pub fn merge_remote_write(existing: &GlobalSettings, incoming: GlobalSettings) -
 // PERSISTENCE FUNCTIONS
 // =============================================================================
 
+/// Why the settings file could not be read. The webview receives it as
+/// `{ "kind": "unavailable" | "damaged", "message": "..." }`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", content = "message", rename_all = "camelCase")]
+pub enum SettingsReadError {
+    /// The file cannot be examined or opened; a later read may succeed
+    Unavailable(String),
+    /// The file was read, and its content is not valid settings
+    Damaged(String),
+}
+
+impl fmt::Display for SettingsReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unavailable(message) | Self::Damaged(message) => f.write_str(message),
+        }
+    }
+}
+
+impl From<SettingsReadError> for String {
+    fn from(error: SettingsReadError) -> Self {
+        error.to_string()
+    }
+}
+
 /// Get the path to the global settings file
 pub fn get_global_settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let app_data = app
@@ -959,12 +985,13 @@ pub fn get_global_settings_path(app: tauri::AppHandle) -> Result<String, String>
 /// Returns default settings if file doesn't exist
 /// The vNAS tokens stay in Rust: the host webview never receives them.
 #[tauri::command]
-pub fn read_global_settings(app: tauri::AppHandle) -> Result<GlobalSettings, String> {
-    read_host_settings_file(&get_global_settings_file(&app)?)
+pub fn read_global_settings(app: tauri::AppHandle) -> Result<GlobalSettings, SettingsReadError> {
+    let settings_file = get_global_settings_file(&app).map_err(SettingsReadError::Unavailable)?;
+    read_host_settings_file(&settings_file)
 }
 
 /// The host webview's view of the settings file: everything but the vNAS tokens
-fn read_host_settings_file(settings_file: &Path) -> Result<GlobalSettings, String> {
+fn read_host_settings_file(settings_file: &Path) -> Result<GlobalSettings, SettingsReadError> {
     let settings = read_settings_file(settings_file)?;
     Ok(GlobalSettings {
         vnas_tokens: None,
@@ -1004,7 +1031,7 @@ fn update_settings_file(
     settings_file: &Path,
     change: impl FnOnce(GlobalSettings) -> GlobalSettings,
 ) -> Result<GlobalSettings, String> {
-    update_settings_file_with(settings_file, read_settings_file, change)
+    update_settings_file_with(settings_file, |file| Ok(read_settings_file(file)?), change)
 }
 
 /// `update_settings_file`, reading the existing settings with `read`
@@ -1022,18 +1049,33 @@ fn update_settings_file_with(
     Ok(updated)
 }
 
-/// Read the settings file exactly as stored, or the defaults when it does not exist yet
-pub fn read_settings_file(settings_file: &Path) -> Result<GlobalSettings, String> {
-    if !settings_file.exists() {
-        return Ok(GlobalSettings::default());
+/// The settings file's content, or `None` when there is no such file
+fn read_settings_bytes(settings_file: &Path) -> Result<Option<Vec<u8>>, SettingsReadError> {
+    let unavailable = |e: std::io::Error| {
+        SettingsReadError::Unavailable(format!(
+            "Failed to read global settings {:?}: {}",
+            settings_file, e
+        ))
+    };
+    if !settings_file.try_exists().map_err(unavailable)? {
+        return Ok(None);
     }
+    fs::read(settings_file).map(Some).map_err(unavailable)
+}
 
-    let content = fs::read_to_string(settings_file)
-        .map_err(|e| format!("Failed to read global settings {:?}: {}", settings_file, e))?;
+/// Read the settings file exactly as stored, or the defaults when it does not exist yet
+pub fn read_settings_file(settings_file: &Path) -> Result<GlobalSettings, SettingsReadError> {
+    let Some(content) = read_settings_bytes(settings_file)? else {
+        return Ok(GlobalSettings::default());
+    };
 
     // Parse with defaults for missing fields (for forward compatibility)
-    let mut settings: GlobalSettings = serde_json::from_str(&content)
-        .map_err(|e| format!("Failed to parse global settings {:?}: {}", settings_file, e))?;
+    let mut settings: GlobalSettings = serde_json::from_slice(&content).map_err(|e| {
+        SettingsReadError::Damaged(format!(
+            "Failed to parse global settings {:?}: {}",
+            settings_file, e
+        ))
+    })?;
     settings.disabled_mods = migrate_disabled_mods(std::mem::take(&mut settings.disabled_mods));
     Ok(settings)
 }
@@ -1141,12 +1183,10 @@ pub fn write_host_settings_file(
 /// the vNAS tokens it held are lost. The original stays until the write replaces it. Writes
 /// go through a rename, so a file that does not parse is corrupt, not half-written.
 fn read_or_set_aside(settings_file: &Path) -> Result<GlobalSettings, String> {
-    if !settings_file.exists() {
+    let Some(content) = read_settings_bytes(settings_file)? else {
         return Ok(GlobalSettings::default());
-    }
-    let content = fs::read_to_string(settings_file)
-        .map_err(|e| format!("Failed to read global settings {:?}: {}", settings_file, e))?;
-    match serde_json::from_str(&content) {
+    };
+    match serde_json::from_slice(&content) {
         Ok(settings) => Ok(settings),
         Err(parse_error) => {
             let aside = set_aside(settings_file)?;
@@ -2045,6 +2085,110 @@ mod tests {
             .map(|path| fs::read_to_string(path).expect("read set-aside file"))
             .collect();
         assert_eq!(set_aside, vec!["{ not json".to_string()]);
+    }
+
+    /// A path no file system call accepts, so the file behind it cannot be examined
+    const UNEXAMINABLE_PATH: &str = "tc3d-settings\0global-settings.json";
+
+    #[test]
+    fn settings_file_that_cannot_be_examined_is_unavailable() {
+        let error = read_settings_file(Path::new(UNEXAMINABLE_PATH))
+            .expect_err("a file that cannot be examined is not a missing one");
+
+        assert!(
+            matches!(&error, SettingsReadError::Unavailable(_)),
+            "{error:?}"
+        );
+        assert!(
+            error
+                .to_string()
+                .starts_with("Failed to read global settings"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn host_write_refuses_a_file_that_cannot_be_examined() {
+        let error = write_host_settings_file(
+            Path::new(UNEXAMINABLE_PATH),
+            populated(),
+            &AtomicBool::new(false),
+        )
+        .expect_err("host write to a file that cannot be examined");
+
+        assert!(
+            error.starts_with("Failed to read global settings"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn settings_file_with_invalid_content_is_damaged() {
+        let whole = serde_json::to_vec(&populated()).expect("serialise settings");
+        let cases: [(&str, &[u8]); 5] = [
+            ("empty", b""),
+            ("cut short", &whole[..whole.len() / 2]),
+            ("no fields", b"{}"),
+            ("wrong type", b"[1]"),
+            ("not UTF-8", b"{ \"cesiumIonToken\": \"\xff\xfe\" }"),
+        ];
+        for (name, content) in cases {
+            let file = TempSettingsFile::new("invalid-content");
+            fs::write(&file.0, content).expect("seed damaged file");
+
+            let error = read_settings_file(&file.0).expect_err(name);
+
+            assert!(
+                matches!(&error, SettingsReadError::Damaged(_)),
+                "{name}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn missing_settings_file_reads_as_the_defaults() {
+        let file = TempSettingsFile::new("missing");
+
+        let settings = read_settings_file(&file.0).expect("read a missing file");
+
+        assert_eq!(
+            serde_json::to_value(&settings).expect("serialise settings"),
+            serde_json::to_value(GlobalSettings::default()).expect("serialise defaults")
+        );
+    }
+
+    #[test]
+    fn settings_read_error_reaches_the_webview_with_its_kind() {
+        assert_eq!(
+            serde_json::to_value(SettingsReadError::Unavailable("locked".to_string()))
+                .expect("serialise unavailable"),
+            serde_json::json!({ "kind": "unavailable", "message": "locked" })
+        );
+        assert_eq!(
+            serde_json::to_value(SettingsReadError::Damaged("cut short".to_string()))
+                .expect("serialise damaged"),
+            serde_json::json!({ "kind": "damaged", "message": "cut short" })
+        );
+    }
+
+    #[test]
+    fn host_write_over_a_file_that_is_not_utf8_sets_it_aside() {
+        let file = TempSettingsFile::new("host-write-not-utf8");
+        let damaged: &[u8] = b"{ \"cesiumIonToken\": \"\xff\xfe\" }";
+        fs::write(&file.0, damaged).expect("seed file that is not UTF-8");
+
+        write_host_settings_file(&file.0, populated(), &AtomicBool::new(false))
+            .expect("host write over a file that is not UTF-8");
+
+        let stored = read_settings_file(&file.0).expect("read back");
+        assert_eq!(stored.cesium_ion_token, "SECRET-ion");
+        let set_aside: Vec<Vec<u8>> = fs::read_dir(file.0.parent().expect("settings folder"))
+            .expect("list settings folder")
+            .map(|entry| entry.expect("folder entry").path())
+            .filter(|path| path.to_string_lossy().contains(".corrupt-"))
+            .map(|path| fs::read(path).expect("read set-aside file"))
+            .collect();
+        assert_eq!(set_aside, vec![damaged.to_vec()]);
     }
 
     #[test]

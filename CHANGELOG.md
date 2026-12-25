@@ -22,6 +22,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Low terminal parts now draw as glass walls, not skybridges, big hangars get taller doors, and lit entry doors glow down to the ground.
 
 ### Fixed
+- A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
 - Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.

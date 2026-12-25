@@ -306,6 +306,12 @@ A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app
 
 **Migrations:** `MIGRATIONS` in `settingsStore.ts` is the ordered table of named migration functions; a stored state older than an entry's version runs it, and `repairSettings` runs last, filling missing fields from the defaults and replacing a `weather.stageQuality` that is no preset with `defaultWeatherQuality`. `importSettings` does the same for an imported weather quality.
 
+**When the settings file cannot be read at start:** `initializeGlobalSettings` resolves only after a good read, so nothing after the first loading step runs. Until then `saveSettings` writes nothing, no migration runs, and `LoadingScreen` shows `SettingsFailureCard`: Retry, and for a damaged file on the desktop "Start over with defaults".
+
+The host tells the two causes apart (`SettingsReadError` in `settings.rs`: `unavailable` or `damaged`); a remote browser only learns that the read failed. After a good read nothing stops the start: a listener or migration that throws is logged.
+
+A one-time migration out of the page's storage runs only if it can record that it ran; otherwise it would put old values over newer ones at every start.
+
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
 Tauri Mode (Desktop):

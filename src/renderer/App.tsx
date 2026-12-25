@@ -11,7 +11,11 @@ import DataLoadingOverlay from './components/UI/DataLoadingOverlay'
 import DeviceOptimizationPrompt from './components/UI/DeviceOptimizationPrompt'
 import KeyboardCheatsheet from './components/UI/KeyboardCheatsheet'
 import KeyboardCheatsheetTip from './components/UI/KeyboardCheatsheetTip'
-import LoadingScreen, { type LoadingProgress, type LoadingStep } from './components/UI/LoadingScreen'
+import LoadingScreen, {
+  type LoadingProgress,
+  type LoadingStep,
+  type SettingsFailure,
+} from './components/UI/LoadingScreen'
 import MagnificationIndicator from './components/UI/MagnificationIndicator'
 import MeasuringTool from './components/UI/MeasuringTool'
 import MetarOverlay from './components/UI/MetarOverlay'
@@ -68,6 +72,17 @@ import {
 } from './utils/urlParams'
 import { isOrbitWithoutAirport } from './utils/viewingContext'
 
+/** What the loading screen shows while the global settings cannot be read, undefined when they can */
+function useSettingsFailure(): SettingsFailure | undefined {
+  const kind = useGlobalSettingsStore((state) => state.loadFailure)
+  const busy = useGlobalSettingsStore((state) => state.loading)
+  const startOverFailed = useGlobalSettingsStore((state) => state.startOverFailed)
+  const onRetry = useGlobalSettingsStore((state) => state.initialize)
+  const onStartOver = useGlobalSettingsStore((state) => state.startOverWithDefaults)
+  if (!kind) return undefined
+  return { kind, remote: isRemoteMode(), busy, startOverFailed, onRetry, onStartOver }
+}
+
 function App() {
   // Drives auto-collapse of the aircraft panel into its edge-dock strip on
   // tablet-width viewports. Mounted once at the App root.
@@ -96,6 +111,7 @@ function App() {
   const popModal = useUIFeedbackStore((state) => state.popModal)
 
   // Loading progress state
+  const settingsFailure = useSettingsFailure()
   const [isLoading, setIsLoading] = useState(true)
   const [loadingProgress, setLoadingProgress] = useState<LoadingProgress>({
     currentStep: 0,
@@ -604,7 +620,7 @@ function App() {
   ])
 
   if (isLoading) {
-    return <LoadingScreen progress={loadingProgress} steps={loadingSteps} />
+    return <LoadingScreen progress={loadingProgress} steps={loadingSteps} settingsFailure={settingsFailure} />
   }
 
   return (

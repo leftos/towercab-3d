@@ -239,6 +239,12 @@ async function migrateFsltlToMsfs(settings: GlobalSettings): Promise<Partial<MSF
   }
 }
 
+/**
+ * Why the settings could not be read: the file or the host could not be reached just now, or the
+ * file's content is not valid settings
+ */
+export type SettingsLoadFailure = 'unavailable' | 'damaged'
+
 interface GlobalSettingsState extends GlobalSettings {
   /** Whether the store has been initialized (loaded from disk) */
   initialized: boolean
@@ -246,15 +252,27 @@ interface GlobalSettingsState extends GlobalSettings {
   /** Whether we're currently loading settings */
   loading: boolean
 
-  /** Error message if loading failed */
+  /** Why the last read failed; null before the first read ends and after one succeeds */
+  loadFailure: SettingsLoadFailure | null
+
+  /** Whether the last start over with defaults could not write the settings file */
+  startOverFailed: boolean
+
+  /** Error message if loading failed; it can hold a path, so it is never shown */
   error: string | null
 
   /** Path to the global settings file (for diagnostics) */
   settingsFilePath: string | null
 
   // Actions
-  /** Initialize the store by loading settings from disk */
+  /**
+   * Initialize the store by loading settings from disk. When the read fails the store stays
+   * uninitialized with `loadFailure` set, and calling this again retries.
+   */
   initialize: () => Promise<void>
+
+  /** Replace a damaged settings file with the defaults (desktop app only) */
+  startOverWithDefaults: () => Promise<void>
 
   /** Update Cesium Ion token */
   setCesiumIonToken: (token: string) => Promise<void>
@@ -311,8 +329,15 @@ interface GlobalSettingsState extends GlobalSettings {
 /**
  * Save settings to disk via Tauri or HTTP API
  * In remote browser mode, saves via HTTP which updates the host settings
+ *
+ * Until a read has succeeded the store holds defaults, so nothing is saved: a save sends every
+ * setting and would replace the user's.
  */
 async function saveSettings(settings: GlobalSettings): Promise<void> {
+  if (!useGlobalSettingsStore.getState().initialized) {
+    console.warn('[GlobalSettings] Not saved: the settings have not been read yet')
+    return
+  }
   try {
     await globalSettingsApi.write(settings)
   } catch (error) {
@@ -321,130 +346,245 @@ async function saveSettings(settings: GlobalSettings): Promise<void> {
   }
 }
 
+/** Fill in the defaults for every setting the stored ones lack, nested objects included */
+function mergeWithDefaults(settings: GlobalSettings): GlobalSettings {
+  return {
+    ...DEFAULT_GLOBAL_SETTINGS,
+    ...settings,
+    imagery: {
+      ...DEFAULT_GLOBAL_SETTINGS.imagery,
+      ...settings.imagery,
+      cesiumAdjustments: {
+        ...DEFAULT_GLOBAL_SETTINGS.imagery.cesiumAdjustments,
+        ...settings.imagery?.cesiumAdjustments,
+      },
+      googleAdjustments: {
+        ...DEFAULT_GLOBAL_SETTINGS.imagery.googleAdjustments,
+        ...settings.imagery?.googleAdjustments,
+      },
+    },
+    msfsModels: { ...DEFAULT_MSFS_MODEL_SETTINGS, ...settings.msfsModels },
+    fsltl: { ...DEFAULT_GLOBAL_SETTINGS.fsltl, ...settings.fsltl },
+    airports: { ...DEFAULT_GLOBAL_SETTINGS.airports, ...settings.airports },
+    server: { ...DEFAULT_GLOBAL_SETTINGS.server, ...settings.server },
+    realtraffic: { ...DEFAULT_GLOBAL_SETTINGS.realtraffic, ...settings.realtraffic },
+    viewports: {
+      ...DEFAULT_GLOBAL_SETTINGS.viewports,
+      ...settings.viewports,
+      airportConfigs: settings.viewports?.airportConfigs ?? DEFAULT_GLOBAL_SETTINGS.viewports.airportConfigs,
+      orbitSettings: settings.viewports?.orbitSettings ?? DEFAULT_GLOBAL_SETTINGS.viewports.orbitSettings,
+    },
+    display: { ...DEFAULT_GLOBAL_DISPLAY_SETTINGS, ...settings.display },
+  }
+}
+
+type SettingsRead =
+  | { failure: null; settings: GlobalSettings; settingsFilePath: string }
+  | { failure: SettingsLoadFailure; message: string }
+
+/** The text of an error thrown by the settings API; the host's read error carries it as `message` */
+function errorMessage(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    return String(error.message)
+  }
+  return String(error)
+}
+
+/** Set state on the load path; a listener that throws is logged, since the new state is already stored */
+function setLoadState(partial: Partial<GlobalSettingsState>): void {
+  try {
+    useGlobalSettingsStore.setState(partial)
+  } catch (error) {
+    console.error('[GlobalSettings] A listener failed:', errorMessage(error))
+  }
+}
+
+/** Only the host can say that the file is damaged; every other error may pass */
+function readFailureOf(error: unknown): SettingsLoadFailure {
+  const damaged = typeof error === 'object' && error !== null && 'kind' in error && error.kind === 'damaged'
+  return damaged ? 'damaged' : 'unavailable'
+}
+
+/** Read the settings from disk (or the HTTP API in browser mode), reporting a failure instead of throwing */
+async function readSettings(): Promise<SettingsRead> {
+  try {
+    const settingsFilePath = await globalSettingsApi.getPath()
+    const settings = await globalSettingsApi.read()
+    return { failure: null, settings, settingsFilePath }
+  } catch (error) {
+    const message = errorMessage(error)
+    console.error('[GlobalSettings] Failed to load:', message)
+    return { failure: readFailureOf(error), message }
+  }
+}
+
+/** Save the outcome of one migration. A failure is logged: the migrated values stay in use, unsaved. */
+async function saveMigrated(settings: GlobalSettings, what: string): Promise<void> {
+  try {
+    await globalSettingsApi.write(settings)
+    console.log(`[GlobalSettings] Migrated ${what}, saved to disk`)
+  } catch (error) {
+    console.error(`[GlobalSettings] Failed to save the migrated ${what}:`, errorMessage(error))
+  }
+}
+
+/** Run one migration step; a throw counts as nothing to migrate, so the steps after it still run */
+async function runMigration<T>(what: string, step: () => T | Promise<T>): Promise<T | null> {
+  try {
+    return await step()
+  } catch (error) {
+    console.error(`[GlobalSettings] Failed to migrate ${what}:`, errorMessage(error))
+    return null
+  }
+}
+
+/**
+ * Move settings an older version kept in localStorage or under other names to where they belong now,
+ * on the host only: a remote browser's load never writes to the host's settings
+ */
+async function migrateSettings(loaded: GlobalSettings): Promise<GlobalSettings> {
+  if (!isTauri()) {
+    return loaded
+  }
+  let settings = loaded
+
+  // Only when the settings file is new or empty
+  const needsMigration = !settings.cesiumIonToken && !settings.fsltl.sourcePath
+  const migrated = needsMigration
+    ? await runMigration('Cesium Ion token and FSLTL settings', migrateFromLocalStorage)
+    : null
+  if (migrated) {
+    settings = {
+      ...settings,
+      cesiumIonToken: migrated.cesiumIonToken || settings.cesiumIonToken,
+      fsltl: migrated.fsltl || settings.fsltl,
+    }
+    await saveMigrated(settings, 'Cesium Ion token and FSLTL settings')
+  }
+
+  const display = await runMigration('display settings', migrateDisplaySettings)
+  if (display) {
+    settings = { ...settings, display: { ...settings.display, ...display } }
+    await saveMigrated(settings, 'display settings')
+  }
+
+  // Copies outputPath to cacheDirectory for pre-converted model reuse, and finds the VMR files there
+  const msfsModels = await runMigration('MSFS model settings', () => migrateFsltlToMsfs(settings))
+  if (msfsModels) {
+    settings = { ...settings, msfsModels: { ...settings.msfsModels, ...msfsModels } }
+    await saveMigrated(settings, 'MSFS model settings')
+  }
+  return settings
+}
+
+/** Put the outcome of a read in the store: the settings, migrated, or why there are none */
+async function storeRead(read: SettingsRead): Promise<void> {
+  if (read.failure) {
+    setLoadState({ loading: false, loadFailure: read.failure, error: read.message })
+    return
+  }
+  const settings = await migrateSettings(mergeWithDefaults(read.settings))
+  setLoadState({
+    ...settings,
+    initialized: true,
+    loading: false,
+    loadFailure: null,
+    error: null,
+    settingsFilePath: read.settingsFilePath,
+  })
+  for (const resolve of waiting.splice(0)) {
+    resolve()
+  }
+  console.log('[GlobalSettings] Loaded from:', read.settingsFilePath)
+}
+
+async function loadSettings(): Promise<void> {
+  await storeRead(await readSettings())
+}
+
+/** Replace a damaged settings file with the defaults, unless one more read shows it is no longer damaged */
+async function startOver(): Promise<void> {
+  const read = await readSettings()
+  if (read.failure !== 'damaged') {
+    await storeRead(read)
+    return
+  }
+  try {
+    // The host copies the damaged file aside before it writes
+    await globalSettingsApi.write(DEFAULT_GLOBAL_SETTINGS)
+  } catch (error) {
+    const message = errorMessage(error)
+    console.error('[GlobalSettings] Failed to start over with defaults:', message)
+    setLoadState({ loading: false, loadFailure: 'damaged', error: message, startOverFailed: true })
+    return
+  }
+  await loadSettings()
+}
+
+/** The load or start over that is running, if any */
+let running: Promise<void> | null = null
+
+/** Calls waiting for the first good read to reach the store */
+const waiting: (() => void)[] = []
+
+/**
+ * Run `work` unless the settings are already read. While a load or start over runs, a second call
+ * waits for that one instead of starting another.
+ */
+function runAlone(work: () => Promise<void>): Promise<void> {
+  if (useGlobalSettingsStore.getState().initialized) {
+    return Promise.resolve()
+  }
+  if (!running) {
+    setLoadState({ loading: true, error: null, startOverFailed: false })
+    running = (async () => {
+      let failure: string | null = null
+      try {
+        await work()
+      } catch (error) {
+        failure = errorMessage(error)
+        console.error('[GlobalSettings] Failed to load:', failure)
+      }
+      running = null
+      const state = useGlobalSettingsStore.getState()
+      if (!state.initialized && state.loadFailure === null) {
+        setLoadState({ loadFailure: 'unavailable', error: failure ?? state.error, loading: false })
+      } else {
+        setLoadState({ loading: false })
+      }
+    })()
+  }
+  return running
+}
+
+/** Resolves once the settings have been read, at once when they already are */
+function settingsRead(): Promise<void> {
+  if (useGlobalSettingsStore.getState().initialized) {
+    return Promise.resolve()
+  }
+  return new Promise((resolve) => {
+    waiting.push(resolve)
+  })
+}
+
 export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) => ({
   // Initial state (will be overwritten by initialize)
   ...DEFAULT_GLOBAL_SETTINGS,
   initialized: false,
   loading: false,
+  loadFailure: null,
+  startOverFailed: false,
   error: null,
   settingsFilePath: null,
 
-  initialize: async () => {
-    if (get().initialized) {
-      return // Already initialized
+  initialize: () => runAlone(loadSettings),
+
+  startOverWithDefaults: async () => {
+    if (!isTauri()) {
+      console.error('[GlobalSettings] Only the desktop app can start over with default settings')
+      return
     }
-
-    set({ loading: true, error: null })
-
-    try {
-      // Get settings file path for diagnostics
-      const settingsFilePath = await globalSettingsApi.getPath()
-
-      // Load settings from disk (or HTTP API in browser mode)
-      let settings = await globalSettingsApi.read()
-
-      // Merge with defaults to handle new fields added in updates
-      // This ensures existing users get default values for new settings
-      settings = {
-        ...DEFAULT_GLOBAL_SETTINGS,
-        ...settings,
-        // Deep merge nested objects to preserve existing values while adding new fields
-        imagery: {
-          ...DEFAULT_GLOBAL_SETTINGS.imagery,
-          ...settings.imagery,
-          // Deep merge per-provider adjustments
-          cesiumAdjustments: {
-            ...DEFAULT_GLOBAL_SETTINGS.imagery.cesiumAdjustments,
-            ...settings.imagery?.cesiumAdjustments,
-          },
-          googleAdjustments: {
-            ...DEFAULT_GLOBAL_SETTINGS.imagery.googleAdjustments,
-            ...settings.imagery?.googleAdjustments,
-          },
-        },
-        msfsModels: { ...DEFAULT_MSFS_MODEL_SETTINGS, ...settings.msfsModels },
-        fsltl: { ...DEFAULT_GLOBAL_SETTINGS.fsltl, ...settings.fsltl },
-        airports: { ...DEFAULT_GLOBAL_SETTINGS.airports, ...settings.airports },
-        server: { ...DEFAULT_GLOBAL_SETTINGS.server, ...settings.server },
-        realtraffic: { ...DEFAULT_GLOBAL_SETTINGS.realtraffic, ...settings.realtraffic },
-        viewports: {
-          ...DEFAULT_GLOBAL_SETTINGS.viewports,
-          ...settings.viewports,
-          // Preserve nested viewport objects
-          airportConfigs: settings.viewports?.airportConfigs ?? DEFAULT_GLOBAL_SETTINGS.viewports.airportConfigs,
-          orbitSettings: settings.viewports?.orbitSettings ?? DEFAULT_GLOBAL_SETTINGS.viewports.orbitSettings,
-        },
-        display: { ...DEFAULT_GLOBAL_DISPLAY_SETTINGS, ...settings.display },
-      }
-
-      // Check if we need to migrate from localStorage (one-time migration)
-      // This only happens in Tauri mode when global settings file is new/empty
-      if (isTauri()) {
-        const needsMigration = !settings.cesiumIonToken && !settings.fsltl.sourcePath
-        if (needsMigration) {
-          const migrated = migrateFromLocalStorage()
-          if (migrated) {
-            // Merge migrated values with loaded settings
-            settings = {
-              ...settings,
-              cesiumIonToken: migrated.cesiumIonToken || settings.cesiumIonToken,
-              fsltl: migrated.fsltl || settings.fsltl,
-            }
-            // Save the migrated settings to disk
-            await globalSettingsApi.write(settings)
-            console.log('[GlobalSettings] Migration complete, saved to disk')
-          }
-        }
-      }
-
-      // Migrate display settings from localStorage (v2 migration), on the host only:
-      // a remote browser's load never writes to the host's settings
-      const displayMigrated = isTauri() ? migrateDisplaySettings() : null
-      if (displayMigrated) {
-        settings = {
-          ...settings,
-          display: { ...settings.display, ...displayMigrated },
-        }
-        // Save the migrated display settings
-        await globalSettingsApi.write(settings)
-        console.log('[GlobalSettings] Display settings migration complete')
-      }
-
-      // Migrate FSLTL settings to new MSFS system (v3 migration)
-      // - Copies outputPath to cacheDirectory for pre-converted model reuse
-      // - Auto-detects VMR files in the cache directory
-      const msfsMigrated = await migrateFsltlToMsfs(settings)
-      if (msfsMigrated) {
-        settings = {
-          ...settings,
-          msfsModels: { ...settings.msfsModels, ...msfsMigrated },
-        }
-        // Save the migrated MSFS settings
-        await globalSettingsApi.write(settings)
-        console.log('[GlobalSettings] FSLTL to MSFS migration complete')
-      }
-
-      set({
-        ...settings,
-        initialized: true,
-        loading: false,
-        error: null,
-        settingsFilePath,
-      })
-
-      console.log('[GlobalSettings] Loaded from:', settingsFilePath)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.error('[GlobalSettings] Failed to load:', message)
-
-      // Fall back to defaults
-      set({
-        ...DEFAULT_GLOBAL_SETTINGS,
-        initialized: true,
-        loading: false,
-        error: message,
-      })
-    }
+    await runAlone(startOver)
   },
 
   setCesiumIonToken: async (token: string) => {
@@ -755,37 +895,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
   refresh: async () => {
     try {
       // Reload settings from disk/server
-      const settings = await globalSettingsApi.read()
-      // Merge with defaults for any missing fields
-      const mergedSettings = {
-        ...DEFAULT_GLOBAL_SETTINGS,
-        ...settings,
-        imagery: {
-          ...DEFAULT_GLOBAL_SETTINGS.imagery,
-          ...settings.imagery,
-          cesiumAdjustments: {
-            ...DEFAULT_GLOBAL_SETTINGS.imagery.cesiumAdjustments,
-            ...settings.imagery?.cesiumAdjustments,
-          },
-          googleAdjustments: {
-            ...DEFAULT_GLOBAL_SETTINGS.imagery.googleAdjustments,
-            ...settings.imagery?.googleAdjustments,
-          },
-        },
-        msfsModels: { ...DEFAULT_MSFS_MODEL_SETTINGS, ...settings.msfsModels },
-        fsltl: { ...DEFAULT_GLOBAL_SETTINGS.fsltl, ...settings.fsltl },
-        airports: { ...DEFAULT_GLOBAL_SETTINGS.airports, ...settings.airports },
-        server: { ...DEFAULT_GLOBAL_SETTINGS.server, ...settings.server },
-        realtraffic: { ...DEFAULT_GLOBAL_SETTINGS.realtraffic, ...settings.realtraffic },
-        viewports: {
-          ...DEFAULT_GLOBAL_SETTINGS.viewports,
-          ...settings.viewports,
-          airportConfigs: settings.viewports?.airportConfigs ?? DEFAULT_GLOBAL_SETTINGS.viewports.airportConfigs,
-          orbitSettings: settings.viewports?.orbitSettings ?? DEFAULT_GLOBAL_SETTINGS.viewports.orbitSettings,
-        },
-        display: { ...DEFAULT_GLOBAL_DISPLAY_SETTINGS, ...settings.display },
-      }
-      set(mergedSettings)
+      set(mergeWithDefaults(await globalSettingsApi.read()))
       console.log('[GlobalSettings] Refreshed from server')
     } catch (error) {
       console.error('[GlobalSettings] Failed to refresh:', error)
@@ -802,10 +912,12 @@ export function useRealTrafficSettings(): GlobalSettings['realtraffic'] {
 
 /**
  * Initialize global settings store
- * Should be called early in app startup
+ * Should be called early in app startup. Resolves only once the settings have been read, so after
+ * a failed read it waits for a retry that succeeds.
  */
 export async function initializeGlobalSettings(): Promise<void> {
   await useGlobalSettingsStore.getState().initialize()
+  await settingsRead()
 
   // A remote browser's load never writes to the host's settings
   if (!isTauri()) {
@@ -872,6 +984,12 @@ export async function repairSettingsMigration(): Promise<{
 }> {
   const recovered: string[] = []
   const errors: string[] = []
+
+  // The empty token and paths of a store that has read nothing are not lost settings
+  if (!useGlobalSettingsStore.getState().initialized) {
+    console.warn('[RepairSettings] Not repaired: the settings have not been read yet')
+    return { recovered, errors }
+  }
 
   console.log('[RepairSettings] Starting settings repair...')
 

@@ -992,7 +992,7 @@ fn saved_package_path(
 /// package, so a listing never replaces an index it cannot show to be outdated.
 fn read_saved_package(app: &tauri::AppHandle, config: &SourceConfig) -> Option<String> {
     let settings = crate::settings::get_global_settings_file(app)
-        .and_then(|file| crate::settings::read_settings_file(&file));
+        .and_then(|file| Ok(crate::settings::read_settings_file(&file)?));
     match settings {
         Ok(settings) => saved_package_path(&settings.msfs_models, config),
         Err(e) => {

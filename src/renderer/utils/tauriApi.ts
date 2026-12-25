@@ -369,6 +369,15 @@ export const modApi = {
 }
 
 /**
+ * Whether an API answer shows that no host API is behind the page, as with the frontend-only dev
+ * server: it answers 404, or the page itself for a path it does not know
+ */
+function hasNoHostApi(response: Response): boolean {
+  const isPage = response.ok && (response.headers.get('content-type') ?? '').includes('text/html')
+  return response.status === 404 || isPage
+}
+
+/**
  * Global Settings API
  * Settings stored on host file system, shared across all browsers/devices
  * In browser mode, reads from HTTP API (write operations are disabled)
@@ -386,7 +395,8 @@ export const globalSettingsApi = {
 
   /**
    * Read global settings from disk
-   * Returns default settings if file doesn't exist
+   * Returns default settings if file doesn't exist, and an empty object from a dev server
+   * without the host API
    */
   read: async (): Promise<GlobalSettings> => {
     if (isTauri()) {
@@ -394,6 +404,10 @@ export const globalSettingsApi = {
     }
     // Fetch from HTTP API
     const response = await fetch('/api/global-settings')
+    if (import.meta.env.DEV && hasNoHostApi(response)) {
+      // The caller fills in the defaults
+      return {} as GlobalSettings
+    }
     if (!response.ok) {
       throw new Error(`Failed to load global settings: ${response.status}`)
     }

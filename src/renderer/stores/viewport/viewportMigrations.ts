@@ -44,6 +44,15 @@ export const migrateToGlobalSettings = (
     return
   }
 
+  // A migration that cannot be recorded does not run: running it again at every start
+  // would put the page's stale views over the file's newer ones
+  try {
+    localStorage.setItem(MIGRATION_KEY, 'done')
+  } catch (error) {
+    console.error('[ViewportMigrations] Saved views not migrated: the migration could not be recorded:', error)
+    return
+  }
+
   // Get local viewport data
   const state = getViewportState()
   const localAirportCount = Object.keys(state.airportViewportConfigs).length
@@ -71,6 +80,5 @@ export const migrateToGlobalSettings = (
     console.error('[ViewportMigrations] Failed to clear localStorage:', e)
   }
 
-  localStorage.setItem(MIGRATION_KEY, 'done')
   console.log('[ViewportMigrations] Migration to global settings complete')
 }

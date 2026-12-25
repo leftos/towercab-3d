@@ -113,3 +113,71 @@
   color: var(--accent-warn);
   opacity: 0.85;
 }
+
+/* Settings failure card, in place of the progress */
+.loading-content.has-card {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.settings-failure-card {
+  padding: 24px;
+  background: var(--bg-panel-strong);
+  border: 1px solid var(--white-a15);
+  border-top: 2px solid var(--accent-danger);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+}
+
+.settings-failure-title {
+  margin-bottom: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.settings-failure-text {
+  margin-bottom: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  text-wrap: balance;
+}
+
+.settings-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.settings-failure-button {
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.settings-failure-button.primary {
+  background: var(--accent);
+  color: var(--bg-app);
+}
+
+.settings-failure-button.secondary {
+  background: transparent;
+  border-color: var(--white-a30);
+  color: var(--text-primary);
+}
+
+.settings-failure-button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.settings-failure-button:hover:not([aria-disabled="true"]) {
+  filter: brightness(1.15);
+}
+
+.settings-failure-button.secondary:hover:not([aria-disabled="true"]) {
+  background: var(--white-a10);
+}

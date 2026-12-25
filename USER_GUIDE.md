@@ -1244,6 +1244,15 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 3. Press R to reset the camera
 4. Check if a modal or input field has focus
 
+### "Settings could not be read" at Start
+
+**Symptom:** The loading screen stays, with a card about the settings
+
+**Solutions:**
+1. "Settings could not be read": another program holds the file. Click **Retry**
+2. "The settings file is damaged": click **Start over with defaults**. Your settings are reset, map key included; saved views stay, and the damaged file is kept beside the new one with `.corrupt-` in its name
+3. In a remote browser: check that the computer running TowerCab 3D is on and reachable, then click **Retry**
+
 ### Mods Not Loading
 
 **Symptom:** Custom models don't appear
