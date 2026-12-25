@@ -20,7 +20,7 @@ import { addGroundedModel, type GroundedModel } from '@/utils/groundedModel'
 import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
-import { applySceneryLight, SceneryShaders, sceneryNightGlow, stillOnDefaultHarmonics } from '@/utils/sceneryLight'
+import { applySceneryLight, SceneryShaders, sceneryNightGlow } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
 
 export interface UseSceneryModelsOptions {
@@ -130,27 +130,34 @@ function reportModelError(context: ModelLoadContext, entry: SceneryEntry, error:
   modService.reportSceneryModelError(context.scenery.modId, entry.id, error)
 }
 
+/** A model's environment-map harmonics, which Cesium leaves out of its type file. */
+type EnvironmentMapManager = {
+  sphericalHarmonicCoefficients?: Cesium.Cartesian3[]
+}
+
+/** The first coefficient of a model's environment-map sky, or undefined before the map exists. */
+function firstHarmonic(model: Cesium.Model): Cesium.Cartesian3 | undefined {
+  const manager = (model as unknown as { environmentMapManager?: EnvironmentMapManager }).environmentMapManager
+  return manager?.sphericalHarmonicCoefficients?.[0]
+}
+
 /**
- * Reapplies a new model's light once its own environment-map harmonics replace Cesium's default,
- * since the full night set it gets until then would otherwise hold while the sun stands still.
+ * Reapplies a landed model's light whenever CesiumJS builds its environment map: after the model
+ * lands and again when the sky box, the hour or the place changes. The light copies the map, so it
+ * is applied again each time.
  */
-function watchDefaultHarmonics(context: ModelLoadContext, model: Cesium.Model): void {
-  if (!stillOnDefaultHarmonics(model)) return
+function watchHarmonics(context: ModelLoadContext, model: Cesium.Model): void {
   const { viewer } = context
-  let remove = () => {}
-  const stop = () => {
-    const unsubscribe = remove
-    remove = () => {}
-    unsubscribe()
-  }
-  remove = viewer.scene.postRender.addEventListener(() => {
-    if (stillOnDefaultHarmonics(model)) return
-    stop()
+  let seen = firstHarmonic(model)
+  const remove = viewer.scene.postRender.addEventListener(() => {
+    const current = firstHarmonic(model)
+    if (current === seen) return
+    seen = current
     const latest = context.latestRef.current
     applySceneryLight(model, viewer.scene, latest.sunElevation, latest)
     requestFrame(viewer)
   })
-  context.removeListeners.push(stop)
+  context.removeListeners.push(remove)
 }
 
 /** Lights a landed model with what holds now and follows its ready and error events. */
@@ -170,7 +177,7 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
     if (context.drawnRef.current === context.current) reportModelError(context, entry, error)
   }
   context.removeListeners.push(model.readyEvent.addEventListener(onReady), model.errorEvent.addEventListener(onError))
-  watchDefaultHarmonics(context, model)
+  watchHarmonics(context, model)
 }
 
 /** Marks a model's flashing material in its glTF, listing it under Errors when the model has no such light. */

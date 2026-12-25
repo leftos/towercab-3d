@@ -170,6 +170,49 @@ function nextFrame(lighting: Cesium.ImageBasedLighting): boolean {
   return (previous !== undefined) !== (current !== undefined)
 }
 
+/** Sky light a shaded wall of a scenery model gets by day, per unit of paint: the chosen strength. */
+const SHADED_WALL_LIGHT = 0.175
+
+/** What czm_sphericalHarmonics gives a surface facing (x, y up, z), as luminance. */
+function skyLight(c: Cesium.Cartesian3[], [x, y, z]: [number, number, number]): number {
+  const basis = [1, y, z, x, y * x, y * z, 3 * z * z - 1, z * x, x * x - y * y]
+  return basis.reduce((sum, b, i) => sum + b * (0.2126 * c[i].x + 0.7152 * c[i].y + 0.0722 * c[i].z), 0)
+}
+
+const drawnSky = (model: ReturnType<typeof modelUnder>) =>
+  model.imageBasedLighting.sphericalHarmonicCoefficients ?? model.environmentMapManager.sphericalHarmonicCoefficients
+
+describe('applySceneryLight day sky', () => {
+  it('lights all four sides of a model by day as strongly as chosen', () => {
+    const model = modelUnder(daySky())
+    light(model, DAY)
+    const sides: [number, number, number][] = [
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+    ]
+    for (const d of sides) {
+      expect(Math.abs(skyLight(drawnSky(model), d) - SHADED_WALL_LIGHT)).toBeLessThan(0.01)
+    }
+  })
+
+  it('adds light from below and none from above', () => {
+    const model = modelUnder(daySky())
+    light(model, DAY)
+    const gain = (d: [number, number, number]) => skyLight(drawnSky(model), d) - skyLight(daySky(), d)
+    expect(gain([0, 1, 0])).toBeCloseTo(0, 9)
+    expect(gain([1, 0, 0])).toBeGreaterThan(0)
+    expect(gain([0, -1, 0])).toBeCloseTo(2 * gain([1, 0, 0]), 9)
+  })
+
+  it('halves the blue of the sky by day', () => {
+    const model = modelUnder(daySky())
+    light(model, DAY)
+    expect(tint(drawnSky(model)[0])).toBeCloseTo(tint(daySky()[0]) / 2, 9)
+  })
+})
+
 describe('applySceneryLight night sky', () => {
   it('lights an unlit wall with neutral light at full night', () => {
     const model = modelUnder(daySky())
@@ -182,9 +225,9 @@ describe('applySceneryLight night sky', () => {
     for (const c of (sky ?? []).slice(2)) expect(Cesium.Cartesian3.magnitude(c)).toBeLessThan(1e-9)
   })
 
-  it("leaves CesiumJS's own sky by day and while the sun is unknown", () => {
+  it("leaves CesiumJS's own sky by day on a model still on its default harmonics", () => {
     for (const sun of [DAY, null]) {
-      const model = modelUnder(daySky())
+      const model = modelUnder(Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS.slice())
       light(model, sun)
       expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBeUndefined()
     }
@@ -205,8 +248,10 @@ describe('applySceneryLight night sky', () => {
   it('sets neutral coefficients again when night follows a day', () => {
     const model = modelUnder(daySky())
     light(model, NIGHT)
+    const first = model.imageBasedLighting.sphericalHarmonicCoefficients
     light(model, DAY)
-    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBeUndefined()
+    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBe(first)
+    expect(tint((first as Cesium.Cartesian3[])[0])).toBeCloseTo(tint(daySky()[0]) / 2, 9)
     light(model, NIGHT)
     const sky = model.imageBasedLighting.sphericalHarmonicCoefficients
     expect(sky).toHaveLength(9)
@@ -240,7 +285,10 @@ describe('applySceneryLight night sky', () => {
     const lighting = new Cesium.ImageBasedLighting()
     const model = {
       lightColor: new Cesium.Cartesian3(),
-      environmentMapManager: { sphericalHarmonicCoefficients: daySky() },
+      environmentMapManager: {
+        sphericalHarmonicCoefficients:
+          Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS.slice(),
+      },
       imageBasedLighting: lighting,
     }
     const apply = (sun: number) => applySceneryLight(model as unknown as Cesium.Model, scene, sun, LIGHT)

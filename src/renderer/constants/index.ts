@@ -270,11 +270,13 @@ export {
   NIGHT_GAMMA_BOOST,
   // Weather particle pre-warming
   PARTICLE_PREWARM_JUMP_THRESHOLD,
+  SCENERY_DAY_BOUNCE,
   // Night reflections of scenery models
   SCENERY_NIGHT_REFLECTION,
   // Night sky light of scenery models
   SCENERY_NIGHT_SKY_ABOVE,
   SCENERY_NIGHT_SKY_SIDE,
+  SCENERY_SKY_GREY,
   SUN_ELEVATION_CIVIL_TWILIGHT,
   // Sun elevation thresholds
   SUN_ELEVATION_DAY,

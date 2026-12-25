@@ -80,6 +80,12 @@ export const SCENERY_NIGHT_SKY_SIDE = 0.158
 /** Grey night light on scenery roofs and decks from above, so flat surfaces do not stay blue at night */
 export const SCENERY_NIGHT_SKY_ABOVE = 0.2
 
+/** Neutral light from the ground on scenery models by day: full on undersides, half on walls, none on roofs */
+export const SCENERY_DAY_BOUNCE = 0.06
+
+/** How far the day sky on scenery models is drained of its blue, 0 (CesiumJS's own) to 1 (grey) */
+export const SCENERY_SKY_GREY = 0.5
+
 // =============================================================================
 // Performance Constants
 // =============================================================================

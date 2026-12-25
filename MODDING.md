@@ -376,7 +376,8 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 - Red flashing obstruction lamps flash 30 times a minute (FAA AC 150/5345-43J, Table 3-5). Buildings normally carry steady red lights (FAA AC 70/7460-1N, section 5.7)
 - Tower mods have no `flashingLight` field
 - Reflections on a model dim to a tenth at full night
-- After dusk the blue day sky light on a scenery model gives way to a neutral grey night sky, eased in with the lamps; tower mods keep the day sky
+- By day the sky's light on a scenery model is half greyed, with a neutral light from the ground on its walls and undersides, so shaded sides read about as bright as the 3D buildings beside them; reflections keep the blue sky
+- After dusk that light gives way to a neutral grey night sky, eased in with the lamps; tower mods keep the day sky
 - Direct sun and ambient light follow the same rule as on 3D buildings
 - While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on
 

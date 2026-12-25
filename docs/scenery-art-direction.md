@@ -30,7 +30,7 @@ The buildings around a model are drawn by the OSM facade shader (OSM: OpenStreet
 
 A model has more shape than its neighbours. It must not also have more brightness, contrast or colour, or it looks pasted in. The facade shader's walls are pale, flat and slightly warm or neutral, with dark glass.
 
-- **Same light.** In one still, the model's sunlit white or concrete wall is no more than 8 L* lighter than the lightest sunlit OSM wall facing the same way, and its shaded wall is within 10 L* of a shaded OSM wall. This is for upright walls: a face that leans up to the sun may be 12 L* lighter (proposed), and never over L* 80.
+- **Same light.** In one still, the model's sunlit white or concrete wall is no more than 8 L* lighter than the lightest sunlit OSM wall facing the same way, and its shaded wall is no more than 10 L* darker than a shaded OSM wall, nor 10 L* lighter unless it is a white wall, which may stand out more. This is for upright walls: a face that leans up to the sun may be 12 L* lighter (proposed), and never over L* 80.
 - **Same glass.** Terminal glass meets the facade guide's targets at noon: L* 45 to 62 with b* -4 to -12 at 1 km (b* is the blue to yellow axis; negative is blue), and L* 15 to 32 within 300 m.
 - **Same foot.** The model darkens toward the ground as the OSM walls do (section 8).
 - **Same far tone.** From 1.5 km the model is a pale, low-contrast shape known by its outline. If its colour or contrast finds the eye before its outline does, it is wrong.
@@ -219,14 +219,14 @@ Judge stills from the running app, not from Blender: its lighting and tone diffe
 
 **Stills to take**, each with OSM buildings in frame: close (40 m), same field (300 m and 1 km), across the field (3 km), and 1 km zoomed to 15°. Take each at noon, with the sun under 10° high, and at full night with night darkening on and off. For a tower, add a full turn from its own cab at noon and at night.
 
-Measure L*, b* and C* as medians over a patch of one surface, never over a whole still.
+Measure L*, b* and C* as medians over a patch of one surface, never over a whole still. Compare shaded walls with building shadows off (**Aircraft Shadows Only**, on by default), since shadows darken them more.
 
 | # | Check | Pass |
 |---|---|---|
 | 1 | Outline at 3 km, filled in flat grey | Someone who knows the airport names the building |
 | 2 | Proportions against dated footage from the same angle | Main heights and widths within 1% or 0.10 m, whichever is larger |
 | 3 | Current state | Every part matches the newest cited footage; unconfirmed parts are listed |
-| 4 | Sunlit and shaded walls beside OSM walls | Within 8 and 10 L* (section 2) |
+| 4 | Sunlit and shaded walls beside OSM walls | Within 8 and 10 L*; a shaded white wall may be lighter by more (section 2) |
 | 5 | Neutral surfaces | C* under 8; no accent without a source |
 | 6 | Weathering | 6 L* or less; not noticed first |
 | 7 | Glass at noon | Within the L* and b* targets; no flat navy, no painted sky |

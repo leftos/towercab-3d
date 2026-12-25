@@ -1,10 +1,16 @@
 /**
- * Light on scenery models: the buildings' day and night light, dimmer reflections at night, and the
- * glTF emissive channel as the lights that come on after dusk.
+ * Light on scenery models: the buildings' day sky greyed with ground bounce, their night light,
+ * dimmer reflections at night, and the glTF emissive channel as the lights that come on after dusk.
  */
 
 import * as Cesium from 'cesium'
-import { SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_ABOVE, SCENERY_NIGHT_SKY_SIDE } from '@/constants'
+import {
+  SCENERY_DAY_BOUNCE,
+  SCENERY_NIGHT_REFLECTION,
+  SCENERY_NIGHT_SKY_ABOVE,
+  SCENERY_NIGHT_SKY_SIDE,
+  SCENERY_SKY_GREY,
+} from '@/constants'
 import { lampLit } from '@/utils/lampFlash'
 import { facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
 import { applySurfaceLight } from '@/utils/surfaceLight'
@@ -146,34 +152,63 @@ type EnvironmentMapManager = {
  * @param model - Model whose environment map to read
  * @returns True while the first coefficient is absent or Cesium's default
  */
-export function stillOnDefaultHarmonics(model: { environmentMapManager?: unknown }): boolean {
+function stillOnDefaultHarmonics(model: { environmentMapManager?: unknown }): boolean {
   const manager = model.environmentMapManager as EnvironmentMapManager | undefined
   const first = manager?.sphericalHarmonicCoefficients?.[0]
   const fallback = Cesium.DynamicEnvironmentMapManager.DEFAULT_SPHERICAL_HARMONIC_COEFFICIENTS[0]
   return first === undefined || Cesium.Cartesian3.equalsEpsilon(first, fallback, Cesium.Math.EPSILON14)
 }
 
-/** Blends the grey night sky into the model's own harmonics, which are blue by day. */
-function writeNightSky(target: Cesium.Cartesian3[], own: Cesium.Cartesian3[] | undefined, weight: number): void {
+/** A harmonic coefficient channel, 0 where the model has none. */
+function skyChannel(sky: Cesium.Cartesian3 | undefined, axis: 'x' | 'y' | 'z'): number {
+  return sky ? sky[axis] : 0
+}
+
+/** Ground bounce on coefficient i by day: full on undersides, half on walls, none on roofs. */
+function groundBounce(i: number): number {
+  if (i === 0) return SCENERY_DAY_BOUNCE
+  if (i === 1) return -SCENERY_DAY_BOUNCE
+  return 0
+}
+
+/** The grey night sky's value on coefficient i: side light on walls, the rest above on roofs, else 0. */
+function nightSky(i: number): number {
+  if (i === 0) return SCENERY_NIGHT_SKY_SIDE
+  if (i === 1) return SCENERY_NIGHT_SKY_ABOVE - SCENERY_NIGHT_SKY_SIDE
+  return 0
+}
+
+/**
+ * Blends the model's own day sky, greyed and lifted by ground bounce, into the grey night sky as the
+ * glow rises.
+ */
+function writeSky(target: Cesium.Cartesian3[], own: Cesium.Cartesian3[] | undefined, weight: number): void {
   for (let i = 0; i < target.length; i++) {
     const sky = own?.[i]
-    const night = i === 0 ? SCENERY_NIGHT_SKY_SIDE : i === 1 ? SCENERY_NIGHT_SKY_ABOVE - SCENERY_NIGHT_SKY_SIDE : 0
-    const x = sky?.x ?? 0
-    const y = sky?.y ?? 0
-    const z = sky?.z ?? 0
-    target[i].x = x + (night - x) * weight
-    target[i].y = y + (night - y) * weight
-    target[i].z = z + (night - z) * weight
+    const x = skyChannel(sky, 'x')
+    const y = skyChannel(sky, 'y')
+    const z = skyChannel(sky, 'z')
+    const luminance = 0.2126 * x + 0.7152 * y + 0.0722 * z
+    const bounce = groundBounce(i)
+    const night = nightSky(i)
+    const dayX = x + (luminance - x) * SCENERY_SKY_GREY + bounce
+    const dayY = y + (luminance - y) * SCENERY_SKY_GREY + bounce
+    const dayZ = z + (luminance - z) * SCENERY_SKY_GREY + bounce
+    target[i].x = dayX + (night - dayX) * weight
+    target[i].y = dayY + (night - dayY) * weight
+    target[i].z = dayZ + (night - dayZ) * weight
   }
 }
 
 /**
- * Swaps Cesium's day sky for the grey night sky as the glow rises, editing one coefficient array per
- * model because Cesium ignores a replacement array once it has been given one.
+ * Applies the sky on a scenery model, editing one coefficient array per model because Cesium ignores
+ * a replacement array once it has been given one: its own day sky by day, greyed and lifted by
+ * ground bounce, and the grey night sky as the glow rises. A model on Cesium's default harmonics is
+ * left alone by day, since its own map is not built yet.
  */
-function applyNightSky(model: SceneryLightModel, glow: number): void {
+function applySky(model: SceneryLightModel, glow: number): void {
   const lighting = model.imageBasedLighting as unknown as SceneryLighting
-  if (glow <= 0) {
+  if (glow <= 0 && stillOnDefaultHarmonics(model)) {
     // Cesium's setter shifts the current array into the field its frame compares against, so a
     // second write before that frame hides the change it has already taken.
     if (lighting.sphericalHarmonicCoefficients !== undefined) lighting.sphericalHarmonicCoefficients = undefined
@@ -186,7 +221,7 @@ function applyNightSky(model: SceneryLightModel, glow: number): void {
   if (!lighting.sphericalHarmonicCoefficients) {
     lighting.sphericalHarmonicCoefficients = Array.from({ length: 9 }, () => new Cesium.Cartesian3())
   }
-  writeNightSky(lighting.sphericalHarmonicCoefficients, own, weight)
+  writeSky(lighting.sphericalHarmonicCoefficients, own, weight)
 }
 
 /**
@@ -209,5 +244,5 @@ export function applySceneryLight(
   const glow = sceneryNightGlow(sunElevation)
   const reflection = 1 - (1 - SCENERY_NIGHT_REFLECTION) * glow
   model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(x, y * reflection)
-  applyNightSky(model, glow)
+  applySky(model, glow)
 }

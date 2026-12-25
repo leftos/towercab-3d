@@ -86,7 +86,7 @@ vi.mock('cesium', async (importOriginal) => {
 })
 
 import { type UseSceneryModelsOptions, useSceneryModels } from '@/hooks/useSceneryModels'
-import { SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_SIDE } from '@/constants'
+import { SCENERY_DAY_BOUNCE, SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_SIDE, SCENERY_SKY_GREY } from '@/constants'
 import { modService } from '@/services/ModService'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { createBuildingStyle } from '@/utils/buildingStyle'
@@ -118,6 +118,13 @@ const daySky = () =>
     [0.0014, 0.0011, 0.0008],
     [-0.03, -0.0258, -0.0258],
   ].map(([r, g, b]) => new Cesium.Cartesian3(r, g, b))
+
+/** Coefficient 0 of the sky a scenery model gets by day from its own: greyed, with the ground's light added. */
+function daySide(own: Cesium.Cartesian3): Cesium.Cartesian3 {
+  const grey = 0.2126 * own.x + 0.7152 * own.y + 0.0722 * own.z
+  const side = (channel: number) => channel + (grey - channel) * SCENERY_SKY_GREY + SCENERY_DAY_BOUNCE
+  return new Cesium.Cartesian3(side(own.x), side(own.y), side(own.z))
+}
 
 function fakeModel(options: LoadOptions) {
   return {
@@ -636,7 +643,7 @@ describe('useSceneryModels', () => {
     expect(getState().hiddenKeys).toEqual([])
   })
 
-  it('reapplies the light for the current sun once a new model’s own harmonics arrive, then stops watching', async () => {
+  it('reapplies the light for the current sun once a new model’s own harmonics arrive', async () => {
     const sun = 2.5
     const glow = facadeNightAt(sun)
     expect(glow).toBeGreaterThan(0)
@@ -651,13 +658,13 @@ describe('useSceneryModels', () => {
     model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
     viewer.scene.postRender.raiseEvent()
 
-    const own = daySky()[0]
+    const day = daySide(daySky()[0])
     const first = model.imageBasedLighting.sphericalHarmonicCoefficients?.[0]
-    expect(first?.x).toBeCloseTo(own.x + (SCENERY_NIGHT_SKY_SIDE - own.x) * glow, 9)
-    expect(first?.y).toBeCloseTo(own.y + (SCENERY_NIGHT_SKY_SIDE - own.y) * glow, 9)
-    expect(first?.z).toBeCloseTo(own.z + (SCENERY_NIGHT_SKY_SIDE - own.z) * glow, 9)
+    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE - day.x) * glow, 9)
+    expect(first?.y).toBeCloseTo(day.y + (SCENERY_NIGHT_SKY_SIDE - day.y) * glow, 9)
+    expect(first?.z).toBeCloseTo(day.z + (SCENERY_NIGHT_SKY_SIDE - day.z) * glow, 9)
     expect(Math.abs((first?.x ?? 0) - SCENERY_NIGHT_SKY_SIDE)).toBeGreaterThan(0.01)
-    expect(viewer.scene.postRender.numberOfListeners).toBe(0)
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
   })
 
   it('applies the light for the sun that holds when a pending model’s harmonics arrive', async () => {
@@ -670,11 +677,84 @@ describe('useSceneryModels', () => {
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
     model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
     viewer.scene.postRender.raiseEvent()
-    const own = daySky()[0]
+    const day = daySide(daySky()[0])
     const glow = facadeNightAt(1)
     const first = model.imageBasedLighting.sphericalHarmonicCoefficients?.[0]
-    expect(first?.x).toBeCloseTo(own.x + (SCENERY_NIGHT_SKY_SIDE - own.x) * glow, 9)
-    expect(viewer.scene.postRender.numberOfListeners).toBe(0)
+    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE - day.x) * glow, 9)
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
+  })
+
+  it('lights a new model by day once its own harmonics arrive', async () => {
+    loadOnDefaultHarmonics('tower')
+    render({ scenery: sceneryAt('KFIU', [sceneryModel('tower', ['w1'])]), sunElevation: 30 })
+    await flush()
+    const [model] = added()
+    expect(model.imageBasedLighting.sphericalHarmonicCoefficients).toBeUndefined()
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
+    model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
+    viewer.scene.postRender.raiseEvent()
+    const day = daySide(daySky()[0])
+    const first = model.imageBasedLighting.sphericalHarmonicCoefficients?.[0]
+    expect(first?.x).toBeCloseTo(day.x, 9)
+    expect(first?.y).toBeCloseTo(day.y, 9)
+    expect(first?.z).toBeCloseTo(day.z, 9)
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
+  })
+
+  it('follows every new environment map while the sun stands still', async () => {
+    loadOnDefaultHarmonics('tower')
+    render({ scenery: sceneryAt('KFSW', [sceneryModel('tower', ['w1'])]), sunElevation: 30 })
+    await flush()
+    const [model] = added()
+    const { requestRender } = viewer.scene
+    const coefficient0 = () => model.imageBasedLighting.sphericalHarmonicCoefficients?.[0]
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
+
+    model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
+    viewer.scene.postRender.raiseEvent()
+    const first = daySide(daySky()[0])
+    expect(coefficient0()?.x).toBeCloseTo(first.x, 9)
+    expect(coefficient0()?.y).toBeCloseTo(first.y, 9)
+    expect(coefficient0()?.z).toBeCloseTo(first.z, 9)
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
+
+    const rebuilt = daySky().map((c) => new Cesium.Cartesian3(c.x * 1.5, c.y * 1.5, c.z * 1.5))
+    const sky = model.environmentMapManager.sphericalHarmonicCoefficients
+    for (let i = 0; i < rebuilt.length; i++) sky[i] = rebuilt[i]
+    viewer.scene.postRender.raiseEvent()
+    const second = daySide(rebuilt[0])
+    expect(coefficient0()?.x).toBeCloseTo(second.x, 9)
+    expect(coefficient0()?.y).toBeCloseTo(second.y, 9)
+    expect(coefficient0()?.z).toBeCloseTo(second.z, 9)
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
+
+    requestRender.mockClear()
+    viewer.scene.postRender.raiseEvent()
+    expect(requestRender).not.toHaveBeenCalled()
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
+  })
+
+  it('follows every new environment map at night while the sun stands still', async () => {
+    const sun = 2.5
+    const glow = facadeNightAt(sun)
+    loadOnDefaultHarmonics('tower')
+    render({ scenery: sceneryAt('KFSN', [sceneryModel('tower', ['w1'])]), sunElevation: sun })
+    await flush()
+    const [model] = added()
+    model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
+    viewer.scene.postRender.raiseEvent()
+
+    const rebuilt = daySky().map((c) => new Cesium.Cartesian3(c.x * 1.5, c.y * 1.5, c.z * 1.5))
+    const sky = model.environmentMapManager.sphericalHarmonicCoefficients
+    for (let i = 0; i < rebuilt.length; i++) sky[i] = rebuilt[i]
+    viewer.scene.postRender.raiseEvent()
+
+    const day = daySide(rebuilt[0])
+    const first = model.imageBasedLighting.sphericalHarmonicCoefficients?.[0]
+    expect(first?.x).toBeCloseTo(day.x + (SCENERY_NIGHT_SKY_SIDE - day.x) * glow, 9)
+    expect(first?.y).toBeCloseTo(day.y + (SCENERY_NIGHT_SKY_SIDE - day.y) * glow, 9)
+    expect(first?.z).toBeCloseTo(day.z + (SCENERY_NIGHT_SKY_SIDE - day.z) * glow, 9)
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
   })
 
   it('stops watching a new model’s harmonics when it is removed, the airport changes or the hook unmounts', async () => {
@@ -690,7 +770,7 @@ describe('useSceneryModels', () => {
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
     render({ scenery: KOAK })
     await flush()
-    expect(viewer.scene.postRender.numberOfListeners).toBe(0)
+    expect(viewer.scene.postRender.numberOfListeners).toBe(1)
     render({ scenery: base })
     await flush()
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
