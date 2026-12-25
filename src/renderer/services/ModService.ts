@@ -35,6 +35,16 @@ function officialAirport({ id, official }: DiscoveredMod): string | null {
   return official === true ? id.slice(id.lastIndexOf('/') + 1).toUpperCase() : null
 }
 
+/** The path of each official airport in the host's list, by airport code */
+function officialPaths(mods: readonly DiscoveredMod[]): Map<string, string> {
+  const paths = new Map<string, string>()
+  for (const modInfo of mods) {
+    const airport = officialAirport(modInfo)
+    if (airport !== null) paths.set(airport, modInfo.path)
+  }
+  return paths
+}
+
 /**
  * Tower placement result with position source information
  */
@@ -260,6 +270,8 @@ class ModService {
   private loadPromise: Promise<void> | null = null
   // The last re-read of official scenery asked for; the next one waits for it, whether it succeeds or fails
   private lastReload: Promise<unknown> = Promise.resolve()
+  // The re-read of each airport that has not reached the host's list yet; later asks share it
+  private pendingReloads: Map<string, Promise<boolean>> = new Map()
   // Goes up once each time a load ends or official scenery changes; listeners are told then
   private registryVersion = 0
   private registryListeners = new Set<() => void>()
@@ -359,7 +371,11 @@ class ModService {
    * @throws When the mods or the manifest cannot be read; the registered scenery then stays as it was
    */
   reloadOfficialScenery(icao: string): Promise<boolean> {
-    const reload = this.lastReload.then(() => this.runReload(icao.toUpperCase()))
+    const airport = icao.toUpperCase()
+    const pending = this.pendingReloads.get(airport)
+    if (pending) return pending
+    const reload = this.lastReload.then(() => this.runReload(airport))
+    this.pendingReloads.set(airport, reload)
     this.lastReload = reload.catch(() => {
       // The caller gets the failure; it must not stop the next re-read
     })
@@ -367,9 +383,14 @@ class ModService {
   }
 
   private async runReload(airport: string): Promise<boolean> {
-    if (!this.loadPromise) return false
+    if (!this.loadPromise) {
+      this.pendingReloads.delete(airport)
+      return false
+    }
     await this.loadPromise
 
+    // The ask has reached the host's list; a later ask must read again
+    this.pendingReloads.delete(airport)
     const discovered = await modApi.discoverAllMods()
     const modInfo = discovered.find((mod) => officialAirport(mod) === airport)
     const found = modInfo ? { modInfo, manifest: await modApi.readModManifest(modInfo.path) } : null
@@ -381,6 +402,41 @@ class ModService {
     this.sortOfficialRows()
     this.announceRegistryChange()
     return true
+  }
+
+  /**
+   * Lists the official airports whose registered scenery differs from the host's, in either direction
+   * Runs in the same queue as the re-reads, so it starts after every change applied before it
+   * @returns The airport codes that differ; empty without a request before the load of the mods starts
+   * @throws When the mods cannot be read; the registered scenery then stays as it was
+   */
+  staleOfficialScenery(): Promise<string[]> {
+    if (!this.loadPromise) return Promise.resolve([])
+    const stale = this.lastReload.then(() => this.runStaleCheck())
+    this.lastReload = stale.catch(() => {
+      // The caller gets the failure; it must not stop the next re-read
+    })
+    return stale
+  }
+
+  private async runStaleCheck(): Promise<string[]> {
+    if (!this.loadPromise) return []
+    await this.loadPromise
+    const discovered = await modApi.discoverAllMods()
+    const host = officialPaths(discovered)
+    const known = this.knownOfficialPaths()
+    const changedOrGone = [...known].filter(([airport, path]) => host.get(airport) !== path).map(([airport]) => airport)
+    const added = [...host.keys()].filter((airport) => !known.has(airport))
+    return [...changedOrGone, ...added]
+  }
+
+  /** The path of each official airport this page knows; a version with a bad manifest by the path of its error */
+  private knownOfficialPaths(): Map<string, string> {
+    const known = new Map([...this.officialScenery].map(([airport, entry]) => [airport, entry.path] as const))
+    for (const error of this.loadingResult.errors) {
+      if (error.airport && !known.has(error.airport)) known.set(error.airport, error.path)
+    }
+    return known
   }
 
   /** Puts the scenery rows in the host's order: the user's mods as they stand, then official scenery by airport */

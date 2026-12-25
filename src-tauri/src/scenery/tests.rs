@@ -7,7 +7,7 @@ use futures_util::stream;
 use futures_util::StreamExt;
 use minisign_verify::Signature;
 use sha2::{Digest, Sha256};
-use tokio::sync::oneshot;
+use tokio::sync::{broadcast, oneshot};
 
 use crate::conversion::test_support::TempDir;
 use crate::scenery::commands::SceneryCommands;
@@ -2154,10 +2154,17 @@ impl Recorder {
 impl Fixture {
     /// The commands on this fixture's folder, with a publisher of the same key and source.
     fn commands(&self) -> Arc<Commands> {
+        let (changes, _) = broadcast::channel(16);
+        self.commands_with(changes)
+    }
+
+    /// The commands on this fixture's folder, announcing changes on `changes`.
+    fn commands_with(&self, changes: broadcast::Sender<String>) -> Arc<Commands> {
         let publisher = Publisher::new(self.signer.key(), self.source.clone());
         Arc::new(SceneryCommands::new(
             SceneryStore::new(self.root()),
             Some(publisher),
+            changes,
         ))
     }
 
@@ -2176,9 +2183,11 @@ async fn without_a_key_refresh_and_install_are_not_available_and_status_works() 
     fixture.list(12, slice::from_ref(&airport)).await;
     fixture.install("KSFO").await.unwrap();
     fixture.clear_fetched();
+    let (changes, _) = broadcast::channel(16);
     let commands: Arc<Commands> = Arc::new(SceneryCommands::new(
         SceneryStore::new(fixture.root()),
         None,
+        changes,
     ));
     let recorder = fixture.recorder(&airport);
 
@@ -2234,6 +2243,110 @@ async fn a_change_is_announced_once_and_only_after_the_rename() {
     assert!(fixture.version(&airport).exists());
     assert_eq!(recorder.changes(), [change(true), change(false)]);
     drop(held);
+}
+
+#[tokio::test]
+async fn a_subscriber_gets_ksfo_once_for_an_install_and_once_for_a_removal() {
+    let fixture = Fixture::new("commands-subscriber");
+    let airport = published("KSFO", 9);
+    fixture.list(12, slice::from_ref(&airport)).await;
+    let (changes, mut receiver) = broadcast::channel(16);
+    let ordering = Arc::new(SyncMutex::new(changes.subscribe()));
+    let commands = fixture.commands_with(changes);
+    let sent_before_event = Arc::new(SyncMutex::new(Vec::new()));
+    let ordering_emitter = ordering.clone();
+    let emit = |name: &str, _payload: serde_json::Value| {
+        if name == "scenery-changed" {
+            let sent = ordering_emitter.lock().unwrap().try_recv().is_ok();
+            sent_before_event.lock().unwrap().push(sent);
+        }
+    };
+    let guard = Duration::from_secs(15);
+    let manifest = fixture.version(&airport).join("manifest.json");
+
+    assert_eq!(commands.install("KSFO", &emit).await, Ok(()));
+    let received = tokio::time::timeout(guard, receiver.recv())
+        .await
+        .expect("the install's change arrived")
+        .expect("the receiver did not lag");
+    assert_eq!(received, "KSFO");
+    assert!(
+        manifest.exists(),
+        "the manifest stands when the change arrives"
+    );
+    assert!(receiver.try_recv().is_err(), "one change for one install");
+    assert_eq!(ordering.lock().unwrap().try_recv(), Ok("KSFO".to_string()));
+
+    assert_eq!(commands.remove("KSFO", &emit).await, Ok(()));
+    let received = tokio::time::timeout(guard, receiver.recv())
+        .await
+        .expect("the removal's change arrived")
+        .expect("the receiver did not lag");
+    assert_eq!(received, "KSFO");
+    assert!(
+        !manifest.exists(),
+        "the manifest is gone when the change arrives"
+    );
+    assert!(receiver.try_recv().is_err(), "one change for one removal");
+    assert_eq!(ordering.lock().unwrap().try_recv(), Ok("KSFO".to_string()));
+    assert_eq!(*sent_before_event.lock().unwrap(), [false, false]);
+}
+
+#[test]
+fn nothing_is_sent_to_a_subscriber_when_nothing_changed() {
+    run_in_turn(async {
+        fn assert_no_change(receiver: &mut broadcast::Receiver<String>) {
+            assert!(
+                matches!(
+                    receiver.try_recv(),
+                    Err(broadcast::error::TryRecvError::Empty)
+                ),
+                "a change was sent when nothing changed"
+            );
+        }
+
+        let fixture = Fixture::new("commands-subscriber-quiet");
+        let (current, broken) = (published("KSFO", 9), published("KOAK", 8));
+        fixture.list(12, &[current.clone(), broken.clone()]).await;
+        fixture.install("KSFO").await.unwrap();
+        let (changes, mut receiver) = broadcast::channel(16);
+        let commands = fixture.commands_with(changes);
+        let recorder = fixture.recorder(&current);
+
+        assert_eq!(commands.refresh().await, Err(SceneryError::Unavailable));
+        assert_eq!(recorder.install(&commands, "KSFO").await, Ok(()));
+        assert_eq!(recorder.remove(&commands, "KLAX").await, Ok(()));
+        assert_no_change(&mut receiver);
+
+        fixture
+            .source
+            .answer(broken.url("gates.glb"), vec![Step::Fail]);
+        assert_eq!(
+            recorder.install(&commands, "KOAK").await,
+            Err(SceneryError::Unavailable)
+        );
+        assert_no_change(&mut receiver);
+
+        fixture.offer(&broken);
+        let (reached, _go_on) = fixture.park(&broken, "gates.glb");
+        let mut install = recorder.spawn_install(&commands, "KOAK");
+        until_parked(&mut install, reached).await;
+        commands.cancel("KOAK");
+        settle().await;
+        assert!(install.is_finished(), "the cancel was not heard");
+        assert_eq!(
+            install.await.expect("install task"),
+            Err(SceneryError::Cancelled)
+        );
+        assert_no_change(&mut receiver);
+
+        let _held = Undeletable::new(&recorder.manifest);
+        assert_eq!(
+            recorder.remove(&commands, "KSFO").await,
+            Err(SceneryError::Disk)
+        );
+        assert_no_change(&mut receiver);
+    });
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2342,7 +2455,8 @@ fn remove_cancels_the_airports_own_download() {
         let mut store = SceneryStore::new(fixture.root());
         store.after_rename = hook.clone();
         let publisher = Publisher::new(fixture.signer.key(), fixture.source.clone());
-        let commands = Arc::new(SceneryCommands::new(store, Some(publisher)));
+        let (changes, _) = broadcast::channel(16);
+        let commands = Arc::new(SceneryCommands::new(store, Some(publisher), changes));
         let recorder = fixture.recorder(&airport);
         let (reached, _go_on) = fixture.trickle(&airport, "gates.glb");
         let mut install = recorder.spawn_install(&commands, "KSFO");

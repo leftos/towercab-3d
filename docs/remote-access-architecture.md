@@ -205,7 +205,7 @@ pub struct ServerState {
 | `/api/vmr-rules` | GET | Parse and serve VMR rules |
 | `/api/aerodromes` | GET | The bundled OSM aerodrome boundaries of towered airports, decompressed from `aerodromes.json.gz`; a missing file answers 404, a read failure `Could not load aerodromes` |
 | `/api/observations/ws` | WS | Observations WebSocket |
-| `/api/presence` | WS | Remote client presence tracking |
+| `/api/presence` | WS | Remote client presence tracking and official scenery change notices |
 | `/api/realtraffic/*` | POST | CORS proxy for RealTraffic API |
 | `/api/proxy` | GET | CORS proxy (VATSIM, Aviation Weather) |
 | `/api/log` | POST | Remote client logging endpoint |
@@ -657,7 +657,7 @@ const IPAD_PRESET = {
 
 ## Presence Tracking
 
-The host tracks connected remote clients via a separate WebSocket:
+The host tracks connected remote clients via a separate WebSocket, which also tells them when official scenery changes:
 
 ```
 Remote Client                    Host Server
@@ -669,10 +669,20 @@ Remote Client                    Host Server
       │                              │ (displayed in settings UI:
       │                              │  "2 remote clients connected")
       │                              │
+      │<──── scenery_changed ────────│
+      │                              │
       │<──── (disconnect) ───────────│
                                      │ connected_clients--
                                      │ emit 'remote-clients-changed'
 ```
+
+**Scenery notices:** when an install or a removal changes an airport's official scenery, the host sends each connected browser one text frame, `{"type":"scenery_changed","code":"KSFO"}`. The browser re-reads that airport's scenery and then follows its default camera, as the desktop window does on `scenery-changed`. Messages the browser sends are ignored.
+
+**Missed notices:** the host subscribes a socket to changes and to server stop before it answers the upgrade, so none falls between connecting and listening. It closes the socket when the socket's change receiver lags or the server stops.
+
+On every open the browser compares the official scenery it holds with the host's list (`staleOfficialScenery` in `ModService.ts`) and re-reads only the airports that differ.
+
+The browser reconnects after a close (`openPresence` in `usePresenceWebSocket.ts`). It also replaces the socket whenever the page becomes visible, since a device that slept may never see its socket close.
 
 ## CORS Proxy
 

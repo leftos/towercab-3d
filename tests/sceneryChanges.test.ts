@@ -6,13 +6,18 @@ const fakes = vi.hoisted(() => ({
   isTauri: vi.fn<() => boolean>(),
   listen: vi.fn<(event: string, handler: (event: { payload: unknown }) => void) => Promise<() => void>>(),
   loadMods: vi.fn<() => Promise<void>>(),
+  staleOfficialScenery: vi.fn<() => Promise<string[]>>(),
   reloadOfficialScenery: vi.fn<(code: string) => Promise<boolean>>(),
   followDefaultCamera: vi.fn<(code: string) => void>(),
 }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: fakes.listen }))
 vi.mock('@/utils/tauriApi', () => ({ isTauri: fakes.isTauri }))
 vi.mock('@/services/ModService', () => ({
-  modService: { loadMods: fakes.loadMods, reloadOfficialScenery: fakes.reloadOfficialScenery },
+  modService: {
+    loadMods: fakes.loadMods,
+    staleOfficialScenery: fakes.staleOfficialScenery,
+    reloadOfficialScenery: fakes.reloadOfficialScenery,
+  },
 }))
 vi.mock('@/stores/airportStore', () => ({
   useAirportStore: { getState: () => ({ followDefaultCamera: fakes.followDefaultCamera }) },
@@ -49,6 +54,7 @@ beforeEach(() => {
   fakes.loadMods.mockImplementation(async () => {
     calls.push('loadMods')
   })
+  fakes.staleOfficialScenery.mockReset().mockResolvedValue([])
   fakes.reloadOfficialScenery.mockImplementation(async (code) => {
     calls.push(`reload ${code}`)
     return true
@@ -97,7 +103,14 @@ describe('loadModsAndFollowScenery', () => {
     expect(fakes.followDefaultCamera).not.toHaveBeenCalled()
   })
 
-  it.each([null, 'KSFO', {}, { code: 7 }, { code: 'KSF' }, { code: 'KSFO1' }, { code: '../K' }])(
+  it('re-reads a three-character airport code', async () => {
+    const send = await startListening()
+    send({ payload: { code: 'KSF' } })
+    await settle()
+    expect(calls).toEqual(['listening', 'loadMods', 'reload KSF', 'camera KSF'])
+  })
+
+  it.each([null, 'KSFO', {}, { code: 7 }, { code: 'KSFO1' }, { code: '../K' }])(
     'logs and ignores a bad payload: %j',
     async (payload) => {
       const send = await startListening()
@@ -129,5 +142,51 @@ describe('loadModsAndFollowScenery', () => {
     await (await freshModule()).loadModsAndFollowScenery()
     expect(fakes.listen).not.toHaveBeenCalled()
     expect(calls).toEqual(['loadMods'])
+  })
+})
+
+describe('scenery notices', () => {
+  it('follows a scenery_changed message, re-reading then moving the camera', async () => {
+    const { followNotice } = await freshModule()
+    followNotice(JSON.stringify({ type: 'scenery_changed', code: 'KSFO' }))
+    await settle()
+    expect(calls).toEqual(['reload KSFO', 'camera KSFO'])
+  })
+
+  it('ignores another message type silently', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { followNotice } = await freshModule()
+    followNotice(JSON.stringify({ type: 'vnas_state', state: 'connected', code: 'KSFO' }))
+    await settle()
+    expect(calls).toEqual([])
+    expect(console.error).not.toHaveBeenCalled()
+    expect(log).not.toHaveBeenCalled()
+    log.mockRestore()
+  })
+
+  it('ignores a frame that is not JSON silently', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { followNotice } = await freshModule()
+    followNotice('not json')
+    await settle()
+    expect(calls).toEqual([])
+    expect(console.error).not.toHaveBeenCalled()
+    expect(log).not.toHaveBeenCalled()
+    log.mockRestore()
+  })
+
+  it('catches up each stale airport, moving the camera after its re-read', async () => {
+    fakes.staleOfficialScenery.mockResolvedValue(['KSFO', 'KLAX'])
+    const { catchUpWithScenery } = await freshModule()
+    await catchUpWithScenery()
+    expect(calls).toEqual(['reload KSFO', 'camera KSFO', 'reload KLAX', 'camera KLAX'])
+  })
+
+  it('does nothing when every registered path matches the host', async () => {
+    const { catchUpWithScenery } = await freshModule()
+    await catchUpWithScenery()
+    expect(fakes.staleOfficialScenery).toHaveBeenCalledTimes(1)
+    expect(fakes.reloadOfficialScenery).not.toHaveBeenCalled()
+    expect(fakes.followDefaultCamera).not.toHaveBeenCalled()
   })
 })

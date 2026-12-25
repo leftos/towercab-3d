@@ -8,6 +8,7 @@ use minisign_verify::PublicKey;
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, State};
+use tokio::sync::broadcast;
 
 use crate::scenery::list::is_airport_code;
 use crate::scenery::{
@@ -153,14 +154,21 @@ pub struct SceneryCommands<S> {
     store: SceneryStore,
     publisher: Option<Publisher<S>>,
     jobs: Jobs,
+    /// The codes of airports whose installed official scenery changed, for the presence socket.
+    changes: broadcast::Sender<String>,
 }
 
 impl<S: ScenerySource> SceneryCommands<S> {
-    pub fn new(store: SceneryStore, publisher: Option<Publisher<S>>) -> Self {
+    pub fn new(
+        store: SceneryStore,
+        publisher: Option<Publisher<S>>,
+        changes: broadcast::Sender<String>,
+    ) -> Self {
         Self {
             store,
             publisher,
             jobs: Jobs::default(),
+            changes,
         }
     }
 
@@ -204,7 +212,7 @@ impl<S: ScenerySource> SceneryCommands<S> {
         // A page that asks for the status on the event must not find the install still under way.
         drop(job);
         if is_changed {
-            emit_change(code, emit);
+            self.emit_change(code, emit);
         }
         Ok(())
     }
@@ -219,28 +227,43 @@ impl<S: ScenerySource> SceneryCommands<S> {
     pub async fn remove(&self, code: &str, emit: Emit<'_>) -> Result<(), SceneryError> {
         self.cancel(code);
         if self.store.remove(code).await? {
-            emit_change(code, emit);
+            self.emit_change(code, emit);
         }
         Ok(())
     }
-}
 
-fn emit_change(code: &str, emit: Emit<'_>) {
-    emit(CHANGED_EVENT, json!({ "code": code }));
+    /// Tells the desktop window, then every browser on the network.
+    fn emit_change(&self, code: &str, emit: Emit<'_>) {
+        emit(CHANGED_EVENT, json!({ "code": code }));
+        // A send error only means no browser is connected
+        let _ = self.changes.send(code.to_string());
+    }
 }
 
 /// The scenery of this app, managed by Tauri. It is there whatever is missing: without a folder
 /// every command but cancel answers `Disk`, without a publisher refresh and install answer
 /// `NotAvailable`.
-pub struct SceneryHost(Option<SceneryCommands<HttpSource>>);
+pub struct SceneryHost {
+    commands: Option<SceneryCommands<HttpSource>>,
+    changes: broadcast::Sender<String>,
+}
 
 impl SceneryHost {
     pub fn new(root: Option<PathBuf>) -> Self {
-        Self(root.map(|root| SceneryCommands::new(SceneryStore::new(root), publisher())))
+        let (changes, _) = broadcast::channel(16);
+        let commands = root.map(|root| {
+            SceneryCommands::new(SceneryStore::new(root), publisher(), changes.clone())
+        });
+        Self { commands, changes }
+    }
+
+    /// The sender of scenery changes, which outlives any one server.
+    pub fn changes(&self) -> broadcast::Sender<String> {
+        self.changes.clone()
     }
 
     fn commands(&self) -> Result<&SceneryCommands<HttpSource>, SceneryError> {
-        self.0.as_ref().ok_or(SceneryError::Disk)
+        self.commands.as_ref().ok_or(SceneryError::Disk)
     }
 }
 

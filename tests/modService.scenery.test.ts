@@ -457,13 +457,51 @@ describe('ModService.reloadOfficialScenery', () => {
             finishFirst = () => resolve(at('KSFO'))
           }),
     )
-    const both = Promise.all([service.reloadOfficialScenery('KSFO'), service.reloadOfficialScenery('KSFO')])
+    const first = service.reloadOfficialScenery('KSFO')
     await settle()
+    const second = service.reloadOfficialScenery('KSFO')
     finishFirst()
 
-    expect(await both).toEqual([true, true])
+    expect(await Promise.all([first, second])).toEqual([true, true])
     expect(service.getModLoadingResult().scenery.map(({ path }) => path)).toEqual([release('KSFO', 5)])
     expect(service.getScenery('KSFO')?.models[0].modelUrl).toBe(`${release('KSFO', 5)}/tower.glb`)
+  })
+
+  it('a read under way folds every ask made during it into one more read', async () => {
+    const service = await load({ [OFFICIAL]: at('KSFO') })
+    const mod = (number: number): DiscoveredMod => ({
+      id: OFFICIAL_ID,
+      path: release('KSFO', number),
+      modType: 'scenery',
+      isGitRepo: false,
+      repoName: null,
+      official: true,
+    })
+    let finishFirst!: (mods: DiscoveredMod[]) => void
+    modsApi.discoverAllMods.mockReset().mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFirst = resolve
+      }),
+    )
+    modsApi.readModManifest.mockImplementation(async () => at('KSFO'))
+    const first = service.reloadOfficialScenery('KSFO')
+    await settle()
+    expect(modsApi.discoverAllMods).toHaveBeenCalledTimes(1)
+
+    modsApi.discoverAllMods.mockResolvedValueOnce([mod(4)])
+    const waiting = [
+      service.reloadOfficialScenery('KSFO'),
+      service.reloadOfficialScenery('KSFO'),
+      service.reloadOfficialScenery('KSFO'),
+    ]
+    await settle()
+    expect(modsApi.discoverAllMods).toHaveBeenCalledTimes(1)
+
+    finishFirst([mod(3)])
+    expect(await Promise.all(waiting)).toEqual([true, true, true])
+    expect(await first).toBe(true)
+    expect(modsApi.discoverAllMods).toHaveBeenCalledTimes(2)
+    expect(service.getScenery('KSFO')?.models[0].modelUrl).toBe(`${release('KSFO', 4)}/tower.glb`)
   })
 
   it('the registry is announced once', async () => {
@@ -475,6 +513,50 @@ describe('ModService.reloadOfficialScenery', () => {
     await service.reloadOfficialScenery('KSFO')
 
     expect(seen).toEqual([`${release('KSFO', 4)}/tower.glb`])
+  })
+})
+
+describe('ModService.staleOfficialScenery', () => {
+  const release = (code: string, number: number) => `C:/store/scenery/files/${code}/${number}`
+  const at = (code: string, name = code) => ({ ...scenery(name), airport: code })
+
+  it('gives [] without a request before the load starts', async () => {
+    const service = await freshService()
+    expect(await service.staleOfficialScenery()).toEqual([])
+    expect(modsApi.discoverAllMods).not.toHaveBeenCalled()
+  })
+
+  it('names an update, a removal and a new airport', async () => {
+    const service = await load({ [release('KSFO', 3)]: at('KSFO'), [release('KLAX', 1)]: at('KLAX') })
+    serve({ [release('KSFO', 4)]: at('KSFO'), [release('KDEN', 1)]: at('KDEN') })
+    const kept = service.getScenery('KSFO')
+    const version = service.getRegistryVersion()
+
+    expect(await service.staleOfficialScenery()).toEqual(['KSFO', 'KLAX', 'KDEN'])
+    expect(service.getScenery('KSFO')).toBe(kept)
+    expect(service.getRegistryVersion()).toBe(version)
+  })
+
+  it('gives [] when every path matches, keeping the object and the version', async () => {
+    const service = await load({ [OFFICIAL]: at('KSFO') })
+    const kept = service.getScenery('KSFO')
+    const version = service.getRegistryVersion()
+    const listener = vi.fn()
+    service.subscribe(listener)
+
+    expect(await service.staleOfficialScenery()).toEqual([])
+    expect(service.getScenery('KSFO')).toBe(kept)
+    expect(service.getRegistryVersion()).toBe(version)
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('knows an airport listed with a bad manifest by its path', async () => {
+    const bad = { ...at('KSFO'), name: 1 }
+    const service = await load({ [release('KSFO', 4)]: bad })
+    expect(await service.staleOfficialScenery()).toEqual([])
+
+    serve({ [release('KSFO', 5)]: at('KSFO') })
+    expect(await service.staleOfficialScenery()).toEqual(['KSFO'])
   })
 })
 
