@@ -1,0 +1,47 @@
+{
+  "type": "scenery",
+  "name": "KLAX",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KLAX",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 33.944001,
+        "lon": -118.403819,
+        "height": 0,
+        "rotation": 83.3
+      },
+      "replaces": [
+        "way/413226266",
+        "way/534332717",
+        "way/1372242249"
+      ]
+    },
+    {
+      "id": "theme-building",
+      "modelFile": "theme-building.glb",
+      "scale": 1,
+      "position": {
+        "lat": 33.944139,
+        "lon": -118.402479,
+        "height": 0,
+        "rotation": 83.0
+      },
+      "replaces": [
+        "way/37891817",
+        "way/476168322"
+      ]
+    }
+  ],
+  "cameraPosition": {
+    "lat": 33.944001,
+    "lon": -118.403819,
+    "height": 74.0,
+    "heading": 102
+  }
+}

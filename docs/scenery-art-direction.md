@@ -10,6 +10,7 @@ The buildings around a model are drawn by the OSM facade shader (OSM: OpenStreet
 
 - Exteriors only. No rooms, furniture or people.
 - The building as it stands today. Where sources disagree, recent dated footage wins.
+- **A part or light with no recent proof is built in its last proven state** (proposed), and the brief gives the date of that proof. Work that is only planned or under contract is not built, however likely it is. The owner may rule otherwise for one building, and its brief then says so: the KLAX Theme Building is lit violet, as in 2016.
 - No airline logos, no company logos, and no photographs used as textures. The airport's own logo is allowed where the real building carries one, and so is plain lettering that is part of the building (a terminal's name). Both are drawn as shapes.
 - The glTF **emissive** channel (light a surface gives off by itself) means "lit at night". The app keeps it off by day and fades it in after dusk. Never use it to brighten a surface by day.
 - Every material is **single-sided**: a face is drawn only from its front. A tower must be, so the controller sees out through the back of its walls.
@@ -23,12 +24,13 @@ The buildings around a model are drawn by the OSM facade shader (OSM: OpenStreet
 - **Clean, in service.** The building looks maintained and a few years past its last wash. Weathering changes a surface by at most 6 L* (CIE lightness, 0 black to 100 white) and is never the first thing noticed.
 - Allowed weathering: faint vertical streaks under ledges, slight darkening at the foot, small tone differences between panels (2 L* or less). Not allowed: rust runs, stains with hard edges, chipped paint, moss, scratches.
 - **Colour comes from the real material.** Neutral materials stay under chroma 8 (CIE C*, distance from grey). Only a documented accent colour goes higher.
+- **An accent is matched on the screen, not in the file** (proposed). Measure it in the newest daylight photo, in sun and in shade, and work the base colour back through the tone curve (section 3). In the app's still its chroma is no higher than the photo's plus 5. It has a material of its own, and no other surface borrows it.
 
 ### Beside the OSM buildings
 
 A model has more shape than its neighbours. It must not also have more brightness, contrast or colour, or it looks pasted in. The facade shader's walls are pale, flat and slightly warm or neutral, with dark glass.
 
-- **Same light.** In one still, the model's sunlit white or concrete wall is no more than 8 L* lighter than the lightest sunlit OSM wall facing the same way, and its shaded wall is within 10 L* of a shaded OSM wall.
+- **Same light.** In one still, the model's sunlit white or concrete wall is no more than 8 L* lighter than the lightest sunlit OSM wall facing the same way, and its shaded wall is within 10 L* of a shaded OSM wall. This is for upright walls: a face that leans up to the sun may be 12 L* lighter (proposed), and never over L* 80.
 - **Same glass.** Terminal glass meets the facade guide's targets at noon: L* 45 to 62 with b* -4 to -12 at 1 km (b* is the blue to yellow axis; negative is blue), and L* 15 to 32 within 300 m.
 - **Same foot.** The model darkens toward the ground as the OSM walls do (section 8).
 - **Same far tone.** From 1.5 km the model is a pale, low-contrast shape known by its outline. If its colour or contrast finds the eye before its outline does, it is wrong.
@@ -68,6 +70,7 @@ The app maps light to the screen with Khronos PBR Neutral, which takes the lowes
 
 - **A dark tint comes out darker and far stronger than it was made.** A warm glow of (0.020, 0.014, 0.008) reaches the screen as brown paint, `#1D1301`. Keep any light or colour under 0.08 nearly neutral: lowest channel at least 0.85 of the highest.
 - **Work a dark colour out backwards,** from the screen colour wanted to the linear value that gives it, and write both in the brief. Blender's stills do not show this.
+- **By day, start from this** (proposed): a sunlit wall reaches the curve at about 0.58 of its linear base colour. That gives back both sunlit walls measured at KSFO, L* 56 and 71. A photo's dark colour used as the base therefore comes out far too dark: a body seen as `#3B3E3F` needs a base near `#6A6D6E`.
 
 ### What the renderer ignores
 
@@ -119,6 +122,7 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 - **0.10 m or more: geometry.**
 - **0.01 to 0.10 m: normal map** (a texture that bends the light to fake relief), unless it is on the outline as seen from the cab, where 0.05 m or more is geometry.
 - **Under 0.01 m: base colour only**, or left out.
+- **Exception, a repeated pattern of openings** (proposed): holes under 0.5 m, repeated by the hundred in a screen or grille, are drawn in a tile that wraps both ways, whatever their depth. Cut holes cost the whole budget and flicker once each is about a pixel wide. The opening is one flat tone with no light or shadow painted in it, on both faces of the wall.
 
 | Feature | Close | Same field | Across the field |
 |---|---|---|---|
@@ -178,13 +182,13 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 | Entrance canopy underside | up to 0.80 | Neutral |
 | Cab glass | (0.044, 0.041, 0.038) at the sill to (0.030, 0.028, 0.026) at the head, joints 0 | `#3B3937` to `#302F2D`; on screen about `#211D18` to `#16120E` |
 | Fabric roof lit from inside | 0.05 to 0.20 | Brightest near the masts or base, as footage shows |
-| Floodlit wall or shaft | 0.05 to 0.25 of the wall's own colour | Only where footage shows floodlighting |
+| Floodlit wall or shaft | 0.05 to 0.25 of the wall's own colour; for coloured light, compare luminance, not each channel (proposed) | Only where footage shows floodlighting |
 | Everything else | 0 | |
 
 - **A terminal is about 85% lit**, evenly, in runs of whole bays: a glowing ribbon, not a checkerboard. Mix about 20% warm, 40% neutral and 40% cool unless footage shows one colour.
 - **Vary each pane:** 1.0 at the head falling to 0.65 at the sill, for ceiling light. Frames stay dark, and this grid is most of what reads at night.
 - **The cab is dark.** Controllers work in dim light, so its glass barely glows. A bright cab is the commonest mistake. The glow is nearly neutral, a little stronger at the sill where the desk lamps are, and the joints between panes stay black in the glow image: without them the band reads as one painted ring.
-- **Unlit walls are neutral at night,** like the OSM roofs and frames beside them: a white wall at L* 11 to 17 and a grey one at 6 to 13, both under C* 3. That is the app's light to get right. Never warm a wall's base colour to cancel a blue night.
+- **Unlit walls are neutral at night,** like the OSM roofs and frames beside them: a white wall at L* 11 to 17 and a grey one at 6 to 13, both under C* 3; (proposed) a wall whose own paint is warm, C* 5 to 8 in the file, may reach C* 7. That is the app's light to get right. Never warm a wall's base colour to cancel a blue night.
 - **Floodlighting is painted as a soft gradient** from the lamp outward, since models carry no lights. It has no hard edge, and no pool of light is painted on the ground.
 - An accent colour (a lit crown or a coloured band) is allowed only from footage. Where the real one changes colour, use the one it shows most often.
 - **Obstruction lights** (red warning lamps for aircraft) go where the real ones are. Each is a closed lens 0.5 m across, larger than life so it survives at 1 km, with base colour `#5A1512` and emissive (1.0, 0.05, 0.02). They flash where the real ones flash, and burn steadily where no source shows it. All of them share one material named `obstruction_light`, used on nothing else, so the app can find them; the model itself holds no animation.
@@ -194,6 +198,8 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 ## 8. Meeting the ground
 
 The app sets the model's origin on the terrain at one point. The terrain elsewhere under the building can be higher or lower, and it changes with the terrain quality setting.
+
+**That terrain is not the real ground** (proposed). With terrain flattening on, the default, the app levels the airport between its runway thresholds, which can lift or lower a building by metres, while the camera stands on the app's own field elevation. So a tower's `cameraPosition.height` is worked out from the ground the app draws, then measured there. The eye must stay between sill and window heads with flattening on and off.
 
 - **Origin:** the centre of the footprint at finished ground level, height 0. Where the ground slopes, set the manifest's `height` so the side the controllers see meets the ground correctly; the skirt covers the rest.
 - **Skirt** (wall carried on below ground so no gap shows): every outside wall, column and stair continues straight down below height 0, by 3 m on a tower and 5 m on a building.
