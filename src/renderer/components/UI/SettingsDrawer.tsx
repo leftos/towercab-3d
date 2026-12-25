@@ -1,17 +1,27 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CategoryPage } from '@/components/UI/settings/CategoryPage'
+import { useChangedIds } from '@/components/UI/settings/changedHooks'
+import { DrawerOptions } from '@/components/UI/settings/DrawerOptions'
 import { DRAWER_CATEGORIES, type DrawerCategoryId, DrawerRail } from '@/components/UI/settings/DrawerRail'
 import {
   useDrawerEscape,
   useDrawerFocus,
+  useDrawerPlace,
   useDrawerResize,
   useDrawerShortcut,
   useDrawerWidthToken,
 } from '@/components/UI/settings/drawerHooks'
 import { DRAWER_MIN_WIDTH } from '@/components/UI/settings/drawerRules'
+import { bodyKind, CLOSED_VIEW, openedPlace, toggledChanged, typedQuery } from '@/components/UI/settings/drawerView'
+import { settingsOf } from '@/components/UI/settings/pageRules'
+import { ChangedPage, type OpenPlace, SearchPage } from '@/components/UI/settings/ResultsPage'
 import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
+import { SearchField } from '@/components/UI/settings/SearchField'
+import { catalog, isExpert } from '@/components/UI/settings/settingSearch'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
+import { isRemoteMode } from '@/utils/remoteMode'
 import SettingsAboutTab from './SettingsAboutTab'
 import SettingsModsTab from './SettingsModsTab'
 import './ControlsBar.css'
@@ -45,6 +55,48 @@ function DrawerPage({ category, ...props }: PageProps & { category: DrawerCatego
   }
 }
 
+/** What the drawer shows, what its search and filter look through, and the actions that change it */
+function useDrawerView(onSelect: (id: DrawerCategoryId) => void) {
+  const [view, setView] = useState(CLOSED_VIEW)
+  const updateUISettings = useSettingsStore((state) => state.updateUISettings)
+  const entries = useMemo(() => catalog(isRemoteMode()), [])
+  const defs = useMemo(() => settingsOf([{ title: 'All', items: entries.map(({ item }) => item) }]), [entries])
+  const changedCount = useChangedIds(defs).length
+  const openPlace: OpenPlace = (category, item) => {
+    if (isExpert(item)) updateUISettings({ showAdvancedSettings: true })
+    onSelect(category)
+    setView(openedPlace(item.id))
+  }
+  return {
+    view,
+    kind: bodyKind(view),
+    entries,
+    changedCount,
+    openPlace,
+    openCategory: (id: DrawerCategoryId) => {
+      onSelect(id)
+      setView(CLOSED_VIEW)
+    },
+    type: (query: string) => setView(typedQuery(query)),
+    toggleChanged: () => setView(toggledChanged),
+  }
+}
+
+type DrawerBodyProps = PageProps & { category: DrawerCategoryId; drawer: ReturnType<typeof useDrawerView> }
+
+/** The search results, the changed settings or the category's page under its name */
+function DrawerBody({ category, drawer, onClose }: DrawerBodyProps) {
+  const { view, kind, entries, openPlace } = drawer
+  if (kind === 'search') return <SearchPage entries={entries} query={view.query} onOpen={openPlace} />
+  if (kind === 'changed') return <ChangedPage entries={entries} onOpen={openPlace} />
+  return (
+    <>
+      <h2 className="drawer-page-title">{DRAWER_CATEGORIES.find((c) => c.id === category)?.name}</h2>
+      <DrawerPage category={category} onClose={onClose} />
+    </>
+  )
+}
+
 /** The drawer itself, mounted only while it is open */
 function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
   const drawerRef = useRef<HTMLElement>(null)
@@ -53,7 +105,10 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
   useDrawerFocus(drawerRef)
   useDrawerEscape(drawerRef, page.onClose)
   useDrawerShortcut(drawerRef)
-  const title = DRAWER_CATEGORIES.find((c) => c.id === category)?.name
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const drawer = useDrawerView(onSelect)
+  useDrawerPlace(bodyRef, drawer.view)
+  const pageKey = drawer.kind === 'page' ? category : drawer.kind
 
   return (
     <aside
@@ -77,10 +132,10 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
           {...gripHandlers}
         />
       )}
-      <DrawerRail current={category} onSelect={onSelect} />
+      <DrawerRail current={drawer.kind === 'page' ? category : null} onSelect={drawer.openCategory} />
       <div className="settings-drawer-main">
         <header className="settings-drawer-header">
-          <h2>{title}</h2>
+          <strong>Settings</strong>
           <button
             type="button"
             className="settings-drawer-close"
@@ -91,8 +146,14 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
             <X aria-hidden="true" size={18} />
           </button>
         </header>
-        <div key={category} className="settings-drawer-body">
-          <DrawerPage category={category} {...page} />
+        <SearchField value={drawer.view.query} onChange={drawer.type} />
+        <DrawerOptions
+          changedCount={drawer.changedCount}
+          changedOnly={drawer.view.changedOnly}
+          onToggleChanged={drawer.toggleChanged}
+        />
+        <div key={pageKey} ref={bodyRef} className="settings-drawer-body">
+          <DrawerBody category={category} drawer={drawer} {...page} />
         </div>
       </div>
     </aside>

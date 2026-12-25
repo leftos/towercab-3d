@@ -508,7 +508,7 @@ describe('new install weather quality', () => {
     const stored = storageState.items.get('settings-store')
     expect(stored).toBeDefined()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(45)
+    expect(persisted.version).toBe(46)
     expect(persisted.state.weather.stageQuality).toBe('medium')
   })
 
@@ -717,7 +717,7 @@ describe('applyQualityLevel', () => {
     const stored = storageState.storage.getItem('settings-store')
     expect(stored).not.toBeNull()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(45)
+    expect(persisted.version).toBe(46)
     expect(persisted.state.customQuality).toEqual(handMade)
   })
 
@@ -916,9 +916,31 @@ describe('the settings drawer width on a version 43 state', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state: v43State(), version: 43 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(45)
+    expect(persisted.version).toBe(46)
     expect(persisted.state.ui).not.toHaveProperty('settingsModalPosition')
     expect(persisted.state.ui.settingsDrawerWidth).toBe(420)
+  })
+})
+
+describe('the Show advanced switch on a version 45 state', () => {
+  function v45State(): Record<string, unknown> {
+    const { showAdvancedSettings: _shown, ...ui } = structuredClone(DEFAULT_SETTINGS.ui)
+    return { ...structuredClone(DEFAULT_SETTINGS), ui: { ...ui, settingsDrawerWidth: 500 } }
+  }
+
+  it('is added switched off, and the rest is kept', () => {
+    expect(migrate(v45State(), 45).ui).toEqual({
+      ...DEFAULT_SETTINGS.ui,
+      settingsDrawerWidth: 500,
+      showAdvancedSettings: false,
+    })
+  })
+
+  it('keeps the choice of a state at the current version', async () => {
+    const state = { ...v45State(), ui: { ...DEFAULT_SETTINGS.ui, showAdvancedSettings: true } }
+    storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 46 }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState().ui.showAdvancedSettings).toBe(true)
   })
 })
 
@@ -945,11 +967,11 @@ describe('the camera near plane, which is no setting any more', () => {
     expect(migrate(v44State(), 44)).toEqual({ ...state, graphics })
   })
 
-  it('is stored without it at version 45 after a rehydrate', async () => {
+  it('is stored without it at the current version after a rehydrate', async () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state: v44State(), version: 44 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(45)
+    expect(persisted.version).toBe(46)
     expect(persisted.state.graphics).not.toHaveProperty('cameraNearPlane')
     expect(persisted.state.graphics.shadowDarkness).toBe(0.6)
   })

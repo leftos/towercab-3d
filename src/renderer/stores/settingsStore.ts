@@ -163,6 +163,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [43, migrateChosenQualityLevel],
   [44, dropSettingsModalPosition],
   [45, dropCameraNearPlane],
+  [46, addShowAdvancedSettings],
 ]
 
 /**
@@ -501,7 +502,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 45,
+      version: 46,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -721,6 +722,13 @@ function dropCameraNearPlane(state: any): any {
   return { ...state, graphics: withoutCameraNearPlane(state.graphics) }
 }
 
+/** v45 → v46: The settings drawer leaves its advanced settings out until this device asks for them */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function addShowAdvancedSettings(state: any): any {
+  console.log('[Settings] Migrating v45 to v46: advanced settings left out of the settings drawer')
+  return { ...state, ui: { ...state.ui, showAdvancedSettings: false } }
+}
+
 // ============================================================================
 // REPAIR STEP: Fills missing settings from the defaults
 // ============================================================================
@@ -895,6 +903,7 @@ function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       aircraftPanelEdgeDocked: oldSettings.aircraftPanelEdgeDocked ?? DEFAULT_SETTINGS.ui.aircraftPanelEdgeDocked,
       aircraftPanelPosition: oldSettings.aircraftPanelPosition ?? DEFAULT_SETTINGS.ui.aircraftPanelPosition,
       settingsDrawerWidth: DEFAULT_SETTINGS.ui.settingsDrawerWidth,
+      showAdvancedSettings: DEFAULT_SETTINGS.ui.showAdvancedSettings,
       dockRunwayPanel: oldSettings.dockRunwayPanel ?? DEFAULT_SETTINGS.ui.dockRunwayPanel,
     },
     fsltl: {

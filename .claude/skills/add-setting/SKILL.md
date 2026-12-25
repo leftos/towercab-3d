@@ -60,6 +60,13 @@ This is the path with the well-known footgun. **Skipping step 4 silently drops t
 
 After editing, `pnpm run typecheck` (TS) and `cargo check` in `src-tauri/` (Rust) will both surface mistakes, but the silent-drop bug only fails at runtime when a user saves and reloads.
 
+### Registry flags
+
+- `advanced: true`: an expert setting, tagged Expert and left off its page while "Show advanced" is off, unless it is changed. Search still finds it.
+- `restart: true`: applies only after a restart; the row is tagged Needs restart, and changing or resetting it asks with the restart notice.
+- `scope` comes from the helper (`deviceSetting` is `device`, `sharedSetting` is `shared`): it decides the All devices or This device tag, and a shared row is read-only in a remote browser.
+- `unlabelled: true` (a `PanelItem`): for a panel that shows its label nowhere, or not always as a heading, so search results write it above the panel.
+
 ## Step 3: Verify
 
 - Run `pnpm run typecheck` to verify TS-side correctness.

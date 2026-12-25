@@ -40,7 +40,8 @@ export const DRAWER_CATEGORIES: readonly DrawerCategory[] = [
 ]
 
 interface DrawerRailProps {
-  current: DrawerCategoryId
+  /** The category whose page is shown; null while search results or the changed settings are */
+  current: DrawerCategoryId | null
   onSelect: (id: DrawerCategoryId) => void
 }
 

@@ -12,7 +12,13 @@ import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
 
 const html = (props: Partial<ImageryProviderPanelViewProps> = {}) =>
   renderToStaticMarkup(
-    createElement(ImageryProviderPanelView, { provider: 'cesium', googleKey: '', remote: false, ...props }),
+    createElement(ImageryProviderPanelView, {
+      provider: 'cesium',
+      googleKey: '',
+      remote: false,
+      hostNoteId: null,
+      ...props,
+    }),
   )
 const imagery = () => useGlobalSettingsStore.getState().imagery
 const { updateImagery } = useGlobalSettingsStore.getState()
@@ -38,9 +44,17 @@ describe('the imagery provider panel', () => {
 
   it('is read-only in a remote browser, without the key', () => {
     const markup = html({ remote: true })
-    expect(markup).toContain('Set on the host computer')
+    expect(markup).toContain('Set on the host PC')
     expect(markup.match(/<input[^>]*type="radio"[^>]*disabled=""/g)).toHaveLength(2)
     expect(markup).not.toContain('type="password"')
+  })
+})
+
+describe('the imagery provider under a title that says the host PC sets it', () => {
+  it('does not say it again, and ties the choice to the title', () => {
+    const markup = html({ remote: true, hostNoteId: 'title-note' })
+    expect(markup).not.toContain('Set on the host PC')
+    expect(markup).toMatch(/aria-describedby="[^"]*title-note"/)
   })
 })
 

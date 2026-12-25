@@ -108,6 +108,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
         label: 'Model Sources',
         keywords: ['community', 'folder', 'fsltl', 'aig', 'livery', 'priority'],
         tauriOnly: true,
+        unlabelled: true,
         Component: ModelSourcesPanel,
       },
       {
@@ -170,6 +171,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
         label: 'Model Cache',
         keywords: ['directory', 'convert', 'disk'],
         tauriOnly: true,
+        unlabelled: true,
         Component: ModelCachePanel,
       },
     ],

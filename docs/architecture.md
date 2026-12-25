@@ -36,8 +36,9 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/settings/registry/scene.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
-| The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
-| Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `SettingRow.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
+| The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `components/UI/settings/SearchField.tsx` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
+| Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `pageRules.ts` → `CategoryPage.tsx` → `SettingRow.tsx` → `SettingTags.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
+| Settings search, the Changed filter, or where a result leads | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerView.ts` → `settingSearch.ts` → `ResultsPage.tsx` → `changedFilter.ts` → `changedHooks.ts` → `pageRules.ts` → `drawerHooks.ts` (`useDrawerPlace`) → `MarkedText.tsx` → `settingSearch.test.ts`, `drawerView.test.ts`, `changedFilter.test.ts`, `ResultsPage.test.ts` | "Settings drawer search and filter" below |
 | Migrate a settings category into the drawer | [plans/settings-drawer.md](plans/settings-drawer.md) → the old `components/UI/Settings*Tab.tsx` → `components/UI/settings/registry/<category>.ts` → `registry/index.ts` → `registry/pages.ts` → `components/UI/settings/CategoryPage.tsx` → `components/UI/SettingsDrawer.tsx` → `components/UI/settings/DrawerRail.tsx` → `components/UI/settings/panels/` → `stores/uiFeedbackStore.ts` (a panel or row asking the shell) → `src-tauri/src/settings.rs` (`FIELD_CLASSES`, at the repo root) → `registry/<category>.test.ts`, `registry/index.test.ts`, `components/UI/settings/DrawerRail.test.ts` | "Settings registry and rows" below |
 | Remove a per-device setting | `types/settings.ts` → `stores/settingsStore.ts` (the clamp, `migrateOldSettings`, `importSettings`, `MIGRATIONS` and the persist `version`) → `components/UI/settings/registry/` → `services/SettingsTreeBuilder.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
@@ -353,14 +354,18 @@ Remote Mode (Browser):
 
 #### Settings drawer shell
 
-`SettingsDrawer.tsx`, mounted by `ControlsBar`, is docked at the right edge: an icon rail (`settings/DrawerRail.tsx`, whose `DRAWER_CATEGORIES` lists the categories) beside the current category's page. `settings/drawerRules.ts` holds the pure width and Escape rules, `settings/drawerHooks.ts` the focus, Escape, shortcut and resize handling.
+`SettingsDrawer.tsx`, mounted by `ControlsBar`, is docked at the right edge: an icon rail (`settings/DrawerRail.tsx`, whose `DRAWER_CATEGORIES` lists the categories) beside a search field (`settings/SearchField.tsx`), the "Show advanced" switch and "Changed" button (`settings/DrawerOptions.tsx`), and the body: the current category's page, search results or the changed settings.
+
+`settings/drawerRules.ts` holds the pure width and Escape rules, `settings/drawerHooks.ts` the focus, Escape, shortcut and resize handling.
 
 - **Input:** the drawer is not on the modal stack. `useDrawerFocus` keeps `uiFeedbackStore.isSettingsFocused` true while a control in it has the focus, and `isInputBlocked()` includes it; the replay keys and the `.` command check it directly.
-- **Escape:** `useDrawerEscape` listens in the capture phase and calls `preventDefault` when it closes the drawer, so `useCameraInput` does not also stop following. Only with the focus in the drawer does it also stop the key's propagation; from elsewhere an open search, menu or popover closes with the drawer. An element marked `data-owns-escape` (an inset's name field, the map credits' lightbox) keeps the key while focused. Repeats of a held Escape do nothing, in the drawer and the camera.
-- **Opening:** `settingsOpenRequested` makes `ControlsBar` open the drawer, and `useDrawerShortcut` focuses the rail and acknowledges.
+- **Escape:** `useDrawerEscape` listens in the capture phase and calls `preventDefault` when it closes the drawer, so `useCameraInput` does not also stop following. Only with the focus in the drawer does it also stop the key's propagation; from elsewhere an open search, menu or popover closes with the drawer.
+
+  An element marked `data-owns-escape` (an inset's name field, the map credits' lightbox, a filled search field, which Escape clears) keeps the key while focused. Repeats of a held Escape do nothing, in the drawer and the camera.
+- **Opening:** `settingsOpenRequested` makes `ControlsBar` open the drawer, and `useDrawerShortcut` focuses the rail (the search field while results or the changed settings are shown) and acknowledges.
 - **Import and export:** the General page asks with `uiFeedbackStore.requestSettingsTransfer`; `ControlsBar` opens the import or export modal, acknowledges, and reports an import's outcome through `showSettingsTransferMessage`, which the page shows as a line.
 - **Keyboard shortcuts:** the Camera & Input page asks with `uiFeedbackStore.requestOpenCheatsheet`; `App.tsx` opens `KeyboardCheatsheet` and acknowledges, and the sheet gives the focus back when it closes.
-- **Restart notice:** a row whose setting has `restart: true` asks with `uiFeedbackStore.requestRestartNotice` when the user changes or resets it; `SettingsDrawer` shows the Restart Required dialog, which outlives a closed drawer, and calls `acknowledgeRestartNotice`.
+- **Restart notice:** a row whose setting has `restart: true` asks with `uiFeedbackStore.requestRestartNotice` when the user changes or resets it; `SettingsDrawer` shows the Restart Required dialog, which outlives a closed drawer, and calls `acknowledgeRestartNotice`. Reset section asks once for all the settings it resets (`resetChanged`).
 - **Replay and diagnostic files:** `useReplayFileImport` (`settings/panels/useReplayFileImport.ts`) opens them for the Storage & Replay and Developer panels. Why a file could not be used goes to `uiFeedbackStore.fileImportMessages`, which the panel shows as a line, even if it was closed while the file was read.
 - **Width:** stored per device as `ui.settingsDrawerWidth` (`settingsStore`) and clamped when drawn. While the drawer is open beside the scene, the `--drawer-w` token holds the drawn width, and a `settings-drawer-width` window event follows each change for code that reads the token. A drawer that fills the window hides the panels, tools and tips it would cover (`SettingsDrawer.css`).
 
@@ -370,13 +375,29 @@ The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawe
 
 `components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. A section's `items` are settings and `PanelItem`s (hand-written components, such as `DiagnosticPanel`, listed so a search can find them), which `SETTINGS` leaves out. 
 
-A panel marked `tauriOnly` is left out in a remote browser, as is a section with nothing left to show. A panel's action button that can become unavailable, by its own press included, is `settings/ActionButton.tsx`, which stays focusable (`aria-disabled`) so the focus stays in the drawer. The MSFS model panels and the imagery provider run their actions through `runPanelAction` (`settings/panels/panelAction.ts`), so an error shows in the panel whose action failed.
+A panel marked `tauriOnly` is left out in a remote browser, as is a section with nothing left to show. A panel marked `unlabelled` has its label written above it in search results.
+
+A panel's action button that can become unavailable, by its own press included, is `settings/ActionButton.tsx`, which stays focusable (`aria-disabled`) so the focus stays in the drawer. The MSFS model panels and the imagery provider run their actions through `runPanelAction` (`settings/panels/panelAction.ts`), so an error shows in the panel whose action failed.
 
 The Connections panels save through `trySave` (same file), which shows "Could not save ..." and leaves the value due for another try. A token or key is a `SecretSaveRow` or the license panel around `SecretInput`: dots with Show and Hide, no reset, never counted as changed. `settings/trafficSource.ts` switches the traffic with the data source, and `settings/remoteServer.ts` starts and stops the server and syncs the tray.
 
 An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
 
-`SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value. The `axes` control draws the Invert X and Invert Y switches of one `AxisInvertSettings` value, and `settingAccess.ts` compares it flag by flag. A row whose `dependsOn` is unmet is disabled with its `reason`, a fixed text or a function of the settings. In a remote browser, `shownRowState` draws a shared row read-only, with "Set on the host computer".
+`SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value.
+
+The `axes` control draws the Invert X and Invert Y switches of one `AxisInvertSettings` value, and `settingAccess.ts` compares it flag by flag. A row whose `dependsOn` is unmet is disabled with its `reason`, a fixed text or a function of the settings. In a remote browser, `shownRowState` draws a shared row read-only (`isReadOnly` in `pageRules.ts`).
+
+`pageContent` (`pageRules.ts`) decides what a page shows. While `ui.showAdvancedSettings` (per device, off by default) is off, settings marked `advanced` are left out and counted by the "Show {n} advanced settings here" button at the page's end. A changed one stays shown, and `useKeptIds` (`changedHooks.ts`) keeps its row in view after a reset.
+
+`SettingTags.tsx` holds the tags. A section title names the scope of most of its rows (`sectionScope`): All devices, This device, or in a remote browser Set on the host PC. A row of the other scope carries its own tag. Advanced rows carry Expert, and `restart` rows Needs restart.
+
+#### Settings drawer search and filter
+
+`drawerView.ts` holds what fills the drawer: typing shows search results, "Changed {n}" shows the changed settings, and choosing a category goes back to its page. `catalog` (`settingSearch.ts`) lists every setting and panel of the registry pages that this device has, so Mods and About are not searched.
+
+`searchSettings` needs every typed word to match the label, keywords, section, category or hint (a panel by label and keywords only), best first, with advanced matches listed apart. `ResultsPage.tsx` draws both views with live rows, grouped under a "Category / Section" link; in search results and the Changed view only shared rows carry a scope tag.
+
+The link leads to the group's first item on its page, which `useDrawerPlace` scrolls to, focuses and highlights; an advanced item turns "Show advanced" on. The Changed view gives each group a Reset section button (`changedFilter.ts`), which skips settings only the host PC may change, and keeps a reset row until the view is left.
 
 A slider with a `format` function writes its value with it, as Local Time does (`formatTimeHour`). `SegmentedControl` can mark one option `unavailable`, with its reason, as Graphics Quality does for Custom. `ActiveRendererPanel` (`settings/panels/`) shows the renderer that `performanceMonitor` reports, under Graphics Backend.
 
@@ -1061,6 +1082,8 @@ App.tsx (root)
 │
 ├─ SettingsDrawer (docked drawer: icon rail and one category page)
 │   ├─ DrawerRail (the categories)
+│   ├─ SearchField and DrawerOptions (Show advanced, Changed)
+│   ├─ SearchPage or ChangedPage (ResultsPage.tsx, in place of the page)
 │   ├─ CategoryPage (the pages in registry/pages.ts: sections from settings/registry/)
 │   ├─ SettingsModsTab
 │   └─ SettingsAboutTab (last tab)
@@ -1286,6 +1309,9 @@ src/renderer/
 │   │   ├─ settings/
 │   │   │   ├─ CategoryPage.tsx (pages built from registry/)
 │   │   │   ├─ DrawerRail.tsx (the categories)
+│   │   │   ├─ SearchField.tsx, DrawerOptions.tsx, drawerView.ts (search field, switch, what fills the drawer)
+│   │   │   ├─ ResultsPage.tsx, settingSearch.ts, changedFilter.ts, changedHooks.ts (search and Changed views)
+│   │   │   ├─ pageRules.ts, SettingRow.tsx, SettingTags.tsx (what a page shows, rows and their tags)
 │   │   │   ├─ registry/ (one file of settings per category)
 │   │   │   └─ panels/ (hand-written rows)
 │   │   └─ ... (other UI components)

@@ -52,6 +52,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
         id: 'weather.report.sources',
         label: 'Weather Sources',
         keywords: ['stations', 'metar', 'interpolation'],
+        unlabelled: true,
         Component: WeatherSourcesPanel,
       },
       deviceSetting({
@@ -172,6 +173,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
         id: 'weather.currentReport.metar',
         label: 'METAR Report',
         keywords: ['weather', 'station', 'readout'],
+        unlabelled: true,
         Component: MetarPanel,
       },
     ],

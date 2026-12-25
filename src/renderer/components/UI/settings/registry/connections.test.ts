@@ -66,9 +66,9 @@ describe('the Connections page', () => {
     ])
   })
 
-  it("marks the YAAT Local URL alone as this device's own", () => {
-    const marked = ITEMS.filter((item) => !isPanel(item) && item.scope === 'device' && item.deviceBadge)
-    expect(marked.map((item) => item.id)).toEqual(['connections.vnas.yaatLocalUrl'])
+  it("holds the YAAT Local URL alone as this device's own", () => {
+    const own = ITEMS.filter((item) => !isPanel(item) && item.scope === 'device')
+    expect(own.map((item) => item.id)).toEqual(['connections.vnas.yaatLocalUrl'])
   })
 
   it.each([

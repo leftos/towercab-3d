@@ -85,6 +85,11 @@ The drawer is not a modal. With it closed, press `Ctrl+,` (`Cmd+,` on Mac) and c
 - With the focus outside the drawer and a controls-bar menu or the global search open, `Escape` closes it and the drawer together.
 - While renaming an inset, or with the map credits' lightbox focused, `Escape` acts there and leaves the drawer open.
 - Holding `Escape` acts once: the repeats close nothing more and do not stop following.
+- With text in "Search settings", `Escape` clears it and leaves the drawer open; the next press closes the drawer.
+- `Tab` reaches the search field, "Show advanced", "Changed", the result links and rows, and "Reset section".
+- `Enter` on a "Category / Section" link opens the page with the focus on the highlighted row.
+- "Show {n} advanced settings here" moves the focus to the first row it adds.
+- With search results or the changed settings shown, `Ctrl+,` focuses the search field.
 
 ## Pass 6 — Shortcut blocking
 

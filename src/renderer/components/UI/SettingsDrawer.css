@@ -148,10 +148,9 @@
   justify-content: space-between;
   gap: 10px;
   padding: 8px 14px 8px 18px;
-  border-bottom: 1px solid var(--white-a10);
 }
 
-.settings-drawer-header h2 {
+.settings-drawer-header strong {
   font-size: 16px;
   font-weight: 600;
 }
@@ -192,10 +191,21 @@
 
 /* A page built from the registry: each section's title sticks to the top while its rows scroll under it */
 
-.settings-drawer-body:has(> .drawer-section) {
+.drawer-page-title {
+  padding: 14px 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.settings-drawer-body {
   padding-top: 0;
-  /* A row reached with the keyboard stops below the title */
-  scroll-padding-top: 44px;
+  /* A row reached with the keyboard stops below the tallest title, one of two lines beside its tag */
+  scroll-padding-top: 58px;
+}
+
+/* A title with a Reset section button beside it takes up to three lines */
+.settings-drawer-body:has(.drawer-section-title .drawer-button) {
+  scroll-padding-top: 80px;
 }
 
 .drawer-section {
@@ -206,6 +216,10 @@
   position: sticky;
   top: 0;
   z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
   margin: 0 0 3px;
   padding: 11px 0 6px;
   /* The drawer's own background, so that nothing shows through */
@@ -214,6 +228,36 @@
   font-size: 13.5px;
   font-weight: 650;
   color: color-mix(in srgb, var(--accent) 40%, var(--text-primary));
+}
+
+/* The row a search result led to; the class goes after as long as the animation takes */
+.drawer-target {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-target {
+    animation: drawer-target 2.5s;
+  }
+}
+
+@keyframes drawer-target {
+  0%,
+  60% {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+/* Stays opaque, since rows scroll under it */
+.drawer-section-title.drawer-target {
+  background:
+    linear-gradient(color-mix(in srgb, var(--accent) 16%, transparent) 0 0),
+    linear-gradient(var(--bg-panel-strong) 0 0) var(--bg-app);
+  animation: none;
 }
 
 /* Keeps a mod's checkbox and name on one line, with its badges under them */
@@ -267,5 +311,13 @@
   .settings-drawer-close {
     width: 44px;
     height: 44px;
+  }
+
+  .settings-drawer-body {
+    scroll-padding-top: 76px;
+  }
+
+  .settings-drawer-body:has(.drawer-section-title .drawer-button) {
+    scroll-padding-top: 90px;
   }
 }

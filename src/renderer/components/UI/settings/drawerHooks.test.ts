@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ownsEscape } from '@/components/UI/settings/drawerHooks'
+import { highlightedPart, ownsEscape } from '@/components/UI/settings/drawerHooks'
 
 /** A stub element whose closest() only finds the Escape owner it was given */
 function element(owner: object | null): Element {
@@ -21,5 +21,20 @@ describe('ownsEscape', () => {
     { name: 'a child of it', active: childOfOwner, expected: true },
   ])('for $name is $expected', ({ active, expected }) => {
     expect(ownsEscape(active)).toBe(expected)
+  })
+})
+
+describe('highlightedPart', () => {
+  const title = {}
+  const section = { querySelector: (selector: string) => (selector === '.drawer-section-title' ? title : null) }
+  const place = (childElementCount: number) => ({ childElementCount, closest: () => section }) as unknown as HTMLElement
+
+  it('is the item itself while it shows something', () => {
+    const row = place(2)
+    expect(highlightedPart(row)).toBe(row)
+  })
+
+  it('is the title of the section for a panel that draws nothing', () => {
+    expect(highlightedPart(place(0))).toBe(title)
   })
 })

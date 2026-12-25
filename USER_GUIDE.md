@@ -172,13 +172,13 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 
 ### Limitations in Remote Mode
 
-- **Connections tab:** The Cesium token, Google Maps key, RealTraffic license key, vNAS connection, YAAT Local server URL and server controls are not shown. The other settings, the imagery provider included, are read-only, marked "Set on the host computer"
+- **Connections tab:** The Cesium token, Google Maps key, RealTraffic license key, vNAS connection, YAAT Local server URL and server controls are not shown. The other settings, the imagery provider included, are read-only, marked "Set on the host PC"
 - **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
 - **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
 - **Updates:** Update checks and downloads happen on the host PC only
 - **General tab:** Updates, Import / Export Settings and Repair Settings Migration are not shown
 - **Aircraft Models tab:** Model Sources, VMR Files and Model Cache are not shown, and the other MSFS model settings are read-only
-- **Scene tab:** Graphics Backend is read-only, marked "Set on the host computer"
+- **Scene tab:** Graphics Backend is read-only, marked "Set on the host PC"
 - **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
 
 ### Firewall Configuration
@@ -822,9 +822,16 @@ Click the gear icon in the bottom-right corner to open or close the settings. Th
 
 The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. On General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
+- **Search:** type in **Search settings** to search every setting and panel on every category except Mods and About. Each word typed has to match; case and accents do not matter. Results can be changed where they are, and are grouped under a **Category / Section** link that opens that page and highlights the first row of the group. Expert matches are listed last.
+- **Show advanced:** off by default and kept per device. While it is off, a page leaves out its expert settings, and **Show {n} advanced settings here** at its end turns the switch on. A changed expert setting is always shown, and opening an expert search result turns the switch on.
+- **Changed:** **Changed {n}** counts and shows every setting that differs from its default (or from the chosen Graphics Quality level), with **Reset section** for each group. Press it again, or pick a category, to go back.
+- **Tags:** **All devices** (changing it changes it everywhere), **This device**, **Set on the host PC** (in a remote browser, where shared settings are read-only), **Expert** and **Needs restart**. A section title names whose settings it holds, and a row that differs has its own tag.
+
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
-- **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
-- **Escape:** with the focus in the drawer, Escape closes it. Otherwise it first cancels a label position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open search, menu or popover. Closing the drawer this way does not stop following an aircraft. An inset's name field and the map credits' lightbox keep Escape for themselves while they have the focus, and holding the key down acts once.
+- **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column, or the search field while search results or the changed settings are shown. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
+- **Escape:** with the focus in the drawer, Escape closes it, except that in a filled search field it first clears the field. Otherwise it first cancels a label position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open search, menu or popover.
+
+  Closing the drawer this way does not stop following an aircraft. An inset's name field and the map credits' lightbox keep Escape for themselves while they have the focus, and holding the key down acts once.
 - **Around it:** the Aircraft Panel, map credits, zoom readout and touch buttons move left to stay beside the drawer, and move back when it closes. Menus opened from the top and bottom bars appear over it.
 
 ### General Tab
@@ -857,7 +864,7 @@ The rail labels this tab **Connect** on a touch screen.
 | **Query Radius** | RealTraffic only: how far from the tower aircraft are fetched | 100 nm |
 | **Max Parked Aircraft** | RealTraffic only: parked aircraft to include (0 = none) | 50 |
 | **vNAS Connection** | Connect to and disconnect from vNAS or a YAAT server (VATSIM only) | - |
-| **YAAT Local server URL** | Where a local YAAT dev server is looked for (VATSIM only); marked "This device only" | `http://localhost:5130` |
+| **YAAT Local server URL** | Where a local YAAT dev server is looked for (VATSIM only); an advanced setting of this device alone | `http://localhost:5130` |
 | **Remote Server** | **Start Server** and **Stop Server**, with the server's addresses while it runs | Stopped |
 | **Server Port** | 1024 to 65535, saved with **Save** or by **Start Server**; locked while the server runs | 8765 |
 | **Start server automatically on app launch** | Starts the server when the app opens | Off |
@@ -890,7 +897,7 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 | **Auto-Rearrange Datablocks** | Prevent label overlaps | On |
 | **Ground Traffic Labels** | Filter labels for ground aircraft; needs Show Ground Traffic | All |
 
-In a remote browser, the settings that all devices share are shown read-only, marked "Set on the host computer". Datablock Font Size, Max Aircraft Count and Aircraft Data Radius are each device's own and can be changed there.
+In a remote browser, the settings that all devices share are shown read-only, marked "Set on the host PC". Datablock Font Size, Max Aircraft Count and Aircraft Data Radius are each device's own and can be changed there.
 
 **Datablock Modes:**
 - **Full**: Shows callsign, aircraft type, altitude, and speed
@@ -927,7 +934,7 @@ In a remote browser, the settings that all devices share are shown read-only, ma
 | **Skip generic VMR matches** | Ignores rules that map to generic white models, so an airline-liveried model is found and scaled instead | Off |
 | **Model Cache** | Model Cache Directory, Cache Status and **Clear Cache** | App data folder |
 
-In a remote browser, Model Sources, VMR Files and Model Cache are hidden, and Texture Quality, Cache Size Limit and Skip generic VMR matches are read-only, marked "Set on the host computer".
+In a remote browser, Model Sources, VMR Files and Model Cache are hidden, and Texture Quality, Cache Size Limit and Skip generic VMR matches are read-only, marked "Set on the host PC".
 
 See the [MSFS Model Support](#msfs-model-support) section for details on using FSLTL and AIG models.
 
@@ -952,7 +959,7 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 |---------|-------------|---------|
 | **Max Framerate** | Limit rendering framerate | 60 |
 | **MSAA Samples** | Anti-aliasing quality | 4x (iPad 2x, phone 1x) |
-| **Graphics Backend** | GPU API of the desktop app; a change takes effect after a restart, which a notice asks for. A remote browser shows it read-only, marked "Set on the host computer" | Direct3D 11 |
+| **Graphics Backend** | GPU API of the desktop app; a change takes effect after a restart, which a notice asks for. A remote browser shows it read-only, marked "Set on the host PC" | Direct3D 11 |
 | **Terrain Quality** | Level of terrain detail, picked from a list | High (iPad Medium, phone Low) |
 | **Flatten Airport Runways** | Flatten runways/taxiways for smooth ground movement | On |
 | **Runway Edge Blend Distance** | Transition zone at surface edges | 50m |

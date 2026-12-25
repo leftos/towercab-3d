@@ -1,6 +1,6 @@
 # Settings drawer
 
-Status: steps 1 (registry and row primitives) and 2 (the drawer shell) are done, and in step 4 General (TC3D-81), Connections (TC3D-82), Traffic & Labels (TC3D-83), Aircraft Models (TC3D-84), Scene (TC3D-85), Weather (TC3D-86), Developer (TC3D-89), Camera & Input (TC3D-87) and Storage & Replay (TC3D-88, with the one tile-cache control in Storage) are built from the registry.
+Status: steps 1 (registry and row primitives), 2 (the drawer shell), 5 (search and the changed filter, TC3D-90) and 6 (the advanced switch, badges and read-only remote rows, TC3D-91) are done, and in step 4 General (TC3D-81), Connections (TC3D-82), Traffic & Labels (TC3D-83), Aircraft Models (TC3D-84), Scene (TC3D-85), Weather (TC3D-86), Developer (TC3D-89), Camera & Input (TC3D-87) and Storage & Replay (TC3D-88, with the one tile-cache control in Storage) are built from the registry.
 
 Mods and About still host old tab pages under a temporary rail. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
 
@@ -13,7 +13,8 @@ Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. 
   The rail during the migration lists the new categories beside the old ones (Aircraft & Labels is now Aircraft Models, Graphics & Weather is split into Scene and Weather). Its width persists in `ui.settingsDrawerWidth`.
 - About 120 settings. Registry pages do not collapse; the sections of the old tab pages are `CollapsibleSection`s, collapsed by default, and the open state is lost when the tab changes.
 - The old tabs share only one component, `CollapsibleSection`; they do not use the registry rows. Every row in them, slider, toggle and select is hand-written JSX over `ControlsBar.css` classes. Labels, ranges, units, hints and store paths live in the JSX.
-- No search, no reset outside the registry pages (except the aircraft panel position), no marker for "needs restart", and no marker for "shared across devices" versus "this device only" beyond the YAAT Local URL row's "This device only" badge.
+- Search covers every setting and panel of the registry pages, "Changed" lists the changed settings with a reset per section, "Show advanced" hides expert rows, and rows and section titles carry scope, Expert and restart tags.
+- Section links within a page, change dots on the rail and a button for settings waiting for a restart are open (TC3D-611).
 - The scene beside the drawer stays live for every category.
 - In remote mode, registry pages show shared rows read-only and leave out `tauriOnly` items.
 - The drawer is off the modal stack: camera shortcuts are blocked only while the focus is in it (`isSettingsFocused`).
@@ -57,13 +58,13 @@ One `SettingDef` per setting, in `components/UI/settings/registry/<category>.ts`
 - The default of a device setting is `get` of the settings at the chosen quality level, which holds the device's own default where no level sets the value; of a shared one, `get(DEFAULT_GLOBAL_SETTINGS)`. Defaults are never written twice.
 - `control`: `toggle`, `slider` (min, max, step, unit, display scale such as fraction-to-percent), `select` (options), `segmented` (options; covers On / Main Only / Off), or `text`. A hand-written component is not a `SettingDef` but a `PanelItem`, below.
 - `pair`: a Main/Insets pair renders as one row with two controls; the inset half comes from `deviceInsetValue`.
-- `restart`, `advanced`, `tauriOnly`, `deviceBadge` (device settings only), `dependsOn` (a predicate over both stores' values plus the reason shown when the row is disabled, a fixed text or a function of those values; dependent rows are disabled, never hidden).
+- `restart`, `advanced`, `tauriOnly`, `dependsOn` (a predicate over both stores' values plus the reason shown when the row is disabled, a fixed text or a function of those values; dependent rows are disabled, never hidden).
 
 A `SettingSection` is a `title` and its `items` in order, each a `SettingDef` or a `PanelItem` (`kind: 'panel'`, `id`, `label`, `keywords`, `Component`), listed so that search finds it; a token or key is a panel, with Show and Hide, no reset, and no changed state. Each category file exports its sections in order; `registry/index.ts` builds the flat list that search, reset, the agent handle and the export tree read.
 
 ### Row primitives
 
-`SettingRow` (label, hint, reset button when changed; a device setting marked `deviceBadge` shows "This device only", and the other badges come with step 6) wraps `ToggleControl`, `SliderControl`, `SelectControl`, `SegmentedControl`, `TextControl`, `PairControl`. Styles in a new `SettingsDrawer.css` using `global.css` tokens only.
+`SettingRow` (label, tags, hint, reset button when changed) wraps `ToggleControl`, `SliderControl`, `SelectControl`, `SegmentedControl`, `TextControl`, `PairControl`. Styles in a new `SettingsDrawer.css` using `global.css` tokens only.
 
 ### Shell
 
@@ -97,8 +98,8 @@ Each step is one issue and one commit on `feat/settings-drawer`.
 2. TC3D-79 (done): drawer shell with rail, resize and keyboard rules, hosting the old tab bodies under a temporary rail. Settings migration: drop `settingsModalPosition`, add the drawer width (the advanced switch arrives with step 6).
 3. TC3D-80: the Mods screen, built on `feat/custom-scenery` as the Mods and Scenery screen, since the scenery download needs it; this branch gets it from `main`.
 4. TC3D-81 to TC3D-89 (all done): one per category (General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer), each moving its rows to the registry and deleting the migrated JSX. Storage & Replay (TC3D-88) removes the duplicate tile-cache control unless TC3D-78 fixed it on `main` first.
-5. TC3D-90: search and the changed-from-default filter.
-6. TC3D-91: the advanced switch, scope and restart badges, remote read-only.
+5. TC3D-90 (done): search and the changed-from-default filter.
+6. TC3D-91 (done): the advanced switch, scope and restart badges, remote read-only.
 7. TC3D-92: the agent handle.
 8. TC3D-93: `SettingsTreeBuilder` reads the registry; delete the old tabs, `CollapsibleSection` if unused and the dead `ControlsBar.css` classes.
 9. TC3D-94: docs: `docs/architecture.md` Settings section (with TC3D-77), the `add-setting` skill (a new setting is a registry entry), USER_GUIDE, `docs/testing/keyboard-nav.md`, CHANGELOG, glossary entries for registry, drawer and rail.

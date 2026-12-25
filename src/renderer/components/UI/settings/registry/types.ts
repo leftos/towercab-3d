@@ -139,8 +139,6 @@ export interface DeviceSetting extends SettingInfo, SettingBinding<DeviceSetting
   scope: 'device'
   /** The inset views' value of a Main/Insets pair; the setting's own value is then the main view's */
   pair?: SettingBinding<DeviceSettings, DeviceStore>
-  /** Marks the row as this device's own, on a page whose other rows every device shares */
-  deviceBadge?: boolean
 }
 
 export interface SharedSetting extends SettingInfo, SettingBinding<GlobalSettings, SharedStore> {
@@ -160,6 +158,8 @@ export interface PanelItem {
   keywords?: readonly string[]
   /** Works only in the desktop app: a page in a remote browser leaves the panel out */
   tauriOnly?: boolean
+  /** Shows its label nowhere, or not always as a heading: search results then write it above the panel */
+  unlabelled?: boolean
   Component: ComponentType
 }
 

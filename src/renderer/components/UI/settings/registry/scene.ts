@@ -164,6 +164,7 @@ const PICTURE_QUALITY: SettingSection = {
       id: 'scene.quality.activeRenderer',
       label: 'Active renderer',
       keywords: ['gpu', 'driver', 'software'],
+      unlabelled: true,
       Component: ActiveRendererPanel,
     },
     deviceSetting({

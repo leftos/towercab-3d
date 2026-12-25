@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { ExternalLink } from '@/components/UI/settings/ExternalLink'
 import { runPanelAction, trySave } from '@/components/UI/settings/panels/panelAction'
 import { SecretSaveRow } from '@/components/UI/settings/panels/SecretSaveRow'
 import type { ChoiceSpec, SettingValue } from '@/components/UI/settings/registry/types'
 import { SegmentedControl } from '@/components/UI/settings/SettingControls'
-import { HOST_REASON } from '@/components/UI/settings/SettingRow'
+import { HOST_REASON, HostNoteContext } from '@/components/UI/settings/SettingTags'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { ImageryProviderType } from '@/types/settings'
 import { isRemoteMode } from '@/utils/remoteMode'
@@ -26,28 +26,31 @@ export function saveGoogleKey(googleMapsApiKey: string): Promise<string | null> 
   return trySave('the API key', () => useGlobalSettingsStore.getState().updateImagery({ googleMapsApiKey }))
 }
 
-function ProviderRow({ provider, remote }: { provider: ImageryProviderType; remote: boolean }) {
+const PROVIDER_ID = 'setting-connections.imagery.provider'
+
+function ProviderRow({ provider, remote, hostNoteId }: Omit<ImageryProviderPanelViewProps, 'googleKey'>) {
   const [error, setError] = useState<string | null>(null)
+  const reasonId = hostNoteId ?? `${PROVIDER_ID}-reason`
   return (
     <div className={remote ? 'drawer-row blocked' : 'drawer-row'}>
       <span className="drawer-label">Imagery Provider</span>
       <div className="drawer-control">
         <SegmentedControl
-          id="setting-connections.imagery.provider"
+          id={PROVIDER_ID}
           label="Imagery Provider"
-          describedBy="setting-connections.imagery.provider-hint"
+          describedBy={remote ? `${PROVIDER_ID}-hint ${reasonId}` : `${PROVIDER_ID}-hint`}
           disabled={remote}
           spec={PROVIDERS}
           value={provider}
           onChange={(value) => void runPanelAction(setError, () => saveProvider(value as ImageryProviderType))}
         />
       </div>
-      <p id="setting-connections.imagery.provider-hint" className="drawer-hint">
+      <p id={`${PROVIDER_ID}-hint`} className="drawer-hint">
         Cesium Ion uses Bing Maps satellite imagery (default). Google Maps requires your own API key.
       </p>
-      {remote && (
+      {remote && hostNoteId === null && (
         <div className="drawer-foot">
-          <span>{HOST_REASON}</span>
+          <span id={reasonId}>{HOST_REASON}</span>
         </div>
       )}
       <p className="drawer-status drawer-error" role="status">
@@ -83,12 +86,14 @@ export interface ImageryProviderPanelViewProps {
   googleKey: string
   /** Whether this is a remote browser, where the choice is read-only and the host keeps the key to itself */
   remote: boolean
+  /** The id of the section title's text that says the host PC sets the choice; null when no title does */
+  hostNoteId: string | null
 }
 
-export function ImageryProviderPanelView({ provider, googleKey, remote }: ImageryProviderPanelViewProps) {
+export function ImageryProviderPanelView({ provider, googleKey, remote, hostNoteId }: ImageryProviderPanelViewProps) {
   return (
     <>
-      <ProviderRow provider={provider} remote={remote} />
+      <ProviderRow provider={provider} remote={remote} hostNoteId={hostNoteId} />
       {!remote && <GoogleKeyRow googleSelected={provider === 'google'} stored={googleKey} />}
     </>
   )
@@ -98,5 +103,13 @@ export function ImageryProviderPanelView({ provider, googleKey, remote }: Imager
 export function ImageryProviderPanel() {
   const provider = useGlobalSettingsStore((state) => state.imagery.provider)
   const googleKey = useGlobalSettingsStore((state) => state.imagery.googleMapsApiKey)
-  return <ImageryProviderPanelView provider={provider} googleKey={googleKey} remote={isRemoteMode()} />
+  const hostNoteId = useContext(HostNoteContext)
+  return (
+    <ImageryProviderPanelView
+      provider={provider}
+      googleKey={googleKey}
+      remote={isRemoteMode()}
+      hostNoteId={hostNoteId}
+    />
+  )
 }

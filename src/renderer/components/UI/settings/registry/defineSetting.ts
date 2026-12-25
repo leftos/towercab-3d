@@ -42,7 +42,7 @@ function withoutValueType<Settings, Store, V extends SettingValue>(
  * @returns The registry entry, or `'write get before set'` when a setter written first kept `V` at `any`
  */
 export function deviceSetting<V extends SettingValue = NotInferredYet>(
-  definition: SettingInfo & TypedBinding<DeviceSettings, DeviceStore, V> & Pick<DeviceSetting, 'pair' | 'deviceBadge'>,
+  definition: SettingInfo & TypedBinding<DeviceSettings, DeviceStore, V> & Pick<DeviceSetting, 'pair'>,
 ): Checked<V, DeviceSetting> {
   const setting = { ...definition, ...withoutValueType(definition), scope: 'device' as const }
   return setting as unknown as Checked<V, DeviceSetting>

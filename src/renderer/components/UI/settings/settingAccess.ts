@@ -145,6 +145,23 @@ export function isChanged(def: SettingDef, settings: AllSettings, reference: All
   return settingParts(def).some((part) => !sameValue(part.read(settings), part.read(reference)))
 }
 
+/**
+ * Makes the function that finds the changed settings among some.
+ *
+ * @param defs - The registry entries to look at
+ * @returns A reader that gives the same array back until one of them changes or is put back
+ */
+export function changedIdsReader(defs: readonly SettingDef[]): () => readonly string[] {
+  let last: readonly string[] = []
+  return () => {
+    const settings = currentSettings()
+    const reference = referenceSettings(useSettingsStore.getState().chosenQualityLevel)
+    const next = defs.filter((def) => isChanged(def, settings, reference)).map((def) => def.id)
+    if (!shallow(last, next)) last = next
+    return last
+  }
+}
+
 /** Writes the setting's value at the chosen quality level, or its default when no level sets it; a secret is left alone */
 export function resetSetting(def: SettingDef): void {
   if (isSecret(def)) return

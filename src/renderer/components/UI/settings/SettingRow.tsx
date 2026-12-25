@@ -1,5 +1,7 @@
 import { RotateCcw } from 'lucide-react'
-import { memo, type Ref, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, type Ref, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { MarkedText } from '@/components/UI/settings/MarkedText'
+import { isReadOnly } from '@/components/UI/settings/pageRules'
 import type { SettingDef } from '@/components/UI/settings/registry/types'
 import {
   AxesControl,
@@ -10,6 +12,7 @@ import {
   TextControl,
   ToggleControl,
 } from '@/components/UI/settings/SettingControls'
+import { ExpertTag, HostNoteContext, RestartTag, ScopeTag } from '@/components/UI/settings/SettingTags'
 import {
   resetFocusSelector,
   rowValuesReader,
@@ -66,11 +69,9 @@ function focusInRow(row: HTMLElement, selector: string | null): void {
   if (!target || document.activeElement !== target) row.focus({ preventScroll: true })
 }
 
-/** Why a shared setting is read-only in a remote browser */
-export const HOST_REASON = 'Set on the host computer'
-
 interface ShownRowState extends SettingRowState {
-  resetDisabled: boolean
+  /** Whether the host PC sets the value, and this device only shows it */
+  readOnly: boolean
 }
 
 /**
@@ -83,8 +84,8 @@ interface ShownRowState extends SettingRowState {
  * @returns The state to draw
  */
 export function shownRowState(def: SettingDef, state: SettingRowState, remote: boolean): ShownRowState {
-  if (!remote || def.scope === 'device') return { ...state, resetDisabled: false }
-  return { ...state, blockedReason: HOST_REASON, resetDisabled: true }
+  if (!isReadOnly(def, remote)) return { ...state, readOnly: false }
+  return { ...state, blockedReason: null, readOnly: true }
 }
 
 /** The row's state, asking for the restart notice when the user changes a setting that needs a restart */
@@ -114,10 +115,14 @@ interface RowProps {
   state: ShownRowState
 }
 
+function isBlocked({ readOnly, blockedReason }: ShownRowState): boolean {
+  return readOnly || blockedReason !== null
+}
+
 function RowControl({ def, state, describedBy }: RowProps & { describedBy?: string }) {
   const { main, inset } = state
   const id = settingFieldId(def, 'main')
-  const field = { describedBy, disabled: state.blockedReason !== null }
+  const field = { describedBy, disabled: isBlocked(state) }
   if (!inset) return <PartControl {...field} part={main} id={id} label={def.label} />
   return (
     <PairControl
@@ -131,7 +136,7 @@ function RowControl({ def, state, describedBy }: RowProps & { describedBy?: stri
 
 /** Why the setting does nothing at the moment, and the reset button while it is changed */
 function RowFoot({ def, state, reasonId }: RowProps & { reasonId?: string }) {
-  const { blockedReason, changed, resetTo, resetDisabled, onReset } = state
+  const { blockedReason, changed, resetTo, readOnly, onReset } = state
   if (!blockedReason && !changed) return null
   return (
     <div className="drawer-foot">
@@ -141,7 +146,7 @@ function RowFoot({ def, state, reasonId }: RowProps & { reasonId?: string }) {
           type="button"
           className="drawer-reset"
           aria-label={`Reset ${def.label} to ${resetTo}`}
-          disabled={resetDisabled}
+          disabled={readOnly}
           onClick={onReset}
         >
           <RotateCcw size={13} aria-hidden="true" />
@@ -152,59 +157,82 @@ function RowFoot({ def, state, reasonId }: RowProps & { reasonId?: string }) {
   )
 }
 
-function rowClass({ main, inset, changed, blockedReason }: SettingRowState): string {
+function rowClass(state: ShownRowState): string {
+  const { main, inset, changed } = state
   const kind = inset ? 'pair' : main.control.kind
-  return ['drawer-row', `drawer-row-${kind}`, changed && 'changed', blockedReason && 'blocked']
+  return ['drawer-row', `drawer-row-${kind}`, changed && 'changed', isBlocked(state) && 'blocked']
     .filter(Boolean)
     .join(' ')
 }
 
-/** The row's name, tied to its field when it has just one, with the badge of a setting of this device */
-function RowLabel({ def, state, badgeId }: RowProps & { badgeId?: string }) {
+/** The row's name, tied to its field when it has just one */
+function RowLabel({ def, state, query }: RowProps & { query: string }) {
   const oneField = !state.inset && !['segmented', 'axes'].includes(state.main.control.kind)
-  const content = (
-    <>
-      {def.label}
-      {badgeId && (
-        <span id={badgeId} className="drawer-badge">
-          This device only
-        </span>
-      )}
-    </>
-  )
-  if (!oneField) return <span className="drawer-label">{content}</span>
+  const name = <MarkedText text={def.label} query={query} />
+  if (!oneField) return <span className="drawer-label">{name}</span>
   return (
     <label className="drawer-label" htmlFor={settingFieldId(def, 'main')}>
-      {content}
+      {name}
     </label>
   )
 }
 
-export function SettingRowView({ def, state: shown, rowRef }: RowProps & { rowRef: Ref<HTMLDivElement> }) {
-  const state = withRestartNotice(def, shown)
+interface RowPlace {
+  /** Whether the row says itself whose setting it is, because nothing above it does */
+  showScope: boolean
+  /** The id of the text above the row that says the host PC sets it; null when there is none */
+  hostNoteId: string | null
+}
+
+/** The ids of the texts that describe a row's control; an id is left out when the row has no such text */
+function rowTextIds(def: SettingDef, state: ShownRowState, { showScope, hostNoteId }: RowPlace) {
   const id = settingFieldId(def, 'main')
-  const hintId = def.hint ? `${id}-hint` : undefined
-  const reasonId = state.blockedReason ? `${id}-reason` : undefined
-  const badgeId = def.scope === 'device' && def.deviceBadge ? `${id}-scope` : undefined
-  const describedBy = [badgeId, hintId, reasonId].filter(Boolean).join(' ') || undefined
+  const scope = `${id}-scope`
+  const restart = `${id}-restart`
+  const hint = def.hint ? `${id}-hint` : undefined
+  const reason = state.blockedReason ? `${id}-reason` : undefined
+  const scopeSaidBy = showScope ? scope : state.readOnly && hostNoteId
+  const describedBy = [def.restart && restart, scopeSaidBy, hint, reason].filter(Boolean).join(' ') || undefined
+  return { scope, restart, hint, reason, describedBy }
+}
+
+type SettingRowViewProps = RowProps & RowPlace & { query: string; rowRef: Ref<HTMLDivElement> }
+
+export function SettingRowView({ def, state: shown, query, rowRef, ...place }: SettingRowViewProps) {
+  const state = withRestartNotice(def, shown)
+  const ids = rowTextIds(def, state, place)
   return (
     <div ref={rowRef} tabIndex={-1} className={rowClass(state)} data-setting={def.id}>
-      <RowLabel def={def} state={state} badgeId={badgeId} />
+      <div className="drawer-row-head">
+        <RowLabel def={def} state={state} query={query} />
+        {def.advanced && <ExpertTag />}
+        {def.restart && <RestartTag id={ids.restart} />}
+        {place.showScope && <ScopeTag id={ids.scope} scope={def.scope} readOnly={state.readOnly} />}
+      </div>
       <div className="drawer-control">
-        <RowControl def={def} state={state} describedBy={describedBy} />
+        <RowControl def={def} state={state} describedBy={ids.describedBy} />
       </div>
       {def.hint && (
-        <p id={hintId} className="drawer-hint">
-          {def.hint}
+        <p id={ids.hint} className="drawer-hint">
+          <MarkedText text={def.hint} query={query} />
         </p>
       )}
-      <RowFoot def={def} state={state} reasonId={reasonId} />
+      <RowFoot def={def} state={state} reasonId={ids.reason} />
     </div>
   )
 }
 
+interface SettingRowProps {
+  def: SettingDef
+  /** Whether the row says itself whose setting it is, because nothing above it does */
+  showScope: boolean
+  /** The search that found the row, whose words are marked in it; empty on a page */
+  query: string
+}
+
 /** One setting of the drawer: label, control, hint, and a reset button while it is changed */
-export const SettingRow = memo(function SettingRow({ def }: { def: SettingDef }) {
+export const SettingRow = memo(function SettingRow({ def, showScope, query }: SettingRowProps) {
+  const hostNoteId = useContext(HostNoteContext)
   const readValues = useMemo(() => rowValuesReader(def), [def])
   const values = useSyncExternalStore(subscribeToSettings, readValues, readValues)
   const state = shownRowState(def, settingRowState(def, values), isRemoteMode())
@@ -218,5 +246,14 @@ export const SettingRow = memo(function SettingRow({ def }: { def: SettingDef })
     state.onReset()
     setResetFocus({ selector: resetFocusSelector(def, state) })
   }
-  return <SettingRowView def={def} state={{ ...state, onReset }} rowRef={rowRef} />
+  return (
+    <SettingRowView
+      def={def}
+      state={{ ...state, onReset }}
+      showScope={showScope}
+      hostNoteId={hostNoteId}
+      query={query}
+      rowRef={rowRef}
+    />
+  )
 })

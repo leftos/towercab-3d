@@ -55,7 +55,14 @@ function settingById(id: string): SettingDef {
 
 const stateOf = (def: SettingDef) => settingRowState(def, rowValuesReader(def)())
 const rowOf = (def: SettingDef) =>
-  createElement(SettingRowView, { def, state: shownRowState(def, stateOf(def), false), rowRef: null })
+  createElement(SettingRowView, {
+    def,
+    state: shownRowState(def, stateOf(def), false),
+    showScope: false,
+    hostNoteId: null,
+    query: '',
+    rowRef: null,
+  })
 
 const html = (def: SettingDef) => renderToStaticMarkup(rowOf(def))
 const resetButton = (def: SettingDef) => elementsOf(rowOf(def)).find((e) => e.props.className === 'drawer-reset')
@@ -455,7 +462,7 @@ describe('a row whose reason depends on the settings', () => {
 })
 
 describe('a changed row in a remote browser and on the desktop', () => {
-  const HOST = 'Set on the host computer'
+  const HOST = 'Set on the host PC'
   const NEEDS = 'Needs Enable Shadows'
   const dependsOn: SettingDef['dependsOn'] = { met: ({ device }) => device.graphics.enableShadows, reason: NEEDS }
   const sharedToggle = (needs?: SettingDef['dependsOn']) =>
@@ -509,7 +516,7 @@ describe('a changed row in a remote browser and on the desktop', () => {
     useSettingsStore.getState().updateGraphicsSettings({ enableShadows: met })
     await settingParts(def)[0].write(false)
 
-    const markup = renderToStaticMarkup(createElement(SettingRow, { def }))
+    const markup = renderToStaticMarkup(createElement(SettingRow, { def, showScope: true, query: '' }))
     const shownReasons = [HOST, NEEDS].filter((text) => markup.includes(text))
     expect(shownReasons).toEqual(reason === null ? [] : [reason])
     expect(/<input[^>]*disabled=""/.test(markup)).toBe(reason !== null)
@@ -551,16 +558,25 @@ describe('a secret row', () => {
   })
 })
 
-describe('the badge of a row', () => {
-  it("says that the YAAT Local URL is this device's own, to a screen reader too", () => {
-    const id = 'setting-connections.vnas.yaatLocalUrl-scope'
-    expect(html(YAAT)).toContain(`<span id="${id}" class="drawer-badge">This device only</span>`)
-    expect(html(YAAT)).toMatch(new RegExp(`<input[^>]*aria-describedby="[^"]*${id}`))
+describe('the tags of a row', () => {
+  const tagged = (def: SettingDef, showScope: boolean) =>
+    renderToStaticMarkup(createElement(SettingRow, { def, showScope, query: '' }))
+  const BACKEND = settingById('scene.quality.backend')
+  const FXAA = settingById('scene.quality.fxaa')
+
+  it('say whose setting it is where the section title does not, to a screen reader too', () => {
+    expect(tagged(DARKNESS, true)).toContain('This device')
+    expect(tagged(GROUND, true)).toContain('All devices')
+    expect(tagged(GROUND, false)).not.toContain('All devices')
+    const id = 'setting-labels.traffic.showGround-scope'
+    expect(tagged(GROUND, true)).toContain(`id="${id}"`)
+    expect(tagged(GROUND, true)).toMatch(new RegExp(`<input[^>]*aria-describedby="[^"]*${id}`))
   })
 
-  it('is missing on any other row', () => {
-    expect(html(DARKNESS)).not.toContain('drawer-badge')
-    expect(html(GROUND)).not.toContain('drawer-badge')
+  it('name an advanced setting and one that needs a restart, and no other', () => {
+    expect(html(FXAA)).toContain('Expert')
+    expect(html(BACKEND)).toContain('Needs restart')
+    expect(html(DARKNESS)).not.toContain('drawer-tag')
   })
 })
 
@@ -709,7 +725,8 @@ describe('a failed save that a later write replaced', () => {
 })
 
 describe('the connected row', () => {
-  const connected = (def: SettingDef) => renderToStaticMarkup(createElement(SettingRow, { def }))
+  const connected = (def: SettingDef) =>
+    renderToStaticMarkup(createElement(SettingRow, { def, showScope: false, query: '' }))
 
   it('compares with the chosen quality level', () => {
     useSettingsStore.getState().applyQualityLevel('medium')

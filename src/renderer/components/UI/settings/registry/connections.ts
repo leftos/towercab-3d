@@ -154,7 +154,6 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
         hint: 'Offered as an environment only when a local YAAT dev server answers here.',
         advanced: true,
         tauriOnly: true,
-        deviceBadge: true,
         dependsOn: {
           met: ({ shared }) => shared.realtraffic.dataSource === 'vatsim',
           reason: 'Needs the VATSIM data source',

@@ -1080,6 +1080,13 @@ export interface UISettings {
   settingsDrawerWidth: number
 
   /**
+   * Show the advanced settings in the settings drawer, on this device (default: false)
+   *
+   * While off, a page leaves them out, except those that are changed, and counts them at its end.
+   */
+  showAdvancedSettings: boolean
+
+  /**
    * Keep the runway selection panel docked/expanded (default: false)
    *
    * When enabled, the "Look at Rwy" dropdown stays open after selecting a runway,
@@ -2075,6 +2082,7 @@ export const DEFAULT_SETTINGS: Omit<
     aircraftPanelEdgeDocked: false,
     aircraftPanelPosition: null,
     settingsDrawerWidth: 420,
+    showAdvancedSettings: false,
     dockRunwayPanel: false,
   },
   fsltl: {

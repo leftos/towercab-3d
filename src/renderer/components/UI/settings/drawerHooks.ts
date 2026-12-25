@@ -16,6 +16,7 @@ import {
   escapeAction,
   type FocusPlace,
 } from '@/components/UI/settings/drawerRules'
+import type { DrawerView } from '@/components/UI/settings/drawerView'
 import { useWindowSize } from '@/hooks/useIsMobileLayout'
 import { useDatablockPositionStore } from '@/stores/datablockPositionStore'
 import { useMeasureStore } from '@/stores/measureStore'
@@ -53,8 +54,68 @@ function focusPlace(drawer: HTMLElement | null): FocusPlace {
   return active && drawer?.contains(active) ? 'drawer' : 'elsewhere'
 }
 
+/**
+ * The row or panel of a registry item within a page.
+ *
+ * @param page - The element that holds the page
+ * @param id - The item's id
+ */
+export function findItem(page: HTMLElement, id: string): HTMLElement | null {
+  return page.querySelector<HTMLElement>(`[data-setting="${id}"], [data-panel-id="${id}"]`)
+}
+
+/**
+ * What shows where an item stands: the item itself, or its section's title for a panel that draws nothing now.
+ *
+ * @param item - The item's element, from `findItem`
+ */
+export function highlightedPart(item: HTMLElement): HTMLElement {
+  if (item.childElementCount > 0) return item
+  return item.closest('section')?.querySelector<HTMLElement>('.drawer-section-title') ?? item
+}
+
+/** How long the row a search result leads to stays highlighted, in milliseconds, as its animation in the stylesheet */
+const HIGHLIGHT_MS = 2500
+
+/**
+ * Starts a new search at the top, and scrolls to the item a result leads to, which takes the focus and
+ * is highlighted for a moment; for a panel that draws nothing now, the title of its section is.
+ *
+ * @param bodyRef - The element that scrolls the page
+ * @param view - What the drawer shows
+ */
+export function useDrawerPlace(bodyRef: DrawerRef, { query, target }: DrawerView): void {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new query starts at the top
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [bodyRef, query])
+
+  useLayoutEffect(() => {
+    if (target === null || !bodyRef.current) return
+    const item = findItem(bodyRef.current, target)
+    if (!item) {
+      console.warn(`[Settings] Nothing to go to on the page for ${target}`)
+      return
+    }
+    const shown = highlightedPart(item)
+    if (shown === item) item.scrollIntoView({ block: 'center' })
+    // A sticky title has no place of its own to scroll to, so its section is scrolled to
+    else shown.parentElement?.scrollIntoView({ block: 'start' })
+    item.focus({ preventScroll: true })
+    shown.classList.add('drawer-target')
+    const timer = setTimeout(() => shown.classList.remove('drawer-target'), HIGHLIGHT_MS)
+    return () => {
+      clearTimeout(timer)
+      shown.classList.remove('drawer-target')
+    }
+  }, [bodyRef, target])
+}
+
+/** Focuses the rail's current button, or the search field while no category is current */
 function focusCurrentCategory(drawer: HTMLElement | null): void {
-  drawer?.querySelector<HTMLElement>('.settings-rail [aria-current]')?.focus()
+  const current = drawer?.querySelector<HTMLElement>('.settings-rail [aria-current]')
+  const place = current ?? drawer?.querySelector<HTMLElement>('.drawer-search input')
+  place?.focus()
 }
 
 /**
