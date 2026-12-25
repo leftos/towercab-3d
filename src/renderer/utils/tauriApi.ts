@@ -99,7 +99,7 @@ export interface DiscoveredMod {
   isGitRepo: boolean
   /** Name of the git repo folder (if applicable) */
   repoName: string | null
-  /** Whether this is official scenery from the store; the dev server sends no such field */
+  /** Whether this is official scenery from the store; the desktop app and the dev server both send it */
   official?: boolean
 }
 

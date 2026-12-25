@@ -2,7 +2,7 @@
 
 Issue TC3D-468 (Model KDEN scenery). What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["Control tower" chapter of the KDEN dossier](../dossiers/kden.md#control-tower). Read [the modelling guide](../README.md) and the [KSFO tower lessons](../ksfo.md#control-tower) before the first script. Where a number here differs from the dossier, this brief says why, and this brief wins.
 
-- **Build:** `scripts/scenery/kden/tower.py`, giving `src-tauri/mods/tc3d-scenery/KDEN/tower.glb`, `role: tower`. The base building, the low deck and the plant yard are part of it.
+- **Build:** `scripts/scenery/kden/tower.py`, giving `scenery/KDEN/tower.glb`, `role: tower`. The base building, the low deck and the plant yard are part of it.
 - **Origin:** the shaft's axis at ground level, 39.862451, -104.673677. Heights are metres above that ground (1635.87 m elevation).
 - **Axis:** Blender +X is the dossier's **u** (east) and +Y is **v** (north). Manifest `rotation` is 90, and so is the axis for `views.at` and `views.turn_of`.
 - **Basis letters** P, L, A, M, F, I are the dossier's. **D** is measured for this brief from the named image. **S** is an estimate settled here: build it as given, and it is judged on the stills.

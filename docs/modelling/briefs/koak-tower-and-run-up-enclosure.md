@@ -10,7 +10,7 @@ Issue TC3D-576 (Model KOAK: control tower and ground run-up enclosure). What the
 | | Tower | Enclosure |
 |---|---|---|
 | Script | `scripts/scenery/koak/tower.py` | `scripts/scenery/koak/run_up_enclosure.py` |
-| Output in `src-tauri/mods/tc3d-scenery/KOAK/` | `tower.glb`, `role: tower` | `run-up-enclosure.glb`, no role |
+| Output in `scenery/KOAK/` | `tower.glb`, `role: tower` | `run-up-enclosure.glb`, no role |
 | Origin, at ground level | Shaft's axis, 37.719474, -122.221899 | Middle of the pen, 37.711656, -122.222198 |
 | Real ground there | 2.85 m elevation | 2.12 m elevation |
 | Blender +X is **u**, bearing | 39.9, along the base building | 310.1, out through the open end |
@@ -494,7 +494,7 @@ The satellite picture shows the real cap there, seen from above, out to about w 
 
 ### Order and end of the run
 
-1. Tower: eye, base, ceiling, lamps; build, measures, stills. 2. Enclosure: slots, floor; build, measures, stills. 3. Both installed into `src-tauri/mods/tc3d-scenery/KOAK/`; `manifest.json` holds 69.0.
+1. Tower: eye, base, ceiling, lamps; build, measures, stills. 2. Enclosure: slots, floor; build, measures, stills. 3. Both installed into `scenery/KOAK/`; `manifest.json` holds 69.0.
 4. In `docs/modelling/koak.md`: the measured grounds, the lesson about level faces, and the texts on slots and lamps made true. In the dossier, the line "For the manifest" gives 69.0 and the ground with flattening off.
 
 **Then in the app** (the look's run, not the modeller's), the same cameras as before:

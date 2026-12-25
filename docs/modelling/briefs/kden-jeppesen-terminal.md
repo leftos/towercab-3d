@@ -2,7 +2,7 @@
 
 Issue TC3D-468 (Model KDEN scenery). What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["Jeppesen Terminal" chapter of the KDEN dossier](../dossiers/kden.md#jeppesen-terminal). Read [the modelling guide](../README.md) and the [KSFO lessons](../ksfo.md) first, and build it after [the tower](kden-tower.md), whose helpers it can share. Where a number here differs from the dossier, this brief says why, and this brief wins.
 
-- **Build:** `scripts/scenery/kden/jeppesen_terminal.py`, giving `src-tauri/mods/tc3d-scenery/KDEN/jeppesen-terminal.glb`. No `role`.
+- **Build:** `scripts/scenery/kden/jeppesen_terminal.py`, giving `scenery/KDEN/jeppesen-terminal.glb`. No `role`.
 - **Origin:** the middle of the main roof, 39.849364, -104.673830. **Zero height is 1640.00 m elevation**, not the ground: the ground lies 7.6 m lower at the origin. Heights below zero are real.
 - **The dossier's frame:** **u** is metres east of the middle line (bearing 90.53), **v** metres north (bearing 0.53).
 - **Axis:** the long side lies along Blender +X, so **X = v and Y = -u**. +X points north and +Y west. Manifest `rotation` is 0.53, and so is the axis for `views.at` and `views.turn_of`. All sizes below are in u and v; put the change of axes in one function and use it everywhere.

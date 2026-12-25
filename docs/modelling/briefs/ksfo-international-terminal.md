@@ -2,7 +2,7 @@
 
 Issue TC3D-466 (Model KSFO scenery). What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["International Terminal" chapter of the KSFO dossier](../dossiers/ksfo.md#international-terminal). Read [the KSFO lessons](../ksfo.md) before the first script.
 
-- **Build:** `scripts/scenery/ksfo/international_terminal.py`, giving `src-tauri/mods/tc3d-scenery/KSFO/international-terminal.glb`.
+- **Build:** `scripts/scenery/ksfo/international_terminal.py`, giving `scenery/KSFO/international-terminal.glb`.
 - **Origin:** the zero of the dossier's local frame, 37.615550, -122.389250, at ground level, so every **u** and **v** here is Blender X and Y. It is about 8 m from the footprint's centre.
 - **Axis:** +X is u, bearing 162.8 (south). +Y is v, bearing 72.8 (east). Manifest `rotation` is 162.8. For `views.at` and `views.turn_of` the axis is 162.8.
 - **Heights** are metres above ground. The lidar plots show elevation, 2.5 m more.

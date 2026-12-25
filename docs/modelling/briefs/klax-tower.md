@@ -2,7 +2,7 @@
 
 Issue TC3D-467 (Model KLAX scenery). What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["Control tower" chapter of the KLAX dossier](../dossiers/klax.md#control-tower). Read [the modelling guide](../README.md) and the ["Building it" lessons from KSFO](../ksfo.md#building-it) before the first script. Where a number here differs from the dossier, this brief says why.
 
-- **Build:** `scripts/scenery/klax/tower.py`, giving `src-tauri/mods/tc3d-scenery/KLAX/tower.glb`, `role: tower`. The base building is part of it.
+- **Build:** `scripts/scenery/klax/tower.py`, giving `scenery/KLAX/tower.glb`, `role: tower`. The base building is part of it.
 - **Origin:** the shaft's axis at ground level, 33.944001, -118.403819. Heights are metres above that ground.
 - **Axis:** Blender +X is the dossier's **u** (bearing 83.3, "east") and +Y is **v** (bearing 353.3, "north"). Manifest `rotation` is 83.3, and so is the axis for `views.at`.
 - **Basis letters** P, L, A, M, F, I are the dossier's. **D** is measured for this brief from the named image. **S** is an estimate settled here: build it as given, and it is judged on the stills.

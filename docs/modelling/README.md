@@ -11,7 +11,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 3. **Detail** from large to small, stopping where the art direction says a distance no longer shows it.
 4. **Materials and night lights.**
 5. **Measure, render and look**, by day and by night, from the cab, from across the field and from close up.
-6. **See it in the app** at its real position, beside the OSM buildings that stay.
+6. **See it in the app** at its real position, beside the OSM buildings that stay; [the modeller overlay](../agents/modeller.md) says how an installed model gets there.
 
 ## Axes, origin and scale
 

@@ -2,7 +2,7 @@
 
 Issue TC3D-467 (Model KLAX scenery). What this model needs beyond the [look guide](../../scenery-art-direction.md) and the ["Theme Building" chapter of the KLAX dossier](../dossiers/klax.md#theme-building). Read [the modelling guide](../README.md) first, and build it after [the tower](klax-tower.md), whose helpers it can share.
 
-- **Build:** `scripts/scenery/klax/theme_building.py`, giving `src-tauri/mods/tc3d-scenery/KLAX/theme-building.glb`. No `role`.
+- **Build:** `scripts/scenery/klax/theme_building.py`, giving `scenery/KLAX/theme-building.glb`. No `role`.
 - **Origin:** the centre at ground level, 33.944139, -118.402479. Heights are metres above that ground; **r** is the distance from the centre.
 - **Axis:** Blender +X is the east leg (bearing 83.0) and +Y the north leg (bearing 353.0). Manifest `rotation` is 83.0, and so is the axis for `views.at`. **Turn** below is degrees anticlockwise from +X, so the west leg is at 180.
 - **Basis letters** P, L, A, M, F, I are the dossier's. **D** is measured for this brief from the named image. **S** is an estimate settled here: build it as given, and it is judged on the stills.

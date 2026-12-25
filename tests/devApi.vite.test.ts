@@ -53,6 +53,7 @@ async function startVite(logger = createLogger('silent')): Promise<number> {
       devApiPlugin((viteLogger) => ({
         settingsFile,
         modsRoot: null,
+        sceneryRoot: null,
         bundledTowerPositionsDir: join(dir, 'none'),
         airportSurfacesFile: join(dir, 'none.gz'),
         aerodromesFile: join(dir, 'none.gz'),

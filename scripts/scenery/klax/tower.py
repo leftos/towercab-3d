@@ -1818,7 +1818,7 @@ def main():
     if wanted.install:
         if report.failed:
             raise SystemExit("not installed: a measure failed")
-        manifest.install(REPO / "src-tauri" / "mods" / "tc3d-scenery" / "KLAX", "KLAX", path, ENTRY, cameraPosition=CAMERA)
+        manifest.install(REPO / "scenery" / "KLAX", "KLAX", path, ENTRY, cameraPosition=CAMERA)
     if report.failed and not wanted.draft:
         raise SystemExit("failed: " + "; ".join(r["measure"] for r in report.failed))
 

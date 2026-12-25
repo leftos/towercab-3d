@@ -19,11 +19,14 @@ pwsh -NoProfile -File tools/gate.ps1 run --cd <WT> --log <WT>/.tmp/<name>.log --
 ```
 
 - The gate sends it to a builder, so it leaves this PC's graphics card alone. Paths after `--` are relative to the worktree, and everything under `.tmp/scenery/` comes back.
-- A run with `--install` writes the mod folder, which does not come back: run it here, as a second step with `--no-build --install` and `--local --reason "installs the model"` before the `--`.
+- A run with `--install` writes `scenery/{ICAO}/`, which does not come back: run it here, as a second step with `--no-build --install` and `--local --reason "installs the model"` before the `--`.
 - The log's `CYCLES DEVICE` line says what drew the stills. Noise differs between graphics cards, so compare only stills drawn on one machine.
 
 - Build scripts: `scripts/scenery/{airport}/{model}.py`, sizes as named constants at the top, each with its dossier source in a comment. Helpers two models share live in `scripts/scenery/common/`.
-- Trial builds, renders and measures go to `.tmp/scenery/{airport}/`. The finished GLB goes to `src-tauri/mods/tc3d-scenery/{ICAO}/`, beside that airport's `manifest.json`.
+- Trial builds, renders and measures go to `.tmp/scenery/{airport}/`. The finished GLB goes to `scenery/{ICAO}/` at the repo's root, beside that airport's `manifest.json`. That folder is tracked and not bundled with the app.
+- To see an installed model in the desktop dev app, run `node scripts/scenery/dev-store.ts put {ICAO}`, which copies the folder into the dev app's scenery store as release 1, then reload the app's window. The dev app shows no official scenery otherwise until a release is published.
+- Take it out with `node scripts/scenery/dev-store.ts remove {ICAO}` before installing a published release, since the app takes release 1 for already installed.
+- The headless dev server needs no copy: it serves the `scenery/` of the tree it runs in.
 - The GLB is only ever the output of its script. The script runs on a clean Blender with no add-on and no file outside the repo.
 
 ## What every run measures

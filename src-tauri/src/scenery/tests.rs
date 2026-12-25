@@ -944,6 +944,36 @@ async fn install_into_an_empty_store() {
     assert_eq!(fixture.installed("KSFO"), Some(installed));
 }
 
+/// Writes a complete hand-placed version in folder `release` of `code`, with the dev store script's
+/// marker beside the manifest.
+fn place_dev_store_version(fixture: &Fixture, code: &str, release: &str) -> PathBuf {
+    let folder = fixture.airport(code).join(release);
+    std::fs::create_dir_all(&folder).expect("version folder");
+    let manifest = format!(
+        r#"{{"type":"scenery","airport":"{code}","models":[{{"id":"tower","modelFile":"tower.glb"}}]}}"#
+    );
+    std::fs::write(folder.join("manifest.json"), manifest).expect("manifest");
+    std::fs::write(folder.join("tower.glb"), b"hand-placed tower").expect("model");
+    let marker = format!(
+        "placed here by scripts/scenery/dev-store.ts; remove it with: node scripts/scenery/dev-store.ts remove {code}\n"
+    );
+    std::fs::write(folder.join("placed-by-dev-store.txt"), marker).expect("marker");
+    folder
+}
+
+#[tokio::test]
+async fn dev_store_version_with_its_marker_is_read_as_installed() {
+    let fixture = Fixture::new("dev-store-marker");
+    let folder = place_dev_store_version(&fixture, "KSFO", "1");
+    assert_eq!(
+        fixture.installed("KSFO"),
+        Some(InstalledScenery {
+            release: 1,
+            folder,
+        })
+    );
+}
+
 #[tokio::test]
 async fn install_of_the_installed_version_fetches_nothing() {
     let fixture = Fixture::new("install-again");

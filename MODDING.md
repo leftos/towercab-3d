@@ -383,7 +383,7 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 
 ### Precedence
 
-- Your own scenery mod replaces official scenery (listed with an **Official** badge) for its airport as a whole; the two are not merged. A scenery mod in the mods folder counts as your own, including those shipped with the app under `mods/tc3d-scenery/`
+- Your own scenery mod replaces official scenery (listed with an **Official** badge) for its airport as a whole; the two are not merged. A scenery mod in the mods folder counts as your own
 - An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
 - Of two scenery mods of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
 - Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)

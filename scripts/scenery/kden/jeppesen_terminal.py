@@ -3474,7 +3474,7 @@ def show_choices(out):
 
 
 def install(out):
-    folder = REPO / "src-tauri" / "mods" / "tc3d-scenery" / "KDEN"
+    folder = REPO / "scenery" / "KDEN"
     manifest.install(folder, "KDEN", out / ENTRY["modelFile"], ENTRY)
     if HOTEL:
         manifest.install(folder, "KDEN", out / HOTEL_ENTRY["modelFile"], HOTEL_ENTRY)

@@ -6,7 +6,18 @@ import type { Duplex } from 'node:stream'
 import { pipeline } from 'node:stream'
 import { createGunzip } from 'node:zlib'
 import type { Plugin } from 'vite'
-import { devModsRoot, discoverMods, isInside, readTowerPositions, realFolder, towerPositionOverrides } from './mods'
+import {
+  devModsRoot,
+  devSceneryRoot,
+  discoverMods,
+  isAirportCode,
+  isInside,
+  isSceneryFileName,
+  officialSceneryFile,
+  readTowerPositions,
+  realFolder,
+  towerPositionOverrides,
+} from './mods'
 import { resolveUnderRoot } from './safePath'
 import { devSettingsFile, loadSettings, withIonPlaceholder } from './settingsView'
 import { fetchCapped, metarTarget } from './upstream'
@@ -31,6 +42,8 @@ export interface DevApiOptions {
   settingsFile: string
   /** The mods folder, or null for none. */
   modsRoot: string | null
+  /** The official scenery folder (the serving tree's scenery/), or null for none. */
+  sceneryRoot: string | null
   /** The bundled `tower-positions` folder (src-tauri/resources/tower-positions). */
   bundledTowerPositionsDir: string
   /** The bundled `airport-surfaces.json.gz`. */
@@ -187,10 +200,44 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
       settings: settings.status,
       ionToken: settings.status === 'found' && settings.ionToken !== '',
       modsRoot: realFolder(options.modsRoot) ? 'found' : 'missing',
+      sceneryRoot: realFolder(options.sceneryRoot) ? 'found' : 'missing',
     })
   }
 
+  /**
+   * Serves an official scenery file named by the request path under `/api/mods/file/`: only the
+   * exact spelling `.official/{ICAO}/1/{manifest.json or model.glb}` is served, from the scenery
+   * root; any other spelling is refused and nothing is looked up in the mods folder.
+   */
+  function serveOfficialFile(res: ServerResponse, encodedPath: string): void {
+    const parts = encodedPath.split('/')
+    const [folder, code, release, name] = parts
+    if (
+      parts.length !== 4 ||
+      folder !== '.official' ||
+      release !== '1' ||
+      code === undefined ||
+      name === undefined ||
+      !isAirportCode(code) ||
+      !isSceneryFileName(name)
+    ) {
+      sendJson(res, 403, { error: 'Access denied' })
+      return
+    }
+    const path = officialSceneryFile(options.sceneryRoot, code, name)
+    if (!path) {
+      sendJson(res, 404, { error: 'File not found' })
+      return
+    }
+    const extension = name.slice(name.lastIndexOf('.')).toLowerCase()
+    streamFile(res, path, MOD_FILE_TYPES[extension], logger, false)
+  }
+
   function serveModFile(res: ServerResponse, subfolder: string, encodedPath: string): void {
+    if (subfolder === '' && encodedPath.split('/')[0] === '.official') {
+      serveOfficialFile(res, encodedPath)
+      return
+    }
     const root = realFolder(options.modsRoot)
     if (!root) {
       sendJson(res, 404, { error: 'File not found' })
@@ -302,7 +349,7 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
       case '/api/dev-health':
         return serveHealth(res)
       case '/api/mods/discover':
-        return sendJson(res, 200, discoverMods(options.modsRoot))
+        return sendJson(res, 200, discoverMods(options.modsRoot, options.sceneryRoot, (message) => logger.warn(message)))
       case '/api/tower-positions':
         return sendJson(res, 200, readTowerPositions(options.bundledTowerPositionsDir, options.modsRoot))
       case '/api/tower-position-overrides':
@@ -412,13 +459,15 @@ export function refuseApiWebSocket(req: IncomingMessage, socket: Duplex): void {
 }
 
 /**
- * The dev API's options from the environment: `TC3D_SETTINGS_FILE` and `TC3D_MODS_DIR` when set,
- * else the desktop dev build's settings file and mods folder, and the bundled resources in `repoRoot`.
+ * The dev API's options from the environment: `TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and
+ * `TC3D_SCENERY_DIR` when set, else the desktop dev build's settings file and mods folder, the
+ * serving tree's `scenery/`, and the bundled resources in `repoRoot`.
  */
 export function devApiOptionsFromEnv(repoRoot: string, logger: DevApiLogger): DevApiOptions {
   return {
     settingsFile: devSettingsFile(process.env, process.platform),
     modsRoot: devModsRoot(process.env, repoRoot),
+    sceneryRoot: devSceneryRoot(process.env, repoRoot),
     bundledTowerPositionsDir: join(repoRoot, 'src-tauri', 'resources', 'tower-positions'),
     airportSurfacesFile: join(repoRoot, 'src-tauri', 'resources', 'airport-surfaces.json.gz'),
     aerodromesFile: join(repoRoot, 'src-tauri', 'resources', 'aerodromes.json.gz'),
@@ -445,7 +494,10 @@ export function devApiPlugin(resolveOptions: (logger: DevApiLogger) => DevApiOpt
         handler(req, res, next).catch(() => failRequest(res, logger))
       })
       server.httpServer?.on('upgrade', refuseApiWebSocket)
-      logger.info(`[dev-api] serving /api/* to loopback clients; mods root: ${realFolder(options.modsRoot) ? 'found' : 'missing'}`)
+      const found = (root: string | null) => (realFolder(root) ? 'found' : 'missing')
+      logger.info(
+        `[dev-api] serving /api/* to loopback clients; mods root: ${found(options.modsRoot)}; scenery root: ${found(options.sceneryRoot)}`,
+      )
     },
   }
 }
