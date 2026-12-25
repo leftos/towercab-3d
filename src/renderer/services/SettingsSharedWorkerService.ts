@@ -340,6 +340,7 @@ class SettingsSharedWorkerService {
     return {
       fogDensity: weather.fogDensity,
       visibility: weather.currentMetar?.visib ?? 10,
+      skyObscured: weather.currentMetar?.skyObscured ?? false,
       cloudLayers:
         weather.cloudLayers?.map((c) => ({
           altitude: c.altitude,

@@ -4,6 +4,7 @@ import {
   CLOUD_THICKNESS_BY_TYPE_M,
   WEATHER_STAGE_INSET_RESIZE_SETTLE_MS,
   WEATHER_STAGE_MAX_LAYERS,
+  WEATHER_STAGE_PRESETS,
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   type WeatherStageQuality,
 } from '@/constants'
@@ -20,6 +21,8 @@ import { aircraftModelHeading } from '@/utils/modelOrientation'
 import {
   anchorGround,
   easedFogDensity,
+  easedFogHeightM,
+  effectiveSkyObscured,
   effectiveVisibilitySM,
   type FogEase,
   type FogEaseInput,
@@ -36,6 +39,7 @@ import {
   stageDrawsFog,
   stageFogDensity,
   stageFogExtinction,
+  stageFogHeightM,
   stagePresetForViewport,
   type WeatherAnchor,
   type WeatherReference,
@@ -72,28 +76,42 @@ interface StageInputs extends FlashSetting {
   layerCount: number
   /** Fog density per meter the fog eases to (`stageFogDensity`), 0 for no fog */
   fogDensity: number
+  /** Height scale the fog falls off over, meters (`stageFogHeightM`) */
+  fogHeightM: number
   /** Optical depth multiplier of the fog, from the quality knob and `fogIntensity` */
   fogExtinction: number
 }
+
+/** The base fog height scale before the first input, meters */
+const DEFAULT_FOG_HEIGHT_M = WEATHER_STAGE_PRESETS.high.fogHeightScale
 
 const NO_INPUTS: StageInputs = {
   layers: Array.from({ length: WEATHER_STAGE_MAX_LAYERS }, () => new Cesium.Cartesian4(0, 1, 0, 0)),
   layerShade: new Cesium.Cartesian4(0, 0, 0, 0),
   layerCount: 0,
   fogDensity: 0,
+  fogHeightM: DEFAULT_FOG_HEIGHT_M,
   fogExtinction: 0,
   ...flashSetting([]),
 }
 
-/** The fog density drawn: the ease in flight (`nextFogEase`) and its value at the last frame */
+/** The fog density and height scale drawn: the ease in flight (`nextFogEase`) and their values at the last frame */
 interface FogState {
   ease: FogEase
   /** Density per meter drawn this frame, stepped in `preRender` */
   density: number
+  /** Height scale in meters drawn this frame, stepped in `preRender` */
+  heightM: number
 }
 
 /** The fog inputs before the first run: no visibility yet, so the first input eases in from no fog */
-const INITIAL_FOG_INPUT: FogEaseInput = { visibilitySM: undefined, gateOpen: true, targetDensity: 0 }
+const INITIAL_FOG_INPUT: FogEaseInput = {
+  visibilitySM: undefined,
+  skyObscured: false,
+  gateOpen: true,
+  targetDensity: 0,
+  targetHeightM: DEFAULT_FOG_HEIGHT_M,
+}
 
 /** Mutable state shared by the stage's hooks and its uniform callbacks */
 interface StageRefs {
@@ -163,10 +181,12 @@ function syncStageEnabled(refs: StageRefs): void {
   })
 }
 
-/** Moves the drawn fog density along its ease for this frame */
+/** Moves the drawn fog density and height scale along their ease for this frame */
 function stepFog(refs: StageRefs): void {
   const fog = refs.fog.current
-  fog.density = easedFogDensity(fog.ease, refs.inputs.current.fogDensity, performance.now())
+  const nowMs = performance.now()
+  fog.density = easedFogDensity(fog.ease, refs.inputs.current.fogDensity, nowMs)
+  fog.heightM = easedFogHeightM(fog.ease, refs.inputs.current.fogHeightM, nowMs)
   syncStageEnabled(refs)
 }
 
@@ -233,7 +253,7 @@ function createStage(
     // The shader takes the fog as a visibility (density = 1 / visibility); 0 draws no fog.
     u_visibility: () => (fogRef.current.density > 0 ? 1 / fogRef.current.density : 0),
     u_fogExtinction: () => inputsRef.current.fogExtinction,
-    u_fogHeightScale: () => qualityRef.current.fogHeightScale,
+    u_fogHeightScale: () => fogRef.current.heightM,
     u_flash: () => lightning.strength,
     u_flashPos: () => {
       Cesium.Matrix4.multiplyByPoint(frame().fixedToEnu, lightning.position, scratchFlash)
@@ -582,14 +602,18 @@ export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolea
  * light the clouds from inside, the ground and aircraft from the flash's side, and
  * the open sky low down where no layer is broken or overcast.
  *
- * Reads `weatherStore` (cloud layers; METAR visibility, or the interpolated
- * visibility while weather interpolation is on) and the weather settings:
- * `showClouds` gates the clouds, `showBabylonFog` the fog and `visibilityScale`
- * scales the fog visibility while `fogIntensity` scales its optical depth, under
- * `showWeatherEffects`. The fog fades in between 10 and 8 SM (`stageFogFade`); a
- * change of the visibility input, METAR or interpolated, eases the fog over
+ * Reads `weatherStore` (cloud layers; METAR visibility and sky obscuration, or
+ * the interpolated ones while weather interpolation is on) and the weather
+ * settings: `showClouds` gates the clouds, `showBabylonFog` the fog and
+ * `visibilityScale` scales the fog visibility while `fogIntensity` scales its
+ * optical depth, under `showWeatherEffects`. The fog fades in between 10 and 8
+ * SM (`stageFogFade`); a change of the visibility or sky-obscuration input, METAR
+ * or interpolated, eases the fog's density and height scale over
  * WEATHER_STAGE_FOG_EASE_MS, while a settings or view change applies at once
- * (`nextFogEase`, `easedFogDensity`, stepped in `preRender`). Its knobs come from the `stageQuality` preset (see
+ * (`nextFogEase`, `easedFogDensity`, `easedFogHeightM`, stepped in `preRender`).
+ * The fog's height scale is the preset's `fogHeightScale`, raised to the
+ * drawn visibility in meters when the sky is obscured (`stageFogHeightM`), and
+ * follows a preset or visibility scale change live. Its knobs come from the `stageQuality` preset (see
  * `useStagePreset` for insets): steps, radius and the look knobs apply live, and a
  * new cloud pass resolution rebuilds the stage. Draws nothing in the top-down view, and is disabled while
  * there is no anchor or nothing to draw. Without a logarithmic depth buffer on the
@@ -621,8 +645,10 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const fogIntensity = useSettingsStore((state) => state.weather.fogIntensity)
   const cloudLayers = useWeatherStore((state) => state.cloudLayers)
   const metarSM = useWeatherStore((state) => state.currentMetar?.visib)
+  const metarObscured = useWeatherStore((state) => state.currentMetar?.skyObscured)
   const useInterpolation = useWeatherStore((state) => state.useInterpolation)
   const interpolatedSM = useWeatherStore((state) => state.interpolatedWeather?.visibility)
+  const interpolatedObscured = useWeatherStore((state) => state.interpolatedWeather?.skyObscured)
   const wind = useWeatherStore((state) => state.wind)
 
   // The scene's flag is fixed when the viewer is created; it is false without fragmentDepth too.
@@ -644,7 +670,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const refs = useRef<StageRefs>({
     frame: { current: null },
     inputs: { current: NO_INPUTS },
-    fog: { current: { ease: NO_FOG_EASE, density: 0 } },
+    fog: { current: { ease: NO_FOG_EASE, density: 0, heightM: DEFAULT_FOG_HEIGHT_M } },
     fogInput: { current: INITIAL_FOG_INPUT },
     stage: { current: null },
     drift: { current: createCloudDrift() },
@@ -668,9 +694,22 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   useEffect(() => {
     const { drawn, shade } = stageClouds(gates.clouds ? cloudLayers : [], CLOUD_THICKNESS_BY_TYPE_M)
     const visibSM = effectiveVisibilitySM({ metarSM, useInterpolation, interpolatedSM })
+    const skyObscured = effectiveSkyObscured({ metarObscured, useInterpolation, interpolatedObscured }) ?? false
     const fogDensity = gates.fog ? stageFogDensity(visibSM, visibilityScale) : 0
-    // A visibility step eases over WEATHER_STAGE_FOG_EASE_MS; the scale, the gate and the view apply at once.
-    const fogInput: FogEaseInput = { visibilitySM: visibSM, gateOpen: gates.fog, targetDensity: fogDensity }
+    const fogHeightM = stageFogHeightM({
+      baseM: quality.fogHeightScale,
+      skyObscured,
+      visibilitySM: visibSM,
+      visibilityScale,
+    })
+    // A visibility or sky-obscuration step eases over WEATHER_STAGE_FOG_EASE_MS; the scale, the gate and the view apply at once.
+    const fogInput: FogEaseInput = {
+      visibilitySM: visibSM,
+      skyObscured,
+      gateOpen: gates.fog,
+      targetDensity: fogDensity,
+      targetHeightM: fogHeightM,
+    }
     refs.fog.current.ease = nextFogEase(refs.fog.current.ease, refs.fogInput.current, fogInput, performance.now())
     refs.fogInput.current = fogInput
     refs.inputs.current = {
@@ -681,6 +720,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
       layerShade: new Cesium.Cartesian4(shade[0] ?? 0, shade[1] ?? 0, shade[2] ?? 0, shade[3] ?? 0),
       layerCount: drawn.length,
       fogDensity,
+      fogHeightM,
       fogExtinction: stageFogExtinction(quality.fogExtinction, fogIntensity),
       ...flashSetting(drawn),
     }
@@ -690,11 +730,14 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     gates.fog,
     cloudLayers,
     metarSM,
+    metarObscured,
     useInterpolation,
     interpolatedSM,
+    interpolatedObscured,
     visibilityScale,
     fogIntensity,
     quality.fogExtinction,
+    quality.fogHeightScale,
     refs,
   ])
 

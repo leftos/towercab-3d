@@ -76,6 +76,7 @@ const WIND = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
 const WEATHER = {
   fogDensity: 0.001,
   visibility: 6,
+  skyObscured: false,
   cloudLayers: [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }],
   wind: WIND,
 }

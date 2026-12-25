@@ -10,6 +10,7 @@ function station(overrides: Partial<DistancedMetar> = {}): DistancedMetar {
     distanceNM: 10,
     visibility: 10,
     fogDensity: 0,
+    skyObscured: false,
     cloudLayers: [],
     precipitation: { active: false, types: [], hasThunderstorm: false },
     wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
@@ -68,6 +69,22 @@ describe('interpolateWeather precipitation', () => {
       types: [],
       hasThunderstorm: false,
     })
+  })
+})
+
+describe('interpolateWeather skyObscured', () => {
+  it('takes an obscured sky from the nearest station', () => {
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, skyObscured: true })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, skyObscured: false })
+
+    expect(interpolateWeather([farther, nearest])?.skyObscured).toBe(true)
+  })
+
+  it('takes a visible sky from the nearest station', () => {
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, skyObscured: false })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, skyObscured: true })
+
+    expect(interpolateWeather([farther, nearest])?.skyObscured).toBe(false)
   })
 })
 

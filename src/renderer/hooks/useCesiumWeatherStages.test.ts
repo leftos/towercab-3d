@@ -126,12 +126,12 @@ vi.mock('@/stores/settingsStore', () => ({
 
 const weather = vi.hoisted(() => ({
   cloudLayers: [] as unknown[],
-  currentMetar: null as { icaoId: string; visib?: number } | null,
+  currentMetar: null as { icaoId: string; visib?: number; skyObscured?: boolean } | null,
   lastFetchTime: 0,
   isDebugOverriding: false,
   error: null as string | null,
   useInterpolation: false,
-  interpolatedWeather: null as { visibility?: number } | null,
+  interpolatedWeather: null as { visibility?: number; skyObscured?: boolean } | null,
   precipitation: { hasThunderstorm: false },
   wind: { direction: 0, speed: 0, gustSpeed: null as number | null, isVariable: false },
   cameraPosition: null as { lat: number; lon: number } | null,
@@ -180,7 +180,7 @@ vi.mock('cesium', async (importOriginal) => {
   }
 })
 
-import { KNOTS_TO_MS } from '@/constants'
+import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS } from '@/constants'
 import { useCesiumWeatherStages, useDrawnFogSource, WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { lightningHandle } from '@/hooks/useLightning'
 import { drawnFog } from '@/utils/drawnFog'
@@ -286,11 +286,19 @@ beforeEach(() => {
   hookState.reset()
   cesiumFakes.created.length = 0
   options = OPTIONS
-  Object.assign(settings.weather, { stageQuality: 'high', showClouds: true, showBabylonFog: true, showLightning: true })
+  Object.assign(settings.weather, {
+    stageQuality: 'high',
+    showClouds: true,
+    showBabylonFog: true,
+    showLightning: true,
+    visibilityScale: 1,
+  })
   writeMetar('KOAK', false)
   weather.isDebugOverriding = false
   weather.error = null
   weather.cameraPosition = null
+  weather.useInterpolation = false
+  weather.interpolatedWeather = null
   weather.cloudLayers = []
   weather.wind = { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
 })
@@ -738,6 +746,71 @@ describe('useCesiumWeatherStages drawn fog', () => {
   function reportVisibility(visib: number): void {
     weather.currentMetar = { icaoId: 'KOAK', visib }
   }
+
+  function reportMetar(visib: number, skyObscured: boolean): void {
+    weather.currentMetar = { icaoId: 'KOAK', visib, skyObscured }
+  }
+
+  function fogHeightScale(): number {
+    const stage = cesiumFakes.created.findLast((created) => created.uniforms?.u_fogHeightScale)
+    if (!stage?.uniforms) throw new Error('no stage has u_fogHeightScale')
+    return stage.uniforms.u_fogHeightScale() as number
+  }
+
+  it('raises the fog height scale to the visibility when the sky is obscured', async () => {
+    reportMetar(0.5, true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 0)
+    expect(fogHeightScale()).toBeCloseTo(400, 9)
+    frame(viewer, 3000)
+    expect(fogHeightScale()).toBeCloseTo((400 + 0.5 * STATUTE_MILES_TO_METERS) / 2, 9)
+    frame(viewer, 3000)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS, 9)
+  })
+
+  it('applies a visibility scale change to the drawn height at once with an obscured sky', async () => {
+    reportMetar(0.5, true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS, 9)
+
+    settings.weather.visibilityScale = 2
+    settle(viewer)
+    frame(viewer, 0)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS * 2, 9)
+  })
+
+  it('keeps the preset fog height scale when the sky is not obscured', async () => {
+    reportMetar(0.5, false)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 0)
+    expect(fogHeightScale()).toBe(400)
+    frame(viewer, 6000)
+    expect(fogHeightScale()).toBe(400)
+  })
+
+  it('takes the interpolated sky obscuration while interpolation is on', async () => {
+    weather.useInterpolation = true
+    weather.currentMetar = { icaoId: 'KOAK', visib: 0.5, skyObscured: false }
+    weather.interpolatedWeather = { visibility: 0.5, skyObscured: true }
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS, 9)
+  })
+
+  it('falls back to the METAR sky obscuration while interpolation has no result', async () => {
+    weather.useInterpolation = true
+    weather.interpolatedWeather = null
+    reportMetar(0.5, true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS, 9)
+  })
 
   it('publishes the eased density, partway through and at the end of the ease', async () => {
     reportVisibility(2)

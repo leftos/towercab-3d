@@ -279,6 +279,7 @@ export interface WindState {
  *   lon: -71.0096,
  *   distanceNM: 12.5,
  *   visibility: 6,
+ *   skyObscured: false,
  *   fogDensity: 0.002,
  *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN' }],
  *   precipitation: { active: false, types: [], hasThunderstorm: false },
@@ -298,6 +299,8 @@ export interface DistancedMetar {
   distanceNM: number
   /** Visibility in statute miles */
   visibility: number
+  /** Whether the report has a vertical visibility group (VV) */
+  skyObscured: boolean
   /** Computed fog density (0 to ~0.015) */
   fogDensity: number
   /** Parsed cloud layers */
@@ -340,6 +343,7 @@ export interface InterpolationSource {
  * // Blended weather from 3 stations
  * const weather: InterpolatedWeather = {
  *   visibility: 7.2,           // Weighted average
+ *   skyObscured: false,        // From the nearest station
  *   fogDensity: 0.0015,        // Weighted average
  *   cloudLayers: [...],        // Merged and weighted
  *   precipitation: {...},      // From nearest station with active precip
@@ -355,6 +359,8 @@ export interface InterpolationSource {
 export interface InterpolatedWeather {
   /** Blended visibility in statute miles */
   visibility: number
+  /** Whether the nearest station reports an obscured sky */
+  skyObscured: boolean
   /** Blended fog density (0 to ~0.015) */
   fogDensity: number
   /** Blended cloud layers (altitudes and coverages averaged) */

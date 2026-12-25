@@ -120,10 +120,11 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
       })),
       wind: weather.wind,
       // Set minimal METAR with the visibility this inset's weather stage draws fog from
-      // Only the visib field is needed
+      // Only the visib and skyObscured fields are needed
       currentMetar: {
         icaoId: '',
         visib: weather.visibility,
+        skyObscured: weather.skyObscured,
         clouds: [],
         fltCat: 'VFR',
         obsTime: Date.now(),

@@ -117,7 +117,21 @@ export function stageFogFade(visibSM: number): number {
 }
 
 /**
- * Fog density for the stage per meter: one over the visibility in meters, scaled by `stageFogFade`.
+ * The drawn visibility in meters: the visibility floored at
+ * WEATHER_STAGE_MIN_VISIBILITY_SM and scaled by the `visibilityScale` setting.
+ * The fog's density and its height scale both come from it.
+ *
+ * @param visibSM - Visibility in statute miles
+ * @param visibilityScale - The `visibilityScale` weather setting (2 = see twice as far)
+ * @returns Drawn visibility in meters
+ */
+function drawnVisibilityM(visibSM: number, visibilityScale: number): number {
+  return Math.max(visibSM, WEATHER_STAGE_MIN_VISIBILITY_SM) * STATUTE_MILES_TO_METERS * visibilityScale
+}
+
+/**
+ * Fog density for the stage per meter: one over the drawn visibility in meters
+ * (`drawnVisibilityM`), scaled by `stageFogFade`.
  *
  * @param visibSM - Visibility in statute miles, undefined without a METAR
  * @param visibilityScale - The `visibilityScale` weather setting (2 = see twice as far)
@@ -131,37 +145,81 @@ export function stageFogDensity(visibSM: number | undefined, visibilityScale: nu
   if (fade === 0) {
     return 0
   }
-  return fade / (Math.max(visibSM, WEATHER_STAGE_MIN_VISIBILITY_SM) * STATUTE_MILES_TO_METERS * visibilityScale)
+  return fade / drawnVisibilityM(visibSM, visibilityScale)
 }
 
 /**
- * An ease of the stage's fog density after a visibility step: the gap between
- * the density shown and the new target when the step came, closed over
+ * Height scale the stage's fog falls off over, in meters: the preset's base
+ * height, or the drawn visibility in meters (`drawnVisibilityM`) when the sky is
+ * obscured and that is higher. With the scale at the drawn visibility, the fog
+ * straight up leaves as little contrast as along the ground over it.
+ *
+ * @param input.baseM - The quality preset's `fogHeightScale`
+ * @param input.skyObscured - Whether the effective METAR reports a vertical visibility group
+ * @param input.visibilitySM - The effective visibility in statute miles, undefined without one
+ * @param input.visibilityScale - The `visibilityScale` weather setting (2 = see twice as far)
+ * @returns Height in meters
+ */
+export function stageFogHeightM(input: {
+  baseM: number
+  skyObscured: boolean
+  visibilitySM: number | undefined
+  visibilityScale: number
+}): number {
+  if (!input.skyObscured || input.visibilitySM === undefined) {
+    return input.baseM
+  }
+  return Math.max(input.baseM, drawnVisibilityM(input.visibilitySM, input.visibilityScale))
+}
+
+/**
+ * An ease of the stage's fog density and height scale after a step: the gaps
+ * between what is shown and the new targets when the step came, closed over
  * WEATHER_STAGE_FOG_EASE_MS. The ease is decided by `nextFogEase`.
  */
 export interface FogEase {
   /** Density shown minus the new target when the ease started, per meter */
   gap: number
+  /** Height scale shown minus the new target when the ease started, meters */
+  heightGapM: number
   startMs: number
 }
 
-/** An ease with nothing left to close: the density is the target */
-export const NO_FOG_EASE: FogEase = { gap: 0, startMs: 0 }
+/** An ease with nothing left to close: the density and height are the targets */
+export const NO_FOG_EASE: FogEase = { gap: 0, heightGapM: 0, startMs: 0 }
 
-/**
- * Starts an ease toward a new target's fog density from the density shown now.
- *
- * @param currentDensity - Density shown now (`easedFogDensity` of the previous ease)
- * @param targetDensity - The new METAR's density (`stageFogDensity`)
- * @param nowMs - Time of the step
- */
-export function startFogEase(currentDensity: number, targetDensity: number, nowMs: number): FogEase {
-  return { gap: currentDensity - targetDensity, startMs: nowMs }
+/** The gap left to close at `nowMs`, with a smoothstep over WEATHER_STAGE_FOG_EASE_MS; 0 once the ease has run */
+function remainingGap(gap: number, startMs: number, nowMs: number): number {
+  const x = Math.min(Math.max((nowMs - startMs) / WEATHER_STAGE_FOG_EASE_MS, 0), 1)
+  return x === 1 ? 0 : gap * (1 - x * x * (3 - 2 * x))
 }
 
 /**
- * Fog density to draw: the target plus what is left of the ease's gap, which
- * closes with a smoothstep over WEATHER_STAGE_FOG_EASE_MS.
+ * Starts an ease toward new targets for the fog density and height scale, from
+ * what is shown now.
+ *
+ * @param currentDensity - Density shown now (`easedFogDensity` of the previous ease)
+ * @param targetDensity - The new METAR's density (`stageFogDensity`)
+ * @param currentHeightM - Height scale shown now (`easedFogHeightM` of the previous ease)
+ * @param targetHeightM - The new METAR's height scale (`stageFogHeightM`)
+ * @param nowMs - Time of the step
+ */
+export function startFogEase(
+  currentDensity: number,
+  targetDensity: number,
+  currentHeightM: number,
+  targetHeightM: number,
+  nowMs: number,
+): FogEase {
+  return {
+    gap: currentDensity - targetDensity,
+    heightGapM: currentHeightM - targetHeightM,
+    startMs: nowMs,
+  }
+}
+
+/**
+ * Fog density to draw: the target plus what is left of the ease's gap.
  *
  * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
  * @param targetDensity - Density the fog is heading to now
@@ -169,30 +227,54 @@ export function startFogEase(currentDensity: number, targetDensity: number, nowM
  * @returns Density per meter, never below 0; exactly the target once the ease has run
  */
 export function easedFogDensity(ease: FogEase, targetDensity: number, nowMs: number): number {
-  const x = Math.min(Math.max((nowMs - ease.startMs) / WEATHER_STAGE_FOG_EASE_MS, 0), 1)
-  if (x === 1 || ease.gap === 0) {
+  if (ease.gap === 0) {
     return targetDensity
   }
-  const remaining = 1 - x * x * (3 - 2 * x)
-  return Math.max(0, targetDensity + ease.gap * remaining)
+  return Math.max(0, targetDensity + remainingGap(ease.gap, ease.startMs, nowMs))
+}
+
+/**
+ * Fog height scale to draw: the target plus what is left of the ease's height gap.
+ *
+ * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
+ * @param targetHeightM - Height scale the fog is heading to now
+ * @param nowMs - Current time, on the clock `ease.startMs` was taken on
+ * @returns Height in meters, never below 0; exactly the target once the ease has run
+ */
+export function easedFogHeightM(ease: FogEase, targetHeightM: number, nowMs: number): number {
+  if (ease.heightGapM === 0) {
+    return targetHeightM
+  }
+  return Math.max(0, targetHeightM + remainingGap(ease.heightGapM, ease.startMs, nowMs))
 }
 
 /** The inputs the fog's ease is decided on */
 export interface FogEaseInput {
   /** Visibility input in SM (`effectiveVisibilitySM`), undefined when there is none */
   visibilitySM: number | undefined
+  /** Whether the effective METAR reports a vertical visibility group (`effectiveSkyObscured`) */
+  skyObscured: boolean
   /** Whether the fog gate is open (`gates.fog`) */
   gateOpen: boolean
   /** Target density per meter (`stageFogDensity`, or 0 when the gate is closed) */
   targetDensity: number
+  /** Target height scale in meters (`stageFogHeightM`) */
+  targetHeightM: number
+}
+
+/** Whether the gate is open on both runs and the visibility or sky obscuration changed */
+function easesFog(next: FogEaseInput, previous: FogEaseInput): boolean {
+  if (!next.gateOpen || !previous.gateOpen) return false
+  return next.visibilitySM !== previous.visibilitySM || next.skyObscured !== previous.skyObscured
 }
 
 /**
- * Ease to use after the fog's inputs changed. A visibility step (the gate open on
- * both runs and the visibility input changed, METAR or interpolated) eases from
- * the density drawn at this instant; any other change of the target (the
- * visibility scale, the gate opening or closing, a view change) applies at once;
- * with nothing changed the ease in flight is left alone.
+ * Ease to use after the fog's inputs changed. A weather step (the gate open on
+ * both runs and the visibility or sky obscuration input changed, METAR or
+ * interpolated) eases the density and height scale from what is drawn at this
+ * instant; any other change of either target (the visibility scale, the preset
+ * height, the gate opening or closing, a view change) applies at once; with
+ * nothing changed the ease in flight is left alone.
  *
  * @param ease - The ease in flight
  * @param previous - The inputs the last run drew with
@@ -201,10 +283,16 @@ export interface FogEaseInput {
  * @returns The ease to draw with
  */
 export function nextFogEase(ease: FogEase, previous: FogEaseInput, next: FogEaseInput, nowMs: number): FogEase {
-  if (next.gateOpen && previous.gateOpen && next.visibilitySM !== previous.visibilitySM) {
-    return startFogEase(easedFogDensity(ease, previous.targetDensity, nowMs), next.targetDensity, nowMs)
+  if (easesFog(next, previous)) {
+    return startFogEase(
+      easedFogDensity(ease, previous.targetDensity, nowMs),
+      next.targetDensity,
+      easedFogHeightM(ease, previous.targetHeightM, nowMs),
+      next.targetHeightM,
+      nowMs,
+    )
   }
-  if (next.targetDensity !== previous.targetDensity) {
+  if (next.targetDensity !== previous.targetDensity || next.targetHeightM !== previous.targetHeightM) {
     return NO_FOG_EASE
   }
   return ease
@@ -655,6 +743,27 @@ export function effectiveVisibilitySM(input: {
     return input.interpolatedSM
   }
   return input.metarSM
+}
+
+/**
+ * Whether the sky is obscured for the stage: the interpolated value while
+ * weather interpolation is active (as the store does for cloud layers and fog
+ * density), else the METAR's.
+ *
+ * @param input.metarObscured - Current METAR's sky obscuration, undefined without one
+ * @param input.useInterpolation - Whether weather interpolation drives the weather store
+ * @param input.interpolatedObscured - Interpolated sky obscuration, undefined before the first result
+ * @returns Whether the sky is obscured, undefined without either
+ */
+export function effectiveSkyObscured(input: {
+  metarObscured: boolean | undefined
+  useInterpolation: boolean
+  interpolatedObscured: boolean | undefined
+}): boolean | undefined {
+  if (input.useInterpolation && input.interpolatedObscured !== undefined) {
+    return input.interpolatedObscured
+  }
+  return input.metarObscured
 }
 
 /**

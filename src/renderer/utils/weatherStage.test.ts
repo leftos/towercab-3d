@@ -15,6 +15,7 @@ import {
   anchorGround,
   buildCloudLayerUniforms,
   easedFogDensity,
+  easedFogHeightM,
   effectiveVisibilitySM,
   type FogEase,
   type FogEaseInput,
@@ -34,6 +35,7 @@ import {
   stageFogDensity,
   stageFogExtinction,
   stageFogFade,
+  stageFogHeightM,
   stagePresetForViewport,
   startFogEase,
   type WeatherStageGateInput,
@@ -377,12 +379,48 @@ describe('stageFogDensity', () => {
   })
 })
 
+describe('stageFogHeightM', () => {
+  const height = (skyObscured: boolean, visibilitySM: number | undefined, visibilityScale = 1) =>
+    stageFogHeightM({ baseM: 400, skyObscured, visibilitySM, visibilityScale })
+
+  it.each<[string, boolean, number | undefined, number, number]>([
+    ['not obscured', false, 0.5, 1, 400],
+    ['obscured with visibility below the base', true, 0.125, 1, 400],
+    ['obscured at 0.25 SM', true, 0.25, 1, 402.3],
+    ['obscured at 0.5 SM', true, 0.5, 1, 804.7],
+    ['obscured at 1 SM', true, 1, 1, 1609.3],
+    ['obscured without visibility', true, undefined, 1, 400],
+    ['obscured 0.5 SM at scale 2', true, 0.5, 2, 1609.3],
+    ['obscured 0.5 SM at scale 0.5', true, 0.5, 0.5, 402.3],
+    ['obscured 1 SM at scale 0.5', true, 1, 0.5, 804.7],
+    ['obscured 0.25 SM at scale 0.5', true, 0.25, 0.5, 400],
+    ['not obscured 0.5 SM at scale 2', false, 0.5, 2, 400],
+  ])('is %s: %s, %s SM at scale %s -> %s m', (_case, skyObscured, visibilitySM, visibilityScale, expected) => {
+    expect(height(skyObscured, visibilitySM, visibilityScale)).toBeCloseTo(expected, 0)
+  })
+
+  it.each([
+    [0.5, 0.5],
+    [1, 0.5],
+    [3, 0.5],
+    [0.5, 1],
+    [1, 1],
+    [3, 1],
+    [0.5, 2],
+    [1, 2],
+    [3, 2],
+  ])('keeps height times density at least 1 when obscured at %s SM and scale %s', (visibilitySM, scale) => {
+    const product = height(true, visibilitySM, scale) * stageFogDensity(visibilitySM, scale)
+    expect(product).toBeGreaterThanOrEqual(1 - 1e-12)
+  })
+})
+
 describe('fog ease', () => {
   const density = (visibSM: number) => stageFogDensity(visibSM, 1)
 
   it('eases a METAR step from 10 SM to 6 SM with a smoothstep, reaching the target exactly at the ease time', () => {
     const target = density(6)
-    const ease = startFogEase(density(10), target, 0)
+    const ease = startFogEase(density(10), target, 400, 400, 0)
     const fraction = (ms: number) => easedFogDensity(ease, target, ms) / target
     expect(fraction(0)).toBe(0)
     expect(fraction(1000)).toBeLessThan(0.1)
@@ -399,7 +437,7 @@ describe('fog ease', () => {
     ]) {
       const from = density(fromSM)
       const target = density(toSM)
-      const ease = startFogEase(from, target, 0)
+      const ease = startFogEase(from, target, 400, 400, 0)
       let previous = from
       for (let ms = 0; ms <= WEATHER_STAGE_FOG_EASE_MS + 2000; ms += 100) {
         const value = easedFogDensity(ease, target, ms)
@@ -412,16 +450,16 @@ describe('fog ease', () => {
   })
 
   it('starts a new METAR step mid-ease from the current value, without a jump', () => {
-    const first = startFogEase(density(10), density(6), 0)
+    const first = startFogEase(density(10), density(6), 400, 400, 0)
     const current = easedFogDensity(first, density(6), 3000)
-    const second = startFogEase(current, density(2), 3000)
+    const second = startFogEase(current, density(2), 400, 400, 3000)
     expect(Math.abs(easedFogDensity(second, density(2), 3000) - current) / current).toBeLessThan(1e-9)
     expect(easedFogDensity(second, density(2), 3100)).toBeGreaterThan(current)
     expect(easedFogDensity(second, density(2), 3000 + WEATHER_STAGE_FOG_EASE_MS)).toBe(density(2))
   })
 
   it('tracks a target gliding 0.01 SM per frame for 10 s after a METAR step, without stalling', () => {
-    const ease = startFogEase(density(10), density(7), 0)
+    const ease = startFogEase(density(10), density(7), 400, 400, 0)
     let visibSM = 7
     let value = 0
     for (let frame = 0; frame <= 600; frame++) {
@@ -438,7 +476,15 @@ describe('nextFogEase', () => {
     visibilitySM: number | undefined,
     targetDensity = density(visibilitySM),
     gateOpen = true,
-  ): FogEaseInput => ({ visibilitySM, gateOpen, targetDensity })
+    skyObscured = false,
+    baseM = 400,
+  ): FogEaseInput => ({
+    visibilitySM,
+    skyObscured,
+    gateOpen,
+    targetDensity,
+    targetHeightM: stageFogHeightM({ baseM, skyObscured, visibilitySM, visibilityScale: 1 }),
+  })
   const draw = (ease: FogEase, targetDensity: number, nowMs: number) => easedFogDensity(ease, targetDensity, nowMs)
 
   it('eases a METAR step from 10 SM to 6 SM with the gate open', () => {
@@ -501,6 +547,52 @@ describe('nextFogEase', () => {
     expect(nextFogEase(first, input(6), input(6), 3000)).toBe(first)
     const closed = input(undefined, 0, false)
     expect(nextFogEase(NO_FOG_EASE, closed, closed, 0)).toBe(NO_FOG_EASE)
+  })
+
+  it('eases the height when the sky is obscured at an unchanged visibility', () => {
+    const clear = input(0.5)
+    const obscured = input(0.5, density(0.5), true, true)
+    const ease = nextFogEase(NO_FOG_EASE, clear, obscured, 0)
+    expect(easedFogHeightM(ease, obscured.targetHeightM, 0)).toBeCloseTo(400, 9)
+    expect(easedFogHeightM(ease, obscured.targetHeightM, 3000)).toBeCloseTo((400 + obscured.targetHeightM) / 2, 9)
+    expect(easedFogHeightM(ease, obscured.targetHeightM, WEATHER_STAGE_FOG_EASE_MS)).toBeCloseTo(
+      obscured.targetHeightM,
+      9,
+    )
+  })
+
+  it('eases the height back from what is drawn when the sky clears mid-ease', () => {
+    const clear = input(0.5)
+    const obscured = input(0.5, density(0.5), true, true)
+    const first = nextFogEase(NO_FOG_EASE, clear, obscured, 0)
+    const drawnAtMs = easedFogHeightM(first, obscured.targetHeightM, 3000)
+    const second = nextFogEase(first, obscured, clear, 3000)
+    expect(easedFogHeightM(second, clear.targetHeightM, 3000)).toBeCloseTo(drawnAtMs, 9)
+    expect(easedFogHeightM(second, clear.targetHeightM, 3000 + WEATHER_STAGE_FOG_EASE_MS)).toBeCloseTo(
+      clear.targetHeightM,
+      9,
+    )
+  })
+
+  it('applies the height change at once while the gate is closed or opens', () => {
+    const closedClear = input(0.5, 0, false, false)
+    const closedObscured = input(0.5, 0, false, true)
+    const stillClosed = nextFogEase(NO_FOG_EASE, closedClear, closedObscured, 0)
+    expect(easedFogHeightM(stillClosed, closedObscured.targetHeightM, 0)).toBe(closedObscured.targetHeightM)
+
+    const openObscured = input(0.5, density(0.5), true, true)
+    const opened = nextFogEase(NO_FOG_EASE, closedObscured, openObscured, 0)
+    expect(easedFogHeightM(opened, openObscured.targetHeightM, 0)).toBe(openObscured.targetHeightM)
+  })
+
+  it('applies a preset height change at once, with or without an ease in flight', () => {
+    const low = input(0.5, density(0.5), true, true, 400)
+    const high = input(0.5, density(0.5), true, true, 1000)
+    const settled = nextFogEase(NO_FOG_EASE, low, high, 1000)
+    expect(easedFogHeightM(settled, high.targetHeightM, 1001)).toBe(1000)
+    const easing = nextFogEase(NO_FOG_EASE, input(0.5), low, 0)
+    const changed = nextFogEase(easing, low, high, 2000)
+    expect(easedFogHeightM(changed, high.targetHeightM, 2001)).toBe(1000)
   })
 
   it('applies every frame of a visibilityScale drag at once, without restarting the ease', () => {

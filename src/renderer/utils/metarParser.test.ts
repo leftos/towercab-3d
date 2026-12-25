@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WindState } from '@/types'
-import { parsePresentWeather, parseVisibilitySM, parseWind } from '@/utils/metarParser'
+import { parsePresentWeather, parseSkyObscured, parseVisibilitySM, parseWind } from '@/utils/metarParser'
 
 /** A whole report with one present-weather group (or several) in its place */
 const withWeather = (group: string) => `KMSN 261753Z 07007KT 5SM ${group} BKN020 M01/M03 A2990`
@@ -123,6 +123,29 @@ describe('parsePresentWeather', () => {
 
   it.each([[''], ['RA'], ['KMSN'], ['METAR'], ['METAR LIRA']])('reads nothing from the fragment "%s"', (rawOb) => {
     expect(summary(rawOb)).toBe('')
+  })
+})
+
+describe('parseSkyObscured', () => {
+  it.each([
+    'KSFO 121256Z 00000KT 1/4SM FG VV002 11/11 A3001',
+    'EGLL 120620Z 00000KT 0200 FG VV/// 05/05 Q1020',
+    'METAR KBOS 121254Z 04010KT 1/2SM SN VV008 M01/M02 A2990',
+  ])('reports an obscured sky for %s', (rawOb) => {
+    expect(parseSkyObscured(rawOb)).toBe(true)
+  })
+
+  it.each([
+    'KSFO 121256Z 28009KT 10SM FEW010 A3001',
+    'KMSN 261753Z 07007KT 5SM BKN020 M01/M03 A2990 TEMPO 0200 FG VV001',
+    'KMSN 261753Z 07007KT 5SM BKN020 M01/M03 A2990 RMK VV002',
+    'KMSN 261753Z 07007KT 5SM FG VV01 10/10 A2990',
+    'KMSN 261753Z 07007KT 5SM FG VV0020 10/10 A2990',
+    'VVTS 121256Z 28009KT 10SM FEW010 A3001',
+    'METAR VVTS 121256Z 28009KT 10SM FEW010 A3001',
+    '',
+  ])('reports a visible sky for %s', (rawOb) => {
+    expect(parseSkyObscured(rawOb)).toBe(false)
   })
 })
 

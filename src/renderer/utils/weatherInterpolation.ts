@@ -56,6 +56,7 @@ export function calculateIDWWeights(distances: number[], power: number = INTERPO
  *
  * Uses inverse distance weighting for all numeric values:
  * - Visibility: weighted average
+ * - Sky obscured: from the nearest station
  * - Fog density: weighted average
  * - Cloud layers: grouped by altitude band, coverage averaged
  * - Wind: vector average for direction, scalar average for speed
@@ -99,6 +100,9 @@ export function interpolateWeather(
   // Interpolate visibility (weighted average)
   const visibility = significantStations.reduce((sum, m, i) => sum + m.visibility * normalizedWeights[i], 0)
 
+  // Select sky obscured (from nearest station)
+  const skyObscured = selectSkyObscured(significantStations)
+
   // Interpolate fog density (weighted average)
   const fogDensity = significantStations.reduce((sum, m, i) => sum + m.fogDensity * normalizedWeights[i], 0)
 
@@ -113,6 +117,7 @@ export function interpolateWeather(
 
   return {
     visibility,
+    skyObscured,
     fogDensity,
     cloudLayers,
     precipitation,
@@ -212,6 +217,17 @@ function selectPrecipitation(metars: DistancedMetar[]): PrecipitationState {
     types: [],
     hasThunderstorm: false,
   }
+}
+
+/**
+ * Whether the nearest station reports an obscured sky.
+ */
+function selectSkyObscured(metars: DistancedMetar[]): boolean {
+  let nearest: DistancedMetar | undefined
+  for (const metar of metars) {
+    if (!nearest || metar.distanceNM < nearest.distanceNM) nearest = metar
+  }
+  return nearest?.skyObscured ?? false
 }
 
 /**

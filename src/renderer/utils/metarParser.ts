@@ -35,6 +35,9 @@ const WIND_TOKEN = /^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/
 /** The first of these ends the observation: remarks or a forecast follow */
 const BODY_END = /^(?:RMK|TEMPO|BECMG|NOSIG)$/
 
+/** One whole vertical visibility group: "VV002" or "VV///" when the height is not known */
+const SKY_OBSCURED_TOKEN = /^VV(?:\d{3}|\/\/\/)$/
+
 const MPS_TO_KNOTS = 1.94384
 
 /**
@@ -98,6 +101,20 @@ export function parsePresentWeather(rawOb: string): PresentWeather {
     precipitation: groups.flatMap((group) => group.precipitation),
     hasThunderstorm: groups.some((group) => group.hasThunderstorm),
   }
+}
+
+/**
+ * Whether a raw METAR reports an obscured sky for the station now
+ *
+ * Reads a vertical visibility group in the observation: "VV002", or "VV///" when
+ * the height is not known. The height is not kept.
+ *
+ * Refuses the station identifier, remarks and trend forecasts.
+ *
+ * @param rawOb Raw METAR string
+ */
+export function parseSkyObscured(rawOb: string): boolean {
+  return bodyTokens(rawOb).some((token) => SKY_OBSCURED_TOKEN.test(token))
 }
 
 /**

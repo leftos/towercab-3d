@@ -121,6 +121,8 @@ export interface SerializedWeather {
   fogDensity: number
   /** Visibility in statute miles (for weather-based datablock culling) */
   visibility: number
+  /** Whether the METAR reports an obscured sky (a vertical visibility group) */
+  skyObscured: boolean
   cloudLayers: Array<{
     altitude: number
     coverage: number

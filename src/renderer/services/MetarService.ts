@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT } from '@/constants'
 import type { DistancedMetar, Precipitation, PrecipitationState, WindState } from '@/types'
 import { toCloudLayers, visibilityToFogDensity } from '@/utils/metarDerived'
-import { parsePresentWeather, parseVisibilitySM, parseWind } from '@/utils/metarParser'
+import { parsePresentWeather, parseSkyObscured, parseVisibilitySM, parseWind } from '@/utils/metarParser'
 import { isTauri } from '@/utils/tauriApi'
 
 const METAR_API_URL = 'https://aviationweather.gov/api/data/metar'
@@ -37,6 +37,7 @@ export interface MetarCloudLayer {
 export interface MetarData {
   icaoId: string
   visib: number // Visibility in statute miles
+  skyObscured: boolean // Whether a vertical visibility group (VV) is present
   clouds: MetarCloudLayer[]
   fltCat: string // VFR, MVFR, IFR, LIFR
   obsTime: number // Observation timestamp (epoch ms)
@@ -105,14 +106,16 @@ class MetarService {
       const raw = data[0]
       const rawOb = raw.rawOb || ''
 
-      // Parse precipitation and wind from raw METAR
+      // Parse precipitation, wind and sky obscuration from raw METAR
       const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
       const wind = parseWind(rawOb)
+      const skyObscured = parseSkyObscured(rawOb)
 
       // Parse the response into our format
       const metar: MetarData = {
         icaoId: raw.icaoId || normalizedIcao,
         visib: parseVisibilitySM(raw.visib),
+        skyObscured,
         clouds: this.parseClouds(raw.clouds),
         fltCat: raw.fltCat || 'VFR',
         obsTime: raw.obsTime ? new Date(raw.obsTime * 1000).getTime() : now,
@@ -201,14 +204,16 @@ class MetarService {
 
       const rawOb = nearestStation.rawOb || ''
 
-      // Parse precipitation and wind from raw METAR
+      // Parse precipitation, wind and sky obscuration from raw METAR
       const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
       const wind = parseWind(rawOb)
+      const skyObscured = parseSkyObscured(rawOb)
 
       // Parse the response into our format
       const metar: MetarData = {
         icaoId: nearestStation.icaoId || 'UNKNOWN',
         visib: parseVisibilitySM(nearestStation.visib),
+        skyObscured,
         clouds: this.parseClouds(nearestStation.clouds),
         fltCat: nearestStation.fltCat || 'VFR',
         obsTime: nearestStation.obsTime ? new Date(nearestStation.obsTime * 1000).getTime() : now,
@@ -301,12 +306,14 @@ class MetarService {
         const { precipitation, hasThunderstorm } = parsePresentWeather(rawOb)
         const wind = parseWind(rawOb)
         const visibility = parseVisibilitySM(station.visib)
+        const skyObscured = parseSkyObscured(rawOb)
         const metarClouds = this.parseClouds(station.clouds)
 
         // Build MetarData for caching
         const metar: MetarData = {
           icaoId: station.icaoId || 'UNKNOWN',
           visib: visibility,
+          skyObscured,
           clouds: metarClouds,
           fltCat: station.fltCat || 'VFR',
           obsTime: station.obsTime ? new Date(station.obsTime * 1000).getTime() : now,
@@ -332,6 +339,7 @@ class MetarService {
           lon: station.lon,
           distanceNM: distance,
           visibility,
+          skyObscured,
           fogDensity: visibilityToFogDensity(visibility),
           cloudLayers: toCloudLayers(metarClouds),
           precipitation: precipitationState,

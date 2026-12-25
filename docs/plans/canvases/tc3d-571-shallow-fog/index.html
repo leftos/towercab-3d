@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shallow fog under a good visibility</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #14181d; color: #e6e9ed; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1840px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
+  h2 { font-size: 21px; margin: 0 0 4px; }
+  p { max-width: 80ch; margin: 0 0 10px; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; background: #14181d; }
+  .bar button { font: inherit; color: inherit; background: #252c35; border: 1px solid #4b5563; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #e6e9ed; color: #14181d; }
+  .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 14px; margin-top: 12px; }
+  .lane { display: grid; grid-template-rows: subgrid; grid-row: span 5; gap: 10px; }
+  figure { position: relative; margin: 0; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { position: absolute; left: 8px; top: 8px; padding: 1px 9px; background: #14181dcc; border-radius: 4px; font-size: 14px; }
+  table { border-collapse: collapse; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 16px 4px 0; border-bottom: 1px solid #343c46; }
+  th:first-child { text-align: left; }
+  .notes { margin-top: 32px; padding-top: 20px; border-top: 1px solid #343c46; }
+  [data-show="a"] .lane:not(#lane-a), [data-show="b"] .lane:not(#lane-b), [data-show="c"] .lane:not(#lane-c) { display: none; }
+  .lanes:not([data-show="all"]) { grid-template-columns: minmax(0, 1276px); }
+  @media (max-width: 1000px) { .lanes { grid-template-columns: 1fr; } .lane { margin-bottom: 32px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Should shallow fog be drawn when the visibility is good?</h1>
+  <p>A report such as <code>10SM MIFG</code> means fog lies on the field below head height while the view across it stays good. Today the app draws fog only from the visibility, so nothing shows. These stills show that, and two thin layers. The same layer would stand in for patches (<code>BCFG</code>).</p>
+  <p>Boston Logan (KBOS), no cloud. The tower view is the app's own tower eye, 89 m above the ground.</p>
+  <div class="bar" role="group" aria-label="Lanes shown">
+    <button type="button" data-lanes="all" aria-pressed="true">All three</button>
+    <button type="button" data-lanes="a" aria-pressed="false">A: no fog</button>
+    <button type="button" data-lanes="b" aria-pressed="false">B: about 3 m</button>
+    <button type="button" data-lanes="c" aria-pressed="false">C: about 10 m</button>
+  </div>
+  <div class="lanes" data-show="all">
+      <section class="lane" id="lane-a">
+        <h2>A: as today, no fog</h2>
+        <p>The report changes nothing on screen.</p>
+        <figure><img src="img/a-tower-day.webp" width="1276" height="620" alt="Lane A, tower day"><figcaption>Tower, 13:00</figcaption></figure>
+        <figure><img src="img/a-tower-dawn.webp" width="1276" height="620" alt="Lane A, tower dawn"><figcaption>Tower, just after sunrise</figcaption></figure>
+        <figure><img src="img/a-high-day.webp" width="1276" height="620" alt="Lane A, high day"><figcaption>300 m above the field, 13:00</figcaption></figure>
+      </section>
+      <section class="lane" id="lane-b">
+        <h2>B: a layer about 3 m deep</h2>
+        <p>As thick at the ground as a visibility of 1/8 mile, thinning over 2 m of height.</p>
+        <figure><img src="img/b-tower-day.webp" width="1276" height="620" alt="Lane B, tower day"><figcaption>Tower, 13:00</figcaption></figure>
+        <figure><img src="img/b-tower-dawn.webp" width="1276" height="620" alt="Lane B, tower dawn"><figcaption>Tower, just after sunrise</figcaption></figure>
+        <figure><img src="img/b-high-day.webp" width="1276" height="620" alt="Lane B, high day"><figcaption>300 m above the field, 13:00</figcaption></figure>
+      </section>
+      <section class="lane" id="lane-c">
+        <h2>C: a layer about 10 m deep</h2>
+        <p>As thick at the ground as a visibility of 1/4 mile, thinning over 6 m of height.</p>
+        <figure><img src="img/c-tower-day.webp" width="1276" height="620" alt="Lane C, tower day"><figcaption>Tower, 13:00</figcaption></figure>
+        <figure><img src="img/c-tower-dawn.webp" width="1276" height="620" alt="Lane C, tower dawn"><figcaption>Tower, just after sunrise</figcaption></figure>
+        <figure><img src="img/c-high-day.webp" width="1276" height="620" alt="Lane C, high day"><figcaption>300 m above the field, 13:00</figcaption></figure>
+      </section>
+  </div>
+  <div class="notes">
+    <h2>How much of the ground's contrast is left, from the tower by day</h2>
+    <table>
+      <tr><th>Distance</th><th>A</th><th>B</th><th>C</th></tr>
+      <tr><th>450 m</th><td>100 %</td><td>85 %</td><td>79 %</td></tr>
+      <tr><th>1000 m</th><td>100 %</td><td>71 %</td><td>60 %</td></tr>
+      <tr><th>2000 m</th><td>100 %</td><td>37 %</td><td>30 %</td></tr>
+    </table>
+    <h2 style="margin-top:20px">What the stills show about B and C</h2>
+    <p>From this high up both layers only veil the field, and most of the effect lands on the harbour, which lies lower than the field.</p>
+    <p>The layer runs flat to the horizon, so the far shore and sea are covered and the fog ends in a hard line against the sky, although the report says 10 miles.</p>
+    <p>Just after sunrise the fog is darker than the ground and sky, because the app's fog colour follows the sun's height. Shallow fog is most common at that hour.</p>
+    <p>A finished version of B or C would need an outer limit around the airport and a brighter fog colour at sunrise. Neither is drawn here.</p>
+  </div>
+</main>
+<script>
+  const lanes = document.querySelector('.lanes')
+  const buttons = document.querySelectorAll('[data-lanes]')
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      lanes.dataset.show = button.dataset.lanes
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button))
+    })
+  }
+</script>
+</body>
+</html>

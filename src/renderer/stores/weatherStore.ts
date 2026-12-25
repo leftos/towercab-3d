@@ -127,6 +127,7 @@ function precipitationEqual(a: PrecipitationState, b: PrecipitationState): boole
 function interpolatedWeatherEqual(a: InterpolatedWeather, b: InterpolatedWeather): boolean {
   return (
     Math.abs(a.visibility - b.visibility) < 0.1 &&
+    a.skyObscured === b.skyObscured &&
     Math.abs(a.fogDensity - b.fogDensity) < 0.0001 &&
     cloudLayersEqual(a.cloudLayers, b.cloudLayers) &&
     windEqual(a.wind, b.wind) &&

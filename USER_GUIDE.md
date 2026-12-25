@@ -731,6 +731,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Visual fog at the visibility boundary, drawn behind aircraft, buildings and terrain that are closer than the fog (not drawn in top-down view)
 - Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the visibility changes (a new METAR, or a move of the interpolated visibility); the Visibility Scale slider, the fog toggle and the top-down view apply at once
 - Fog is as thick as the report says: near the ground, about 5% of the contrast is left at the reported visibility, so things beyond it are practically gone
+- A report with a vertical visibility (`VV002`, or `VV///`) means the sky cannot be seen, and the fog then hides the open sky as well. Shallow or patchy fog (MIFG, BCFG) reported with a good visibility is not drawn
 - Adjustable intensity and visibility scale
 - A METAR reporting 9999, CAVOK or 10SM counts as 10 statute miles, so no fog is drawn
 
