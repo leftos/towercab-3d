@@ -26,6 +26,11 @@
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
   - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
     - [ ] TC3D-567 Install and remove official scenery from the running app · release vNext
+      - [ ] TC3D-583 Follow an install, update or removal of scenery without a restart · release vNext
+      - [ ] TC3D-584 Commands to refresh, install, cancel, update and remove official scenery · release vNext
+      - [ ] TC3D-585 Take the scenery out of the installer · release vNext
+      - [ ] TC3D-586 Add the scenery public key and try the download end to end · release vNext
+      - [ ] TC3D-587 Tell browsers on the network at once when scenery changes · release vNext
     - [ ] TC3D-552 Publish official scenery from its own repository · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
@@ -60,7 +65,6 @@
 - [ ] TC3D-158 Rewrite the rendering docs for a Cesium-only app · release vNext+1
 
 ### No milestone
-- [ ] TC3D-310 Size an inset's weather quality against the main viewport, not the window · release vNext
 - [ ] TC3D-328 Tint the weather fog from the sun, the sky and the obscuration type · release vNext
 - [ ] TC3D-330 Draw rain, snow and lightning in inset viewports · release vNext
 - [ ] TC3D-331 Add a quality preset for rain and snow · release vNext
@@ -198,6 +202,7 @@
 - [ ] TC3D-458 Stop vNAS departures slowing onto the runway from reading Roll Out · release vNext
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
+- [ ] TC3D-588 Drawn aircraft stand still for one frame at each new report · release vNext+1
 
 ## Remote server hardening
 
@@ -226,13 +231,11 @@
 - [ ] TC3D-568 Settings drawer: replace the Settings modal · release vNext
   - [ ] TC3D-81 Migrate the General settings category to the registry · release vNext
   - [ ] TC3D-82 Migrate the Connections settings category to the registry · release vNext
-  - [ ] TC3D-83 Migrate the Traffic & Labels settings category to the registry · release vNext
   - [ ] TC3D-84 Migrate the Aircraft Models settings category to the registry · release vNext
   - [ ] TC3D-85 Migrate the Scene settings category to the registry · release vNext
   - [ ] TC3D-86 Migrate the Weather settings category to the registry · release vNext
   - [ ] TC3D-87 Migrate the Camera & Input settings category to the registry · release vNext
   - [ ] TC3D-88 Migrate the Storage & Replay settings category to the registry · release vNext
-  - [ ] TC3D-89 Migrate the Developer settings category to the registry · release vNext
   - [ ] TC3D-90 Add settings search and the changed-from-default filter · release vNext
   - [ ] TC3D-91 Add the advanced switch, scope and restart badges, and read-only remote rows · release vNext
   - [ ] TC3D-92 Expose settings to agents through window.__tc3d.settings · release vNext
@@ -318,7 +321,7 @@
 - [ ] TC3D-536 Raise the Rust toolchain to 1.101.0
 - [ ] TC3D-537 Route the dev app and vNAS builds to the builder
 - [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
-- [ ] TC3D-556 Take app stills on a gate builder with the Cesium token passed safely
+- [ ] TC3D-556 Take app stills on a gate builder with the Cesium token passed safely · release vNext
 
 ## Dependency updates
 
@@ -398,7 +401,7 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
-- [settings-drawer.md](settings-drawer.md) — TC3D-81, TC3D-82, TC3D-83, TC3D-84, TC3D-85, TC3D-86, TC3D-87, TC3D-88, TC3D-89, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
+- [settings-drawer.md](settings-drawer.md) — TC3D-81, TC3D-82, TC3D-84, TC3D-85, TC3D-86, TC3D-87, TC3D-88, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-200, TC3D-207
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210
