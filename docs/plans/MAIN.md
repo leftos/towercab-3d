@@ -7,7 +7,7 @@
 - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext+1
 - [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext+1
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
-  - [ ] TC3D-468 Model KDEN scenery: control tower and the Jeppesen Terminal · release vNext
+  - [ ] TC3D-566 Model KDEN scenery: the Jeppesen Terminal · release vNext
   - [/] TC3D-471 Scenery modder kit: MODDING.md guide, KSFO example and a mod checker · release vNext
   - [ ] TC3D-472 Merge feat/custom-scenery to main (#277) · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
@@ -21,7 +21,7 @@
   - [ ] TC3D-548 Model KAPC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
   - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
-    - [ ] TC3D-551 Fetch, check and store official scenery on the host · release vNext
+    - [ ] TC3D-567 Install and remove official scenery from the running app · release vNext
     - [ ] TC3D-552 Publish official scenery from its own repository · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
   - [ ] TC3D-80 Move Mods management to its own screen · release vNext
@@ -91,8 +91,6 @@
 - [ ] TC3D-367 Harden the building shape fallback: per-tileset area, boundary load retry, WebGL1 and part heights · release vNext
 - [ ] TC3D-368 Measure and cut the building restyle cost while the shape fallback is on · release vNext
 - [ ] TC3D-417 Facade shader follow-ups from TC3D-386's first review · release vNext
-- [ ] TC3D-428 Face end tops: other sections' vertices, a podium's flush tower, and twin seed literals · release vNext
-- [ ] TC3D-445 Round control towers with a corner over 25 degrees get one window strip instead of four · release vNext
 - [ ] TC3D-477 Redraw an inset when its 3D buildings are turned off · release vNext+1
 - [ ] TC3D-510 Log when the building lookup cannot read a GPU buffer because Cesium renamed it · release vNext+1
 - [ ] TC3D-558 Light OSM buildings from the airport's sky, not the Earth's centre · release vNext+1
@@ -220,22 +218,6 @@
 
 ## Settings drawer
 
-- [ ] TC3D-76 Add the settings registry and row primitives · release vNext
-- [ ] TC3D-79 Replace the Settings modal with the settings drawer shell · release vNext
-- [ ] TC3D-81 Migrate the General settings category to the registry · release vNext
-- [ ] TC3D-82 Migrate the Connections settings category to the registry · release vNext
-- [ ] TC3D-83 Migrate the Traffic & Labels settings category to the registry · release vNext
-- [ ] TC3D-84 Migrate the Aircraft Models settings category to the registry · release vNext
-- [ ] TC3D-85 Migrate the Scene settings category to the registry · release vNext
-- [ ] TC3D-86 Migrate the Weather settings category to the registry · release vNext
-- [ ] TC3D-87 Migrate the Camera & Input settings category to the registry · release vNext
-- [ ] TC3D-88 Migrate the Storage & Replay settings category to the registry · release vNext
-- [ ] TC3D-89 Migrate the Developer settings category to the registry · release vNext
-- [ ] TC3D-90 Add settings search and the changed-from-default filter · release vNext
-- [ ] TC3D-91 Add the advanced switch, scope and restart badges, and read-only remote rows · release vNext
-- [ ] TC3D-92 Expose settings to agents through window.__tc3d.settings · release vNext
-- [ ] TC3D-93 Build the settings export tree from the registry and delete the old Settings tabs · release vNext
-- [ ] TC3D-94 Document the settings drawer · release vNext
 - [ ] TC3D-106 Restore or remove the camera near-plane setting · release vNext
 - [ ] TC3D-215 Leader distance of 1.5 fails the settings save; orbit pitch defaults differ · release vNext
 - [ ] TC3D-516 Check that the terrain quality change drops any tiles, and always ends · release vNext+1
@@ -243,6 +225,23 @@
 - [ ] TC3D-560 Apply the Theme setting or take it out · release vNext+1
 - [ ] TC3D-561 Give the tile cache menu an entry for the Low level's 200 tiles · release vNext+1
 - [ ] TC3D-565 Export and import the shared label and traffic settings, not the page's stale copies · release vNext+1
+- [ ] TC3D-568 Settings drawer: replace the Settings modal · release vNext
+  - [ ] TC3D-79 Replace the Settings modal with the settings drawer shell · release vNext
+  - [ ] TC3D-81 Migrate the General settings category to the registry · release vNext
+  - [ ] TC3D-82 Migrate the Connections settings category to the registry · release vNext
+  - [ ] TC3D-83 Migrate the Traffic & Labels settings category to the registry · release vNext
+  - [ ] TC3D-84 Migrate the Aircraft Models settings category to the registry · release vNext
+  - [ ] TC3D-85 Migrate the Scene settings category to the registry · release vNext
+  - [ ] TC3D-86 Migrate the Weather settings category to the registry · release vNext
+  - [ ] TC3D-87 Migrate the Camera & Input settings category to the registry · release vNext
+  - [ ] TC3D-88 Migrate the Storage & Replay settings category to the registry · release vNext
+  - [ ] TC3D-89 Migrate the Developer settings category to the registry · release vNext
+  - [ ] TC3D-90 Add settings search and the changed-from-default filter · release vNext
+  - [ ] TC3D-91 Add the advanced switch, scope and restart badges, and read-only remote rows · release vNext
+  - [ ] TC3D-92 Expose settings to agents through window.__tc3d.settings · release vNext
+  - [ ] TC3D-93 Build the settings export tree from the registry and delete the old Settings tabs · release vNext
+  - [ ] TC3D-94 Document the settings drawer · release vNext
+  - [ ] TC3D-569 Merge feat/settings-drawer to main (#278) · release vNext
 
 ## Tower mods
 
@@ -373,8 +372,6 @@
 - [ ] TC3D-529 Draw the chosen time of day while terrain quality changes or the terrain cache is cleared · release vNext+1
 - [ ] TC3D-530 Keep the label layout fast with 200 labels, and near ground labels ahead of distant airborne ones · release vNext+1
 - [ ] TC3D-532 Close the insets when going back to the main menu, and keep the view on reload with an airport link · release vNext+1
-- [ ] TC3D-535 Save settings when the leader line length has a half in it · release vNext
-- [ ] TC3D-539 Stop resetting label and traffic settings at every launch · release vNext
 - [ ] TC3D-541 Put insets at the airport's custom tower position · release vNext+1
 - [ ] TC3D-562 Re-sample parked aircraft when terrain flattening changes the ground under them · release vNext+1
 - [ ] TC3D-563 Level runways in insets as in the main view · release vNext+1
@@ -401,7 +398,7 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
-- [settings-drawer.md](settings-drawer.md) — TC3D-76, TC3D-79, TC3D-80, TC3D-81, TC3D-82, TC3D-83, TC3D-84, TC3D-85, TC3D-86, TC3D-87, TC3D-88, TC3D-89, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, Settings drawer
+- [settings-drawer.md](settings-drawer.md) — TC3D-79, TC3D-80, TC3D-81, TC3D-82, TC3D-83, TC3D-84, TC3D-85, TC3D-86, TC3D-87, TC3D-88, TC3D-89, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-200, TC3D-207
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210
