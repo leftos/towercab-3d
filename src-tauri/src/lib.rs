@@ -4,6 +4,7 @@
 //! Core functionality is organized into modules:
 //!
 //! - `mods`: Mod system (aircraft/tower models, tower positions)
+//! - `scenery`: Official airport scenery store (signed list, checked downloads, install and remove)
 //! - `settings`: Global settings persistence
 //! - `realtraffic`: RealTraffic API integration
 //! - `vmr`: VMR file parsing and caching
@@ -31,6 +32,7 @@ pub mod files;
 pub mod mods;
 pub mod msfs;
 pub mod realtraffic;
+pub mod scenery;
 mod server;
 pub mod settings;
 pub mod vmr;

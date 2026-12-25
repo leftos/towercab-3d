@@ -28,6 +28,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Scenery mods (manifest, discovery, registry, default camera, Mods tab) | `utils/sceneryManifest.ts` → `types/mod.ts` → `services/ModService.ts` (`getScenery`, `getDefaultCamera`, `subscribe`) → `hooks/useAirportScenery.ts` → `src-tauri/src/mods.rs` with `scripts/dev/mods.ts` → `components/UI/SettingsModsTab.tsx` | [MODDING.md](../MODDING.md) |
 | Drawing scenery models, hiding the buildings they replace, their day and night light, scenery in insets | `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` | "Hook Call Order" below, step 4d; [inset-architecture.md](inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Hook Call Order" below, step 4d |
+| Official scenery on the host (signed list, downloads, install, remove, sweep, status; nothing calls it yet) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `tests.rs`, all in that folder | "Official Scenery Store" below |
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/MSFSModelSettingsPanel.tsx` | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
 | MSFS model conversion: a livery fails to convert, job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [msfs-model-conversion.md](msfs-model-conversion.md), "Conversion Owner" |
 | Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
@@ -319,6 +320,34 @@ Remote Mode (Browser):
       ↓ [HTTP response]
   Browser globalSettingsStore updates
 ```
+
+### Official Scenery Store
+
+`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases. Nothing in the app calls it yet: there is no command or route, and installed scenery is not loaded as a mod.
+
+`SceneryStore` takes its root folder, the public key it trusts and a `ScenerySource` from its caller; `HttpSource` is the HTTPS client that implements the trait. It reads and saves the signed list, and installs, updates, removes, sweeps and reports the status of airports. Nothing updates by itself.
+
+**The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release` and its `airports`, each with a `code`, `name`, its own `release` and `files` (`name`, `size`, `sha256`). The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
+
+A fetched list is refused whole, and the saved one stays, when:
+- it is larger than `MAX_LIST_BYTES`, or its signature is missing, legacy, made with another key or does not match the bytes;
+- its JSON does not parse, or its release is lower than the saved list's (at an equal release the saved list is kept);
+- an airport code is not three or four capitals or digits, or is listed twice, or an airport's release is zero or above the list's;
+- an airport's files are not exactly one `manifest.json` and at least one `.glb` named in lower-case letters, digits and hyphens, or a name is listed twice;
+- a code or model name is a Windows device name, a size is zero or above `MAX_FILE_BYTES`, or a checksum is not lower-case hex SHA-256.
+
+**Folders** under the root:
+
+```
+list.txt                  the last accepted list, whole, with its signature
+files/{ICAO}/{release}/   one version of an airport
+```
+
+The installed version of an airport is the highest release folder that holds a `manifest.json`, so finding it needs no network and no list. An install fetches the manifest last, as `manifest.json.part`, and renames it once every file has its listed size and SHA-256 and is flushed to disk. A failed install deletes its folder, and an older installed version stays.
+
+Removing an airport deletes its manifests, oldest first, then its folders. The sweep keeps each airport's installed version and deletes other versions, empty airport folders and temporary files. A link or junction in place of a store folder is neither followed nor deleted.
+
+**Locks:** one lock is held while the saved list is replaced; another lets one install, remove or sweep run at a time. Finding the installed version and reading status take neither.
 
 ## Camera State Flow
 
