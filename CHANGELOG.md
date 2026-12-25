@@ -5,7 +5,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- KSFO and KLAX have their real control towers, International Terminal and Theme Building, modelled as they stand today and lit at night.
+- KSFO, KLAX and KDEN have their real control towers, with KSFO's International Terminal and KLAX's Theme Building, modelled as they stand today and lit at night.
 - Scenery mods can replace an airport's generic 3D buildings with hand-made models, lit after dusk and with flashing obstruction lights, in the main view and in insets.
 - Click or tap an aircraft's label to follow it, in the main view and in insets.
 - New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.

@@ -1,0 +1,31 @@
+{
+  "type": "scenery",
+  "name": "KDEN",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KDEN",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 39.862451,
+        "lon": -104.673677,
+        "height": 0,
+        "rotation": 90
+      },
+      "replaces": [
+        "way/1121488193",
+        "way/1121488192"
+      ]
+    }
+  ],
+  "cameraPosition": {
+    "lat": 39.862451,
+    "lon": -104.673677,
+    "height": 69.6,
+    "heading": 332.8
+  }
+}

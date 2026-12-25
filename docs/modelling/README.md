@@ -27,3 +27,12 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - **Export tangents.** A material with a normal map needs a tangent (the direction the map's own x runs in) at every vertex. Without them CesiumJS works them out from the texture coordinates, and faces that sit on one spot of the texture come out speckled; Blender's stills never show it. `export` in `scripts/scenery/common/glb.py` writes and mends them, and `measure.standard` fails the build when one is missing, not of unit length, or not at right angles to its normal.
 - **Emissive means lit at night.** The app fades it out by day, so a surface that should glow only after dusk needs nothing else, and one that is merely bright in daylight must not use it.
 - **The OSM id is hidden whole.** When the dossier says one id covers more than this building, the model covers that footprint too, or a hole is left.
+
+## Checking a build
+
+- **An outline alone does not check a base building.** At KDEN the yard wall, the roof hatches and the open deck all lay inside the outline and were wrong while the outline fitted. Lay the edges of the shaded still over the photo as well.
+- **Compare the two GLBs triangle by triangle to show that nothing else moved.** Compare the images' bytes too. Stills before and after, drawn on one builder, then only confirm it.
+- **Fill a level ring between two outlines strip by strip, not by triangulation.** On a cut corner the joints' points lie on one slanting line, and rounding makes slivers of them: `flat` left 40 open edges on the KDEN tower. `Solid.strip` between matching lines left none.
+- **A box with its foot below ground and its top under 1.4 m opens up.** `extrude` in `common/mesh.py` adds the rows for the ground darkening at 0, 0.15, 0.30 and 1.40 m even over the top. Start a low block at 0, or cut its walls at the rows under its top only.
+- **The load of the app can change a model's colour.** It loads under one of two sky colours. Take the readings of one load together, and compare two builds on several loads.
+- **Wait a few seconds between the app's start and choosing the airport.** On a busy machine a script that chose it at once left the model unloaded for ten minutes; after a pause of 4 s it loaded every time.

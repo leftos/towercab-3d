@@ -144,6 +144,7 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 - **Edges:** corners seen at close range get one narrow bevel (0.02 to 0.05 m) or a hard edge, not both kinds mixed on one element.
 - **Thin things need two skins.** A canopy, fin or fabric roof is a closed shape with real thickness (at least 0.05 m), because the back of a single face is invisible.
 - **Rail infill** (mesh, glass or balusters) is left out, or one flat closed panel. Nothing thinner than 0.05 m is modelled: it flickers as the camera moves.
+- **Thin whips and antenna frames may flicker at 1 km**, and are exempt from row 9 of the review checklist. A frame thick enough to hold steady there would be about three times too heavy at 40 m, and a whip heavier still.
 - **No faces in the same plane.** Layers sit at least 0.02 m apart, or 0.05 m on faces wider than 20 m; otherwise they flicker against each other.
 - Spend triangles on the outline first. On a tower, about half the budget belongs to the cab, its roof and its deck.
 
@@ -153,7 +154,7 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 - **Texel density** (texture pixels per metre of surface): 128 on walls, roofs and trim, never under 64 or over 256. Lettering uses 256. A 2048 px texture at 128 covers 16 m, and neighbouring surfaces stay within a factor of 2 of each other.
 - **A tile must not show as a pattern.** No single mark in it may be picked out at 300 m, where a large wall shows many repeats. Break up walls longer than three repeats with vertex colour.
 - Dimensions are powers of two. At most six images per model, at most two of them 2048 px. A small file is not a small texture: every 2048 px image takes about 22 MB of graphics memory once loaded.
-- Draw joints as soft lines, never pure black. On white and pale walls a joint is 0.92 times the wall's colour and 0.03 m wide, in the base colour only. In a still from 250 m or more, no row of pixels along a joint is more than 3 L* darker than the panel beside it.
+- Draw joints as soft lines, never pure black. On white and pale walls a joint is 0.92 times the wall's colour and 0.03 m wide, in the base colour only. An upright joint with a photo as its source may be drawn at 0.88 of the wall and 0.04 m wide. In a still from 250 m or more, no row of pixels along a joint is more than 3 L* darker than the panel beside it.
 - **A large plain wall has a tile of its own that wraps both ways,** never a strip of the trim sheet. As the renderer shrinks a sheet, each strip's edges mix with the gutter and its neighbours: on the first terminal that drew a line 7 to 14 L* dark at every cut in the wall. On a sheet, fill each gutter with its own strip's edge colour, half to each side.
 - Normal maps use the glTF (OpenGL, green up) direction at strength 1.0 or less, with no large shapes painted in.
 - Every texture is drawn, generated, or under a licence that allows redistribution, with its source recorded beside the model.
@@ -231,7 +232,7 @@ Measure L*, b* and C* as medians over a patch of one surface, never over a whole
 | 6 | Weathering | 6 L* or less; not noticed first |
 | 7 | Glass at noon | Within the L* and b* targets; no flat navy, no painted sky |
 | 8 | Curves at 100 m | No visible corners on the outline, no shading creases |
-| 9 | Small detail at 1 km, two stills with the camera moved 1 m | Nothing flickers, breaks up or turns to dashes |
+| 9 | Small detail at 1 km, two stills with the camera moved 1 m | Nothing flickers, breaks up or turns to dashes; thin whips and antenna frames are exempt (section 5) |
 | 10 | Large walls at 300 m | No repeating mark |
 | 11 | Low sun | No shadow or highlight that disagrees with the sun; no level surface over L* 80 |
 | 12 | Noon with lights authored | Nothing glows |
