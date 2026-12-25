@@ -910,7 +910,7 @@ function SettingsGraphicsWeatherTab() {
               </select>
               <p className="setting-hint">
                 Cloud, fog, rain and snow detail. Lower draws clouds nearer and coarser and fewer drops and flakes for a
-                faster frame; smaller insets use a lower quality.
+                faster frame; smaller insets use a lower quality. Low also leaves the ground dry in rain.
               </p>
             </div>
 

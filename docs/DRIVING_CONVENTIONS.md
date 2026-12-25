@@ -251,7 +251,7 @@ Anything drawn additively with alpha 0 on the transparent Babylon canvas is miss
 
 Rain and snow are not such an effect: they are part of the Cesium frame, so a page screenshot shows them, and `readPixels` does not. They are drawn only in the main view, not top-down or in insets.
 
-The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including rain, snow, the clouds, fog and lightning of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots, as are the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`).
+The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including rain, snow, the clouds, fog, lightning and wet ground of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots, as are the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`).
 
 A render check that calls `viewer.scene.render()` to read those pixels passes `viewer.clock.currentTime`: with no argument it renders at the wall clock, not the app's fixed clock, so sun and night lighting differ from the screenshot. The plan's standing verification line says "particles and other additive effects need a video or engine.readPixels, not a screenshot".
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `readPixels` in src/renderer/hooks/useAgentHarness.ts; docs/plans/rendering-opportunities-design.md "Spike first?" under E2 and F1; commit 8d672dc (MAIN.md "Verification, every wave"). Seen: Wave 1 run.
@@ -343,6 +343,8 @@ Measured in headless checks driven over raw CDP (or `playwright-headless`):
 - A building part's `cesium#latitude` / `cesium#longitude` are its parent building's, so they do not locate the part.
 - To view a building from anywhere, `__tc3d.weatherStage.set({ camera: { lat, lon, heightM, heading, pitch } })` holds the camera there; `set({ camera: null })` releases it.
 - Lightning is in the Cesium frame, so a page screenshot shows a flash. `__tc3d.lightning.setClock(performance.now())` holds the flash and cloud-drift clock; each inset frame has its own, so set it in each separately, with that frame's own `performance.now()`. With a thunderstorm active, `trigger(bearingDeg)` (or `null`) starts a flash that stays at its peak once a frame has run, `state()` reads it back, and `setClock(null)` releases the clock.
+- Wet ground is in the Cesium frame too. Rain forced with `setState` soaks the ground over about a minute, so `__tc3d.wetGround.hold(1)` sets the wetness at once (0 to 1; `null` returns it to the weather's).
+- `__tc3d.wetGround.setLook(look)` replaces the strengths (`null` returns to `WET_GROUND_LOOK`), and `state()` reads back the drawn, weather and held wetness. A `drawn` of 0 under a held value means wet ground is gated off, as at Low weather quality.
 - Some tileset features are duplicates with no vertices; pick the one that has geometry.
 - `npm i` in a driver folder fails without a `package.json`; add one first.
 - The sun direction is `viewer.scene.context.uniformState.sunDirectionWC`, not `scene.light.direction`.

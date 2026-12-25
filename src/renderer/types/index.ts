@@ -466,6 +466,8 @@ export type {
   WeatherStageHandle,
   WeatherStageSetParams,
   WeatherStageTestAircraft,
+  // Wet ground drive aids
+  WetGroundHandle,
 } from './harness'
 
 // ============================================================================

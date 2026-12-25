@@ -251,7 +251,7 @@ class DropField {
 type AirportState = ReturnType<typeof useAirportStore.getState>
 
 /** The east-north-up axes the drops fall in: at the tower viewpoint, or without an airport near the camera */
-class DropAxes {
+export class DropAxes {
   readonly up = new Cesium.Cartesian3()
   readonly enuToFixedRotation = new Cesium.Matrix3()
   readonly fixedToEnu = new Cesium.Matrix4()
@@ -298,6 +298,30 @@ class DropAxes {
     Cesium.Matrix3.getColumn(this.enuToFixedRotation, 2, this.up)
     this.isSet = true
   }
+}
+
+/**
+ * Finds the camera in the drops' axes, and the dry cab round the tower viewpoint.
+ *
+ * @param axes - Brought up to date for this camera
+ * @param cameraWC - Camera position in the world
+ * @param cameraEnu - Receives the camera's place in the axes, metres
+ * @param cab - Receives the cab's radius, its reach below and above, metres, and 1 while the camera is inside it, else 0
+ */
+export function placeCab(
+  axes: DropAxes,
+  cameraWC: Cesium.Cartesian3,
+  cameraEnu: Cesium.Cartesian3,
+  cab: Cesium.Cartesian4,
+): void {
+  axes.update(cameraWC)
+  Cesium.Matrix4.multiplyByPoint(axes.fixedToEnu, cameraWC, cameraEnu)
+  const inCab =
+    axes.atTower &&
+    Math.hypot(cameraEnu.x, cameraEnu.y) < CAB_RADIUS_M &&
+    cameraEnu.z > -CAB_BELOW_M &&
+    cameraEnu.z < CAB_ABOVE_M
+  Cesium.Cartesian4.fromElements(CAB_RADIUS_M, CAB_BELOW_M, CAB_ABOVE_M, inCab ? 1 : 0, cab)
 }
 
 /** The quad and the drops' random places, shared by rain and snow */
@@ -495,14 +519,7 @@ class PrecipitationPrimitive {
   private prepare(context: PrivateContext): void {
     const { axes, cameraEnu, wind } = this
     const { camera } = this.viewer
-    axes.update(camera.positionWC)
-    Cesium.Matrix4.multiplyByPoint(axes.fixedToEnu, camera.positionWC, cameraEnu)
-    const inCab =
-      axes.atTower &&
-      Math.hypot(cameraEnu.x, cameraEnu.y) < CAB_RADIUS_M &&
-      cameraEnu.z > -CAB_BELOW_M &&
-      cameraEnu.z < CAB_ABOVE_M
-    Cesium.Cartesian4.fromElements(CAB_RADIUS_M, CAB_BELOW_M, CAB_ABOVE_M, inCab ? 1 : 0, this.cab)
+    placeCab(axes, camera.positionWC, cameraEnu, this.cab)
     Cesium.Matrix4.getMatrix3(camera.viewMatrix, this.enuToEye)
     Cesium.Matrix3.multiply(this.enuToEye, axes.enuToFixedRotation, this.enuToEye)
     this.viewport.x = context.drawingBufferWidth
