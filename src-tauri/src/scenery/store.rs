@@ -11,10 +11,12 @@ use sha2::{Digest, Sha256};
 
 use crate::scenery::fetch::{fetch_error, file_url, ScenerySource};
 use crate::scenery::list::{
-    is_airport_code, read_saved_list, ListedAirport, ListedFile, LIST_PART, MANIFEST,
+    is_airport_code, is_scenery_file_name, read_saved_list, ListedAirport, ListedFile, LIST_PART,
+    MANIFEST,
 };
 use crate::scenery::{
-    blocking, create_new_file, disk_error, remove_file_if_there, Held, SceneryError, SceneryStore,
+    blocking, create_new_file, disk_error, is_missing_entry, remove_file_if_there, Held,
+    SceneryError, SceneryStore,
 };
 
 const FILES_FOLDER: &str = "files";
@@ -42,6 +44,21 @@ pub struct SceneryStatus {
     pub update_available: bool,
 }
 
+/// What a request for a file of the store comes to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ServedFile {
+    /// The path does not have the form `{ICAO}/{release}/{file}`.
+    Malformed,
+    /// The version is not complete, or the file is not in it.
+    Missing,
+    Found {
+        /// The folder the file must stay inside.
+        files: PathBuf,
+        /// Its path under `files`, `/`-separated.
+        relative: String,
+    },
+}
+
 /// How far a download is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InstallProgress {
@@ -66,7 +83,7 @@ fn is_own_folder(path: &Path) -> io::Result<bool> {
             tracing::warn!("[Scenery] Leaving {path:?} alone: a link or a file, not a folder");
             Ok(false)
         }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) if is_missing_entry(&e) => Ok(false),
         Err(e) => Err(e),
     }
 }
@@ -74,7 +91,7 @@ fn is_own_folder(path: &Path) -> io::Result<bool> {
 fn is_own_file(path: &Path) -> io::Result<bool> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => Ok(metadata.is_file()),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) if is_missing_entry(&e) => Ok(false),
         Err(e) => Err(e),
     }
 }
@@ -164,6 +181,47 @@ fn stored_codes(root: &Path) -> io::Result<Vec<String>> {
     let mut names = names_in(&files)?;
     names.retain(|name| is_airport_code(name));
     Ok(names)
+}
+
+/// Every airport with a complete version, the highest one each, by code.
+///
+/// It needs the disk alone: no key, list or network. An airport whose folder cannot be read is
+/// logged and left out; the error is that of a store that cannot be read at all.
+pub fn installed_all(root: &Path) -> io::Result<Vec<(String, InstalledScenery)>> {
+    let mut codes = stored_codes(root)?;
+    codes.sort();
+    Ok(codes
+        .into_iter()
+        .filter_map(|code| installed_or_log(root, &code).map(|installed| (code, installed)))
+        .collect())
+}
+
+/// Finds the file a request names as `{ICAO}/{release}/{file}`, in any complete version.
+///
+/// Only a manifest or a model has a name that is accepted. A link on the way to the file, or in
+/// its place, counts as missing.
+pub fn served_file(root: &Path, path: &str) -> io::Result<ServedFile> {
+    let parts: Vec<&str> = path.split('/').collect();
+    let &[code, release, name] = parts.as_slice() else {
+        return Ok(ServedFile::Malformed);
+    };
+    if !is_airport_code(code) || version_number(release).is_none() || !is_scenery_file_name(name) {
+        return Ok(ServedFile::Malformed);
+    }
+    let Some(airport) = airport_folder(root, code)? else {
+        return Ok(ServedFile::Missing);
+    };
+    let folder = airport.join(release);
+    let is_there = is_own_folder(&folder)?
+        && is_own_file(&folder.join(MANIFEST))?
+        && is_own_file(&folder.join(name))?;
+    if !is_there {
+        return Ok(ServedFile::Missing);
+    }
+    Ok(ServedFile::Found {
+        files: root.join(FILES_FOLDER),
+        relative: path.to_string(),
+    })
 }
 
 fn read_status(root: &Path, key: &PublicKey) -> Vec<SceneryStatus> {
@@ -507,6 +565,16 @@ fn sweep_airports(root: &Path) {
     }
 }
 
+/// Deletes superseded and interrupted versions, empty airport folders and temporary files.
+///
+/// Nothing else may write to the store meanwhile. What cannot be deleted is logged and does not
+/// stop the rest.
+pub fn sweep(root: &Path) {
+    let part = root.join(LIST_PART);
+    log_leftover(&part, remove_file_if_there(&part));
+    sweep_airports(root);
+}
+
 impl<S: ScenerySource> SceneryStore<S> {
     /// Removes every version of an airport. Removing what is not there is fine.
     ///
@@ -521,23 +589,18 @@ impl<S: ScenerySource> SceneryStore<S> {
         held.run(move || remove_airport(&root, &code)).await
     }
 
-    /// Cleans up at start: superseded and interrupted versions, empty airport folders and
-    /// temporary files. What cannot be deleted is logged and does not stop the rest.
+    /// The free `sweep` of this store, once no install, remove or save of the list runs.
     pub async fn sweep(&self) -> Result<(), SceneryError> {
+        // The files lock first: waiting for a long install must not hold up a refresh of the list.
+        let files = Held::take(&self.files_lock).await;
         let list = Held::take(&self.list_lock).await;
-        let part = self.root.join(LIST_PART);
-        list.run(move || {
-            log_leftover(&part, remove_file_if_there(&part));
-            Ok(())
-        })
-        .await?;
-        drop(list);
-        let held = Held::take(&self.files_lock).await;
         let root = self.root.clone();
-        held.run(move || {
-            sweep_airports(&root);
-            Ok(())
-        })
-        .await
+        files
+            .run(move || {
+                sweep(&root);
+                drop(list);
+                Ok(())
+            })
+            .await
     }
 }

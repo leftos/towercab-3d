@@ -1508,6 +1508,125 @@ async fn deleting_a_version_does_not_follow_a_link_inside_it() {
     assert!(outside.join("precious.glb").exists());
 }
 
+// ----- Without a store -----
+
+#[test]
+fn installed_all_lists_the_highest_complete_version() {
+    let fixture = Fixture::new("all");
+    fixture.place("KSFO", 9, true);
+    let highest = fixture.place("KSFO", 10, true);
+    fixture.place("KSFO", 11, false);
+    let other = fixture.place("KOAK", 8, true);
+    let installed = |code: &str, release, folder| {
+        let code = code.to_string();
+        (code, InstalledScenery { release, folder })
+    };
+    assert_eq!(
+        installed_all(&fixture.root()).expect("store is read"),
+        [installed("KOAK", 8, other), installed("KSFO", 10, highest)]
+    );
+    let missing = fixture.root().join("none");
+    assert_eq!(installed_all(&missing).expect("no store"), []);
+    let unreadable = fixture.root().join("bad\0root");
+    assert!(installed_all(&unreadable).is_err());
+}
+
+/// Keeps the names in a folder from being read until dropped; the folder itself is still seen.
+struct Unlistable {
+    #[cfg(windows)]
+    _open: std::fs::File,
+    #[cfg(unix)]
+    folder: PathBuf,
+}
+
+impl Unlistable {
+    /// Opens the folder for listing and shares that with nobody.
+    #[cfg(windows)]
+    fn new(folder: &Path) -> Self {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_LIST_DIRECTORY: u32 = 1;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        let open = std::fs::OpenOptions::new()
+            .access_mode(FILE_LIST_DIRECTORY)
+            .share_mode(0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(folder);
+        Self {
+            _open: open.expect("open folder"),
+        }
+    }
+
+    #[cfg(unix)]
+    fn new(folder: &Path) -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o000)).expect("lock folder");
+        Self {
+            folder: folder.to_path_buf(),
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Unlistable {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        // Without this the fixture's folder cannot be removed.
+        fs::set_permissions(&self.folder, fs::Permissions::from_mode(0o755))
+            .expect("unlock folder");
+    }
+}
+
+#[test]
+fn installed_all_leaves_out_an_unreadable_airport_alone() {
+    let fixture = Fixture::new("all-unreadable");
+    fixture.place("KLAX", 7, true);
+    fixture.place("KOAK", 8, true);
+    fixture.place("KSFO", 9, true);
+    let codes = || -> Vec<String> {
+        let installed = installed_all(&fixture.root()).expect("store is read");
+        installed.into_iter().map(|(code, _)| code).collect()
+    };
+    let locked = Unlistable::new(&fixture.airport("KOAK"));
+    assert!(fs::read_dir(fixture.airport("KOAK")).is_err());
+    assert_eq!(codes(), ["KLAX", "KSFO"]);
+    drop(locked);
+    assert_eq!(codes(), ["KLAX", "KOAK", "KSFO"]);
+}
+
+#[test]
+fn unfinished_version_is_neither_found_nor_served() {
+    let fixture = Fixture::new("unfinished");
+    fixture.place("KSFO", 9, false);
+    let path = "KSFO/9/tower.glb";
+    assert_eq!(installed_all(&fixture.root()).expect("store is read"), []);
+    assert_eq!(
+        served_file(&fixture.root(), path).expect("store is read"),
+        ServedFile::Missing
+    );
+    fixture.place("KSFO", 9, true);
+    assert_eq!(installed_all(&fixture.root()).unwrap().len(), 1);
+    assert_eq!(
+        served_file(&fixture.root(), path).expect("store is read"),
+        ServedFile::Found {
+            files: fixture.root().join("files"),
+            relative: path.to_string(),
+        }
+    );
+}
+
+#[test]
+fn sweep_needs_no_key() {
+    let fixture = Fixture::new("sweep-alone");
+    let old = fixture.place("KSFO", 9, true);
+    let kept = fixture.place("KSFO", 10, true);
+    let unfinished = fixture.place("KOAK", 8, false);
+    let part = fixture.root().join("list.txt.part");
+    fs::write(&part, "half").unwrap();
+    sweep(&fixture.root());
+    assert!(kept.join("manifest.json").exists());
+    assert!(!old.exists() && !unfinished.exists() && !part.exists());
+}
+
 // ----- GitHub -----
 
 #[test]

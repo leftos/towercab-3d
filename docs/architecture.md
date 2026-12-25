@@ -59,7 +59,7 @@ Desktop App (Tauri + React)
 │        │    ├─ GET /api/mods/discover - List mod folders (relative path + id)
 │        │    ├─ GET /api/mods/aircraft - List aircraft mods
 │        │    ├─ GET /api/mods/towers - List tower mods
-│        │    └─ GET /api/mods/file/* - Serve mod files
+│        │    └─ GET /api/mods/file/* - Serve mod files, and installed official scenery under .official/
 │        ├─ Settings API (/api/global-settings)
 │        │    ├─ GET /api/global-settings - Get global settings (remote view, no host-only secrets)
 │        │    └─ POST /api/global-settings - Update global settings (host-owned fields kept)

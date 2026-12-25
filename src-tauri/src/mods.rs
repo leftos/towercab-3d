@@ -11,17 +11,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::normalize_path_string;
+use crate::scenery::{installed_all, store_root, InstalledScenery, OFFICIAL_FOLDER};
 
 /// A discovered mod with its path and detected type
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscoveredMod {
-    /// `mods_path` lowercased: how settings name the mod (`disabledMods`)
+    /// How settings name the mod (`disabledMods`): `mods_path` lowercased, for official scenery
+    /// without the release, so that an update keeps it
     pub id: String,
     /// Absolute path to the directory containing manifest.json
     pub path: String,
-    /// `mods/` and the folder's path under the mods root, `/`-separated with its case kept;
-    /// the path a remote client is sent in place of `path`
+    /// `mods/` and the folder's path under the mods root, `/`-separated with its case kept, or
+    /// `mods/.official/{ICAO}/{release}`; the path a remote client is sent in place of `path`
     #[serde(skip)]
     pub mods_path: String,
     /// Detected mod type: "aircraft", "tower" or "scenery"
@@ -30,6 +32,8 @@ pub struct DiscoveredMod {
     pub is_git_repo: bool,
     /// Name of the git repo folder (if applicable)
     pub repo_name: Option<String>,
+    /// Whether this is official scenery from the store, not a folder the user put in the mods folder
+    pub official: bool,
 }
 
 /// Find the mods root directory (user-modifiable content)
@@ -367,16 +371,74 @@ pub fn list_vmr_files_in_dir(directory: String) -> Result<Vec<String>, String> {
 /// Recursively discover all mods in the mods directory
 /// Finds manifest.json files at any depth and determines mod type from content
 /// Supports git repos cloned directly into the mods folder
+/// Installed official scenery follows the mods folder's own mods
 #[tauri::command]
 pub fn discover_all_mods(app: tauri::AppHandle) -> Result<Vec<DiscoveredMod>, String> {
     let mods_root = find_mods_root(&app);
-
-    if !mods_root.exists() {
-        return Ok(Vec::new());
+    match store_root(&app) {
+        Ok(store_root) => discover_mods_in(&mods_root, &store_root),
+        Err(e) => {
+            tracing::error!("[Mods] No folder for official scenery: {}", e);
+            discover_user_mods(&mods_root)
+        }
     }
+}
 
+/// The mods in the mods folder, then the official scenery in the store.
+fn discover_mods_in(mods_root: &PathBuf, store_root: &Path) -> Result<Vec<DiscoveredMod>, String> {
+    let mut discovered = discover_user_mods(mods_root)?;
+    discovered.extend(discover_official_scenery(store_root));
+    Ok(discovered)
+}
+
+/// One mod for each installed airport, by code. An unreadable store is logged and gives none, and
+/// so does a version whose manifest is not that of scenery for its airport.
+fn discover_official_scenery(store_root: &Path) -> Vec<DiscoveredMod> {
+    let installed = installed_all(store_root).unwrap_or_else(|e| {
+        tracing::error!(
+            "[Mods] Failed to read official scenery in {:?}: {}",
+            store_root,
+            e
+        );
+        Vec::new()
+    });
+    installed
+        .into_iter()
+        .filter_map(|(code, scenery)| match official_mod(&code, &scenery) {
+            Ok(found) => Some(found),
+            Err(e) => {
+                tracing::warn!("[Mods] Ignoring official scenery for {}: {}", code, e);
+                None
+            }
+        })
+        .collect()
+}
+
+/// The mod an installed airport is, when its manifest is that of scenery for `code`.
+fn official_mod(code: &str, scenery: &InstalledScenery) -> Result<DiscoveredMod, String> {
+    let manifest = read_manifest(&scenery.folder)?;
+    let text = |field: &str| manifest.get(field).and_then(|value| value.as_str());
+    if text("type") != Some("scenery") {
+        return Err("its manifest is not of type 'scenery'".to_string());
+    }
+    if text("airport") != Some(code) {
+        return Err(format!("its manifest is for airport {:?}", text("airport")));
+    }
+    Ok(DiscoveredMod {
+        id: format!("mods/{}/{}", OFFICIAL_FOLDER, code.to_lowercase()),
+        path: normalize_path_string(&scenery.folder),
+        mods_path: format!("mods/{}/{}/{}", OFFICIAL_FOLDER, code, scenery.release),
+        mod_type: "scenery".to_string(),
+        is_git_repo: false,
+        repo_name: None,
+        official: true,
+    })
+}
+
+/// The mods in the mods folder, by path; none when there is no such folder.
+fn discover_user_mods(mods_root: &PathBuf) -> Result<Vec<DiscoveredMod>, String> {
     let mut discovered = Vec::new();
-    discover_mods_recursive(&mods_root, &mods_root, &mut discovered)?;
+    discover_mods_recursive(mods_root, mods_root, &mut discovered)?;
 
     // Sort by path for consistent ordering
     discovered.sort_by(|a, b| a.path.cmp(&b.path));
@@ -430,14 +492,16 @@ fn discover_mods_recursive(
     Ok(())
 }
 
+/// Read the manifest.json of a mod folder as JSON
+fn read_manifest(mod_dir: &Path) -> Result<serde_json::Value, String> {
+    let content = fs::read_to_string(mod_dir.join("manifest.json"))
+        .map_err(|e| format!("Failed to read manifest: {}", e))?;
+    serde_json::from_str(&content).map_err(|e| format!("Failed to parse manifest: {}", e))
+}
+
 /// Parse a manifest.json to determine mod type and extract discovery info
 fn parse_manifest_for_discovery(mod_dir: &Path, mods_root: &Path) -> Result<DiscoveredMod, String> {
-    let manifest_path = mod_dir.join("manifest.json");
-    let content = fs::read_to_string(&manifest_path)
-        .map_err(|e| format!("Failed to read manifest: {}", e))?;
-
-    let manifest: serde_json::Value =
-        serde_json::from_str(&content).map_err(|e| format!("Failed to parse manifest: {}", e))?;
+    let manifest = read_manifest(mod_dir)?;
 
     // Determine mod type:
     // 1. Check explicit "type" field first (preferred)
@@ -478,6 +542,7 @@ fn parse_manifest_for_discovery(mod_dir: &Path, mods_root: &Path) -> Result<Disc
         mod_type: mod_type.to_string(),
         is_git_repo,
         repo_name,
+        official: false,
     })
 }
 
@@ -699,6 +764,7 @@ fn update_single_repo(repo_path: &PathBuf, repo_name: &str) -> GitUpdateResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::conversion::test_support::TempDir;
 
     #[test]
     fn mods_path_keeps_case_and_joins_with_slashes() {
@@ -765,6 +831,100 @@ mod tests {
             refused.err().as_deref(),
             Some("Invalid mod type: 'boat'. Must be 'aircraft', 'tower' or 'scenery'")
         );
+    }
+
+    /// Writes `manifest` into a new folder at `parts` under `root`, and returns the folder.
+    fn place_manifest(root: &Path, parts: &str, manifest: &str) -> PathBuf {
+        let dir = parts
+            .split('/')
+            .fold(root.to_path_buf(), |dir, part| dir.join(part));
+        fs::create_dir_all(&dir).expect("create folder");
+        fs::write(dir.join("manifest.json"), manifest).expect("write manifest");
+        dir
+    }
+
+    fn ids(found: &[DiscoveredMod]) -> Vec<&str> {
+        found.iter().map(|found| found.id.as_str()).collect()
+    }
+
+    const KSFO_MANIFEST: &str = r#"{"type":"scenery","airport":"KSFO"}"#;
+    const KOAK_MANIFEST: &str = r#"{"type":"scenery","airport":"KOAK"}"#;
+
+    #[test]
+    fn official_id_has_no_release_and_path_has_it() {
+        let dir = TempDir::new("mods-official-id");
+        let (mods, store) = (dir.0.join("no-mods"), dir.0.join("store"));
+        for release in [3, 4] {
+            let folder = place_manifest(&store, &format!("files/KSFO/{release}"), KSFO_MANIFEST);
+            let found = discover_mods_in(&mods, &store).expect("mods are discovered");
+            assert_eq!(ids(&found), ["mods/.official/ksfo"]);
+            assert_eq!(found[0].mods_path, format!("mods/.official/KSFO/{release}"));
+            assert_eq!(found[0].path, normalize_path_string(&folder));
+            assert_eq!(found[0].mod_type, "scenery");
+            assert!(!found[0].is_git_repo && found[0].repo_name.is_none());
+        }
+    }
+
+    #[test]
+    fn official_manifest_for_another_airport_is_no_mod() {
+        let dir = TempDir::new("mods-official-other");
+        let (mods, store) = (dir.0.join("mods"), dir.0.join("store"));
+        place_manifest(&store, "files/KSFO/3", KSFO_MANIFEST);
+        place_manifest(&store, "files/KLAX/3", KOAK_MANIFEST);
+        place_manifest(
+            &store,
+            "files/KDEN/3",
+            r#"{"type":"tower","airport":"KDEN"}"#,
+        );
+        place_manifest(&store, "files/KSJC/3", r#"{"airport":"KSJC"}"#);
+        place_manifest(&store, "files/KSEA/3", r#"{"type":"scenery"}"#);
+        place_manifest(&store, "files/KBOS/3", "not json");
+        let found = discover_mods_in(&mods, &store).expect("mods are discovered");
+        assert_eq!(ids(&found), ["mods/.official/ksfo"]);
+    }
+
+    #[test]
+    fn an_unreadable_store_keeps_the_users_mods() {
+        let dir = TempDir::new("mods-official-unreadable");
+        let mods = dir.0.join("mods");
+        place_manifest(&mods, "aircraft/B738", r#"{"type":"aircraft"}"#);
+        // The OS takes no path with a NUL, so reading this store is an I/O error on every platform.
+        let store = dir.0.join("bad\0store");
+        let found = discover_mods_in(&mods, &store).expect("mods are discovered");
+        assert_eq!(ids(&found), ["mods/aircraft/b738"]);
+    }
+
+    #[test]
+    fn only_the_store_marks_a_mod_official() {
+        let dir = TempDir::new("mods-official-mark");
+        let (mods, store) = (dir.0.join("mods"), dir.0.join("store"));
+        place_manifest(&mods, "tc3d-scenery/koak", KOAK_MANIFEST);
+        place_manifest(&store, "files/KSFO/3", KSFO_MANIFEST);
+        let found = discover_mods_in(&mods, &store).expect("mods are discovered");
+        let marks: Vec<_> = found
+            .iter()
+            .map(|found| (found.id.as_str(), found.official))
+            .collect();
+        assert_eq!(
+            marks,
+            [
+                ("mods/tc3d-scenery/koak", false),
+                ("mods/.official/ksfo", true)
+            ]
+        );
+        let json = serde_json::to_value(&found).expect("serialise");
+        assert_eq!(json[0]["official"], false);
+        assert_eq!(json[1]["official"], true);
+    }
+
+    #[test]
+    fn official_folder_in_mods_is_not_discovered() {
+        let dir = TempDir::new("mods-official-folder");
+        let (mods, store) = (dir.0.join("mods"), dir.0.join("no-store"));
+        place_manifest(&mods, ".official/KSFO/3", KSFO_MANIFEST);
+        place_manifest(&mods, "own/koak", KOAK_MANIFEST);
+        let found = discover_mods_in(&mods, &store).expect("mods are discovered");
+        assert_eq!(ids(&found), ["mods/own/koak"]);
     }
 
     #[test]

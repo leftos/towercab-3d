@@ -128,7 +128,7 @@ pub(super) fn is_airport_code(code: &str) -> bool {
         && !is_device_name(code)
 }
 
-fn is_scenery_file_name(name: &str) -> bool {
+pub(super) fn is_scenery_file_name(name: &str) -> bool {
     let is_model = |stem: &str| {
         !stem.is_empty()
             && stem

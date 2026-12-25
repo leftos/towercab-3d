@@ -43,6 +43,7 @@ use crate::{
         RemoteModelIndex, SourceModelInfo,
     },
     normalize_path_string,
+    scenery::{is_missing_entry, served_file, store_root, ServedFile, OFFICIAL_FOLDER},
     settings::{
         apply_remote_write, get_global_settings_file, read_remote_view, read_settings_file,
         GlobalSettings, MsfsModelSettings, ALLOW_NON_LOCAL_CLIENTS,
@@ -802,8 +803,9 @@ struct ModInfo {
 }
 
 /// A discovered mod as a remote client sees it: `path` is `mods/` and the folder's path under
-/// the mods root (`/`-separated, case kept), the shape the dev server's `scripts/dev/mods.ts`
-/// serves too, and `id` is that lowercased.
+/// the mods root (`/`-separated, case kept), and `id` is that lowercased. For `official` scenery
+/// `path` is `mods/.official/{ICAO}/{release}`, and `id` leaves out the release. The dev server's
+/// `scripts/dev/mods.ts` sends the same shape without `official`, for the mods folder alone.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RemoteDiscoveredMod {
@@ -812,6 +814,7 @@ struct RemoteDiscoveredMod {
     mod_type: String,
     is_git_repo: bool,
     repo_name: Option<String>,
+    official: bool,
 }
 
 /// The `/api/mods/discover` reply for `mods`: each mod with its path under the mods root in
@@ -824,6 +827,7 @@ fn remote_discovered_mods(mods: Vec<DiscoveredMod>) -> Vec<RemoteDiscoveredMod> 
             mod_type: found.mod_type,
             is_git_repo: found.is_git_repo,
             repo_name: found.repo_name,
+            official: found.official,
         })
         .collect()
 }
@@ -837,32 +841,94 @@ async fn discover_mods(
     Ok(Json(remote_discovered_mods(mods)))
 }
 
-/// GET /api/mods/file/*path - Serve any file within the mods directory
+/// GET /api/mods/file/*path - Serve any file within the mods directory, or a file of official
+/// scenery under `.official/`
 /// Supports serving files from git repo subfolders
 async fn serve_any_mod_file(
     State(state): State<Arc<ServerState>>,
     Path(path): Path<String>,
 ) -> Result<Response<Body>, (StatusCode, String)> {
     let mods_root = find_mods_root(&state.app_handle);
-    let file_path = mod_file_path(&mods_root, &path)?;
+    let file_path = any_mod_file_path(&mods_root, store_root(&state.app_handle), &path)?;
     serve_file(&file_path).await
 }
 
-/// Resolves the file a mod-file route serves under the mods folder.
+/// Resolves the file `/api/mods/file/*path` serves: a path that starts with `.official`, in any
+/// letter case, is looked up in the scenery store alone, any other in the mods folder alone.
 ///
-/// Returns 403 for a path outside the mods folder, 404 when no file is there, and 500 when the
-/// file system could not be read.
+/// Both answer 403 for a refused path, 404 when no file is there, and 500 when the file system
+/// could not be read. A store without a known folder fails only the paths that need it.
+fn any_mod_file_path(
+    mods_root: &FsPath,
+    store_root: tauri::Result<PathBuf>,
+    path: &str,
+) -> Result<PathBuf, (StatusCode, String)> {
+    let Some(official) = official_path(path) else {
+        return mod_file_path(mods_root, path);
+    };
+    let store_root = store_root.map_err(|e| {
+        remote_error(
+            READ_FILE_ERROR,
+            format!("No folder for official scenery: {}", e),
+        )
+    })?;
+    official_file_path(&store_root, official)
+}
+
+/// What follows `.official` and its separator, when that is the first component of `path`.
+fn official_path(path: &str) -> Option<&str> {
+    let path = path.strip_prefix('/').unwrap_or(path);
+    let (first, rest) = path.split_once(['/', '\\']).unwrap_or((path, ""));
+    first.eq_ignore_ascii_case(OFFICIAL_FOLDER).then_some(rest)
+}
+
+/// Resolves a file of official scenery, `path` being `{ICAO}/{release}/{file}`.
+fn official_file_path(store_root: &FsPath, path: &str) -> Result<PathBuf, (StatusCode, String)> {
+    let served = served_file(store_root, path).map_err(|e| {
+        remote_error(
+            READ_FILE_ERROR,
+            format!("Failed to look up {:?} in the scenery store: {}", path, e),
+        )
+    })?;
+    match served {
+        ServedFile::Malformed => Err((StatusCode::FORBIDDEN, "Access denied".to_string())),
+        ServedFile::Missing => Err((StatusCode::NOT_FOUND, "File not found".to_string())),
+        ServedFile::Found { files, relative } => mod_file_path(&files, &relative),
+    }
+}
+
+/// Resolves the file a mod-file route serves under `mods_root`, the mods folder or the scenery
+/// store's files.
+///
+/// Returns 403 for a path outside that folder or, whatever name led there, in a folder
+/// `.official` directly under it; 404 when no file is there, and 500 when the file system could
+/// not be read.
 fn mod_file_path(mods_root: &std::path::Path, path: &str) -> Result<PathBuf, (StatusCode, String)> {
-    let file_path = resolve_within(mods_root, path).map_err(|e| {
+    let refuse = |e: ResolveError| {
         e.into_response(
             (StatusCode::FORBIDDEN, "Access denied".to_string()),
             "Checking the mod file path",
         )
-    })?;
+    };
+    let file_path = resolve_within(mods_root, path).map_err(refuse)?;
     if !file_path.is_file() {
         return Err((StatusCode::NOT_FOUND, "File not found".to_string()));
     }
+    if is_in_official_folder(mods_root, &file_path).map_err(refuse)? {
+        return Err(refuse(ResolveError::Outside));
+    }
     Ok(file_path)
+}
+
+/// Whether `file`, a canonical path, lies in a folder `.official` directly under `root`. The
+/// canonical path also shows the names that Windows takes for that folder, such as `.official.`.
+fn is_in_official_folder(root: &FsPath, file: &FsPath) -> Result<bool, ResolveError> {
+    let root = root.canonicalize().map_err(ResolveError::Io)?;
+    let first = file
+        .strip_prefix(&root)
+        .ok()
+        .and_then(|path| path.components().next());
+    Ok(first.is_some_and(|name| name.as_os_str().eq_ignore_ascii_case(OFFICIAL_FOLDER)))
 }
 
 /// GET /api/mods/aircraft - List aircraft mods with manifests
@@ -2223,10 +2289,12 @@ async fn serve_static(
     Err((StatusCode::NOT_FOUND, "Not found".to_string()))
 }
 
-/// Serve a single file with correct MIME type
+/// Serve a single file with correct MIME type; 404 when it is no longer there
 async fn serve_file(path: &PathBuf) -> Result<Response<Body>, (StatusCode, String)> {
-    let content = fs::read(path)
-        .map_err(|e| remote_error(READ_FILE_ERROR, format!("Failed to read {:?}: {}", path, e)))?;
+    let content = fs::read(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => (StatusCode::NOT_FOUND, "File not found".to_string()),
+        _ => remote_error(READ_FILE_ERROR, format!("Failed to read {:?}: {}", path, e)),
+    })?;
 
     let mime = mime_guess::from_path(path)
         .first_or_octet_stream()
@@ -2370,17 +2438,6 @@ fn deepest_existing_ancestor(path: &std::path::Path) -> Result<&std::path::Path,
         }
     }
     Err(ResolveError::Outside)
-}
-
-/// Whether a `symlink_metadata` error means no entry is at that path: none there, a file where a
-/// folder was expected, or a name the file system cannot hold.
-fn is_missing_entry(error: &std::io::Error) -> bool {
-    matches!(
-        error.kind(),
-        std::io::ErrorKind::NotFound
-            | std::io::ErrorKind::NotADirectory
-            | std::io::ErrorKind::InvalidFilename
-    )
 }
 
 /// Whether `segment` is one plain file or folder name that cannot step out of its parent.
@@ -2546,6 +2603,7 @@ mod tests {
             mod_type: mod_type.to_string(),
             is_git_repo: false,
             repo_name: None,
+            official: false,
         }
     }
 
@@ -2561,7 +2619,7 @@ mod tests {
             assert_holds_no_host_path(&reply);
             assert_eq!(
                 entry_keys(&reply),
-                key_set(&["id", "path", "modType", "isGitRepo", "repoName"]),
+                key_set(&["id", "path", "modType", "isGitRepo", "repoName", "official"]),
                 "a new discover field needs a decision on whether a remote may see it"
             );
             assert_eq!(reply[0]["id"], "mods/aircraft/b738");
@@ -3436,6 +3494,214 @@ mod tests {
 
         let missing = mod_file_path(&mods.0, "towers/KSFO/none.glb").expect_err("missing");
         assert_eq!(missing.0, StatusCode::NOT_FOUND);
+    }
+
+    /// Writes a file holding `text` at `path` under `root`.
+    fn write_under(root: &FsPath, path: &str, text: &str) {
+        let file = path
+            .split('/')
+            .fold(root.to_path_buf(), |dir, part| dir.join(part));
+        fs::create_dir_all(file.parent().expect("file has a folder")).expect("create folder");
+        fs::write(file, text).expect("write file");
+    }
+
+    /// A mods folder and a store, both holding KSFO release 3 as complete official scenery.
+    struct OfficialFixture {
+        dir: TempDir,
+    }
+
+    impl OfficialFixture {
+        fn new(name: &str) -> Self {
+            let dir = TempDir::new(name);
+            for name in ["manifest.json", "tower.glb"] {
+                write_under(&dir.0, &format!("mods/.official/KSFO/3/{name}"), "mods");
+                write_under(&dir.0, &format!("store/files/KSFO/3/{name}"), "store");
+            }
+            Self { dir }
+        }
+
+        fn write_in_store(&self, path: &str) {
+            write_under(&self.dir.0, &format!("store/{path}"), "store");
+        }
+
+        /// What `/api/mods/file/{path}` reads, or the refusal's status and text.
+        fn get(&self, path: &str) -> Result<String, (StatusCode, String)> {
+            let store = Ok(self.dir.0.join("store"));
+            let file = any_mod_file_path(&self.dir.0.join("mods"), store, path)?;
+            Ok(fs::read_to_string(file).expect("read the served file"))
+        }
+
+        fn assert_served_from_store(&self, path: &str) {
+            assert_eq!(self.get(path).as_deref(), Ok("store"), "{path:?}");
+        }
+
+        fn assert_answer(&self, path: &str, status: StatusCode, text: &str) {
+            assert_eq!(self.get(path), Err((status, text.to_string())), "{path:?}");
+        }
+
+        fn assert_denied(&self, path: &str) {
+            self.assert_answer(path, StatusCode::FORBIDDEN, "Access denied");
+        }
+
+        fn assert_not_found(&self, path: &str) {
+            self.assert_answer(path, StatusCode::NOT_FOUND, "File not found");
+        }
+    }
+
+    #[test]
+    fn official_route_refuses_list_and_part_files() {
+        let fixture = OfficialFixture::new("official-list");
+        for file in [
+            "list.txt",
+            "files/list.txt",
+            "files/KSFO/3/list.txt",
+            "files/KSFO/3/manifest.json.part",
+            "files/KSFO/3/gates.glb.part",
+            "files/KSFO/4/tower.glb",
+        ] {
+            fixture.write_in_store(file);
+        }
+        fixture.assert_served_from_store(".official/KSFO/3/manifest.json");
+        for denied in [
+            ".official/list.txt",
+            ".official/../list.txt",
+            ".official/KSFO/3/list.txt",
+            ".official/KSFO/3/manifest.json.part",
+            ".official/KSFO/3/gates.glb.part",
+        ] {
+            fixture.assert_denied(denied);
+        }
+        fixture.assert_not_found(".official/KSFO/4/tower.glb");
+    }
+
+    #[test]
+    fn official_route_refuses_other_forms() {
+        let fixture = OfficialFixture::new("official-forms");
+        fixture.write_in_store("files/KSFO/3/sub/tower.glb");
+        fixture.write_in_store("files/KSFO/01/manifest.json");
+        fixture.write_in_store("files/KSFO/01/tower.glb");
+        for served in [
+            ".official/KSFO/3/tower.glb",
+            "/.official/KSFO/3/tower.glb",
+            ".OFFICIAL/KSFO/3/tower.glb",
+        ] {
+            fixture.assert_served_from_store(served);
+        }
+        for denied in [
+            ".official",
+            ".official/",
+            ".official/KSFO",
+            ".official/KSFO/3",
+            ".official/KSFO/3/",
+            ".official/KSFO/3/sub",
+            ".official/KSFO/3/sub/tower.glb",
+            ".official//KSFO/3/tower.glb",
+            ".official/ksfo/3/tower.glb",
+            ".official/KSFO/0/tower.glb",
+            ".official/KSFO/01/tower.glb",
+            ".official/KSFO/x/tower.glb",
+            ".official/KSFO/3/Tower.glb",
+            ".official/KSFO/3/..",
+            ".official/KSFO/../KSFO/3/tower.glb",
+            ".official/KSFO/3/sub\\tower.glb",
+            ".official/KSFO/3%2Ftower.glb",
+            ".official/KSFO/3/sub%2Ftower.glb",
+            ".official\\KSFO\\3\\tower.glb",
+        ] {
+            fixture.assert_denied(denied);
+        }
+        for missing in [
+            ".official/KSFO/3/gates.glb",
+            ".official/KSFO/5/tower.glb",
+            ".official/KLAX/3/tower.glb",
+        ] {
+            fixture.assert_not_found(missing);
+        }
+    }
+
+    #[test]
+    fn a_model_name_too_long_for_the_disk_is_not_found() {
+        let fixture = OfficialFixture::new("official-long-name");
+        fixture.assert_served_from_store(".official/KSFO/3/tower.glb");
+        fixture.assert_not_found(&format!(".official/KSFO/3/{}.glb", "a".repeat(300)));
+    }
+
+    #[test]
+    fn official_folder_in_mods_is_not_served() {
+        let fixture = OfficialFixture::new("official-in-mods");
+        for file in [
+            ".official/KSFO/9/manifest.json",
+            ".official/KSFO/9/tower.glb",
+            ".officialx/KSFO/9/tower.glb",
+            "x/.official/KSFO/9/tower.glb",
+        ] {
+            write_under(&fixture.dir.0, &format!("mods/{file}"), "mods");
+        }
+        for path in [".official", ".Official", ".OFFICIAL"] {
+            fixture.assert_not_found(&format!("{path}/KSFO/9/tower.glb"));
+        }
+        for path in [".officialx", "x/.official"] {
+            let served = fixture.get(&format!("{path}/KSFO/9/tower.glb"));
+            assert_eq!(served.as_deref(), Ok("mods"), "{path:?}");
+        }
+        // Windows drops trailing dots and spaces from a name, so these name the same folder there.
+        for path in [".official.", ".official "] {
+            let refused = fixture.get(&format!("{path}/KSFO/9/tower.glb"));
+            assert!(refused.is_err(), "{path:?} is served from the mods folder");
+        }
+    }
+
+    #[test]
+    fn an_older_complete_version_is_still_served() {
+        let fixture = OfficialFixture::new("official-older");
+        fixture.write_in_store("files/KSFO/4/manifest.json");
+        fixture.write_in_store("files/KSFO/4/tower.glb");
+        for release in [3, 4] {
+            fixture.assert_served_from_store(&format!(".official/KSFO/{release}/tower.glb"));
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_link_in_the_store_is_refused() {
+        let fixture = OfficialFixture::new("official-link");
+        let outside = fixture.dir.0.join("outside");
+        for file in [
+            "manifest.json",
+            "tower.glb",
+            "3/manifest.json",
+            "3/tower.glb",
+        ] {
+            write_under(&outside, file, "outside");
+        }
+        let files = fixture.dir.0.join("store").join("files");
+        for link in [
+            files.join("KOAK"),
+            files.join("KSFO").join("4"),
+            files.join("KSFO").join("3").join("gates.glb"),
+        ] {
+            let status = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(&link)
+                .arg(&outside)
+                .status()
+                .expect("run mklink");
+            assert!(status.success(), "mklink /J failed: {}", status);
+        }
+        fixture.assert_served_from_store(".official/KSFO/3/tower.glb");
+        for path in ["KOAK/3/tower.glb", "KSFO/4/tower.glb", "KSFO/3/gates.glb"] {
+            fixture.assert_not_found(&format!(".official/{path}"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_file_gone_before_the_read_is_not_found() {
+        let dir = TempDir::new("gone");
+        write_under(&dir.0, "model.glb", "x");
+        let file = mod_file_path(&dir.0, "model.glb").expect("file is there");
+        fs::remove_file(&file).expect("delete the file");
+        let gone = serve_file(&file).await.expect_err("file is gone");
+        assert_eq!(gone, (StatusCode::NOT_FOUND, "File not found".to_string()));
     }
 
     #[test]

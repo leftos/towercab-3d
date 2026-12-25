@@ -832,6 +832,12 @@ pub fn run() {
             // The MSFS model index, held before any window or HTTP request can ask for it
             app.manage(msfs::ModelIndexStore::new(app.path().app_data_dir()?));
 
+            // Old and unfinished official scenery goes before a window or an HTTP request can read it
+            match scenery::store_root(app.handle()) {
+                Ok(root) => scenery::sweep(&root),
+                Err(e) => tracing::error!("[Scenery] No folder to clean up: {}", e),
+            }
+
             // Register updater plugin (desktop only)
             #[cfg(desktop)]
             app.handle()

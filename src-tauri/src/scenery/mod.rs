@@ -21,10 +21,22 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use minisign_verify::PublicKey;
+use tauri::Manager;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
 pub use fetch::{Body, FetchError, HttpSource, ScenerySource};
-pub use store::{InstallProgress, InstalledScenery, SceneryStatus};
+pub use store::{
+    installed_all, served_file, sweep, InstallProgress, InstalledScenery, SceneryStatus, ServedFile,
+};
+
+/// The folder name official scenery has among the mods: `mods/.official/{ICAO}/{release}`. It
+/// always means the store, also when the user's mods folder holds a folder of that name.
+pub const OFFICIAL_FOLDER: &str = ".official";
+
+/// The folder of this host's scenery store.
+pub fn store_root(app: &tauri::AppHandle) -> tauri::Result<PathBuf> {
+    Ok(app.path().app_local_data_dir()?.join("scenery"))
+}
 
 /// Why a scenery operation failed. The text is fit for a user and names no path or address; the
 /// log line written with it does.
@@ -127,6 +139,15 @@ where
 fn disk_error(action: &str, path: &Path, error: &io::Error) -> SceneryError {
     tracing::error!("[Scenery] Failed to {action} {path:?}: {error}");
     SceneryError::Disk
+}
+
+/// Whether a `symlink_metadata` error means no entry is at that path: none there, a file where a
+/// folder was expected, or a name the file system cannot hold.
+pub(crate) fn is_missing_entry(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory | io::ErrorKind::InvalidFilename
+    )
 }
 
 /// Deletes a file, or the link in its place, when there is one.
