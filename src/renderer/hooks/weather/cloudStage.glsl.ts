@@ -82,6 +82,8 @@ float fogBelowGroundLength(vec3 ro, vec3 rd, float d) {
 // Density is (1 / visibility) * exp(-max(height, 0) / u_fogHeightScale): never denser than at
 // the anchor ground, so terrain below it is not drowned. Below the ground the density is
 // constant; above it the integral is analytic, starting at the camera or at the ground.
+// u_fogExtinction is the optical depth at ground level over the visibility distance: ln 20, which
+// leaves 5 percent of the contrast there, times the fog intensity setting.
 float fogTransmittance(vec3 ro, vec3 rd, float d) {
   if (u_visibility <= 0.0) {
     return 1.0;

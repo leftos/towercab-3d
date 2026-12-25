@@ -23,6 +23,7 @@ import {
   WEATHER_STAGE_SUN_SHADE_COVERAGE,
   type WeatherStageQuality,
 } from '@/constants'
+import { METAR_VISIBILITY_OPTICAL_DEPTH } from '@/constants/weather'
 import type { CloudLayer, ViewMode, WeatherQualityPreset } from '@/types'
 import { haversineDistanceNm } from '@/utils/aircraft/geoMath'
 import { nmToMeters } from '@/utils/coordinates'
@@ -344,15 +345,16 @@ const SCENE_FOG_TUNED_MINIMUM_BRIGHTNESS = 0.1
 /**
  * Extinction the stage's fog uses, from the quality knob and the user's `fogIntensity`.
  *
- * The shader multiplies the optical depth integral by `u_fogExtinction`, so fogIntensity 1
- * keeps the base extinction, 2 doubles the optical depth and 0 removes the fog.
+ * The shader multiplies its density integral, which reaches 1 at the reported visibility at ground
+ * level, by `u_fogExtinction`. A base extinction and fogIntensity of 1 leave 5 percent of the
+ * contrast at that distance; fogIntensity 2 doubles the optical depth and 0 removes the fog.
  *
  * @param baseExtinction - The active preset's `fogExtinction` (see `weatherStageQuality`)
  * @param fogIntensity - The `fogIntensity` weather setting
  * @returns Extinction for the shader, floored at 0
  */
 export function stageFogExtinction(baseExtinction: number, fogIntensity: number): number {
-  return Math.max(0, baseExtinction * fogIntensity)
+  return Math.max(0, baseExtinction * fogIntensity) * METAR_VISIBILITY_OPTICAL_DEPTH
 }
 
 /**

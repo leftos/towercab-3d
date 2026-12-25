@@ -519,12 +519,12 @@ describe('nextFogEase', () => {
 })
 
 describe('stageFogExtinction', () => {
-  it('is the base extinction at fogIntensity 1', () => {
-    expect(stageFogExtinction(1, 1)).toBe(1)
+  it('is ln 20 at fogIntensity 1', () => {
+    expect(stageFogExtinction(1, 1)).toBeCloseTo(Math.log(20), 12)
   })
 
   it('doubles the optical depth at fogIntensity 2', () => {
-    expect(stageFogExtinction(1, 2)).toBe(2)
+    expect(stageFogExtinction(1, 2)).toBeCloseTo(2 * Math.log(20), 12)
   })
 
   it('is 0 at fogIntensity 0', () => {
@@ -533,6 +533,11 @@ describe('stageFogExtinction', () => {
 
   it('clamps a negative fogIntensity to 0', () => {
     expect(stageFogExtinction(1, -1)).toBe(0)
+  })
+
+  it.each([0.25, 0.5, 1, 3, 6, 8])('leaves 5 percent of the contrast at the reported visibility (%d SM)', (visibSM) => {
+    const opticalDepth = stageFogExtinction(1, 1) * stageFogDensity(visibSM, 1) * visibSM * STATUTE_MILES_TO_METERS
+    expect(Math.abs(Math.exp(-opticalDepth) - 0.05)).toBeLessThan(1e-9)
   })
 })
 

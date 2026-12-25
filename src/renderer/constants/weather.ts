@@ -144,13 +144,19 @@ export const LIGHTNING_SKY_GLOW_PEAK = 0.35
 // ============================================================================
 
 /**
+ * Optical depth of the fog over the reported visibility: the distance at which 5 percent
+ * of the contrast is left (WMO-No. 8, Part I, chapter 9).
+ */
+export const METAR_VISIBILITY_OPTICAL_DEPTH = Math.log(20)
+
+/**
  * Knobs of the Cesium cloud and fog post-process stage at one quality preset.
  *
  * - `steps`: raymarch steps per cloud layer crossing (shader maximum 256)
  * - `resolutionScale`: cloud pass resolution relative to the canvas (0.25..1); read when
  *   the stage is created, independent of the canvas's own resolution
  * - `densityScale`: cloud extinction per meter at full density
- * - `fogExtinction`: k in the fog transmittance exp(-k * distance / visibility)
+ * - `fogExtinction`: multiplier on `METAR_VISIBILITY_OPTICAL_DEPTH`; 1 is the reported visibility
  * - `fogHeightScale`: height in meters over which fog density falls by 1/e
  * - `radius`: radius in meters around the anchor that cloud layers cover
  */

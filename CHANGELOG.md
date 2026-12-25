@@ -15,6 +15,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
 - Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.
 - The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
+- Fog is now as thick as the reported visibility says: things farther away than that are practically gone, where before you saw well past it.
 - Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
