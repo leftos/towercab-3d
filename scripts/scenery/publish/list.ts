@@ -4,7 +4,7 @@ import {
   isRecord,
   messageOf,
   type ListedAirport,
-  type ReleaseTag,
+  type ReleaseEntry,
   type ScannedAirport,
   type SceneryFile,
   type SceneryList,
@@ -102,7 +102,7 @@ export function parseListJson(bytes: Buffer): SceneryList {
   }
 }
 
-export function nextReleaseNumber(releases: ReleaseTag[], tags: string[] = []): number {
+export function nextReleaseNumber(releases: ReleaseEntry[], tags: string[] = []): number {
   let highest = 0
   for (const name of [...releases.map((release) => release.tag), ...tags]) {
     const match = /^r(\d+)$/.exec(name)

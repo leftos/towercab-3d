@@ -5,7 +5,13 @@ import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { checkScenery, loadCities } from './publish/checks.ts'
-import { GhReleases, SCENERY_RELEASES_URL, SCENERY_REPO, type SceneryReleases } from './publish/github.ts'
+import {
+  DraftLookupError,
+  GhReleases,
+  SCENERY_RELEASES_URL,
+  SCENERY_REPO,
+  type SceneryReleases,
+} from './publish/github.ts'
 import {
   MAX_LIST_BYTES,
   nextReleaseNumber,
@@ -26,8 +32,8 @@ import {
   messageOf,
   type PublishedListRead,
   type ReleaseAsset,
+  type ReleaseEntry,
   type ReleaseState,
-  type ReleaseTag,
   type SceneryList,
   type UploadFile,
 } from './publish/types.ts'
@@ -114,11 +120,13 @@ function checkAppKey(commandsPath: string, publicKey: PublicKeyInfo, context: Pu
   }
 }
 
-function checkNoDrafts(releases: ReleaseTag[]): void {
+function checkNoDrafts(releases: ReleaseEntry[]): void {
   const drafts = releases.filter((release) => release.draft)
   if (drafts.length === 0) return
   const lines = drafts.map(
-    (release) => `draft release ${release.tag} exists; delete it with: gh release delete ${release.tag} -R ${SCENERY_REPO} --yes`,
+    (release) =>
+      `draft release ${release.tag} (id ${release.id}) exists; if no other publish is running, delete it with: ` +
+      `gh api -X DELETE repos/${SCENERY_REPO}/releases/${release.id}`,
   )
   throw new Error(lines.join('\n'))
 }
@@ -135,7 +143,7 @@ function releaseNumber(tag: string): number | null {
   return match ? Number(match[1]) : null
 }
 
-function publishedDescending(releases: ReleaseTag[]): ReleaseTag[] {
+function publishedDescending(releases: ReleaseEntry[]): ReleaseEntry[] {
   return releases
     .filter((release) => !release.draft && releaseNumber(release.tag) !== null)
     .sort((a, b) => (releaseNumber(b.tag) ?? 0) - (releaseNumber(a.tag) ?? 0))
@@ -157,24 +165,24 @@ function cureCodes(assetNames: string[], sceneryCodes: string[]): string[] {
   return first ? [first] : []
 }
 
-async function damagedReleaseCure(context: PublishContext, tag: string, sceneryCodes: string[]): Promise<string> {
-  let assets: ReleaseAsset[]
-  try {
-    assets = await context.releases.listReleaseAssets(tag)
-  } catch (error) {
-    throw new Error(`could not read the assets of ${tag}: ${messageOf(error)}`)
-  }
-  return releaseCureCommand(cureCodes(assets.map((asset) => asset.name), sceneryCodes))
+function damagedReleaseCure(entry: ReleaseEntry, sceneryCodes: string[]): string {
+  return releaseCureCommand(cureCodes(entry.files.map((file) => file.name), sceneryCodes))
 }
 
-async function readVerifiedList(context: PublishContext, tag: string, keyLine: string): Promise<VerifiedListOutcome> {
+async function readVerifiedList(
+  context: PublishContext,
+  entry: ReleaseEntry,
+  keyLine: string,
+): Promise<VerifiedListOutcome> {
   let read: PublishedListRead
   try {
-    read = await context.releases.readPublishedList(tag)
+    read = await context.releases.readPublishedList(entry)
   } catch (error) {
-    throw new Error(`could not read the list of ${tag}: ${messageOf(error)}`)
+    throw new Error(`could not read the list of ${entry.tag}: ${messageOf(error)}`)
   }
-  if (read.kind === 'missing') return { kind: 'unverified', reason: `release ${tag} has no asset scenery-1.txt` }
+  if (read.kind === 'missing') {
+    return { kind: 'unverified', reason: `release ${entry.tag} has no asset scenery-1.txt` }
+  }
   try {
     const json = verifySignedList(read.bytes, keyLine)
     return { kind: 'verified', list: parseListJson(json) }
@@ -185,7 +193,7 @@ async function readVerifiedList(context: PublishContext, tag: string, keyLine: s
 
 async function previousList(
   context: PublishContext,
-  releases: ReleaseTag[],
+  releases: ReleaseEntry[],
   keyLine: string,
   again: boolean,
   codes: string[],
@@ -193,13 +201,13 @@ async function previousList(
   const ordered = publishedDescending(releases)
   if (ordered.length === 0) return null
   if (!again) {
-    const outcome = await readVerifiedList(context, ordered[0].tag, keyLine)
+    const outcome = await readVerifiedList(context, ordered[0], keyLine)
     if (outcome.kind === 'verified') return outcome.list
-    const cure = await damagedReleaseCure(context, ordered[0].tag, codes)
+    const cure = damagedReleaseCure(ordered[0], codes)
     throw new Error(`${ordered[0].tag}: its list does not verify: ${outcome.reason}; publish again with: ${cure}`)
   }
   for (let at = 0; at < ordered.length; at++) {
-    const outcome = await readVerifiedList(context, ordered[at].tag, keyLine)
+    const outcome = await readVerifiedList(context, ordered[at], keyLine)
     if (outcome.kind === 'verified') return outcome.list
     const next = ordered[at + 1]
     const using = next ? next.tag : 'none'
@@ -245,65 +253,108 @@ function compareAssets(actual: ReleaseAsset[], expected: ReleaseAsset[]): void {
   }
 }
 
-async function deleteDraftSafely(context: PublishContext, tag: string): Promise<string> {
+async function deleteDraftSafely(context: PublishContext, id: number, tag: string): Promise<string> {
   try {
-    await context.releases.deleteDraft(tag)
+    await context.releases.deleteDraft(id)
     return `deleted draft ${tag}`
   } catch (error) {
     return `could not delete draft ${tag}: ${messageOf(error)}`
   }
 }
 
-async function releaseStateSafely(context: PublishContext, tag: string): Promise<ReleaseStateResult> {
+async function releaseStateSafely(context: PublishContext, id: number): Promise<ReleaseStateResult> {
   try {
-    return { state: await context.releases.releaseState(tag) }
+    return { state: await context.releases.releaseState(id) }
   } catch (error) {
     return { state: null, error: messageOf(error) }
   }
 }
 
-async function createDraftTracked(
+export interface PublicationStart {
+  release: number
+  startingIds: Set<number>
+}
+
+type DraftLookup =
+  | { kind: 'error'; error: string }
+  | { kind: 'none' }
+  | { kind: 'one'; entry: ReleaseEntry }
+  | { kind: 'several'; entries: ReleaseEntry[] }
+
+async function draftsByTagSafely(context: PublishContext, tag: string): Promise<DraftLookup> {
+  let releases: ReleaseEntry[]
+  try {
+    releases = await context.releases.listReleases()
+  } catch (error) {
+    return { kind: 'error', error: messageOf(error) }
+  }
+  const drafts = releases.filter((release) => release.draft && release.tag === tag)
+  if (drafts.length === 0) return { kind: 'none' }
+  if (drafts.length === 1) return { kind: 'one', entry: drafts[0] }
+  return { kind: 'several', entries: drafts }
+}
+
+async function failCreateDraft(
   context: PublishContext,
-  release: number,
+  tag: string,
+  firstError: unknown,
+  startingIds: Set<number>,
+): Promise<never> {
+  const found = await draftsByTagSafely(context, tag)
+  const first = messageOf(firstError)
+  if (found.kind === 'error') {
+    throw new Error(`${first}; could not read release ${tag}: ${found.error}; nothing was deleted`)
+  }
+  if (found.kind === 'none') throw firstError
+  if (found.kind === 'several') {
+    const ids = found.entries.map((entry) => entry.id).join(', ')
+    throw new Error(`${first}; drafts ${ids} with tag ${tag} may belong to another publish; nothing was deleted`)
+  }
+  if (startingIds.has(found.entry.id)) {
+    throw new Error(
+      `${first}; draft ${found.entry.id} with tag ${tag} was already listed before this run ` +
+        'and may belong to another publish; nothing was deleted',
+    )
+  }
+  const outcome = await deleteDraftSafely(context, found.entry.id, tag)
+  throw new Error(`${first}; ${outcome}`)
+}
+
+export async function createDraftTracked(
+  context: PublishContext,
+  start: PublicationStart,
   notes: string,
   files: UploadFile[],
   expected: ReleaseAsset[],
-): Promise<void> {
-  const tag = `r${release}`
+): Promise<ReleaseEntry> {
+  const tag = `r${start.release}`
+  const entry = await context.releases
+    .createDraft(tag, `Scenery ${start.release}`, notes, files)
+    .catch((error: unknown) => {
+      if (error instanceof DraftLookupError) throw error
+      return failCreateDraft(context, tag, error, start.startingIds)
+    })
   try {
-    await context.releases.createDraft(tag, `Scenery ${release}`, notes, files)
+    compareAssets(entry.files, expected)
   } catch (error) {
-    const state = await releaseStateSafely(context, tag)
-    if (state.state !== 'draft') {
-      if (state.error) {
-        throw new Error(`${messageOf(error)}; could not read release ${tag}: ${state.error}; nothing was deleted`)
-      }
-      throw error
-    }
-    const outcome = await deleteDraftSafely(context, tag)
+    const outcome = await deleteDraftSafely(context, entry.id, tag)
     throw new Error(`${messageOf(error)}; ${outcome}`)
   }
-  try {
-    const assets = await context.releases.listDraftAssets(tag)
-    compareAssets(assets, expected)
-  } catch (error) {
-    const outcome = await deleteDraftSafely(context, tag)
-    throw new Error(`${messageOf(error)}; ${outcome}`)
-  }
+  return entry
 }
 
-async function publishTracked(context: PublishContext, release: number): Promise<void> {
-  const tag = `r${release}`
+async function publishTracked(context: PublishContext, entry: ReleaseEntry): Promise<void> {
+  const tag = entry.tag
   try {
-    await context.releases.publishLatest(tag)
+    await context.releases.publish(entry.id, { latest: true })
   } catch (error) {
-    const state = await releaseStateSafely(context, tag)
+    const state = await releaseStateSafely(context, entry.id)
     if (state.state === 'draft') {
-      const outcome = await deleteDraftSafely(context, tag)
+      const outcome = await deleteDraftSafely(context, entry.id, tag)
       throw new Error(`${messageOf(error)}; ${outcome}`)
     }
     if (state.state === 'published') {
-      throw new Error(`${messageOf(error)}; r${release} is public, nothing was deleted`)
+      throw new Error(`${messageOf(error)}; ${tag} is public, nothing was deleted`)
     }
     const detail = state.error ?? `release ${tag} is ${state.state}`
     throw new Error(`${messageOf(error)}; could not read release ${tag}: ${detail}; nothing was deleted`)
@@ -313,12 +364,12 @@ async function publishTracked(context: PublishContext, release: number): Promise
 async function createAndPublish(
   context: PublishContext,
   plan: PublicationPlan,
-  release: number,
+  start: PublicationStart,
   files: UploadFile[],
   expected: ReleaseAsset[],
 ): Promise<void> {
-  await createDraftTracked(context, release, noteLines(plan.changed).join('\n'), files, expected)
-  await publishTracked(context, release)
+  const entry = await createDraftTracked(context, start, noteLines(plan.changed).join('\n'), files, expected)
+  await publishTracked(context, entry)
 }
 
 function describeDifference(what: string, expected: Buffer, actual: Buffer): string {
@@ -383,10 +434,11 @@ async function verifyPublished(check: PublishedCheck): Promise<void> {
 async function publishRelease(
   context: PublishContext,
   plan: PublicationPlan,
-  release: number,
+  start: PublicationStart,
   signedList: Buffer,
   keyLine: string,
 ): Promise<void> {
+  const release = start.release
   const dir = mkdtempSync(join(tmpdir(), 'tc3d-scenery-publish-'))
   try {
     const files: UploadFile[] = []
@@ -401,7 +453,7 @@ async function publishRelease(
     writeFileSync(listPath, signedList)
     files.push({ name: 'scenery-1.txt', path: listPath })
     expected.push({ name: 'scenery-1.txt', size: signedList.length })
-    await createAndPublish(context, plan, release, files, expected)
+    await createAndPublish(context, plan, start, files, expected)
     const check: PublishedCheck = {
       context,
       plan,
@@ -439,6 +491,7 @@ async function runScenery(
   const publicKey = readPublicKey(keyPath)
   checkAppKey(paths.commandsPath, publicKey, context)
   const releases = await context.releases.listReleases()
+  const startingIds = new Set(releases.map((entry) => entry.id))
   checkNoDrafts(releases)
   if (await context.releases.repositoryIsEmpty()) {
     throw new Error(
@@ -467,7 +520,7 @@ async function runScenery(
   for (const line of summaryLines(plan, release, signedList.length)) context.out(line)
   if (command === 'check') return 0
   if (!yes) await confirmPublish(context)
-  await publishRelease(context, plan, release, signedList, publicKey.keyLine)
+  await publishRelease(context, plan, { release, startingIds }, signedList, publicKey.keyLine)
   return 0
 }
 

@@ -20,14 +20,17 @@ export interface SceneryList {
 export interface ScannedAirport {
   code: string
   name: string
+  version: string
   folder: string
   files: SceneryFile[]
   contents: Record<string, Buffer>
 }
 
-export interface ReleaseTag {
+export interface ReleaseEntry {
+  id: number
   tag: string
   draft: boolean
+  files: ReleaseAsset[]
 }
 
 export type ReleaseState = 'missing' | 'draft' | 'published'

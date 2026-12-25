@@ -32,7 +32,8 @@ Both commands refuse, before anything is uploaded:
 
 - a folder that fails its checks: the airport code and its city in `src-tauri/resources/airports.json`, a valid `manifest.json` for that airport, and only the `.glb` files it uses, each self-contained and within the size limit;
 - an airport in the previous list that has no folder any more;
-- a repository that is missing or has no commits, or that holds a draft release (the message gives the command that deletes it);
+- a manifest whose `version` is not three plain numbers such as `1.0.0`, or is `0.0.0`, which the dev copy uses;
+- a repository that is missing or has no commits, or that holds a draft release (the message gives its id and the command that deletes it, to be run only when no other publish is running);
 - a newest list that does not verify against the key (the message gives the `--again` command);
 - a signed list larger than the app accepts.
 
@@ -40,7 +41,7 @@ Both commands refuse, before anything is uploaded:
 
 ## When it fails
 
-**Before the release is public**, the script deletes its draft, and no user sees anything. Fix the cause and run `publish` again. If the message says the draft could not be deleted or read, or the run was killed, the next run names the leftover draft and the command that deletes it.
+**Before the release is public**, the script deletes its draft, and no user sees anything. Fix the cause and run `publish` again. The script deletes only a draft it made itself: when it cannot tell, it keeps the draft and says so. If the message says the draft could not be deleted or read, or was kept, or the run was killed, the next run names the leftover draft and the command that deletes it.
 
 **After the release is public**, the script deletes nothing, and the fix is always a new publication.
 

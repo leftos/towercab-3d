@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node
 import { join } from 'node:path'
 import { parseSceneryManifest } from '../../../src/renderer/utils/sceneryManifest.ts'
 import { compareStrings, isRecord, messageOf, type ScannedAirport, type SceneryFile } from './types.ts'
+import { parseSceneryVersion } from './version.ts'
 
 export const MANIFEST = 'manifest.json'
 export const MAX_FILE_BYTES = 100 * 1024 * 1024
@@ -102,26 +103,44 @@ function collectFiles(folder: string, errors: string[], fs: SceneryFileSystem): 
   return files
 }
 
-function checkManifest(code: string, file: FolderFile, glbNames: Set<string>, errors: string[]): Set<string> | null {
-  if (!file.bytes) return null
+function checkManifestVersion(version: unknown, errors: string[]): string | null {
+  const parsed = parseSceneryVersion(version)
+  if (!parsed) {
+    errors.push(`${MANIFEST}: version is ${JSON.stringify(version)}, expected three numbers such as 1.0.0`)
+    return null
+  }
+  if (parsed.major === 0 && parsed.minor === 0 && parsed.patch === 0) {
+    errors.push(`${MANIFEST}: version 0.0.0 is the dev copy's; raise it`)
+  }
+  return version as string
+}
+
+function checkManifest(
+  code: string,
+  file: FolderFile,
+  glbNames: Set<string>,
+  errors: string[],
+): { used: Set<string> | null; version: string | null } {
+  if (!file.bytes) return { used: null, version: null }
   let parsed: unknown
   try {
     parsed = JSON.parse(file.bytes.toString('utf8'))
   } catch (error) {
     errors.push(`${MANIFEST}: does not parse: ${messageOf(error)}`)
-    return null
+    return { used: null, version: null }
   }
   const judged = parseSceneryManifest(parsed)
   if (!judged.ok) {
     for (const error of judged.errors) errors.push(`${MANIFEST}: ${error}`)
   }
-  if (!isRecord(parsed)) return null
+  if (!isRecord(parsed)) return { used: null, version: null }
   if (parsed.type !== 'scenery') errors.push(`${MANIFEST}: type is ${JSON.stringify(parsed.type)}, expected "scenery"`)
   if (parsed.airport !== code) {
     errors.push(`${MANIFEST}: airport is ${JSON.stringify(parsed.airport)}, expected "${code}"`)
   }
+  const version = checkManifestVersion(parsed.version, errors)
   const used = new Set<string>()
-  if (!Array.isArray(parsed.models)) return used
+  if (!Array.isArray(parsed.models)) return { used, version }
   parsed.models.forEach((model, at) => {
     const modelFile = isRecord(model) ? model.modelFile : undefined
     if (typeof modelFile !== 'string') return
@@ -131,7 +150,7 @@ function checkManifest(code: string, file: FolderFile, glbNames: Set<string>, er
     }
     used.add(modelFile)
   })
-  return used
+  return { used, version }
 }
 
 function checkExternalUris(name: string, parsed: unknown): string[] {
@@ -208,14 +227,14 @@ function classifyFiles(files: FolderFile[], errors: string[]): { manifest?: Fold
   return { manifest, glbs }
 }
 
-function validateContents(code: string, files: FolderFile[], errors: string[]): void {
+function validateContents(code: string, files: FolderFile[], errors: string[]): string | null {
   const { manifest, glbs } = classifyFiles(files, errors)
   if (!manifest) {
     errors.push(`no ${MANIFEST}`)
-    return
+    return null
   }
   const names = new Set(glbs.map((glb) => glb.name))
-  const used = checkManifest(code, manifest, names, errors)
+  const { used, version } = checkManifest(code, manifest, names, errors)
   if (used) {
     for (const glb of glbs) {
       if (!used.has(glb.name)) errors.push(`${glb.name}: is not used by ${MANIFEST}`)
@@ -224,6 +243,7 @@ function validateContents(code: string, files: FolderFile[], errors: string[]): 
   for (const glb of glbs) {
     if (glb.bytes) errors.push(...checkGlb(glb.name, glb.bytes))
   }
+  return version
 }
 
 function snapshotFiles(files: FolderFile[]): { files: SceneryFile[]; contents: Record<string, Buffer> } {
@@ -251,10 +271,11 @@ function scanFolder(code: string, folder: string, cities: Map<string, string>, f
     if (!city || city.trim() === '') errors.push(`no city for ${code} in airports.json`)
   }
   const files = collectFiles(folder, errors, fs)
-  validateContents(code, files, errors)
+  const version = validateContents(code, files, errors)
   if (errors.length > 0) return { code, errors, airport: null }
+  if (version === null) throw new Error(`${code}: ${MANIFEST} has no version after the checks accepted it`)
   const name = cities.get(code) ?? ''
-  return { code, errors, airport: { code, name, folder, ...snapshotFiles(files) } }
+  return { code, errors, airport: { code, name, version, folder, ...snapshotFiles(files) } }
 }
 
 export function checkScenery(

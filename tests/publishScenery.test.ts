@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { NODE_SCENERY_FILES, checkScenery, isAirportCode, loadCities } from '../scripts/scenery/publish/checks.ts'
 import {
   CREATE_REPOSITORY_COMMAND,
+  DraftLookupError,
   GhReleases,
   ghEnvironment,
   type SceneryReleases,
@@ -20,7 +21,7 @@ import {
   planPublication,
   serializeList,
 } from '../scripts/scenery/publish/list.ts'
-import { runCommand, type PublishContext } from '../scripts/scenery/publish.ts'
+import { createDraftTracked, runCommand, type PublishContext } from '../scripts/scenery/publish.ts'
 import {
   readPublicKey,
   sceneryKeyPath,
@@ -31,13 +32,14 @@ import type {
   ListedAirport,
   PublishedListRead,
   ReleaseAsset,
+  ReleaseEntry,
   ReleaseState,
-  ReleaseTag,
   ScannedAirport,
   SceneryFile,
   SceneryList,
   UploadFile,
 } from '../scripts/scenery/publish/types.ts'
+import { compareSceneryVersions, parseSceneryVersion } from '../scripts/scenery/publish/version.ts'
 
 const REPO = resolve(__dirname, '..')
 const TAURI_CLI = join(REPO, 'node_modules', '@tauri-apps', 'cli', 'tauri.js')
@@ -92,7 +94,7 @@ function scanned(code: string, name: string, contents: Record<string, string> = 
     .sort(byName)
   const data: Record<string, Buffer> = {}
   for (const [fileName, content] of Object.entries(contents)) data[fileName] = Buffer.from(content)
-  return { code, name, folder: join('/scenery', code), files, contents: data }
+  return { code, name, version: '1.0.0', folder: join('/scenery', code), files, contents: data }
 }
 
 function listed(code: string, name: string, release: number, contents: Record<string, string>): ListedAirport {
@@ -167,15 +169,24 @@ function allAirportAssets(): ReleaseAsset[] {
   ]
 }
 
+function releaseEntry(id: number, tag: string, draft: boolean, files: ReleaseAsset[] = []): ReleaseEntry {
+  return { id, tag, draft, files }
+}
+
+type FakeRelease = Pick<ReleaseEntry, 'tag' | 'draft'> & { id?: number }
+
 interface FakeOptions {
-  releases?: ReleaseTag[]
+  releases?: FakeRelease[]
   publishedLists?: Record<string, Buffer>
   releaseAssets?: Record<string, ReleaseAsset[]>
   listReadErrors?: Record<string, string>
   tags?: string[]
   empty?: boolean
   failCreateBefore?: string
+  failCreateUnidentified?: string
   failCreateAfter?: string
+  failListReleases?: string
+  publishedOnCreateId?: number
   failDelete?: string
   failPublishDraft?: string
   failPublishPublic?: string
@@ -186,9 +197,8 @@ interface FakeOptions {
 
 class FakeReleases implements SceneryReleases {
   calls: string[] = []
-  releases: ReleaseTag[]
+  private entries: ReleaseEntry[]
   publishedLists: Record<string, Buffer>
-  releaseAssets: Record<string, ReleaseAsset[]>
   listReadErrors: Record<string, string>
   tags: string[]
   empty: boolean
@@ -196,25 +206,36 @@ class FakeReleases implements SceneryReleases {
   uploadedFiles: UploadFile[] = []
   draftTitle = ''
   draftNotes = ''
+  deletedIds: number[] = []
   failCreateBefore?: string
+  failCreateUnidentified?: string
   failCreateAfter?: string
+  failListReleases?: string
+  publishedOnCreateId?: number
   failDelete?: string
   failPublishDraft?: string
   failPublishPublic?: string
   failPublishUnreadable?: string
   corruptAssets?: (assets: ReleaseAsset[]) => ReleaseAsset[]
   mutateDownload?: (url: string) => Buffer | null
-  private unreadableTags = new Set<string>()
+  private unreadableIds = new Set<number>()
 
   constructor(options: FakeOptions = {}) {
-    this.releases = options.releases ?? []
+    this.entries = (options.releases ?? []).map((release, at) => ({
+      id: release.id ?? at + 1,
+      tag: release.tag,
+      draft: release.draft,
+      files: (options.releaseAssets?.[release.tag] ?? []).map((asset) => ({ ...asset })),
+    }))
     this.publishedLists = options.publishedLists ?? {}
-    this.releaseAssets = options.releaseAssets ?? {}
     this.listReadErrors = options.listReadErrors ?? {}
     this.tags = options.tags ?? []
     this.empty = options.empty ?? false
     this.failCreateBefore = options.failCreateBefore
+    this.failCreateUnidentified = options.failCreateUnidentified
     this.failCreateAfter = options.failCreateAfter
+    this.failListReleases = options.failListReleases
+    this.publishedOnCreateId = options.publishedOnCreateId
     this.failDelete = options.failDelete
     this.failPublishDraft = options.failPublishDraft
     this.failPublishPublic = options.failPublishPublic
@@ -223,9 +244,14 @@ class FakeReleases implements SceneryReleases {
     this.mutateDownload = options.mutateDownload
   }
 
-  async listReleases(): Promise<ReleaseTag[]> {
+  get releases(): Array<{ tag: string; draft: boolean }> {
+    return this.entries.map((entry) => ({ tag: entry.tag, draft: entry.draft }))
+  }
+
+  async listReleases(): Promise<ReleaseEntry[]> {
     this.calls.push('listReleases')
-    return this.releases.map((release) => ({ ...release }))
+    if (this.failListReleases) throw new Error(this.failListReleases)
+    return this.entries.map((entry) => ({ ...entry, files: entry.files.map((asset) => ({ ...asset })) }))
   }
 
   async repositoryIsEmpty(): Promise<boolean> {
@@ -238,71 +264,76 @@ class FakeReleases implements SceneryReleases {
     return [...this.tags]
   }
 
-  async readPublishedList(tag: string): Promise<PublishedListRead> {
-    this.calls.push(`readPublishedList:${tag}`)
-    const readError = this.listReadErrors[tag]
+  async readPublishedList(entry: ReleaseEntry): Promise<PublishedListRead> {
+    this.calls.push(`readPublishedList:${entry.tag}`)
+    const readError = this.listReadErrors[entry.tag]
     if (readError) throw new Error(readError)
-    const bytes = this.publishedLists[tag]
+    const bytes = this.publishedLists[entry.tag]
     return bytes ? { kind: 'bytes', bytes } : { kind: 'missing' }
   }
 
-  async listReleaseAssets(tag: string): Promise<ReleaseAsset[]> {
-    this.calls.push(`listReleaseAssets:${tag}`)
-    return (this.releaseAssets[tag] ?? []).map((asset) => ({ ...asset }))
-  }
-
-  async createDraft(tag: string, title: string, notes: string, files: UploadFile[]): Promise<void> {
+  async createDraft(tag: string, title: string, notes: string, files: UploadFile[]): Promise<ReleaseEntry> {
     this.calls.push('createDraft')
     if (this.failCreateBefore) throw new Error(this.failCreateBefore)
+    if (this.failCreateUnidentified) throw new DraftLookupError(this.failCreateUnidentified)
     this.draftTitle = title
     this.draftNotes = notes
     this.uploadedFiles = files
-    this.releases.push({ tag, draft: true })
+    const assets = files.map((upload) => ({ name: upload.name, size: readFileSync(upload.path).length }))
+    const entry: ReleaseEntry = {
+      id: this.nextId(),
+      tag,
+      draft: true,
+      files: this.corruptAssets ? this.corruptAssets(assets) : assets,
+    }
+    this.entries.push(entry)
+    if (this.publishedOnCreateId !== undefined) {
+      this.entries.push({ id: this.publishedOnCreateId, tag, draft: false, files: [] })
+    }
     for (const upload of files) {
       const bytes = readFileSync(upload.path)
-      const url = upload.name === 'scenery-1.txt'
-        ? `${RELEASES}/latest/download/scenery-1.txt`
-        : `${RELEASES}/download/${tag}/${upload.name}`
+      const url =
+        upload.name === 'scenery-1.txt'
+          ? `${RELEASES}/latest/download/scenery-1.txt`
+          : `${RELEASES}/download/${tag}/${upload.name}`
       this.publicFiles.set(url, bytes)
     }
     if (this.failCreateAfter) throw new Error(this.failCreateAfter)
+    return { ...entry, files: entry.files.map((asset) => ({ ...asset })) }
   }
 
-  async listDraftAssets(_tag: string): Promise<ReleaseAsset[]> {
-    this.calls.push('listDraftAssets')
-    const assets = this.uploadedFiles.map((upload) => ({
-      name: upload.name,
-      size: readFileSync(upload.path).length,
-    }))
-    return this.corruptAssets ? this.corruptAssets(assets) : assets
-  }
-
-  async publishLatest(tag: string): Promise<void> {
-    this.calls.push('publishLatest')
+  async publish(id: number, options: { latest: boolean }): Promise<void> {
+    this.calls.push(`publish:${id}:latest=${options.latest}`)
+    if (!this.entries.some((entry) => entry.id === id)) throw new Error(`no release with id ${id}`)
     if (this.failPublishDraft) throw new Error(this.failPublishDraft)
     if (this.failPublishPublic) {
-      this.setPublished(tag)
+      this.setPublished(id)
       throw new Error(this.failPublishPublic)
     }
     if (this.failPublishUnreadable) {
-      this.unreadableTags.add(tag)
+      this.unreadableIds.add(id)
       throw new Error(this.failPublishUnreadable)
     }
-    this.setPublished(tag)
+    this.setPublished(id)
   }
 
-  async releaseState(tag: string): Promise<ReleaseState> {
-    this.calls.push(`releaseState:${tag}`)
-    if (this.unreadableTags.has(tag)) throw new Error(`release ${tag} could not be read`)
-    return this.stateOf(tag)
+  async releaseState(id: number): Promise<ReleaseState> {
+    this.calls.push(`releaseState:${id}`)
+    if (this.unreadableIds.has(id)) {
+      const entry = this.entries.find((item) => item.id === id)
+      throw new Error(`release ${entry ? entry.tag : id} could not be read`)
+    }
+    return this.stateOf(id)
   }
 
-  async deleteDraft(tag: string): Promise<void> {
+  async deleteDraft(id: number): Promise<void> {
     this.calls.push('deleteDraft')
-    const state = this.stateOf(tag)
-    if (state !== 'draft') throw new Error(`release ${tag} is not a draft (${state})`)
+    const state = this.stateOf(id)
+    const entry = this.entries.find((item) => item.id === id)
+    if (state !== 'draft') throw new Error(`release ${entry ? entry.tag : id} is not a draft (${state})`)
     if (this.failDelete) throw new Error(this.failDelete)
-    this.releases = this.releases.filter((release) => !(release.tag === tag && release.draft))
+    this.deletedIds.push(id)
+    this.entries = this.entries.filter((item) => item.id !== id)
   }
 
   async downloadPublic(url: string): Promise<Buffer> {
@@ -314,14 +345,18 @@ class FakeReleases implements SceneryReleases {
     return bytes
   }
 
-  private setPublished(tag: string): void {
-    this.releases = this.releases.map((release) => (release.tag === tag ? { ...release, draft: false } : release))
+  private nextId(): number {
+    return this.entries.reduce((highest, entry) => Math.max(highest, entry.id), 0) + 1
   }
 
-  private stateOf(tag: string): ReleaseState {
-    const release = this.releases.find((item) => item.tag === tag)
-    if (!release) return 'missing'
-    return release.draft ? 'draft' : 'published'
+  private setPublished(id: number): void {
+    this.entries = this.entries.map((entry) => (entry.id === id ? { ...entry, draft: false } : entry))
+  }
+
+  private stateOf(id: number): ReleaseState {
+    const entry = this.entries.find((item) => item.id === id)
+    if (!entry) return 'missing'
+    return entry.draft ? 'draft' : 'published'
   }
 }
 
@@ -329,6 +364,7 @@ interface ContextOptions {
   password?: string | null
   askPassword?: () => Promise<string>
   commandsPath?: string
+  sceneryKey?: string
   confirmAnswer?: string
   confirmError?: string
   onConfirm?: () => void
@@ -338,7 +374,7 @@ function contextFor(fake: FakeReleases, options: ContextOptions = {}) {
   const out: string[] = []
   const error: string[] = []
   const confirmCalls: string[] = []
-  const env: Record<string, string | undefined> = { TC3D_SCENERY_KEY: keyPath }
+  const env: Record<string, string | undefined> = { TC3D_SCENERY_KEY: options.sceneryKey ?? keyPath }
   if (options.password !== null) env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = options.password ?? PASSWORD
   const context: PublishContext = {
     env,
@@ -502,9 +538,9 @@ describe('sceneryList', () => {
   it('givesTheNewReleaseToTheChangedAirportOnly', () => {
     expect(
       nextReleaseNumber([
-        { tag: 'r1', draft: false },
-        { tag: 'r3', draft: false },
-        { tag: 'other', draft: false },
+        { id: 1, tag: 'r1', draft: false, files: [] },
+        { id: 2, tag: 'r3', draft: false, files: [] },
+        { id: 3, tag: 'other', draft: false, files: [] },
       ]),
     ).toBe(4)
     const contents = { 'manifest.json': 'm', 'tower.glb': 'old' }
@@ -696,6 +732,22 @@ describe('sceneryChecks', () => {
     expect(checkError(sceneryRoot)).toMatch(/manifest\.json: airport is "KLAX", expected "KSFO"/)
   })
 
+  it('refusesAManifestVersionThatIsNotThreeNumbers', () => {
+    const raw = JSON.parse(manifest('KSFO')) as Record<string, unknown>
+    raw.version = '1.10'
+    writeFolder(sceneryRoot, 'KSFO', { ...defaultFiles('KSFO'), 'manifest.json': JSON.stringify(raw) })
+    expect(checkError(sceneryRoot)).toMatch(
+      /KSFO: manifest\.json: version is "1\.10", expected three numbers such as 1\.0\.0/,
+    )
+  })
+
+  it('refusesTheDevCopysZeroVersion', () => {
+    const raw = JSON.parse(manifest('KSFO')) as Record<string, unknown>
+    raw.version = '0.0.0'
+    writeFolder(sceneryRoot, 'KSFO', { ...defaultFiles('KSFO'), 'manifest.json': JSON.stringify(raw) })
+    expect(checkError(sceneryRoot)).toMatch(/KSFO: manifest\.json: version 0\.0\.0 is the dev copy's; raise it/)
+  })
+
   it('refusesAManifestModelThatNamesNoFileOfTheFolder', () => {
     writeFolder(sceneryRoot, 'KSFO', {
       ...defaultFiles('KSFO'),
@@ -803,6 +855,17 @@ describe('sceneryChecks', () => {
     expect(message).not.toMatch(/KSFO:/)
   })
 
+  it('readsTheVersionFromTheManifestBytesItHashes', () => {
+    const raw = JSON.parse(manifest('KSFO')) as Record<string, unknown>
+    raw.version = '2.3.4'
+    const text = JSON.stringify(raw)
+    writeFolder(sceneryRoot, 'KSFO', { 'manifest.json': text, 'tower.glb': glb() })
+    const airports = checkScenery(sceneryRoot, CITIES)
+    expect(airports[0].version).toBe('2.3.4')
+    const manifestFile = airports[0].files.find((fileInfo) => fileInfo.name === 'manifest.json')
+    expect(manifestFile).toEqual({ name: 'manifest.json', size: Buffer.byteLength(text), sha256: sha256(text) })
+  })
+
   it('refusesAnIcaoMissingFromAirportsJson', () => {
     writeFolder(sceneryRoot, 'KZZZ', { 'manifest.json': manifest('KZZZ'), 'tower.glb': glb() })
     expect(checkError(sceneryRoot)).toMatch(/KZZZ: no city for KZZZ in airports\.json/)
@@ -829,15 +892,56 @@ describe('sceneryChecks', () => {
   })
 })
 
+describe('sceneryVersions', () => {
+  interface VersionCases {
+    allowed: string[]
+    refused: string[]
+    ordered: string[]
+  }
+
+  function versionCases(): VersionCases {
+    const path = join(__dirname, '..', 'src-tauri', 'src', 'scenery', 'fixtures', 'versions.json')
+    return JSON.parse(readFileSync(path, 'utf8')) as VersionCases
+  }
+
+  it('acceptsAndRefusesEveryRowOfVersionsJson', () => {
+    const cases = versionCases()
+    const badAllowed = cases.allowed.filter((text) => parseSceneryVersion(text) === null)
+    const badRefused = cases.refused.filter((text) => parseSceneryVersion(text) !== null)
+    expect(badAllowed).toEqual([])
+    expect(badRefused).toEqual([])
+    for (const value of [1, null, undefined, {}, ['1.0.0'], true]) {
+      expect(parseSceneryVersion(value)).toBeNull()
+    }
+  })
+
+  it('ordersTheOrderedRowsStrictlyRisingInBothDirections', () => {
+    const cases = versionCases()
+    const parsed = cases.ordered.map((text) => parseSceneryVersion(text)!)
+    for (const [at, version] of parsed.entries()) {
+      expect(compareSceneryVersions(version, version)).toBe(0)
+      for (let next = at + 1; next < parsed.length; next++) {
+        expect(compareSceneryVersions(version, parsed[next])).toBeLessThan(0)
+        expect(compareSceneryVersions(parsed[next], version)).toBeGreaterThan(0)
+      }
+    }
+    expect(cases.ordered.indexOf('1.9.0')).toBeLessThan(cases.ordered.indexOf('1.10.0'))
+    expect(cases.ordered.indexOf('1.0.9')).toBeLessThan(cases.ordered.indexOf('1.0.10'))
+  })
+})
+
 describe('sceneryRefusalsThroughTheFlow', () => {
-  it('refusesALeftOverDraftByNameWithTheDeleteCommand', async () => {
+  it('refusesALeftOverDraftWithItsTagIdAndDeleteCommand', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({ releases: [{ tag: 'r2', draft: true }] })
+    const fake = new FakeReleases({ releases: [{ id: 7, tag: 'r2', draft: true }] })
     const { context, error } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(1)
-    expect(error.join('\n')).toContain('r2')
-    expect(error.join('\n')).toContain(`gh release delete r2 -R ${REPO_SLUG} --yes`)
+    const text = error.join('\n')
+    expect(text).toContain('r2')
+    expect(text).toContain('7')
+    expect(text).toContain(`gh api -X DELETE repos/${REPO_SLUG}/releases/7`)
+    expect(text).toContain('no other publish is running')
     expect(fake.calls).toEqual(['listReleases'])
   })
 
@@ -859,7 +963,6 @@ describe('sceneryRefusalsThroughTheFlow', () => {
       'repositoryIsEmpty',
       'listTags',
       'readPublishedList:r1',
-      'listReleaseAssets:r1',
     ])
   })
 
@@ -880,6 +983,29 @@ describe('sceneryRefusalsThroughTheFlow', () => {
     expect(error.join('\n')).toContain('KLAX (Los Angeles)')
     expect(error.join('\n')).toMatch(/no folder in scenery/)
     expect(fake.calls).toEqual(['listReleases', 'repositoryIsEmpty', 'listTags', 'readPublishedList:r1'])
+  })
+
+  it('refusesABadManifestVersionBeforeTheKeyOrAReleaseCallIsTouched', async () => {
+    const refusals = [
+      ['1.10', /KSFO: manifest\.json: version is "1\.10", expected three numbers such as 1\.0\.0/],
+      ['0.0.0', /KSFO: manifest\.json: version 0\.0\.0 is the dev copy's; raise it/],
+    ] as const
+    for (const [version, expected] of refusals) {
+      writeValidScenery()
+      const raw = JSON.parse(manifest('KSFO')) as Record<string, unknown>
+      raw.version = version
+      writeFileSync(join(sceneryRoot, 'KSFO', 'manifest.json'), JSON.stringify(raw))
+      const fake = new FakeReleases()
+      const missingKey = join(makeTemp('tc3d-pub-cmd-'), 'commands.rs')
+      const unreadableKey = join(makeTemp('tc3d-pub-missing-key-'), 'scenery.key')
+      const { context, error } = contextFor(fake, { commandsPath: missingKey, sceneryKey: unreadableKey })
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      const text = error.join('\n')
+      expect(text).toMatch(expected)
+      expect(text).not.toMatch(/ENOENT|PUBLIC_KEY|no public key/)
+      expect(fake.calls).toEqual([])
+    }
   })
 
   it('refusesWhenTheAppPublicKeyDiffers', async () => {
@@ -997,8 +1123,7 @@ describe('publishFlow', () => {
       'listTags',
       'readPublishedList:r1',
       'createDraft',
-      'listDraftAssets',
-      'publishLatest',
+      'publish:2:latest=true',
       `downloadPublic:${RELEASES}/latest/download/scenery-1.txt`,
       `downloadPublic:${RELEASES}/download/r2/KOAK-manifest.json`,
       `downloadPublic:${RELEASES}/download/r2/KOAK-tower.glb`,
@@ -1037,7 +1162,7 @@ describe('publishFlow', () => {
       'repositoryIsEmpty',
       'listTags',
       'createDraft',
-      'releaseState:r1',
+      'listReleases',
       'deleteDraft',
     ])
     expect(error.join('\n')).toContain('upload failed')
@@ -1056,7 +1181,7 @@ describe('publishFlow', () => {
       'repositoryIsEmpty',
       'listTags',
       'createDraft',
-      'releaseState:r1',
+      'listReleases',
     ])
     expect(error.join('\n')).toContain('upload failed')
     expect(error.join('\n')).not.toContain('deleted draft')
@@ -1077,7 +1202,6 @@ describe('publishFlow', () => {
       'repositoryIsEmpty',
       'listTags',
       'createDraft',
-      'listDraftAssets',
       'deleteDraft',
     ])
     expect(error.join('\n')).toMatch(/scenery-1\.txt has size \d+, expected \d+/)
@@ -1101,9 +1225,77 @@ describe('publishFlow', () => {
       'repositoryIsEmpty',
       'listTags',
       'createDraft',
-      'releaseState:r1',
+      'listReleases',
       'deleteDraft',
     ])
+  })
+
+  it('rethrowsAnUnidentifiedCreatedDraftUntouchedWithoutListingAgain', async () => {
+    writeValidScenery()
+    const messages = [
+      'expected one draft release with tag r1 after creating it, found 0 (ids: none); nothing was deleted',
+      'expected one draft release with tag r1 after creating it, found 2 (ids: 60, 61); nothing was deleted',
+    ]
+    for (const message of messages) {
+      const fake = new FakeReleases({ failCreateUnidentified: message })
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      expect(error.find((line) => line.startsWith('publish: '))).toBe(`publish: ${message}`)
+      expect(fake.calls).toEqual(['listReleases', 'repositoryIsEmpty', 'listTags', 'createDraft'])
+      expect(fake.deletedIds).toEqual([])
+    }
+  })
+
+  it('deletesOnlyTheNewDraftWhenAPublishedAndADraftShareTheTagAfterCreateFails', async () => {
+    writeValidScenery()
+    const fake = new FakeReleases({ failCreateAfter: 'upload failed', publishedOnCreateId: 10 })
+    const { context, error } = contextFor(fake)
+    const code = await runCommand(['publish', '--yes'], context)
+    expect(code).toBe(1)
+    expect(error.join('\n')).toContain('upload failed')
+    expect(error.join('\n')).toContain('deleted draft r1')
+    expect(fake.deletedIds).toEqual([1])
+    expect(fake.releases).toEqual([{ tag: 'r1', draft: false }])
+  })
+
+  it('keepsADraftThatWasAlreadyListedWhenCreateFails', async () => {
+    writeValidScenery()
+    const fake = new FakeReleases({ releases: [{ id: 7, tag: 'r1', draft: true }], failCreateBefore: 'upload failed' })
+    const { context } = contextFor(fake)
+    await expect(
+      createDraftTracked(context, { release: 1, startingIds: new Set([7]) }, 'notes', [], []),
+    ).rejects.toThrow(
+      'upload failed; draft 7 with tag r1 was already listed before this run and may belong to another publish; ' +
+        'nothing was deleted',
+    )
+    expect(fake.deletedIds).toEqual([])
+    expect(fake.releases).toEqual([{ tag: 'r1', draft: true }])
+    expect(fake.calls).toEqual(['createDraft', 'listReleases'])
+  })
+
+  it('keepsEveryDraftWhenCreateFailsWithSeveralOrAnUnreadableListing', async () => {
+    writeValidScenery()
+    const several = new FakeReleases({
+      releases: [{ id: 7, tag: 'r1', draft: true }],
+      failCreateAfter: 'upload failed',
+    })
+    const first = contextFor(several)
+    await expect(
+      createDraftTracked(first.context, { release: 1, startingIds: new Set([7]) }, 'notes', [], []),
+    ).rejects.toThrow('upload failed; drafts 7, 8 with tag r1 may belong to another publish; nothing was deleted')
+    expect(several.deletedIds).toEqual([])
+    expect(several.releases).toEqual([
+      { tag: 'r1', draft: true },
+      { tag: 'r1', draft: true },
+    ])
+
+    const unreadable = new FakeReleases({ failCreateBefore: 'upload failed', failListReleases: 'network down' })
+    const second = contextFor(unreadable)
+    await expect(
+      createDraftTracked(second.context, { release: 1, startingIds: new Set() }, 'notes', [], []),
+    ).rejects.toThrow('upload failed; could not read release r1: network down; nothing was deleted')
+    expect(unreadable.deletedIds).toEqual([])
   })
 
   it('deletesNothingAndExitsOneWhenAPublicFileDiffersAfterPublishing', async () => {
@@ -1137,7 +1329,7 @@ describe('publishFlow', () => {
     expect(error.join('\n')).toMatch(/PUBLIC_KEY .* None/)
   })
 
-  it('deletesTheDraftWhenPublishLatestFailsWhileItIsStillADraft', async () => {
+  it('deletesTheDraftWhenPublishFailsWhileItIsStillADraft', async () => {
     writeValidScenery()
     const fake = new FakeReleases({ failPublishDraft: 'publish failed' })
     const { context, error } = contextFor(fake)
@@ -1148,9 +1340,8 @@ describe('publishFlow', () => {
       'repositoryIsEmpty',
       'listTags',
       'createDraft',
-      'listDraftAssets',
-      'publishLatest',
-      'releaseState:r1',
+      'publish:1:latest=true',
+      'releaseState:1',
       'deleteDraft',
     ])
     expect(error.join('\n')).toContain('publish failed')
@@ -1158,7 +1349,7 @@ describe('publishFlow', () => {
     expect(fake.releases).toEqual([])
   })
 
-  it('saysTheReleaseIsPublicAndDeletesNothingWhenPublishLatestFailsAfterPublishing', async () => {
+  it('saysTheReleaseIsPublicAndDeletesNothingWhenPublishFailsAfterPublishing', async () => {
     writeValidScenery()
     const fake = new FakeReleases({ failPublishPublic: 'publish failed' })
     const { context, error } = contextFor(fake)
@@ -1169,9 +1360,8 @@ describe('publishFlow', () => {
       'repositoryIsEmpty',
       'listTags',
       'createDraft',
-      'listDraftAssets',
-      'publishLatest',
-      'releaseState:r1',
+      'publish:1:latest=true',
+      'releaseState:1',
     ])
     const text = error.join('\n')
     expect(text).toContain('publish failed')
@@ -1179,7 +1369,7 @@ describe('publishFlow', () => {
     expect(fake.releases).toEqual([{ tag: 'r1', draft: false }])
   })
 
-  it('deletesNothingWhenTheReleaseCannotBeReadAfterPublishLatestFails', async () => {
+  it('deletesNothingWhenTheReleaseCannotBeReadAfterPublishFails', async () => {
     writeValidScenery()
     const fake = new FakeReleases({ failPublishUnreadable: 'publish failed' })
     const { context, error } = contextFor(fake)
@@ -1190,9 +1380,8 @@ describe('publishFlow', () => {
       'repositoryIsEmpty',
       'listTags',
       'createDraft',
-      'listDraftAssets',
-      'publishLatest',
-      'releaseState:r1',
+      'publish:1:latest=true',
+      'releaseState:1',
     ])
     const text = error.join('\n')
     expect(text).toContain('publish failed')
@@ -1439,7 +1628,6 @@ describe('previousListFallback', () => {
       'repositoryIsEmpty',
       'listTags',
       'readPublishedList:r5',
-      'listReleaseAssets:r5',
     ])
     expect(fake.calls).not.toContain('createDraft')
   })
@@ -1577,7 +1765,6 @@ describe('previousListFallback', () => {
       'repositoryIsEmpty',
       'listTags',
       'readPublishedList:r5',
-      'listReleaseAssets:r5',
     ])
 
     const withAgain = new FakeReleases({
@@ -1817,70 +2004,288 @@ describe('githubReleases', () => {
 
   it('deleteDraftRefusesPublishedAndUnreadableReleasesAndDeletesOnlyADraft', async () => {
     const commands: string[][] = []
-    const make = (view: () => string) =>
+    const make = (state: () => string) =>
       new GhReleases((args) => {
         commands.push(args)
-        if (args[0] === 'release' && args[1] === 'view') return view()
-        if (args[0] === 'release' && args[1] === 'delete') return ''
+        if (args[0] === 'api' && args[1] === `repos/${REPO_SLUG}/releases/7`) return state()
+        if (args[0] === 'api' && args.includes('DELETE')) return ''
         throw new Error(`unexpected gh ${args.join(' ')}`)
       })
-    const deletes = () => commands.filter((args) => args[0] === 'release' && args[1] === 'delete')
+    const deletes = () => commands.filter((args) => args.includes('DELETE'))
 
-    const published = make(() => '{"isDraft":false}')
-    await expect(published.deleteDraft('r1')).rejects.toThrow(/not a draft/)
+    const published = make(() => JSON.stringify({ id: 7, tag_name: 'r1', draft: false }))
+    await expect(published.deleteDraft(7)).rejects.toThrow(/not a draft/)
     expect(deletes()).toEqual([])
 
-    commands.length = 0
     const unreadable = make(() => {
-      throw new Error('gh release view r1 failed: network down')
+      throw new Error(`gh api repos/${REPO_SLUG}/releases/7 failed: network down`)
     })
-    await expect(unreadable.deleteDraft('r1')).rejects.toThrow(/network down/)
+    await expect(unreadable.deleteDraft(7)).rejects.toThrow(/network down/)
     expect(deletes()).toEqual([])
 
-    commands.length = 0
-    const draft = make(() => '{"isDraft":true}')
-    await expect(draft.deleteDraft('r1')).resolves.toBeUndefined()
-    expect(deletes()).toEqual([['release', 'delete', 'r1', '-R', REPO_SLUG, '--yes']])
+    const draft = make(() => JSON.stringify({ id: 7, tag_name: 'r1', draft: true }))
+    await expect(draft.deleteDraft(7)).resolves.toBeUndefined()
+    expect(deletes()).toEqual([['api', '-X', 'DELETE', `repos/${REPO_SLUG}/releases/7`]])
   })
 
-  it('decidesAMissingListFromTheReleasesAssetsAndNeverFromAnErrorText', async () => {
+  it('readsThePublishedListByTagFromThePublicAddressAndRefusesADraft', async () => {
     const commands: string[][] = []
-    const noAsset = new GhReleases((args) => {
+    const releases = new GhReleases((args) => {
       commands.push(args)
-      if (args[0] === 'release' && args[1] === 'view') {
-        return JSON.stringify({ assets: [{ name: 'KOAK-tower.glb', size: 4 }] })
-      }
       throw new Error(`unexpected gh ${args.join(' ')}`)
     })
-    await expect(noAsset.readPublishedList('r5')).resolves.toEqual({ kind: 'missing' })
-    expect(commands.some((args) => args[0] === 'release' && args[1] === 'download')).toBe(false)
-
-    const downloadError = new GhReleases((args) => {
-      if (args[0] === 'release' && args[1] === 'view') {
-        return JSON.stringify({ assets: [{ name: 'scenery-1.txt', size: 5 }] })
-      }
-      if (args[0] === 'release' && args[1] === 'download') {
-        throw new Error('gh release download failed: release not found')
-      }
-      throw new Error(`unexpected gh ${args.join(' ')}`)
-    })
-    await expect(downloadError.readPublishedList('r5')).rejects.toThrow(/not found/)
-
-    const withList = new GhReleases((args) => {
-      if (args[0] === 'release' && args[1] === 'view') {
-        return JSON.stringify({ assets: [{ name: 'scenery-1.txt', size: 5 }] })
-      }
-      if (args[0] === 'release' && args[1] === 'download') {
-        const output = args[args.indexOf('-O') + 1]
-        writeFileSync(output, 'hello')
-        return ''
-      }
-      throw new Error(`unexpected gh ${args.join(' ')}`)
-    })
-    await expect(withList.readPublishedList('r5')).resolves.toEqual({
+    const urls: string[] = []
+    releases.downloadPublic = async (url) => {
+      urls.push(url)
+      return Buffer.from('hello')
+    }
+    const published = releaseEntry(41, 'r5', false, [{ name: 'scenery-1.txt', size: 5 }])
+    await expect(releases.readPublishedList(published)).resolves.toEqual({
       kind: 'bytes',
       bytes: Buffer.from('hello'),
     })
+    expect(urls).toEqual([`${RELEASES}/download/r5/scenery-1.txt`])
+
+    const noList = releaseEntry(42, 'r6', false, [{ name: 'KOAK-tower.glb', size: 4 }])
+    await expect(releases.readPublishedList(noList)).resolves.toEqual({ kind: 'missing' })
+    expect(urls).toHaveLength(1)
+
+    const draft = releaseEntry(43, 'r7', true, [{ name: 'scenery-1.txt', size: 5 }])
+    await expect(releases.readPublishedList(draft)).rejects.toThrow(/draft/)
+    expect(urls).toHaveLength(1)
+    expect(commands).toEqual([])
+  })
+
+  it('throwsWhenAListedPublishedListCannotBeDownloadedInsteadOfCallingItMissing', async () => {
+    const releases = new GhReleases(() => {
+      throw new Error('unexpected gh call')
+    })
+    releases.downloadPublic = async (url) => {
+      throw new Error(`downloading ${url} answered HTTP 500`)
+    }
+    const published = releaseEntry(41, 'r5', false, [{ name: 'scenery-1.txt', size: 5 }])
+    await expect(releases.readPublishedList(published)).rejects.toThrow(/HTTP 500/)
+  })
+
+  it('deletesOnlyTheDraftIdWhenAPublishedAndADraftShareATag', async () => {
+    const commands: string[][] = []
+    const listed = [
+      JSON.stringify({ id: 41, tag: 'r5', draft: false, files: [{ name: 'scenery-1.txt', size: 3 }] }),
+      JSON.stringify({ id: 42, tag: 'r5', draft: true, files: [{ name: 'KSFO-tower.glb', size: 4 }] }),
+    ].join('\n')
+    const releases = new GhReleases((args) => {
+      commands.push(args)
+      if (args[0] === 'api' && args[1] === `repos/${REPO_SLUG}/releases?per_page=100`) return listed
+      if (args[0] === 'api' && args[1] === `repos/${REPO_SLUG}/releases/42`) {
+        return JSON.stringify({ id: 42, tag_name: 'r5', draft: true, assets: [] })
+      }
+      if (args[0] === 'api' && args.includes('DELETE')) return ''
+      throw new Error(`unexpected gh ${args.join(' ')}`)
+    })
+    const entries = await releases.listReleases()
+    expect(entries.map((entry) => [entry.id, entry.draft])).toEqual([
+      [41, false],
+      [42, true],
+    ])
+    await expect(releases.deleteDraft(42)).resolves.toBeUndefined()
+    const deletes = commands.filter((args) => args.includes('DELETE'))
+    expect(deletes).toEqual([['api', '-X', 'DELETE', `repos/${REPO_SLUG}/releases/42`]])
+    expect(commands.some((args) => args.includes(`repos/${REPO_SLUG}/releases/41`))).toBe(false)
+  })
+
+  it('listsEveryPageOfReleasesIncludingDrafts', async () => {
+    const commands: string[][] = []
+    const releases = new GhReleases((args) => {
+      commands.push(args)
+      return [
+        JSON.stringify({ id: 11, tag: 'r1', draft: false, files: [{ name: 'scenery-1.txt', size: 12 }] }),
+        JSON.stringify({
+          id: 12,
+          tag: 'r2',
+          draft: true,
+          files: [
+            { name: 'KSFO-tower.glb', size: 34 },
+            { name: 'scenery-1.txt', size: 56 },
+          ],
+        }),
+      ].join('\n')
+    })
+    const listed = await releases.listReleases()
+    expect(commands).toEqual([
+      [
+        'api',
+        `repos/${REPO_SLUG}/releases?per_page=100`,
+        '--paginate',
+        '--jq',
+        '.[] | {id, tag: .tag_name, draft, files: [.assets[] | {name, size}]}',
+      ],
+    ])
+    expect(listed).toEqual([
+      { id: 11, tag: 'r1', draft: false, files: [{ name: 'scenery-1.txt', size: 12 }] },
+      {
+        id: 12,
+        tag: 'r2',
+        draft: true,
+        files: [
+          { name: 'KSFO-tower.glb', size: 34 },
+          { name: 'scenery-1.txt', size: 56 },
+        ],
+      },
+    ])
+  })
+
+  it('refusesAReleaseLineThatLacksAFieldOrHasTheWrongType', async () => {
+    const badLines = [
+      ['{"tag":"r1","draft":false,"files":[]}', /id/],
+      ['{"id":"1","tag":"r1","draft":false,"files":[]}', /id/],
+      ['{"id":1,"draft":false,"files":[]}', /tag/],
+      ['{"id":1,"tag":"r1","draft":"no","files":[]}', /draft/],
+      ['{"id":1,"tag":"r1","draft":false,"files":{}}', /files/],
+      ['{"id":1,"tag":"r1","draft":false,"files":[{"size":2}]}', /name/],
+      ['{"id":1,"tag":"r1","draft":false,"files":[{"name":"a","size":"2"}]}', /size/],
+    ] as const
+    for (const [line, field] of badLines) {
+      const releases = new GhReleases(() => line)
+      await expect(releases.listReleases()).rejects.toThrow(field)
+    }
+  })
+
+  it('namesTheCreateCommandWhenTheRepositoryIsMissing', async () => {
+    const messages = [
+      `gh api repos/${REPO_SLUG}/releases?per_page=100 failed: gh: Not Found (HTTP 404)`,
+      `gh api repos/${REPO_SLUG}/releases?per_page=100 failed: gh: Could not resolve to a Repository with the name '${REPO_SLUG}'.`,
+    ]
+    for (const message of messages) {
+      const releases = new GhReleases(() => {
+        throw new Error(message)
+      })
+      await expect(releases.listReleases()).rejects.toThrow(
+        `repository ${REPO_SLUG} does not exist on GitHub; create it with: ${CREATE_REPOSITORY_COMMAND}`,
+      )
+    }
+  })
+
+  it('listsEveryTagNotOnlyThoseBeginningWithR', async () => {
+    const commands: string[][] = []
+    const releases = new GhReleases((args) => {
+      commands.push(args)
+      return 'refs/tags/r1\nrefs/tags/v2.0\nrefs/tags/backup\n'
+    })
+    await expect(releases.listTags()).resolves.toEqual(['r1', 'v2.0', 'backup'])
+    expect(commands).toEqual([
+      ['api', `repos/${REPO_SLUG}/git/matching-refs/tags/`, '--paginate', '--jq', '.[].ref'],
+    ])
+  })
+
+  it('publishesByIdAndAlwaysSendsMakeLatest', async () => {
+    const commands: string[][] = []
+    const releases = new GhReleases((args) => {
+      commands.push(args)
+      return ''
+    })
+    await releases.publish(7, { latest: true })
+    await releases.publish(7, { latest: false })
+    expect(commands).toEqual([
+      ['api', '-X', 'PATCH', `repos/${REPO_SLUG}/releases/7`, '-F', 'draft=false', '-f', 'make_latest=true'],
+      ['api', '-X', 'PATCH', `repos/${REPO_SLUG}/releases/7`, '-F', 'draft=false', '-f', 'make_latest=false'],
+    ])
+  })
+
+  it('treatsAnHttp404ReleaseAsMissingAndThrowsEveryOtherFailure', async () => {
+    const commands: string[][] = []
+    const missing = new GhReleases((args) => {
+      commands.push(args)
+      throw new Error(`gh api repos/${REPO_SLUG}/releases/9 failed: gh: Not Found (HTTP 404)`)
+    })
+    await expect(missing.releaseState(9)).resolves.toBe('missing')
+    expect(commands).toEqual([['api', `repos/${REPO_SLUG}/releases/9`]])
+
+    const failed = new GhReleases(() => {
+      throw new Error(`gh api repos/${REPO_SLUG}/releases/9 failed: gh: Internal Server Error (HTTP 500)`)
+    })
+    await expect(failed.releaseState(9)).rejects.toThrow(/HTTP 500/)
+  })
+
+  it('createDraftStagesFilesAndReturnsTheOneDraftWithItsTag', async () => {
+    const commands: string[][] = []
+    const uploadDir = makeTemp('tc3d-pub-upload-')
+    const uploadPath = join(uploadDir, 'scenery-1.txt')
+    writeFileSync(uploadPath, 'signed')
+    const listed = [
+      JSON.stringify({ id: 50, tag: 'r1', draft: false, files: [] }),
+      JSON.stringify({ id: 51, tag: 'r1', draft: true, files: [{ name: 'scenery-1.txt', size: 7 }] }),
+    ].join('\n')
+    const releases = new GhReleases((args) => {
+      commands.push(args)
+      if (args[0] === 'release' && args[1] === 'create') return ''
+      if (args[0] === 'api' && args[1] === `repos/${REPO_SLUG}/releases?per_page=100`) return listed
+      throw new Error(`unexpected gh ${args.join(' ')}`)
+    })
+    const created = await releases.createDraft('r1', 'Scenery 1', 'notes', [
+      { name: 'scenery-1.txt', path: uploadPath },
+    ])
+    expect(created).toEqual({
+      id: 51,
+      tag: 'r1',
+      draft: true,
+      files: [{ name: 'scenery-1.txt', size: 7 }],
+    })
+    expect(commands).toHaveLength(2)
+    expect(commands[0].slice(0, 9)).toEqual([
+      'release',
+      'create',
+      'r1',
+      '-R',
+      REPO_SLUG,
+      '--draft',
+      '--title',
+      'Scenery 1',
+      '--notes',
+    ])
+    expect(commands[0][9]).toBe('notes')
+    expect(commands[0][10]).toMatch(/scenery-1\.txt$/)
+    expect(commands.some((args) => args.includes('DELETE'))).toBe(false)
+  })
+
+  it('createDraftRefusesNoDraftOrSeveralDraftsWithTheTagWithoutDeleting', async () => {
+    const uploadDir = makeTemp('tc3d-pub-upload-')
+    const uploadPath = join(uploadDir, 'scenery-1.txt')
+    writeFileSync(uploadPath, 'signed')
+    const files = [{ name: 'scenery-1.txt', path: uploadPath }]
+    const cases = [
+      {
+        tag: 'r1',
+        listed: [
+          JSON.stringify({ id: 50, tag: 'r1', draft: false, files: [] }),
+          JSON.stringify({ id: 52, tag: 'r2', draft: true, files: [] }),
+        ].join('\n'),
+        expected: /ids: none.*nothing was deleted/,
+      },
+      {
+        tag: 'r2',
+        listed: [
+          JSON.stringify({ id: 60, tag: 'r2', draft: true, files: [] }),
+          JSON.stringify({ id: 61, tag: 'r2', draft: true, files: [] }),
+        ].join('\n'),
+        expected: /ids: 60, 61.*nothing was deleted/,
+      },
+    ]
+    for (const testCase of cases) {
+      const commands: string[][] = []
+      const releases = new GhReleases((args) => {
+        commands.push(args)
+        if (args[0] === 'release' && args[1] === 'create') return ''
+        if (args[0] === 'api' && args[1] === `repos/${REPO_SLUG}/releases?per_page=100`) return testCase.listed
+        throw new Error(`unexpected gh ${args.join(' ')}`)
+      })
+      const failure = await releases.createDraft(testCase.tag, 'T', 'N', files).then(
+        () => null,
+        (error: unknown) => error,
+      )
+      expect(failure).toBeInstanceOf(DraftLookupError)
+      expect((failure as Error).message).toMatch(testCase.expected)
+      expect(commands.some((args) => args.includes('DELETE'))).toBe(false)
+    }
   })
 
   it('downloadsPublicFilesWithFetchWithoutLoginFollowingRedirects', async () => {

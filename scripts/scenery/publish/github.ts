@@ -1,13 +1,14 @@
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  isRecord,
   messageOf,
   type PublishedListRead,
   type ReleaseAsset,
+  type ReleaseEntry,
   type ReleaseState,
-  type ReleaseTag,
   type UploadFile,
 } from './types.ts'
 
@@ -16,16 +17,14 @@ export const SCENERY_RELEASES_URL = `https://github.com/${SCENERY_REPO}/releases
 export const CREATE_REPOSITORY_COMMAND = `gh repo create ${SCENERY_REPO} --public --add-readme`
 
 export interface SceneryReleases {
-  listReleases(): Promise<ReleaseTag[]>
+  listReleases(): Promise<ReleaseEntry[]>
   repositoryIsEmpty(): Promise<boolean>
   listTags(): Promise<string[]>
-  listReleaseAssets(tag: string): Promise<ReleaseAsset[]>
-  readPublishedList(tag: string): Promise<PublishedListRead>
-  releaseState(tag: string): Promise<ReleaseState>
-  createDraft(tag: string, title: string, notes: string, files: UploadFile[]): Promise<void>
-  listDraftAssets(tag: string): Promise<ReleaseAsset[]>
-  publishLatest(tag: string): Promise<void>
-  deleteDraft(tag: string): Promise<void>
+  readPublishedList(entry: ReleaseEntry): Promise<PublishedListRead>
+  releaseState(id: number): Promise<ReleaseState>
+  createDraft(tag: string, title: string, notes: string, files: UploadFile[]): Promise<ReleaseEntry>
+  publish(id: number, options: { latest: boolean }): Promise<void>
+  deleteDraft(id: number): Promise<void>
   downloadPublic(url: string): Promise<Buffer>
 }
 
@@ -60,6 +59,51 @@ function missingRepository(stderr: string): boolean {
   return /Could not resolve to a Repository|repository not found|HTTP 404/i.test(stderr)
 }
 
+export class DraftLookupError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'DraftLookupError'
+  }
+}
+
+function parseReleaseFile(value: unknown, where: string): ReleaseAsset {
+  if (!isRecord(value)) throw new Error(`${where} is not an object`)
+  if (typeof value.name !== 'string') throw new Error(`${where}: name is not a string`)
+  if (typeof value.size !== 'number') throw new Error(`${where}: size is not a number`)
+  return { name: value.name, size: value.size }
+}
+
+function parseReleaseLine(line: string, at: number): ReleaseEntry {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(line)
+  } catch (error) {
+    throw new Error(`release line ${at} is not JSON: ${messageOf(error)}`)
+  }
+  if (!isRecord(parsed)) throw new Error(`release line ${at} is not an object`)
+  const { id, tag, draft, files } = parsed
+  if (typeof id !== 'number' || !Number.isInteger(id)) {
+    throw new Error(`release line ${at}: id is not an integer`)
+  }
+  if (typeof tag !== 'string') throw new Error(`release line ${at}: tag is not a string`)
+  if (typeof draft !== 'boolean') throw new Error(`release line ${at}: draft is not a boolean`)
+  if (!Array.isArray(files)) throw new Error(`release line ${at}: files is not a list`)
+  return {
+    id,
+    tag,
+    draft,
+    files: files.map((file, fileAt) => parseReleaseFile(file, `release line ${at} files[${fileAt}]`)),
+  }
+}
+
+function parseReleaseList(text: string): ReleaseEntry[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((line, at) => parseReleaseLine(line, at + 1))
+}
+
 export class GhReleases implements SceneryReleases {
   private readonly runGh: GhRunner
 
@@ -71,10 +115,16 @@ export class GhReleases implements SceneryReleases {
     return this.runGh(args)
   }
 
-  async listReleases(): Promise<ReleaseTag[]> {
+  async listReleases(): Promise<ReleaseEntry[]> {
     let text: string
     try {
-      text = this.gh(['release', 'list', '-R', SCENERY_REPO, '--limit', '1000', '--json', 'tagName,isDraft'])
+      text = this.gh([
+        'api',
+        `repos/${SCENERY_REPO}/releases?per_page=100`,
+        '--paginate',
+        '--jq',
+        '.[] | {id, tag: .tag_name, draft, files: [.assets[] | {name, size}]}',
+      ])
     } catch (error) {
       const message = messageOf(error)
       if (missingRepository(message)) {
@@ -84,8 +134,7 @@ export class GhReleases implements SceneryReleases {
       }
       throw error
     }
-    const parsed = JSON.parse(text) as { tagName?: unknown; isDraft?: unknown }[]
-    return parsed.map((release) => ({ tag: String(release.tagName), draft: Boolean(release.isDraft) }))
+    return parseReleaseList(text)
   }
 
   async repositoryIsEmpty(): Promise<boolean> {
@@ -96,7 +145,13 @@ export class GhReleases implements SceneryReleases {
   }
 
   async listTags(): Promise<string[]> {
-    const text = this.gh(['api', `repos/${SCENERY_REPO}/git/matching-refs/tags/r`, '--paginate', '--jq', '.[].ref'])
+    const text = this.gh([
+      'api',
+      `repos/${SCENERY_REPO}/git/matching-refs/tags/`,
+      '--paginate',
+      '--jq',
+      '.[].ref',
+    ])
     return text
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -104,39 +159,29 @@ export class GhReleases implements SceneryReleases {
       .map((ref) => ref.replace(/^refs\/tags\//, ''))
   }
 
-  async listReleaseAssets(tag: string): Promise<ReleaseAsset[]> {
-    const text = this.gh(['release', 'view', tag, '-R', SCENERY_REPO, '--json', 'assets'])
-    const parsed = JSON.parse(text) as { assets?: { name?: unknown; size?: unknown }[] }
-    return (parsed.assets ?? []).map((asset) => ({ name: String(asset.name), size: Number(asset.size) }))
+  async readPublishedList(entry: ReleaseEntry): Promise<PublishedListRead> {
+    if (entry.draft) throw new Error(`release ${entry.tag} is a draft; refusing to read its list`)
+    if (!entry.files.some((file) => file.name === 'scenery-1.txt')) return { kind: 'missing' }
+    const url = `${SCENERY_RELEASES_URL}/download/${entry.tag}/scenery-1.txt`
+    return { kind: 'bytes', bytes: await this.downloadPublic(url) }
   }
 
-  async readPublishedList(tag: string): Promise<PublishedListRead> {
-    const assets = await this.listReleaseAssets(tag)
-    if (!assets.some((asset) => asset.name === 'scenery-1.txt')) return { kind: 'missing' }
-    const dir = mkdtempSync(join(tmpdir(), 'tc3d-scenery-list-'))
-    try {
-      const output = join(dir, 'scenery-1.txt')
-      this.gh(['release', 'download', tag, '-R', SCENERY_REPO, '-p', 'scenery-1.txt', '-O', output, '--clobber'])
-      return { kind: 'bytes', bytes: readFileSync(output) }
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  }
-
-  async releaseState(tag: string): Promise<ReleaseState> {
+  async releaseState(id: number): Promise<ReleaseState> {
     let text: string
     try {
-      text = this.gh(['release', 'view', tag, '-R', SCENERY_REPO, '--json', 'isDraft'])
+      text = this.gh(['api', `repos/${SCENERY_REPO}/releases/${id}`])
     } catch (error) {
-      if (/release not found|not found|404/i.test(messageOf(error))) return 'missing'
+      if (/HTTP 404/i.test(messageOf(error))) return 'missing'
       throw error
     }
-    const parsed = JSON.parse(text) as { isDraft?: unknown }
-    if (typeof parsed.isDraft !== 'boolean') throw new Error(`gh release view returned no isDraft for ${tag}`)
-    return parsed.isDraft ? 'draft' : 'published'
+    const parsed: unknown = JSON.parse(text)
+    if (!isRecord(parsed) || typeof parsed.draft !== 'boolean') {
+      throw new Error(`gh api returned no draft for release ${id}`)
+    }
+    return parsed.draft ? 'draft' : 'published'
   }
 
-  async createDraft(tag: string, title: string, notes: string, files: UploadFile[]): Promise<void> {
+  async createDraft(tag: string, title: string, notes: string, files: UploadFile[]): Promise<ReleaseEntry> {
     const dir = mkdtempSync(join(tmpdir(), 'tc3d-scenery-upload-'))
     try {
       const staged = files.map((file) => {
@@ -148,20 +193,34 @@ export class GhReleases implements SceneryReleases {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+    const drafts = (await this.listReleases()).filter((release) => release.draft && release.tag === tag)
+    if (drafts.length !== 1) {
+      const ids = drafts.length === 0 ? 'none' : drafts.map((release) => release.id).join(', ')
+      throw new DraftLookupError(
+        `expected one draft release with tag ${tag} after creating it, found ${drafts.length} ` +
+          `(ids: ${ids}); nothing was deleted`,
+      )
+    }
+    return drafts[0]
   }
 
-  async listDraftAssets(tag: string): Promise<ReleaseAsset[]> {
-    return this.listReleaseAssets(tag)
+  async publish(id: number, options: { latest: boolean }): Promise<void> {
+    this.gh([
+      'api',
+      '-X',
+      'PATCH',
+      `repos/${SCENERY_REPO}/releases/${id}`,
+      '-F',
+      'draft=false',
+      '-f',
+      `make_latest=${options.latest ? 'true' : 'false'}`,
+    ])
   }
 
-  async publishLatest(tag: string): Promise<void> {
-    this.gh(['release', 'edit', tag, '-R', SCENERY_REPO, '--draft=false', '--latest'])
-  }
-
-  async deleteDraft(tag: string): Promise<void> {
-    const state = await this.releaseState(tag)
-    if (state !== 'draft') throw new Error(`release ${tag} is not a draft (${state}); refusing to delete it`)
-    this.gh(['release', 'delete', tag, '-R', SCENERY_REPO, '--yes'])
+  async deleteDraft(id: number): Promise<void> {
+    const state = await this.releaseState(id)
+    if (state !== 'draft') throw new Error(`release ${id} is not a draft (${state}); refusing to delete it`)
+    this.gh(['api', '-X', 'DELETE', `repos/${SCENERY_REPO}/releases/${id}`])
   }
 
   async downloadPublic(url: string): Promise<Buffer> {
