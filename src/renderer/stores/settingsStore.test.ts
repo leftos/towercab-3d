@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QUALITY_LEVELS, SETTINGS_PRESETS } from '@/constants'
-import { defaultBuildingEffects, defaultWeatherQuality, useSettingsStore } from '@/stores/settingsStore'
 import type { QualityLevel, QualityValues } from '@/types'
 import { DEFAULT_SETTINGS } from '@/types/settings'
 import { deviceSettingsPreset } from '@/utils/deviceDetection'
@@ -133,6 +132,28 @@ function stubDevice(device: DeviceStub): void {
   })
 }
 
+type SettingsStoreModule = typeof import('@/stores/settingsStore')
+
+// Loaded here once, so that the tests' own loads find every module warm
+await import('@/stores/settingsStore')
+
+let defaultBuildingEffects: SettingsStoreModule['defaultBuildingEffects']
+let defaultWeatherQuality: SettingsStoreModule['defaultWeatherQuality']
+let settingsAtLevel: SettingsStoreModule['settingsAtLevel']
+let useSettingsStore: SettingsStoreModule['useSettingsStore']
+
+/** Loads the store as a page on the device does, with nothing stored; without a device, as a run outside a browser */
+async function openPage(device?: DeviceStub): Promise<void> {
+  if (device) stubDevice(device)
+  storageState.items.clear()
+  vi.resetModules()
+  const page = await import('@/stores/settingsStore')
+  defaultBuildingEffects = page.defaultBuildingEffects
+  defaultWeatherQuality = page.defaultWeatherQuality
+  settingsAtLevel = page.settingsAtLevel
+  useSettingsStore = page.useSettingsStore
+}
+
 /** A settings state as version 38 persisted it: no `weather.stageQuality` */
 function v38State(): Record<string, unknown> {
   const { stageQuality: _dropped, ...weather } = DEFAULT_SETTINGS.weather
@@ -150,6 +171,8 @@ function migrate(state: unknown, version: number): typeof DEFAULT_SETTINGS {
   if (!migrateFn) throw new Error('settings store has no migrate function')
   return migrateFn(state, version) as typeof DEFAULT_SETTINGS
 }
+
+beforeEach(() => openPage())
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -177,8 +200,8 @@ describe('defaultWeatherQuality', () => {
   it.each([
     ['an iPad', 'ipad', IPAD],
     ['a phone', 'mobile', PHONE],
-  ] as const)('stays High in the desktop app on %s', (_name, deviceClass, device) => {
-    stubDevice({ ...device, tauri: true })
+  ] as const)('stays High in the desktop app on %s', async (_name, deviceClass, device) => {
+    await openPage({ ...device, tauri: true })
     expect(deviceSettingsPreset()).toBe(deviceClass)
     expect(defaultWeatherQuality()).toBe('high')
   })
@@ -187,8 +210,8 @@ describe('defaultWeatherQuality', () => {
     ['a desktop', 'high', DESKTOP],
     ['an iPad', 'medium', IPAD],
     ['a phone', 'low', PHONE],
-  ] as const)('gives a remote browser on %s the %s preset', (_name, expected, device) => {
-    stubDevice(device)
+  ] as const)('gives a remote browser on %s the %s preset', async (_name, expected, device) => {
+    await openPage(device)
     expect(defaultWeatherQuality()).toBe(expected)
   })
 })
@@ -197,8 +220,8 @@ describe('defaultBuildingEffects', () => {
   it.each([
     ['an iPad', IPAD],
     ['a phone', PHONE],
-  ] as const)('stays Full in the desktop app on %s', (_name, device) => {
-    stubDevice({ ...device, tauri: true })
+  ] as const)('stays Full in the desktop app on %s', async (_name, device) => {
+    await openPage({ ...device, tauri: true })
     expect(deviceSettingsPreset()).not.toBe('desktop')
     expect(defaultBuildingEffects()).toBe('full')
   })
@@ -207,8 +230,8 @@ describe('defaultBuildingEffects', () => {
     ['a desktop', 'full', DESKTOP],
     ['an iPad', 'reduced', IPAD],
     ['a phone', 'reduced', PHONE],
-  ] as const)('gives a remote browser on %s the %s preset', (_name, expected, device) => {
-    stubDevice(device)
+  ] as const)('gives a remote browser on %s the %s preset', async (_name, expected, device) => {
+    await openPage(device)
     expect(defaultBuildingEffects()).toBe(expected)
   })
 })
@@ -244,8 +267,8 @@ describe('applyPreset', () => {
 })
 
 describe('resetToDefaults', () => {
-  it('resets the weather quality to the device default in a remote browser', () => {
-    stubDevice(IPAD)
+  it('resets the weather quality to the device default in a remote browser', async () => {
+    await openPage(IPAD)
     useSettingsStore.getState().updateWeatherSettings({ stageQuality: 'high', fogIntensity: 1.7 })
     useSettingsStore.getState().resetToDefaults()
     const { weather } = useSettingsStore.getState()
@@ -253,8 +276,8 @@ describe('resetToDefaults', () => {
     expect(weather.fogIntensity).toBe(DEFAULT_SETTINGS.weather.fogIntensity)
   })
 
-  it('resets the building effects to the device default in a remote browser', () => {
-    stubDevice(IPAD)
+  it('resets the building effects to the device default in a remote browser', async () => {
+    await openPage(IPAD)
     useSettingsStore.getState().updateCesiumSettings({ buildingEffects: 'full' })
     useSettingsStore.getState().resetToDefaults()
     expect(useSettingsStore.getState().cesium.buildingEffects).toBe('reduced')
@@ -285,21 +308,21 @@ describe('settings migration to version 39', () => {
     ['a desktop', 'high', DESKTOP],
     ['an iPad', 'medium', IPAD],
     ['a phone', 'low', PHONE],
-  ] as const)('gives a version 38 install on %s the %s weather quality', (_name, expected, device) => {
-    stubDevice(device)
+  ] as const)('gives a version 38 install on %s the %s weather quality', async (_name, expected, device) => {
+    await openPage(device)
     const migrated = migrate(v38State(), 38)
     expect(migrated.weather.stageQuality).toBe(expected)
     expect(migrated.weather.fogIntensity).toBe(1.6)
   })
 
-  it('keeps High for a touch-screen desktop in the desktop app', () => {
-    stubDevice({ ...TOUCH_LAPTOP, tauri: true })
+  it('keeps High for a touch-screen desktop in the desktop app', async () => {
+    await openPage({ ...TOUCH_LAPTOP, tauri: true })
     expect(deviceSettingsPreset()).toBe('ipad')
     expect(migrate(v38State(), 38).weather.stageQuality).toBe('high')
   })
 
-  it('leaves a version 39 weather quality alone', () => {
-    stubDevice(PHONE)
+  it('leaves a version 39 weather quality alone', async () => {
+    await openPage(PHONE)
     const state = {
       ...structuredClone(DEFAULT_SETTINGS),
       weather: { ...DEFAULT_SETTINGS.weather, stageQuality: 'high' },
@@ -313,21 +336,21 @@ describe('settings migration to version 40', () => {
     ['a desktop', 'full', DESKTOP],
     ['an iPad', 'reduced', IPAD],
     ['a phone', 'reduced', PHONE],
-  ] as const)('gives a version 39 install on %s the %s building effects', (_name, expected, device) => {
-    stubDevice(device)
+  ] as const)('gives a version 39 install on %s the %s building effects', async (_name, expected, device) => {
+    await openPage(device)
     const migrated = migrate(v39State(), 39)
     expect(migrated.cesium.buildingEffects).toBe(expected)
     expect(migrated.cesium.terrainQuality).toBe(2)
   })
 
-  it('keeps Full for a touch-screen desktop in the desktop app', () => {
-    stubDevice({ ...TOUCH_LAPTOP, tauri: true })
+  it('keeps Full for a touch-screen desktop in the desktop app', async () => {
+    await openPage({ ...TOUCH_LAPTOP, tauri: true })
     expect(deviceSettingsPreset()).toBe('ipad')
     expect(migrate(v39State(), 39).cesium.buildingEffects).toBe('full')
   })
 
-  it("leaves a version 40 user's building effects alone", () => {
-    stubDevice(PHONE)
+  it("leaves a version 40 user's building effects alone", async () => {
+    await openPage(PHONE)
     const state = {
       ...structuredClone(DEFAULT_SETTINGS),
       cesium: { ...DEFAULT_SETTINGS.cesium, buildingEffects: 'full' },
@@ -348,8 +371,8 @@ describe('settings migration to version 12 tile cache', () => {
     ['abc', 'abc'],
     [499, 499],
     [500, 2000],
-  ] as const)('turns a version 11 tile cache size of %s into %s', (stored, expected) => {
-    stubDevice(IPAD)
+  ] as const)('turns a version 11 tile cache size of %s into %s', async (stored, expected) => {
+    await openPage(IPAD)
     expect(migrate(v11State(stored), 11).memory.inMemoryTileCacheSize).toBe(expected)
   })
 })
@@ -373,29 +396,29 @@ describe('weather quality validation to version 41', () => {
   })
   const importWeather = (stageQuality: unknown) => JSON.stringify({ weather: storedWeather(stageQuality) })
 
-  it.each(['low', 'medium', 'high'] as const)('keeps a stored %s weather quality on an iPad', (quality) => {
-    stubDevice(IPAD)
+  it.each(['low', 'medium', 'high'] as const)('keeps a stored %s weather quality on an iPad', async (quality) => {
+    await openPage(IPAD)
     expect(migrate(v40State(quality), 40).weather.stageQuality).toBe(quality)
     expect(useSettingsStore.getState().importSettings(importWeather(quality))).toBe(true)
     expect(useSettingsStore.getState().weather.stageQuality).toBe(quality)
   })
 
-  it.each(INVALID)('gives an iPad Medium for a stored weather quality of %s', (stored) => {
-    stubDevice(IPAD)
+  it.each(INVALID)('gives an iPad Medium for a stored weather quality of %s', async (stored) => {
+    await openPage(IPAD)
     expect(migrate(v40State(stored), 40).weather.stageQuality).toBe('medium')
     expect(useSettingsStore.getState().importSettings(importWeather(stored))).toBe(true)
     expect(useSettingsStore.getState().weather.stageQuality).toBe('medium')
   })
 
-  it.each(INVALID)('gives the desktop app High for a stored weather quality of %s', (stored) => {
-    stubDevice({ ...IPAD, tauri: true })
+  it.each(INVALID)('gives the desktop app High for a stored weather quality of %s', async (stored) => {
+    await openPage({ ...IPAD, tauri: true })
     expect(migrate(v40State(stored), 40).weather.stageQuality).toBe('high')
     expect(useSettingsStore.getState().importSettings(importWeather(stored))).toBe(true)
     expect(useSettingsStore.getState().weather.stageQuality).toBe('high')
   })
 
-  it('leaves the weather settings alone on an import without a weather group', () => {
-    stubDevice(IPAD)
+  it('leaves the weather settings alone on an import without a weather group', async () => {
+    await openPage(IPAD)
     useSettingsStore.getState().updateWeatherSettings({ stageQuality: 'low' })
     expect(useSettingsStore.getState().importSettings(JSON.stringify({ cesium: { terrainQuality: 2 } }))).toBe(true)
     expect(useSettingsStore.getState().weather.stageQuality).toBe('low')
@@ -432,14 +455,14 @@ describe('settings migration to version 42 inset terrain and cache', () => {
     ['a version 41 state without inset settings', 41, groupedState()],
     ['a version 1 flat state', 1, { cesiumIonToken: '', terrainQuality: 2 }],
     ['a version 31 performance mode state', 31, groupedState(storedInset({ enabled: false }))],
-  ] as const)('moves %s to Match Main', (_name, version, state) => {
-    stubDevice(DESKTOP)
+  ] as const)('moves %s to Match Main', async (_name, version, state) => {
+    await openPage(DESKTOP)
     const { insetGraphics } = migrate(state, version).graphics
     expect(insetGraphics).toMatchObject({ terrain: 'match', cache: 'match' })
   })
 
-  it('leaves the other inset settings alone', () => {
-    stubDevice(DESKTOP)
+  it('leaves the other inset settings alone', async () => {
+    await openPage(DESKTOP)
     const stored = storedInset({ buildings: true, msaa: 'medium', terrain: 'low', cache: 'minimal' })
     expect(migrate(groupedState(stored), 41).graphics.insetGraphics).toEqual({
       ...stored,
@@ -448,14 +471,14 @@ describe('settings migration to version 42 inset terrain and cache', () => {
     })
   })
 
-  it('leaves a version 42 choice alone', () => {
-    stubDevice(DESKTOP)
+  it('leaves a version 42 choice alone', async () => {
+    await openPage(DESKTOP)
     const stored = storedInset({ terrain: 'low', cache: 'minimal' })
     expect(migrate(groupedState(stored), 42).graphics.insetGraphics).toEqual(stored)
   })
 
-  it('keeps the low and minimal an imported settings file names', () => {
-    stubDevice(DESKTOP)
+  it('keeps the low and minimal an imported settings file names', async () => {
+    await openPage(DESKTOP)
     const imported = groupedState(storedInset({ terrain: 'low', cache: 'minimal' }))
     expect(useSettingsStore.getState().importSettings(JSON.stringify(imported))).toBe(true)
     expect(useSettingsStore.getState().graphics.insetGraphics).toMatchObject({ terrain: 'low', cache: 'minimal' })
@@ -485,7 +508,7 @@ describe('new install weather quality', () => {
     const stored = storageState.items.get('settings-store')
     expect(stored).toBeDefined()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(42)
+    expect(persisted.version).toBe(43)
     expect(persisted.state.weather.stageQuality).toBe('medium')
   })
 
@@ -572,7 +595,7 @@ describe('storing first defaults when storage is unavailable', () => {
   })
 
   it('loads the store with this device defaults and warns when writing localStorage throws', async () => {
-    stubDevice(IPAD)
+    await openPage(IPAD)
     storageState.items.clear()
     const storage: Storage = {
       getItem: () => null,
@@ -604,16 +627,16 @@ describe('storing first defaults when storage is unavailable', () => {
 })
 
 describe('old flat settings migration building effects', () => {
-  it('gives a flat settings import on an iPad Reduced', () => {
-    stubDevice(IPAD)
+  it('gives a flat settings import on an iPad Reduced', async () => {
+    await openPage(IPAD)
     expect(useSettingsStore.getState().importSettings(JSON.stringify({ cesiumIonToken: '' }))).toBe(true)
     expect(useSettingsStore.getState().cesium.buildingEffects).toBe('reduced')
   })
 })
 
 describe('old flat settings migration weather quality', () => {
-  it('gives a flat settings import on an iPad Medium', () => {
-    stubDevice(IPAD)
+  it('gives a flat settings import on an iPad Medium', async () => {
+    await openPage(IPAD)
     expect(useSettingsStore.getState().importSettings(JSON.stringify({ cesiumIonToken: '' }))).toBe(true)
     expect(useSettingsStore.getState().weather.stageQuality).toBe('medium')
   })
@@ -621,7 +644,7 @@ describe('old flat settings migration weather quality', () => {
 
 describe('persisted version 39 building effects', () => {
   it("gives the device's building effects when rehydrated through the persist layer", async () => {
-    stubDevice(IPAD)
+    await openPage(IPAD)
     storageState.storage.setItem('settings-store', JSON.stringify({ state: v39State(), version: 39 }))
     await useSettingsStore.persist.rehydrate()
     const { cesium } = useSettingsStore.getState()
@@ -694,7 +717,7 @@ describe('applyQualityLevel', () => {
     const stored = storageState.storage.getItem('settings-store')
     expect(stored).not.toBeNull()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(42)
+    expect(persisted.version).toBe(43)
     expect(persisted.state.customQuality).toEqual(handMade)
   })
 
@@ -779,15 +802,18 @@ describe('resetToDefaults quality level', () => {
     ['medium', true, 'an iPad remote browser', IPAD],
     ['low', false, 'a phone remote browser', PHONE],
     ['high', true, 'an iPad in the desktop app', { ...IPAD, tauri: true }],
-  ] as const)('resets to %s with 3D buildings %s in %s and clears the kept set', (level, buildings, _name, device) => {
-    stubDevice(device)
-    useSettingsStore.setState({ customQuality: QUALITY_LEVELS.ultra })
-    useSettingsStore.getState().resetToDefaults()
-    const state = useSettingsStore.getState()
-    expect(matchQualityLevel(state)).toBe(level)
-    expect(state.cesium.show3DBuildings).toBe(buildings)
-    expect(state.customQuality).toBeNull()
-  })
+  ] as const)(
+    'resets to %s with 3D buildings %s in %s and clears the kept set',
+    async (level, buildings, _name, device) => {
+      await openPage(device)
+      useSettingsStore.setState({ customQuality: QUALITY_LEVELS.ultra })
+      useSettingsStore.getState().resetToDefaults()
+      const state = useSettingsStore.getState()
+      expect(matchQualityLevel(state)).toBe(level)
+      expect(state.cesium.show3DBuildings).toBe(buildings)
+      expect(state.customQuality).toBeNull()
+    },
+  )
 })
 
 describe('resetToDefaults replay length', () => {
@@ -799,8 +825,8 @@ describe('resetToDefaults replay length', () => {
     [5, 'a remote browser on a touch laptop', TOUCH_LAPTOP],
     [5, 'a remote browser on an iPad', IPAD],
     [3, 'a remote browser on a phone', PHONE],
-  ] as const)('resets the replay length to %s minutes in %s', (minutes, _name, device) => {
-    stubDevice(device)
+  ] as const)('resets the replay length to %s minutes in %s', async (minutes, _name, device) => {
+    await openPage(device)
     useSettingsStore.getState().updateMemorySettings({ maxReplayDurationMinutes: minutes === 15 ? 3 : 15 })
     useSettingsStore.getState().resetToDefaults()
     expect(useSettingsStore.getState().memory.maxReplayDurationMinutes).toBe(minutes)
@@ -851,7 +877,7 @@ describe('graphics quality on a version 42 state', () => {
   it('keeps every value of a version 42 state with buildings off and reads Custom', () => {
     const state = v42State()
     const migrated = migrate(state, 42)
-    expect(migrated).toEqual(state)
+    expect(migrated).toEqual({ ...state, chosenQualityLevel: 'high' })
     expect(matchQualityLevel(migrated)).toBe('custom')
   })
 
@@ -870,5 +896,142 @@ describe('graphics quality on a version 42 state', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 42 }))
     await useSettingsStore.persist.rehydrate()
     expect(useSettingsStore.getState().customQuality).toEqual(kept)
+  })
+})
+
+const LEVELS = ['low', 'medium', 'high', 'ultra'] as const
+
+const LEVEL_OF_DEVICE = [
+  ['high', 'the desktop app on an iPad', { ...IPAD, tauri: true }],
+  ['medium', 'a remote browser on an iPad', IPAD],
+  ['low', 'a remote browser on a phone', PHONE],
+] as const
+
+describe('chosenQualityLevel', () => {
+  const chosen = () => useSettingsStore.getState().chosenQualityLevel
+
+  it.each(LEVELS)('is %s after picking that level', (level) => {
+    useSettingsStore.setState({ chosenQualityLevel: level === 'high' ? 'low' : 'high' })
+    useSettingsStore.getState().applyQualityLevel(level)
+    expect(chosen()).toBe(level)
+  })
+
+  it('stays when a single setting is changed and when Custom is picked', () => {
+    startAt('high')
+    useSettingsStore.getState().applyQualityLevel('medium')
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 8 })
+    expect(chosen()).toBe('medium')
+
+    useSettingsStore.getState().applyQualityLevel('low')
+    useSettingsStore.getState().applyQualityLevel('custom')
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('custom')
+    expect(chosen()).toBe('low')
+  })
+
+  it.each([
+    ['desktop', 'high'],
+    ['ipad', 'medium'],
+    ['mobile', 'low'],
+  ] as const)('takes the level of the %s preset', (preset, level) => {
+    useSettingsStore.setState({ chosenQualityLevel: 'ultra' })
+    useSettingsStore.getState().applyPreset(preset)
+    expect(chosen()).toBe(level)
+  })
+
+  it.each(LEVEL_OF_DEVICE)('is %s on a new install and after a reset in %s', async (level, _name, device) => {
+    stubDevice(device)
+    storageState.items.clear()
+    vi.resetModules()
+    const fresh = (await import('@/stores/settingsStore')).useSettingsStore
+    expect(fresh.getState().chosenQualityLevel).toBe(level)
+
+    fresh.setState({ chosenQualityLevel: 'ultra' })
+    fresh.getState().resetToDefaults()
+    expect(fresh.getState().chosenQualityLevel).toBe(level)
+  })
+
+  it('is persisted and comes back after a rehydrate', async () => {
+    useSettingsStore.setState({ chosenQualityLevel: 'low' })
+    useSettingsStore.getState().applyQualityLevel('ultra')
+    const stored = storageState.storage.getItem('settings-store') ?? ''
+    expect(JSON.parse(stored).state.chosenQualityLevel).toBe('ultra')
+
+    useSettingsStore.setState({ chosenQualityLevel: 'low' })
+    storageState.storage.setItem('settings-store', stored)
+    await useSettingsStore.persist.rehydrate()
+    expect(chosen()).toBe('ultra')
+  })
+
+  it('is left out of an export and becomes the level an import matches', () => {
+    useSettingsStore.getState().applyQualityLevel('low')
+    const exported = useSettingsStore.getState().exportSettings()
+    expect(JSON.parse(exported)).not.toHaveProperty('chosenQualityLevel')
+    useSettingsStore.getState().applyQualityLevel('medium')
+    expect(useSettingsStore.getState().importSettings(exported)).toBe(true)
+    expect(chosen()).toBe('low')
+  })
+
+  it("stays on an import of a mix of the user's own", () => {
+    useSettingsStore.getState().applyQualityLevel('low')
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 8 })
+    const exported = useSettingsStore.getState().exportSettings()
+    useSettingsStore.getState().applyQualityLevel('medium')
+    expect(useSettingsStore.getState().importSettings(exported)).toBe(true)
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('custom')
+    expect(chosen()).toBe('medium')
+  })
+})
+
+describe('settings migration to version 43', () => {
+  const migratedLevel = (state: unknown) =>
+    (migrate(state, 42) as unknown as { chosenQualityLevel: QualityLevel }).chosenQualityLevel
+
+  it.each(LEVELS)('gives a user whose values match %s that level', async (level) => {
+    await openPage(IPAD)
+    const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[level])
+    expect(migratedLevel({ ...structuredClone(DEFAULT_SETTINGS), ...groups })).toBe(level)
+  })
+
+  it.each(LEVEL_OF_DEVICE)('gives %s to a user with a mix of their own in %s', async (level, _name, device) => {
+    await openPage(device)
+    const graphics = { ...DEFAULT_SETTINGS.graphics, enableHdr: true }
+    expect(migratedLevel({ ...structuredClone(DEFAULT_SETTINGS), graphics })).toBe(level)
+  })
+
+  it('matches the values as repaired when a stored state lacks one', async () => {
+    await openPage(IPAD)
+    const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS.high)
+    const { enableFxaa: _dropped, ...graphics } = groups.graphics
+    expect(migratedLevel({ ...structuredClone(DEFAULT_SETTINGS), ...groups, graphics })).toBe('high')
+  })
+})
+
+describe('settingsAtLevel', () => {
+  it.each(LEVEL_OF_DEVICE)('holds what a reset writes, at %s in %s', async (level, _name, device) => {
+    await openPage(device)
+    useSettingsStore.getState().resetToDefaults()
+    expect(useSettingsStore.getState()).toMatchObject(settingsAtLevel(level))
+  })
+
+  it.each(LEVELS)('holds the values of %s and the defaults of the rest', async (level) => {
+    await openPage(DESKTOP)
+    const settings = settingsAtLevel(level)
+    expect(matchQualityLevel(settings)).toBe(level)
+    expect(settings.camera).toEqual(DEFAULT_SETTINGS.camera)
+    expect(settings.graphics.shadowDarkness).toBe(DEFAULT_SETTINGS.graphics.shadowDarkness)
+  })
+})
+
+describe('the defaults of this device', () => {
+  it('stay those of the loaded page when the window crosses a width limit', async () => {
+    await openPage(IPAD)
+    stubDevice(PHONE)
+    expect(deviceSettingsPreset()).toBe('mobile')
+    expect(settingsAtLevel('high').memory.maxReplayDurationMinutes).toBe(SETTINGS_PRESETS.ipad.maxReplayDurationMinutes)
+
+    useSettingsStore.getState().applyQualityLevel('ultra')
+    useSettingsStore.getState().resetToDefaults()
+    expect(useSettingsStore.getState().chosenQualityLevel).toBe('medium')
+    expect(useSettingsStore.getState()).toMatchObject(settingsAtLevel('medium'))
   })
 })

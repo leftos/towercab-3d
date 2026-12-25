@@ -81,6 +81,7 @@
     "@turf/turf": "^7.3.4",
     "cesium": "^1.146.0",
     "egm96-universal": "^1.1.1",
+    "lucide-react": "^1.96.0",
     "rbush": "^4.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

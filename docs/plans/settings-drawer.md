@@ -1,17 +1,19 @@
 # Settings drawer
 
-Status: design agreed, not started; it ships in the open release. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands. Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The seven-tab Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods moves to its own screen.
+Status: step 1 (registry and row primitives) is done, with no drawer yet; it ships in the open release. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
+
+Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The seven-tab Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods moves to its own screen.
 
 ## Where it stands
 
 - `SettingsModal.tsx` (297 lines) hosts seven tabs, about 4,700 lines in all: Configuration (1,011), Aircraft & Labels (476), Graphics & Weather (1,042), Controls & Camera (389), Performance (272), Mods (444), Advanced (255). It is a 736 px draggable dialog, `max-height: 80vh`, with a wrapping tab strip; its offset persists in `ui.settingsModalPosition` (`types/settings.ts:1003`).
 - About 120 settings. Every section is a `CollapsibleSection`, collapsed by default (`settings/CollapsibleSection.tsx:10`), and the open state is lost when the tab changes.
-- Only one shared component exists, `CollapsibleSection`. Every row, slider, toggle and select is hand-written JSX over `ControlsBar.css` classes. Labels, ranges, units, hints and store paths live in the JSX.
+- The tabs share only one component, `CollapsibleSection`; the registry rows of step 1 are not used by them. Every row, slider, toggle and select is hand-written JSX over `ControlsBar.css` classes. Labels, ranges, units, hints and store paths live in the JSX.
 - No search, no reset (except imagery adjustments and the aircraft panel position), no marker for "needs restart", no marker for "shared across devices" versus "this device only".
 - The Graphics tab drops the backdrop blur and passes pointer events through (`no-blur`, `SettingsModal.tsx:201`), so the scene can be watched while tuning.
 - Remote mode replaces Configuration with a notice and hides shared rows one by one in Aircraft & Labels.
 - The modal registers on the modal stack, so `isInputBlocked()` (`stores/uiFeedbackStore.ts:54`) blocks every camera shortcut while it is open.
-- No tests touch the settings UI beyond `tests/jsxNesting.test.ts`.
+- No tests touch the modal or its tabs beyond `tests/jsxNesting.test.ts`.
 
 ## Pain points it fixes
 
@@ -47,16 +49,17 @@ One `SettingDef` per setting, in `components/UI/settings/registry/<category>.ts`
 
 - `id` (stable, dotted: `scene.shadows.mapSize`), `label`, `hint`, `keywords`.
 - `scope: 'device' | 'shared'`, which picks `settingsStore` or `globalSettingsStore`.
-- `get(state)` and `set(actions, value)`: typed accessors over the store slice, never string paths, so the compiler checks every entry. The default is `get(DEFAULT_SETTINGS)` or `get(DEFAULT_GLOBAL_SETTINGS)`, so defaults are never written twice.
-- `control`: `toggle`, `slider` (min, max, step, unit, display scale such as fraction-to-percent), `select` (options), `segmented` (options; covers On / Main Only / Off), `text`, or `panel` (a hand-written component, still listed so search finds it).
-- `pair`: a Main/Insets pair renders as one row with two controls.
-- `restart`, `advanced`, `tauriOnly`, `dependsOn` (a predicate plus the reason shown when the row is disabled; dependent rows are disabled, never hidden).
+- `get(settings)` and `set(store, value)`: typed accessors, never string paths, so the compiler checks every entry; an entry writes `get` before `set`. `set` receives the whole store, and the promise it returns is watched for a failed save.
+- The default of a device setting is `get` of the settings at the chosen quality level, which holds the device's own default where no level sets the value; of a shared one, `get(DEFAULT_GLOBAL_SETTINGS)`. Defaults are never written twice.
+- `control`: `toggle`, `slider` (min, max, step, unit, display scale such as fraction-to-percent), `select` (options), `segmented` (options; covers On / Main Only / Off), or `text`. A `panel` kind (a hand-written component, still listed so search finds it) is added by the step that first needs it.
+- `pair`: a Main/Insets pair renders as one row with two controls; the inset half comes from `deviceInsetValue`.
+- `restart`, `advanced`, `tauriOnly`, `dependsOn` (a predicate over both stores' values plus the reason shown when the row is disabled; dependent rows are disabled, never hidden).
 
 Each category file exports its sections in order; `registry/index.ts` builds the flat list that search, reset, the agent handle and the export tree read.
 
 ### Row primitives
 
-`SettingRow` (label, hint, unit, badges, reset button when changed) wraps `ToggleControl`, `SliderControl`, `SelectControl`, `SegmentedControl`, `TextControl`, `PairControl`. Styles in a new `SettingsDrawer.css` using `global.css` tokens only.
+`SettingRow` (label, hint, reset button when changed; the badges come with step 6) wraps `ToggleControl`, `SliderControl`, `SelectControl`, `SegmentedControl`, `TextControl`, `PairControl`. Styles in a new `SettingsDrawer.css` using `global.css` tokens only.
 
 ### Shell
 
@@ -86,7 +89,7 @@ Each category file exports its sections in order; `registry/index.ts` builds the
 
 Each step is one issue and one commit on `feat/settings-drawer`.
 
-1. TC3D-76: add `lucide-react` (1.51.0 is current; peer `react ^19` is covered). Registry types, row primitives, `SettingsDrawer.css`. Tests: every id unique; every default inside its range and options; primitives show reset only when changed and reset writes the default.
+1. TC3D-76 (done): add `lucide-react`, whose peer range covers React 19. Registry types, row primitives, `SettingsDrawer.css`. Tests: every id unique; every default inside its range and options; primitives show reset only when changed and reset writes the default.
 2. TC3D-79: drawer shell with rail, resize and keyboard rules, hosting the old tab bodies under a temporary rail. Settings migration: drop `settingsModalPosition`, add the drawer width and the advanced switch.
 3. TC3D-80: the Mods screen, built on `feat/custom-scenery` as the Mods and Scenery screen, since the scenery download needs it; this branch gets it from `main`.
 4. TC3D-81 to TC3D-89: one per category (General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer), each moving its rows to the registry and deleting the migrated JSX. Storage & Replay (TC3D-88) removes the duplicate tile-cache control unless TC3D-78 fixed it on `main` first.

@@ -30,6 +30,12 @@ import type {
 import { DEFAULT_INSET_GRAPHICS_SETTINGS, DEFAULT_SETTINGS } from '../types/settings'
 
 /**
+ * This device's preset, asked once per page: a window that crosses a width limit
+ * changes neither the defaults nor what Settings calls changed.
+ */
+const DEVICE_PRESET = SETTINGS_PRESETS[defaultSettingsPreset()]
+
+/**
  * The graphics quality level a new install starts at, and the one a reset gives it:
  * High in the desktop app, whatever touch screen the machine reports, since the app
  * runs only on desktops; in a remote browser, the device preset's level
@@ -40,20 +46,31 @@ import { DEFAULT_INSET_GRAPHICS_SETTINGS, DEFAULT_SETTINGS } from '../types/sett
  * @returns The quality level a new or reset install takes
  */
 export function defaultQualityLevel(): QualityLevel {
-  return SETTINGS_PRESETS[defaultSettingsPreset()].level
+  return DEVICE_PRESET.level
 }
 
 /**
- * The quality groups a new install starts with and a reset writes: the default
- * level's values and the default preset's replay length.
+ * The settings as they stand untouched at a quality level: the level's values, this
+ * device's replay length, and `DEFAULT_SETTINGS` for the rest. A new install and a
+ * reset take them at the default level; Settings compares a setting with them to
+ * tell whether the user changed it.
+ *
+ * @param level - The quality level whose values to take
+ * @returns The settings groups at that level
  */
-function defaultQualityGroups(): QualitySettingsGroups {
-  const spec = SETTINGS_PRESETS[defaultSettingsPreset()]
-  const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[spec.level])
-  return {
-    ...groups,
-    memory: { ...groups.memory, maxReplayDurationMinutes: spec.maxReplayDurationMinutes },
-  }
+export function settingsAtLevel(level: QualityLevel): typeof DEFAULT_SETTINGS {
+  const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[level])
+  const { maxReplayDurationMinutes } = DEVICE_PRESET
+  return { ...DEFAULT_SETTINGS, ...groups, memory: { ...groups.memory, maxReplayDurationMinutes } }
+}
+
+/** What an import writes: its groups, and the quality level when the settings then match one */
+function withImportedLevel(
+  state: QualitySettingsGroups,
+  imported: Partial<typeof DEFAULT_SETTINGS>,
+): Partial<typeof DEFAULT_SETTINGS> & { chosenQualityLevel?: QualityLevel } {
+  const level = matchQualityLevel({ ...state, ...imported })
+  return level === 'custom' ? imported : { ...imported, chosenQualityLevel: level }
 }
 
 /**
@@ -92,6 +109,8 @@ interface SettingsStoreWithPresets {
   advanced: AdvancedSettings
   vnas: VnasSettings
   customQuality: QualityValues | null
+  /** The level last applied or imported, never Custom; a single changed setting leaves it, so "changed" compares with it */
+  chosenQualityLevel: QualityLevel
 
   updateCesiumSettings: (updates: Partial<CesiumSettings>) => void
   updateGraphicsSettings: (updates: Partial<GraphicsSettings>) => void
@@ -141,6 +160,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [39, migrateWeatherQuality],
   [40, migrateBuildingEffects],
   [42, migrateInsetTerrainAndCache],
+  [43, migrateChosenQualityLevel],
 ]
 
 /**
@@ -173,10 +193,10 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
 export const useSettingsStore = create<SettingsStoreWithPresets>()(
   persist(
     (set, get) => ({
-      ...DEFAULT_SETTINGS,
       // DEFAULT_SETTINGS keeps existing users' values for migrations and import; only a new install or a reset writes the device's quality level.
-      ...defaultQualityGroups(),
+      ...settingsAtLevel(defaultQualityLevel()),
       customQuality: null,
+      chosenQualityLevel: defaultQualityLevel(),
 
       // ========================================================================
       // UPDATE FUNCTIONS (Group-based)
@@ -355,9 +375,9 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
 
       resetToDefaults: () =>
         set({
-          ...DEFAULT_SETTINGS,
-          ...defaultQualityGroups(),
+          ...settingsAtLevel(defaultQualityLevel()),
           customQuality: null,
+          chosenQualityLevel: defaultQualityLevel(),
         }),
 
       // ========================================================================
@@ -393,8 +413,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
 
           // If it's the old flat structure, migrate it
           if ('cesiumIonToken' in imported && !('cesium' in imported)) {
-            const migrated = migrateOldSettings(imported)
-            set(migrated)
+            set(withImportedLevel(get(), migrateOldSettings(imported)))
             return true
           }
 
@@ -441,7 +460,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             updates.vnas = { ...DEFAULT_SETTINGS.vnas, ...imported.vnas }
           }
 
-          set(updates)
+          set(withImportedLevel(get(), updates))
           return true
         } catch {
           return false
@@ -462,7 +481,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
           }
           const values = QUALITY_LEVELS[level]
           const kept = matchQualityLevel(state) === 'custom' ? { customQuality: qualityValuesOf(state) } : {}
-          return { ...withQualityValues(state, values), ...kept }
+          return { ...withQualityValues(state, values), ...kept, chosenQualityLevel: level }
         }),
 
       // ========================================================================
@@ -476,14 +495,14 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
         set((state) => {
           const next = presetApplied(state, presetName)
           const kept = matchQualityLevel(state) === 'custom' ? { customQuality: qualityValuesOf(state) } : {}
-          return { ...next, ...kept }
+          return { ...next, ...kept, chosenQualityLevel: preset.level }
         })
       },
     }),
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 42,
+      version: 43,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -667,6 +686,18 @@ function migrateInsetTerrainAndCache(state: any): any {
       insetGraphics: { ...state.graphics?.insetGraphics, terrain: 'match', cache: 'match' },
     },
   }
+}
+
+/**
+ * v42 → v43: The chosen quality level, which was not stored: the level the values match once
+ * repaired, or this device's default level for a mix of the user's own.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateChosenQualityLevel(state: any): any {
+  const shown = matchQualityLevel(repairSettings(state))
+  const chosenQualityLevel = shown === 'custom' ? defaultQualityLevel() : shown
+  console.log(`[Settings] Migrating v42 to v43: chosen quality level ${chosenQualityLevel}`)
+  return { ...state, chosenQualityLevel }
 }
 
 // ============================================================================

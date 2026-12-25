@@ -1,0 +1,486 @@
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SETTINGS } from '@/components/UI/settings/registry'
+import { deviceInsetValue, deviceSetting } from '@/components/UI/settings/registry/defineSetting'
+import type { SettingDef } from '@/components/UI/settings/registry/types'
+import { draftFor, TextControl, TextControlView } from '@/components/UI/settings/SettingControls'
+import { SettingRow, SettingRowView } from '@/components/UI/settings/SettingRow'
+import {
+  referenceSettings,
+  resetFocusSelector,
+  rowValuesReader,
+  settingParts,
+  settingRowState,
+} from '@/components/UI/settings/settingAccess'
+import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
+import { useSettingsStore } from '@/stores/settingsStore'
+import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
+import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
+
+interface ElementProps {
+  children?: ReactNode
+  className?: string
+  onClick?: (event: unknown) => void
+  onChange?: (event: unknown) => void
+  onSubmit?: (event: unknown) => void
+  value?: unknown
+}
+
+/** Every HTML element of a tree in order, with the function components in it called */
+function elementsOf(root: ReactNode): ReactElement<ElementProps>[] {
+  if (Array.isArray(root)) return root.flatMap(elementsOf)
+  if (!isValidElement(root)) return []
+  const element = root as ReactElement<ElementProps>
+  // TextControl keeps its draft in state, so it renders only through React
+  if (element.type === TextControl) return []
+  if (typeof element.type === 'function') {
+    return elementsOf((element.type as (props: ElementProps) => ReactNode)(element.props))
+  }
+  return [element, ...elementsOf(element.props.children)]
+}
+
+function settingById(id: string): SettingDef {
+  const def = SETTINGS.find((setting) => setting.id === id)
+  if (!def) throw new Error(`no setting ${id}`)
+  return def
+}
+
+const stateOf = (def: SettingDef) => settingRowState(def, rowValuesReader(def)())
+const rowOf = (def: SettingDef) => createElement(SettingRowView, { def, state: stateOf(def), rowRef: null })
+
+const html = (def: SettingDef) => renderToStaticMarkup(rowOf(def))
+const resetButton = (def: SettingDef) => elementsOf(rowOf(def)).find((e) => e.props.className === 'drawer-reset')
+const fieldsOf = (def: SettingDef) => elementsOf(rowOf(def)).filter((e) => e.type === 'input' || e.type === 'select')
+const pressReset = (def: SettingDef) => resetButton(def)?.props.onClick?.({})
+
+const MSAA = settingById('scene.quality.msaa')
+const BUILDINGS = settingById('scene.buildings.show')
+const DARKNESS = settingById('scene.shadows.darkness')
+const RANGE = settingById('labels.traffic.visibilityRange')
+const GROUND = settingById('labels.traffic.showGround')
+const YAAT = settingById('connections.vnas.yaatLocalUrl')
+
+/** The MSAA value as buttons, where 8 is no option */
+const MSAA_BUTTONS = deviceSetting({
+  id: 'test.msaa',
+  label: 'MSAA',
+  get: (settings) => settings.graphics.msaaSamples,
+  set: (store, msaaSamples) => store.updateGraphicsSettings({ msaaSamples }),
+  control: {
+    kind: 'segmented',
+    options: [
+      { value: 2, label: '2x' },
+      { value: 4, label: '4x' },
+    ],
+  },
+})
+
+beforeEach(() => {
+  // The stores warn that this Node run has nothing to save to
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  useSettingsStore.getState().resetToDefaults()
+  useGlobalSettingsStore.setState(structuredClone(DEFAULT_GLOBAL_SETTINGS))
+})
+
+afterEach(() => {
+  useUIFeedbackStore.getState().clearFeedback()
+  vi.restoreAllMocks()
+})
+
+describe('the reset button of a row', () => {
+  it.each(SETTINGS.map((def) => [def.id, def] as const))('is missing on an untouched %s', (_id, def) => {
+    expect(resetButton(def)).toBeUndefined()
+  })
+
+  it('appears on a changed device setting and writes its default', () => {
+    useSettingsStore.getState().updateGraphicsSettings({ shadowDarkness: 0.6 })
+    expect(html(DARKNESS)).toContain('aria-label="Reset Shadow Darkness to 30%"')
+
+    pressReset(DARKNESS)
+    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.3)
+    expect(resetButton(DARKNESS)).toBeUndefined()
+  })
+
+  it('appears on a changed shared setting and writes its default', () => {
+    void useGlobalSettingsStore.getState().updateDisplay({ labelVisibilityDistance: 80 })
+    expect(html(RANGE)).toContain('aria-label="Reset Visibility Range to 30 nm"')
+
+    pressReset(RANGE)
+    expect(useGlobalSettingsStore.getState().display.labelVisibilityDistance).toBe(30)
+    expect(resetButton(RANGE)).toBeUndefined()
+  })
+
+  it('compares with the chosen quality level, not with the default', () => {
+    useSettingsStore.getState().applyQualityLevel('medium')
+    expect(resetButton(MSAA)).toBeUndefined()
+
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 4 })
+    expect(html(MSAA)).toContain('aria-label="Reset MSAA Samples to 2x, insets 2x"')
+    pressReset(MSAA)
+    expect(useSettingsStore.getState().graphics.msaaSamples).toBe(2)
+    expect(resetButton(MSAA)).toBeUndefined()
+  })
+
+  it('appears when only the inset half of a pair changed, and puts that half back', () => {
+    const { graphics, updateGraphicsSettings } = useSettingsStore.getState()
+    updateGraphicsSettings({ insetGraphics: { ...graphics.insetGraphics, msaa: 'match' } })
+    pressReset(MSAA)
+    expect(useSettingsStore.getState().graphics.insetGraphics).toEqual(graphics.insetGraphics)
+  })
+})
+
+describe('the focus after a reset', () => {
+  const { updateGraphicsSettings, updateCesiumSettings, updateVnasSettings } = useSettingsStore.getState()
+  const setInsetMsaa = (msaa: 'match' | 'medium') =>
+    updateGraphicsSettings({ insetGraphics: { ...useSettingsStore.getState().graphics.insetGraphics, msaa } })
+  const target = (def: SettingDef) => resetFocusSelector(def, stateOf(def))
+
+  it('goes to the control of a toggle, a slider, a select and a text field', () => {
+    void useGlobalSettingsStore.getState().updateDisplay({ showGroundTraffic: false })
+    updateGraphicsSettings({ shadowDarkness: 0.6, msaaSamples: 8 })
+    updateVnasSettings({ yaatLocalUrl: 'http://localhost:1' })
+    expect(target(GROUND)).toBe('[id="setting-labels.traffic.showGround"]')
+    expect(target(DARKNESS)).toBe('[id="setting-scene.shadows.darkness"]')
+    expect(target(MSAA)).toBe('[id="setting-scene.quality.msaa"]')
+    expect(target(YAAT)).toBe('[id="setting-connections.vnas.yaatLocalUrl"]')
+  })
+
+  it('goes to the newly checked option of a segmented choice', () => {
+    updateCesiumSettings({ show3DBuildings: !useSettingsStore.getState().cesium.show3DBuildings })
+    expect(target(BUILDINGS)).toBe('[name="setting-scene.buildings.show"]:checked')
+  })
+
+  it('goes to the row when the value put back is no option', () => {
+    useSettingsStore.getState().applyQualityLevel('ultra')
+    expect(referenceSettings('ultra').device.graphics.msaaSamples).toBe(8)
+    updateGraphicsSettings({ msaaSamples: 2 })
+    expect(target(MSAA_BUTTONS)).toBeNull()
+  })
+
+  it('goes to the row when the setting is blocked', () => {
+    updateGraphicsSettings({ shadowDarkness: 0.6, enableShadows: false })
+    expect(target(DARKNESS)).toBeNull()
+  })
+
+  it('goes to the half of a pair that was changed, the main one when both were', () => {
+    setInsetMsaa('match')
+    expect(target(MSAA)).toBe('[id="setting-scene.quality.msaa-inset"]')
+    updateGraphicsSettings({ msaaSamples: 8 })
+    expect(target(MSAA)).toBe('[id="setting-scene.quality.msaa"]')
+  })
+
+  it('can go to the row, which takes the focus only from a script', () => {
+    expect(html(DARKNESS)).toMatch(/^<div[^>]*tabindex="-1"/)
+  })
+})
+
+describe('the control of a row', () => {
+  it('is a labelled switch for a toggle and writes the store', () => {
+    expect(html(GROUND)).toMatch(/<label[^>]*for="setting-labels.traffic.showGround"/)
+    expect(html(GROUND)).toContain('role="switch"')
+    fieldsOf(GROUND)[0].props.onChange?.({ target: { checked: false } })
+    expect(useGlobalSettingsStore.getState().display.showGroundTraffic).toBe(false)
+  })
+
+  it('is a range input for a slider, showing the scaled value and writing the stored one', () => {
+    expect(html(DARKNESS)).toContain('aria-valuetext="30%"')
+    fieldsOf(DARKNESS)[0].props.onChange?.({ target: { value: '0.7' } })
+    expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.7)
+  })
+
+  it('is two selects for a pair, each writing its own value with its own type', () => {
+    const [main, inset] = fieldsOf(MSAA)
+    main.props.onChange?.({ target: { value: '8' } })
+    inset.props.onChange?.({ target: { value: 'match' } })
+    const { graphics } = useSettingsStore.getState()
+    expect(graphics.msaaSamples).toBe(8)
+    expect(graphics.insetGraphics.msaa).toBe('match')
+    expect(html(MSAA)).toContain('aria-label="MSAA Samples, main view"')
+    expect(html(MSAA)).toContain('aria-label="MSAA Samples, inset views"')
+  })
+
+  it('is a radio group for a segmented choice', () => {
+    expect(html(BUILDINGS)).toContain('role="radiogroup"')
+    fieldsOf(BUILDINGS)[0].props.onChange?.({})
+    const { cesium, graphics } = useSettingsStore.getState()
+    expect([cesium.show3DBuildings, graphics.insetGraphics.buildings]).toEqual([true, true])
+  })
+
+  it('shows a stored value that is no longer an option', () => {
+    useSettingsStore.setState((state) => ({ graphics: { ...state.graphics, msaaSamples: 16 as 8 } }))
+    expect(html(MSAA)).toContain('<option value="16" selected="">16</option>')
+  })
+
+  it('shows a stored value that is no button as a selected one', () => {
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 8 })
+    expect(html(MSAA_BUTTONS).match(/<input[^>]*checked=""[^>]*\/><span>[^<]*/g)).toEqual([
+      expect.stringMatching(/<span>8$/),
+    ])
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 4 })
+    expect(html(MSAA_BUTTONS)).not.toContain('<span>8<')
+  })
+
+  it('is a text field with the stored text, whose Save writes the draft', () => {
+    expect(html(YAAT)).toContain('value="http://localhost:5130"')
+
+    const onSave = vi.fn()
+    const preventDefault = vi.fn()
+    const field = { id: 'x', label: 'Server', disabled: false, spec: { kind: 'text' }, onChange: onSave } as const
+    const view = (draft: string) =>
+      elementsOf(createElement(TextControlView, { ...field, value: 'old', draft, onDraft: vi.fn() }))
+    const submit = (draft: string) => view(draft)[0].props.onSubmit?.({ preventDefault })
+    submit('old')
+    expect(onSave).not.toHaveBeenCalled()
+    submit('new')
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('new')
+    expect(preventDefault).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the Save button of a text field', () => {
+  const htmlOf = (disabled: boolean, draft: string) =>
+    renderToStaticMarkup(
+      createElement(TextControlView, {
+        id: 'x',
+        label: 'Server',
+        disabled,
+        spec: { kind: 'text' },
+        value: 'old',
+        draft,
+        onChange: vi.fn(),
+        onDraft: vi.fn(),
+      }),
+    )
+  const saveButton = (markup: string) => markup.match(/<button[^>]*>/)?.[0] ?? ''
+
+  it('stays focusable and aria-disabled while there is nothing to save', () => {
+    const button = saveButton(htmlOf(false, 'old'))
+    expect(button).toContain('aria-disabled="true"')
+    expect(button).not.toContain('disabled=""')
+  })
+
+  it('is neither disabled nor aria-disabled once the draft changed', () => {
+    const button = saveButton(htmlOf(false, 'new'))
+    expect(button).not.toContain('aria-disabled')
+    expect(button).not.toContain('disabled')
+  })
+
+  it('is disabled when the row is blocked', () => {
+    expect(saveButton(htmlOf(true, 'new'))).toContain('disabled=""')
+  })
+})
+
+describe('a row whose setting depends on another', () => {
+  it('stays, disabled and saying why, until the other setting allows it', () => {
+    useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false })
+    expect(html(DARKNESS)).toContain('Needs Enable Shadows')
+    expect(html(DARKNESS)).toMatch(/<input[^>]*disabled=""/)
+
+    useSettingsStore.getState().updateGraphicsSettings({ enableShadows: true })
+    expect(html(DARKNESS)).not.toContain('Needs Enable Shadows')
+    expect(html(DARKNESS)).not.toMatch(/<input[^>]*disabled=""/)
+  })
+})
+
+describe('the YAAT Local server URL', () => {
+  it('works only with the VATSIM data source, a shared setting', () => {
+    expect(html(YAAT)).not.toContain('Needs the VATSIM data source')
+    useGlobalSettingsStore.setState((state) => ({ realtraffic: { ...state.realtraffic, dataSource: 'realtraffic' } }))
+    expect(html(YAAT)).toContain('Needs the VATSIM data source')
+    expect(html(YAAT)).toMatch(/<input[^>]*disabled=""/)
+  })
+})
+
+describe('the draft of a text field', () => {
+  const typed = { text: 'typed', of: 'stored' }
+
+  it('is kept while the stored value stays', () => {
+    expect(draftFor(typed, 'stored')).toBe(typed)
+  })
+
+  it('gives way to a value changed elsewhere', () => {
+    expect(draftFor(typed, 'other')).toEqual({ text: 'other', of: 'other' })
+  })
+})
+
+describe('a failed save', () => {
+  const rejected = () => Promise.reject(new Error('disk full'))
+  const TOGGLE = deviceSetting({
+    id: 'test.hdr',
+    label: 'HDR',
+    get: (settings) => settings.graphics.enableHdr,
+    set: (store, enableHdr) => {
+      store.updateGraphicsSettings({ enableHdr })
+      return rejected()
+    },
+    control: { kind: 'toggle' },
+  })
+  const PAIR = deviceSetting({
+    id: 'test.pair',
+    label: 'Buildings',
+    get: (settings) => settings.cesium.show3DBuildings,
+    set: (store, show3DBuildings) => {
+      store.updateCesiumSettings({ show3DBuildings })
+      return rejected()
+    },
+    control: { kind: 'toggle' },
+    pair: deviceInsetValue({
+      get: (settings) => settings.graphics.insetGraphics.buildings,
+      set: (store, buildings) => {
+        store.updateGraphicsSettings({ insetGraphics: { ...store.graphics.insetGraphics, buildings } })
+        return rejected()
+      },
+      control: { kind: 'toggle' },
+    }),
+  })
+
+  it.each([
+    ['a row', TOGGLE, 0],
+    ['the main half of a pair', PAIR, 0],
+    ['the inset half of a pair', PAIR, 1],
+  ] as const)('is logged and shown for %s', async (_name, def, field) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    fieldsOf(def)[field].props.onChange?.({ target: { checked: true } })
+    await vi.waitFor(() =>
+      expect(useUIFeedbackStore.getState().feedback).toEqual({ message: `Could not save ${def.label}`, type: 'error' }),
+    )
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(def.id), expect.any(Error))
+  })
+
+  it('leaves the new value in the store', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await settingParts(TOGGLE)[0].write(true)
+    expect(useSettingsStore.getState().graphics.enableHdr).toBe(true)
+  })
+})
+
+describe('a failed save that a later write replaced', () => {
+  const SLIDER = { kind: 'slider', min: 0, max: 1000, step: 1 } as const
+  let pending: { resolve: () => void; reject: (error: Error) => void }[] = []
+
+  const nextWrite = (): Promise<void> => {
+    let resolve!: () => void
+    let reject!: (error: Error) => void
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    pending.push({ resolve, reject })
+    return promise
+  }
+
+  const SLOW = deviceSetting({
+    id: 'test.slow',
+    label: 'Slow',
+    get: (settings) => settings.ui.aircraftPanelWidth,
+    set: (store, aircraftPanelWidth) => {
+      store.updateUISettings({ aircraftPanelWidth })
+      return nextWrite()
+    },
+    control: SLIDER,
+    pair: deviceInsetValue({
+      get: (settings) => settings.ui.aircraftPanelHeight,
+      set: (store, aircraftPanelHeight) => {
+        store.updateUISettings({ aircraftPanelHeight })
+        return nextWrite()
+      },
+      control: SLIDER,
+    }),
+  })
+
+  const halves = [
+    ['main', 0],
+    ['inset', 1],
+  ] as const
+
+  beforeEach(() => {
+    pending = []
+  })
+
+  it.each(halves)('says nothing when a later write to the %s half succeeds', async (_half, index) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const part = settingParts(SLOW)[index]
+    const early = part.write(31)
+    const late = part.write(32)
+    pending[0].reject(new Error('disk full'))
+    await early
+    pending[1].resolve()
+    await late
+    expect(error).toHaveBeenCalledOnce()
+    expect(useUIFeedbackStore.getState().feedback).toBeNull()
+  })
+
+  it.each(halves)('is shown when the %s half fails and still holds the value', async (_half, index) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const part = settingParts(SLOW)[index]
+    const write = part.write(31)
+    pending[0].reject(new Error('disk full'))
+    await write
+    expect(error).toHaveBeenCalledOnce()
+    expect(useUIFeedbackStore.getState().feedback).toEqual({ message: 'Could not save Slow', type: 'error' })
+  })
+
+  it.each(halves)('is shown once when the last of two writes to the %s half fails', async (_half, index) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const show = vi.spyOn(useUIFeedbackStore.getState(), 'showFeedback')
+    const part = settingParts(SLOW)[index]
+    const first = part.write(31)
+    const second = part.write(32)
+    pending[1].reject(new Error('disk full'))
+    await second
+    pending[0].reject(new Error('disk full'))
+    await first
+    expect(error).toHaveBeenCalledTimes(2)
+    expect(show).toHaveBeenCalledExactlyOnceWith('Could not save Slow', 'error')
+  })
+})
+
+describe('the connected row', () => {
+  const connected = (def: SettingDef) => renderToStaticMarkup(createElement(SettingRow, { def }))
+
+  it('compares with the chosen quality level', () => {
+    useSettingsStore.getState().applyQualityLevel('medium')
+    expect(connected(MSAA)).not.toContain('drawer-reset')
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 4 })
+    expect(connected(MSAA)).toContain('aria-label="Reset MSAA Samples to 2x, insets 2x"')
+  })
+
+  it.each(SETTINGS.map((def) => [def.id, def] as const))(
+    'selects the same values of %s after an unrelated change',
+    (_id, def) => {
+      const read = rowValuesReader(def)
+      const before = read()
+      useSettingsStore.getState().updateUISettings({ aircraftPanelWidth: 333 })
+      useSettingsStore.getState().updateGraphicsSettings({ enableHdr: true })
+      void useGlobalSettingsStore.getState().updateDisplay({ leaderDistance: 4 })
+      expect(read()).toBe(before)
+    },
+  )
+
+  it('selects new values when its own, its dependency or its reference changes', () => {
+    const { applyQualityLevel, updateGraphicsSettings } = useSettingsStore.getState()
+    const darkness = rowValuesReader(DARKNESS)
+    const msaa = rowValuesReader(MSAA)
+    const seen = [darkness()]
+    updateGraphicsSettings({ shadowDarkness: 0.6 })
+    seen.push(darkness())
+    updateGraphicsSettings({ enableShadows: false })
+    seen.push(darkness())
+    expect(new Set(seen).size).toBe(3)
+
+    applyQualityLevel('medium')
+    expect(msaa()).toMatchObject({ main: 2, mainReference: 2 })
+  })
+
+  it('compares with settings built once per level', () => {
+    expect(referenceSettings('low')).toBe(referenceSettings('low'))
+  })
+})
+
+describe('settingParts', () => {
+  it('gives a pair two parts and any other setting one', () => {
+    expect(settingParts(MSAA)).toHaveLength(2)
+    expect(settingParts(DARKNESS)).toHaveLength(1)
+  })
+})

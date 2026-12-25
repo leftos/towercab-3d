@@ -1,0 +1,378 @@
+.drawer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 14px;
+  align-items: center;
+  padding: 9px 0;
+  font-size: 14px;
+}
+
+.drawer-label {
+  grid-column: 1 / -1;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.drawer-row-toggle .drawer-label {
+  grid-column: 1;
+}
+
+.drawer-row.changed .drawer-label::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--accent-warn);
+  vertical-align: 1.5px;
+}
+
+.drawer-control {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.drawer-row-toggle .drawer-control {
+  grid-column: 2;
+}
+
+.drawer-row.blocked .drawer-label,
+.drawer-row.blocked .drawer-control {
+  opacity: 0.5;
+}
+
+.drawer-hint {
+  grid-column: 1 / -1;
+  max-width: 64ch;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.drawer-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.drawer-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px 0 7px;
+  background: color-mix(in srgb, var(--accent-warn) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-warn) 40%, transparent);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: color-mix(in srgb, var(--accent-warn) 50%, var(--text-primary));
+  cursor: pointer;
+}
+
+.drawer-reset:hover {
+  background: color-mix(in srgb, var(--accent-warn) 25%, transparent);
+}
+
+.drawer-reset b {
+  font-weight: 600;
+}
+
+/* Toggle: the checkbox lies unseen over the drawn track */
+
+.drawer-switch {
+  position: relative;
+  display: block;
+  width: 38px;
+  height: 22px;
+}
+
+.drawer-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.drawer-switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--white-a20);
+  border-radius: 11px;
+  pointer-events: none;
+  transition: background 0.12s;
+}
+
+.drawer-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  transition: transform 0.12s;
+}
+
+.drawer-switch input:checked + .drawer-switch-track {
+  background: color-mix(in srgb, var(--accent) 70%, var(--bg-app));
+}
+
+.drawer-switch input:checked + .drawer-switch-track::after {
+  transform: translateX(16px);
+}
+
+.drawer-switch input:focus-visible + .drawer-switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Slider: the track is filled up to the value, and a tick marks the unchanged value */
+
+.drawer-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawer-slider output {
+  min-width: 52px;
+  font: 500 13px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.drawer-slider-track {
+  --slider-value: 0;
+  --slider-reference: 0;
+  --slider-thumb: 16px;
+
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 60px;
+}
+
+.drawer-slider-track::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 8px);
+  left: calc(var(--slider-thumb) / 2 + (100% - var(--slider-thumb)) * var(--slider-reference) - 1px);
+  width: 2px;
+  height: 16px;
+  background: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.drawer-slider input {
+  appearance: none;
+  position: relative;
+  width: 100%;
+  height: 24px;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.drawer-slider input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent) calc(var(--slider-value) * 100%), var(--white-a20) 0);
+}
+
+.drawer-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--slider-thumb);
+  height: var(--slider-thumb);
+  margin-top: calc(2px - var(--slider-thumb) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--bg-panel);
+}
+
+.drawer-slider input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent) calc(var(--slider-value) * 100%), var(--white-a20) 0);
+}
+
+.drawer-slider input::-moz-range-thumb {
+  width: var(--slider-thumb);
+  height: var(--slider-thumb);
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--bg-panel);
+}
+
+/* Select and text */
+
+.drawer-select,
+.drawer-text input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  background: var(--bg-panel-strong);
+  border: 1px solid var(--white-a20);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+}
+
+.drawer-select {
+  cursor: pointer;
+}
+
+.drawer-select option {
+  background: var(--bg-panel-strong);
+}
+
+.drawer-text {
+  display: flex;
+  gap: 8px;
+}
+
+.drawer-text button {
+  height: 32px;
+  padding: 0 12px;
+  background: var(--white-a10);
+  border: 1px solid var(--white-a20);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.drawer-text button:disabled,
+.drawer-text button[aria-disabled="true"] {
+  color: var(--text-tertiary);
+}
+
+.drawer-text button:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--white-a20);
+}
+
+/* Segmented: each radio lies unseen over its label */
+
+.drawer-segmented {
+  display: flex;
+  padding: 2px;
+  background: var(--white-a05);
+  border: 1px solid var(--white-a15);
+  border-radius: var(--radius-sm);
+}
+
+.drawer-segmented label {
+  position: relative;
+  flex: 1 1 auto;
+}
+
+.drawer-segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.drawer-segmented label span {
+  display: grid;
+  place-items: center;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.drawer-segmented label:hover span {
+  color: var(--text-primary);
+}
+
+.drawer-segmented input:checked + span {
+  background: color-mix(in srgb, var(--accent) 50%, var(--bg-app));
+  font-weight: 550;
+  color: var(--text-primary);
+}
+
+.drawer-segmented input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.drawer-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.drawer-pair small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.drawer-control :disabled {
+  cursor: not-allowed;
+}
+
+/* On a touch screen everything pressed is at least 44 px tall */
+@media (pointer: coarse) {
+  .drawer-switch {
+    width: 52px;
+    height: 30px;
+    margin: 7px 0;
+  }
+
+  .drawer-switch input {
+    inset: -7px 0;
+    height: 44px;
+  }
+
+  .drawer-switch-track {
+    border-radius: 15px;
+  }
+
+  .drawer-switch-track::after {
+    width: 24px;
+    height: 24px;
+  }
+
+  .drawer-switch input:checked + .drawer-switch-track::after {
+    transform: translateX(22px);
+  }
+
+  .drawer-slider-track {
+    --slider-thumb: 26px;
+  }
+
+  .drawer-slider input,
+  .drawer-select,
+  .drawer-text input,
+  .drawer-text button {
+    height: 44px;
+  }
+
+  .drawer-segmented label span {
+    min-height: 42px;
+  }
+
+  .drawer-reset {
+    min-height: 44px;
+  }
+}

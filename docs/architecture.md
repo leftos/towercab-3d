@@ -36,6 +36,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
+| Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `SettingRow.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
 | Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
@@ -290,17 +291,19 @@ Apply settings to Cesium/Babylon
 
 **Quality levels:** `QUALITY_LEVELS` (`constants/qualityLevels.ts`) holds every value the Low, Medium, High and Ultra levels set, the 3D buildings switch included; the maximum frame rates, the replay length and the inset buildings switch belong to no level. The shown level is not stored: `matchQualityLevel` (`utils/qualityLevel.ts`) compares the settings with each level and reads `custom` when none matches.
 
-`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` out, import does not touch it, and a reset clears it. `GraphicsQualitySelect`, at the top of the Graphics & Weather tab, shows the matched level and calls `applyQualityLevel`.
+What is stored is `chosenQualityLevel`, the level a setting is compared with to tell whether it was changed: applying a level or a device preset writes it, never as Custom, and changing a single setting or picking `custom` leaves it. A stored state without it gets the level its values match, else the device's default level (`migrateChosenQualityLevel`).
+
+`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` and `chosenQualityLevel` out. Import does not touch `customQuality`, and writes `chosenQualityLevel` when the settings then match a level (`withImportedLevel`). A reset clears `customQuality` and sets `chosenQualityLevel` to the default level. `GraphicsQualitySelect`, at the top of the Graphics & Weather tab, shows the matched level and calls `applyQualityLevel`.
 
 **Level costs:** on an RTX 4090 at 1080p in tower view, a frame took 8.9 ms at High, 11.6 ms at Ultra and 42.6 ms with everything at its highest. Outlines are off at every level for their GPU cost, and HDR because its cost is unmeasured and it can band. A later setting that changes drawing cost, such as a render resolution, joins `QUALITY_LEVELS`.
 
 **Device presets:** `SETTINGS_PRESETS` in `constants/qualityLevels.ts` gives each device class a quality level and a replay length (`deviceSettingsPreset`: desktop without touch, High; `ipad` for every iPad and any other touch device not classed `mobile`, Medium; `mobile` for phones, Android tablets and low-end touch devices other than iPads, Low).
 
-`applyPreset` writes both through `presetApplied` (`utils/devicePreset.ts`), leaving `show3DBuildings` as it was, and keeps a Custom set as `applyQualityLevel` does.
+`applyPreset` writes both through `presetApplied` (`utils/devicePreset.ts`), leaving `show3DBuildings` as it was, writes the preset's level to `chosenQualityLevel`, and keeps a Custom set as `applyQualityLevel` does.
 
 `DeviceOptimizationPrompt` offers a touch device's browser its preset, listing what it sets (`presetChangesList`). When its delay ends, `devicePromptChoice` shows it only if `presetWouldChange`; in the desktop app, or when nothing would change, it sets `deviceOptimizationPromptDismissed` without showing, so `TouchOnboarding`, which waits on that flag, follows.
 
-A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app, else the device's preset): its level (`defaultQualityLevel`), 3D buildings switch included, and its replay length.
+A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app, else the device's preset): its level (`defaultQualityLevel`), 3D buildings switch included, and its replay length, with that level as `chosenQualityLevel`. The device's preset is read once per page (`DEVICE_PRESET`), so a window that crosses a width limit keeps the same defaults.
 
 `DEFAULT_SETTINGS` is what migrations and import merge over, so an existing user keeps their values; a migration that adds building detail or weather quality takes them from the same level (`defaultBuildingEffects`, `defaultWeatherQuality`). Outside the desktop app, `storeFirstDefaults` writes a new install's defaults to `localStorage` at once, so they do not change between visits.
 
@@ -342,6 +345,14 @@ Remote Mode (Browser):
       ↓ [HTTP response]
   Browser globalSettingsStore updates
 ```
+
+#### Settings registry and rows
+
+The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. No component mounts them: `SettingsModal`'s tabs are the settings UI, and a new setting goes into them.
+
+`components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
+
+`SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value.
 
 ## Camera State Flow
 

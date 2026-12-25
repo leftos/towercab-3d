@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { formatSettingValue } from '@/components/UI/settings/settingFormat'
+
+describe('formatSettingValue', () => {
+  it.each([
+    [{ min: 0, max: 1, step: 0.05, scale: 100, unit: '%' }, 0.3, '30%'],
+    [{ min: 0, max: 1, step: 0.05, scale: 100, unit: '%' }, 0.55, '55%'],
+    [{ min: 0.5, max: 2, step: 0.1, unit: 'x' }, 1, '1.0x'],
+    [{ min: 0.00001, max: 0.01, step: 0.00001 }, 0.0004, '0.00040'],
+    [{ min: 5, max: 100, step: 1, unit: ' nm' }, 30, '30 nm'],
+  ])('shows a slider with %o at %s as %s', (range, value, text) => {
+    expect(formatSettingValue({ kind: 'slider', ...range }, value)).toBe(text)
+  })
+
+  it('shows a toggle as On or Off', () => {
+    expect(formatSettingValue({ kind: 'toggle' }, true)).toBe('On')
+    expect(formatSettingValue({ kind: 'toggle' }, false)).toBe('Off')
+  })
+
+  it('shows an option by its label without the explanation in brackets', () => {
+    const options = [
+      { value: 'full', label: 'Full (callsign + type)' },
+      { value: 'none', label: 'None' },
+    ]
+    expect(formatSettingValue({ kind: 'select', options }, 'full')).toBe('Full')
+    expect(formatSettingValue({ kind: 'segmented', options }, 'none')).toBe('None')
+    expect(formatSettingValue({ kind: 'select', options }, 'gone')).toBe('gone')
+  })
+
+  it('names an empty text and never shows a secret one', () => {
+    expect(formatSettingValue({ kind: 'text' }, 'http://localhost')).toBe('http://localhost')
+    expect(formatSettingValue({ kind: 'text' }, '')).toBe('empty')
+    expect(formatSettingValue({ kind: 'text', secret: true }, 'key')).toBe('default')
+  })
+})
