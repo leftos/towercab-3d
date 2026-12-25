@@ -1,4 +1,4 @@
-# Custom scenery: five iconic US airports, and a scenery mod format for modders
+# Custom scenery: iconic US airports, a Bay Area showcase, and a scenery mod format for modders
 
 Issue: TC3D-461 (Custom scenery for iconic airports).
 
@@ -8,11 +8,12 @@ Every airport's buildings come from OSM extrusions with a facade shader, so the 
 
 ### Owner decisions (interview, 2026-12-23)
 
-- **Airports:** KSFO, KLAX, KDEN, KIAD, KJFK. Exteriors only.
-- **Per airport:** the tower plus its signature building(s); everything else stays OSM.
-- **Shipping:** bundled in the installer, on/off in Settings > Mods; a user's own mod for the airport wins.
+- **Airports in this release:** KSFO, KLAX and KDEN, with a showcase of the San Francisco Bay Area and its neighbours: KOAK, KSJC, KSMF, KRNO, KMRY, KSTS and KAPC. KIAD and KJFK follow in the next one. Exteriors only.
+- **Per airport:** the tower plus its signature building(s); everything else stays OSM. The showcase airports (KSFO and the seven around it) get a few more: key buildings and fixed landmarks such as a hangar, a garage, a beacon, a disused tower or museum aircraft on display. No jet bridges, light masts or signs.
+- **Shipping:** nothing is bundled. The user downloads official scenery on demand inside the app (TC3D-550, Download official scenery mods from inside the app), from a signed list that can change at any time; a splash screen shown once links to the menu, which is part of a **Mods and Scenery** screen of its own. Updates come by a button, never by themselves. A user's own mod for the airport wins.
+- **On demand only:** only the airport being shown has its models in memory.
 - **Format:** a new `scenery` mod type (many models plus the OSM buildings they replace); it delivers TC3D-173 (Let mods override landmark buildings by OSM way id). Tower mods keep working.
-- **Order:** KSFO first; the other four only after the owner approves KSFO.
+- **Order:** KSFO first; the others only after the owner approves KSFO. The shaded sides of models are lit right (TC3D-531) before the showcase airports are modelled. The owner approves each airport by itself.
 - **Insets** draw scenery too. **Night:** lit after dusk. **Modder kit:** guide, example, checker.
 
 ## Models
@@ -24,6 +25,8 @@ Every airport's buildings come from OSM extrusions with a facade shader, so the 
 | KDEN | Tower | Jeppesen Terminal (tent roof) |
 | KIAD | Current tower | Saarinen main terminal |
 | KJFK | Current tower | TWA Flight Center |
+
+The buildings of the showcase airports are chosen by the owner from a survey, and stand on each airport's issue (TC3D-542 to TC3D-549).
 
 ## Design
 
@@ -62,7 +65,7 @@ Every model shows the airport as it stands today. Each dossier cites dated, rece
 
 ### Starting budgets, corrected from KSFO's measurements
 
-At most 60k triangles per tower and 150k per building, textures 2048 px or smaller, 5 MB per GLB, about 40 MB for all five.
+At most 60k triangles per tower and 150k per building, textures 2048 px or smaller, 5 MB per GLB.
 
 ## Work
 
@@ -87,9 +90,9 @@ Linear: one parent, "Custom scenery for iconic airports", in `vNext`, with the i
 - Tower and International Terminal, judged from the cab, from across the field and from close up, by day and night.
 - **Stop for the owner:** stills and the running app, with remaining shortfalls listed. The look, budgets and manifest are settled here.
 
-**5. KLAX, KDEN, KIAD, KJFK** (after approval)
+**5. The other airports** (after approval)
 - A dossier and briefs per airport, then modellers in parallel, one worktree per airport with no shared files. Shared Blender helpers are settled in step 4 first.
-- One owner review of all four before merge.
+- The owner reviews each airport as it is finished.
 
 **6. Modder kit**
 - `MODDING.md`: a Scenery section (format, finding OSM ids, scale, origin and axes, single-sided towers, night lights, budgets, testing, sharing), using KSFO as the walkthrough.
