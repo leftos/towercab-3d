@@ -369,7 +369,7 @@ The dev build reads mods from `src-tauri/target/debug/mods`; a tower model comes
 
 The mod repo nests the mod one level down (`KOAK/`), while the app wants `<folder>\towers\KOAK\{manifest.json, model.glb}`: lay it out that way and, for a headless run, point `TC3D_MODS_DIR` at `<folder>`.
 
-The headless dev server does not serve the scenery bundled with the app. To see it, copy the bundled mods into a folder of your own and point `TC3D_MODS_DIR` at the copy.
+The headless dev server does not serve the scenery bundled with the app. To load it, set `TC3D_MODS_DIR` to the tree's `src-tauri/mods`, which replaces the default mods folder.
 
 A tower-cab check also needs 3D buildings on, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it; for a shaft that is a building part these are the parent building's, so take the centroid from its vertices.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.
@@ -389,6 +389,18 @@ A live check of the display delay (a parked aircraft, a vNAS silence) needs each
 
 The sampler writes that log to a file under `.tmp/` as it runs and flushes it before the app or its window closes; samples held only in the page were lost with the window in the TC3D-373 round-3 run.
 Source: the TC3D-373 root-cause note (`.tmp/tc3d-373-371-rootcause.md`, "Lessons for the project's docs"). Seen: 1 here.
+
+### Read `globe.getHeight` only near the camera
+<!-- rule: get-height-near-camera scope: project -->
+
+`viewer.scene.globe.getHeight` is right only where fine tiles are loaded, which is near the camera. Elsewhere, and while the tiles reload, it answers from coarse tiles that can be hundreds of metres off. Move the camera to the place and let the tiles load before comparing a height there.
+Source: `fineGroundHeight` in src/renderer/utils/terrainCache.ts. Seen: once (terrain flattening checks).
+
+### Record the page with `Page.startScreencast`
+<!-- rule: record-page-with-screencast -->
+
+To see something that lasts a few frames, such as the ground blinking out on a reload, open a CDP session in the run-code tool and use `Page.startScreencast`: it records the page at full speed, and each frame carries a timestamp. Acknowledge each frame with `Page.screencastFrameAck`, or the frames stop.
+Source: the CDP Page domain. Seen: once (terrain flattening checks).
 
 ## App-side hook
 

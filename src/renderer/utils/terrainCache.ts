@@ -1,8 +1,9 @@
 /**
  * Terrain Cache Utilities
  *
- * Functions for managing Cesium terrain tile cache.
- * Used when terrain flattening settings change to ensure fresh tiles are loaded.
+ * Functions for reloading the globe's terrain tiles, for telling the scene that its ground changed,
+ * and for clearing the terrain tiles cached on disk. Used when terrain flattening changes the ground
+ * and by the "clear terrain cache" button.
  */
 
 import * as Cesium from 'cesium'
@@ -11,91 +12,119 @@ import * as Cesium from 'cesium'
 const MAX_TERRAIN_WAIT_MS = 2000
 /** Check interval when waiting for terrain (ms) */
 const TERRAIN_CHECK_INTERVAL_MS = 100
+/**
+ * Coarsest tile level whose ground is trusted: coarser tiles span more than an airport, so their few
+ * vertices there neither draw levelled ground nor report a height close to it while the tiles reload.
+ */
+const FINE_TILE_LEVEL = 11
+
+/** A loaded terrain tile, with the mesh it renders and the vertex data of its own terrain. */
+interface LoadedTile {
+  level: number
+  rectangle: Cesium.Rectangle
+  data?: { renderedMesh?: unknown; vertexArray?: unknown }
+}
+
+/** The parts of the globe's private quadtree that Cesium offers no public way to reach. */
+interface GlobeSurface {
+  invalidateAllTiles: () => void
+  forEachLoadedTile: (visit: (tile: LoadedTile) => void) => void
+}
+
+function surfaceOf(globe: Cesium.Globe): GlobeSurface {
+  return (globe as unknown as { _surface: GlobeSurface })._surface
+}
 
 /**
- * Clear the in-memory terrain tile cache
+ * Tell everything that stands on the ground that the ground changed under it
  *
- * Forces Cesium to discard all terrain tiles and reload them by temporarily
- * swapping the terrain provider. This ensures modified requestTileGeometry
- * is called for all visible tiles.
+ * Raises the globe's terrainProviderChanged with the provider it already has, so listeners sample
+ * the ground again as they do for a new provider.
  *
  * @param viewer - Cesium.Viewer instance
- * @returns Promise that resolves when cache is cleared
  */
-export async function clearTerrainCache(viewer: Cesium.Viewer): Promise<void> {
-  if (!viewer || viewer.isDestroyed()) return
+export function announceGroundChange(viewer: Cesium.Viewer): void {
+  if (viewer.isDestroyed()) return
 
   const globe = viewer.scene.globe
-  const currentProvider = viewer.terrainProvider
+  globe.terrainProviderChanged.raiseEvent(globe.terrainProvider)
+}
 
-  // Temporarily switch to ellipsoid terrain to force all terrain tiles to be discarded
-  // This is the most reliable way to invalidate terrain cache in Cesium
-  const ellipsoidProvider = new Cesium.EllipsoidTerrainProvider()
+/**
+ * Whether the globe holds a tile fine enough to show levelled ground that meets the bounds
+ *
+ * @param viewer - Cesium.Viewer instance
+ * @param bounds - Area to look in
+ */
+export function hasFineTileIn(viewer: Cesium.Viewer, bounds: Cesium.Rectangle): boolean {
+  let found = false
+  surfaceOf(viewer.scene.globe).forEachLoadedTile((tile) => {
+    found ||= tile.level >= FINE_TILE_LEVEL && Cesium.Rectangle.intersection(tile.rectangle, bounds) !== undefined
+  })
+  return found
+}
 
+/**
+ * The ground height at a position, only from the deepest rendered tile that covers it when that
+ * tile has its own terrain loaded
+ *
+ * globe.getHeight answers from the deepest rendered tile over the point. Coarse tiles answer
+ * hundreds of metres off while the ground reloads, and a fill mesh is rendered from neighbouring
+ * tiles before the tile's own terrain arrives, so a height is returned only when the deepest
+ * rendered tile is at FINE_TILE_LEVEL or finer and has a vertexArray of its own.
+ *
+ * @param viewer - Cesium.Viewer instance
+ * @param position - Position to read the ground height at
+ * @returns Ground height in metres, or undefined when the deepest rendered tile is coarse or a fill
+ */
+export function fineGroundHeight(viewer: Cesium.Viewer, position: Cesium.Cartographic): number | undefined {
+  let deepest: LoadedTile | undefined
+  surfaceOf(viewer.scene.globe).forEachLoadedTile((tile) => {
+    if (tile.data?.renderedMesh === undefined || !Cesium.Rectangle.contains(tile.rectangle, position)) return
+    if (deepest === undefined || tile.level > deepest.level) deepest = tile
+  })
+  const tile: LoadedTile | undefined = deepest
+  if (tile === undefined || tile.level < FINE_TILE_LEVEL || tile.data?.vertexArray === undefined) return undefined
+  return viewer.scene.globe.getHeight(position)
+}
+
+/**
+ * Make the globe drop all its terrain tiles and request them again
+ *
+ * The tiles are dropped when the next frame is drawn, so the globe still reports them as loaded
+ * until then.
+ *
+ * @param viewer - Cesium.Viewer instance
+ * @returns Promise that resolves when the new tiles are loaded, after 2 s at the latest, or when the
+ * viewer is destroyed
+ */
+export function reloadGlobeTiles(viewer: Cesium.Viewer): Promise<void> {
   return new Promise((resolve) => {
-    // Step 1: Switch to ellipsoid provider
-    viewer.terrainProvider = ellipsoidProvider
+    if (viewer.isDestroyed()) {
+      resolve()
+      return
+    }
 
-    // Step 2: Force a render to process the change
-    viewer.scene.render()
+    const { scene } = viewer
+    const { globe } = scene
+    surfaceOf(globe).invalidateAllTiles()
 
-    // Step 3: Switch back to original provider after a frame
-    // This triggers Cesium to request all terrain tiles fresh
-    requestAnimationFrame(() => {
-      if (viewer.isDestroyed()) {
-        resolve()
-        return
-      }
-
-      viewer.terrainProvider = currentProvider
-
-      // Force another render to start loading new tiles
-      viewer.scene.render()
-
-      // Also clear imagery tile cache for good measure
-      const originalCacheSize = globe.tileCacheSize
-      globe.tileCacheSize = 1
-      viewer.scene.render()
-      globe.tileCacheSize = originalCacheSize
-
-      console.log('[TerrainCache] Terrain provider swapped to force tile reload')
-
-      // Step 4: Wait for terrain to load before resolving
-      // Use a retry pattern instead of fixed timeout for reliability
-      const startTime = Date.now()
-      const initialTilesLoading = globe.tilesLoaded
-
-      const checkTerrainLoaded = (): void => {
-        if (viewer.isDestroyed()) {
-          resolve()
-          return
-        }
-
-        // Check if terrain has loaded (tilesLoaded becomes true or changed state)
-        // Also check if we've exceeded the max wait time
-        const elapsed = Date.now() - startTime
-        const tilesNowLoaded = globe.tilesLoaded
-
-        if (tilesNowLoaded || elapsed >= MAX_TERRAIN_WAIT_MS) {
-          // Terrain is loaded or we've waited long enough
-          viewer.scene.render()
-          resolve()
-          return
-        }
-
-        // If tiles started loading and are still loading, or just waiting for first load
-        if (!initialTilesLoading || !tilesNowLoaded) {
-          setTimeout(checkTerrainLoaded, TERRAIN_CHECK_INTERVAL_MS)
-        } else {
-          // Tiles appear loaded, resolve
-          viewer.scene.render()
-          resolve()
-        }
-      }
-
-      // Start checking after a short initial delay
-      setTimeout(checkTerrainLoaded, TERRAIN_CHECK_INTERVAL_MS)
+    let frameDrawn = false
+    const removeFrameListener = scene.postRender.addEventListener(() => {
+      frameDrawn = true
     })
+    const finish = (): void => {
+      removeFrameListener()
+      clearInterval(checkTimer)
+      clearTimeout(waitTimer)
+      resolve()
+    }
+    const checkTimer = setInterval(() => {
+      if (viewer.isDestroyed() || (frameDrawn && globe.tilesLoaded)) finish()
+    }, TERRAIN_CHECK_INTERVAL_MS)
+    const waitTimer = setTimeout(finish, MAX_TERRAIN_WAIT_MS)
+
+    scene.requestRender()
   })
 }
 
@@ -103,7 +132,7 @@ export async function clearTerrainCache(viewer: Cesium.Viewer): Promise<void> {
  * Clear the service worker terrain cache (disk cache)
  *
  * This clears cached terrain tiles from the browser's Cache Storage.
- * Call this along with clearTerrainCache for a complete cache reset.
+ * Call this along with reloadGlobeTiles for a complete cache reset.
  *
  * @returns Promise that resolves when cache is cleared, or rejects if not available
  */
@@ -159,7 +188,7 @@ export async function clearDiskTerrainCache(): Promise<void> {
 export async function clearAllTerrainCaches(viewer: Cesium.Viewer): Promise<void> {
   console.log('[TerrainCache] Clearing all terrain caches...')
 
-  await Promise.all([clearTerrainCache(viewer), clearDiskTerrainCache()])
+  await Promise.all([reloadGlobeTiles(viewer), clearDiskTerrainCache()])
 
   console.log('[TerrainCache] All terrain caches cleared')
 }

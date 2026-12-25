@@ -12,12 +12,14 @@
  * At night the cab darkens with the scene: its light colour and image-based lighting follow the
  * same sun-elevation curve and the same settings as the imagery darkening.
  *
- * While the positioning wizard edits the model step for the current airport, every offset or
- * rotation change rewrites the model matrix without reloading the glTF.
+ * The cab holds its placement from the moment its load starts: it begins at the manifest or at a
+ * wizard already open for that mod, every wizard edit writes it, and both a terrain re-placement and
+ * the wizard build the matrix from it. Terrain changes move the cab without reloading the glTF or
+ * calling `onLoaded` again.
  */
 
 import * as Cesium from 'cesium'
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { modService } from '@/services/ModService'
 import { useAirportStore } from '@/stores/airportStore'
 import { useTowerPositioningStore } from '@/stores/towerPositioningStore'
@@ -57,32 +59,50 @@ function applyNightFactor(model: Cesium.Model, scene: Cesium.Scene, factor: numb
 
 type PositioningState = ReturnType<typeof useTowerPositioningStore.getState>
 
-/**
- * The positioning wizard's live placement of an airport's cab, or null when the wizard is not
- * editing that cab's model step.
- */
-function wizardMatrix(
-  state: PositioningState,
-  icao: string | null,
-  ground: number,
-  scale: number,
-): Cesium.Matrix4 | null {
-  if (!state.isActive || state.step !== 'model' || state.targetIcao?.toUpperCase() !== icao) {
-    return null
-  }
-  const position = state.getAbsoluteModelPosition()
-  if (!position) {
-    return null
-  }
-  return towerModelMatrix(position.lon, position.lat, ground + position.height, position.rotation, scale)
+/** Where the cab's base stands: the manifest placement, updated by every wizard edit. */
+interface CabPlacement {
+  lat: number
+  lon: number
+  height: number
+  rotation: number
 }
 
-/** The cab in the scene, with what the wizard's live edits need to place it. */
+function normalizePath(path: string): string {
+  return path.replaceAll('\\', '/')
+}
+
+function manifestPathOf(basePath: string): string {
+  return `${normalizePath(basePath).replace(/\/+$/, '')}/manifest.json`
+}
+
+/**
+ * The positioning wizard's placement of an airport's cab, or null when the wizard is not editing
+ * that cab (another airport, or another mod of the same airport).
+ */
+function wizardPlacement(state: PositioningState, icao: string | null, manifestPath: string): CabPlacement | null {
+  if (!state.isActive || state.targetIcao?.toUpperCase() !== icao) {
+    return null
+  }
+  if (normalizePath(state.manifestPath ?? '') !== manifestPath) {
+    return null
+  }
+  return state.getAbsoluteModelPosition()
+}
+
+function samePlacement(a: CabPlacement, b: CabPlacement): boolean {
+  return a.lat === b.lat && a.lon === b.lon && a.height === b.height && a.rotation === b.rotation
+}
+
+function setPlacement(target: CabPlacement, source: CabPlacement): void {
+  target.lat = source.lat
+  target.lon = source.lon
+  target.height = source.height
+  target.rotation = source.rotation
+}
+
+/** The cab in the scene. */
 interface LoadedCab {
-  icao: string
-  scale: number
   model: Cesium.Model
-  groundHeight: () => number
 }
 
 /**
@@ -100,15 +120,21 @@ function loadCab(
   if (!towerMod) {
     return null
   }
-  const placement = modService.getTowerPlacement(icao)
-  if (!placement) {
+  const towerPlacement = modService.getTowerPlacement(icao)
+  if (!towerPlacement) {
     console.warn(`[useTowerModel] No position available for tower mod at ${icao}`)
     return null
   }
 
   const modelUrl = convertToAssetUrlSync(towerMod.modelUrl)
   const scale = towerMod.manifest.scale ?? 1.0
-  const { lat, lon, height, rotation, source } = placement
+  const { lat, lon, height, rotation, source } = towerPlacement
+  const manifestPath = manifestPathOf(towerMod.basePath)
+  const placement: CabPlacement = { lat, lon, height, rotation }
+  const openWizard = wizardPlacement(useTowerPositioningStore.getState(), icao, manifestPath)
+  if (openWizard) {
+    setPlacement(placement, openWizard)
+  }
   console.log(`[useTowerModel] Loading tower model for ${icao}:`, {
     modelUrl,
     position: { lat, lon },
@@ -118,63 +144,52 @@ function loadCab(
     scale,
   })
 
+  let model: Cesium.Model | null = null
   const grounded = addGroundedModel({
     viewer,
     url: modelUrl,
     label: { source: 'useTowerModel', subject: icao },
-    lat,
-    lon,
+    position: () => ({ lat: placement.lat, lon: placement.lon }),
     fieldElevationFt,
-    // A wizard edit in progress wins over the manifest placement, so late terrain keeps it.
     matrixAt: (ground) =>
-      wizardMatrix(useTowerPositioningStore.getState(), icao, ground, scale) ??
-      towerModelMatrix(lon, lat, ground + height, rotation, scale),
+      towerModelMatrix(placement.lon, placement.lat, ground + placement.height, placement.rotation, scale),
     shadows: Cesium.ShadowMode.ENABLED,
     customShader: undefined,
     onGltf: undefined,
-    onLoaded: (model, ground) => {
-      onLoaded({ icao, scale, model, groundHeight: grounded.groundHeight })
+    onLoaded: (loaded, ground) => {
+      model = loaded
+      onLoaded({ model: loaded })
       console.log(`[useTowerModel] Tower model loaded for ${icao} at ground ${ground.toFixed(1)} m`)
     },
     onFailed: (error) => {
       console.error(`[useTowerModel] Failed to load tower model for ${icao}:`, error)
     },
   })
-  return grounded
-}
 
-/** Moves the cab with every offset or rotation change of the positioning wizard. */
-function useWizardEdits(viewer: Cesium.Viewer | null, cabRef: RefObject<LoadedCab | null>): void {
-  useEffect(() => {
-    if (!viewer || viewer.isDestroyed()) {
+  const removeEditListener = useTowerPositioningStore.subscribe((state) => {
+    const edit = wizardPlacement(state, icao, manifestPath)
+    if (!edit || samePlacement(edit, placement)) {
       return
     }
+    setPlacement(placement, edit)
+    if (model) {
+      model.modelMatrix = towerModelMatrix(
+        edit.lon,
+        edit.lat,
+        grounded.groundHeight() + edit.height,
+        edit.rotation,
+        scale,
+      )
+    }
+  })
 
-    let prevOffset = { north: 0, east: 0, up: 0 }
-    let prevRotation = 0
-
-    return useTowerPositioningStore.subscribe((state) => {
-      const cab = cabRef.current
-      if (!cab) {
-        return
-      }
-      if (
-        state.modelOffset.north === prevOffset.north &&
-        state.modelOffset.east === prevOffset.east &&
-        state.modelOffset.up === prevOffset.up &&
-        state.modelRotation === prevRotation
-      ) {
-        return
-      }
-      const matrix = wizardMatrix(state, cab.icao, cab.groundHeight(), cab.scale)
-      if (!matrix) {
-        return
-      }
-      prevOffset = { ...state.modelOffset }
-      prevRotation = state.modelRotation
-      cab.model.modelMatrix = matrix
-    })
-  }, [viewer, cabRef])
+  return {
+    groundHeight: grounded.groundHeight,
+    dispose: () => {
+      removeEditListener()
+      grounded.dispose()
+    },
+  }
 }
 
 /**
@@ -222,8 +237,6 @@ export function useTowerModel(viewer: Cesium.Viewer | null, options: UseTowerMod
     }
     applyNightFactor(cab.model, viewer.scene, nightFactor)
   }, [viewer, nightFactor])
-
-  useWizardEdits(viewer, cabRef)
 
   return useCallback(() => {
     const model = cabRef.current?.model

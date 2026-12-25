@@ -17,7 +17,8 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
-| Camera behaviour | `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
+| Terrain flattening, reloading the ground, what stands on it following | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` (`reloadGlobeTiles`, `announceGroundChange`) → `utils/groundedModel.ts` → `utils/cameraGround.ts` → `tests/useTerrainFlattening.test.ts` | "Hook Call Order" below, step 2a |
+| Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
 | Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts` | |
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
 | Rain, snow and lightning | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning) | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
@@ -496,6 +497,12 @@ CesiumViewer Component Mount
     │      ├─ Keeps maximumScreenSpaceError and tileCacheSize at this viewport's values
     │      └─ Evicts tiles before a changed error takes effect; a change arriving meanwhile is applied when eviction ends
     │
+    ├─ 2a. useTerrainFlattening({ viewer, currentAirportIcao, runways, enabled, blendDistance })
+    │      ├─ Wraps each terrain provider once, when it arrives (getFlatteningTerrainProvider), and levels the vertices inside the airport's polygons as tiles arrive
+    │      ├─ Builds the polygons again when the runways or the airport surface data arrive late
+    │      ├─ Reloads the globe's tiles in place (reloadGlobeTiles) when the globe may hold tiles of another shape: the ground blinks out once and comes back; the disk cache is kept, and only the Clear Terrain Cache button empties it
+    │      └─ Announces a changed ground by raising terrainProviderChanged with the same provider (announceGroundChange), so what stands on the ground samples it again
+    │
     ├─ 3. useSunElevation(viewer) (sun from Cesium's clock, geodetic up), then useCesiumLighting(viewer, lightingSettings)
     │      ├─ Sun elevation is computed first and passed in as lightingSettings.sunElevationDeg (null until known)
     │      ├─ Configures sun position and lighting
@@ -521,7 +528,7 @@ CesiumViewer Component Mount
     │      ├─ Split in one file into useWeatherAnchor, useWeatherStageFrame and useWeatherStageComposite
     │      ├─ Reads showWeatherEffects, showClouds, showBabylonFog, showLightning, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth), weatherStore.useInterpolation / interpolatedWeather.visibility; disabled when there is nothing to draw (no anchor frame, or no layers, no fog and no storm that can flash; it stays enabled between flashes, since Cesium frees a disabled stage's shaders)
     │      ├─ Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged if clouds or fog are wanted, and the view shows only the globe's distance fog, with no clouds, METAR fog or lightning
-    │      ├─ Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled when the provider changes and retried each second on failure; ground changes between samples slide over 5 s; cloud noise is world-stable (origin resets past 50 km)
+    │      ├─ Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled on terrainProviderChanged and retried each second on failure; ground changes between samples slide over 5 s; cloud noise is world-stable (origin resets past 50 km)
     │      └─ useWeatherStageDriveAids runs after useCesiumCamera (dev camera and test-aircraft aids)
     │
     ├─ 4b. useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
@@ -537,9 +544,9 @@ CesiumViewer Component Mount
     │
     ├─ 4c. useTowerModel(viewer, { sunElevation, nightDarkeningEnabled, nightDarkeningIntensity }), returning a getter for the dev harness' `towerModel`
     │      ├─ Draws the tower mod's cab as a Cesium model, so it writes scene depth (the weather stage's clouds and fog stop at it) and casts and receives Cesium shadows; insets mount it but draw no cab, since inset windows never load mods
-    │      ├─ Placement from modService.getTowerPlacement; loading and ground placement through addGroundedModel (utils/groundedModel.ts, shared with useSceneryModels): base on resolveGroundHeight (utils/towerHeight.ts: terrain sample, globe tile, else field elevation), re-placed on terrainProviderChanged; orientation through utils/modelOrientation.ts (shared with aircraft)
+    │      ├─ Placement from modService.getTowerPlacement; loading and ground placement through addGroundedModel (utils/groundedModel.ts, shared with useSceneryModels): base on resolveGroundHeight (utils/towerHeight.ts: terrain sample, globe tile, else field elevation), sampled again on every terrainProviderChanged (the newest sample wins, a failed one keeps the ground; scenery models do the same); orientation through utils/modelOrientation.ts (shared with aircraft)
     │      ├─ Darkens at night with the imagery: light colour and image-based lighting scale by cabNightFactor from the curve in utils/nightBrightness.ts, shared with useCesiumNightDarkening
-    │      └─ While the positioning wizard's model step is open for the airport, its offsets rewrite the model matrix without reloading the glTF
+    │      └─ While the positioning wizard is open on the cab's mod, its offsets rewrite the model matrix without reloading the glTF
     │
     ├─ 4d. useSceneryModels(viewer, { scenery, drawn, ... }), returning a getter for the dev harness' `scenery`
     │      ├─ Draws the airport scenery's models where the viewport draws 3D buildings; the main window reads modService.getScenery through useAirportScenery, an inset reads insetSceneryStore
@@ -575,7 +582,10 @@ CesiumViewer Component Mount
            ├─ Syncs Cesium camera with viewport camera state
            ├─ Implements tower-based camera positioning
            ├─ Handles aircraft following (tower/orbit modes)
-           └─ Manages smooth camera transitions
+           ├─ Manages smooth camera transitions
+           ├─ Clamps above the ground using fine loaded tiles only (fineGroundHeight): while tiles reload, the last fine height within CAMERA_GROUND_HOLD_METERS holds; without one the camera is not clamped and is placed again once fine ground is there (utils/cameraGround.ts)
+           ├─ Turns off Cesium's own lift of a camera below the terrain
+           └─ Makes up once, after the flight, for a placement that a running flight drops
 
     (after the buildings effects) useBuildingNightLight(viewer, buildingsTileset, { sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity })
            └─ Scales the OSM Buildings tileset's direct and ambient light (see "OSM Buildings Facades")

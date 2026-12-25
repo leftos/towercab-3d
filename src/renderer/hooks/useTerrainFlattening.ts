@@ -6,28 +6,23 @@
  * adjusts heights for vertices inside runway polygons.
  *
  * ## How It Works
- * 1. Wraps the viewer's terrain provider with FlatteningTerrainProvider
- * 2. Generates runway polygons from RunwayService data
- * 3. When tiles are requested, vertices inside polygons get flattened
- * 4. Clears tile cache when polygons change to force re-fetch
+ * 1. Wraps the viewer's terrain provider with FlatteningTerrainProvider, whenever it arrives
+ * 2. Generates polygons from the runways and the airport surface data, again when either comes late
+ * 3. When tiles arrive, vertices inside polygons get flattened
+ * 4. Reloads the globe's tiles when it may hold some of another shape
+ * 5. Announces every ground change through the globe's terrainProviderChanged, so placed models
+ *    sample their ground again
  */
 
 import * as Cesium from 'cesium'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { airportPolygonService } from '../services/AirportPolygonService'
 import { airportSurfacesService } from '../services/AirportSurfacesService'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
-import { getFlatteningTerrainProvider, setFlatteningTileCacheSize } from '../terrain/FlatteningTerrainProvider'
+import { type FlatteningTerrainProvider, getFlatteningTerrainProvider } from '../terrain/FlatteningTerrainProvider'
 import type { Runway } from '../types/airport'
-import { clearAllTerrainCaches } from '../utils/terrainCache'
-
-// Global flag to signal terrain cache is being cleared
-// Other systems (terrain sampling, aircraft rendering) should pause during this
-let terrainCacheClearing = false
-export function isTerrainCacheClearing(): boolean {
-  return terrainCacheClearing
-}
+import { announceGroundChange, hasFineTileIn, reloadGlobeTiles } from '../utils/terrainCache'
 
 interface UseTerrainFlatteningOptions {
   /** Cesium viewer instance */
@@ -42,10 +37,160 @@ interface UseTerrainFlatteningOptions {
   blendDistance: number
 }
 
-/** Extended terrain provider type with flattening methods */
-type FlatteningProvider = Cesium.CesiumTerrainProvider & {
-  setFlatteningPolygons: (polygons: import('../types/terrain').FlatteningPolygon[]) => void
-  clearFlatteningPolygons: () => void
+/** What the polygons of an airport were last built from, and whether there were any */
+interface PolygonBuild {
+  icao: string
+  runways: Runway[]
+  surfacesLoaded: boolean
+  hasPolygons: boolean
+}
+
+/** The flattened ground of one viewer on one terrain provider */
+interface FlattenedGround {
+  viewer: Cesium.Viewer
+  provider: FlatteningTerrainProvider
+  /** Null while flattening does not apply: switched off, or no airport */
+  lastBuild: PolygonBuild | null
+  /** False once the hook is unmounted or the viewer has another provider */
+  active: boolean
+}
+
+/** What the ground of the current airport is made from */
+interface GroundInputs extends Omit<UseTerrainFlatteningOptions, 'viewer'> {
+  surfacesLoaded: boolean
+}
+
+interface GroundChange {
+  reload: boolean
+  announce: boolean
+}
+
+/** Loads the airport surface data; true once the load has ended, also when it failed. */
+function useSurfacesLoaded(): boolean {
+  const [surfacesLoaded, setSurfacesLoaded] = useState(airportSurfacesService.isLoaded())
+
+  useEffect(() => {
+    if (!surfacesLoaded) {
+      airportSurfacesService
+        .load()
+        .then(() => {
+          setSurfacesLoaded(true)
+          console.log('[TerrainFlattening] Airport surfaces data loaded')
+        })
+        .catch((error) => {
+          console.warn('[TerrainFlattening] Failed to load airport surfaces data:', error)
+          // Still mark as loaded (empty) so flattening can proceed with just runways
+          setSurfacesLoaded(true)
+        })
+    }
+  }, [surfacesLoaded])
+
+  return surfacesLoaded
+}
+
+/** The viewer's terrain provider, wrapped as soon as it arrives; null while there is no real terrain. */
+function useFlatteningProvider(viewer: Cesium.Viewer | null): FlatteningTerrainProvider | null {
+  const [terrain, setTerrain] = useState<{ viewer: Cesium.Viewer; provider: FlatteningTerrainProvider } | null>(null)
+
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed()) return
+
+    const follow = (provider: Cesium.TerrainProvider | undefined): void => {
+      const wrapped = provider instanceof Cesium.CesiumTerrainProvider ? getFlatteningTerrainProvider(provider) : null
+      setTerrain((previous) => {
+        if (!wrapped) return null
+        // An announced ground change keeps the provider, and must not cause another run
+        return previous?.viewer === viewer && previous.provider === wrapped ? previous : { viewer, provider: wrapped }
+      })
+    }
+
+    follow(viewer.terrainProvider)
+    return viewer.scene.globe.terrainProviderChanged.addEventListener(follow)
+  }, [viewer])
+
+  return terrain?.viewer === viewer ? terrain.provider : null
+}
+
+function clearGround(ground: FlattenedGround): GroundChange | null {
+  const { lastBuild, provider } = ground
+  if (!lastBuild) return null
+
+  provider.clearFlatteningPolygons()
+  ground.lastBuild = null
+  return { reload: true, announce: lastBuild.hasPolygons }
+}
+
+/** Whether the last build still holds. The blend distance alone does not make it stale. */
+function isUpToDate(build: PolygonBuild | null, inputs: GroundInputs): boolean {
+  if (build?.icao !== inputs.currentAirportIcao || build.runways !== inputs.runways) return false
+  // A load that failed ends without data, and leaves nothing to add
+  return build.surfacesLoaded || !inputs.surfacesLoaded || !airportSurfacesService.isLoaded()
+}
+
+/**
+ * Widest blend the settings slider allows, in metres: a fine tile this close to the levelled areas
+ * still shows the blended strip around them.
+ */
+const MAX_BLEND_DISTANCE_METERS = 100
+
+/** Grows the polygon bounds by the widest blend strip the settings slider allows, on every side. */
+function widenByBlendStrip(bounds: Cesium.Rectangle): Cesium.Rectangle {
+  const { latitude } = Cesium.Rectangle.center(bounds)
+  const latitudeMargin = MAX_BLEND_DISTANCE_METERS / Cesium.Ellipsoid.WGS84.maximumRadius
+  const longitudeMargin = latitudeMargin / Math.cos(latitude)
+  return new Cesium.Rectangle(
+    bounds.west - longitudeMargin,
+    bounds.south - latitudeMargin,
+    bounds.east + longitudeMargin,
+    bounds.north + latitudeMargin,
+  )
+}
+
+function buildGround(ground: FlattenedGround, icao: string, { runways, blendDistance }: GroundInputs): GroundChange {
+  const { provider, viewer } = ground
+  const hadPolygons = ground.lastBuild?.hasPolygons ?? false
+  const { polygons, bounds } = airportPolygonService.generateRunwayPolygons(icao, runways, blendDistance)
+  const hasPolygons = polygons.length > 0
+  ground.lastBuild = { icao, runways, surfacesLoaded: airportSurfacesService.isLoaded(), hasPolygons }
+
+  if (!hasPolygons) {
+    console.log(`[TerrainFlattening] No polygons for ${icao}`)
+    provider.clearFlatteningPolygons()
+    return { reload: false, announce: hadPolygons }
+  }
+
+  provider.setFlatteningPolygons(polygons)
+  const runwayCount = polygons.filter((p) => p.source === 'runway').length
+  const pavementCount = polygons.length - runwayCount
+  console.log(
+    `[TerrainFlattening] Set ${polygons.length} polygons for ${icao} (${runwayCount} runways, ${pavementCount} pavements)`,
+  )
+  // New tiles come with the new polygons; only tiles the globe already holds there are of another shape
+  const levelledArea = widenByBlendStrip(Cesium.Rectangle.fromDegrees(...bounds))
+  return { reload: hasFineTileIn(viewer, levelledArea), announce: true }
+}
+
+/** Brings the polygons up to date with the inputs; null when they already were. */
+function updateGround(ground: FlattenedGround, inputs: GroundInputs): GroundChange | null {
+  const { currentAirportIcao, enabled } = inputs
+  if (!enabled || !currentAirportIcao) return clearGround(ground)
+  if (isUpToDate(ground.lastBuild, inputs)) return null
+  return buildGround(ground, currentAirportIcao, inputs)
+}
+
+/** Makes the drawn globe and everything that stands on it follow a change of the polygons. */
+function settleGround(ground: FlattenedGround, change: GroundChange, refreshCamera: () => void): void {
+  const { viewer } = ground
+  if (change.reload) {
+    reloadGlobeTiles(viewer)
+      .then(() => {
+        if (ground.active && !viewer.isDestroyed()) refreshCamera()
+      })
+      .catch((error) => {
+        console.error('[TerrainFlattening] Failed to reload the terrain tiles:', error)
+      })
+  }
+  if (change.announce) announceGroundChange(viewer)
 }
 
 /**
@@ -64,174 +209,34 @@ export function useTerrainFlattening({
   const refreshCamera = useViewportStore((state) => state.refreshCamera)
   // Get tile cache size setting to sync with flattening provider
   const inMemoryTileCacheSize = useSettingsStore((state) => state.memory.inMemoryTileCacheSize)
+  const surfacesLoaded = useSurfacesLoaded()
+  const provider = useFlatteningProvider(viewer)
+  const groundRef = useRef<FlattenedGround | null>(null)
 
-  // Track if we've wrapped the terrain provider
-  const isWrappedRef = useRef(false)
-  const flatteningProviderRef = useRef<FlatteningProvider | null>(null)
-  const lastAirportRef = useRef<string | null>(null)
-  // Track if pavements were included in the last polygon generation
-  const hadPavementsRef = useRef(false)
-  // Track last enabled state to detect enable/disable transitions
-  const lastEnabledRef = useRef<boolean>(enabled)
-
-  // Track if airport surfaces data is loaded
-  const [surfacesLoaded, setSurfacesLoaded] = useState(airportSurfacesService.isLoaded())
-
-  // Load airport surfaces data on mount
   useEffect(() => {
-    if (!surfacesLoaded) {
-      airportSurfacesService
-        .load()
-        .then(() => {
-          setSurfacesLoaded(true)
-          console.log('[TerrainFlattening] Airport surfaces data loaded')
-        })
-        .catch((error) => {
-          console.warn('[TerrainFlattening] Failed to load airport surfaces data:', error)
-          // Still mark as loaded (empty) so flattening can proceed with just runways
-          setSurfacesLoaded(true)
-        })
-    }
-  }, [surfacesLoaded])
+    provider?.setTileCacheSize(inMemoryTileCacheSize)
+  }, [provider, inMemoryTileCacheSize])
 
-  // Sync flattening provider's tile cache size with user settings
+  // A new viewer or provider starts without polygons, so the next effect builds them for it
   useEffect(() => {
-    setFlatteningTileCacheSize(inMemoryTileCacheSize)
-  }, [inMemoryTileCacheSize])
+    if (!viewer || !provider) return
 
-  // Wrap the terrain provider on first use
-  const wrapTerrainProvider = useCallback(() => {
-    if (!viewer || viewer.isDestroyed() || isWrappedRef.current) return
-
-    const currentProvider = viewer.terrainProvider
-    if (!(currentProvider instanceof Cesium.CesiumTerrainProvider)) {
-      console.warn('[TerrainFlattening] Terrain provider is not CesiumTerrainProvider, cannot wrap')
-      return
-    }
-
-    // Wrap the provider (uses singleton so polygon data is accessible globally)
-    const wrapped = getFlatteningTerrainProvider(currentProvider)
-    flatteningProviderRef.current = wrapped
-    isWrappedRef.current = true
-
-    console.log('[TerrainFlattening] Wrapped terrain provider')
-  }, [viewer])
-
-  // Single unified effect for managing terrain flattening state
-  // Handles: enable/disable, airport changes, pavement data loading
-  useEffect(() => {
-    if (!viewer || viewer.isDestroyed()) return
-
-    // Ensure provider is wrapped
-    if (!isWrappedRef.current) {
-      wrapTerrainProvider()
-    }
-
-    const provider = flatteningProviderRef.current
-    if (!provider) return
-
-    // Detect enable/disable transition
-    const wasEnabled = lastEnabledRef.current
-    const justDisabled = wasEnabled && !enabled
-    const justEnabled = !wasEnabled && enabled
-    lastEnabledRef.current = enabled
-
-    // Handle disabled state
-    if (!enabled) {
-      if (lastAirportRef.current !== null) {
-        if (justDisabled) {
-          console.log('[TerrainFlattening] Disabled - clearing polygons')
-        }
-        provider.clearFlatteningPolygons()
-        lastAirportRef.current = null
-        hadPavementsRef.current = false
-        // Clear cache to reload original tiles, then refresh camera position
-        // Set flag to pause terrain sampling during cache clear
-        terrainCacheClearing = true
-        void clearAllTerrainCaches(viewer).then(() => {
-          terrainCacheClearing = false
-          refreshCamera()
-        })
-      }
-      return
-    }
-
-    // Handle no airport
-    if (!currentAirportIcao) {
-      if (lastAirportRef.current !== null) {
-        provider.clearFlatteningPolygons()
-        lastAirportRef.current = null
-        hadPavementsRef.current = false
-        // Set flag to pause terrain sampling during cache clear
-        terrainCacheClearing = true
-        void clearAllTerrainCaches(viewer).then(() => {
-          terrainCacheClearing = false
-          refreshCamera()
-        })
-      }
-      return
-    }
-
-    // Check if we need to regenerate polygons:
-    // - Different airport: always regenerate
-    // - Same airport but pavements just became available: regenerate to include them
-    // - Just re-enabled: regenerate
-    const pavementsNowAvailable = surfacesLoaded && airportSurfacesService.isLoaded()
-    const airportChanged = currentAirportIcao !== lastAirportRef.current
-    const pavementsJustLoaded = pavementsNowAvailable && !hadPavementsRef.current
-    const needsRegeneration = airportChanged || pavementsJustLoaded || justEnabled
-
-    if (!needsRegeneration) {
-      return
-    }
-
-    if (justEnabled) {
-      console.log(`[TerrainFlattening] Re-enabled for ${currentAirportIcao}`)
-    }
-
-    // Generate polygons (includes pavements if loaded)
-    const config = airportPolygonService.generateRunwayPolygons(currentAirportIcao, runways, blendDistance)
-
-    // Track whether pavements were included
-    const pavementsIncluded = pavementsNowAvailable && airportSurfacesService.hasAirportData(currentAirportIcao)
-    hadPavementsRef.current = pavementsIncluded
-
-    if (config.polygons.length === 0) {
-      console.log(`[TerrainFlattening] No polygons for ${currentAirportIcao}`)
-      provider.clearFlatteningPolygons()
-      lastAirportRef.current = currentAirportIcao
-      return
-    }
-
-    // Set the flattening polygons first, then clear cache
-    // This ensures new tiles will use the updated polygons
-    provider.setFlatteningPolygons(config.polygons)
-    lastAirportRef.current = currentAirportIcao
-
-    const runwayCount = config.polygons.filter((p) => p.source === 'runway').length
-    const pavementCount = config.polygons.length - runwayCount
-    console.log(
-      `[TerrainFlattening] Set ${config.polygons.length} polygons for ${currentAirportIcao} (${runwayCount} runways, ${pavementCount} pavements)`,
-    )
-
-    // Note: We don't clear the terrain cache here. The FlatteningTerrainProvider
-    // already clears its internal processedTileCache when setFlatteningPolygons is called.
-    // New tile requests will be processed with the updated polygons.
-    // Existing cached tiles will refresh naturally as the camera moves.
-    // Only clear cache when DISABLING flattening (to restore original terrain).
-  }, [viewer, currentAirportIcao, runways, enabled, blendDistance, wrapTerrainProvider, refreshCamera, surfacesLoaded])
-
-  // Cleanup on unmount
-  useEffect(() => {
+    const ground: FlattenedGround = { viewer, provider, lastBuild: null, active: true }
+    groundRef.current = ground
     return () => {
-      if (flatteningProviderRef.current) {
-        flatteningProviderRef.current.clearFlatteningPolygons()
-      }
-      isWrappedRef.current = false
-      flatteningProviderRef.current = null
-      lastAirportRef.current = null
+      ground.active = false
+      provider.clearFlatteningPolygons()
+      groundRef.current = null
     }
-  }, [])
+  }, [viewer, provider])
+
+  useEffect(() => {
+    const ground = groundRef.current
+    if (!ground || !viewer || !provider || viewer.isDestroyed()) return
+
+    const change = updateGround(ground, { currentAirportIcao, runways, enabled, blendDistance, surfacesLoaded })
+    if (change) settleGround(ground, change, refreshCamera)
+  }, [viewer, provider, currentAirportIcao, runways, enabled, blendDistance, refreshCamera, surfacesLoaded])
 }
 
 export default useTerrainFlattening

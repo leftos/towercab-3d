@@ -20,6 +20,7 @@ vi.mock('cesium', async (importOriginal) => {
 import { addGroundedModel } from '@/utils/groundedModel'
 
 const TERRAIN = 12
+let position = { lat: 37.6, lon: -122.4 }
 
 /** A model that, like Cesium's, throws when it is destroyed twice. */
 function fakeModel() {
@@ -57,7 +58,8 @@ function fakeViewer(terrainProvider: unknown) {
           if (held.delete(model)) model.destroy()
         }),
       },
-      globe: { getHeight: vi.fn(() => undefined), terrainProviderChanged: new Cesium.Event() },
+      globe: { getHeight: vi.fn((): number | undefined => undefined), terrainProviderChanged: new Cesium.Event() },
+      requestRender: vi.fn(),
     },
   }
 }
@@ -77,6 +79,14 @@ async function flush() {
   for (let i = 0; i < 10; i++) await Promise.resolve()
 }
 
+function deferredSample() {
+  let resolve!: (value: { height: number }[]) => void
+  const promise = new Promise<{ height: number }[]>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
+}
+
 /** Starts a model whose matrix carries the ground height as its z translation. */
 function start(viewer: ReturnType<typeof fakeViewer>, onGltf: ((gltf: object) => void) | undefined = undefined) {
   const onLoaded = vi.fn()
@@ -85,8 +95,7 @@ function start(viewer: ReturnType<typeof fakeViewer>, onGltf: ((gltf: object) =>
     viewer: viewer as unknown as Cesium.Viewer,
     url: 'model.glb',
     label: { source: 'test', subject: 'KSFO' },
-    lat: 37.6,
-    lon: -122.4,
+    position: () => position,
     fieldElevationFt: 0,
     matrixAt: (ground) => Cesium.Matrix4.fromTranslation(new Cesium.Cartesian3(0, 0, ground)),
     shadows: Cesium.ShadowMode.DISABLED,
@@ -103,6 +112,7 @@ function heightOf(model: { modelMatrix: Cesium.Matrix4 }): number {
 }
 
 beforeEach(() => {
+  position = { lat: 37.6, lon: -122.4 }
   cesiumFakes.fromGltfAsync.mockReset()
   cesiumFakes.sampleTerrainMostDetailed.mockReset()
   cesiumFakes.sampleTerrainMostDetailed.mockResolvedValue([{ height: TERRAIN }])
@@ -244,5 +254,310 @@ describe('addGroundedModel', () => {
     const gltf = { materials: [] }
     cesiumFakes.fromGltfAsync.mock.calls[0][0].gltfCallback?.(gltf)
     expect(onGltf).toHaveBeenCalledExactlyOnceWith(gltf)
+  })
+
+  it('moves a landed model when the ground changes', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    const { handle, onLoaded } = start(viewer)
+    await flush()
+    expect(heightOf(model)).toBe(TERRAIN)
+
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(Promise.resolve([{ height: 13 }]))
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    await flush()
+
+    expect(heightOf(model)).toBe(13)
+    expect(handle.groundHeight()).toBe(13)
+    expect(cesiumFakes.fromGltfAsync).toHaveBeenCalledTimes(1)
+    expect(onLoaded).toHaveBeenCalledTimes(1)
+    expect(viewer.scene.requestRender).toHaveBeenCalled()
+  })
+
+  it('follows a second and a third change', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    const { handle } = start(viewer)
+    await flush()
+
+    for (const height of [13, 14]) {
+      cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(Promise.resolve([{ height }]))
+      viewer.scene.globe.terrainProviderChanged.raiseEvent()
+      await flush()
+      expect(heightOf(model)).toBe(height)
+      expect(handle.groundHeight()).toBe(height)
+    }
+  })
+
+  it.each(['newer first', 'older first'])(
+    'keeps the newest of two samples whichever resolves first: %s',
+    async (order) => {
+      const model = fakeModel()
+      cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+      const viewer = fakeViewer({})
+      const { handle } = start(viewer)
+      await flush()
+
+      const first = deferredSample()
+      const second = deferredSample()
+      cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      viewer.scene.globe.terrainProviderChanged.raiseEvent()
+      viewer.scene.globe.terrainProviderChanged.raiseEvent()
+      if (order === 'newer first') {
+        second.resolve([{ height: 14 }])
+        await flush()
+        expect(heightOf(model)).toBe(14)
+        first.resolve([{ height: 13 }])
+        await flush()
+      } else {
+        first.resolve([{ height: 13 }])
+        await flush()
+        expect(heightOf(model)).toBe(TERRAIN)
+        expect(handle.groundHeight()).toBe(TERRAIN)
+        second.resolve([{ height: 14 }])
+        await flush()
+      }
+
+      expect(heightOf(model)).toBe(14)
+      expect(handle.groundHeight()).toBe(14)
+    },
+  )
+
+  it('lands on the newest ground when it changes before the first sample resolves', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    let resolveFirst!: (value: { height: number }[]) => void
+    let resolveSecond!: (value: { height: number }[]) => void
+    cesiumFakes.sampleTerrainMostDetailed
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirst = resolve
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveSecond = resolve
+        }),
+      )
+    const viewer = fakeViewer({})
+    const { handle } = start(viewer)
+
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    resolveSecond([{ height: 13 }])
+    await flush()
+    expect(heightOf(model)).toBe(13)
+    expect(cesiumFakes.fromGltfAsync).toHaveBeenCalledTimes(1)
+
+    resolveFirst([{ height: 12 }])
+    await flush()
+    expect(heightOf(model)).toBe(13)
+    expect(handle.groundHeight()).toBe(13)
+    expect(cesiumFakes.fromGltfAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['a rejected sample', 'a sample with no height'])(
+    'keeps its ground when a later sample fails or has no height: %s',
+    async (kind) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const model = fakeModel()
+      cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+      const viewer = fakeViewer({})
+      const { handle } = start(viewer)
+      await flush()
+      const error = new Error('no tile')
+
+      if (kind === 'a rejected sample') {
+        cesiumFakes.sampleTerrainMostDetailed.mockRejectedValueOnce(error)
+      } else {
+        cesiumFakes.sampleTerrainMostDetailed.mockResolvedValueOnce([{ height: undefined }])
+      }
+      viewer.scene.globe.terrainProviderChanged.raiseEvent()
+      await flush()
+
+      expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(2)
+      expect(heightOf(model)).toBe(TERRAIN)
+      expect(handle.groundHeight()).toBe(TERRAIN)
+      if (kind === 'a rejected sample') {
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+          '[test] Failed to sample terrain for KSFO; keeping the ground it stands on:',
+          error,
+        )
+      } else {
+        expect(warn).not.toHaveBeenCalled()
+      }
+    },
+  )
+
+  it('ignores the ellipsoid stand-in', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    const { handle } = start(viewer)
+    await flush()
+
+    viewer.terrainProvider = new Cesium.EllipsoidTerrainProvider()
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    await flush()
+    expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(1)
+    expect(heightOf(model)).toBe(TERRAIN)
+    expect(handle.groundHeight()).toBe(TERRAIN)
+
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(Promise.resolve([{ height: 13 }]))
+    viewer.terrainProvider = {}
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    await flush()
+    expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(2)
+    expect(heightOf(model)).toBe(13)
+    expect(handle.groundHeight()).toBe(13)
+  })
+
+  it('stops listening when disposed', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    const { handle } = start(viewer)
+    await flush()
+    expect(viewer.scene.globe.terrainProviderChanged.numberOfListeners).toBe(1)
+
+    handle.dispose()
+    expect(viewer.scene.globe.terrainProviderChanged.numberOfListeners).toBe(0)
+
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    await flush()
+    expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(1)
+  })
+
+  it('touches nothing on an event after its viewer was destroyed', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    start(viewer)
+    await flush()
+
+    viewer.destroy()
+    expect(() => viewer.scene.globe.terrainProviderChanged.raiseEvent()).not.toThrow()
+    await flush()
+    expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(1)
+  })
+
+  it('samples at the position the model stands on now', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    const { handle } = start(viewer)
+    await flush()
+    expect(heightOf(model)).toBe(TERRAIN)
+
+    const moved = { lat: 38.1, lon: -121.9 }
+    position = moved
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(Promise.resolve([{ height: 15 }]))
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    await flush()
+
+    const lastCall = cesiumFakes.sampleTerrainMostDetailed.mock.calls.at(-1)
+    const [provider, positions] = lastCall as [unknown, Cesium.Cartographic[]]
+    expect(provider).toBe(viewer.terrainProvider)
+    expect(positions[0].latitude).toBeCloseTo(Cesium.Math.toRadians(moved.lat), 6)
+    expect(positions[0].longitude).toBeCloseTo(Cesium.Math.toRadians(moved.lon), 6)
+    expect(heightOf(model)).toBe(15)
+    expect(handle.groundHeight()).toBe(15)
+  })
+
+  it.each(['a rejected sample', 'a sample with no height'])(
+    'places a model without terrain on the field elevation and keeps it on %s',
+    async (kind) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const model = fakeModel()
+      cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+      const viewer = fakeViewer(new Cesium.EllipsoidTerrainProvider())
+      viewer.scene.globe.getHeight.mockReturnValue(0.5)
+      const { handle } = start(viewer)
+      await flush()
+      expect(cesiumFakes.sampleTerrainMostDetailed).not.toHaveBeenCalled()
+      expect(heightOf(model)).toBe(GEOID_UNDULATION)
+      expect(handle.groundHeight()).toBe(GEOID_UNDULATION)
+
+      const error = new Error('no tile')
+      if (kind === 'a rejected sample') {
+        cesiumFakes.sampleTerrainMostDetailed.mockRejectedValueOnce(error)
+      } else {
+        cesiumFakes.sampleTerrainMostDetailed.mockResolvedValueOnce([{ height: undefined }])
+      }
+      viewer.terrainProvider = {}
+      viewer.scene.globe.terrainProviderChanged.raiseEvent()
+      await flush()
+
+      expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(1)
+      expect(heightOf(model)).toBe(GEOID_UNDULATION)
+      expect(handle.groundHeight()).toBe(GEOID_UNDULATION)
+      if (kind === 'a rejected sample') {
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+          '[test] Failed to sample terrain for KSFO; keeping the ground it stands on:',
+          error,
+        )
+      } else {
+        expect(warn).not.toHaveBeenCalled()
+      }
+    },
+  )
+
+  it('keeps a pending sample when a stand-in provider event arrives', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const pending = deferredSample()
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(pending.promise)
+    const viewer = fakeViewer({})
+    const { handle } = start(viewer)
+
+    viewer.terrainProvider = new Cesium.EllipsoidTerrainProvider()
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(1)
+
+    pending.resolve([{ height: 13 }])
+    await flush()
+    expect(heightOf(model)).toBe(13)
+    expect(handle.groundHeight()).toBe(13)
+  })
+
+  it('samples the new provider after a terrain provider change', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const firstProvider = {}
+    const viewer = fakeViewer(firstProvider)
+    const { handle } = start(viewer)
+    await flush()
+
+    const secondProvider = {}
+    viewer.terrainProvider = secondProvider
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(Promise.resolve([{ height: 13 }]))
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    await flush()
+
+    const lastCall = cesiumFakes.sampleTerrainMostDetailed.mock.calls.at(-1)
+    expect(lastCall?.[0]).toBe(secondProvider)
+    expect(lastCall?.[1]).toHaveLength(1)
+    expect(heightOf(model)).toBe(13)
+    expect(handle.groundHeight()).toBe(13)
+  })
+
+  it('leaves a pending re-sample untouched when the viewer is destroyed', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    const { handle } = start(viewer)
+    await flush()
+
+    const pending = deferredSample()
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(pending.promise)
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    viewer.destroy()
+    expect(() => pending.resolve([{ height: 14 }])).not.toThrow()
+    await flush()
+
+    expect(heightOf(model)).toBe(TERRAIN)
+    expect(handle.groundHeight()).toBe(TERRAIN)
+    expect(viewer.scene.requestRender).not.toHaveBeenCalled()
   })
 })

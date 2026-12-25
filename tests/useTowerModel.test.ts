@@ -177,6 +177,7 @@ const KOAK = { icao: 'KOAK', lat: 37.7213, lon: -122.2208, elevation: 9 }
 const KSFO = { icao: 'KSFO', lat: 37.619, lon: -122.375, elevation: 13 }
 const FIELD_KOAK = KOAK.elevation * 0.3048 + GEOID_UNDULATION
 const MANIFEST_HEIGHT = 2.5
+const KOAK_MANIFEST = 'mods/towers/KOAK/manifest.json'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -204,6 +205,7 @@ function fakeViewer(terrainProvider: unknown) {
       primitives: { add: vi.fn(), remove: vi.fn() },
       globe: { getHeight: vi.fn(() => undefined), terrainProviderChanged: new Cesium.Event() },
       light: { color: new Cesium.Color(0.9, 0.8, 0.7, 1), intensity: 2 },
+      requestRender: vi.fn(),
     },
   }
 }
@@ -358,6 +360,7 @@ describe('useTowerModel', () => {
       isActive: true,
       step: 'model',
       targetIcao: 'koak',
+      manifestPath: KOAK_MANIFEST,
       modelOffset: { north: 11, east: -9, up: 1.5 },
       modelRotation: 45,
       getAbsoluteModelPosition: () => moved,
@@ -399,14 +402,17 @@ describe('useTowerModel', () => {
     const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
 
     const moved = { lat: KOAK.lat + 0.0002, lon: KOAK.lon + 0.0001, height: 3, rotation: 30 }
-    positioning.state = {
+    const wizardState = {
       isActive: true,
       step: 'model',
       targetIcao: 'KOAK',
+      manifestPath: KOAK_MANIFEST,
       modelOffset: { north: 22, east: 9, up: 0.5 },
       modelRotation: 30,
       getAbsoluteModelPosition: () => moved,
     }
+    positioning.state = wizardState
+    for (const listener of positioning.listeners) listener(wizardState)
 
     const TERRAIN = 11
     sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
@@ -417,6 +423,279 @@ describe('useTowerModel', () => {
     await flush()
 
     const expected = towerModelMatrix(moved.lon, moved.lat, TERRAIN + moved.height, moved.rotation, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(expected[i], 6)
+    }
+  })
+
+  it('keeps the wizard’s placement when the ground changes in the camera step', async () => {
+    const TERRAIN = 7
+    const viewer = fakeViewer({})
+    let terrain = TERRAIN
+    sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
+      positions.map((p) => new Cesium.Cartographic(p.longitude, p.latitude, terrain)),
+    )
+    render(viewer)
+    await flush()
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+    expect(heightOf(model.modelMatrix)).toBeCloseTo(TERRAIN + MANIFEST_HEIGHT, 3)
+
+    const moved = { lat: KOAK.lat + 0.0002, lon: KOAK.lon + 0.0001, height: 3, rotation: 30 }
+    const modelState = {
+      isActive: true,
+      step: 'model',
+      targetIcao: 'KOAK',
+      manifestPath: KOAK_MANIFEST,
+      modelOffset: { north: 22, east: 9, up: 0.5 },
+      modelRotation: 30,
+      getAbsoluteModelPosition: () => moved,
+    }
+    positioning.state = modelState
+    for (const listener of positioning.listeners) listener(modelState)
+
+    const cameraState = { ...modelState, step: 'camera' }
+    positioning.state = cameraState
+    for (const listener of positioning.listeners) listener(cameraState)
+
+    terrain = 11
+    viewer.scene.globe.terrainProviderChanged.raiseEvent(viewer.terrainProvider)
+    await flush()
+
+    const expected = towerModelMatrix(moved.lon, moved.lat, 11 + moved.height, moved.rotation, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(expected[i], 6)
+    }
+  })
+
+  it('keeps the wizard’s placement when the ground changes after the wizard closed', async () => {
+    const TERRAIN = 7
+    const viewer = fakeViewer({})
+    let terrain = TERRAIN
+    sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
+      positions.map((p) => new Cesium.Cartographic(p.longitude, p.latitude, terrain)),
+    )
+    render(viewer)
+    await flush()
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+    expect(heightOf(model.modelMatrix)).toBeCloseTo(TERRAIN + MANIFEST_HEIGHT, 3)
+
+    const moved = { lat: KOAK.lat + 0.0002, lon: KOAK.lon + 0.0001, height: 3, rotation: 30 }
+    const modelState = {
+      isActive: true,
+      step: 'model',
+      targetIcao: 'KOAK',
+      manifestPath: KOAK_MANIFEST,
+      modelOffset: { north: 22, east: 9, up: 0.5 },
+      modelRotation: 30,
+      getAbsoluteModelPosition: () => moved,
+    }
+    positioning.state = modelState
+    for (const listener of positioning.listeners) listener(modelState)
+
+    positioning.state = positioning.inactive
+    for (const listener of positioning.listeners) listener(positioning.inactive)
+
+    terrain = 11
+    viewer.scene.globe.terrainProviderChanged.raiseEvent(viewer.terrainProvider)
+    await flush()
+
+    const expected = towerModelMatrix(moved.lon, moved.lat, 11 + moved.height, moved.rotation, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(expected[i], 6)
+    }
+  })
+
+  it('keeps the manifest placement when the ground changes and the wizard never opened', async () => {
+    const TERRAIN = 7
+    const viewer = fakeViewer({})
+    let terrain = TERRAIN
+    sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
+      positions.map((p) => new Cesium.Cartographic(p.longitude, p.latitude, terrain)),
+    )
+    render(viewer)
+    await flush()
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+    expect(heightOf(model.modelMatrix)).toBeCloseTo(TERRAIN + MANIFEST_HEIGHT, 3)
+
+    terrain = 11
+    viewer.scene.globe.terrainProviderChanged.raiseEvent(viewer.terrainProvider)
+    await flush()
+
+    const expected = towerModelMatrix(KOAK.lon, KOAK.lat, 11 + MANIFEST_HEIGHT, 0, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(expected[i], 6)
+    }
+  })
+
+  it('keeps an edit made during the load after the wizard closed, when the glTF lands', async () => {
+    const TERRAIN = 7
+    const viewer = fakeViewer({})
+    sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
+      positions.map((p) => new Cesium.Cartographic(p.longitude, p.latitude, TERRAIN)),
+    )
+    const loading = deferred<FakeModel>()
+    loadSpy.mockImplementationOnce(() => loading.promise)
+    render(viewer)
+    await flush()
+
+    const moved = { lat: KOAK.lat + 0.0002, lon: KOAK.lon + 0.0001, height: 3, rotation: 30 }
+    const wizardState = {
+      isActive: true,
+      step: 'model',
+      targetIcao: 'KOAK',
+      manifestPath: KOAK_MANIFEST,
+      modelOffset: { north: 22, east: 9, up: 0.5 },
+      modelRotation: 30,
+      getAbsoluteModelPosition: () => moved,
+    }
+    positioning.state = wizardState
+    for (const listener of positioning.listeners) listener(wizardState)
+    positioning.state = positioning.inactive
+    for (const listener of positioning.listeners) listener(positioning.inactive)
+
+    const model = fakeModel({ modelMatrix: Cesium.Matrix4.IDENTITY })
+    loading.resolve(model)
+    await flush()
+
+    const expected = towerModelMatrix(moved.lon, moved.lat, TERRAIN + moved.height, moved.rotation, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(expected[i], 6)
+    }
+  })
+
+  it('keeps a wizard edit already open when the load starts', async () => {
+    const TERRAIN = 7
+    const viewer = fakeViewer({})
+    sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
+      positions.map((p) => new Cesium.Cartographic(p.longitude, p.latitude, TERRAIN)),
+    )
+    const moved = { lat: KOAK.lat + 0.0002, lon: KOAK.lon + 0.0001, height: 3, rotation: 30 }
+    positioning.state = {
+      isActive: true,
+      step: 'model',
+      targetIcao: 'KOAK',
+      manifestPath: KOAK_MANIFEST,
+      modelOffset: { north: 22, east: 9, up: 0.5 },
+      modelRotation: 30,
+      getAbsoluteModelPosition: () => moved,
+    }
+    render(viewer)
+    await flush()
+
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+    const expected = towerModelMatrix(moved.lon, moved.lat, TERRAIN + moved.height, moved.rotation, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(expected[i], 6)
+    }
+  })
+
+  it('ignores a wizard open for another mod of the same airport', async () => {
+    const TERRAIN = 7
+    const viewer = fakeViewer({})
+    let terrain = TERRAIN
+    sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
+      positions.map((p) => new Cesium.Cartographic(p.longitude, p.latitude, terrain)),
+    )
+    const moved = { lat: KOAK.lat + 0.0002, lon: KOAK.lon + 0.0001, height: 3, rotation: 30 }
+    const otherWizard = {
+      isActive: true,
+      step: 'model',
+      targetIcao: 'KOAK',
+      manifestPath: 'mods/towers/KOAK-alt/manifest.json',
+      modelOffset: { north: 22, east: 9, up: 0.5 },
+      modelRotation: 30,
+      getAbsoluteModelPosition: () => moved,
+    }
+    positioning.state = otherWizard
+    render(viewer)
+    await flush()
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+    const manifestAtLoad = towerModelMatrix(KOAK.lon, KOAK.lat, TERRAIN + MANIFEST_HEIGHT, 0, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(manifestAtLoad[i], 6)
+    }
+
+    for (const listener of positioning.listeners) listener(otherWizard)
+    const manifestAfterOpen = towerModelMatrix(KOAK.lon, KOAK.lat, TERRAIN + MANIFEST_HEIGHT, 0, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(manifestAfterOpen[i], 6)
+    }
+
+    terrain = 11
+    viewer.scene.globe.terrainProviderChanged.raiseEvent(viewer.terrainProvider)
+    await flush()
+    const manifestAfterGround = towerModelMatrix(KOAK.lon, KOAK.lat, 11 + MANIFEST_HEIGHT, 0, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(manifestAfterGround[i], 6)
+    }
+  })
+
+  it('matches the wizard to its mod across backslash and slash paths', async () => {
+    const TERRAIN = 7
+    const viewer = fakeViewer({})
+    sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
+      positions.map((p) => new Cesium.Cartographic(p.longitude, p.latitude, TERRAIN)),
+    )
+    mods.getTowerModel.mockImplementation((icao: string) => ({
+      ...towerMod(icao),
+      basePath: 'mods\\towers\\KOAK\\',
+    }))
+    render(viewer)
+    await flush()
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+
+    const moved = { lat: KOAK.lat + 0.0002, lon: KOAK.lon + 0.0001, height: 3, rotation: 30 }
+    const wizardState = {
+      isActive: true,
+      step: 'model',
+      targetIcao: 'KOAK',
+      manifestPath: 'mods/towers/KOAK/manifest.json',
+      modelOffset: { north: 22, east: 9, up: 0.5 },
+      modelRotation: 30,
+      getAbsoluteModelPosition: () => moved,
+    }
+    positioning.state = wizardState
+    for (const listener of positioning.listeners) listener(wizardState)
+
+    const expected = towerModelMatrix(moved.lon, moved.lat, TERRAIN + moved.height, moved.rotation, 1)
+    for (let i = 0; i < 16; i++) {
+      expect(model.modelMatrix[i]).toBeCloseTo(expected[i], 6)
+    }
+  })
+
+  it('samples the ground at the cab’s new position after it moves', async () => {
+    const TERRAIN = 7
+    const viewer = fakeViewer({})
+    let terrain = TERRAIN
+    sampleSpy.mockImplementation(async (_p: unknown, positions: Cesium.Cartographic[]) =>
+      positions.map((p) => new Cesium.Cartographic(p.longitude, p.latitude, terrain)),
+    )
+    render(viewer)
+    await flush()
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+
+    const moved = { lat: KOAK.lat + 0.0002, lon: KOAK.lon + 0.0001, height: 3, rotation: 30 }
+    const wizardState = {
+      isActive: true,
+      step: 'model',
+      targetIcao: 'KOAK',
+      manifestPath: KOAK_MANIFEST,
+      modelOffset: { north: 22, east: 9, up: 0.5 },
+      modelRotation: 30,
+      getAbsoluteModelPosition: () => moved,
+    }
+    positioning.state = wizardState
+    for (const listener of positioning.listeners) listener(wizardState)
+
+    terrain = 11
+    viewer.scene.globe.terrainProviderChanged.raiseEvent(viewer.terrainProvider)
+    await flush()
+
+    const lastCall = sampleSpy.mock.calls.at(-1)
+    const positions = lastCall?.[1] as Cesium.Cartographic[]
+    expect(positions[0].latitude).toBeCloseTo(Cesium.Math.toRadians(moved.lat), 6)
+    expect(positions[0].longitude).toBeCloseTo(Cesium.Math.toRadians(moved.lon), 6)
+    const expected = towerModelMatrix(moved.lon, moved.lat, 11 + moved.height, moved.rotation, 1)
     for (let i = 0; i < 16; i++) {
       expect(model.modelMatrix[i]).toBeCloseTo(expected[i], 6)
     }

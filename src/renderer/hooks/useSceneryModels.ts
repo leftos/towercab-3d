@@ -214,8 +214,7 @@ function loadSceneryModel(
     viewer,
     url: convertToAssetUrlSync(modelUrl),
     label: { source: 'useSceneryModels', subject: `${id} at ${icao}` },
-    lat,
-    lon,
+    position: () => ({ lat, lon }),
     matrixAt: (ground) => towerModelMatrix(lon, lat, ground + height, rotation, scale),
   })
 }

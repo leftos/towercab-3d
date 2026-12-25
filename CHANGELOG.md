@@ -20,6 +20,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 
 ### Fixed
+- The tower and orbit cameras no longer jump up and stay there while the ground loads again after an airport switch or a flattening change.
+- Custom tower models now stay on the ground when terrain flattening changes it, instead of standing up to a metre too low.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
 - Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.
