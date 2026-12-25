@@ -55,11 +55,14 @@ import {
 } from '@/utils/buildingStyle'
 import {
   BAND_MIN_M,
+  BAY_SEED_ROW,
+  BAY_SEED_SCALE,
   COVER_FOOTPRINT_MIN_M,
   DOOR_OPPOSITE_COS,
   DOOR_OPPOSITE_SHARE,
   type FacadeLight,
   FIT_EPS_M,
+  GROUP_SEED_OFFSET,
   HOUSE_BAYS_MAX,
   HOUSE_BLANK_SHARE,
   LIT_BASE,
@@ -76,6 +79,8 @@ import {
   LIT_KNOT_OFFSETS,
   LIT_NEUTRAL,
   LIT_PICKS,
+  LIT_SEED_OFFSET,
+  LIT_SEED_SCALE,
   LIT_SILL_SHADE,
   LIT_WARM,
   litMeanLinear,
@@ -999,7 +1004,7 @@ vec3 facadeAlbedo(vec3 tone, vec3 jitter) {
 }
 // Mirrors bayPick() and bayPickSeed() in facadeFit.ts.
 float facadeBayPick(float bay, float runId) {
-  return facadeHash12(vec2(facadeHash12(vec2(bay * 1.91, 7.5)), runId));
+  return facadeHash12(vec2(facadeHash12(vec2(bay * ${glslFloat(BAY_SEED_SCALE)}, ${glslFloat(BAY_SEED_ROW)})), runId));
 }
 // Mirrors houseBayBlank() in facadeFit.ts: a bay under the blank share stands blank only where
 // another bay of its wall picks higher, so a wall of two or more bays keeps a window bay.
@@ -1022,7 +1027,7 @@ float facadeWindowLit(vec2 id, float runId, float litPick, float share, float gr
   float rate = max(${glslFloat(LIT_GROUP_RATE)}, share);
   float dark = min(${glslFloat(LIT_DARK_RATE)}, share);
   float groups = (share - dark) / (rate - dark);
-  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + vec2(13.0, 5.0)), runId));
+  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + ${glslVec2(GROUP_SEED_OFFSET)}), runId));
   return litPick < (group < groups ? rate : dark) ? 1.0 : 0.0;
 }
 // Mirrors litGlow() in facadeFit.ts. light = (warm share, neutral share, curtained share, group bays).
@@ -1584,7 +1589,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   // The run's identity is hashed in on its own term, so no run's pattern is a shifted copy of
   // another's; mirrors windowHashes() in facadeFit.ts.
   float glassPick = facadeHash12(vec2(facadeHash12(pickId), run.z));
-  float litPick = facadeHash12(vec2(facadeHash12(pickId * 1.37 + vec2(7.0, 3.0)), run.z));
+  float litPick = facadeHash12(vec2(facadeHash12(pickId * ${glslFloat(LIT_SEED_SCALE)} + ${glslVec2(LIT_SEED_OFFSET)}), run.z));
   vec4 lightMix = facadeLitMix(building.x);
 
   // The glass reflects an analytic sky by the reflected ray's elevation, weighted by Schlick Fresnel.
@@ -1669,8 +1674,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
 
   vec3 nearColour = draw.col;
   float nearRoughness = draw.rough;
-  // A warm street and entrance wash at the foot of the classes people come and go from.
-  vec3 nearEmissive = draw.emi + facadeWash(building.x) * 0.04 * wall * night * (1.0 - smoothstep(0.0, 3.0, look.y));
+  // A warm street and entrance wash at the foot of the classes people come and go from; a raised
+  // part or a bridge has no foot to light.
+  vec3 nearEmissive = draw.emi + facadeWash(building.x) * (1.0 - look.raised) * 0.04 * wall * night * (1.0 - smoothstep(0.0, 3.0, look.y));
 
   material.diffuse = mix(farColour, nearColour, detail);
   material.roughness = mix(farRoughness, nearRoughness, detail);

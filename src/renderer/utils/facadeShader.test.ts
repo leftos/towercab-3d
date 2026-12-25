@@ -27,12 +27,17 @@ import {
 } from '@/utils/buildingStyle'
 import {
   BAND_MIN_M,
+  BAY_SEED_ROW,
+  BAY_SEED_SCALE,
   FIT_EPS_M,
+  GROUP_SEED_OFFSET,
   HOUSE_BAYS_MAX,
   HOUSE_BLANK_SHARE,
   jitterFactor,
   LIT_DISTANT_BOOST,
   LIT_GROUP_SCALE,
+  LIT_SEED_OFFSET,
+  LIT_SEED_SCALE,
   litShareAt,
   paneCover,
   STOREY_MAX_M,
@@ -61,6 +66,15 @@ import {
 /** sRGB to linear light by the IEC 61966-2-1 transfer curve. */
 function iecSrgbToLinear(channel: number): number {
   return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+}
+
+/** A number as the shader writes it: GLSL ES floats carry a decimal point. */
+function glslFloat(value: number): string {
+  return Number.isInteger(value) ? `${value}.0` : `${value}`
+}
+
+function glslVec2(value: readonly [number, number]): string {
+  return `vec2(${value.map(glslFloat).join(', ')})`
 }
 
 const GLASS_DARK_SRGB = [0.1, 0.13, 0.17]
@@ -368,7 +382,6 @@ describe('wall palette', () => {
     expect(grime).toBeGreaterThan(-1)
     expect(cap).toBeGreaterThan(grime)
     expect(near).toBeGreaterThan(cap)
-    expect(text).toContain('return facadeHash12(vec2(facadeHash12(vec2(bay * 1.91, 7.5)), runId));')
   })
 
   it('takes the no-grid heights of the wainscot, the hotel brick and the caravan from the row pitch of their own wall', () => {
@@ -386,7 +399,7 @@ describe('wall palette', () => {
   })
 
   // This body is the GLSL twin of houseBayBlank in facadeFit.ts; facadeBayPick's seed, the twin of bayPickSeed, is
-  // pinned in the albedo cap test above. Change the TypeScript twin with any change here, line for line.
+  // pinned in "seeds its picks with the constants facadeFit.ts uses" below. Change the TypeScript twin with any change here, line for line.
   it('keeps the GLSL house blank identical to its TypeScript twin', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
     const body = (signature: string, end: string) => {
@@ -673,6 +686,15 @@ describe('createFacadeShader', () => {
     expect(text).toContain('draw.grime *= grounded;')
   })
 
+  it('lights no street wash under a raised part or a bridge', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const wash =
+      'vec3 nearEmissive = draw.emi + facadeWash(building.x) * (1.0 - look.raised) * 0.04 * wall * night' +
+      ' * (1.0 - smoothstep(0.0, 3.0, look.y));'
+
+    expect(text).toContain(wash)
+  })
+
   it('draws a hangar door eight tenths of the wall between its bands, across every row', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
     const hangar = text.slice(text.indexOf('void facadeHangar('), text.indexOf('void facadeHouse('))
@@ -690,7 +712,9 @@ describe('createFacadeShader', () => {
 
     expect(body).toContain('vec2 pickId = vec2(id.x, max(id.y, 0.0));')
     expect(body).toContain('float glassPick = facadeHash12(vec2(facadeHash12(pickId), run.z));')
-    expect(body).toContain('float litPick = facadeHash12(vec2(facadeHash12(pickId * 1.37 + vec2(7.0, 3.0)), run.z));')
+    expect(body).toContain(
+      `float litPick = facadeHash12(vec2(facadeHash12(pickId * ${glslFloat(LIT_SEED_SCALE)} + ${glslVec2(LIT_SEED_OFFSET)}), run.z));`,
+    )
     expect(body).toContain('look.lit = facadeWindowLit(pickId, run.z, litPick, litShare, lightMix.w);')
   })
 
@@ -752,10 +776,20 @@ describe('createFacadeShader', () => {
     expect(text).toContain('float s = dot(p, normalize(cross(up, plane.xyz)));')
     expect(text).toContain('facadeFace(int(top.z + 0.5), int(top.w + 0.5), local, normalMC, upMC, run, heights)')
     expect(text).toContain('vec2 id = floor(cell);')
+  })
+
+  it('seeds its picks with the constants facadeFit.ts uses', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
     expect(text).toContain('float glassPick = facadeHash12(vec2(facadeHash12(pickId), run.z));')
-    expect(text).toContain('float litPick = facadeHash12(vec2(facadeHash12(pickId * 1.37 + vec2(7.0, 3.0)), run.z));')
     expect(text).toContain(
-      `  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${LIT_GROUP_SCALE} + vec2(13.0, 5.0)), runId));`,
+      `float litPick = facadeHash12(vec2(facadeHash12(pickId * ${glslFloat(LIT_SEED_SCALE)} + ${glslVec2(LIT_SEED_OFFSET)}), run.z));`,
+    )
+    expect(text).toContain(
+      `return facadeHash12(vec2(facadeHash12(vec2(bay * ${glslFloat(BAY_SEED_SCALE)}, ${glslFloat(BAY_SEED_ROW)})), runId));`,
+    )
+    expect(text).toContain(
+      `  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + ${glslVec2(GROUP_SEED_OFFSET)}), runId));`,
     )
     expect(text).not.toContain('+ vec2(run.z')
   })
