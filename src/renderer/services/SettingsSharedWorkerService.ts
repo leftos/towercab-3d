@@ -271,6 +271,18 @@ class SettingsSharedWorkerService {
       }
     })
     this.unsubscribers.push(unsubAirport)
+
+    // Registry changes, so an inset gets the scenery of an airport chosen before the mods loaded
+    const unsubRegistry = modService.subscribe(() => {
+      if (!this.hasInsets() || !useAirportStore.getState().currentAirport) return
+
+      this.postMessage({
+        type: 'airport-update',
+        payload: this.serializeAirport(),
+        source: 'main',
+      })
+    })
+    this.unsubscribers.push(unsubRegistry)
   }
 
   /**

@@ -7,15 +7,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * deps change.
  */
 const hookState = vi.hoisted(() => {
-  type Slot = { deps?: unknown[]; cleanup?: (() => void) | undefined; ref?: { current: unknown } }
+  type Slot = {
+    deps?: unknown[]
+    cleanup?: (() => void) | undefined
+    ref?: { current: unknown }
+    memo?: { deps: unknown[]; value: unknown }
+    unsubscribe?: (() => void) | undefined
+  }
   const slots: Slot[] = []
   const pending: Array<() => void> = []
   let index = 0
+  let renderAgain: (() => void) | null = null
   const depsChanged = (a: unknown[] | undefined, b: unknown[] | undefined) =>
     !a || !b || a.length !== b.length || a.some((value, i) => !Object.is(value, b[i]))
   return {
     slots,
     pending,
+    depsChanged,
     begin() {
       index = 0
     },
@@ -23,17 +31,26 @@ const hookState = vi.hoisted(() => {
       if (!slots[index]) slots[index] = {}
       return slots[index++]
     },
-    depsChanged,
+    setRender(render: () => void) {
+      renderAgain = render
+    },
+    storeChanged() {
+      renderAgain?.()
+    },
     unmount() {
       for (const slot of slots) {
         slot.cleanup?.()
         slot.cleanup = undefined
+        slot.unsubscribe?.()
+        slot.unsubscribe = undefined
       }
     },
     reset() {
+      for (const slot of slots) slot.unsubscribe?.()
       slots.length = 0
       pending.length = 0
       index = 0
+      renderAgain = null
     },
   }
 })
@@ -55,6 +72,20 @@ vi.mock('react', () => {
       })
     },
     useCallback: <T>(fn: T) => fn,
+    useMemo: <T>(factory: () => T, deps: unknown[]) => {
+      const slot = hookState.next()
+      if (!slot.memo || hookState.depsChanged(slot.memo.deps, deps)) {
+        slot.memo = { deps, value: factory() }
+      }
+      return slot.memo.value as T
+    },
+    useSyncExternalStore: <T>(subscribe: (onStoreChange: () => void) => () => void, getSnapshot: () => T) => {
+      const slot = hookState.next()
+      if (!slot.unsubscribe) {
+        slot.unsubscribe = subscribe(() => hookState.storeChanged())
+      }
+      return getSnapshot()
+    },
   }
   return { ...api, default: api }
 })
@@ -89,10 +120,28 @@ vi.mock('@/stores/towerPositioningStore', () => ({
   },
 }))
 
-const mods = vi.hoisted(() => ({
-  getTowerModel: vi.fn(),
-  getTowerPlacement: vi.fn(),
-}))
+/** The ModService mock, with a registry version that renders the hooks again when it changes. */
+const mods = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  const api = {
+    version: 0,
+    getRegistryVersion: () => api.version,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    /** Bumps the version and tells every subscriber, as the end of a mod load does. */
+    announceRegistryChange() {
+      api.version++
+      for (const listener of [...listeners]) listener()
+    },
+    getTowerModel: vi.fn(),
+    getTowerPlacement: vi.fn(),
+  }
+  return api
+})
 vi.mock('@/services/ModService', () => ({ modService: mods }))
 
 // Field elevation becomes ellipsoidal height by a fixed 30 m undulation.
@@ -164,6 +213,7 @@ type FakeViewer = ReturnType<typeof fakeViewer>
 const NIGHT_OFF = { sunElevation: 30, nightDarkeningEnabled: false, nightDarkeningIntensity: 0.7 }
 
 function render(viewer: FakeViewer, options: typeof NIGHT_OFF = NIGHT_OFF) {
+  hookState.setRender(() => render(viewer, options))
   hookState.begin()
   const getState = useTowerModel(viewer as unknown as Cesium.Viewer, options)
   const effects = hookState.pending.splice(0)
@@ -192,6 +242,7 @@ const sampleSpy = cesiumFakes.sampleTerrainMostDetailed
 
 beforeEach(() => {
   hookState.reset()
+  mods.version = 0
   positioning.listeners.clear()
   positioning.state = positioning.inactive
   airportState.currentAirport = KOAK
@@ -429,5 +480,55 @@ describe('useTowerModel', () => {
     hookState.unmount()
 
     expect(viewer.scene.globe.terrainProviderChanged.numberOfListeners).toBe(0)
+  })
+
+  it('loads the cab once the airport’s tower mod is registered after it was selected', async () => {
+    mods.getTowerModel.mockReturnValue(undefined)
+    const viewer = fakeViewer(undefined)
+    const getState = render(viewer)
+    await flush()
+    expect(loadSpy).not.toHaveBeenCalled()
+    expect(getState().loaded).toBe(false)
+
+    mods.getTowerModel.mockImplementation((icao: string) => towerMod(icao))
+    mods.announceRegistryChange()
+    await flush()
+
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    expect(viewer.scene.primitives.add).toHaveBeenCalledTimes(1)
+    expect(getState().loaded).toBe(true)
+  })
+
+  it('reloads nothing on a registry change that leaves the airport’s tower mod the same', async () => {
+    const registered = towerMod('KOAK')
+    mods.getTowerModel.mockReturnValue(registered)
+    const viewer = fakeViewer(undefined)
+    render(viewer)
+    await flush()
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+
+    mods.announceRegistryChange()
+    await flush()
+
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    expect(viewer.scene.primitives.remove).not.toHaveBeenCalled()
+    expect(model.destroy).not.toHaveBeenCalled()
+  })
+
+  it('removes the cab when a registry change takes the airport’s tower mod away', async () => {
+    mods.getTowerModel.mockReturnValue(towerMod('KOAK'))
+    const viewer = fakeViewer(undefined)
+    render(viewer)
+    await flush()
+    const model = viewer.scene.primitives.add.mock.calls[0][0] as FakeModel
+
+    mods.getTowerModel.mockReturnValue(undefined)
+    mods.announceRegistryChange()
+    await flush()
+
+    expect(viewer.scene.primitives.remove).toHaveBeenCalledWith(model)
+    expect(model.destroy).toHaveBeenCalledTimes(1)
+    expect(loadSpy).toHaveBeenCalledTimes(1)
   })
 })

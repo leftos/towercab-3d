@@ -70,9 +70,9 @@ function idOf(path: string): string {
   return path.replace('C:\\', '').replaceAll('\\', '/').toLowerCase()
 }
 
-/** A fresh service that has loaded `mods` (manifest by path), in the order given. */
-async function load(mods: Record<string, Manifest>, disabled: string[] = []) {
-  modsApi.discoverAllMods.mockResolvedValue(
+/** Points the mocked mod API at `mods` (manifest by path), in the order given. */
+function serve(mods: Record<string, Manifest>): void {
+  modsApi.discoverAllMods.mockReset().mockResolvedValue(
     Object.keys(mods).map((path) => ({
       id: idOf(path),
       path,
@@ -81,9 +81,20 @@ async function load(mods: Record<string, Manifest>, disabled: string[] = []) {
       repoName: null,
     })),
   )
-  modsApi.readModManifest.mockImplementation(async (path) => mods[path])
+  modsApi.readModManifest.mockReset().mockImplementation(async (path) => mods[path])
+}
+
+/** A fresh module instance, so the singleton's registry and load start empty. */
+async function freshService() {
   vi.resetModules()
   const { modService } = await import('@/services/ModService')
+  return modService
+}
+
+/** A fresh service that has loaded `mods` (manifest by path), in the order given. */
+async function load(mods: Record<string, Manifest>, disabled: string[] = []) {
+  serve(mods)
+  const modService = await freshService()
   await modService.loadMods(disabled)
   return modService
 }
@@ -212,6 +223,95 @@ describe('ModService.getScenery', () => {
     expect(service.getModLoadingResult().errors).toEqual([
       { path: USER, error: 'name: 1 is not text; airport: "K" is not 3 or 4 letters or digits', type: 'scenery' },
     ])
+  })
+
+  it('gives the same object for the same registered scenery, with a tower mod registered', async () => {
+    const service = await load({ [USER]: scenery('user'), [TOWER]: tower() })
+    expect(service.getScenery('ksfo')).toBe(service.getScenery('KSFO'))
+  })
+})
+
+describe('ModService.loadMods', () => {
+  it('gives a second caller the load already running, so it sees the mods once they load', async () => {
+    let release!: (manifest: unknown) => void
+    const held = new Promise<unknown>((resolve) => {
+      release = resolve
+    })
+    serve({ [USER]: scenery('user') })
+    modsApi.readModManifest.mockReturnValue(held)
+    const modService = await freshService()
+
+    const first = modService.loadMods()
+    const second = modService.loadMods()
+    release(scenery('user'))
+    await second
+
+    expect(modService.getScenery('KSFO')).not.toBeNull()
+    expect(modsApi.discoverAllMods).toHaveBeenCalledTimes(1)
+    await first
+  })
+
+  it('calls a listener once when the load ends, with the registry answering, and bumps the version', async () => {
+    serve({ [USER]: scenery('user') })
+    const modService = await freshService()
+    const version = modService.getRegistryVersion()
+    const seen: Array<{ loaded: boolean; scenery: boolean }> = []
+    const unsubscribe = modService.subscribe(() => {
+      seen.push({ loaded: modService.isLoaded(), scenery: modService.getScenery('KSFO') !== null })
+    })
+
+    await modService.loadMods()
+    unsubscribe()
+
+    expect(seen).toEqual([{ loaded: true, scenery: true }])
+    expect(modService.getRegistryVersion()).toBe(version + 1)
+  })
+
+  it('stops calling a listener once unsubscribed', async () => {
+    serve({ [USER]: scenery('user') })
+    const modService = await freshService()
+    const unsubscribed = vi.fn()
+    const stop = modService.subscribe(unsubscribed)
+    const kept = vi.fn()
+    modService.subscribe(kept)
+    stop()
+
+    await modService.loadMods()
+
+    expect(kept).toHaveBeenCalledTimes(1)
+    expect(unsubscribed).not.toHaveBeenCalled()
+  })
+
+  it('keeps a throwing listener from stopping the others', async () => {
+    const failed = vi.spyOn(console, 'error').mockImplementation(() => {})
+    serve({ [USER]: scenery('user') })
+    const modService = await freshService()
+    modService.subscribe(() => {
+      throw new Error('listener broke')
+    })
+    const listener = vi.fn()
+    modService.subscribe(listener)
+
+    await modService.loadMods()
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(failed).toHaveBeenCalledWith('[ModService] Registry listener failed:', expect.any(Error))
+    failed.mockRestore()
+  })
+
+  it('announces once a load whose discovery rejects', async () => {
+    serve({})
+    modsApi.discoverAllMods.mockRejectedValue(new Error('no mods directory'))
+    const modService = await freshService()
+    const version = modService.getRegistryVersion()
+    const listener = vi.fn()
+    modService.subscribe(listener)
+
+    await modService.loadMods()
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(modService.isLoaded()).toBe(true)
+    expect(modService.getRegistryVersion()).toBe(version + 1)
   })
 })
 

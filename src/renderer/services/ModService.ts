@@ -226,7 +226,13 @@ class ModService {
   // Airports whose tower position is the user's own (mods/tower-positions/), not a bundled one
   private userTowerPositionIcaos: Set<string> = new Set()
   private loaded = false
-  private loading = false // Guard against React StrictMode double-mount
+  // The load that runs or has ended: every caller of `loadMods` awaits this one
+  private loadPromise: Promise<void> | null = null
+  // Goes up once each time a load ends; listeners are told then
+  private registryVersion = 0
+  private registryListeners = new Set<() => void>()
+  // The scenery built for a registered one while a tower mod stands in for its tower
+  private sceneryWithTower = new WeakMap<LoadedScenery, LoadedScenery>()
 
   // Track loading results for Mods UI
   private loadingResult: ModLoadingResult = {
@@ -249,11 +255,16 @@ class ModService {
    * Scans the mods directory and loads all valid mods
    * @param disabledModIds - Ids (`DiscoveredMod.id`, e.g. `mods/aircraft/b738`) of the mods to list without
    * registering; defaults to the saved `disabledMods` from the global settings
+   * @returns The load running or already ended; every caller gets the same promise, and a later call's ids
+   * are ignored
    */
-  async loadMods(disabledModIds: string[] = useGlobalSettingsStore.getState().disabledMods): Promise<void> {
-    if (this.loaded || this.loading) return
-    this.loading = true // Set immediately to prevent React StrictMode double-mount
+  loadMods(disabledModIds: string[] = useGlobalSettingsStore.getState().disabledMods): Promise<void> {
+    this.loadPromise ??= this.runLoad(disabledModIds)
+    return this.loadPromise
+  }
 
+  /** Loads all mods once, then announces the registry change, whether the load succeeded or failed */
+  private async runLoad(disabledModIds: string[]): Promise<void> {
     // Store disabled mods for checking
     this.disabledMods = new Set(disabledModIds.map((id) => id.toLowerCase()))
 
@@ -297,14 +308,11 @@ class ModService {
       await this.loadAllDiscoveredMods()
 
       this.logLoadingResult()
-
-      this.loaded = true
-      this.loading = false
     } catch (error) {
       console.error('[ModService] Failed to load mods:', error)
-      this.loaded = true // Mark as loaded even on error to prevent retry loops
-      this.loading = false
     }
+    this.loaded = true // Mark as loaded even on error to prevent retry loops
+    this.announceRegistryChange()
   }
 
   /**
@@ -697,7 +705,8 @@ class ModService {
   /**
    * Get the scenery to draw at an airport: the user's own mod whole, else the bundled one
    * While a tower mod is registered for the airport, the scenery's own tower model is left out and the
-   * buildings it replaces are in `replacedByTowerMod`
+   * buildings it replaces are in `replacedByTowerMod`. The same registered scenery gives the same object,
+   * so a registry change elsewhere reloads nothing
    */
   getScenery(icao: string): LoadedScenery | null {
     const key = icao.toUpperCase()
@@ -705,11 +714,16 @@ class ModService {
     if (!scenery) return null
     if (!this.registry.towers.has(key)) return scenery
 
-    return {
-      ...scenery,
-      models: scenery.models.filter((model) => !model.isTower),
-      replacedByTowerMod: scenery.models.filter((model) => model.isTower).flatMap((model) => model.replacesKeys),
+    let built = this.sceneryWithTower.get(scenery)
+    if (!built) {
+      built = {
+        ...scenery,
+        models: scenery.models.filter((model) => !model.isTower),
+        replacedByTowerMod: scenery.models.filter((model) => model.isTower).flatMap((model) => model.replacesKeys),
+      }
+      this.sceneryWithTower.set(scenery, built)
     }
+    return built
   }
 
   /**
@@ -793,6 +807,35 @@ class ModService {
    */
   getAllTowerMods(): Map<string, LoadedMod<TowerModManifest>> {
     return this.registry.towers
+  }
+
+  /**
+   * Subscribe to registry changes: one call after each load ends, failed or not
+   * @param listener - Called once per change, with the registry answering
+   * @returns Unsubscribe function
+   */
+  subscribe = (listener: () => void): (() => void) => {
+    this.registryListeners.add(listener)
+    return () => {
+      this.registryListeners.delete(listener)
+    }
+  }
+
+  /**
+   * A number that goes up once for each registry change, for `useSyncExternalStore`
+   */
+  getRegistryVersion = (): number => this.registryVersion
+
+  /** Bumps the registry version and calls every listener; a listener that throws is logged and the rest still run */
+  private announceRegistryChange(): void {
+    this.registryVersion++
+    for (const listener of [...this.registryListeners]) {
+      try {
+        listener()
+      } catch (error) {
+        console.error('[ModService] Registry listener failed:', error)
+      }
+    }
   }
 
   /**

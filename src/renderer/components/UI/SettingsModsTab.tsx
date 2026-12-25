@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { customVMRService } from '../../services/CustomVMRService'
 import {
   type AircraftModInfo,
@@ -36,12 +36,14 @@ function SettingsModsTab({ onRequestClose }: SettingsModsTabProps) {
   const showFeedback = useUIFeedbackStore((state) => state.showFeedback)
   const startPositioning = useTowerPositioningStore((state) => state.startPositioning)
 
-  // Load mod info on mount
+  // Load mod info on mount and again when the registry changes, since the tab may open while the mods load
+  const modsVersion = useSyncExternalStore(modService.subscribe, modService.getRegistryVersion)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: modsVersion re-reads the result once the mods have loaded
   useEffect(() => {
     if (modService.isLoaded()) {
       setModResult(modService.getModLoadingResult())
     }
-  }, [])
+  }, [modsVersion])
 
   // Check if a mod is disabled (in either saved state or pending changes)
   const isModDisabled = useCallback(

@@ -1,9 +1,9 @@
 import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAirportScenery } from '@/hooks/useAirportScenery'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { aerodromeService } from '@/services/AerodromeService'
 import { buildingTypeService } from '@/services/BuildingTypeService'
-import { modService } from '@/services/ModService'
 import { useInsetSceneryStore } from '@/stores/insetSceneryStore'
 import { fenceArea, startAirportBuildingTyping } from '@/utils/airportBuildingTyping'
 import { attachBuildingLookup, createLookupTexture, installBuildingLookupStage } from '@/utils/buildingBaseLookup'
@@ -454,7 +454,7 @@ function CesiumViewer({
   // Scenery models, drawn wherever this viewport draws 3D buildings. An inset window loads no mods, so
   // the main window sends it the airport's scenery.
   const sceneryIcao = isInset ? undefined : currentAirport?.icao
-  const mainScenery = useMemo(() => (sceneryIcao ? modService.getScenery(sceneryIcao) : null), [sceneryIcao])
+  const mainScenery = useAirportScenery(sceneryIcao)
   const insetScenery = useInsetSceneryStore((state) => state.scenery)
   const getScenery = useSceneryModels(viewer, {
     scenery: isInset ? insetScenery : mainScenery,

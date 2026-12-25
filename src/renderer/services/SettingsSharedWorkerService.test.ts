@@ -22,7 +22,17 @@ const { useViewportStore } = await import('@/stores/viewportStore')
 const { modService } = await import('@/services/ModService')
 const { settingsSharedWorkerService } = await import('@/services/SettingsSharedWorkerService')
 vi.spyOn(modService, 'getInsetScenery').mockImplementation(getInsetScenery)
+const registryListeners: Array<() => void> = []
+vi.spyOn(modService, 'subscribe').mockImplementation((listener) => {
+  registryListeners.push(listener)
+  return () => {}
+})
 settingsSharedWorkerService.initialize()
+
+/** Announces a registry change, as the end of a mod load does. */
+function registryChanged(): void {
+  for (const listener of registryListeners) listener()
+}
 
 const KSFO_SCENERY: LoadedScenery = {
   icao: 'KSFO',
@@ -89,5 +99,30 @@ describe('the airport sent to the insets', () => {
     chooseAirport('KSFO')
     chooseAirport(null)
     expect(postedAirports()).toMatchObject([{ icao: 'KSFO' }, null])
+  })
+})
+
+describe('the airport sent when the registry changes', () => {
+  it('is sent once with its scenery while an inset is open and an airport is selected', () => {
+    openInsets(1)
+    chooseAirport('KSFO')
+    postedAirports()
+
+    registryChanged()
+
+    expect(postedAirports()).toMatchObject([{ icao: 'KSFO', scenery: KSFO_SCENERY }])
+  })
+
+  it('is not sent with no inset, and nothing is sent with no airport', () => {
+    chooseAirport('KSFO')
+    postedAirports()
+    registryChanged()
+    expect(postedAirports()).toEqual([])
+
+    openInsets(1)
+    chooseAirport(null)
+    postedAirports()
+    registryChanged()
+    expect(postedAirports()).toEqual([])
   })
 })

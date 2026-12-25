@@ -17,7 +17,7 @@
  */
 
 import * as Cesium from 'cesium'
-import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { modService } from '@/services/ModService'
 import { useAirportStore } from '@/stores/airportStore'
 import { useTowerPositioningStore } from '@/stores/towerPositioningStore'
@@ -191,6 +191,10 @@ export function useTowerModel(viewer: Cesium.Viewer | null, options: UseTowerMod
   const icao = currentAirport?.icao?.toUpperCase() ?? null
   const fieldElevationFt = currentAirport?.elevation ?? 0
 
+  const registryVersion = useSyncExternalStore(modService.subscribe, modService.getRegistryVersion)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the registry is read outside React; version marks its changes
+  const towerMod = useMemo(() => (icao ? modService.getTowerModel(icao) : undefined), [icao, registryVersion])
+
   const cabRef = useRef<LoadedCab | null>(null)
 
   const nightFactor = cabNightFactor(sunElevation, nightDarkeningIntensity, nightDarkeningEnabled)
@@ -198,7 +202,7 @@ export function useTowerModel(viewer: Cesium.Viewer | null, options: UseTowerMod
   nightFactorRef.current = nightFactor
 
   useEffect(() => {
-    if (!viewer || viewer.isDestroyed() || !icao) {
+    if (!viewer || viewer.isDestroyed() || !icao || !towerMod) {
       return
     }
     const grounded = loadCab(viewer, icao, fieldElevationFt, (cab) => {
@@ -209,7 +213,7 @@ export function useTowerModel(viewer: Cesium.Viewer | null, options: UseTowerMod
       grounded?.dispose()
       cabRef.current = null
     }
-  }, [viewer, icao, fieldElevationFt])
+  }, [viewer, icao, fieldElevationFt, towerMod])
 
   useEffect(() => {
     const cab = cabRef.current
