@@ -12,6 +12,11 @@ describe('formatSettingValue', () => {
     expect(formatSettingValue({ kind: 'slider', ...range }, value)).toBe(text)
   })
 
+  it("shows a slider's value as its own format writes it", () => {
+    const format = (hours: number) => `${hours} o'clock`
+    expect(formatSettingValue({ kind: 'slider', min: 0, max: 24, step: 0.5, format }, 12)).toBe("12 o'clock")
+  })
+
   it('shows a toggle as On or Off', () => {
     expect(formatSettingValue({ kind: 'toggle' }, true)).toBe('On')
     expect(formatSettingValue({ kind: 'toggle' }, false)).toBe('Off')

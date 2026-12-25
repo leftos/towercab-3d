@@ -439,6 +439,16 @@
   color: var(--text-primary);
 }
 
+.drawer-segmented label.unavailable span {
+  opacity: 0.4;
+  color: var(--text-secondary);
+}
+
+/* Five words side by side in the narrowest drawer */
+.drawer-row-quality .drawer-segmented label span {
+  padding: 0 4px;
+}
+
 .drawer-segmented input:checked + span {
   background: color-mix(in srgb, var(--accent) 50%, var(--bg-app));
   font-weight: 550;

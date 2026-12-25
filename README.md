@@ -319,7 +319,7 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are organized into tabs: General, Connections, Traffic & Labels, Aircraft Models, Graphics, Weather, Camera & Input, Storage & Replay, Mods, Developer, and About.
+Settings are organized into tabs: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Mods, Developer, and About.
 
 ### General Tab
 | Setting | Description | Range/Options |
@@ -377,20 +377,22 @@ Settings are organized into tabs: General, Connections, Traffic & Labels, Aircra
 | Skip generic VMR matches | Ignore rules that map to generic white models | On/Off |
 | Model Cache | Cache folder, usage and clearing (desktop app) | Folder, button |
 
-### Graphics Tab
+### Scene Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
+| Graphics Quality | Set the graphics settings all at once | Low/Medium/High/Ultra/Custom |
+| Graphics Backend | GPU API of the desktop app; needs a restart, read-only in a remote browser | Direct3D 11/Auto/OpenGL/Vulkan/Direct3D 9 |
 | Max Framerate | Limit rendering framerate | 30/60/120/144/Unlimited |
 | MSAA Samples | Anti-aliasing quality | 1x/2x/4x/8x |
 | Terrain Quality | Level of terrain detail | Low to Ultra (5 levels) |
-| Terrain Flattening | Flatten runways/taxiways for smooth ground movement | On/Off |
-| Terrain Blend Distance | Transition zone between flat and natural terrain | 25-100 m |
+| Flatten Airport Runways | Flatten runways/taxiways for smooth ground movement | On/Off |
+| Runway Edge Blend Distance | Transition zone between flat and natural terrain | 25-100 m |
 | Show 3D Buildings | OpenStreetMap 3D buildings | On/Off |
 | Building Quality | LOD for 3D buildings | Low/Medium/High |
 | Building Detail | With 3D buildings on: Reduced draws distant walls without windows in daylight; nights look the same | Full/Reduced |
 | Time of Day | Real-time or fixed local hour | Real/0-24h |
 | Enable Shadows | Render terrain and aircraft shadows | On/Off |
-| Shadow Mode | Which objects cast shadows | All/Aircraft Only |
+| Aircraft Shadows Only | Only aircraft cast shadows, not the terrain | On/Off |
 
 ### Weather Tab
 | Setting | Description | Options |

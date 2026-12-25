@@ -48,6 +48,8 @@ export interface SliderSpec {
   scale?: number
   /** Written right after the number, so a unit set apart starts with its space: `' nm'` */
   unit?: string
+  /** Writes the stored value in full, in place of `scale` and `unit`: `13:30` for 13.5 hours */
+  format?: (value: number) => string
 }
 
 export interface SettingOption<V extends SettingValue> {

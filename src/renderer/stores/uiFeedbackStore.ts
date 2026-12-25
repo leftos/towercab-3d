@@ -56,6 +56,10 @@ interface UIFeedbackStore {
   cheatsheetOpenRequested: boolean
   requestOpenCheatsheet: () => void
   acknowledgeOpenCheatsheet: () => void
+  // Restart notice: a changed setting that needs a restart asks, SettingsDrawer shows the notice and acknowledges
+  restartNoticeRequested: boolean
+  requestRestartNotice: () => void
+  acknowledgeRestartNotice: () => void
   // Settings import/export: the General page asks, ControlsBar opens the modal and reports the outcome
   settingsTransferRequested: 'import' | 'export' | null
   requestSettingsTransfer: (which: 'import' | 'export') => void
@@ -114,6 +118,10 @@ export const useUIFeedbackStore = create<UIFeedbackStore>((set, get) => ({
   cheatsheetOpenRequested: false,
   requestOpenCheatsheet: () => set({ cheatsheetOpenRequested: true }),
   acknowledgeOpenCheatsheet: () => set({ cheatsheetOpenRequested: false }),
+  // Restart notice request
+  restartNoticeRequested: false,
+  requestRestartNotice: () => set({ restartNoticeRequested: true }),
+  acknowledgeRestartNotice: () => set({ restartNoticeRequested: false }),
   // Settings import/export requests and their outcome
   settingsTransferRequested: null,
   requestSettingsTransfer: (which) => set({ settingsTransferRequested: which }),

@@ -159,15 +159,23 @@ export function SelectControl({ id, label, describedBy, disabled, spec, value, o
   )
 }
 
-export function SegmentedControl({ id, label, describedBy, disabled, spec, value, onChange }: ChoiceProps) {
+interface SegmentedProps extends ChoiceProps {
+  /** The one option that cannot be picked at the moment, and why; the others stay free */
+  unavailable?: { value: SettingValue; reason: string }
+}
+
+export function SegmentedControl(props: SegmentedProps) {
+  const { id, label, describedBy, disabled, spec, value, onChange, unavailable } = props
+  const reasonFor = (option: SettingValue) => (option === unavailable?.value ? unavailable.reason : undefined)
   return (
     <span className="drawer-segmented" role="radiogroup" aria-label={label} aria-describedby={describedBy}>
       {shownOptions(spec, value).map((option) => (
-        <label key={String(option.value)}>
+        <label key={String(option.value)} className={reasonFor(option.value) && 'unavailable'}>
           <input
             type="radio"
             name={id}
-            disabled={disabled}
+            title={reasonFor(option.value)}
+            disabled={disabled || reasonFor(option.value) !== undefined}
             checked={option.value === value}
             onChange={() => onChange(option.value)}
           />

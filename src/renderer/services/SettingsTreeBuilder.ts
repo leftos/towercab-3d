@@ -69,7 +69,6 @@ export const SUBCATEGORY_MAPPINGS: Record<string, Record<string, { label: string
         'shadowDepthBias',
         'shadowPolygonOffsetFactor',
         'shadowPolygonOffsetUnits',
-        'cameraNearPlane',
       ],
     },
     modelAppearance: {

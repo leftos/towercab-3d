@@ -13,7 +13,6 @@ import { DRAWER_MIN_WIDTH } from '@/components/UI/settings/drawerRules'
 import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import SettingsAboutTab from './SettingsAboutTab'
-import SettingsGraphicsWeatherTab from './SettingsGraphicsWeatherTab'
 import SettingsModsTab from './SettingsModsTab'
 import './ControlsBar.css'
 import './SettingsDrawer.css'
@@ -23,7 +22,7 @@ interface SettingsDrawerProps {
   onClose: () => void
 }
 
-type PageProps = Omit<SettingsDrawerProps, 'isOpen'> & { onRestartNeeded: () => void }
+type PageProps = Omit<SettingsDrawerProps, 'isOpen'>
 
 type PanelProps = PageProps & { category: DrawerCategoryId; onSelect: (id: DrawerCategoryId) => void }
 
@@ -32,14 +31,13 @@ function DrawerPage({ category, ...props }: PageProps & { category: DrawerCatego
     case 'connections':
     case 'labels':
     case 'models':
+    case 'scene':
     case 'developer':
     case 'weather':
     case 'camera':
     case 'storage':
     case 'general':
       return <CategoryPage sections={REGISTRY_PAGES[category]} />
-    case 'graphics':
-      return <SettingsGraphicsWeatherTab onRestartNeeded={props.onRestartNeeded} />
     case 'mods':
       return <SettingsModsTab onRequestClose={props.onClose} />
     case 'about':
@@ -142,17 +140,18 @@ function RestartDialog({ onClose }: { onClose: () => void }) {
 function SettingsDrawer({ isOpen, ...page }: SettingsDrawerProps) {
   const [category, setCategory] = useState<DrawerCategoryId>('connections')
   const [showRestartDialog, setShowRestartDialog] = useState(false)
+  const restartNoticeRequested = useUIFeedbackStore((state) => state.restartNoticeRequested)
+  const acknowledgeRestartNotice = useUIFeedbackStore((state) => state.acknowledgeRestartNotice)
+
+  useEffect(() => {
+    if (!restartNoticeRequested) return
+    setShowRestartDialog(true)
+    acknowledgeRestartNotice()
+  }, [restartNoticeRequested, acknowledgeRestartNotice])
 
   return (
     <>
-      {isOpen && (
-        <DrawerPanel
-          {...page}
-          category={category}
-          onSelect={setCategory}
-          onRestartNeeded={() => setShowRestartDialog(true)}
-        />
-      )}
+      {isOpen && <DrawerPanel {...page} category={category} onSelect={setCategory} />}
       {showRestartDialog && <RestartDialog onClose={() => setShowRestartDialog(false)} />}
     </>
   )

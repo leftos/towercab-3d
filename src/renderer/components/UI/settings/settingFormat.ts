@@ -20,7 +20,8 @@ function stepDecimals({ step, scale = 1 }: SliderSpec): number {
 }
 
 function sliderText(spec: SliderSpec, value: number): string {
-  const { scale = 1, unit = '' } = spec
+  const { scale = 1, unit = '', format } = spec
+  if (format) return format(value)
   return `${(value * scale).toFixed(stepDecimals(spec))}${unit}`
 }
 

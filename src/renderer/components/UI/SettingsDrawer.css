@@ -224,15 +224,7 @@
 /* The pages' rows were laid out for a wide window: in the drawer they wrap */
 
 .settings-drawer-body
-  :is(
-    .radio-group,
-    .slider-with-value,
-    .mod-header-row,
-    .mod-checkbox,
-    .pending-changes-bar,
-    .update-result-item,
-    [style*="display: flex"]
-  ) {
+  :is(.mod-header-row, .mod-checkbox, .pending-changes-bar, .update-result-item, [style*="display: flex"]) {
   flex-wrap: wrap;
 }
 

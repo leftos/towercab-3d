@@ -139,6 +139,85 @@ describe('the reset button of a row', () => {
   })
 })
 
+describe('a slider with its own format', () => {
+  const HALVES = deviceSetting({
+    id: 'test.halves',
+    label: 'Halves',
+    get: (settings) => settings.graphics.shadowDarkness,
+    set: (store, shadowDarkness) => store.updateGraphicsSettings({ shadowDarkness }),
+    control: { kind: 'slider', min: 0, max: 1, step: 0.1, format: (value) => `${value * 10} tenths` },
+  })
+
+  it('writes it beside the track, for a screen reader and on the reset button', () => {
+    useSettingsStore.getState().updateGraphicsSettings({ shadowDarkness: 0.5 })
+    expect(html(HALVES)).toMatch(/<output[^>]*>5 tenths<\/output>/)
+    expect(html(HALVES)).toContain('aria-valuetext="5 tenths"')
+    expect(html(HALVES)).toContain('aria-label="Reset Halves to 3 tenths"')
+  })
+})
+
+describe('the restart notice', () => {
+  const msaaSetting = (restart: boolean) =>
+    deviceSetting({
+      id: 'test.restart',
+      label: 'Restart',
+      restart,
+      get: (settings) => settings.graphics.msaaSamples,
+      set: (store, msaaSamples) => store.updateGraphicsSettings({ msaaSamples }),
+      control: {
+        kind: 'select',
+        options: [
+          { value: 4, label: '4x' },
+          { value: 8, label: '8x' },
+        ],
+      },
+    })
+  const RESTART = msaaSetting(true)
+  const pick = (def: SettingDef, value: string) => fieldsOf(def)[0].props.onChange?.({ target: { value } })
+  const asked = () => useUIFeedbackStore.getState().restartNoticeRequested
+
+  /** The calls the action makes for the notice */
+  function requestsDuring(action: () => void): number {
+    const request = vi.spyOn(useUIFeedbackStore.getState(), 'requestRestartNotice')
+    action()
+    return request.mock.calls.length
+  }
+
+  beforeEach(() => {
+    useUIFeedbackStore.getState().acknowledgeRestartNotice()
+  })
+
+  it('is asked for once when the user picks another value', () => {
+    expect(requestsDuring(() => pick(RESTART, '8'))).toBe(1)
+    expect(useSettingsStore.getState().graphics.msaaSamples).toBe(8)
+    expect(asked()).toBe(true)
+  })
+
+  it('is asked for once when the user resets the setting', () => {
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 8 })
+    expect(requestsDuring(() => pressReset(RESTART))).toBe(1)
+    expect(useSettingsStore.getState().graphics.msaaSamples).toBe(4)
+    expect(asked()).toBe(true)
+  })
+
+  it('is not asked for when the value stays the same', () => {
+    expect(requestsDuring(() => pick(RESTART, '4'))).toBe(0)
+    expect(asked()).toBe(false)
+  })
+
+  it('is not asked for when something else changes the setting', () => {
+    html(RESTART)
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 8 })
+    html(RESTART)
+    expect(asked()).toBe(false)
+  })
+
+  it('is not asked for by a setting that works at once', () => {
+    expect(requestsDuring(() => pick(msaaSetting(false), '8'))).toBe(0)
+    expect(asked()).toBe(false)
+  })
+})
+
 describe('the focus after a reset', () => {
   const { updateGraphicsSettings, updateCesiumSettings, updateVnasSettings } = useSettingsStore.getState()
   const setInsetMsaa = (msaa: 'match' | 'medium') =>

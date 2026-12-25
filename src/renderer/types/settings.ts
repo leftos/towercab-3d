@@ -629,12 +629,6 @@ export interface GraphicsSettings {
    */
   shadowPolygonOffsetUnits: number
 
-  /**
-   * Camera near plane distance in meters (default: 0.1)
-   * Higher values improve shadow/depth precision but clip nearby objects
-   */
-  cameraNearPlane: number
-
   // Model rendering
   /**
    * Brightness multiplier for built-in (FR24) models (0.5-3.0, default: 1.7)
@@ -2008,7 +2002,6 @@ export const DEFAULT_SETTINGS: Omit<
     shadowDepthBias: 0.0004,
     shadowPolygonOffsetFactor: 1.1,
     shadowPolygonOffsetUnits: 4.0,
-    cameraNearPlane: 0.1,
     builtinModelBrightness: 1.7,
     builtinModelTintColor: 'lightBlue',
     fsltlModelBrightness: 1.0,

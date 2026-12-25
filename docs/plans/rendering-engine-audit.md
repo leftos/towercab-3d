@@ -97,7 +97,7 @@ Upstream fixes the D and F items rely on:
 - [x] `G1` Remove `resium` from `package.json` — declared, zero imports.
 - [ ] `G2` Delete `src/renderer/utils/tileCache.ts` — IndexedDB caching providers, imported nowhere; the old DB is explicitly deleted at startup (`CesiumViewer.tsx:552`).
 - [ ] `G3` Delete the unused half of `utils/cesiumFrustumPatch.ts` (`applyEyeOffset`, `applyFrustumXOffset`, `resetFrustumOffset`, `applyCameraPositionOffset`, `renderStereoFrame`, `renderStereo`, `calculateStereoOffset`, `clearFrustumState`, `clearCameraState`) and `useCesiumVRRotation` (`useCesiumStereo.ts:289`).
-- [ ] `G4` Delete or wire the 27-line commented-out near-plane block at `CesiumViewer.tsx:346-379` (setting still read as `_cameraNearPlane` at `:133`).
+- [x] `G4` Delete or wire the 27-line commented-out near-plane block at `CesiumViewer.tsx:346-379` (setting still read as `_cameraNearPlane` at `:133`).
 - [ ] `G5` `useBabylonRootNode.ts` creates a `TransformNode` nothing is parented to (`:77-83`). Remove the hook or parent the weather meshes to it.
 - [ ] `G6` `useBabylonCameraSync.ts` exports a duplicate terrain-sampling path (`setupBasePosition`, `getTerrainOffset`, `setTerrainOffset`, …) that `useBabylonOverlay.ts:229-235` never destructures. Remove.
 - [ ] `G7` `useBabylonLabels.ts:529-545` — `clearAllLabels` / `getLabel` returned, never called.

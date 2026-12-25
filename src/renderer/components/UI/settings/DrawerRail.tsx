@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import type { RegistryPageId } from '@/components/UI/settings/registry/pages'
 
-export type DrawerCategoryId = RegistryPageId | 'graphics' | 'mods' | 'about'
+export type DrawerCategoryId = RegistryPageId | 'mods' | 'about'
 
 interface DrawerCategory {
   id: DrawerCategoryId
@@ -30,7 +30,7 @@ export const DRAWER_CATEGORIES: readonly DrawerCategory[] = [
   { id: 'connections', name: 'Connections', shortName: 'Connect', icon: Cable },
   { id: 'labels', name: 'Traffic & Labels', shortName: 'Labels', icon: Tag },
   { id: 'models', name: 'Aircraft Models', shortName: 'Models', icon: Plane },
-  { id: 'graphics', name: 'Graphics', shortName: 'Graphics', icon: Mountain },
+  { id: 'scene', name: 'Scene', shortName: 'Scene', icon: Mountain },
   { id: 'weather', name: 'Weather', shortName: 'Weather', icon: Cloud },
   { id: 'camera', name: 'Camera & Input', shortName: 'Camera', icon: Camera },
   { id: 'storage', name: 'Storage & Replay', shortName: 'Storage', icon: HardDrive },

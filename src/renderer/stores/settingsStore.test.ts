@@ -508,7 +508,7 @@ describe('new install weather quality', () => {
     const stored = storageState.items.get('settings-store')
     expect(stored).toBeDefined()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(44)
+    expect(persisted.version).toBe(45)
     expect(persisted.state.weather.stageQuality).toBe('medium')
   })
 
@@ -717,7 +717,7 @@ describe('applyQualityLevel', () => {
     const stored = storageState.storage.getItem('settings-store')
     expect(stored).not.toBeNull()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(44)
+    expect(persisted.version).toBe(45)
     expect(persisted.state.customQuality).toEqual(handMade)
   })
 
@@ -912,13 +912,65 @@ describe('the settings drawer width on a version 43 state', () => {
     expect(migrated.ui).toEqual(DEFAULT_SETTINGS.ui)
   })
 
-  it('is stored at version 44 after a rehydrate', async () => {
+  it('is stored at the current version after a rehydrate', async () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state: v43State(), version: 43 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(44)
+    expect(persisted.version).toBe(45)
     expect(persisted.state.ui).not.toHaveProperty('settingsModalPosition')
     expect(persisted.state.ui.settingsDrawerWidth).toBe(420)
+  })
+})
+
+describe('the camera near plane, which is no setting any more', () => {
+  const oldGraphics = () => ({
+    ...structuredClone(DEFAULT_SETTINGS.graphics),
+    shadowDarkness: 0.6,
+    cameraNearPlane: 2.5,
+  })
+  const v44State = () => ({
+    ...structuredClone(DEFAULT_SETTINGS),
+    graphics: oldGraphics(),
+    customQuality: null,
+    chosenQualityLevel: 'high',
+  })
+  const importedGraphics = (file: object) => {
+    expect(useSettingsStore.getState().importSettings(JSON.stringify(file))).toBe(true)
+    return useSettingsStore.getState().graphics
+  }
+
+  it('is the only thing a version 44 state loses', () => {
+    const state = v44State()
+    const { cameraNearPlane: _near, ...graphics } = state.graphics
+    expect(migrate(v44State(), 44)).toEqual({ ...state, graphics })
+  })
+
+  it('is stored without it at version 45 after a rehydrate', async () => {
+    storageState.storage.setItem('settings-store', JSON.stringify({ state: v44State(), version: 44 }))
+    await useSettingsStore.persist.rehydrate()
+    const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
+    expect(persisted.version).toBe(45)
+    expect(persisted.state.graphics).not.toHaveProperty('cameraNearPlane')
+    expect(persisted.state.graphics.shadowDarkness).toBe(0.6)
+  })
+
+  it('leaves a version 44 state without a graphics group on the defaults', () => {
+    const { graphics: _graphics, ...state } = v44State()
+    const migrated = migrate(state, 44)
+    expect(migrated.graphics).toEqual(DEFAULT_SETTINGS.graphics)
+    expect(migrated.graphics).not.toHaveProperty('cameraNearPlane')
+  })
+
+  it('does not come back with an old export file', () => {
+    const graphics = importedGraphics({ graphics: oldGraphics() })
+    expect(graphics).not.toHaveProperty('cameraNearPlane')
+    expect(graphics.shadowDarkness).toBe(0.6)
+  })
+
+  it('does not come back with an export file from before the groups', () => {
+    const graphics = importedGraphics({ cesiumIonToken: '', cameraNearPlane: 2.5, shadowDarkness: 0.6 })
+    expect(graphics).not.toHaveProperty('cameraNearPlane')
+    expect(graphics.shadowDarkness).toBe(0.6)
   })
 })
 

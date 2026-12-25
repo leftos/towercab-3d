@@ -35,12 +35,13 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
-| What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
+| What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/settings/registry/scene.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
 | Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `SettingRow.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
-| Migrate a settings category into the drawer | [plans/settings-drawer.md](plans/settings-drawer.md) → the old `components/UI/Settings*Tab.tsx` → `components/UI/settings/registry/<category>.ts` → `registry/index.ts` → `registry/pages.ts` → `components/UI/settings/CategoryPage.tsx` → `components/UI/SettingsDrawer.tsx` → `components/UI/settings/DrawerRail.tsx` → `src-tauri/src/settings.rs` (`FIELD_CLASSES`, at the repo root) | "Settings registry and rows" below |
+| Migrate a settings category into the drawer | [plans/settings-drawer.md](plans/settings-drawer.md) → the old `components/UI/Settings*Tab.tsx` → `components/UI/settings/registry/<category>.ts` → `registry/index.ts` → `registry/pages.ts` → `components/UI/settings/CategoryPage.tsx` → `components/UI/SettingsDrawer.tsx` → `components/UI/settings/DrawerRail.tsx` → `components/UI/settings/panels/` → `stores/uiFeedbackStore.ts` (a panel or row asking the shell) → `src-tauri/src/settings.rs` (`FIELD_CLASSES`, at the repo root) → `registry/<category>.test.ts`, `registry/index.test.ts`, `components/UI/settings/DrawerRail.test.ts` | "Settings registry and rows" below |
+| Remove a per-device setting | `types/settings.ts` → `stores/settingsStore.ts` (the clamp, `migrateOldSettings`, `importSettings`, `MIGRATIONS` and the persist `version`) → `components/UI/settings/registry/` → `services/SettingsTreeBuilder.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
-| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
+| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/settings/registry/scene.ts` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +X axis along a compass bearing; aircraft add 180 so their nose is on -X, and the cab adds 90 (`towerModelMatrix`) so its +X faces east at manifest `rotation` 0, the convention KOAK's mod is tuned to. The cab's console lines start `[useTowerModel]`.
@@ -295,7 +296,9 @@ Apply settings to Cesium/Babylon
 
 What is stored is `chosenQualityLevel`, the level a setting is compared with to tell whether it was changed: applying a level or a device preset writes it, never as Custom, and changing a single setting or picking `custom` leaves it. A stored state without it gets the level its values match, else the device's default level (`migrateChosenQualityLevel`).
 
-`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` and `chosenQualityLevel` out. Import does not touch `customQuality`, and writes `chosenQualityLevel` when the settings then match a level (`withImportedLevel`). A reset clears `customQuality` and sets `chosenQualityLevel` to the default level. `GraphicsQualitySelect`, at the top of the Graphics tab, shows the matched level and calls `applyQualityLevel`.
+`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` and `chosenQualityLevel` out. Import does not touch `customQuality`, and writes `chosenQualityLevel` when the settings then match a level (`withImportedLevel`). A reset clears `customQuality` and sets `chosenQualityLevel` to the default level.
+
+`GraphicsQualitySelect`, at the top of the Scene page, shows the matched level and calls `applyQualityLevel`.
 
 **Level costs:** on an RTX 4090 at 1080p in tower view, a frame took 8.9 ms at High, 11.6 ms at Ultra and 42.6 ms with everything at its highest. Outlines are off at every level for their GPU cost, and HDR because its cost is unmeasured and it can band. A later setting that changes drawing cost, such as a render resolution, joins `QUALITY_LEVELS`.
 
@@ -357,12 +360,13 @@ Remote Mode (Browser):
 - **Opening:** `settingsOpenRequested` makes `ControlsBar` open the drawer, and `useDrawerShortcut` focuses the rail and acknowledges.
 - **Import and export:** the General page asks with `uiFeedbackStore.requestSettingsTransfer`; `ControlsBar` opens the import or export modal, acknowledges, and reports an import's outcome through `showSettingsTransferMessage`, which the page shows as a line.
 - **Keyboard shortcuts:** the Camera & Input page asks with `uiFeedbackStore.requestOpenCheatsheet`; `App.tsx` opens `KeyboardCheatsheet` and acknowledges, and the sheet gives the focus back when it closes.
+- **Restart notice:** a row whose setting has `restart: true` asks with `uiFeedbackStore.requestRestartNotice` when the user changes or resets it; `SettingsDrawer` shows the Restart Required dialog, which outlives a closed drawer, and calls `acknowledgeRestartNotice`.
 - **Replay and diagnostic files:** `useReplayFileImport` (`settings/panels/useReplayFileImport.ts`) opens them for the Storage & Replay and Developer panels. Why a file could not be used goes to `uiFeedbackStore.fileImportMessages`, which the panel shows as a line, even if it was closed while the file was read.
 - **Width:** stored per device as `ui.settingsDrawerWidth` (`settingsStore`) and clamped when drawn. While the drawer is open beside the scene, the `--drawer-w` token holds the drawn width, and a `settings-drawer-width` window event follows each change for code that reads the token. A drawer that fills the window hides the panels, tools and tips it would cover (`SettingsDrawer.css`).
 
 #### Settings registry and rows
 
-The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Connections, Traffic & Labels, Aircraft Models, Weather, Camera & Input, Storage & Replay and Developer); `SettingsDrawer` hosts a `Settings*Tab.tsx` page for each other category. A new setting goes into whichever draws its category.
+The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer); `SettingsDrawer` hosts `SettingsModsTab.tsx` and `SettingsAboutTab.tsx` for Mods and About. A new setting goes into its category's registry file.
 
 `components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. A section's `items` are settings and `PanelItem`s (hand-written components, such as `DiagnosticPanel`, listed so a search can find them), which `SETTINGS` leaves out. 
 
@@ -373,6 +377,8 @@ The Connections panels save through `trySave` (same file), which shows "Could no
 An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
 
 `SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value. The `axes` control draws the Invert X and Invert Y switches of one `AxisInvertSettings` value, and `settingAccess.ts` compares it flag by flag. A row whose `dependsOn` is unmet is disabled with its `reason`, a fixed text or a function of the settings. In a remote browser, `shownRowState` draws a shared row read-only, with "Set on the host computer".
+
+A slider with a `format` function writes its value with it, as Local Time does (`formatTimeHour`). `SegmentedControl` can mark one option `unavailable`, with its reason, as Graphics Quality does for Custom. `ActiveRendererPanel` (`settings/panels/`) shows the renderer that `performanceMonitor` reports, under Graphics Backend.
 
 ## Camera State Flow
 
@@ -1054,26 +1060,9 @@ App.tsx (root)
 │   └─ Measure button
 │
 ├─ SettingsDrawer (docked drawer: icon rail and one category page)
+│   ├─ DrawerRail (the categories)
 │   ├─ CategoryPage (the pages in registry/pages.ts: sections from settings/registry/)
-│   ├─ SettingsGeneralTab
-│   │   ├─ Cesium Ion token
-│   │   ├─ Theme, FOV, camera/mouse speed
-│   │   └─ Import/Export settings
-│   ├─ SettingsDisplayTab
-│   │   ├─ Label visibility distance
-│   │   ├─ Datablock display mode
-│   │   ├─ Aircraft panel toggles
-│   │   └─ Orientation emulation settings
-│   ├─ SettingsGraphicsTab (container, delegates to specialized components)
-│   │   ├─ TerrainSettings (terrain quality, 3D buildings)
-│   │   ├─ LightingSettings (time of day mode)
-│   │   ├─ WeatherSettings (fog, clouds, precipitation)
-│   │   └─ AdvancedGraphicsSettings (MSAA, shadows, ambient occlusion)
-│   ├─ SettingsPerformanceTab
-│   │   ├─ Tile cache sizes
-│   │   └─ Replay buffer settings
-│   ├─ SettingsHelpTab
-│   │   └─ Keyboard shortcuts reference
+│   ├─ SettingsModsTab
 │   └─ SettingsAboutTab (last tab)
 │       ├─ App version
 │       └─ Map data credits (utils/mapCredits.ts; the main view's own strip is Cesium's credit display, styled in CesiumViewer.css)
@@ -1118,30 +1107,7 @@ ControlsBar.tsx (main orchestrator)
          │    ├─ Docked drawer with an icon rail
          │    └─ Renders the current category's page
          │
-         ├─ SettingsGeneralTab.tsx
-         │    ├─ Cesium Ion token input
-         │    ├─ Theme, camera, mouse settings
-         │    └─ Import/Export functionality
-         │
-         ├─ SettingsDisplayTab.tsx
-         │    ├─ Label visibility controls
-         │    ├─ Datablock display options
-         │    ├─ Aircraft panel toggles
-         │    └─ Orientation emulation settings
-         │
-         ├─ SettingsGraphicsTab.tsx (container)
-         │    └─ Composes specialized graphics components:
-         │         ├─ TerrainSettings.tsx
-         │         ├─ LightingSettings.tsx
-         │         ├─ WeatherSettings.tsx
-         │         └─ AdvancedGraphicsSettings.tsx
-         │
-         ├─ SettingsPerformanceTab.tsx
-         │    ├─ Tile cache configuration
-                  │    └─ Replay buffer management
-         │
-         ├─ SettingsHelpTab.tsx
-         │    └─ Keyboard shortcuts reference table
+         ├─ SettingsModsTab.tsx
          │
          ├─ SettingsAboutTab.tsx
          │    ├─ App version
@@ -1314,19 +1280,14 @@ src/renderer/
 │   │   ├─ ControlsBar.tsx (main controls orchestrator)
 │   │   ├─ ReplayControls.tsx (replay UI mode)
 │   │   ├─ SettingsDrawer.tsx (docked settings drawer)
-│   │   ├─ SettingsGeneralTab.tsx
-│   │   ├─ SettingsDisplayTab.tsx
-│   │   ├─ SettingsGraphicsTab.tsx (delegates to settings/ components)
-│   │   ├─ SettingsPerformanceTab.tsx
-│   │   ├─ SettingsHelpTab.tsx
+│   │   ├─ SettingsModsTab.tsx
 │   │   ├─ SettingsAboutTab.tsx (version and map data credits)
 │   │   ├─ ContributeDialog.tsx
 │   │   ├─ settings/
 │   │   │   ├─ CategoryPage.tsx (pages built from registry/)
-│   │   │   ├─ TerrainSettings.tsx
-│   │   │   ├─ LightingSettings.tsx
-│   │   │   ├─ WeatherSettings.tsx
-│   │   │   └─ AdvancedGraphicsSettings.tsx
+│   │   │   ├─ DrawerRail.tsx (the categories)
+│   │   │   ├─ registry/ (one file of settings per category)
+│   │   │   └─ panels/ (hand-written rows)
 │   │   └─ ... (other UI components)
 │   └─ Viewport/ (ViewportManager, ViewportContainer, InsetCesiumViewer)
 │

@@ -1,6 +1,23 @@
+import type { ChoiceSpec, SettingValue } from '@/components/UI/settings/registry/types'
+import { SegmentedControl } from '@/components/UI/settings/SettingControls'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type { ShownQualityLevel } from '@/types'
 import { matchQualityLevel } from '@/utils/qualityLevel'
+import '@/components/UI/settings/SettingsDrawer.css'
+
+const FIELD_ID = 'setting-scene.quality.level'
+const HINT_ID = `${FIELD_ID}-hint`
+
+const LEVELS: ChoiceSpec<SettingValue> = {
+  kind: 'segmented',
+  options: [
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' },
+    { value: 'ultra', label: 'Ultra' },
+    { value: 'custom', label: 'Custom' },
+  ],
+}
 
 const QUALITY_HINTS: Record<ShownQualityLevel, string> = {
   low: 'For phones and slow computers: no 3D buildings or shadows.',
@@ -11,6 +28,7 @@ const QUALITY_HINTS: Record<ShownQualityLevel, string> = {
 }
 
 const KEPT_SET_HINT = 'Pick Custom to go back to your own mix.'
+const NO_KEPT_SET = 'You have no mix of your own to go back to'
 
 /** What the Graphics Quality choice shows for the shown level and a kept hand-made set */
 export interface QualityChoice {
@@ -19,7 +37,7 @@ export interface QualityChoice {
 }
 
 /**
- * The hint under the Graphics Quality select, and whether its Custom option is
+ * The hint under the Graphics Quality buttons, and whether its Custom option is
  * disabled because no hand-made set is kept to go back to.
  *
  * @param level - The quality level the settings currently match
@@ -32,6 +50,39 @@ export function qualityChoice(level: ShownQualityLevel, hasKeptSet: boolean): Qu
   return { hint, customDisabled: level !== 'custom' && !hasKeptSet }
 }
 
+export interface GraphicsQualityViewProps {
+  /** The quality level the settings currently match */
+  level: ShownQualityLevel
+  /** Whether a hand-made set is kept */
+  hasKeptSet: boolean
+  onPick: (level: ShownQualityLevel) => void
+}
+
+export function GraphicsQualityView({ level, hasKeptSet, onPick }: GraphicsQualityViewProps) {
+  const { hint, customDisabled } = qualityChoice(level, hasKeptSet)
+  return (
+    <div className="drawer-row drawer-row-quality">
+      <span className="drawer-label">Graphics Quality</span>
+      <div className="drawer-control">
+        <SegmentedControl
+          id={FIELD_ID}
+          label="Graphics Quality"
+          describedBy={HINT_ID}
+          disabled={false}
+          unavailable={customDisabled ? { value: 'custom', reason: NO_KEPT_SET } : undefined}
+          spec={LEVELS}
+          value={level}
+          onChange={(value) => onPick(value as ShownQualityLevel)}
+        />
+      </div>
+      <p id={HINT_ID} className="drawer-hint">
+        {hint}
+      </p>
+    </div>
+  )
+}
+
+/** The choice of a graphics quality level, which sets many of the page's other settings at once */
 function GraphicsQualitySelect() {
   const graphics = useSettingsStore((state) => state.graphics)
   const cesium = useSettingsStore((state) => state.cesium)
@@ -40,29 +91,7 @@ function GraphicsQualitySelect() {
   const customQuality = useSettingsStore((state) => state.customQuality)
   const applyQualityLevel = useSettingsStore((state) => state.applyQualityLevel)
   const level = matchQualityLevel({ graphics, cesium, weather, memory })
-  const { hint, customDisabled } = qualityChoice(level, customQuality !== null)
-
-  return (
-    <div className="setting-item">
-      <span id="graphics-quality-label">Graphics Quality</span>
-      <select
-        id="graphics-quality-select"
-        aria-labelledby="graphics-quality-label"
-        className="select-input"
-        value={level}
-        onChange={(event) => applyQualityLevel(event.target.value as ShownQualityLevel)}
-      >
-        <option value="low">Low</option>
-        <option value="medium">Medium</option>
-        <option value="high">High</option>
-        <option value="ultra">Ultra</option>
-        <option value="custom" disabled={customDisabled}>
-          Custom
-        </option>
-      </select>
-      <p className="setting-hint">{hint}</p>
-    </div>
-  )
+  return <GraphicsQualityView level={level} hasKeptSet={customQuality !== null} onPick={applyQualityLevel} />
 }
 
 export default GraphicsQualitySelect

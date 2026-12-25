@@ -19,6 +19,7 @@ import {
   settingRowState,
   subscribeToSettings,
 } from '@/components/UI/settings/settingAccess'
+import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import type { AxisInvertSettings } from '@/types/settings'
 import { isRemoteMode } from '@/utils/remoteMode'
 import '@/components/UI/settings/SettingsDrawer.css'
@@ -84,6 +85,28 @@ interface ShownRowState extends SettingRowState {
 export function shownRowState(def: SettingDef, state: SettingRowState, remote: boolean): ShownRowState {
   if (!remote || def.scope === 'device') return { ...state, resetDisabled: false }
   return { ...state, blockedReason: HOST_REASON, resetDisabled: true }
+}
+
+/** The row's state, asking for the restart notice when the user changes a setting that needs a restart */
+function withRestartNotice(def: SettingDef, state: ShownRowState): ShownRowState {
+  if (!def.restart) return state
+  const { requestRestartNotice } = useUIFeedbackStore.getState()
+  const asking = (part: SettingPartState): SettingPartState => ({
+    ...part,
+    onChange: (value) => {
+      part.onChange(value)
+      if (!Object.is(value, part.value)) requestRestartNotice()
+    },
+  })
+  return {
+    ...state,
+    main: asking(state.main),
+    inset: state.inset && asking(state.inset),
+    onReset: () => {
+      state.onReset()
+      if (state.changed) requestRestartNotice()
+    },
+  }
 }
 
 interface RowProps {
@@ -157,7 +180,8 @@ function RowLabel({ def, state, badgeId }: RowProps & { badgeId?: string }) {
   )
 }
 
-export function SettingRowView({ def, state, rowRef }: RowProps & { rowRef: Ref<HTMLDivElement> }) {
+export function SettingRowView({ def, state: shown, rowRef }: RowProps & { rowRef: Ref<HTMLDivElement> }) {
+  const state = withRestartNotice(def, shown)
   const id = settingFieldId(def, 'main')
   const hintId = def.hint ? `${id}-hint` : undefined
   const reasonId = state.blockedReason ? `${id}-reason` : undefined

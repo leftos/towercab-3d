@@ -123,7 +123,7 @@ In a browser on a touch device, you may also be offered optimized settings, but 
 - Replay kept for 5 minutes (3 on phones)
 - Optimized for 60 FPS on mobile devices
 
-You can change these later in Settings, by hand on the [Graphics](#graphics-tab), [Weather](#weather-tab) and [Storage & Replay](#storage--replay-tab) tabs, or all but the replay length at once with Graphics Quality.
+You can change these later in Settings, by hand on the [Scene](#scene-tab), [Weather](#weather-tab) and [Storage & Replay](#storage--replay-tab) tabs, or all but the replay length at once with Graphics Quality.
 
 ### URL Bookmarks (Direct Links)
 
@@ -178,6 +178,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 - **Updates:** Update checks and downloads happen on the host PC only
 - **General tab:** Updates, Import / Export Settings and Repair Settings Migration are not shown
 - **Aircraft Models tab:** Model Sources, VMR Files and Model Cache are not shown, and the other MSFS model settings are read-only
+- **Scene tab:** Graphics Backend is read-only, marked "Set on the host computer"
 - **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
 
 ### Firewall Configuration
@@ -630,7 +631,7 @@ Each viewport maintains its own:
 
 ### Performance Considerations
 
-- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets: terrain in Settings > Graphics, the tile cache in Settings > Storage & Replay)
+- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets: terrain in Settings > Scene, the tile cache in Settings > Storage & Replay)
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 
@@ -802,10 +803,10 @@ Terrain flattening data is available for airports worldwide:
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Enable Terrain Flattening | Master toggle for the feature | On |
-| Terrain Blend Distance | Width of transition zone between flat and natural terrain | 50m |
+| Flatten Airport Runways | Master toggle for the feature | On |
+| Runway Edge Blend Distance | Width of transition zone between flat and natural terrain | 50m |
 
-Access these settings in **Settings > Graphics > Terrain & Buildings**.
+Access these settings in **Settings > Scene > Terrain**.
 
 ### Tips
 
@@ -817,7 +818,9 @@ Access these settings in **Settings > Graphics > Terrain & Buildings**.
 
 ## Settings
 
-Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. On General, Connections, Traffic & Labels, Aircraft Models, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
+Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live.
+
+The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. On General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
@@ -928,9 +931,11 @@ In a remote browser, Model Sources, VMR Files and Model Cache are hidden, and Te
 
 See the [MSFS Model Support](#msfs-model-support) section for details on using FSLTL and AIG models.
 
-### Graphics Tab
+### Scene Tab
 
-**Graphics Quality**, at the top of the tab, sets the graphics settings all at once:
+The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosphere and Shadows. A setting that depends on another stays in view, disabled, with the reason: "Needs Show 3D Buildings", "Needs Flatten Airport Runways", "Used only with Fixed Time", "Needs Globe Lighting", "Needs Night-Time Darkening" or "Needs Enable Shadows".
+
+**Graphics Quality**, five buttons at the top of the tab (Low, Medium, High, Ultra and Custom), sets the graphics settings all at once. It has no reset button.
 
 | Level | For |
 |-------|-----|
@@ -939,7 +944,7 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 | **High** | The standard look: detailed 3D buildings and shadows |
 | **Ultra** | A strong graphics card: sharper ground, more houses and smoother edges |
 
-It reads **Custom** as soon as a setting that a level sets is changed by hand. Picking a level over a Custom mix keeps that mix, and picking **Custom** brings it back; Custom is greyed out while there is none to bring back. A reset forgets it, and settings export leaves it out.
+It reads **Custom** as soon as a setting that a level sets is changed by hand. Picking a level over a Custom mix keeps that mix, and picking **Custom** brings it back; Custom is dimmed while there is none to bring back. A reset forgets it, and settings export leaves it out.
 
 A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length or 3D buildings in insets.
 
@@ -947,21 +952,22 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 |---------|-------------|---------|
 | **Max Framerate** | Limit rendering framerate | 60 |
 | **MSAA Samples** | Anti-aliasing quality | 4x (iPad 2x, phone 1x) |
-| **Terrain Quality** | Level of terrain detail | High (3) (iPad 2, phone 1) |
-| **Terrain Flattening** | Flatten runways/taxiways for smooth ground movement | On |
-| **Terrain Blend Distance** | Transition zone at surface edges | 50m |
+| **Graphics Backend** | GPU API of the desktop app; a change takes effect after a restart, which a notice asks for. A remote browser shows it read-only, marked "Set on the host computer" | Direct3D 11 |
+| **Terrain Quality** | Level of terrain detail, picked from a list | High (iPad Medium, phone Low) |
+| **Flatten Airport Runways** | Flatten runways/taxiways for smooth ground movement | On |
+| **Runway Edge Blend Distance** | Transition zone at surface edges | 50m |
 | **Show 3D Buildings** | OpenStreetMap building models | On (phone Off) |
 | **Building Quality** | LOD for 3D buildings | Low |
 | **Building Detail** | With 3D buildings on: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
 | **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On (iPad and phone Off) |
-| **Shadow Mode** | Which objects cast shadows | Aircraft Only |
+| **Aircraft Shadows Only** | Only aircraft cast shadows, not the terrain | On |
 
 In the Default column here and on the Weather and Storage & Replay tabs, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
 
 **Terrain Quality Levels:**
 1. **Low**: Fastest loading, minimal detail
-2. **Medium-Low**: Balanced performance
+2. **Medium**: Balanced performance
 3. **High**: Good detail (default on desktop)
 4. **Very High**: Detailed terrain
 5. **Ultra**: Maximum detail (may impact performance)
@@ -987,7 +993,7 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 |---------|-------------|---------|
 | **Enable Weather Effects** | Fetches real weather data for the current airport; the settings below depend on it | On |
 | **Interpolate Weather from Nearby Stations** | Blends the 3 nearest METAR stations by camera position; when more than one is blended, a line lists them with their weights | On |
-| **Weather Quality** | Cloud and fog detail: Low, Medium or High. Lower draws clouds nearer and coarser for a faster frame; smaller inset windows use a lower quality. Graphics Quality on the Graphics tab sets it too | High in the desktop app; in a browser, High without touch, Medium on iPads, Low on phones |
+| **Weather Quality** | Cloud and fog detail: Low, Medium or High. Lower draws clouds nearer and coarser for a faster frame; smaller inset windows use a lower quality. Graphics Quality on the Scene tab sets it too | High in the desktop app; in a browser, High without touch, Medium on iPads, Low on phones |
 
 **Clouds**
 
@@ -1044,7 +1050,7 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Tile Cache** | Terrain and imagery tiles kept in memory, with a Main and an Insets column; Graphics Quality on the Graphics tab sets it too | 2000 tiles (iPad 500, phone 200); insets Match Main |
+| **Tile Cache** | Terrain and imagery tiles kept in memory, with a Main and an Insets column; Graphics Quality on the Scene tab sets it too | 2000 tiles (iPad 500, phone 200); insets Match Main |
 | **Clear Terrain Cache** | **Clear Cache** empties the terrain tile caches in memory and on disk; use it after toggling terrain flattening or if terrain looks corrupted | - |
 
 The main view takes 50 to 5000 tiles. Insets take Match Main, 50 tiles or 200 tiles; a change applies at once. An inset drops tiles beyond its size, while the main view keeps up to ten times its size before dropping any.
@@ -1061,7 +1067,7 @@ The main view takes 50 to 5000 tiles. Insets take Match Main, 50 tiles or 200 ti
 - Disable 3D buildings if experiencing frame drops
 - Reduce visibility range to show fewer labels
 - Close unused inset viewports
-- Use "Aircraft Only" shadow mode for better performance
+- Turn on Aircraft Shadows Only for better performance
 
 ### Developer Tab
 

@@ -162,6 +162,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [42, migrateInsetTerrainAndCache],
   [43, migrateChosenQualityLevel],
   [44, dropSettingsModalPosition],
+  [45, dropCameraNearPlane],
 ]
 
 /**
@@ -240,9 +241,6 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             }),
             ...(updates.shadowPolygonOffsetUnits !== undefined && {
               shadowPolygonOffsetUnits: Math.max(0.1, Math.min(10.0, updates.shadowPolygonOffsetUnits)),
-            }),
-            ...(updates.cameraNearPlane !== undefined && {
-              cameraNearPlane: Math.max(0.1, Math.min(10.0, updates.cameraNearPlane)),
             }),
             // Model brightness - separate sliders for built-in and FSLTL models
             ...(updates.builtinModelBrightness !== undefined && {
@@ -425,7 +423,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             updates.cesium = { ...DEFAULT_SETTINGS.cesium, ...imported.cesium }
           }
           if (imported.graphics && typeof imported.graphics === 'object') {
-            updates.graphics = { ...DEFAULT_SETTINGS.graphics, ...imported.graphics }
+            updates.graphics = { ...DEFAULT_SETTINGS.graphics, ...withoutCameraNearPlane(imported.graphics) }
           }
           if (imported.camera && typeof imported.camera === 'object') {
             updates.camera = { ...DEFAULT_SETTINGS.camera, ...imported.camera }
@@ -503,7 +501,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 44,
+      version: 45,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -709,6 +707,20 @@ function dropSettingsModalPosition(state: any): any {
   return { ...state, ui }
 }
 
+/** A stored or exported graphics group without the camera near plane, which older versions had as a setting */
+// biome-ignore lint/suspicious/noExplicitAny: migration and import handle arbitrary state
+function withoutCameraNearPlane(oldGraphics: any): any {
+  const { cameraNearPlane: _near, ...graphics } = oldGraphics ?? {}
+  return graphics
+}
+
+/** v44 → v45: The camera near plane is no setting any more, since nothing read it */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function dropCameraNearPlane(state: any): any {
+  console.log('[Settings] Migrating v44 to v45: camera near plane removed')
+  return { ...state, graphics: withoutCameraNearPlane(state.graphics) }
+}
+
 // ============================================================================
 // REPAIR STEP: Fills missing settings from the defaults
 // ============================================================================
@@ -788,7 +800,6 @@ function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
         oldSettings.shadowPolygonOffsetFactor ?? DEFAULT_SETTINGS.graphics.shadowPolygonOffsetFactor,
       shadowPolygonOffsetUnits:
         oldSettings.shadowPolygonOffsetUnits ?? DEFAULT_SETTINGS.graphics.shadowPolygonOffsetUnits,
-      cameraNearPlane: oldSettings.cameraNearPlane ?? DEFAULT_SETTINGS.graphics.cameraNearPlane,
       builtinModelBrightness:
         oldSettings.builtinModelBrightness ??
         oldSettings.modelBrightness ??
