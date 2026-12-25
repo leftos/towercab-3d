@@ -25,8 +25,8 @@
   - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
     - [ ] TC3D-567 Install and remove official scenery from the running app · release vNext
       - [ ] TC3D-586 Add the scenery public key and try the download end to end · release vNext
-    - [ ] TC3D-552 Publish official scenery from its own repository · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
+    - [ ] TC3D-605 Give each airport's scenery its own version and release · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
@@ -65,10 +65,10 @@
 - [ ] TC3D-332 Draw cloud types from METAR cover and CB/TCU · release vNext
 - [ ] TC3D-334 Upscale the cloud pass temporally with a depth-aware upsample · release vNext
 - [ ] TC3D-335 Replace the cloud value noise and one-sample lighting with Perlin-Worley noise and multi-scattering · release vNext
-- [ ] TC3D-336 Draw wet surfaces and rain splashes on the airport · release vNext
+- [/] TC3D-336 Draw wet surfaces on the airport in rain · release vNext
 - [ ] TC3D-337 Draw rain droplets on the tower cab glass · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
-- [ ] TC3D-500 Read cloud types, vertical visibility, unlimited visibility, variable wind and obscurations from METARs · release vNext
+- [ ] TC3D-604 Try rain splashes on wet ground and let the owner decide · release vNext
 
 ## OSM buildings
 
@@ -213,6 +213,7 @@
 - [ ] TC3D-223 Use design tokens for the remote-server settings' inline styles · release vNext+1
 - [ ] TC3D-559 Start remote access once unreadable settings are recovered · release vNext+1
 - [ ] TC3D-596 Reconnect a browser whose aircraft feed went silent after a lag or a server restart · release vNext+1
+- [ ] TC3D-601 Recommend a server address other devices can use · release vNext+1
 
 ## Settings drawer
 
@@ -224,7 +225,6 @@
 - [ ] TC3D-561 Give the tile cache menu an entry for the Low level's 200 tiles · release vNext+1
 - [ ] TC3D-565 Export and import the shared label and traffic settings, not the page's stale copies · release vNext+1
 - [ ] TC3D-568 Settings drawer: replace the Settings modal · release vNext
-  - [ ] TC3D-82 Migrate the Connections settings category to the registry · release vNext
   - [ ] TC3D-85 Migrate the Scene settings category to the registry · release vNext
   - [ ] TC3D-90 Add settings search and the changed-from-default filter · release vNext
   - [ ] TC3D-91 Add the advanced switch, scope and restart badges, and read-only remote rows · release vNext
@@ -252,6 +252,7 @@
 - [ ] TC3D-97 Add the onboard follow mode with cockpit, wing, chase and belly views
 - [ ] TC3D-98 Cycle camera views with V and look around in on-plane views
 - [ ] TC3D-99 Carry on-plane views to insets and the agent handle
+- [ ] TC3D-599 Make the orbit camera's lag the same at every frame rate · release vNext+1
 
 ## Cinematic camera
 
@@ -313,7 +314,7 @@
 - [ ] TC3D-536 Raise the Rust toolchain to 1.101.0
 - [ ] TC3D-537 Route the dev app and vNAS builds to the builder
 - [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
-- [ ] TC3D-556 Take app stills on a gate builder with the Cesium token passed safely · release vNext
+- [/] TC3D-556 Take app stills on a gate builder with the Cesium token passed safely · release vNext
 
 ## Dependency updates
 
@@ -361,7 +362,7 @@
 - [ ] TC3D-494 Load an inset viewport after the page is reloaded · release vNext+1
 - [ ] TC3D-498 Keep insets drawing while their camera is still · release vNext
 - [ ] TC3D-499 Give an inset the keyboard back when you click into it · release vNext+1
-- [ ] TC3D-519 Let insets take turns drawing when the main view cannot keep up · release vNext
+- [/] TC3D-519 Let insets take turns drawing when the main view cannot keep up · release vNext
 - [ ] TC3D-521 Pass the reference altitude in meters to the label range and the Nearby Aircraft list · release vNext+1
 - [ ] TC3D-522 Let an inset's own top-down view decide whether clouds hide its labels · release vNext+1
 - [ ] TC3D-527 Tell the main window about view mode, top-down height, follow zoom and label position set in an inset · release vNext+1
@@ -380,6 +381,8 @@
 - [ ] TC3D-593 Flatten the runway at once when flattening is turned on · release vNext+1
 - [ ] TC3D-597 Draw aircraft outlines again when Aircraft Outlines is on · release vNext+1
 - [ ] TC3D-598 Smooth the rough edges of the Aircraft Models settings: brightness, cache count, small arrows · release vNext+1
+- [ ] TC3D-602 Handle a refused Google Maps key: tell the user, keep it out of the log, stop piling up layers · release vNext
+- [ ] TC3D-603 Keep the ground dark at night when an imagery colour slider moves · release vNext+1
 
 ## Design files
 
@@ -396,7 +399,7 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
-- [settings-drawer.md](settings-drawer.md) — TC3D-82, TC3D-85, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
+- [settings-drawer.md](settings-drawer.md) — TC3D-85, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-200, TC3D-207, TC3D-593
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210
