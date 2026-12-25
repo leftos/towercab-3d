@@ -246,17 +246,18 @@ function validateContents(code: string, files: FolderFile[], errors: string[]): 
   return version
 }
 
+/** A file as the list names it. */
+export function describeFile(name: string, bytes: Buffer): SceneryFile {
+  return { name, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }
+}
+
 function snapshotFiles(files: FolderFile[]): { files: SceneryFile[]; contents: Record<string, Buffer> } {
   const contents: Record<string, Buffer> = {}
   const listed: SceneryFile[] = []
   for (const file of files) {
     if (!file.bytes) continue
     contents[file.name] = file.bytes
-    listed.push({
-      name: file.name,
-      size: file.size,
-      sha256: createHash('sha256').update(file.bytes).digest('hex'),
-    })
+    listed.push(describeFile(file.name, file.bytes))
   }
   listed.sort((a, b) => compareStrings(a.name, b.name))
   return { files: listed, contents }
@@ -275,7 +276,7 @@ function scanFolder(code: string, folder: string, cities: Map<string, string>, f
   if (errors.length > 0) return { code, errors, airport: null }
   if (version === null) throw new Error(`${code}: ${MANIFEST} has no version after the checks accepted it`)
   const name = cities.get(code) ?? ''
-  return { code, errors, airport: { code, name, version, folder, ...snapshotFiles(files) } }
+  return { code, errors, airport: { code, name, version, ...snapshotFiles(files) } }
 }
 
 export function checkScenery(

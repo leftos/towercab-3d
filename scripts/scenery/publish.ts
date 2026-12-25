@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
-import { checkScenery, loadCities } from './publish/checks.ts'
+import { checkScenery, describeFile, loadCities } from './publish/checks.ts'
 import {
   DraftLookupError,
   GhReleases,
@@ -14,11 +14,20 @@ import {
 } from './publish/github.ts'
 import {
   MAX_LIST_BYTES,
-  nextReleaseNumber,
-  noteLines,
+  airportLines,
+  airportReleases,
+  airportTag,
+  differingFiles,
+  listNumber,
+  listTag,
   parseListJson,
   planPublication,
+  releasesToCompare,
+  summaryAirportLines,
+  type AirportRelease,
   type PublicationPlan,
+  type ReleaseFile,
+  type ReleaseToCompare,
 } from './publish/list.ts'
 import {
   readPublicKey,
@@ -27,18 +36,25 @@ import {
   verifySignedList,
   type PublicKeyInfo,
 } from './publish/signature.ts'
+import { removeTempFolder } from './publish/tempFolder.ts'
 import {
-  compareStrings,
   messageOf,
   type PublishedListRead,
   type ReleaseAsset,
   type ReleaseEntry,
   type ReleaseState,
+  type SceneryFile,
   type SceneryList,
   type UploadFile,
 } from './publish/types.ts'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const LIST_FILE = 'scenery-1.txt'
+const NEW_LIST_COMMAND = 'node scripts/scenery/publish.ts publish --again'
+const CHECK_COMMAND = 'node scripts/scenery/publish.ts check'
+const LATEST_LIST_URL = `${SCENERY_RELEASES_URL}/latest/download/${LIST_FILE}`
+const LATEST_PAUSE_MS = 5000
+const LATEST_WAIT_MS = 60_000
 const PUBLIC_KEY_PATTERN = /const\s+PUBLIC_KEY\s*:\s*Option\s*<\s*&str\s*>\s*=\s*(None|Some\s*\(\s*"([^"]*)"\s*\))\s*;/
 
 export interface PublishContext {
@@ -48,6 +64,7 @@ export interface PublishContext {
   error(message: string): void
   confirm(question: string): Promise<string>
   askPassword?(question: string): Promise<string>
+  pause(ms: number): Promise<void>
   sceneryRoot?: string
   airportsPath?: string
   commandsPath?: string
@@ -66,17 +83,13 @@ type Command = 'check' | 'publish' | 'public-key'
 interface ParsedArgs {
   command: Command
   yes: boolean
-  again: string[]
+  again: boolean
 }
 
-interface PublishedCheck {
-  context: PublishContext
-  plan: PublicationPlan
-  release: number
-  signedList: Buffer
-  keyLine: string
-  problems: string[]
-  damaged: Set<string>
+interface ListSigner {
+  keyPath: string
+  publicKey: PublicKeyInfo
+  repoRoot: string
 }
 
 interface ReleaseStateResult {
@@ -120,53 +133,24 @@ function checkAppKey(commandsPath: string, publicKey: PublicKeyInfo, context: Pu
   }
 }
 
+function deleteDraftAdvice(id: number): string {
+  return `if no other publish is running, delete it with: gh api -X DELETE repos/${SCENERY_REPO}/releases/${id}`
+}
+
 function checkNoDrafts(releases: ReleaseEntry[]): void {
   const drafts = releases.filter((release) => release.draft)
   if (drafts.length === 0) return
   const lines = drafts.map(
     (release) =>
-      `draft release ${release.tag} (id ${release.id}) exists; if no other publish is running, delete it with: ` +
-      `gh api -X DELETE repos/${SCENERY_REPO}/releases/${release.id}`,
+      `draft release ${release.tag} (id ${release.id}) exists; ${deleteDraftAdvice(release.id)}`,
   )
   throw new Error(lines.join('\n'))
 }
 
-function checkAgainCodes(again: string[], airports: Array<{ code: string }>): void {
-  if (again.length === 0) return
-  const known = new Set(airports.map((airport) => airport.code))
-  const unknown = again.filter((code) => !known.has(code))
-  if (unknown.length > 0) throw new Error(`unknown airport code(s) in --again: ${unknown.join(', ')}`)
-}
-
-function releaseNumber(tag: string): number | null {
-  const match = /^r(\d+)$/.exec(tag)
-  return match ? Number(match[1]) : null
-}
-
-function publishedDescending(releases: ReleaseEntry[]): ReleaseEntry[] {
+function listReleasesDescending(releases: ReleaseEntry[]): ReleaseEntry[] {
   return releases
-    .filter((release) => !release.draft && releaseNumber(release.tag) !== null)
-    .sort((a, b) => (releaseNumber(b.tag) ?? 0) - (releaseNumber(a.tag) ?? 0))
-}
-
-function releaseCureCommand(codes: string[]): string {
-  return `node scripts/scenery/publish.ts publish --again ${[...codes].sort(compareStrings).join(',')}`
-}
-
-function cureCodes(assetNames: string[], sceneryCodes: string[]): string[] {
-  const known = new Set(sceneryCodes)
-  const fromAssets = new Set<string>()
-  for (const name of assetNames) {
-    const code = name.split('-')[0]
-    if (known.has(code)) fromAssets.add(code)
-  }
-  if (fromAssets.size > 0) return [...fromAssets].sort(compareStrings)
-  const first = [...sceneryCodes].sort(compareStrings)[0]
-  return first ? [first] : []
-}
-
-function damagedReleaseCure(entry: ReleaseEntry, sceneryCodes: string[]): string {
-  return releaseCureCommand(cureCodes(entry.files.map((file) => file.name), sceneryCodes))
+    .filter((release) => !release.draft && listNumber(release.tag) !== null)
+    .sort((a, b) => (listNumber(b.tag) ?? 0) - (listNumber(a.tag) ?? 0))
 }
 
 async function readVerifiedList(
@@ -181,11 +165,14 @@ async function readVerifiedList(
     throw new Error(`could not read the list of ${entry.tag}: ${messageOf(error)}`)
   }
   if (read.kind === 'missing') {
-    return { kind: 'unverified', reason: `release ${entry.tag} has no asset scenery-1.txt` }
+    return { kind: 'unverified', reason: `release ${entry.tag} has no asset ${LIST_FILE}` }
   }
   try {
-    const json = verifySignedList(read.bytes, keyLine)
-    return { kind: 'verified', list: parseListJson(json) }
+    const list = parseListJson(verifySignedList(read.bytes, keyLine))
+    if (list.release !== listNumber(entry.tag)) {
+      return { kind: 'unverified', reason: `the list in ${entry.tag} says it is list ${list.release}` }
+    }
+    return { kind: 'verified', list }
   } catch (error) {
     return { kind: 'unverified', reason: messageOf(error) }
   }
@@ -196,15 +183,15 @@ async function previousList(
   releases: ReleaseEntry[],
   keyLine: string,
   again: boolean,
-  codes: string[],
 ): Promise<SceneryList | null> {
-  const ordered = publishedDescending(releases)
+  const ordered = listReleasesDescending(releases)
   if (ordered.length === 0) return null
   if (!again) {
     const outcome = await readVerifiedList(context, ordered[0], keyLine)
     if (outcome.kind === 'verified') return outcome.list
-    const cure = damagedReleaseCure(ordered[0], codes)
-    throw new Error(`${ordered[0].tag}: its list does not verify: ${outcome.reason}; publish again with: ${cure}`)
+    throw new Error(
+      `${ordered[0].tag}: its list does not verify: ${outcome.reason}; publish again with: ${NEW_LIST_COMMAND}`,
+    )
   }
   for (let at = 0; at < ordered.length; at++) {
     const outcome = await readVerifiedList(context, ordered[at], keyLine)
@@ -216,6 +203,98 @@ async function previousList(
   return null
 }
 
+type LatestAnswer = { kind: 'same' } | { kind: 'newer'; release: number } | { kind: 'wrong'; what: string }
+
+/** What the latest address gives, where list `release` with the bytes `expected` is the one to find. */
+async function readLatest(
+  context: PublishContext,
+  release: number,
+  expected: Buffer,
+  keyLine: string,
+): Promise<LatestAnswer> {
+  let actual: Buffer
+  try {
+    actual = await context.releases.downloadPublic(LATEST_LIST_URL)
+  } catch (error) {
+    return { kind: 'wrong', what: `nothing that can be read (${messageOf(error)})` }
+  }
+  if (actual.equals(expected)) return { kind: 'same' }
+  try {
+    const answered = parseListJson(verifySignedList(actual, keyLine)).release
+    if (answered > release) return { kind: 'newer', release: answered }
+    return { kind: 'wrong', what: answered === release ? `another list ${answered}` : `list ${answered}` }
+  } catch (error) {
+    return { kind: 'wrong', what: `a list that does not verify (${messageOf(error)})` }
+  }
+}
+
+/** Reads the latest address until it gives that list or a newer one, or the time to wait is over. */
+async function waitForLatest(
+  context: PublishContext,
+  release: number,
+  expected: Buffer,
+  keyLine: string,
+): Promise<LatestAnswer> {
+  let answer = await readLatest(context, release, expected, keyLine)
+  for (let waited = 0; waited < LATEST_WAIT_MS; waited += LATEST_PAUSE_MS) {
+    if (answer.kind !== 'wrong') return answer
+    await context.pause(LATEST_PAUSE_MS)
+    answer = await readLatest(context, release, expected, keyLine)
+  }
+  return answer
+}
+
+function wrongAnswer(what: string): string {
+  return `the latest address still answers something else: ${what}; check it again with: ${CHECK_COMMAND}`
+}
+
+/** Warns when the latest address stays on something other than the newest list; returns whether it is right. */
+async function checkLatest(context: PublishContext, releases: ReleaseEntry[], keyLine: string): Promise<boolean> {
+  const newest = listReleasesDescending(releases)[0]
+  if (!newest) return true
+  const read = await context.releases.readPublishedList(newest)
+  if (read.kind === 'missing') return true
+  const release = listNumber(newest.tag) ?? 0
+  const answer = await waitForLatest(context, release, read.bytes, keyLine)
+  if (answer.kind === 'wrong') {
+    context.error(
+      `warning: list ${release} is public, but ${wrongAnswer(answer.what)}; ` +
+        `if it stays wrong, make a new list with: ${NEW_LIST_COMMAND}`,
+    )
+    return false
+  }
+  if (answer.kind === 'newer') {
+    context.out(
+      `list ${answer.release} followed list ${release} meanwhile; this check compared with list ${release}, run it again`,
+    )
+  }
+  return true
+}
+
+/**
+ * Describes the files of a public release. A file whose name and size already show that it differs is
+ * described without a hash, so that it is not downloaded and never equals ours.
+ */
+async function readPublicFiles(context: PublishContext, compare: ReleaseToCompare): Promise<SceneryFile[]> {
+  const { tag, files: assets } = compare.release
+  const described: SceneryFile[] = []
+  for (const { name, size } of assets) {
+    if (!compare.files.some((file) => file.name === name && file.size === size)) {
+      described.push({ name, size, sha256: '' })
+      continue
+    }
+    try {
+      described.push(describeFile(name, await context.releases.downloadPublic(publicUrl(tag, name))))
+    } catch (error) {
+      throw new Error(
+        `could not compare the public ${tag} with scenery/: ${messageOf(error)}; nothing was published, try again`,
+        { cause: error },
+      )
+    }
+  }
+  return described
+}
+
 async function signingPassword(context: PublishContext): Promise<string> {
   const configured = context.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD
   if (configured !== undefined) return configured
@@ -225,13 +304,21 @@ async function signingPassword(context: PublishContext): Promise<string> {
   return context.askPassword('signing key password: ')
 }
 
-function summaryLines(plan: PublicationPlan, release: number, listSize: number): string[] {
-  const lines = [
-    `publication r${release}: ${plan.changed.length} airport(s) changed, ${plan.uploads.length} file(s) to upload, list ${listSize} bytes`,
+function publicUrl(tag: string, name: string): string {
+  return `${SCENERY_RELEASES_URL}/download/${tag}/${name}`
+}
+
+function countFiles(airports: AirportRelease[]): number {
+  return airports.reduce((count, airport) => count + airport.files.length, 0)
+}
+
+function summaryLines(plan: PublicationPlan, listSize: number): string[] {
+  const airports = airportReleases(plan.changed).filter((airport) => !airport.adopted)
+  return [
+    `list ${plan.list.release}: ${airports.length} airport(s) to publish, ` +
+      `${countFiles(airports)} file(s) to upload, list ${listSize} bytes`,
+    ...summaryAirportLines(plan.changed),
   ]
-  for (const line of noteLines(plan.changed)) lines.push(`  ${line}`)
-  for (const upload of plan.uploads) lines.push(`  upload ${upload.assetName} (${upload.size} bytes)`)
-  return lines
 }
 
 function compareAssets(actual: ReleaseAsset[], expected: ReleaseAsset[]): void {
@@ -270,69 +357,80 @@ async function releaseStateSafely(context: PublishContext, id: number): Promise<
   }
 }
 
+/** What was on GitHub before this run wrote anything. */
 export interface PublicationStart {
-  release: number
   startingIds: Set<number>
+  startingTags: Set<string>
 }
 
-type DraftLookup =
-  | { kind: 'error'; error: string }
-  | { kind: 'none' }
-  | { kind: 'one'; entry: ReleaseEntry }
-  | { kind: 'several'; entries: ReleaseEntry[] }
+/** A draft to make: the staged files to upload, and the names and sizes GitHub must then show. */
+export interface DraftRelease {
+  tag: string
+  title: string
+  notes: string
+  files: UploadFile[]
+  expected: ReleaseAsset[]
+}
 
-async function draftsByTagSafely(context: PublishContext, tag: string): Promise<DraftLookup> {
+interface MeantRelease {
+  tag: string
+  title: string
+  notes: string
+  latest: boolean
+  files: ReleaseFile[]
+}
+
+/** A failure at a release that is public, or may be when its state could not be read. */
+class PublishedFailure extends Error {
+  readonly state: 'public' | 'unknown'
+  /** Whether the message already says what to do. */
+  readonly saysCure: boolean
+
+  constructor(message: string, state: 'public' | 'unknown', saysCure: boolean) {
+    super(message)
+    this.name = 'PublishedFailure'
+    this.state = state
+    this.saysCure = saysCure
+  }
+}
+
+class OtherListError extends Error {
+  constructor(release: number) {
+    super(`another publication published list ${release} meanwhile`)
+    this.name = 'OtherListError'
+  }
+}
+
+/**
+ * Reports a failed creation with the drafts that now have the tag. None is deleted: without the id
+ * that a finished creation returns, a draft may be another run's.
+ */
+async function failCreateDraft(context: PublishContext, tag: string, firstError: unknown): Promise<never> {
+  const first = messageOf(firstError)
   let releases: ReleaseEntry[]
   try {
     releases = await context.releases.listReleases()
   } catch (error) {
-    return { kind: 'error', error: messageOf(error) }
+    throw new Error(`${first}; could not read release ${tag}: ${messageOf(error)}; nothing was deleted`, {
+      cause: firstError,
+    })
   }
   const drafts = releases.filter((release) => release.draft && release.tag === tag)
-  if (drafts.length === 0) return { kind: 'none' }
-  if (drafts.length === 1) return { kind: 'one', entry: drafts[0] }
-  return { kind: 'several', entries: drafts }
+  if (drafts.length === 0) throw firstError
+  const found = drafts.map(
+    ({ id }) =>
+      `draft ${id} with tag ${tag} may belong to another publish; nothing was deleted; ${deleteDraftAdvice(id)}`,
+  )
+  throw new Error([first, ...found].join('; '), { cause: firstError })
 }
 
-async function failCreateDraft(
-  context: PublishContext,
-  tag: string,
-  firstError: unknown,
-  startingIds: Set<number>,
-): Promise<never> {
-  const found = await draftsByTagSafely(context, tag)
-  const first = messageOf(firstError)
-  if (found.kind === 'error') {
-    throw new Error(`${first}; could not read release ${tag}: ${found.error}; nothing was deleted`)
-  }
-  if (found.kind === 'none') throw firstError
-  if (found.kind === 'several') {
-    const ids = found.entries.map((entry) => entry.id).join(', ')
-    throw new Error(`${first}; drafts ${ids} with tag ${tag} may belong to another publish; nothing was deleted`)
-  }
-  if (startingIds.has(found.entry.id)) {
-    throw new Error(
-      `${first}; draft ${found.entry.id} with tag ${tag} was already listed before this run ` +
-        'and may belong to another publish; nothing was deleted',
-    )
-  }
-  const outcome = await deleteDraftSafely(context, found.entry.id, tag)
-  throw new Error(`${first}; ${outcome}`)
-}
-
-export async function createDraftTracked(
-  context: PublishContext,
-  start: PublicationStart,
-  notes: string,
-  files: UploadFile[],
-  expected: ReleaseAsset[],
-): Promise<ReleaseEntry> {
-  const tag = `r${start.release}`
+export async function createDraftTracked(context: PublishContext, draft: DraftRelease): Promise<ReleaseEntry> {
+  const { tag, title, notes, files, expected } = draft
   const entry = await context.releases
-    .createDraft(tag, `Scenery ${start.release}`, notes, files)
+    .createDraft(tag, title, notes, files)
     .catch((error: unknown) => {
       if (error instanceof DraftLookupError) throw error
-      return failCreateDraft(context, tag, error, start.startingIds)
+      return failCreateDraft(context, tag, error)
     })
   try {
     compareAssets(entry.files, expected)
@@ -343,10 +441,10 @@ export async function createDraftTracked(
   return entry
 }
 
-async function publishTracked(context: PublishContext, entry: ReleaseEntry): Promise<void> {
+async function publishTracked(context: PublishContext, entry: ReleaseEntry, latest: boolean): Promise<void> {
   const tag = entry.tag
   try {
-    await context.releases.publish(entry.id, { latest: true })
+    await context.releases.publish(entry.id, { latest })
   } catch (error) {
     const state = await releaseStateSafely(context, entry.id)
     if (state.state === 'draft') {
@@ -354,22 +452,34 @@ async function publishTracked(context: PublishContext, entry: ReleaseEntry): Pro
       throw new Error(`${messageOf(error)}; ${outcome}`)
     }
     if (state.state === 'published') {
-      throw new Error(`${messageOf(error)}; ${tag} is public, nothing was deleted`)
+      throw new PublishedFailure(`${messageOf(error)}; ${tag} is public, nothing was deleted`, 'public', false)
     }
     const detail = state.error ?? `release ${tag} is ${state.state}`
-    throw new Error(`${messageOf(error)}; could not read release ${tag}: ${detail}; nothing was deleted`)
+    throw new PublishedFailure(
+      `${messageOf(error)}; could not read release ${tag}: ${detail}; nothing was deleted`,
+      'unknown',
+      false,
+    )
   }
 }
 
-async function createAndPublish(
-  context: PublishContext,
-  plan: PublicationPlan,
-  start: PublicationStart,
-  files: UploadFile[],
-  expected: ReleaseAsset[],
-): Promise<void> {
-  const entry = await createDraftTracked(context, start, noteLines(plan.changed).join('\n'), files, expected)
-  await publishTracked(context, entry)
+async function publishRelease(context: PublishContext, meant: MeantRelease): Promise<void> {
+  const { tag, title, notes, latest } = meant
+  const dir = mkdtempSync(join(tmpdir(), 'tc3d-scenery-publish-'))
+  try {
+    const files: UploadFile[] = []
+    const expected: ReleaseAsset[] = []
+    for (const { name, data } of meant.files) {
+      const path = join(dir, name)
+      writeFileSync(path, data)
+      files.push({ name, path })
+      expected.push({ name, size: data.length })
+    }
+    const entry = await createDraftTracked(context, { tag, title, notes, files, expected })
+    await publishTracked(context, entry, latest)
+  } finally {
+    removeTempFolder(dir, (line) => context.error(line))
+  }
 }
 
 function describeDifference(what: string, expected: Buffer, actual: Buffer): string {
@@ -381,134 +491,165 @@ function describeDifference(what: string, expected: Buffer, actual: Buffer): str
   return `${what} differs at byte ${at}`
 }
 
-function markListDamaged(check: PublishedCheck): void {
-  for (const change of check.plan.changed) check.damaged.add(change.code)
+function notMatching(tag: string, problems: string[], cure: string): PublishedFailure {
+  const what = `${tag} is public, but what was published does not match: ${problems.join('; ')}`
+  return new PublishedFailure(`${what}; ${cure}`, 'public', true)
 }
 
-async function verifyPublishedList(check: PublishedCheck): Promise<void> {
-  const url = `${SCENERY_RELEASES_URL}/latest/download/scenery-1.txt`
-  try {
-    const latest = await check.context.releases.downloadPublic(url)
-    if (!latest.equals(check.signedList)) {
-      check.problems.push(describeDifference(url, check.signedList, latest))
-      markListDamaged(check)
-      return
-    }
-    verifySignedList(latest, check.keyLine)
-  } catch (error) {
-    check.problems.push(`${url}: ${messageOf(error)}`)
-    markListDamaged(check)
-  }
+function notChecked(tag: string, reasons: string[]): PublishedFailure {
+  return new PublishedFailure(`${tag} is public, but it could not be checked: ${reasons.join('; ')}`, 'public', false)
 }
 
-async function verifyPublishedFiles(check: PublishedCheck): Promise<void> {
-  for (const upload of check.plan.uploads) {
-    const url = `${SCENERY_RELEASES_URL}/download/r${check.release}/${upload.assetName}`
-    let matches = true
+async function verifyAirport(context: PublishContext, tag: string, airport: AirportRelease): Promise<void> {
+  const downloaded: SceneryFile[] = []
+  const failures: string[] = []
+  const expected: SceneryFile[] = []
+  for (const { name, data } of airport.files) {
+    const url = publicUrl(tag, name)
     try {
-      const downloaded = await check.context.releases.downloadPublic(url)
-      if (!downloaded.equals(upload.data)) {
-        check.problems.push(describeDifference(url, upload.data, downloaded))
-        matches = false
-      }
+      downloaded.push(describeFile(name, await context.releases.downloadPublic(url)))
+      expected.push(describeFile(name, data))
     } catch (error) {
-      check.problems.push(`${url}: ${messageOf(error)}`)
-      matches = false
+      failures.push(`${url}: ${messageOf(error)}`)
     }
-    if (!matches) check.damaged.add(upload.code)
   }
+  const differing = differingFiles(expected, downloaded).map((name) => `${publicUrl(tag, name)} differs`)
+  if (differing.length > 0) {
+    throw notMatching(tag, [...differing, ...failures], `raise the version of ${airport.code} and publish again`)
+  }
+  if (failures.length > 0) throw notChecked(tag, failures)
 }
 
-async function verifyPublished(check: PublishedCheck): Promise<void> {
-  await verifyPublishedList(check)
-  await verifyPublishedFiles(check)
-  if (check.problems.length === 0) return
-  const codes = [...check.damaged]
-  const command = releaseCureCommand(codes)
-  throw new Error(
-    `r${check.release} is public, but what was published does not match: ${check.problems.join('; ')}; ` +
-      `the cure is a new publication: ${command}`,
-  )
+async function publishAirport(context: PublishContext, airport: AirportRelease): Promise<void> {
+  const { code, version, files } = airport
+  const place = `${airport.name} (${code})`
+  const tag = airportTag(code, version)
+  await publishRelease(context, {
+    tag,
+    title: `${place} ${version}`,
+    notes: `Official TowerCab 3D scenery for ${place}, version ${version}.`,
+    latest: false,
+    files,
+  })
+  await verifyAirport(context, tag, airport)
 }
 
-async function publishRelease(
+/** Stops when a list that this run did not see at its start is on GitHub, as a release, a draft or a tag. */
+async function checkNoOtherList(context: PublishContext, start: PublicationStart): Promise<void> {
+  const releases = await context.releases.listReleases()
+  const tags = await context.releases.listTags()
+  const appeared = [
+    ...releases.filter((release) => !start.startingIds.has(release.id)).map((release) => release.tag),
+    ...tags.filter((tag) => !start.startingTags.has(tag)),
+  ]
+  const highest = Math.max(0, ...appeared.map((tag) => listNumber(tag) ?? 0))
+  if (highest > 0) throw new OtherListError(highest)
+}
+
+async function verifyList(
   context: PublishContext,
-  plan: PublicationPlan,
-  start: PublicationStart,
+  release: number,
   signedList: Buffer,
   keyLine: string,
 ): Promise<void> {
-  const release = start.release
-  const dir = mkdtempSync(join(tmpdir(), 'tc3d-scenery-publish-'))
+  const tag = listTag(release)
+  const url = publicUrl(tag, LIST_FILE)
+  let actual: Buffer
   try {
-    const files: UploadFile[] = []
-    const expected: ReleaseAsset[] = []
-    for (const upload of plan.uploads) {
-      const staged = join(dir, upload.assetName)
-      writeFileSync(staged, upload.data)
-      files.push({ name: upload.assetName, path: staged })
-      expected.push({ name: upload.assetName, size: upload.data.length })
-    }
-    const listPath = join(dir, 'scenery-1.txt')
-    writeFileSync(listPath, signedList)
-    files.push({ name: 'scenery-1.txt', path: listPath })
-    expected.push({ name: 'scenery-1.txt', size: signedList.length })
-    await createAndPublish(context, plan, start, files, expected)
-    const check: PublishedCheck = {
-      context,
-      plan,
-      release,
-      signedList,
-      keyLine,
-      problems: [],
-      damaged: new Set(),
-    }
-    await verifyPublished(check)
-    context.out(
-      `published r${release}: ${plan.changed.length} airport(s) changed, ${plan.uploads.length} file(s) uploaded`,
-    )
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+    actual = await context.releases.downloadPublic(url)
+  } catch (error) {
+    throw notChecked(tag, [`${url}: ${messageOf(error)}`])
+  }
+  const cure = `apps keep the list they already have; publish again with: ${NEW_LIST_COMMAND}`
+  if (!actual.equals(signedList)) throw notMatching(tag, [describeDifference(url, signedList, actual)], cure)
+  const answer = await waitForLatest(context, release, signedList, keyLine)
+  if (answer.kind === 'wrong') {
+    throw new PublishedFailure(`list ${release} is public and correct, but ${wrongAnswer(answer.what)}`, 'public', true)
+  }
+  if (answer.kind === 'newer') {
+    context.out(`list ${release} is public and correct; list ${answer.release} followed it, nothing to do`)
   }
 }
 
-async function confirmPublish(context: PublishContext): Promise<void> {
-  const answer = await context.confirm('type "publish" to continue: ')
-  if (answer.trim() !== 'publish') throw new Error('not confirmed; nothing was published')
-}
-
-async function runScenery(
-  command: 'check' | 'publish',
-  yes: boolean,
-  again: string[],
+async function publishList(
   context: PublishContext,
-): Promise<number> {
-  const paths = resolvePaths(context)
-  const cities = loadCities(readFileSync(paths.airportsPath, 'utf8'))
-  const airports = checkScenery(paths.sceneryRoot, cities)
-  checkAgainCodes(again, airports)
-  const keyPath = sceneryKeyPath(context.env)
-  const publicKey = readPublicKey(keyPath)
-  checkAppKey(paths.commandsPath, publicKey, context)
-  const releases = await context.releases.listReleases()
-  const startingIds = new Set(releases.map((entry) => entry.id))
-  checkNoDrafts(releases)
-  if (await context.releases.repositoryIsEmpty()) {
-    throw new Error(
-      `repository ${SCENERY_REPO} has no commits; it needs a first commit before scenery can be published`,
-    )
+  start: PublicationStart,
+  plan: PublicationPlan,
+  signedList: Buffer,
+): Promise<void> {
+  await checkNoOtherList(context, start)
+  const tag = listTag(plan.list.release)
+  const lines = airportLines(plan.changed)
+  await publishRelease(context, {
+    tag,
+    title: `Scenery list ${plan.list.release}`,
+    notes: lines.length > 0 ? lines.join('\n') : 'No airport changed.',
+    latest: true,
+    files: [{ name: LIST_FILE, data: signedList }],
+  })
+}
+
+/** Adds to a failure before the list was published what is public, what users see and what to do. */
+function listNotPublished(error: unknown, publicCount: number, plan: PublicationPlan): Error {
+  const total = airportReleases(plan.changed).length
+  const atLeast = error instanceof PublishedFailure && error.state === 'unknown' ? 'at least ' : ''
+  const count = publicCount === 0 ? '' : `${atLeast}${publicCount} of ${total} airport(s) are public, but `
+  const reason = `${messageOf(error)}; ${count}the list was not published`
+  if (error instanceof OtherListError) return new Error(`${reason}; run publish again`, { cause: error })
+  const saysCure = error instanceof PublishedFailure && error.saysCure
+  const next = saysCure ? '' : `; run publish ${plan.again ? '--again' : 'again'} to finish`
+  return new Error(`${reason}, so users see no change${next}`, { cause: error })
+}
+
+function listFailure(error: unknown, publicCount: number, plan: PublicationPlan): unknown {
+  if (!(error instanceof PublishedFailure)) return listNotPublished(error, publicCount, plan)
+  if (error.saysCure) return error
+  return new Error(
+    `${error.message}; users may already see list ${plan.list.release}; check it with: ${CHECK_COMMAND}`,
+    { cause: error },
+  )
+}
+
+async function publishPlan(
+  context: PublishContext,
+  start: PublicationStart,
+  plan: PublicationPlan,
+  signedList: Buffer,
+  keyLine: string,
+): Promise<void> {
+  const airports = airportReleases(plan.changed)
+  const uploads = airports.filter((airport) => !airport.adopted)
+  let publicCount = airports.length - uploads.length
+  for (const airport of uploads) {
+    try {
+      await publishAirport(context, airport)
+      publicCount += 1
+    } catch (error) {
+      const isPublic = error instanceof PublishedFailure && error.state === 'public'
+      throw listNotPublished(error, isPublic ? publicCount + 1 : publicCount, plan)
+    }
   }
-  const tags = await context.releases.listTags()
-  const release = nextReleaseNumber(releases, tags)
-  const codes = airports.map((airport) => airport.code)
-  const previous = await previousList(context, releases, publicKey.keyLine, again.length > 0, codes)
-  const plan = planPublication(previous, airports, release, again)
-  if (plan.nothingChanged) {
-    context.out('nothing to publish')
-    return 0
+  try {
+    await publishList(context, start, plan, signedList)
+    await verifyList(context, plan.list.release, signedList, keyLine)
+  } catch (error) {
+    throw listFailure(error, publicCount, plan)
   }
+  context.out(
+    `published list ${plan.list.release}: ${uploads.length} airport(s) published, ` +
+      `${countFiles(uploads)} file(s) uploaded`,
+  )
+}
+
+async function signPlan(context: PublishContext, plan: PublicationPlan, signer: ListSigner): Promise<Buffer> {
+  const { keyPath, publicKey, repoRoot } = signer
   const password = await signingPassword(context)
-  const signature = signListJson(plan.listBytes, { keyPath, password, repoRoot: paths.repoRoot })
+  const signature = signListJson(plan.listBytes, {
+    keyPath,
+    password,
+    repoRoot,
+    warn: (line) => context.error(line),
+  })
   const signedList = Buffer.concat([Buffer.from(signature, 'utf8'), plan.listBytes])
   const verified = verifySignedList(signedList, publicKey.keyLine)
   if (!verified.equals(plan.listBytes)) throw new Error('the signed list does not match the built list')
@@ -517,15 +658,72 @@ async function runScenery(
       `the signed list is ${signedList.length} bytes, over the app's limit of ${MAX_LIST_BYTES} bytes (4 MiB)`,
     )
   }
-  for (const line of summaryLines(plan, release, signedList.length)) context.out(line)
-  if (command === 'check') return 0
+  return signedList
+}
+
+async function confirmPublish(context: PublishContext): Promise<void> {
+  const answer = await context.confirm('type "publish" to continue: ')
+  if (answer.trim() !== 'publish') throw new Error('not confirmed; nothing was published')
+}
+
+interface Preparation {
+  plan: PublicationPlan
+  start: PublicationStart
+  signer: ListSigner
+  latestIsRight: boolean
+}
+
+async function prepare(command: 'check' | 'publish', again: boolean, context: PublishContext): Promise<Preparation> {
+  const paths = resolvePaths(context)
+  const cities = loadCities(readFileSync(paths.airportsPath, 'utf8'))
+  const airports = checkScenery(paths.sceneryRoot, cities)
+  const keyPath = sceneryKeyPath(context.env)
+  const publicKey = readPublicKey(keyPath)
+  checkAppKey(paths.commandsPath, publicKey, context)
+  const releases = await context.releases.listReleases()
+  checkNoDrafts(releases)
+  if (await context.releases.repositoryIsEmpty()) {
+    throw new Error(
+      `repository ${SCENERY_REPO} has no commits; it needs a first commit before scenery can be published`,
+    )
+  }
+  const tags = await context.releases.listTags()
+  const previous = await previousList(context, releases, publicKey.keyLine, again)
+  const latestIsRight = command !== 'check' || (await checkLatest(context, releases, publicKey.keyLine))
+  const files = new Map<string, SceneryFile[]>()
+  for (const compare of releasesToCompare(previous, airports, { releases, tags })) {
+    files.set(compare.release.tag, await readPublicFiles(context, compare))
+  }
+  return {
+    plan: planPublication(previous, airports, { releases, tags, files }, again),
+    start: { startingIds: new Set(releases.map((entry) => entry.id)), startingTags: new Set(tags) },
+    signer: { keyPath, publicKey, repoRoot: paths.repoRoot },
+    latestIsRight,
+  }
+}
+
+async function runScenery(
+  command: 'check' | 'publish',
+  yes: boolean,
+  again: boolean,
+  context: PublishContext,
+): Promise<number> {
+  const { plan, start, signer, latestIsRight } = await prepare(command, again, context)
+  for (const warning of plan.warnings) context.error(warning)
+  if (plan.nothingChanged) {
+    context.out('nothing to publish')
+    return latestIsRight ? 0 : 1
+  }
+  const signedList = await signPlan(context, plan, signer)
+  for (const line of summaryLines(plan, signedList.length)) context.out(line)
+  if (command === 'check') return latestIsRight ? 0 : 1
   if (!yes) await confirmPublish(context)
-  await publishRelease(context, plan, { release, startingIds }, signedList, publicKey.keyLine)
+  await publishPlan(context, start, plan, signedList, signer.publicKey.keyLine)
   return 0
 }
 
 function usage(context: PublishContext): number {
-  context.error('usage: node scripts/scenery/publish.ts check|publish [--yes] [--again <ICAO,...>]|public-key')
+  context.error('usage: node scripts/scenery/publish.ts check|publish [--yes] [--again]|public-key')
   return 1
 }
 
@@ -533,28 +731,17 @@ function isCommand(value: string | undefined): value is Command {
   return value === 'check' || value === 'publish' || value === 'public-key'
 }
 
-function parseAgain(codesText: string): string[] | null {
-  const codes = codesText
-    .split(',')
-    .map((code) => code.trim())
-    .filter((code) => code !== '')
-  return codes.length === 0 ? null : codes
-}
-
-function parseFlags(command: Command, rest: string[]): { yes: boolean; again: string[] } | null {
+function parseFlags(command: Command, rest: string[]): { yes: boolean; again: boolean } | null {
+  if (rest.some((arg) => arg !== '--yes' && arg !== '--again')) return null
   const yes = rest.includes('--yes')
   if (yes && command !== 'publish') return null
-  const withoutYes = rest.filter((arg) => arg !== '--yes')
-  if (withoutYes.length === 0) return { yes, again: [] }
-  if (withoutYes.length !== 2 || withoutYes[0] !== '--again') return null
-  const again = parseAgain(withoutYes[1])
-  return again ? { yes, again } : null
+  return { yes, again: rest.includes('--again') }
 }
 
 function parseArgs(argv: string[]): ParsedArgs | null {
   const [command, ...rest] = argv
   if (!isCommand(command)) return null
-  if (command === 'public-key') return rest.length === 0 ? { command, yes: false, again: [] } : null
+  if (command === 'public-key') return rest.length === 0 ? { command, yes: false, again: false } : null
   const flags = parseFlags(command, rest)
   return flags ? { command, ...flags } : null
 }
@@ -671,6 +858,7 @@ async function main(): Promise<number> {
     error: (line) => console.error(line),
     confirm: askLine,
     askPassword: askHidden,
+    pause: (ms) => new Promise((resolvePause) => setTimeout(resolvePause, ms)),
   }
   return runCommand(process.argv.slice(2), context)
 }

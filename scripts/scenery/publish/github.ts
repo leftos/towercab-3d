@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { removeTempFolder } from './tempFolder.ts'
 import {
   isRecord,
   messageOf,
@@ -106,9 +107,11 @@ function parseReleaseList(text: string): ReleaseEntry[] {
 
 export class GhReleases implements SceneryReleases {
   private readonly runGh: GhRunner
+  private readonly warn: (line: string) => void
 
-  constructor(runGh: GhRunner = realGhRunner) {
+  constructor(runGh: GhRunner = realGhRunner, warn: (line: string) => void = (line) => console.error(line)) {
     this.runGh = runGh
+    this.warn = warn
   }
 
   private gh(args: string[]): string {
@@ -191,7 +194,7 @@ export class GhReleases implements SceneryReleases {
       })
       this.gh(['release', 'create', tag, '-R', SCENERY_REPO, '--draft', '--title', title, '--notes', notes, ...staged])
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      removeTempFolder(dir, this.warn)
     }
     const drafts = (await this.listReleases()).filter((release) => release.draft && release.tag === tag)
     if (drafts.length !== 1) {

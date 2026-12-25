@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NODE_SCENERY_FILES, checkScenery, isAirportCode, loadCities } from '../scripts/scenery/publish/checks.ts'
 import {
   CREATE_REPOSITORY_COMMAND,
@@ -15,11 +15,15 @@ import {
   type SceneryReleases,
 } from '../scripts/scenery/publish/github.ts'
 import {
-  nextReleaseNumber,
-  noteLines,
+  airportLines,
+  airportTag,
+  listNumber,
+  listTag,
+  nextListNumber,
   parseListJson,
   planPublication,
   serializeList,
+  type PublicationPlan,
 } from '../scripts/scenery/publish/list.ts'
 import { createDraftTracked, runCommand, type PublishContext } from '../scripts/scenery/publish.ts'
 import {
@@ -41,11 +45,31 @@ import type {
 } from '../scripts/scenery/publish/types.ts'
 import { compareSceneryVersions, parseSceneryVersion } from '../scripts/scenery/publish/version.ts'
 
+/** While `prefix` is set, removing a folder whose path holds it fails, as when another program uses it. */
+const cleanup = vi.hoisted(() => ({ prefix: null as string | null, left: [] as string[] }))
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  const removeUnlessHeld: typeof actual.rmSync = (path, options) => {
+    if (cleanup.prefix !== null && String(path).includes(cleanup.prefix)) {
+      cleanup.left.push(String(path))
+      throw new Error('EBUSY: folder in use')
+    }
+    actual.rmSync(path, options)
+  }
+  return { ...actual, rmSync: removeUnlessHeld, default: { ...actual, rmSync: removeUnlessHeld } }
+})
+
+function failOnWarning(line: string): void {
+  throw new Error(`unexpected warning: ${line}`)
+}
+
 const REPO = resolve(__dirname, '..')
 const TAURI_CLI = join(REPO, 'node_modules', '@tauri-apps', 'cli', 'tauri.js')
 const PASSWORD = 'throwaway test password'
 const REPO_SLUG = 'leftos/towercab-3d-scenery'
 const RELEASES = 'https://github.com/leftos/towercab-3d-scenery/releases'
+const LATEST_LIST = `${RELEASES}/latest/download/scenery-1.txt`
 const CITIES = new Map([
   ['KDEN', 'Denver'],
   ['KLAX', 'Los Angeles'],
@@ -88,17 +112,32 @@ function byName<T extends { name: string }>(a: T, b: T): number {
   return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
 }
 
-function scanned(code: string, name: string, contents: Record<string, string> = { 'manifest.json': '{}' }): ScannedAirport {
+function scanned(
+  code: string,
+  name: string,
+  version = '1.0.0',
+  contents: Record<string, string> = { 'manifest.json': '{}' },
+): ScannedAirport {
   const files = Object.entries(contents)
     .map(([fileName, content]) => file(fileName, content))
     .sort(byName)
   const data: Record<string, Buffer> = {}
   for (const [fileName, content] of Object.entries(contents)) data[fileName] = Buffer.from(content)
-  return { code, name, version: '1.0.0', folder: join('/scenery', code), files, contents: data }
+  return { code, name, version, files, contents: data }
 }
 
-function listed(code: string, name: string, release: number, contents: Record<string, string>): ListedAirport {
-  return { code, name, release, format: 1, files: Object.entries(contents).map(([n, c]) => file(n, c)).sort(byName) }
+function listed(code: string, name: string, version: string, contents: Record<string, string>): ListedAirport {
+  return { code, name, version, format: 1, files: Object.entries(contents).map(([n, c]) => file(n, c)).sort(byName) }
+}
+
+/** An airport as an earlier publication listed it: its tower differs from the one writeValidScenery writes. */
+function listedBefore(code: string, name: string, version = '1.0.0'): ListedAirport {
+  return listed(code, name, version, { 'manifest.json': manifest(code, ['tower.glb'], version), 'tower.glb': 'old-tower' })
+}
+
+/** The entry of an airport that did not change since the list. */
+function listedAsScanned(airport: ScannedAirport): ListedAirport {
+  return { code: airport.code, name: airport.name, version: airport.version, format: 1, files: airport.files }
 }
 
 function glbFromText(text: string, chunkType = 0x4e4f534a): Buffer {
@@ -118,12 +157,12 @@ function glb(json: unknown = { asset: { version: '2.0' } }): Buffer {
   return glbFromText(JSON.stringify(json))
 }
 
-function manifest(code: string, models: string[] = ['tower.glb']): string {
+function manifest(code: string, models: string[] = ['tower.glb'], version = '1.0.0'): string {
   return JSON.stringify({
     type: 'scenery',
     name: code,
     author: 'TowerCab 3D',
-    version: '1.0.0',
+    version,
     airport: code,
     models: models.map((modelFile, at) => ({
       id: `model-${at}`,
@@ -133,8 +172,8 @@ function manifest(code: string, models: string[] = ['tower.glb']): string {
   })
 }
 
-function defaultFiles(code: string): Record<string, Buffer | string> {
-  return { 'tower.glb': glb(), 'manifest.json': manifest(code) }
+function defaultFiles(code: string, version = '1.0.0'): Record<string, Buffer | string> {
+  return { 'tower.glb': glb(), 'manifest.json': manifest(code, ['tower.glb'], version) }
 }
 
 function writeFolder(root: string, code: string, files: Record<string, Buffer | string>): string {
@@ -144,13 +183,13 @@ function writeFolder(root: string, code: string, files: Record<string, Buffer | 
   return dir
 }
 
-function writeValidScenery(codes: string[] = ['KSFO']): void {
-  for (const code of codes) writeFolder(sceneryRoot, code, defaultFiles(code))
+function writeValidScenery(codes: string[] = ['KSFO'], versions: Record<string, string> = {}): void {
+  for (const code of codes) writeFolder(sceneryRoot, code, defaultFiles(code, versions[code]))
 }
 
 function signedListBytes(list: SceneryList): Buffer {
   const json = serializeList(list)
-  const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO })
+  const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO, warn: failOnWarning })
   return Buffer.concat([Buffer.from(signature, 'utf8'), json])
 }
 
@@ -160,28 +199,27 @@ function flipped(bytes: Buffer): Buffer {
   return copy
 }
 
-function allAirportAssets(): ReleaseAsset[] {
-  return [
-    { name: 'KDEN-manifest.json', size: 1 },
-    { name: 'KOAK-manifest.json', size: 1 },
-    { name: 'KSFO-manifest.json', size: 1 },
-    { name: 'scenery-1.txt', size: 1 },
-  ]
-}
-
 function releaseEntry(id: number, tag: string, draft: boolean, files: ReleaseAsset[] = []): ReleaseEntry {
   return { id, tag, draft, files }
 }
 
-type FakeRelease = Pick<ReleaseEntry, 'tag' | 'draft'> & { id?: number }
+type FakeRelease = Pick<ReleaseEntry, 'tag' | 'draft'> & { id?: number; contents?: Record<string, Buffer | string> }
+
+/** Where a publication is stopped: right after the step, by a failure or by the end of the process. */
+interface Stop {
+  step: 'create' | 'publish' | 'download'
+  tag: string
+  killed: boolean
+}
 
 interface FakeOptions {
   releases?: FakeRelease[]
   publishedLists?: Record<string, Buffer>
-  releaseAssets?: Record<string, ReleaseAsset[]>
   listReadErrors?: Record<string, string>
   tags?: string[]
   empty?: boolean
+  /** The tag the create, delete and publish failures below are for; every tag when absent. */
+  failTag?: string
   failCreateBefore?: string
   failCreateUnidentified?: string
   failCreateAfter?: string
@@ -191,134 +229,167 @@ interface FakeOptions {
   failPublishDraft?: string
   failPublishPublic?: string
   failPublishUnreadable?: string
-  corruptAssets?: (assets: ReleaseAsset[]) => ReleaseAsset[]
+  stop?: Stop
+  /** The tag the latest address answers with at first; the highest list when absent. */
+  latest?: string | null
+  /** How many reads of the latest address still answer the release before, after one is published as latest. */
+  lateReads?: number
+  onPublish?: (tag: string, fake: FakeReleases) => void
+  corruptAssets?: (assets: ReleaseAsset[], tag: string) => ReleaseAsset[]
   mutateDownload?: (url: string) => Buffer | null
 }
 
+interface MadeDraft {
+  tag: string
+  title: string
+  notes: string
+  files: string[]
+}
+
+/** Serves a release's files at its own address once it is public, and /latest/ only from the one published as latest. */
 class FakeReleases implements SceneryReleases {
   calls: string[] = []
-  private entries: ReleaseEntry[]
-  publishedLists: Record<string, Buffer>
-  listReadErrors: Record<string, string>
-  tags: string[]
-  empty: boolean
-  publicFiles = new Map<string, Buffer>()
-  uploadedFiles: UploadFile[] = []
-  draftTitle = ''
-  draftNotes = ''
+  drafts: MadeDraft[] = []
   deletedIds: number[] = []
-  failCreateBefore?: string
-  failCreateUnidentified?: string
-  failCreateAfter?: string
-  failListReleases?: string
-  publishedOnCreateId?: number
-  failDelete?: string
-  failPublishDraft?: string
-  failPublishPublic?: string
-  failPublishUnreadable?: string
-  corruptAssets?: (assets: ReleaseAsset[]) => ReleaseAsset[]
-  mutateDownload?: (url: string) => Buffer | null
-  private unreadableIds = new Set<number>()
+  private readonly options: FakeOptions
+  private entries: ReleaseEntry[]
+  private readonly uploads = new Map<number, Map<string, Buffer>>()
+  private readonly publicFiles = new Map<string, Buffer>()
+  private readonly tags: string[]
+  private latestTag: string | null = null
+  private latestBefore: string | null = null
+  private lateReads = 0
+  private stop: Stop | undefined
+  private killed = false
+  private readonly unreadableIds = new Set<number>()
 
   constructor(options: FakeOptions = {}) {
-    this.entries = (options.releases ?? []).map((release, at) => ({
-      id: release.id ?? at + 1,
-      tag: release.tag,
-      draft: release.draft,
-      files: (options.releaseAssets?.[release.tag] ?? []).map((asset) => ({ ...asset })),
-    }))
-    this.publishedLists = options.publishedLists ?? {}
-    this.listReadErrors = options.listReadErrors ?? {}
-    this.tags = options.tags ?? []
-    this.empty = options.empty ?? false
-    this.failCreateBefore = options.failCreateBefore
-    this.failCreateUnidentified = options.failCreateUnidentified
-    this.failCreateAfter = options.failCreateAfter
-    this.failListReleases = options.failListReleases
-    this.publishedOnCreateId = options.publishedOnCreateId
-    this.failDelete = options.failDelete
-    this.failPublishDraft = options.failPublishDraft
-    this.failPublishPublic = options.failPublishPublic
-    this.failPublishUnreadable = options.failPublishUnreadable
-    this.corruptAssets = options.corruptAssets
-    this.mutateDownload = options.mutateDownload
+    this.options = options
+    this.stop = options.stop
+    this.tags = [...(options.tags ?? [])]
+    this.entries = (options.releases ?? []).map((release, at) => {
+      const contents = Object.entries(release.contents ?? {}).map(([name, data]) => ({ name, data: Buffer.from(data) }))
+      for (const { name, data } of contents) this.publicFiles.set(`${RELEASES}/download/${release.tag}/${name}`, data)
+      return {
+        id: release.id ?? at + 1,
+        tag: release.tag,
+        draft: release.draft,
+        files: contents.map(({ name, data }) => ({ name, size: data.length })),
+      }
+    })
+    for (const [tag, bytes] of Object.entries(options.publishedLists ?? {})) {
+      this.publicFiles.set(`${RELEASES}/download/${tag}/scenery-1.txt`, bytes)
+    }
+    const lists = this.entries.filter((entry) => !entry.draft && listNumber(entry.tag) !== null)
+    lists.sort((a, b) => (listNumber(b.tag) ?? 0) - (listNumber(a.tag) ?? 0))
+    this.latestTag = options.latest === undefined ? (lists[0]?.tag ?? null) : options.latest
+  }
+
+  /** Adds a release or a tag that another run made. */
+  add(release: FakeRelease | string): void {
+    if (typeof release === 'string') this.tags.push(release)
+    else this.entries.push({ id: this.nextId(), tag: release.tag, draft: release.draft, files: [] })
+  }
+
+  /** Lets a new process use the same GitHub after a stop. */
+  restart(): void {
+    this.killed = false
+  }
+
+  private stopAt(step: Stop['step'], tag: string): void {
+    if (this.stop?.step !== step || this.stop.tag !== tag) return
+    this.killed = this.stop.killed
+    this.stop = undefined
+    throw new Error('stopped here')
+  }
+
+  private call(name: string): void {
+    if (this.killed) throw new Error('the process has ended')
+    this.calls.push(name)
   }
 
   get releases(): Array<{ tag: string; draft: boolean }> {
     return this.entries.map((entry) => ({ tag: entry.tag, draft: entry.draft }))
   }
 
+  publicFile(url: string): Buffer | undefined {
+    const latest = `${RELEASES}/latest/download/`
+    if (!url.startsWith(latest)) return this.publicFiles.get(url)
+    return this.publicFiles.get(`${RELEASES}/download/${this.latestTag}/${url.slice(latest.length)}`)
+  }
+
+  latestList(): SceneryList {
+    const bytes = this.publicFile(LATEST_LIST)
+    if (!bytes) throw new Error('no release was published as latest')
+    return parseListJson(verifySignedList(bytes, readPublicKey(keyPath).keyLine))
+  }
+
   async listReleases(): Promise<ReleaseEntry[]> {
-    this.calls.push('listReleases')
-    if (this.failListReleases) throw new Error(this.failListReleases)
+    this.call('listReleases')
+    if (this.options.failListReleases) throw new Error(this.options.failListReleases)
     return this.entries.map((entry) => ({ ...entry, files: entry.files.map((asset) => ({ ...asset })) }))
   }
 
   async repositoryIsEmpty(): Promise<boolean> {
-    this.calls.push('repositoryIsEmpty')
-    return this.empty
+    this.call('repositoryIsEmpty')
+    return this.options.empty ?? false
   }
 
   async listTags(): Promise<string[]> {
-    this.calls.push('listTags')
+    this.call('listTags')
     return [...this.tags]
   }
 
   async readPublishedList(entry: ReleaseEntry): Promise<PublishedListRead> {
-    this.calls.push(`readPublishedList:${entry.tag}`)
-    const readError = this.listReadErrors[entry.tag]
+    this.call(`readPublishedList:${entry.tag}`)
+    const readError = this.options.listReadErrors?.[entry.tag]
     if (readError) throw new Error(readError)
-    const bytes = this.publishedLists[entry.tag]
+    const bytes = this.publicFiles.get(`${RELEASES}/download/${entry.tag}/scenery-1.txt`)
     return bytes ? { kind: 'bytes', bytes } : { kind: 'missing' }
   }
 
   async createDraft(tag: string, title: string, notes: string, files: UploadFile[]): Promise<ReleaseEntry> {
-    this.calls.push('createDraft')
-    if (this.failCreateBefore) throw new Error(this.failCreateBefore)
-    if (this.failCreateUnidentified) throw new DraftLookupError(this.failCreateUnidentified)
-    this.draftTitle = title
-    this.draftNotes = notes
-    this.uploadedFiles = files
+    this.call(`createDraft:${tag}`)
+    const { failCreateBefore, failCreateUnidentified, failCreateAfter, corruptAssets, publishedOnCreateId } =
+      this.options
+    if (failCreateBefore && this.failsFor(tag)) throw new Error(failCreateBefore)
+    if (failCreateUnidentified && this.failsFor(tag)) throw new DraftLookupError(failCreateUnidentified)
+    this.drafts.push({ tag, title, notes, files: files.map((upload) => upload.name) })
     const assets = files.map((upload) => ({ name: upload.name, size: readFileSync(upload.path).length }))
     const entry: ReleaseEntry = {
       id: this.nextId(),
       tag,
       draft: true,
-      files: this.corruptAssets ? this.corruptAssets(assets) : assets,
+      files: corruptAssets ? corruptAssets(assets, tag) : assets,
     }
     this.entries.push(entry)
-    if (this.publishedOnCreateId !== undefined) {
-      this.entries.push({ id: this.publishedOnCreateId, tag, draft: false, files: [] })
+    if (publishedOnCreateId !== undefined) {
+      this.entries.push({ id: publishedOnCreateId, tag, draft: false, files: [] })
     }
-    for (const upload of files) {
-      const bytes = readFileSync(upload.path)
-      const url =
-        upload.name === 'scenery-1.txt'
-          ? `${RELEASES}/latest/download/scenery-1.txt`
-          : `${RELEASES}/download/${tag}/${upload.name}`
-      this.publicFiles.set(url, bytes)
-    }
-    if (this.failCreateAfter) throw new Error(this.failCreateAfter)
+    this.uploads.set(entry.id, new Map(files.map((upload) => [upload.name, readFileSync(upload.path)])))
+    if (failCreateAfter && this.failsFor(tag)) throw new Error(failCreateAfter)
+    this.stopAt('create', tag)
     return { ...entry, files: entry.files.map((asset) => ({ ...asset })) }
   }
 
-  async publish(id: number, options: { latest: boolean }): Promise<void> {
-    this.calls.push(`publish:${id}:latest=${options.latest}`)
-    if (!this.entries.some((entry) => entry.id === id)) throw new Error(`no release with id ${id}`)
-    if (this.failPublishDraft) throw new Error(this.failPublishDraft)
-    if (this.failPublishPublic) {
-      this.setPublished(id)
-      throw new Error(this.failPublishPublic)
-    }
-    if (this.failPublishUnreadable) {
+  async publish(id: number, { latest }: { latest: boolean }): Promise<void> {
+    this.call(`publish:${id}:latest=${latest}`)
+    const entry = this.entries.find((item) => item.id === id)
+    if (!entry) throw new Error(`no release with id ${id}`)
+    const { failPublishDraft, failPublishPublic, failPublishUnreadable } = this.options
+    if (failPublishDraft && this.failsFor(entry.tag)) throw new Error(failPublishDraft)
+    if (failPublishUnreadable && this.failsFor(entry.tag)) {
       this.unreadableIds.add(id)
-      throw new Error(this.failPublishUnreadable)
+      throw new Error(failPublishUnreadable)
     }
-    this.setPublished(id)
+    this.setPublished(entry, latest)
+    this.options.onPublish?.(entry.tag, this)
+    if (failPublishPublic && this.failsFor(entry.tag)) throw new Error(failPublishPublic)
+    this.stopAt('publish', entry.tag)
   }
 
   async releaseState(id: number): Promise<ReleaseState> {
-    this.calls.push(`releaseState:${id}`)
+    this.call(`releaseState:${id}`)
     if (this.unreadableIds.has(id)) {
       const entry = this.entries.find((item) => item.id === id)
       throw new Error(`release ${entry ? entry.tag : id} could not be read`)
@@ -327,30 +398,48 @@ class FakeReleases implements SceneryReleases {
   }
 
   async deleteDraft(id: number): Promise<void> {
-    this.calls.push('deleteDraft')
+    this.call('deleteDraft')
     const state = this.stateOf(id)
     const entry = this.entries.find((item) => item.id === id)
     if (state !== 'draft') throw new Error(`release ${entry ? entry.tag : id} is not a draft (${state})`)
-    if (this.failDelete) throw new Error(this.failDelete)
+    if (this.options.failDelete) throw new Error(this.options.failDelete)
     this.deletedIds.push(id)
     this.entries = this.entries.filter((item) => item.id !== id)
   }
 
   async downloadPublic(url: string): Promise<Buffer> {
-    this.calls.push(`downloadPublic:${url}`)
-    const mutated = this.mutateDownload?.(url)
-    if (mutated) return mutated
-    const bytes = this.publicFiles.get(url)
+    this.call(`downloadPublic:${url}`)
+    const tag = url.startsWith(`${RELEASES}/download/`) ? url.slice(`${RELEASES}/download/`.length).split('/')[0] : ''
+    this.stopAt('download', tag)
+    const bytes = this.options.mutateDownload?.(url) ?? this.answer(url)
     if (!bytes) throw new Error(`no public file at ${url}`)
     return bytes
+  }
+
+  /** What the address gives now: the latest one may still give the release before. */
+  private answer(url: string): Buffer | undefined {
+    if (url !== LATEST_LIST || this.lateReads === 0) return this.publicFile(url)
+    this.lateReads -= 1
+    return this.publicFiles.get(`${RELEASES}/download/${this.latestBefore}/scenery-1.txt`)
+  }
+
+  private failsFor(tag: string): boolean {
+    return this.options.failTag === undefined || this.options.failTag === tag
   }
 
   private nextId(): number {
     return this.entries.reduce((highest, entry) => Math.max(highest, entry.id), 0) + 1
   }
 
-  private setPublished(id: number): void {
-    this.entries = this.entries.map((entry) => (entry.id === id ? { ...entry, draft: false } : entry))
+  private setPublished(published: ReleaseEntry, latest: boolean): void {
+    this.entries = this.entries.map((entry) => (entry.id === published.id ? { ...entry, draft: false } : entry))
+    for (const [name, bytes] of this.uploads.get(published.id) ?? []) {
+      this.publicFiles.set(`${RELEASES}/download/${published.tag}/${name}`, bytes)
+    }
+    if (!latest) return
+    this.latestBefore = this.latestTag
+    this.lateReads = this.options.lateReads ?? 0
+    this.latestTag = published.tag
   }
 
   private stateOf(id: number): ReleaseState {
@@ -358,6 +447,57 @@ class FakeReleases implements SceneryReleases {
     if (!entry) return 'missing'
     return entry.draft ? 'draft' : 'published'
   }
+}
+
+/** The public releases of a list: one per airport, in its order, then the list's own. */
+function releasesOf(list: SceneryList): FakeRelease[] {
+  const airports = list.airports.map((airport) => ({ tag: `${airport.code}-v${airport.version}`, draft: false }))
+  return [...airports, { tag: `list-${list.release}`, draft: false }]
+}
+
+function fakeAfter(list: SceneryList, options: FakeOptions = {}): FakeReleases {
+  return new FakeReleases({
+    releases: releasesOf(list),
+    publishedLists: { [`list-${list.release}`]: signedListBytes(list) },
+    ...options,
+  })
+}
+
+function deleteCommand(id: number): string {
+  return `gh api -X DELETE repos/${REPO_SLUG}/releases/${id}`
+}
+
+/** What a failed creation says about a draft it found with the tag. */
+function foundDraft(tag: string, id: number): string {
+  return (
+    `draft ${id} with tag ${tag} may belong to another publish; nothing was deleted; ` +
+    `if no other publish is running, delete it with: ${deleteCommand(id)}`
+  )
+}
+
+function versionsOf(list: SceneryList): Record<string, string> {
+  return Object.fromEntries(list.airports.map((airport) => [airport.code, airport.version]))
+}
+
+const STARTING_CALLS = ['listReleases', 'repositoryIsEmpty', 'listTags']
+
+/** The calls just before the draft of the list: another run may have published one meanwhile. */
+const LOOK_AGAIN_CALLS = ['listReleases', 'listTags']
+const NOT_PUBLISHED = 'the list was not published, so users see no change; run publish again to finish'
+const CHECK_COMMAND = 'node scripts/scenery/publish.ts check'
+
+function listUrl(release: number): string {
+  return `${RELEASES}/download/list-${release}/scenery-1.txt`
+}
+
+/** The calls that publish one airport of the default two files under release id `id`. */
+function airportCalls(tag: string, id: number): string[] {
+  return [
+    `createDraft:${tag}`,
+    `publish:${id}:latest=false`,
+    `downloadPublic:${RELEASES}/download/${tag}/manifest.json`,
+    `downloadPublic:${RELEASES}/download/${tag}/tower.glb`,
+  ]
 }
 
 interface ContextOptions {
@@ -374,6 +514,7 @@ function contextFor(fake: FakeReleases, options: ContextOptions = {}) {
   const out: string[] = []
   const error: string[] = []
   const confirmCalls: string[] = []
+  const pauses: number[] = []
   const env: Record<string, string | undefined> = { TC3D_SCENERY_KEY: options.sceneryKey ?? keyPath }
   if (options.password !== null) env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = options.password ?? PASSWORD
   const context: PublishContext = {
@@ -392,12 +533,15 @@ function contextFor(fake: FakeReleases, options: ContextOptions = {}) {
       return options.confirmAnswer ?? 'publish'
     },
     askPassword: options.askPassword,
+    pause: async (ms) => {
+      pauses.push(ms)
+    },
     sceneryRoot,
     airportsPath,
     commandsPath: options.commandsPath ?? commandsNone,
     repoRoot: REPO,
   }
-  return { context, out, error, confirmCalls }
+  return { context, out, error, confirmCalls, pauses }
 }
 
 function checkError(root: string, cities = CITIES, files?: typeof NODE_SCENERY_FILES): string {
@@ -438,6 +582,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup.prefix = null
+  tempDirs.push(...cleanup.left.splice(0))
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
     if (dir) rmSync(dir, { recursive: true, force: true })
@@ -445,181 +591,230 @@ afterEach(() => {
 })
 
 describe('sceneryList', () => {
+  const contents = { 'manifest.json': 'm', 'tower.glb': 'old' }
+  const newContents = { 'manifest.json': 'm', 'tower.glb': 'new' }
+
+  /** Plans against a previous list whose own releases are all public, plus `tags` and `releases`. */
+  function planAfter(
+    previous: SceneryList,
+    current: ScannedAirport[],
+    extra: { releases?: string[]; tags?: string[]; files?: Map<string, SceneryFile[]>; again?: boolean } = {},
+  ): PublicationPlan {
+    const tags = [...releasesOf(previous).map((release) => release.tag), ...(extra.releases ?? [])]
+    const releases = tags.map((tag, at) => releaseEntry(at + 1, tag, false))
+    const published = { releases, tags: [...tags, ...(extra.tags ?? [])], files: extra.files ?? new Map() }
+    return planPublication(previous, current, published, extra.again ?? false)
+  }
+
   it('sortsAirportsAndFilesAndWritesTheExactBytes', () => {
     const manifestFile = file('manifest.json', '{}')
     const towerFile = file('tower.glb', 'glb')
     const list: SceneryList = {
-      release: 2,
+      release: 12,
       airports: [
-        { code: 'KSFO', name: 'San Francisco', release: 1, format: 1, files: [towerFile, manifestFile] },
-        {
-          code: 'KDEN',
-          name: 'Denver',
-          release: 2,
-          format: 1,
-          files: [file('westin-hotel.glb', 'glb'), manifestFile],
-        },
+        { code: 'KSFO', name: 'San Francisco', version: '1.10.0', format: 1, files: [towerFile, manifestFile] },
+        { code: 'KDEN', name: 'Denver', version: '2.0.1', format: 1, files: [manifestFile] },
       ],
     }
-    const expected = `${JSON.stringify(
-      {
-        release: 2,
-        airports: [
-          {
-            code: 'KDEN',
-            name: 'Denver',
-            release: 2,
-            format: 1,
-            files: [
-              { name: 'manifest.json', size: manifestFile.size, sha256: manifestFile.sha256 },
-              {
-                name: 'westin-hotel.glb',
-                size: Buffer.byteLength('glb'),
-                sha256: sha256('glb'),
-              },
-            ],
-          },
-          {
-            code: 'KSFO',
-            name: 'San Francisco',
-            release: 1,
-            format: 1,
-            files: [
-              { name: 'manifest.json', size: manifestFile.size, sha256: manifestFile.sha256 },
-              { name: 'tower.glb', size: towerFile.size, sha256: towerFile.sha256 },
-            ],
-          },
-        ],
-      },
-      null,
-      2,
-    )}\n`
-    expect(serializeList(list)).toEqual(Buffer.from(expected, 'utf8'))
-    expect(serializeList(list).toString('utf8')).toMatch(/\n$/)
+    const expected = `{
+  "release": 12,
+  "airports": [
+    {
+      "code": "KDEN",
+      "name": "Denver",
+      "version": "2.0.1",
+      "format": 1,
+      "files": [
+        {
+          "name": "manifest.json",
+          "size": 2,
+          "sha256": "${manifestFile.sha256}"
+        }
+      ]
+    },
+    {
+      "code": "KSFO",
+      "name": "San Francisco",
+      "version": "1.10.0",
+      "format": 1,
+      "files": [
+        {
+          "name": "manifest.json",
+          "size": 2,
+          "sha256": "${manifestFile.sha256}"
+        },
+        {
+          "name": "tower.glb",
+          "size": 3,
+          "sha256": "${towerFile.sha256}"
+        }
+      ]
+    }
+  ]
+}
+`
+    expect(serializeList(list).toString('utf8')).toBe(expected)
     expect(parseListJson(Buffer.from(expected, 'utf8'))).toEqual(JSON.parse(expected))
   })
 
-  it('makesTheFirstPublicationReleaseOneForEveryAirport', () => {
-    expect(nextReleaseNumber([])).toBe(1)
-    const current = [
-      scanned('KSFO', 'San Francisco', { 'manifest.json': 'm', 'tower.glb': 't' }),
-      scanned('KOAK', 'Oakland', { 'manifest.json': 'm' }),
-      scanned('KDEN', 'Denver', { 'manifest.json': 'm', 'tower.glb': 'd' }),
-    ]
-    const plan = planPublication(null, current, 1)
-    expect(plan.nothingChanged).toBe(false)
-    expect(plan.list.release).toBe(1)
-    expect(plan.list.airports.map((airport) => airport.code)).toEqual(['KDEN', 'KOAK', 'KSFO'])
-    for (const airport of plan.list.airports) {
-      expect({ code: airport.code, release: airport.release, format: airport.format }).toEqual({
-        code: airport.code,
-        release: 1,
-        format: 1,
-      })
+  it('refusesAListEntryWhoseVersionBreaksTheRuleOrIsZero', () => {
+    for (const version of ['1.0', 'v1.0.0', '01.0.0', '1.0.0-beta', '0.0.0', 1, undefined]) {
+      const entry = { code: 'KSFO', name: 'San Francisco', version, format: 1, files: [] }
+      const bytes = Buffer.from(JSON.stringify({ release: 1, airports: [entry] }))
+      expect(() => parseListJson(bytes), String(version)).toThrow(/airports\[0\].*version/)
     }
-    expect(plan.changed.map((change) => change.kind)).toEqual(['new', 'new', 'new'])
-    expect(noteLines(plan.changed)).toEqual([
-      'New: Denver (KDEN)',
-      'New: Oakland (KOAK)',
-      'New: San Francisco (KSFO)',
-    ])
-    expect(plan.uploads.map((upload) => upload.assetName)).toEqual([
-      'KDEN-manifest.json',
-      'KDEN-tower.glb',
-      'KOAK-manifest.json',
-      'KSFO-manifest.json',
-      'KSFO-tower.glb',
-    ])
-    expect(plan.uploads.find((upload) => upload.assetName === 'KDEN-tower.glb')?.path).toBe(
-      join('/scenery/KDEN/tower.glb'),
-    )
   })
 
-  it('givesTheNewReleaseToTheChangedAirportOnly', () => {
-    expect(
-      nextReleaseNumber([
-        { id: 1, tag: 'r1', draft: false, files: [] },
-        { id: 2, tag: 'r3', draft: false, files: [] },
-        { id: 3, tag: 'other', draft: false, files: [] },
-      ]),
-    ).toBe(4)
-    const contents = { 'manifest.json': 'm', 'tower.glb': 'old' }
+  it('namesTheTagsOfAirportsAndLists', () => {
+    expect(airportTag('KSFO', '1.0.0')).toBe('KSFO-v1.0.0')
+    expect(listTag(12)).toBe('list-12')
+    expect(listNumber('list-12')).toBe(12)
+    for (const other of ['r12', 'list-', 'list-x', 'list-012', 'KSFO-v1.0.0']) expect(listNumber(other)).toBeNull()
+  })
+
+  it('takesTheListNumberAboveEveryListTagReleaseAndTheVerifiedList', () => {
+    const releases = [releaseEntry(1, 'list-3', false), releaseEntry(2, 'KSFO-v9.0.0', false)]
+    const previous: SceneryList = { release: 7, airports: [] }
+    expect(nextListNumber({ releases: [], tags: [] }, null)).toBe(1)
+    expect(nextListNumber({ releases, tags: ['other', 'r40'] }, null)).toBe(4)
+    expect(nextListNumber({ releases, tags: ['list-5'] }, null)).toBe(6)
+    expect(nextListNumber({ releases, tags: ['list-5'] }, previous)).toBe(8)
+  })
+
+  it('plansEveryAirportOfAFirstPublicationAsNew', () => {
+    const current = [
+      scanned('KSFO', 'San Francisco', '1.2.0', { 'manifest.json': 'm', 'tower.glb': 't', 'base.glb': 'b' }),
+      scanned('KDEN', 'Denver', '0.1.0', { 'manifest.json': 'm', 'tower.glb': 'd' }),
+    ]
+    const plan = planPublication(null, current, { releases: [], tags: [], files: new Map() }, false)
+    expect(plan.nothingChanged).toBe(false)
+    expect(plan.list.release).toBe(1)
+    expect(plan.list.airports.map((a) => [a.code, a.version, a.format])).toEqual([
+      ['KDEN', '0.1.0', 1],
+      ['KSFO', '1.2.0', 1],
+    ])
+    expect(airportLines(plan.changed)).toEqual([
+      'KDEN Denver new 0.1.0 (2 files)',
+      'KSFO San Francisco new 1.2.0 (3 files)',
+    ])
+    const uploads = plan.changed.map((change) => (change.kind === 'release' ? change.files.map((f) => f.name) : []))
+    expect(uploads).toEqual([
+      ['manifest.json', 'tower.glb'],
+      ['base.glb', 'manifest.json', 'tower.glb'],
+    ])
+  })
+
+  it('takesTheRaisedVersionAndKeepsUnchangedEntries', () => {
+    const previous: SceneryList = {
+      release: 1,
+      airports: [listed('KDEN', 'Denver', '1.4.0', contents), listed('KOAK', 'Oakland', '1.9.0', contents)],
+    }
+    const current = [scanned('KDEN', 'Denver', '1.4.0', contents), scanned('KOAK', 'Oakland', '1.10.0', newContents)]
+    const plan = planAfter(previous, current)
+    expect(plan.list.release).toBe(2)
+    expect(plan.list.airports[0]).toEqual(previous.airports[0])
+    expect(versionsOf(plan.list)).toEqual({ KDEN: '1.4.0', KOAK: '1.10.0' })
+    expect(airportLines(plan.changed)).toEqual(['KOAK Oakland 1.9.0 -> 1.10.0 (2 files)'])
+    expect(plan.warnings).toEqual([])
+  })
+
+  it('refusesAChangedAirportWithTheSameOrALowerVersionAndNamesAllInOneError', () => {
     const previous: SceneryList = {
       release: 1,
       airports: [
-        listed('KDEN', 'Denver', 1, contents),
-        listed('KLAX', 'Los Angeles', 1, contents),
-        listed('KOAK', 'Oakland', 1, contents),
+        listed('KDEN', 'Denver', '1.0.0', contents),
+        listed('KOAK', 'Oakland', '1.10.0', contents),
+        listed('KSFO', 'San Francisco', '1.0.0', contents),
+        listed('KLAX', 'Los Angeles', '1.0.0', contents),
       ],
     }
     const current = [
-      scanned('KDEN', 'Denver', contents),
-      scanned('KLAX', 'Los Angeles', contents),
-      scanned('KOAK', 'Oakland', { 'manifest.json': 'm', 'tower.glb': 'new' }),
+      scanned('KDEN', 'Denver', '1.1.0', newContents),
+      scanned('KOAK', 'Oakland', '1.9.0', newContents),
+      scanned('KSFO', 'San Francisco', '1.0.0', newContents),
     ]
-    const plan = planPublication(previous, current, 2)
-    const releases = Object.fromEntries(plan.list.airports.map((a) => [a.code, [a.release, a.format]]))
-    expect(plan.list.release).toBe(2)
-    expect(releases).toEqual({
-      KDEN: [1, 1],
-      KLAX: [1, 1],
-      KOAK: [2, 1],
-    })
-    expect(plan.changed).toHaveLength(1)
-    expect({ code: plan.changed[0].code, kind: plan.changed[0].kind }).toEqual({
-      code: 'KOAK',
-      kind: 'updated',
-    })
-    expect(noteLines(plan.changed)).toEqual(['Updated: Oakland (KOAK)'])
-    expect(plan.uploads.map((upload) => upload.assetName)).toEqual([
-      'KOAK-manifest.json',
-      'KOAK-tower.glb',
+    expect(() => planAfter(previous, current)).toThrow(
+      new Error(
+        [
+          'KLAX (Los Angeles) is in the previous list but has no folder in scenery/',
+          'KOAK is 1.9.0, lower than the published 1.10.0; raise its version',
+          'KSFO changed since 1.0.0; raise its version',
+        ].join('\n'),
+      ),
+    )
+  })
+
+  it('refusesAVersionWhoseTagIsPublicWithOtherFilesOrUsedWithoutARelease', () => {
+    const previous: SceneryList = { release: 1, airports: [listed('KSFO', 'San Francisco', '1.0.0', contents)] }
+    const current = [
+      scanned('KSFO', 'San Francisco', '1.1.0', newContents),
+      scanned('KOAK', 'Oakland', '1.0.0', contents),
+    ]
+    const files = new Map([['KSFO-v1.1.0', [file('extra.glb', 'e'), file('manifest.json', 'm'), file('tower.glb', 'old')]]])
+    expect(() => planAfter(previous, current, { releases: ['KSFO-v1.1.0'], tags: ['KOAK-v1.0.0'], files })).toThrow(
+      new Error(
+        'KOAK-v1.0.0 is already used by a tag without a release; raise the version\n' +
+          'KSFO-v1.1.0 is already public with other files (extra.glb, tower.glb); raise the version',
+      ),
+    )
+  })
+
+  it('refusesAnUnchangedAirportWhoseReleaseIsGone', () => {
+    const previous: SceneryList = { release: 1, airports: [listed('KSFO', 'San Francisco', '1.0.0', contents)] }
+    const current = [scanned('KSFO', 'San Francisco', '1.0.0', contents)]
+    const published = { releases: [releaseEntry(1, 'list-1', false)], tags: ['list-1', 'KSFO-v1.0.0'], files: new Map() }
+    for (const again of [false, true]) {
+      expect(() => planPublication(previous, current, published, again)).toThrow(
+        new Error('KSFO is unchanged, but its release KSFO-v1.0.0 is not published; raise its version'),
+      )
+    }
+  })
+
+  it('warnsOfAHigherPublicVersionThatTheListDoesNotNameAndGoesOn', () => {
+    const previous: SceneryList = {
+      release: 1,
+      airports: [listed('KOAK', 'Oakland', '1.0.0', contents), listed('KSFO', 'San Francisco', '1.0.0', contents)],
+    }
+    const current = [
+      scanned('KOAK', 'Oakland', '1.0.0', contents),
+      scanned('KSFO', 'San Francisco', '1.1.0', newContents),
+    ]
+    const releases = ['KSFO-v1.0.5', 'KSFO-v9.0.0', 'KSFO-v10.0.0', 'KOAK-v1.0.1', 'KOAK-vnext']
+    const plan = planAfter(previous, current, { releases })
+    expect(versionsOf(plan.list)).toEqual({ KOAK: '1.0.0', KSFO: '1.1.0' })
+    expect(plan.warnings).toEqual([
+      'warning: KOAK-v1.0.1 is public but not in the list; the list names KOAK 1.0.0',
+      'warning: KSFO-v10.0.0 is public but not in the list; the list names KSFO 1.1.0',
     ])
   })
 
   it('changesOnlyTheListWhenOnlyTheNameChanged', () => {
-    const contents = { 'manifest.json': 'm', 'tower.glb': 'same' }
-    const previous: SceneryList = {
-      release: 1,
-      airports: [listed('KSFO', 'San Francisco', 1, contents)],
-    }
-    const current = [scanned('KSFO', 'San Francisco Bay', contents)]
-    const plan = planPublication(previous, current, 2)
+    const previous: SceneryList = { release: 1, airports: [listed('KSFO', 'San Francisco', '1.0.0', contents)] }
+    const plan = planAfter(previous, [scanned('KSFO', 'San Francisco Bay', '1.0.0', contents)])
     expect(plan.nothingChanged).toBe(false)
-    expect(plan.list.release).toBe(2)
-    expect(plan.list.airports[0].name).toBe('San Francisco Bay')
-    expect(plan.list.airports[0].release).toBe(1)
-    expect(plan.uploads).toEqual([])
-    expect(noteLines(plan.changed)).toEqual(['Updated: San Francisco Bay (KSFO)'])
-    expect(plan.listBytes.equals(serializeList(previous))).toBe(false)
+    expect(plan.list).toEqual({
+      release: 2,
+      airports: [{ ...previous.airports[0], name: 'San Francisco Bay' }],
+    })
+    expect(plan.changed).toEqual([{ kind: 'name', code: 'KSFO', name: 'San Francisco Bay' }])
+    expect(airportLines(plan.changed)).toEqual(['KSFO San Francisco Bay: name only'])
   })
 
   it('publishesNothingWhenNothingChanged', async () => {
     writeValidScenery(['KSFO'])
     const current = checkScenery(sceneryRoot, CITIES)
-    const previous: SceneryList = {
-      release: 1,
-      airports: current.map((airport) => ({
-        code: airport.code,
-        name: airport.name,
-        release: 1,
-        format: 1,
-        files: airport.files,
-      })),
-    }
-    const plan = planPublication(previous, current, 2)
+    const previous: SceneryList = { release: 1, airports: current.map(listedAsScanned) }
+    const plan = planAfter(previous, current)
     expect(plan.nothingChanged).toBe(true)
-    expect(plan.uploads).toEqual([])
     expect(plan.changed).toEqual([])
     expect(plan.listBytes).toEqual(serializeList(previous))
 
-    const previousBytes = signedListBytes(previous)
-    const fake = new FakeReleases({ releases: [{ tag: 'r1', draft: false }], publishedLists: { r1: previousBytes } })
+    const fake = fakeAfter(previous)
     const { context, out, confirmCalls } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(0)
-    expect(out.join('\n')).toContain('nothing to publish')
-    expect(fake.calls).toEqual(['listReleases', 'repositoryIsEmpty', 'listTags', 'readPublishedList:r1'])
+    expect(out).toEqual(['nothing to publish'])
+    expect(fake.calls).toEqual([...STARTING_CALLS, 'readPublishedList:list-1'])
     expect(confirmCalls).toEqual([])
   })
 })
@@ -933,13 +1128,12 @@ describe('sceneryVersions', () => {
 describe('sceneryRefusalsThroughTheFlow', () => {
   it('refusesALeftOverDraftWithItsTagIdAndDeleteCommand', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({ releases: [{ id: 7, tag: 'r2', draft: true }] })
+    const fake = new FakeReleases({ releases: [{ id: 7, tag: 'KSFO-v1.0.0', draft: true }] })
     const { context, error } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(1)
     const text = error.join('\n')
-    expect(text).toContain('r2')
-    expect(text).toContain('7')
+    expect(text).toContain('draft release KSFO-v1.0.0 (id 7) exists')
     expect(text).toContain(`gh api -X DELETE repos/${REPO_SLUG}/releases/7`)
     expect(text).toContain('no other publish is running')
     expect(fake.calls).toEqual(['listReleases'])
@@ -947,42 +1141,57 @@ describe('sceneryRefusalsThroughTheFlow', () => {
 
   it('refusesAPreviousListWithABrokenSignature', async () => {
     writeValidScenery()
-    const previous: SceneryList = {
-      release: 1,
-      airports: [listed('KSFO', 'San Francisco', 1, { 'manifest.json': manifest('KSFO') })],
-    }
-    const broken = signedListBytes(previous)
-    broken[broken.length - 2] ^= 1
-    const fake = new FakeReleases({ releases: [{ tag: 'r1', draft: false }], publishedLists: { r1: broken } })
+    const previous: SceneryList = { release: 1, airports: [listedBefore('KSFO', 'San Francisco')] }
+    const fake = fakeAfter(previous, { publishedLists: { 'list-1': flipped(signedListBytes(previous)) } })
     const { context, error } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(1)
     expect(error.join('\n')).toMatch(/signature does not match the signed bytes/)
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'readPublishedList:r1',
-    ])
+    expect(fake.calls).toEqual([...STARTING_CALLS, 'readPublishedList:list-1'])
   })
 
   it('refusesAnAirportThatVanishedFromScenery', async () => {
-    writeValidScenery(['KSFO'])
+    writeValidScenery(['KSFO'], { KSFO: '1.1.0' })
     const previous: SceneryList = {
       release: 1,
-      airports: [
-        listed('KSFO', 'San Francisco', 1, { 'manifest.json': manifest('KSFO'), 'tower.glb': 'x' }),
-        listed('KLAX', 'Los Angeles', 1, { 'manifest.json': manifest('KLAX'), 'tower.glb': 'x' }),
-      ],
+      airports: [listedBefore('KSFO', 'San Francisco'), listedBefore('KLAX', 'Los Angeles')],
     }
-    const previousBytes = signedListBytes(previous)
-    const fake = new FakeReleases({ releases: [{ tag: 'r1', draft: false }], publishedLists: { r1: previousBytes } })
+    const fake = fakeAfter(previous)
     const { context, error } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(1)
     expect(error.join('\n')).toContain('KLAX (Los Angeles)')
     expect(error.join('\n')).toMatch(/no folder in scenery/)
-    expect(fake.calls).toEqual(['listReleases', 'repositoryIsEmpty', 'listTags', 'readPublishedList:r1'])
+    expect(fake.calls).toEqual([...STARTING_CALLS, 'readPublishedList:list-1'])
+  })
+
+  it('stopsTheWholePublicationForOneAirportThatWasNotRaisedBeforeAskingForThePassword', async () => {
+    writeValidScenery(['KDEN', 'KOAK', 'KSFO'], { KDEN: '1.1.0', KSFO: '1.1.0' })
+    const previous: SceneryList = {
+      release: 1,
+      airports: [
+        listedBefore('KDEN', 'Denver'),
+        listedBefore('KOAK', 'Oakland'),
+        listedBefore('KSFO', 'San Francisco'),
+      ],
+    }
+    const fake = fakeAfter(previous)
+    let asked = 0
+    const { context, out, error, confirmCalls } = contextFor(fake, {
+      password: null,
+      askPassword: async () => {
+        asked += 1
+        return PASSWORD
+      },
+    })
+    const code = await runCommand(['publish'], context)
+    expect(code).toBe(1)
+    expect(error.at(-1)).toBe('publish: KOAK changed since 1.0.0; raise its version')
+    expect(asked).toBe(0)
+    expect(confirmCalls).toEqual([])
+    expect(out).toEqual([])
+    expect(fake.drafts).toEqual([])
+    expect(fake.calls).toEqual([...STARTING_CALLS, 'readPublishedList:list-1'])
   })
 
   it('refusesABadManifestVersionBeforeTheKeyOrAReleaseCallIsTouched', async () => {
@@ -1025,7 +1234,7 @@ describe('sceneryRefusalsThroughTheFlow', () => {
 describe('scenerySigning', () => {
   it('signsWithARealThrowawayKeyAndVerifiesTheDecodedSignature', () => {
     const json = Buffer.from('{"release":1,"airports":[]}\n')
-    const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO })
+    const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO, warn: failOnWarning })
     const lines = signature.split('\n')
     expect(lines).toHaveLength(5)
     expect(lines[4]).toBe('')
@@ -1042,7 +1251,7 @@ describe('scenerySigning', () => {
 
   it('refusesAJsonByteFlippedAfterSigning', () => {
     const json = Buffer.from('{"release":1,"airports":[]}\n')
-    const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO })
+    const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO, warn: failOnWarning })
     const signed = Buffer.concat([Buffer.from(signature, 'utf8'), json])
     signed[signed.length - 2] ^= 1
     expect(() => verifySignedList(signed, readPublicKey(keyPath).keyLine)).toThrow(
@@ -1052,7 +1261,7 @@ describe('scenerySigning', () => {
 
   it('refusesATrustedCommentByteFlippedAfterSigning', () => {
     const json = Buffer.from('{"release":1,"airports":[]}\n')
-    const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO })
+    const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO, warn: failOnWarning })
     const lines = signature.split('\n')
     lines[2] = lines[2].replace(/\d/, (digit) => (digit === '9' ? '8' : String(Number(digit) + 1)))
     const changed = Buffer.concat([Buffer.from(`${lines.join('\n')}`, 'utf8'), json])
@@ -1063,14 +1272,14 @@ describe('scenerySigning', () => {
 
   it('refusesASignatureMadeWithAnotherKey', () => {
     const json = Buffer.from('{"release":1,"airports":[]}\n')
-    const signature = signListJson(json, { keyPath: otherKeyPath, password: PASSWORD, repoRoot: REPO })
+    const signature = signListJson(json, { keyPath: otherKeyPath, password: PASSWORD, repoRoot: REPO, warn: failOnWarning })
     const signed = Buffer.concat([Buffer.from(signature, 'utf8'), json])
     expect(() => verifySignedList(signed, readPublicKey(keyPath).keyLine)).toThrow(/different key id/)
   })
 
   it('refusesALegacySignatureAlgorithm', () => {
     const json = Buffer.from('{"release":1,"airports":[]}\n')
-    const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO })
+    const signature = signListJson(json, { keyPath, password: PASSWORD, repoRoot: REPO, warn: failOnWarning })
     const lines = signature.split('\n')
     const raw = Buffer.from(lines[1], 'base64')
     raw.write('Ed', 0, 'latin1')
@@ -1081,7 +1290,7 @@ describe('scenerySigning', () => {
 
   it('keepsThePasswordOutOfOutputEvenWhenSigningFailsWithAWrongOne', async () => {
     const wrong = `${PASSWORD} wrong`
-    expect(() => signListJson(Buffer.from('{}'), { keyPath, password: wrong, repoRoot: REPO })).toThrow(
+    expect(() => signListJson(Buffer.from('{}'), { keyPath, password: wrong, repoRoot: REPO, warn: failOnWarning })).toThrow(
       /signing failed|incorrect/,
     )
     writeValidScenery()
@@ -1097,223 +1306,323 @@ describe('scenerySigning', () => {
 })
 
 describe('publishFlow', () => {
-  it('recordsTheCallsInOrderAndUploadsOnlyTheChangedAirports', async () => {
-    writeValidScenery(['KSFO', 'KLAX', 'KOAK'])
-    const current = checkScenery(sceneryRoot, CITIES)
-    const previousAirports = current.map((airport) => ({
-      code: airport.code,
-      name: airport.name,
-      release: 1,
-      format: 1,
-      files:
-        airport.code === 'KOAK'
-          ? [file('manifest.json', manifest('KOAK', ['tower.glb'])), file('tower.glb', 'old-tower')]
-          : airport.files,
-    }))
-    const previous: SceneryList = { release: 1, airports: previousAirports }
-    const previousBytes = signedListBytes(previous)
-    const fake = new FakeReleases({ releases: [{ tag: 'r1', draft: false }], publishedLists: { r1: previousBytes } })
-    const { context, out, error, confirmCalls } = contextFor(fake)
+  /** Each kind of release a publication of one new KSFO makes, with what a failure at it says after the reason. */
+  const STAGES = [
+    { tag: 'KSFO-v1.0.0', id: 1, before: [] as string[], suffix: `; ${NOT_PUBLISHED}` },
+    {
+      tag: 'list-1',
+      id: 2,
+      before: [...airportCalls('KSFO-v1.0.0', 1), ...LOOK_AGAIN_CALLS],
+      suffix: `; 1 of 1 airport(s) are public, but ${NOT_PUBLISHED}`,
+    },
+  ]
+  const KSFO_PUBLIC = { tag: 'KSFO-v1.0.0', draft: false }
+
+  function publicBefore(stage: (typeof STAGES)[number]): Array<{ tag: string; draft: boolean }> {
+    return stage.tag === 'list-1' ? [KSFO_PUBLIC] : []
+  }
+
+  function meantDraft(tag: string) {
+    return { tag, title: 'title', notes: 'notes', files: [], expected: [] }
+  }
+
+  it('publishesEachChangedAirportThenTheListAndMarksOnlyTheListLatest', async () => {
+    writeValidScenery(['KSFO', 'KLAX', 'KOAK'], { KSFO: '1.1.0' })
+    const klax = checkScenery(sceneryRoot, CITIES).find((airport) => airport.code === 'KLAX')!
+    const previous: SceneryList = {
+      release: 11,
+      airports: [{ ...listedAsScanned(klax), name: 'LA' }, listedBefore('KSFO', 'San Francisco')],
+    }
+    const fake = fakeAfter(previous)
+    const { context, out, error, confirmCalls } = contextFor(fake, {
+      onConfirm: () => {
+        expect(fake.drafts).toEqual([])
+        expect(out).toHaveLength(4)
+      },
+    })
     const code = await runCommand(['publish'], context)
+    expect(error).toHaveLength(1)
+    expect(error[0]).toMatch(/PUBLIC_KEY .* None/)
     expect(code).toBe(0)
     expect(confirmCalls).toHaveLength(1)
     expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'readPublishedList:r1',
-      'createDraft',
-      'publish:2:latest=true',
-      `downloadPublic:${RELEASES}/latest/download/scenery-1.txt`,
-      `downloadPublic:${RELEASES}/download/r2/KOAK-manifest.json`,
-      `downloadPublic:${RELEASES}/download/r2/KOAK-tower.glb`,
+      ...STARTING_CALLS,
+      'readPublishedList:list-11',
+      ...airportCalls('KOAK-v1.0.0', 4),
+      ...airportCalls('KSFO-v1.1.0', 5),
+      ...LOOK_AGAIN_CALLS,
+      'createDraft:list-12',
+      'publish:6:latest=true',
+      `downloadPublic:${listUrl(12)}`,
+      `downloadPublic:${LATEST_LIST}`,
     ])
-    expect(fake.uploadedFiles.map((upload) => upload.name)).toEqual([
-      'KOAK-manifest.json',
-      'KOAK-tower.glb',
-      'scenery-1.txt',
+    const lines = [
+      'KLAX Los Angeles: name only',
+      'KOAK Oakland new 1.0.0 (2 files)',
+      'KSFO San Francisco 1.0.0 -> 1.1.0 (2 files)',
+    ]
+    expect(fake.drafts).toEqual([
+      {
+        tag: 'KOAK-v1.0.0',
+        title: 'Oakland (KOAK) 1.0.0',
+        notes: 'Official TowerCab 3D scenery for Oakland (KOAK), version 1.0.0.',
+        files: ['manifest.json', 'tower.glb'],
+      },
+      {
+        tag: 'KSFO-v1.1.0',
+        title: 'San Francisco (KSFO) 1.1.0',
+        notes: 'Official TowerCab 3D scenery for San Francisco (KSFO), version 1.1.0.',
+        files: ['manifest.json', 'tower.glb'],
+      },
+      { tag: 'list-12', title: 'Scenery list 12', notes: lines.join('\n'), files: ['scenery-1.txt'] },
     ])
-    expect(fake.draftTitle).toBe('Scenery 2')
-    expect(fake.draftNotes).toBe('Updated: Oakland (KOAK)')
-    const latest = fake.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)
-    expect(latest).toBeDefined()
-    const published = parseListJson(verifySignedList(latest!, readPublicKey(keyPath).keyLine))
-    expect(published.release).toBe(2)
-    expect(published.airports.map((a) => [a.code, a.release, a.format])).toEqual([
-      ['KLAX', 1, 1],
-      ['KOAK', 2, 1],
-      ['KSFO', 1, 1],
+    expect(fake.latestList().release).toBe(12)
+    expect(versionsOf(fake.latestList())).toEqual({ KLAX: '1.0.0', KOAK: '1.0.0', KSFO: '1.1.0' })
+    const listSize = fake.publicFile(LATEST_LIST)!.length
+    expect(out).toEqual([
+      `list 12: 2 airport(s) to publish, 4 file(s) to upload, list ${listSize} bytes`,
+      ...lines,
+      'published list 12: 2 airport(s) published, 4 file(s) uploaded',
     ])
-    expect(out.join('\n')).toContain('publication r2')
-    expect(out.join('\n')).toContain('Updated: Oakland (KOAK)')
-    expect(out.join('\n')).toContain('published r2')
-    expect(error.join('\n')).toMatch(/PUBLIC_KEY .* None/)
     expect([...out, ...error].join('\n')).not.toContain(PASSWORD)
   })
 
-  it('deletesTheDraftWhenAnUploadThrows', async () => {
+  it('publishesOnlyTheListWhenOnlyANameChanged', async () => {
+    writeValidScenery(['KSFO'])
+    const current = checkScenery(sceneryRoot, CITIES)
+    const previous: SceneryList = {
+      release: 1,
+      airports: current.map((airport) => ({ ...listedAsScanned(airport), name: 'Frisco' })),
+    }
+    const fake = fakeAfter(previous)
+    const code = await runCommand(['publish', '--yes'], contextFor(fake).context)
+    expect(code).toBe(0)
+    expect(fake.drafts.map((draft) => [draft.tag, draft.notes])).toEqual([['list-2', 'KSFO San Francisco: name only']])
+    expect(fake.latestList().airports[0].name).toBe('San Francisco')
+  })
+
+  it('printsTheWarningOfAHigherPublicVersionAndPublishes', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({ failCreateAfter: 'upload failed' })
+    const fake = new FakeReleases({ releases: [{ tag: 'KSFO-v2.0.0', draft: false }] })
     const { context, error } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'createDraft',
-      'listReleases',
-      'deleteDraft',
-    ])
-    expect(error.join('\n')).toContain('upload failed')
-    expect(error.join('\n')).toContain('deleted draft r1')
-    expect(fake.releases).toEqual([])
+    expect(code).toBe(0)
+    expect(error).toContain('warning: KSFO-v2.0.0 is public but not in the list; the list names KSFO 1.0.0')
+    expect(versionsOf(fake.latestList())).toEqual({ KSFO: '1.0.0' })
+  })
+
+  it('saysHowManyAirportsArePublicWhenTheSecondOneFails', async () => {
+    writeValidScenery(['KOAK', 'KSFO'])
+    const cases: Array<{ options: FakeOptions; publicCount: number }> = [
+      { options: { failCreateBefore: 'step failed', failTag: 'KSFO-v1.0.0' }, publicCount: 1 },
+      { options: { failPublishDraft: 'step failed', failTag: 'KSFO-v1.0.0' }, publicCount: 1 },
+      { options: { failPublishPublic: 'step failed', failTag: 'KSFO-v1.0.0' }, publicCount: 2 },
+    ]
+    for (const { options, publicCount } of cases) {
+      const fake = new FakeReleases(options)
+      const { context, out, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      const text = error.join('\n')
+      expect(text).toContain('step failed')
+      expect(text).toContain(
+        `; ${publicCount} of 2 airport(s) are public, but ${NOT_PUBLISHED}`,
+      )
+      expect(fake.releases.filter((release) => !release.draft)).toHaveLength(publicCount)
+      expect(fake.calls).not.toContain('createDraft:list-1')
+      expect(out.join('\n')).not.toContain('published list')
+    }
+  })
+
+  it('namesTheDraftAndDeletesNothingWhenAnUploadThrows', async () => {
+    writeValidScenery()
+    for (const stage of STAGES) {
+      const fake = new FakeReleases({ failCreateAfter: 'upload failed', failTag: stage.tag })
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      expect(fake.calls).toEqual([...STARTING_CALLS, ...stage.before, `createDraft:${stage.tag}`, 'listReleases'])
+      expect(error.at(-1)).toBe(`publish: upload failed; ${foundDraft(stage.tag, stage.id)}${stage.suffix}`)
+      expect(fake.releases).toEqual([...publicBefore(stage), { tag: stage.tag, draft: true }])
+    }
   })
 
   it('leavesNoDraftWhenCreateFailsBeforeTheDraftExists', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({ failCreateBefore: 'upload failed' })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'createDraft',
-      'listReleases',
-    ])
-    expect(error.join('\n')).toContain('upload failed')
-    expect(error.join('\n')).not.toContain('deleted draft')
-    expect(fake.releases).toEqual([])
+    for (const stage of STAGES) {
+      const fake = new FakeReleases({ failCreateBefore: 'upload failed', failTag: stage.tag })
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      expect(fake.calls).toEqual([...STARTING_CALLS, ...stage.before, `createDraft:${stage.tag}`, 'listReleases'])
+      expect(error.at(-1)).toBe(`publish: upload failed${stage.suffix}`)
+      expect(fake.releases).toEqual(publicBefore(stage))
+    }
   })
 
   it('deletesTheDraftWhenAnAssetOfTheWrongSizeAppears', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({
-      corruptAssets: (assets) =>
-        assets.map((asset) => (asset.name === 'scenery-1.txt' ? { ...asset, size: asset.size + 1 } : asset)),
-    })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'createDraft',
-      'deleteDraft',
-    ])
-    expect(error.join('\n')).toMatch(/scenery-1\.txt has size \d+, expected \d+/)
-    expect(error.join('\n')).toContain('deleted draft r1')
-    expect(fake.releases).toEqual([])
-  })
-
-  it('reportsBothErrorsWhenTheUploadAndTheDeletionThrow', async () => {
-    writeValidScenery()
-    const fake = new FakeReleases({ failCreateAfter: 'upload failed', failDelete: 'delete failed' })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    const text = error.join('\n')
-    expect(text).toContain('upload failed')
-    expect(text).toContain('delete failed')
-    expect(text.indexOf('upload failed')).toBeLessThan(text.indexOf('delete failed'))
-    expect(text).toContain('could not delete draft r1: delete failed')
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'createDraft',
-      'listReleases',
-      'deleteDraft',
-    ])
-  })
-
-  it('rethrowsAnUnidentifiedCreatedDraftUntouchedWithoutListingAgain', async () => {
-    writeValidScenery()
-    const messages = [
-      'expected one draft release with tag r1 after creating it, found 0 (ids: none); nothing was deleted',
-      'expected one draft release with tag r1 after creating it, found 2 (ids: 60, 61); nothing was deleted',
-    ]
-    for (const message of messages) {
-      const fake = new FakeReleases({ failCreateUnidentified: message })
+    for (const stage of STAGES) {
+      const fake = new FakeReleases({
+        corruptAssets: (assets, tag) =>
+          tag === stage.tag ? assets.map((asset) => ({ ...asset, size: asset.size + 1 })) : assets,
+      })
       const { context, error } = contextFor(fake)
       const code = await runCommand(['publish', '--yes'], context)
       expect(code).toBe(1)
-      expect(error.find((line) => line.startsWith('publish: '))).toBe(`publish: ${message}`)
-      expect(fake.calls).toEqual(['listReleases', 'repositoryIsEmpty', 'listTags', 'createDraft'])
-      expect(fake.deletedIds).toEqual([])
+      expect(fake.calls).toEqual([...STARTING_CALLS, ...stage.before, `createDraft:${stage.tag}`, 'deleteDraft'])
+      expect(error.join('\n')).toMatch(/(scenery-1\.txt|tower\.glb) has size \d+, expected \d+/)
+      expect(error.join('\n')).toContain(`deleted draft ${stage.tag}${stage.suffix}`)
+      expect(fake.releases).toEqual(publicBefore(stage))
     }
   })
 
-  it('deletesOnlyTheNewDraftWhenAPublishedAndADraftShareTheTagAfterCreateFails', async () => {
+  it('reportsBothErrorsWhenPublishingAndTheDeletionThrow', async () => {
+    writeValidScenery()
+    for (const stage of STAGES) {
+      const fake = new FakeReleases({
+        failPublishDraft: 'publish failed',
+        failDelete: 'delete failed',
+        failTag: stage.tag,
+      })
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      expect(error.at(-1)).toBe(
+        `publish: publish failed; could not delete draft ${stage.tag}: delete failed${stage.suffix}`,
+      )
+      expect(fake.calls.slice(-2)).toEqual([`releaseState:${stage.id}`, 'deleteDraft'])
+    }
+  })
+
+  it('leavesAnUnidentifiedCreatedDraftUntouchedWithoutListingAgain', async () => {
+    writeValidScenery()
+    for (const stage of STAGES) {
+      for (const found of ['found 0 (ids: none)', 'found 2 (ids: 60, 61)']) {
+        const message = `expected one draft release with tag ${stage.tag} after creating it, ${found}; nothing was deleted`
+        const fake = new FakeReleases({ failCreateUnidentified: message, failTag: stage.tag })
+        const { context, error } = contextFor(fake)
+        const code = await runCommand(['publish', '--yes'], context)
+        expect(code).toBe(1)
+        expect(error.at(-1)).toBe(`publish: ${message}${stage.suffix}`)
+        expect(fake.calls).toEqual([...STARTING_CALLS, ...stage.before, `createDraft:${stage.tag}`])
+        expect(fake.deletedIds).toEqual([])
+      }
+    }
+  })
+
+  it('namesOnlyTheDraftWhenAPublishedAndADraftShareTheTagAfterCreateFails', async () => {
     writeValidScenery()
     const fake = new FakeReleases({ failCreateAfter: 'upload failed', publishedOnCreateId: 10 })
     const { context, error } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(1)
-    expect(error.join('\n')).toContain('upload failed')
-    expect(error.join('\n')).toContain('deleted draft r1')
-    expect(fake.deletedIds).toEqual([1])
-    expect(fake.releases).toEqual([{ tag: 'r1', draft: false }])
-  })
-
-  it('keepsADraftThatWasAlreadyListedWhenCreateFails', async () => {
-    writeValidScenery()
-    const fake = new FakeReleases({ releases: [{ id: 7, tag: 'r1', draft: true }], failCreateBefore: 'upload failed' })
-    const { context } = contextFor(fake)
-    await expect(
-      createDraftTracked(context, { release: 1, startingIds: new Set([7]) }, 'notes', [], []),
-    ).rejects.toThrow(
-      'upload failed; draft 7 with tag r1 was already listed before this run and may belong to another publish; ' +
-        'nothing was deleted',
-    )
+    expect(error.at(-1)).toContain(`upload failed; ${foundDraft('KSFO-v1.0.0', 1)}`)
+    expect(error.at(-1)).not.toContain('releases/10')
     expect(fake.deletedIds).toEqual([])
-    expect(fake.releases).toEqual([{ tag: 'r1', draft: true }])
-    expect(fake.calls).toEqual(['createDraft', 'listReleases'])
+    expect(fake.releases).toHaveLength(2)
   })
 
-  it('keepsEveryDraftWhenCreateFailsWithSeveralOrAnUnreadableListing', async () => {
+  it('keepsEveryDraftWhenCreateFailsWithOneOrSeveralOrAnUnreadableListing', async () => {
+    for (const { tag } of STAGES) {
+      const releases = [{ id: 7, tag, draft: true }]
+      const one = new FakeReleases({ releases, failCreateBefore: 'upload failed' })
+      await expect(createDraftTracked(contextFor(one).context, meantDraft(tag))).rejects.toThrow(
+        new Error(`upload failed; ${foundDraft(tag, 7)}`),
+      )
+      expect(one.calls).toEqual([`createDraft:${tag}`, 'listReleases'])
+
+      const several = new FakeReleases({ releases, failCreateAfter: 'upload failed' })
+      await expect(createDraftTracked(contextFor(several).context, meantDraft(tag))).rejects.toThrow(
+        new Error(`upload failed; ${foundDraft(tag, 7)}; ${foundDraft(tag, 8)}`),
+      )
+      expect(several.deletedIds).toEqual([])
+      expect(several.releases).toEqual([
+        { tag, draft: true },
+        { tag, draft: true },
+      ])
+
+      const unreadable = new FakeReleases({ failCreateBefore: 'upload failed', failListReleases: 'network down' })
+      await expect(createDraftTracked(contextFor(unreadable).context, meantDraft(tag))).rejects.toThrow(
+        `upload failed; could not read release ${tag}: network down; nothing was deleted`,
+      )
+      expect(unreadable.deletedIds).toEqual([])
+    }
+  })
+
+  it('countsAnAirportWhoseStateCouldNotBeReadAsUnknown', async () => {
+    writeValidScenery(['KOAK', 'KSFO'])
+    const fake = new FakeReleases({ failPublishUnreadable: 'publish failed', failTag: 'KSFO-v1.0.0' })
+    const { context, error } = contextFor(fake)
+    expect(await runCommand(['publish', '--yes'], context)).toBe(1)
+    expect(error.at(-1)).toContain(`; at least 1 of 2 airport(s) are public, but ${NOT_PUBLISHED}`)
+  })
+
+  it('warnsWithThePathAndGoesOnWhenAStagingFolderCannotBeRemoved', async () => {
     writeValidScenery()
-    const several = new FakeReleases({
-      releases: [{ id: 7, tag: 'r1', draft: true }],
-      failCreateAfter: 'upload failed',
-    })
-    const first = contextFor(several)
-    await expect(
-      createDraftTracked(first.context, { release: 1, startingIds: new Set([7]) }, 'notes', [], []),
-    ).rejects.toThrow('upload failed; drafts 7, 8 with tag r1 may belong to another publish; nothing was deleted')
-    expect(several.deletedIds).toEqual([])
-    expect(several.releases).toEqual([
-      { tag: 'r1', draft: true },
-      { tag: 'r1', draft: true },
-    ])
-
-    const unreadable = new FakeReleases({ failCreateBefore: 'upload failed', failListReleases: 'network down' })
-    const second = contextFor(unreadable)
-    await expect(
-      createDraftTracked(second.context, { release: 1, startingIds: new Set() }, 'notes', [], []),
-    ).rejects.toThrow('upload failed; could not read release r1: network down; nothing was deleted')
-    expect(unreadable.deletedIds).toEqual([])
+    for (const prefix of ['tc3d-scenery-publish-', 'tc3d-scenery-sign-']) {
+      cleanup.prefix = prefix
+      const fake = new FakeReleases()
+      const { context, out, error } = contextFor(fake)
+      expect(await runCommand(['publish', '--yes'], context)).toBe(0)
+      expect(out.at(-1)).toMatch(/^published list 1: /)
+      const warnings = error.filter((line) => line.startsWith('warning: could not remove the temporary folder '))
+      expect(warnings).toHaveLength(prefix === 'tc3d-scenery-sign-' ? 1 : 2)
+      for (const warning of warnings) {
+        expect(warning).toContain(prefix)
+        expect(warning).toContain('EBUSY: folder in use')
+      }
+    }
   })
 
-  it('deletesNothingAndExitsOneWhenAPublicFileDiffersAfterPublishing', async () => {
+  it('keepsTheFirstErrorWhenAStagingFolderCannotBeRemoved', async () => {
+    writeValidScenery()
+    cleanup.prefix = 'tc3d-scenery-'
+    const failed = contextFor(new FakeReleases({ failCreateBefore: 'upload failed' }))
+    expect(await runCommand(['publish', '--yes'], failed.context)).toBe(1)
+    expect(failed.error.at(-1)).toBe(`publish: upload failed; ${NOT_PUBLISHED}`)
+
+    const unsigned = contextFor(new FakeReleases(), { password: 'wrong' })
+    expect(await runCommand(['publish', '--yes'], unsigned.context)).toBe(1)
+    expect(unsigned.error.at(-1)).toContain('signing failed')
+  })
+
+  it('stopsBeforeTheListAndDeletesNothingWhenAnAirportsPublicFileDiffers', async () => {
     writeValidScenery()
     const fake = new FakeReleases({
-      mutateDownload: (url) => (url.endsWith('KSFO-tower.glb') ? Buffer.from('changed bytes') : null),
+      mutateDownload: (url) => (url.endsWith('/tower.glb') ? Buffer.from('changed bytes') : null),
     })
     const { context, error } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(1)
-    expect(fake.calls).not.toContain('deleteDraft')
-    expect(fake.releases).toEqual([{ tag: 'r1', draft: false }])
+    expect(fake.calls).toEqual([...STARTING_CALLS, ...airportCalls('KSFO-v1.0.0', 1)])
+    expect(fake.releases).toEqual([KSFO_PUBLIC])
     const text = error.join('\n')
-    expect(text).toContain('r1 is public')
-    expect(text).toContain('KSFO-tower.glb')
-    expect(text).toMatch(/does not match|differs/)
-    expect(text).toContain('new publication')
-    expect(text).toContain('node scripts/scenery/publish.ts publish --again KSFO')
+    expect(text).toContain('KSFO-v1.0.0 is public, but what was published does not match')
+    expect(text).toContain(`${RELEASES}/download/KSFO-v1.0.0/tower.glb differs`)
+    expect(text).toContain('raise the version of KSFO and publish again')
+    expect(text).toContain('1 of 1 airport(s) are public')
+    expect(text).not.toContain('--again')
+  })
+
+  it('namesTheNewListAsTheCureWhenThePublicListDiffersAtItsOwnAddress', async () => {
+    writeValidScenery()
+    const fake = new FakeReleases({
+      mutateDownload: (url) => (url === listUrl(1) ? Buffer.from('changed bytes') : null),
+    })
+    const { context, error, pauses } = contextFor(fake)
+    const code = await runCommand(['publish', '--yes'], context)
+    expect(code).toBe(1)
+    expect(pauses).toEqual([])
+    expect(fake.calls.at(-1)).toBe(`downloadPublic:${listUrl(1)}`)
+    expect(fake.calls).not.toContain('deleteDraft')
+    expect(fake.releases).toEqual([KSFO_PUBLIC, { tag: 'list-1', draft: false }])
+    const text = error.join('\n')
+    expect(text).toContain(`list-1 is public, but what was published does not match: ${listUrl(1)} differs`)
+    expect(text).toMatch(
+      /; apps keep the list they already have; publish again with: node scripts\/scenery\/publish\.ts publish --again$/,
+    )
+    expect(text).not.toContain('the list was not published')
   })
 
   it('makesNoWritingCallForCheck', async () => {
@@ -1322,72 +1631,65 @@ describe('publishFlow', () => {
     const { context, out, error, confirmCalls } = contextFor(fake)
     const code = await runCommand(['check'], context)
     expect(code).toBe(0)
-    expect(fake.calls).toEqual(['listReleases', 'repositoryIsEmpty', 'listTags'])
+    expect(fake.calls).toEqual(STARTING_CALLS)
     expect(confirmCalls).toEqual([])
-    expect(out.join('\n')).toContain('publication r1')
-    expect(out.join('\n')).toContain('New: San Francisco (KSFO)')
+    expect(out[0]).toMatch(/^list 1: 1 airport\(s\) to publish, 2 file\(s\) to upload, list \d+ bytes$/)
+    expect(out.slice(1)).toEqual(['KSFO San Francisco new 1.0.0 (2 files)'])
     expect(error.join('\n')).toMatch(/PUBLIC_KEY .* None/)
   })
 
   it('deletesTheDraftWhenPublishFailsWhileItIsStillADraft', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({ failPublishDraft: 'publish failed' })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'createDraft',
-      'publish:1:latest=true',
-      'releaseState:1',
-      'deleteDraft',
-    ])
-    expect(error.join('\n')).toContain('publish failed')
-    expect(error.join('\n')).toContain('deleted draft r1')
-    expect(fake.releases).toEqual([])
+    for (const stage of STAGES) {
+      const fake = new FakeReleases({ failPublishDraft: 'publish failed', failTag: stage.tag })
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      expect(fake.calls).toEqual([
+        ...STARTING_CALLS,
+        ...stage.before,
+        `createDraft:${stage.tag}`,
+        `publish:${stage.id}:latest=${stage.tag === 'list-1'}`,
+        `releaseState:${stage.id}`,
+        'deleteDraft',
+      ])
+      expect(error.at(-1)).toBe(`publish: publish failed; deleted draft ${stage.tag}${stage.suffix}`)
+      expect(fake.releases).toEqual(publicBefore(stage))
+    }
   })
 
   it('saysTheReleaseIsPublicAndDeletesNothingWhenPublishFailsAfterPublishing', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({ failPublishPublic: 'publish failed' })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'createDraft',
-      'publish:1:latest=true',
-      'releaseState:1',
-    ])
-    const text = error.join('\n')
-    expect(text).toContain('publish failed')
-    expect(text).toContain('r1 is public')
-    expect(fake.releases).toEqual([{ tag: 'r1', draft: false }])
+    for (const stage of STAGES) {
+      const fake = new FakeReleases({ failPublishPublic: 'publish failed', failTag: stage.tag })
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      expect(fake.calls.at(-1)).toBe(`releaseState:${stage.id}`)
+      expect(fake.calls).not.toContain('deleteDraft')
+      const text = error.join('\n')
+      expect(text).toContain(`publish failed; ${stage.tag} is public, nothing was deleted`)
+      expect(text.includes('the list was not published')).toBe(stage.tag !== 'list-1')
+      expect(fake.releases).toEqual([...publicBefore(stage), { tag: stage.tag, draft: false }])
+    }
   })
 
   it('deletesNothingWhenTheReleaseCannotBeReadAfterPublishFails', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({ failPublishUnreadable: 'publish failed' })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'createDraft',
-      'publish:1:latest=true',
-      'releaseState:1',
-    ])
-    const text = error.join('\n')
-    expect(text).toContain('publish failed')
-    expect(text).toContain('could not read release r1')
-    expect(text).not.toContain('deleted draft')
-    expect(fake.releases).toEqual([{ tag: 'r1', draft: true }])
+    for (const stage of STAGES) {
+      const fake = new FakeReleases({ failPublishUnreadable: 'publish failed', failTag: stage.tag })
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      expect(fake.calls.at(-1)).toBe(`releaseState:${stage.id}`)
+      expect(error.at(-1)).toBe(
+        `publish: publish failed; could not read release ${stage.tag}: ` +
+          `release ${stage.tag} could not be read; nothing was deleted; ` +
+          (stage.tag === 'list-1' ? `users may already see list 1; check it with: ${CHECK_COMMAND}` : NOT_PUBLISHED),
+      )
+      expect(fake.calls).not.toContain('deleteDraft')
+      expect(fake.releases).toEqual([...publicBefore(stage), { tag: stage.tag, draft: true }])
+    }
   })
 
   it('uploadsAndVerifiesTheBytesThatWereSignedWhenAFileChangesAtConfirmation', async () => {
@@ -1407,12 +1709,8 @@ describe('publishFlow', () => {
     const code = await runCommand(['publish'], context)
     expect(code).toBe(0)
     expect(edited).toBe(true)
-    const latest = fake.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)
-    expect(latest).toBeDefined()
-    const published = parseListJson(verifySignedList(latest!, readPublicKey(keyPath).keyLine))
-    const ksfo = published.airports.find((airport) => airport.code === 'KSFO')!
-    const uploadedTower = fake.publicFiles.get(`${RELEASES}/download/r1/KSFO-tower.glb`)!
-    const entry = ksfo.files.find((fileInfo) => fileInfo.name === 'tower.glb')!
+    const uploadedTower = fake.publicFile(`${RELEASES}/download/KSFO-v1.0.0/tower.glb`)!
+    const entry = fake.latestList().airports[0].files.find((fileInfo) => fileInfo.name === 'tower.glb')!
     expect(uploadedTower.equals(original)).toBe(true)
     expect(uploadedTower.length).toBe(entry.size)
     expect(sha256(uploadedTower)).toBe(entry.sha256)
@@ -1445,7 +1743,7 @@ describe('publishFlow', () => {
     const code = await runCommand(['publish'], context)
     expect(code).toBe(1)
     expect(error.join('\n')).toContain('no terminal to confirm on')
-    expect(fake.calls).not.toContain('createDraft')
+    expect(fake.drafts).toEqual([])
     expect(fake.releases).toEqual([])
   })
 
@@ -1461,88 +1759,55 @@ describe('publishFlow', () => {
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(1)
     expect(error.join('\n')).toContain('signing key password')
-    expect(fake.calls).not.toContain('createDraft')
+    expect(fake.drafts).toEqual([])
     expect(fake.releases).toEqual([])
   })
 
-  it('againCountsNamedAirportsChangedEvenWhenTheirFilesEqualTheList', async () => {
-    writeValidScenery(['KLAX', 'KOAK', 'KSFO'])
-    const current = checkScenery(sceneryRoot, CITIES)
+  it('againPublishesANewListWithoutUploadingAnyAirportWhenNothingChanged', async () => {
+    writeValidScenery(['KOAK', 'KSFO'])
     const previous: SceneryList = {
       release: 1,
-      airports: current.map((airport) => ({
-        code: airport.code,
-        name: airport.name,
-        release: 1,
-        format: 1,
-        files:
-          airport.code === 'KOAK'
-            ? [file('manifest.json', manifest('KOAK')), file('tower.glb', 'old-tower')]
-            : airport.files,
-      })),
+      airports: checkScenery(sceneryRoot, CITIES).map(listedAsScanned),
     }
-    const previousBytes = signedListBytes(previous)
-    const checkFake = new FakeReleases({
-      releases: [{ tag: 'r1', draft: false }],
-      publishedLists: { r1: previousBytes },
-    })
-    const checkContext = contextFor(checkFake)
-    const checkCode = await runCommand(['check', '--again', 'KSFO,KOAK'], checkContext.context)
-    expect(checkCode).toBe(0)
-    expect(checkFake.calls).not.toContain('createDraft')
-    const checkOut = checkContext.out.join('\n')
-    expect(checkOut).toContain('Updated: San Francisco (KSFO)')
-    expect(checkOut).toContain('Updated: Oakland (KOAK)')
-    expect(checkOut).not.toContain('Updated: Los Angeles (KLAX)')
-
-    const fake = new FakeReleases({
-      releases: [{ tag: 'r1', draft: false }],
-      publishedLists: { r1: previousBytes },
-    })
-    const { context } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes', '--again', 'KSFO,KOAK'], context)
+    const fake = fakeAfter(previous)
+    const { context, out } = contextFor(fake)
+    const code = await runCommand(['publish', '--again', '--yes'], context)
     expect(code).toBe(0)
-    expect(fake.uploadedFiles.map((upload) => upload.name)).toEqual([
-      'KOAK-manifest.json',
-      'KOAK-tower.glb',
-      'KSFO-manifest.json',
-      'KSFO-tower.glb',
-      'scenery-1.txt',
+    expect(fake.drafts).toEqual([
+      { tag: 'list-2', title: 'Scenery list 2', notes: 'No airport changed.', files: ['scenery-1.txt'] },
     ])
-    const latest = fake.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)!
-    const published = parseListJson(verifySignedList(latest, readPublicKey(keyPath).keyLine))
-    expect(published.release).toBe(2)
-    const releases = Object.fromEntries(published.airports.map((airport) => [airport.code, airport.release]))
-    expect(releases).toEqual({ KLAX: 1, KOAK: 2, KSFO: 2 })
-    expect(fake.draftNotes).toContain('Updated: San Francisco (KSFO)')
-    expect(fake.draftNotes).toContain('Updated: Oakland (KOAK)')
-    expect(fake.draftNotes).not.toContain('Los Angeles')
+    expect(fake.latestList()).toEqual({ ...previous, release: 2 })
+    expect(out[0]).toMatch(/^list 2: 0 airport\(s\) to publish, 0 file\(s\) to upload, list \d+ bytes$/)
   })
 
-  it('againRefusesAnUnknownAirportCode', async () => {
+  it('refusesACodeAfterAgainAsAUsageError', async () => {
     writeValidScenery(['KSFO'])
-    const fake = new FakeReleases()
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes', '--again', 'KSFO,KZZZ'], context)
-    expect(code).toBe(1)
-    expect(error.join('\n')).toMatch(/unknown/i)
-    expect(error.join('\n')).toContain('KZZZ')
-    expect(fake.calls).toEqual([])
+    for (const argv of [
+      ['publish', '--yes', '--again', 'KSFO'],
+      ['publish', '--again', 'KSFO'],
+      ['check', '--yes'],
+      ['public-key', '--again'],
+    ]) {
+      const fake = new FakeReleases()
+      const { context, error } = contextFor(fake)
+      expect(await runCommand(argv, context)).toBe(1)
+      expect(error).toEqual(['usage: node scripts/scenery/publish.ts check|publish [--yes] [--again]|public-key'])
+      expect(fake.calls).toEqual([])
+    }
   })
 
-  it('takesTheNextNumberAboveGitTagsEvenWithoutARelease', async () => {
+  it('takesTheNextListNumberAboveGitTagsEvenWithoutARelease', async () => {
     writeValidScenery()
-    const fake = new FakeReleases({ tags: ['r3'] })
+    const fake = new FakeReleases({ tags: ['list-3'] })
     const { context, out } = contextFor(fake)
     const code = await runCommand(['publish', '--yes'], context)
     expect(code).toBe(0)
-    expect(fake.releases).toEqual([{ tag: 'r4', draft: false }])
-    expect(fake.calls).toContain('listTags')
-    const latest = fake.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)!
-    const published = parseListJson(verifySignedList(latest, readPublicKey(keyPath).keyLine))
-    expect(published.release).toBe(4)
-    expect(published.airports.map((airport) => [airport.code, airport.release])).toEqual([['KSFO', 4]])
-    expect(out.join('\n')).toContain('publication r4')
+    expect(fake.releases).toEqual([
+      { tag: 'KSFO-v1.0.0', draft: false },
+      { tag: 'list-4', draft: false },
+    ])
+    expect(fake.latestList().release).toBe(4)
+    expect(out[0]).toContain('list 4:')
   })
 
   it('refusesASignedListOverFourMibBeforeTheSummary', async () => {
@@ -1554,439 +1819,490 @@ describe('publishFlow', () => {
     expect(code).toBe(1)
     expect(error.join('\n')).toMatch(/4 MiB/)
     expect(error.join('\n')).toContain('4194304')
-    expect(out.join('\n')).not.toContain('publication r1')
-    expect(fake.calls).not.toContain('createDraft')
+    expect(out).toEqual([])
+    expect(fake.drafts).toEqual([])
+  })
+})
+
+describe('finishingAStoppedPublication', () => {
+  const TAGS = ['KDEN-v1.0.0', 'KOAK-v1.0.0', 'KSFO-v1.0.0', 'list-1']
+  const STOPS = TAGS.flatMap((tag) =>
+    (['create', 'publish', 'download'] as const).flatMap((step) =>
+      [false, true].map((killed) => ({ tag, step, killed, how: killed ? 'the process ends' : 'the step fails' })),
+    ),
+  )
+
+  it.each(STOPS)('publishesTheSameListOnceWhenRunAgainAfter $step of $tag, $how', async ({ tag, step, killed }) => {
+    writeValidScenery(['KDEN', 'KOAK', 'KSFO'])
+    const fake = new FakeReleases({ stop: { tag, step, killed } })
+    const first = contextFor(fake)
+    expect(await runCommand(['publish', '--yes'], first.context)).toBe(1)
+    const text = first.error.join('\n')
+    expect(text).toContain('stopped here')
+    fake.restart()
+    const listIsPublic = fake.releases.some((release) => release.tag === 'list-1' && !release.draft)
+    if (!killed) {
+      const count = fake.releases.filter((release) => release.tag !== 'list-1' && !release.draft).length
+      expect(fake.deletedIds).toEqual([])
+      if (listIsPublic) expect(text).toMatch(/users may already see list 1; check it with: .* check$/)
+      else if (count === 0) expect(text).toMatch(new RegExp(`; ${NOT_PUBLISHED}$`))
+      else expect(text).toContain(`; ${count} of 3 airport(s) are public, but ${NOT_PUBLISHED}`)
+    }
+
+    const draft = (await fake.listReleases()).find((release) => release.draft)
+    expect(draft?.tag).toBe(step === 'create' ? tag : undefined)
+    if (draft) {
+      const refused = contextFor(fake)
+      expect(await runCommand(['publish', '--yes'], refused.context)).toBe(1)
+      expect(refused.error.at(-1)).toContain(deleteCommand(draft.id))
+      await fake.deleteDraft(draft.id)
+    }
+
+    const second = contextFor(fake)
+    expect(await runCommand(['publish', '--yes'], second.context)).toBe(0)
+    expect(second.out.at(-1)).toMatch(listIsPublic ? /^nothing to publish$/ : /^published list 1: /)
+    expect(fake.latestList()).toEqual({
+      release: 1,
+      airports: checkScenery(sceneryRoot, CITIES).map(listedAsScanned),
+    })
+    expect([...fake.releases].sort((a, b) => (a.tag < b.tag ? -1 : 1))).toEqual(
+      TAGS.map((name) => ({ tag: name, draft: false })),
+    )
+    const deleted = step === 'create' ? [tag] : []
+    expect(fake.drafts.map((made) => made.tag).sort()).toEqual([...TAGS, ...deleted].sort())
+    expect(fake.deletedIds).toHaveLength(deleted.length)
+    expect(fake.calls.filter((call) => call.endsWith('latest=true'))).toHaveLength(1)
+  })
+
+  const beforeList: () => SceneryList = () => ({ release: 1, airports: [listedBefore('KSFO', 'San Francisco')] })
+
+  function fakeWithPublic(contents: Record<string, Buffer | string>, options: FakeOptions = {}): FakeReleases {
+    const releases = [...releasesOf(beforeList()), { tag: 'KSFO-v1.1.0', draft: false, contents }]
+    return fakeAfter(beforeList(), { releases, ...options })
+  }
+
+  it('adoptsAPublicReleaseWithTheSameFilesBeforeAskingForThePassword', async () => {
+    writeValidScenery(['KOAK', 'KSFO'], { KSFO: '1.1.0' })
+    const fake = fakeWithPublic(defaultFiles('KSFO', '1.1.0'))
+    const callsAtPassword: string[] = []
+    const { context, out } = contextFor(fake, {
+      password: null,
+      askPassword: async () => {
+        callsAtPassword.push(...fake.calls)
+        return PASSWORD
+      },
+    })
+    expect(await runCommand(['publish', '--yes'], context)).toBe(0)
+    const address = `${RELEASES}/download/KSFO-v1.1.0`
+    expect(callsAtPassword).toEqual([
+      ...STARTING_CALLS,
+      'readPublishedList:list-1',
+      `downloadPublic:${address}/tower.glb`,
+      `downloadPublic:${address}/manifest.json`,
+    ])
+    expect(fake.drafts.map((draft) => draft.tag)).toEqual(['KOAK-v1.0.0', 'list-2'])
+    expect(versionsOf(fake.latestList())).toEqual({ KOAK: '1.0.0', KSFO: '1.1.0' })
+    expect(out[0]).toMatch(/^list 2: 1 airport\(s\) to publish, 2 file\(s\) to upload, list \d+ bytes$/)
+    expect(out.slice(1)).toEqual([
+      'KOAK Oakland new 1.0.0 (2 files)',
+      'KSFO San Francisco 1.0.0 -> 1.1.0 (already public, 2 files checked)',
+      'published list 2: 1 airport(s) published, 2 file(s) uploaded',
+    ])
+    expect(fake.drafts[1].notes).toBe(
+      'KOAK Oakland new 1.0.0 (2 files)\nKSFO San Francisco 1.0.0 -> 1.1.0 (2 files)',
+    )
+  })
+
+  it('refusesToAdoptAReleaseWithOneChangedByteOrAnExtraOrAMissingFile', async () => {
+    writeValidScenery(['KSFO'], { KSFO: '1.1.0' })
+    const same = defaultFiles('KSFO', '1.1.0')
+    const cases: Array<[Record<string, Buffer | string>, string]> = [
+      [{ ...same, 'tower.glb': flipped(glb()) }, 'tower.glb'],
+      [{ ...same, 'extra.glb': glb() }, 'extra.glb'],
+      [{ 'manifest.json': same['manifest.json'] }, 'tower.glb'],
+    ]
+    for (const [contents, name] of cases) {
+      const fake = fakeWithPublic(contents)
+      const { context, error } = contextFor(fake, { password: null })
+      expect(await runCommand(['publish', '--yes'], context)).toBe(1)
+      expect(error.at(-1)).toBe(
+        `publish: KSFO-v1.1.0 is already public with other files (${name}); raise the version`,
+      )
+      expect(fake.drafts).toEqual([])
+    }
+  })
+
+  it('stopsOnAFailedAdoptionDownloadWithoutCallingTheFilesDifferent', async () => {
+    writeValidScenery(['KSFO'], { KSFO: '1.1.0' })
+    const fake = fakeWithPublic(defaultFiles('KSFO', '1.1.0'), {
+      mutateDownload: (url) => {
+        if (url.endsWith('KSFO-v1.1.0/tower.glb')) throw new Error('network down')
+        return null
+      },
+    })
+    const { context, error } = contextFor(fake, { password: null })
+    expect(await runCommand(['publish', '--yes'], context)).toBe(1)
+    const text = error.join('\n')
+    expect(text).toContain('could not compare the public KSFO-v1.1.0 with scenery/')
+    expect(text).toContain('network down')
+    expect(text).not.toMatch(/other files|raise the version|differs/)
+    expect(fake.drafts).toEqual([])
+  })
+
+  it('refusesFilesChangedAfterAStopUntilTheVersionIsRaised', async () => {
+    writeValidScenery(['KSFO'])
+    const fake = new FakeReleases({ stop: { tag: 'KSFO-v1.0.0', step: 'publish', killed: true } })
+    expect(await runCommand(['publish', '--yes'], contextFor(fake).context)).toBe(1)
+    fake.restart()
+    writeFileSync(join(sceneryRoot, 'KSFO', 'tower.glb'), glb({ asset: { version: '2.0', generator: 'new' } }))
+    const changed = contextFor(fake)
+    expect(await runCommand(['publish', '--yes'], changed.context)).toBe(1)
+    expect(changed.error.at(-1)).toBe(
+      'publish: KSFO-v1.0.0 is already public with other files (tower.glb); raise the version',
+    )
+
+    writeFileSync(join(sceneryRoot, 'KSFO', 'manifest.json'), manifest('KSFO', ['tower.glb'], '1.0.1'))
+    const raised = contextFor(fake)
+    expect(await runCommand(['publish', '--yes'], raised.context)).toBe(0)
+    expect(raised.error.join('\n')).not.toContain('is public but not in the list')
+    expect(fake.releases.map((release) => release.tag)).toEqual(['KSFO-v1.0.0', 'KSFO-v1.0.1', 'list-1'])
+    expect(versionsOf(fake.latestList())).toEqual({ KSFO: '1.0.1' })
+  })
+
+  it('leavesTheCureToTheNextRunWhenAnAirportCouldNotBeCheckedAfterPublishing', async () => {
+    writeValidScenery(['KSFO'])
+    const fake = new FakeReleases({ stop: { tag: 'KSFO-v1.0.0', step: 'download', killed: false } })
+    const { context, error } = contextFor(fake)
+    expect(await runCommand(['publish', '--yes'], context)).toBe(1)
+    const text = error.join('\n')
+    expect(text).toContain('KSFO-v1.0.0 is public, but it could not be checked')
+    expect(text).not.toContain('raise the version')
+  })
+
+  it('stopsWhenAnotherRunsListAppearsAndDeletesNothing', async () => {
+    writeValidScenery(['KOAK', 'KSFO'])
+    const appeared: Array<[FakeRelease | string, number]> = [
+      [{ tag: 'list-13', draft: false }, 13],
+      [{ tag: 'list-14', draft: true }, 14],
+      ['list-15', 15],
+      [{ tag: 'list-3', draft: false }, 3],
+    ]
+    for (const [other, release] of appeared) {
+      const fake = new FakeReleases({
+        tags: ['list-12'],
+        onPublish: (tag, github) => {
+          if (tag === 'KSFO-v1.0.0') github.add(other)
+        },
+      })
+      const { context, error } = contextFor(fake)
+      expect(await runCommand(['publish', '--yes'], context)).toBe(1)
+      expect(error.at(-1)).toBe(
+        `publish: another publication published list ${release} meanwhile; ` +
+          '2 of 2 airport(s) are public, but the list was not published; run publish again',
+      )
+      expect(fake.drafts.map((draft) => draft.tag)).toEqual(['KOAK-v1.0.0', 'KSFO-v1.0.0'])
+      expect(fake.deletedIds).toEqual([])
+    }
+  })
+
+  it('namesAgainInTheNextStepWhenOnlyANewListWasWanted', async () => {
+    writeValidScenery(['KSFO'])
+    const previous: SceneryList = { release: 1, airports: checkScenery(sceneryRoot, CITIES).map(listedAsScanned) }
+    const fake = fakeAfter(previous, { failCreateBefore: 'upload failed' })
+    const { context, error } = contextFor(fake)
+    expect(await runCommand(['publish', '--yes', '--again'], context)).toBe(1)
+    expect(error.at(-1)).toBe(
+      'publish: upload failed; the list was not published, so users see no change; run publish --again to finish',
+    )
+  })
+})
+
+describe('theLatestAddress', () => {
+  const AGAIN_COMMAND = 'node scripts/scenery/publish.ts publish --again'
+
+  function previous(release = 11): SceneryList {
+    return { release, airports: [listedBefore('KSFO', 'San Francisco')] }
+  }
+
+  beforeEach(() => {
+    writeValidScenery(['KSFO'], { KSFO: '1.1.0' })
+  })
+
+  it('waitsWhileItStillAnswersTheOlderList', async () => {
+    const fake = fakeAfter(previous(), { lateReads: 1 })
+    const { context, pauses } = contextFor(fake)
+    expect(await runCommand(['publish', '--yes'], context)).toBe(0)
+    expect(pauses).toEqual([5000])
+    expect(fake.calls.slice(-3)).toEqual([
+      `downloadPublic:${listUrl(12)}`,
+      `downloadPublic:${LATEST_LIST}`,
+      `downloadPublic:${LATEST_LIST}`,
+    ])
+  })
+
+  /** What the latest address gives in place of list 12, and what the messages call it; null when it is fine. */
+  function wrongAnswers(): Array<[() => Buffer, string]> {
+    const failing = (reason: string) => () => {
+      throw new Error(reason)
+    }
+    const older = signedListBytes(previous(11))
+    const olderDamaged = flipped(older)
+    const higherDamaged = flipped(signedListBytes(previous(13)))
+    const sameNumber = signedListBytes({ release: 12, airports: [] })
+    const unverified = 'a list that does not verify (signature does not match the signed bytes)'
+    return [
+      [() => older, 'list 11'],
+      [() => olderDamaged, unverified],
+      [() => higherDamaged, unverified],
+      [() => sameNumber, 'another list 12'],
+      [failing('answered HTTP 404'), 'nothing that can be read (answered HTTP 404)'],
+      [failing('network down'), 'nothing that can be read (network down)'],
+    ]
+  }
+
+  const atLatest = (answer: () => Buffer) => (url: string) => (url === LATEST_LIST ? answer() : null)
+
+  it('waitsAndAdvisesNoNewPublicationWhilePublishSeesAnythingElse', async () => {
+    for (const [answer, what] of wrongAnswers()) {
+      const fake = fakeAfter(previous(), { mutateDownload: atLatest(answer) })
+      const { context, error, pauses } = contextFor(fake)
+      expect(await runCommand(['publish', '--yes'], context)).toBe(1)
+      expect(pauses).toEqual(Array(12).fill(5000))
+      expect(error.at(-1)).toBe(
+        'publish: list 12 is public and correct, but the latest address still answers something else: ' +
+          `${what}; check it again with: ${CHECK_COMMAND}`,
+      )
+    }
+  })
+
+  it('acceptsAHigherListThatVerifiesAsTheOneThatFollowed', async () => {
+    const higher = signedListBytes(previous(13))
+    const published = contextFor(fakeAfter(previous(), { mutateDownload: atLatest(() => higher) }))
+    expect(await runCommand(['publish', '--yes'], published.context)).toBe(0)
+    expect(published.pauses).toEqual([])
+    expect(published.out).toContain('list 12 is public and correct; list 13 followed it, nothing to do')
+
+    const checked = contextFor(fakeAfter(previous(12), { mutateDownload: atLatest(() => higher) }))
+    expect(await runCommand(['check'], checked.context)).toBe(0)
+    expect(checked.pauses).toEqual([])
+    expect(checked.out[0]).toBe('list 13 followed list 12 meanwhile; this check compared with list 12, run it again')
+    expect(checked.error.join('\n')).not.toContain('latest address')
+  })
+
+  it('waitsForTheFirstListOfAllWhichHasNoOlderOneToAnswer', async () => {
+    const { context, pauses } = contextFor(new FakeReleases({ lateReads: 1 }))
+    expect(await runCommand(['publish', '--yes'], context)).toBe(0)
+    expect(pauses).toEqual([5000])
+  })
+
+  it('isReportedByCheckWithExitOneWhenItStaysWrong', async () => {
+    const right = contextFor(fakeAfter(previous(12)))
+    expect(await runCommand(['check'], right.context)).toBe(0)
+    expect(right.pauses).toEqual([])
+    expect(right.error.join('\n')).not.toContain('latest address')
+    for (const [answer, what] of wrongAnswers()) {
+      const { context, out, error, pauses } = contextFor(
+        fakeAfter(previous(12), { mutateDownload: atLatest(answer) }),
+      )
+      expect(await runCommand(['check'], context)).toBe(1)
+      expect(pauses).toEqual(Array(12).fill(5000))
+      expect(out).toContain('KSFO San Francisco 1.0.0 -> 1.1.0 (2 files)')
+      expect(error).toContain(
+        `warning: list 12 is public, but the latest address still answers something else: ${what}; ` +
+          `check it again with: ${CHECK_COMMAND}; if it stays wrong, make a new list with: ${AGAIN_COMMAND}`,
+      )
+    }
+  })
+
+  it('isRightForCheckAfterOneLateRead', async () => {
+    const older = signedListBytes(previous(11))
+    let reads = 0
+    const fake = fakeAfter(previous(12), {
+      mutateDownload: (url) => {
+        if (url !== LATEST_LIST) return null
+        reads += 1
+        return reads === 1 ? older : null
+      },
+    })
+    const { context, pauses } = contextFor(fake)
+    expect(await runCommand(['check'], context)).toBe(0)
+    expect(pauses).toEqual([5000])
+  })
+
+  it('isReportedByCheckAlsoWhenNothingChanged', async () => {
+    const list: SceneryList = { release: 12, airports: checkScenery(sceneryRoot, CITIES).map(listedAsScanned) }
+    const older = { ...list, release: 11 }
+    const fake = new FakeReleases({
+      releases: [...releasesOf(list), { tag: 'list-11', draft: false }],
+      publishedLists: { 'list-11': signedListBytes(older), 'list-12': signedListBytes(list) },
+      latest: 'list-11',
+    })
+    const { context, out, error } = contextFor(fake)
+    expect(await runCommand(['check'], context)).toBe(1)
+    expect(out).toEqual(['nothing to publish'])
+    expect(error.at(-1)).toContain('still answers something else: list 11')
   })
 })
 
 describe('previousListFallback', () => {
-  function setupThreeAirports(): ScannedAirport[] {
-    writeValidScenery(['KDEN', 'KOAK', 'KSFO'])
-    return checkScenery(sceneryRoot, CITIES)
+  const REFUSED_CALLS = [...STARTING_CALLS, 'readPublishedList:list-5']
+
+  /** The lists 4 and 5 of three airports, KOAK raised since both, with `lists` served in their place. */
+  function fakeWithLists(lists: Record<string, Buffer>, options: FakeOptions = {}): FakeReleases {
+    const tags = ['KDEN-v1.0.0', 'KOAK-v1.0.0', 'KSFO-v1.0.0', 'list-4', 'list-5']
+    return new FakeReleases({
+      releases: tags.map((tag) => ({ tag, draft: false })),
+      publishedLists: lists,
+      ...options,
+    })
   }
 
-  const oldKoak = () => [file('manifest.json', manifest('KOAK')), file('tower.glb', 'old-tower')]
-
-  function listWith(
-    current: ScannedAirport[],
-    numbers: Record<string, number>,
-    old: Record<string, SceneryFile[]>,
-    top: number,
-  ): SceneryList {
-    return {
-      release: top,
-      airports: current.map((airport) => ({
-        code: airport.code,
-        name: airport.name,
-        release: numbers[airport.code] ?? 1,
-        format: 1,
-        files: old[airport.code] ?? airport.files,
-      })),
-    }
+  function listOf(release: number, more: ListedAirport[] = []): SceneryList {
+    const unchanged = checkScenery(sceneryRoot, CITIES)
+      .filter((airport) => airport.code !== 'KOAK')
+      .map(listedAsScanned)
+    return { release, airports: [...unchanged, listedBefore('KOAK', 'Oakland'), ...more] }
   }
+
+  beforeEach(() => {
+    writeValidScenery(['KDEN', 'KOAK', 'KSFO'], { KOAK: '1.1.0' })
+  })
 
   it('usesTheNewestListWhenItVerifies', async () => {
-    const current = setupThreeAirports()
-    const r4 = listWith(current, { KDEN: 2, KOAK: 4, KSFO: 3 }, {}, 4)
-    const r5 = listWith(current, { KDEN: 2, KOAK: 5, KSFO: 3 }, { KOAK: oldKoak() }, 5)
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4), r5: signedListBytes(r5) },
-    })
+    const renamed = listOf(4)
+    renamed.airports[0].name = 'Old Denver'
+    const fake = fakeWithLists({ 'list-4': signedListBytes(renamed), 'list-5': signedListBytes(listOf(5)) })
     const { context, out } = contextFor(fake)
-    const code = await runCommand(['check', '--again', 'KSFO'], context)
+    const code = await runCommand(['check', '--again'], context)
     expect(code).toBe(0)
-    expect(out.join('\n')).toContain('Updated: Oakland (KOAK)')
-    expect(out.join('\n')).toContain('Updated: San Francisco (KSFO)')
-    expect(out.join('\n')).not.toContain('does not verify')
+    expect(out.slice(1)).toEqual(['KOAK Oakland 1.0.0 -> 1.1.0 (2 files)'])
+    expect(fake.calls).toEqual([...REFUSED_CALLS, 'readPublishedList:list-5', `downloadPublic:${LATEST_LIST}`])
   })
 
-  it('refusesADamagedNewestListWithoutAgainAndNamesTheCure', async () => {
-    const current = setupThreeAirports()
-    const r4 = listWith(current, { KDEN: 1, KOAK: 1, KSFO: 1 }, {}, 4)
-    const r5 = listWith(current, { KDEN: 1, KOAK: 1, KSFO: 1 }, {}, 5)
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4), r5: flipped(signedListBytes(r5)) },
-      releaseAssets: { r5: allAirportAssets() },
-    })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    const text = error.join('\n')
-    expect(text).toContain('r5: its list does not verify')
-    expect(text).toContain('signature does not match the signed bytes')
-    expect(text).toContain('publish --again KDEN,KOAK,KSFO')
-    expect(fake.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'readPublishedList:r5',
-    ])
-    expect(fake.calls).not.toContain('createDraft')
+  it('refusesAnUnverifiedNewestListWithoutAgainAndNamesTheCure', async () => {
+    const good = signedListBytes(listOf(4))
+    const cases: Array<[Record<string, Buffer>, string]> = [
+      [{ 'list-4': good, 'list-5': flipped(signedListBytes(listOf(5))) }, 'signature does not match the signed bytes'],
+      [{ 'list-4': good }, 'no asset scenery-1.txt'],
+      [{ 'list-4': good, 'list-5': good }, 'the list in list-5 says it is list 4'],
+    ]
+    for (const [lists, reason] of cases) {
+      const fake = fakeWithLists(lists)
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes'], context)
+      expect(code).toBe(1)
+      const text = error.join('\n')
+      expect(text).toContain('list-5: its list does not verify')
+      expect(text).toContain(reason)
+      expect(text).toMatch(/publish again with: node scripts\/scenery\/publish\.ts publish --again$/)
+      expect(fake.calls).toEqual(REFUSED_CALLS)
+    }
   })
 
-  it('fallsBackToTheOlderListWithAgainAndKeepsUnchangedNumbers', async () => {
-    const current = setupThreeAirports()
-    const r4 = listWith(current, { KDEN: 3, KOAK: 4, KSFO: 2 }, { KOAK: oldKoak() }, 4)
-    const r5 = listWith(current, { KDEN: 3, KOAK: 5, KSFO: 2 }, { KOAK: oldKoak() }, 5)
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4), r5: flipped(signedListBytes(r5)) },
-    })
+  it('fallsBackToTheOlderListWithAgainAndUploadsOnlyTheRaisedAirport', async () => {
+    const good = signedListBytes(listOf(4))
+    const damaged: Array<[Record<string, Buffer>, string]> = [
+      [{ 'list-4': good, 'list-5': flipped(signedListBytes(listOf(5))) }, 'signature does not match'],
+      [{ 'list-4': good }, 'release list-5 has no asset scenery-1.txt'],
+      [{ 'list-4': good, 'list-5': good }, 'the list in list-5 says it is list 4'],
+    ]
+    for (const [lists, reason] of damaged) {
+      const fake = fakeWithLists(lists)
+      const { context, out } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes', '--again'], context)
+      expect(code).toBe(0)
+      expect(out[0]).toContain(`list-5: its list does not verify, using list-4: ${reason}`)
+      expect(fake.drafts.map((draft) => draft.tag)).toEqual(['KOAK-v1.1.0', 'list-6'])
+      expect(fake.latestList().release).toBe(6)
+      expect(versionsOf(fake.latestList())).toEqual({ KDEN: '1.0.0', KOAK: '1.1.0', KSFO: '1.0.0' })
+    }
+  })
+
+  it('adoptsAPublicAirportWhileFallingBackToTheOlderListWithAgain', async () => {
+    const tags = ['KDEN-v1.0.0', 'KOAK-v1.0.0', 'KSFO-v1.0.0', 'list-4', 'list-5']
+    const fake = fakeWithLists(
+      { 'list-4': signedListBytes(listOf(4)), 'list-5': flipped(signedListBytes(listOf(5))) },
+      {
+        releases: [
+          ...tags.map((tag) => ({ tag, draft: false })),
+          { tag: 'KOAK-v1.1.0', draft: false, contents: defaultFiles('KOAK', '1.1.0') },
+        ],
+      },
+    )
     const { context, out } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes', '--again', 'KOAK'], context)
-    expect(code).toBe(0)
-    expect(out.join('\n')).toContain('r5: its list does not verify, using r4')
-    expect(fake.releases).toEqual([
-      { tag: 'r4', draft: false },
-      { tag: 'r5', draft: false },
-      { tag: 'r6', draft: false },
-    ])
-    expect(fake.uploadedFiles.map((upload) => upload.name)).toEqual([
-      'KOAK-manifest.json',
-      'KOAK-tower.glb',
-      'scenery-1.txt',
-    ])
-    const latest = fake.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)!
-    const published = parseListJson(verifySignedList(latest, readPublicKey(keyPath).keyLine))
-    expect(published.release).toBe(6)
-    const numbers = Object.fromEntries(published.airports.map((airport) => [airport.code, airport.release]))
-    expect(numbers).toEqual({ KDEN: 3, KOAK: 6, KSFO: 2 })
-    expect(fake.draftNotes).toContain('Updated: Oakland (KOAK)')
-    expect(fake.draftNotes).not.toContain('Denver')
-    expect(fake.draftNotes).not.toContain('San Francisco')
+    expect(await runCommand(['publish', '--yes', '--again'], context)).toBe(0)
+    expect(out[0]).toContain('list-5: its list does not verify, using list-4')
+    expect(out).toContain('KOAK Oakland 1.0.0 -> 1.1.0 (already public, 2 files checked)')
+    expect(fake.drafts.map((draft) => draft.tag)).toEqual(['list-6'])
+    expect(versionsOf(fake.latestList())).toEqual({ KDEN: '1.0.0', KOAK: '1.1.0', KSFO: '1.0.0' })
   })
 
-  it('goesBackMoreThanOneReleaseWhenWithAgain', async () => {
-    const current = setupThreeAirports()
-    const r3 = listWith(current, { KDEN: 1, KOAK: 1, KSFO: 1 }, { KOAK: oldKoak() }, 3)
-    const r4 = listWith(current, { KDEN: 1, KOAK: 1, KSFO: 1 }, {}, 4)
-    const r5 = listWith(current, { KDEN: 1, KOAK: 1, KSFO: 1 }, {}, 5)
+  it('goesBackMoreThanOneListWithAgain', async () => {
+    const tags = ['KDEN-v1.0.0', 'KOAK-v1.0.0', 'KSFO-v1.0.0', 'list-3', 'list-4', 'list-5']
     const fake = new FakeReleases({
-      releases: [
-        { tag: 'r3', draft: false },
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
+      releases: tags.map((tag) => ({ tag, draft: false })),
       publishedLists: {
-        r3: signedListBytes(r3),
-        r4: flipped(signedListBytes(r4)),
-        r5: flipped(signedListBytes(r5)),
+        'list-3': signedListBytes(listOf(3)),
+        'list-4': flipped(signedListBytes(listOf(4))),
+        'list-5': flipped(signedListBytes(listOf(5))),
       },
     })
     const { context, out } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes', '--again', 'KOAK'], context)
+    const code = await runCommand(['publish', '--yes', '--again'], context)
     expect(code).toBe(0)
     const printed = out.join('\n')
-    expect(printed).toContain('r5: its list does not verify, using r4')
-    expect(printed).toContain('r4: its list does not verify, using r3')
-    expect(fake.releases.at(-1)).toEqual({ tag: 'r6', draft: false })
-    const latest = fake.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)!
-    const published = parseListJson(verifySignedList(latest, readPublicKey(keyPath).keyLine))
-    const numbers = Object.fromEntries(published.airports.map((airport) => [airport.code, airport.release]))
-    expect(numbers).toEqual({ KDEN: 1, KOAK: 6, KSFO: 1 })
-    expect(fake.uploadedFiles.map((upload) => upload.name)).toEqual([
-      'KOAK-manifest.json',
-      'KOAK-tower.glb',
-      'scenery-1.txt',
-    ])
+    expect(printed).toContain('list-5: its list does not verify, using list-4')
+    expect(printed).toContain('list-4: its list does not verify, using list-3')
+    expect(fake.latestList().release).toBe(6)
+    expect(versionsOf(fake.latestList())).toEqual({ KDEN: '1.0.0', KOAK: '1.1.0', KSFO: '1.0.0' })
   })
 
   it('treatsEveryAirportAsNewWhenNoListVerifiesWithAgain', async () => {
-    const current = setupThreeAirports()
-    const r3 = listWith(current, { KDEN: 1, KOAK: 1, KSFO: 1 }, {}, 3)
-    const r4 = listWith(current, { KDEN: 1, KOAK: 1, KSFO: 1 }, {}, 4)
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r3', draft: false },
-        { tag: 'r4', draft: false },
-      ],
-      publishedLists: { r3: flipped(signedListBytes(r3)), r4: flipped(signedListBytes(r4)) },
-    })
-    const { context, out } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes', '--again', 'KOAK'], context)
-    expect(code).toBe(0)
-    const printed = out.join('\n')
-    expect(printed).toContain('r4: its list does not verify, using r3')
-    expect(printed).toContain('r3: its list does not verify, using none')
-    expect(fake.releases.at(-1)).toEqual({ tag: 'r5', draft: false })
-    const latest = fake.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)!
-    const published = parseListJson(verifySignedList(latest, readPublicKey(keyPath).keyLine))
-    expect(published.release).toBe(5)
-    expect(published.airports.map((airport) => [airport.code, airport.release])).toEqual([
-      ['KDEN', 5],
-      ['KOAK', 5],
-      ['KSFO', 5],
-    ])
-    expect(fake.uploadedFiles.map((upload) => upload.name)).toEqual([
-      'KDEN-manifest.json',
-      'KDEN-tower.glb',
-      'KOAK-manifest.json',
-      'KOAK-tower.glb',
-      'KSFO-manifest.json',
-      'KSFO-tower.glb',
-      'scenery-1.txt',
-    ])
-    expect(fake.draftNotes).toContain('New: Denver (KDEN)')
-    expect(fake.draftNotes).toContain('New: Oakland (KOAK)')
-    expect(fake.draftNotes).toContain('New: San Francisco (KSFO)')
-  })
+    const lists = {
+      'list-4': flipped(signedListBytes(listOf(4))),
+      'list-5': flipped(signedListBytes(listOf(5))),
+    }
+    const refused = fakeWithLists(lists)
+    const first = contextFor(refused)
+    expect(await runCommand(['publish', '--yes', '--again'], first.context)).toBe(1)
+    expect(first.out.join('\n')).toContain('list-4: its list does not verify, using none')
+    expect(first.error.at(-1)).toBe(
+      'publish: KDEN-v1.0.0 is already public with other files (manifest.json, tower.glb); raise the version\n' +
+        'KSFO-v1.0.0 is already public with other files (manifest.json, tower.glb); raise the version',
+    )
+    expect(refused.drafts).toEqual([])
 
-  it('refusesAMissingNewestListWithoutAgainAndSkipsItWithAgain', async () => {
-    const current = setupThreeAirports()
-    const r4 = listWith(current, { KDEN: 4, KOAK: 4, KSFO: 4 }, {}, 4)
-    const r4Bytes = signedListBytes(r4)
-    const withoutAgain = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: r4Bytes },
-      releaseAssets: { r5: allAirportAssets() },
-    })
-    const first = contextFor(withoutAgain)
-    const refused = await runCommand(['publish', '--yes'], first.context)
-    expect(refused).toBe(1)
-    expect(first.error.join('\n')).toContain('r5: its list does not verify')
-    expect(first.error.join('\n')).toContain('no asset scenery-1.txt')
-    expect(first.error.join('\n')).toContain('publish --again KDEN,KOAK,KSFO')
-    expect(withoutAgain.calls).toEqual([
-      'listReleases',
-      'repositoryIsEmpty',
-      'listTags',
-      'readPublishedList:r5',
-    ])
-
-    const withAgain = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: r4Bytes },
-    })
-    const second = contextFor(withAgain)
-    const accepted = await runCommand(['publish', '--yes', '--again', 'KOAK'], second.context)
-    expect(accepted).toBe(0)
-    expect(second.out.join('\n')).toContain('r5: its list does not verify, using r4')
-    expect(second.out.join('\n')).toContain('no asset scenery-1.txt')
-    expect(withAgain.releases.at(-1)).toEqual({ tag: 'r6', draft: false })
-    expect(withAgain.uploadedFiles.map((upload) => upload.name)).toEqual([
-      'KOAK-manifest.json',
-      'KOAK-tower.glb',
-      'scenery-1.txt',
-    ])
-    const latest = withAgain.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)!
-    const published = parseListJson(verifySignedList(latest, readPublicKey(keyPath).keyLine))
-    const numbers = Object.fromEntries(published.airports.map((airport) => [airport.code, airport.release]))
-    expect(numbers).toEqual({ KDEN: 4, KOAK: 6, KSFO: 4 })
+    writeValidScenery(['KDEN', 'KOAK', 'KSFO'], { KDEN: '1.1.0', KOAK: '1.1.0', KSFO: '1.1.0' })
+    const raised = fakeWithLists(lists)
+    const second = contextFor(raised)
+    expect(await runCommand(['publish', '--yes', '--again'], second.context)).toBe(0)
+    expect(second.out).toContain('KDEN Denver new 1.1.0 (2 files)')
+    expect(raised.drafts.map((draft) => draft.tag)).toEqual(['KDEN-v1.1.0', 'KOAK-v1.1.0', 'KSFO-v1.1.0', 'list-6'])
   })
 
   it('checksVanishedAirportsAgainstTheOlderVerifyingListWithAgain', async () => {
-    const current = setupThreeAirports()
-    const r4: SceneryList = {
-      release: 4,
-      airports: [
-        ...current.map((airport) => ({
-          code: airport.code,
-          name: airport.name,
-          release: 4,
-          format: 1,
-          files: airport.files,
-        })),
-        listed('KLAX', 'Los Angeles', 4, { 'manifest.json': manifest('KLAX'), 'tower.glb': 'x' }),
-      ],
-    }
-    const r5 = listWith(current, { KDEN: 4, KOAK: 4, KSFO: 4 }, {}, 5)
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4), r5: flipped(signedListBytes(r5)) },
+    const fake = fakeWithLists({
+      'list-4': signedListBytes(listOf(4, [listedBefore('KLAX', 'Los Angeles')])),
+      'list-5': flipped(signedListBytes(listOf(5))),
     })
     const { context, out, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes', '--again', 'KOAK'], context)
+    const code = await runCommand(['publish', '--yes', '--again'], context)
     expect(code).toBe(1)
-    expect(out.join('\n')).toContain('r5: its list does not verify, using r4')
+    expect(out.join('\n')).toContain('list-5: its list does not verify, using list-4')
     expect(error.join('\n')).toContain('KLAX (Los Angeles)')
-    expect(fake.calls).not.toContain('createDraft')
+    expect(fake.drafts).toEqual([])
   })
 
-  it('stopsOnAReadErrorWithoutAgainWithNoCureAndNoWrite', async () => {
-    const current = setupThreeAirports()
-    const r4 = listWith(current, { KDEN: 4, KOAK: 4, KSFO: 4 }, {}, 4)
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4) },
-      listReadErrors: { r5: 'network down' },
-    })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    const text = error.join('\n')
-    expect(text).toContain('r5')
-    expect(text).toContain('network down')
-    expect(text).not.toContain('publish --again')
-    expect(text).not.toContain('publish again with')
-    expect(fake.calls).toEqual(['listReleases', 'repositoryIsEmpty', 'listTags', 'readPublishedList:r5'])
-    expect(fake.releases).toEqual([
-      { tag: 'r4', draft: false },
-      { tag: 'r5', draft: false },
-    ])
-  })
-
-  it('stopsOnAReadErrorWithAgainWithoutFallingBackOrBypassingVanishedAirports', async () => {
-    const current = setupThreeAirports()
-    const r4: SceneryList = {
-      release: 4,
-      airports: [
-        ...current.map((airport) => ({
-          code: airport.code,
-          name: airport.name,
-          release: 4,
-          format: 1,
-          files: airport.files,
-        })),
-        listed('KLAX', 'Los Angeles', 4, { 'manifest.json': manifest('KLAX'), 'tower.glb': 'x' }),
-      ],
+  it('stopsOnAReadErrorWithOrWithoutAgainWithNoFallbackNoCureAndNoWrite', async () => {
+    const lists = { 'list-4': signedListBytes(listOf(4, [listedBefore('KLAX', 'Los Angeles')])) }
+    for (const flags of [[], ['--again']]) {
+      const fake = fakeWithLists(lists, { listReadErrors: { 'list-5': 'network down' } })
+      const { context, error } = contextFor(fake)
+      const code = await runCommand(['publish', '--yes', ...flags], context)
+      expect(code).toBe(1)
+      expect(error.at(-1)).toBe('publish: could not read the list of list-5: network down')
+      expect(fake.calls).toEqual(REFUSED_CALLS)
     }
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4) },
-      listReadErrors: { r5: 'network down' },
-    })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes', '--again', 'KOAK'], context)
-    expect(code).toBe(1)
-    const text = error.join('\n')
-    expect(text).toContain('r5')
-    expect(text).toContain('network down')
-    expect(text).not.toContain('publish --again')
-    expect(text).not.toContain('KLAX')
-    expect(fake.calls).toEqual(['listReleases', 'repositoryIsEmpty', 'listTags', 'readPublishedList:r5'])
-    expect(fake.releases).toEqual([
-      { tag: 'r4', draft: false },
-      { tag: 'r5', draft: false },
-    ])
-  })
-
-  it('curesOnlyTheAirportsWhoseFilesAreAssetsOfTheDamagedRelease', async () => {
-    const current = setupThreeAirports()
-    const r4 = listWith(current, { KDEN: 4, KOAK: 4, KSFO: 4 }, {}, 4)
-    const r5 = listWith(current, { KDEN: 4, KOAK: 5, KSFO: 5 }, {}, 5)
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4), r5: flipped(signedListBytes(r5)) },
-      releaseAssets: {
-        r5: [
-          { name: 'KOAK-manifest.json', size: 1 },
-          { name: 'KOAK-tower.glb', size: 1 },
-          { name: 'KSFO-manifest.json', size: 1 },
-          { name: 'KSFO-tower.glb', size: 1 },
-          { name: 'scenery-1.txt', size: 1 },
-        ],
-      },
-    })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    const text = error.join('\n')
-    expect(text).toContain('publish --again KOAK,KSFO')
-    expect(text).not.toMatch(/--again[^;\n]*KDEN/)
-  })
-
-  it('curesTheFirstSceneryAirportWhenTheDamagedReleaseHasNoAirportAssets', async () => {
-    const current = setupThreeAirports()
-    const r4 = listWith(current, { KDEN: 4, KOAK: 4, KSFO: 4 }, {}, 4)
-    const r5 = listWith(current, { KDEN: 4, KOAK: 4, KSFO: 4 }, {}, 5)
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4), r5: flipped(signedListBytes(r5)) },
-      releaseAssets: { r5: [{ name: 'scenery-1.txt', size: 1 }] },
-    })
-    const { context, error } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes'], context)
-    expect(code).toBe(1)
-    const text = error.join('\n')
-    expect(text).toContain('publish --again KDEN')
-    expect(text).not.toContain('KOAK')
-    expect(text).not.toContain('KSFO')
-  })
-
-  it('uploadsUnnamedChangedKoakFromTheOlderListWhenAgainNamesKsfo', async () => {
-    writeValidScenery(['KDEN', 'KOAK', 'KSFO'])
-    const current = checkScenery(sceneryRoot, CITIES)
-    const kden = current.find((airport) => airport.code === 'KDEN')!
-    const koak = current.find((airport) => airport.code === 'KOAK')!
-    const ksfo = current.find((airport) => airport.code === 'KSFO')!
-    const r4: SceneryList = {
-      release: 4,
-      airports: [
-        { code: 'KDEN', name: 'Denver', release: 4, format: 1, files: kden.files },
-        { code: 'KOAK', name: 'Oakland', release: 4, format: 1, files: oldKoak() },
-      ],
-    }
-    const r5: SceneryList = {
-      release: 5,
-      airports: [
-        { code: 'KDEN', name: 'Denver', release: 4, format: 1, files: kden.files },
-        { code: 'KOAK', name: 'Oakland', release: 5, format: 1, files: koak.files },
-        { code: 'KSFO', name: 'San Francisco', release: 5, format: 1, files: ksfo.files },
-      ],
-    }
-    const fake = new FakeReleases({
-      releases: [
-        { tag: 'r4', draft: false },
-        { tag: 'r5', draft: false },
-      ],
-      publishedLists: { r4: signedListBytes(r4), r5: flipped(signedListBytes(r5)) },
-      releaseAssets: {
-        r5: [
-          { name: 'KOAK-manifest.json', size: 1 },
-          { name: 'KOAK-tower.glb', size: 1 },
-          { name: 'KSFO-manifest.json', size: 1 },
-          { name: 'KSFO-tower.glb', size: 1 },
-          { name: 'scenery-1.txt', size: 1 },
-        ],
-      },
-    })
-    const { context, out } = contextFor(fake)
-    const code = await runCommand(['publish', '--yes', '--again', 'KSFO'], context)
-    expect(code).toBe(0)
-    expect(out.join('\n')).toContain('r5: its list does not verify, using r4: signature does not match')
-    expect(fake.uploadedFiles.map((upload) => upload.name)).toEqual([
-      'KOAK-manifest.json',
-      'KOAK-tower.glb',
-      'KSFO-manifest.json',
-      'KSFO-tower.glb',
-      'scenery-1.txt',
-    ])
-    const latest = fake.publicFiles.get(`${RELEASES}/latest/download/scenery-1.txt`)!
-    const published = parseListJson(verifySignedList(latest, readPublicKey(keyPath).keyLine))
-    const numbers = Object.fromEntries(published.airports.map((airport) => [airport.code, airport.release]))
-    expect(numbers).toEqual({ KDEN: 4, KOAK: 6, KSFO: 6 })
   })
 })
 
@@ -2013,7 +2329,7 @@ describe('githubReleases', () => {
       })
     const deletes = () => commands.filter((args) => args.includes('DELETE'))
 
-    const published = make(() => JSON.stringify({ id: 7, tag_name: 'r1', draft: false }))
+    const published = make(() => JSON.stringify({ id: 7, tag_name: 'list-1', draft: false }))
     await expect(published.deleteDraft(7)).rejects.toThrow(/not a draft/)
     expect(deletes()).toEqual([])
 
@@ -2023,7 +2339,7 @@ describe('githubReleases', () => {
     await expect(unreadable.deleteDraft(7)).rejects.toThrow(/network down/)
     expect(deletes()).toEqual([])
 
-    const draft = make(() => JSON.stringify({ id: 7, tag_name: 'r1', draft: true }))
+    const draft = make(() => JSON.stringify({ id: 7, tag_name: 'list-1', draft: true }))
     await expect(draft.deleteDraft(7)).resolves.toBeUndefined()
     expect(deletes()).toEqual([['api', '-X', 'DELETE', `repos/${REPO_SLUG}/releases/7`]])
   })
@@ -2039,18 +2355,18 @@ describe('githubReleases', () => {
       urls.push(url)
       return Buffer.from('hello')
     }
-    const published = releaseEntry(41, 'r5', false, [{ name: 'scenery-1.txt', size: 5 }])
+    const published = releaseEntry(41, 'list-5', false, [{ name: 'scenery-1.txt', size: 5 }])
     await expect(releases.readPublishedList(published)).resolves.toEqual({
       kind: 'bytes',
       bytes: Buffer.from('hello'),
     })
-    expect(urls).toEqual([`${RELEASES}/download/r5/scenery-1.txt`])
+    expect(urls).toEqual([`${RELEASES}/download/list-5/scenery-1.txt`])
 
-    const noList = releaseEntry(42, 'r6', false, [{ name: 'KOAK-tower.glb', size: 4 }])
+    const noList = releaseEntry(42, 'list-6', false, [{ name: 'tower.glb', size: 4 }])
     await expect(releases.readPublishedList(noList)).resolves.toEqual({ kind: 'missing' })
     expect(urls).toHaveLength(1)
 
-    const draft = releaseEntry(43, 'r7', true, [{ name: 'scenery-1.txt', size: 5 }])
+    const draft = releaseEntry(43, 'list-7', true, [{ name: 'scenery-1.txt', size: 5 }])
     await expect(releases.readPublishedList(draft)).rejects.toThrow(/draft/)
     expect(urls).toHaveLength(1)
     expect(commands).toEqual([])
@@ -2063,21 +2379,21 @@ describe('githubReleases', () => {
     releases.downloadPublic = async (url) => {
       throw new Error(`downloading ${url} answered HTTP 500`)
     }
-    const published = releaseEntry(41, 'r5', false, [{ name: 'scenery-1.txt', size: 5 }])
+    const published = releaseEntry(41, 'list-5', false, [{ name: 'scenery-1.txt', size: 5 }])
     await expect(releases.readPublishedList(published)).rejects.toThrow(/HTTP 500/)
   })
 
   it('deletesOnlyTheDraftIdWhenAPublishedAndADraftShareATag', async () => {
     const commands: string[][] = []
     const listed = [
-      JSON.stringify({ id: 41, tag: 'r5', draft: false, files: [{ name: 'scenery-1.txt', size: 3 }] }),
-      JSON.stringify({ id: 42, tag: 'r5', draft: true, files: [{ name: 'KSFO-tower.glb', size: 4 }] }),
+      JSON.stringify({ id: 41, tag: 'list-5', draft: false, files: [{ name: 'scenery-1.txt', size: 3 }] }),
+      JSON.stringify({ id: 42, tag: 'list-5', draft: true, files: [{ name: 'tower.glb', size: 4 }] }),
     ].join('\n')
     const releases = new GhReleases((args) => {
       commands.push(args)
       if (args[0] === 'api' && args[1] === `repos/${REPO_SLUG}/releases?per_page=100`) return listed
       if (args[0] === 'api' && args[1] === `repos/${REPO_SLUG}/releases/42`) {
-        return JSON.stringify({ id: 42, tag_name: 'r5', draft: true, assets: [] })
+        return JSON.stringify({ id: 42, tag_name: 'list-5', draft: true, assets: [] })
       }
       if (args[0] === 'api' && args.includes('DELETE')) return ''
       throw new Error(`unexpected gh ${args.join(' ')}`)
@@ -2098,13 +2414,13 @@ describe('githubReleases', () => {
     const releases = new GhReleases((args) => {
       commands.push(args)
       return [
-        JSON.stringify({ id: 11, tag: 'r1', draft: false, files: [{ name: 'scenery-1.txt', size: 12 }] }),
+        JSON.stringify({ id: 11, tag: 'list-1', draft: false, files: [{ name: 'scenery-1.txt', size: 12 }] }),
         JSON.stringify({
           id: 12,
-          tag: 'r2',
+          tag: 'list-2',
           draft: true,
           files: [
-            { name: 'KSFO-tower.glb', size: 34 },
+            { name: 'tower.glb', size: 34 },
             { name: 'scenery-1.txt', size: 56 },
           ],
         }),
@@ -2121,13 +2437,13 @@ describe('githubReleases', () => {
       ],
     ])
     expect(listed).toEqual([
-      { id: 11, tag: 'r1', draft: false, files: [{ name: 'scenery-1.txt', size: 12 }] },
+      { id: 11, tag: 'list-1', draft: false, files: [{ name: 'scenery-1.txt', size: 12 }] },
       {
         id: 12,
-        tag: 'r2',
+        tag: 'list-2',
         draft: true,
         files: [
-          { name: 'KSFO-tower.glb', size: 34 },
+          { name: 'tower.glb', size: 34 },
           { name: 'scenery-1.txt', size: 56 },
         ],
       },
@@ -2136,13 +2452,13 @@ describe('githubReleases', () => {
 
   it('refusesAReleaseLineThatLacksAFieldOrHasTheWrongType', async () => {
     const badLines = [
-      ['{"tag":"r1","draft":false,"files":[]}', /id/],
-      ['{"id":"1","tag":"r1","draft":false,"files":[]}', /id/],
+      ['{"tag":"list-1","draft":false,"files":[]}', /id/],
+      ['{"id":"1","tag":"list-1","draft":false,"files":[]}', /id/],
       ['{"id":1,"draft":false,"files":[]}', /tag/],
-      ['{"id":1,"tag":"r1","draft":"no","files":[]}', /draft/],
-      ['{"id":1,"tag":"r1","draft":false,"files":{}}', /files/],
-      ['{"id":1,"tag":"r1","draft":false,"files":[{"size":2}]}', /name/],
-      ['{"id":1,"tag":"r1","draft":false,"files":[{"name":"a","size":"2"}]}', /size/],
+      ['{"id":1,"tag":"list-1","draft":"no","files":[]}', /draft/],
+      ['{"id":1,"tag":"list-1","draft":false,"files":{}}', /files/],
+      ['{"id":1,"tag":"list-1","draft":false,"files":[{"size":2}]}', /name/],
+      ['{"id":1,"tag":"list-1","draft":false,"files":[{"name":"a","size":"2"}]}', /size/],
     ] as const
     for (const [line, field] of badLines) {
       const releases = new GhReleases(() => line)
@@ -2165,13 +2481,13 @@ describe('githubReleases', () => {
     }
   })
 
-  it('listsEveryTagNotOnlyThoseBeginningWithR', async () => {
+  it('listsEveryTagNotOnlyThoseOfLists', async () => {
     const commands: string[][] = []
     const releases = new GhReleases((args) => {
       commands.push(args)
-      return 'refs/tags/r1\nrefs/tags/v2.0\nrefs/tags/backup\n'
+      return 'refs/tags/list-1\nrefs/tags/v2.0\nrefs/tags/backup\n'
     })
-    await expect(releases.listTags()).resolves.toEqual(['r1', 'v2.0', 'backup'])
+    await expect(releases.listTags()).resolves.toEqual(['list-1', 'v2.0', 'backup'])
     expect(commands).toEqual([
       ['api', `repos/${REPO_SLUG}/git/matching-refs/tags/`, '--paginate', '--jq', '.[].ref'],
     ])
@@ -2212,8 +2528,8 @@ describe('githubReleases', () => {
     const uploadPath = join(uploadDir, 'scenery-1.txt')
     writeFileSync(uploadPath, 'signed')
     const listed = [
-      JSON.stringify({ id: 50, tag: 'r1', draft: false, files: [] }),
-      JSON.stringify({ id: 51, tag: 'r1', draft: true, files: [{ name: 'scenery-1.txt', size: 7 }] }),
+      JSON.stringify({ id: 50, tag: 'list-1', draft: false, files: [] }),
+      JSON.stringify({ id: 51, tag: 'list-1', draft: true, files: [{ name: 'scenery-1.txt', size: 7 }] }),
     ].join('\n')
     const releases = new GhReleases((args) => {
       commands.push(args)
@@ -2221,12 +2537,12 @@ describe('githubReleases', () => {
       if (args[0] === 'api' && args[1] === `repos/${REPO_SLUG}/releases?per_page=100`) return listed
       throw new Error(`unexpected gh ${args.join(' ')}`)
     })
-    const created = await releases.createDraft('r1', 'Scenery 1', 'notes', [
+    const created = await releases.createDraft('list-1', 'Scenery 1', 'notes', [
       { name: 'scenery-1.txt', path: uploadPath },
     ])
     expect(created).toEqual({
       id: 51,
-      tag: 'r1',
+      tag: 'list-1',
       draft: true,
       files: [{ name: 'scenery-1.txt', size: 7 }],
     })
@@ -2234,7 +2550,7 @@ describe('githubReleases', () => {
     expect(commands[0].slice(0, 9)).toEqual([
       'release',
       'create',
-      'r1',
+      'list-1',
       '-R',
       REPO_SLUG,
       '--draft',
@@ -2247,6 +2563,27 @@ describe('githubReleases', () => {
     expect(commands.some((args) => args.includes('DELETE'))).toBe(false)
   })
 
+  it('createDraftOnlyWarnsWhenItsUploadFolderCannotBeRemoved', async () => {
+    cleanup.prefix = 'tc3d-scenery-upload-'
+    const line = JSON.stringify({ id: 51, tag: 'list-1', draft: true, files: [] })
+    for (const failure of [null, 'gh release create failed']) {
+      const warnings: string[] = []
+      const releases = new GhReleases(
+        (args) => {
+          if (args[0] !== 'release') return line
+          if (failure) throw new Error(failure)
+          return ''
+        },
+        (warning) => warnings.push(warning),
+      )
+      const created = releases.createDraft('list-1', 'Scenery 1', 'notes', [])
+      if (failure) await expect(created).rejects.toThrow(failure)
+      else await expect(created).resolves.toMatchObject({ id: 51 })
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toMatch(/^warning: could not remove the temporary folder .*tc3d-scenery-upload-.*EBUSY/)
+    }
+  })
+
   it('createDraftRefusesNoDraftOrSeveralDraftsWithTheTagWithoutDeleting', async () => {
     const uploadDir = makeTemp('tc3d-pub-upload-')
     const uploadPath = join(uploadDir, 'scenery-1.txt')
@@ -2254,18 +2591,18 @@ describe('githubReleases', () => {
     const files = [{ name: 'scenery-1.txt', path: uploadPath }]
     const cases = [
       {
-        tag: 'r1',
+        tag: 'list-1',
         listed: [
-          JSON.stringify({ id: 50, tag: 'r1', draft: false, files: [] }),
-          JSON.stringify({ id: 52, tag: 'r2', draft: true, files: [] }),
+          JSON.stringify({ id: 50, tag: 'list-1', draft: false, files: [] }),
+          JSON.stringify({ id: 52, tag: 'list-2', draft: true, files: [] }),
         ].join('\n'),
         expected: /ids: none.*nothing was deleted/,
       },
       {
-        tag: 'r2',
+        tag: 'list-2',
         listed: [
-          JSON.stringify({ id: 60, tag: 'r2', draft: true, files: [] }),
-          JSON.stringify({ id: 61, tag: 'r2', draft: true, files: [] }),
+          JSON.stringify({ id: 60, tag: 'list-2', draft: true, files: [] }),
+          JSON.stringify({ id: 61, tag: 'list-2', draft: true, files: [] }),
         ].join('\n'),
         expected: /ids: 60, 61.*nothing was deleted/,
       },
@@ -2331,7 +2668,7 @@ describe('the script itself', () => {
   it('starts in plain Node, which strips types and runs nothing else of TypeScript', () => {
     const script = join(__dirname, '..', 'scripts', 'scenery', 'publish.ts')
     const run = spawnSync(process.execPath, [script, 'nonsense'], { encoding: 'utf8' })
-    expect(run.stderr).toContain('usage: node scripts/scenery/publish.ts')
+    expect(run.stderr).toContain('usage: node scripts/scenery/publish.ts check|publish [--yes] [--again]|public-key')
     expect(run.status).toBe(1)
   })
 })

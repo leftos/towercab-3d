@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
 import { createHash, createPublicKey, verify as verifyEd25519 } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { removeTempFolder } from './tempFolder.ts'
 import { messageOf } from './types.ts'
 
 const TRUSTED_COMMENT_PREFIX = 'trusted comment: '
@@ -27,6 +28,7 @@ export interface SignInput {
   keyPath: string
   password: string
   repoRoot: string
+  warn(line: string): void
 }
 
 export function sceneryKeyPath(env: Record<string, string | undefined>, home = homedir()): string {
@@ -176,6 +178,6 @@ export function signListJson(json: Buffer, input: SignInput): string {
     }
     return normalizeSignature(decoded)
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    removeTempFolder(dir, input.warn)
   }
 }

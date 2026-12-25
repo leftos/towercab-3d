@@ -26,6 +26,7 @@ pwsh -NoProfile -File tools/gate.ps1 run --cd <WT> --log <WT>/.tmp/<name>.log --
 - Trial builds, renders and measures go to `.tmp/scenery/{airport}/`. The finished GLB goes to `scenery/{ICAO}/` at the repo's root, beside that airport's `manifest.json`. That folder is tracked and not bundled with the app.
 - To see an installed model in the desktop dev app, run `node scripts/scenery/dev-store.ts put {ICAO}`, which copies the folder into the dev app's scenery store as release 1, then reload the app's window. The dev app shows no official scenery otherwise until a release is published.
 - Take it out with `node scripts/scenery/dev-store.ts remove {ICAO}` before installing a published release, since the app takes release 1 for already installed.
+- Whoever lands a changed model of a published airport raises the `version` in its `manifest.json`: the last number for a correction, the middle for a new or rebuilt building, the first for a new look of the whole airport. One airport whose files changed without a raised version stops the whole publication ([scenery-publishing.md](../scenery-publishing.md)).
 - The headless dev server needs no copy: it serves the `scenery/` of the tree it runs in.
 - The GLB is only ever the output of its script. The script runs on a clean Blender with no add-on and no file outside the repo.
 
