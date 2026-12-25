@@ -77,6 +77,15 @@ function glslVec2(value: readonly [number, number]): string {
   return `vec2(${value.map(glslFloat).join(', ')})`
 }
 
+/** The shader text of one function, from its signature to its closing brace. */
+function functionText(text: string, signature: string): string {
+  const start = text.indexOf(signature)
+  expect(start, signature).toBeGreaterThan(-1)
+  const end = text.indexOf('\n}', start)
+  expect(end, signature).toBeGreaterThan(start)
+  return text.slice(start, end + 2)
+}
+
 const GLASS_DARK_SRGB = [0.1, 0.13, 0.17]
 const GLASS_LIGHT_SRGB = [0.22, 0.27, 0.32]
 
@@ -185,7 +194,7 @@ describe('facade grammars', () => {
 
   it('never reads a detail from outside the fitted grid: a look has no position of its own', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const looks = text.slice(text.indexOf('void facadePane('), text.indexOf('void fragmentMain('))
+    const looks = text.slice(text.indexOf('void facadePane('), text.indexOf('struct FacadeSite'))
 
     expect(looks.length).toBeGreaterThan(1000)
     for (const name of ['positionMC', 'tangentMC', 'ground.', 'building.z']) expect(looks).not.toContain(name)
@@ -260,7 +269,7 @@ describe('facade grammars', () => {
 
     expect(ctx).toContain('float raised;')
     expect(terminal).toContain('float low = (1.0 - step(6.0, c.wallH)) * c.raised;')
-    expect(text).toContain(`look.raised = building.x == ${FacadeClass.BRIDGE}.0 ? 1.0 : step(0.5, ground.w);`)
+    expect(text).toContain(`look.raised = near.building.x == ${FacadeClass.BRIDGE}.0 ? 1.0 : step(0.5, near.ground.w);`)
   })
 
   it('draws a look for the control tower and one for its shaft', () => {
@@ -268,9 +277,9 @@ describe('facade grammars', () => {
 
     expect(text).toContain(`else if (cls == ${FacadeClass.TOWER}.0) facadeTower(c, d);`)
     expect(text).toContain(`else if (cls == ${FacadeClass.TOWER_SHAFT}.0) facadeTowerShaft(c, d);`)
-    expect(text).toContain('look.along = run.x;')
-    expect(text).toContain('look.runLen = abs(run.y);')
-    expect(text).toContain('look.closed = run.y < 0.0 ? 1.0 : 0.0;')
+    expect(text).toContain('look.along = near.run.x;')
+    expect(text).toContain('look.runLen = abs(near.run.y);')
+    expect(text).toContain('look.closed = near.run.y < 0.0 ? 1.0 : 0.0;')
   })
 
   it('draws the cab and the catwalk on the tower only: the shaft is concrete and strips to 0.6 m below its top', () => {
@@ -394,7 +403,7 @@ describe('wall palette', () => {
       'float zone = facadeBelow(c.y, c.bands.x + 2.0 * (c.size.y > 0.0 ? c.size.y : c.rowPitch), c.m.y);',
     )
     expect(text).toContain('float S = c.size.y > 0.0 ? c.size.y : c.rowPitch;')
-    expect(text).toContain('look.rowPitch = facadePitch(wallH, grammar, building.y);')
+    expect(text).toContain('look.rowPitch = facadePitch(wallH, near.grammar, near.building.y);')
     expect(text).not.toContain('0.648')
   })
 
@@ -599,34 +608,59 @@ describe('createFacadeShader', () => {
 
   it('jitters the wall tint from the lookup hash alone, never the ground point', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
+    const stages = text.slice(text.indexOf('struct FacadeSite'))
+    const site = functionText(text, 'FacadeSite facadeSite(')
+    const main = functionText(text, 'void fragmentMain(')
+    const body = site.slice(site.indexOf('{\n') + 2)
+    const outsideCall = stages.replace('facadeSite(fsInput, ground.xyz)', 'facadeSite(fsInput, ...)')
 
     expect(text).toContain('vec2 jitter = (fract(top.yy * vec2(251.0, 419.0)) * 2.0 - 1.0) * step(0.0, ground.w);')
-    expect(text.match(/ground\.[xyz]/g)).toEqual(['ground.x'])
+    expect(stages.match(/ground\.xyz/g)).toEqual(['ground.xyz'])
+    expect(main).toContain('facadeSite(fsInput, ground.xyz)')
+    expect(outsideCall).not.toMatch(/ground\.[xyz]/)
+    expect(body.match(/groundPoint/g)).toHaveLength(1)
+    expect(site.match(/groundPoint/g)).toHaveLength(2)
+    expect(stages.match(/groundPoint/g)).toHaveLength(2)
   })
 
   it('adds nothing to the far path but the jitter and the class constants', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const body = functionText(text, 'void fragmentMain(')
     const farReturn = body.indexOf('return;', body.indexOf('if (detail <= 0.001)'))
+    const before = [
+      body.slice(0, farReturn),
+      functionText(text, 'FacadeSite facadeSite('),
+      functionText(text, 'FacadeFar facadeFar('),
+    ].join('\n')
+    const context = functionText(text, 'FacadeCtx facadeContext(')
+    const sky = functionText(text, 'vec3 facadeSky(')
 
     for (const near of ['facadeLook(', 'facadeLitGlow(', 'facadeWindowLit(', 'reflect(', 'facadeBands(']) {
+      expect(before, near).not.toContain(near)
+    }
+    for (const near of ['facadeSky(', 'facadeContext(', 'facadeLook(']) {
       expect(body.indexOf(near), near).toBeGreaterThan(farReturn)
     }
+    for (const near of ['facadeLitGlow(', 'facadeWindowLit(', 'facadeBands(']) {
+      expect(context.indexOf(near), near).toBeGreaterThan(-1)
+    }
+    expect(sky).toContain('reflect(')
   })
 
   it('takes screen-space derivatives before any branch in the fragment', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
-    const firstDerivative = body.indexOf('fwidth(')
+    const body = functionText(text, 'void fragmentMain(')
+    const site = functionText(text, 'FacadeSite facadeSite(')
 
-    expect(firstDerivative).toBeGreaterThan(-1)
-    expect(body.indexOf('if (detail')).toBeGreaterThan(firstDerivative)
-    expect(body.indexOf('if (')).toBeGreaterThan(firstDerivative)
+    expect(site).toContain('fwidth(')
+    expect(body.indexOf('facadeSite(')).toBeGreaterThan(-1)
+    expect(body.indexOf('if (')).toBeGreaterThan(body.indexOf('facadeSite('))
+    expect(body.indexOf('return')).toBeGreaterThan(body.indexOf('facadeSite('))
   })
 
   it('reads the packed style colour only where the tileset carries feature ids', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const body = functionText(text, 'void fragmentMain(')
     const guard = body.indexOf('#ifdef HAS_SELECTED_FEATURE_ID')
     const read = body.indexOf('selectedFeatureIdStage(')
 
@@ -637,7 +671,7 @@ describe('createFacadeShader', () => {
 
   it("reads the building's base from the lookup texture only where feature ids and the bound lookup both exist", () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const body = functionText(text, 'void fragmentMain(')
     const guard = body.indexOf(`#if defined(HAS_SELECTED_FEATURE_ID) && defined(${BUILDING_LOOKUP_DEFINE})`)
     const read = body.indexOf(`ground = lookupInRange ? ${glslBuildingLookupRead('styled.id', '0')} : ground;`)
     const topRead = body.indexOf(`top = lookupInRange ? ${glslBuildingLookupRead('styled.id', '1')} : top;`)
@@ -651,7 +685,7 @@ describe('createFacadeShader', () => {
 
   it('reads the lookup only for feature ids inside the texture width, leaving the sentinel defaults outside', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const body = functionText(text, 'void fragmentMain(')
     const width = `textureSize(${BUILDING_LOOKUP_SAMPLER}, 0).x`
     const check = `bool lookupInRange = styled.id >= 0 && styled.id < ${width};`
     const guard =
@@ -671,7 +705,7 @@ describe('createFacadeShader', () => {
 
   it('starts the base and wall row at the no-lookup sentinels, so a tile without one never draws rows', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const body = functionText(text, 'void fragmentMain(')
 
     expect(text).toContain('vec4 ground = vec4(0.0, 0.0, 0.0, -1.0);')
     expect(body.indexOf('vec4 top = vec4(0.0, 0.0, 0.0, 0.0);')).toBeGreaterThan(-1)
@@ -689,7 +723,7 @@ describe('createFacadeShader', () => {
   it('lights no street wash under a raised part or a bridge', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
     const wash =
-      'vec3 nearEmissive = draw.emi + facadeWash(building.x) * (1.0 - look.raised) * 0.04 * wall * night' +
+      'vec3 nearEmissive = draw.emi + facadeWash(building.x) * (1.0 - look.raised) * 0.04 * far.wall * night' +
       ' * (1.0 - smoothstep(0.0, 3.0, look.y));'
 
     expect(text).toContain(wash)
@@ -708,14 +742,17 @@ describe('createFacadeShader', () => {
 
   it('takes the row below the ground row as the ground row for the window picks', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const body = functionText(text, 'void fragmentMain(')
+    const context = functionText(text, 'FacadeCtx facadeContext(')
 
     expect(body).toContain('vec2 pickId = vec2(id.x, max(id.y, 0.0));')
     expect(body).toContain('float glassPick = facadeHash12(vec2(facadeHash12(pickId), run.z));')
     expect(body).toContain(
       `float litPick = facadeHash12(vec2(facadeHash12(pickId * ${glslFloat(LIT_SEED_SCALE)} + ${glslVec2(LIT_SEED_OFFSET)}), run.z));`,
     )
-    expect(body).toContain('look.lit = facadeWindowLit(pickId, run.z, litPick, litShare, lightMix.w);')
+    expect(context).toContain(
+      'look.lit = facadeWindowLit(near.pickId, near.run.z, near.litPick, far.litShare, near.lightMix.w);',
+    )
   })
 
   it("picks the wall palette entry from the lookup's hash, not from the packed colour", () => {
@@ -734,7 +771,7 @@ describe('createFacadeShader', () => {
   // second declaration in the shader text would not compile.
   it('reads the face table only on the near path, after the far return', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const body = functionText(text, 'void fragmentMain(')
     const farReturn = body.indexOf('return;', body.indexOf('if (detail <= 0.001)'))
     const match = body.indexOf('facadeFace(')
 
@@ -760,21 +797,25 @@ describe('createFacadeShader', () => {
   it('reads faces with texelFetch only and takes no derivative in the face match', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
     const start = text.indexOf('ivec2 facadeFaceTexel(')
-    const helpers = text.slice(start, text.indexOf('void fragmentMain('))
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const helpers = text.slice(start, text.indexOf('struct FacadeSite'))
+    const site = functionText(text, 'FacadeSite facadeSite(')
+    const body = functionText(text, 'void fragmentMain(')
 
     expect(start).toBeGreaterThan(-1)
     for (const derivative of ['fwidth', 'dFdx', 'dFdy', 'texture(']) expect(helpers).not.toContain(derivative)
-    expect(body).toContain('vec2 metresAa = fwidth(vec2(s, h));')
-    expect(body.indexOf('if (')).toBeGreaterThan(body.indexOf('vec2 metresAa = fwidth(vec2(s, h));'))
-    expect(body).toContain('vec2 fitAa = max(metresAa / max(size, vec2(1e-4)), vec2(1e-4));')
+    expect(site).toContain('vec2 metresAa = fwidth(vec2(s, h));')
+    expect(body.indexOf('facadeSite(')).toBeGreaterThan(-1)
+    expect(body.indexOf('if (')).toBeGreaterThan(body.indexOf('facadeSite('))
+    expect(body).toContain('vec2 fitAa = max(site.metresAa / max(size, vec2(1e-4)), vec2(1e-4));')
   })
 
   it("takes the matched face's coordinate along cross(upMC, the face's normal)", () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
 
     expect(text).toContain('float s = dot(p, normalize(cross(up, plane.xyz)));')
-    expect(text).toContain('facadeFace(int(top.z + 0.5), int(top.w + 0.5), local, normalMC, upMC, run, heights)')
+    expect(text).toContain(
+      'facadeFace(int(top.z + 0.5), int(top.w + 0.5), site.local, site.normalMC, site.upMC, run, heights)',
+    )
     expect(text).toContain('vec2 id = floor(cell);')
   })
 
@@ -912,10 +953,12 @@ describe('createFacadeShader', () => {
 
   it('drops the floor-line detail where the lookup is missing, after the derivatives and without a branch', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
-    const body = text.slice(text.indexOf('void fragmentMain('))
+    const body = functionText(text, 'void fragmentMain(')
+    const site = functionText(text, 'FacadeSite facadeSite(')
     const gate = body.search(/float detail = [^;\n]*\* step\(0\.0, ground\.w\);/)
 
-    expect(gate).toBeGreaterThan(body.indexOf('fwidth('))
+    expect(site).toContain('fwidth(')
+    expect(gate).toBeGreaterThan(body.indexOf('facadeSite('))
     expect(body.indexOf('if (')).toBeGreaterThan(gate)
   })
 
@@ -923,10 +966,10 @@ describe('createFacadeShader', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
 
     expect(text).not.toContain('float h = dot(positionMC, upMC);')
-    expect(text).toContain('vec3 local = positionMC - ground.xyz;')
+    expect(text).toContain('vec3 local = positionMC - groundPoint;')
     expect(text).toContain('float h = dot(local, upMC);')
     expect(text).toContain('float s = dot(local, tangentMC);')
-    expect(text).toContain('facadeFit(matched, run, heights, h, grammar, building.y, cell, size)')
+    expect(text).toContain('facadeFit(matched, run, heights, site.h, grammar, building.y, cell, size)')
   })
 
   // applyBuildingStyle sets the MIX blend at amount 0, so Cesium's CPU styling multiplies the lit
@@ -951,7 +994,7 @@ describe('createFacadeShader', () => {
   it('box-filters the hangar ribs over the pixel footprint, with no hard wrap', () => {
     const text = createFacadeShader().fragmentShaderText ?? ''
 
-    expect(text).toContain('facadeRibCrest(ribCoord, ribAa)')
+    expect(text).toContain('facadeRibCrest(site.ribCoord, site.ribAa)')
     expect(text).not.toContain('fract(ribCoord)')
   })
 
@@ -981,6 +1024,38 @@ describe('createFacadeShader', () => {
     const fill = `d.emi += ${CARAVAN_DAY_FILL} * d.col * (1.0 - c.night);`
     expect(caravan).toContain(fill)
     expect(text.split(fill)).toHaveLength(2)
+  })
+
+  it('keeps fragmentMain and every stage within 100 lines', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+
+    for (const signature of [
+      'void fragmentMain(',
+      'FacadeSite facadeSite(',
+      'FacadeFar facadeFar(',
+      'vec3 facadeSky(',
+      'FacadeCtx facadeContext(',
+      'void facadeFoot(',
+    ]) {
+      expect(functionText(text, signature).split('\n').length, signature).toBeLessThanOrEqual(100)
+    }
+  })
+
+  it('takes every screen-space derivative in facadeSite', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const site = functionText(text, 'FacadeSite facadeSite(')
+    const fwidths = (value: string) => value.split('fwidth(').length - 1
+
+    expect(fwidths(site)).toBeGreaterThan(0)
+    expect(fwidths(text)).toBe(fwidths(site))
+  })
+
+  it('calls facadeSite before the first return in fragmentMain', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const body = functionText(text, 'void fragmentMain(')
+
+    expect(body.indexOf('facadeSite(')).toBeGreaterThan(-1)
+    expect(body.indexOf('facadeSite(')).toBeLessThan(body.indexOf('return'))
   })
 })
 
