@@ -4,14 +4,16 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
+use std::time::Duration;
 
 use futures_util::StreamExt;
 use minisign_verify::{PublicKey, Signature};
 use serde::Deserialize;
+use serde_json::value::RawValue;
 
 use crate::scenery::fetch::{fetch_error, list_url, ScenerySource};
 use crate::scenery::{
-    create_new_file, disk_error, remove_file_if_there, Held, SceneryError, SceneryStore,
+    create_new_file, disk_error, remove_file_if_there, Held, Publisher, SceneryError, SceneryStore,
 };
 
 /// The file that makes a version whole, in the list and on disk.
@@ -20,6 +22,10 @@ pub(super) const LIST_PART: &str = "list.txt.part";
 const LIST_FILE: &str = "list.txt";
 /// Lines of the minisign signature in front of the list's JSON.
 const SIGNATURE_LINES: usize = 4;
+/// The newest format of an airport's files this app can draw.
+const DRAWN_FORMAT: u32 = 1;
+/// The whole time a fetch of the list may take, also from a server that keeps sending.
+const LIST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_LIST_BYTES: usize = 4 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
 
@@ -30,11 +36,48 @@ pub(super) struct SceneryList {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "PublishedAirport")]
 pub(super) struct ListedAirport {
     pub(super) code: String,
     pub(super) name: String,
     pub(super) release: u32,
+    /// What it takes to draw the files.
+    pub(super) format: u32,
+    /// None when the format is above `DRAWN_FORMAT`: what the list says of them is not read.
     pub(super) files: Vec<ListedFile>,
+}
+
+/// An airport as the list has it, with its files as they stand there.
+#[derive(Deserialize)]
+struct PublishedAirport {
+    code: String,
+    name: String,
+    release: u32,
+    format: u32,
+    files: Option<Box<RawValue>>,
+}
+
+impl TryFrom<PublishedAirport> for ListedAirport {
+    type Error = String;
+
+    /// Reads the files only when this app knows what they must look like. One airport it does not
+    /// know must not cost it the rest of the list.
+    fn try_from(published: PublishedAirport) -> Result<Self, String> {
+        let mut airport = Self {
+            code: published.code,
+            name: published.name,
+            release: published.release,
+            format: published.format,
+            files: Vec::new(),
+        };
+        if !airport.needs_newer_app() {
+            let files = published
+                .files
+                .ok_or_else(|| format!("{} has no files", airport.code))?;
+            airport.files = serde_json::from_str(files.get()).map_err(|e| e.to_string())?;
+        }
+        Ok(airport)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -63,7 +106,7 @@ impl SceneryList {
                 ));
             }
             airport
-                .check_files()
+                .check_format()
                 .map_err(|reason| format!("{code}: {reason}"))?;
         }
         Ok(())
@@ -71,6 +114,22 @@ impl SceneryList {
 }
 
 impl ListedAirport {
+    /// Whether this app cannot draw the airport's files.
+    pub(super) fn needs_newer_app(&self) -> bool {
+        self.format > DRAWN_FORMAT
+    }
+
+    /// Checks the format, and the files when they were read.
+    fn check_format(&self) -> Result<(), String> {
+        if self.format == 0 {
+            return Err("format 0".to_string());
+        }
+        if self.needs_newer_app() {
+            return Ok(());
+        }
+        self.check_files()
+    }
+
     fn check_files(&self) -> Result<(), String> {
         let mut names = HashSet::new();
         for file in &self.files {
@@ -166,21 +225,28 @@ pub(super) fn parse_list(bytes: &[u8], key: &PublicKey) -> Result<SceneryList, S
     Ok(list)
 }
 
+/// The bytes of the saved list, not verified; none when there is no list.
+pub(super) fn read_list_file(root: &Path) -> Result<Option<Vec<u8>>, SceneryError> {
+    let path = root.join(LIST_FILE);
+    match fs::read(&path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(disk_error("read", &path, &e)),
+    }
+}
+
 /// The saved list, verified again. A damaged one is logged and counts as none.
 pub(super) fn read_saved_list(
     root: &Path,
     key: &PublicKey,
 ) -> Result<Option<SceneryList>, SceneryError> {
-    let path = root.join(LIST_FILE);
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(disk_error("read", &path, &e)),
+    let Some(bytes) = read_list_file(root)? else {
+        return Ok(None);
     };
     match parse_list(&bytes, key) {
         Ok(list) => Ok(Some(list)),
         Err(reason) => {
-            tracing::warn!("[Scenery] Ignoring the damaged list {path:?}: {reason}");
+            tracing::warn!("[Scenery] Ignoring the damaged list in {root:?}: {reason}");
             Ok(None)
         }
     }
@@ -221,23 +287,39 @@ fn save_list(root: &Path, bytes: &[u8]) -> Result<(), SceneryError> {
     write().map_err(|e| disk_error("save the list through", &part, &e))
 }
 
-impl<S: ScenerySource> SceneryStore<S> {
+impl SceneryStore {
     /// Fetches the list and saves it when it is signed, valid and newer than the saved one.
     ///
-    /// An equal release keeps the saved list; a lower one is refused as `Untrusted`.
-    pub async fn refresh_list(&self) -> Result<(), SceneryError> {
-        let bytes = self.fetch_list().await?;
+    /// An equal release keeps the saved list; a lower one is refused as `Untrusted`. A second
+    /// refresh waits for the first, so that a list fetched earlier is never judged after a later
+    /// one.
+    pub async fn refresh_list<S: ScenerySource>(
+        &self,
+        publisher: &Publisher<S>,
+    ) -> Result<(), SceneryError> {
         let held = Held::take(&self.list_lock).await;
-        let (root, key) = (self.root.clone(), self.key.clone());
+        let bytes = publisher.fetch_list().await?;
+        let (root, key) = (self.root.clone(), publisher.key.clone());
         held.run(move || accept_list(&root, &key, &bytes)).await
     }
+}
 
+impl<S: ScenerySource> Publisher<S> {
     async fn fetch_list(&self) -> Result<Vec<u8>, SceneryError> {
         let url = list_url();
-        let mut body = self.source.fetch(&url);
+        tokio::time::timeout(LIST_TIMEOUT, self.read_list(&url))
+            .await
+            .unwrap_or_else(|_| {
+                tracing::warn!("[Scenery] Gave up on {url}: not complete after {LIST_TIMEOUT:?}");
+                Err(SceneryError::Unavailable)
+            })
+    }
+
+    async fn read_list(&self, url: &str) -> Result<Vec<u8>, SceneryError> {
+        let mut body = self.source.fetch(url);
         let mut bytes = Vec::new();
         while let Some(chunk) = body.next().await {
-            let chunk = chunk.map_err(|e| fetch_error(&url, &e))?;
+            let chunk = chunk.map_err(|e| fetch_error(url, &e))?;
             if bytes.len() + chunk.len() > MAX_LIST_BYTES {
                 tracing::warn!("[Scenery] Refusing {url}: more than {MAX_LIST_BYTES} bytes");
                 return Err(SceneryError::Untrusted);

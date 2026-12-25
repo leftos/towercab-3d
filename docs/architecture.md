@@ -30,7 +30,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Follow or command an official scenery change | `src-tauri/src/scenery/commands.rs` → `src-tauri/src/lib.rs` → `services/sceneryChanges.ts` → `services/ModService.ts` (`reloadOfficialScenery`) → `stores/airportStore.ts` (`followDefaultCamera`) → `stores/viewportStore.ts` (`clearEyeOffsets`) → `services/SettingsSharedWorkerService.ts` → `hooks/useInsetStoreSync.ts` | "Hook Call Order" below, step 4d |
 | Drawing scenery models, hiding the buildings they replace, their day and night light, scenery in insets | `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` | "Hook Call Order" below, step 4d; [inset-architecture.md](inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Hook Call Order" below, step 4d |
-| Official scenery on the host (signed list, downloads, install, remove, sweep, status; nothing calls it yet) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `tests.rs`, all in that folder | "Official Scenery Store" below |
+| Official scenery on the host (signed list, downloads, install, cancel, remove, sweep, status, the window's commands) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `commands.rs` → `tests.rs`, all in that folder; then `services/SceneryService.ts` → `services/SceneryService.test.ts` | "Official Scenery Store" below |
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/MSFSModelSettingsPanel.tsx` | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
 | MSFS model conversion: a livery fails to convert, job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [msfs-model-conversion.md](msfs-model-conversion.md), "Conversion Owner" |
 | Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
@@ -325,18 +325,20 @@ Remote Mode (Browser):
 
 ### Official Scenery Store
 
-`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases. Nothing in the app calls it yet: there is no command or route, and installed scenery is not loaded as a mod.
+`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. No screen uses those commands yet.
 
-`SceneryStore` takes its root folder, the public key it trusts and a `ScenerySource` from its caller; `HttpSource` is the HTTPS client that implements the trait. It reads and saves the signed list, and installs, updates, removes, sweeps and reports the status of airports. Nothing updates by itself.
+`SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh and an install take a `Publisher`. Nothing updates by itself.
 
 **The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release` and its `airports`, each with a `code`, `name`, its own `release` and `files` (`name`, `size`, `sha256`). The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
 
-A fetched list is refused whole, and the saved one stays, when:
+An airport's `format` says what it takes to draw its files, and this app draws format 1 (`DRAWN_FORMAT`). One with a higher format stays in the list, reported as `needsNewerApp`, and an install of it is refused; its `files` are not read at all, so a newer layout does not cost the app the rest of the list.
+
+A fetch of the list that is not complete after `LIST_TIMEOUT` (30 s) is given up as `unavailable`. A fetched list is refused whole, and the saved one stays, when:
 - it is larger than `MAX_LIST_BYTES`, or its signature is missing, legacy, made with another key or does not match the bytes;
 - its JSON does not parse, or its release is lower than the saved list's (at an equal release the saved list is kept);
-- an airport code is not three or four capitals or digits, or is listed twice, or an airport's release is zero or above the list's;
-- an airport's files are not exactly one `manifest.json` and at least one `.glb` named in lower-case letters, digits and hyphens, or a name is listed twice;
-- a code or model name is a Windows device name, a size is zero or above `MAX_FILE_BYTES`, or a checksum is not lower-case hex SHA-256.
+- an airport code is not three or four capitals or digits, or is listed twice, an airport's release is zero or above the list's, or its format is zero;
+- the files of an airport in a format the app draws are not exactly one `manifest.json` and at least one `.glb` named in lower-case letters, digits and hyphens, or a name is listed twice;
+- a code or a read file's model name is a Windows device name, its size is zero or above `MAX_FILE_BYTES`, or its checksum is not lower-case hex SHA-256.
 
 **Folders** under the root:
 
@@ -349,7 +351,17 @@ The installed version of an airport is the highest release folder that holds a `
 
 Removing an airport deletes its manifests, oldest first, then its folders. The sweep keeps each airport's installed version and deletes other versions, empty airport folders and temporary files. A link or junction in place of a store folder is neither followed nor deleted.
 
-**Locks:** one lock is held while the saved list is replaced; another lets one install, remove or sweep run at a time. Finding the installed version and reading status take neither.
+**Locks:** an install takes the one download lock, then its airport's lock; a removal takes its airport's lock alone, so it waits for no other airport's download. The list lock is held from before the list is fetched until it is saved, never together with the others. Finding the installed version and reading status take none, and neither does the sweep, which runs before anything else can write.
+
+**Cancel:** a cancel is heard while an install waits for its turn and downloads, until just before the manifest is renamed; after that the version is installed. A cancelled install deletes its folder. Removing an airport cancels that airport's install first.
+
+**Status** needs the disk alone. It holds every airport that is listed or installed (`code`, `name`, `installedRelease`, `listedRelease`, `listedSize`, `updateAvailable`, `needsNewerApp`), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`. Without a key the saved list counts as none.
+
+**Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel` and `scenery_remove`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`. The build has no public key yet (`PUBLIC_KEY` is `None`), so refresh and install answer `notAvailable`.
+
+**Events:** `scenery-changed` (`{code}`) is sent only when an install renamed a manifest or a removal deleted one. `scenery-progress` (`{code, progress, doneBytes, totalBytes}`) is sent every 5 percent of a download and at its end.
+
+The commands are the desktop window's alone: no HTTP route runs them. The page calls them through `services/SceneryService.ts`, which also cancels an install the host does not know of yet, and in a remote browser fails every call as `notAvailable`.
 
 ## Camera State Flow
 

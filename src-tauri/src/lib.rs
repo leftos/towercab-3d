@@ -833,10 +833,17 @@ pub fn run() {
             app.manage(msfs::ModelIndexStore::new(app.path().app_data_dir()?));
 
             // Old and unfinished official scenery goes before a window or an HTTP request can read it
-            match scenery::store_root(app.handle()) {
-                Ok(root) => scenery::sweep(&root),
-                Err(e) => tracing::error!("[Scenery] No folder to clean up: {}", e),
-            }
+            let scenery_root = match scenery::store_root(app.handle()) {
+                Ok(root) => {
+                    scenery::sweep(&root);
+                    Some(root)
+                }
+                Err(e) => {
+                    tracing::error!("[Scenery] No folder to clean up: {}", e);
+                    None
+                }
+            };
+            app.manage(scenery::commands::SceneryHost::new(scenery_root));
 
             // Register updater plugin (desktop only)
             #[cfg(desktop)]
@@ -999,6 +1006,12 @@ pub fn run() {
             mods::update_tower_position,
             mods::discover_all_mods,
             mods::update_mod_repos,
+            // Official scenery commands
+            scenery::commands::scenery_status,
+            scenery::commands::scenery_refresh,
+            scenery::commands::scenery_install,
+            scenery::commands::scenery_cancel,
+            scenery::commands::scenery_remove,
             // VMR parsing commands
             vmr::parse_vmr_files,
             // Global settings commands

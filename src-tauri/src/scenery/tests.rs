@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::slice;
 use std::sync::Mutex as SyncMutex;
+use std::time::Duration;
 
 use futures_util::stream;
 use futures_util::StreamExt;
@@ -9,6 +10,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::oneshot;
 
 use crate::conversion::test_support::TempDir;
+use crate::scenery::commands::SceneryCommands;
 use crate::scenery::fetch::{client_builder, file_url, list_url};
 use crate::scenery::list::{parse_list, read_saved_list, signed_json, SceneryList};
 use crate::scenery::*;
@@ -19,8 +21,29 @@ const LIST_URL: &str =
 enum Step {
     Bytes(Vec<u8>),
     Fail,
+    /// Does what a test wants done at this point of the body.
+    Do(Action),
     /// Tells the test the body got here, then waits for its signal.
     Park(oneshot::Sender<()>, oneshot::Receiver<()>),
+}
+
+type Action = Box<dyn FnOnce() + Send>;
+
+/// What a test runs at one moment inside the store, once.
+#[derive(Clone, Default)]
+pub(super) struct Hook(Arc<SyncMutex<Option<Action>>>);
+
+impl Hook {
+    fn set(&self, action: impl FnOnce() + Send + 'static) {
+        *self.0.lock().unwrap() = Some(Box::new(action));
+    }
+
+    pub(super) fn run(&self) {
+        let action = self.0.lock().unwrap().take();
+        if let Some(action) = action {
+            action();
+        }
+    }
 }
 
 /// Answers each URL once, with the steps a test gave; any other fetch fails.
@@ -30,7 +53,7 @@ struct TestSource(Arc<SyncMutex<Answers>>);
 #[derive(Default)]
 struct Answers {
     steps: HashMap<String, Vec<Step>>,
-    hooks: HashMap<String, Box<dyn FnOnce() + Send>>,
+    hooks: HashMap<String, Action>,
     fetched: Vec<String>,
 }
 
@@ -68,6 +91,10 @@ impl ScenerySource for TestSource {
                 match step {
                     Step::Bytes(bytes) => Some(Ok(bytes)),
                     Step::Fail => Some(Err(FetchError("the test's failure".to_string()))),
+                    Step::Do(action) => {
+                        action();
+                        None
+                    }
                     Step::Park(reached, go_on) => {
                         reached.send(()).expect("the test waits for the park");
                         go_on.await.expect("the test releases the park");
@@ -105,6 +132,7 @@ impl Signer {
 struct Published {
     code: &'static str,
     release: u32,
+    format: u32,
     files: Vec<(&'static str, Vec<u8>)>,
 }
 
@@ -114,6 +142,7 @@ fn published(code: &'static str, release: u32) -> Published {
     Published {
         code,
         release,
+        format: 1,
         files: names.map(|name| (name, content(name))).to_vec(),
     }
 }
@@ -147,7 +176,11 @@ impl Published {
             .map(|(name, content)| file_json(name, content))
             .collect();
         serde_json::json!({
-            "code": self.code, "name": format!("Name of {}", self.code), "release": self.release, "files": files,
+            "code": self.code,
+            "name": format!("Name of {}", self.code),
+            "release": self.release,
+            "format": self.format,
+            "files": files,
         })
     }
 }
@@ -169,23 +202,22 @@ struct Fixture {
     dir: TempDir,
     signer: Signer,
     source: TestSource,
-    store: Arc<SceneryStore<TestSource>>,
+    store: Arc<SceneryStore>,
+    publisher: Arc<Publisher<TestSource>>,
 }
 
 impl Fixture {
     fn new(label: &str) -> Self {
         let dir = TempDir::new(&format!("scenery-{label}"));
         let (signer, source) = (Signer::new(), TestSource::default());
-        let store = Arc::new(SceneryStore::new(
-            dir.0.join("store"),
-            signer.key(),
-            source.clone(),
-        ));
+        let store = Arc::new(SceneryStore::new(dir.0.join("store")));
+        let publisher = Arc::new(Publisher::new(signer.key(), source.clone()));
         Self {
             dir,
             signer,
             source,
             store,
+            publisher,
         }
     }
 
@@ -195,7 +227,16 @@ impl Fixture {
 
     async fn refresh_with(&self, bytes: Vec<u8>) -> Result<(), SceneryError> {
         self.source.answer(LIST_URL, vec![Step::Bytes(bytes)]);
-        self.store.refresh_list().await
+        self.refresh().await
+    }
+
+    async fn refresh(&self) -> Result<(), SceneryError> {
+        self.store.refresh_list(&self.publisher).await
+    }
+
+    async fn status(&self) -> SceneryStatus {
+        let key = Some(self.publisher.key());
+        self.store.status(key).await.expect("status")
     }
 
     /// Publishes and accepts a list, and makes every file of it available.
@@ -418,10 +459,7 @@ async fn reading_a_list_stops_at_four_megabytes() {
     ];
     fixture.source.answer(LIST_URL, steps);
     // Reading on would end in the failure instead.
-    assert_eq!(
-        fixture.store.refresh_list().await,
-        Err(SceneryError::Untrusted)
-    );
+    assert_eq!(fixture.refresh().await, Err(SceneryError::Untrusted));
 }
 
 #[tokio::test]
@@ -432,10 +470,7 @@ async fn a_list_that_breaks_off_is_a_server_error() {
     fixture
         .source
         .answer(LIST_URL, vec![Step::Bytes(newer), Step::Fail]);
-    assert_eq!(
-        fixture.store.refresh_list().await,
-        Err(SceneryError::Unavailable)
-    );
+    assert_eq!(fixture.refresh().await, Err(SceneryError::Unavailable));
     assert_eq!(fixture.saved_list(), Some(saved));
 }
 
@@ -675,6 +710,74 @@ fn a_list_at_the_limits_is_accepted() {
     assert!(parse_changed(|list| list["airports"] = serde_json::json!([])).is_ok());
 }
 
+#[test]
+fn a_list_with_format_zero_is_refused() {
+    let refused = parse_changed(|list| list["airports"][0]["format"] = 0.into());
+    assert!(refused.unwrap_err().contains("format 0"));
+    let missing = parse_changed(|list| {
+        list["airports"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("format");
+    });
+    assert!(missing.unwrap_err().contains("missing field"));
+}
+
+#[test]
+fn a_second_refresh_fetches_only_after_the_first_has_saved() {
+    run_in_turn(async {
+        let fixture = Fixture::new("list-two-refreshes");
+        let list = |release| fixture.signer.sign(&list_json(release, &[]).to_string());
+        let (reached, is_reached) = oneshot::channel();
+        let (go_on, may_go_on) = oneshot::channel();
+        let first_list = list(12);
+        let steps = vec![
+            Step::Park(reached, may_go_on),
+            Step::Bytes(first_list.clone()),
+        ];
+        fixture.source.answer(LIST_URL, steps);
+        let refresh = || {
+            let (store, publisher) = (fixture.store.clone(), fixture.publisher.clone());
+            tokio::spawn(async move { store.refresh_list(&publisher).await })
+        };
+        let mut first = refresh();
+        until_parked(&mut first, is_reached).await;
+        fixture.source.answer(LIST_URL, vec![Step::Bytes(list(13))]);
+        let saved = Arc::new(SyncMutex::new(None));
+        let (seen, saved_file) = (saved.clone(), fixture.root().join("list.txt"));
+        fixture.source.on_fetch(LIST_URL, move || {
+            *seen.lock().unwrap() = fs::read(saved_file).ok();
+        });
+        let second = refresh();
+        settle().await;
+        assert_eq!(fixture.source.fetched(), [LIST_URL], "it did not wait");
+        go_on.send(()).expect("the first refresh waits");
+        assert_eq!(first.await.expect("first task"), Ok(()));
+        assert_eq!(second.await.expect("second task"), Ok(()));
+        assert_eq!(*saved.lock().unwrap(), Some(first_list));
+        assert_eq!(fixture.saved_release(), Some(13));
+    });
+}
+
+/// Only the paused clock moves: it jumps ahead whenever everything waits.
+#[tokio::test(start_paused = true)]
+async fn the_list_fetch_ends_after_thirty_seconds() {
+    let fixture = Fixture::new("list-slow");
+    let (reached, _is_reached) = oneshot::channel();
+    let (_go_on, may_go_on) = oneshot::channel();
+    let steps = vec![Step::Bytes(vec![b'a']), Step::Park(reached, may_go_on)];
+    fixture.source.answer(LIST_URL, steps);
+    let mut refresh = std::pin::pin!(fixture.refresh());
+    let early = tokio::time::timeout(Duration::from_secs(29), &mut refresh).await;
+    assert!(early.is_err(), "the limit came early: {early:?}");
+    let ended = tokio::time::timeout(Duration::from_secs(2), &mut refresh).await;
+    assert_eq!(
+        ended.expect("the fetch has a limit"),
+        Err(SceneryError::Unavailable)
+    );
+    assert_eq!(fixture.saved_list(), None);
+}
+
 // ----- Install -----
 
 /// Everything below a folder: files with their contents, folders with none.
@@ -703,13 +806,24 @@ impl Fixture {
     }
 
     async fn install(&self, code: &str) -> Result<(), SceneryError> {
-        self.store.install(code, |_| {}).await
+        let cancel = Cancel::default();
+        let installed = self.store.install(&self.publisher, code, &cancel, |_| {});
+        installed.await.map(|_| ())
+    }
+
+    async fn remove(&self, code: &str) -> Result<(), SceneryError> {
+        self.store.remove(code).await.map(|_| ())
+    }
+
+    /// The installed version of an airport, as the app finds it: from the folder alone.
+    fn installed(&self, code: &str) -> Option<InstalledScenery> {
+        let installed = installed_all(&self.root()).expect("store is read");
+        let mut of_airport = installed.into_iter().filter(|(found, _)| found == code);
+        of_airport.next().map(|(_, installed)| installed)
     }
 
     fn installed_release(&self, code: &str) -> Option<u32> {
-        self.store
-            .installed(code)
-            .map(|installed| installed.release)
+        self.installed(code).map(|installed| installed.release)
     }
 
     /// Asserts that the folder of a version holds exactly its published files.
@@ -748,8 +862,39 @@ impl Fixture {
         &self,
         code: &'static str,
     ) -> tokio::task::JoinHandle<Result<(), SceneryError>> {
-        let store = self.store.clone();
-        tokio::spawn(async move { store.install(code, |_| {}).await })
+        self.spawn_cancellable(code, &Cancel::default())
+    }
+
+    fn spawn_cancellable(
+        &self,
+        code: &'static str,
+        cancel: &Cancel,
+    ) -> tokio::task::JoinHandle<Result<(), SceneryError>> {
+        let (store, publisher) = (self.store.clone(), self.publisher.clone());
+        let cancel = cancel.clone();
+        tokio::spawn(async move {
+            let installed = store.install(&publisher, code, &cancel, |_| {});
+            installed.await.map(|_| ())
+        })
+    }
+
+    /// `park`, once half of the file has arrived.
+    fn trickle(
+        &self,
+        airport: &Published,
+        name: &str,
+    ) -> (oneshot::Receiver<()>, oneshot::Sender<()>) {
+        let (reached, is_reached) = oneshot::channel();
+        let (go_on, may_go_on) = oneshot::channel();
+        let content = airport.content(name);
+        let (head, tail) = content.split_at(content.len() / 2);
+        let steps = vec![
+            Step::Bytes(head.to_vec()),
+            Step::Park(reached, may_go_on),
+            Step::Bytes(tail.to_vec()),
+        ];
+        self.source.answer(airport.url(name), steps);
+        (is_reached, go_on)
     }
 }
 
@@ -768,6 +913,7 @@ async fn until_parked<T: fmt::Debug>(
 fn run_in_turn(test: impl std::future::Future<Output = ()>) {
     tokio::runtime::Builder::new_current_thread()
         .max_blocking_threads(1)
+        .enable_time()
         .build()
         .expect("runtime")
         .block_on(test);
@@ -795,7 +941,7 @@ async fn install_into_an_empty_store() {
         release: 9,
         folder: fixture.version(&airport),
     };
-    assert_eq!(fixture.store.installed("KSFO"), Some(installed));
+    assert_eq!(fixture.installed("KSFO"), Some(installed));
 }
 
 #[tokio::test]
@@ -956,6 +1102,116 @@ async fn install_of_an_unlisted_airport_is_refused() {
 }
 
 #[tokio::test]
+async fn an_airport_of_a_newer_format_is_not_installed() {
+    let fixture = Fixture::new("install-newer-format");
+    let mut newer = published("KSFO", 9);
+    newer.format = 2;
+    // A file type and a size this app knows nothing of.
+    newer.files.push(("tower.ktx3", Vec::new()));
+    let current = published("KOAK", 8);
+    fixture.list(12, &[newer.clone(), current.clone()]).await;
+    let before = tree(&fixture.root());
+    fixture.clear_fetched();
+    assert_eq!(
+        fixture.install("KSFO").await,
+        Err(SceneryError::NeedsNewerApp)
+    );
+    assert_eq!(fixture.source.fetched(), Vec::<String>::new());
+    assert_eq!(tree(&fixture.root()), before);
+    assert_eq!(fixture.install("KOAK").await, Ok(()));
+    fixture.assert_whole(&current);
+}
+
+#[tokio::test]
+async fn a_newer_format_with_other_file_entries_leaves_the_list_usable() {
+    let mut newer = published("KSFO", 9);
+    newer.format = 2;
+    let current = published("KOAK", 8);
+    // `1e999` is a number no Rust type holds.
+    let entries = [
+        Some(r#"["tower.ktx3"]"#),
+        Some(r#"[{ "name": "tower.glb", "size": 5 }]"#),
+        Some("1e999"),
+        None,
+    ];
+    for files in entries {
+        let fixture = Fixture::new("list-newer-files");
+        let mut json = list_json(12, &[newer.clone(), current.clone()]);
+        let airport = json["airports"][0].as_object_mut().unwrap();
+        airport.remove("files");
+        if files.is_some() {
+            airport.insert("files".to_string(), "PLACE".into());
+        }
+        let json = json.to_string().replace(r#""PLACE""#, files.unwrap_or(""));
+        let bytes = fixture.signer.sign(&json);
+        assert_eq!(
+            fixture.refresh_with(bytes.clone()).await,
+            Ok(()),
+            "{files:?}"
+        );
+        assert_eq!(fixture.saved_list(), Some(bytes));
+        fixture.offer(&current);
+        assert_eq!(fixture.install("KOAK").await, Ok(()));
+        fixture.assert_whole(&current);
+        assert_eq!(
+            fixture.install("KSFO").await,
+            Err(SceneryError::NeedsNewerApp)
+        );
+        let status = fixture.status().await.airports;
+        assert_eq!(status[0].listed_size, Some(current.size()));
+        assert_eq!(status[1].listed_release, Some(9));
+        assert_eq!(status[1].listed_size, None, "a size nobody read");
+    }
+}
+
+#[test]
+fn what_the_app_needs_of_a_newer_format_stays_strict() {
+    let refuse = |field: &str, value: serde_json::Value, reason: &str| {
+        let refused = parse_changed(|list| {
+            list["airports"][0]["format"] = 2.into();
+            list["airports"][0][field] = value;
+        });
+        let refused = refused.expect_err(field);
+        assert!(refused.contains(reason), "{refused}");
+    };
+    refuse("code", "ksfo".into(), "not an airport code");
+    refuse("release", 13.into(), "release");
+    refuse("release", "9".into(), "invalid type");
+    refuse("name", 5.into(), "invalid type");
+    refuse("format", 0.into(), "format 0");
+    let strict = parse_changed(|list| list["airports"][0]["files"] = serde_json::json!(["x"]));
+    assert!(strict.unwrap_err().contains("invalid type"));
+}
+
+#[tokio::test]
+async fn a_newer_format_of_the_installed_release_is_refused() {
+    let fixture = Fixture::new("install-newer-equal");
+    let mut newer = published("KSFO", 9);
+    newer.format = 2;
+    fixture.list(12, slice::from_ref(&newer)).await;
+    fixture.place("KSFO", 9, true);
+    assert_eq!(
+        fixture.install("KSFO").await,
+        Err(SceneryError::NeedsNewerApp)
+    );
+}
+
+#[tokio::test]
+async fn a_newer_format_is_no_update() {
+    let fixture = Fixture::new("status-newer-format");
+    let mut newer = published("KSFO", 9);
+    newer.format = 2;
+    fixture.list(12, slice::from_ref(&newer)).await;
+    fixture.place("KSFO", 8, true);
+    let status = fixture.status().await.airports;
+    assert_eq!(
+        (status[0].installed_release, status[0].listed_release),
+        (Some(8), Some(9))
+    );
+    assert!(status[0].needs_newer_app && !status[0].update_available);
+}
+
+#[tokio::test]
 async fn install_without_a_list_is_refused() {
     let fixture = Fixture::new("install-no-list");
     assert_eq!(fixture.install("KSFO").await, Err(SceneryError::NotListed));
@@ -1091,6 +1347,119 @@ fn file_work_keeps_the_lock_when_its_caller_is_dropped() {
     });
 }
 
+/// Cancels an install that waits for something, and asserts that it ends without it.
+async fn assert_cancelled(
+    install: tokio::task::JoinHandle<Result<(), SceneryError>>,
+    cancel: &Cancel,
+) {
+    cancel.cancel();
+    settle().await;
+    assert!(install.is_finished(), "the cancel was not heard");
+    assert_eq!(
+        install.await.expect("install task"),
+        Err(SceneryError::Cancelled)
+    );
+}
+
+#[test]
+fn cancel_while_bytes_trickle_leaves_nothing() {
+    run_in_turn(async {
+        for name in ["tower.glb", "gates.glb", "manifest.json"] {
+            let fixture = Fixture::new("cancel-trickle");
+            let airport = published("KSFO", 9);
+            fixture.list(12, slice::from_ref(&airport)).await;
+            let (reached, _go_on) = fixture.trickle(&airport, name);
+            let cancel = Cancel::default();
+            let mut install = fixture.spawn_cancellable("KSFO", &cancel);
+            until_parked(&mut install, reached).await;
+            assert_cancelled(install, &cancel).await;
+            assert!(!fixture.version(&airport).exists(), "{name}");
+            assert_eq!(fixture.installed_release("KSFO"), None);
+        }
+    });
+}
+
+#[test]
+fn cancel_while_queued_leaves_the_queue_at_once() {
+    run_in_turn(async {
+        let fixture = Fixture::new("cancel-queued");
+        let (first, second) = (published("KSFO", 9), published("KOAK", 8));
+        fixture.list(12, &[first.clone(), second.clone()]).await;
+        let (reached, go_on) = fixture.park(&first, "tower.glb");
+        let mut first_install = fixture.spawn_install("KSFO");
+        until_parked(&mut first_install, reached).await;
+        fixture.clear_fetched();
+        let cancel = Cancel::default();
+        let queued = fixture.spawn_cancellable("KOAK", &cancel);
+        settle().await;
+        assert_cancelled(queued, &cancel).await;
+        assert_eq!(fixture.source.fetched(), Vec::<String>::new());
+        assert!(!fixture.airport("KOAK").exists());
+        go_on.send(()).expect("first install waits");
+        assert_eq!(first_install.await.expect("first task"), Ok(()));
+        fixture.assert_whole(&first);
+
+        // The same for one that waits for its airport.
+        let airport = Held::take(&fixture.store.airport_lock("KOAK")).await;
+        let cancel = Cancel::default();
+        let queued = fixture.spawn_cancellable("KOAK", &cancel);
+        settle().await;
+        assert_cancelled(queued, &cancel).await;
+        drop(airport);
+        assert_eq!(fixture.install("KOAK").await, Ok(()));
+        fixture.assert_whole(&second);
+    });
+}
+
+#[test]
+fn cancel_keeps_the_version_that_was_installed() {
+    run_in_turn(async {
+        let fixture = Fixture::new("cancel-update");
+        let (older, newer) = (published("KSFO", 9), published("KSFO", 10));
+        fixture.list(12, slice::from_ref(&older)).await;
+        fixture.install("KSFO").await.unwrap();
+        fixture.list(13, slice::from_ref(&newer)).await;
+        let (reached, _go_on) = fixture.trickle(&newer, "gates.glb");
+        let cancel = Cancel::default();
+        let mut install = fixture.spawn_cancellable("KSFO", &cancel);
+        until_parked(&mut install, reached).await;
+        assert_cancelled(install, &cancel).await;
+        assert!(!fixture.version(&newer).exists());
+        assert_eq!(fixture.installed_release("KSFO"), Some(9));
+        fixture.assert_whole(&older);
+    });
+}
+
+#[tokio::test]
+async fn cancel_after_the_rename_reports_installed() {
+    let fixture = Fixture::new("cancel-rename");
+    let airport = published("KSFO", 9);
+    fixture.list(12, slice::from_ref(&airport)).await;
+    // With all bytes there, only the check before the rename is left to hear it.
+    let cancel = Cancel::default();
+    let late = cancel.clone();
+    let steps = vec![
+        Step::Bytes(airport.content("manifest.json")),
+        Step::Do(Box::new(move || late.cancel())),
+    ];
+    fixture.source.answer(airport.url("manifest.json"), steps);
+    let install = fixture.spawn_cancellable("KSFO", &cancel);
+    assert_eq!(
+        install.await.expect("install task"),
+        Err(SceneryError::Cancelled)
+    );
+    assert!(!fixture.version(&airport).exists());
+
+    fixture.offer(&airport);
+    let cancel = Cancel::default();
+    let too_late = cancel.clone();
+    fixture.store.after_rename.set(move || too_late.cancel());
+    let install = fixture.spawn_cancellable("KSFO", &cancel);
+    assert_eq!(install.await.expect("install task"), Ok(()));
+    assert!(cancel.is_cancelled(), "the hook did not run");
+    fixture.assert_whole(&airport);
+}
+
 #[tokio::test]
 async fn progress_ends_at_the_total() {
     let fixture = Fixture::new("install-progress");
@@ -1099,7 +1468,9 @@ async fn progress_ends_at_the_total() {
     let mut reports = Vec::new();
     fixture
         .store
-        .install("KSFO", |progress| reports.push(progress))
+        .install(&fixture.publisher, "KSFO", &Cancel::default(), |progress| {
+            reports.push(progress)
+        })
         .await
         .unwrap();
     let total = airport.size();
@@ -1120,19 +1491,19 @@ async fn an_installed_airport_is_found_without_list_or_network() {
     fixture.list(12, slice::from_ref(&airport)).await;
     fixture.install("KSFO").await.unwrap();
     fs::remove_file(fixture.root().join("list.txt")).unwrap();
-    let source = TestSource::default();
-    let store = SceneryStore::new(fixture.root(), Signer::new().key(), source.clone());
+    fixture.clear_fetched();
+    let store = SceneryStore::new(fixture.root());
     assert_eq!(
-        store.installed("KSFO").map(|installed| installed.folder),
+        fixture.installed("KSFO").map(|installed| installed.folder),
         Some(fixture.version(&airport))
     );
-    let status = store.status().await.expect("status");
+    let status = store.status(None).await.expect("status").airports;
     assert_eq!(status.len(), 1);
     assert_eq!(
         (status[0].name.as_str(), status[0].installed_release),
         ("KSFO", Some(9))
     );
-    assert_eq!(source.fetched(), Vec::<String>::new());
+    assert_eq!(fixture.source.fetched(), Vec::<String>::new());
 }
 
 #[tokio::test]
@@ -1150,8 +1521,8 @@ async fn only_airport_codes_and_plain_numbers_are_looked_up() {
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("manifest.json"), "{}").unwrap();
     }
-    assert_eq!(fixture.store.installed("KSFO"), None);
-    assert_eq!(fixture.store.installed("../KSFO"), None);
+    assert_eq!(fixture.installed("KSFO"), None);
+    assert_eq!(fixture.installed("../KSFO"), None);
     let highest = fixture.airport("KSFO").join("4294967295");
     fs::create_dir_all(&highest).unwrap();
     fs::write(highest.join("manifest.json"), "{}").unwrap();
@@ -1174,7 +1545,7 @@ async fn status_joins_the_list_and_the_disk() {
     fs::create_dir_all(fixture.airport("KSEA/3")).unwrap();
     fs::create_dir_all(fixture.airport("notes")).unwrap();
 
-    let status = fixture.store.status().await.expect("status");
+    let status = fixture.status().await.airports;
     let rows: Vec<_> = status
         .iter()
         .map(|row| {
@@ -1196,6 +1567,32 @@ async fn status_joins_the_list_and_the_disk() {
     assert_eq!(rows, expected);
     assert_eq!(status[0].listed_size, None);
     assert_eq!(status[2].listed_size, Some(update.size()));
+}
+
+/// Damages the saved list, as a disk or a hand would.
+fn damage_saved_list(fixture: &Fixture) {
+    let mut bytes = fixture.saved_list().expect("saved list");
+    *bytes.last_mut().expect("bytes") ^= 1;
+    fs::write(fixture.root().join("list.txt"), bytes).unwrap();
+}
+
+#[tokio::test]
+async fn a_damaged_list_reads_as_none() {
+    let fixture = Fixture::new("status-damaged");
+    let state = async |fixture: &Fixture| {
+        let status = fixture.status().await;
+        assert_eq!(status.airports.len(), 1);
+        (status.store, status.list)
+    };
+    fixture.list(12, &[published("KSFO", 9)]).await;
+    fixture.install("KSFO").await.unwrap();
+    assert_eq!(state(&fixture).await, (ReadState::Ok, ReadState::Ok));
+    let without_key = fixture.store.status(None).await.expect("status");
+    assert_eq!(without_key.list, ReadState::None);
+    damage_saved_list(&fixture);
+    assert_eq!(state(&fixture).await, (ReadState::Ok, ReadState::None));
+    fixture.list(12, &[published("KSFO", 9)]).await;
+    assert_eq!(state(&fixture).await, (ReadState::Ok, ReadState::Ok));
 }
 
 // ----- Remove, sweep, links -----
@@ -1279,7 +1676,7 @@ async fn remove_deletes_every_version() {
     fixture.place("KSFO", 10, true);
     fixture.place("KSFO", 11, false);
     let other = fixture.place("KOAK", 8, true);
-    assert_eq!(fixture.store.remove("KSFO").await, Ok(()));
+    assert_eq!(fixture.remove("KSFO").await, Ok(()));
     assert!(!fixture.airport("KSFO").exists());
     assert!(other.join("manifest.json").exists());
 }
@@ -1290,11 +1687,11 @@ async fn remove_leaves_a_folder_that_cannot_be_deleted_to_the_sweep() {
     let older = fixture.place("KSFO", 9, true);
     let newer = fixture.place("KSFO", 10, true);
     let held = Undeletable::new(&older.join("sub").join("held.glb"));
-    assert_eq!(fixture.store.remove("KSFO").await, Ok(()));
+    assert_eq!(fixture.remove("KSFO").await, Ok(()));
     assert_eq!(fixture.installed_release("KSFO"), None);
     assert!(older.exists() && !newer.exists());
     drop(held);
-    assert_eq!(fixture.store.sweep().await, Ok(()));
+    sweep(&fixture.root());
     assert!(!fixture.airport("KSFO").exists());
 }
 
@@ -1305,7 +1702,7 @@ async fn remove_stops_at_a_manifest_that_cannot_be_deleted() {
     let middle = fixture.place("KSFO", 9, true);
     let newest = fixture.place("KSFO", 10, true);
     let _held = Undeletable::new(&middle.join("manifest.json"));
-    assert_eq!(fixture.store.remove("KSFO").await, Err(SceneryError::Disk));
+    assert_eq!(fixture.remove("KSFO").await, Err(SceneryError::Disk));
     assert!(!oldest.join("manifest.json").exists());
     assert!(middle.join("manifest.json").exists());
     assert!(newest.join("manifest.json").exists() && newest.join("tower.glb").exists());
@@ -1315,66 +1712,59 @@ async fn remove_stops_at_a_manifest_that_cannot_be_deleted() {
 #[tokio::test]
 async fn remove_of_what_is_not_there_is_fine() {
     let fixture = Fixture::new("remove-none");
-    assert_eq!(fixture.store.remove("KSFO").await, Ok(()));
+    assert_eq!(fixture.remove("KSFO").await, Ok(()));
     let outside = fixture.root().join("9");
     fs::create_dir_all(&outside).unwrap();
     fs::write(outside.join("manifest.json"), "{}").unwrap();
     fs::create_dir_all(fixture.root().join("files")).unwrap();
     for code in ["", "..", "../", "KSFO/.."] {
-        assert_eq!(fixture.store.remove(code).await, Ok(()), "{code:?}");
+        assert_eq!(fixture.remove(code).await, Ok(()), "{code:?}");
     }
     assert!(outside.join("manifest.json").exists());
 }
 
 #[test]
-fn a_remove_waits_for_a_running_install() {
+fn a_remove_waits_for_an_install_at_its_own_airport() {
     run_in_turn(async {
         let fixture = Fixture::new("remove-race");
         let airport = published("KSFO", 9);
         fixture.list(12, slice::from_ref(&airport)).await;
-        let other = fixture.place("KOAK", 8, true);
         let (reached, go_on) = fixture.park(&airport, "tower.glb");
         let mut install = fixture.spawn_install("KSFO");
         until_parked(&mut install, reached).await;
         let store = fixture.store.clone();
-        let remove = tokio::spawn(async move { store.remove("KOAK").await });
+        let remove = tokio::spawn(async move { store.remove("KSFO").await });
         settle().await;
         assert!(
-            other.join("manifest.json").exists(),
+            fixture.version(&airport).exists(),
             "the remove did not wait"
         );
         go_on.send(()).expect("install waits");
         assert_eq!(install.await.expect("install task"), Ok(()));
-        assert_eq!(remove.await.expect("remove task"), Ok(()));
-        assert!(!fixture.airport("KOAK").exists());
+        assert_eq!(remove.await.expect("remove task"), Ok(true));
+        assert!(!fixture.airport("KSFO").exists());
     });
 }
 
 #[test]
-fn a_sweep_waits_for_a_running_install() {
+fn remove_does_not_wait_for_another_airport() {
     run_in_turn(async {
-        let fixture = Fixture::new("sweep-race");
+        let fixture = Fixture::new("remove-other");
         let airport = published("KSFO", 9);
         fixture.list(12, slice::from_ref(&airport)).await;
-        let old = fixture.place("KOAK", 8, true);
-        fixture.place("KOAK", 9, true);
+        fixture.place("KLAX", 3, true);
         let (reached, go_on) = fixture.park(&airport, "tower.glb");
         let mut install = fixture.spawn_install("KSFO");
         until_parked(&mut install, reached).await;
         let store = fixture.store.clone();
-        let sweep = tokio::spawn(async move { store.sweep().await });
+        let remove = tokio::spawn(async move { store.remove("KLAX").await });
         settle().await;
-        assert!(old.join("manifest.json").exists(), "the sweep did not wait");
-        assert!(
-            fixture.version(&airport).exists(),
-            "the sweep deleted the install's folder"
-        );
+        assert!(remove.is_finished(), "the remove waited");
+        assert_eq!(remove.await.expect("remove task"), Ok(true));
+        assert!(!fixture.airport("KLAX").exists());
         go_on.send(()).expect("install waits");
         assert_eq!(install.await.expect("install task"), Ok(()));
-        assert_eq!(sweep.await.expect("sweep task"), Ok(()));
         fixture.assert_whole(&airport);
-        assert_eq!(fixture.installed_release("KSFO"), Some(9));
-        assert!(!old.exists(), "the sweep did not run after the install");
     });
 }
 
@@ -1391,7 +1781,7 @@ async fn sweep_keeps_the_newest_installed_version_alone() {
     let list = fixture.list(12, &[]).await;
     fs::write(fixture.root().join("list.txt.part"), "half").unwrap();
 
-    assert_eq!(fixture.store.sweep().await, Ok(()));
+    sweep(&fixture.root());
     let folders: Vec<_> = tree(&fixture.root().join("files"))
         .into_iter()
         .filter_map(|(path, content)| content.is_none().then_some(path))
@@ -1414,7 +1804,7 @@ async fn sweep_goes_on_after_a_folder_that_cannot_be_deleted() {
     let after = fixture.place("KSFO", 9, false);
     let next = fixture.place("KOAK", 6, false);
     let _held = Undeletable::new(&held_folder.join("sub").join("held.glb"));
-    assert_eq!(fixture.store.sweep().await, Ok(()));
+    sweep(&fixture.root());
     assert!(held_folder.exists());
     assert!(!next.exists() && !after.exists());
     assert_eq!(fixture.installed_release("KOAK"), Some(8));
@@ -1423,7 +1813,7 @@ async fn sweep_goes_on_after_a_folder_that_cannot_be_deleted() {
 #[tokio::test]
 async fn sweep_of_a_store_that_is_not_there_is_fine() {
     let fixture = Fixture::new("sweep-none");
-    assert_eq!(fixture.store.sweep().await, Ok(()));
+    sweep(&fixture.root());
     assert!(!fixture.root().exists());
 }
 
@@ -1443,8 +1833,8 @@ async fn sweep_leaves_names_that_are_not_the_stores() {
     fs::write(fixture.root().join("files").join("KSJC"), "a file").unwrap();
     fs::write(fixture.airport("KSFO").join("5"), "a file").unwrap();
     let before = tree(&fixture.root());
-    assert_eq!(fixture.store.sweep().await, Ok(()));
-    assert_eq!(fixture.store.remove("KSFO").await, Ok(()));
+    sweep(&fixture.root());
+    assert_eq!(fixture.remove("KSFO").await, Ok(()));
     assert_eq!(tree(&fixture.root()), before);
 }
 
@@ -1462,12 +1852,12 @@ async fn assert_link_left_alone(fixture: &Fixture, link: &Path, behind_link: &st
     let airport = published("KSFO", 9);
     fixture.list(12, &[airport]).await;
 
-    assert_eq!(fixture.store.installed("KSFO"), None);
-    let status = fixture.store.status().await.expect("status");
+    assert_eq!(fixture.installed("KSFO"), None);
+    let status = fixture.status().await.airports;
     assert_eq!(status[0].installed_release, None);
     assert_eq!(fixture.install("KSFO").await, Err(SceneryError::Disk));
-    assert_eq!(fixture.store.remove("KSFO").await, Ok(()));
-    assert_eq!(fixture.store.sweep().await, Ok(()));
+    assert_eq!(fixture.remove("KSFO").await, Ok(()));
+    sweep(&fixture.root());
     assert_eq!(tree(&outside), before);
     assert!(fs::symlink_metadata(link)
         .expect("the link")
@@ -1502,8 +1892,8 @@ async fn deleting_a_version_does_not_follow_a_link_inside_it() {
     for release in [9, 10] {
         link_folder(&fixture.place("KSFO", release, true).join("link"), &outside);
     }
-    assert_eq!(fixture.store.sweep().await, Ok(()));
-    assert_eq!(fixture.store.remove("KSFO").await, Ok(()));
+    sweep(&fixture.root());
+    assert_eq!(fixture.remove("KSFO").await, Ok(()));
     assert!(!fixture.airport("KSFO").exists());
     assert!(outside.join("precious.glb").exists());
 }
@@ -1576,6 +1966,54 @@ impl Drop for Unlistable {
     }
 }
 
+#[tokio::test]
+async fn status_tells_an_unreadable_store() {
+    let fixture = Fixture::new("status-unreadable");
+    let status = fixture.status().await;
+    assert_eq!(
+        (status.store, status.list),
+        (ReadState::None, ReadState::None)
+    );
+
+    fixture.list(12, &[]).await;
+    assert_eq!(fixture.status().await.store, ReadState::None);
+    fixture.place("KOAK", 8, true);
+    fixture.place("KSFO", 9, true);
+    assert_eq!(fixture.status().await.store, ReadState::Ok);
+    let locked = Unlistable::new(&fixture.airport("KOAK"));
+    let status = fixture.status().await;
+    assert_eq!(status.store, ReadState::Unreadable);
+    assert_eq!(status.airports.len(), 1);
+    assert_eq!(status.airports[0].installed_release, Some(9));
+    drop(locked);
+    let locked = Unlistable::new(&fixture.root().join("files"));
+    assert_eq!(fixture.status().await.store, ReadState::Unreadable);
+    drop(locked);
+    assert_eq!(fixture.status().await.store, ReadState::Ok);
+    fs::write(fixture.airport("KLAX"), "a file").unwrap();
+    assert_eq!(fixture.status().await.store, ReadState::Unreadable);
+
+    let file = Fixture::new("status-file");
+    fs::create_dir_all(file.root().join("list.txt")).unwrap();
+    fs::write(file.root().join("files"), "a file").unwrap();
+    let status = file.status().await;
+    assert_eq!(
+        (status.store, status.list),
+        (ReadState::Unreadable, ReadState::Unreadable)
+    );
+
+    let link = Fixture::new("status-link");
+    let outside = link.dir.0.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::create_dir_all(link.root()).unwrap();
+    link_folder(&link.root().join("files"), &outside);
+    assert_eq!(link.status().await.store, ReadState::Unreadable);
+
+    let root = Fixture::new("status-root");
+    fs::write(root.root(), "a file").unwrap();
+    assert_eq!(root.status().await.store, ReadState::Unreadable);
+}
+
 #[test]
 fn installed_all_leaves_out_an_unreadable_airport_alone() {
     let fixture = Fixture::new("all-unreadable");
@@ -1627,6 +2065,420 @@ fn sweep_needs_no_key() {
     assert!(!old.exists() && !unfinished.exists() && !part.exists());
 }
 
+// ----- Commands -----
+
+type Commands = SceneryCommands<TestSource>;
+type Task = tokio::task::JoinHandle<Result<(), SceneryError>>;
+
+struct Emitted {
+    name: String,
+    payload: serde_json::Value,
+    /// Whether the watched manifest stood when the event was emitted.
+    manifest_stands: bool,
+}
+
+/// Records what a command emits, with a look at one version's manifest each time.
+#[derive(Clone)]
+struct Recorder {
+    manifest: PathBuf,
+    emitted: Arc<SyncMutex<Vec<Emitted>>>,
+}
+
+impl Recorder {
+    fn emit(&self, name: &str, payload: serde_json::Value) {
+        self.emitted.lock().unwrap().push(Emitted {
+            name: name.to_string(),
+            payload,
+            manifest_stands: self.manifest.exists(),
+        });
+    }
+
+    /// The changes announced so far, each with whether the manifest stood.
+    fn changes(&self) -> Vec<(serde_json::Value, bool)> {
+        let emitted = self.emitted.lock().unwrap();
+        emitted
+            .iter()
+            .filter(|event| event.name == "scenery-changed")
+            .map(|event| (event.payload.clone(), event.manifest_stands))
+            .collect()
+    }
+
+    fn progress(&self) -> Vec<serde_json::Value> {
+        let emitted = self.emitted.lock().unwrap();
+        emitted
+            .iter()
+            .filter(|event| event.name == "scenery-progress")
+            .map(|event| event.payload.clone())
+            .collect()
+    }
+
+    fn spawn_install(&self, commands: &Arc<Commands>, code: &'static str) -> Task {
+        let (recorder, commands) = (self.clone(), commands.clone());
+        tokio::spawn(async move {
+            commands
+                .install(code, &|name, payload| recorder.emit(name, payload))
+                .await
+        })
+    }
+
+    fn spawn_remove(&self, commands: &Arc<Commands>, code: &'static str) -> Task {
+        let (recorder, commands) = (self.clone(), commands.clone());
+        tokio::spawn(async move {
+            commands
+                .remove(code, &|name, payload| recorder.emit(name, payload))
+                .await
+        })
+    }
+
+    async fn install(
+        &self,
+        commands: &Arc<Commands>,
+        code: &'static str,
+    ) -> Result<(), SceneryError> {
+        self.spawn_install(commands, code)
+            .await
+            .expect("install task")
+    }
+
+    async fn remove(
+        &self,
+        commands: &Arc<Commands>,
+        code: &'static str,
+    ) -> Result<(), SceneryError> {
+        self.spawn_remove(commands, code)
+            .await
+            .expect("remove task")
+    }
+}
+
+impl Fixture {
+    /// The commands on this fixture's folder, with a publisher of the same key and source.
+    fn commands(&self) -> Arc<Commands> {
+        let publisher = Publisher::new(self.signer.key(), self.source.clone());
+        Arc::new(SceneryCommands::new(
+            SceneryStore::new(self.root()),
+            Some(publisher),
+        ))
+    }
+
+    fn recorder(&self, airport: &Published) -> Recorder {
+        Recorder {
+            manifest: self.version(airport).join("manifest.json"),
+            emitted: Arc::default(),
+        }
+    }
+}
+
+#[tokio::test]
+async fn without_a_key_refresh_and_install_are_not_available_and_status_works() {
+    let fixture = Fixture::new("commands-no-key");
+    let airport = published("KSFO", 9);
+    fixture.list(12, slice::from_ref(&airport)).await;
+    fixture.install("KSFO").await.unwrap();
+    fixture.clear_fetched();
+    let commands: Arc<Commands> = Arc::new(SceneryCommands::new(
+        SceneryStore::new(fixture.root()),
+        None,
+    ));
+    let recorder = fixture.recorder(&airport);
+
+    assert_eq!(commands.refresh().await, Err(SceneryError::NotAvailable));
+    let refused = recorder.install(&commands, "KSFO").await;
+    let refused = refused.expect_err("no key, no install");
+    assert_eq!(
+        serde_json::to_value(refused).unwrap(),
+        serde_json::json!({
+            "kind": "notAvailable",
+            "message": "Scenery downloads are not available in this version",
+        })
+    );
+    assert_eq!(fixture.source.fetched(), Vec::<String>::new());
+
+    let overview = commands.status().await.expect("status");
+    assert_eq!(overview.status.airports.len(), 1);
+    assert_eq!(overview.status.airports[0].installed_release, Some(9));
+    assert_eq!(
+        (overview.status.store, overview.status.list),
+        (ReadState::Ok, ReadState::None)
+    );
+    commands.cancel("KSFO");
+    assert_eq!(recorder.remove(&commands, "KSFO").await, Ok(()));
+    assert_eq!(fixture.installed_release("KSFO"), None);
+}
+
+#[tokio::test]
+async fn a_change_is_announced_once_and_only_after_the_rename() {
+    let fixture = Fixture::new("commands-change");
+    let airport = published("KSFO", 9);
+    fixture.list(12, slice::from_ref(&airport)).await;
+    let (commands, recorder) = (fixture.commands(), fixture.recorder(&airport));
+    let change = |stands| (serde_json::json!({ "code": "KSFO" }), stands);
+
+    assert_eq!(recorder.install(&commands, "KSFO").await, Ok(()));
+    assert_eq!(recorder.changes(), [change(true)]);
+    let last = recorder.progress().pop().expect("progress");
+    let size = airport.size();
+    assert_eq!(
+        last,
+        serde_json::json!({ "code": "KSFO", "progress": 100, "doneBytes": size, "totalBytes": size })
+    );
+
+    // A model that cannot be deleted keeps the folder, but the scenery is gone all the same.
+    let held = Undeletable::new(&{
+        let sub = fixture.version(&airport).join("sub");
+        fs::create_dir(&sub).unwrap();
+        fs::write(sub.join("held.glb"), "model").unwrap();
+        sub.join("held.glb")
+    });
+    assert_eq!(recorder.remove(&commands, "KSFO").await, Ok(()));
+    assert!(fixture.version(&airport).exists());
+    assert_eq!(recorder.changes(), [change(true), change(false)]);
+    drop(held);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_finished_install_is_gone_from_the_status_when_its_change_is_announced() {
+    let fixture = Fixture::new("commands-change-status");
+    fixture.list(12, &[published("KSFO", 9)]).await;
+    let commands = fixture.commands();
+    let seen = SyncMutex::new(Vec::new());
+    let emit = |name: &str, _payload| {
+        let status = commands.status();
+        let status =
+            tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(status));
+        let downloads = status.expect("status").downloads.len();
+        seen.lock().unwrap().push((name.to_string(), downloads));
+    };
+    assert_eq!(commands.install("KSFO", &emit).await, Ok(()));
+    let seen = seen.into_inner().unwrap();
+    assert!(seen.contains(&("scenery-progress".to_string(), 1)));
+    assert_eq!(seen.last(), Some(&("scenery-changed".to_string(), 0)));
+}
+
+#[tokio::test]
+async fn progress_is_announced_every_five_percent_and_at_the_end() {
+    let fixture = Fixture::new("commands-progress");
+    let mut airport = published("KSFO", 9);
+    airport.files = vec![
+        ("manifest.json", vec![b'm'; 50]),
+        ("tower.glb", vec![b't'; 900]),
+        ("gates.glb", vec![b'g'; 50]),
+    ];
+    fixture.list(12, slice::from_ref(&airport)).await;
+    // 7 percent at first, so that the steps of 5 do not end at 100.
+    let tower = airport.content("tower.glb");
+    let (head, tail) = tower.split_at(70);
+    let mut steps = vec![Step::Bytes(head.to_vec())];
+    steps.extend(tail.chunks(10).map(|chunk| Step::Bytes(chunk.to_vec())));
+    fixture.source.answer(airport.url("tower.glb"), steps);
+    let (commands, recorder) = (fixture.commands(), fixture.recorder(&airport));
+    assert_eq!(recorder.install(&commands, "KSFO").await, Ok(()));
+
+    let progress = recorder.progress();
+    let percents: Vec<_> = progress
+        .iter()
+        .map(|event| event["progress"].as_u64().expect("percent"))
+        .collect();
+    let (last, steps) = percents.split_last().expect("progress");
+    assert_eq!(*last, 100, "{percents:?}");
+    assert!(
+        steps.windows(2).all(|pair| pair[1] >= pair[0] + 5),
+        "{percents:?}"
+    );
+    assert_eq!(steps.first(), Some(&7));
+    let end = progress.last().expect("progress");
+    assert_eq!(end["doneBytes"], end["totalBytes"]);
+}
+
+#[test]
+fn nothing_is_announced_when_nothing_changed() {
+    run_in_turn(async {
+        let fixture = Fixture::new("commands-no-change");
+        let (current, broken) = (published("KSFO", 9), published("KOAK", 8));
+        fixture.list(12, &[current.clone(), broken.clone()]).await;
+        fixture.install("KSFO").await.unwrap();
+        let (commands, recorder) = (fixture.commands(), fixture.recorder(&current));
+        assert_eq!(commands.refresh().await, Err(SceneryError::Unavailable));
+        assert_eq!(recorder.install(&commands, "KSFO").await, Ok(()));
+        assert_eq!(recorder.remove(&commands, "KLAX").await, Ok(()));
+
+        fixture
+            .source
+            .answer(broken.url("gates.glb"), vec![Step::Fail]);
+        assert_eq!(
+            recorder.install(&commands, "KOAK").await,
+            Err(SceneryError::Unavailable)
+        );
+
+        fixture.offer(&broken);
+        let (reached, _go_on) = fixture.park(&broken, "gates.glb");
+        let mut install = recorder.spawn_install(&commands, "KOAK");
+        until_parked(&mut install, reached).await;
+        commands.cancel("KOAK");
+        settle().await;
+        assert!(install.is_finished(), "the cancel was not heard");
+        assert_eq!(
+            install.await.expect("install task"),
+            Err(SceneryError::Cancelled)
+        );
+
+        let _held = Undeletable::new(&recorder.manifest);
+        assert_eq!(
+            recorder.remove(&commands, "KSFO").await,
+            Err(SceneryError::Disk)
+        );
+        assert_eq!(recorder.changes(), []);
+    });
+}
+
+#[test]
+fn remove_cancels_the_airports_own_download() {
+    run_in_turn(async {
+        let fixture = Fixture::new("commands-remove");
+        let airport = published("KSFO", 9);
+        fixture.list(12, slice::from_ref(&airport)).await;
+        fixture.place("KSFO", 8, true);
+        let hook = Hook::default();
+        let mut store = SceneryStore::new(fixture.root());
+        store.after_rename = hook.clone();
+        let publisher = Publisher::new(fixture.signer.key(), fixture.source.clone());
+        let commands = Arc::new(SceneryCommands::new(store, Some(publisher)));
+        let recorder = fixture.recorder(&airport);
+        let (reached, _go_on) = fixture.trickle(&airport, "gates.glb");
+        let mut install = recorder.spawn_install(&commands, "KSFO");
+        until_parked(&mut install, reached).await;
+        let remove = recorder.spawn_remove(&commands, "KSFO");
+        settle().await;
+        assert!(remove.is_finished(), "the remove waited for the download");
+        assert_eq!(remove.await.expect("remove task"), Ok(()));
+        assert_eq!(
+            install.await.expect("install task"),
+            Err(SceneryError::Cancelled)
+        );
+        assert!(!fixture.airport("KSFO").exists());
+        assert_eq!(recorder.changes().len(), 1);
+
+        // One that comes after the rename removes the version just installed, and says so last.
+        fixture.offer(&airport);
+        let (send, removal) = oneshot::channel();
+        let runtime = tokio::runtime::Handle::current();
+        let (late, late_commands) = (recorder.clone(), commands.clone());
+        hook.set(move || {
+            let _in_runtime = runtime.enter();
+            let remove = late.spawn_remove(&late_commands, "KSFO");
+            send.send(remove).expect("the test waits for the removal");
+        });
+        assert_eq!(recorder.install(&commands, "KSFO").await, Ok(()));
+        let remove = removal.await.expect("the hook ran");
+        assert_eq!(remove.await.expect("remove task"), Ok(()));
+        assert!(!fixture.airport("KSFO").exists());
+        let changes = recorder.changes();
+        assert_eq!(changes.len(), 3, "one for the install, one for the removal");
+        assert!(!changes[2].1);
+    });
+}
+
+#[test]
+fn a_second_install_of_an_airport_is_refused() {
+    run_in_turn(async {
+        let fixture = Fixture::new("commands-second");
+        let airport = published("KSFO", 9);
+        fixture.list(12, slice::from_ref(&airport)).await;
+        let (commands, recorder) = (fixture.commands(), fixture.recorder(&airport));
+        let (reached, _go_on) = fixture.park(&airport, "gates.glb");
+        let mut first = recorder.spawn_install(&commands, "KSFO");
+        until_parked(&mut first, reached).await;
+        let second = recorder.spawn_install(&commands, "KSFO");
+        settle().await;
+        assert!(second.is_finished(), "the second install waits");
+        assert_eq!(
+            second.await.expect("second task"),
+            Err(SceneryError::AlreadyDownloading)
+        );
+        commands.cancel("KSFO");
+        assert_eq!(
+            first.await.expect("first task"),
+            Err(SceneryError::Cancelled)
+        );
+        // The next one has a signal of its own.
+        fixture.offer(&airport);
+        assert_eq!(recorder.install(&commands, "KSFO").await, Ok(()));
+        fixture.assert_whole(&airport);
+    });
+}
+
+#[test]
+fn status_leaves_out_a_download_that_was_cancelled() {
+    run_in_turn(async {
+        let fixture = Fixture::new("commands-status-cancelled");
+        let airport = published("KSFO", 9);
+        fixture.list(12, slice::from_ref(&airport)).await;
+        let (commands, recorder) = (fixture.commands(), fixture.recorder(&airport));
+        let (reached, _go_on) = fixture.trickle(&airport, "tower.glb");
+        let mut running = recorder.spawn_install(&commands, "KSFO");
+        until_parked(&mut running, reached).await;
+
+        // Nothing of the install runs between the cancel and the reading of the downloads.
+        commands.cancel("KSFO");
+        assert!(commands
+            .status()
+            .await
+            .expect("status")
+            .downloads
+            .is_empty());
+        assert_eq!(
+            running.await.expect("install task"),
+            Err(SceneryError::Cancelled)
+        );
+    });
+}
+
+#[test]
+fn status_names_a_running_download() {
+    run_in_turn(async {
+        let fixture = Fixture::new("commands-status");
+        let (first, second) = (published("KSFO", 9), published("KOAK", 8));
+        fixture.list(12, &[first.clone(), second.clone()]).await;
+        let (commands, recorder) = (fixture.commands(), fixture.recorder(&first));
+        let (reached, go_on) = fixture.trickle(&first, "tower.glb");
+        let mut running = recorder.spawn_install(&commands, "KSFO");
+        until_parked(&mut running, reached).await;
+        let queued = recorder.spawn_install(&commands, "KOAK");
+        settle().await;
+        let row = |airport: &Published| {
+            serde_json::json!({
+                "code": airport.code,
+                "name": format!("Name of {}", airport.code),
+                "installedRelease": null,
+                "listedRelease": airport.release,
+                "listedSize": airport.size(),
+                "updateAvailable": false,
+                "needsNewerApp": false,
+            })
+        };
+        let half = first.content("tower.glb").len() / 2;
+        let overview = commands.status().await.expect("status");
+        assert_eq!(
+            serde_json::to_value(overview).unwrap(),
+            serde_json::json!({
+                "airports": [row(&second), row(&first)],
+                "store": "ok",
+                "list": "ok",
+                "downloads": [
+                    { "code": "KOAK", "doneBytes": 0, "totalBytes": null },
+                    { "code": "KSFO", "doneBytes": half, "totalBytes": first.size() },
+                ],
+            })
+        );
+        go_on.send(()).expect("install waits");
+        assert_eq!(running.await.expect("first task"), Ok(()));
+        assert_eq!(queued.await.expect("second task"), Ok(()));
+        let overview = commands.status().await.expect("status");
+        let overview = serde_json::to_value(overview).unwrap();
+        assert_eq!(overview["downloads"], serde_json::json!([]));
+    });
+}
+
 // ----- GitHub -----
 
 #[test]
@@ -1637,6 +2489,16 @@ fn the_client_limits_silence_but_not_the_whole_download() {
     assert!(builder.contains("gzip: false"), "{builder}");
     let client = format!("{:?}", client_builder().build().expect("client"));
     assert!(client.contains("read_timeout: 30s"), "{client}");
+}
+
+#[test]
+fn every_request_names_the_app() {
+    let client = format!("{:?}", client_builder().build().expect("client"));
+    let agent = format!(
+        "\"user-agent\": \"TowerCab3D/{}\"",
+        env!("CARGO_PKG_VERSION")
+    );
+    assert!(client.contains(&agent), "{client}");
 }
 
 /// The client refuses the address itself, before it opens a connection.
@@ -1654,8 +2516,22 @@ async fn an_address_without_https_is_refused() {
 
 #[test]
 fn error_texts_name_no_path_or_address() {
-    use SceneryError::{Damaged, Disk, NotListed, Unavailable, Untrusted};
-    let texts = [Unavailable, Untrusted, Damaged, NotListed, Disk].map(|error| error.to_string());
+    use SceneryError::{
+        AlreadyDownloading, Cancelled, Damaged, Disk, NeedsNewerApp, NotAvailable, NotListed,
+        Unavailable, Untrusted,
+    };
+    let texts = [
+        Unavailable,
+        Untrusted,
+        Damaged,
+        NotListed,
+        NeedsNewerApp,
+        AlreadyDownloading,
+        NotAvailable,
+        Cancelled,
+        Disk,
+    ]
+    .map(|error| error.to_string());
     assert!(
         texts
             .iter()

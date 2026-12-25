@@ -7,16 +7,17 @@ use std::path::{Path, PathBuf};
 
 use futures_util::StreamExt;
 use minisign_verify::PublicKey;
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::scenery::fetch::{fetch_error, file_url, ScenerySource};
 use crate::scenery::list::{
-    is_airport_code, is_scenery_file_name, read_saved_list, ListedAirport, ListedFile, LIST_PART,
-    MANIFEST,
+    is_airport_code, is_scenery_file_name, read_list_file, read_saved_list, ListedAirport,
+    ListedFile, LIST_PART, MANIFEST,
 };
 use crate::scenery::{
-    blocking, create_new_file, disk_error, is_missing_entry, remove_file_if_there, Held,
-    SceneryError, SceneryStore,
+    blocking, create_new_file, disk_error, is_missing_entry, remove_file_if_there, Cancel, Held,
+    Publisher, SceneryError, SceneryStore,
 };
 
 const FILES_FOLDER: &str = "files";
@@ -31,17 +32,45 @@ pub struct InstalledScenery {
     pub folder: PathBuf,
 }
 
-/// What is known of one airport from the disk and the saved list.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// How a part of the store could be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ReadState {
+    /// It is there, and all of it was read.
+    Ok,
+    /// Nothing is there yet, or a list that a refresh replaces.
+    None,
+    /// Something is there that could not be read, or only in part.
+    Unreadable,
+}
+
+/// What is known of all scenery from the disk alone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SceneryStatus {
+    /// Every airport that is listed or installed, by code.
+    pub airports: Vec<AirportStatus>,
+    /// The installed versions.
+    pub store: ReadState,
+    /// The saved list.
+    pub list: ReadState,
+}
+
+/// What is known of one airport from the disk and the saved list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AirportStatus {
     pub code: String,
     /// The listed name, or the code when the airport is not listed.
     pub name: String,
     pub installed_release: Option<u32>,
     pub listed_release: Option<u32>,
-    /// Bytes of all listed files, when the airport is listed.
+    /// Bytes of all listed files; none when the airport is not listed, or its files are of a format
+    /// this app cannot read.
     pub listed_size: Option<u64>,
     pub update_available: bool,
+    /// The listed release cannot be drawn, and so not installed, by this app.
+    pub needs_newer_app: bool,
 }
 
 /// What a request for a file of the store comes to.
@@ -75,17 +104,30 @@ struct Version {
     complete: bool,
 }
 
-/// Whether `path` is a folder and not a link to one. Anything else in its place is logged.
-fn is_own_folder(path: &Path) -> io::Result<bool> {
+/// What stands where the store has a folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FolderEntry {
+    Folder,
+    Missing,
+    /// A link, also one to a folder, or a file.
+    Other,
+}
+
+/// Looks at `path` without following a link. Anything but a folder in its place is logged.
+fn folder_entry(path: &Path) -> io::Result<FolderEntry> {
     match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_dir() => Ok(true),
+        Ok(metadata) if metadata.is_dir() => Ok(FolderEntry::Folder),
         Ok(_) => {
             tracing::warn!("[Scenery] Leaving {path:?} alone: a link or a file, not a folder");
-            Ok(false)
+            Ok(FolderEntry::Other)
         }
-        Err(e) if is_missing_entry(&e) => Ok(false),
+        Err(e) if is_missing_entry(&e) => Ok(FolderEntry::Missing),
         Err(e) => Err(e),
     }
+}
+
+fn is_own_folder(path: &Path) -> io::Result<bool> {
+    Ok(folder_entry(path)? == FolderEntry::Folder)
 }
 
 fn is_own_file(path: &Path) -> io::Result<bool> {
@@ -160,16 +202,17 @@ fn installed_version(root: &Path, code: &str) -> io::Result<Option<InstalledScen
     }))
 }
 
-/// `installed_version` for a caller that goes on without an unreadable folder.
-fn installed_or_log(root: &Path, code: &str) -> Option<InstalledScenery> {
-    installed_version(root, code).unwrap_or_else(|e| {
-        disk_error(
-            "look for installed scenery in",
-            &root.join(FILES_FOLDER).join(code),
-            &e,
-        );
-        None
+/// `installed_version`, with its error logged.
+fn read_installed(root: &Path, code: &str) -> Result<Option<InstalledScenery>, SceneryError> {
+    installed_version(root, code).map_err(|e| {
+        let folder = root.join(FILES_FOLDER).join(code);
+        disk_error("look for installed scenery in", &folder, &e)
     })
+}
+
+/// The installed version, for a caller that goes on without an unreadable folder.
+fn installed_or_log(root: &Path, code: &str) -> Option<InstalledScenery> {
+    read_installed(root, code).unwrap_or(None)
 }
 
 /// The airports that have an entry in the store.
@@ -224,41 +267,91 @@ pub fn served_file(root: &Path, path: &str) -> io::Result<ServedFile> {
     })
 }
 
-fn read_status(root: &Path, key: &PublicKey) -> Vec<SceneryStatus> {
-    // Both failures are logged where they happen or here; the other half is still worth showing.
-    let list = read_saved_list(root, key).ok().flatten();
-    let stored = stored_codes(root).unwrap_or_else(|e| {
-        disk_error("list", &root.join(FILES_FOLDER), &e);
-        Vec::new()
-    });
-    let mut listed: BTreeMap<String, Option<ListedAirport>> =
+fn read_status(root: &Path, key: Option<&PublicKey>) -> SceneryStatus {
+    let (list, listed) = read_listed(root, key);
+    let (mut store, stored) = read_stored(root);
+    let mut rows: BTreeMap<String, Option<ListedAirport>> =
         stored.into_iter().map(|code| (code, None)).collect();
-    for airport in list.into_iter().flat_map(|list| list.airports) {
-        listed.insert(airport.code.clone(), Some(airport));
+    for airport in listed {
+        rows.insert(airport.code.clone(), Some(airport));
     }
-    listed
-        .into_iter()
-        .filter_map(|(code, airport)| airport_status(root, code, airport))
-        .collect()
+    let mut airports = Vec::new();
+    for (code, listed) in rows {
+        let installed = read_installed(root, &code).unwrap_or_else(|_| {
+            store = ReadState::Unreadable;
+            None
+        });
+        airports.extend(airport_status(code, listed, installed));
+    }
+    SceneryStatus {
+        airports,
+        store,
+        list,
+    }
+}
+
+/// The airports of the saved list. Without a key no list can be verified, so none is used.
+fn read_listed(root: &Path, key: Option<&PublicKey>) -> (ReadState, Vec<ListedAirport>) {
+    let read = match key {
+        Some(key) => read_saved_list(root, key),
+        None => read_list_file(root).map(|_| None),
+    };
+    match read {
+        Ok(Some(list)) => (ReadState::Ok, list.airports),
+        Ok(None) => (ReadState::None, Vec::new()),
+        Err(_) => (ReadState::Unreadable, Vec::new()),
+    }
+}
+
+/// The airports that have an entry in the store.
+fn read_stored(root: &Path) -> (ReadState, Vec<String>) {
+    let read = || Ok((store_state(root)?, stored_codes(root)?));
+    let (state, codes) = read().unwrap_or_else(|e: io::Error| {
+        disk_error("list", &root.join(FILES_FOLDER), &e);
+        (ReadState::Unreadable, Vec::new())
+    });
+    let files = root.join(FILES_FOLDER);
+    let is_blocked =
+        |code: &String| matches!(folder_entry(&files.join(code)), Ok(FolderEntry::Other));
+    if codes.iter().any(is_blocked) {
+        return (ReadState::Unreadable, codes);
+    }
+    (state, codes)
+}
+
+/// Whether there is a store in `root`. A link or a file in its place counts as unreadable, since
+/// nothing can be installed there.
+fn store_state(root: &Path) -> io::Result<ReadState> {
+    Ok(match folder_entry(&root.join(FILES_FOLDER))? {
+        FolderEntry::Folder => ReadState::Ok,
+        FolderEntry::Other => ReadState::Unreadable,
+        FolderEntry::Missing if fs::symlink_metadata(root).is_ok() && !root.is_dir() => {
+            ReadState::Unreadable
+        }
+        FolderEntry::Missing => ReadState::None,
+    })
 }
 
 /// The status of an airport; none when it is neither listed nor installed.
 fn airport_status(
-    root: &Path,
     code: String,
     listed: Option<ListedAirport>,
-) -> Option<SceneryStatus> {
-    let installed_release = installed_or_log(root, &code).map(|installed| installed.release);
+    installed: Option<InstalledScenery>,
+) -> Option<AirportStatus> {
+    let installed_release = installed.map(|installed| installed.release);
     let listed_release = listed.as_ref().map(|airport| airport.release);
     if installed_release.is_none() && listed_release.is_none() {
         return None;
     }
-    Some(SceneryStatus {
+    let needs_newer_app = listed.as_ref().is_some_and(ListedAirport::needs_newer_app);
+    let readable = listed.as_ref().filter(|_| !needs_newer_app);
+    Some(AirportStatus {
         installed_release,
         listed_release,
-        listed_size: listed.as_ref().map(ListedAirport::total_bytes),
-        update_available: installed_release
-            .is_some_and(|installed| listed_release > Some(installed)),
+        listed_size: readable.map(ListedAirport::total_bytes),
+        update_available: !needs_newer_app
+            && installed_release.is_some_and(|installed| listed_release > Some(installed)),
+        needs_newer_app,
         name: listed.map_or_else(|| code.clone(), |airport| airport.name),
         code,
     })
@@ -356,9 +449,12 @@ impl Download {
 /// One airport version on its way into an empty folder.
 struct Install<'a, S> {
     source: &'a S,
+    cancel: &'a Cancel,
     held: &'a Held,
     airport: &'a ListedAirport,
     folder: &'a Path,
+    #[cfg(test)]
+    after_rename: &'a crate::scenery::tests::Hook,
 }
 
 impl<S: ScenerySource> Install<'_, S> {
@@ -370,6 +466,9 @@ impl<S: ScenerySource> Install<'_, S> {
         let total_bytes = self.airport.total_bytes();
         let mut done_bytes = 0;
         for file in self.airport.files_manifest_last() {
+            if self.cancel.is_cancelled() {
+                return Err(SceneryError::Cancelled);
+            }
             let mut on_bytes = |bytes: u64| {
                 done_bytes += bytes;
                 progress(InstallProgress {
@@ -379,10 +478,26 @@ impl<S: ScenerySource> Install<'_, S> {
             };
             self.download(file, &mut on_bytes).await?;
         }
+        self.name_manifest().await
+    }
+
+    /// The last moment a cancel is heard is right before the rename, in the same file work: once
+    /// the rename has started, the version is installed.
+    async fn name_manifest(&self) -> Result<(), SceneryError> {
         let (part, manifest) = (self.folder.join(MANIFEST_PART), self.folder.join(MANIFEST));
-        self.held
-            .run(move || fs::rename(&part, &manifest).map_err(|e| disk_error("rename", &part, &e)))
-            .await
+        let cancel = self.cancel.clone();
+        #[cfg(test)]
+        let after_rename = self.after_rename.clone();
+        let rename = move || {
+            if cancel.is_cancelled() {
+                return Err(SceneryError::Cancelled);
+            }
+            fs::rename(&part, &manifest).map_err(|e| disk_error("rename", &part, &e))?;
+            #[cfg(test)]
+            after_rename.run();
+            Ok(())
+        };
+        self.held.run(rename).await
     }
 
     async fn download(
@@ -399,7 +514,7 @@ impl<S: ScenerySource> Install<'_, S> {
         let path = self.folder.join(name);
         let mut download = self.held.run(move || Download::create(path)).await?;
         let mut body = self.source.fetch(&url);
-        while let Some(chunk) = body.next().await {
+        while let Some(chunk) = self.cancel.or_cancelled(body.next()).await? {
             let chunk = chunk.map_err(|e| fetch_error(&url, &e))?;
             let bytes = chunk.len() as u64;
             if download.written + bytes > file.size {
@@ -428,13 +543,11 @@ fn plan_install(
         tracing::warn!("[Scenery] {code:?} is not in the saved list");
         return Err(SceneryError::NotListed);
     };
-    let installed = installed_version(root, code).map_err(|e| {
-        disk_error(
-            "look for installed scenery in",
-            &root.join(FILES_FOLDER).join(code),
-            &e,
-        )
-    })?;
+    if airport.needs_newer_app() {
+        tracing::warn!("[Scenery] {code} has format {}", airport.format);
+        return Err(SceneryError::NeedsNewerApp);
+    }
+    let installed = read_installed(root, code)?;
     if installed.is_some_and(|installed| installed.release >= airport.release) {
         return Ok(None);
     }
@@ -442,39 +555,47 @@ fn plan_install(
     Ok(Some((airport, folder)))
 }
 
-impl<S: ScenerySource> SceneryStore<S> {
-    /// The installed version of an airport, found on disk alone.
-    pub fn installed(&self, code: &str) -> Option<InstalledScenery> {
-        installed_or_log(&self.root, code)
-    }
-
-    /// Every airport that is listed or installed, by code.
-    pub async fn status(&self) -> Result<Vec<SceneryStatus>, SceneryError> {
-        let (root, key) = (self.root.clone(), self.key.clone());
-        blocking(move || Ok(read_status(&root, &key))).await
+impl SceneryStore {
+    /// What is installed and what is listed. Without a `key` the list counts as none.
+    pub async fn status(&self, key: Option<&PublicKey>) -> Result<SceneryStatus, SceneryError> {
+        let (root, key) = (self.root.clone(), key.cloned());
+        blocking(move || Ok(read_status(&root, key.as_ref()))).await
     }
 
     /// Installs the listed version of an airport, unless that one or a newer one is installed.
+    /// Gives whether it installed one.
     ///
-    /// Waits for a running install or remove, then goes by the list as saved. `progress` is called
-    /// as bytes arrive, and not at all when nothing has to be fetched. An older installed version
-    /// stays, also when this one fails.
-    pub async fn install(
+    /// Waits for a running install, and for a removal at the same airport, then goes by the list as
+    /// saved. `progress` is called as bytes arrive, and not at all when nothing has to be fetched.
+    /// An older installed version stays, also when this one fails.
+    ///
+    /// `cancel` is heard until the last moment before the version counts as installed. After
+    /// `Cancelled`, nothing of the new version is left.
+    pub async fn install<S: ScenerySource>(
         &self,
+        publisher: &Publisher<S>,
         code: &str,
+        cancel: &Cancel,
         mut progress: impl FnMut(InstallProgress) + Send,
-    ) -> Result<(), SceneryError> {
-        let held = Held::take(&self.files_lock).await;
-        let (root, key, wanted) = (self.root.clone(), self.key.clone(), code.to_string());
+    ) -> Result<bool, SceneryError> {
+        if !is_airport_code(code) {
+            tracing::warn!("[Scenery] {code:?} is not an airport code");
+            return Err(SceneryError::NotListed);
+        }
+        let held = self.queue(code, cancel).await?;
+        let (root, key, wanted) = (self.root.clone(), publisher.key.clone(), code.to_string());
         let Some((airport, folder)) = held.run(move || plan_install(&root, &key, &wanted)).await?
         else {
-            return Ok(());
+            return Ok(false);
         };
         let install = Install {
-            source: &self.source,
+            source: &publisher.source,
+            cancel,
             held: &held,
             airport: &airport,
             folder: &folder,
+            #[cfg(test)]
+            after_rename: &self.after_rename,
         };
         let result = install.run(&mut progress).await;
         match result {
@@ -487,7 +608,16 @@ impl<S: ScenerySource> SceneryStore<S> {
                 let _ = held.run(discard).await;
             }
         }
-        result
+        result.map(|()| true)
+    }
+
+    /// Waits for an install's turn: the one download, then the airport.
+    async fn queue(&self, code: &str, cancel: &Cancel) -> Result<Held, SceneryError> {
+        let download = self.download_lock.clone().lock_owned();
+        let download = cancel.or_cancelled(download).await?;
+        let airport = self.airport_lock(code).lock_owned();
+        let airport = cancel.or_cancelled(airport).await?;
+        Ok(Held::new(vec![download, airport]))
     }
 }
 
@@ -513,7 +643,8 @@ fn remove_airport_folder_if_empty(root: &Path, code: &str) -> io::Result<()> {
     Ok(())
 }
 
-fn remove_airport(root: &Path, code: &str) -> Result<(), SceneryError> {
+/// Gives whether a version was installed.
+fn remove_airport(root: &Path, code: &str) -> Result<bool, SceneryError> {
     let airport = root.join(FILES_FOLDER).join(code);
     let versions = versions(root, code).map_err(|e| disk_error("read", &airport, &e))?;
     // Oldest first: when one fails, the newest is still the installed one.
@@ -525,7 +656,7 @@ fn remove_airport(root: &Path, code: &str) -> Result<(), SceneryError> {
         log_leftover(&version.folder, fs::remove_dir_all(&version.folder));
     }
     log_leftover(&airport, remove_airport_folder_if_empty(root, code));
-    Ok(())
+    Ok(versions.iter().any(|version| version.complete))
 }
 
 /// Deletes a version, its manifest first, so that half a version never counts as installed.
@@ -575,32 +706,19 @@ pub fn sweep(root: &Path) {
     sweep_airports(root);
 }
 
-impl<S: ScenerySource> SceneryStore<S> {
-    /// Removes every version of an airport. Removing what is not there is fine.
+impl SceneryStore {
+    /// Removes every version of an airport. Gives whether one was installed; removing what is not
+    /// there is fine.
     ///
-    /// Waits for a running install or remove. A folder that cannot be deleted is logged and left
-    /// for the next sweep; without its manifest it no longer counts as installed.
-    pub async fn remove(&self, code: &str) -> Result<(), SceneryError> {
+    /// Waits for an install at the same airport, and for no other. A folder that cannot be deleted
+    /// is logged and left for the next sweep; without its manifest it no longer counts as
+    /// installed. After an error the installed version is still the one it was.
+    pub async fn remove(&self, code: &str) -> Result<bool, SceneryError> {
         if !is_airport_code(code) {
-            return Ok(());
+            return Ok(false);
         }
-        let held = Held::take(&self.files_lock).await;
+        let held = Held::take(&self.airport_lock(code)).await;
         let (root, code) = (self.root.clone(), code.to_string());
         held.run(move || remove_airport(&root, &code)).await
-    }
-
-    /// The free `sweep` of this store, once no install, remove or save of the list runs.
-    pub async fn sweep(&self) -> Result<(), SceneryError> {
-        // The files lock first: waiting for a long install must not hold up a refresh of the list.
-        let files = Held::take(&self.files_lock).await;
-        let list = Held::take(&self.list_lock).await;
-        let root = self.root.clone();
-        files
-            .run(move || {
-                sweep(&root);
-                drop(list);
-                Ok(())
-            })
-            .await
     }
 }

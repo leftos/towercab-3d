@@ -8,25 +8,30 @@
 //! - `list.txt`: the last accepted list, whole, with its signature
 //! - `files/{ICAO}/{release}/`: one version of an airport, installed once it holds `manifest.json`
 
+pub mod commands;
 mod fetch;
 mod list;
 mod store;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
+use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as SyncMutex, PoisonError};
 
 use minisign_verify::PublicKey;
+use serde::ser::{Serialize, SerializeStruct, Serializer};
 use tauri::Manager;
-use tokio::sync::{Mutex, OwnedMutexGuard};
+use tokio::sync::{watch, Mutex, OwnedMutexGuard};
 
 pub use fetch::{Body, FetchError, HttpSource, ScenerySource};
 pub use store::{
-    installed_all, served_file, sweep, InstallProgress, InstalledScenery, SceneryStatus, ServedFile,
+    installed_all, served_file, sweep, AirportStatus, InstallProgress, InstalledScenery, ReadState,
+    SceneryStatus, ServedFile,
 };
 
 /// The folder name official scenery has among the mods: `mods/.official/{ICAO}/{release}`. It
@@ -50,6 +55,14 @@ pub enum SceneryError {
     Damaged,
     /// The saved list does not hold the airport, or there is no saved list.
     NotListed,
+    /// The listed version has a format this app cannot draw.
+    NeedsNewerApp,
+    /// A download of the airport is queued or running already.
+    AlreadyDownloading,
+    /// This build cannot verify or fetch scenery.
+    NotAvailable,
+    /// The download was cancelled before the version was installed.
+    Cancelled,
     /// A file or folder of the store could not be read, written or deleted.
     Disk,
 }
@@ -63,6 +76,10 @@ impl fmt::Display for SceneryError {
             Self::Untrusted => "The scenery list could not be trusted",
             Self::Damaged => "A downloaded scenery file is damaged",
             Self::NotListed => "The airport is not in the scenery list",
+            Self::NeedsNewerApp => "This scenery needs a newer TowerCab 3D",
+            Self::AlreadyDownloading => "This airport's scenery is already downloading",
+            Self::NotAvailable => "Scenery downloads are not available in this version",
+            Self::Cancelled => "The download was cancelled",
             Self::Disk => "The scenery folder could not be read or written",
         })
     }
@@ -70,41 +87,132 @@ impl fmt::Display for SceneryError {
 
 impl std::error::Error for SceneryError {}
 
-/// The scenery folder of this host.
-pub struct SceneryStore<S> {
-    root: PathBuf,
-    key: PublicKey,
-    source: S,
-    /// Held while the saved list is replaced.
-    list_lock: Arc<Mutex<()>>,
-    /// Held by the one install, remove or sweep that runs.
-    files_lock: Arc<Mutex<()>>,
-}
-
-impl<S: ScenerySource> SceneryStore<S> {
-    /// A store in `root` (created when first written to) that trusts lists signed with `key`.
-    pub fn new(root: PathBuf, key: PublicKey, source: S) -> Self {
-        Self {
-            root,
-            key,
-            source,
-            list_lock: Arc::default(),
-            files_lock: Arc::default(),
+impl SceneryError {
+    /// The name a page tells the errors apart by.
+    fn kind(self) -> &'static str {
+        match self {
+            Self::Unavailable => "unavailable",
+            Self::Untrusted => "untrusted",
+            Self::Damaged => "damaged",
+            Self::NotListed => "notListed",
+            Self::NeedsNewerApp => "needsNewerApp",
+            Self::AlreadyDownloading => "alreadyDownloading",
+            Self::NotAvailable => "notAvailable",
+            Self::Cancelled => "cancelled",
+            Self::Disk => "disk",
         }
     }
 }
 
-/// A held lock. Blocking work started through it keeps the lock until that work ends, also when
-/// the caller is dropped in the meantime.
+/// An error reaches a page as `{kind, message}`.
+impl Serialize for SceneryError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut error = serializer.serialize_struct("SceneryError", 2)?;
+        error.serialize_field("kind", self.kind())?;
+        error.serialize_field("message", &self.to_string())?;
+        error.end()
+    }
+}
+
+/// Tells an install to stop. Every clone is the same signal, and it cannot be taken back.
+#[derive(Debug, Clone, Default)]
+pub struct Cancel(Arc<watch::Sender<bool>>);
+
+impl Cancel {
+    pub fn cancel(&self) {
+        self.0.send_replace(true);
+    }
+
+    fn is_cancelled(&self) -> bool {
+        *self.0.borrow()
+    }
+
+    /// Waits for `work`, or gives up on it as soon as the signal comes.
+    async fn or_cancelled<T>(&self, work: impl Future<Output = T>) -> Result<T, SceneryError> {
+        tokio::select! {
+            biased;
+            () = self.cancelled() => Err(SceneryError::Cancelled),
+            done = work => Ok(done),
+        }
+    }
+
+    async fn cancelled(&self) {
+        let mut signal = self.0.subscribe();
+        // It fails only once every sender is gone, and `self` is one.
+        let _ = signal.wait_for(|cancelled| *cancelled).await;
+    }
+}
+
+/// Who publishes scenery: the key its lists are signed with, and where its files come from.
+pub struct Publisher<S> {
+    key: PublicKey,
+    source: S,
+}
+
+impl<S: ScenerySource> Publisher<S> {
+    pub fn new(key: PublicKey, source: S) -> Self {
+        Self { key, source }
+    }
+
+    pub fn key(&self) -> &PublicKey {
+        &self.key
+    }
+}
+
+/// The scenery folder of this host, with the locks on it.
+///
+/// An install takes the download lock, then its airport's; a removal its airport's alone. The list
+/// lock is never held together with either.
+pub struct SceneryStore {
+    root: PathBuf,
+    /// Held from before the list is fetched until it is saved.
+    list_lock: Arc<Mutex<()>>,
+    /// Held by the one install that runs.
+    download_lock: Arc<Mutex<()>>,
+    /// Held while the versions of an airport change, by code.
+    airport_locks: SyncMutex<HashMap<String, Arc<Mutex<()>>>>,
+    /// Runs once, right after a manifest got its name.
+    #[cfg(test)]
+    after_rename: tests::Hook,
+}
+
+impl SceneryStore {
+    /// A store in `root`, which is created when first written to.
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root,
+            list_lock: Arc::default(),
+            download_lock: Arc::default(),
+            airport_locks: SyncMutex::default(),
+            #[cfg(test)]
+            after_rename: tests::Hook::default(),
+        }
+    }
+
+    fn airport_lock(&self, code: &str) -> Arc<Mutex<()>> {
+        let mut locks = self
+            .airport_locks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        locks.entry(code.to_string()).or_default().clone()
+    }
+}
+
+/// Locks that are held. Blocking work started through them keeps them until that work ends, also
+/// when the caller is dropped in the meantime.
 #[derive(Clone)]
 struct Held {
-    _guard: Arc<OwnedMutexGuard<()>>,
+    _guards: Arc<Vec<OwnedMutexGuard<()>>>,
 }
 
 impl Held {
     async fn take(lock: &Arc<Mutex<()>>) -> Self {
+        Self::new(vec![lock.clone().lock_owned().await])
+    }
+
+    fn new(guards: Vec<OwnedMutexGuard<()>>) -> Self {
         Self {
-            _guard: Arc::new(lock.clone().lock_owned().await),
+            _guards: Arc::new(guards),
         }
     }
 

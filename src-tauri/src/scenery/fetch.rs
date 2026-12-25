@@ -10,6 +10,8 @@ use crate::scenery::SceneryError;
 const RELEASES_URL: &str = "https://github.com/leftos/towercab-3d-scenery/releases";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
+/// The name the app gives itself in every request.
+const USER_AGENT: &str = concat!("TowerCab3D/", env!("CARGO_PKG_VERSION"));
 
 /// Why a fetch failed, for the log.
 #[derive(Debug)]
@@ -55,6 +57,7 @@ impl HttpSource {
 /// compression either: downloads are checked against their listed size and SHA-256 as sent.
 pub(super) fn client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
+        .user_agent(USER_AGENT)
         .https_only(true)
         .connect_timeout(CONNECT_TIMEOUT)
         .read_timeout(READ_TIMEOUT)
