@@ -65,6 +65,7 @@ def image(name, pixels, data=False):
 def material(name, colour="#FFFFFF", roughness=0.5, metallic=0.0, base=None, normal=None, glow=None, glow_image=None, reflection=1.0):
     """A single-sided, opaque material whose colour is multiplied by the mesh's shade.
 
+    With a base image the colour multiplies the image too, unless it is white.
     glow (linear red, green, blue) or glow_image is the light it gives off at night.
     reflection is KHR_materials_specular's strength: 1 is ordinary paint, 2 is clear glass.
     """
@@ -90,6 +91,14 @@ def material(name, colour="#FFFFFF", roughness=0.5, metallic=0.0, base=None, nor
         picture = nodes.new("ShaderNodeTexImage")
         picture.image = base
         links.new(picture.outputs["Color"], colours[0])
+        if colour.upper() != "#FFFFFF":
+            paint = nodes.new("ShaderNodeMix")
+            paint.data_type, paint.blend_type = "RGBA", "MULTIPLY"
+            next(s for s in paint.inputs if s.type == "VALUE" and s.name == "Factor").default_value = 1.0
+            sides = [s for s in paint.inputs if s.type == "RGBA"]
+            sides[0].default_value = (*to_linear(rgb(colour)), 1.0)
+            links.new(picture.outputs["Color"], sides[1])
+            links.new(next(s for s in paint.outputs if s.type == "RGBA"), colours[0])
     else:
         colours[0].default_value = (*to_linear(rgb(colour)), 1.0)
     if normal:

@@ -50,29 +50,93 @@ def _settle_tangents(path):
     Blender writes a zero, or one that leans on the normal, where a face sits on one spot of its texture.
     Any direction along the surface will do there, for the normal map is flat on such a spot.
     """
-    raw = path.read_bytes()
-    size = struct.unpack("<I", raw[12:16])[0]
-    tree, binary = json.loads(raw[20 : 20 + size]), raw[28 + size :]
-    views = [bytearray(binary[v.get("byteOffset", 0) :][: v["byteLength"]]) for v in tree["bufferViews"]]
-    parts = [part for mesh in tree["meshes"] for part in mesh["primitives"]]
+    tree, views = _take_apart(path)
 
     def floats(i):
-        what = tree["accessors"][i]
-        if what["componentType"] != 5126 or "byteStride" in tree["bufferViews"][what["bufferView"]]:
-            raise ValueError("tangents and normals are read as plain rows of floats only")
-        width = WIDTH[what["type"]]
-        return np.frombuffer(views[what["bufferView"]], "<f4", what["count"] * width, what.get("byteOffset", 0)).reshape(-1, width)
+        if tree["accessors"][i]["componentType"] != 5126:
+            raise ValueError("tangents and normals are read as floats only")
+        return _rows(tree, views, i)
 
     mended = 0
-    for part in parts:
+    for part in _parts(tree):
         named = part["attributes"]
         if "normalTexture" not in tree["materials"][part["material"]]:
             named.pop("TANGENT", None)
         elif "TANGENT" in named:
             mended += _mend(floats(named["TANGENT"]), floats(named["NORMAL"]))
     print("TANGENTS mended", mended)
+    _put_together(path, tree, views)
 
-    # Close the gaps the unused ones leave.
+
+def slim(path, plain):
+    """Makes a finished GLB smaller with nothing to be seen of it. The script of a large model calls it after export.
+
+    Vertex colours become 8-bit numbers, the materials named in plain, which have no image, lose their texture
+    coordinates, and vertices that are then the same in every number become one.
+    """
+    path = Path(path)
+    tree, views = _take_apart(path)
+
+    def add(rows, was, **changed):
+        """A new accessor over its own block of bytes. target says what the block holds: 34962 vertices, 34963 indices."""
+        views.append(bytearray(rows.tobytes()))
+        target = 34963 if was["type"] == "SCALAR" else 34962
+        tree["bufferViews"].append({"buffer": 0, "byteLength": rows.nbytes, "target": target})
+        kept = {key: value for key, value in was.items() if key != "byteOffset"}
+        tree["accessors"].append(kept | {"bufferView": len(views) - 1, "count": len(rows)} | changed)
+        return len(tree["accessors"]) - 1
+
+    for part in _parts(tree):
+        named = part["attributes"]
+        if tree["materials"][part["material"]]["name"] in plain:
+            named.pop("TEXCOORD_0", None)
+        rows, kinds = {}, {}
+        for name, i in named.items():
+            rows[name], kinds[name] = _rows(tree, views, i), {}
+            if name == "COLOR_0" and rows[name].dtype != np.uint8:
+                whole = 1.0 if rows[name].dtype.kind == "f" else np.iinfo(rows[name].dtype).max
+                if rows[name].shape[1] != 4:
+                    raise ValueError("vertex colours are read with four numbers a corner only, which 8-bit ones need to stay aligned")
+                rows[name] = np.round(np.clip(rows[name] / whole, 0, 1) * 255).astype(np.uint8)
+                kinds[name] = {"componentType": 5121, "normalized": True}
+        alike = np.hstack([np.ascontiguousarray(r).view(np.uint8).reshape(len(r), -1) for r in rows.values()])
+        _, first, which = np.unique(alike, axis=0, return_index=True, return_inverse=True)
+        order = np.argsort(first)  # the vertices keep the order they had
+        place = np.empty(len(order), int)
+        place[order] = np.arange(len(order))
+        part["attributes"] = {name: add(r[first[order]], tree["accessors"][named[name]], **kinds[name]) for name, r in rows.items()}
+        index = place[which.ravel()][_rows(tree, views, part["indices"]).ravel().astype(int)]
+        small = len(order) < 65535
+        kind = {"componentType": 5123 if small else 5125}
+        part["indices"] = add(index.astype("<u2" if small else "<u4"), tree["accessors"][part["indices"]], **kind)
+    _put_together(path, tree, views)
+
+
+def _take_apart(path):
+    """The JSON of a GLB, and the bytes of each of its buffer views."""
+    raw = path.read_bytes()
+    size = struct.unpack("<I", raw[12:16])[0]
+    tree, binary = json.loads(raw[20 : 20 + size]), raw[28 + size :]
+    return tree, [bytearray(binary[v.get("byteOffset", 0) :][: v["byteLength"]]) for v in tree["bufferViews"]]
+
+
+def _parts(tree):
+    return [part for mesh in tree["meshes"] for part in mesh["primitives"]]
+
+
+def _rows(tree, views, i):
+    """The numbers of one accessor as stored, one row per vertex. Writing to them writes to the view."""
+    what = tree["accessors"][i]
+    if "byteStride" in tree["bufferViews"][what["bufferView"]]:
+        raise ValueError("interleaved accessors are not read here")
+    width = WIDTH[what["type"]]
+    kind = COMPONENT[what["componentType"]]
+    return np.frombuffer(views[what["bufferView"]], kind, what["count"] * width, what.get("byteOffset", 0)).reshape(-1, width)
+
+
+def _put_together(path, tree, views):
+    """Writes a GLB again with only the accessors and buffer views that are still used."""
+    parts = _parts(tree)
     accessors = sorted({i for part in parts for i in (*part["attributes"].values(), part["indices"])})
     kept = sorted({tree["accessors"][i]["bufferView"] for i in accessors} | {i["bufferView"] for i in tree.get("images", [])})
     for part in parts:

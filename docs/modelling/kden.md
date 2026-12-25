@@ -49,3 +49,116 @@ The app has since given the shaded sides of models more light. Every L\* and C\*
 - **The plant block's joints on its east and west faces** follow the louvre posts as on the south. The corrections call them an estimate.
 - **A faint pale shape above the roof box** in the photo of June 2026 is not identified and is left out.
 - Whether the red lamps flash, and what the north side looks like.
+
+## Jeppesen Terminal
+
+Built by `scripts/scenery/kden/jeppesen_terminal.py`: 128,300 triangles, 4.18 MB, 12 materials, 5 images. Its [brief](briefs/kden-jeppesen-terminal.md) has four stages, and all are built. The same run makes the hotel beside it, `westin-hotel.glb`: 2,700 triangles, 0.18 MB.
+
+**The four switches at the top of the script hold the owner's choices:** amber roof, hotel, decks, vault. `--choices` builds every side and renders the owner's stills; `--roof`, `--no-hotel`, `--ground` and `--no-vault` build one other side for one run, and refuse to install it. With `recess` the terminal is 4.05 MB.
+
+### Measuring the real terminal
+
+- **Fit a smooth sheet to the tables; do not join their points.** The tables are rounded to 0.05 or 0.1 m, and a curve through every one of them ripples in low sun. `Sheet` costs bending, and with the stiffness raised about forty times the roof lost its ripples and came no further from the lidar (0.37 m root mean square, against 0.38).
+- **Fabric under a cap is a cusp.** Splines alone round it off. Three terms that fall away from the cap's foot (a logarithm, 1/r and 1/r³) gave the steep, hollow neck. The end caps need a fourth, 1/r⁹, for the almost upright 1.3 m under the hood.
+- **A mirrored surface has to be level across its mirror line as a whole.** With only the splines held level at u 0, the cusp terms left a dip 0.4 m deep in the middle of the end pair's ridge line. It showed on the arch of the end canopy first.
+- **The typical shape is too fat for the end pair.** Put between the end ridge and its valley, as the brief estimates, it stands 0.7 to 0.9 m above the lidar near the cap. The end pair has a table of its own, read from the lidar.
+- **So do the bays between a tall and a typical pair.** Each half has its own table in the brief. Against the typical and tall shapes stretched onto the shared valley, they bring those bays from about 0.46 m of the lidar (root mean square) to 0.28 to 0.34 m.
+- **The last lidar returns at a point of the roof are the drum, not the fabric.** The fabric ends blunt at u 40.2 and at v 159.4 at the canopies' tips. The drums beyond reach to u 41.7 and v 160.9. The photo of 29 September 2019 shows the gap between them.
+- **The small end caps are tapered hoods with a flat top** on a narrow neck of fabric, by the photos of 29 September 2019. From the air the rod of the spire is too thin to show, and its cone looks like a short stub.
+- **Lay the struts and rods over two photos before trusting their feet.** The brief had the southern tips' struts leaning outward, to v -163, and both rods going to one anchor. In the lidar the struts run inward under the canopy, to v -157, and the rods outward to two anchors 8 m apart; the photos of 29 September 2019 and 3 September 2025 show the same. A line fitted through the drum and the returns gave the feet, 0.25 to 0.29 m root mean square. The inner strut rests on 8 returns only, near its foot, but it falls within about 0.3 m of both photos once each photo's own miss at the drum is taken off.
+- **The vault is even about u 0,** not about the 0.3 m the brief gives. Its curve fits the lidar with a middle miss of 0.08 m on the west side and 0.03 m on the east about u 0, and of 0.23 and 0.16 m about 0.3. South of the hotel it stands about 0.2 m higher than north of it; the model has one curve.
+- **The vault's tips are blunter than the table.** At v -154.5 the lidar's half width is 9 m, at -152 it is 7.2; the model has 7.2 and 5.4.
+- **The kerb fabric is lowest half way between the two tall peaks:** 17.7 m at v 45.7, u 79.5, in the lidar, and 18.5 at u 84. It hangs only just above the glass front there, so the inner edge of the canopy swings out past the front (chosen; the lidar does not show that edge).
+- **The kerb canopy runs out to a point** 6.4 m beyond its last peak, at u 79.5 and about 17 m. The tables stop at the last peak.
+- **The northern plant box is stepped:** outside u 75 it begins at v 131.3, not 127.3. Built whole, it would cut the last kerb peak.
+- **A camera solved on far points misses near ones.** With the brief's cameras the kerb peaks stand 0.7 to 0.9 m off on average, up to 1.5 m, and the caps and spires 0.2 to 0.3 m. Solved again on both together, the kerb peaks come to 0.30 m in the aerial and 0.14 m from the south-east, and the caps stay where they were. The model was right, so check a miss against the lidar before moving a part.
+
+### Building it
+
+- **Put rings round each cap into the grid of the roof.** A plain grid cut the cap's foot into teeth. A block of cells round the cap now gives way to rings that shrink to the foot's own outline, and the dark line under the hood is even.
+- **Begin the cusp where the fabric ends, not at the hood's foot.** The fabric ends 0.08 m inside the foot. With the cusp counted from the foot itself, the last ring lay level and the neck stood as wide as its hood.
+- **Set the height of the innermost ring by hand** and let the correction die out over the next rings. The sheet does not meet the foot exactly, and that alone made the line wander.
+- **Give a narrow neck rings of its own:** one at its foot, one half way up and the rest closest together where it begins to flare. Evenly spread rings cut a corner of 0.12 m there.
+- **A blunt end needs a mesh line at each of its corners.** The rows at 0.6 m from the mast line and the columns 0.6 m either side of the tip are there for that. At the end corners all rows but the last fall together, so that the end is one straight piece.
+- **Keep the bar between fabric and drum 3 cm under both tops.** At 1 cm the flicker check found it.
+- **Cut all walls that meet at a corner at the same heights.** `terraces` turns a height for each cell of a plan into one closed shape and does this by itself. It breaks where two high cells touch only at a corner: move a plan line then.
+- **End a hidden foot just under the surface that hides it.** The dark collars under the hoods ran 0.9 m down inside the fabric. In the app their flat bottoms, seen almost edge-on, showed through it as short dark dashes between 100 and 300 m, and went away with anti-aliasing off. They now end 3 cm under the fabric's edge. That this cures it is likely, not yet seen in the app.
+- **Two shapes must not share a corner point,** or the check for open edges reads them as one badly joined shape. The side decks end 5 cm inside the side building.
+- **Floors below ground count as flicker too.** Hall, side buildings and north wing overlap there, so they end 2 cm apart, from -16.50 to -16.54 m.
+- **`extrude` and `pillar` darken at height 0,** not at this model's ground of -7.6 m. Use `foot_shade` or `block` for anything that runs down to the skirt.
+- **A key made by rounding splits points that lie on the rounding edge.** The underside is looked up by its roof corner's place, and corners at 34.2125 m went both ways. An odd offset before rounding cured it.
+- **8-bit vertex colours and shared corners took 0.52 MB off, and nothing can be seen of it.** `glb.slim` runs after the export: colours as bytes (0.33 MB), no texture coordinates on the two materials without an image (0.05), and corners that are then the same in every number made one (0.15). Read back, no corner or normal had moved, and no colour was off by more than an eighth of a step in 255. The tower's script does not call it, and its GLB came out byte for byte the same.
+- **A strut that ends in the middle of thin fabric comes through it.** The kerb canopy is 0.10 m thick and its struts 0.15 m. They end with their top, not their axis, in the middle of the thickness, on the mesh's own line through the peak.
+- **Struts that start at one point share corners.** Three round bars from one place in one plane have the two corners on the line across that plane in common, and the checks read them as one shape. Start them 2 cm apart.
+- **Sink bands into a wall as part of the wall.** `terraces` lets a band in when its look is `"sunk"`; the piers across it are plain boxes set in behind, 3 cm back from the wall's face, so that nothing lies in one plane.
+- **Fit the square of a leaf's half width,** not the width: the tips then come out round without points of their own. The table's rounded numbers give the vault a waist unless the fit is a soft one, which misses them by up to 0.5 m and lies nearer to the lidar.
+- **A ray aimed along a mast line slips through the fabric's joints** and finds the mast inside. Move the ray 1 or 2 cm to the side.
+- **A curve fitted to a table curls up past the table's last point.** The valley beside a tall tent ends in the table at u 34, the fabric at 34.45. There the fitted line rose while the sheet beside it fell: a pale streak, 4.3 L\* lighter than the fabric 1 m to either side. The points stayed. The normals now follow the sheet alone from u 31.2 outward, with their slope taken over 3 m, which leaves 1.9 L\* at most.
+- **Even the normals along a ring, not the ring.** A narrow neck under an end cap showed lumps of light where two sheets meet. Three rounds of turning each normal towards its neighbours cleared them, and no corner of the roof's upper face moved. The underside is set off along the normals, so it moved by up to 2 cm.
+- **White fabric needs a darker still.** At full exposure it is pure white and hides every fault; all views of this model are taken one stop down.
+
+### Images
+
+- **Give each wall a run, and fit whole bays to the run.** `terraces` joins the pieces of one flat wall that look alike, and `fit` stretches the bays to it, so a bar stands at every corner. The clerestory has 120 bays, not the 119 that lie nearest to 2.29 m: with an even number a bar stands at every valley post.
+- **Black bands belong on the sheet, not in the mesh.** With the tints gone, the walls need no cuts at the bands, and the clear glass lost 300 triangles.
+- **Check that every face lies on a strip of its own material.** It found two faults that no other measure did. The end walls reach 0.36 m over their strip, into the gutter, so the first strip needs a whole gutter of its own colour over it. A wall behind the northern plant box ran 3.4 m past the corner glass, into the next strip.
+- **A clear band that starts as dark as the black one is lost.** On the side and corner glass each clear band begins at 0.6 of the way to its full tone (chosen).
+- **Polar places on a coarse mesh lose their turning points.** On the end canopies the place along the sheet rises and falls between two ridge lines. Laid out to 0.45 of the bay, the double band and the outer seams came back as pointed loops round the cap. The canopies now stay inside the third thin seam and reach their furthest place early.
+- **A seam between two mesh lines vanishes.** The canopies' seam to the tip shows only since it follows the mesh line 0.6 m beside the middle.
+- **One sheet for three sizes of cap must begin under the smallest.** A tall cap ends at 0.55 of the way to the edge, a typical one at 0.64. Begun beside the typical cap, band and seams hung 3 m below the tall ones. Begun further in, they are hidden there and right here.
+- **A share of a tone is a share of its sRGB numbers,** as on the tower. At 330 to 380 m in the still the ridge seam and the double band are about 2.3 L\* darker than the fabric beside them, under the brief's 3.
+- **A narrow strip with a pattern along it turns into its neighbours from afar.** The shed roofs lay on a strip 32 rows high and read L\* 40 from the cab beside a plain roof of 77. The plain roof lay on a strip of 16 rows and kept its colour, for each of its faces sits on one spot of the sheet, which is read unshrunk.
+- **Shrink the sheet to 1/8 and 1/16 to find such a strip.** `measure_shrunk` compares the colour in the middle of each narrow strip with its own. A strip needs 36 rows, its half of both gutters included, to come through 1/16 clean (worked out).
+- **Fewer pixels a metre along a strip help as much as more rows.** The renderer picks the shrunken copy by the denser direction. The rings' strip held 16 panes at 142 pixels a metre along and 21 upward; with 64 panes and 112 rows it holds 36 and 50.
+- **Put plain spots side by side in one strip.** Three of them took 84 rows with their gutters and now take 28, which paid for the rings.
+- **After rewriting a measure, look for its lines in the log.** A lost call dropped eight checks, and the run still passed.
+
+### Night
+
+- **A glow image can differ from the colour image under one set of texture places.** The end canopies share the fabric's sheet with the hall, but stay dark. Their places lie past the sheet's edge: the colour image repeats there as in a mirror, and the glow image is held at its last column, which is black but for a fade beside the glass. No further material and no second set of places was needed.
+- **Make tents of two sizes share their places inside the glass.** Counted as a share of the way to the edge, the pale triangle began 7 m too far out on the tall tents. Inside the glass they now take a typical tent's places, so it begins over the clerestory on both, as in the photo of June 2016. By day the seams moved with it, and nothing else.
+- **By night the seams decide the look.** At 0.25 of the fabric beside them they show far more than by day, and the day drawing was wrong for it: its thin seams run between ridge and band, where the photo has none. The glow draws the band dark from side to side and puts the thin seams outside it, down to the valley.
+- **Give a small glow room on the sheet.** From afar the renderer reads a shrunken copy of the image, where neighbours mix. The kerb canopies' underside and top first lay 16 pixels apart; the top would have caught the light below. They now lie half a sheet apart, at 13 pixels a metre in place of 102. Averaged in the same way (worked out), the top beyond 2 m from a peak stays dark from the cab too.
+- **The rings of the tall caps lost light from afar.** The first look measured L\* 44 close up, 29 at 300 m and 28 from the cab, under the fabric's 41. Their strip was too low and too dense along its length (see "Images"). On the new one, bars and panes together stay at L\* 50 at 1/8, 1/16 and 1/32 of the sheet, against 44 for the fabric at its foot (worked out from the glow image, before the app's tone curve).
+- **Take night stills through the app's tone curve.** Blender 5.3 has it, "Khronos PBR Neutral". With it the amber foot reads L\* 45 to 47, C\* 19, and under the caps 29. That includes light from other surfaces and Blender's sky, which the app may not add: the glow alone gives L\* 39.
+- **Blender lights the caps from the rings and the fabric below them; the app does not.** The brown sheen on the hoods in the stills will not be there.
+- **Glass that no photo shows by night stays dimmer than the roof.** At 0.40 in cool white the north wing measured L\* 53 in the app, 14 over the tents, and was seen before them. At 0.22 in the hall's neutral tone its lit panes went from L\* 54.5 to 38.8 in the still from the cab, and from C\* 6 to 11.
+- **Dark blocks of several bays make a chessboard; a dark line at every floor makes ribbons.** Each storey of 3.2 m is lit for 2.7 m, and one bay in eight is dark. The lines run on level round the corners and over the joint between wing and bridge.
+- **A sheet cannot keep dark bays apart where two walls meet.** On the sheet none stands over another, but each wall counts its bays from its own end. Under the bridge, whose glass starts anew at 11 m, a dark bay of the wall below touches one of the bridge's.
+
+### In the app, first look
+
+- **The ground** at the origin measures 1632.28 m with terrain flattening on, and 1631.95 to 1632.70 m round the building.
+- **A floor that hides the ground goes over the highest ground beside it, not over the ground at the origin.** The dark floor under the road decks first lay at -7.3 m, 0.3 m over the ground at the origin. At the south end of the east deck the ground came 1 to 5 cm through it, with a white roof of the satellite picture. It now lies at -7.0 m, 2.8 m under the nearest dark band in the wall behind it.
+- **The fabric in the sun** measures L\* 81 to 84, so its limit is 84. Darkening it to reach 80 would worsen its shaded side, which is already about 50 L\* darker.
+- **From the cab the white tents are slate grey at every hour in December.** That is the app's light on faces turned from the sun, and not the model. In September they read white.
+- **Coated glass seen from above is navy.** The vault, `#1E3034` at reflection 5.5, came out at L\* 26, C\* 14, for it shows more sky than itself. It now has a material of its own, six times as bright at reflection 3, worked out at L\* 39. The real glass in the satellite picture has L\* 53, sky included.
+- **A wall that no OSM building covers needs a look of its own.** The bridge's north end was plain dark, for a link that the app draws lower down. It stood there as a black rectangle of 20 by 11 m, facing the tower.
+
+### What Blender can say about the look guide's 0.58
+
+- **The factor does not depend on the colour.** In the aerial still (sun 35 degrees high, on the west side) five tan, grey and cream walls stand at 1.18 to 1.26 times their linear base in red, whatever their tone. The factor's size is that of Blender's lamp, so it says nothing about the app's 0.58.
+- **It does depend on the way a face looks.** Against a sunlit wall, the tents stand at 1.0, the hoods of the caps at 1.2, the shed roofs at 0.9 and the hotel's roof at 0.75, in that one sun.
+- **The app agrees.** Measured there, walls stand at 0.57 to 0.58 of their linear base, the tents at 0.67 to 0.73 and the hoods at 0.69. No hood came out more than 4 L\* lighter than the fabric.
+
+### The hotel
+
+- **The lidar gives its foot, not only its roof.** The body ends at 11 m, on columns, over a plaza at 5.8 m. The slab the brief calls a podium, at 10.4 m, is a ledge along both long sides. What stands at u 94 to 107 is the road that passes, at 8 to 9 m.
+- **Straighten a photo on four corners of a wall to count its windows.** The aerial gives seven bays and ten storeys of 2.93 m on the west end. The photo of October 2026 gives the same storeys on the south face, and four dark upright stretches, at 28.5 to 37.5 and 58.5 to 70.5 m either side of the middle.
+- **The roof falls more steeply than the brief's table.** At u 20 the lidar reads 37.2 m, and the first table had 37.9. With 37.2 built, the curve lies within 0.45 m of the lidar from u 0 to 40; before, it was up to 0.9 m too high at u 16 to 18.
+- **One image serves all four faces, and its rooms must not come back.** With 8 storeys in the image and three stretches a side starting at the same bays, the cab saw the same block of lit rooms four times. The image now holds 16 storeys, and every run of bays between two cuts starts at a bay and a storey of its own.
+- **Count the repeats, do not judge them by eye.** `blocks_again` reads the lit rooms off the finished file and counts the blocks of 5 by 5 that come back, mirrored ones too: over 160 on each face before, none now. The image's last four bays are blank, for the dark stretches.
+- **Two models that belong together take one place in the manifest.** The app asks for its ground at each model's own spot. With terrain flattening off, the hotel's spot lay 9.7 m lower than the terminal's, and the vault stood out of the hotel. The hotel's offset of 198.4 m is now in its mesh, and both entries hold the same position.
+
+### Still open
+
+- **From the cab the road decks show plainly,** 36 m out on either side. The brief expected them hardly to differ.
+- **How the hotel looks at night is an estimate:** 40 percent of its rooms lit, warm. No photo was measured.
+- **The hotel's dark upright stretches do not show by day.** The sky in the glass covers them in the stills.
+- **The corrections after the first look have not been seen in the app.** Whether the dashes are gone, the rings read from the cab and the vault is pale enough is worked out or judged on Blender's stills.
+- **The dark floor under the decks shows from the cab** as a dark strip through the open north end of each deck. It ends inside the deck's edges.
+- **The higher dark floor and the wing's new light have not been seen in the app.** Both are measured in the GLB and judged on Blender's stills.
+- **With terrain flattening off the terminal stands 2.9 m too high,** for the app's ground at its origin is then 1635.31 m.
+- **The level lines on the fabric waver** by a few pixels close up, where the scalloped edge bends at a ridge. They follow the brief's rule, a share of the way to the edge.
+- **Without the plaza the ends stand on stilts.** With `recess`, the other side of choice 3, the blocks under the southern struts, the south piers and the vault's walls rise 13 to 16 m out of the app's ground. The brief accepts it; `decks` hides it.
+- **The valleys beside the end pairs have no post.** They lie at v 137.2 either way, beyond the end walls, where there is neither clerestory nor flat roof to stand on.

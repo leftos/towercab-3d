@@ -20,6 +20,35 @@
         "way/1121488193",
         "way/1121488192"
       ]
+    },
+    {
+      "id": "jeppesen-terminal",
+      "modelFile": "jeppesen-terminal.glb",
+      "scale": 1,
+      "position": {
+        "lat": 39.849364,
+        "lon": -104.67383,
+        "height": 7.6,
+        "rotation": 0.53
+      },
+      "replaces": [
+        "relation/4428836",
+        "way/589135822"
+      ]
+    },
+    {
+      "id": "westin-hotel",
+      "modelFile": "westin-hotel.glb",
+      "scale": 1,
+      "position": {
+        "lat": 39.849364,
+        "lon": -104.67383,
+        "height": 7.6,
+        "rotation": 0.53
+      },
+      "replaces": [
+        "way/348668321"
+      ]
     }
   ],
   "cameraPosition": {

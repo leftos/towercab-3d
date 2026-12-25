@@ -232,7 +232,7 @@ The [2018 photo](https://commons.wikimedia.org/wiki/File:DEN_Air_Traffic_Control
 |---|---|---|---|---|
 | Typical | n = -7 to -4, -1, 0, 1, 4 to 7 | 39.05 m, sloping to 38.4 on the outer side | 42.3 m | L; spire M |
 | Tall | n = -3, -2, 2, 3 | 45.05 m, sloping to 44.1 on the outer side | 48.4 m | L; spire M |
-| End | n = -8, 8 | 33.05 m | 34.9 m | L; spire M |
+| End | n = -8, 8 | 33.3 m, flat | 34.9 m | M |
 
 - Published heights are 106 and 126 ft (32.3 and 38.4 m) from the terminal floor to the mast tops, P IIBEC. From Level 5 that gives 37.8 and 43.9 m here, about 0.5 m under the lidar's outer cap edges. Severud's 88 and 104 ft are the masts themselves.
 - The FAA obstacle file gives 5,539 ft (1688.3 m) for the roof, record 08-022338. That is 48.3 m here and confirms the tall spires.
@@ -241,9 +241,9 @@ The [2018 photo](https://commons.wikimedia.org/wiki/File:DEN_Air_Traffic_Control
 
 | u, either side | 0 | 4 | 8 | 12 | 16 | 18 | 19 | 20 to 25 | 26 | 28 | 30 | 32 | 34 | 36 | 38 | 40 | 42 | 44 | 46 | 48 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Typical | 29.5 | 29.9 | 30.5 | 31.7 | 33.75 | 35.1 | 36.4 | cap | 33.8 | 30.8 | 28.35 | 26.1 | 24.3 | 22.7 | 21.2 | 20.0 | 19.0 | | | |
+| Typical | 29.5 | 29.9 | 30.5 | 31.7 | 33.75 | 35.1 | 36.4 | cap | 33.8 | 30.8 | 28.35 | 26.1 | 24.3 | 22.7 | 21.2 | 20.0 | drum | | | |
 | Tall | 35.1 | 35.5 | 36.25 | 37.4 | 39.3 | 41.0 | 43.25 | cap | 42.0 | 36.4 | 34.0 | 31.7 | 29.7 | 27.85 | 26.0 | 24.5 | 23.2 | 21.9 | 20.7 | 19.6 |
-| End | 23.8 | 24.0 | 24.5 | 25.6 | 27.2 | 28.4 | 29.1 | cap | 27.5 | 24.9 | 22.6 | 20.6 | 18.75 | 17.2 | 15.8 | 14.6 | tip | | | |
+| End | 23.8 | 24.0 | 24.5 | 25.6 | 27.2 | 28.4 | 29.1 | cap | 27.5 | 24.9 | 22.6 | 20.6 | 18.75 | 17.2 | 15.8 | 14.6 | drum | | | |
 
 - The four typical pairs next to a tall one (n = -4, -1, 1 and 4) stand higher in the middle: 30.85 m at u 0, not 29.5. Pairs n = -7 and 7 are at 29.0 m.
 
@@ -289,12 +289,15 @@ The tall table is for the side toward the other tall pair. Toward a typical pair
 
 | | 0 m | 0.75 | 1.5 | 2.25 | 3.0 | 4.5 | 6.0 | 7.5 | 9.14 |
 |---|---|---|---|---|---|---|---|---|---|
-| Typical, u of the edge | 42.0 | 41.5 | 39.5 | 38.5 | 37.75 | 36.5 | 35.5 | 34.75 | 34.4 |
-| Typical, its height | 19.0 | 19.8 | 19.8 | 20.0 | 20.1 | 20.0 | 19.8 | 19.3 | 19.2 |
+| Typical, u of the edge | 40.2 | 40.1 | 39.5 | 38.5 | 37.75 | 36.5 | 35.5 | 34.75 | 34.4 |
+| Typical, its height | 19.9 | 19.9 | 19.8 | 20.0 | 20.1 | 20.0 | 19.8 | 19.3 | 19.2 |
 | Tall, u of the edge | 49.0 | 48.5 | 45.7 | 43.8 | 42.0 | 39.4 | 37.4 | 35.6 | 34.5 |
 | Tall, its height | 19.4 | 19.6 | 20.3 | 20.5 | 20.8 | 20.75 | 20.45 | 19.9 | 19.5 |
 
-- Under each point a steel post with a white drum-shaped head stands on the flat roof and takes the edge cables. Under each valley a second, lower anchor does the same (2019 photo). Tie cables run on from the points to the roof, too thin to model.
+- **A typical point ends blunt at u 40.2,** 1.2 m wide along the building. Lidar returns further out, to u 42.0 at about 19.0 m, come from the drum that stands beyond it.
+- **The drum** is a white, flat-topped head 1.3 m across, its middle at u 41.05 and its top at 19.95 m, on a steel post that stands on the flat roof. It takes the edge cables (L, 2019 photo). Tie cables run on from it to the roof, too thin to model.
+- **The tall points have no drum.** A short dark fitting joins each to the shed's wall at 19.3 m.
+- **Under each valley** there is no drum either, only a pale post against the outside of the clerestory.
 
 **The two end canopies** hang outside the glass end walls, over the plaza in the south and over the north wing's roof in the north. By distance outward from the end mast line, v 146.3 (L, both ends agree within 0.3 m):
 
@@ -304,22 +307,24 @@ The tall table is for the side toward the other tall pair. Toward a typical pair
 | 8 | 24.5 | 23.4 | 22.1 | 21.0 | edge | | | | | |
 | 16 | 27.2 | 25.65 | 23.9 | 22.3 | 20.8 | 19.2 | edge | | | |
 | 20 | 29.9 | 27.5 | 25.5 | 23.5 | 21.6 | 19.9 | 18.25 | 16.7 | edge | |
-| 22.9 | cap | 29.7 | 26.45 | 24.1 | 22.05 | 20.3 | 18.5 | 16.9 | 15.4 | 14.35, the tip |
+| 22.9 | cap | 29.7 | 26.45 | 24.1 | 22.05 | 20.3 | 18.5 | 16.9 | 15.4 | drum |
 | 26 | 27.5 | 25.15 | 23.2 | 21.45 | 19.6 | 17.9 | 16.4 | 15.1 | edge | |
 | 30 | 22.6 | 21.1 | 19.3 | 17.8 | 16.3 | edge | | | | |
 | 34 | 18.75 | 17.5 | 16.05 | 15.4 | edge | | | | | |
 | 38 | 15.8 | 14.8 | edge | | | | | | | |
 
-- **Points of the outline**: middle of the end arch u 0, v 150.2 at 21.5 m; tips u 22.9, v 160.5 at 14.3 m; side corners u 42, v 146.3 at 14.5 m. Between them the edge is a smooth inward curve.
-- **Ties**: from each side corner a cable falls outward to about u 67 at 8.7 m. Each southern tip rests on a white head carried by a steep pair of white steel struts, with a long pair of tie rods running down to the plaza at about u 28, v -169 (L, M).
+- **Points of the outline**: middle of the end arch u 0, v 150.2 at 21.5 m; tips u 22.9, v 159.4 at 14.45 m; side corners u 40.2, v 146.3 at 14.55 m. Between them the edge is a smooth inward curve.
+- **Drums stand beyond the tips and the corners,** as at the long sides: at a tip its middle is at v 160.25 and its top at 14.45 m, at a corner at u 41.1 and 14.5 m. Lidar returns out to v 160.5 and u 42 come from them, not from the fabric. The corner drums have no post: they hang in cables.
+- **Ties**: from each side corner a cable falls straight outward to a concrete pier, and the two ends differ: in the north to u 66.0 at 8.7 m, in the south to u 76.5 at 8.1 m (L, read again for the brief).
+- **Southern tips**: each rests on a white head carried by a steep pair of white steel struts, which run inward under the canopy to u 20.1, v -157.2 and u 29.0, v -157.0. A long pair of tie rods runs outward to two anchors on the plaza, u 20.5, v -170.4 and u 28.9, v -170.5 (L, M, read again for the brief).
 - The outer half of each end mast stands in the open as a thick pale column from the plaza to the fabric. It is the only place where a mast shows from outside.
 
 ### Caps, spires and seams
 
 - **Typical cap**: a white tapered metal hood. Top about 4.3 m across the building by 2 m along it; foot at 35.3 to 35.8 m, about 7.5 by 4.5 m, rounded at the ends (L, M). It is centred at u 22.6. A dark opening lies in the inner half of its top, beside the spire.
 - **Tall cap**: the same shape in white from 44.1 down to 41.85 m, then a **glazed ring** of dark upright panes down to 39.6 m, then the fabric (M). Along the building it is 2.2 m wide at the top, 3.6 at the ring's head and 4.7 at its foot (F, night photo).
-- **End cap**: small, 33.05 down to 32.3 m, about 1.9 m across at the top and 3.0 at the foot, with a finial 1.7 m tall (M).
-- **Spires**: one thin white cone on each cap, 3.3 m tall, about 0.45 m thick at its foot, on the middle of the cap (M).
+- **End cap**: a small round tapered hood, 33.3 m down to 32.35, with a flat top 1.5 m across and a foot of 2.2 m (M, 29 September 2019). The fabric under it is a narrow neck, about 2.4 m across at 31.0 m, and flares from there.
+- **Spires**: one thin white cone on each cap, 3.3 m tall, about 0.45 m thick at its foot, on the middle of the cap (M). On an end cap it is a cone 0.28 m thick up to 34.1 m, then a thin rod to 34.9 m.
 - **Seams that show**: one ridge cable from each cap out to the point; two broad double bands from each cap down to the valley anchors on either side; thin panel seams fanning from the cap. The bands show as pale blue lines at dusk and as dark ones when the roof is lit from inside.
 - The fabric is two skins: an outer one 0.7 mm thick and an inner liner that stops at the clerestory, P IIBEC. So a pointed triangle over each clerestory window lets more light through than the rest.
 
@@ -356,7 +361,7 @@ Both sides are alike within 0.3 m. All figures are L unless marked.
 One long fabric canopy a side, over the departures kerb, u 76 to 88. **27 small peaks**, 9.14 m apart (L):
 
 - at v 0, 9.1, 18.3 and 27.4, then 64.0, 73.2, 82.3, 91.4, 100.6, 109.7, 118.9 and 128.0, and the same to the south: tops 21.9 m;
-- at v 36.6 and 54.9, and the same to the south: four **taller** ones, 24.3 m. There is no peak half way between them, at 45.7: the fabric dips there to about 18.5 m.
+- at v 36.6 and 54.9, and the same to the south: four **taller** ones, 24.3 m. There is no peak half way between them, at 45.7: the fabric dips there to 17.7 m at u 79.5 and 18.5 at u 84.
 
 | u | 76 | 77 | 78 | 79 | 79.5 | 80 | 81 | 82 | 84 | 86 | 88 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -375,7 +380,7 @@ Part of the same OSM building, and the part nearest the tower.
 |---|---|---|---|
 | Two flat wings | 11.05 m, edge 11.3 | u 7.7 to 33.3, v 157 to 253.8 in the east; to 220.8 in the west | L |
 | Raised spine between them, the walkway to the bridge | 15.9 m, edge 17.7 | u -7.7 to 7.7, v 150 to 237 | L |
-| Cross block at its north end | 22.15 m, 24.3 in the middle | u -17.8 to 17.8, v 237 to 248 | L |
+| Cross block at its north end | 22.15 m, 24.3 in the middle; a sunk well on each side, floor 19.9 m | u -17.8 to 17.8, v 237 to 248; wells u 12.0 to 17.5 either way, v 244.4 to 247.6, the western one reaching further south | L |
 | Bridge beyond | 22.1 m | u -10 to 10, north from v 248 | L |
 | Low decks beside the canopy | 4.6 m | u 33.3 to 53, v 140 to 156.7 | L |
 | Low deck north of the west wing | 4.95 m | u -33 to -19, v 221 to 252 | L |

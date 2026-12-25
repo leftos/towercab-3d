@@ -24,3 +24,12 @@ def install(folder, airport, glb, entry, **settings):
     if glb.resolve() != (folder / entry["modelFile"]).resolve():
         shutil.copyfile(glb, folder / entry["modelFile"])
     path.write_text(json.dumps(ordered, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def remove(folder, entry):
+    """Takes a model's entry out of the airport's manifest, and its GLB out of the folder. Nothing happens where there is neither."""
+    path = folder / "manifest.json"
+    whole = json.loads(path.read_text(encoding="utf-8"))
+    whole["models"] = [m for m in whole["models"] if m["id"] != entry["id"]]
+    path.write_text(json.dumps(whole, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (folder / entry["modelFile"]).unlink(missing_ok=True)

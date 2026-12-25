@@ -66,9 +66,10 @@ def fixture(name, colour, points, faces):
     return item
 
 
-def ground(size=6000, colour=(0.16, 0.16, 0.15)):
+def ground(size=6000, colour=(0.16, 0.16, 0.15), height=0):
+    """A plain field. height is where it lies, for a model whose zero is not the ground."""
     s = size
-    return fixture("ground", colour, [(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [(0, 1, 2, 3)])
+    return fixture("ground", colour, [(-s, -s, height), (s, -s, height), (s, s, height), (-s, s, height)], [(0, 1, 2, 3)])
 
 
 def block(name, outline, height, colour=(0.55, 0.54, 0.52), foot=0):
@@ -211,10 +212,11 @@ def photo(eye, yaw, pitch, roll, focal, size, crop=None):
 
 
 def still(path, view, sun):
-    """Renders one view: a dict of camera() arguments, with size, crop, light, exposure, night, overcast and silhouette."""
+    """Renders one view: a dict of camera() arguments, with size, crop, shift, light, exposure, night, overcast and silhouette."""
     bpy.context.scene.view_settings.exposure = view.get("exposure", 0)
     light(*view.get("light", sun), view.get("night", False), view.get("overcast", False))
-    camera(view["eye"], view.get("target"), view.get("view", 60), view.get("yaw"), view.get("pitch"), view.get("roll", 0), view.get("flat"))
+    lens = view.get("flat"), view.get("shift", (0.0, 0.0))
+    camera(view["eye"], view.get("target"), view.get("view", 60), view.get("yaw"), view.get("pitch"), view.get("roll", 0), *lens)
     silhouette(view.get("silhouette", False))
     render, crop = bpy.context.scene.render, view.get("crop")
     render.use_border = render.use_crop_to_border = bool(crop)

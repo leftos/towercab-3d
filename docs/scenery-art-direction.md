@@ -187,6 +187,8 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 | Everything else | 0 | |
 
 - **A terminal is about 85% lit**, evenly, in runs of whole bays: a glowing ribbon, not a checkerboard. Mix about 20% warm, 40% neutral and 40% cool unless footage shows one colour.
+- **A dark run is one storey high at most** (proposed), and a dark line at each floor parts the storeys, so that a tall wall reads as level ribbons. Blocks of dark bays over several storeys read as a chessboard from the tower.
+- **A wing whose night look is an estimate stays under the part the building is known by** (proposed): its lit panes are at most 3 L* over that part in the same still, even where that takes a level under the table's.
 - **Vary each pane:** 1.0 at the head falling to 0.65 at the sill, for ceiling light. Frames stay dark, and this grid is most of what reads at night.
 - **The cab is dark.** Controllers work in dim light, so its glass barely glows. A bright cab is the commonest mistake. The glow is nearly neutral, a little stronger at the sill where the desk lamps are, and the joints between panes stay black in the glow image: without them the band reads as one painted ring.
 - **Unlit walls are neutral at night,** like the OSM roofs and frames beside them: a white wall at L* 11 to 17 and a grey one at 6 to 13, both under C* 3; (proposed) a wall whose own paint is warm, C* 5 to 8 in the file, may reach C* 7. That is the app's light to get right. Never warm a wall's base colour to cancel a blue night.
