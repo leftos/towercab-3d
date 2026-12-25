@@ -85,8 +85,8 @@ The cameras are under "Silhouette check".
 
 **Use 68.2 m above the tower's ground, 71.05 m elevation.** That is the published floor and the 1.52 m the FAA uses for siting (the source is in the [KDEN dossier](kden.md)). It is good to about 0.3 m.
 
-- **For the manifest**: 71.05 less the published field elevation of 9 ft (2.74 m, [AirNav](https://www.airnav.com/airport/KOAK), 24 December 2026) is **68.3 m**. Check it against the elevation in the app's own airport table.
-- The tower's ground is 0.1 m above the field elevation, so there is no gap to correct, unlike KDEN.
+- **For the manifest**: 71.05 less the published field elevation of 9 ft (2.74 m, [AirNav](https://www.airnav.com/airport/KOAK), 24 December 2026) would be 68.3 m. **Use 69.0 m.** The app draws the ground at the tower at 2.01 m with terrain flattening on and 4.13 m with it off, and at 69.0 the eye lies between sill and glass head in both. The reasons are in the [brief](../briefs/koak-tower-and-run-up-enclosure.md#eye-height-and-manifest).
+- The tower's real ground is 0.1 m above the field elevation, but the ground the app draws is 0.73 m under it with terrain flattening on.
 - Put the eye on the shaft's axis, not on the obstacle file's point, which lies 5.7 m west of it.
 
 ### Base building
@@ -95,7 +95,7 @@ All L unless marked. Heights are above the tower's zero.
 
 | Part | Plan, u and v | Height |
 |---|---|---|
-| Main block | u -24.1 to 21.9, v -18.0 to -3.5 | roof 10.0 to 10.7 m, parapet 11.3 m |
+| Main block | u -24.1 to 21.35, v -18.0 to -3.5 | roof 10.0 to 10.7 m, parapet 11.3 m |
 | Front screen wall, wider than the block | u -34.0 to 31.3, v -18.2 | 11.95 m |
 | Rows of solar panels on the roof | u -22.5 to -6 and 3 to 20, v -17 to -7 | tops 10.6 m |
 | Entrance canopy | u -13.0 to 7.2, v -20.8 to -18.6 | 5.2 m |
@@ -145,10 +145,10 @@ The 2021 photo has a strong blue cast, probably from tinted glass: its sky reads
 
 | Part | Measured, 25 October 2021 | Build with (F) |
 |---|---|---|
-| Shaft, precast concrete | `#A6C5D3` lit edge, `#6A849D` second face, `#466383` shade | pale neutral grey `#BDBDB8` |
+| Shaft, precast concrete | `#A6C5D3` lit edge, `#6A849D` second face, `#466383` shade | neutral grey `#B0AFAA` |
 | Collar, metal panels | `#A1C2C8` lit, `#476485` shade | the same grey, slightly smoother |
 | Flare | `#425B76`, always in its own shade | the same grey |
-| Cab fascia | `#5D7493` second face, `#47617F` shade | mid grey `#A5A7A6` |
+| Cab fascia | `#5D7493` second face, `#47617F` shade | the same grey: only the lean of that wall makes it darker |
 | Cab glass | `#334A69` | dark neutral `#1E252B` |
 | Cab roof, from above | `#C9CCCC` (22 August 2022) | near white |
 
@@ -190,7 +190,7 @@ It stands unchanged on the aerial of 24 March 2026, with an airliner parked behi
 | Rear bays, inner face | 35.1 m from the middle, u -28.7 to -44.6 | 12.3 m, open flat frame on top, no cap | L |
 | Back wall, inner face | u -44.8, 70 m long | **12.3 m** | L, upright |
 | Struts behind the back wall | foot at u -48.8, meeting the wall at the top | 1.85 m apart | L |
-| Struts behind the side walls | foot 4.5 m outside the inner face, leaning in to 5.1 m high, then upright | | L |
+| Struts behind the side walls | foot 5.4 m outside the inner face at the ground (the laser met them 4.5 m out, a metre up), leaning in to 5.1 m high, then upright | | L |
 | Slab edge at the back | u -49.7 | | L |
 
 **Blast deflector**, a curved sheet standing in front of the back wall (L):
@@ -201,7 +201,7 @@ It stands unchanged on the aerial of 24 March 2026, with an airliner parked behi
 | Middle part, height | 0.1 | 0.8 | 1.7 | 3.0 | 5.25 | 6.65 | 8.1 | 9.15 | 10.05 | 10.5, top |
 
 - It is 66.2 m long, v -33.1 to 33.1. The taller middle part is 18.4 m long, v -9.2 to 9.2.
-- **Lamps on short arms** stand 1 m inside the walls at 12 m height, on both sides, at u about -12.9, -3.0, 4.3, 11.5, 18.8 and 24.4 (L).
+- **Lamps on short arms** stand 1 m inside the walls at 12 m height, on both sides, nine a side: u 24.4, 18.8, 11.5, 4.3, -3.0, -10.0, -17.2, -24.1 and -31.5. Two more a side stand at 3.9 m, u 20.7 and 6.0 (L).
 
 ### Published figures
 
@@ -376,7 +376,7 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Tower: windows and red entrance of the base building, seen only in a rendering | pale concrete, narrow windows, the red frame kept small |
 | Tower: number of panes and mullions in the cab | one pane to each flat side, posts at the twelve corners |
 | Tower: collar windows on the sides no photo shows | one on every side |
-| Tower: joints of the shaft panels; small fittings 0.4 m proud at about 18.5 and 35.6 m | faint level joints, no fittings |
+| Tower: joints of the shaft panels | faint level joints every 8.55 m, from 10.0 to 52.75 m; the returns once read as fittings at 18.5 and 35.6 m are two of them |
 | Tower: true paint colours, since the best photo is tinted | the greys above |
 | Enclosure: lamps lit or not; panel joint spacing | dark; a faint grid |
 | Hangar: south-west doors in detail | mirror the north-east ones |

@@ -23,6 +23,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 ## Traps
 
 - **The controller stands inside the tower model.** Its meshes are closed shells with outward normals and single-sided materials, so from inside they are not drawn and the view stays clear. One double-sided material, or one flipped face, hangs in front of the controller's eyes. Render from the cab eye on every build.
+- **A hidden level face close behind a wall shows through it,** and so does a sloped one that falls away less steeply than the camera looks down on it. Set the slope from the highest view that matters; the look guide's geometry rules say how such faces are built.
 - **Glass is opaque.** Cesium draws both sides of a see-through face, so a transparent cab window would tint the controller's view. The look guide's glass section says how opaque glass still reads as glass.
 - **Export tangents.** A material with a normal map needs a tangent (the direction the map's own x runs in) at every vertex. Without them CesiumJS works them out from the texture coordinates, and faces that sit on one spot of the texture come out speckled; Blender's stills never show it. `export` in `scripts/scenery/common/glb.py` writes and mends them, and `measure.standard` fails the build when one is missing, not of unit length, or not at right angles to its normal.
 - **Emissive means lit at night.** The app fades it out by day, so a surface that should glow only after dusk needs nothing else, and one that is merely bright in daylight must not use it.

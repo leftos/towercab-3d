@@ -1,0 +1,45 @@
+{
+  "type": "scenery",
+  "name": "KOAK",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KOAK",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.719474,
+        "lon": -122.221899,
+        "height": 0,
+        "rotation": 39.9
+      },
+      "replaces": [
+        "way/614131973",
+        "way/468786425",
+        "way/468786426",
+        "way/468786428",
+        "way/468786430"
+      ]
+    },
+    {
+      "id": "run-up-enclosure",
+      "modelFile": "run-up-enclosure.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.711656,
+        "lon": -122.222198,
+        "height": 0,
+        "rotation": 310.1
+      }
+    }
+  ],
+  "cameraPosition": {
+    "lat": 37.719474,
+    "lon": -122.221899,
+    "height": 69.0,
+    "heading": 160.7
+  }
+}

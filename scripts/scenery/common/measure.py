@@ -218,6 +218,75 @@ class Probe:
         return None
 
 
+def hidden_levels(report, glb, left, reach=0.599, run_in=0.07, clear=40.0, spacing=0.25):
+    """Finds the level faces above the ground that lie hidden close behind the outside of a wall, and reports them.
+
+    left holds the kinds left on purpose: material, and between which heights. Any other fails the build. Returns the
+    nearest distance behind the wall, that place and the triangle of each. A face hidden for no more than run_in, where
+    one shape ends inside another, does not count.
+
+    Seen almost edge-on, the app draws such a face through the wall as a line or a row of dashes (look guide, section 5).
+    From points just off the face, level rays run out all round. A face counts when one of them leaves a wall squarely
+    within reach and then meets nothing for clear metres, and so do the rays a little beside and a little beyond it: bars,
+    the sides of an opening and the slope of the face itself hide nothing. The top of a wall is open to the side.
+    """
+    p = glb.corners
+    unit = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    unit /= np.maximum(np.linalg.norm(unit, axis=1, keepdims=True), 1e-12)
+    tree = BVHTree.FromPolygons(p.reshape(-1, 3).tolist(), np.arange(3 * len(p)).reshape(-1, 3).tolist())
+    ways = [Vector((np.cos(a), np.sin(a), 0)) for a in np.radians(np.arange(0, 360, 10))]
+
+    def leaves(spot, way):
+        """How far along a level ray the last wall ends, or None where none ends squarely or something else follows."""
+        at, last = 0.0, None
+        while True:
+            _, normal, _, distance = tree.ray_cast(spot + way * at, way, reach + clear - at)
+            if normal is None:
+                return last
+            at += distance
+            if at > reach:
+                return None
+            flat = Vector((normal.x, normal.y, 0))
+            last = at if abs(normal.z) < 0.5 and flat.normalized().dot(way) > 0.99 else None
+            at += 1e-4
+
+    def outside(spot, up):
+        """How far the outside of the nearest wall is that hides a point, or None."""
+        found = []
+        for way in ways:
+            first = leaves(spot, way)
+            side = Vector((-way.y, way.x, 0)) * 0.12
+            beside = [leaves(spot + shift, way) for shift in (side, -side, Vector((0, 0, 0.06 * up)))] if first is not None else [None]
+            if all(other is not None and abs(other - first) < 0.05 for other in beside):
+                found.append(first)
+        return min(found, default=None)
+
+    hidden, known = [], {}
+    for t in np.flatnonzero((np.abs(unit[:, 2]) > 0.99) & (p[:, :, 2].min(1) > 0.05)):
+        middle, met = p[t].mean(0), []
+        up = float(np.sign(unit[t, 2]))
+        for a, b in ((p[t][i], p[t][(i + 1) % 3]) for i in range(3)):
+            steps = np.linspace(0, 1, int(np.linalg.norm(b - a) / spacing) + 2)
+            for q in [a + s * (b - a) for s in steps] + [middle]:
+                spot = q + (middle - q) * min(1, 0.002 / max(np.linalg.norm(middle - q), 1e-9)) + [0, 0, 0.01 * up]
+                key = (*np.round(spot, 3), up)
+                if key not in known:
+                    known[key] = outside(Vector(spot), up)
+                if known[key] is not None:
+                    met.append((known[key], spot.round(2).tolist()))
+        if met and max(met)[0] > run_in:
+            hidden.append((*min(met), int(t)))
+    kinds, other = {}, 0
+    for distance, spot, t in hidden:
+        name, z = glb.materials[glb.material[t]]["name"], p[t, :, 2].mean()
+        other += not any(name == paint and low <= z <= high for paint, low, high in left)
+        kinds.setdefault(f"{name} facing {'up' if unit[t, 2] > 0 else 'down'} at {z:.2f} m", []).append((round(distance, 3), spot))
+    for kind, spots in sorted(kinds.items()):
+        report.note(f"hidden close behind an outer wall: {kind}; how many, nearest", [len(spots), *min(spots)])
+    report.near("level faces hidden close behind an outer wall, but for the kinds left on purpose", other, 0, 0)
+    return hidden
+
+
 def plane_and_circle(points):
     """The plane z = a + b x + c y through points, and the circle they make seen from above."""
     points = np.asarray(points, float)

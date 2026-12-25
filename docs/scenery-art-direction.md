@@ -146,6 +146,9 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 - **Rail infill** (mesh, glass or balusters) is left out, or one flat closed panel. Nothing thinner than 0.05 m is modelled: it flickers as the camera moves.
 - **Thin whips and antenna frames may flicker at 1 km**, and are exempt from row 9 of the review checklist. A frame thick enough to hold steady there would be about three times too heavy at 40 m, and a whip heavier still.
 - **No faces in the same plane.** Layers sit at least 0.02 m apart, or 0.05 m on faces wider than 20 m; otherwise they flicker against each other.
+- **No hidden level face close behind an outer wall** (proposed). Seen almost edge-on it comes through the wall as a line or a row of dashes.
+
+  A roof deck begins 0.6 m or more behind the outer face, its parapet's inner face leaning if need be. A wide deck falls a little toward its middle and a ceiling rises to a point, so that the near half turns away from a viewer at its own height. A shallow slot in a thin wall is a flush dark cell, not a recess. A sloped face must fall away more steeply than the highest view that matters looks down on it, or it still draws a line.
 - Spend triangles on the outline first. On a tower, about half the budget belongs to the cab, its roof and its deck.
 
 ## 6. Textures
@@ -194,7 +197,9 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 - **Unlit walls are neutral at night,** like the OSM roofs and frames beside them: a white wall at L* 11 to 17 and a grey one at 6 to 13, both under C* 3; (proposed) a wall whose own paint is warm, C* 5 to 8 in the file, may reach C* 7. That is the app's light to get right. Never warm a wall's base colour to cancel a blue night.
 - **Floodlighting is painted as a soft gradient** from the lamp outward, since models carry no lights. It has no hard edge, and no pool of light is painted on the ground.
 - An accent colour (a lit crown or a coloured band) is allowed only from footage. Where the real one changes colour, use the one it shows most often.
-- **Obstruction lights** (red warning lamps for aircraft) go where the real ones are. Each is a closed lens 0.5 m across, larger than life so it survives at 1 km, with base colour `#5A1512` and emissive (1.0, 0.05, 0.02). They flash where the real ones flash, and burn steadily where no source shows it. All of them share one material named `obstruction_light`, used on nothing else, so the app can find them; the model itself holds no animation.
+- **Obstruction lights** (red warning lamps for aircraft) go where the real ones are. Each is a closed lens 0.5 m across, larger than life so it survives at 1 km, with base colour `#C4756F` (proposed, first used at KOAK) and emissive (1.0, 0.05, 0.02). The earlier `#5A1512` turns nearly black by day; a model that has it takes the new colour when it is next built (TC3D-592 for KSFO, KLAX and KDEN).
+
+  By day the sunlit half measures L* 30 to 45 (proposed). They flash where the real ones flash, and burn steadily where no source shows it. All of them share one material named `obstruction_light`, used on nothing else, so the app can find them; the model itself holds no animation.
 - Street lamps, apron masts and signs that are not on the building are left out.
 - **By day** nothing glows. Judge every model at noon with its lights authored, to prove it.
 
@@ -214,6 +219,8 @@ The app sets the model's origin on the terrain at one point. The terrain elsewhe
 - The model covers the whole footprint of every OSM building it replaces, so no bare patch or old roof outline is left beside it.
 - **Look at what the app draws before counting on a neighbour.** The app leaves out some outlines that OSM holds, mostly those that also have building parts. Before a brief says a building hides a wall or carries a tower, find it in a still from straight above with the model switched off.
 - **Close the ground under an overhang.** The satellite image shows the real roof there, as a bright band inside the shade. A recess open at the front gets a floor 0.3 m up, in the dark-gap row's colour since the app's shadows can let sun in there (L* 30 at most, proposed), out to the building's edge, with its front face running down as the skirt.
+
+  The same goes for the strip outside a wall under an overhanging cap or eave (proposed): the floor stays within the overhang, and its top falls outward from the wall.
 - Small OSM roofs that really stand on a raised road the app does not draw are hidden with the model.
 
 ## 9. Review checklist
