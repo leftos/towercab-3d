@@ -17,8 +17,8 @@
       "user": "15f5c78d07fecc84"
     },
     "check-action-effects": {
-      "repo": "ecaaa660131c0b9d",
-      "user": "8b932e230120198d"
+      "repo": "5282a9a4d7fb6d24",
+      "user": "fe3df4b4a17eeb96"
     },
     "coded-errors-never-throw": {
       "declined": "the hook is a window global called through CDP evaluate; no request dispatcher",
@@ -61,8 +61,8 @@
       "user": "b7e1581f0b353737"
     },
     "force-conditions-dev-panel": {
-      "repo": "46ddd1ab65e41ae0",
-      "user": "f59051fefa52992a"
+      "repo": "62226c056b747873",
+      "user": "4f9e2c47ecd2377f"
     },
     "friction-log-per-session": {
       "repo": "c10f49a784f0c7df",
@@ -133,8 +133,8 @@
       "user": "736abd48b579b02c"
     },
     "one-typed-window-global": {
-      "repo": "367a4ca66bb29f45",
-      "user": "3dfce1bce3dba534"
+      "repo": "9be59d66131854cb",
+      "user": "b29f205163e10041"
     },
     "opt-in-by-name": {
       "declined": "no server of its own; hook calls are typed methods on one global",
@@ -261,5 +261,5 @@
       "user": "37693b40186cf09d"
     }
   },
-  "user_revision": 30
+  "user_revision": 31
 }
