@@ -90,7 +90,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 - Smart sort categorizes by flight phase (Short Final, Rolling, Taxi, etc.) with runway detection
 - Datablock repositioning with numpad-style directions (1-9)
 - Auto-rearrange to prevent label overlaps (optional)
-- Adjustable leader line length (1-5)
+- Adjustable leader line length (0.5-5)
 - One-click following with mode selection
 - Click-to-look: click any aircraft to pan camera to center on it
 

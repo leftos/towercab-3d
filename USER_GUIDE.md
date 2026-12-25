@@ -1005,7 +1005,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 2. Set your **MSFS Community folder path** (auto-detected if MSFS is installed)
 3. Enable **FSLTL** and/or **AIG** models as desired
 4. Set **Model Priority** to choose which source takes precedence when both have a livery
-5. Optionally configure a **Cache Directory** for persistent storage
+5. Optionally configure a **Cache Directory** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
 
 ### Model Matching
 

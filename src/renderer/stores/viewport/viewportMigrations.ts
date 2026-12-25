@@ -6,6 +6,9 @@
 import { isTauri } from '@/utils/tauriApi'
 import type { AirportViewportConfig, GlobalOrbitSettings } from './viewportHelpers'
 
+// v2 includes mainCamera which wasn't synced in v1
+export const VIEWPORT_MIGRATION_KEY = 'viewport-store-global-migration-v2'
+
 // =============================================================================
 // Migration: localStorage → globalSettingsStore
 // =============================================================================
@@ -27,9 +30,7 @@ export const migrateToGlobalSettings = (
   },
   syncToGlobalSettings: () => void,
 ) => {
-  // v2 includes mainCamera which wasn't synced in v1
-  const MIGRATION_KEY = 'viewport-store-global-migration-v2'
-  if (localStorage.getItem(MIGRATION_KEY)) {
+  if (localStorage.getItem(VIEWPORT_MIGRATION_KEY)) {
     return // Already migrated
   }
 
@@ -47,7 +48,7 @@ export const migrateToGlobalSettings = (
   // A migration that cannot be recorded does not run: running it again at every start
   // would put the page's stale views over the file's newer ones
   try {
-    localStorage.setItem(MIGRATION_KEY, 'done')
+    localStorage.setItem(VIEWPORT_MIGRATION_KEY, 'done')
   } catch (error) {
     console.error('[ViewportMigrations] Saved views not migrated: the migration could not be recorded:', error)
     return

@@ -5,7 +5,7 @@
 //! - Reading/writing settings to disk
 //! - Settings shared across all browsers/devices
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -323,8 +323,18 @@ pub struct GlobalViewportSettings {
 // DISPLAY SETTINGS
 // =============================================================================
 
-fn default_leader_distance() -> u8 {
-    2
+fn default_leader_distance() -> f64 {
+    2.0
+}
+
+/// Writes a whole leader distance as an integer, which an earlier release still reads, and any
+/// other value as a float
+fn serialize_leader_distance<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    if value.fract() == 0.0 && *value >= 0.0 {
+        serializer.serialize_u64(*value as u64)
+    } else {
+        serializer.serialize_f64(*value)
+    }
 }
 fn default_datablock_direction() -> u8 {
     7
@@ -388,9 +398,12 @@ impl Default for InsetDisplaySettings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalDisplaySettings {
-    /// Leader line distance (1-5, default: 2)
-    #[serde(default = "default_leader_distance")]
-    pub leader_distance: u8,
+    /// Leader line distance (0.5-5 in steps of 0.5, default: 2)
+    #[serde(
+        default = "default_leader_distance",
+        serialize_with = "serialize_leader_distance"
+    )]
+    pub leader_distance: f64,
     /// Default datablock direction (numpad-style position 1-9, default: 7)
     #[serde(default = "default_datablock_direction")]
     pub default_datablock_direction: u8,
@@ -423,7 +436,7 @@ pub struct GlobalDisplaySettings {
 impl Default for GlobalDisplaySettings {
     fn default() -> Self {
         GlobalDisplaySettings {
-            leader_distance: 2,
+            leader_distance: 2.0,
             default_datablock_direction: 7,
             datablock_mode: "full".to_string(),
             label_visibility_distance: 30.0,
@@ -1717,7 +1730,7 @@ mod tests {
     fn merge_keeps_host_fields_across_remote_round_trip() {
         let host = populated();
         let mut incoming = remote_view(&host);
-        incoming.display.leader_distance = 4;
+        incoming.display.leader_distance = 4.0;
         incoming.vnas_tokens = Some("REMOTE-vnas".to_string());
         incoming.realtraffic.license_key = "REMOTE-licence".to_string();
         incoming.msfs_models.cache_directory = Some("C:/".to_string());
@@ -1726,7 +1739,7 @@ mod tests {
 
         let merged = merge_remote_write(&host, incoming);
 
-        assert_eq!(merged.display.leader_distance, 4);
+        assert_eq!(merged.display.leader_distance, 4.0);
         assert_eq!(merged.cesium_ion_token, "SECRET-ion");
         assert_eq!(merged.vnas_tokens.as_deref(), Some("SECRET-vnas"));
         assert_eq!(merged.realtraffic.license_key, "SECRET-licence");
@@ -1747,6 +1760,73 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// `populated()` as JSON, with `display.leaderDistance` set to `leader_distance`.
+    fn populated_json_with_leader_distance(leader_distance: Value) -> Value {
+        let mut json = serde_json::to_value(populated()).expect("serialise settings");
+        json["display"]["leaderDistance"] = leader_distance;
+        json
+    }
+
+    #[test]
+    fn half_step_leader_distance_survives_host_and_remote_writes() {
+        let host_file = TempSettingsFile::new("half-step-leader-host");
+        write_settings_file(&host_file.0, &populated()).expect("seed settings file");
+        let incoming: GlobalSettings =
+            serde_json::from_value(populated_json_with_leader_distance(serde_json::json!(2.5)))
+                .expect("a half step is a valid leader distance");
+        write_host_settings_file(&host_file.0, incoming, &AtomicBool::new(false))
+            .expect("host write");
+        let stored = read_settings_file(&host_file.0).expect("read back");
+        assert_eq!(
+            serde_json::to_value(&stored).expect("serialise stored")["display"]["leaderDistance"],
+            serde_json::json!(2.5)
+        );
+
+        let remote_file = TempSettingsFile::new("half-step-leader-remote");
+        write_settings_file(&remote_file.0, &populated()).expect("seed settings file");
+        let incoming: GlobalSettings =
+            serde_json::from_value(populated_json_with_leader_distance(serde_json::json!(2.5)))
+                .expect("a half step is a valid leader distance");
+        apply_remote_write(&remote_file.0, incoming).expect("remote write");
+        let stored = read_settings_file(&remote_file.0).expect("read back");
+        assert_eq!(
+            serde_json::to_value(&stored).expect("serialise stored")["display"]["leaderDistance"],
+            serde_json::json!(2.5)
+        );
+    }
+
+    #[test]
+    fn whole_leader_distance_still_reads() {
+        let settings: GlobalSettings =
+            serde_json::from_value(populated_json_with_leader_distance(serde_json::json!(3)))
+                .expect("a whole leader distance parses");
+        let written = serde_json::to_value(&settings).expect("serialise settings");
+        assert_eq!(written["display"]["leaderDistance"].as_f64(), Some(3.0));
+    }
+
+    #[test]
+    fn whole_leader_distance_serialises_as_a_json_integer() {
+        let settings: GlobalSettings =
+            serde_json::from_value(populated_json_with_leader_distance(serde_json::json!(2)))
+                .expect("a whole leader distance parses");
+        let written = serde_json::to_value(&settings).expect("serialise settings");
+        let value = &written["display"]["leaderDistance"];
+        assert!(
+            value.is_u64(),
+            "whole leader distance is not an integer: {value}"
+        );
+        assert_eq!(value.as_u64(), Some(2));
+    }
+
+    #[test]
+    fn half_step_leader_distance_serialises_as_a_float() {
+        let settings: GlobalSettings =
+            serde_json::from_value(populated_json_with_leader_distance(serde_json::json!(2.5)))
+                .expect("a half step is a valid leader distance");
+        let written = serde_json::to_value(&settings).expect("serialise settings");
+        assert_eq!(written["display"]["leaderDistance"], serde_json::json!(2.5));
     }
 
     #[test]

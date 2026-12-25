@@ -312,6 +312,14 @@ The host tells the two causes apart (`SettingsReadError` in `settings.rs`: `unav
 
 A one-time migration out of the page's storage runs only if it can record that it ran; otherwise it would put old values over newer ones at every start.
 
+**Display and MSFS model migrations:** `applyDisplayMigration` and `applyMsfsMigration` in `globalSettingsStore.ts` run once per page, on the desktop. A migration with something to save marks itself `retry` before the save and `true` after a successful one, and does not run if page storage refuses the `retry` mark. A `retry` mark runs it again at the next start, unless a later successful save from `saveSettings`, or the MSFS migration's save, completes it first.
+
+A page with the viewport migration's mark and no mark of a migration's own counts as migrated. Neither the start's automatic repair nor the Repair button (both `repairSettingsMigration`) clears these marks. The repair recovers empty FSLTL paths from the page's `settings-store`, with the cache folder they name (when none is set) and its VMR files, in one write.
+
+**Choosing a cache folder:** on the desktop `updateMsfsModels` scans a newly chosen folder and adds its VMR files to `msfsModels.vmrFiles`; the folder chosen last wins over a scan still running.
+
+**Leader distance on disk:** `serialize_leader_distance` (`settings.rs`) writes a whole `display.leaderDistance` as a JSON integer, so a build that reads the field as an integer still reads the file.
+
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
 Tauri Mode (Desktop):
