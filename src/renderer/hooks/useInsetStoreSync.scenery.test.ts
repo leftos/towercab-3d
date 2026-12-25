@@ -19,8 +19,8 @@ const { useInsetSceneryStore } = await import('@/stores/insetSceneryStore')
 function sceneryAt(icao: string): LoadedScenery {
   return {
     icao,
-    modId: `mods/tc3d-scenery/${icao.toLowerCase()}`,
-    bundled: true,
+    modId: `mods/.official/${icao.toLowerCase()}`,
+    official: true,
     models: [],
     cameraPosition: null,
     removesKeys: ['w1'],

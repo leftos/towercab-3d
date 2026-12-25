@@ -68,16 +68,17 @@ function loadFailureEntry(problem: string, isRemote: boolean): ModErrorEntry {
 
 /**
  * The entries of the Errors page: a failure of the whole load, then the errors in the order they came up
- * A mod whose manifest could be read goes by its own name, any other by its folder's
+ * A mod whose manifest could be read goes by its own name, other official scenery by its airport's code, and
+ * any other mod by its folder's name
  * @param isRemote - Whether this is a remote browser, which reaches the mods through the host
  */
 export function modErrorEntries(result: ModLoadingResult, isRemote: boolean): ModErrorEntry[] {
   const names = new Map(
     [...result.scenery, ...result.towers, ...result.aircraft].map((mod) => [mod.path, mod.manifest.name]),
   )
-  const entries = result.errors.map(({ path, error, fix, type }) => ({
+  const entries = result.errors.map(({ path, error, fix, type, airport }) => ({
     key: JSON.stringify([path, error]),
-    name: names.get(path) || folderName(path),
+    name: names.get(path) || airport || folderName(path),
     kind: ERROR_KINDS[type],
     path,
     problem: error,

@@ -83,7 +83,10 @@ interface ModInfo {
  * Discovered mod info from recursive search
  */
 export interface DiscoveredMod {
-  /** `mods/` and the folder's path under the mods root, `/`-separated and lowercased: how `disabledMods` names the mod */
+  /**
+   * `mods/` and the folder's path under the mods root, `/`-separated and lowercased: how `disabledMods` names the
+   * mod. For official scenery `mods/.official/` and the airport's code, without the release
+   */
   id: string
   /**
    * The directory containing manifest.json: an absolute host path in the desktop app; for a remote
@@ -96,6 +99,8 @@ export interface DiscoveredMod {
   isGitRepo: boolean
   /** Name of the git repo folder (if applicable) */
   repoName: string | null
+  /** Whether this is official scenery from the store; the dev server sends no such field */
+  official?: boolean
 }
 
 /**

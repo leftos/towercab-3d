@@ -146,7 +146,7 @@ export interface LoadedSceneryModel {
 export interface LoadedScenery {
   icao: string
   modId: string
-  bundled: boolean // shipped with the app
+  official: boolean // official scenery from the host's store, not the user's own mod
   models: LoadedSceneryModel[]
   cameraPosition: View3dPosition | null
   removesKeys: string[] // OSM buildings that no longer exist, in the form of `replacesKeys`

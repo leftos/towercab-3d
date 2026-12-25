@@ -123,11 +123,17 @@ function syncHiddenBuildings(
   }
 }
 
+/** Whether the context's scenery is the one drawn: a model can still fail after its scenery was replaced or removed. */
+function isDrawn(context: ModelLoadContext): boolean {
+  return context.drawnRef.current === context.current
+}
+
+/** Logs a model's failure and lists it under Errors, unless its scenery is no longer the one drawn. */
 function reportModelError(context: ModelLoadContext, entry: SceneryEntry, error: unknown): void {
   // A texture error leaves the model able to draw, so a ready model stays loaded.
   entry.failed = !entry.ready
   console.error(`[useSceneryModels] Failed to load model ${entry.id} at ${context.scenery.icao}:`, error)
-  modService.reportSceneryModelError(context.scenery.modId, entry.id, error)
+  if (isDrawn(context)) modService.reportSceneryModelError(context.scenery.modId, entry.id, error)
 }
 
 /** A model's environment-map harmonics, which Cesium leaves out of its type file. */
@@ -167,14 +173,14 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
   model.shadows = shadowMode(latest.castShadows)
   applySceneryLight(model, context.viewer.scene, latest.sunElevation, latest)
   const onReady = () => {
-    if (context.drawnRef.current !== context.current) return
+    if (!isDrawn(context)) return
     entry.ready = true
     entry.failed = false
     context.sync()
     requestFrame(context.viewer)
   }
   const onError = (error: unknown) => {
-    if (context.drawnRef.current === context.current) reportModelError(context, entry, error)
+    if (isDrawn(context)) reportModelError(context, entry, error)
   }
   context.removeListeners.push(model.readyEvent.addEventListener(onReady), model.errorEvent.addEventListener(onError))
   watchHarmonics(context, model)
@@ -183,7 +189,7 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
 /** Marks a model's flashing material in its glTF, listing it under Errors when the model has no such light. */
 function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, gltf: object): void {
   const flashingLight = model.flashingLight
-  if (!flashingLight || markFlashingMaterial(gltf, flashingLight.material)) return
+  if (!flashingLight || markFlashingMaterial(gltf, flashingLight.material) || !isDrawn(context)) return
   modService.reportSceneryFlashingLightMissing(context.scenery.modId, model.id, flashingLight.material)
 }
 

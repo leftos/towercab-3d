@@ -1034,7 +1034,9 @@ TowerCab 3D supports custom 3D models for aircraft, control towers and airport s
 
 The **Mods and Scenery** button in the controls bar and the replay bar opens this screen. A menu on its left has two pages.
 
-**Your mods** lists what is installed: scenery, tower models (each with **Reposition**), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions. **Scenery** shows each scenery mod's airport, name, author, version and model count, with a **Built-in** badge on scenery shipped with the app. To disable a mod, uncheck it, click **Save Changes** and restart the application.
+**Your mods** lists what is installed: scenery, tower models (each with **Reposition**), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
+
+**Scenery** shows each scenery mod's airport, name, author, version and model count, with an **Official** badge on official scenery, which has no checkbox and cannot be disabled. To disable any other mod, uncheck it, click **Save Changes** and restart the application.
 
 **Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 

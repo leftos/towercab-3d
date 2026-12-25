@@ -9,7 +9,7 @@ function model(id: string, replacesKeys: string[]): LoadedSceneryModel {
 const SCENERY: LoadedScenery = {
   icao: 'KSFO',
   modId: 'mods/scenery/ksfo',
-  bundled: false,
+  official: false,
   models: [model('a', ['w1', 'w2']), model('b', ['w2', 'r3'])],
   cameraPosition: null,
   removesKeys: ['w90'],

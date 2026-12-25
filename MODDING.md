@@ -383,7 +383,7 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 
 ### Precedence
 
-- Your own scenery mod replaces the built-in scenery (under `mods/tc3d-scenery/`) for its airport as a whole; the two are not merged
+- Your own scenery mod replaces official scenery (listed with an **Official** badge) for its airport as a whole; the two are not merged. A scenery mod in the mods folder counts as your own, including those shipped with the app under `mods/tc3d-scenery/`
 - An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
 - Of two scenery mods of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
 - Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)
@@ -486,7 +486,7 @@ For camera position, the system uses this priority (highest to lowest):
 3. **Tower mod camera** - `cameraPosition` from an enabled tower mod; a tower mod without one goes to the tower-positions entry (yours, else bundled), and no scenery camera applies
 4. **User scenery** - `cameraPosition` from your own scenery mod
 5. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
-6. **Built-in scenery** - `cameraPosition` from the scenery shipped with the app, when no scenery mod of your own replaces it
+6. **Official scenery** - `cameraPosition` from official scenery, when no scenery mod of your own replaces it
 7. **Bundled tower-positions** - Pre-installed data for US airports
 8. **Estimated default** - Calculated based on airport classification
 
@@ -629,7 +629,7 @@ For best results, convert SketchUp models to GLB:
 
 Click **Mods and Scenery** in the controls bar or the replay bar. **Your mods** shows the installed mods and their status:
 
-- **Scenery**: Lists all scenery mods with their ICAO code, name, author, version and model count; ones shipped with the app carry a **Built-in** badge
+- **Scenery**: Lists all scenery mods with their ICAO code, name, author, version and model count; official scenery carries an **Official** badge
 - **Tower Models**: Lists all tower mods with their ICAO code, name, author, and position source
 - **Aircraft Models**: Lists all aircraft mods with their aircraft types
 - **VMR Files**: Shows loaded VMR files and rule counts
@@ -638,7 +638,7 @@ The screen's **Errors** page, with a count in the menu, lists mods that failed t
 
 ### Enabling/Disabling Mods
 
-You can disable individual mods on the Mods and Scenery screen:
+You can disable individual mods on the Mods and Scenery screen. Official scenery has no checkbox and cannot be disabled. To disable another mod:
 
 1. Open **Mods and Scenery** > **Your mods**
 2. Uncheck the checkbox next to any mod you want to disable

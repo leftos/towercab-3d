@@ -28,7 +28,8 @@ vi.mock('@/services/CustomVMRService', () => ({
 type Manifest = Record<string, unknown>
 
 const USER = 'mods/scenery/KSFO'
-const BUNDLED = 'mods/tc3d-scenery/KSFO'
+const OFFICIAL = 'C:/store/scenery/files/KSFO/3'
+const OFFICIAL_ID = 'mods/.official/ksfo'
 const TOWER = 'mods/towers/KSFO'
 
 function camera(height: number) {
@@ -65,8 +66,15 @@ function tower(cameraHeight?: number): Manifest {
   }
 }
 
+/** The airport of the official scenery at `path`, a release's folder in the store; null for any other mod. */
+function officialCode(path: string): string | null {
+  return /^C:\/store\/scenery\/files\/(\w+)\/\d+$/.exec(path)?.[1] ?? null
+}
+
 /** The id discovery gives the mod at `path`, which on the desktop is a host path under `C:\\`. */
 function idOf(path: string): string {
+  const code = officialCode(path)
+  if (code !== null) return `mods/.official/${code.toLowerCase()}`
   return path.replace('C:\\', '').replaceAll('\\', '/').toLowerCase()
 }
 
@@ -79,6 +87,7 @@ function serve(mods: Record<string, Manifest>): void {
       modType: path === TOWER ? 'tower' : 'scenery',
       isGitRepo: false,
       repoName: null,
+      official: officialCode(path) !== null,
     })),
   )
   modsApi.readModManifest.mockReset().mockImplementation(async (path) => mods[path])
@@ -118,16 +127,16 @@ beforeEach(() => {
 })
 
 describe('ModService.getScenery', () => {
-  const both = { [USER]: scenery('user'), [BUNDLED]: scenery('bundled') }
+  const both = { [USER]: scenery('user'), [OFFICIAL]: scenery('official') }
 
-  it('gives the user scenery whole over the bundled one, in either discovery order', async () => {
-    const reversed = { [BUNDLED]: both[BUNDLED], [USER]: both[USER] }
+  it('gives the user scenery whole over the official one, in either discovery order', async () => {
+    const reversed = { [OFFICIAL]: both[OFFICIAL], [USER]: both[USER] }
     for (const mods of [both, reversed]) {
       const found = (await load(mods)).getScenery('ksfo')
       expect(found).toEqual({
         icao: 'KSFO',
         modId: USER.toLowerCase(),
-        bundled: false,
+        official: false,
         models: [
           {
             id: 'tower',
@@ -159,29 +168,29 @@ describe('ModService.getScenery', () => {
     }
   })
 
-  it('gives the bundled scenery when the user one is disabled, and lists both', async () => {
+  it('gives the official scenery when the user one is disabled, and lists both', async () => {
     const service = await load(both, [USER.toLowerCase()])
-    expect(service.getScenery('KSFO')).toMatchObject({ modId: BUNDLED.toLowerCase(), bundled: true })
-    expect(service.getModLoadingResult().scenery.map(({ id, bundled, enabled }) => ({ id, bundled, enabled }))).toEqual([
-      { id: USER.toLowerCase(), bundled: false, enabled: false },
-      { id: BUNDLED.toLowerCase(), bundled: true, enabled: true },
+    expect(service.getScenery('KSFO')).toMatchObject({ modId: OFFICIAL_ID, official: true })
+    expect(service.getModLoadingResult().scenery.map(({ id, official, enabled }) => ({ id, official, enabled }))).toEqual([
+      { id: USER.toLowerCase(), official: false, enabled: false },
+      { id: OFFICIAL_ID, official: true, enabled: true },
     ])
   })
 
-  it('gives the bundled scenery when there is no user one', async () => {
-    const service = await load({ [BUNDLED]: scenery('bundled') })
-    expect(service.getScenery('KSFO')).toMatchObject({ modId: BUNDLED.toLowerCase(), bundled: true })
+  it('gives the official scenery when there is no user one', async () => {
+    const service = await load({ [OFFICIAL]: scenery('official') })
+    expect(service.getScenery('KSFO')).toMatchObject({ modId: OFFICIAL_ID, official: true })
   })
 
   it('gives null when the only scenery is disabled', async () => {
-    const service = await load({ [BUNDLED]: scenery('bundled') }, [BUNDLED.toLowerCase()])
+    const service = await load({ [USER]: scenery('user') }, [USER.toLowerCase()])
     expect(service.getScenery('KSFO')).toBeNull()
   })
 
   it('leaves the tower model out while a tower mod is on', async () => {
-    for (const path of [USER, BUNDLED]) {
+    for (const path of [USER, OFFICIAL]) {
       const found = (await load({ [path]: scenery('s'), [TOWER]: tower() })).getScenery('KSFO')
-      expect(found?.modId).toBe(path.toLowerCase())
+      expect(found?.modId).toBe(idOf(path))
       expect(found?.models.map((model) => model.id)).toEqual(['terminal'])
       expect(found?.replacedByTowerMod).toEqual(['w123', 'r456'])
     }
@@ -189,8 +198,8 @@ describe('ModService.getScenery', () => {
 
   it('gives the removed buildings of the scenery drawn, with a tower mod or without', async () => {
     const user = { ...scenery('user'), removes: ['way/11'] }
-    const bundled = { ...scenery('bundled'), removes: ['way/22', 'relation/33'] }
-    const mods = { [USER]: user, [BUNDLED]: bundled }
+    const official = { ...scenery('official'), removes: ['way/22', 'relation/33'] }
+    const mods = { [USER]: user, [OFFICIAL]: official }
     const userOff = [USER.toLowerCase()]
     expect((await load(mods)).getScenery('KSFO')?.removesKeys).toEqual(['w11'])
     expect((await load(mods, userOff)).getScenery('KSFO')?.removesKeys).toEqual(['w22', 'r33'])
@@ -243,6 +252,229 @@ describe('ModService.getScenery', () => {
   it('gives the same object for the same registered scenery, with a tower mod registered', async () => {
     const service = await load({ [USER]: scenery('user'), [TOWER]: tower() })
     expect(service.getScenery('ksfo')).toBe(service.getScenery('KSFO'))
+  })
+})
+
+describe('ModService and official scenery', () => {
+  it('disabledMods does not hide official scenery', async () => {
+    const service = await load({ [OFFICIAL]: scenery('official') }, [OFFICIAL_ID])
+    expect(service.getScenery('KSFO')).toMatchObject({ modId: OFFICIAL_ID, official: true })
+    expect(service.getModLoadingResult().scenery).toMatchObject([{ id: OFFICIAL_ID, official: true, enabled: true }])
+  })
+
+  it("a folder named tc3d-scenery is the user's own", async () => {
+    towerPosition(30, true)
+    const service = await load({ 'mods/tc3d-scenery/KSFO': scenery('user', 20), [OFFICIAL]: scenery('official', 40) })
+    expect(service.getScenery('KSFO')).toMatchObject({ modId: 'mods/tc3d-scenery/ksfo', official: false })
+    expect(service.getDefaultCamera('KSFO')).toEqual(camera(20))
+  })
+
+  it("official scenery's fix is to download it again", async () => {
+    const service = await load({ [OFFICIAL]: scenery('official') })
+    service.reportSceneryModelError(OFFICIAL_ID, 'tower', new Error('no such file'))
+    service.reportSceneryFlashingLightMissing(OFFICIAL_ID, 'tower', 'lamp')
+    const unreadable = await load({ [OFFICIAL]: { ...scenery('official'), name: 1 } })
+    const errors = [...service.getModLoadingResult().errors, ...unreadable.getModLoadingResult().errors]
+    expect(errors.map(({ path, fix }) => [path, fix])).toEqual(
+      Array.from({ length: 3 }, () => [OFFICIAL, 'Remove it and download it again.']),
+    )
+  })
+})
+
+describe('ModService.reloadOfficialScenery', () => {
+  const release = (code: string, number: number) => `C:/store/scenery/files/${code}/${number}`
+  const at = (code: string, name = code) => ({ ...scenery(name), airport: code })
+
+  /** Lets everything that waits on nothing but resolved promises run. */
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 50; i++) await Promise.resolve()
+  }
+
+  it("a change at KLAX keeps KSFO's object", async () => {
+    const before = { [USER]: scenery('user'), [release('KLAX', 1)]: at('KLAX'), [OFFICIAL]: at('KSFO') }
+    const service = await load(before, [USER.toLowerCase()])
+    const kept = service.getScenery('KSFO')
+    const result = service.getModLoadingResult()
+    const rows = result.scenery.filter(({ icao }) => icao === 'KSFO')
+    serve({ [USER]: scenery('user'), [release('KLAX', 2)]: at('KLAX'), [OFFICIAL]: at('KSFO') })
+
+    expect(await service.reloadOfficialScenery('klax')).toBe(true)
+
+    expect(kept).not.toBeNull()
+    expect(service.getScenery('KSFO')).toBe(kept)
+    expect(service.getScenery('KLAX')?.models[0].modelUrl).toBe(`${release('KLAX', 2)}/tower.glb`)
+    const reloaded = service.getModLoadingResult()
+    expect(reloaded).not.toBe(result)
+    expect(reloaded.scenery.filter(({ icao }) => icao === 'KSFO')).toEqual(rows)
+    expect(reloaded.scenery.filter(({ icao }) => icao === 'KLAX').map(({ path }) => path)).toEqual([release('KLAX', 2)])
+  })
+
+  it('an update clears the old errors and reports new ones again', async () => {
+    const service = await load({ [OFFICIAL]: at('KSFO'), [release('KLAX', 1)]: at('KLAX') })
+    const fail = () => service.reportSceneryModelError(OFFICIAL_ID, 'tower', new Error('no such file'))
+    const errorPaths = () => service.getModLoadingResult().errors.map(({ path }) => path)
+    fail()
+    service.reportSceneryModelError('mods/.official/klax', 'tower', new Error('no such file'))
+    serve({ [release('KSFO', 4)]: at('KSFO') })
+
+    await service.reloadOfficialScenery('KSFO')
+    expect(errorPaths()).toEqual([release('KLAX', 1)])
+
+    fail()
+    expect(errorPaths()).toEqual([release('KLAX', 1), release('KSFO', 4)])
+  })
+
+  it('an updated or new airport stands in the order of a restart: the mods, then official scenery by airport', async () => {
+    const service = await load({ [USER]: scenery('user'), [release('KDEN', 1)]: at('KDEN'), [OFFICIAL]: at('KSFO') })
+    serve({
+      [USER]: scenery('user'),
+      [release('KDEN', 2)]: at('KDEN'),
+      [release('KLAX', 1)]: at('KLAX'),
+      [OFFICIAL]: at('KSFO'),
+    })
+
+    await service.reloadOfficialScenery('KDEN')
+    await service.reloadOfficialScenery('KLAX')
+
+    const rows = service.getModLoadingResult().scenery.map(({ icao, official }) => [icao, official])
+    expect(rows).toEqual([
+      ['KSFO', false],
+      ['KDEN', true],
+      ['KLAX', true],
+      ['KSFO', true],
+    ])
+  })
+
+  it('an update from a bad manifest clears its error, and one to a bad manifest lists it', async () => {
+    const bad = { ...at('KSFO'), name: 1 }
+    const service = await load({ [OFFICIAL]: bad })
+    expect(service.getModLoadingResult().errors).toMatchObject([{ path: OFFICIAL, airport: 'KSFO' }])
+
+    serve({ [release('KSFO', 4)]: at('KSFO') })
+    await service.reloadOfficialScenery('KSFO')
+    expect(service.getModLoadingResult().errors).toEqual([])
+
+    serve({ [release('KSFO', 5)]: bad })
+    await service.reloadOfficialScenery('KSFO')
+    expect(service.getModLoadingResult().errors).toMatchObject([{ path: release('KSFO', 5), airport: 'KSFO' }])
+    expect(service.getScenery('KSFO')).toBeNull()
+  })
+
+  it('an update gives the inset a new model address', async () => {
+    const service = await load({ [OFFICIAL]: at('KSFO') })
+    const urls = () => service.getInsetScenery('KSFO')?.models.map(({ modelUrl }) => modelUrl)
+    const files = ['tower.glb', 'terminal.glb']
+    expect(urls()).toEqual(files.map((name) => `asset:${OFFICIAL}/${name}`))
+    serve({ [release('KSFO', 4)]: at('KSFO') })
+
+    await service.reloadOfficialScenery('KSFO')
+
+    expect(urls()).toEqual(files.map((name) => `asset:${release('KSFO', 4)}/${name}`))
+  })
+
+  it('a removal drops the airport', async () => {
+    const service = await load({ [OFFICIAL]: at('KSFO'), [USER]: scenery('user') }, [USER.toLowerCase()])
+    service.reportSceneryModelError(OFFICIAL_ID, 'tower', new Error('no such file'))
+    serve({ [USER]: scenery('user') })
+
+    expect(await service.reloadOfficialScenery('KSFO')).toBe(true)
+
+    expect(service.getScenery('KSFO')).toBeNull()
+    expect(service.getInsetScenery('KSFO')).toBeNull()
+    expect(service.getModLoadingResult().scenery.map(({ id }) => id)).toEqual([USER.toLowerCase()])
+    expect(service.getModLoadingResult().errors).toEqual([])
+    const version = service.getRegistryVersion()
+    expect(await service.reloadOfficialScenery('KSFO')).toBe(false)
+    expect(service.getRegistryVersion()).toBe(version)
+  })
+
+  it('a failed read keeps what was there', async () => {
+    const service = await load({ [OFFICIAL]: at('KSFO') })
+    const [kept, result, version] = [
+      service.getScenery('KSFO'),
+      service.getModLoadingResult(),
+      service.getRegistryVersion(),
+    ]
+    modsApi.discoverAllMods.mockRejectedValueOnce(new Error('no answer'))
+    await expect(service.reloadOfficialScenery('KSFO')).rejects.toThrow('no answer')
+    serve({ [release('KSFO', 4)]: at('KSFO') })
+    modsApi.readModManifest.mockRejectedValueOnce(new Error('no manifest'))
+    await expect(service.reloadOfficialScenery('KSFO')).rejects.toThrow('no manifest')
+
+    expect(service.getScenery('KSFO')).toBe(kept)
+    expect(service.getModLoadingResult()).toBe(result)
+    expect(result.errors).toEqual([])
+    expect(service.getRegistryVersion()).toBe(version)
+    expect(await service.reloadOfficialScenery('KSFO')).toBe(true)
+  })
+
+  it('a change during the first load is applied after it', async () => {
+    let finishLoad!: (manifest: unknown) => void
+    serve({ [OFFICIAL]: at('KSFO') })
+    modsApi.readModManifest.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishLoad = resolve
+      }),
+    )
+    const service = await freshService()
+    const loading = service.loadMods()
+    await settle()
+    const reload = service.reloadOfficialScenery('KSFO')
+    await settle()
+    expect(modsApi.discoverAllMods).toHaveBeenCalledTimes(1)
+
+    modsApi.discoverAllMods.mockResolvedValue([])
+    finishLoad(at('KSFO'))
+    await loading
+    expect(await reload).toBe(true)
+    expect(service.getScenery('KSFO')).toBeNull()
+  })
+
+  it('a change before the first load leaves the load to start with its own ids', async () => {
+    serve({ [USER]: scenery('user') })
+    const service = await freshService()
+    expect(await service.reloadOfficialScenery('KSFO')).toBe(false)
+    await service.loadMods([USER.toLowerCase()])
+    expect(service.getScenery('KSFO')).toBeNull()
+  })
+
+  it('two changes in a row end in the last state', async () => {
+    const service = await load({ [OFFICIAL]: at('KSFO') })
+    const mod = (number: number): DiscoveredMod => ({
+      id: OFFICIAL_ID,
+      path: release('KSFO', number),
+      modType: 'scenery',
+      isGitRepo: false,
+      repoName: null,
+      official: true,
+    })
+    let finishFirst!: () => void
+    modsApi.discoverAllMods.mockResolvedValueOnce([mod(4)]).mockResolvedValueOnce([mod(5)])
+    modsApi.readModManifest.mockImplementation((path) =>
+      path === release('KSFO', 5)
+        ? Promise.resolve(at('KSFO'))
+        : new Promise((resolve) => {
+            finishFirst = () => resolve(at('KSFO'))
+          }),
+    )
+    const both = Promise.all([service.reloadOfficialScenery('KSFO'), service.reloadOfficialScenery('KSFO')])
+    await settle()
+    finishFirst()
+
+    expect(await both).toEqual([true, true])
+    expect(service.getModLoadingResult().scenery.map(({ path }) => path)).toEqual([release('KSFO', 5)])
+    expect(service.getScenery('KSFO')?.models[0].modelUrl).toBe(`${release('KSFO', 5)}/tower.glb`)
+  })
+
+  it('the registry is announced once', async () => {
+    const service = await load({ [OFFICIAL]: at('KSFO') })
+    serve({ [release('KSFO', 4)]: at('KSFO') })
+    const seen: Array<string | undefined> = []
+    service.subscribe(() => seen.push(service.getScenery('KSFO')?.models[0].modelUrl))
+
+    await service.reloadOfficialScenery('KSFO')
+
+    expect(seen).toEqual([`${release('KSFO', 4)}/tower.glb`])
   })
 })
 
@@ -331,7 +563,7 @@ describe('ModService.loadMods', () => {
 })
 
 describe('ModService.getInsetScenery', () => {
-  const both = { [USER]: scenery('user', 20), [BUNDLED]: scenery('bundled') }
+  const both = { [USER]: scenery('user', 20), [OFFICIAL]: scenery('official') }
 
   it('gives the scenery with its model URLs converted, the user one first', async () => {
     const service = await load(both)
@@ -353,8 +585,8 @@ describe('ModService.getInsetScenery', () => {
 
   it('leaves out a disabled mod, and gives null without any other', async () => {
     const service = await load(both, [USER.toLowerCase()])
-    expect(service.getInsetScenery('KSFO')).toMatchObject({ modId: BUNDLED.toLowerCase(), bundled: true })
-    expect((await load(both, [USER.toLowerCase(), BUNDLED.toLowerCase()])).getInsetScenery('KSFO')).toBeNull()
+    expect(service.getInsetScenery('KSFO')).toMatchObject({ modId: OFFICIAL_ID, official: true })
+    expect((await load({ [USER]: both[USER] }, [USER.toLowerCase()])).getInsetScenery('KSFO')).toBeNull()
     expect(service.getInsetScenery('KOAK')).toBeNull()
   })
 
@@ -436,25 +668,25 @@ describe('ModService.getDefaultCamera', () => {
 
   it('takes the user scenery camera over the user tower position', async () => {
     towerPosition(30, true)
-    const service = await load({ [USER]: scenery('user', 20), [BUNDLED]: scenery('bundled', 40) })
+    const service = await load({ [USER]: scenery('user', 20), [OFFICIAL]: scenery('official', 40) })
     expect(service.getDefaultCamera('KSFO')).toEqual(camera(20))
   })
 
-  it('takes the user tower position over the bundled scenery camera', async () => {
+  it('takes the user tower position over the official scenery camera', async () => {
     towerPosition(30, true)
-    expect((await load({ [BUNDLED]: scenery('bundled', 40) })).getDefaultCamera('KSFO')).toEqual(camera(30))
+    expect((await load({ [OFFICIAL]: scenery('official', 40) })).getDefaultCamera('KSFO')).toEqual(camera(30))
   })
 
-  it('takes the bundled scenery camera over the bundled tower position, unless user scenery replaces it', async () => {
+  it('takes the official scenery camera over the bundled tower position, unless user scenery replaces it', async () => {
     towerPosition(50, false)
-    const bundled = { [BUNDLED]: scenery('bundled', 40) }
-    expect((await load(bundled)).getDefaultCamera('KSFO')).toEqual(camera(40))
-    expect((await load({ ...bundled, [USER]: scenery('user') })).getDefaultCamera('KSFO')).toEqual(camera(50))
+    const official = { [OFFICIAL]: scenery('official', 40) }
+    expect((await load(official)).getDefaultCamera('KSFO')).toEqual(camera(40))
+    expect((await load({ ...official, [USER]: scenery('user') })).getDefaultCamera('KSFO')).toEqual(camera(50))
   })
 
   it('takes the tower-positions entry last, else gives null', async () => {
     expect((await load({})).getDefaultCamera('KSFO')).toBeNull()
     towerPosition(50, false)
-    expect((await load({ [BUNDLED]: scenery('bundled') })).getDefaultCamera('KSFO')).toEqual(camera(50))
+    expect((await load({ [OFFICIAL]: scenery('official') })).getDefaultCamera('KSFO')).toEqual(camera(50))
   })
 })

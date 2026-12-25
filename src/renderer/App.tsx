@@ -38,10 +38,10 @@ import { useVnasSubscription } from './hooks/useVnasSubscription'
 import { aircraftDimensionsService } from './services/AircraftDimensionsService'
 import { airportService } from './services/AirportService'
 import { isMigrationComplete, migrateFromElectron } from './services/MigrationService'
-import { modService } from './services/ModService'
 import { MSFSModelConversionService } from './services/MSFSModelConversionService'
 import { realTrafficService } from './services/RealTrafficService'
 import { settingsSharedWorkerService } from './services/SettingsSharedWorkerService'
+import { loadModsAndFollowScenery } from './services/sceneryChanges'
 import { userVMRService } from './services/UserVMRService'
 import { useAircraftTimelineStore } from './stores/aircraftTimelineStore'
 import { useAirportStore } from './stores/airportStore'
@@ -215,7 +215,7 @@ function App() {
 
         // Step 2: Load mods (tower positions, custom aircraft, etc.)
         updateProgress(2, 0, 'Loading mods...')
-        await modService.loadMods()
+        await loadModsAndFollowScenery()
         updateProgress(2, 100, 'Mods loaded')
 
         // Step 3: Load airport database

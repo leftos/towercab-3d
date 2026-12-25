@@ -38,7 +38,7 @@ import { applyPositionOffsets } from '../utils/cameraGeometry'
 import { isInsetContext, pageStorage } from '../utils/tauriApi'
 import { getTowerPosition } from '../utils/towerHeight'
 import { updateUrlParams } from '../utils/urlParams'
-import { useAirportStore } from './airportStore'
+import { defaultEye, useAirportStore } from './airportStore'
 import { type DatablockPosition, useDatablockPositionStore } from './datablockPositionStore'
 import { useGlobalSettingsStore } from './globalSettingsStore'
 import { useVatsimStore } from './vatsimStore'
@@ -65,6 +65,14 @@ import { migrateToGlobalSettings } from './viewport/viewportMigrations'
 
 // Re-export types for consumers
 export type { AirportViewportConfig, GlobalOrbitSettings, ViewModeDefaults }
+
+/** A view's camera at the tower's eye; a top-down view keeps its own place, but not the 3D view it returns to */
+function withoutEyeOffsets(camera: ViewportCameraState): ViewportCameraState {
+  const atEye = { positionOffsetX: 0, positionOffsetY: 0, positionOffsetZ: 0 }
+  if (camera.viewMode === '3d') return { ...camera, ...atEye }
+  if (!camera.savedMode3dState) return camera
+  return { ...camera, savedMode3dState: { ...camera.savedMode3dState, ...atEye } }
+}
 
 // =============================================================================
 // ViewportStore Interface
@@ -102,6 +110,8 @@ interface ViewportStore {
   moveRight: (distance: number) => void
   moveUp: (distance: number) => void
   resetPosition: () => void
+  /** Puts the main 3D view back at the tower's eye, keeping where it looks and its zoom; a top-down view and the insets stay */
+  clearEyeOffsets: () => void
   setPositionOffsetX: (x: number) => void
   setPositionOffsetY: (y: number) => void
   setPositionOffsetZ: (z: number) => void
@@ -701,6 +711,14 @@ export const useViewportStore = create<ViewportStore>()(
             })
           },
 
+          clearEyeOffsets: () => {
+            set((state) => ({
+              viewports: state.viewports.map((viewport, index) =>
+                index === 0 ? { ...viewport, cameraState: withoutEyeOffsets(viewport.cameraState) } : viewport,
+              ),
+            }))
+          },
+
           setPositionOffsetX: (x) => {
             const { activeViewportId, viewports } = get()
             set({
@@ -1194,14 +1212,8 @@ export const useViewportStore = create<ViewportStore>()(
             const position3d = modService.getDefaultCamera(icao)
             const position2d = modService.get2dPosition(icao)
 
-            // Update airportStore with the default camera so the view uses it
-            if (position3d) {
-              useAirportStore.setState({
-                customTowerPosition: position3d,
-                customHeading: position3d.heading ?? 0,
-                towerHeight: position3d.height,
-              })
-            }
+            // Update airportStore with the default eye so the view uses it
+            useAirportStore.setState(defaultEye(icao, useAirportStore.getState().airports.get(icao)))
 
             // Build the new camera state for the active viewport
             let newCameraState: Partial<ViewportCameraState>

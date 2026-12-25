@@ -192,7 +192,7 @@ function sceneryAt(icao: string, models: LoadedSceneryModel[], removesKeys: stri
   return {
     icao,
     modId: `mods/scenery/${icao.toLowerCase()}`,
-    bundled: false,
+    official: false,
     models,
     cameraPosition: null,
     removesKeys,
@@ -370,6 +370,32 @@ describe('useSceneryModels', () => {
         type: 'scenery',
       },
     ])
+  })
+
+  it('a load failing after removal lists no error', async () => {
+    const load = holdLoad('tower')
+    const removed = sceneryAt('KRMV', [sceneryModel('tower', ['w1'])])
+    const getState = render({ scenery: removed })
+    await flush()
+    render({ scenery: null })
+    load.fail(new Error('file gone'))
+    await flush()
+    expect(errorsOf(removed)).toEqual([])
+    expect(getState().hiddenKeys).toEqual([])
+  })
+
+  it('a load failing after an update lists no error, whether the file or its lamp is what fails', async () => {
+    const load = holdLoad('tower')
+    const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
+    const old = sceneryAt('KUPD', [{ ...sceneryModel('tower', ['w1']), flashingLight }])
+    render({ scenery: old })
+    await flush()
+    render({ scenery: sceneryAt('KUPD', [sceneryModel('terminal', ['w2'])]) })
+    await flush()
+    load.held.model?.gltfCallback?.({ materials: [{ name: 'glass', emissiveFactor: [1, 1, 1] }] })
+    load.fail(new Error('file gone'))
+    await flush()
+    expect(errorsOf(old)).toEqual([])
   })
 
   it('keeps a failure that arrives after the airport changed out of the new scenery', async () => {

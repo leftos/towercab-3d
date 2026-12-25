@@ -3,7 +3,7 @@ import type { ModSwitches } from '@/hooks/useModSwitches'
 import type { AircraftModInfo, ModGitInfo, SceneryModInfo, TowerModInfo } from '@/services/ModService'
 
 interface ModItemProps {
-  mod: { id: string; gitInfo?: ModGitInfo; bundled?: boolean }
+  mod: { id: string; gitInfo?: ModGitInfo; official?: boolean }
   name: string
   switches: ModSwitches
   /** What stands at the right of the name */
@@ -11,19 +11,37 @@ interface ModItemProps {
   children: ReactNode
 }
 
-/** One mod: its switch, name and badges, with its details below */
+/** Official scenery's name and badge; it cannot be switched off */
+function OfficialModHeader({ name }: { name: string }) {
+  return (
+    <div className="mod-checkbox" style={{ cursor: 'default' }}>
+      <span className="mod-name">{name}</span>
+      <span className="mod-repo-badge" title="Official scenery for TowerCab 3D">
+        Official
+      </span>
+    </div>
+  )
+}
+
+/** One mod: its switch, name and badges, with its details below; official scenery has no switch */
 function ModItem({ mod, name, switches, action, children }: ModItemProps) {
+  if (mod.official) {
+    return (
+      <div className="mod-item">
+        <div className="mod-header-row">
+          <OfficialModHeader name={name} />
+          {action}
+        </div>
+        {children}
+      </div>
+    )
+  }
   return (
     <div className="mod-item">
       <div className="mod-header-row">
         <label className="mod-checkbox">
           <input type="checkbox" checked={!switches.isOff(mod.id)} onChange={() => switches.toggle(mod.id)} />
           <span className="mod-name">{name}</span>
-          {mod.bundled && (
-            <span className="mod-repo-badge" title="Included with the app">
-              Built-in
-            </span>
-          )}
           {mod.gitInfo?.isGitRepo && mod.gitInfo.repoName && (
             <span className="mod-repo-badge" title="From git repository">
               {mod.gitInfo.repoName}

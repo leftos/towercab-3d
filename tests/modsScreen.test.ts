@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import ModErrorsPage from '@/components/UI/mods/ModErrorsPage'
+import { SceneryModItem } from '@/components/UI/mods/ModItems'
 import type { ModError, ModLoadingResult } from '@/services/ModService'
 import {
   applyPendingSwitches,
@@ -38,7 +39,7 @@ function scenery(path: string, name: string, repoName: string | null = null): Mo
     path,
     icao: 'KSFO',
     manifest: { type: 'scenery', name, author: 'x', version: '1', airport: 'KSFO', models: [], removes: [] },
-    bundled: false,
+    official: false,
     enabled: true,
     gitInfo: { isGitRepo: repoName !== null, repoName },
   }
@@ -82,6 +83,12 @@ describe('the Errors page', () => {
     ])
   })
 
+  it('an official mod with a bad manifest is named by its airport', () => {
+    const path = 'C:/store/scenery/files/KSFO/3'
+    const bad: ModError = { path, error: 'name: 1 is not text', fix: null, type: 'scenery', airport: 'KSFO' }
+    expect(modErrorEntries(result({ errors: [bad] }), false).map(({ name }) => name)).toEqual(['KSFO'])
+  })
+
   it('gives two problems of one mod keys of their own', () => {
     const entries = modErrorEntries(result({ errors: [BROKEN, { ...BROKEN, error: 'other' }] }), false)
     expect(new Set(entries.map(({ key }) => key)).size).toBe(2)
@@ -112,6 +119,23 @@ describe('the Errors page', () => {
     expect(page).toContain(fix)
     expect(page).not.toContain('No errors')
     expect(page).not.toContain('Everything else works')
+  })
+})
+
+describe('the row of a scenery mod', () => {
+  it('has a switch for the user own mod, and only the badge "Official" for official scenery', () => {
+    const switches = { isOff: () => false, isPending: () => false, toggle: () => {}, hasPending: false }
+    const row = (official: boolean) =>
+      renderToStaticMarkup(
+        createElement(SceneryModItem, {
+          scenery: { ...scenery('mods/.official/ksfo', 'San Francisco'), official },
+          switches: switches as unknown as Parameters<typeof SceneryModItem>[0]['switches'],
+        }),
+      )
+    expect(row(false)).toContain('type="checkbox"')
+    expect(row(false)).not.toContain('Official')
+    expect(row(true)).not.toContain('type="checkbox"')
+    expect(row(true)).toContain('Official')
   })
 })
 

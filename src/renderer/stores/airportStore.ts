@@ -34,6 +34,26 @@ function broadcastRealTrafficAirport(icao: string): void {
     })
 }
 
+/** The eye of the tower: where the 3D views stand, how high, and which way a new view looks */
+type TowerEye = Pick<AirportStore, 'customTowerPosition' | 'customHeading'> & Partial<Pick<AirportStore, 'towerHeight'>>
+
+/**
+ * An airport's default eye, with no position and no heading when nothing defines one
+ * @param icao - Airport code
+ * @param airport - The airport's data for the estimated tower height; without it (an inset has none) the height
+ * is left out where no camera gives one, so a store keeps the height it has
+ */
+export function defaultEye(icao: string, airport: Airport | undefined): TowerEye {
+  const camera = modService.getDefaultCamera(icao)
+  if (camera) return { customTowerPosition: camera, customHeading: camera.heading ?? 0, towerHeight: camera.height }
+  const cleared = { customTowerPosition: null, customHeading: null }
+  return airport ? { ...cleared, towerHeight: getEstimatedTowerHeight(airport) } : cleared
+}
+
+function isSamePlace(a: View3dPosition | null, b: View3dPosition | null): boolean {
+  return a?.lat === b?.lat && a?.lon === b?.lon && a?.height === b?.height
+}
+
 interface AirportStore {
   // Data
   airports: Map<string, Airport>
@@ -53,6 +73,8 @@ interface AirportStore {
   loadAirports: (data: Record<string, Airport>) => void
   selectAirport: (icao: string, options?: SelectAirportOptions) => void
   deselectAirport: () => void
+  /** Moves the 3D views to the default eye of `icao` when that airport is on screen and its eye changed */
+  followDefaultCamera: (icao: string) => void
   searchAirports: (query: string) => Airport[]
   addToRecent: (icao: string) => void
   setAirportSelectorOpen: (open: boolean) => void
@@ -106,27 +128,32 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
     updateUrlParams(null)
   },
 
+  followDefaultCamera: (icao: string) => {
+    const { currentAirport, customTowerPosition } = get()
+    if (currentAirport?.icao.toUpperCase() !== icao.toUpperCase()) return
+
+    const eye = defaultEye(icao, currentAirport)
+    if (isSamePlace(customTowerPosition, eye.customTowerPosition)) {
+      set({ customHeading: eye.customHeading })
+      return
+    }
+    set(eye)
+    useViewportStore.getState().clearEyeOffsets()
+  },
+
   // Select an airport
   selectAirport: (icao: string, options: SelectAirportOptions = {}) => {
     const { airports, addToRecent } = get()
     const airport = airports.get(icao.toUpperCase())
 
     if (airport) {
-      const customTowerPosition = modService.getDefaultCamera(icao)
-      const customHeading = customTowerPosition ? (customTowerPosition.heading ?? 0) : null
-
       // Get 2D view position from tower-positions (separate from 3D)
       const custom2dPosition = modService.get2dPosition(icao) ?? null
 
-      // Use custom 3D height if available, otherwise estimate from airport type
-      const towerHeight = customTowerPosition?.height ?? getEstimatedTowerHeight(airport)
-
       set({
         currentAirport: airport,
-        towerHeight,
-        customTowerPosition,
+        ...defaultEye(icao, airport),
         custom2dPosition,
-        customHeading,
         isAirportSelectorOpen: false,
       })
       addToRecent(icao)

@@ -36,8 +36,8 @@ function registryChanged(): void {
 
 const KSFO_SCENERY: LoadedScenery = {
   icao: 'KSFO',
-  modId: 'mods/tc3d-scenery/ksfo',
-  bundled: true,
+  modId: 'mods/.official/ksfo',
+  official: true,
   models: [],
   cameraPosition: null,
   removesKeys: ['w1'],
