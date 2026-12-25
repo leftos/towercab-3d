@@ -7,7 +7,6 @@
 - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext+1
 - [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext+1
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
-  - [ ] TC3D-566 Model KDEN scenery: the Jeppesen Terminal · release vNext
   - [/] TC3D-471 Scenery modder kit: MODDING.md guide, KSFO example and a mod checker · release vNext
   - [ ] TC3D-472 Merge feat/custom-scenery to main (#277) · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
@@ -26,13 +25,12 @@
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
   - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
     - [ ] TC3D-567 Install and remove official scenery from the running app · release vNext
-      - [ ] TC3D-583 Follow an install, update or removal of scenery without a restart · release vNext
-      - [ ] TC3D-584 Commands to refresh, install, cancel, update and remove official scenery · release vNext
       - [ ] TC3D-585 Take the scenery out of the installer · release vNext
       - [ ] TC3D-586 Add the scenery public key and try the download end to end · release vNext
       - [ ] TC3D-587 Tell browsers on the network at once when scenery changes · release vNext
     - [ ] TC3D-552 Publish official scenery from its own repository · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
+  - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-554 Stand the default camera on the scenery tower's own ground · release vNext+1
@@ -65,7 +63,6 @@
 - [ ] TC3D-158 Rewrite the rendering docs for a Cesium-only app · release vNext+1
 
 ### No milestone
-- [ ] TC3D-328 Tint the weather fog from the sun, the sky and the obscuration type · release vNext
 - [ ] TC3D-330 Draw rain, snow and lightning in inset viewports · release vNext
 - [ ] TC3D-331 Add a quality preset for rain and snow · release vNext
 - [ ] TC3D-332 Draw cloud types from METAR cover and CB/TCU · release vNext
@@ -191,7 +188,6 @@
 - [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext
 - [ ] TC3D-408 Draw a moving aircraft left with one sample after a vNAS drop · release vNext
 - [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext
-- [ ] TC3D-424 Size the parked-bracket ramp by the step, not a fixed one-second cadence · release vNext
 - [ ] TC3D-426 Parked-bracket ramp follow-ups: late receipt, heading and height on late capture, ramp vertical rate · release vNext
 - [ ] TC3D-427 A vNAS sample received out of order never takes part in a bracket · release vNext
 - [ ] TC3D-452 Draw a helicopter hovering under 5 kt at its reported height · release vNext
@@ -229,19 +225,17 @@
 - [ ] TC3D-561 Give the tile cache menu an entry for the Low level's 200 tiles · release vNext+1
 - [ ] TC3D-565 Export and import the shared label and traffic settings, not the page's stale copies · release vNext+1
 - [ ] TC3D-568 Settings drawer: replace the Settings modal · release vNext
-  - [ ] TC3D-81 Migrate the General settings category to the registry · release vNext
   - [ ] TC3D-82 Migrate the Connections settings category to the registry · release vNext
   - [ ] TC3D-84 Migrate the Aircraft Models settings category to the registry · release vNext
   - [ ] TC3D-85 Migrate the Scene settings category to the registry · release vNext
-  - [ ] TC3D-86 Migrate the Weather settings category to the registry · release vNext
-  - [ ] TC3D-87 Migrate the Camera & Input settings category to the registry · release vNext
-  - [ ] TC3D-88 Migrate the Storage & Replay settings category to the registry · release vNext
   - [ ] TC3D-90 Add settings search and the changed-from-default filter · release vNext
   - [ ] TC3D-91 Add the advanced switch, scope and restart badges, and read-only remote rows · release vNext
   - [ ] TC3D-92 Expose settings to agents through window.__tc3d.settings · release vNext
   - [ ] TC3D-93 Build the settings export tree from the registry and delete the old Settings tabs · release vNext
   - [ ] TC3D-94 Document the settings drawer · release vNext
   - [ ] TC3D-569 Merge feat/settings-drawer to main (#278) · release vNext
+- [ ] TC3D-589 Show that an update check is running and what it found · release vNext+1
+- [ ] TC3D-590 Say that weather interpolation works only without a selected airport · release vNext+1
 
 ## Tower mods
 
@@ -385,6 +379,7 @@
 - [ ] TC3D-575 Stop Escape on a half-made measurement from also ending the follow
 - [ ] TC3D-580 Apply the flattening blend distance when its slider is let go
 - [ ] TC3D-581 Place a camera resting on the ground again when finer terrain loads · release vNext+1
+- [ ] TC3D-591 Bring the ground back after Clear Terrain Cache with runway flattening on · release vNext
 
 ## Design files
 
@@ -401,7 +396,7 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
-- [settings-drawer.md](settings-drawer.md) — TC3D-81, TC3D-82, TC3D-84, TC3D-85, TC3D-86, TC3D-87, TC3D-88, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
+- [settings-drawer.md](settings-drawer.md) — TC3D-82, TC3D-84, TC3D-85, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-200, TC3D-207
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210
