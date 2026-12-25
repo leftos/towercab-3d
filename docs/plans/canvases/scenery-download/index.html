@@ -2906,7 +2906,7 @@ body::after {
 /* == mock page == */
 *,*::before,*::after{animation:none!important;transition:none!important}
 html,body{height:auto;overflow:auto}
-body{padding:32px 24px 64px;min-width:1552px;font-size:16px;line-height:normal}
+body{padding:32px 24px 64px;font-size:16px;line-height:normal}
 .pg-h1{font-size:28px;font-weight:600;margin-bottom:10px}
 .pg-h2{font-size:21px;font-weight:600;margin:52px 0 8px}
 .pg-p{font-size:15px;line-height:1.5;color:var(--text-secondary);max-width:1100px;margin-bottom:6px}
@@ -2991,10 +2991,123 @@ body{padding:32px 24px 64px;min-width:1552px;font-size:16px;line-height:normal}
 .stage *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .stage:has(>.modal-overlay)>:not(.modal-overlay){filter:blur(4px)}
 .ms-short .settings-content{min-height:190px}
+/* == the chosen mix == */
+.pg-old{min-width:1504px}
+.cx-lane{flex:1 1 100%;min-width:0}
+.cx-ctl{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:14px;align-items:center}
+.cx-ctl fieldset{border:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cx-ctl legend{float:left;font-size:13px;color:var(--text-secondary);margin-right:4px}
+.cx-ctl button{background:none;border:1px dashed var(--white-a30);border-radius:var(--radius-sm);padding:5px 10px;font:inherit;font-size:13px;color:var(--text-secondary);cursor:pointer}
+.cx-ctl button[aria-pressed="true"]{border:1px solid var(--text-secondary);background:var(--white-a15);color:var(--text-primary)}
+.cx-win{--w:1024px;position:relative;contain:layout paint;container:cx/inline-size;overflow:hidden;width:min(var(--w),100% + 48px);margin-left:clamp(-24px,calc((100% - var(--w)) / 2),0px);height:768px;background:var(--bg-app);border-radius:var(--radius-sm)}
+.cx-win[data-w="1440"]{--w:1440px;height:900px}
+.cx-win[data-w="700"]{--w:700px;height:820px}
+.cx-overlay{position:absolute;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:var(--bg-overlay);backdrop-filter:blur(4px)}
+.cx-overlay[hidden]{display:none}
+.cx-modal{position:relative;width:min(1120px,100% - 48px);height:calc(100% - 64px);font-size:14px}
+.cx-modal .close-button{position:absolute;top:13px;right:16px;width:28px;height:28px}
+.cx .close-button{color:var(--text-secondary)}
+.cx .ms-split{flex:1}
+.cx .ms-split .settings-content{flex:1;min-width:0;min-height:0;scroll-padding:28px}
+.cx .ms-rail button{gap:8px;min-height:38px;font-family:inherit}
+.cx .ms-rail button:focus-visible{outline-offset:-3px}
+.cx-count{min-width:20px;text-align:center;font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:rgba(79,195,247,.2);color:var(--accent)}
+.cx-count.bad{background:rgba(239,83,80,.2);color:#ff8a80}
+.cx-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;min-height:32px;margin-bottom:6px}
+.cx-top .ms-h{margin:0}
+.cx .setting-hint,.cx-hint{font-size:13px;line-height:1.45;color:var(--text-secondary);margin:0 0 14px}
+.cx-done{font-size:13px;color:var(--accent-ok)}
+.cx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.cx .mod-item{border-color:var(--white-a15)}
+.cx-card .m-still{position:relative;height:auto;aspect-ratio:16/9;color:var(--text-secondary);flex:none}
+.cx-name{display:flex;align-items:baseline;gap:8px;font-weight:500;color:var(--text-primary)}
+.cx-name input{align-self:center}
+.cx-code{font-family:var(--font-mono);font-size:13px;color:var(--text-secondary)}
+.cx-line{margin-top:4px;font-size:13px;line-height:1.4;color:var(--text-secondary)}
+.cx-ok{color:var(--accent-ok)}.cx-new{color:var(--accent)}.cx-bad{color:#ff8a80}
+.cx-bar{height:4px;margin-top:8px;border-radius:2px;overflow:hidden}
+.cx-bar.on{background:var(--white-a15)}
+.cx-bar i{display:block;height:100%;background:var(--accent)}
+.cx .m-foot{gap:8px;padding-top:8px}
+.cx .m-foot .position-button{flex:1 1 0;width:auto;min-width:0}
+.cx .control-button{font-family:inherit;white-space:nowrap}
+.cx .control-button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg-app);font-weight:600}
+.cx-tag{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:var(--radius-sm);background:var(--bg-panel);font-size:12px;font-weight:500}
+.cx-skel .m-still,.cx-skel b{background:var(--white-a08)}
+.cx-skel b{display:block;height:12px;border-radius:3px;margin-top:8px}
+.cx-note{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--accent-warn);border-radius:var(--radius-sm);background:rgba(255,179,0,.08);font-size:13px;line-height:1.45;color:var(--text-secondary)}
+.cx-note div{flex:1 1 300px}
+.cx-note b,.cx-none b{display:block;color:var(--text-primary);font-weight:600}
+.cx-none{display:flex;flex-direction:column;align-items:center;gap:6px;padding:72px 24px;text-align:center;font-size:14px;line-height:1.5;color:var(--text-secondary);text-wrap:balance}
+.cx-none b{font-size:16px}
+.cx-none .control-button{margin-top:12px}
+.cx-lane>.lane-note{max-width:1100px}
+.cx .settings-section h3{color:var(--text-secondary)}
+.cx .collapsible-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
+.cx .mod-details{color:var(--text-secondary)}
+.cx .mod-version,.cx .position-source{opacity:1}
+.cx .mod-repo-badge{background:none;border:1px solid var(--white-a30);color:var(--text-secondary);font-size:11px}
+.cx .pending-changes-bar{position:sticky;bottom:-8px;gap:12px;background:linear-gradient(var(--bg-panel-strong),var(--bg-panel-strong)),var(--bg-app)}
+.cx-err{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;line-height:1.45}
+.cx .errors-list .mod-item{background:rgba(239,83,80,.08);border-color:rgba(239,83,80,.6)}
+.cx-err h4{grid-column:1/-1;font-size:14px;font-weight:600;color:var(--text-primary)}
+.cx-err h4 span{font-weight:400;color:var(--text-secondary)}
+.cx-err dt{color:var(--text-secondary)}
+.cx-err dd{color:var(--text-primary);overflow-wrap:anywhere}
+.cx-err .mono{font-family:var(--font-mono);font-size:12.5px}
+.cx-f{outline:2px solid var(--accent);outline-offset:2px}
+.ms-rail .cx-f{outline-offset:-3px}
+.cx-h{font-size:16px;font-weight:600;margin:36px 0 4px}
+.cx-steps,.cx-pairs{font-size:14px;display:flex;flex-wrap:wrap;gap:28px 40px;margin-top:16px;align-items:flex-start}
+.cx-step{max-width:250px}
+.cx-step p,.cx-opt p{font-size:13px;line-height:1.45;color:var(--text-secondary);margin-top:10px}
+.cx-step .ms-rail,.cx-opt .ms-rail{width:190px;border:1px solid var(--white-a10);border-radius:var(--radius-sm)}
+.cx-step .cx-card,.cx-one{width:236px}
+.cx-pair{max-width:100%}
+.cx-duo{display:flex;gap:12px}
+.cx-duo .cx-card{width:220px}
+.cx-pair h4{font-size:14px;font-weight:600;margin-bottom:12px}
+.cx-opts{display:flex;flex-wrap:wrap;gap:20px}
+.cx-opt p b,.cx-step p b{color:var(--text-primary);font-weight:600}
+.cx-opt p{max-width:236px}
+.cx-mini{width:738px;zoom:.5;padding:20px;background:var(--bg-panel-strong);border:2px solid var(--white-a15);border-radius:var(--radius-lg)}
+.cx-mini.two .cx-grid{grid-template-columns:1fr 1fr}
+.cx-mini+p{max-width:369px}
+@container cx (max-width:1199px){.cx-win .controls-bar .button-label,.cx-win .camera-info,.cx-win .search-shortcut{display:none}}
+@container cx (max-width:760px){
+.cx-modal{width:100%;height:100%;border:0;border-radius:0}
+.cx-modal .ms-rail{width:148px}
+.cx-modal .ms-rail button{padding:10px 12px}
+.cx-modal .settings-content{padding:16px}
+.cx-win .top-bar .airport-name,.cx-win .search-btn-text,.cx-win .aircraft-count{display:none}
+}
 </style></head><body>
 <h1 class="pg-h1">Mods and Scenery</h1>
 <p class="pg-p">Scenery is the hand-made building models of an airport, 3 to 20 MB each. It is drawn only while Show 3D Buildings is on. None of it comes with the app: every airport is a download, and an update to one is installed only when you press Update.</p>
-<p class="pg-p">There are four choices to make: how the Mods and Scenery screen is laid out, what happens when you select an airport without its scenery, whether the airport picker marks it, and how the first start introduces it.</p>
+<h2 class="pg-h2">Chosen mix</h2>
+<p class="pg-p">The owner's choice from lanes A to C below: the menu of lane B, with the airports as the cards of lane C. The screen works: press its buttons, use the keyboard, and switch its state and its window's width with the dashed buttons, which are not part of the app.</p>
+<div class="lanes"><section class="lane cx-lane" id="chosen"><h3 class="lane-title">A menu on the left, airports as cards</h3>
+<div class="cx-ctl"><fieldset id="cx-lists"><legend>List of airports</legend></fieldset><fieldset><legend>Mods with errors</legend><button type="button" data-errors="some">Three</button><button type="button" data-errors="none">None</button></fieldset><fieldset><legend>Window width</legend><button type="button" data-w="700">700</button><button type="button" data-w="1024">1024</button><button type="button" data-w="1440">1440</button></fieldset></div>
+<div class="cx-win cx" id="cx-win" data-w="1024"><div class="view3d"></div>
+<div class="top-bar"><div class="top-bar-left"><span class="compass-direction">W</span><button type="button" class="airport-button"><span class="airport-icao">KSJC</span><span class="airport-name">Norman Y. Mineta San Jose International Airport</span></button></div><div class="top-bar-center"><span class="zulu-time">17:42:08Z</span></div><div class="top-bar-right"><button type="button" class="help-button">?</button><div class="status-info"><span class="aircraft-count">1204 pilots online</span><span class="connection-status connected">VATSIM</span></div></div></div>
+
+<div class="controls-bar"><button type="button" class="mode-toggle-btn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg></button><div class="controls-left"><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg><span class="button-label">3D</span></button><div class="defaults-dropdown"><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="button-label">Defaults</span></button></div><div class="runway-dropdown"><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span class="button-label">Look at Rwy</span></button></div><button type="button" class="global-search-btn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><span class="search-btn-text">Flights</span><span class="search-shortcut">Ctrl+K</span></button><div class="camera-info"><span class="info-item">HDG 268°</span><span class="info-item">PIT -4°</span><span class="info-item">FOV 60°</span></div></div><div class="controls-center"></div><div class="controls-right"><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M12 2v20M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M19 4l-5 5M19 10l-5 5M19 16l-5 5"/></svg></button><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="12" y="3" width="9" height="9" rx="1"/></svg></button><button type="button" class="control-button sc-btn active" id="cx-open" title="Mods and Scenery" aria-label="Mods and Scenery"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></button><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg></button></div></div>
+<div class="cx-overlay" id="cx-overlay"><div class="settings-modal cx-modal" role="dialog" aria-label="Mods and Scenery"><div class="settings-header"><h2>Mods and Scenery</h2></div><div class="ms-split"><div class="ms-rail" id="cx-rail" role="tablist" aria-orientation="vertical" aria-label="Mods and Scenery"></div><div class="settings-content" id="cx-pane" role="tabpanel"></div></div><button type="button" class="close-button" id="cx-close" aria-label="Close">&times;</button></div></div></div>
+<p class="cap">Only San Francisco has a picture so far. The Los Angeles download stands still until you press a button on a card.</p>
+<p class="lane-note"><b>How it works:</b> cards stay in order of airport code, so none moves when its state changes. One download runs at a time and the others wait. An update that is cancelled leaves the installed version in place. <b>Worst case:</b> a download that failed further down the grid is seen only when you scroll to it.</p>
+<h4 class="cx-h">Keyboard</h4>
+<div class="cx-steps cx"><div class="cx-step"><div class="ms-rail cx-still" id="cx-s1"></div><p><b>Menu.</b> It has the focus when the screen opens. Up and Down change the page.</p></div><div class="cx-step"><div class="cx-still" id="cx-s2"></div><p><b>Cards.</b> Tab goes from the menu to Download all, then to the first card. The arrow keys go from card to card.</p></div><div class="cx-step"><div class="cx-still" id="cx-s3"></div><p><b>A card's buttons.</b> Tab or Enter goes from the card to its buttons. Escape closes the screen from anywhere, and the focus returns to its button in the controls bar.</p></div></div>
+<h4 class="cx-h">Still open: 1 or 2</h4>
+<p class="pg-p">The screen above uses 1 in each pair.</p>
+<div class="cx-pairs cx">
+<div class="cx-pair"><h4>Where a card shows its state (chosen: 2)</h4><div class="cx-opts"><div class="cx-opt"><div class="cx-still cx-duo" id="cx-v1a"></div><p><b>1.</b> In the line under the name</p></div><div class="cx-opt"><div class="cx-still cx-duo" id="cx-v1b"></div><p><b>2.</b> As a tag on the picture</p></div></div></div>
+<div class="cx-pair"><h4>Updates in the menu</h4><div class="cx-opts"><div class="cx-opt"><div class="ms-rail cx-still" id="cx-v4a"></div><p><b>1.</b> The number of updates beside Official scenery</p></div><div class="cx-opt"><div class="ms-rail cx-still" id="cx-v4b"></div><p><b>2.</b> No number: only the card shows it</p></div></div></div>
+<div class="cx-pair"><h4>Switching an installed airport off</h4><div class="cx-opts"><div class="cx-opt"><div class="cx-still cx-one" id="cx-v3a"></div><p><b>1.</b> No switch: Remove it, and download it again later</p></div><div class="cx-opt"><div class="cx-still cx-one" id="cx-v3b"></div><p><b>2.</b> A checkbox hides it and keeps the files, as for your own mods</p></div></div></div>
+<div class="cx-pair"><h4>How large the pictures are</h4><div class="cx-opts"><div class="cx-opt"><div class="cx-still cx-mini" id="cx-v2a"></div><p><b>1.</b> Three cards in a row at 1024 px (drawn at half size)</p></div><div class="cx-opt"><div class="cx-still cx-mini two" id="cx-v2b"></div><p><b>2.</b> Two in a row, with larger pictures and more scrolling (drawn at half size)</p></div></div></div>
+</div></section></div>
+<div class="pg-old">
+<p class="pg-p">Below are the four choices as they were asked: how the Mods and Scenery screen is laid out, what happens when you select an airport without its scenery, whether the airport picker marks it, and how the first start introduces it.</p>
 <h2 class="pg-h2">1. The Mods and Scenery screen</h2>
 <p class="pg-p">It opens from its own button in the controls bar, and Settings has no Mods tab any more. The button is the same in every lane:</p>
 <div class="btn-row"><div><div class="crop" style="width:480px;height:82px"><div class="stage" style="transform:translate(-1440px,-998px)"><div class="view3d"></div>
@@ -3195,4 +3308,237 @@ body{padding:32px 24px 64px;min-width:1552px;font-size:16px;line-height:normal}
 
 <div class="controls-bar"><button type="button" class="mode-toggle-btn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg></button><div class="controls-left"><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg><span class="button-label">3D</span></button><div class="defaults-dropdown"><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="button-label">Defaults</span></button></div><div class="runway-dropdown"><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span class="button-label">Look at Rwy</span></button></div><button type="button" class="global-search-btn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><span class="search-btn-text">Flights</span><span class="search-shortcut">Ctrl+K</span></button><div class="camera-info"><span class="info-item">HDG 268°</span><span class="info-item">PIT -4°</span><span class="info-item">FOV 60°</span></div></div><div class="controls-center"></div><div class="controls-right"><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M12 2v20M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M19 4l-5 5M19 10l-5 5M19 16l-5 5"/></svg></button><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="12" y="3" width="9" height="9" rx="1"/></svg></button><button type="button" class="control-button sc-btn " title="Mods and Scenery"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></button><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><button type="button" class="control-button "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3" />
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg></button></div></div><div class="modal-overlay"><div class="sp-card" style="width:480px"><div class="sp-in"><h3>New: hand-made airport scenery</h3><p>Download detailed buildings for the airports you work, 3 to 20 MB each.</p><div class="sp-list"><label><input type="checkbox" checked><span>KSFO San Francisco</span><span>12 MB</span></label><label><input type="checkbox" ><span>KOAK Oakland</span><span>7 MB</span></label><label><input type="checkbox" checked><span>KSJC San Jose</span><span>9 MB</span></label><label><input type="checkbox" ><span>KLAX Los Angeles</span><span>14 MB</span></label><label><input type="checkbox" ><span>KRNO Reno</span><span>5 MB</span></label><label><input type="checkbox" ><span>KDEN Denver</span><span>18 MB</span></label></div><div class="sp-btns"><button type="button" class="control-button primary">Download selected</button><button type="button" class="control-button">Not now</button><span class="sp-sum">2 selected, 21 MB</span></div><a class="sp-link">Open Mods and Scenery</a></div></div></div></div></div><p class="cap">Full size, middle of the window</p></div></div><p class="lane-note"><b>How it works:</b> tick airports and download them without leaving the card, or follow the link to the full screen. Nothing is ticked at first; two are ticked here as an example. <b>Worst case:</b> with ten or more airports the list needs its own scrolling, and it repeats what Mods and Scenery already does.</p></section></div>
+</div>
+<script>
+(function(){
+  const AIRPORTS={KDEN:['Denver',18],KLAX:['Los Angeles',14],KOAK:['Oakland',7],KRNO:['Reno',5],KSFO:['San Francisco',12],KSJC:['San Jose',9]}
+  const CODES=Object.keys(AIRPORTS)
+  const each=state=>Object.fromEntries(CODES.map(c=>[c,{state}]))
+  const mixed=()=>({KDEN:{state:'failed'},KLAX:{state:'loading',done:6},KOAK:{state:'installed'},KRNO:{state:'update'},KSFO:{state:'installed'},KSJC:{state:'none'}})
+  const LISTS={
+    mixed:['Every card state',mixed],
+    loading:['Loading',()=>({})],
+    offline:['Not fetched',()=>({...each('none'),KOAK:{state:'installed'},KRNO:{state:'installed'},KSFO:{state:'installed'}})],
+    offlineFirst:['Not fetched, first time',()=>({})],
+    empty:['Empty',()=>({})],
+    fresh:['Nothing installed',()=>each('none')],
+    all:['Everything installed',()=>each('installed')],
+  }
+  const REASON='the scenery server did not answer'
+  const ERRORS=[
+    ['Scenery','Boston Logan','mods/scenery/kbos/manifest.json','The first model names terminal-b.fbx, and only .glb and .gltf files can be drawn. The whole mod is left out.','Export the model as .glb, then change modelFile of the first model in manifest.json.'],
+    ['Aircraft model','Boeing 777-300ER','mods/aircraft/B77W/manifest.json','The model file b77w.glb is not in the folder. The aircraft is drawn with another model.','Add b77w.glb to the folder, or correct modelFile in manifest.json.'],
+    ['Scenery','Seattle, old version','mods/scenery/ksea-old','Two mods hold scenery for KSEA and only one can be drawn. mods/scenery/ksea is used, this one is not.','Delete this folder. To use it instead, switch Seattle-Tacoma off in Your mods.'],
+  ]
+  const $=(sel,root=document)=>root.querySelector(sel)
+  const $$=(sel,root=document)=>[...root.querySelectorAll(sel)]
+  const win=$('#cx-win'),overlay=$('#cx-overlay'),rail=$('#cx-rail'),pane=$('#cx-pane'),opener=$('#cx-open')
+  const ui={tab:'official',list:'mixed',cards:mixed(),errors:true,live:false,off:new Set(['kbfi']),saved:new Set(),open:new Set(['scenery','towers'])}
+
+  const btn=(act,label,primary)=>`<button type="button" class="control-button position-button${primary?' primary':''}" data-act="${act}">${label}</button>`
+  const busy=c=>c.state==='loading'||c.state==='waiting'
+
+  /** The status line, its colour class and the buttons of a card. */
+  function describe(code,card){
+    const [,size]=AIRPORTS[code]
+    if(card.state==='loading')return{line:`${card.done} of ${size} MB`,cls:'',said:'downloading',bar:card.done/size,acts:btn('cancel','Cancel')}
+    if(card.state==='waiting')return{line:`${size} MB · <span>Waiting for its turn</span>`,said:'waiting',bar:0,acts:btn('cancel','Cancel')}
+    if(card.state==='installed')return{line:`${size} MB · <span class="cx-ok">Installed</span>`,tag:'<span class="cx-ok">Installed</span>',said:'installed',acts:btn('remove','Remove')}
+    if(card.state==='update')return{line:`${size} MB · <span class="cx-new">Update available</span>`,tag:'<span class="cx-new">Update available</span>',said:'update available',acts:btn('get','Update',true)+btn('remove','Remove')}
+    if(card.state==='failed')return{line:`${size} MB · <span class="cx-bad">Download failed: ${REASON}</span>`,tag:'<span class="cx-bad">Download failed</span>',why:` · <span class="cx-bad">${REASON[0].toUpperCase()+REASON.slice(1)}</span>`,said:'download failed',acts:btn('get','Try again',true)}
+    return{line:`${size} MB · Not installed`,said:'not installed',acts:btn('get','Download',true)}
+  }
+  function cardHtml(code,card,opt={}){
+    const [name,size]=AIRPORTS[code],d=describe(code,card),pic=code==='KSFO'
+    const still=`<div class="m-still${pic?' pic':''}"${pic?' role="img" aria-label="The control tower of San Francisco"':''}>${pic?'':`Picture of ${name}`}${opt.tag!==false&&d.tag?`<span class="cx-tag">${d.tag}</span>`:''}</div>`
+    const bar=d.bar===undefined?'<div class="cx-bar"></div>':`<div class="cx-bar on" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(d.bar*100)}"><i style="width:${d.bar*100}%"></i></div>`
+    return `<div class="mod-item m-card cx-card${opt.focus?' cx-f':''}" role="group" tabindex="0" data-code="${code}" aria-label="${code} ${name}, ${size} MB, ${d.said}">${still}<div class="m-body"><div class="cx-name">${opt.sw?`<input type="checkbox" checked aria-label="Show ${name}">`:''}<span class="cx-code">${code}</span>${name}</div><div class="cx-line">${opt.tag!==false&&d.tag?`${size} MB${d.why||''}`:d.line}</div>${bar}<div class="m-foot">${d.acts}</div></div></div>`
+  }
+  const gridHtml=cards=>`<div class="cx-grid">${Object.keys(cards).map(c=>cardHtml(c,cards[c])).join('')}</div>`
+  const none=(title,text,act='')=>`<div class="cx-none" role="status"><b>${title}</b><span>${text}</span>${act}</div>`
+
+  function officialHtml(){
+    const cards=ui.cards,codes=Object.keys(cards)
+    const missing=codes.filter(c=>cards[c].state==='none'||cards[c].state==='failed')
+    const total=missing.reduce((sum,c)=>sum+AIRPORTS[c][1],0)
+    let side=''
+    if(missing.length)side=btn('all',`Download all (${total} MB)`)
+    else if(codes.length&&codes.every(c=>cards[c].state==='installed'))side='<span class="cx-done">Everything is installed</span>'
+    const top=`<div class="cx-top"><h3 class="ms-h">Official scenery</h3>${side}</div>`
+    const hint='<p class="cx-hint">Hand-made buildings for these airports. An update is installed only when you press Update.</p>'
+    if(ui.list==='loading')return `${top}<p class="cx-hint" role="status">Fetching the list of airports…</p><div class="cx-grid" aria-hidden="true">${'<div class="mod-item m-card cx-card cx-skel"><div class="m-still"></div><div class="m-body"><b style="width:65%"></b><b style="width:40%"></b><div class="m-foot"></div></div></div>'.repeat(6)}</div>`
+    if(ui.list==='offlineFirst')return top+none('The list of airports could not be fetched','The scenery server did not answer. No official scenery is installed yet. Your own mods work as before.',btn('refetch','Try again',true))
+    if(ui.list==='empty')return top+none('No official scenery is published yet','Airports show here as soon as there are any. Your own mods work as before.')
+    const note=ui.list==='offline'?`<div class="cx-note" role="status"><div><b>The list of airports could not be fetched</b>Installed scenery and your own mods still work. These cards are from the last list, so new airports and updates may be missing.</div>${btn('refetch','Try again')}</div>`:''
+    return top+hint+note+gridHtml(cards)
+  }
+
+  const modItem=(id,name,rows,side='',badge='')=>{
+    const off=ui.off.has(id),pending=off!==ui.saved.has(id)
+    return `<div class="mod-item"><div class="mod-header-row"><label class="mod-checkbox"><input type="checkbox" data-mod="${id}"${off?'':' checked'}><span class="mod-name">${name}</span>${badge?`<span class="mod-repo-badge" title="From git repository">${badge}</span>`:''}${pending?'<span class="pending-badge" title="Changes at the next start">*</span>':''}</label>${side}</div>${rows}</div>`
+  }
+  const by=(author,version)=>`<div class="mod-details"><span class="mod-author">by ${author}</span><span class="mod-version">v${version}</span></div>`
+  const row=text=>`<div class="mod-details"><span class="mod-stats">${text}</span></div>`
+  function section(id,title,inner){
+    const open=ui.open.has(id)
+    return `<div class="settings-section collapsible ${open?'expanded':'collapsed'}"><h3 class="collapsible-header"><button type="button" class="collapsible-toggle" aria-expanded="${open}" data-section="${id}"><span class="collapsible-chevron"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></span>${title}</button></h3>${open?`<div class="collapsible-content">${inner}</div>`:''}</div>`
+  }
+  function modsHtml(){
+    const list=html=>`<div class="mods-list">${html}</div>`
+    const pending=[...new Set([...ui.off,...ui.saved])].some(id=>ui.off.has(id)!==ui.saved.has(id))
+    return `<div class="cx-top" style="margin-bottom:10px"><h3 class="ms-h">Your mods</h3></div>`
+      +section('scenery','Scenery (1)',list(modItem('ksea','Seattle-Tacoma',by('you','1.0.0')+row('KSEA · 1 model'))))
+      +section('towers','Tower Models (1)',list(modItem('kbfi','Boeing Field tower',by('you','1.0.0')+'<div class="mod-path-row"><span class="mod-path">mods/towers/KBFI</span></div><div class="mod-details"><span class="mod-position">Position: 47.5301, -122.3019<span class="position-source"> (manifest)</span></span></div>','<button type="button" class="control-button position-button" title="Reposition this tower model">Reposition</button>')))
+      +section('aircraft','Aircraft Models (2)',list(modItem('a20n','A320neo',by('J. Smith','1.0.0')+row('Types: A20N'),'','smith-models')+modItem('b738','Boeing 737-800',by('J. Smith','1.0.0')+row('Types: B738'),'','smith-models')))
+      +section('vmr','VMR Files (1)',list(`<div class="mod-item">${row('12 default rules, 148 airline rules')}<div class="mod-details"><span class="vmr-file">my-liveries.vmr</span></div></div>`))
+      +section('git','Git Repositories (1)','<div class="git-repos-section"><p class="setting-hint" style="margin:0">Found 1 git repository in mods folder. Update to pull latest changes from remote.</p><button type="button" class="control-button update-repos-button">Update All Repositories</button></div>')
+      +section('positions','Tower Positions (536)',`<div class="mod-item">${row('Built-in: 536 airports')}${row('Custom: 2 airports (KBFI, KSEA)')}</div>`)
+      +(pending?'<div class="pending-changes-bar" role="status"><span class="pending-notice">Changes require app restart to take effect</span><button type="button" class="control-button primary" data-act="save">Save Changes</button></div>':'')
+  }
+  function errorsHtml(){
+    const top='<div class="cx-top"><h3 class="ms-h">Errors</h3></div>'
+    if(!ui.errors)return top+none('No errors','Every mod was loaded.')
+    return `${top}<p class="cx-hint">These mods, or parts of them, did not load. Everything else works. Corrected files are read at the next start of the app.</p><div class="mods-list errors-list">${ERRORS.map(([kind,name,path,why,fix])=>`<div class="mod-item"><dl class="cx-err"><h4>${name} <span>· ${kind}</span></h4><dt>Where</dt><dd class="mono">${path}</dd><dt>Problem</dt><dd>${why}</dd><dt>To fix it</dt><dd>${fix}</dd></dl></div>`).join('')}</div>`
+  }
+
+  /** The menu; `updates` shows how many airports have an update. */
+  function railHtml(on,updates,errors,focus){
+    const item=(id,label,count,cls,said)=>`<button type="button" role="tab" data-tab="${id}" aria-selected="${on===id}" tabindex="${on===id?0:-1}" class="${on===id?'on':''}${focus===id?' cx-f':''}">${label}${count?`<span class="cx-count${cls}" title="${said}">${count}</span>`:''}</button>`
+    return item('official','Official scenery',updates,'','Updates available')+item('mods','Your mods',0,'','')+item('errors','Errors',errors,' bad','Mods that did not load')
+  }
+  function focusKey(){
+    const el=document.activeElement
+    if(!win.contains(el))return null
+    const card=el.closest('.cx-card')
+    if(card)return{code:card.dataset.code,act:el.dataset.act}
+    for(const key of['tab','act','mod','section'])if(el.dataset[key])return{sel:`[data-${key}="${el.dataset[key]}"]`}
+    return null
+  }
+  /** Puts the focus back after a redraw. A finished download leaves it on the card, never on Remove. */
+  function refocus(key,byUser){
+    if(!key)return
+    if(key.sel){($(key.sel,win)||$('[tabindex="0"]',pane)||$('.on',rail)).focus();return}
+    const card=$(`.cx-card[data-code="${key.code}"]`,pane)
+    if(!card){$('.on',rail).focus();return}
+    const same=key.act&&$(`[data-act="${key.act}"]`,card)
+    ;(same||(key.act&&byUser&&$('.m-foot button',card))||card).focus()
+  }
+  function draw(byUser=true){
+    const key=focusKey(),scroll=pane.scrollTop
+    const updates=Object.values(ui.cards).filter(c=>c.state==='update').length
+    rail.innerHTML=railHtml(ui.tab,updates,ui.errors?ERRORS.length:0)
+    pane.innerHTML={official:officialHtml,mods:modsHtml,errors:errorsHtml}[ui.tab]()
+    pane.scrollTop=scroll
+    pane.tabIndex=ui.tab==='errors'?0:-1
+    for(const b of $$('.cx-ctl [data-list]'))b.setAttribute('aria-pressed',b.dataset.list===ui.list)
+    for(const b of $$('.cx-ctl [data-w]'))b.setAttribute('aria-pressed',b.dataset.w===win.dataset.w)
+    for(const b of $$('.cx-ctl [data-errors]'))b.setAttribute('aria-pressed',(b.dataset.errors==='some')===ui.errors)
+    refocus(key,byUser)
+  }
+  function setList(list){ui.list=list;ui.cards=LISTS[list][1]();ui.live=false;draw()}
+  function show(open){
+    overlay.hidden=!open
+    opener.classList.toggle('active',open)
+    ;(open?$('.on',rail):opener).focus()
+  }
+
+  /** One download runs at a time; the others wait. */
+  function startNext(){
+    if(Object.values(ui.cards).some(c=>c.state==='loading'))return
+    const next=Object.values(ui.cards).find(c=>c.state==='waiting')
+    if(next){next.state='loading';next.done=0}
+  }
+  function queue(code){const card=ui.cards[code];ui.cards[code]={state:'waiting',before:card.state==='failed'?'none':card.state}}
+  function act(name,code){
+    ui.live=true
+    if(name==='get')queue(code)
+    if(name==='cancel')ui.cards[code]={state:ui.cards[code].before||'none'}
+    if(name==='remove')ui.cards[code]={state:'none'}
+    if(name==='all')for(const c of CODES)if(['none','failed'].includes(ui.cards[c].state))queue(c)
+    if(name==='save')ui.saved=new Set(ui.off)
+    if(name==='refetch'){setList('loading');setTimeout(()=>{if(ui.list==='loading')setList('mixed')},1200);return}
+    startNext()
+    draw()
+  }
+  setInterval(()=>{
+    const code=ui.live&&CODES.find(c=>ui.cards[c]?.state==='loading')
+    if(!code)return
+    const card=ui.cards[code]
+    card.done+=1
+    if(card.done>=AIRPORTS[code][1]){ui.cards[code]={state:'installed'};startNext()}
+    if(ui.tab==='official')draw(false)
+  },400)
+
+  win.addEventListener('click',e=>{
+    const el=e.target.closest('[data-act],[data-tab],[data-section],#cx-close,#cx-open')
+    if(!el)return
+    if(el.id==='cx-close')show(false)
+    else if(el.id==='cx-open')show(true)
+    else if(el.dataset.tab){ui.tab=el.dataset.tab;pane.scrollTop=0;draw()}
+    else if(el.dataset.section){const id=el.dataset.section;ui.open.has(id)?ui.open.delete(id):ui.open.add(id);draw()}
+    else act(el.dataset.act,el.closest('.cx-card')?.dataset.code)
+  })
+  win.addEventListener('change',e=>{
+    const id=e.target.dataset.mod
+    if(!id)return
+    e.target.checked?ui.off.delete(id):ui.off.add(id)
+    draw()
+  })
+  function moveInMenu(e){
+    const step={ArrowDown:1,ArrowUp:-1}[e.key]
+    if(!step)return
+    e.preventDefault()
+    const tabs=['official','mods','errors']
+    ui.tab=tabs[(tabs.indexOf(ui.tab)+step+3)%3]
+    pane.scrollTop=0
+    draw()
+    $('.on',rail).focus()
+  }
+  function moveInGrid(e){
+    const cards=$$('.cx-card',pane),at=cards.indexOf(e.target)
+    if(at<0)return
+    if(e.key==='Enter'){e.preventDefault();$('.m-foot button',cards[at]).focus();return}
+    const perRow=cards.filter(c=>c.offsetTop===cards[0].offsetTop).length
+    const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:perRow,ArrowUp:-perRow}[e.key]
+    if(!step)return
+    e.preventDefault()
+    cards[at+step]?.focus()
+  }
+  win.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!overlay.hidden){e.preventDefault();show(false);return}
+    if(e.target.dataset.tab)moveInMenu(e)
+    else moveInGrid(e)
+  })
+
+  $('#cx-lists').insertAdjacentHTML('beforeend',Object.entries(LISTS).map(([id,[label]])=>`<button type="button" data-list="${id}">${label}</button>`).join(''))
+  $('.cx-ctl').addEventListener('click',e=>{
+    const d=e.target.dataset
+    if(!e.target.closest('button'))return
+    overlay.hidden=false
+    opener.classList.add('active')
+    if(d.list){ui.tab='official';setList(d.list)}
+    if(d.w)win.dataset.w=d.w
+    if(d.errors){ui.errors=d.errors==='some';ui.tab='errors'}
+    draw()
+  })
+
+  // The small, still copies under the screen
+  const put=(id,html)=>{$(id).innerHTML=html}
+  const sf=cardHtml('KSFO',{state:'installed'},{tag:false})
+  put('#cx-s1',railHtml('mods',0,3,'mods'))
+  put('#cx-s2',cardHtml('KSFO',{state:'installed'},{focus:true}))
+  put('#cx-s3',cardHtml('KRNO',{state:'update'}).replace('position-button primary','position-button primary cx-f'))
+  put('#cx-v1a',cardHtml('KRNO',{state:'update'},{tag:false})+sf)
+  put('#cx-v1b',cardHtml('KRNO',{state:'update'},{tag:true})+cardHtml('KSFO',{state:'installed'},{tag:true}))
+  const mini=`<div class="cx-top"><h3 class="ms-h">Official scenery</h3>${btn('','Download all (27 MB)')}</div>${gridHtml(mixed())}`
+  put('#cx-v2a',mini)
+  put('#cx-v2b',mini)
+  put('#cx-v3a',sf)
+  put('#cx-v3b',cardHtml('KSFO',{state:'installed'},{sw:true}))
+  put('#cx-v4a',railHtml('official',1,3))
+  put('#cx-v4b',railHtml('official',0,3))
+  for(const el of $$('.cx-still'))el.inert=true
+  draw()
+})()
+</script>
 </body></html>
