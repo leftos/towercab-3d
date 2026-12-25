@@ -7,7 +7,7 @@
 - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext+1
 - [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext+1
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
-  - [/] TC3D-566 Model KDEN scenery: the Jeppesen Terminal · release vNext
+  - [ ] TC3D-566 Model KDEN scenery: the Jeppesen Terminal · release vNext
   - [/] TC3D-471 Scenery modder kit: MODDING.md guide, KSFO example and a mod checker · release vNext
   - [ ] TC3D-472 Merge feat/custom-scenery to main (#277) · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
@@ -25,7 +25,7 @@
     - [ ] TC3D-552 Publish official scenery from its own repository · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
   - [ ] TC3D-80 Move Mods management to its own screen · release vNext
-  - [/] TC3D-557 Move scenery and tower models when terrain flattening changes the ground under them · release vNext
+  - [ ] TC3D-557 Move scenery and tower models when terrain flattening changes the ground under them · release vNext
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-554 Stand the default camera on the scenery tower's own ground · release vNext+1
@@ -59,7 +59,6 @@
 
 ### No milestone
 - [ ] TC3D-310 Size an inset's weather quality against the main viewport, not the window · release vNext
-- [ ] TC3D-327 Calibrate the weather stage fog to METAR visibility (WMO 5% contrast) · release vNext
 - [ ] TC3D-328 Tint the weather fog from the sun, the sky and the obscuration type · release vNext
 - [ ] TC3D-330 Draw rain, snow and lightning in inset viewports · release vNext
 - [ ] TC3D-331 Add a quality preset for rain and snow · release vNext
@@ -70,6 +69,7 @@
 - [ ] TC3D-337 Draw rain droplets on the tower cab glass · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
 - [ ] TC3D-500 Read cloud types, vertical visibility, unlimited visibility, variable wind and obscurations from METARs · release vNext
+- [ ] TC3D-571 Obscure the sky when a METAR reports vertical visibility · release vNext
 
 ## OSM buildings
 
@@ -88,12 +88,11 @@
 
 ### No milestone
 - [ ] TC3D-355 Add the KPBI and KBJC boundaries by OSM id and keep KGSO at the next data refresh · release vNext+1
-- [ ] TC3D-367 Harden the building shape fallback: per-tileset area, boundary load retry, WebGL1 and part heights · release vNext
 - [ ] TC3D-368 Measure and cut the building restyle cost while the shape fallback is on · release vNext
-- [/] TC3D-417 Facade shader follow-ups from TC3D-386's first review · release vNext
 - [ ] TC3D-477 Redraw an inset when its 3D buildings are turned off · release vNext+1
 - [ ] TC3D-510 Log when the building lookup cannot read a GPU buffer because Cesium renamed it · release vNext+1
 - [ ] TC3D-558 Light OSM buildings from the airport's sky, not the Earth's centre · release vNext+1
+- [ ] TC3D-572 Split the facade shader's main function and measure its far path · release vNext
 
 ## vNAS
 
@@ -226,7 +225,7 @@
 - [ ] TC3D-561 Give the tile cache menu an entry for the Low level's 200 tiles · release vNext+1
 - [ ] TC3D-565 Export and import the shared label and traffic settings, not the page's stale copies · release vNext+1
 - [ ] TC3D-568 Settings drawer: replace the Settings modal · release vNext
-  - [/] TC3D-79 Replace the Settings modal with the settings drawer shell · release vNext
+  - [ ] TC3D-79 Replace the Settings modal with the settings drawer shell · release vNext
   - [ ] TC3D-81 Migrate the General settings category to the registry · release vNext
   - [ ] TC3D-82 Migrate the Connections settings category to the registry · release vNext
   - [ ] TC3D-83 Migrate the Traffic & Labels settings category to the registry · release vNext

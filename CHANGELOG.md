@@ -55,7 +55,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Weather around an aircraft you follow without an airport now updates every five minutes while the camera stays still.
 - 3D buildings no longer look daylit at night: the sun stops lighting them once it sets, and they dim along with the ground when night darkening is on.
 - Raised building parts at an airport are no longer drawn as hangars, and hangars and garages show again on another device after a failed download.
-- Skybridges and other raised building parts no longer glow warm along their underside at night.
+- Skybridges and other raised building parts no longer glow along their underside at night.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
 
