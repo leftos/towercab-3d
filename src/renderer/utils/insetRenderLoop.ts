@@ -14,7 +14,55 @@ export interface InsetRenderLoopViewer {
 }
 
 interface InsetRenderLoopOptions {
-  maxFps: number
+  /** Reads the frame rate cap, 0 for none; called every tick, so a new cap holds from the next one */
+  readMaxFps: () => number
+}
+
+/** An inset's side of taking turns: whether it may draw now, and what it reports back. */
+export interface InsetTurnsClient {
+  /** Asks to draw now; after a true answer the inset draws */
+  request(): boolean
+  /** Reports the page thread time the draw took */
+  drew(workMs: number): void
+  /** Says that this inset draws no more */
+  leave(): void
+}
+
+/** The calls of the main window's arbiter an inset makes. */
+interface InsetTurnsArbiter {
+  request(id: string): boolean
+  drew(id: string, workMs: number, maxFps: number): void
+  leave(id: string): void
+}
+
+/**
+ * Makes the client one inset takes turns through. An inset never depends on the main window to draw: without an
+ * arbiter, or when reading or calling it throws, every request is granted. The first throw is logged, the rest are not.
+ *
+ * @param id - The inset's viewport id
+ * @param readMaxFps - Reads the inset's frame rate cap, 0 for none
+ * @param readArbiter - Reads the main window's arbiter; called every time, since that window may replace it
+ */
+export function createInsetTurnsClient(
+  id: string,
+  readMaxFps: () => number,
+  readArbiter: () => InsetTurnsArbiter | undefined,
+): InsetTurnsClient {
+  let hasWarned = false
+  const call = <T>(use: (arbiter: InsetTurnsArbiter | undefined) => T, fallback: T): T => {
+    try {
+      return use(readArbiter())
+    } catch (error) {
+      if (!hasWarned) console.warn('[Inset render loop] Drawing without taking turns:', error)
+      hasWarned = true
+      return fallback
+    }
+  }
+  return {
+    request: () => call((arbiter) => arbiter?.request(id) ?? true, true),
+    drew: (workMs) => call((arbiter) => arbiter?.drew(id, workMs, readMaxFps()), undefined),
+    leave: () => call((arbiter) => arbiter?.leave(id), undefined),
+  }
 }
 
 const FPS_LOG_INTERVAL_MS = 5000
@@ -22,20 +70,33 @@ const FPS_LOG_INTERVAL_MS = 5000
 const FRAME_INTERVAL_SLACK_MS = 1
 const failedViewers = new WeakSet<InsetRenderLoopViewer>()
 
+/** The time a draw counts as made: the part of an interval by which it came late goes to the next one, which keeps the cap's rhythm. */
+function countedDrawTime(timestamp: number, previous: number | null, frameInterval: number): number {
+  if (previous === null || frameInterval === 0) return timestamp
+  return timestamp - (Math.max(0, timestamp - previous - frameInterval) % frameInterval)
+}
+
+/** Milliseconds between two draws at the cap, 0 for no cap. */
+function capInterval(maxFps: number): number {
+  return maxFps > 0 ? 1000 / maxFps : 0
+}
+
 /**
  * Starts the requestAnimationFrame loop that draws an inset viewport's frames: each drawn tick calls
- * `viewer.resize()` then `viewer.render()`, at most `maxFps` frames per second (0 means uncapped).
+ * `viewer.resize()` then `viewer.render()`, at most `readMaxFps()` frames per second (0 means uncapped).
+ * Each due tick first asks `turns`; a refused one draws nothing and the inset stays due.
  * A scene `renderError` stops the loop for good for that viewer, logging the error once; a destroyed
  * viewer ends the loop too. Returns a stop function that cancels the pending tick and removes the
- * render-error listener.
+ * render-error listener. However the loop ends, it leaves the turns once.
  */
-export function startInsetRenderLoop(viewer: InsetRenderLoopViewer, options: InsetRenderLoopOptions): () => void {
+export function startInsetRenderLoop(
+  viewer: InsetRenderLoopViewer,
+  options: InsetRenderLoopOptions,
+  turns: InsetTurnsClient,
+): () => void {
   if (failedViewers.has(viewer) || viewer.isDestroyed()) {
     return () => {}
   }
-
-  const { maxFps } = options
-  const frameInterval = maxFps > 0 ? 1000 / maxFps : 0
 
   let running = true
   let frameId: number | undefined
@@ -56,6 +117,7 @@ export function startInsetRenderLoop(viewer: InsetRenderLoopViewer, options: Ins
     running = false
     cancelPendingTick()
     removeRenderErrorListener()
+    turns.leave()
   }
 
   const onRenderError = (_scene: unknown, error: unknown) => {
@@ -82,6 +144,23 @@ export function startInsetRenderLoop(viewer: InsetRenderLoopViewer, options: Ins
     lastFpsLogTime = now
   }
 
+  const isDue = (timestamp: number, frameInterval: number) =>
+    lastRenderTime === null || timestamp - lastRenderTime >= frameInterval - FRAME_INTERVAL_SLACK_MS
+
+  const draw = () => {
+    const start = performance.now()
+    try {
+      viewer.resize()
+      viewer.render()
+    } catch (error) {
+      stop()
+      throw error
+    }
+    if (!running) return
+    turns.drew(performance.now() - start)
+    logFrameRate()
+  }
+
   const tick = (timestamp: number) => {
     frameId = undefined
     if (!running) return
@@ -89,21 +168,12 @@ export function startInsetRenderLoop(viewer: InsetRenderLoopViewer, options: Ins
       stop()
       return
     }
-    if (lastRenderTime !== null && frameInterval > 0) {
-      const delta = timestamp - lastRenderTime
-      if (delta < frameInterval - FRAME_INTERVAL_SLACK_MS) {
-        requestTick()
-        return
-      }
-      lastRenderTime = timestamp - (Math.max(0, delta - frameInterval) % frameInterval)
-    } else {
-      lastRenderTime = timestamp
+    const frameInterval = capInterval(options.readMaxFps())
+    if (isDue(timestamp, frameInterval) && turns.request()) {
+      lastRenderTime = countedDrawTime(timestamp, lastRenderTime, frameInterval)
+      draw()
     }
-    viewer.resize()
-    viewer.render()
-    if (!running) return
-    logFrameRate()
-    requestTick()
+    if (running) requestTick()
   }
 
   requestTick()

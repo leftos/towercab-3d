@@ -1,10 +1,8 @@
-// Measures what insets that always draw cost: the branch against main, over the number of insets, their frame rate
-// setting and still or panning cameras. This copy runs on the Windows gate builder, through gate-with-ion-token.ps1.
+// Measures what many insets cost and what taking turns wins back: the branch against main (the tree prepare.mjs names,
+// in which every inset always draws), over the number of insets, their frame rate setting and still or panning cameras.
+// This copy runs on the Windows gate builder, through gate-with-ion-token.ps1.
 // Everything it starts (two local servers, one headless Chromium at a time, counters) it stops by its own process ids.
-//
-//   node measure.mjs             the measurement (10 s a cell, two airports, two repeats)
-//   node measure.mjs --rehearse  a short run to prove the script; its figures decide nothing
-//   options: --stretch <seconds> --repeats <n> --only-repeat <n> --airports KSFO,EGLL --insets 0,1,4 --out <folder>
+// Run it with --help for its options.
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -16,6 +14,25 @@ import { cpus, tmpdir } from 'node:os'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
+
+const HELP = `node measure.mjs             the measurement (10 s a cell, two airports, two repeats)
+node measure.mjs --rehearse  a short run to prove the script; its figures decide nothing
+  --stretch <seconds>      length of a cell (10, a rehearsal 2)
+  --repeats <n>            repeats of every cell (2; 1 with --cases or --rehearse)
+  --only-repeat <n>        only this repeat
+  --airports KSFO,EGLL     airports (KSFO and the busiest other one)
+  --insets 0,1,4           numbers of insets
+  --cases four,six,step    these cases in place of the grid of airports and insets:
+                             four  four insets at KSFO, cameras still, then panning
+                             six   six insets at the last airport, cameras still
+                             step  two insets at the last airport, then four, then two, in one page load
+  --budget <seconds>       ends the run after this long, with the cells it has (540)
+  --out <folder>           where the results go
+  --build-only             builds both trees and ends`
+if (process.argv.includes('--help')) {
+  console.log(HELP)
+  process.exit(0)
+}
 
 const HERE = import.meta.dirname
 const ROOT = resolve(HERE, '../../..')
@@ -434,6 +451,34 @@ function pageDriver(PAN) {
   const drawn = { all: 0, loading: 0 }
   let bases = []
   let panFrame = 0
+  const turnsState = () => window.__insetTurns?.state() ?? null
+  const turnsLog = []
+
+  /** Notes each time the insets began or stopped taking turns, from the page's start; looks every 250 ms. */
+  function watchTurns() {
+    let wasOn = false
+    setInterval(() => {
+      const state = turnsState()
+      if (!state || state.on === wasOn) return
+      wasOn = state.on
+      turnsLog.push({ atSeconds: performance.now() / 1000, insetsOpen: frames().length, ...state })
+    }, 250)
+  }
+
+  /** Looks at the turns every 250 ms until stopped: the share of looks that found them on, and the switches between. */
+  function sampleTurns() {
+    const looks = [turnsState()]
+    const timer = setInterval(() => looks.push(turnsState()), 250)
+    return () => {
+      clearInterval(timer)
+      looks.push(turnsState())
+      if (looks.some((state) => state === null)) return { turnsOnPercent: null, turnsSwitches: null }
+      return {
+        turnsOnPercent: (looks.filter((state) => state.on).length / looks.length) * 100,
+        turnsSwitches: looks.at(-1).switches - looks[0].switches,
+      }
+    }
+  }
 
   function walk(collection, visit) {
     for (let i = 0; i < collection.length; i++) {
@@ -451,7 +496,7 @@ function pageDriver(PAN) {
     return count
   }
 
-  /** A view that draws nothing (an inset on main with its camera still) never updates its loading state: it is as loaded as it gets. */
+  /** A view that draws nothing never updates its loading state: it is as loaded as it gets. */
   function isSettled(win) {
     const { scene } = viewerOf(win)
     if (win !== window && performance.now() - (lastDrawn.get(win) ?? 0) > 1500) return true
@@ -572,6 +617,15 @@ function pageDriver(PAN) {
       return { frames: views.map((win, i) => (drawnBy.get(win) ?? 0) - before[i]), ground: views.map(groundLook) }
     },
     countRequests,
+    watchTurns,
+    turnsLog: () => (window.__insetTurns ? turnsLog : null),
+    /** Opens or closes insets, the newest first, until there are this many. */
+    setInsets(count) {
+      const { viewports, addViewport, removeViewport } = store(window)
+      const open = viewports.slice(1)
+      for (const { id } of open.slice(count)) removeViewport(id)
+      for (let i = open.length; i < count; i++) addViewport()
+    },
     drawnFrames: () => ({ ...drawn }),
     modelsShown: () => windows().map(modelsShown),
     settled: () => windows().map(isSettled),
@@ -639,9 +693,11 @@ function pageDriver(PAN) {
         observer.observe({ type: 'resource' })
         return observer
       })
+      const stopTurns = sampleTurns()
       const start = performance.now()
       await new Promise((done) => setTimeout(done, ms))
       const seconds = (performance.now() - start) / 1000
+      const turns = stopTurns()
       const edgeMs = Math.min(2000, ms / 2)
       const drewAtStart = times.map((list) => list.filter((time) => time < start + edgeMs).length)
       const drewAtEnd = times.map((list) => list.filter((time) => time > start + ms - edgeMs).length)
@@ -660,6 +716,7 @@ function pageDriver(PAN) {
         loadingPercent: ((drawn.loading - drawnBefore.loading) / Math.max(1, drawn.all - drawnBefore.all)) * 100,
         models: views.map(modelsShown),
         visible: document.visibilityState,
+        ...turns,
       }
     },
     renderer() {
@@ -850,8 +907,29 @@ async function loadPage(edge, server, job) {
   await waitFor('the camera at ' + job.airport, () => edge.evaluate(
     '(() => { const at = __tc3d.viewer.camera.positionCartographic, deg = 180 / Math.PI;' +
     'return Math.abs(at.latitude * deg - ' + lat + ') < 0.1 && Math.abs(at.longitude * deg - ' + lon + ') < 0.15 })()'), 60000)
-  for (let i = 0; i < job.insets; i++) await edge.evaluate('__measure.viewport.getState().addViewport(); true')
-  await waitFor('the insets', () => edge.evaluate('__driver.insetsUp(' + job.insets + ')'), 90000)
+  await edge.evaluate('__driver.watchTurns(); true')
+  await openInsets(edge, job.insets)
+}
+
+async function openInsets(edge, count) {
+  await edge.evaluate('__driver.setInsets(' + count + '); true')
+  await waitFor('the insets', () => edge.evaluate('__driver.insetsUp(' + count + ')'), 90000)
+}
+
+/** Changes the number of insets of a page that is up, and aims and settles its views as at the start. */
+async function changeInsets(edge, job, count) {
+  await openInsets(edge, count)
+  await edge.evaluate('__driver.countRequests(); __driver.holdInsetTime(); true')
+  await settle(edge)
+  await edge.evaluate('__driver.aimAll(' + JSON.stringify(job.targets) + '); true')
+  await waitForAircraft(edge)
+}
+
+async function waitForAircraft(edge) {
+  await waitFor('aircraft in every view', async () => {
+    const shown = await edge.evaluate('__driver.modelsShown()')
+    return shown.every((count) => count > 0) ? true : shown
+  }, 60000)
 }
 
 async function preparePage(edge, server, job) {
@@ -865,10 +943,7 @@ async function preparePage(edge, server, job) {
   await edge.evaluate('__driver.startPan(); true')
   const sweeps = await sweepUntilSteady(edge)
   await edge.evaluate('__driver.stopPan(); true')
-  await waitFor('aircraft in every view', async () => {
-    const shown = await edge.evaluate('__driver.modelsShown()')
-    return shown.every((count) => count > 0) ? true : shown
-  }, 60000)
+  await waitForAircraft(edge)
   return { renderer, views, sweeps, sizes: await edge.evaluate('__driver.sizes()') }
 }
 
@@ -877,9 +952,8 @@ function checkCell(cell) {
   if (cell.visible !== 'visible') throw new Error('the page was hidden')
   if (mainView.frames === 0) throw new Error('the main view drew nothing')
   if (cell.views.length !== cell.insets + 1) throw new Error('found ' + (cell.views.length - 1) + ' insets')
-  const mustDraw = cell.tree === 'branch' || cell.cameras === 'panning'
-  if (mustDraw && insets.some((view) => view.frames === 0)) throw new Error('an inset drew nothing')
-  if (mustDraw && [...cell.drewAtStart, ...cell.drewAtEnd].some((count) => count === 0)) throw new Error('a view stopped drawing during the cell')
+  if (insets.some((view) => view.frames === 0)) throw new Error('an inset drew nothing')
+  if ([...cell.drewAtStart, ...cell.drewAtEnd].some((count) => count === 0)) throw new Error('a view stopped drawing during the cell')
   for (const [when, proof] of Object.entries(cell.proof)) {
     if (proof.frames.some((count) => count === 0)) throw new Error('a view did not draw when turned, ' + when + ' the cell: ' + proof.frames.join(' '))
     if (proof.ground.some((look) => look.black > 0.6 || look.deviation < 2)) {
@@ -890,7 +964,9 @@ function checkCell(cell) {
 }
 
 async function measureCell(edge, samplers, job, setting, options) {
-  if (job.insets > 0) {
+  const insets = setting.insets ?? job.insets
+  if (setting.insets !== undefined && !(await edge.evaluate('__driver.insetsUp(' + insets + ')'))) await changeInsets(edge, job, insets)
+  if (insets > 0) {
     await edge.evaluate('__driver.setRate(' + JSON.stringify(setting.rate) + '); true')
     await waitFor('the insets frame rate setting', () => edge.evaluate('__driver.ratesApplied(' + JSON.stringify(setting.rate) + ')'), 15000)
   }
@@ -909,7 +985,7 @@ async function measureCell(edge, samplers, job, setting, options) {
   if (setting.cameras === 'panning') await edge.evaluate('__driver.stopPan(); true')
   const proof = { before: provenBefore, after: await edge.evaluate('__driver.proveDrawing()') }
   const cell = {
-    tree: job.tree, airport: job.airport, insets: job.insets, rate: setting.rate, cameras: setting.cameras, repeat: job.repeat,
+    tree: job.tree, airport: job.airport, insets, stage: setting.stage ?? null, rate: setting.rate, cameras: setting.cameras, repeat: job.repeat,
     at: new Date(before.at).toISOString(), ...recorded, ...counterDeltas(before, after), ...quiet, proof,
     engine3dPercent: samplers.engine.mean('engine3d', before.at + 1000, after.at + 1000),
     cardPercent: samplers.card.mean('use', before.at + 500, after.at),
@@ -941,8 +1017,11 @@ async function runLoad(server, job, options, profile, report) {
       report.cells.push(cell)
       console.log(cellLine(cell))
     }
+    const turnsLog = await edge.evaluate('__driver.turnsLog()')
+    report.loads.at(-1).turnsLog = turnsLog
+    console.log('turns: ' + turnsText(turnsLog))
     const { data } = await edge.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 })
-    const name = [job.airport, job.insets + 'insets', job.tree, 'r' + job.repeat].join('-') + '.jpg'
+    const name = [job.airport, ...(job.name ? [job.name] : []), job.insets + 'insets', job.tree, 'r' + job.repeat].join('-') + '.jpg'
     writeFileSync(join(options.out, name), Buffer.from(data, 'base64'))
   } catch (error) {
     error.pending = pending
@@ -959,8 +1038,19 @@ async function runLoad(server, job, options, profile, report) {
 // ---------------------------------------------------------------------------------------------------------------
 // The plan of the run and its report.
 // ---------------------------------------------------------------------------------------------------------------
-function describe({ tree, airport, insets, repeat }) {
-  return { tree, airport, insets, repeat }
+function describe({ tree, airport, insets, repeat, name }) {
+  return { tree, airport, insets, repeat, ...(name ? { case: name } : {}) }
+}
+
+const STILL = { rate: 'match', cameras: 'still' }
+/** The cases of --cases: the insets a page opens with, and its cells in order. */
+const CASES = {
+  four: { place: () => 'KSFO', insets: 4, settings: [STILL, { rate: 'match', cameras: 'panning' }] },
+  six: { place: (airports) => airports.at(-1), insets: 6, settings: [STILL] },
+  step: {
+    place: (airports) => airports.at(-1), insets: 2,
+    settings: [{ ...STILL, insets: 2, stage: 'before' }, { ...STILL, insets: 4, stage: 'loaded' }, { ...STILL, insets: 2, stage: 'after' }],
+  },
 }
 
 /** The cells of one number of insets, in the order they are measured: Match and still for all, two more for four. */
@@ -974,6 +1064,7 @@ function settingsFor(insets, repeat) {
 function planJobs(options, feed, airports) {
   const jobs = []
   const repeats = options.onlyRepeat ? [options.onlyRepeat] : Array.from({ length: options.repeats }, (_, i) => i + 1)
+  if (options.cases) return repeats.flatMap((repeat) => options.cases.flatMap((name) => planCase(name, repeat, options, feed, airports)))
   for (const repeat of repeats) {
     for (const airport of options.airports) {
       const field = airports[airport]
@@ -987,18 +1078,51 @@ function planJobs(options, feed, airports) {
   return jobs
 }
 
+/** One case, a page load in each tree. */
+function planCase(name, repeat, options, feed, airports) {
+  const { place, insets, settings } = CASES[name]
+  const airport = place(options.airports)
+  const field = airports[airport]
+  const targets = groundTraffic(feed, field)
+  const trees = repeat % 2 === 1 ? ['main', 'branch'] : ['branch', 'main']
+  return trees.map((tree) => ({ tree, airport, field, targets, insets, repeat, name, settings: [...settings] }))
+}
+
+/** When the insets of one page load began and stopped taking turns. */
+function turnsText(turnsLog) {
+  if (!turnsLog) return '-'
+  if (turnsLog.length === 0) return 'never on'
+  return turnsLog.map(({ on, atSeconds, insetsOpen }) => (on ? 'on' : 'off') + ' at ' + round(atSeconds, 1) + ' s (' + insetsOpen + ' insets open)').join(', ')
+}
+
 const round = (value, digits = 0) => (value === null || !Number.isFinite(value) ? '-' : value.toFixed(digits))
 const meanOf = (list) => list.reduce((sum, value) => sum + value, 0) / list.length
 
 function cellLine(cell) {
   const insets = cell.views.slice(1)
   return [
-    cell.airport, cell.tree.padEnd(6), cell.insets + ' insets', String(cell.rate ?? '-').padEnd(5), cell.cameras.padEnd(7), 'r' + cell.repeat,
+    cell.airport, cell.tree.padEnd(6), insetsText(cell) + ' insets', String(cell.rate ?? '-').padEnd(5), cell.cameras.padEnd(7), 'r' + cell.repeat,
     'main view ' + round(cell.views[0].fps, 1) + ' fps (' + round(cell.views[0].medianMs, 1) + '/' + round(cell.views[0].p95Ms, 1) + '/' + round(cell.views[0].p99Ms, 1) + ' ms)',
     'insets ' + (insets.length ? insets.map((view) => round(view.fps, 1)).join(' ') : '-'),
     'page ' + round(cell.pageBusyMs) + ' busy, ' + round(cell.pageCpuMs) + ' cpu ms/s', 'gpu process ' + round(cell.gpuProcessCpuMs) + ' ms/s',
     '3D ' + round(cell.engine3dPercent) + '%', 'foreign load ' + round(cell.foreignBefore) + '% before, ' + round(cell.otherCpuPercent) + '% during' + (cell.busy ? ' BUSY' : ''), 'frames with tiles loading ' + round(cell.loadingPercent) + '%', 'requests ' + cell.requests.join(' '), 'aircraft ' + cell.models.join(' '),
+    'turns on ' + round(cell.turnsOnPercent) + '%, switches ' + round(cell.turnsSwitches),
   ].join(' | ')
+}
+
+const insetsText = ({ insets, stage }) => insets + (stage ? ' (' + stage + ')' : '')
+const groupKey = (cell) => [cell.airport, insetsText(cell), cell.rate ?? '-', cell.cameras, cell.tree].join('|')
+
+/** The table rows of a run of cases, each case's two trees below each other. */
+function plannedRows(jobs) {
+  const rows = jobs.flatMap((job) => job.settings.flatMap((setting) =>
+    ['main', 'branch'].map((tree) => groupKey({ airport: job.airport, insets: job.insets, ...setting, tree }))))
+  return [...new Set(rows)]
+}
+
+/** The frames a second of the main view and then of each inset, each the mean of the repeats. */
+function fpsOfEachView(cells) {
+  return cells[0].views.map((_view, i) => round(meanOf(cells.map((cell) => cell.views[i].fps)), 1)).join(' ')
 }
 
 const COLUMNS = [
@@ -1019,6 +1143,8 @@ const COLUMNS = [
   ['Frames with tiles loading %', 0, (cell) => cell.loadingPercent],
   ['Card MHz', 0, (cell) => cell.cardMhz],
   ['Foreign load %', 0, (cell) => cell.otherCpuPercent],
+  ['Turns on %', 0, (cell) => cell.turnsOnPercent],
+  ['Switches', 0, (cell) => cell.turnsSwitches],
 ]
 
 function insetWorst(cell, key) {
@@ -1035,21 +1161,21 @@ function spread(cells, read, digits) {
 }
 
 function markdownTable(report) {
-  const groups = Map.groupBy(report.cells, (cell) => [cell.airport, cell.insets, cell.rate ?? '-', cell.cameras, cell.tree].join('|'))
-  const order = report.options.airports.flatMap((airport) => report.options.insets.flatMap((insets) => (insets ? RATES : ['-']).flatMap((rate) =>
+  const groups = Map.groupBy(report.cells, groupKey)
+  const order = report.plannedRows?.map((row) => row.split('|')) ?? report.options.airports.flatMap((airport) => report.options.insets.flatMap((insets) => (insets ? RATES : ['-']).flatMap((rate) =>
     CAMERAS.flatMap((cameras) => ['main', 'branch'].map((tree) => [airport, insets, rate, cameras, tree])))))
   const lines = [
     report.rehearsal ? '**Rehearsal: these figures decide nothing (the machine was shared and each cell was short).**' : 'Measured run.',
     '',
     'Each figure is the mean of the repeats, with the lowest and highest in brackets.',
     '',
-    '| Airport | Insets | Inset rate | Cameras | Tree | Repeats | ' + COLUMNS.map(([title]) => title).join(' | ') + ' |',
-    '|---|---|---|---|---|---|' + COLUMNS.map(() => '---|').join(''),
+    '| Airport | Insets | Inset rate | Cameras | Tree | Repeats | ' + COLUMNS.map(([title]) => title).join(' | ') + ' | Fps of each view |',
+    '|---|---|---|---|---|---|' + COLUMNS.map(() => '---|').join('') + '---|',
   ]
   for (const key of order) {
     const cells = groups.get(key.join('|')) ?? []
     const figures = COLUMNS.map(([, digits, read]) => (cells.length ? spread(cells, read, digits) : 'not measured'))
-    lines.push('| ' + [...key, cells.length, ...figures].join(' | ') + ' |')
+    lines.push('| ' + [...key, cells.length, ...figures, cells.length ? fpsOfEachView(cells) : 'not measured'].join(' | ') + ' |')
   }
   return lines.join('\n') + '\n'
 }
@@ -1058,10 +1184,14 @@ function readOptions(argv) {
   const value = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null)
   const rehearsal = argv.includes('--rehearse')
   const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '')
+  const cases = value('--cases')?.split(',') ?? null
+  const unknown = cases?.filter((name) => !Object.hasOwn(CASES, name)) ?? []
+  if (unknown.length > 0) throw new Error('no such case: ' + unknown.join(', ') + ' (there are ' + Object.keys(CASES).join(', ') + ')')
   return {
     rehearsal,
     stretch: Number(value('--stretch') ?? (rehearsal ? 2 : 10)),
-    repeats: Number(value('--repeats') ?? (rehearsal ? 1 : 2)),
+    repeats: Number(value('--repeats') ?? (rehearsal || cases ? 1 : 2)),
+    cases,
     onlyRepeat: value('--only-repeat') ? Number(value('--only-repeat')) : null,
     airports: value('--airports')?.split(',') ?? null,
     budgetSeconds: Number(value('--budget') ?? 540),
@@ -1133,6 +1263,7 @@ async function main() {
     groundTraffic: Object.fromEntries(jobs.map((job) => [job.airport, job.targets.length])),
     trees: Object.fromEntries(Object.entries(TREES).map(([name, { dir }]) => [name, { dir, ...REVISIONS[name] }])),
     machine: { cpu: cpus()[0].model, threads: cpus().length },
+    plannedRows: options.cases ? plannedRows(jobs) : undefined,
     loads: [], cells: [], failed: [], pageErrors: [],
   }
   console.log('writing to ' + options.out + '; ' + feed.pilots.length + ' aircraft, on the ground: ' + JSON.stringify(report.groundTraffic))

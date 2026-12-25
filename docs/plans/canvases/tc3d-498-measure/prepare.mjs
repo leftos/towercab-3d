@@ -12,4 +12,5 @@ const revision = (commit, uncommitted) => ({
   uncommitted, uncommittedHash: createHash('sha256').update(uncommitted.length ? git('diff', 'HEAD') : '').digest('hex'),
 })
 const dirty = git('status', '--short').split('\n').filter(Boolean)
-writeFileSync(join(import.meta.dirname, 'revisions.json'), JSON.stringify({ main: revision('b468d6ce', []), branch: revision('HEAD', dirty) }, null, 1) + '\n')
+// The tree called main is this branch before its insets could take turns: every inset always draws.
+writeFileSync(join(import.meta.dirname, 'revisions.json'), JSON.stringify({ main: revision('e4e67c27', []), branch: revision('HEAD', dirty) }, null, 1) + '\n')

@@ -15,7 +15,7 @@ import { useWeatherStore } from '../stores/weatherStore'
  *
  * The global exposes the Cesium viewer, the Babylon overlay engine and scene,
  * and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
- * `project`, `readPixels` and `perf` helpers and the `weatherStage`, `lightning` and `towerModel` handles. Agent-driven tests use it to
+ * `project`, `readPixels`, `perf` and `insetTurns` helpers and the `weatherStage`, `lightning` and `towerModel` handles. Agent-driven tests use it to
  * inspect and drive the running app through the `tauri-app` and `playwright`
  * MCP servers.
  *
@@ -90,6 +90,7 @@ export function useAgentHarness(
           current: performanceMonitor.getMetrics(),
           window: performanceMonitor.getFrameWindow(),
         }),
+        insetTurns: () => window.__insetTurns?.state() ?? null,
         weatherStage: {
           set: ({ camera, testAircraft }) => {
             const state = useWeatherStageStore.getState()

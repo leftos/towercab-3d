@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type InsetRenderLoopViewer, startInsetRenderLoop } from '@/utils/insetRenderLoop'
+import {
+  createInsetTurnsClient,
+  type InsetRenderLoopViewer,
+  type InsetTurnsClient,
+  startInsetRenderLoop,
+} from '@/utils/insetRenderLoop'
 
 vi.mock('@/hooks/useSharedWorkerConsumer', () => ({ insetLog: vi.fn() }))
 
@@ -63,6 +68,28 @@ function createFakeViewer(options: FakeViewerOptions = {}) {
   }
 }
 
+/** Turns that are never taken: every ask is granted. */
+function freeTurns(): InsetTurnsClient {
+  return { request: () => true, drew: () => {}, leave: () => {} }
+}
+
+/** Turns that answer from a list and then yes, and note every call. */
+function scriptedTurns(answers: boolean[]) {
+  const drawTimes: number[] = []
+  let asks = 0
+  let leaves = 0
+  const client: InsetTurnsClient = {
+    request: () => answers[asks++] ?? true,
+    drew: (workMs) => {
+      drawTimes.push(workMs)
+    },
+    leave: () => {
+      leaves++
+    },
+  }
+  return { client, drawTimes, asks: () => asks, leaves: () => leaves }
+}
+
 interface FrameQueue {
   pendingCount: () => number
   next: (timestamp: number) => void
@@ -106,7 +133,7 @@ describe('startInsetRenderLoop', () => {
   it('draws a frame on each tick, resizing before rendering', () => {
     const queue = installFrameQueue()
     const fake = createFakeViewer()
-    const stop = startInsetRenderLoop(fake.viewer, { maxFps: 60 })
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 60 }, freeTurns())
 
     for (let tick = 0; tick < 5; tick++) queue.next(1000 + tick * 20)
 
@@ -157,7 +184,7 @@ describe('startInsetRenderLoop', () => {
   ])('$name', ({ tickMs, maxFps, minDraws, maxDraws }) => {
     const queue = installFrameQueue()
     const fake = createFakeViewer()
-    const stop = startInsetRenderLoop(fake.viewer, { maxFps })
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => maxFps }, freeTurns())
 
     for (let tick = 0; tick < 600; tick++) queue.next(roundTimestamp(1000 + tick * tickMs))
 
@@ -169,7 +196,7 @@ describe('startInsetRenderLoop', () => {
   it('draws one frame after a 500 ms gap and then resumes on time', () => {
     const queue = installFrameQueue()
     const fake = createFakeViewer()
-    const stop = startInsetRenderLoop(fake.viewer, { maxFps: 60 })
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 60 }, freeTurns())
 
     const interval = 1000 / 60
     let timestamp = 1000
@@ -190,7 +217,7 @@ describe('startInsetRenderLoop', () => {
   it('draws on every tick when maxFps is 0', () => {
     const queue = installFrameQueue()
     const fake = createFakeViewer()
-    const stop = startInsetRenderLoop(fake.viewer, { maxFps: 0 })
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 0 }, freeTurns())
 
     for (let timestamp = 0; timestamp < 5; timestamp++) queue.next(timestamp)
 
@@ -203,7 +230,7 @@ describe('startInsetRenderLoop', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const renderError = new Error('rendering failed')
     const first = createFakeViewer({ fireRenderErrorOnDraw: 2, renderError })
-    const firstStop = startInsetRenderLoop(first.viewer, { maxFps: 0 })
+    const firstStop = startInsetRenderLoop(first.viewer, { readMaxFps: () => 0 }, freeTurns())
 
     queue.next(1000)
     queue.next(1016)
@@ -213,13 +240,13 @@ describe('startInsetRenderLoop', () => {
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('Inset render loop'), renderError)
 
-    const restartStop = startInsetRenderLoop(first.viewer, { maxFps: 0 })
+    const restartStop = startInsetRenderLoop(first.viewer, { readMaxFps: () => 0 }, freeTurns())
     if (queue.pendingCount() > 0) queue.next(1032)
     restartStop()
     expect(first.drawCount()).toBe(2)
 
     const second = createFakeViewer()
-    const secondStop = startInsetRenderLoop(second.viewer, { maxFps: 0 })
+    const secondStop = startInsetRenderLoop(second.viewer, { readMaxFps: () => 0 }, freeTurns())
     queue.next(1048)
     expect(second.drawCount()).toBe(1)
     secondStop()
@@ -230,7 +257,7 @@ describe('startInsetRenderLoop', () => {
     const queue = installFrameQueue()
     const boom = new Error('render exploded')
     const fake = createFakeViewer({ throwOnRender: boom })
-    startInsetRenderLoop(fake.viewer, { maxFps: 0 })
+    startInsetRenderLoop(fake.viewer, { readMaxFps: () => 0 }, freeTurns())
 
     expect(() => queue.next(1000)).toThrow('render exploded')
     expect(fake.calls).toEqual(['resize', 'render'])
@@ -240,7 +267,7 @@ describe('startInsetRenderLoop', () => {
   it('cancels the pending tick and removes the listener when stopped', () => {
     const queue = installFrameQueue()
     const fake = createFakeViewer()
-    const stop = startInsetRenderLoop(fake.viewer, { maxFps: 0 })
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 0 }, freeTurns())
 
     expect(queue.pendingCount()).toBe(1)
     expect(fake.listenerCount()).toBe(1)
@@ -254,7 +281,7 @@ describe('startInsetRenderLoop', () => {
   it('stops without touching the scene when the viewer is destroyed between ticks', () => {
     const queue = installFrameQueue()
     const fake = createFakeViewer()
-    const stop = startInsetRenderLoop(fake.viewer, { maxFps: 0 })
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 0 }, freeTurns())
 
     queue.next(1000)
     expect(fake.drawCount()).toBe(1)
@@ -268,5 +295,224 @@ describe('startInsetRenderLoop', () => {
 
     expect(() => stop()).not.toThrow()
     expect(fake.sceneAccessedAfterDestroy()).toBe(false)
+  })
+})
+
+describe('startInsetRenderLoop taking turns', () => {
+  it('draws nothing on a refused tick, goes on asking and draws at the next yes', () => {
+    const queue = installFrameQueue()
+    const fake = createFakeViewer()
+    const turns = scriptedTurns([true, false, false, true])
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 60 }, turns.client)
+
+    const drawsAfterTick: number[] = []
+    for (let tick = 0; tick < 5; tick++) {
+      queue.next(roundTimestamp(1000 + (tick * 1000) / 60))
+      drawsAfterTick.push(fake.drawCount())
+    }
+
+    expect(drawsAfterTick).toEqual([1, 1, 1, 2, 3])
+    expect(fake.calls.filter((call) => call === 'resize')).toHaveLength(3)
+    stop()
+  })
+
+  it('keeps the rhythm of a cap of 30 after a refusal, asking only when due', () => {
+    const queue = installFrameQueue()
+    const fake = createFakeViewer()
+    const turns = scriptedTurns([true, false])
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 30 }, turns.client)
+
+    const drawTicks: number[] = []
+    for (let tick = 0; tick < 9; tick++) {
+      const before = fake.drawCount()
+      queue.next(roundTimestamp(1000 + (tick * 1000) / 60))
+      if (fake.drawCount() > before) drawTicks.push(tick)
+    }
+
+    expect(drawTicks).toEqual([0, 3, 4, 6, 8])
+    expect(turns.asks()).toBe(6)
+    stop()
+  })
+
+  it('follows a new cap from the next tick, without leaving the turns', () => {
+    const queue = installFrameQueue()
+    const fake = createFakeViewer()
+    const turns = scriptedTurns([])
+    let cap = 60
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => cap }, turns.client)
+
+    const drawTicks: number[] = []
+    for (let tick = 0; tick < 12; tick++) {
+      if (tick === 4) cap = 30
+      if (tick === 9) cap = 60
+      const before = fake.drawCount()
+      queue.next(roundTimestamp(1000 + (tick * 1000) / 60))
+      if (fake.drawCount() > before) drawTicks.push(tick)
+    }
+
+    expect(drawTicks).toEqual([0, 1, 2, 3, 5, 7, 9, 10, 11])
+    expect(turns.leaves()).toBe(0)
+    stop()
+  })
+
+  it('reports the time resizing and rendering took', () => {
+    const queue = installFrameQueue()
+    let now = 5000
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const fake = createFakeViewer()
+    const viewer: InsetRenderLoopViewer = {
+      ...fake.viewer,
+      scene: fake.viewer.scene,
+      resize: () => {
+        now += 2
+      },
+      render: () => {
+        now += 7
+      },
+    }
+    const turns = scriptedTurns([true, false])
+    const stop = startInsetRenderLoop(viewer, { readMaxFps: () => 0 }, turns.client)
+
+    queue.next(1000)
+    queue.next(1016)
+
+    expect(turns.drawTimes).toEqual([9])
+    stop()
+  })
+
+  it('leaves once when stopped', () => {
+    installFrameQueue()
+    const turns = scriptedTurns([])
+    const stop = startInsetRenderLoop(createFakeViewer().viewer, { readMaxFps: () => 0 }, turns.client)
+
+    expect(turns.leaves()).toBe(0)
+    stop()
+    stop()
+
+    expect(turns.leaves()).toBe(1)
+  })
+
+  it('leaves once when the viewer is destroyed', () => {
+    const queue = installFrameQueue()
+    const fake = createFakeViewer()
+    const turns = scriptedTurns([])
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 0 }, turns.client)
+
+    fake.destroy()
+    queue.next(1000)
+    stop()
+
+    expect(turns.leaves()).toBe(1)
+    expect(turns.asks()).toBe(0)
+  })
+
+  it('leaves once on a render error and reports no draw after it', () => {
+    const queue = installFrameQueue()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fake = createFakeViewer({ fireRenderErrorOnDraw: 1, renderError: new Error('rendering failed') })
+    const turns = scriptedTurns([])
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 0 }, turns.client)
+
+    queue.next(1000)
+    stop()
+
+    expect(turns.leaves()).toBe(1)
+    expect(turns.drawTimes).toEqual([])
+  })
+
+  it('leaves once when a render exception ends the loop', () => {
+    const queue = installFrameQueue()
+    const fake = createFakeViewer({ throwOnRender: new Error('render exploded') })
+    const turns = scriptedTurns([])
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 0 }, turns.client)
+
+    expect(() => queue.next(1000)).toThrow('render exploded')
+    stop()
+
+    expect(turns.leaves()).toBe(1)
+  })
+})
+
+describe('createInsetTurnsClient', () => {
+  function drawTicks(client: InsetTurnsClient): number {
+    const queue = installFrameQueue()
+    const fake = createFakeViewer()
+    const stop = startInsetRenderLoop(fake.viewer, { readMaxFps: () => 0 }, client)
+    for (let tick = 0; tick < 5; tick++) queue.next(1000 + tick * 16)
+    stop()
+    return fake.drawCount()
+  }
+
+  it('draws every tick without an arbiter, saying nothing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(
+      drawTicks(
+        createInsetTurnsClient(
+          'inset-1',
+          () => 60,
+          () => undefined,
+        ),
+      ),
+    ).toBe(5)
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    {
+      name: 'the arbiter throws',
+      read: () => {
+        const fail = () => {
+          throw new Error('arbiter broke')
+        }
+        return { request: fail, drew: fail, leave: fail }
+      },
+    },
+    {
+      name: 'the main window cannot be read',
+      read: () => {
+        throw new Error('blocked')
+      },
+    },
+  ])('draws every tick when $name, with one warning', ({ read }) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(drawTicks(createInsetTurnsClient('inset-1', () => 60, read))).toBe(5)
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes its id and cap to the arbiter there is at each call', () => {
+    const calls: unknown[][] = []
+    const arbiterNamed = (name: string) => ({
+      request: (id: string) => {
+        calls.push([name, 'request', id])
+        return false
+      },
+      drew: (id: string, workMs: number, maxFps: number) => {
+        calls.push([name, 'drew', id, workMs, maxFps])
+      },
+      leave: (id: string) => {
+        calls.push([name, 'leave', id])
+      },
+    })
+    let arbiter = arbiterNamed('first')
+    let cap = 30
+    const client = createInsetTurnsClient(
+      'inset-1',
+      () => cap,
+      () => arbiter,
+    )
+
+    expect(client.request()).toBe(false)
+    arbiter = arbiterNamed('second')
+    client.drew(4)
+    cap = 60
+    client.drew(5)
+    client.leave()
+
+    expect(calls).toEqual([
+      ['first', 'request', 'inset-1'],
+      ['second', 'drew', 'inset-1', 4, 30],
+      ['second', 'drew', 'inset-1', 5, 60],
+      ['second', 'leave', 'inset-1'],
+    ])
   })
 })
