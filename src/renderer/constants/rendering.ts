@@ -438,6 +438,99 @@ export const LABEL_CENTER_SCREEN_THRESHOLD_PX = 5
 export const LABEL_PROJECTION_MIN_DISTANCE_M = 100
 
 // ============================================================================
+// INSET TURNS (utils/insetTurns.ts)
+// ============================================================================
+
+/** Insets that may draw per main view frame while they take turns: more leaves the main view no time, fewer looks jerky. */
+export const INSET_TURNS_DRAWS_PER_FRAME = 2
+
+/**
+ * Milliseconds since its last ask after which an inset no longer counts as drawing: covers an iframe that vanished,
+ * and is longer than the slowest frame that counts, so an inset on a very slow page stays active between its asks.
+ */
+export const INSET_TURNS_ACTIVE_MS = 2000
+
+/**
+ * Milliseconds with too few insets to take turns before turns end: an inset whose viewer is made again, or that
+ * reloads, is back sooner and finds them still on.
+ */
+export const INSET_TURNS_FEW_WAIT_MS = 1000
+
+/**
+ * Milliseconds without a main view frame after which the main view counts as stopped and every inset draws. An interval
+ * up to this is a slow frame of an overloaded page and counts; a longer one is a stall or a hidden page, which says
+ * nothing about the load, and is left out.
+ */
+export const INSET_TURNS_MAIN_GAP_MS = 1000
+
+/**
+ * Milliseconds without asking after which a waiting inset gives up its place: as long as the slowest frame that counts,
+ * so on a slow page it keeps the place until it asks again.
+ */
+export const INSET_TURNS_GIVE_UP_MS = 1000
+
+/**
+ * Share of an inset's own frame interval after which it is expected to ask again and its place is kept: halfway
+ * between two screen refreshes for a cap of half the screen's rate, so jitter does not matter.
+ */
+export const INSET_TURNS_DUE_SHARE = 0.75
+
+/** Highest frame rate the main view is judged against: a fast screen must not make insets take turns for good. */
+export const INSET_TURNS_TARGET_FPS_MAX = 60
+
+/** Main frame interval, as a share of its target, above which the main view is late: clear of ordinary jitter. */
+export const INSET_TURNS_LATE_FACTOR = 1.15
+
+/** Milliseconds of main frames whose median interval decides whether the main view is late: outlasts single stalls. */
+export const INSET_TURNS_LATE_WINDOW_MS = 2000
+
+/** Main frame intervals kept: the late window on a 240 Hz screen, with room to spare. */
+export const INSET_TURNS_INTERVAL_SAMPLES = 512
+
+/** Latest work times whose median stands for one view's cost: about half a second of frames. */
+export const INSET_TURNS_WORK_SAMPLES = 30
+
+/** Work times a view needs before its median is trusted. */
+export const INSET_TURNS_WORK_SAMPLES_MIN = 10
+
+/** Share of the target interval above which drawing every inset each frame does not fit. */
+export const INSET_TURNS_ON_SHARE = 0.95
+
+/** Share of the target interval up to which it fits again; the band below the ON share keeps the state from swinging. */
+export const INSET_TURNS_OFF_SHARE = 0.8
+
+/** Milliseconds the main view must be late and overfull without a break before insets take turns. */
+export const INSET_TURNS_ON_WAIT_MS = 2000
+
+/** Milliseconds everything must fit without a break before all insets draw again. */
+export const INSET_TURNS_OFF_WAIT_MS = 5000
+
+/** Longest the wait to draw all again grows to by doubling: a load that swings for good is still tried now and then. */
+export const INSET_TURNS_OFF_WAIT_MAX_MS = 300000
+
+/**
+ * Milliseconds after the load let all draw again within which a return to turns shows the wait was too short, and
+ * doubles it. Turns that ended because too few insets were left say nothing about the wait.
+ */
+export const INSET_TURNS_RELAPSE_MS = 30000
+
+/**
+ * Milliseconds without a switch, counted only while turns are off, after which the doubled wait returns to its first
+ * length: everything has drawn without trouble. Turns that stay on prove nothing of the kind, so they keep the doubled
+ * wait, and recovery can then need up to `INSET_TURNS_OFF_WAIT_MAX_MS` of a load that fits.
+ */
+export const INSET_TURNS_OFF_WAIT_RESET_MS = 120000
+
+/** Shortest time in milliseconds a state lasts before the load may switch it again, so no change follows on another. */
+export const INSET_TURNS_HOLD_MS = 10000
+
+/** Milliseconds after an inset starts drawing in which nothing switches: its first frames load and cost more. */
+export const INSET_TURNS_JOIN_SETTLE_MS = 3000
+
+/** Milliseconds between two looks at the load: its medians need no computing every frame. */
+export const INSET_TURNS_RULE_INTERVAL_MS = 250
+
+// ============================================================================
 // DATABLOCK POSITIONING
 // ============================================================================
 

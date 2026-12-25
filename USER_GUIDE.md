@@ -629,6 +629,8 @@ Each viewport maintains its own:
 ### Performance Considerations
 
 - Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets in Settings > Graphics & Weather)
+- Each inset keeps drawing while its camera is still, up to its frame rate setting, and shows the same time of day as the main view (Real Time or your Fixed Time)
+- With three or more insets, if the main view cannot keep up, the insets take turns drawing, so each may update less often; they all draw every time again once there is room. This needs no setting, and a computer limited by its graphics card may not trigger it
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 

@@ -11,8 +11,8 @@ Inset viewports are additional Cesium/Babylon viewers that run in **isolated ifr
 │ Main App (index.html)                                       │
 │ ┌─────────────────────────────────────────────────────────┐ │
 │ │ Main CesiumViewer                                       │ │
-│ │ - Full interpolation loop (60 Hz)                       │ │
-│ │ - Broadcasts aircraft data to insets                    │ │
+│ │ - Aircraft interpolation loop                           │ │
+│ │ - Sends aircraft observations to insets                 │ │
 │ └─────────────────────────────────────────────────────────┘ │
 │ ┌─────────────┐ ┌─────────────┐                             │
 │ │ Inset iframe│ │ Inset iframe│  (isolated browsing ctx)   │
@@ -28,63 +28,29 @@ Inset viewports are additional Cesium/Babylon viewers that run in **isolated ifr
 | File | Purpose |
 |------|---------|
 | `components/Viewport/InsetCesiumViewer.tsx` | Wrapper that creates iframe, handles postMessage communication |
-| `services/AircraftBroadcastService.ts` | Broadcasts aircraft positions to insets via SharedWorker |
-| `services/SettingsSharedWorkerService.ts` | Broadcasts settings/weather/token to insets via SharedWorker |
-| `workers/aircraft-broadcast.worker.ts` | SharedWorker that routes aircraft broadcasts to consumers |
-| `workers/broadcast-encoder.worker.ts` | Dedicated Worker for MessagePack encoding (offloads main thread) |
-| `workers/shared-data.worker.ts` | SharedWorker for settings/weather/token/imagery/airport data |
+| `services/SettingsSharedWorkerService.ts` | Sends settings, weather, token, airport, aircraft observations, removals and model info to insets via SharedWorker |
+| `workers/shared-data.worker.ts` | SharedWorker that carries everything between the main window and its insets |
+| `hooks/useInsetTurns.ts`, `utils/insetTurns.ts` | The main window's arbiter that lets insets take turns drawing (see "Taking Turns") |
 
 ### Inset Side (runs inside iframe)
 
 | File | Purpose |
 |------|---------|
 | `components/InsetApp.tsx` | Root component for inset, orchestrates data reception |
-| `hooks/useBroadcastAircraft.ts` | Receives aircraft broadcasts, updates module-level state |
-| `hooks/useSharedWorkerConsumer.ts` | Receives settings/weather/token from SharedWorker |
+| `hooks/useSharedWorkerConsumer.ts` | Receives the SharedWorker messages and feeds observations to the inset's timeline store |
 | `hooks/useInsetStoreSync.ts` | Syncs received data to local Zustand stores |
-| `hooks/useAircraftInterpolation.ts` | In insets: registers callback to receive broadcast data (NO interpolation loop) |
+| `hooks/useAircraftInterpolation.ts` | The inset's own interpolation loop over its timeline store |
+| `utils/insetRenderLoop.ts` | The inset's own render loop (`startInsetRenderLoop`), started by `CesiumViewer` |
 
 ### Shared Types
 
 | File | Purpose |
 |------|---------|
-| `types/broadcast.ts` | Aircraft broadcast message types, delta compression types |
-| `types/shared-worker.ts` | Settings/weather/camera SharedWorker message types |
+| `types/shared-worker.ts` | SharedWorker message types |
 
 ## Communication Channels
 
-There are **two separate SharedWorker channels**:
-
-### 1. Aircraft Broadcast Channel (`aircraft-broadcast.worker.ts`)
-
-High-frequency aircraft position updates (~30 Hz per consumer).
-
-```
-Main App                    SharedWorker                 Inset
-   │                            │                          │
-   │ register-main ────────────>│                          │
-   │                            │<──────── register-inset  │
-   │                            │ consumer-connected ─────>│
-   │                            │                          │
-   │ broadcast (encoded) ──────>│                          │
-   │                            │───── aircraft-update ───>│
-   │                            │                          │
-   │                            │<──────── feedback        │
-   │<─────── feedback ──────────│                          │
-```
-
-**Message Types:**
-- `register-main`: Main app registers itself (singleton)
-- `register-inset`: Inset registers as consumer, gets assigned ID (e.g., `inset-1`)
-- `broadcast`: Main app sends encoded aircraft data to specific consumer or all
-- `aircraft-update`: Worker forwards broadcast to consumer
-- `feedback`: Consumer sends rate control feedback (lag, buffer depth, processing time)
-- `disconnect`: Consumer disconnecting (cleanup)
-- `inset-log`: Forward log messages from inset to main app (for debugging)
-
-### 2. Settings/Data Channel (`shared-data.worker.ts`)
-
-Low-frequency settings, weather, and configuration updates.
+The main window and its insets share one SharedWorker (`shared-data.worker.ts`). It caches the token, settings, weather, imagery, airport and model info, and sends them to an inset when it registers. Observations are not cached: a new inset's timeline fills as they arrive.
 
 ```
 Main App                    SharedWorker                 Inset
@@ -97,6 +63,9 @@ Main App                    SharedWorker                 Inset
    │                            │                          │
    │ imagery-update ───────────>│───── imagery-update ────>│
    │ airport-update ───────────>│───── airport-update ────>│
+   │ observations-update ──────>│── observations-update ──>│
+   │ aircraft-removals ────────>│─── aircraft-removals ───>│
+   │ model-info-update ────────>│─── model-info-update ───>│
 ```
 
 **Message Types:**
@@ -106,51 +75,40 @@ Main App                    SharedWorker                 Inset
 - `imagery-update`: Imagery provider settings
 - `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour) and tower height
 - `register-inset`: Inset registers with viewportId
-- `viewport-camera`: Camera state updates (inset → main)
+- `observations-update`: Raw aircraft observations with their metadata
+- `aircraft-removals`: Aircraft that have left
+- `model-info-update`: The model the main window picked for each aircraft
+- `inset-log`: Log lines from an inset to the main window
 
 ## Aircraft Data Flow
 
 ### Main App (Producer)
 
 ```
-useAircraftInterpolation (60 Hz animation loop)
+aircraftTimelineStore (new observations and removals)
        │
        ▼
-aircraftBroadcastService.broadcast(aircraft, timestamp)
+settingsSharedWorkerService.broadcastObservations / broadcastRemovals
+  (registered with registerBroadcastCallbacks; sent while there are insets)
        │
        ▼
-broadcast-encoder.worker.ts (background thread)
-  - Delta compression (only changed fields)
-  - MessagePack encoding
-  - Sequence numbering
+shared-data.worker.ts (SharedWorker)
        │
        ▼
-aircraft-broadcast.worker.ts (SharedWorker)
-  - Routes to registered consumers
-  - Per-consumer rate control
-       │
-       ▼
-Consumer (Inset iframe)
+Each inset iframe
 ```
 
 ### Inset (Consumer)
 
 ```
-useBroadcastAircraft hook
-  - Connects to aircraft-broadcast SharedWorker
-  - Registers as consumer, receives ID
-  - Decodes MessagePack messages
-  - Applies delta updates to local state
+useSharedWorkerConsumer (enableObservationAutoFeed, set by InsetApp)
        │
        ▼
-Module-level variable: broadcastAircraftData
-  - Map<string, InterpolatedAircraftState>
-  - Updated directly (bypasses React state batching)
+The inset's own aircraftTimelineStore
        │
        ▼
-registerSharedStatesUpdater callback
-  - Registered by useAircraftInterpolation
-  - Updates sharedInterpolatedStates directly
+useAircraftInterpolation (the inset's own animation loop)
+  - Fills sharedInterpolatedStates
        │
        ▼
 useCesiumLabels (postRender callback)
@@ -158,88 +116,25 @@ useCesiumLabels (postRender callback)
   - Draws the labels on the 2D datablock canvas
 ```
 
-### Why No Interpolation in Insets?
+### Interpolation in Insets
 
-Insets receive **pre-interpolated** aircraft positions from the main app at ~30 Hz. Running a second interpolation loop would:
+The main window sends raw observations, not interpolated positions, and each inset interpolates them with the same timeline code as the main view. Its loop runs on every screen refresh, whether or not the inset draws that frame.
 
-1. Add latency (extrapolating already-extrapolated data)
-2. Cause "drift and snap" behavior when new data arrives
-3. Waste CPU cycles
+## Rendering
 
-Instead, insets pass through the broadcast data directly to the rendering system.
+Cesium's default render loop is off for an inset (`useDefaultRenderLoop: false` in `useCesiumViewer`, without `requestRenderMode`). `startInsetRenderLoop` calls `viewer.resize()` then `viewer.render()` on animation frames, at most the inset frame rate setting's frames a second (Match Main uses the main view's), whether or not the camera moves.
 
-## Delta Compression
+`viewer.render()` advances the viewer's clock, so the inset draws the sun, sky and night at the chosen time of day, as the main view does. A scene render error stops the loop for good for that viewer and is logged once.
 
-Aircraft broadcasts use delta compression to minimize bandwidth:
+### Taking Turns
 
-```typescript
-// Full aircraft state (sent for new aircraft or full sync)
-interface AircraftFull {
-  c: string      // callsign
-  la: number     // latitude
-  lo: number     // longitude
-  al: number     // altitude
-  hd: number     // heading
-  gs: number     // groundspeed
-  pi: number     // pitch
-  ro: number     // roll
-  vr: number     // vertical rate
-  tr: number     // turn rate
-  ac: number     // acceleration
-  tk: number     // track
-  ty?: string    // aircraft type
-  dp?: string    // departure
-  ar?: string    // arrival
-  mu?: string    // model URL
-  sc?: [n,n,n]   // model scale
-  ro_off?: number // rotation offset
-  fsltl?: boolean // is FSLTL model
-}
+All windows share one page thread. While the main view cannot keep up with three or more insets, at most two of them (`INSET_TURNS_DRAWS_PER_FRAME`) draw per main view frame, the longest waiting first. There is no setting and no message on screen; with one or two insets every inset always draws.
 
-// Delta update (only changed fields)
-interface AircraftDelta {
-  c: string      // callsign (always required)
-  la?: number    // only if changed beyond threshold
-  lo?: number
-  // ... other fields optional
-}
+`useInsetTurns` in the main window creates the arbiter (`InsetTurns`), reports each main frame to it and sets `window.__insetTurns`. Each inset's loop reaches it through `window.parent` (`createInsetTurnsClient`): it asks before a draw and reports the draw's time after it. An inset never depends on the main window to draw: with no arbiter, or one that throws, it draws, and every inset draws while the main view has stopped drawing frames.
 
-// Broadcast message
-interface BroadcastMessage {
-  seq: number           // sequence number
-  ts: number            // timestamp
-  f: AircraftFull[]     // new aircraft (full state)
-  d: AircraftDelta[]    // updates (delta only)
-  r: string[]           // removed callsigns
-}
-```
+Turns start when, for a while, the main view's frames are late and the work of drawing every inset does not fit the frame interval. All draw again once it has fitted with room to spare for a while, or too few insets are left. A wait that proves too short is doubled. The thresholds and waits are the `INSET_TURNS_*` constants in `constants/rendering.ts`.
 
-## Consumer-Driven Rate Control
-
-Each consumer can have a different update rate based on their processing capability:
-
-```typescript
-// Consumer sends feedback periodically
-interface ConsumerFeedback {
-  consumerId: string
-  lastReceivedSeq: number  // for lag detection
-  bufferDepth: number      // pending messages
-  avgProcessingMs: number  // processing time
-}
-
-// Rate control constants
-const RATE_CONTROL = {
-  defaultInterval: 33,     // ~30 Hz default
-  minInterval: 16,         // ~60 Hz max
-  maxInterval: 100,        // 10 Hz min
-  feedbackInterval: 1000,  // feedback every 1s
-  lagThreshold: 5,         // sequences behind
-  bufferThreshold: 3,      // pending messages
-  processingThreshold: 10, // ms processing time
-  slowdownFactor: 1.5,     // rate reduction
-  speedupFactor: 0.9,      // rate increase
-}
-```
+The load counts each window's drawing and one run of each window's interpolation loop (`utils/interpolationWork.ts`) per main frame, so it is a lower bound on a screen faster than the frame rate cap. It is page thread time only: a device whose graphics card is the limit is not recognised.
 
 ## Iframe Communication (postMessage)
 
@@ -294,39 +189,19 @@ When driving the app, click an inset before dragging in it: the first right-drag
 
 ### Log Forwarding
 
-Inset logs are forwarded to the main app via the `inset-log` message type:
-
-```typescript
-// In useBroadcastAircraft.ts
-function insetLog(message: string): void {
-  console.log(message)  // Local iframe devtools
-  if (workerPort && loggedConsumerId) {
-    workerPort.postMessage({
-      type: 'inset-log',
-      consumerId: loggedConsumerId,
-      logMessage: message,
-    })
-  }
-}
-```
-
-Logs appear in `temp/console.log` as: `[Inset:inset-2] [BroadcastConsumer] Updated 345 aircraft, seq=1234`
+An inset's `insetLog` (`hooks/useSharedWorkerConsumer.ts`) logs to its own console and posts an `inset-log` message through the SharedWorker. The main window logs it, so it appears in `temp/console.log` as `[Inset:<viewportId>] <message>`.
 
 ### Common Issues
 
-1. **Duplicate consumers**: React StrictMode causes double-mount. Fixed by port-based disconnect lookup.
+1. **No or few aircraft in a new inset**: observations are not cached, so its timeline fills as they arrive.
 
-2. **Out-of-order sequences**: May indicate multiple encoder workers (hot reload issue). Restart app.
-
-3. **Delayed updates**: Check if `sharedStatesUpdater` callback is registered. Look for `[Interpolation] Inset context detected` log.
-
-4. **Static datablocks**: The `useCesiumLabels` hook reads `interpolatedAircraft` in a postRender callback. Ensure the Map is being updated.
+2. **Static datablocks**: The `useCesiumLabels` hook reads `interpolatedAircraft` in a postRender callback. Ensure the Map is being updated.
 
 ## Initialization Sequence
 
 ### Main App
 
-1. `App.tsx` renders, initializes `AircraftBroadcastService` and `SettingsSharedWorkerService`
+1. `App.tsx` renders and initializes `settingsSharedWorkerService`
 2. User creates inset viewport via UI
 3. `ViewportManager` renders `InsetCesiumViewer` wrapper
 4. Wrapper creates iframe with `inset.html?viewportId=...&parentOrigin=...`
@@ -335,74 +210,40 @@ Logs appear in `temp/console.log` as: `[Inset:inset-2] [BroadcastConsumer] Updat
 
 1. `inset.html` loads, renders `InsetApp` component
 2. `useSharedWorkerConsumer` connects to settings SharedWorker, registers with viewportId
-3. `useBroadcastAircraft` connects to aircraft SharedWorker, registers as consumer
-4. `useInsetStoreSync` populates local Zustand stores from received data
-5. Once `cesiumToken` is received and stores ready, `CesiumViewer` renders
-6. `useAircraftInterpolation` detects inset context, registers `updateSharedStatesFromBroadcast` callback
-7. `useCesiumLabels` sets up postRender callback to update labels each frame
-8. Inset sends `inset-ready` to parent via postMessage
+3. `useInsetStoreSync` populates local Zustand stores from received data
+4. Once `cesiumToken` is received and stores ready, `CesiumViewer` renders
+5. `useAircraftInterpolation` starts the inset's interpolation loop
+6. `useCesiumLabels` sets up postRender callback to update labels each frame
+7. Inset sends `inset-ready` to parent via postMessage
 
 ## Architecture Diagram
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ MAIN APP                                                                    │
-│                                                                             │
-│  ┌──────────────────┐    ┌─────────────────────┐    ┌──────────────────┐   │
-│  │ useAircraft-     │───>│ AircraftBroadcast-  │───>│ broadcast-       │   │
-│  │ Interpolation    │    │ Service             │    │ encoder.worker   │   │
-│  │ (60Hz loop)      │    │ (singleton)         │    │ (encoding)       │   │
-│  └──────────────────┘    └─────────────────────┘    └────────┬─────────┘   │
-│                                                               │             │
-│  ┌──────────────────┐    ┌─────────────────────┐              │             │
-│  │ Settings-        │───>│ shared-data.worker  │◄─────────────┼──────┐      │
-│  │ SharedWorker-    │    │ (settings channel)  │              │      │      │
-│  │ Service          │    └─────────────────────┘              │      │      │
-│  └──────────────────┘                                         │      │      │
-│                                                               ▼      │      │
-│  ┌──────────────────┐                          ┌──────────────────┐  │      │
-│  │ InsetCesium-     │◄─────postMessage────────>│ aircraft-        │  │      │
-│  │ Viewer (wrapper) │                          │ broadcast.worker │  │      │
-│  └────────┬─────────┘                          │ (routing)        │  │      │
-│           │                                    └────────┬─────────┘  │      │
-└───────────┼─────────────────────────────────────────────┼────────────┼──────┘
-            │ iframe                                      │            │
-┌───────────▼─────────────────────────────────────────────┼────────────┼──────┐
-│ INSET (inset.html)                                      │            │      │
-│                                                         │            │      │
-│  ┌──────────────────┐    ┌─────────────────────┐        │            │      │
-│  │ InsetApp         │    │ useBroadcast-       │◄───────┘            │      │
-│  │                  │───>│ Aircraft            │                     │      │
-│  └──────────────────┘    │ (consumer)          │                     │      │
-│           │              └──────────┬──────────┘                     │      │
-│           │                         │ callback                       │      │
-│           │              ┌──────────▼──────────┐                     │      │
-│           │              │ useAircraft-        │                     │      │
-│           │              │ Interpolation       │                     │      │
-│           │              │ (NO loop, just      │                     │      │
-│           │              │  receives data)     │                     │      │
-│           │              └──────────┬──────────┘                     │      │
-│           │                         │                                │      │
-│           │              ┌──────────▼──────────┐    ┌──────────────┐ │      │
-│           │              │ sharedInterpolated- │───>│ useCesium-   │ │      │
-│           │              │ States (Map)        │    │ Labels       │ │      │
-│           │              └─────────────────────┘    │ (60Hz render)│ │      │
-│           │                                         └──────────────┘ │      │
-│           │              ┌─────────────────────┐                     │      │
-│           └─────────────>│ useSharedWorker-    │◄────────────────────┘      │
-│                          │ Consumer            │                            │
-│                          │ (settings/weather)  │                            │
-│                          └──────────┬──────────┘                            │
-│                                     │                                       │
-│                          ┌──────────▼──────────┐                            │
-│                          │ useInsetStoreSync   │                            │
-│                          │ (populates stores)  │                            │
-│                          └─────────────────────┘                            │
-│                                                                             │
-│  ┌──────────────────┐                                                       │
-│  │ CesiumViewer     │  (same component as main, with isInset=true)          │
-│  │ + label canvas   │                                                       │
-│  └──────────────────┘                                                       │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ MAIN APP                                                     │
+│                                                              │
+│  aircraftTimelineStore      settings, weather, airport,      │
+│        │                    imagery and token stores         │
+│        ▼                          │                          │
+│  settingsSharedWorkerService ◄────┘    InsetCesiumViewer     │
+│        │                               (iframe wrapper)      │
+│  InsetTurns (window.__insetTurns)            ▲               │
+└────────┼──────────────▲──────────────────────┼───────────────┘
+         ▼              │ request, drew,       │ postMessage
+  shared-data.worker    │ leave                │
+         │              │                      │
+┌────────┼──────────────┼──────────────────────┼───────────────┐
+│ INSET (inset.html)    │                      ▼               │
+│        ▼              │                   InsetApp           │
+│  useSharedWorkerConsumer                                     │
+│        │                                                     │
+│        ├──► useInsetStoreSync (populates stores)             │
+│        ▼                                                     │
+│  aircraftTimelineStore ──► useAircraftInterpolation          │
+│                                   │                          │
+│                                   ▼                          │
+│  CesiumViewer (isInset) ──► useCesiumLabels (per render)     │
+│        │                                                     │
+│        └──► startInsetRenderLoop ── asks InsetTurns          │
+└──────────────────────────────────────────────────────────────┘
 ```

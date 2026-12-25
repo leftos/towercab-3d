@@ -14,6 +14,7 @@
 import type * as BABYLON from '@babylonjs/core'
 import type * as Cesium from 'cesium'
 import type { WetGroundLook } from '@/constants'
+import type { InsetTurnsState } from '@/utils/insetTurns'
 import type { useSettingsStore } from '../stores/settingsStore'
 import type { useViewportStore } from '../stores/viewportStore'
 import type { useWeatherStore } from '../stores/weatherStore'
@@ -136,6 +137,13 @@ export interface AgentHarness {
    * median and p95 of the last 300 frames' timing series
    */
   perf: () => { current: PerformanceMetrics; window: FrameWindowSummary }
+
+  /**
+   * Whether the insets take turns drawing, and the load that decides it.
+   *
+   * @returns The state now, or null while the main window has no arbiter
+   */
+  insetTurns: () => InsetTurnsState | null
 
   /** The Cesium cloud and fog stage: drive aids and state */
   weatherStage: WeatherStageHandle

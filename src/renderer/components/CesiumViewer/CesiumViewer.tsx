@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
+import { useInsetTurns } from '@/hooks/useInsetTurns'
 import { aerodromeService } from '@/services/AerodromeService'
 import { buildingTypeService } from '@/services/BuildingTypeService'
 import { fenceArea, startAirportBuildingTyping } from '@/utils/airportBuildingTyping'
@@ -12,6 +13,7 @@ import {
   setShapeFallbackArea,
 } from '@/utils/buildingStyle'
 import { createFacadeShader } from '@/utils/facadeShader'
+import { createInsetTurnsClient, startInsetRenderLoop } from '@/utils/insetRenderLoop'
 import { openMapCreditLink } from '@/utils/mapCredits'
 import { shellApi } from '@/utils/tauriApi'
 import { resolveViewportGraphics } from '@/utils/viewportGraphics'
@@ -37,7 +39,6 @@ import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
 import { useMapCreditBand } from '../../hooks/useMapCreditBand'
-import { insetLog } from '../../hooks/useSharedWorkerConsumer'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
 import { useTerrainQuality } from '../../hooks/useTerrainQuality'
@@ -646,64 +647,21 @@ function CesiumViewer({
     ;(viewer as any).targetFrameRate = effectiveFramerate
   }, [viewer, maxFramerate, isInset])
 
-  // For inset viewports: Run our own RAF loop for vsync-aligned rendering
-  // With requestRenderMode: true, Cesium doesn't run its own RAF loop.
-  // We run a continuous RAF loop that renders at display refresh rate,
-  // reading from sharedInterpolatedStates which is updated by broadcast reception.
-  // This decouples data arrival timing from render timing for smooth animation.
+  // 'match' uses the main viewport's maxFramerate setting; a missing field counts as 'match' (old settings).
+  const insetFramerateSetting = insetGraphics?.maxFramerate ?? 'match'
+  const insetMaxFpsRef = useRef(maxFramerate)
+  insetMaxFpsRef.current = insetFramerateSetting === 'match' ? maxFramerate : insetFramerateSetting
+
+  // For inset viewports: run our own render loop, since Cesium's default loop is off for insets and the
+  // inset frame rate setting decides how often it draws. The loop reads that cap as it runs, so a new one restarts nothing.
   useEffect(() => {
     if (!viewer || viewer.isDestroyed() || !isInset) return
 
-    // Calculate effective frame rate for insets
-    // 'match' uses main viewport's maxFramerate setting, otherwise use the explicit value
-    // Default to 'match' if maxFramerate field is missing (old settings)
-    const insetFramerateSetting = insetGraphics?.maxFramerate ?? 'match'
-    const insetMaxFps = insetFramerateSetting === 'match' ? maxFramerate : insetFramerateSetting
-    // 0 means unlimited (render every RAF frame)
-    const minFrameInterval = insetMaxFps > 0 ? 1000 / insetMaxFps : 0
-
-    let running = true
-    let frameId: number
-    let lastRenderTime = 0
-
-    // FPS tracking for monitoring
-    let renderCount = 0
-    let lastFpsLogTime = performance.now()
-
-    const renderLoop = (timestamp: number) => {
-      if (!running || viewer.isDestroyed()) return
-
-      // Frame rate limiting: skip render if not enough time has passed
-      if (minFrameInterval > 0 && timestamp - lastRenderTime < minFrameInterval) {
-        frameId = requestAnimationFrame(renderLoop)
-        return
-      }
-      lastRenderTime = timestamp
-
-      viewer.scene.render()
-      renderCount++
-
-      // Log FPS every 5 seconds
-      const now = performance.now()
-      if (now - lastFpsLogTime >= 5000) {
-        const fps = (renderCount / (now - lastFpsLogTime)) * 1000
-        insetLog(
-          `[Inset FPS] ${fps.toFixed(1)} FPS (${renderCount} frames in ${((now - lastFpsLogTime) / 1000).toFixed(1)}s)`,
-        )
-        renderCount = 0
-        lastFpsLogTime = now
-      }
-
-      frameId = requestAnimationFrame(renderLoop)
-    }
-
-    frameId = requestAnimationFrame(renderLoop)
-
-    return () => {
-      running = false
-      cancelAnimationFrame(frameId)
-    }
-  }, [viewer, isInset, insetGraphics?.maxFramerate, maxFramerate])
+    const readMaxFps = () => insetMaxFpsRef.current
+    // While the main view cannot keep up, its window tells the insets whose turn it is to draw.
+    const turns = createInsetTurnsClient(viewportId, readMaxFps, () => window.parent.__insetTurns)
+    return startInsetRenderLoop(viewer, { readMaxFps }, turns)
+  }, [viewer, viewportId, isInset])
 
   // Time of day control (real time vs fixed time)
   useEffect(() => {
@@ -919,6 +877,9 @@ function CesiumViewer({
     setCameraGeoPosition,
     isInset,
   })
+
+  // After useFrameListeners, whose work at the end of a frame is part of what the main view costs
+  useInsetTurns(viewer, { isInset, maxFps: maxFramerate })
 
   // Periodic frame-timing summary captured to temp/console.log (only when FPS is degraded),
   // so a slowdown can be diagnosed from the log file without watching the on-screen monitor.

@@ -170,7 +170,11 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestr
 Finding an object on screen took hand-written `Vector3.Project` math in Wave 1. The hook's `project(lat, lon, heightM)` returns a page CSS-pixel point (Cesium window coordinates offset by the canvas's `getBoundingClientRect()`), which feeds `browser_click` and friends directly, or null when the point cannot be projected.
 
 Return the coordinates the input tool consumes, in the space it consumes them, not engine-local ones. Judge whether something is on screen by that projection and the pixels there, not by an engine's own visibility test: Babylon's `camera.isInFrustum` reported the on-screen tower as not visible during Wave 1, so it was dropped as evidence of visibility.
-Source: `project` in src/renderer/hooks/useAgentHarness.ts; `AgentHarness.project` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a (MAIN.md friction list). Seen: Wave 1 run.
+
+Read a label's place from `labelBounds` in `useDatablockPositionStore`, the boxes drawn on the last frame, in CSS pixels from the Cesium canvas's top-left (add the canvas's `getBoundingClientRect()` for page pixels). `window.__tc3d` does not expose this store: import `/stores/datablockPositionStore.ts` by its source path (see hook-over-scraping for the hot-update caveat), in the inset's own frame for an inset's labels.
+
+An inset filters ground aircraft labels by its own mode, which by default shows crucial phases only. Before checking them, set Settings > Aircraft & Labels > Inset Ground Labels to All Ground Aircraft in the main window.
+Source: `labelBounds` in src/renderer/stores/datablockPositionStore.ts; `publishClickAreas` in src/renderer/hooks/useDatablockLayer.ts; the ground label mode filter in src/renderer/hooks/useCesiumLabels.ts; `project` in src/renderer/hooks/useAgentHarness.ts; `AgentHarness.project` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a (MAIN.md friction list). Seen: Wave 1 run.
 
 ### Judge an action by its effect: read the value back
 <!-- rule: check-action-effects -->
@@ -318,7 +322,11 @@ Source: CLAUDE.md@10da63e "Logs"; the usage comment of scripts/shipping/build/de
 A CPU profile of the page merges every window: the main view and each inset share one page thread, so a hot function shows once for all of them. Before profiling, wrap each window's `requestAnimationFrame` callback in a function with its own name (`main`, `inset 1`), and the time splits by view.
 
 Time a view aimed at traffic. With four insets at Heathrow the same build ran at 55 to 58 fps facing away from the aircraft and 34 to 37 fps facing them. Compare two builds with the same views, the same traffic and the same number of insets.
-Source: the inset timings in TC3D-498. Seen: 1.
+
+With three or more insets, read `window.__tc3d.insetTurns()` in the main window beside every frame rate: while `on` is true the insets draw by turns, so their rates and the main view's are not those of insets that all draw. It gives `on`, `active` (insets drawing), `fullMs` (the work of a main frame in which all draw, a lower bound on a screen faster than the cap), `mainIntervalMs` and `switches`; it is null in an inset's frame.
+
+`docs/plans/canvases/tc3d-498-measure/measure.mjs` measures the branch with turns against a tree in which every inset always draws; `prepare.mjs` beside it writes the two trees' revisions. Both run from that folder or from a copy under `.tmp/routed/`.
+Source: the inset timings in TC3D-498; `AgentHarness.insetTurns` in src/renderer/types/harness.ts; `InsetTurnsState` in src/renderer/utils/insetTurns.ts. Seen: 1.
 
 ### Build the hook from a real run's friction list
 <!-- rule: friction-log-per-session -->
