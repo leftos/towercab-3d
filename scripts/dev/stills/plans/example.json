@@ -1,0 +1,43 @@
+{
+  "size": [1920, 1080],
+  "views": [
+    {
+      "name": "clear-day",
+      "airport": "KSFO",
+      "hour": 13,
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": { "cesium": { "show3DBuildings": true } }
+    },
+    {
+      "name": "overcast-rain",
+      "airport": "KSFO",
+      "hour": 13,
+      "weather": {
+        "precipitation": { "type": "rain", "intensity": "moderate" },
+        "clouds": [{ "type": "OVC", "altitudeFt": 2500, "convective": null }],
+        "wind": { "direction": 270, "speed": 10, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": { "cesium": { "show3DBuildings": true } },
+      "waitMs": 4000
+    },
+    {
+      "name": "clear-night",
+      "airport": "KSFO",
+      "hour": 22,
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": { "cesium": { "show3DBuildings": true } },
+      "waitMs": 6000
+    }
+  ]
+}
