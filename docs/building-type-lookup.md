@@ -75,7 +75,7 @@ Every towered airport, the set the outline table and the aerodrome boundaries al
 
   A wider margin buys little visible change for several times the entries (KSFO 8,423 at 2 km against a few hundred at 1 km). The margin is a script constant (`COVERAGE_MARGIN_M`).
 - Without a boundary (37 of the towered airports today): a 3 km circle around the tower position. Rules that depend on the fence (section 4) treat these airports as having no inside: the cargo rule does not run, and the outside-only rules do.
-- "Inside the aerodrome" for a building means its representative point (shapely `representative_point`) lies in the boundary, matching `AerodromeService.contains`'s even-odd test.
+- "Inside the aerodrome" for a building means its representative point (shapely `representative_point`) lies in the boundary, matching the even-odd test of `pointInBoundary` in `services/AerodromeService.ts`.
 
 ## 3. Format
 
@@ -208,7 +208,7 @@ The shop hint, the one hint weaker than shape, runs only outside the fence, wher
 
 **House rule (runtime, not in the lookup):** an untyped `building=yes` feature that is not a building part, with a 50 to 400 m² footprint and at most 2 storeys, draws HOUSE.
 
-Storeys are the ones `storeysAndWall` reads (tagged levels, or `round(height / 3 m)`); a building with neither counts as low only when `cesium#estimatedHeight` is at most 8 m. The rule runs where the shape fallback runs (an airport selected, tile stats present), after own tags and the lookup, and only outside the fence; inside it the hangar and garage shape rules stay as they are.
+Storeys are the ones `storeysAndWall` reads (tagged levels, or `round(height / 3 m)`); a building with neither counts as low only when `cesium#estimatedHeight` is at most 8 m. The rule runs where the shape fallback runs (a selected airport with a loaded boundary, tile stats present), after own tags and the lookup, and only outside the fence; inside it the hangar and garage shape rules stay as they are.
 
 - **Fence:** the rule fires only where a building is known to be outside: boundary data loaded, the selected airport has a boundary, and the building lies inside no known aerodrome boundary (every loaded fence, with a bounding-box check per boundary first). At an airport without a boundary the rule stays off, as the shape rules do. A feature without a position is never a house.
 - **Known businesses:** a building whose own tags carry a `name` or a business key (`shop`, `office`, `amenity`, `craft`, `tourism`, `leisure`, `healthcare`, `club`, `brand`, `operator`) is never typed HOUSE by the size rule; it keeps the generic look unless a class rule or a lookup hint types it.
@@ -236,7 +236,7 @@ Residual risk, accepted: a hotel or parking place outside the fence in a mixed b
 
 **Load path:** a new `services/BuildingTypeService.ts` with the `AerodromeService` shape: `load(icao)` fetches `./building-types/index.json` once (a failed load logs and rethrows, the next call retries; only a success is kept), then the airport's file when the index lists it, and resolves to a `BuildingTypeLookup` (a `Map` from key to a frozen hint record) or `null` for an airport with no file. Types in `types/buildingTypes.ts`.
 
-**Timing:** the airport effect in `CesiumViewer.tsx` (the one that calls `setShapeFallbackArea`) starts `buildingTypeService.load(icao)` and, when it settles (success, absence or failure, and the effect not cancelled by a newer airport), sets both the shape area and the lookup (`setBuildingTypeLookup`) and calls `makeStyleDirty` once. Today that effect restyles once per airport change; it still does, a few milliseconds later.
+**Timing:** the airport effect in `CesiumViewer.tsx` (the one that calls `setShapeFallbackArea`) starts `buildingTypeService.load(icao)` and, when it settles (success, absence or failure, and the effect not cancelled by a newer airport), sets both the shape area and the lookup (`setBuildingTypeLookup`) and calls `makeStyleDirty`. Boundaries that arrive after that make and set the area again and restyle once more, when the airport has one.
 
 A file of a few kilobytes from the local asset server arrives before most tiles of a new airport do; tiles styled before it are restyled by that one `makeStyleDirty`. The lookup needs no tile stats, so the drain's `restyleWhen` predicate is unchanged and TC3D-368's restyle cost does not grow. Insets follow the shape area's rule: every viewer sets the same lookup, only the main viewer clears it.
 

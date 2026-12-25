@@ -821,10 +821,11 @@ function CesiumViewer({
   useBuildingEffects(buildingsTileset, buildingEffects)
 
   // The building style types untyped buildings by the selected airport's building-type lookup, then
-  // by shape inside its aerodrome boundary. The aerodrome boundaries and the lookup load together:
-  // the area, lookup and a restyle are set once the lookup load settles, and the boundaries restyle
-  // once more when they arrive later. Each window (the main one or an inset iframe) holds its own
-  // area and lookup and restyles its own tileset; only the main window's viewer clears them.
+  // by shape inside its aerodrome boundary; an airport without a loaded boundary has no area, which
+  // turns shape typing off. The aerodrome boundaries and the lookup load together: the area, lookup
+  // and a restyle are set once the lookup load settles, and the boundaries make and set the area and
+  // restyle once more when they arrive later. Each window (the main one or an inset iframe) holds
+  // its own area and lookup and restyles its own tileset; only the main window's viewer clears them.
   const currentIcao = currentAirport?.icao
   useEffect(
     () =>

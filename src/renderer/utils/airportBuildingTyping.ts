@@ -8,24 +8,26 @@ import { FenceSide, type ShapeFallbackArea } from '@/utils/buildingStyle'
 
 /** The aerodrome boundary questions `fenceArea` asks; `AerodromeService` answers them. */
 export interface FenceQueries {
-  hasBoundary(icao: string): boolean
-  contains(icao: string, lon: number, lat: number): boolean
+  /** The inside test for an airport's loaded boundary, or null when it has none. */
+  fenceOf(icao: string): ((lon: number, lat: number) => boolean) | null
   containsAny(lon: number, lat: number): boolean
 }
 
 /**
  * The shape fallback area of a selected airport: INSIDE its fence, OUTSIDE every loaded fence, or
- * NEITHER when that is not known: no boundary data (not loaded, or the load failed), no boundary
- * for the selected airport, no position, or inside another airport's fence.
+ * NEITHER when that is not known: no position, or inside another airport's fence. Null when the
+ * airport has no loaded boundary, which turns the shape fallback off.
  *
  * @param fences - The loaded aerodrome boundaries
  * @param icao - The selected airport
- * @returns Where a longitude and latitude in degrees lie against the fences
+ * @returns Where a longitude and latitude in degrees lie against the fences, or null with no boundary
  */
-export function fenceArea(fences: FenceQueries, icao: string): ShapeFallbackArea {
+export function fenceArea(fences: FenceQueries, icao: string): ShapeFallbackArea | null {
+  const inside = fences.fenceOf(icao)
+  if (inside === null) return null
   return (lon, lat) => {
-    if (!Number.isFinite(lon) || !Number.isFinite(lat) || !fences.hasBoundary(icao)) return FenceSide.NEITHER
-    if (fences.contains(icao, lon, lat)) return FenceSide.INSIDE
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return FenceSide.NEITHER
+    if (inside(lon, lat)) return FenceSide.INSIDE
     return fences.containsAny(lon, lat) ? FenceSide.NEITHER : FenceSide.OUTSIDE
   }
 }
@@ -36,8 +38,8 @@ export interface AirportTypingTarget {
   loadFences(): Promise<void>
   /** Loads the airport's lookup; null when it has none. */
   load(icao: string): Promise<BuildingTypeLookup | null>
-  /** The airport's shape fallback area. */
-  area(icao: string): ShapeFallbackArea
+  /** The airport's shape fallback area, or null when it has no loaded boundary. */
+  area(icao: string): ShapeFallbackArea | null
   setArea(area: ShapeFallbackArea | null): void
   setLookup(lookup: BuildingTypeLookup | null): void
   /** Restyles this viewer's tileset. */
@@ -48,9 +50,11 @@ export interface AirportTypingTarget {
  * Starts typing an airport's buildings: loads the aerodrome boundaries and the airport's lookup side
  * by side. When the lookup load settles (a lookup, none, or a failure, which logs and counts as
  * none), and only if the returned stop has not run, it sets the shape area and the lookup and
- * restyles once. When the boundaries arrive after that, and stop has not run, it restyles once
- * more; when they fail it logs, and changes nothing else. With no airport, it clears both and
- * restyles at once, and loads nothing.
+ * restyles once. When the boundaries arrive after that, and stop has not run, it makes the area
+ * again and, when that area exists, sets it and restyles once more, since the first area was null
+ * without them; an airport without a boundary sets and restyles nothing, and a failed load logs
+ * and changes nothing else. With no airport, it clears both and restyles at once, and loads
+ * nothing.
  *
  * Each window (the main one or an inset iframe) holds its own area and lookup, set by its viewers;
  * only the main window's viewer clears them when stopped.
@@ -92,6 +96,9 @@ export function startAirportBuildingTyping(
     .then(
       () => {
         if (stopped || !applied) return
+        const area = target.area(icao)
+        if (area === null) return
+        target.setArea(area)
         target.restyle()
       },
       (error: unknown) => {
