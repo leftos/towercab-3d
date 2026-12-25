@@ -12,6 +12,7 @@
 
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { readAreaShareParam } from '@/utils/insetAreaShare'
 import InsetApp from './components/InsetApp'
 import './assets/styles/global.css'
 
@@ -19,6 +20,8 @@ import './assets/styles/global.css'
 const urlParams = new URLSearchParams(window.location.search)
 const viewportId = urlParams.get('viewportId')
 const parentOrigin = urlParams.get('parentOrigin')
+// First measured share of the main viewport, put in the iframe URL by the parent
+const initialAreaShare = readAreaShareParam(urlParams.get('areaShare'))
 
 // Validate required parameters
 if (!viewportId) {
@@ -50,7 +53,7 @@ if (!viewportId) {
     .then(() => {
       ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
         <React.StrictMode>
-          <InsetApp viewportId={viewportId} parentOrigin={parentOrigin} />
+          <InsetApp viewportId={viewportId} parentOrigin={parentOrigin} initialAreaShare={initialAreaShare} />
         </React.StrictMode>,
       )
 

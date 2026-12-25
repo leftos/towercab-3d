@@ -10,6 +10,7 @@ import {
 } from '@/constants'
 import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
 import type { CloudLayer, WeatherQualityPreset } from '@/types'
+import { insetAreaShare } from '@/utils/insetAreaShare'
 import { flashSetting } from '@/utils/lightning'
 import {
   anchorGround,
@@ -117,11 +118,9 @@ describe('weatherStageQuality', () => {
 })
 
 describe('insetStageQuality', () => {
-  const MAIN = 1000
-
-  it.each(PRESETS)('keeps the main %s preset for an inset of exactly half the main area or more', (preset) => {
-    expect(insetStageQuality(preset, 500, MAIN)).toBe(preset)
-    expect(insetStageQuality(preset, 1000, MAIN)).toBe(preset)
+  it.each(PRESETS)('keeps the main %s preset for an inset of half the main viewport or more', (preset) => {
+    expect(insetStageQuality(preset, 0.5)).toBe(preset)
+    expect(insetStageQuality(preset, 1)).toBe(preset)
   })
 
   it.each([
@@ -129,31 +128,37 @@ describe('insetStageQuality', () => {
     ['medium', 'low'],
     ['low', 'low'],
   ] as const)('steps %s down to %s from exactly 15% to just under 50%', (main, expected) => {
-    expect(insetStageQuality(main, 150, MAIN)).toBe(expected)
-    expect(insetStageQuality(main, 499.9, MAIN)).toBe(expected)
+    expect(insetStageQuality(main, 0.15)).toBe(expected)
+    expect(insetStageQuality(main, 0.4999)).toBe(expected)
   })
 
-  it.each(PRESETS)('drops the main %s preset to Low under 15% of the main area', (preset) => {
-    expect(insetStageQuality(preset, 149.9, MAIN)).toBe('low')
+  it.each(PRESETS)('drops the main %s preset to Low under 15% of the main viewport', (preset) => {
+    expect(insetStageQuality(preset, 0.1499)).toBe('low')
   })
 
-  it.each([
-    [0, MAIN],
-    [-5, MAIN],
-    [500, 0],
-    [500, -1],
-    [Number.NaN, MAIN],
-  ])('keeps the main preset for inset area %s and main area %s', (insetArea, mainArea) => {
-    expect(insetStageQuality('medium', insetArea, mainArea)).toBe('medium')
+  it('steps a 200 x 210 px inset in a 390 x 700 px main viewport down from high to medium', () => {
+    const share = insetAreaShare({ width: 200, height: 210 }, { width: 390, height: 700 })
+    expect(share).toBeCloseTo(0.1538, 4)
+    expect(insetStageQuality('high', share ?? Number.NaN)).toBe('medium')
   })
 
-  it('warns once per page that an inset or main area is not positive', async () => {
+  it('drops a 0.24 x 0.30 layout in a 1920 x 1000 px main viewport from high to low', () => {
+    const share = insetAreaShare({ width: 460.8, height: 300 }, { width: 1920, height: 1000 })
+    expect(share).toBeCloseTo(0.072, 6)
+    expect(insetStageQuality('high', share ?? Number.NaN)).toBe('low')
+  })
+
+  it.each([0, -0.2, Number.NaN])('keeps the main preset for an area share of %s', (areaShare) => {
+    expect(insetStageQuality('medium', areaShare)).toBe('medium')
+  })
+
+  it('warns once per page that an area share is not positive', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       vi.resetModules()
       const fresh = await import('@/utils/weatherStage')
-      expect(fresh.insetStageQuality('medium', 0, MAIN)).toBe('medium')
-      expect(fresh.insetStageQuality('medium', 0, MAIN)).toBe('medium')
+      expect(fresh.insetStageQuality('medium', 0)).toBe('medium')
+      expect(fresh.insetStageQuality('medium', 0)).toBe('medium')
       expect(warn).toHaveBeenCalledTimes(1)
     } finally {
       warn.mockRestore()
@@ -162,47 +167,33 @@ describe('insetStageQuality', () => {
 })
 
 describe('stagePresetForViewport', () => {
-  const MAIN = 1000
-
-  it.each(PRESETS)('keeps the stored %s preset in the main view whatever the areas', (preset) => {
-    expect(stagePresetForViewport({ stageQuality: preset, isInset: false, insetArea: 100, mainArea: MAIN })).toBe(
-      preset,
-    )
-    expect(stagePresetForViewport({ stageQuality: preset, isInset: false, insetArea: null, mainArea: null })).toBe(
-      preset,
-    )
+  it.each(PRESETS)('keeps the stored %s preset in the main view whatever the share', (preset) => {
+    expect(stagePresetForViewport({ stageQuality: preset, isInset: false, insetAreaShare: 0.1 })).toBe(preset)
+    expect(stagePresetForViewport({ stageQuality: preset, isInset: false, insetAreaShare: null })).toBe(preset)
   })
 
-  it('keeps the stored preset for an inset at 60% of the main area', () => {
-    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetArea: 600, mainArea: MAIN })).toBe('high')
+  it('keeps the stored preset for an inset at 60% of the main viewport', () => {
+    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetAreaShare: 0.6 })).toBe('high')
   })
 
-  it('steps an inset at 30% of the main area one preset down', () => {
-    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetArea: 300, mainArea: MAIN })).toBe(
-      'medium',
-    )
+  it('steps an inset at 30% of the main viewport one preset down', () => {
+    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetAreaShare: 0.3 })).toBe('medium')
   })
 
-  it('drops an inset at 10% of the main area to Low', () => {
-    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetArea: 100, mainArea: MAIN })).toBe('low')
+  it('drops an inset at 10% of the main viewport to Low', () => {
+    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetAreaShare: 0.1 })).toBe('low')
   })
 
-  it('keeps the stored preset for an inset whose areas cannot be read', () => {
-    expect(stagePresetForViewport({ stageQuality: 'medium', isInset: true, insetArea: null, mainArea: null })).toBe(
-      'medium',
-    )
+  it('keeps the stored preset for an inset that has not been told its share yet', () => {
+    expect(stagePresetForViewport({ stageQuality: 'medium', isInset: true, insetAreaShare: null })).toBe('medium')
   })
 
   it('warns once for an invalid stored value and falls back to High', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const invalid = 'insane' as WeatherQualityPreset
-      expect(stagePresetForViewport({ stageQuality: invalid, isInset: false, insetArea: null, mainArea: null })).toBe(
-        'high',
-      )
-      expect(stagePresetForViewport({ stageQuality: invalid, isInset: true, insetArea: 300, mainArea: MAIN })).toBe(
-        'medium',
-      )
+      expect(stagePresetForViewport({ stageQuality: invalid, isInset: false, insetAreaShare: null })).toBe('high')
+      expect(stagePresetForViewport({ stageQuality: invalid, isInset: true, insetAreaShare: 0.3 })).toBe('medium')
       expect(weatherStageQuality(invalid)).toBe(WEATHER_STAGE_PRESETS.high)
       expect(warn).toHaveBeenCalledTimes(1)
     } finally {

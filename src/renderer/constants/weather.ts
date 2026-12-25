@@ -213,7 +213,7 @@ export const WEATHER_STAGE_INSET_FULL_AREA_RATIO = 0.5
 /** Inset area fraction from which an inset uses one preset below the main view's; under it, Low */
 export const WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO = 0.15
 
-/** Quiet time after an inset resize before a changed preset rebuilds the stage, in ms */
+/** Quiet time after an inset's or the main viewport's drawn size changes before the inset's share is measured again, in ms */
 export const WEATHER_STAGE_INSET_RESIZE_SETTLE_MS = 300
 
 /** Cloud slab thickness in meters by METAR cover code */

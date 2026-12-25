@@ -231,6 +231,7 @@ const OPTIONS: WeatherStagesOptions = {
   interpolatedAircraft: new Map(),
   viewMode: '3d',
   isInset: false,
+  insetAreaShare: null,
 }
 
 let options = OPTIONS

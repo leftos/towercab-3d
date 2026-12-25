@@ -339,67 +339,57 @@ const PRESET_ONE_STEP_DOWN: Readonly<Record<WeatherQualityPreset, WeatherQuality
   low: 'low',
 }
 
-/** Whether the non-positive inset or main area warning has been logged on this page */
-let warnedNonPositiveArea = false
+/** Whether the non-positive inset area share warning has been logged on this page */
+let warnedNonPositiveAreaShare = false
 
 /**
- * The preset an inset viewport's stage uses, from its size against the main viewport:
- * the main view's preset from WEATHER_STAGE_INSET_FULL_AREA_RATIO of the main area, one
- * step down from WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO, and Low below that.
+ * The preset an inset viewport's stage uses, from its share of the main viewport:
+ * the main view's preset from WEATHER_STAGE_INSET_FULL_AREA_RATIO of the main
+ * viewport's area, one step down from WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO,
+ * and Low below that.
  *
  * @param mainPreset - The main view's preset (the `stageQuality` weather setting)
- * @param insetArea - The inset's area in CSS pixels squared
- * @param mainArea - The main viewport's area in the same unit
- * @returns The inset's preset; the main preset, with one warning per page, when either area is not positive
+ * @param areaShare - The inset's area as a fraction of the main viewport's area
+ * @returns The inset's preset; the main preset, with one warning per page, when the share is not positive
  */
-export function insetStageQuality(
-  mainPreset: WeatherQualityPreset,
-  insetArea: number,
-  mainArea: number,
-): WeatherQualityPreset {
+export function insetStageQuality(mainPreset: WeatherQualityPreset, areaShare: number): WeatherQualityPreset {
   const preset = validStagePreset(mainPreset)
-  if (!(insetArea > 0) || !(mainArea > 0)) {
-    if (!warnedNonPositiveArea) {
-      warnedNonPositiveArea = true
-      console.warn(
-        `[WeatherStage] Inset area ${insetArea} or main area ${mainArea} is not positive; using the main preset ${preset}`,
-      )
+  if (!(areaShare > 0)) {
+    if (!warnedNonPositiveAreaShare) {
+      warnedNonPositiveAreaShare = true
+      console.warn(`[WeatherStage] Inset area share ${areaShare} is not positive; using the main preset ${preset}`)
     }
     return preset
   }
-  const ratio = insetArea / mainArea
-  if (ratio >= WEATHER_STAGE_INSET_FULL_AREA_RATIO) return preset
-  if (ratio >= WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO) return PRESET_ONE_STEP_DOWN[preset]
+  if (areaShare >= WEATHER_STAGE_INSET_FULL_AREA_RATIO) return preset
+  if (areaShare >= WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO) return PRESET_ONE_STEP_DOWN[preset]
   return 'low'
 }
 
-/** A viewport's kind and the areas its quality preset depends on */
+/** A viewport's kind and its share of the main viewport, which its quality preset depends on */
 export interface ViewportStagePresetInput {
   /** The `stageQuality` weather setting, the main view's preset */
   stageQuality: WeatherQualityPreset
   /** Whether the viewport is an inset */
   isInset: boolean
-  /** The inset's area in CSS pixels squared; null when it cannot be read */
-  insetArea: number | null
-  /** The main window's area in the same unit; null when it cannot be read */
-  mainArea: number | null
+  /** The inset's area as a fraction of the main viewport's; null until the main window has sent it */
+  insetAreaShare: number | null
 }
 
 /**
  * The quality preset a viewport's stage uses: the `stageQuality` setting in the
- * main view, or an inset at its size against the main window (`insetStageQuality`).
+ * main view, or an inset at its share of the main viewport (`insetStageQuality`).
  *
- * @param input - The stored preset, the viewport's kind and the areas
+ * @param input - The stored preset, the viewport's kind and the inset's share
  * @returns The preset this viewport's stage uses
  */
 export function stagePresetForViewport({
   stageQuality,
   isInset,
-  insetArea,
-  mainArea,
+  insetAreaShare,
 }: ViewportStagePresetInput): WeatherQualityPreset {
-  if (!isInset || insetArea === null || mainArea === null) return validStagePreset(stageQuality)
-  return insetStageQuality(stageQuality, insetArea, mainArea)
+  if (!isInset || insetAreaShare === null) return validStagePreset(stageQuality)
+  return insetStageQuality(stageQuality, insetAreaShare)
 }
 
 /** Cesium `scene.fog` values the weather hook writes */

@@ -79,6 +79,11 @@ interface CesiumViewerProps {
    * An inset is told this by the main window, where those tools live.
    */
   areLabelClicksTaken: boolean
+  /**
+   * An inset's area as a fraction of the main viewport's.
+   * An inset is told this by the main window.
+   */
+  insetAreaShare?: number | null
   onViewerReady?: (viewer: Cesium.Viewer | null) => void
 }
 
@@ -105,6 +110,7 @@ function CesiumViewer({
   isInset = false,
   isActivated = true,
   areLabelClicksTaken,
+  insetAreaShare = null,
   onViewerReady,
 }: CesiumViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null!)
@@ -436,6 +442,7 @@ function CesiumViewer({
     interpolatedAircraft,
     viewMode,
     isInset,
+    insetAreaShare,
   })
   useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
   useCesiumPrecipitation(viewer, { isInset, isTopDownView: viewMode === 'topdown' })

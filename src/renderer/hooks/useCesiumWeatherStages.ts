@@ -2,7 +2,6 @@ import * as Cesium from 'cesium'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   CLOUD_THICKNESS_BY_TYPE_M,
-  WEATHER_STAGE_INSET_RESIZE_SETTLE_MS,
   WEATHER_STAGE_MAX_LAYERS,
   WEATHER_STAGE_PRESETS,
   WEATHER_STAGE_REANCHOR_CHECK_MS,
@@ -509,63 +508,23 @@ function useWeatherStageComposite(
   }, [viewer, stageOn, refs, resolutionScale])
 }
 
-/** Areas of an inset and of the main window it sits in, in CSS pixels squared */
-interface InsetAreas {
-  insetArea: number
-  mainArea: number
-}
-
-/**
- * This inset window's area and its parent (main) window's. Null, with a warning,
- * when the parent window cannot be read.
- */
-function readInsetAreas(): InsetAreas | null {
-  const insetArea = window.innerWidth * window.innerHeight
-  try {
-    return { insetArea, mainArea: window.parent.innerWidth * window.parent.innerHeight }
-  } catch (error) {
-    console.warn("[WeatherStage] Cannot read the main window's size from the inset; using the main preset:", error)
-    return null
-  }
-}
-
 /**
  * The quality preset this viewport's stage uses (`stagePresetForViewport`): the
- * `stageQuality` setting in the main view; in an inset, its size against the main
- * window, read once on mount and again once a resize has been quiet for
- * WEATHER_STAGE_INSET_RESIZE_SETTLE_MS, so a drag does not rebuild the stage on every frame.
+ * `stageQuality` setting in the main view; in an inset, its share of the main
+ * viewport, which the main window sends.
  */
-function useStagePreset(isInset: boolean): WeatherQualityPreset {
+function useStagePreset(isInset: boolean, insetAreaShare: number | null): WeatherQualityPreset {
   const mainPreset = useSettingsStore((state) => state.weather.stageQuality)
-  const [insetAreas, setInsetAreas] = useState<InsetAreas | null>(() => (isInset ? readInsetAreas() : null))
-
-  useEffect(() => {
-    if (!isInset) return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const onResize = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => setInsetAreas(readInsetAreas()), WEATHER_STAGE_INSET_RESIZE_SETTLE_MS)
-    }
-    window.addEventListener('resize', onResize)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('resize', onResize)
-    }
-  }, [isInset])
-
-  return stagePresetForViewport({
-    stageQuality: mainPreset,
-    isInset,
-    insetArea: insetAreas?.insetArea ?? null,
-    mainArea: insetAreas?.mainArea ?? null,
-  })
+  return stagePresetForViewport({ stageQuality: mainPreset, isInset, insetAreaShare })
 }
 
 /** Inputs of `useCesiumWeatherStages` from the viewer component */
 export interface WeatherStagesOptions extends ReferenceInputs {
   viewMode: ViewMode
-  /** Whether the viewport is an inset, whose preset follows its size against the main view */
+  /** Whether the viewport is an inset, whose preset follows its share of the main viewport */
   isInset: boolean
+  /** An inset's area as a fraction of the main viewport's; null until the main window sends it */
+  insetAreaShare: number | null
 }
 
 /**
@@ -653,7 +612,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
 
   // The scene's flag is fixed when the viewer is created; it is false without fragmentDepth too.
   const logDepth = viewer && !viewer.isDestroyed() ? viewer.scene.logarithmicDepthBuffer : true
-  const { viewMode, isInset } = options
+  const { viewMode, isInset, insetAreaShare } = options
   const { lightning, stormActive } = useLightning(viewer, options.airportIcao)
   const gates = weatherStageGates({
     showWeatherEffects,
@@ -666,7 +625,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     isInset,
   })
 
-  const quality = weatherStageQuality(useStagePreset(isInset))
+  const quality = weatherStageQuality(useStagePreset(isInset, insetAreaShare))
   const refs = useRef<StageRefs>({
     frame: { current: null },
     inputs: { current: NO_INPUTS },

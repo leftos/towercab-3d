@@ -13,7 +13,9 @@
  * @see docs/plans/iframe-inset-isolation.md for full architecture
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { WEATHER_STAGE_INSET_RESIZE_SETTLE_MS } from '@/constants'
+import { insetAreaShare, insetIframeUrl } from '@/utils/insetAreaShare'
 import { useInsetLabelClickGuard } from '../../hooks/useInsetLabelClickGuard'
 import { useViewportStore } from '../../stores/viewportStore'
 import type { CameraStateUpdate } from '../../types/shared-worker'
@@ -34,6 +36,19 @@ interface InsetMessage {
   final?: boolean
 }
 
+/** Drawn size of an element in CSS pixels */
+function drawnSize(element: Element): { width: number; height: number } {
+  const rect = element.getBoundingClientRect()
+  return { width: rect.width, height: rect.height }
+}
+
+/** The drawn share of the main viewport this inset's container covers, or null when it cannot be measured */
+function measureAreaShare(container: HTMLElement | null): number | null {
+  const main = container?.closest('.viewport-manager')
+  if (!container || !main) return null
+  return insetAreaShare(drawnSize(container), drawnSize(main))
+}
+
 /**
  * Wrapper that renders an inset viewport in an isolated iframe.
  * The iframe loads inset.html which runs a minimal version of the app
@@ -44,23 +59,28 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [isReady, setIsReady] = useState(false)
   const [iframeReady, setIframeReady] = useState(false)
+  // Counts every inset-ready, so a reloaded inset is sent the current share again
+  const [readyCount, setReadyCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // The iframe URL, fixed once with the first measured share; later shares go by message
+  const [iframeSrc, setIframeSrc] = useState<string | null>(null)
+  // This inset's drawn area as a fraction of the main viewport's
+  const [areaShare, setAreaShare] = useState<number | null>(null)
 
   // Track when we're processing a camera update FROM the inset
   // Used to prevent echoing the same update back to the inset
   const insetCameraUpdateInProgressRef = useRef(false)
 
-  // Build iframe URL with viewport ID and parent origin
-  const iframeSrc = useMemo(() => {
+  // Measure the drawn share once before the iframe is created and fix the iframe URL with it
+  useLayoutEffect(() => {
+    if (!isReady) return
+    const share = measureAreaShare(containerRef.current)
+    if (share !== null) setAreaShare(share)
     // In dev mode, inset.html is served from the same origin
     // In production, it's in the same directory as index.html
     const base = import.meta.env.DEV ? '/inset.html' : './inset.html'
-    const params = new URLSearchParams({
-      viewportId,
-      parentOrigin: window.location.origin,
-    })
-    return `${base}?${params.toString()}`
-  }, [viewportId])
+    setIframeSrc((previous) => insetIframeUrl(previous, base, viewportId, window.location.origin, share))
+  }, [isReady, viewportId])
 
   // Handle messages from the iframe
   const handleMessage = useCallback(
@@ -91,6 +111,7 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
       switch (type) {
         case 'inset-ready':
           setIframeReady(true)
+          setReadyCount((count) => count + 1)
           break
 
         case 'inset-focus':
@@ -211,6 +232,35 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
 
     return unsubscribe
   }, [viewportId, iframeReady, sendToIframe])
+
+  // Tell the iframe this inset's drawn share of the main viewport, on every ready and when it changes
+  useEffect(() => {
+    if (readyCount === 0 || areaShare === null) return
+    sendToIframe('set-area-share', { areaShare })
+  }, [readyCount, areaShare, sendToIframe])
+
+  // Re-measure the drawn share once a resize of either element has been quiet
+  useEffect(() => {
+    if (iframeSrc === null) return
+    const container = containerRef.current
+    const main = container?.closest('.viewport-manager')
+    if (!container || !main) return
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const share = measureAreaShare(container)
+        if (share !== null) setAreaShare((previous) => (previous === share ? previous : share))
+      }, WEATHER_STAGE_INSET_RESIZE_SETTLE_MS)
+    })
+    observer.observe(container)
+    observer.observe(main)
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
+    }
+  }, [iframeSrc])
 
   useInsetLabelClickGuard(iframeReady, sendToIframe)
 
@@ -400,22 +450,24 @@ function InsetCesiumViewer({ viewportId }: InsetCesiumViewerProps) {
 
   return (
     <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <iframe
-        ref={iframeRef}
-        src={iframeSrc}
-        style={{
-          width: '100%',
-          height: '100%',
-          border: 'none',
-          display: 'block',
-        }}
-        // Security: allow scripts and same-origin access for postMessage
-        // Disallow other potentially dangerous capabilities
-        sandbox="allow-scripts allow-same-origin"
-        title={`Inset viewport ${viewportId}`}
-      />
-      {/* Loading overlay until iframe reports ready */}
-      {!iframeReady && (
+      {iframeSrc !== null && (
+        <iframe
+          ref={iframeRef}
+          src={iframeSrc}
+          style={{
+            width: '100%',
+            height: '100%',
+            border: 'none',
+            display: 'block',
+          }}
+          // Security: allow scripts and same-origin access for postMessage
+          // Disallow other potentially dangerous capabilities
+          sandbox="allow-scripts allow-same-origin"
+          title={`Inset viewport ${viewportId}`}
+        />
+      )}
+      {/* Loading overlay until the iframe is created and reports ready */}
+      {(iframeSrc === null || !iframeReady) && (
         <div
           style={{
             position: 'absolute',
