@@ -66,6 +66,7 @@ const BUILDINGS = settingById('scene.buildings.show')
 const DARKNESS = settingById('scene.shadows.darkness')
 const RANGE = settingById('labels.traffic.visibilityRange')
 const GROUND = settingById('labels.traffic.showGround')
+const MOUSE_AXES = settingById('camera.invert.mouse')
 const YAAT = settingById('connections.vnas.yaatLocalUrl')
 
 /** The MSAA value as buttons, where 8 is no option */
@@ -275,6 +276,69 @@ describe('the Save button of a text field', () => {
 
   it('is disabled when the row is blocked', () => {
     expect(saveButton(htmlOf(true, 'new'))).toContain('disabled=""')
+  })
+})
+
+describe('the row of two inverted axes', () => {
+  const stored = () => useSettingsStore.getState().camera.mouseInvert
+  const store = (invertX: boolean, invertY: boolean) =>
+    useSettingsStore.getState().updateCameraSettings({ mouseInvert: { invertX, invertY } })
+  const press = (axis: 'X' | 'Y', checked: boolean) =>
+    fieldsOf(MOUSE_AXES)[axis === 'X' ? 0 : 1].props.onChange?.({ target: { checked } })
+  const focusTarget = () => resetFocusSelector(MOUSE_AXES, stateOf(MOUSE_AXES))
+
+  it('has two switches a screen reader can tell apart, under a plain label', () => {
+    expect(html(MOUSE_AXES).match(/role="switch"/g)).toHaveLength(2)
+    expect(html(MOUSE_AXES)).toContain('aria-label="Mouse: invert X"')
+    expect(html(MOUSE_AXES)).toContain('aria-label="Mouse: invert Y"')
+    expect(html(MOUSE_AXES)).toContain('<span class="drawer-label">Mouse</span>')
+  })
+
+  it('writes one flag and keeps the other', () => {
+    press('X', true)
+    expect(stored()).toEqual({ invertX: true, invertY: false })
+    press('Y', true)
+    expect(stored()).toEqual({ invertX: true, invertY: true })
+    press('X', false)
+    expect(stored()).toEqual({ invertX: false, invertY: true })
+  })
+
+  it.each([
+    [false, false, false],
+    [true, false, true],
+    [false, true, true],
+    [true, true, true],
+  ])('with X %s and Y %s is changed: %s', (invertX, invertY, changed) => {
+    store(invertX, invertY)
+    expect(stateOf(MOUSE_AXES).changed).toBe(changed)
+  })
+
+  it('is unchanged once a flag is switched on and off again', () => {
+    press('Y', true)
+    press('Y', false)
+    expect(resetButton(MOUSE_AXES)).toBeUndefined()
+  })
+
+  it('resets both flags', () => {
+    store(true, true)
+    expect(html(MOUSE_AXES)).toContain('aria-label="Reset Mouse to Off"')
+    pressReset(MOUSE_AXES)
+    expect(stored()).toEqual({ invertX: false, invertY: false })
+  })
+
+  it('counts a missing stored value as the default', () => {
+    useSettingsStore.setState((state) => ({ camera: { ...state.camera, mouseInvert: undefined as never } }))
+    expect(resetButton(MOUSE_AXES)).toBeUndefined()
+    expect(html(MOUSE_AXES)).not.toContain('checked=""')
+    press('Y', true)
+    expect(stored()).toEqual({ invertX: false, invertY: true })
+  })
+
+  it('takes the focus after a reset on the switch that was changed, X when both were', () => {
+    store(false, true)
+    expect(focusTarget()).toBe('[id="setting-camera.invert.mouse-invertY"]')
+    store(true, true)
+    expect(focusTarget()).toBe('[id="setting-camera.invert.mouse-invertX"]')
   })
 })
 

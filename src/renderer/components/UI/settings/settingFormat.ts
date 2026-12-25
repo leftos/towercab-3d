@@ -5,6 +5,7 @@ import type {
   SliderSpec,
   TextSpec,
 } from '@/components/UI/settings/registry/types'
+import type { AxisInvertSettings } from '@/types/settings'
 
 const MAX_DECIMALS = 8
 
@@ -34,6 +35,10 @@ function choiceText({ options }: ChoiceSpec<SettingValue>, value: SettingValue):
   return label.replace(/ \(.*\)$/, '')
 }
 
+function axesText({ invertX, invertY }: AxisInvertSettings): string {
+  return [invertX && 'X', invertY && 'Y'].filter(Boolean).join(' and ') || 'Off'
+}
+
 /**
  * A setting's value as its row names it: `30%`, `On`, an option's label.
  *
@@ -49,7 +54,10 @@ export function formatSettingValue(control: ControlSpec, value: SettingValue): s
       return sliderText(control, Number(value))
     case 'text':
       return plainText(control, String(value))
-    default:
+    case 'axes':
+      return axesText(value as AxisInvertSettings)
+    case 'select':
+    case 'segmented':
       return choiceText(control, value)
   }
 }

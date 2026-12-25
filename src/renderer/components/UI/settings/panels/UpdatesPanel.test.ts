@@ -3,12 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UpdatesPanel, UpdatesPanelView } from '@/components/UI/settings/panels/UpdatesPanel'
 import { useUpdateStore } from '@/stores/updateStore'
-import { isRemoteMode } from '@/utils/remoteMode'
-
-vi.mock('@/utils/remoteMode', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/remoteMode')>()),
-  isRemoteMode: vi.fn(() => false),
-}))
 
 interface ElementProps {
   children?: ReactNode
@@ -76,7 +70,7 @@ describe('the updates panel', () => {
   })
 })
 
-describe('the updates panel in a remote browser', () => {
+describe('the updates panel with its store', () => {
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.stubGlobal('APP_VERSION', '9.9.9')
@@ -84,14 +78,8 @@ describe('the updates panel in a remote browser', () => {
   })
 
   afterEach(() => {
-    vi.mocked(isRemoteMode).mockReturnValue(false)
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
-  })
-
-  it('is hidden in a remote browser', () => {
-    vi.mocked(isRemoteMode).mockReturnValue(true)
-    expect(renderToStaticMarkup(createElement(UpdatesPanel))).toBe('')
   })
 
   it('shows the version and status on the desktop', () => {

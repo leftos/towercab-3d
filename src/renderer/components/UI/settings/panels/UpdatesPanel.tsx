@@ -1,7 +1,6 @@
 import { ActionButton } from '@/components/UI/settings/ActionButton'
 import { checkForUpdates } from '@/services/UpdateService'
 import { type UpdateStatus, useUpdateStore } from '@/stores/updateStore'
-import { isRemoteMode } from '@/utils/remoteMode'
 import '@/components/UI/settings/SettingsDrawer.css'
 
 export interface UpdatesPanelViewProps {
@@ -29,9 +28,8 @@ export function UpdatesPanelView({ status, version, onCheck }: UpdatesPanelViewP
   )
 }
 
-/** Reads the update status and app version for its view, and is hidden in a remote browser */
+/** Reads the update status and app version for its view */
 export function UpdatesPanel() {
   const status = useUpdateStore((state) => state.status)
-  if (isRemoteMode()) return null
   return <UpdatesPanelView status={status} version={APP_VERSION} onCheck={() => void checkForUpdates()} />
 }

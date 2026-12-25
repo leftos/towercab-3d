@@ -69,7 +69,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 
 ### Replay System
 - Continuous recording of all VATSIM traffic (snapshots every 15 seconds)
-- Scrub back up to 25 minutes to review past events
+- Scrub back to review past events (a 15 minute buffer by default, up to 60)
 - Playback at 0.5x, 1x, 2x, or 4x speed
 - Export/import replays to share or archive sessions
 - Switch airports during replay to view traffic at any location
@@ -196,8 +196,9 @@ Start the server in Settings → Configuration → Remote Browser Access; it is 
 | **Arrow Keys** | Rotate camera (heading/pitch) |
 | **+/-** | Zoom in/out |
 | **T** | Toggle 3D / top-down view |
-| **R** or **Home** | Reset camera view |
-| **Shift+R** | Full reset (position and orientation) |
+| **R** | Reset camera position offset |
+| **Shift+R** or **Home** | Reset to your saved default view |
+| **Shift+Home** | Reset to app defaults |
 | **O** | Toggle follow mode (Tower/Orbit) when following |
 | **Escape** | Stop following / close modals |
 | **Ctrl+K** | Open global aircraft search |
@@ -318,7 +319,7 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are organized into tabs: General, Configuration, Traffic & Labels, Aircraft, Graphics, Weather, Controls & Camera, Performance, Mods, Developer, and About.
+Settings are organized into tabs: General, Configuration, Traffic & Labels, Aircraft, Graphics, Weather, Camera & Input, Storage & Replay, Mods, Developer, and About.
 
 ### General Tab
 | Setting | Description | Range/Options |
@@ -346,6 +347,7 @@ Settings are organized into tabs: General, Configuration, Traffic & Labels, Airc
 | Texture Scale | Resolution for converted model textures | Full/2K/1K/512 |
 | Cache Directory | Where to store converted models | Directory path |
 | Cache Size Limit | Max disk space for model cache | 500 MB - 20 GB |
+| Max Parked Aircraft | Max stationary aircraft (RealTraffic only) | 0-200 |
 
 ### Traffic & Labels Tab
 | Setting | Description | Options |
@@ -400,21 +402,24 @@ Settings are organized into tabs: General, Configuration, Traffic & Labels, Airc
 | Precipitation Intensity | Multiplier for the number of drops and flakes | 0.5x-2x |
 | Show Lightning (Thunderstorms) | Lightning flashes during storms | On/Off |
 
-### Controls & Camera Tab
-| Setting | Description | Range |
-|---------|-------------|-------|
-| Default FOV | Starting field of view | 10-120° |
-| Camera Speed | WASD movement speed | 1-10 |
-| Mouse Sensitivity | Right-click drag rotation speed | 0.1x-2x |
+### Camera & Input Tab
+| Setting | Description | Options |
+|---------|-------------|---------|
+| Mouse Sensitivity | Right-click drag rotation speed | 0.1-2 |
 | Joystick Sensitivity | Virtual joystick movement speed (touch devices) | 1-10 |
+| Camera Lag (Cinematic) | How slowly the orbit camera follows heading and altitude changes | 0-100% |
+| Invert axes: Mouse, Touch, Arrow keys (each also for orbit mode) | Flip that input's rotation | Invert X, Invert Y |
+| Invert Wheel Zoom | Flip scroll-wheel zoom direction | On/Off |
+| Show Keyboard Shortcuts | Open the sheet of all keys and mouse controls | Button |
 
-### Performance Tab
-| Setting | Description | Range |
-|---------|-------------|-------|
-| In-Memory Tile Cache | Cached terrain tiles in memory | 50-5000 tiles |
-| Disk Cache Size | Persistent tile cache on disk | 0.1-10 GB |
-| Max Replay Duration | How far back replay can go | 1-60 min |
-| Max Parked Aircraft | Max stationary aircraft (RealTraffic only) | 0-200 |
+### Storage & Replay Tab
+| Setting | Description | Options |
+|---------|-------------|---------|
+| Tile Cache (main view) | Terrain tiles cached in memory | 50-5000 tiles |
+| Tile Cache (insets) | Terrain tiles cached per inset | Match Main/50/200 tiles |
+| Clear Terrain Cache | Empty the terrain caches in memory and on disk | Button |
+| Replay Buffer Duration | How far back replay can go | 1-60 min |
+| Replay File | Export or import a recording; clear imported data | Buttons |
 
 ### Developer Tab
 | Setting | Description | Options |

@@ -1,9 +1,9 @@
 import {
   Cable,
+  Camera,
   Cloud,
   Code,
-  Gamepad2,
-  Gauge,
+  HardDrive,
   Info,
   type LucideIcon,
   Mountain,
@@ -14,15 +14,7 @@ import {
 } from 'lucide-react'
 import type { RegistryPageId } from '@/components/UI/settings/registry/pages'
 
-export type DrawerCategoryId =
-  | RegistryPageId
-  | 'configuration'
-  | 'aircraft'
-  | 'graphics'
-  | 'controls'
-  | 'performance'
-  | 'mods'
-  | 'about'
+export type DrawerCategoryId = RegistryPageId | 'configuration' | 'aircraft' | 'graphics' | 'mods' | 'about'
 
 interface DrawerCategory {
   id: DrawerCategoryId
@@ -40,8 +32,8 @@ export const DRAWER_CATEGORIES: readonly DrawerCategory[] = [
   { id: 'aircraft', name: 'Aircraft', shortName: 'Aircraft', icon: Plane },
   { id: 'graphics', name: 'Graphics', shortName: 'Graphics', icon: Mountain },
   { id: 'weather', name: 'Weather', shortName: 'Weather', icon: Cloud },
-  { id: 'controls', name: 'Controls & Camera', shortName: 'Controls', icon: Gamepad2 },
-  { id: 'performance', name: 'Performance', shortName: 'Perf', icon: Gauge },
+  { id: 'camera', name: 'Camera & Input', shortName: 'Camera', icon: Camera },
+  { id: 'storage', name: 'Storage & Replay', shortName: 'Storage', icon: HardDrive },
   { id: 'mods', name: 'Mods', shortName: 'Mods', icon: Package },
   { id: 'developer', name: 'Developer', shortName: 'Developer', icon: Code },
   { id: 'about', name: 'About', shortName: 'About', icon: Info },

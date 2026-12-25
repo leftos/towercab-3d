@@ -26,10 +26,20 @@ function accepts(control: ControlSpec, value: SettingValue): boolean {
       return typeof value === 'string'
     case 'slider':
       return typeof value === 'number' && value >= control.min && value <= control.max
-    default:
+    case 'axes':
+      return typeof value === 'object'
+    case 'select':
+    case 'segmented':
       return control.options.some((option) => option.value === value)
   }
 }
+
+const AXES_VALUES = [
+  { invertX: false, invertY: false },
+  { invertX: true, invertY: false },
+  { invertX: false, invertY: true },
+  { invertX: true, invertY: true },
+]
 
 /** The values the control can set that differ from the given one: a slider's ends, every other option */
 function otherValues(control: ControlSpec, value: SettingValue): SettingValue[] {
@@ -40,7 +50,10 @@ function otherValues(control: ControlSpec, value: SettingValue): SettingValue[] 
       return [`${value}x`]
     case 'slider':
       return [control.min, control.max].filter((end) => end !== value)
-    default:
+    case 'axes':
+      return AXES_VALUES.filter((axes) => JSON.stringify(axes) !== JSON.stringify(value))
+    case 'select':
+    case 'segmented':
       return control.options.map((option) => option.value).filter((option) => option !== value)
   }
 }

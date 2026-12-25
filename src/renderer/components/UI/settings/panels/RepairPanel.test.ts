@@ -2,12 +2,6 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RepairPanel, RepairPanelView } from '@/components/UI/settings/panels/RepairPanel'
-import { isRemoteMode } from '@/utils/remoteMode'
-
-vi.mock('@/utils/remoteMode', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/remoteMode')>()),
-  isRemoteMode: vi.fn(() => false),
-}))
 
 interface ElementProps {
   children?: ReactNode
@@ -82,15 +76,9 @@ describe('the repair settings panel', () => {
   })
 })
 
-describe('the repair settings panel in a remote browser', () => {
+describe('the repair settings panel with its store', () => {
   afterEach(() => {
-    vi.mocked(isRemoteMode).mockReturnValue(false)
     vi.restoreAllMocks()
-  })
-
-  it('is hidden in a remote browser', () => {
-    vi.mocked(isRemoteMode).mockReturnValue(true)
-    expect(renderToStaticMarkup(createElement(RepairPanel))).toBe('')
   })
 
   it('shows on the desktop', () => {

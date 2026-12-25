@@ -164,12 +164,19 @@ function App() {
   // Touch command modal state (opened from TopBar's MobileToolsFlyout)
   const [showTouchCommand, setShowTouchCommand] = useState(false)
 
-  // Keyboard cheatsheet modal state (opened via `?` key or TopBar help button)
+  // Keyboard cheatsheet modal state (opened via `?` key, TopBar help button or the settings drawer's request)
   const [showCheatsheet, setShowCheatsheet] = useState(false)
   const openCheatsheet = useCallback(() => {
     updateUISettings({ keyboardCheatsheetDismissed: true })
     setShowCheatsheet(true)
   }, [updateUISettings])
+  const cheatsheetOpenRequested = useUIFeedbackStore((state) => state.cheatsheetOpenRequested)
+  const acknowledgeOpenCheatsheet = useUIFeedbackStore((state) => state.acknowledgeOpenCheatsheet)
+  useEffect(() => {
+    if (!cheatsheetOpenRequested) return
+    openCheatsheet()
+    acknowledgeOpenCheatsheet()
+  }, [cheatsheetOpenRequested, openCheatsheet, acknowledgeOpenCheatsheet])
 
   // Connect to presence WebSocket in remote mode (registers this client with the server)
   usePresenceWebSocket()
@@ -673,7 +680,7 @@ function App() {
       {/* Touch onboarding (auto-shown after device prompt is dismissed) */}
       <TouchOnboarding />
 
-      {/* Keyboard cheatsheet (? key or TopBar help button) */}
+      {/* Keyboard cheatsheet (? key, TopBar help button or the settings drawer) */}
       <KeyboardCheatsheet isOpen={showCheatsheet} onClose={() => setShowCheatsheet(false)} />
       <KeyboardCheatsheetTip onShow={openCheatsheet} />
     </div>

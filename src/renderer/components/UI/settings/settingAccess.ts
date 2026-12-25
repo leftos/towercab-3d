@@ -10,7 +10,7 @@ import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { settingsAtLevel, useSettingsStore } from '@/stores/settingsStore'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import type { QualityLevel } from '@/types'
-import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
+import { type AxisInvertSettings, DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
 
 /** One value of a setting: a Main/Insets pair has two, any other setting one */
 export interface SettingPart {
@@ -55,6 +55,12 @@ export interface SettingRowState {
   onReset(): void
 }
 
+/** Whether two values of one setting are the same; the two flags of an axes value are compared one by one */
+function sameValue(a: SettingValue, b: SettingValue): boolean {
+  if (typeof a !== 'object' || typeof b !== 'object') return Object.is(a, b)
+  return a.invertX === b.invertX && a.invertY === b.invertY
+}
+
 /**
  * Runs a write; a failure is always logged, and the user is told only when the part still holds
  * the value this write set, so a failure a later write replaced stays quiet.
@@ -82,7 +88,7 @@ export function settingParts(def: SettingDef): readonly SettingPart[] {
         save(
           def,
           () => binding.set(useSettingsStore.getState(), value),
-          () => Object.is(read(currentSettings()), value),
+          () => sameValue(read(currentSettings()), value),
         )
       return { control: binding.control, read, write }
     })
@@ -92,7 +98,7 @@ export function settingParts(def: SettingDef): readonly SettingPart[] {
     save(
       def,
       () => def.set(useGlobalSettingsStore.getState(), value),
-      () => Object.is(read(currentSettings()), value),
+      () => sameValue(read(currentSettings()), value),
     )
   return [{ control: def.control, read, write }]
 }
@@ -129,7 +135,7 @@ export function referenceSettings(level: QualityLevel): AllSettings {
 }
 
 export function isChanged(def: SettingDef, settings: AllSettings, reference: AllSettings): boolean {
-  return settingParts(def).some((part) => part.read(settings) !== part.read(reference))
+  return settingParts(def).some((part) => !sameValue(part.read(settings), part.read(reference)))
 }
 
 /** Writes the setting's value at the chosen quality level, or its default when no level sets it */
@@ -204,6 +210,28 @@ export function settingFieldId(def: SettingDef, half: 'main' | 'inset'): string 
   return half === 'main' ? `setting-${def.id}` : `setting-${def.id}-inset`
 }
 
+/** The id of one switch of an axes control, from the id of its row's field */
+export function axisFieldId(fieldId: string, flag: keyof AxisInvertSettings): string {
+  return `${fieldId}-${flag}`
+}
+
+/** The selector of a part's control, of an axes control the switch that was changed, or null when nothing takes the focus */
+function controlSelector({ control, value, reference }: SettingPartState, id: string): string | null {
+  switch (control.kind) {
+    case 'toggle':
+    case 'slider':
+    case 'select':
+    case 'text':
+      return `[id="${id}"]`
+    case 'axes': {
+      const xChanged = (value as AxisInvertSettings).invertX !== (reference as AxisInvertSettings).invertX
+      return `[id="${axisFieldId(id, xChanged ? 'invertX' : 'invertY')}"]`
+    }
+    case 'segmented':
+      return control.options.some((option) => option.value === reference) ? `[name="${id}"]:checked` : null
+  }
+}
+
 /**
  * Where the focus goes once a reset is drawn, since the reset button is then gone.
  *
@@ -215,9 +243,6 @@ export function settingFieldId(def: SettingDef, half: 'main' | 'inset'): string 
 export function resetFocusSelector(def: SettingDef, state: SettingRowState): string | null {
   const { main, inset, blockedReason } = state
   if (blockedReason !== null) return null
-  const onlyInset = inset !== null && main.value === main.reference
-  const { control, reference } = onlyInset ? inset : main
-  const id = settingFieldId(def, onlyInset ? 'inset' : 'main')
-  if (control.kind !== 'segmented') return `[id="${id}"]`
-  return control.options.some((option) => option.value === reference) ? `[name="${id}"]:checked` : null
+  const onlyInset = inset !== null && sameValue(main.value, main.reference)
+  return controlSelector(onlyInset ? inset : main, settingFieldId(def, onlyInset ? 'inset' : 'main'))
 }

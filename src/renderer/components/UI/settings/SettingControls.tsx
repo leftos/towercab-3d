@@ -1,12 +1,15 @@
 import { type CSSProperties, type ReactNode, useState } from 'react'
 import type {
+  AxesSpec,
   ChoiceSpec,
   SettingValue,
   SliderSpec,
   TextSpec,
   ToggleSpec,
 } from '@/components/UI/settings/registry/types'
+import { axisFieldId } from '@/components/UI/settings/settingAccess'
 import { formatSettingValue } from '@/components/UI/settings/settingFormat'
+import type { AxisInvertSettings } from '@/types/settings'
 import '@/components/UI/settings/SettingsDrawer.css'
 
 export interface ControlProps<Spec, V extends SettingValue> {
@@ -44,6 +47,42 @@ export function ToggleControl({
         onChange={(event) => onChange(event.target.checked)}
       />
       <span className="drawer-switch-track" aria-hidden="true" />
+    </span>
+  )
+}
+
+const AXES = [
+  { axis: 'X', flag: 'invertX' },
+  { axis: 'Y', flag: 'invertY' },
+] as const
+
+/** One switch for each axis; a press writes its own flag and keeps the other */
+export function AxesControl({
+  id,
+  label,
+  describedBy,
+  disabled,
+  value,
+  onChange,
+}: ControlProps<AxesSpec, AxisInvertSettings>) {
+  return (
+    <span className="drawer-axes">
+      {AXES.map(({ axis, flag }) => (
+        <label key={flag}>
+          <input
+            id={axisFieldId(id, flag)}
+            type="checkbox"
+            role="switch"
+            aria-checked={value[flag]}
+            aria-label={`${label}: invert ${axis}`}
+            aria-describedby={describedBy}
+            disabled={disabled}
+            checked={value[flag]}
+            onChange={(event) => onChange({ ...value, [flag]: event.target.checked })}
+          />
+          <span>{`Invert ${axis}`}</span>
+        </label>
+      ))}
     </span>
   )
 }

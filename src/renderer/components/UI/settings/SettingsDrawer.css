@@ -13,7 +13,7 @@
   color: var(--text-primary);
 }
 
-.drawer-row-toggle .drawer-label {
+:is(.drawer-row-toggle, .drawer-row-axes) .drawer-label {
   grid-column: 1;
 }
 
@@ -33,7 +33,7 @@
   min-width: 0;
 }
 
-.drawer-row-toggle .drawer-control {
+:is(.drawer-row-toggle, .drawer-row-axes) .drawer-control {
   grid-column: 2;
 }
 
@@ -62,8 +62,11 @@
 
 .drawer-reset {
   display: inline-flex;
+  /* A long value goes on its own line instead of breaking inside */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 0 5px;
+  max-width: 100%;
   min-height: 26px;
   padding: 0 9px 0 7px;
   background: color-mix(in srgb, var(--accent-warn) 13%, transparent);
@@ -71,6 +74,8 @@
   border-radius: var(--radius-sm);
   font: inherit;
   color: color-mix(in srgb, var(--accent-warn) 50%, var(--text-primary));
+  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -83,6 +88,9 @@
   background: color-mix(in srgb, var(--accent-warn) 25%, transparent);
 }
 .drawer-reset b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
 }
 
@@ -163,6 +171,29 @@
   outline-offset: 2px;
 }
 
+/* Axes: two small switches, each with its own name beside it */
+
+.drawer-axes {
+  display: flex;
+  gap: 16px;
+}
+
+.drawer-axes label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.drawer-axes input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* Slider: the track is filled up to the value, and a tick marks the unchanged value */
 
 .drawer-slider {
@@ -176,6 +207,7 @@
   font: 500 13px var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
 }
 
 .drawer-slider-track {
@@ -357,9 +389,10 @@
   outline-offset: 1px;
 }
 
+/* Side by side while both halves get 160 px, else one above the other */
 .drawer-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -410,6 +443,10 @@
   .drawer-button,
   .drawer-text button {
     height: 44px;
+  }
+
+  .drawer-axes label {
+    min-height: 44px;
   }
 
   .drawer-segmented label span {

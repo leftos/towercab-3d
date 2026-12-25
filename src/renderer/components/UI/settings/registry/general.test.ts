@@ -32,4 +32,13 @@ describe('the General page', () => {
     ])
     expect(items.filter((item) => 'dependsOn' in item)).toEqual([])
   })
+
+  it('shows its updates and backup panels in the desktop app alone', () => {
+    const panels = GENERAL_SECTIONS.flatMap((section) => section.items).filter(isPanel)
+    expect(panels.filter((panel) => panel.tauriOnly).map((panel) => panel.id)).toEqual([
+      'general.updates.check',
+      'general.backup.importExport',
+      'general.backup.repairMigration',
+    ])
+  })
 })

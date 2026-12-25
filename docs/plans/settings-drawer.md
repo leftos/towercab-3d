@@ -1,12 +1,12 @@
 # Settings drawer
 
-Status: steps 1 (registry and row primitives) and 2 (the drawer shell) are done, and in step 4 General (TC3D-81), Traffic & Labels (TC3D-83), Weather (TC3D-86) and Developer (TC3D-89) are built from the registry; the other categories still host old tab pages under a temporary rail. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
+Status: steps 1 (registry and row primitives) and 2 (the drawer shell) are done, and in step 4 General (TC3D-81), Traffic & Labels (TC3D-83), Weather (TC3D-86), Developer (TC3D-89), Camera & Input (TC3D-87) and Storage & Replay (TC3D-88, with the one tile-cache control in Storage) are built from the registry; the other categories still host old tab pages under a temporary rail. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
 
 Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The seven-tab Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods moves to its own screen.
 
 ## Where it stands
 
-- `SettingsDrawer.tsx` shows one category at a time, picked from `DrawerRail`: `CategoryPage` for the pages in `registry/pages.ts` (General, Traffic & Labels, Weather, Developer), else an old tab page (`Settings*Tab.tsx`). The rail during the migration lists the new categories beside the old ones (Aircraft & Labels is now Aircraft, Graphics & Weather is Graphics). Its width persists in `ui.settingsDrawerWidth`.
+- `SettingsDrawer.tsx` shows one category at a time, picked from `DrawerRail`: `CategoryPage` for the pages in `registry/pages.ts` (General, Traffic & Labels, Weather, Camera & Input, Storage & Replay, Developer), else an old tab page (`Settings*Tab.tsx`). The rail during the migration lists the new categories beside the old ones (Aircraft & Labels is now Aircraft, Graphics & Weather is Graphics). Its width persists in `ui.settingsDrawerWidth`.
 - About 120 settings. Every section is a `CollapsibleSection`, collapsed by default (`settings/CollapsibleSection.tsx:10`), and the open state is lost when the tab changes.
 - The old tabs share only one component, `CollapsibleSection`; they do not use the registry rows. Every row in them, slider, toggle and select is hand-written JSX over `ControlsBar.css` classes. Labels, ranges, units, hints and store paths live in the JSX.
 - No search, no reset outside the registry pages (except imagery adjustments and the aircraft panel position), no marker for "needs restart", no marker for "shared across devices" versus "this device only".
@@ -73,8 +73,8 @@ A `SettingSection` is a `title` and its `items` in order, each a `SettingDef` or
 - Aircraft Models: orientation, brightness, tint, outlines, MSFS models panel.
 - Scene: quality, terrain and buildings, lighting, shadows, post-processing.
 - Weather: METAR, fog, clouds, precipitation, lightning.
-- Camera & Input: FOV, sensitivity, orbit lag, an invert-axes table; the shortcut lists become a link to the cheatsheet.
-- Storage & Replay: one tile-cache control, disk cache, clear terrain cache, replay buffer, replay import/export.
+- Camera & Input: sensitivity, orbit lag, an invert-axes table; the shortcut lists become a link to the cheatsheet.
+- Storage & Replay: one tile-cache control, clear terrain cache, replay buffer, replay import/export.
 - Developer: debug logs, coordinate overlay, diagnostics import and clear.
 
 ### Mods screen
@@ -92,7 +92,7 @@ Each step is one issue and one commit on `feat/settings-drawer`.
 1. TC3D-76 (done): add `lucide-react`, whose peer range covers React 19. Registry types, row primitives, `SettingsDrawer.css`. Tests: every id unique; every default inside its range and options; primitives show reset only when changed and reset writes the default.
 2. TC3D-79 (done): drawer shell with rail, resize and keyboard rules, hosting the old tab bodies under a temporary rail. Settings migration: drop `settingsModalPosition`, add the drawer width (the advanced switch arrives with step 6).
 3. TC3D-80: the Mods screen, built on `feat/custom-scenery` as the Mods and Scenery screen, since the scenery download needs it; this branch gets it from `main`.
-4. TC3D-81 to TC3D-89 (TC3D-83 and TC3D-89 done): one per category (General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer), each moving its rows to the registry and deleting the migrated JSX. Storage & Replay (TC3D-88) removes the duplicate tile-cache control unless TC3D-78 fixed it on `main` first.
+4. TC3D-81 to TC3D-89 (TC3D-81, 83, 86, 87, 88 and 89 done): one per category (General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer), each moving its rows to the registry and deleting the migrated JSX. Storage & Replay (TC3D-88) removes the duplicate tile-cache control unless TC3D-78 fixed it on `main` first.
 5. TC3D-90: search and the changed-from-default filter.
 6. TC3D-91: the advanced switch, scope and restart badges, remote read-only.
 7. TC3D-92: the agent handle.

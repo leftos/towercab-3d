@@ -15,10 +15,8 @@ import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import SettingsAboutTab from './SettingsAboutTab'
 import SettingsAircraftLabelsTab from './SettingsAircraftLabelsTab'
 import SettingsConfigurationTab from './SettingsConfigurationTab'
-import SettingsControlsCameraTab from './SettingsControlsCameraTab'
 import SettingsGraphicsWeatherTab from './SettingsGraphicsWeatherTab'
 import SettingsModsTab from './SettingsModsTab'
-import SettingsPerformanceTab from './SettingsPerformanceTab'
 import './ControlsBar.css'
 import './SettingsDrawer.css'
 
@@ -38,16 +36,14 @@ function DrawerPage({ category, ...props }: PageProps & { category: DrawerCatego
     case 'labels':
     case 'developer':
     case 'weather':
+    case 'camera':
+    case 'storage':
     case 'general':
       return <CategoryPage sections={REGISTRY_PAGES[category]} />
     case 'aircraft':
       return <SettingsAircraftLabelsTab />
     case 'graphics':
       return <SettingsGraphicsWeatherTab onRestartNeeded={props.onRestartNeeded} />
-    case 'controls':
-      return <SettingsControlsCameraTab />
-    case 'performance':
-      return <SettingsPerformanceTab />
     case 'mods':
       return <SettingsModsTab onRequestClose={props.onClose} />
     case 'about':

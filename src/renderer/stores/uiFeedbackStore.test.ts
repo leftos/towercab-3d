@@ -36,6 +36,16 @@ describe('isInputBlocked', () => {
   })
 })
 
+describe('the request to open the keyboard cheatsheet', () => {
+  it('holds until it is acknowledged', () => {
+    expect(store().cheatsheetOpenRequested).toBe(false)
+    store().requestOpenCheatsheet()
+    expect(store().cheatsheetOpenRequested).toBe(true)
+    store().acknowledgeOpenCheatsheet()
+    expect(store().cheatsheetOpenRequested).toBe(false)
+  })
+})
+
 describe('the settings transfer requests', () => {
   beforeEach(() => {
     useUIFeedbackStore.setState({ settingsTransferRequested: null, settingsTransferMessage: null })

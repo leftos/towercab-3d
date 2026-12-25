@@ -12,6 +12,11 @@ export interface SettingsTransferMessage {
   text: string
 }
 
+/** The settings panels that open a replay or diagnostic file */
+export type FileImportPanel = 'replay' | 'diagnostic'
+
+const NO_IMPORT_MESSAGES: Record<FileImportPanel, string | null> = { replay: null, diagnostic: null }
+
 interface UIFeedbackStore {
   feedback: { message: string; type: FeedbackType } | null
   /** Show a toast for `durationMs` (2 s when omitted), replacing any toast still up */
@@ -47,12 +52,20 @@ interface UIFeedbackStore {
   settingsOpenRequested: boolean
   requestOpenSettings: () => void
   acknowledgeOpenSettings: () => void
+  // Keyboard cheatsheet open request: App opens the sheet and acknowledges
+  cheatsheetOpenRequested: boolean
+  requestOpenCheatsheet: () => void
+  acknowledgeOpenCheatsheet: () => void
   // Settings import/export: the General page asks, ControlsBar opens the modal and reports the outcome
   settingsTransferRequested: 'import' | 'export' | null
   requestSettingsTransfer: (which: 'import' | 'export') => void
   acknowledgeSettingsTransfer: () => void
   settingsTransferMessage: SettingsTransferMessage | null
   showSettingsTransferMessage: (message: SettingsTransferMessage | null) => void
+  // Why each panel's last picked file could not be used; kept here since the panel may be gone once the file is read
+  fileImportMessages: Record<FileImportPanel, string | null>
+  showFileImportMessage: (panel: FileImportPanel, message: string | null) => void
+  clearFileImportMessages: () => void
 }
 
 let feedbackTimeout: ReturnType<typeof setTimeout> | null = null
@@ -97,10 +110,18 @@ export const useUIFeedbackStore = create<UIFeedbackStore>((set, get) => ({
   settingsOpenRequested: false,
   requestOpenSettings: () => set({ settingsOpenRequested: true }),
   acknowledgeOpenSettings: () => set({ settingsOpenRequested: false }),
+  // Keyboard cheatsheet open request
+  cheatsheetOpenRequested: false,
+  requestOpenCheatsheet: () => set({ cheatsheetOpenRequested: true }),
+  acknowledgeOpenCheatsheet: () => set({ cheatsheetOpenRequested: false }),
   // Settings import/export requests and their outcome
   settingsTransferRequested: null,
   requestSettingsTransfer: (which) => set({ settingsTransferRequested: which }),
   acknowledgeSettingsTransfer: () => set({ settingsTransferRequested: null }),
   settingsTransferMessage: null,
   showSettingsTransferMessage: (settingsTransferMessage) => set({ settingsTransferMessage }),
+  fileImportMessages: NO_IMPORT_MESSAGES,
+  showFileImportMessage: (panel, message) =>
+    set((state) => ({ fileImportMessages: { ...state.fileImportMessages, [panel]: message } })),
+  clearFileImportMessages: () => set({ fileImportMessages: NO_IMPORT_MESSAGES }),
 }))

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ActionButton } from '@/components/UI/settings/ActionButton'
 import { repairSettingsMigration } from '@/stores/globalSettingsStore'
-import { isRemoteMode } from '@/utils/remoteMode'
 import '@/components/UI/settings/SettingsDrawer.css'
 
 /** What a settings repair found */
@@ -49,11 +48,10 @@ export function RepairPanelView({ running, result, onRepair }: RepairPanelViewPr
   )
 }
 
-/** Runs the settings repair, reloading the page once settings are recovered; hidden in a remote browser */
+/** Runs the settings repair, reloading the page once settings are recovered */
 export function RepairPanel() {
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<RepairResult | null>(null)
-  if (isRemoteMode()) return null
 
   const onRepair = async () => {
     setRunning(true)

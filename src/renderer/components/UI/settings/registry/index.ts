@@ -1,8 +1,10 @@
+import { CAMERA_SECTIONS } from '@/components/UI/settings/registry/camera'
 import { CONNECTIONS_SECTIONS } from '@/components/UI/settings/registry/connections'
 import { DEVELOPER_SECTIONS } from '@/components/UI/settings/registry/developer'
 import { GENERAL_SECTIONS } from '@/components/UI/settings/registry/general'
 import { LABELS_SECTIONS } from '@/components/UI/settings/registry/labels'
 import { SCENE_SECTIONS } from '@/components/UI/settings/registry/scene'
+import { STORAGE_SECTIONS } from '@/components/UI/settings/registry/storage'
 import type { PanelItem, SectionItem, SettingDef } from '@/components/UI/settings/registry/types'
 import { WEATHER_SECTIONS } from '@/components/UI/settings/registry/weather'
 
@@ -17,6 +19,8 @@ export const SETTINGS: readonly SettingDef[] = [
   LABELS_SECTIONS,
   SCENE_SECTIONS,
   WEATHER_SECTIONS,
+  CAMERA_SECTIONS,
+  STORAGE_SECTIONS,
   DEVELOPER_SECTIONS,
 ]
   .flat()

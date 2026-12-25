@@ -1,6 +1,5 @@
 import { Download, Upload } from 'lucide-react'
 import { type SettingsTransferMessage, useUIFeedbackStore } from '@/stores/uiFeedbackStore'
-import { isRemoteMode } from '@/utils/remoteMode'
 import '@/components/UI/settings/SettingsDrawer.css'
 
 export const SETTINGS_IMPORTED_TEXT = 'Settings imported successfully!'
@@ -54,11 +53,10 @@ export function ImportExportPanelView({ message, onExport, onImport }: ImportExp
   )
 }
 
-/** Asks ControlsBar for the import or export modal and reads the message it reports back; hidden in a remote browser */
+/** Asks ControlsBar for the import or export modal and reads the message it reports back */
 export function ImportExportPanel() {
   const message = useUIFeedbackStore((state) => state.settingsTransferMessage)
   const requestSettingsTransfer = useUIFeedbackStore((state) => state.requestSettingsTransfer)
-  if (isRemoteMode()) return null
   return (
     <ImportExportPanelView
       message={message}

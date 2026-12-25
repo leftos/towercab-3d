@@ -68,6 +68,7 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
         kind: 'panel',
         id: 'general.updates.check',
         label: 'Updates',
+        tauriOnly: true,
         Component: UpdatesPanel,
       },
       {
@@ -75,12 +76,14 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
         id: 'general.backup.importExport',
         label: 'Import / Export Settings',
         keywords: ['backup', 'restore'],
+        tauriOnly: true,
         Component: ImportExportPanel,
       },
       {
         kind: 'panel',
         id: 'general.backup.repairMigration',
         label: 'Repair Settings Migration',
+        tauriOnly: true,
         Component: RepairPanel,
       },
     ],

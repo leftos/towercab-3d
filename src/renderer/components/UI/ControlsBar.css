@@ -409,35 +409,6 @@
   flex-shrink: 0;
 }
 
-.shortcuts-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.shortcut {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 12px;
-  background: var(--white-a05);
-  border-radius: 4px;
-}
-
-.shortcut .keys {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--accent);
-  background: rgba(79, 195, 247, 0.1);
-  padding: 4px 8px;
-  border-radius: 3px;
-}
-
-.shortcut .action {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
 /* Camera info display */
 .camera-info {
   display: flex;
@@ -498,17 +469,6 @@
   font-size: 11px;
   font-weight: 400;
   color: rgba(255, 255, 255, 0.4);
-}
-
-/* Import/Export buttons */
-.import-export-buttons {
-  display: flex;
-  gap: 12px;
-}
-
-.import-export-buttons .control-button {
-  flex: 1;
-  justify-content: center;
 }
 
 /* ============================================================================

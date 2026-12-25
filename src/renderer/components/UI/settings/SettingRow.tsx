@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { memo, type Ref, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { SettingDef } from '@/components/UI/settings/registry/types'
 import {
+  AxesControl,
   PairControl,
   SegmentedControl,
   SelectControl,
@@ -18,6 +19,7 @@ import {
   settingRowState,
   subscribeToSettings,
 } from '@/components/UI/settings/settingAccess'
+import type { AxisInvertSettings } from '@/types/settings'
 import { isRemoteMode } from '@/utils/remoteMode'
 import '@/components/UI/settings/SettingsDrawer.css'
 
@@ -47,6 +49,8 @@ function PartControl({ part, ...field }: PartControlProps) {
       )
     case 'text':
       return <TextControl {...field} spec={control} value={value as string} onChange={onChange} />
+    case 'axes':
+      return <AxesControl {...field} spec={control} value={value as AxisInvertSettings} onChange={onChange} />
     case 'select':
       return <SelectControl {...field} spec={control} value={value} onChange={onChange} />
     case 'segmented':
@@ -134,7 +138,7 @@ export function SettingRowView({ def, state, rowRef }: RowProps & { rowRef: Ref<
   const hintId = def.hint ? `${id}-hint` : undefined
   const reasonId = state.blockedReason ? `${id}-reason` : undefined
   const describedBy = [hintId, reasonId].filter(Boolean).join(' ') || undefined
-  const oneField = !state.inset && state.main.control.kind !== 'segmented'
+  const oneField = !state.inset && !['segmented', 'axes'].includes(state.main.control.kind)
   return (
     <div ref={rowRef} tabIndex={-1} className={rowClass(state)} data-setting={def.id}>
       {oneField ? (

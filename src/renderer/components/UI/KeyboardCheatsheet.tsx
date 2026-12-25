@@ -23,13 +23,15 @@ const SECTIONS: Section[] = [
       { keys: ['Home'], label: 'Load saved default view' },
       { keys: ['Shift', 'Home'], label: 'Reset to app defaults', note: 'ignores user-saved defaults' },
       { keys: ['O'], label: 'Toggle follow mode (tower / orbit)', note: 'while following an aircraft' },
+      { keys: ['Click target icon'], label: 'Follow aircraft' },
+      { keys: ['W', 'A', 'S', 'D'], label: 'Exit orbit, look at aircraft', note: 'in orbit mode' },
       { keys: ['Esc'], label: 'Stop following aircraft' },
       { keys: ['W', 'A', 'S', 'D'], label: 'Move camera (forward / left / back / right)' },
-      { keys: ['↑', '↓', '←', '→'], label: 'Move camera (alternative to WASD)' },
+      { keys: ['↑', '↓', '←', '→'], label: 'Pan/Tilt camera', note: 'circles the aircraft in orbit mode' },
       { keys: ['Shift', '+', 'WASD'], label: 'Sprint (3× speed)' },
       { keys: ['Ctrl', '+', 'WASD'], label: 'Fine control (0.2× speed)' },
-      { keys: ['Q', 'E'], label: 'Rotate heading left / right' },
-      { keys: ['Z', 'C'], label: 'Pitch down / up' },
+      { keys: ['Q', 'E'], label: 'Move camera down / up', note: '3D view, not in orbit mode' },
+      { keys: ['=', '-'], label: 'Zoom in / out', note: 'altitude in top-down view, distance in orbit mode' },
       { keys: ['Wheel'], label: 'Zoom / altitude / distance', note: 'behaviour depends on view mode' },
     ],
   },
@@ -72,7 +74,11 @@ const SECTIONS: Section[] = [
   {
     title: 'Datablock positioning',
     rows: [
-      { keys: ['Numpad 1', '–', '9'], label: 'Set datablock direction', note: '5 = reset to app default' },
+      {
+        keys: ['Numpad 1', '–', '9'],
+        label: 'Set datablock direction',
+        note: '7=top-left, 8=top, 9=top-right, 4=left, 6=right, 1=bottom-left, 2=bottom, 3=bottom-right; 5 = reset to app default',
+      },
       { keys: ['Enter'], label: 'Apply position globally', note: 'or click an aircraft to position one' },
       { keys: ['Esc'], label: 'Cancel datablock positioning' },
     ],
@@ -83,14 +89,14 @@ const SECTIONS: Section[] = [
       { keys: ['Tab'], label: 'Toggle model / camera control' },
       {
         keys: ['W', 'A', 'S', 'D'],
-        label: 'Move model N / E / S / W (model mode)',
+        label: 'Move model forward / left / back / right (model mode)',
         note: 'Shift = 10 m, Ctrl = 0.1 m',
       },
-      { keys: ['Q', 'E'], label: 'Move model up / down (model mode)' },
+      { keys: ['Q', 'E'], label: 'Move model down / up (model mode)' },
       { keys: ['Z', 'X'], label: 'Rotate model CCW / CW', note: 'Shift = 45°, Ctrl = 1°' },
       { keys: ['R'], label: 'Reset model offset to zero' },
       { keys: ['Enter'], label: 'Proceed to next step / save' },
-      { keys: ['Esc'], label: 'Cancel tower positioning' },
+      { keys: ['Esc'], label: 'Cancel tower positioning', note: 'in the camera step, back to the model step' },
     ],
   },
   {
@@ -112,6 +118,20 @@ const SECTIONS: Section[] = [
   },
 ]
 
+/**
+ * Moves the focus to a field for as long as the sheet is open.
+ *
+ * @param opener - The element that has the focus as the sheet opens
+ * @param field - The field that gets it
+ * @returns Gives the focus back to the opener, if it is still on the page
+ */
+export function lendFocus(opener: HTMLElement | null, field: HTMLElement | null): () => void {
+  field?.focus()
+  return () => {
+    if (opener?.isConnected) opener.focus({ preventScroll: true })
+  }
+}
+
 interface Props {
   isOpen: boolean
   onClose: () => void
@@ -120,6 +140,7 @@ interface Props {
 function KeyboardCheatsheet({ isOpen, onClose }: Props) {
   const [query, setQuery] = useState('')
   const overlayRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const pushModal = useUIFeedbackStore((state) => state.pushModal)
   const popModal = useUIFeedbackStore((state) => state.popModal)
 
@@ -142,6 +163,10 @@ function KeyboardCheatsheet({ isOpen, onClose }: Props) {
       return () => popModal()
     }
   }, [isOpen, pushModal, popModal])
+
+  useEffect(() => {
+    if (isOpen) return lendFocus(document.activeElement as HTMLElement | null, searchRef.current)
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) setQuery('')
@@ -177,13 +202,12 @@ function KeyboardCheatsheet({ isOpen, onClose }: Props) {
         </div>
 
         <input
+          ref={searchRef}
           type="text"
           className="kbd-cheatsheet-search"
           placeholder="Filter shortcuts…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          // biome-ignore lint/a11y/noAutofocus: search field is the primary interaction in a help dialog
-          autoFocus
         />
 
         <div className="kbd-cheatsheet-body">

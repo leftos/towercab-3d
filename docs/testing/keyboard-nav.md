@@ -65,7 +65,7 @@ For each modal, confirm: open via shortcut → focus is sensible inside → Esca
 
 | Modal | Open with | Expected close behaviour |
 |-------|-----------|--------------------------|
-| KeyboardCheatsheet | `?` | Escape closes (handler at `KeyboardCheatsheet.tsx`). Search input auto-focuses on open. |
+| KeyboardCheatsheet | `?` | Escape closes (handler at `KeyboardCheatsheet.tsx`). Search input auto-focuses on open; closing returns focus to where it was. |
 | AirportSelector | Click airport button or `Enter` on airport button | Escape or click-outside closes. Search input auto-focuses. |
 | BookmarkManager | `Ctrl+B` | Input auto-focuses. `Enter` saves; `Escape` closes. |
 | TokenPrompt | First launch only (or clear `globalSettings.cesiumIonAccessToken`) | **Known gap — no Escape handler.** Clicking "Skip for now" or "Save Token" closes. |
@@ -128,7 +128,7 @@ These are documented here so they are not lost; they are out of scope for the cu
 
 - ControlsBar dropdowns (Defaults, Look-at-Runway) are not arrow-key navigable.
 - Modals do not trap focus; Tab past the last element escapes into the background.
-- Modals do not restore focus to the previously focused element on close.
+- Modals other than KeyboardCheatsheet do not restore focus to the previously focused element on close.
 - TokenPrompt has no Escape handler.
 - No semantic landmarks (`<header>`, `<main>`, `<aside>`) — screen readers cannot navigate by region.
 - `AircraftPanel` resize handles are pointer-only (no keyboard equivalent).

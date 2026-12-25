@@ -104,7 +104,7 @@ Remote devices with touchscreens have specialized controls:
 
 The round button at the right edge, above the controls bar, shows or hides the virtual joystick.
 
-**Virtual Joystick Sensitivity:** Adjust in Settings > Controls & Camera > Input Sensitivity > Joystick Sensitivity (range: 1-10, default: 5)
+**Virtual Joystick Sensitivity:** Adjust in Settings > Camera & Input > Camera > Joystick Sensitivity (range: 1-10, default: 5)
 
 ### Device Optimization
 
@@ -123,7 +123,7 @@ In a browser on a touch device, you may also be offered optimized settings, but 
 - Replay kept for 5 minutes (3 on phones)
 - Optimized for 60 FPS on mobile devices
 
-You can change these later in Settings, by hand on the [Graphics](#graphics-tab) and [Weather](#weather-tab) tabs or all at once with Graphics Quality.
+You can change these later in Settings, by hand on the [Graphics](#graphics-tab), [Weather](#weather-tab) and [Storage & Replay](#storage--replay-tab) tabs, or all but the replay length at once with Graphics Quality.
 
 ### URL Bookmarks (Direct Links)
 
@@ -312,10 +312,9 @@ TowerCab 3D offers two primary view modes:
 
 | Control | Action |
 |---------|--------|
-| **R** | Reset heading, pitch, and FOV |
-| **r** (lowercase) | Reset position offset only |
-| **Home** | Full reset (same as R) |
-| **Shift+R** | Full reset with position |
+| **R** | Reset position offset only |
+| **Shift+R** or **Home** | Reset to your saved default view |
+| **Shift+Home** | Reset to app defaults, ignoring your saved view |
 
 ---
 
@@ -630,7 +629,7 @@ Each viewport maintains its own:
 
 ### Performance Considerations
 
-- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets in Settings > Graphics)
+- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets: terrain in Settings > Graphics, the tile cache in Settings > Storage & Replay)
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 
@@ -647,7 +646,7 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
 ### How It Works
 
 - Traffic snapshots are captured every 15 seconds automatically
-- The replay buffer stores up to 25 minutes of history (configurable in Settings > Performance)
+- The replay buffer keeps 15 minutes of history by default (5 on an iPad, 3 on a phone); set 1 to 60 minutes with **Replay Buffer Duration** in Settings > Storage & Replay
 - All aircraft within VATSIM's coverage are recorded, not just those near your current airport
 - You can switch airports while viewing a replay to see traffic at a different location
 
@@ -671,10 +670,12 @@ TowerCab 3D continuously records VATSIM traffic data, allowing you to scrub back
 
 ### Export and Import Replays
 
-In Settings > Performance, you can:
-- **Export Replay**: Save the current buffer to a JSON file
-- **Import Replay**: Load a previously saved replay file
-- **Clear Imported**: Return to live recording after importing
+In Settings > Storage & Replay, under **Replay File**, you can:
+- **Export Replay**: Save the current buffer to a JSON file (unavailable while nothing is recorded)
+- **Import Replay**: Load a replay or diagnostic file exported by TowerCab 3D; a file that cannot be used is explained in a red line under the buttons
+- **Clear Imported Data**: Return to live traffic after importing
+
+The row also shows how many snapshots are recorded and about how much memory a full buffer uses.
 
 ### Tips
 
@@ -815,7 +816,7 @@ Access these settings in **Settings > Graphics > Terrain & Buildings**.
 
 ## Settings
 
-Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. On General, Traffic & Labels, Weather and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
+Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. On General, Traffic & Labels, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
@@ -931,7 +932,7 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 | **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On (iPad and phone Off) |
 | **Shadow Mode** | Which objects cast shadows | Aircraft Only |
 
-In the Default column here and on the Weather and Performance tabs, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
+In the Default column here and on the Weather and Storage & Replay tabs, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
 
 **Terrain Quality Levels:**
 1. **Low**: Fastest loading, minimal detail
@@ -940,11 +941,9 @@ In the Default column here and on the Weather and Performance tabs, "iPad" means
 4. **Very High**: Detailed terrain
 5. **Ultra**: Maximum detail (may impact performance)
 
-**Terrain Quality and Tile Caching in insets:** each has a Main and an Insets column, and a change applies at once. Match Main, the default, uses the main view's value.
+**Terrain Quality in insets:** it has a Main and an Insets column, and a change applies at once. Match Main, the default, uses the main view's value.
 
 - **Terrain Quality**: Low and Medium give insets a fixed, coarser terrain that loads faster.
-- **Tile Caching**: 50 tiles or 200 tiles caps what each inset keeps in memory. An inset drops tiles beyond its size, while the main view keeps up to ten times its size before dropping any.
-
 **Time of Day Options:**
 - **Real Time**: Uses current UTC time for sun position
 - **Fixed Time**: Set a specific local hour (0-24) at the tower location
@@ -990,22 +989,47 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 
 **Current report** shows the airport's flight category, visibility and cloud layers.
 
-### Controls & Camera Tab
+### Camera & Input Tab
+
+**Camera**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Default FOV** | Starting field of view | 60° |
-| **Camera Speed** | WASD movement speed | 5 |
-| **Mouse Sensitivity** | Right-click drag rotation speed | 1.0x |
-| **Joystick Sensitivity** | Virtual joystick speed (touch devices) | 5 |
+| **Mouse Sensitivity** | Right-click drag rotation speed (0.1-2) | 1 |
+| **Joystick Sensitivity** | Virtual joystick speed on touch devices (1-10) | 5 |
+| **Camera Lag (Cinematic)** | How slowly the orbit camera follows the aircraft's heading and altitude changes; higher feels like a chase camera | 50% |
 
-### Performance Tab
+**Invert axes**: each row but the last has an **Invert X** and an **Invert Y** switch.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles (iPad 500, phone 200) |
-| **Disk Cache Size** | Persistent tile cache on disk | 2 GB |
-| **Max Replay Duration** | How far back replay can go | 15 min (iPad 5, phone 3) |
+| **Mouse** | Mouse drag rotation | Off |
+| **Mouse, orbit mode** | Mouse drag rotation while orbiting an aircraft | Off |
+| **Touch** | Single-finger drag on touch devices | Off |
+| **Touch, orbit mode** | Single-finger drag while orbiting an aircraft | Off |
+| **Arrow keys** | Arrow-key heading and pitch | Off |
+| **Arrow keys, orbit mode** | Arrow keys while orbiting an aircraft | Off |
+| **Invert Wheel Zoom** | Scroll-wheel zoom direction | Off |
+
+**Keyboard**: **Show Keyboard Shortcuts** opens the sheet of all keys and mouse controls, the same one `?` opens.
+
+### Storage & Replay Tab
+
+**Storage**
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Tile Cache** | Terrain and imagery tiles kept in memory, with a Main and an Insets column; Graphics Quality on the Graphics tab sets it too | 2000 tiles (iPad 500, phone 200); insets Match Main |
+| **Clear Terrain Cache** | **Clear Cache** empties the terrain tile caches in memory and on disk; use it after toggling terrain flattening or if terrain looks corrupted | - |
+
+The main view takes 50 to 5000 tiles. Insets take Match Main, 50 tiles or 200 tiles; a change applies at once. An inset drops tiles beyond its size, while the main view keeps up to ten times its size before dropping any.
+
+**Replay**
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Replay Buffer Duration** | How far back you can scrub (1-60 min) | 15 min (iPad 5, phone 3) |
+| **Replay File** | Export the recording, or import a saved one; see [Export and Import Replays](#export-and-import-replays) | - |
 
 **Performance Tips:**
 - Lower terrain quality for smoother performance on older hardware
@@ -1020,7 +1044,7 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 |---------|-------------|---------|
 | **Enable Interpolation Debug Logs** | Log interpolation data for the followed aircraft to the browser console | Off |
 | **Enable Debug Coordinate Overlay** | Show camera coordinates; click to copy terrain coordinates | Off |
-| **Import Diagnostic** | Load a `.tc3d-diag` file of raw timeline data; while it is shown, **Clear Diagnostic Data** returns to live traffic | - |
+| **Import Diagnostic** | Load a `.tc3d-diag` file of raw timeline data (a file that cannot be used is explained in a red line under the button); while it is shown, **Clear Diagnostic Data** returns to live traffic | - |
 
 ### About Tab
 
@@ -1135,8 +1159,8 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 | S | Move backward |
 | A | Strafe left |
 | D | Strafe right |
-| Q | Move down |
-| E | Move up |
+| Q | Move down (3D view, not in orbit mode) |
+| E | Move up (3D view, not in orbit mode) |
 | Shift + WASD | Sprint (3x speed) |
 | Ctrl + WASD | Fine control (0.2x speed) |
 
@@ -1162,22 +1186,23 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 | Key | Action |
 |-----|--------|
 | T | Toggle 3D / top-down view |
-| R | Reset view (heading, pitch, FOV) |
-| r | Reset position offset only |
-| Home | Full reset |
-| Shift+R | Full reset with position |
+| R | Reset position offset only |
+| Shift+R or Home | Reset to your saved default view |
+| Shift+Home | Reset to app defaults, ignoring your saved view |
 
 ### Following
 
 | Key | Action |
 |-----|--------|
 | O | Toggle Tower / Orbit mode |
+| W/A/S/D (orbit mode) | Leave orbit mode and look at the aircraft |
 | Escape | Stop following |
 
 ### Tools
 
 | Key | Action |
 |-----|--------|
+| ? | Show the keyboard shortcuts sheet; closing it returns the focus to where it was |
 | M | Toggle measuring tool |
 | Ctrl+K | Open global aircraft search |
 | Ctrl+B | Open bookmark manager |
@@ -1201,8 +1226,8 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 
 | Key | Action |
 |-----|--------|
-| W/S | Move model north/south |
-| A/D | Move model west/east |
+| W/S | Move model forward/back, relative to the camera |
+| A/D | Move model left/right, relative to the camera |
 | Q/E | Move model down/up |
 | Z/X | Rotate model (CCW/CW) |
 | Tab | Switch to Camera mode |

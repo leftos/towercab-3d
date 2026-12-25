@@ -17,6 +17,15 @@ describe('formatSettingValue', () => {
     expect(formatSettingValue({ kind: 'toggle' }, false)).toBe('Off')
   })
 
+  it.each([
+    [false, false, 'Off'],
+    [true, false, 'X'],
+    [false, true, 'Y'],
+    [true, true, 'X and Y'],
+  ])('names the inverted axes for X %s and Y %s as %s', (invertX, invertY, text) => {
+    expect(formatSettingValue({ kind: 'axes' }, { invertX, invertY })).toBe(text)
+  })
+
   it('shows an option by its label without the explanation in brackets', () => {
     const options = [
       { value: 'full', label: 'Full (callsign + type)' },

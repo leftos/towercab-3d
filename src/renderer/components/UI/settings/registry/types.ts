@@ -2,9 +2,9 @@ import type { ComponentType } from 'react'
 import type { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { useSettingsStore } from '@/stores/settingsStore'
 import type { GlobalSettings } from '@/types'
-import type { AircraftSettings, CesiumSettings, DEFAULT_SETTINGS } from '@/types/settings'
+import type { AircraftSettings, AxisInvertSettings, CesiumSettings, DEFAULT_SETTINGS } from '@/types/settings'
 
-export type SettingValue = string | number | boolean
+export type SettingValue = string | number | boolean | AxisInvertSettings
 
 /** The display fields of `settingsStore` that every reader takes from `globalSettingsStore` instead */
 type SharedDisplayField =
@@ -69,14 +69,20 @@ export interface TextSpec {
   secret?: boolean
 }
 
-export type ControlSpec = ToggleSpec | SliderSpec | ChoiceSpec<SettingValue> | TextSpec
+/** Two switches in one row, for the horizontal and the vertical axis of one input */
+export interface AxesSpec {
+  kind: 'axes'
+}
+
+export type ControlSpec = ToggleSpec | SliderSpec | ChoiceSpec<SettingValue> | TextSpec | AxesSpec
 
 /** The controls that can set a value of type V: a slider only for any number, options only for V's own values */
 export type ControlFor<V extends SettingValue> =
   | (boolean extends V ? ToggleSpec : never)
   | (number extends V ? SliderSpec : never)
   | (string extends V ? TextSpec : never)
-  | ([Exclude<V, boolean>] extends [never] ? never : ChoiceSpec<V>)
+  | (AxisInvertSettings extends V ? AxesSpec : never)
+  | ([Exclude<V, boolean | AxisInvertSettings>] extends [never] ? never : ChoiceSpec<V>)
 
 /**
  * How one value is read from a store's values and written with the store's actions; a shared
@@ -148,6 +154,8 @@ export interface PanelItem {
   label: string
   /** Words a user may search for that the label does not have */
   keywords?: readonly string[]
+  /** Works only in the desktop app: a page in a remote browser leaves the panel out */
+  tauriOnly?: boolean
   Component: ComponentType
 }
 

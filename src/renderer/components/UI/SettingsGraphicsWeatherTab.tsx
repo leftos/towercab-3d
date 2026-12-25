@@ -4,7 +4,6 @@ import { useSettingsStore } from '../../stores/settingsStore'
 import type {
   BuildingEffects,
   BuildingQuality,
-  InsetCachePreset,
   InsetFrameratePreset,
   InsetMsaaPreset,
   InsetTerrainPreset,
@@ -58,10 +57,6 @@ function SettingsGraphicsWeatherTab({ onRestartNeeded }: SettingsGraphicsWeather
   const enableTerrainFlattening = useSettingsStore((state) => state.cesium.enableTerrainFlattening)
   const terrainBlendDistance = useSettingsStore((state) => state.cesium.terrainBlendDistance)
   const updateCesiumSettings = useSettingsStore((state) => state.updateCesiumSettings)
-
-  // Memory settings
-  const inMemoryTileCacheSize = useSettingsStore((state) => state.memory.inMemoryTileCacheSize)
-  const updateMemorySettings = useSettingsStore((state) => state.updateMemorySettings)
 
   // Lighting & atmosphere settings
   const timeMode = useSettingsStore((state) => state.cesium.timeMode)
@@ -360,42 +355,6 @@ function SettingsGraphicsWeatherTab({ onRestartNeeded }: SettingsGraphicsWeather
             </div>
           </>
         )}
-
-        <div className="setting-item">
-          <span>Tile Caching</span>
-          <div className="setting-pair">
-            <div className="setting-column">
-              <div className="setting-column-label">Main</div>
-              <select
-                value={inMemoryTileCacheSize}
-                onChange={(e) => updateMemorySettings({ inMemoryTileCacheSize: Number(e.target.value) })}
-                className="select-input"
-              >
-                <option value={500}>500 tiles</option>
-                <option value={1000}>1000 tiles</option>
-                <option value={2000}>2000 tiles</option>
-                <option value={4000}>4000 tiles</option>
-              </select>
-            </div>
-            <div className="setting-column">
-              <div className="setting-column-label">Insets</div>
-              <select
-                value={insetGraphics.cache}
-                onChange={(e) =>
-                  updateGraphicsSettings({
-                    insetGraphics: { ...insetGraphics, cache: e.target.value as InsetCachePreset },
-                  })
-                }
-                className="select-input"
-              >
-                <option value="match">Match Main</option>
-                <option value="minimal">50 tiles</option>
-                <option value="standard">200 tiles</option>
-              </select>
-            </div>
-          </div>
-          <p className="setting-hint">How many terrain/imagery tiles to cache in memory. Higher uses more RAM.</p>
-        </div>
 
         <div className="setting-item">
           <label>

@@ -8,12 +8,6 @@ import {
   type ImportExportPanelViewProps,
 } from '@/components/UI/settings/panels/ImportExportPanel'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
-import { isRemoteMode } from '@/utils/remoteMode'
-
-vi.mock('@/utils/remoteMode', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/remoteMode')>()),
-  isRemoteMode: vi.fn(() => false),
-}))
 
 interface ElementProps {
   children?: ReactNode
@@ -94,15 +88,9 @@ describe('the Electron migration message', () => {
   })
 })
 
-describe('the import / export settings panel in a remote browser', () => {
+describe('the import / export settings panel with its store', () => {
   afterEach(() => {
-    vi.mocked(isRemoteMode).mockReturnValue(false)
     vi.restoreAllMocks()
-  })
-
-  it('is hidden in a remote browser', () => {
-    vi.mocked(isRemoteMode).mockReturnValue(true)
-    expect(renderToStaticMarkup(createElement(ImportExportPanel))).toBe('')
   })
 
   it('shows on the desktop', () => {

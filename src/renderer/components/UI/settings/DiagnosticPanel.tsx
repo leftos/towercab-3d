@@ -1,43 +1,18 @@
 import { Upload } from 'lucide-react'
 import { useRef } from 'react'
+import {
+  type FileChangeHandler,
+  type ReplayFileTexts,
+  useReplayFileImport,
+} from '@/components/UI/settings/panels/useReplayFileImport'
 import { DIAGNOSTIC_FILE_EXTENSION } from '@/constants/diagnostic'
 import { useReplayStore } from '@/stores/replayStore'
 import '@/components/UI/settings/SettingsDrawer.css'
 
-type FileChangeHandler = (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>
-
-/** Reads the picked diagnostic file into the replay store, and tells the user when it cannot be used */
-export function useDiagnosticImport(): FileChangeHandler {
-  const importReplay = useReplayStore((state) => state.importReplay)
-
-  const handleDiagnosticFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    try {
-      const text = await file.text()
-      const data = JSON.parse(text)
-
-      if (!data || typeof data !== 'object') {
-        alert('Invalid diagnostic file: not a valid JSON object')
-        return
-      }
-
-      const success = importReplay(data)
-      if (!success) {
-        alert('Invalid diagnostic file format. Check console for details.')
-      }
-    } catch (error) {
-      const message =
-        error instanceof SyntaxError ? 'Invalid JSON format' : error instanceof Error ? error.message : 'Unknown error'
-      console.error('[Diagnostic Import] Failed to read file:', error)
-      alert(`Failed to read diagnostic file: ${message}`)
-    } finally {
-      e.target.value = ''
-    }
-  }
-
-  return handleDiagnosticFileChange
+export const DIAGNOSTIC_FILE_TEXTS: ReplayFileTexts = {
+  panel: 'diagnostic',
+  name: 'diagnostic file',
+  refused: 'Invalid diagnostic file format. Check console for details.',
 }
 
 interface DiagnosticPanelViewProps {
@@ -45,11 +20,14 @@ interface DiagnosticPanelViewProps {
   viewing: boolean
   /** The airport the imported data was recorded at, if it names one */
   airportIcao: string | null
+  /** Why the last picked file could not be used, or null */
+  message: string | null
   onFileChange: FileChangeHandler
   onClear: () => void
 }
 
-export function DiagnosticPanelView({ viewing, airportIcao, onFileChange, onClear }: DiagnosticPanelViewProps) {
+export function DiagnosticPanelView(props: DiagnosticPanelViewProps) {
+  const { viewing, airportIcao, message, onFileChange, onClear } = props
   const fileInputRef = useRef<HTMLInputElement>(null)
   const importButtonRef = useRef<HTMLButtonElement>(null)
   const clear = () => {
@@ -72,6 +50,9 @@ export function DiagnosticPanelView({ viewing, airportIcao, onFileChange, onClea
         <input ref={fileInputRef} type="file" accept={`.${DIAGNOSTIC_FILE_EXTENSION}`} onChange={onFileChange} hidden />
       </div>
       <p className="drawer-hint">Load a .tc3d-diag file with raw timeline data for debugging.</p>
+      <p className={message ? 'drawer-status drawer-error' : 'drawer-status'} role="status">
+        {message}
+      </p>
       {viewing && (
         <div className="drawer-foot">
           <span className="drawer-notice">{`Viewing diagnostic data${airportIcao ? ` (${airportIcao})` : ''}`}</span>
@@ -89,11 +70,12 @@ export function DiagnosticPanel() {
   const importedTimeRange = useReplayStore((state) => state.importedTimeRange)
   const importedAppState = useReplayStore((state) => state.importedAppState)
   const clearImportedReplay = useReplayStore((state) => state.clearImportedReplay)
-  const onFileChange = useDiagnosticImport()
+  const { message, onFileChange } = useReplayFileImport(DIAGNOSTIC_FILE_TEXTS)
   return (
     <DiagnosticPanelView
       viewing={importedTimeRange !== null && importedAppState !== null}
       airportIcao={importedAppState?.airport?.icao ?? null}
+      message={message}
       onFileChange={onFileChange}
       onClear={clearImportedReplay}
     />

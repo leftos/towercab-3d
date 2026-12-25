@@ -11,7 +11,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Changed
 - Settings is now a drawer at the right edge that you can resize: the view beside it stays live, and camera keys keep working.
-- Settings has new General, Weather and Traffic & Labels pages, where each setting you change gets a button that puts it back.
+- Settings has new General, Traffic & Labels, Weather, Camera & Input and Storage & Replay pages, where each setting you change gets a button that puts it back.
 - The app runs much smoother with insets open, because aircraft too far away to be drawn no longer take up time.
 - New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
@@ -56,9 +56,10 @@ All notable changes to TowerCab 3D will be documented in this file.
 - 3D buildings no longer look daylit at night: the sun stops lighting them once it sets, and they dim along with the ground when night darkening is on.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
+- The keyboard shortcuts sheet now says what Q, E and the zoom keys really do, and no longer lists keys that do nothing.
 
 ### Removed
-- The Theme and Cloud Opacity settings are gone, since neither changed anything.
+- The Theme, Cloud Opacity, Default FOV, Camera Speed and Disk Cache Size settings are gone, since none of them changed anything.
 
 ## [0.3.1-alpha] - 2026-12-23
 
