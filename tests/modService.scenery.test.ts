@@ -99,6 +99,11 @@ async function load(mods: Record<string, Manifest>, disabled: string[] = []) {
   return modService
 }
 
+/** What the Errors page says to do about a scenery model that did not load. */
+function modelFix(modelId: string): string {
+  return `Check the model file of "${modelId}": it may be missing or damaged.`
+}
+
 /** The tower-positions entry for KSFO, and whether it is the user's own. */
 function towerPosition(height: number, isOverride: boolean): void {
   modsApi.readTowerPositions.mockResolvedValue({ KSFO: { view3d: camera(height) } })
@@ -211,7 +216,12 @@ describe('ModService.getScenery', () => {
       const service = await load(Object.fromEntries(paths.map((path) => [path, scenery(path)])))
       expect(service.getScenery('KSFO')?.modId).toBe(idOf(last))
       expect(service.getModLoadingResult().errors).toEqual([
-        { path: first, error: `Two scenery mods for KSFO: ${first} and ${last}. Using ${last}`, type: 'scenery' },
+        {
+          path: first,
+          error: `Two scenery mods for KSFO: ${first} and ${last}. Using ${last}`,
+          fix: 'Keep one: delete the folder of the other, or switch it off in Your mods.',
+          type: 'scenery',
+        },
       ])
     }
   })
@@ -221,7 +231,12 @@ describe('ModService.getScenery', () => {
     expect(service.getScenery('KSFO')).toBeNull()
     expect(service.getModLoadingResult().scenery).toEqual([])
     expect(service.getModLoadingResult().errors).toEqual([
-      { path: USER, error: 'name: 1 is not text; airport: "K" is not 3 or 4 letters or digits', type: 'scenery' },
+      {
+        path: USER,
+        error: 'name: 1 is not text; airport: "K" is not 3 or 4 letters or digits',
+        fix: 'Correct these entries in manifest.json.',
+        type: 'scenery',
+      },
     ])
   })
 
@@ -364,8 +379,8 @@ describe('ModService.reportSceneryModelError', () => {
     service.reportSceneryModelError(id, 'tower', new Error('no such file, again'))
     service.reportSceneryModelError(id, 'terminal', 'broken')
     expect(service.getModLoadingResult().errors).toEqual([
-      { path: USER, error: 'Model "tower" failed to load: no such file', type: 'scenery' },
-      { path: USER, error: 'Model "terminal" failed to load: broken', type: 'scenery' },
+      { path: USER, error: 'Model "tower" failed to load: no such file', fix: modelFix('tower'), type: 'scenery' },
+      { path: USER, error: 'Model "terminal" failed to load: broken', fix: modelFix('terminal'), type: 'scenery' },
     ])
   })
 })
@@ -394,8 +409,13 @@ describe('ModService flashing lights', () => {
     service.reportSceneryFlashingLightMissing(id, 'tower', 'other')
     service.reportSceneryModelError(id, 'tower', new Error('again'))
     expect(service.getModLoadingResult().errors).toEqual([
-      { path: USER, error: 'Model "tower" failed to load: no such file', type: 'scenery' },
-      { path: USER, error: 'Model "tower": no glowing material is named "lamp", so nothing flashes', type: 'scenery' },
+      { path: USER, error: 'Model "tower" failed to load: no such file', fix: modelFix('tower'), type: 'scenery' },
+      {
+        path: USER,
+        error: 'Model "tower": no glowing material is named "lamp", so nothing flashes',
+        fix: 'Name the glowing material "lamp" in the model file, or correct flashingLight.material in manifest.json.',
+        type: 'scenery',
+      },
     ])
   })
 })

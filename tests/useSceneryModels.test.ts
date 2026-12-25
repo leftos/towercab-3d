@@ -253,7 +253,7 @@ function loadOnDefaultHarmonics(id: string) {
   })
 }
 
-/** The errors the Mods tab lists for a scenery mod. */
+/** The errors the Mods and Scenery screen lists for a scenery mod. */
 function errorsOf(scenery: LoadedScenery): string[] {
   return modService
     .getModLoadingResult()
@@ -363,7 +363,12 @@ describe('useSceneryModels', () => {
     expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/terminal.*KSFO/), expect.any(Error))
     const errors = modService.getModLoadingResult().errors.filter((error) => error.path === KSFO.modId)
     expect(errors).toEqual([
-      { path: KSFO.modId, error: 'Model "terminal" failed to load: bad glTF', type: 'scenery' },
+      {
+        path: KSFO.modId,
+        error: 'Model "terminal" failed to load: bad glTF',
+        fix: 'Check the model file of "terminal": it may be missing or damaged.',
+        type: 'scenery',
+      },
     ])
   })
 

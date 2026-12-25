@@ -65,6 +65,15 @@
   color: var(--accent);
 }
 
+.control-button.primary {
+  background: #4a90d9;
+  border-color: #4a90d9;
+}
+
+.control-button.primary:hover {
+  background: #5a9fe9;
+}
+
 .control-button.has-default {
   border-color: rgba(79, 195, 247, 0.5);
 }
@@ -1330,6 +1339,16 @@
   .control-button {
     padding: 6px;
     min-width: auto;
+  }
+
+  /* Keep the replay bar's last buttons on the screen */
+  .replay-controls-center {
+    min-width: 120px;
+    margin: 0 8px;
+  }
+
+  .replay-controls-right {
+    gap: 6px;
   }
 
   /* Make mode toggle smaller */

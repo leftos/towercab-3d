@@ -222,6 +222,7 @@ The bottom bar has two modes, toggled by the button on the far left:
 **Right Section:**
 - **Measure**: Activates distance measuring tool
 - **Add Inset**: Creates a new inset viewport
+- **Mods and Scenery**: Opens the [Mods and Scenery screen](#mods-and-scenery-screen)
 - **Settings Button**: Opens configuration modal
 
 #### Replay Controls Mode
@@ -242,6 +243,7 @@ Switch to this mode to scrub through recorded traffic history:
 **Right Section:**
 - **Speed Selector**: 0.5x, 1x, 2x, or 4x playback speed
 - **LIVE Button**: Return to real-time data
+- **Mods and Scenery**: Opens the [Mods and Scenery screen](#mods-and-scenery-screen)
 - **Settings Button**: Opens configuration modal
 
 ### Aircraft Panel (Right Side)
@@ -949,12 +951,6 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 - Close unused inset viewports
 - Use "Aircraft Only" shadow mode for better performance
 
-### Mods Tab
-
-Lists your installed mods. **Scenery**, above **Tower Models**, shows each scenery mod's airport, name, author, version and model count, with a **Built-in** badge on scenery shipped with the app. See [Scenery Mods](#scenery-mods) for what it draws.
-
-To disable a mod, uncheck it, click **Save Changes** and restart the application. Mods that failed to load are listed under **Errors**, as are two scenery mods of your own for one airport and a scenery model that fails to load, as `Model "<id>" failed to load: <reason>`. See [MODDING.md](MODDING.md) for the manifest formats.
-
 ### Advanced Tab
 
 | Setting | Description | Default |
@@ -1033,6 +1029,16 @@ TowerCab 3D supports custom 3D models for aircraft, control towers and airport s
    - Towers: `mods/towers/{ICAO}/`
 2. Each mod needs a `manifest.json` and a `model.glb` file
 3. Restart the application to load new mods
+
+### Mods and Scenery Screen
+
+The **Mods and Scenery** button in the controls bar and the replay bar opens this screen. A menu on its left has two pages.
+
+**Your mods** lists what is installed: scenery, tower models (each with **Reposition**), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions. **Scenery** shows each scenery mod's airport, name, author, version and model count, with a **Built-in** badge on scenery shipped with the app. To disable a mod, uncheck it, click **Save Changes** and restart the application.
+
+**Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
+
+**Escape** or the X closes the screen, and so does a click beside it unless a switch is unsaved. It fills a narrow window. The screen and Settings are never open together, and the command line does not open over it. See [MODDING.md](MODDING.md) for the manifest formats.
 
 ### Aircraft Mods
 

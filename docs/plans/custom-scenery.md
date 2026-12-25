@@ -47,7 +47,7 @@ The buildings of the showcase airports are chosen by the owner from a survey, an
 ```
 
 - `position` and `cameraPosition` mean what `modelPosition` and `cameraPosition` mean in tower mods. `role` is `tower` or absent.
-- A bad entry (missing file, unknown role, malformed OSM id) is listed as an error in the Mods tab; it is never skipped silently.
+- A bad entry (missing file, unknown role, malformed OSM id) is listed as an error on the Mods and Scenery screen; it is never skipped silently.
 
 ### Behaviour
 
@@ -74,7 +74,7 @@ Linear: one parent, "Custom scenery for iconic airports", in `vNext`, with the i
 **1. Format and loading** (implementer)
 - Discovery: `src-tauri/src/mods.rs` (`parse_manifest_for_discovery`), `src-tauri/src/server.rs`, `scripts/dev/mods.ts`.
 - Types and registry: `types/mod.ts`, `services/ModService.ts`, `utils/tauriApi.ts`; camera position in `stores/airportStore.ts`.
-- Mods tab: a Scenery section in `SettingsModsTab.tsx` with the existing enable switch.
+- Mods and Scenery screen: a Scenery section in `mods/YourModsPage.tsx` with the enable switch.
 
 **2. Rendering** (implementer, after 1)
 - New `hooks/useSceneryModels.ts`. The ground placement, night factor and load/cancel logic of `useTowerModel.ts` moves into a shared helper that both hooks use.

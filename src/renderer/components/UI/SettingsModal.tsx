@@ -8,19 +8,10 @@ import SettingsAircraftLabelsTab from './SettingsAircraftLabelsTab'
 import SettingsConfigurationTab from './SettingsConfigurationTab'
 import SettingsControlsCameraTab from './SettingsControlsCameraTab'
 import SettingsGraphicsWeatherTab from './SettingsGraphicsWeatherTab'
-import SettingsModsTab from './SettingsModsTab'
 import SettingsPerformanceTab from './SettingsPerformanceTab'
 import './ControlsBar.css'
 
-type SettingsTab =
-  | 'configuration'
-  | 'aircraft'
-  | 'graphics'
-  | 'controls'
-  | 'performance'
-  | 'mods'
-  | 'advanced'
-  | 'about'
+type SettingsTab = 'configuration' | 'aircraft' | 'graphics' | 'controls' | 'performance' | 'advanced' | 'about'
 
 interface SettingsModalProps {
   isOpen: boolean
@@ -269,13 +260,6 @@ function SettingsModal({ isOpen, onClose, onShowImportModal, onShowExportModal, 
           </button>
           <button
             type="button"
-            className={`tab-button ${activeTab === 'mods' ? 'active' : ''}`}
-            onClick={() => setActiveTab('mods')}
-          >
-            Mods
-          </button>
-          <button
-            type="button"
             className={`tab-button ${activeTab === 'advanced' ? 'active' : ''}`}
             onClick={() => setActiveTab('advanced')}
           >
@@ -302,7 +286,6 @@ function SettingsModal({ isOpen, onClose, onShowImportModal, onShowExportModal, 
           {activeTab === 'graphics' && <SettingsGraphicsWeatherTab />}
           {activeTab === 'controls' && <SettingsControlsCameraTab />}
           {activeTab === 'performance' && <SettingsPerformanceTab />}
-          {activeTab === 'mods' && <SettingsModsTab onRequestClose={onClose} />}
           {activeTab === 'advanced' && <SettingsAdvancedTab />}
           {activeTab === 'about' && <SettingsAboutTab />}
         </div>

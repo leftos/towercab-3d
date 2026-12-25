@@ -3,8 +3,10 @@ import { PLAYBACK_SPEEDS } from '../../constants/replay'
 import { useReplayPlayback } from '../../hooks/useReplayPlayback'
 import { useAircraftTimelineStore } from '../../stores/aircraftTimelineStore'
 import { useReplayStore } from '../../stores/replayStore'
+import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import type { PlaybackSpeed } from '../../types/replay'
 import { formatDuration, formatRelativeTime, formatUTCTime } from '../../utils/formatting'
+import ModsButton from './mods/ModsButton'
 import './ControlsBar.css'
 
 interface ReplayControlsProps {
@@ -102,6 +104,7 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return
       }
+      if (useUIFeedbackStore.getState().isInputBlocked()) return
 
       switch (e.key) {
         case ' ':
@@ -222,6 +225,8 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
         <button type="button" className={`live-btn ${isLive ? 'active' : ''}`} onClick={goLive} title="Return to live">
           LIVE
         </button>
+
+        <ModsButton />
 
         <button type="button" className="control-button" onClick={onSettingsClick} title="Settings (Ctrl+,)">
           <svg

@@ -617,7 +617,7 @@ Host paths are not treated as secret, and converted GLBs embed their MSFS source
   `/api/diagnostic` answers "Could not save the diagnostic" (a remote browser shows it as the toast "Could not save the diagnostic"), and file serving and path checks "Could not read the file".
 - `disabledMods` is a shared setting holding mod ids (`DiscoveredMod.id`, e.g. `mods/aircraft/b738`), never host paths. Saved absolute entries (a Windows drive, `\\?\`, UNC, or a macOS `/…` path) are rewritten to ids when the settings file is read and on a remote write; an entry with no `mods` folder or with `.`/`..` is dropped, logged once per process as `[Settings] Dropped <n> disabled-mod entries that name no mod folder`.
 
-  The Mods tab stores and compares ids. The desktop's `discover_all_mods` result gains `id` while its `path` stays absolute.
+  The Mods and Scenery screen stores and compares ids. The desktop's `discover_all_mods` result gains `id` while its `path` stays absolute.
 - A second test fills every path field with host paths and requires no string of the remote view to hold one or to look like an absolute path (a drive letter, `\\` or `/`); the `/api/msfs/index` and `/api/msfs/models` responses are checked the same way.
 
 The host webview reads every field except `vnasTokens` (`read_global_settings` never returns them). Only Rust writes the tokens (`read_vnas_tokens` / `write_vnas_tokens`, used by `vnas.rs`): a host write keeps the tokens already in the file, and an empty ion token from the host keeps the stored one. `vnasTokens` is not in the TypeScript `GlobalSettings` type.

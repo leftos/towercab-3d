@@ -1,0 +1,375 @@
+/* Mods and Scenery screen: a menu on the left, its page on the right */
+/* Above the small panels and buttons that float over the view, since the screen covers nearly all of it */
+.settings-modal-overlay.mods-overlay {
+  z-index: 1100;
+}
+
+/* The app's messages answer the screen's buttons, so they show over it */
+:root:has(.mods-overlay) .command-input-container {
+  z-index: 1110;
+}
+
+.settings-modal.mods-modal {
+  width: min(1120px, calc(100% - 48px));
+  max-width: none;
+  height: calc(100% - 64px);
+  max-height: none;
+  font-size: 14px;
+}
+
+.mods-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.mods-menu {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 190px;
+  padding: 12px 0;
+  border-right: 1px solid var(--white-a10);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.mods-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 10px 16px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mods-menu-item:hover {
+  background: var(--white-a05);
+}
+
+.mods-menu-item.active {
+  border-left-color: var(--accent);
+  background: var(--white-a05);
+  color: var(--accent);
+}
+
+.mods-menu-item:focus-visible {
+  outline-offset: -3px;
+}
+
+.mods-menu-count {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: rgba(239, 83, 80, 0.2);
+  color: #ff8a80;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.mods-page {
+  flex: 1;
+  min-width: 0;
+}
+
+.mods-page:focus-visible {
+  outline-offset: -3px;
+}
+
+.mods-page-title {
+  margin: 0 0 16px;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mods-hint {
+  margin: 0 0 14px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mods-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 72px 24px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.mods-empty b {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mods-modal .settings-section h3,
+.mods-modal .close-button {
+  color: var(--text-secondary);
+}
+
+.mods-modal .settings-section .mods-hint {
+  margin: 0;
+}
+
+.mods-modal .collapsible-toggle:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.mods-modal .control-button {
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.mods-modal .control-button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg-app);
+  font-weight: 600;
+}
+
+.mods-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mod-item {
+  padding: 10px 12px;
+  border: 1px solid var(--white-a15);
+  border-radius: var(--radius-sm);
+  background: #1a1a2e;
+}
+
+.mod-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mod-checkbox {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.mod-checkbox input {
+  flex: none;
+  margin: 0;
+}
+
+.mod-name {
+  color: var(--text-primary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.mod-repo-badge {
+  padding: 2px 6px;
+  border: 1px solid var(--white-a30);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pending-badge {
+  color: var(--accent-warn);
+  font-weight: bold;
+}
+
+.position-button {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.position-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.mod-details {
+  margin-top: 4px;
+  margin-left: 24px;
+  color: var(--text-secondary);
+  font-size: 0.85em;
+}
+
+.mod-author {
+  margin-right: 8px;
+}
+
+.mod-path,
+.mod-position,
+.vmr-file {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.position-source {
+  font-style: italic;
+}
+
+.vmr-file {
+  display: block;
+}
+
+.errors-list .mod-item {
+  border-color: rgba(239, 83, 80, 0.6);
+  background: rgba(239, 83, 80, 0.08);
+}
+
+.mod-error-name {
+  margin: 0 0 3px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mod-error-name span {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.mod-error {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mod-error dt {
+  color: var(--text-secondary);
+}
+
+.mod-error dd {
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mod-error .mod-error-path {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+/* Stays in sight at the bottom of the page while its list scrolls; opaque, since the list passes under it */
+.pending-changes-bar {
+  position: sticky;
+  bottom: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--accent-warn);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(var(--bg-panel-strong), var(--bg-panel-strong)), var(--bg-app);
+}
+
+.pending-notice {
+  color: var(--accent-warn);
+  font-size: 0.9em;
+}
+
+.git-repos-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.update-repos-button {
+  align-self: flex-start;
+}
+
+.update-repos-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.update-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.update-result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--white-a15);
+  border-radius: var(--radius-sm);
+  font-size: 0.9em;
+}
+
+.update-repo-name {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.update-status {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.update-result-item.updated {
+  border-color: var(--accent-ok);
+}
+
+.update-result-item.updated .update-status {
+  color: var(--accent-ok);
+}
+
+.update-result-item.failed {
+  border-color: var(--accent-danger);
+}
+
+.update-result-item.failed .update-status {
+  color: #ff8a80;
+}
+
+@media (max-width: 760px) {
+  .settings-modal.mods-modal {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .mods-menu {
+    width: 148px;
+  }
+
+  .mods-menu-item {
+    padding: 10px 12px;
+  }
+
+  .mods-modal .settings-content {
+    padding: 16px;
+  }
+}

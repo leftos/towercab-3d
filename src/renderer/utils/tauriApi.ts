@@ -135,7 +135,7 @@ export const modApi = {
     }
     // Fetch from HTTP API
     const response = await fetch('/api/mods/discover')
-    if (!response.ok) return []
+    if (!response.ok) throw new Error(`Failed to list mods: ${response.status}`)
     return response.json()
   },
 

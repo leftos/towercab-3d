@@ -289,7 +289,7 @@ TowerCab 3D includes a built-in tool to reposition tower models without manually
 
 **To reposition a tower mod:**
 
-1. Open **Settings > Mods** tab
+1. Click **Mods and Scenery** in the controls bar and open **Your mods**
 2. Find your tower mod and click **Reposition**
 3. The app enters a two-step positioning wizard:
 
@@ -312,7 +312,7 @@ The updated `modelPosition` and `cameraPosition` are saved directly to your mani
 
 ## Scenery Mods
 
-A scenery mod describes many models for one airport. TowerCab 3D draws the models, hides the OSM (OpenStreetMap) buildings they replace or remove, and uses the camera position. The mod is listed under **Settings > Mods**.
+A scenery mod describes many models for one airport. TowerCab 3D draws the models, hides the OSM (OpenStreetMap) buildings they replace or remove, and uses the camera position. The mod is listed on the **Mods and Scenery** screen, under **Your mods**.
 
 ### Manifest Format
 
@@ -358,21 +358,21 @@ The OSM ids above are placeholders.
 | `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
 | `cameraPosition` | object | No | `lat`, `lon` and `height` above ground in meters (required), `heading` (default 0) |
 
-An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** in the Mods tab names each bad field.
+An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** on the Mods and Scenery screen names each bad field.
 
 ### How Scenery Draws
 
 - Models are drawn wherever a view draws 3D buildings: the main view while **Show 3D Buildings** is on, and inset windows while their 3D buildings setting is on too
 - An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing
 - An id hides a building with all its parts, or the one building part that has that id
-- A model that fails to load is listed under **Errors** in the Mods tab as `Model "<id>" failed to load: <reason>`
+- A model that fails to load is listed under **Errors** on the Mods and Scenery screen as `Model "<id>" failed to load: <reason>`
 
 ### Model Lighting
 
 - The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model
 - A model's lamps burn steadily unless its `flashingLight` names their material, as in `"flashingLight": { "material": "...", "flashesPerMinute": 30 }`. At night that material's light is lit for the first half of each period and dark for the rest
 - Lamps of one rate flash in step by the clock, in the main view and in insets
-- The material must give light (an emissive factor above 0). Otherwise the model is still drawn, and **Errors** in the Mods tab lists `Model "<id>": no glowing material is named "<material>", so nothing flashes`
+- The material must give light (an emissive factor above 0). Otherwise the model is still drawn, and **Errors** on the Mods and Scenery screen lists `Model "<id>": no glowing material is named "<material>", so nothing flashes`
 - Red flashing obstruction lamps flash 30 times a minute (FAA AC 150/5345-43J, Table 3-5). Buildings normally carry steady red lights (FAA AC 70/7460-1N, section 5.7)
 - Tower mods have no `flashingLight` field
 - Reflections on a model dim to a tenth at full night
@@ -625,22 +625,22 @@ For best results, convert SketchUp models to GLB:
 
 ## Managing Mods
 
-### Mods Tab in Settings
+### The Mods and Scenery Screen
 
-Open **Settings > Mods** to view all installed mods and their status:
+Click **Mods and Scenery** in the controls bar or the replay bar. **Your mods** shows the installed mods and their status:
 
 - **Scenery**: Lists all scenery mods with their ICAO code, name, author, version and model count; ones shipped with the app carry a **Built-in** badge
 - **Tower Models**: Lists all tower mods with their ICAO code, name, author, and position source
 - **Aircraft Models**: Lists all aircraft mods with their aircraft types
 - **VMR Files**: Shows loaded VMR files and rule counts
 - **Tower Positions**: Shows counts of bundled and custom tower positions
-- **Errors**: Lists any mods that failed to load (missing manifest, invalid model file, etc.), and two scenery mods of your own for one airport
+The screen's **Errors** page, with a count in the menu, lists mods that failed to load (missing manifest, invalid model file, etc.), two scenery mods of your own for one airport, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 
 ### Enabling/Disabling Mods
 
-You can disable individual mods from the Mods tab:
+You can disable individual mods on the Mods and Scenery screen:
 
-1. Open **Settings > Mods**
+1. Open **Mods and Scenery** > **Your mods**
 2. Uncheck the checkbox next to any mod you want to disable
 3. Click **Save Changes**
 4. Restart the application for changes to take effect
@@ -652,8 +652,8 @@ Disabled mods will be skipped during loading. This is useful for troubleshooting
 1. Place your mod folder in the appropriate `mods/aircraft` or `mods/towers` directory
 2. Restart TowerCab 3D
 3. The application will load your mod automatically
-4. Open **Settings > Mods** to verify your mod was loaded correctly
-5. Check the Errors section for any loading issues
+4. Open **Mods and Scenery** to verify your mod was loaded correctly
+5. Check its **Errors** page for any loading issues
 
 ## Troubleshooting
 

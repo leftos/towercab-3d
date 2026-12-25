@@ -671,9 +671,7 @@ export function useCameraInput(
         } else if (positioningState.step === 'camera') {
           // Step 2: Camera Positioning - allow normal camera movement, intercept Enter/Esc
           if (key === 'Enter') {
-            // Save will be handled by the save logic in SettingsModsTab
-            // For now, emit an event or call a save function
-            // The actual save logic will be added when we implement the save functionality
+            // TowerPositioningOverlay saves on this event
             window.dispatchEvent(new CustomEvent('tower-positioning-save'))
             return
           }

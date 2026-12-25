@@ -26,7 +26,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Which aircraft the weather hides (labels, Nearby Aircraft filter, insets) | `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useDatablockWeather.ts` → `hooks/useCesiumLabels.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumWeatherStages.ts` → `tests/weatherVisibility.test.ts` | "Weather Data Flow" below |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
-| Scenery mods (manifest, discovery, registry, default camera, Mods tab) | `utils/sceneryManifest.ts` → `types/mod.ts` → `services/ModService.ts` (`getScenery`, `getDefaultCamera`, `subscribe`) → `hooks/useAirportScenery.ts` → `src-tauri/src/mods.rs` with `scripts/dev/mods.ts` → `components/UI/SettingsModsTab.tsx` | [MODDING.md](../MODDING.md) |
+| Scenery mods (manifest, discovery, registry, default camera, Mods and Scenery screen) | `utils/sceneryManifest.ts` → `types/mod.ts` → `services/ModService.ts` (`getScenery`, `getDefaultCamera`, `subscribe`) → `hooks/useAirportScenery.ts` → `src-tauri/src/mods.rs` with `scripts/dev/mods.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/` → `utils/modsScreen.ts` | [MODDING.md](../MODDING.md) |
 | Drawing scenery models, hiding the buildings they replace, their day and night light, scenery in insets | `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` | "Hook Call Order" below, step 4d; [inset-architecture.md](inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Hook Call Order" below, step 4d |
 | Official scenery on the host (signed list, downloads, install, remove, sweep, status; nothing calls it yet) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `tests.rs`, all in that folder | "Official Scenery Store" below |
@@ -551,11 +551,11 @@ CesiumViewer Component Mount
     ├─ 4d. useSceneryModels(viewer, { scenery, drawn, ... }), returning a getter for the dev harness' `scenery`
     │      ├─ Draws the airport scenery's models where the viewport draws 3D buildings; the main window reads modService.getScenery through useAirportScenery, an inset reads insetSceneryStore
     │      ├─ Loads on demand: only the shown airport's models are requested, and a switch destroys them, one still loading when it lands (tests/sceneryOnDemand.test.ts)
-    │      ├─ Follows the mod registry: modService.subscribe and getRegistryVersion announce the end of loadMods, which gives every caller one promise; useTowerModel, the Mods tab and the airport sent to the insets follow it too, while the default camera is read at selection only
+    │      ├─ Follows the mod registry: modService.subscribe and getRegistryVersion announce the end of loadMods, which gives every caller one promise; useTowerModel, the Mods and Scenery screen and the airport sent to the insets follow it too, while the default camera is read at selection only
     │      ├─ Hides OSM buildings through setHiddenBuildings (utils/buildingStyle.ts): removed ones once the scenery is drawn, replaced ones once their model can draw
     │      ├─ Lit by surfaceLight with its own greyed day sky and ground bounce blended into a neutral night sky as the lamps come on ("Environment-Map Lighting"), reflections dimmed further at night, and shared CustomShaders (one steady, one per flashing rate) fade in the glTF emissive channel after dusk (utils/sceneryLight.ts)
     │      ├─ A flashingLight material is marked in the glTF as it loads (utils/lampFlash.ts), and useLampFlash switches it by the wall clock on postUpdate, asking for a frame when a lamp changes at night
-    │      └─ Shadows are off under aircraftShadowsOnly; a failed model (modService.reportSceneryModelError) or a flashing material that gives no light (reportSceneryFlashingLightMissing) is listed under the Mods tab's Errors
+    │      └─ Shadows are off under aircraftShadowsOnly; a failed model (modService.reportSceneryModelError) or a flashing material that gives no light (reportSceneryFlashingLightMissing) is listed under Errors on the Mods and Scenery screen
     │
     ├─ 5. useAircraftModels(viewer, modelPoolRefs, interpolatedAircraft, ...)
     │      ├─ Assigns aircraft to model pool slots
@@ -786,8 +786,11 @@ updateStore
 uiFeedbackStore
 ├─ toasts: Toast[]
 ├─ notifications: Notification[]
+├─ barScreen: 'settings' | 'mods' | null (the controls bar screen that is open, so Settings and Mods and Scenery are never open together)
 └─ Used by:
      ├─ ToastContainer (toast display)
+     ├─ ControlsBar (opens and closes its screens)
+     ├─ CommandInput (does not open over Mods and Scenery)
      └─ Various components (show feedback)
 
 replayStore
@@ -1040,6 +1043,7 @@ App.tsx (root)
 │   │   ├─ Playback controls (play/pause/step)
 │   │   ├─ Timeline scrubber
 │   │   └─ Speed selector
+│   ├─ Mods and Scenery button (mods/ModsButton, in both modes; opens ModsModal)
 │   ├─ Settings button (opens SettingsModal)
 │   └─ Measure button
 │
@@ -1067,6 +1071,10 @@ App.tsx (root)
 │   └─ SettingsAboutTab (last tab)
 │       ├─ App version
 │       └─ Map data credits (utils/mapCredits.ts; the main view's own strip is Cesium's credit display, styled in CesiumViewer.css)
+│
+├─ ModsModal (Mods and Scenery screen: menu and page)
+│   ├─ mods/YourModsPage (switches, Reposition, git repositories)
+│   └─ mods/ModErrorsPage
 │
 ├─ ContributeDialog (tower position contribution prompt)
 │   └─ GitHub integration for sharing custom positions
@@ -1103,6 +1111,10 @@ ControlsBar.tsx (main orchestrator)
          │    ├─ Playback controls (play/pause/step)
          │    ├─ Timeline scrubber with time display
          │    └─ Speed selector and LIVE button
+         │
+         ├─ ModsModal.tsx (Mods and Scenery screen)
+         │    ├─ mods/YourModsPage.tsx (mods/ModItems.tsx, mods/ModReposSection.tsx)
+         │    └─ mods/ModErrorsPage.tsx
          │
          ├─ SettingsModal.tsx (tab container)
          │    ├─ Modal wrapper with tab navigation
@@ -1304,6 +1316,8 @@ src/renderer/
 │   ├─ UI/
 │   │   ├─ ControlsBar.tsx (main controls orchestrator)
 │   │   ├─ ReplayControls.tsx (replay UI mode)
+│   │   ├─ ModsModal.tsx (Mods and Scenery screen)
+│   │   ├─ mods/ (its button, pages and mod cards)
 │   │   ├─ SettingsModal.tsx (tabbed modal container)
 │   │   ├─ SettingsGeneralTab.tsx
 │   │   ├─ SettingsDisplayTab.tsx

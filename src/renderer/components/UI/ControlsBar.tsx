@@ -17,8 +17,10 @@ import ContributeDialog, { type ContributeDialogData } from './ContributeDialog'
 import ExportWizardModal from './ExportWizardModal'
 import GlobalSearchPanel from './GlobalSearchPanel'
 import ImportModal from './ImportModal'
+import ModsModal from './ModsModal'
 import type { MoreMenuSubmenuItem } from './MoreMenu'
 import MoreMenu from './MoreMenu'
+import ModsButton from './mods/ModsButton'
 import ReplayControls from './ReplayControls'
 import SettingsModal from './SettingsModal'
 import './ControlsBar.css'
@@ -26,7 +28,6 @@ import './ControlsBar.css'
 type BarMode = 'controls' | 'replay'
 
 function ControlsBar() {
-  const [showSettings, setShowSettings] = useState(false)
   const [showImportModal, setShowImportModal] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
   const [showBookmarkModal, setShowBookmarkModal] = useState(false)
@@ -86,15 +87,19 @@ function ControlsBar() {
   const deselectAirport = useAirportStore((state) => state.deselectAirport)
   const pushModal = useUIFeedbackStore((state) => state.pushModal)
   const popModal = useUIFeedbackStore((state) => state.popModal)
+  const barScreen = useUIFeedbackStore((state) => state.barScreen)
+  const openBarScreen = useUIFeedbackStore((state) => state.openBarScreen)
+  const closeBarScreen = useUIFeedbackStore((state) => state.closeBarScreen)
+  const toggleBarSettings = useUIFeedbackStore((state) => state.toggleBarSettings)
   const settingsOpenRequested = useUIFeedbackStore((state) => state.settingsOpenRequested)
   const acknowledgeOpenSettings = useUIFeedbackStore((state) => state.acknowledgeOpenSettings)
 
   useEffect(() => {
     if (settingsOpenRequested) {
-      setShowSettings(true)
+      openBarScreen('settings')
       acknowledgeOpenSettings()
     }
-  }, [settingsOpenRequested, acknowledgeOpenSettings])
+  }, [settingsOpenRequested, acknowledgeOpenSettings, openBarScreen])
 
   // Determine if we have a valid reference point (airport or orbit-following)
   const hasReference = hasViewingContext(currentAirport, followMode, followingCallsign)
@@ -853,6 +858,8 @@ function ControlsBar() {
                 position="right"
               />
 
+              <ModsButton />
+
               {currentAirport && (
                 <button
                   type="button"
@@ -874,12 +881,7 @@ function ControlsBar() {
                 </button>
               )}
 
-              <button
-                type="button"
-                className="control-button"
-                onClick={() => setShowSettings(!showSettings)}
-                title="Settings (Ctrl+,)"
-              >
+              <button type="button" className="control-button" onClick={toggleBarSettings} title="Settings (Ctrl+,)">
                 <svg
                   aria-hidden="true"
                   width="18"
@@ -896,18 +898,21 @@ function ControlsBar() {
             </div>
           </>
         ) : (
-          <ReplayControls onSettingsClick={() => setShowSettings(!showSettings)} />
+          <ReplayControls onSettingsClick={toggleBarSettings} />
         )}
       </div>
 
       {/* Settings Modal */}
       <SettingsModal
-        isOpen={showSettings}
-        onClose={() => setShowSettings(false)}
+        isOpen={barScreen === 'settings'}
+        onClose={closeBarScreen}
         onShowImportModal={() => setShowImportModal(true)}
         onShowExportModal={() => setShowExportModal(true)}
         importStatus={importStatus}
       />
+
+      {/* Mods and Scenery screen */}
+      {barScreen === 'mods' && <ModsModal onClose={closeBarScreen} />}
 
       {/* Import Settings Modal */}
       {showImportModal && (

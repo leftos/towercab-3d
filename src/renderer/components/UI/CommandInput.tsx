@@ -39,6 +39,14 @@ function CommandInput() {
   const showFeedback = useUIFeedbackStore((state) => state.showFeedback)
   const setCommandInputActive = useUIFeedbackStore((state) => state.setCommandInputActive)
 
+  // The command line and the Mods and Scenery screen are never open together
+  const isModsOpen = useUIFeedbackStore((state) => state.barScreen === 'mods')
+  useEffect(() => {
+    if (!isModsOpen) return
+    setIsActive(false)
+    setInputBuffer('')
+  }, [isModsOpen])
+
   // Datablock position mode
   const pendingDirection = useDatablockPositionStore((state) => state.pendingDirection)
 
@@ -113,6 +121,8 @@ function CommandInput() {
       ) {
         return
       }
+
+      if (isModsOpen) return
 
       // Check if the key is a command-triggering character
       const key = event.key
@@ -192,7 +202,7 @@ function CommandInput() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isActive, inputBuffer, processCommand])
+  }, [isActive, isModsOpen, inputBuffer, processCommand])
 
   const showIdleHint = !isActive && !feedback && !pendingDirection && Boolean(currentAirportIcao)
 
@@ -210,7 +220,7 @@ function CommandInput() {
             <span className="command-cursor">_</span>
           </div>
         )}
-        {pendingDirection && (
+        {pendingDirection && !isModsOpen && (
           <div className="command-input-bar datablock-mode">
             <span className="command-prompt">Datablock</span>
             <span className="command-text datablock-position">

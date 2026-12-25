@@ -11,6 +11,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed
+- Mods moved from Settings to their own **Mods and Scenery** screen in the bottom bar, which also says how to fix a mod that did not load.
 - The app runs much smoother with insets open, because aircraft too far away to be drawn no longer take up time.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
 - Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.

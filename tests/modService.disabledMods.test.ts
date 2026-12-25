@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AircraftModManifest, TowerModManifest } from '../src/renderer/types/mod'
 import type { DiscoveredMod } from '../src/renderer/utils/tauriApi'
 
@@ -138,8 +138,40 @@ describe('ModService disabled mods', () => {
     expect(modService.getModLoadingResult().errors).toContainEqual({
       path: 'mods/aircraft/B738',
       error: 'Missing or invalid manifest.json',
+      fix: 'Check that manifest.json is in this folder and is written as valid JSON.',
       type: 'aircraft',
     })
     expect(modService.getAircraftModel('B738')).toBeUndefined()
+  })
+})
+
+describe('ModService load failure', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function loadFailure(): Promise<string | null> {
+    const modService = await loadService()
+    await modService.loadMods()
+    return modService.getModLoadingResult().loadFailure
+  }
+
+  it('keeps what failed when the mods cannot be listed', async () => {
+    modsApi.discoverAllMods.mockRejectedValue(new Error('no answer'))
+    expect(await loadFailure()).toBe('The mods folder could not be read: no answer')
+  })
+
+  it('keeps what failed when the load stops before the mods', async () => {
+    modsApi.getCustomTowerPositionIcaos.mockRejectedValue('access denied')
+    expect(await loadFailure()).toBe('The mods could not be loaded: access denied')
+  })
+
+  it('has none after a load that worked', async () => {
+    expect(await loadFailure()).toBeNull()
   })
 })

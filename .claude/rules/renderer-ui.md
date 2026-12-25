@@ -25,11 +25,12 @@ All shared colours, spacing and typography are CSS custom properties in the `:ro
 - **Radii / effects:** `--radius-sm/md/lg`, `--blur`, `--blur-strong`
 - **Fonts:** `--font-sans`, `--font-mono`
 
-Component-specific one-off colours (such as the bespoke palette in `SettingsModsTab.css`) may stay literals when they match no semantic token. Never add a `var(--xxx)` reference that `:root` does not define: it silently resolves to an inherited or unset value. Never put an inline `<style>{...}</style>` block in a `.tsx` file; create a sibling `.css` file and import it.
+Component-specific one-off colours (such as the mod card background in `ModsModal.css`) may stay literals when they match no semantic token. Never add a `var(--xxx)` reference that `:root` does not define: it silently resolves to an inherited or unset value. Never put an inline `<style>{...}</style>` block in a `.tsx` file; create a sibling `.css` file and import it.
 
 ## Modals and cross-component triggers
 
-- **A modal registers with the modal stack:** `useUIFeedbackStore.pushModal()` on open and `popModal()` on close. `App.tsx` and the other global keyboard handlers gate on `isInputBlocked()`, true while any modal is open or `CommandInput` is active, so a modal that skips this lets camera shortcuts fire under it.
+- **A modal registers with the modal stack:** `useUIFeedbackStore.pushModal()` on open and `popModal()` on close. `App.tsx` and the other global keyboard handlers gate on `isInputBlocked()`, true while any modal is open or `CommandInput` is active, so a modal that skips this lets camera shortcuts fire under it. A modal mounted only while it is open calls `useModalRegistration(onClose)`, which does both and closes it on Escape.
+- **The screens of the controls bar share `uiFeedbackStore.barScreen`** (Settings, Mods and Scenery), so opening one closes the other.
 - **A global handler drives state another component owns through a request/acknowledge pair on `uiFeedbackStore`** (`settingsOpenRequested` with `requestOpenSettings()` and `acknowledgeOpenSettings()`, since the Settings modal lives in `ControlsBar`), as `clearTerrainCacheRequested` does.
 - **No React Portals.** Modals mount inline; a backdrop uses `position: fixed` with `role="presentation"` and `onClick={onClose}`, and a `// biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop` comment. `SettingsModal` is the pattern to copy: its Escape handler and its `pushModal` / `popModal` registration.
 

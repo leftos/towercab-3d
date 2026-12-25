@@ -1,10 +1,10 @@
 # Settings drawer
 
-Status: design agreed, not started. Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The seven-tab Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods moves to its own screen.
+Status: design agreed, not started. Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The tabbed Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods has its own screen.
 
 ## Where it stands
 
-- `SettingsModal.tsx` (297 lines) hosts seven tabs, about 4,700 lines in all: Configuration (1,011), Aircraft & Labels (476), Graphics & Weather (1,042), Controls & Camera (389), Performance (272), Mods (444), Advanced (255). It is a 736 px draggable dialog, `max-height: 80vh`, with a wrapping tab strip; its offset persists in `ui.settingsModalPosition` (`types/settings.ts:1003`).
+- `SettingsModal.tsx` hosts the tabs Configuration, Aircraft & Labels, Graphics & Weather, Controls & Camera, Performance, Advanced and About. It is a 736 px draggable dialog, `max-height: 80vh`, with a wrapping tab strip; its offset persists in `ui.settingsModalPosition` (`types/settings.ts`).
 - About 120 settings. Every section is a `CollapsibleSection`, collapsed by default (`settings/CollapsibleSection.tsx:10`), and the open state is lost when the tab changes.
 - Only one shared component exists, `CollapsibleSection`. Every row, slider, toggle and select is hand-written JSX over `ControlsBar.css` classes. Labels, ranges, units, hints and store paths live in the JSX.
 - No search, no reset (except imagery adjustments and the aircraft panel position), no marker for "needs restart", no marker for "shared across devices" versus "this device only".
@@ -75,7 +75,7 @@ Each category file exports its sections in order; `registry/index.ts` builds the
 
 ### Mods screen
 
-`SettingsModsTab.tsx` becomes `ModsModal.tsx`, opened from a controls-bar button, on the modal stack like any modal. The tower Position button still hands off to the positioning wizard.
+`ModsModal.tsx` is opened from a controls-bar button and is on the modal stack like any modal. The tower Reposition button hands off to the positioning wizard.
 
 ### Agent handle
 

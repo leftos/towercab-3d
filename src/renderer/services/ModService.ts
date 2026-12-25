@@ -143,8 +143,14 @@ function resolveScenery(manifest: SceneryModManifest, modInfo: DiscoveredMod): L
 export interface ModError {
   path: string
   error: string
+  /** What the user can do about it, or null when the error does not tell */
+  fix: string | null
   type: DiscoveredMod['modType']
 }
+
+/** What to do about an aircraft or tower manifest that names no model file the app can read */
+const MODEL_FILE_TYPES = SUPPORTED_MODEL_FORMATS.join(', ')
+const MODEL_FILE_FIX = `Set modelFile in manifest.json to a model file of one of these types: ${MODEL_FILE_TYPES}.`
 
 /**
  * Git repository info for mods loaded from git repos
@@ -212,6 +218,12 @@ export interface ModLoadingResult {
     custom: string[] // ICAO codes with custom positions
   }
   errors: ModError[]
+  /** What failed when the load itself did, so mods can be missing without an error of their own; null else */
+  loadFailure: string | null
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 class ModService {
@@ -242,6 +254,7 @@ class ModService {
     vmrFiles: [],
     towerPositions: { builtin: 0, custom: [] },
     errors: [],
+    loadFailure: null,
   }
 
   // Track disabled mods (mod ids, lowercased)
@@ -276,6 +289,7 @@ class ModService {
       vmrFiles: [],
       towerPositions: { builtin: 0, custom: [] },
       errors: [],
+      loadFailure: null,
     }
 
     try {
@@ -310,13 +324,14 @@ class ModService {
       this.logLoadingResult()
     } catch (error) {
       console.error('[ModService] Failed to load mods:', error)
+      this.loadingResult.loadFailure = `The mods could not be loaded: ${errorText(error)}`
     }
     this.loaded = true // Mark as loaded even on error to prevent retry loops
     this.announceRegistryChange()
   }
 
   /**
-   * Log what was loaded: disabled mods are listed in the Mods tab but counted only when loaded
+   * Log what was loaded: disabled mods are listed on the Mods and Scenery screen but counted only when loaded
    */
   private logLoadingResult(): void {
     const loadedAircraft = this.loadingResult.aircraft.filter((mod) => mod.enabled)
@@ -364,6 +379,7 @@ class ModService {
       }
     } catch (error) {
       console.warn('Failed to discover mods:', error)
+      this.loadingResult.loadFailure = `The mods folder could not be read: ${errorText(error)}`
     }
   }
 
@@ -371,7 +387,7 @@ class ModService {
    * Read a discovered mod's manifest and load the mod by its type; a failure is listed under Errors
    */
   private async loadDiscoveredMod(modInfo: DiscoveredMod): Promise<void> {
-    // A disabled mod is still listed in the Mods tab, but its model is not registered
+    // A disabled mod is still listed on the Mods and Scenery screen, but its model is not registered
     const enabled = !this.disabledMods.has(modInfo.id.toLowerCase())
     const gitInfo: ModGitInfo = {
       isGitRepo: modInfo.isGitRepo,
@@ -389,10 +405,12 @@ class ModService {
         this.loadSceneryMod(manifest, modInfo, enabled, gitInfo)
       }
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : String(error)
+      const errorMsg = errorText(error)
+      const isManifestError = errorMsg.includes('manifest')
       this.loadingResult.errors.push({
         path: modInfo.path,
-        error: errorMsg.includes('manifest') ? 'Missing or invalid manifest.json' : errorMsg,
+        error: isManifestError ? 'Missing or invalid manifest.json' : errorMsg,
+        fix: isManifestError ? 'Check that manifest.json is in this folder and is written as valid JSON.' : null,
         type: modInfo.modType,
       })
     }
@@ -405,7 +423,12 @@ class ModService {
   private loadSceneryMod(rawManifest: unknown, modInfo: DiscoveredMod, enabled: boolean, gitInfo: ModGitInfo): void {
     const parsed = parseSceneryManifest(rawManifest)
     if (!parsed.ok) {
-      this.loadingResult.errors.push({ path: modInfo.path, error: parsed.errors.join('; '), type: 'scenery' })
+      this.loadingResult.errors.push({
+        path: modInfo.path,
+        error: parsed.errors.join('; '),
+        fix: 'Correct these entries in manifest.json.',
+        type: 'scenery',
+      })
       return
     }
 
@@ -441,6 +464,7 @@ class ModService {
     this.loadingResult.errors.push({
       path: loser.path,
       error: `Two scenery mods for ${scenery.icao}: ${loser.path} and ${winner.path}. Using ${winner.path}`,
+      fix: 'Keep one: delete the folder of the other, or switch it off in Your mods.',
       type: 'scenery',
     })
   }
@@ -460,6 +484,7 @@ class ModService {
       this.loadingResult.errors.push({
         path: basePath,
         error: 'Invalid or missing model file',
+        fix: MODEL_FILE_FIX,
         type: 'aircraft',
       })
       return
@@ -497,6 +522,7 @@ class ModService {
       this.loadingResult.errors.push({
         path: basePath,
         error: 'Invalid or missing model file',
+        fix: MODEL_FILE_FIX,
         type: 'tower',
       })
       return
@@ -929,41 +955,48 @@ class ModService {
   }
 
   /**
-   * List a scenery model that failed to load under Errors in the Mods tab
+   * List a scenery model that failed to load under Errors on the Mods and Scenery screen
    * A model is listed once, however often its airport is selected again
    * @param modId - The scenery's mod id (`LoadedScenery.modId`)
    * @param modelId - The model's id in the manifest
    * @param error - What the load failed with
    */
   reportSceneryModelError(modId: string, modelId: string, error: unknown): void {
-    const message = error instanceof Error ? error.message : String(error)
-    this.reportSceneryError(modId, 'load', modelId, `Model "${modelId}" failed to load: ${message}`)
+    this.reportSceneryError(modId, 'load', modelId, {
+      error: `Model "${modelId}" failed to load: ${errorText(error)}`,
+      fix: `Check the model file of "${modelId}": it may be missing or damaged.`,
+    })
   }
 
   /**
-   * List a scenery model whose flashing material it does not have under Errors in the Mods tab
+   * List a scenery model whose flashing material it does not have under Errors on the Mods and Scenery screen
    * A model is listed once, however often its airport is selected again
    * @param modId - The scenery's mod id (`LoadedScenery.modId`)
    * @param modelId - The model's id in the manifest
    * @param material - Name of the material no material in the model gives light for
    */
   reportSceneryFlashingLightMissing(modId: string, modelId: string, material: string): void {
-    this.reportSceneryError(
-      modId,
-      'flashing',
-      modelId,
-      `Model "${modelId}": no glowing material is named "${material}", so nothing flashes`,
-    )
+    this.reportSceneryError(modId, 'flashing', modelId, {
+      error: `Model "${modelId}": no glowing material is named "${material}", so nothing flashes`,
+      fix:
+        `Name the glowing material "${material}" in the model file, ` +
+        'or correct flashingLight.material in manifest.json.',
+    })
   }
 
   /** Lists one scenery model error once, apart from errors of other kinds and other models. */
-  private reportSceneryError(modId: string, kind: 'load' | 'flashing', modelId: string, message: string): void {
+  private reportSceneryError(
+    modId: string,
+    kind: 'load' | 'flashing',
+    modelId: string,
+    { error, fix }: Pick<ModError, 'error' | 'fix'>,
+  ): void {
     const key = JSON.stringify([modId, kind, modelId])
     if (this.reportedSceneryModels.has(key)) return
     this.reportedSceneryModels.add(key)
 
     const mod = this.loadingResult.scenery.find((info) => info.id === modId)
-    this.loadingResult.errors.push({ path: mod?.path ?? modId, error: message, type: 'scenery' })
+    this.loadingResult.errors.push({ path: mod?.path ?? modId, error, fix, type: 'scenery' })
   }
 }
 
