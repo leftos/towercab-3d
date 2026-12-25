@@ -9,6 +9,7 @@ import {
   FACE_PLANE_TOL_M,
   FACE_S_TOL_M,
   FACES_PER_FEATURE_MAX,
+  TOWER_STRIP_MIN_M,
 } from '@/constants'
 import {
   BUILDING_FACES_SAMPLER,
@@ -276,6 +277,13 @@ describe('facade grammars', () => {
       expect(shaft).not.toContain(part)
       expect(strips).not.toContain(part)
     }
+  })
+
+  it('starts the tower strips at the wall height that decides which rings may close', () => {
+    const text = createFacadeShader().fragmentShaderText ?? ''
+    const start = text.indexOf('void facadeTowerStrips(')
+
+    expect(text.slice(start, text.indexOf('\n}', start))).toContain(`step(${TOWER_STRIP_MIN_M.toFixed(1)}, c.wallH)`)
   })
 
   it('keeps the tower cab dark at night and leaves no look variant to switch', () => {

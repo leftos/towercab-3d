@@ -20,6 +20,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 - Low terminal parts now draw as glass walls, not skybridges, big hangars get taller doors, and lit entry doors glow down to the ground.
+- Round control towers show a window strip on every side, and a tall wall next to a low part now has all its windows.
 
 ### Fixed
 - A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.

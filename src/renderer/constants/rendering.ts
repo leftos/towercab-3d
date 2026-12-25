@@ -100,6 +100,42 @@ export const RUN_LINK_M = 0.15
 /** Largest turn, in degrees, between two linked faces of a run. */
 export const RUN_TURN_DEG = 25
 
+/** Metres along the wall below which a run cut off by `FACE_TOP_JUMP_M` keeps its link to the walls beside it. */
+export const RUN_STEP_MIN_M = 4
+
+/**
+ * Metres along the wall below which the higher side of a `FACE_TOP_JUMP_M` cut keeps its link to the low
+ * wall beside it: a narrow tall piece gets no windows of its own.
+ */
+export const RUN_STEP_HIGH_MIN_M = 9
+
+/** Largest turn, in degrees, of a joint that joins open ends only to close their chain into a loop. */
+export const RUN_CLOSE_TURN_DEG = 35
+
+/** Largest share of a closed run's joints that may turn more than `RUN_TURN_DEG`, up to `RUN_CLOSE_TURN_DEG`. */
+export const RUN_CLOSE_SHARE_MAX = 0.25
+
+/** Most joints wider than `RUN_TURN_DEG` one wall end is tried with to close a loop, smallest turn first. */
+export const RUN_CLOSE_LINKS_PER_END = 4
+
+/**
+ * Largest share of a closed run's length its longest face may take when wide joints close it: a round
+ * building's faces are all short, while a box with rounded corners keeps its long flat sides.
+ */
+export const RUN_CLOSE_FACE_SHARE_MAX = 1 / 8
+
+/** Metres a run's window rows may start below a loop wide joints close it into: more than at the top, since buildings follow the ground. */
+export const RUN_CLOSE_BOTTOM_M = 1
+
+/** Metres a run's window rows may end above a loop wide joints close it into: a round building's tops are level. */
+export const RUN_CLOSE_TOP_M = 0.5
+
+/** Metres of wall height from which a control tower draws its window strips, so no loop joins runs on both sides of it. */
+export const TOWER_STRIP_MIN_M = 12
+
+/** Metres by which two linked faces' tops may differ before they are too far apart to link. */
+export const FACE_TOP_JUMP_M = 6
+
 /** Metres from a face's plane within which a wall fragment matches the face. */
 export const FACE_PLANE_TOL_M = 0.1
 
@@ -119,8 +155,9 @@ export const FACE_BUILD_CHUNK_TRIANGLES = 1000
 export const FACE_BUILD_CHUNK_PLANE_TESTS = 16000
 
 /**
- * Run-linking work (wall triangles read, faces linked and candidate pairs examined) one step of a tile's face
- * build passes before it ends, after the feature that passes it: about 60 boxes or 15 round towers.
+ * Run-linking work (wall triangles read, faces linked, candidate pairs examined, and the links and faces
+ * looked at to rejoin stepped runs and close loops) one step of a tile's face build passes before it ends:
+ * about 60 boxes or 15 round towers. The rest of a feature's work is not split.
  */
 export const FACE_LINK_CHUNK_WORK = 1000
 

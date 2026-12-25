@@ -36,6 +36,7 @@ import {
   FACE_PLANE_TOL_M,
   FACE_S_TOL_M,
   FACES_PER_FEATURE_MAX,
+  TOWER_STRIP_MIN_M,
 } from '@/constants'
 import {
   BUILDING_FACES_SAMPLER,
@@ -1362,7 +1363,7 @@ void facadeTowerStrips(FacadeCtx c, float top, inout FacadeDraw d) {
   d.coping = 0.0;
   float pitch = max(c.closed > 0.5 ? 0.25 * c.runLen : c.runLen, 0.01);
   float x = mod(c.along, pitch) - 0.5 * pitch;
-  float strip = step(12.0, c.wallH) * facadeBox(vec2(x, c.y), vec2(-0.3, 2.5), vec2(0.3, top), c.m);
+  float strip = step(${glslFloat(TOWER_STRIP_MIN_M)}, c.wallH) * facadeBox(vec2(x, c.y), vec2(-0.3, 2.5), vec2(0.3, top), c.m);
   d.col = mix(d.col, ${lin('#2A2F33')} * (1.0 - c.F), strip);
   d.emi += strip * c.refl * c.F;
   d.rough = mix(d.rough, ${glslFloat(GLASS_ROUGHNESS)}, strip);
