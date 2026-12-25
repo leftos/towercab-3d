@@ -182,6 +182,14 @@ After an input, read the result back before judging it: the store value through 
 What a shader is being given is read from the stage itself: each pass of the weather stage (a composite in `viewer.scene.postProcessStages`) holds its uniforms in `_actualUniforms`. A function uniform sits there as the function, so call it, and copy the numbers out, since it may return a reused object.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestrator.md "App checks"; another project's driving friction log over three sessions. Seen: 0 here (seeded from yaat).
 
+### Repeat a clear or reload at least twice in one page load
+<!-- rule: repeat-clear-and-reload -->
+
+A check of an action that clears or reloads something repeats the action at least twice in one page load, since the first press after a fresh load can pass while the second fails.
+
+With flattening on, the first Clear Terrain Cache press drew 73 tiles and the second drew 0: the root tiles were loaded before the state that breaks them existed.
+Source: `createFlatteningTerrainProvider` in src/renderer/terrain/FlatteningTerrainProvider.ts; `clearTerrainCache` in src/renderer/utils/terrainCache.ts; TC3D-591. Seen: 1 here.
+
 ### Wait on a condition after every action, never a sleep, and batch fixed sequences
 <!-- rule: wait-for-conditions -->
 

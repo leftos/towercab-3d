@@ -260,20 +260,17 @@ interface FloorBBox {
 }
 
 /**
- * Create a custom terrain provider that flattens designated areas
- *
- * @param baseProvider - The base CesiumTerrainProvider to wrap
- * @returns Modified terrain provider with flattening capability
- */
-/** Default tile cache size (will be overridden by user settings) */
-const DEFAULT_TILE_CACHE_SIZE = 500
-
-/**
  * Distance (meters) from runway edge where taxiways should ramp to meet runway elevation.
  * Creates smooth slopes at taxiway-runway junctions instead of abrupt elevation changes.
  */
 const TAXIWAY_RAMP_DISTANCE_METERS = 200
 
+/**
+ * Create a custom terrain provider that flattens designated areas
+ *
+ * @param baseProvider - The base CesiumTerrainProvider to wrap
+ * @returns Modified terrain provider with flattening capability
+ */
 export function createFlatteningTerrainProvider(
   baseProvider: Cesium.CesiumTerrainProvider,
 ): Cesium.CesiumTerrainProvider & {
@@ -284,7 +281,6 @@ export function createFlatteningTerrainProvider(
     lat: number,
     headingDegrees: number,
   ) => { height: number; slopeDegrees: number } | null
-  setTileCacheSize: (size: number) => void
 } {
   // Store modification data by ID for fast lookup
   const floorDataMap = new Map<string, FloorData>()
@@ -300,80 +296,6 @@ export function createFlatteningTerrainProvider(
   // Track logged tiles to avoid spam (tile key -> true)
   const loggedTiles = new Set<string>()
 
-  // LRU cache for processed terrain data (tile key -> modified TerrainData)
-  const processedTileCache = new Map<string, Cesium.TerrainData>()
-  // Track access timestamps for O(1) LRU eviction (tile key -> timestamp)
-  const tileCacheTimestamps = new Map<string, number>()
-  // Monotonic timestamp counter (faster than Date.now())
-  let cacheTimestamp = 0
-  // Maximum cache size (matches user's inMemoryTileCacheSize setting)
-  let maxTileCacheSize = DEFAULT_TILE_CACHE_SIZE
-
-  /**
-   * Update the tile cache size limit
-   */
-  function setTileCacheSize(size: number): void {
-    maxTileCacheSize = Math.max(100, size) // Minimum 100 tiles
-    // Evict excess tiles if new limit is smaller
-    evictOldestTiles()
-  }
-
-  /**
-   * Evict oldest tiles to stay within cache size limit
-   * Uses timestamp-based LRU eviction
-   */
-  function evictOldestTiles(): void {
-    while (processedTileCache.size > maxTileCacheSize) {
-      // Find oldest tile by timestamp
-      let oldestKey: string | null = null
-      let oldestTime = Infinity
-
-      for (const [key, time] of tileCacheTimestamps) {
-        if (time < oldestTime) {
-          oldestTime = time
-          oldestKey = key
-        }
-      }
-
-      if (oldestKey) {
-        processedTileCache.delete(oldestKey)
-        tileCacheTimestamps.delete(oldestKey)
-      } else {
-        break // Safety: no tiles to evict
-      }
-    }
-  }
-
-  /**
-   * Add a tile to the cache with LRU eviction
-   * O(1) for cache hit, O(n) only during eviction (amortized)
-   */
-  function cacheTile(key: string, data: Cesium.TerrainData): void {
-    // Update timestamp (newer = higher)
-    cacheTimestamp++
-    tileCacheTimestamps.set(key, cacheTimestamp)
-    processedTileCache.set(key, data)
-
-    // Evict if over limit
-    if (processedTileCache.size > maxTileCacheSize) {
-      evictOldestTiles()
-    }
-  }
-
-  /**
-   * Get a tile from cache and update LRU timestamp
-   * O(1) operation
-   */
-  function getCachedTile(key: string): Cesium.TerrainData | undefined {
-    const data = processedTileCache.get(key)
-    if (data) {
-      // Update timestamp to mark as recently used (O(1))
-      cacheTimestamp++
-      tileCacheTimestamps.set(key, cacheTimestamp)
-    }
-    return data
-  }
-
   /**
    * Set the flattening polygons
    */
@@ -382,9 +304,6 @@ export function createFlatteningTerrainProvider(
     floorDataMap.clear()
     spatialIndex.clear()
     loggedTiles.clear()
-    processedTileCache.clear()
-    tileCacheTimestamps.clear()
-    cacheTimestamp = 0
 
     if (polygons.length === 0) return
 
@@ -540,9 +459,6 @@ export function createFlatteningTerrainProvider(
     floorDataMap.clear()
     spatialIndex.clear()
     loggedTiles.clear()
-    processedTileCache.clear()
-    tileCacheTimestamps.clear()
-    cacheTimestamp = 0
     runwayFloors = []
     console.log('[FlatteningTerrainProvider] Cleared flattening polygons')
   }
@@ -1018,7 +934,9 @@ export function createFlatteningTerrainProvider(
   // Store original requestTileGeometry
   const originalRequestTileGeometry = baseProvider.requestTileGeometry.bind(baseProvider)
 
-  // Override requestTileGeometry to intercept and modify terrain data
+  // Override requestTileGeometry to intercept and modify terrain data.
+  // A processed tile is never kept: Cesium empties a TerrainData once it has made a mesh of it,
+  // so each request needs a new object.
   baseProvider.requestTileGeometry = (
     x: number,
     y: number,
@@ -1034,12 +952,6 @@ export function createFlatteningTerrainProvider(
       return originalRequestTileGeometry(x, y, level, request)
     }
 
-    // Check if we already processed this tile (updates LRU order)
-    const cached = getCachedTile(tileKey)
-    if (cached) {
-      return Promise.resolve(cached)
-    }
-
     // Request the original tile data
     const promise = originalRequestTileGeometry(x, y, level, request)
     if (!promise) {
@@ -1052,7 +964,6 @@ export function createFlatteningTerrainProvider(
         // Check if this is QuantizedMeshTerrainData
         if (!(terrainData instanceof Cesium.QuantizedMeshTerrainData)) {
           console.log(`[FlatteningTerrainProvider] Tile ${tileKey} is not QuantizedMeshTerrainData, skipping`)
-          cacheTile(tileKey, terrainData)
           return terrainData
         }
 
@@ -1097,8 +1008,6 @@ export function createFlatteningTerrainProvider(
         } = modifyTerrain(uBuffer, vBuffer, heightBuffer, tileRect, mesh._minimumHeight, mesh._maximumHeight, floors)
 
         if (!modified) {
-          // Cache even unmodified tiles to avoid re-checking
-          cacheTile(tileKey, terrainData)
           return terrainData
         }
 
@@ -1151,9 +1060,6 @@ export function createFlatteningTerrainProvider(
           childTileMask: terrainData.wasCreatedByUpsampling() ? 0 : 15,
           credits: mesh._credits,
         })
-
-        // Cache the processed tile (with LRU eviction)
-        cacheTile(tileKey, modifiedTerrainData)
 
         return modifiedTerrainData
       })
@@ -1302,13 +1208,11 @@ export function createFlatteningTerrainProvider(
       lat: number,
       headingDegrees: number,
     ) => { height: number; slopeDegrees: number } | null
-    setTileCacheSize: (size: number) => void
   }
 
   enhanced.setFlatteningPolygons = setFlatteningPolygons
   enhanced.clearFlatteningPolygons = clearFlatteningPolygons
   enhanced.getHeightAndSlopeAtPosition = getHeightAndSlopeAtPosition
-  enhanced.setTileCacheSize = setTileCacheSize
 
   return enhanced
 }
@@ -1370,18 +1274,4 @@ export function getHeightAndSlopeFromPolygons(
 ): { height: number; slopeDegrees: number } | null {
   if (!flatteningProviderInstance) return null
   return flatteningProviderInstance.getHeightAndSlopeAtPosition(lon, lat, headingDegrees)
-}
-
-/**
- * Set the tile cache size for the flattening provider
- *
- * Should match the user's inMemoryTileCacheSize setting for consistency
- * with Cesium's globe tile cache.
- *
- * @param size - Maximum number of tiles to cache
- */
-export function setFlatteningTileCacheSize(size: number): void {
-  if (flatteningProviderInstance) {
-    flatteningProviderInstance.setTileCacheSize(size)
-  }
 }

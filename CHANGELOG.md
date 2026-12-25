@@ -43,6 +43,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Applying the suggested iPad or phone settings no longer turns 3D buildings off.
 - An iPad mini is now offered the iPad settings, not the phone ones, and starts with Medium weather quality.
 - Map credit links open once instead of twice, middle-clicked links open in your browser, and the data attribution window is centred.
+- The ground no longer turns black for good when you press Clear Cache a second time with Flatten Airport Runways on.
 - Broken cloud layers now hide aircraft behind them everywhere, not only away from airports, and clouds look the same with weather blended between stations.
 - Rain, snow and storms now follow only the weather reported at the airport now, not the station's name, remarks, forecasts or blowing snow.
 - A livery added to an FSLTL or AIG aircraft you already have now appears the next time you start the app.
