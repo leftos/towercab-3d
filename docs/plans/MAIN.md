@@ -7,11 +7,11 @@
 - [ ] TC3D-470 Model KJFK scenery: current control tower and the TWA Flight Center · release vNext+1
 - [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext+1
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
-  - [/] TC3D-468 Model KDEN scenery: control tower and the Jeppesen Terminal · release vNext
+  - [ ] TC3D-468 Model KDEN scenery: control tower and the Jeppesen Terminal · release vNext
   - [/] TC3D-471 Scenery modder kit: MODDING.md guide, KSFO example and a mod checker · release vNext
   - [ ] TC3D-472 Merge feat/custom-scenery to main (#277) · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
-  - [/] TC3D-540 Pin that scenery loads on demand and is freed on an airport switch · release vNext
+  - [ ] TC3D-540 Pin that scenery loads on demand and is freed on an airport switch · release vNext
   - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-544 Model KSMF scenery: control tower and key buildings · release vNext
@@ -20,11 +20,10 @@
   - [ ] TC3D-547 Model KSTS scenery: control tower and key buildings · release vNext
   - [ ] TC3D-548 Model KAPC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
-  - [/] TC3D-550 Download official scenery mods from inside the app · release vNext
+  - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
     - [ ] TC3D-551 Fetch, check and store official scenery on the host · release vNext
     - [ ] TC3D-552 Publish official scenery from its own repository · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
-  - [ ] TC3D-531 Light the shaded sides of scenery models as brightly as the OSM buildings beside them · release vNext
   - [ ] TC3D-80 Move Mods management to its own screen · release vNext
   - [ ] TC3D-557 Move scenery and tower models when terrain flattening changes the ground under them · release vNext
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
@@ -92,8 +91,8 @@
 - [ ] TC3D-367 Harden the building shape fallback: per-tileset area, boundary load retry, WebGL1 and part heights · release vNext
 - [ ] TC3D-368 Measure and cut the building restyle cost while the shape fallback is on · release vNext
 - [ ] TC3D-417 Facade shader follow-ups from TC3D-386's first review · release vNext
-- [/] TC3D-428 Face end tops: other sections' vertices, a podium's flush tower, and twin seed literals · release vNext
-- [/] TC3D-445 Round control towers with a corner over 25 degrees get one window strip instead of four · release vNext
+- [ ] TC3D-428 Face end tops: other sections' vertices, a podium's flush tower, and twin seed literals · release vNext
+- [ ] TC3D-445 Round control towers with a corner over 25 degrees get one window strip instead of four · release vNext
 - [ ] TC3D-477 Redraw an inset when its 3D buildings are turned off · release vNext+1
 - [ ] TC3D-510 Log when the building lookup cannot read a GPU buffer because Cesium renamed it · release vNext+1
 - [ ] TC3D-558 Light OSM buildings from the airport's sky, not the Earth's centre · release vNext+1
@@ -243,6 +242,7 @@
 - [ ] TC3D-534 Keep the settings a partial import does not name · release vNext+1
 - [ ] TC3D-560 Apply the Theme setting or take it out · release vNext+1
 - [ ] TC3D-561 Give the tile cache menu an entry for the Low level's 200 tiles · release vNext+1
+- [ ] TC3D-565 Export and import the shared label and traffic settings, not the page's stale copies · release vNext+1
 
 ## Tower mods
 
@@ -376,6 +376,9 @@
 - [ ] TC3D-535 Save settings when the leader line length has a half in it · release vNext
 - [ ] TC3D-539 Stop resetting label and traffic settings at every launch · release vNext
 - [ ] TC3D-541 Put insets at the airport's custom tower position · release vNext+1
+- [ ] TC3D-562 Re-sample parked aircraft when terrain flattening changes the ground under them · release vNext+1
+- [ ] TC3D-563 Level runways in insets as in the main view · release vNext+1
+- [ ] TC3D-564 Try the ground sample of a model again when the first one fails · release vNext+1
 
 ## No project
 
