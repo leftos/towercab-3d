@@ -23,6 +23,7 @@ import {
   stepDropWind,
 } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
+import { weatherStageQuality } from '@/utils/weatherStage'
 
 /** Sizes of the three boxes of drops round the camera, metres */
 const BOX_SIZES_M = [24, 40, 72] as const
@@ -388,6 +389,7 @@ class PrecipitationPrimitive {
   private targets: DropTargets | null = null
   private targetsOf: PrecipitationState | null = null
   private targetsSlider = 0
+  private targetsShare = 0
 
   private readonly boxes = new Cesium.Cartesian3(...BOX_SIZES_M)
   private readonly cab = new Cesium.Cartesian4()
@@ -427,11 +429,18 @@ class PrecipitationPrimitive {
 
   private currentTargets(): DropTargets {
     const { precipitation } = useWeatherStore.getState()
-    const slider = useSettingsStore.getState().weather.precipitationIntensity
-    if (!this.targets || this.targetsOf !== precipitation || this.targetsSlider !== slider) {
-      this.targets = dropTargets(precipitation, slider)
+    const { precipitationIntensity: slider, stageQuality } = useSettingsStore.getState().weather
+    const share = weatherStageQuality(stageQuality).precipitationShare
+    if (
+      !this.targets ||
+      this.targetsOf !== precipitation ||
+      this.targetsSlider !== slider ||
+      this.targetsShare !== share
+    ) {
+      this.targets = dropTargets(precipitation, slider, share)
       this.targetsOf = precipitation
       this.targetsSlider = slider
+      this.targetsShare = share
     }
     return this.targets
   }
@@ -583,10 +592,11 @@ export interface PrecipitationOptions {
  * lightning.
  *
  * Reads `weatherStore` (precipitation and wind) every frame, and the settings
- * `showWeatherEffects`, `showPrecipitation` and `precipitationIntensity`. The number of drops
- * builds up and thins out with the weather (`stepDropRamp`), also while the top-down view hides
- * them; a setting switched off removes them at once. What is on the graphics card is built with
- * the first drop and destroyed with the last.
+ * `showWeatherEffects`, `showPrecipitation`, `precipitationIntensity` and `stageQuality`
+ * (whose preset's `precipitationShare` scales the counts). The number of drops builds up and
+ * thins out with the weather (`stepDropRamp`), also while the top-down view hides them; a
+ * setting switched off removes them at once. What is on the graphics card is built with the
+ * first drop and destroyed with the last.
  *
  * Cesium has no public way to draw instanced quads after the post-process stages, so this uses
  * private classes and fields of its engine. When one is missing it logs which and draws nothing.

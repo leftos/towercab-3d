@@ -168,9 +168,10 @@ export interface QualityValues {
 }
 
 /**
- * Quality preset of the Cesium cloud and fog stage; the knobs of each are in
- * `WEATHER_STAGE_PRESETS`. Lower presets march fewer steps, at a lower cloud
- * pass resolution, over a smaller cloud radius; the look knobs are the same.
+ * Quality preset of the Cesium cloud and fog stage and of the drawn rain and snow; the
+ * knobs of each are in `WEATHER_STAGE_PRESETS`. Lower presets march fewer steps, at a
+ * lower cloud pass resolution, over a smaller cloud radius, and draw fewer drops and
+ * flakes; the look knobs are the same.
  */
 export type WeatherQualityPreset = 'low' | 'medium' | 'high'
 
@@ -861,9 +862,9 @@ export interface WeatherSettings {
   enableWeatherInterpolation: boolean
 
   /**
-   * Quality preset of the cloud and fog stage in the main view (default: 'high';
-   * the device presets set 'medium' on iPad and 'low' on phones). Insets derive
-   * theirs from it by their size against the main view.
+   * Quality preset of the cloud and fog stage and of the drawn rain and snow in the main
+   * view (default: 'high'; the device presets set 'medium' on iPad and 'low' on phones).
+   * Insets derive theirs from it by their size against the main view.
    */
   stageQuality: WeatherQualityPreset
 }

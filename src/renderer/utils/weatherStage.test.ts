@@ -58,11 +58,12 @@ const THICKNESS = { FEW: 250, SCT: 350, BKN: 450, OVC: 600 }
 const PRESETS: WeatherQualityPreset[] = ['low', 'medium', 'high']
 
 describe('weatherStageQuality', () => {
-  it.each(PRESETS)('gives the %s preset all six knobs', (preset) => {
+  it.each(PRESETS)('gives the %s preset all seven knobs', (preset) => {
     expect(Object.keys(weatherStageQuality(preset)).sort()).toEqual([
       'densityScale',
       'fogExtinction',
       'fogHeightScale',
+      'precipitationShare',
       'radius',
       'resolutionScale',
       'steps',
@@ -90,12 +91,23 @@ describe('weatherStageQuality', () => {
       fogExtinction: 1.0,
       fogHeightScale: 400,
       radius: 100000,
+      precipitationShare: 1,
     })
   })
 
   it('gives Medium and Low lower cost knobs and the same look knobs as High', () => {
-    expect(weatherStageQuality('medium')).toMatchObject({ steps: 72, resolutionScale: 0.375, radius: 60000 })
-    expect(weatherStageQuality('low')).toMatchObject({ steps: 48, resolutionScale: 0.25, radius: 40000 })
+    expect(weatherStageQuality('medium')).toMatchObject({
+      steps: 72,
+      resolutionScale: 0.375,
+      radius: 60000,
+      precipitationShare: 0.75,
+    })
+    expect(weatherStageQuality('low')).toMatchObject({
+      steps: 48,
+      resolutionScale: 0.25,
+      radius: 40000,
+      precipitationShare: 0.45,
+    })
     const look = ({ densityScale, fogExtinction, fogHeightScale }: (typeof WEATHER_STAGE_PRESETS)['high']) => ({
       densityScale,
       fogExtinction,

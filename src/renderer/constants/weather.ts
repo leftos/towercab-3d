@@ -150,7 +150,8 @@ export const LIGHTNING_SKY_GLOW_PEAK = 0.35
 export const METAR_VISIBILITY_OPTICAL_DEPTH = Math.log(20)
 
 /**
- * Knobs of the Cesium cloud and fog post-process stage at one quality preset.
+ * Knobs of the Cesium cloud and fog post-process stage and of the drawn rain and snow at
+ * one quality preset.
  *
  * - `steps`: raymarch steps per cloud layer crossing (shader maximum 256)
  * - `resolutionScale`: cloud pass resolution relative to the canvas (0.25..1); read when
@@ -159,6 +160,7 @@ export const METAR_VISIBILITY_OPTICAL_DEPTH = Math.log(20)
  * - `fogExtinction`: multiplier on `METAR_VISIBILITY_OPTICAL_DEPTH`; 1 is the reported visibility
  * - `fogHeightScale`: height in meters over which fog density falls by 1/e
  * - `radius`: radius in meters around the anchor that cloud layers cover
+ * - `precipitationShare`: the share of the drops and flakes of High that this preset draws
  */
 export interface WeatherStageQuality {
   readonly steps: number
@@ -167,11 +169,14 @@ export interface WeatherStageQuality {
   readonly fogExtinction: number
   readonly fogHeightScale: number
   readonly radius: number
+  readonly precipitationShare: number
 }
 
 /**
  * Knobs of the stage per quality preset. Only the cost knobs (steps, resolutionScale,
- * radius) differ; the look knobs (densityScale, fogExtinction, fogHeightScale) are equal.
+ * radius, precipitationShare) differ; the look knobs (densityScale, fogExtinction,
+ * fogHeightScale) are equal. `precipitationShare` is the share of the drops and flakes of
+ * High that this preset draws, a cost knob like steps, resolutionScale and radius.
  *
  * High: the deck curves down with the earth, so from a tower cab an overcast base at
  * 2,000 ft ends about 0.15 deg above the horizon at 100 km (a flat 40 km deck leaves a
@@ -188,6 +193,7 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogExtinction: 1.0,
     fogHeightScale: 400,
     radius: 40000,
+    precipitationShare: 0.45,
   },
   medium: {
     steps: 72,
@@ -196,6 +202,7 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogExtinction: 1.0,
     fogHeightScale: 400,
     radius: 60000,
+    precipitationShare: 0.75,
   },
   high: {
     steps: 120,
@@ -204,6 +211,7 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogExtinction: 1.0,
     fogHeightScale: 400,
     radius: 100000,
+    precipitationShare: 1,
   },
 }
 

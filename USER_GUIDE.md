@@ -750,6 +750,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
+- [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
 - Not drawn in inset viewports or the top-down view
 
 **Lightning:**
@@ -776,7 +777,7 @@ When weather effects are enabled:
 | Fog Intensity | How thick weather fog looks (0.5x-2x) |
 | Visibility Scale | Multiplier for fog distance (2x = see twice as far as METAR) |
 | Enable Clouds | Toggle cloud layer display on/off |
-| Weather Quality | Cloud and fog detail (Low, Medium, High). Lower draws clouds nearer and coarser for a faster frame; smaller inset windows automatically use a lower quality |
+| Weather Quality | Cloud, fog, rain and snow detail (Low, Medium, High). Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows automatically use a lower quality |
 | Show Precipitation (Rain/Snow) | Toggle rain and snow on/off |
 | Precipitation Intensity | Multiplier for the number of drops and flakes (0.5x-2x) |
 
@@ -918,7 +919,7 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 | **Fog Intensity** | Fog opacity multiplier | 1x |
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
-| **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
+| **Weather Quality** | Cloud, fog, rain and snow detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
 | **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
 | **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |

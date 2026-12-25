@@ -1,7 +1,7 @@
 import * as Cesium from 'cesium'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
-import type { Precipitation } from '@/types'
+import type { Precipitation, WeatherQualityPreset } from '@/types'
 
 /**
  * Drives `useCesiumPrecipitation` without a DOM or a GPU: react's hooks are replaced by a minimal
@@ -121,7 +121,12 @@ vi.mock('cesium', async (importOriginal) => ({
 }))
 
 const settings = vi.hoisted(() => ({
-  weather: { showWeatherEffects: true, showPrecipitation: true, precipitationIntensity: 1 },
+  weather: {
+    showWeatherEffects: true,
+    showPrecipitation: true,
+    precipitationIntensity: 1,
+    stageQuality: 'high' as WeatherQualityPreset,
+  },
 }))
 vi.mock('@/stores/settingsStore', () => ({
   useSettingsStore: Object.assign((selector: (state: typeof settings) => unknown) => selector(settings), {
@@ -252,7 +257,12 @@ beforeEach(() => {
   gpu.programs.length = 0
   gpu.shadersFail = false
   gpu.pass.OVERLAY = 12
-  Object.assign(settings.weather, { showWeatherEffects: true, showPrecipitation: true, precipitationIntensity: 1 })
+  Object.assign(settings.weather, {
+    showWeatherEffects: true,
+    showPrecipitation: true,
+    precipitationIntensity: 1,
+    stageQuality: 'high',
+  })
   report(RAIN)
   lightning.strength = 0
   viewerDestroyed = false
@@ -277,6 +287,32 @@ describe('useCesiumPrecipitation', () => {
     expect(command.instanceCount).toBe(150_000)
     expect(uniform(command, 'u_depth')).toBe(DEPTH)
     expect(errors).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { stageQuality: 'medium', count: 112_500 },
+    { stageQuality: 'low', count: 67_500 },
+  ] as const)('settles heavy rain at $count drops at $stageQuality quality', ({ stageQuality, count }) => {
+    settings.weather.stageQuality = stageQuality
+    render()
+    expect(run(DROP_BUILD_UP_S + 1)[0].instanceCount).toBe(count)
+  })
+
+  it('thins out over several frames when the weather quality drops from high to low, keeping its vertex array', () => {
+    render()
+    expect(run(DROP_BUILD_UP_S + 1)[0].instanceCount).toBe(150_000)
+    expect(gpu.vertexArrays).toHaveLength(1)
+
+    settings.weather.stageQuality = 'low'
+    const counts: number[] = []
+    for (let i = 0; i < (DROP_THIN_OUT_S * 1000) / STEP_MS; i++) counts.push(frame()[0].instanceCount)
+
+    expect(counts[0]).toBeLessThan(150_000)
+    expect(counts[0]).toBeGreaterThan(67_500)
+    expect(counts.slice(1).every((count, index) => count < counts[index])).toBe(true)
+    expect(counts.at(-1)).toBe(67_500)
+    expect(gpu.vertexArrays).toHaveLength(1)
+    expect(gpu.vertexArrays[0].destroyed).toBe(0)
   })
 
   it('pushes rain and snow as two commands, each with its own count', () => {
