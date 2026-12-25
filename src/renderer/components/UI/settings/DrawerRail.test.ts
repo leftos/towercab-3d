@@ -10,14 +10,15 @@ describe('DrawerRail', () => {
 
   it('has a named button with a tooltip for each category, in order', () => {
     const names = [
+      'General',
       'Configuration',
       'Traffic &amp; Labels',
       'Aircraft',
-      'Graphics &amp; Weather',
+      'Graphics',
+      'Weather',
       'Controls &amp; Camera',
       'Performance',
       'Mods',
-      'Advanced',
       'Developer',
       'About',
     ]
@@ -29,6 +30,6 @@ describe('DrawerRail', () => {
   it('marks only the open category as current', () => {
     const current = buttons(html).filter((button) => button.includes('aria-current'))
     expect(current).toHaveLength(1)
-    expect(current[0]).toContain('aria-label="Graphics &amp; Weather"')
+    expect(current[0]).toContain('aria-label="Graphics"')
   })
 })

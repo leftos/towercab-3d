@@ -32,9 +32,9 @@ export function useDiagnosticImport(): FileChangeHandler {
         error instanceof SyntaxError ? 'Invalid JSON format' : error instanceof Error ? error.message : 'Unknown error'
       console.error('[Diagnostic Import] Failed to read file:', error)
       alert(`Failed to read diagnostic file: ${message}`)
+    } finally {
+      e.target.value = ''
     }
-
-    e.target.value = ''
   }
 
   return handleDiagnosticFileChange
@@ -51,11 +51,21 @@ interface DiagnosticPanelViewProps {
 
 export function DiagnosticPanelView({ viewing, airportIcao, onFileChange, onClear }: DiagnosticPanelViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const importButtonRef = useRef<HTMLButtonElement>(null)
+  const clear = () => {
+    onClear()
+    importButtonRef.current?.focus()
+  }
   return (
     <div className="drawer-row">
       <span className="drawer-label">Import Diagnostic</span>
       <div className="drawer-control">
-        <button type="button" className="drawer-button" onClick={() => fileInputRef.current?.click()}>
+        <button
+          ref={importButtonRef}
+          type="button"
+          className="drawer-button"
+          onClick={() => fileInputRef.current?.click()}
+        >
           <Upload size={15} aria-hidden="true" />
           Import Diagnostic
         </button>
@@ -65,7 +75,7 @@ export function DiagnosticPanelView({ viewing, airportIcao, onFileChange, onClea
       {viewing && (
         <div className="drawer-foot">
           <span className="drawer-notice">{`Viewing diagnostic data${airportIcao ? ` (${airportIcao})` : ''}`}</span>
-          <button type="button" className="drawer-button" onClick={onClear}>
+          <button type="button" className="drawer-button" onClick={clear}>
             Clear Diagnostic Data
           </button>
         </div>

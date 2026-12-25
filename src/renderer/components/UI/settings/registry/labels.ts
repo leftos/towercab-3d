@@ -144,7 +144,8 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
         keywords: ['ground', 'taxi'],
         dependsOn: {
           met: ({ shared }) => shared.display.showGroundTraffic && shared.display.groundLabelMode === 'moving',
-          reason: 'Needs Show Ground Traffic and Moving Only labels',
+          reason: ({ shared }) =>
+            shared.display.showGroundTraffic ? 'Needs Moving Only labels' : 'Needs Show Ground Traffic',
         },
         get: (settings) => settings.display.groundLabelMinSpeed,
         set: (store, groundLabelMinSpeed) => store.updateDisplay({ groundLabelMinSpeed }),

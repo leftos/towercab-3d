@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { electronMigrationMessage, SETTINGS_IMPORTED_TEXT } from '@/components/UI/settings/panels/ImportExportPanel'
 import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
 import { modService } from '../../services/ModService'
 import { useAirportStore } from '../../stores/airportStore'
@@ -34,7 +35,6 @@ function ControlsBar() {
   const [showRunwayDropdown, setShowRunwayDropdown] = useState(false)
   const [showDefaultsDropdown, setShowDefaultsDropdown] = useState(false)
   const [barMode, setBarMode] = useState<BarMode>('controls')
-  const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle')
 
   // Contribution dialog state
   const [contributeDialogData, setContributeDialogData] = useState<ContributeDialogData | null>(null)
@@ -87,10 +87,24 @@ function ControlsBar() {
   const pushModal = useUIFeedbackStore((state) => state.pushModal)
   const popModal = useUIFeedbackStore((state) => state.popModal)
   const settingsOpenRequested = useUIFeedbackStore((state) => state.settingsOpenRequested)
+  const settingsTransferRequested = useUIFeedbackStore((state) => state.settingsTransferRequested)
+  const acknowledgeSettingsTransfer = useUIFeedbackStore((state) => state.acknowledgeSettingsTransfer)
+  const showSettingsTransferMessage = useUIFeedbackStore((state) => state.showSettingsTransferMessage)
 
   useEffect(() => {
     if (settingsOpenRequested) setShowSettings(true)
   }, [settingsOpenRequested])
+
+  useEffect(() => {
+    if (!settingsTransferRequested) return
+    if (settingsTransferRequested === 'import') {
+      showSettingsTransferMessage(null)
+      setShowImportModal(true)
+    } else {
+      setShowExportModal(true)
+    }
+    acknowledgeSettingsTransfer()
+  }, [settingsTransferRequested, acknowledgeSettingsTransfer, showSettingsTransferMessage])
 
   const closeSettings = useCallback(() => setShowSettings(false), [])
 
@@ -400,8 +414,8 @@ function ControlsBar() {
   }
 
   const handleImportSuccess = () => {
-    setImportStatus('success')
-    setTimeout(() => setImportStatus('idle'), 3000)
+    showSettingsTransferMessage({ kind: 'success', text: SETTINGS_IMPORTED_TEXT })
+    setTimeout(() => showSettingsTransferMessage(null), 3000)
   }
 
   const handleImportFromElectron = async () => {
@@ -412,19 +426,16 @@ function ControlsBar() {
     localStorage.removeItem('electron-migration-complete')
 
     const migrated = await migrateFromElectron()
-    if (migrated) {
-      // Close the import modal and show success
-      setShowImportModal(false)
-      setImportStatus('success')
-      setTimeout(() => setImportStatus('idle'), 3000)
+    // The message shows on the General page, which the import modal covers
+    setShowImportModal(false)
+    if (migrated.settingsFound) {
+      showSettingsTransferMessage(electronMigrationMessage(true))
+      setTimeout(() => showSettingsTransferMessage(null), 3000)
 
       // Reload to apply settings
       setTimeout(() => window.location.reload(), 500)
     } else {
-      // Show error message
-      alert(
-        'Could not find Electron settings to migrate. Make sure you have run the Electron version of TowerCab on this computer.',
-      )
+      showSettingsTransferMessage(electronMigrationMessage(false))
     }
   }
 
@@ -898,13 +909,7 @@ function ControlsBar() {
         )}
       </div>
 
-      <SettingsDrawer
-        isOpen={showSettings}
-        onClose={closeSettings}
-        onShowImportModal={() => setShowImportModal(true)}
-        onShowExportModal={() => setShowExportModal(true)}
-        importStatus={importStatus}
-      />
+      <SettingsDrawer isOpen={showSettings} onClose={closeSettings} />
 
       {/* Import Settings Modal */}
       {showImportModal && (

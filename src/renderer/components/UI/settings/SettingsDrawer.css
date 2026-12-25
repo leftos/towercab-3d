@@ -90,6 +90,27 @@
   color: var(--accent-warn);
 }
 
+.drawer-status {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drawer-ok {
+  color: var(--accent-ok);
+}
+
+.drawer-error {
+  color: var(--accent-danger);
+}
+
 /* Toggle: the checkbox lies unseen over the drawn track */
 
 .drawer-switch {
@@ -270,12 +291,18 @@
   cursor: pointer;
 }
 
+.drawer-button:disabled,
+.drawer-button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .drawer-text button:disabled,
 .drawer-text button[aria-disabled="true"] {
   color: var(--text-tertiary);
 }
 
-.drawer-button:hover,
+.drawer-button:hover:not(:disabled):not([aria-disabled="true"]),
 .drawer-text button:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--white-a20);
 }

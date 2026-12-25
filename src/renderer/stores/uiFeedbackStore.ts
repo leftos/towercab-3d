@@ -6,6 +6,12 @@ export type FeedbackType = 'success' | 'error' | 'info'
 /** How long a feedback toast stays up unless the call says otherwise */
 const DEFAULT_FEEDBACK_MS = 2000
 
+/** The outcome of a settings import or export, shown on the General page */
+export interface SettingsTransferMessage {
+  kind: 'success' | 'error'
+  text: string
+}
+
 interface UIFeedbackStore {
   feedback: { message: string; type: FeedbackType } | null
   /** Show a toast for `durationMs` (2 s when omitted), replacing any toast still up */
@@ -41,6 +47,12 @@ interface UIFeedbackStore {
   settingsOpenRequested: boolean
   requestOpenSettings: () => void
   acknowledgeOpenSettings: () => void
+  // Settings import/export: the General page asks, ControlsBar opens the modal and reports the outcome
+  settingsTransferRequested: 'import' | 'export' | null
+  requestSettingsTransfer: (which: 'import' | 'export') => void
+  acknowledgeSettingsTransfer: () => void
+  settingsTransferMessage: SettingsTransferMessage | null
+  showSettingsTransferMessage: (message: SettingsTransferMessage | null) => void
 }
 
 let feedbackTimeout: ReturnType<typeof setTimeout> | null = null
@@ -85,4 +97,10 @@ export const useUIFeedbackStore = create<UIFeedbackStore>((set, get) => ({
   settingsOpenRequested: false,
   requestOpenSettings: () => set({ settingsOpenRequested: true }),
   acknowledgeOpenSettings: () => set({ settingsOpenRequested: false }),
+  // Settings import/export requests and their outcome
+  settingsTransferRequested: null,
+  requestSettingsTransfer: (which) => set({ settingsTransferRequested: which }),
+  acknowledgeSettingsTransfer: () => set({ settingsTransferRequested: null }),
+  settingsTransferMessage: null,
+  showSettingsTransferMessage: (settingsTransferMessage) => set({ settingsTransferMessage }),
 }))

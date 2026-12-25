@@ -295,7 +295,7 @@ Apply settings to Cesium/Babylon
 
 What is stored is `chosenQualityLevel`, the level a setting is compared with to tell whether it was changed: applying a level or a device preset writes it, never as Custom, and changing a single setting or picking `custom` leaves it. A stored state without it gets the level its values match, else the device's default level (`migrateChosenQualityLevel`).
 
-`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` and `chosenQualityLevel` out. Import does not touch `customQuality`, and writes `chosenQualityLevel` when the settings then match a level (`withImportedLevel`). A reset clears `customQuality` and sets `chosenQualityLevel` to the default level. `GraphicsQualitySelect`, at the top of the Graphics & Weather tab, shows the matched level and calls `applyQualityLevel`.
+`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` and `chosenQualityLevel` out. Import does not touch `customQuality`, and writes `chosenQualityLevel` when the settings then match a level (`withImportedLevel`). A reset clears `customQuality` and sets `chosenQualityLevel` to the default level. `GraphicsQualitySelect`, at the top of the Graphics tab, shows the matched level and calls `applyQualityLevel`.
 
 **Level costs:** on an RTX 4090 at 1080p in tower view, a frame took 8.9 ms at High, 11.6 ms at Ultra and 42.6 ms with everything at its highest. Outlines are off at every level for their GPU cost, and HDR because its cost is unmeasured and it can band. A later setting that changes drawing cost, such as a render resolution, joins `QUALITY_LEVELS`.
 
@@ -355,17 +355,18 @@ Remote Mode (Browser):
 - **Input:** the drawer is not on the modal stack. `useDrawerFocus` keeps `uiFeedbackStore.isSettingsFocused` true while a control in it has the focus, and `isInputBlocked()` includes it; the replay keys and the `.` command check it directly.
 - **Escape:** `useDrawerEscape` listens in the capture phase and calls `preventDefault` when it closes the drawer, so `useCameraInput` does not also stop following. Only with the focus in the drawer does it also stop the key's propagation; from elsewhere an open search, menu or popover closes with the drawer. An element marked `data-owns-escape` (an inset's name field, the map credits' lightbox) keeps the key while focused. Repeats of a held Escape do nothing, in the drawer and the camera.
 - **Opening:** `settingsOpenRequested` makes `ControlsBar` open the drawer, and `useDrawerShortcut` focuses the rail and acknowledges.
+- **Import and export:** the General page asks with `uiFeedbackStore.requestSettingsTransfer`; `ControlsBar` opens the import or export modal, acknowledges, and reports an import's outcome through `showSettingsTransferMessage`, which the page shows as a line.
 - **Width:** stored per device as `ui.settingsDrawerWidth` (`settingsStore`) and clamped when drawn. While the drawer is open beside the scene, the `--drawer-w` token holds the drawn width, and a `settings-drawer-width` window event follows each change for code that reads the token. A drawer that fills the window hides the panels, tools and tips it would cover (`SettingsDrawer.css`).
 
 #### Settings registry and rows
 
-The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: Traffic & Labels and Developer); `SettingsDrawer` hosts a `Settings*Tab.tsx` page for each other category. A new setting goes into whichever draws its category.
+The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Traffic & Labels, Weather and Developer); `SettingsDrawer` hosts a `Settings*Tab.tsx` page for each other category. A new setting goes into whichever draws its category.
 
-`components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. A section's `items` are settings and `PanelItem`s (hand-written components, such as `DiagnosticPanel`, listed so a search can find them), which `SETTINGS` leaves out.
+`components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. A section's `items` are settings and `PanelItem`s (hand-written components, such as `DiagnosticPanel`, listed so a search can find them), which `SETTINGS` leaves out. A panel's action button that can become unavailable, by its own press included, is `settings/ActionButton.tsx`, which stays focusable (`aria-disabled`) so the focus stays in the drawer.
 
 An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
 
-`SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value. In a remote browser, `shownRowState` draws a shared row read-only, with "Set on the host computer".
+`SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value. A row whose `dependsOn` is unmet is disabled with its `reason`, a fixed text or a function of the settings. In a remote browser, `shownRowState` draws a shared row read-only, with "Set on the host computer".
 
 ## Camera State Flow
 
@@ -784,7 +785,7 @@ updateStore
 ├─ updateInfo: UpdateInfo | null
 └─ Used by:
      ├─ UpdateNotification (update banner)
-     └─ Settings Help tab (manual update check)
+     └─ Settings General page (manual update check)
 
 uiFeedbackStore
 ├─ toasts: Toast[]

@@ -27,8 +27,8 @@ export interface SettingRowValues {
   /** The inset views' half of a pair; null for any other setting */
   inset: SettingValue | null
   insetReference: SettingValue | null
-  /** Whether what the setting depends on holds */
-  met: boolean
+  /** Why the setting does nothing at the moment; null when it works */
+  blockedReason: string | null
   /** Whether the value differs from the one an unchanged row shows */
   changed: boolean
 }
@@ -138,6 +138,13 @@ export function resetSetting(def: SettingDef): void {
   for (const part of settingParts(def)) void part.write(part.read(reference))
 }
 
+/** Why a row is blocked: the registry's fixed text, or the text its function picks for the settings */
+function blockedReasonOf(def: SettingDef, settings: AllSettings): string | null {
+  const { dependsOn } = def
+  if (!dependsOn || dependsOn.met(settings)) return null
+  return typeof dependsOn.reason === 'function' ? dependsOn.reason(settings) : dependsOn.reason
+}
+
 /**
  * Makes the function that selects a row's values from the stores.
  *
@@ -155,7 +162,7 @@ export function rowValuesReader(def: SettingDef): () => SettingRowValues {
       mainReference: main.read(reference),
       inset: inset ? inset.read(settings) : null,
       insetReference: inset ? inset.read(reference) : null,
-      met: def.dependsOn?.met(settings) ?? true,
+      blockedReason: blockedReasonOf(def, settings),
       changed: isChanged(def, settings, reference),
     }
     if (last === null || !shallow(last, next)) last = next
@@ -187,7 +194,7 @@ export function settingRowState(def: SettingDef, values: SettingRowValues): Sett
     inset,
     changed: values.changed,
     resetTo: inset ? `${mainText}, insets ${formatSettingValue(inset.control, inset.reference)}` : mainText,
-    blockedReason: values.met ? null : (def.dependsOn?.reason ?? null),
+    blockedReason: values.blockedReason,
     onReset: () => resetSetting(def),
   }
 }

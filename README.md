@@ -167,7 +167,7 @@ Start the server in Settings → Configuration → Remote Browser Access; it is 
 1. Click the **Settings** button (gear icon) in the bottom-right corner
 2. Paste your Cesium Ion token in the token field
 3. Adjust terrain quality and other settings as desired
-4. Close the settings modal
+4. Close the settings
 
 ### 4. Select an Airport
 
@@ -318,7 +318,19 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are organized into tabs: Configuration, Traffic & Labels, Aircraft, Graphics & Weather, Controls & Camera, Performance, Mods, Advanced, Developer, and About.
+Settings are organized into tabs: General, Configuration, Traffic & Labels, Aircraft, Graphics, Weather, Controls & Camera, Performance, Mods, Developer, and About.
+
+### General Tab
+| Setting | Description | Range/Options |
+|---------|-------------|---------------|
+| Show Aircraft Panel | Toggle nearby aircraft list | On/Off |
+| Aircraft Panel Dock Side | Screen edge the panel anchors to | Left/Right |
+| Aircraft Panel Position | Return a dragged panel to the top of its dock side | Reset button |
+| Dock Runway Panel | Keep the runway selection panel open after picking a runway | On/Off |
+| Auto-Switch to Nearest Airport | Automatically switch to nearest airport when moving | On/Off |
+| Updates | Check for a newer version | Button (desktop app) |
+| Import / Export Settings | Save settings to a file or load them | Buttons (desktop app) |
+| Repair Settings Migration | Re-check for settings missing after an upgrade | Button (desktop app) |
 
 ### Configuration Tab
 | Setting | Description | Range/Options |
@@ -357,9 +369,8 @@ Settings are organized into tabs: Configuration, Traffic & Labels, Aircraft, Gra
 | Aircraft Silhouettes | Black outlines on built-in models (high GPU cost) | On/Off |
 | Orientation Emulation | Aircraft pitch/roll physics simulation | On/Off |
 | Emulation Intensity | Strength of pitch/roll effects | 25%-150% |
-| Show Aircraft Panel | Toggle nearby aircraft list | On/Off |
 
-### Graphics & Weather Tab
+### Graphics Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
 | Max Framerate | Limit rendering framerate | 30/60/120/144/Unlimited |
@@ -373,13 +384,21 @@ Settings are organized into tabs: Configuration, Traffic & Labels, Aircraft, Gra
 | Time of Day | Real-time or fixed local hour | Real/0-24h |
 | Enable Shadows | Render terrain and aircraft shadows | On/Off |
 | Shadow Mode | Which objects cast shadows | All/Aircraft Only |
-| Enable Fog | METAR-based fog effects | On/Off |
+
+### Weather Tab
+| Setting | Description | Options |
+|---------|-------------|---------|
+| Enable Weather Effects | Real weather for the current airport | On/Off |
+| Interpolate Weather from Nearby Stations | Blend the nearest METAR stations by camera position | On/Off |
+| Weather Quality | Cloud and fog detail | Low/Medium/High |
+| Show Cloud Layers | Cloud layers at METAR ceilings | On/Off |
+| Cesium Fog (Distance Fade) | Reduce terrain draw distance with visibility | On/Off |
+| Babylon Fog (Visual Atmosphere) | Visible fog over the scene | On/Off |
 | Fog Intensity | Fog opacity multiplier | 0.5x-2x |
 | Visibility Scale | Fog distance multiplier | 0.5x-2x |
-| Enable Clouds | Cloud layers at METAR ceilings | On/Off |
 | Show Precipitation (Rain/Snow) | Rain and snow from the METAR | On/Off |
 | Precipitation Intensity | Multiplier for the number of drops and flakes | 0.5x-2x |
-| Enable Lightning | Lightning flashes during storms | On/Off |
+| Show Lightning (Thunderstorms) | Lightning flashes during storms | On/Off |
 
 ### Controls & Camera Tab
 | Setting | Description | Range |
@@ -388,7 +407,6 @@ Settings are organized into tabs: Configuration, Traffic & Labels, Aircraft, Gra
 | Camera Speed | WASD movement speed | 1-10 |
 | Mouse Sensitivity | Right-click drag rotation speed | 0.1x-2x |
 | Joystick Sensitivity | Virtual joystick movement speed (touch devices) | 1-10 |
-| Auto-Switch Airport | Automatically switch to nearest airport when moving | On/Off |
 
 ### Performance Tab
 | Setting | Description | Range |
@@ -397,11 +415,6 @@ Settings are organized into tabs: Configuration, Traffic & Labels, Aircraft, Gra
 | Disk Cache Size | Persistent tile cache on disk | 0.1-10 GB |
 | Max Replay Duration | How far back replay can go | 1-60 min |
 | Max Parked Aircraft | Max stationary aircraft (RealTraffic only) | 0-200 |
-
-### Advanced Tab
-| Setting | Description | Options |
-|---------|-------------|---------|
-| Theme | Light or dark interface | Light/Dark |
 
 ### Developer Tab
 | Setting | Description | Options |

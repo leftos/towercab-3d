@@ -290,6 +290,26 @@ describe('a row whose setting depends on another', () => {
   })
 })
 
+describe('a row whose reason depends on the settings', () => {
+  const FOG_INTENSITY = settingById('weather.fog.intensity')
+  const EFFECTS = 'Needs Enable Weather Effects'
+  const BABYLON = 'Needs Babylon Fog'
+
+  it('shows the outer condition that fails, and the inner one once the outer holds', () => {
+    useSettingsStore.getState().updateWeatherSettings({ showWeatherEffects: false, showBabylonFog: false })
+    expect(html(FOG_INTENSITY)).toContain(EFFECTS)
+    expect(html(FOG_INTENSITY)).not.toContain(BABYLON)
+
+    useSettingsStore.getState().updateWeatherSettings({ showWeatherEffects: true })
+    expect(html(FOG_INTENSITY)).toContain(BABYLON)
+    expect(html(FOG_INTENSITY)).not.toContain(EFFECTS)
+
+    useSettingsStore.getState().updateWeatherSettings({ showBabylonFog: true })
+    expect(html(FOG_INTENSITY)).not.toContain(BABYLON)
+    expect(html(FOG_INTENSITY)).not.toMatch(/<input[^>]*disabled=""/)
+  })
+})
+
 describe('a changed row in a remote browser and on the desktop', () => {
   const HOST = 'Set on the host computer'
   const NEEDS = 'Needs Enable Shadows'

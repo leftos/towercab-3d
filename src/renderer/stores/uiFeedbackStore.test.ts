@@ -35,3 +35,27 @@ describe('isInputBlocked', () => {
     expect(store().isInputBlocked()).toBe(false)
   })
 })
+
+describe('the settings transfer requests', () => {
+  beforeEach(() => {
+    useUIFeedbackStore.setState({ settingsTransferRequested: null, settingsTransferMessage: null })
+  })
+
+  it('holds the import or export asked for until it is acknowledged', () => {
+    store().requestSettingsTransfer('import')
+    expect(store().settingsTransferRequested).toBe('import')
+    store().acknowledgeSettingsTransfer()
+    expect(store().settingsTransferRequested).toBeNull()
+
+    store().requestSettingsTransfer('export')
+    expect(store().settingsTransferRequested).toBe('export')
+  })
+
+  it('holds the message of the last transfer until it is replaced or cleared', () => {
+    const success = { kind: 'success', text: 'Settings imported successfully!' } as const
+    store().showSettingsTransferMessage(success)
+    expect(store().settingsTransferMessage).toEqual(success)
+    store().showSettingsTransferMessage(null)
+    expect(store().settingsTransferMessage).toBeNull()
+  })
+})

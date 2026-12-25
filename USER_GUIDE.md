@@ -32,7 +32,7 @@ Welcome to TowerCab 3D, a real-time 3D tower visualization tool for VATSIM air t
 
 1. **Launch the application** - Run `pnpm run dev` for development or use the installed application.
 
-2. **Auto-Update Check** - The app automatically checks for updates on startup and every 4 hours. When an update is available, a notification bar appears with download progress and a restart prompt. You can also manually check for updates in Settings > Help > Updates.
+2. **Auto-Update Check** - The app automatically checks for updates on startup and every 4 hours. When an update is available, a notification bar appears with download progress and a restart prompt. You can also manually check for updates in Settings > General > Updates.
 
 3. **Configure Cesium Ion Token**
    - Click the **Settings** button (gear icon) in the bottom-right corner
@@ -104,7 +104,7 @@ Remote devices with touchscreens have specialized controls:
 
 The round button at the right edge, above the controls bar, shows or hides the virtual joystick.
 
-**Virtual Joystick Sensitivity:** Adjust in Settings > General > Camera > Joystick Sensitivity (range: 1-10, default: 5)
+**Virtual Joystick Sensitivity:** Adjust in Settings > Controls & Camera > Input Sensitivity > Joystick Sensitivity (range: 1-10, default: 5)
 
 ### Device Optimization
 
@@ -123,7 +123,7 @@ In a browser on a touch device, you may also be offered optimized settings, but 
 - Replay kept for 5 minutes (3 on phones)
 - Optimized for 60 FPS on mobile devices
 
-You can change these later in **Settings > Graphics & Weather**, by hand or with [Graphics Quality](#graphics--weather-tab).
+You can change these later in Settings, by hand on the [Graphics](#graphics-tab) and [Weather](#weather-tab) tabs or all at once with Graphics Quality.
 
 ### URL Bookmarks (Direct Links)
 
@@ -154,7 +154,7 @@ The following settings are synchronized across all connected devices (stored on 
 
 The following settings remain local to each device (stored in browser):
 - Graphics quality (terrain, shadows, MSAA)
-- Display preferences (theme, datablock font size)
+- Display preferences (datablock font size)
 - Performance settings (tile cache, aircraft count and data radius)
 - UI preferences (panel visibility, etc.)
 
@@ -176,6 +176,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 - **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
 - **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
 - **Updates:** Update checks and downloads happen on the host PC only
+- **General tab:** Updates, Import / Export Settings and Repair Settings Migration are not shown
 - **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
 
 ### Firewall Configuration
@@ -629,7 +630,7 @@ Each viewport maintains its own:
 
 ### Performance Considerations
 
-- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets in Settings > Graphics & Weather)
+- Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets in Settings > Graphics)
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 
@@ -679,7 +680,7 @@ In Settings > Performance, you can:
 
 - The bar border turns orange when viewing historical data (not live)
 - The mode toggle button pulses when you're not viewing live data
-- Replays are filtered by your "Max Nearby Aircraft Range" setting
+- Replays are filtered by your "Aircraft Data Radius" setting
 - Switching airports during replay shows traffic at the new location
 
 ---
@@ -767,15 +768,7 @@ When weather effects are enabled:
 
 ### Weather Settings
 
-| Setting | Description |
-|---------|-------------|
-| Enable Fog | Toggle fog effects on/off |
-| Fog Intensity | How thick weather fog looks (0.5x-2x) |
-| Visibility Scale | Multiplier for fog distance (2x = see twice as far as METAR) |
-| Enable Clouds | Toggle cloud layer display on/off |
-| Weather Quality | Cloud and fog detail (Low, Medium, High). Lower draws clouds nearer and coarser for a faster frame; smaller inset windows automatically use a lower quality |
-| Show Precipitation (Rain/Snow) | Toggle rain and snow on/off |
-| Precipitation Intensity | Multiplier for the number of drops and flakes (0.5x-2x) |
+Weather is set on the [Weather tab](#weather-tab) of Settings.
 
 ### Automatic Weather Updates
 
@@ -810,7 +803,7 @@ Terrain flattening data is available for airports worldwide:
 | Enable Terrain Flattening | Master toggle for the feature | On |
 | Terrain Blend Distance | Width of transition zone between flat and natural terrain | 50m |
 
-Access these settings in **Settings > Graphics & Weather > Terrain**.
+Access these settings in **Settings > Graphics > Terrain & Buildings**.
 
 ### Tips
 
@@ -822,12 +815,27 @@ Access these settings in **Settings > Graphics & Weather > Terrain**.
 
 ## Settings
 
-Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. On Traffic & Labels and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
+Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. On General, Traffic & Labels, Weather and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
 - **Escape:** with the focus in the drawer, Escape closes it. Otherwise it first cancels a label position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open search, menu or popover. Closing the drawer this way does not stop following an aircraft. An inset's name field and the map credits' lightbox keep Escape for themselves while they have the focus, and holding the key down acts once.
 - **Around it:** the Aircraft Panel, map credits, zoom readout and touch buttons move left to stay beside the drawer, and move back when it closes. Menus opened from the top and bottom bars appear over it.
+
+### General Tab
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Show Aircraft Panel** | Toggle the aircraft list | On |
+| **Aircraft Panel Dock Side** | Screen edge the Aircraft Panel anchors to: Left or Right | Right |
+| **Aircraft Panel Position** | **Reset Aircraft Panel Position** returns a dragged panel to the top of its dock side | - |
+| **Dock Runway Panel** | Keeps the runway selection panel open after you pick a runway; the same setting as the pin on that panel | Off |
+| **Auto-Switch to Nearest Airport** | Switch to the nearest airport as you move the camera | Off |
+| **Updates** | **Check for Updates**, with the current version | - |
+| **Import / Export Settings** | Save your settings to a file or load them from one (also brings settings over from the Electron version); the result shows as a line under the buttons | - |
+| **Repair Settings Migration** | Re-checks for settings that went missing after an upgrade | - |
+
+In a remote browser, Updates, Import / Export Settings and Repair Settings Migration are hidden.
 
 ### Configuration Tab
 
@@ -893,9 +901,8 @@ In a remote browser, the settings that all devices share are shown read-only, ma
 | **Aircraft Silhouettes** | Black outlines on built-in models (high GPU cost) | Off |
 | **Orientation Emulation** | Aircraft pitch/roll physics simulation | On |
 | **Emulation Intensity** | Strength of pitch/roll effects | 100% |
-| **Show Aircraft Panel** | Toggle the right-side aircraft list | On |
 
-### Graphics & Weather Tab
+### Graphics Tab
 
 **Graphics Quality**, at the top of the tab, sets the graphics settings all at once:
 
@@ -923,16 +930,8 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 | **Time of Day** | Real-time or fixed local hour | Real |
 | **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On (iPad and phone Off) |
 | **Shadow Mode** | Which objects cast shadows | Aircraft Only |
-| **Enable Fog** | METAR-based fog effects | On |
-| **Fog Intensity** | Fog opacity multiplier | 1x |
-| **Visibility Scale** | Fog distance multiplier | 1x |
-| **Enable Clouds** | Cloud layers at METAR ceilings | On |
-| **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
-| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
-| **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
-| **Enable Lightning** | Lightning flashes during storms | On |
 
-In the Default column here and on the Performance tab, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
+In the Default column here and on the Weather and Performance tabs, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
 
 **Terrain Quality Levels:**
 1. **Low**: Fastest loading, minimal detail
@@ -954,6 +953,43 @@ In the Default column here and on the Performance tab, "iPad" means iPads and ot
 
 How many windows are lit follows the airport's local time (the slider's hour while Fixed time is on).
 
+### Weather Tab
+
+A setting that depends on another stays in view, disabled, with the reason: "Needs Enable Weather Effects", "Needs Babylon Fog" or "Needs Show Precipitation".
+
+**Weather from the airport report**
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Enable Weather Effects** | Fetches real weather data for the current airport; the settings below depend on it | On |
+| **Interpolate Weather from Nearby Stations** | Blends the 3 nearest METAR stations by camera position; when more than one is blended, a line lists them with their weights | On |
+| **Weather Quality** | Cloud and fog detail: Low, Medium or High. Lower draws clouds nearer and coarser for a faster frame; smaller inset windows use a lower quality. Graphics Quality on the Graphics tab sets it too | High in the desktop app; in a browser, High without touch, Medium on iPads, Low on phones |
+
+**Clouds**
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Show Cloud Layers** | Cloud layers at METAR ceilings | On |
+
+**Fog**
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Cesium Fog (Distance Fade)** | Reduces terrain and imagery draw distance with visibility | On |
+| **Babylon Fog (Visual Atmosphere)** | Visible fog over aircraft, buildings and terrain; hides the labels of aircraft lost in it | On |
+| **Fog Intensity** | How opaque the fog is (0.5x-2x); needs Babylon Fog | 1x |
+| **Visibility Scale** | Multiplier for fog distance (0.5x-2x; 2x = see twice as far as METAR); needs Babylon Fog | 1x |
+
+**Rain, snow and storms**
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
+| **Precipitation Intensity** | Multiplier for the number of drops and flakes (0.5x-2x); needs Show Precipitation | 1x |
+| **Show Lightning (Thunderstorms)** | Lightning flashes during storms | On |
+
+**Current report** shows the airport's flight category, visibility and cloud layers.
+
 ### Controls & Camera Tab
 
 | Setting | Description | Default |
@@ -962,7 +998,6 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 | **Camera Speed** | WASD movement speed | 5 |
 | **Mouse Sensitivity** | Right-click drag rotation speed | 1.0x |
 | **Joystick Sensitivity** | Virtual joystick speed (touch devices) | 5 |
-| **Auto-Switch Airport** | Switch to nearest airport when moving | Off |
 
 ### Performance Tab
 
@@ -979,12 +1014,6 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 - Close unused inset viewports
 - Use "Aircraft Only" shadow mode for better performance
 
-### Advanced Tab
-
-| Setting | Description | Default |
-|---------|-------------|---------|
-| **Theme** | Light or dark interface | Dark |
-
 ### Developer Tab
 
 | Setting | Description | Default |
@@ -995,7 +1024,7 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 
 ### About Tab
 
-The last tab (the tab bar wraps to a second row at desktop width). It shows the app version, on the desktop and in remote browsers alike.
+The last icon in the column. It shows the app version, on the desktop and in remote browsers alike.
 
 Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, any source credits that come with the building-type data (plain text), and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 

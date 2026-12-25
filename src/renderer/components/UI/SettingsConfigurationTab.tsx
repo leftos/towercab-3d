@@ -20,17 +20,7 @@ import { VnasEnvironmentSelect } from './VnasEnvironmentSelect'
 import { YaatLocalCidPrompt } from './YaatLocalCidPrompt'
 import './ControlsBar.css'
 
-interface SettingsConfigurationTabProps {
-  onShowImportModal: () => void
-  onShowExportModal: () => void
-  importStatus: 'idle' | 'success' | 'error'
-}
-
-function SettingsConfigurationTab({
-  onShowImportModal,
-  onShowExportModal,
-  importStatus,
-}: SettingsConfigurationTabProps) {
+function SettingsConfigurationTab() {
   // Cesium token from global settings
   const cesiumIonToken = useGlobalSettingsStore((state) => state.cesiumIonToken)
   const setCesiumIonToken = useGlobalSettingsStore((state) => state.setCesiumIonToken)
@@ -949,53 +939,6 @@ function SettingsConfigurationTab({
           )}
         </CollapsibleSection>
       )}
-
-      <CollapsibleSection title="Import / Export Settings">
-        <p className="setting-hint" style={{ marginBottom: '12px' }}>
-          Migrating from the Electron version? Use Import to transfer your settings.
-        </p>
-        <div className="setting-item">
-          <div className="import-export-buttons">
-            <button type="button" className="control-button" onClick={onShowExportModal}>
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Export Settings
-            </button>
-            <button type="button" className="control-button" onClick={onShowImportModal}>
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
-              Import Settings
-            </button>
-          </div>
-          {importStatus === 'success' && (
-            <p className="setting-hint" style={{ color: '#4caf50', marginTop: '8px' }}>
-              Settings imported successfully!
-            </p>
-          )}
-        </div>
-      </CollapsibleSection>
     </>
   )
 }

@@ -1,12 +1,12 @@
 # Settings drawer
 
-Status: steps 1 (registry and row primitives) and 2 (the drawer shell) are done, and in step 4 Traffic & Labels (TC3D-83) and Developer (TC3D-89) are built from the registry; the other categories still host old tab pages under a temporary rail. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
+Status: steps 1 (registry and row primitives) and 2 (the drawer shell) are done, and in step 4 General (TC3D-81), Traffic & Labels (TC3D-83), Weather (TC3D-86) and Developer (TC3D-89) are built from the registry; the other categories still host old tab pages under a temporary rail. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
 
 Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The seven-tab Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods moves to its own screen.
 
 ## Where it stands
 
-- `SettingsDrawer.tsx` shows one category at a time, picked from `DrawerRail`: `CategoryPage` for the pages in `registry/pages.ts` (Traffic & Labels, Developer), else an old tab page (`Settings*Tab.tsx`). The rail during the migration lists the new categories beside the old ones (Aircraft & Labels is now Aircraft). Its width persists in `ui.settingsDrawerWidth`.
+- `SettingsDrawer.tsx` shows one category at a time, picked from `DrawerRail`: `CategoryPage` for the pages in `registry/pages.ts` (General, Traffic & Labels, Weather, Developer), else an old tab page (`Settings*Tab.tsx`). The rail during the migration lists the new categories beside the old ones (Aircraft & Labels is now Aircraft, Graphics & Weather is Graphics). Its width persists in `ui.settingsDrawerWidth`.
 - About 120 settings. Every section is a `CollapsibleSection`, collapsed by default (`settings/CollapsibleSection.tsx:10`), and the open state is lost when the tab changes.
 - The old tabs share only one component, `CollapsibleSection`; they do not use the registry rows. Every row in them, slider, toggle and select is hand-written JSX over `ControlsBar.css` classes. Labels, ranges, units, hints and store paths live in the JSX.
 - No search, no reset outside the registry pages (except imagery adjustments and the aircraft panel position), no marker for "needs restart", no marker for "shared across devices" versus "this device only".
@@ -53,7 +53,7 @@ One `SettingDef` per setting, in `components/UI/settings/registry/<category>.ts`
 - The default of a device setting is `get` of the settings at the chosen quality level, which holds the device's own default where no level sets the value; of a shared one, `get(DEFAULT_GLOBAL_SETTINGS)`. Defaults are never written twice.
 - `control`: `toggle`, `slider` (min, max, step, unit, display scale such as fraction-to-percent), `select` (options), `segmented` (options; covers On / Main Only / Off), or `text`. A hand-written component is not a `SettingDef` but a `PanelItem`, below.
 - `pair`: a Main/Insets pair renders as one row with two controls; the inset half comes from `deviceInsetValue`.
-- `restart`, `advanced`, `tauriOnly`, `dependsOn` (a predicate over both stores' values plus the reason shown when the row is disabled; dependent rows are disabled, never hidden).
+- `restart`, `advanced`, `tauriOnly`, `dependsOn` (a predicate over both stores' values plus the reason shown when the row is disabled, a fixed text or a function of those values; dependent rows are disabled, never hidden).
 
 A `SettingSection` is a `title` and its `items` in order, each a `SettingDef` or a `PanelItem` (`kind: 'panel'`, `id`, `label`, `keywords`, `Component`), listed so that search finds it. Each category file exports its sections in order; `registry/index.ts` builds the flat list that search, reset, the agent handle and the export tree read.
 
@@ -67,7 +67,7 @@ A `SettingSection` is a `title` and its `items` in order, each a `SettingDef` or
 
 ### Information architecture
 
-- General: theme, auto-switch to nearest airport, aircraft panel (show, dock side, reset position, runway panel dock), updates, repair settings, import/export.
+- General: auto-switch to nearest airport, aircraft panel (show, dock side, reset position, runway panel dock), updates, repair settings, import/export.
 - Connections: Cesium token, imagery provider and adjustments, traffic source, RealTraffic, vNAS (YAAT Local URL with a device badge), remote browser server.
 - Traffic & Labels: visibility, display limits (max aircraft, data radius), datablocks, inset datablocks.
 - Aircraft Models: orientation, brightness, tint, outlines, MSFS models panel.

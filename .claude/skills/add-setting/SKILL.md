@@ -25,7 +25,7 @@ For most cases, only these four edits are needed — the migration system's "rep
 1. Add the field to the relevant interface in `src/renderer/types/settings.ts` (e.g., `CesiumSettings`, `GraphicsSettings`, `CameraSettings`, `WeatherSettings`, `UISettings`).
 2. Add the default value to `DEFAULT_SETTINGS` in the same file.
 3. Increment the `version` number in `src/renderer/stores/settingsStore.ts`.
-4. Add a UI control in the appropriate `Settings*Tab.tsx` (e.g., `SettingsCesiumTab.tsx`, `SettingsGraphicsTab.tsx`). For Traffic & Labels and Developer, add an entry to `components/UI/settings/registry/labels.ts` or `developer.ts` instead.
+4. Add a UI control in the appropriate `Settings*Tab.tsx` (e.g., `SettingsCesiumTab.tsx`, `SettingsGraphicsTab.tsx`). For General, Traffic & Labels, Weather and Developer, add an entry to `components/UI/settings/registry/general.ts`, `labels.ts`, `weather.ts` or `developer.ts` instead.
 
 **You DO need a custom migration only if:**
 - Renaming an existing field (the repair step doesn't migrate values)

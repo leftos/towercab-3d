@@ -43,11 +43,12 @@ describe('importing a diagnostic file that cannot be used', () => {
   const alert = vi.fn()
 
   /** Picks a file with the text, as the file input would */
-  async function importText(text: () => Promise<string>): Promise<void> {
+  async function importText(text: () => Promise<string>): Promise<{ value: string }> {
     const onHandler = vi.fn<(handler: ImportHandler) => void>()
     renderToStaticMarkup(createElement(ImportProbe, { onHandler }))
     const target = { files: [{ text }], value: 'picked' }
     await onHandler.mock.calls[0][0]({ target } as unknown as ChangeEvent<HTMLInputElement>)
+    return target
   }
 
   beforeEach(() => {
@@ -66,9 +67,10 @@ describe('importing a diagnostic file that cannot be used', () => {
     ['is not an object', async () => '5', 'Invalid diagnostic file: not a valid JSON object'],
     ['has another format', async () => '{}', 'Invalid diagnostic file format. Check console for details.'],
     ['cannot be read', () => Promise.reject(new Error('gone')), 'Failed to read diagnostic file: gone'],
-  ])('says so when it %s', async (_name, text, message) => {
-    await importText(text)
+  ])('says so when it %s, and clears the picked file', async (_name, text, message) => {
+    const target = await importText(text)
     expect(alert).toHaveBeenCalledExactlyOnceWith(message)
     expect(useReplayStore.getState().importedTimeRange).toBeNull()
+    expect(target.value).toBe('')
   })
 })

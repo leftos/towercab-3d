@@ -61,6 +61,20 @@ describe('the Traffic & Labels page', () => {
     expect(settingById(id)?.dependsOn?.met(withDisplay({ showGroundTraffic, groundLabelMode }))).toBe(met)
   })
 
+  it.each([
+    { showGroundTraffic: false, groundLabelMode: 'moving', reason: 'Needs Show Ground Traffic' },
+    { showGroundTraffic: false, groundLabelMode: 'activeOnly', reason: 'Needs Show Ground Traffic' },
+    { showGroundTraffic: true, groundLabelMode: 'activeOnly', reason: 'Needs Moving Only labels' },
+    { showGroundTraffic: true, groundLabelMode: 'moving', reason: 'Needs Moving Only labels' },
+  ] as const)(
+    'tells minimum speed why with ground traffic $showGroundTraffic and labels $groundLabelMode',
+    ({ showGroundTraffic, groundLabelMode, reason: expected }) => {
+      const reason = settingById('labels.datablocks.groundMinSpeed')?.dependsOn?.reason
+      const settings = withDisplay({ showGroundTraffic, groundLabelMode })
+      expect(typeof reason === 'function' ? reason(settings) : reason).toBe(expected)
+    },
+  )
+
   it('shows the leader line length in pixels', () => {
     const def = settingById('labels.datablocks.leaderLength')
     expect(def && [0.5, 2, 5].map((value) => formatSettingValue(def.control, value))).toEqual([

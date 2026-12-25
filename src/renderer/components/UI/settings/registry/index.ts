@@ -1,8 +1,10 @@
 import { CONNECTIONS_SECTIONS } from '@/components/UI/settings/registry/connections'
 import { DEVELOPER_SECTIONS } from '@/components/UI/settings/registry/developer'
+import { GENERAL_SECTIONS } from '@/components/UI/settings/registry/general'
 import { LABELS_SECTIONS } from '@/components/UI/settings/registry/labels'
 import { SCENE_SECTIONS } from '@/components/UI/settings/registry/scene'
 import type { PanelItem, SectionItem, SettingDef } from '@/components/UI/settings/registry/types'
+import { WEATHER_SECTIONS } from '@/components/UI/settings/registry/weather'
 
 export function isPanel(item: SectionItem): item is PanelItem {
   return 'kind' in item
@@ -10,9 +12,11 @@ export function isPanel(item: SectionItem): item is PanelItem {
 
 /** Every registered setting, in the order the category pages show them; the panels between them are left out */
 export const SETTINGS: readonly SettingDef[] = [
+  GENERAL_SECTIONS,
   CONNECTIONS_SECTIONS,
   LABELS_SECTIONS,
   SCENE_SECTIONS,
+  WEATHER_SECTIONS,
   DEVELOPER_SECTIONS,
 ]
   .flat()

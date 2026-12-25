@@ -102,6 +102,13 @@ export interface SettingBinding<Settings, Store> extends Accessors<Settings, Sto
   readonly [checked]: true
 }
 
+/** When a setting does nothing, and why */
+export interface SettingDependency {
+  met: (settings: AllSettings) => boolean
+  /** One fixed text, or a function that picks the reason from the settings when several conditions can fail */
+  reason: string | ((settings: AllSettings) => string)
+}
+
 /** What is said about a setting, apart from its value */
 export interface SettingInfo {
   /** Stable and dotted, category first: `scene.shadows.darkness` */
@@ -117,7 +124,7 @@ export interface SettingInfo {
   /** Works only in the desktop app, not in a remote browser */
   tauriOnly?: boolean
   /** What has to hold for the setting to do anything; until then its row is disabled and shows the reason */
-  dependsOn?: { met: (settings: AllSettings) => boolean; reason: string }
+  dependsOn?: SettingDependency
 }
 
 export interface DeviceSetting extends SettingInfo, SettingBinding<DeviceSettings, DeviceStore> {

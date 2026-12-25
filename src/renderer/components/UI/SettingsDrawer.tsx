@@ -13,7 +13,6 @@ import { DRAWER_MIN_WIDTH } from '@/components/UI/settings/drawerRules'
 import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import SettingsAboutTab from './SettingsAboutTab'
-import SettingsAdvancedTab from './SettingsAdvancedTab'
 import SettingsAircraftLabelsTab from './SettingsAircraftLabelsTab'
 import SettingsConfigurationTab from './SettingsConfigurationTab'
 import SettingsControlsCameraTab from './SettingsControlsCameraTab'
@@ -26,9 +25,6 @@ import './SettingsDrawer.css'
 interface SettingsDrawerProps {
   isOpen: boolean
   onClose: () => void
-  onShowImportModal: () => void
-  onShowExportModal: () => void
-  importStatus: 'idle' | 'success' | 'error'
 }
 
 type PageProps = Omit<SettingsDrawerProps, 'isOpen'> & { onRestartNeeded: () => void }
@@ -38,15 +34,11 @@ type PanelProps = PageProps & { category: DrawerCategoryId; onSelect: (id: Drawe
 function DrawerPage({ category, ...props }: PageProps & { category: DrawerCategoryId }) {
   switch (category) {
     case 'configuration':
-      return (
-        <SettingsConfigurationTab
-          onShowImportModal={props.onShowImportModal}
-          onShowExportModal={props.onShowExportModal}
-          importStatus={props.importStatus}
-        />
-      )
+      return <SettingsConfigurationTab />
     case 'labels':
     case 'developer':
+    case 'weather':
+    case 'general':
       return <CategoryPage sections={REGISTRY_PAGES[category]} />
     case 'aircraft':
       return <SettingsAircraftLabelsTab />
@@ -58,8 +50,6 @@ function DrawerPage({ category, ...props }: PageProps & { category: DrawerCatego
       return <SettingsPerformanceTab />
     case 'mods':
       return <SettingsModsTab onRequestClose={props.onClose} />
-    case 'advanced':
-      return <SettingsAdvancedTab />
     case 'about':
       return <SettingsAboutTab />
   }

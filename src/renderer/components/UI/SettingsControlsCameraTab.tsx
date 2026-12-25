@@ -11,7 +11,6 @@ function SettingsControlsCameraTab() {
   const cameraSpeed = useSettingsStore((state) => state.camera.cameraSpeed)
   const mouseSensitivity = useSettingsStore((state) => state.camera.mouseSensitivity)
   const joystickSensitivity = useSettingsStore((state) => state.camera.joystickSensitivity)
-  const enableAutoAirportSwitch = useSettingsStore((state) => state.camera.enableAutoAirportSwitch ?? false)
   const orbitCameraLag = useSettingsStore((state) => state.camera.orbitCameraLag ?? 50)
   const mouseInvert = useSettingsStore((state) => state.camera.mouseInvert ?? DEFAULT_INVERT)
   const mouseOrbitInvert = useSettingsStore((state) => state.camera.mouseOrbitInvert ?? DEFAULT_INVERT)
@@ -38,18 +37,6 @@ function SettingsControlsCameraTab() {
             <span>{defaultFov}°</span>
           </div>
           <p className="setting-hint">Field of view used when resetting camera.</p>
-        </div>
-
-        <div className="setting-item">
-          <label>
-            <input
-              type="checkbox"
-              checked={enableAutoAirportSwitch}
-              onChange={(e) => updateCameraSettings({ enableAutoAirportSwitch: e.target.checked })}
-            />
-            Auto-Switch to Nearest Airport
-          </label>
-          <p className="setting-hint">Automatically switch to the nearest airport as you move the camera.</p>
         </div>
       </CollapsibleSection>
 
