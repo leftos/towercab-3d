@@ -13,6 +13,10 @@
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
   - [ ] TC3D-540 Pin that scenery loads on demand and is freed on an airport switch · release vNext
   - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
+    - [ ] TC3D-576 Model KOAK: control tower and ground run-up enclosure · release vNext
+    - [ ] TC3D-577 Model KOAK: Oakland Maintenance Center hangar · release vNext
+    - [ ] TC3D-578 Model KOAK: Terminal 1 · release vNext
+    - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-544 Model KSMF scenery: control tower and key buildings · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
@@ -24,8 +28,6 @@
     - [ ] TC3D-567 Install and remove official scenery from the running app · release vNext
     - [ ] TC3D-552 Publish official scenery from its own repository · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
-  - [ ] TC3D-80 Move Mods management to its own screen · release vNext
-  - [ ] TC3D-557 Move scenery and tower models when terrain flattening changes the ground under them · release vNext
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-554 Stand the default camera on the scenery tower's own ground · release vNext+1
@@ -69,7 +71,6 @@
 - [ ] TC3D-337 Draw rain droplets on the tower cab glass · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
 - [ ] TC3D-500 Read cloud types, vertical visibility, unlimited visibility, variable wind and obscurations from METARs · release vNext
-- [ ] TC3D-571 Obscure the sky when a METAR reports vertical visibility · release vNext
 
 ## OSM buildings
 
@@ -88,11 +89,9 @@
 
 ### No milestone
 - [ ] TC3D-355 Add the KPBI and KBJC boundaries by OSM id and keep KGSO at the next data refresh · release vNext+1
-- [ ] TC3D-368 Measure and cut the building restyle cost while the shape fallback is on · release vNext
 - [ ] TC3D-477 Redraw an inset when its 3D buildings are turned off · release vNext+1
 - [ ] TC3D-510 Log when the building lookup cannot read a GPU buffer because Cesium renamed it · release vNext+1
 - [ ] TC3D-558 Light OSM buildings from the airport's sky, not the Earth's centre · release vNext+1
-- [ ] TC3D-572 Split the facade shader's main function and measure its far path · release vNext
 
 ## vNAS
 
@@ -225,7 +224,6 @@
 - [ ] TC3D-561 Give the tile cache menu an entry for the Low level's 200 tiles · release vNext+1
 - [ ] TC3D-565 Export and import the shared label and traffic settings, not the page's stale copies · release vNext+1
 - [ ] TC3D-568 Settings drawer: replace the Settings modal · release vNext
-  - [ ] TC3D-79 Replace the Settings modal with the settings drawer shell · release vNext
   - [ ] TC3D-81 Migrate the General settings category to the registry · release vNext
   - [ ] TC3D-82 Migrate the Connections settings category to the registry · release vNext
   - [ ] TC3D-83 Migrate the Traffic & Labels settings category to the registry · release vNext
@@ -282,6 +280,7 @@
 - [ ] TC3D-421 Drop the retired path rule and line references from the prepare-release skill · release vNext
 - [ ] TC3D-439 Add an Integration Footguns section to docs/architecture.md
 - [ ] TC3D-495 Make a showcase video for the next release: buildings, weather and scenery · release vNext
+- [ ] TC3D-573 Write the art director's overlay for this repo
 
 ## Tooling and CI
 
@@ -379,6 +378,10 @@
 - [ ] TC3D-562 Re-sample parked aircraft when terrain flattening changes the ground under them · release vNext+1
 - [ ] TC3D-563 Level runways in insets as in the main view · release vNext+1
 - [ ] TC3D-564 Try the ground sample of a model again when the first one fails · release vNext+1
+- [ ] TC3D-574 Fly to an airport chosen while the camera is still flying
+- [ ] TC3D-575 Stop Escape on a half-made measurement from also ending the follow
+- [ ] TC3D-580 Apply the flattening blend distance when its slider is let go
+- [ ] TC3D-581 Place a camera resting on the ground again when finer terrain loads · release vNext+1
 
 ## Design files
 
@@ -395,7 +398,7 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
-- [settings-drawer.md](settings-drawer.md) — TC3D-79, TC3D-80, TC3D-81, TC3D-82, TC3D-83, TC3D-84, TC3D-85, TC3D-86, TC3D-87, TC3D-88, TC3D-89, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
+- [settings-drawer.md](settings-drawer.md) — TC3D-81, TC3D-82, TC3D-83, TC3D-84, TC3D-85, TC3D-86, TC3D-87, TC3D-88, TC3D-89, TC3D-90, TC3D-91, TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-200, TC3D-207
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210
