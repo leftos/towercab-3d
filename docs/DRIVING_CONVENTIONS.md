@@ -51,6 +51,8 @@ Recipe: start `pnpm run vite:headless` in the background (stop it when done), ch
 
 The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab.viewer.dev\global-settings.json`) and the mods in the main checkout's `src-tauri/target/debug/mods` (found through git, so a worktree reads the same mods); `TC3D_SETTINGS_FILE` and `TC3D_MODS_DIR` replace them. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
 
+On a machine without that file (the Windows gate builder) the token comes from `TC3D_ION_TOKEN`, which wins over the file's. A run that needs it goes through `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout <n> --slot heavy -- <command>`: it reads the token on this PC and forwards it by a bare `--env TC3D_ION_TOKEN`, printing it nowhere. Never write `TC3D_ION_TOKEN=<value>`, and never store the token in a file the run can reach.
+
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing }`, and the start-up log prints `mods root: found|missing`, never the path.
 
 The dev server answers `/api/global-settings` (the remote view), `/api/mods/*`, `/api/tower-positions`, `/api/airport-surfaces`, `/api/aerodromes` and `/api/proxy` (METAR only: `https://aviationweather.gov/api/data/metar` with `format=json` given once); `POST /api/global-settings` and `/api/log` are accepted and dropped, other writes get 405, and `/api/realtraffic/*` keeps Vite's proxy. The host WebSockets close at once.
