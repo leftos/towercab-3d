@@ -741,6 +741,72 @@ describe('shape fallback', () => {
       M2_1600,
       FacadeClass.HOUSE,
     ],
+    [
+      'untyped, 1,600 m², min_height 12, height 19, estimated 19 m, inside → GENERIC',
+      { ...UNTYPED, min_height: '12', height: '19', 'cesium#estimatedHeight': 19 },
+      M2_1600,
+      FacadeClass.GENERIC,
+    ],
+    [
+      'untyped, 2,000 m², building:min_level 2, no levels or height, estimated 9 m, inside → GENERIC',
+      { ...UNTYPED, 'building:min_level': '2', 'cesium#estimatedHeight': 9 },
+      M2_2000,
+      FacadeClass.GENERIC,
+    ],
+    [
+      'untyped part, 2,000 m², part#min_height 12, no height, estimated 19 m, inside → GENERIC',
+      { ...AT_KSFO, 'part#elementId': 'w9', 'part#min_height': '12', 'cesium#estimatedHeight': 19 },
+      M2_2000,
+      FacadeClass.GENERIC,
+    ],
+    [
+      'untyped part, 2,000 m², no tags of its own, estimated 19 m, inside → HANGAR',
+      { ...AT_KSFO, 'part#elementId': 'w9', 'cesium#estimatedHeight': 19 },
+      M2_2000,
+      FacadeClass.HANGAR,
+    ],
+    [
+      'untyped, 1,200 m², building:min_level 3 (no levels), height 15, inside → GENERIC',
+      { ...UNTYPED, 'building:min_level': '3', height: '15', 'cesium#estimatedHeight': 15 },
+      M2_1200,
+      FacadeClass.GENERIC,
+    ],
+    [
+      'untyped part, 1,200 m², part#height 24, part#building:min_level 3, inside → GARAGE',
+      {
+        ...AT_KSFO,
+        'part#elementId': 'w9',
+        'part#height': '24',
+        'part#building:min_level': '3',
+        'cesium#estimatedHeight': 24,
+      },
+      M2_1200,
+      FacadeClass.GARAGE,
+    ],
+    [
+      'untyped, 1,200 m², min_height 9, building:min_level 3, height 24, inside → GARAGE',
+      {
+        ...UNTYPED,
+        min_height: '9',
+        'building:min_level': '3',
+        height: '24',
+        'cesium#estimatedHeight': 24,
+      },
+      M2_1200,
+      FacadeClass.GARAGE,
+    ],
+    [
+      'untyped, 1,200 m², height 9, building:min_level -1, inside → GENERIC',
+      { ...UNTYPED, 'building:min_level': '-1', height: '9' },
+      M2_1200,
+      FacadeClass.GENERIC,
+    ],
+    [
+      'untyped, 2,000 m², height 9, estimated 9 m, building:min_level -1, inside → HANGAR',
+      { ...UNTYPED, 'building:min_level': '-1', height: '9', 'cesium#estimatedHeight': 9 },
+      M2_2000,
+      FacadeClass.HANGAR,
+    ],
   ])('%s', (_name, tags, footprint, expected) => {
     setShapeFallbackArea(insideTestBox)
     expect(shapeClass(tags, footprint)).toBe(expected)
@@ -778,6 +844,7 @@ describe('shape fallback', () => {
 
   describe('house size rule (outside the fence)', () => {
     const OUT_YES = { ...OUTSIDE, building: 'yes' }
+    const M2_100 = { east: 10, north: 10 }
     const M2_200 = { east: 10, north: 20 }
     const M2_49 = { east: 7, north: 7 }
     const M2_50 = { east: 5, north: 10 }
@@ -918,6 +985,24 @@ describe('shape fallback', () => {
         { ...OUT_YES, name: '', 'cesium#estimatedHeight': 3 },
         M2_200,
         FacadeClass.HOUSE,
+      ],
+      [
+        'building=yes, outside, 100 m², building:min_level 1, height 9 → GENERIC',
+        { ...OUT_YES, 'building:min_level': '1', height: '9', 'cesium#estimatedHeight': 9 },
+        M2_100,
+        FacadeClass.GENERIC,
+      ],
+      [
+        'building=yes, outside, 200 m², height 6, building:min_level -1 → HOUSE',
+        { ...OUT_YES, 'building:min_level': '-1', height: '6' },
+        M2_200,
+        FacadeClass.HOUSE,
+      ],
+      [
+        'building=yes, outside, 100 m², height 24, building:min_level 6 → GENERIC',
+        { ...OUT_YES, 'building:min_level': '6', height: '24' },
+        M2_100,
+        FacadeClass.GENERIC,
       ],
     ])('%s', (_name, tags, footprint, expected) => {
       setShapeFallbackArea(insideTestBox)

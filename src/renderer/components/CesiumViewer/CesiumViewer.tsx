@@ -775,17 +775,6 @@ function CesiumViewer({
 
           tileset.customShader = createFacadeShader()
           applyBuildingStyle(tileset)
-          aerodromeService
-            .load()
-            .then(() => {
-              if (!isCancelled && isShapeFallbackOn()) tileset.makeStyleDirty()
-            })
-            .catch((error: unknown) => {
-              console.error(
-                '[CesiumViewer] Aerodrome boundaries failed to load; buildings near the field keep their tag types',
-                error,
-              )
-            })
           detachLookup = attachBuildingLookup(tileset, viewer.scene, createLookupTexture, isShapeFallbackOn, () =>
             performance.now(),
           )
@@ -832,13 +821,15 @@ function CesiumViewer({
   useBuildingEffects(buildingsTileset, buildingEffects)
 
   // The building style types untyped buildings by the selected airport's building-type lookup, then
-  // by shape inside its aerodrome boundary. Both are set together once the lookup load settles, with
-  // one restyle. Each window (the main one or an inset iframe) holds its own area and lookup and
-  // restyles its own tileset; only the main window's viewer clears them.
+  // by shape inside its aerodrome boundary. The aerodrome boundaries and the lookup load together:
+  // the area, lookup and a restyle are set once the lookup load settles, and the boundaries restyle
+  // once more when they arrive later. Each window (the main one or an inset iframe) holds its own
+  // area and lookup and restyles its own tileset; only the main window's viewer clears them.
   const currentIcao = currentAirport?.icao
   useEffect(
     () =>
       startAirportBuildingTyping(currentIcao, isInset, {
+        loadFences: () => aerodromeService.load(),
         load: (icao) => buildingTypeService.load(icao),
         area: (icao) => fenceArea(aerodromeService, icao),
         setArea: setShapeFallbackArea,

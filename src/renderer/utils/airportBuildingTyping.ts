@@ -32,6 +32,8 @@ export function fenceArea(fences: FenceQueries, icao: string): ShapeFallbackArea
 
 /** What the airport typing reads and sets; the viewer passes the real services and setters. */
 export interface AirportTypingTarget {
+  /** Loads the aerodrome boundaries; a failed load is tried again by the next call. */
+  loadFences(): Promise<void>
   /** Loads the airport's lookup; null when it has none. */
   load(icao: string): Promise<BuildingTypeLookup | null>
   /** The airport's shape fallback area. */
@@ -43,16 +45,19 @@ export interface AirportTypingTarget {
 }
 
 /**
- * Starts typing an airport's buildings. When the lookup load settles (a lookup, none, or a failure,
- * which logs and counts as none), and only if the returned stop has not run, it sets the shape area
- * and the lookup and restyles once. With no airport, it clears both and restyles at once, and loads nothing.
+ * Starts typing an airport's buildings: loads the aerodrome boundaries and the airport's lookup side
+ * by side. When the lookup load settles (a lookup, none, or a failure, which logs and counts as
+ * none), and only if the returned stop has not run, it sets the shape area and the lookup and
+ * restyles once. When the boundaries arrive after that, and stop has not run, it restyles once
+ * more; when they fail it logs, and changes nothing else. With no airport, it clears both and
+ * restyles at once, and loads nothing.
  *
  * Each window (the main one or an inset iframe) holds its own area and lookup, set by its viewers;
  * only the main window's viewer clears them when stopped.
  *
  * @param icao - The selected airport, or undefined for none
  * @param isInset - Whether the viewer is an inset
- * @param target - The loader, setters and restyle to use
+ * @param target - The loaders, setters and restyle to use
  * @returns Stops the typing: a later settle applies nothing
  */
 export function startAirportBuildingTyping(
@@ -61,6 +66,7 @@ export function startAirportBuildingTyping(
   target: AirportTypingTarget,
 ): () => void {
   let stopped = false
+  let applied = false
   const stop = () => {
     stopped = true
     if (!isInset) {
@@ -78,8 +84,28 @@ export function startAirportBuildingTyping(
     if (stopped) return
     target.setArea(target.area(icao))
     target.setLookup(lookup)
+    applied = true
     target.restyle()
   }
+  target
+    .loadFences()
+    .then(
+      () => {
+        if (stopped || !applied) return
+        target.restyle()
+      },
+      (error: unknown) => {
+        if (stopped) return
+        console.error(
+          `[airportBuildingTyping] Aerodrome boundaries failed to load; hangars, garages and houses near ${icao} are typed by tags and lookup only`,
+          error,
+        )
+      },
+    )
+    .catch((error: unknown) => {
+      if (stopped) return
+      console.error(`[airportBuildingTyping] Could not apply the building typing for ${icao}:`, error)
+    })
   target
     .load(icao)
     .then(apply, (error: unknown) => {

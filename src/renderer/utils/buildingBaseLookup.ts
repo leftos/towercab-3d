@@ -745,7 +745,7 @@ function warnMissingField(field: string, attachment: Attachment): void {
   attachment.missingFieldLogged = true
   console.warn(
     `[buildingBaseLookup] a building tile's Cesium model is missing private field ${field} ` +
-      `(Cesium ${PRIVATE.VERSION ?? '(unknown version)'}); such tiles show no floor lines`,
+      `(Cesium ${PRIVATE.VERSION ?? '(unknown version)'}); such tiles show no floor lines and get no shape types`,
   )
 }
 
@@ -754,7 +754,7 @@ function warnUnreadable(unreadable: readonly string[], attachment: Attachment): 
   if (attachment.unreadableLogged) return
   attachment.unreadableLogged = true
   console.warn(
-    `[buildingBaseLookup] a building tile has unreadable primitives (${unreadable.join('; ')}); such tiles show no floor lines`,
+    `[buildingBaseLookup] a building tile has unreadable primitives (${unreadable.join('; ')}); such tiles show no floor lines and get no shape types`,
   )
 }
 
@@ -769,7 +769,9 @@ function haveDifferentFrames(primitives: readonly PrimitiveGeometry[]): boolean 
 function warnDifferentFrames(attachment: Attachment): void {
   if (attachment.framesLogged) return
   attachment.framesLogged = true
-  console.warn("[buildingBaseLookup] a building tile's primitives use different frames; such tiles show no floor lines")
+  console.warn(
+    "[buildingBaseLookup] a building tile's primitives use different frames; such tiles show no floor lines and get no shape types",
+  )
 }
 
 /** The private field whose absence leaves `readTileGeometry` undefined. */
@@ -853,7 +855,7 @@ function startBuild(tile: Cesium.Cesium3DTile, attachment: Attachment): BuildJob
   if (lookups.has(model)) return 'skipped'
   if (count > attachment.maxTextureSize) {
     console.warn(
-      `[buildingBaseLookup] a tile has ${count} features, more than the texture limit; its facades show no floor lines`,
+      `[buildingBaseLookup] a tile has ${count} features, more than the texture limit; its facades show no floor lines and get no shape types`,
     )
     return 'skipped'
   }
@@ -894,7 +896,7 @@ function tryBuildStep(tile: Cesium.Cesium3DTile, attachment: Attachment): StepOu
     attachment.jobs.delete(tile)
     console.error(
       `[buildingBaseLookup] the building lookup or face table build failed for tile ${tile.content?.url ?? '(no content)'}; ` +
-        'its facades show no floor lines',
+        'its facades show no floor lines and get no shape types',
       error,
     )
     return 'skipped'
@@ -947,7 +949,9 @@ export function attachBuildingLookup(
 ): () => void {
   const context = (scene as unknown as { context: LookupContext }).context
   if (!context.webgl2) {
-    console.warn('[buildingBaseLookup] WebGL1 cannot read buffers back; building facades show no floor lines')
+    console.warn(
+      '[buildingBaseLookup] WebGL1 cannot read buffers back; building facades show no floor lines and get no shape types',
+    )
     return () => {}
   }
   const attachment: Attachment = {

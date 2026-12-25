@@ -24,9 +24,15 @@ function deferred<T>(): Deferred<T> {
 /** A target whose loads are settled by hand, with every call recorded. */
 function fakeTarget() {
   const loads = new Map<string, Deferred<BuildingTypeLookup | null>>()
+  const fenceLoads: Deferred<void>[] = []
   const state = { area: null as ShapeFallbackArea | null, lookup: null as BuildingTypeLookup | null }
   const areas = new Map<string, ShapeFallbackArea>()
   const target = {
+    loadFences: vi.fn(() => {
+      const load = deferred<void>()
+      fenceLoads.push(load)
+      return load.promise
+    }),
     load: vi.fn((icao: string) => {
       const load = deferred<BuildingTypeLookup | null>()
       loads.set(icao, load)
@@ -45,7 +51,7 @@ function fakeTarget() {
     }),
     restyle: vi.fn(),
   } satisfies AirportTypingTarget
-  return { target, loads, state, areas }
+  return { target, loads, fenceLoads, state, areas }
 }
 
 /** Lets every settled promise's handlers run. */
@@ -174,10 +180,106 @@ describe('startAirportBuildingTyping', () => {
 
     startAirportBuildingTyping(undefined, false, target)
 
+    expect(target.loadFences).not.toHaveBeenCalled()
     expect(target.load).not.toHaveBeenCalled()
     expect(state.area).toBeNull()
     expect(state.lookup).toBeNull()
     expect(target.restyle).toHaveBeenCalledTimes(1)
+  })
+
+  it('fences load before the lookup → loadFences called first, area and lookup set, one restyle', async () => {
+    const { target, loads, fenceLoads, state, areas } = fakeTarget()
+    startAirportBuildingTyping('KSFO', false, target)
+
+    expect(target.loadFences).toHaveBeenCalledTimes(1)
+    const fenceOrder = target.loadFences.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY
+    const lookupOrder = target.load.mock.invocationCallOrder[0] ?? 0
+    expect(fenceOrder).toBeLessThan(lookupOrder)
+
+    fenceLoads[0]?.resolve()
+    await flush()
+    expect(target.restyle).not.toHaveBeenCalled()
+
+    loads.get('KSFO')?.resolve(LOOKUP)
+    await flush()
+
+    expect(state.area).toBe(areas.get('KSFO'))
+    expect(state.lookup).toBe(LOOKUP)
+    expect(target.restyle).toHaveBeenCalledTimes(1)
+  })
+
+  it('fences load after the lookup applied → restyles once more, two in all', async () => {
+    const { target, loads, fenceLoads } = fakeTarget()
+    startAirportBuildingTyping('KSFO', false, target)
+    loads.get('KSFO')?.resolve(LOOKUP)
+    await flush()
+    expect(target.restyle).toHaveBeenCalledTimes(1)
+
+    fenceLoads[0]?.resolve()
+    await flush()
+
+    expect(target.restyle).toHaveBeenCalledTimes(2)
+  })
+
+  it('fences load rejects → logged with the ICAO, area and lookup still set, one restyle', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { target, loads, fenceLoads, state, areas } = fakeTarget()
+    startAirportBuildingTyping('KSFO', false, target)
+
+    const cause = new Error('HTTP 500')
+    fenceLoads[0]?.reject(cause)
+    await flush()
+    loads.get('KSFO')?.resolve(LOOKUP)
+    await flush()
+
+    expect(errorLog).toHaveBeenCalledWith(
+      '[airportBuildingTyping] Aerodrome boundaries failed to load; hangars, garages and houses near KSFO are typed by tags and lookup only',
+      cause,
+    )
+    expect(state.area).toBe(areas.get('KSFO'))
+    expect(state.lookup).toBe(LOOKUP)
+    expect(target.restyle).toHaveBeenCalledTimes(1)
+  })
+
+  it('fences load settles after stop → nothing set, no restyle', async () => {
+    const { target, loads, fenceLoads } = fakeTarget()
+    const stop = startAirportBuildingTyping('KSFO', false, target)
+    loads.get('KSFO')?.resolve(LOOKUP)
+    await flush()
+    stop()
+    target.setArea.mockClear()
+    target.setLookup.mockClear()
+    target.restyle.mockClear()
+
+    fenceLoads[0]?.resolve()
+    await flush()
+
+    expect(target.setArea).not.toHaveBeenCalled()
+    expect(target.setLookup).not.toHaveBeenCalled()
+    expect(target.restyle).not.toHaveBeenCalled()
+  })
+
+  it('fences load rejects after stop → nothing logged', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { target, loads, fenceLoads } = fakeTarget()
+    const stop = startAirportBuildingTyping('KSFO', false, target)
+    loads.get('KSFO')?.resolve(LOOKUP)
+    await flush()
+    stop()
+
+    fenceLoads[0]?.reject(new Error('HTTP 500'))
+    await flush()
+
+    expect(errorLog).not.toHaveBeenCalled()
+  })
+
+  it('a second airport calls loadFences again', () => {
+    const { target } = fakeTarget()
+    const stopFirst = startAirportBuildingTyping('KSFO', false, target)
+    stopFirst()
+    startAirportBuildingTyping('KOAK', false, target)
+
+    expect(target.loadFences).toHaveBeenCalledTimes(2)
   })
 })
 
