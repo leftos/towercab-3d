@@ -20,7 +20,7 @@ import type {
   WeatherSettings,
 } from './settings'
 import type { AircraftState } from './vatsim'
-import type { Obscuration, WindState } from './weather'
+import type { Convective, Obscuration, WindState } from './weather'
 
 /**
  * Message types for SharedWorker communication
@@ -129,6 +129,8 @@ export interface SerializedWeather {
     altitude: number
     coverage: number
     type: string
+    /** Convective suffix the layer carries, or null for none */
+    convective: Convective | null
   }>
   /** Wind the inset's clouds drift with */
   wind: WindState

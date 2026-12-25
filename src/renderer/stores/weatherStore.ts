@@ -97,7 +97,8 @@ function cloudLayersEqual(a: CloudLayer[], b: CloudLayer[]): boolean {
     (layer, i) =>
       Math.abs(layer.altitude - b[i].altitude) < 10 &&
       Math.abs(layer.coverage - b[i].coverage) < 0.05 &&
-      layer.type === b[i].type,
+      layer.type === b[i].type &&
+      layer.convective === b[i].convective,
   )
 }
 

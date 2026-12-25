@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DistancedMetar, PrecipitationState } from '@/types'
+import type { Convective, DistancedMetar, PrecipitationState } from '@/types'
 import { interpolateWeather } from '@/utils/weatherInterpolation'
 
 function station(overrides: Partial<DistancedMetar> = {}): DistancedMetar {
@@ -163,7 +163,12 @@ describe('interpolateWeather wind', () => {
 })
 
 describe('interpolateWeather cloud cover', () => {
-  const layer = (coverage: number, type: string) => ({ altitude: 600, coverage, type })
+  const layer = (coverage: number, type: string, convective: Convective | null = null) => ({
+    altitude: 600,
+    coverage,
+    type,
+    convective,
+  })
 
   it('types one BKN station at coverage 0.6875 as BKN', () => {
     const metars = [station({ cloudLayers: [layer(0.6875, 'BKN')] })]
@@ -199,5 +204,32 @@ describe('interpolateWeather cloud cover', () => {
 
     expect(merged?.coverage).toBeCloseTo(0.62, 12)
     expect(merged?.type).toBe('SCT')
+  })
+
+  it('marks a band CB when a layer with weight 0.2 has CB and one with weight 0.8 has none', () => {
+    const metars = [
+      station({ icao: 'KONE', distanceNM: 10, cloudLayers: [layer(0.6875, 'BKN')] }),
+      station({ icao: 'KTWO', distanceNM: 20, cloudLayers: [layer(0.4375, 'SCT', 'CB')] }),
+    ]
+
+    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('CB')
+  })
+
+  it('marks a band CB when it has both CB and TCU layers', () => {
+    const metars = [
+      station({ icao: 'KONE', cloudLayers: [layer(0.4375, 'SCT', 'TCU')] }),
+      station({ icao: 'KTWO', cloudLayers: [layer(0.4375, 'SCT', 'CB')] }),
+    ]
+
+    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('CB')
+  })
+
+  it('marks a band TCU when a layer has TCU and none has CB', () => {
+    const metars = [
+      station({ icao: 'KONE', distanceNM: 10, cloudLayers: [layer(0.6875, 'BKN')] }),
+      station({ icao: 'KTWO', distanceNM: 20, cloudLayers: [layer(0.4375, 'SCT', 'TCU')] }),
+    ]
+
+    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('TCU')
   })
 })

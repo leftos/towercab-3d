@@ -12,6 +12,14 @@
 import type * as Cesium from 'cesium'
 
 /**
+ * Convective cloud type suffix a METAR cloud group carries
+ *
+ * - CB: cumulonimbus, such as "FEW020CB"
+ * - TCU: towering cumulus, such as "SCT045TCU"
+ */
+export type Convective = 'CB' | 'TCU'
+
+/**
  * Cloud layer parsed from METAR data
  *
  * METAR cloud reporting format:
@@ -27,7 +35,8 @@ import type * as Cesium from 'cesium'
  * const brokenLayer: CloudLayer = {
  *   altitude: 457.2,    // 1,500 ft converted to meters
  *   coverage: 0.6875,   // BKN = 0.6875 (midpoint of 5-6 oktas)
- *   type: 'BKN'
+ *   type: 'BKN',
+ *   convective: null
  * }
  *
  * @example
@@ -35,7 +44,8 @@ import type * as Cesium from 'cesium'
  * const overcastLayer: CloudLayer = {
  *   altitude: 762,      // 2,500 ft converted to meters
  *   coverage: 1.0,      // OVC = 1.0 (100% coverage)
- *   type: 'OVC'
+ *   type: 'OVC',
+ *   convective: null
  * }
  */
 export interface CloudLayer {
@@ -76,6 +86,14 @@ export interface CloudLayer {
    * Common values: 'FEW', 'SCT', 'BKN', 'OVC', 'SKC', 'CLR', 'NSC', 'NCD'
    */
   type: string
+
+  /**
+   * Convective cloud type suffix the layer's METAR group carries, or null for none
+   *
+   * Read from the report's raw text, since the weather API's cloud layers carry no suffix.
+   * Common values: 'CB' (cumulonimbus), 'TCU' (towering cumulus)
+   */
+  convective: Convective | null
 }
 
 /**
@@ -285,7 +303,7 @@ export type Obscuration = 'fog' | 'mist' | 'haze' | 'smoke'
  *   skyObscured: false,
  *   obscuration: null,
  *   fogDensity: 0.002,
- *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN' }],
+ *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN', convective: null }],
  *   precipitation: { active: false, types: [], hasThunderstorm: false },
  *   wind: { direction: 270, speed: 15, gustSpeed: null, isVariable: false },
  *   rawMetar: 'KBOS 221854Z 27015KT 6SM BKN030 ...',

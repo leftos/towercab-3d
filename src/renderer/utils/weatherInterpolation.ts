@@ -13,6 +13,7 @@ import {
 } from '@/constants'
 import type {
   CloudLayer,
+  Convective,
   DistancedMetar,
   InterpolatedWeather,
   InterpolationSource,
@@ -130,6 +131,13 @@ export function interpolateWeather(
   }
 }
 
+/** CB when any layer in a band has CB, else TCU when any has TCU, else none */
+function bandConvective(layers: readonly { layer: CloudLayer }[]): Convective | null {
+  if (layers.some((l) => l.layer.convective === 'CB')) return 'CB'
+  if (layers.some((l) => l.layer.convective === 'TCU')) return 'TCU'
+  return null
+}
+
 /**
  * Interpolate cloud layers from multiple stations
  *
@@ -184,6 +192,7 @@ function interpolateCloudLayers(metars: DistancedMetar[], weights: number[]): Cl
       altitude: avgAltitude,
       coverage: Math.min(1, Math.max(0, avgCoverage)),
       type,
+      convective: bandConvective(layersInBand),
     })
   })
 

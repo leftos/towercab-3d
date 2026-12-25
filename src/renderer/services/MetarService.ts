@@ -3,9 +3,10 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { INTERPOLATION_RADIUS_NM, INTERPOLATION_STATION_COUNT } from '@/constants'
-import type { DistancedMetar, Obscuration, Precipitation, PrecipitationState, WindState } from '@/types'
+import type { Convective, DistancedMetar, Obscuration, Precipitation, PrecipitationState, WindState } from '@/types'
 import { toCloudLayers, visibilityToFogDensity } from '@/utils/metarDerived'
 import {
+  parseConvectiveClouds,
   parseObscuration,
   parsePresentWeather,
   parseSkyObscured,
@@ -38,6 +39,7 @@ async function fetchUrl(url: string): Promise<string> {
 export interface MetarCloudLayer {
   cover: string // SKC, FEW, SCT, BKN, OVC
   base: number // Altitude in feet AGL
+  convective: Convective | null // CB (cumulonimbus) or TCU (towering cumulus) suffix, or null for none
 }
 
 export interface MetarData {
@@ -125,7 +127,7 @@ class MetarService {
         visib: parseVisibilitySM(raw.visib),
         skyObscured,
         obscuration,
-        clouds: this.parseClouds(raw.clouds),
+        clouds: this.parseClouds(raw.clouds, rawOb),
         fltCat: raw.fltCat || 'VFR',
         obsTime: raw.obsTime ? new Date(raw.obsTime * 1000).getTime() : now,
         rawOb,
@@ -225,7 +227,7 @@ class MetarService {
         visib: parseVisibilitySM(nearestStation.visib),
         skyObscured,
         obscuration,
-        clouds: this.parseClouds(nearestStation.clouds),
+        clouds: this.parseClouds(nearestStation.clouds, rawOb),
         fltCat: nearestStation.fltCat || 'VFR',
         obsTime: nearestStation.obsTime ? new Date(nearestStation.obsTime * 1000).getTime() : now,
         rawOb,
@@ -319,7 +321,7 @@ class MetarService {
         const visibility = parseVisibilitySM(station.visib)
         const skyObscured = parseSkyObscured(rawOb)
         const obscuration = parseObscuration(rawOb)
-        const metarClouds = this.parseClouds(station.clouds)
+        const metarClouds = this.parseClouds(station.clouds, rawOb)
 
         // Build MetarData for caching
         const metar: MetarData = {
@@ -371,20 +373,30 @@ class MetarService {
   }
 
   /**
-   * Parse cloud layers array
+   * Parse cloud layers array, carrying each layer's convective suffix from the raw report
    */
-  private parseClouds(clouds: unknown): MetarCloudLayer[] {
+  private parseClouds(clouds: unknown, rawOb: string): MetarCloudLayer[] {
     if (!Array.isArray(clouds)) return []
+
+    const convective = parseConvectiveClouds(rawOb)
+    const used = new Set<number>()
 
     return clouds
       .filter(
         (c): c is { cover: string; base: number } =>
           typeof c === 'object' && c !== null && typeof c.cover === 'string' && typeof c.base === 'number',
       )
-      .map((c) => ({
-        cover: c.cover.toUpperCase(),
-        base: c.base,
-      }))
+      .map((c) => {
+        const cover = c.cover.toUpperCase()
+        const index = convective.findIndex((g, i) => !used.has(i) && g.cover === cover && g.base === c.base)
+        if (index !== -1) used.add(index)
+        const match = index === -1 ? null : convective[index]
+        return {
+          cover,
+          base: c.base,
+          convective: match?.convective ?? null,
+        }
+      })
   }
 
   /**

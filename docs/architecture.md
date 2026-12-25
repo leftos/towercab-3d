@@ -249,12 +249,12 @@ After a seek, or on first sight, an aircraft in contact deploys nothing for that
 Aviation Weather API (METAR)
     ↓ [fetch every 5 minutes]
 metarService (services/MetarService.ts): fetchMetar, fetchNearestMetar, fetchNearestMetars
-    │  present weather, wind, obscuration kind and sky obscuration (VV) are read from the raw report, and visibility from the API's visib field ("6+" and "10+" read as 10 SM), by utils/metarParser.ts
+    │  present weather, wind, obscuration kind, sky obscuration (VV) and the CB and TCU suffix of a cloud group are read from the raw report, and visibility from the API's visib field ("6+" and "10+" read as 10 SM), by utils/metarParser.ts
     ↓
 weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchInterpolatedWeather
     ├─ currentMetar (visibility in statute miles) or interpolatedWeather (obscuration and sky obscuration from the nearest station)
     ├─ fogDensity
-    ├─ cloudLayers: Array<{altitude (meters AGL), coverage, type}>
+    ├─ cloudLayers: Array<{altitude (meters AGL), coverage, type, convective (CB, TCU or null)}>
     ├─ precipitation (types, hasThunderstorm)
     └─ wind (between stations interpolated; variable only when every station with wind reports variable)
          ↓

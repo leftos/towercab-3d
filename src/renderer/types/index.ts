@@ -102,6 +102,7 @@ export type {
   Ceiling,
   // Cloud layers
   CloudLayer,
+  Convective,
   // Weather interpolation
   DistancedMetar,
   // Fog the weather stage draws now

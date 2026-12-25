@@ -347,6 +347,7 @@ class SettingsSharedWorkerService {
           altitude: c.altitude,
           coverage: c.coverage,
           type: c.type,
+          convective: c.convective,
         })) ?? [],
       wind: weather.wind,
     }

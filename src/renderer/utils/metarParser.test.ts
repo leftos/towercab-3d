@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Obscuration, WindState } from '@/types'
 import {
+  parseConvectiveClouds,
   parseObscuration,
   parsePresentWeather,
   parseSkyObscured,
@@ -152,6 +153,40 @@ describe('parseSkyObscured', () => {
     '',
   ])('reports a visible sky for %s', (rawOb) => {
     expect(parseSkyObscured(rawOb)).toBe(false)
+  })
+})
+
+describe('parseConvectiveClouds', () => {
+  it.each<[string, Array<{ cover: string; base: number; convective: 'CB' | 'TCU' }>]>([
+    ['FEW020CB SCT045', [{ cover: 'FEW', base: 2000, convective: 'CB' }]],
+    ['SCT045TCU BKN080', [{ cover: 'SCT', base: 4500, convective: 'TCU' }]],
+    ['FEW020CB BKN020', [{ cover: 'FEW', base: 2000, convective: 'CB' }]],
+    ['BKN030 OVC080', []],
+    ['FEW///TCU', []],
+    ['//////CB', []],
+    ['///CB', []],
+    [
+      'FEW020CB FEW020CB',
+      [
+        { cover: 'FEW', base: 2000, convective: 'CB' },
+        { cover: 'FEW', base: 2000, convective: 'CB' },
+      ],
+    ],
+  ])('reads the convective cloud groups of "%s"', (body, expected) => {
+    expect(parseConvectiveClouds(withWeather(body))).toEqual(expected)
+  })
+
+  it.each([
+    ['a TEMPO group', 'TEMPO BKN020CB'],
+    ['a BECMG group', 'BECMG SCT040TCU'],
+    ['a remark with CB', 'RMK CB DSNT W'],
+    ['a remark with a cloud group', 'RMK AO2 BKN020CB'],
+  ])('reads nothing from %s', (_case, ending) => {
+    expect(parseConvectiveClouds(withEnding(ending))).toEqual([])
+  })
+
+  it('reads nothing from an empty report', () => {
+    expect(parseConvectiveClouds('')).toEqual([])
   })
 })
 

@@ -117,6 +117,7 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
         altitude: layer.altitude,
         coverage: layer.coverage,
         type: layer.type,
+        convective: layer.convective,
       })),
       wind: weather.wind,
       // Set minimal METAR with the visibility this inset's weather stage draws fog from

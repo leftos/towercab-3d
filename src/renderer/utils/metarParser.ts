@@ -1,7 +1,14 @@
 // Pure parsing of a METAR or SPECI report: present weather and wind from the raw text, visibility from the API's field
 
 import { WEATHER_STAGE_NO_FOG_VISIBILITY_SM } from '@/constants'
-import type { Obscuration, Precipitation, PrecipitationIntensity, PrecipitationType, WindState } from '@/types'
+import type {
+  Convective,
+  Obscuration,
+  Precipitation,
+  PrecipitationIntensity,
+  PrecipitationType,
+  WindState,
+} from '@/types'
 
 /** What the report says is happening at the station now */
 interface PresentWeather {
@@ -54,7 +61,20 @@ const BODY_END = /^(?:RMK|TEMPO|BECMG|NOSIG)$/
 /** One whole vertical visibility group: "VV002" or "VV///" when the height is not known */
 const SKY_OBSCURED_TOKEN = /^VV(?:\d{3}|\/\/\/)$/
 
+/** One whole cloud group with a convective suffix: "FEW020CB" or "SCT045TCU" */
+const CONVECTIVE_CLOUD_TOKEN = /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)$/
+
 const MPS_TO_KNOTS = 1.94384
+
+/** A cloud group the raw report gives a convective suffix */
+export interface ConvectiveCloud {
+  /** Cover code the group reports (FEW, SCT, BKN or OVC) */
+  cover: string
+  /** Cloud base in feet above ground level */
+  base: number
+  /** Convective suffix the group carries */
+  convective: Convective
+}
 
 /**
  * The tokens of the observation itself: after the station identifier, before any remarks or forecast.
@@ -131,6 +151,30 @@ export function parsePresentWeather(rawOb: string): PresentWeather {
  */
 export function parseSkyObscured(rawOb: string): boolean {
   return bodyTokens(rawOb).some((token) => SKY_OBSCURED_TOKEN.test(token))
+}
+
+/** The convective cloud group one token reports, or null for anything else */
+function convectiveCloudOfToken(token: string): ConvectiveCloud | null {
+  const match = CONVECTIVE_CLOUD_TOKEN.exec(token)
+  if (!match) return null
+  const [, cover, height, suffix] = match
+  return { cover, base: Number(height) * 100, convective: suffix as Convective }
+}
+
+/**
+ * Parse the cloud groups a raw METAR gives a convective suffix (CB or TCU), in report order
+ *
+ * Reads whole cloud groups in the observation such as "FEW020CB" or "SCT045TCU". The base is in feet above
+ * ground level. A group with no height ("FEW///TCU", "//////CB") gives nothing.
+ *
+ * Refuses the station identifier, remarks and trend forecasts.
+ *
+ * @param rawOb Raw METAR string
+ */
+export function parseConvectiveClouds(rawOb: string): ConvectiveCloud[] {
+  return bodyTokens(rawOb)
+    .map(convectiveCloudOfToken)
+    .filter((group): group is ConvectiveCloud => group !== null)
 }
 
 /** The kind of obscuration one weather token reports, ignoring recent weather, vicinity and drifting */

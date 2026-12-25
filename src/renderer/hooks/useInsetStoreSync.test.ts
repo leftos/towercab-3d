@@ -78,7 +78,7 @@ const WEATHER = {
   visibility: 6,
   skyObscured: false,
   obscuration: 'haze' as const,
-  cloudLayers: [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }],
+  cloudLayers: [{ altitude: 1000, coverage: 0.6875, type: 'BKN', convective: 'CB' as const }],
   wind: WIND,
 }
 
@@ -125,15 +125,30 @@ describe('useInsetStoreSync', () => {
     expect(useWeatherStore.getState().currentMetar?.obscuration).toBe('haze')
   })
 
-  it('sends the wind and obscuration with the weather message to insets', () => {
-    const posted: Array<{ type: string; payload?: { wind?: unknown; obscuration?: unknown } }> = []
+  it('puts the cloud layers and their convective suffixes into the inset weather store', () => {
+    hookState.begin()
+    useInsetStoreSync({ settings: null, weather: WEATHER, cesiumToken: null, imagery: null, airport: null })
+    hookState.runEffects()
+
+    expect(useWeatherStore.getState().cloudLayers).toEqual([
+      { altitude: 1000, coverage: 0.6875, type: 'BKN', convective: 'CB' },
+    ])
+  })
+
+  it('sends the wind, obscuration and convective cloud layers with the weather message to insets', () => {
+    const posted: Array<{
+      type: string
+      payload?: { wind?: unknown; obscuration?: unknown; cloudLayers?: unknown }
+    }> = []
     vi.stubGlobal(
       'SharedWorker',
       class {
         port = {
           start: () => {},
-          postMessage: (message: { type: string; payload?: { wind?: unknown; obscuration?: unknown } }) =>
-            posted.push(message),
+          postMessage: (message: {
+            type: string
+            payload?: { wind?: unknown; obscuration?: unknown; cloudLayers?: unknown }
+          }) => posted.push(message),
         }
         onerror: unknown = null
       },
@@ -144,6 +159,7 @@ describe('useInsetStoreSync', () => {
     useWeatherStore.setState({
       wind: WIND,
       fogDensity: 0.002,
+      cloudLayers: [{ altitude: 3000, coverage: 0.6875, type: 'BKN', convective: 'TCU' }],
       currentMetar: {
         icaoId: 'KSFO',
         visib: 6,
@@ -161,6 +177,10 @@ describe('useInsetStoreSync', () => {
     const weatherMessage = posted.findLast((message) => message.type === 'weather-update')
     expect(weatherMessage?.payload?.wind).toEqual(WIND)
     expect(weatherMessage?.payload?.obscuration).toBe('smoke')
+    expect(weatherMessage?.payload?.cloudLayers).toEqual([
+      { altitude: 3000, coverage: 0.6875, type: 'BKN', convective: 'TCU' },
+    ])
     useViewportStore.setState({ viewports: [main] })
+    useWeatherStore.setState({ cloudLayers: [] })
   })
 })
