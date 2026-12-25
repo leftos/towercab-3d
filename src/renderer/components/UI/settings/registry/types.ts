@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import type { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import type { useSettingsStore } from '@/stores/settingsStore'
 import type { GlobalSettings } from '@/types'
@@ -132,8 +133,21 @@ export interface SharedSetting extends SettingInfo, SettingBinding<GlobalSetting
 /** One setting: `device` lives in `settingsStore`, `shared` in `globalSettingsStore` for every device */
 export type SettingDef = DeviceSetting | SharedSetting
 
-/** Settings under one heading of a category page */
+/** A hand-written part of a category page, listed among the settings so that a search can find it */
+export interface PanelItem {
+  kind: 'panel'
+  /** Stable and dotted, category first, as a setting's id */
+  id: string
+  label: string
+  /** Words a user may search for that the label does not have */
+  keywords?: readonly string[]
+  Component: ComponentType
+}
+
+export type SectionItem = SettingDef | PanelItem
+
+/** What stands under one heading of a category page, in order */
 export interface SettingSection {
   title: string
-  settings: readonly SettingDef[]
+  items: readonly SectionItem[]
 }

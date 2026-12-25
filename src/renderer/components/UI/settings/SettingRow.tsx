@@ -18,6 +18,7 @@ import {
   settingRowState,
   subscribeToSettings,
 } from '@/components/UI/settings/settingAccess'
+import { isRemoteMode } from '@/utils/remoteMode'
 import '@/components/UI/settings/SettingsDrawer.css'
 
 interface PartControlProps {
@@ -60,9 +61,27 @@ function focusInRow(row: HTMLElement, selector: string | null): void {
   if (!target || document.activeElement !== target) row.focus({ preventScroll: true })
 }
 
+interface ShownRowState extends SettingRowState {
+  resetDisabled: boolean
+}
+
+/**
+ * The state a row shows on this device: in a remote browser a shared setting is read-only,
+ * whatever it depends on.
+ *
+ * @param def - The registry entry
+ * @param state - The row's state from the stores
+ * @param remote - Whether this is a remote browser
+ * @returns The state to draw
+ */
+export function shownRowState(def: SettingDef, state: SettingRowState, remote: boolean): ShownRowState {
+  if (!remote || def.scope === 'device') return { ...state, resetDisabled: false }
+  return { ...state, blockedReason: 'Set on the host computer', resetDisabled: true }
+}
+
 interface RowProps {
   def: SettingDef
-  state: SettingRowState
+  state: ShownRowState
 }
 
 function RowControl({ def, state, describedBy }: RowProps & { describedBy?: string }) {
@@ -82,7 +101,7 @@ function RowControl({ def, state, describedBy }: RowProps & { describedBy?: stri
 
 /** Why the setting does nothing at the moment, and the reset button while it is changed */
 function RowFoot({ def, state, reasonId }: RowProps & { reasonId?: string }) {
-  const { blockedReason, changed, resetTo, onReset } = state
+  const { blockedReason, changed, resetTo, resetDisabled, onReset } = state
   if (!blockedReason && !changed) return null
   return (
     <div className="drawer-foot">
@@ -92,6 +111,7 @@ function RowFoot({ def, state, reasonId }: RowProps & { reasonId?: string }) {
           type="button"
           className="drawer-reset"
           aria-label={`Reset ${def.label} to ${resetTo}`}
+          disabled={resetDisabled}
           onClick={onReset}
         >
           <RotateCcw size={13} aria-hidden="true" />
@@ -140,7 +160,8 @@ export function SettingRowView({ def, state, rowRef }: RowProps & { rowRef: Ref<
 /** One setting of the drawer: label, control, hint, and a reset button while it is changed */
 export const SettingRow = memo(function SettingRow({ def }: { def: SettingDef }) {
   const readValues = useMemo(() => rowValuesReader(def), [def])
-  const state = settingRowState(def, useSyncExternalStore(subscribeToSettings, readValues, readValues))
+  const values = useSyncExternalStore(subscribeToSettings, readValues, readValues)
+  const state = shownRowState(def, settingRowState(def, values), isRemoteMode())
   const rowRef = useRef<HTMLDivElement>(null)
   // A new object for every reset, so that the effect runs once the reset value is drawn
   const [resetFocus, setResetFocus] = useState<{ selector: string | null } | null>(null)

@@ -318,7 +318,7 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & Weather, Controls & Camera, Performance, and Advanced.
+Settings are organized into tabs: Configuration, Traffic & Labels, Aircraft, Graphics & Weather, Controls & Camera, Performance, Mods, Advanced, Developer, and About.
 
 ### Configuration Tab
 | Setting | Description | Range/Options |
@@ -335,18 +335,24 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 | Cache Directory | Where to store converted models | Directory path |
 | Cache Size Limit | Max disk space for model cache | 500 MB - 20 GB |
 
-### Aircraft & Labels Tab
+### Traffic & Labels Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
 | Visibility Range | How far to show aircraft labels | 5-100 nm |
 | Show Ground Traffic | Display aircraft on ground | On/Off |
 | Show Airborne Traffic | Display flying aircraft | On/Off |
-| Datablock Display | Label detail level | Full/Airline Codes Only/None |
+| Max Aircraft Count | Limit displayed aircraft | 10-1000 |
+| Aircraft Data Radius | Data fetch radius (VATSIM/RealTraffic) | 10-500 nm |
+| Datablock Mode | Label detail level | Full/Airline Codes Only/None |
 | Datablock Font Size | Size of label text | 8-20 px |
-| Leader Line Length | Distance from aircraft to label | 0.5-5.0 |
+| Leader Line Length | Distance from aircraft to label | 5-50 px |
 | Default Datablock Direction | Default label position (numpad-style) | 1-9 |
 | Auto-Rearrange Datablocks | Prevent label overlaps | On/Off |
 | Ground Traffic Labels | Filter labels for ground aircraft | All/Moving/Active Only/None |
+
+### Aircraft Tab
+| Setting | Description | Options |
+|---------|-------------|---------|
 | Built-in Model Tint | Color tint for generic models | White/Light Blue/Tan/Yellow/Orange/Gray |
 | Aircraft Silhouettes | Black outlines on built-in models (high GPU cost) | On/Off |
 | Orientation Emulation | Aircraft pitch/roll physics simulation | On/Off |
@@ -389,8 +395,6 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 |---------|-------------|-------|
 | In-Memory Tile Cache | Cached terrain tiles in memory | 50-5000 tiles |
 | Disk Cache Size | Persistent tile cache on disk | 0.1-10 GB |
-| Aircraft Data Radius | Data fetch radius (VATSIM/RealTraffic) | 10-500 nm |
-| Max Aircraft Count | Limit displayed aircraft | 10-1000 |
 | Max Replay Duration | How far back replay can go | 1-60 min |
 | Max Parked Aircraft | Max stationary aircraft (RealTraffic only) | 0-200 |
 
@@ -398,8 +402,13 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 | Setting | Description | Options |
 |---------|-------------|---------|
 | Theme | Light or dark interface | Light/Dark |
-| Interpolation Debug Logs | Log aircraft position calculations | On/Off |
-| Debug Coordinate Overlay | Show camera coordinates on screen | On/Off |
+
+### Developer Tab
+| Setting | Description | Options |
+|---------|-------------|---------|
+| Enable Interpolation Debug Logs | Log aircraft position calculations | On/Off |
+| Enable Debug Coordinate Overlay | Show camera coordinates on screen | On/Off |
+| Import Diagnostic | Load a diagnostic file of raw timeline data | `.tc3d-diag` file |
 
 ## Performance Tips
 

@@ -1,10 +1,10 @@
-import { sharedSetting } from '@/components/UI/settings/registry/defineSetting'
+import { deviceSetting, sharedSetting } from '@/components/UI/settings/registry/defineSetting'
 import type { SettingSection } from '@/components/UI/settings/registry/types'
 
 export const LABELS_SECTIONS: readonly SettingSection[] = [
   {
     title: 'Which aircraft are shown',
-    settings: [
+    items: [
       sharedSetting({
         id: 'labels.traffic.visibilityRange',
         label: 'Visibility Range',
@@ -21,6 +21,183 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
         get: (settings) => settings.display.showGroundTraffic,
         set: (store, showGroundTraffic) => store.updateDisplay({ showGroundTraffic }),
         control: { kind: 'toggle' },
+      }),
+      sharedSetting({
+        id: 'labels.traffic.showAirborne',
+        label: 'Show Airborne Traffic',
+        keywords: ['flying'],
+        get: (settings) => settings.display.showAirborneTraffic,
+        set: (store, showAirborneTraffic) => store.updateDisplay({ showAirborneTraffic }),
+        control: { kind: 'toggle' },
+      }),
+      deviceSetting({
+        id: 'labels.traffic.maxAircraft',
+        label: 'Max Aircraft Count',
+        hint: 'Maximum number of aircraft to render simultaneously. Lower values improve performance on slower devices.',
+        keywords: ['limit', 'slow'],
+        get: (settings) => settings.aircraft.maxAircraftDisplay,
+        set: (store, maxAircraftDisplay) => store.updateAircraftSettings({ maxAircraftDisplay }),
+        control: { kind: 'slider', min: 10, max: 1000, step: 10 },
+      }),
+      deviceSetting({
+        id: 'labels.traffic.dataRadius',
+        label: 'Aircraft Data Radius',
+        hint: 'Leave out aircraft beyond this radius, except ones you follow. Should be larger than Visibility Range above.',
+        get: (settings) => settings.memory.aircraftDataRadiusNM,
+        set: (store, aircraftDataRadiusNM) => store.updateMemorySettings({ aircraftDataRadiusNM }),
+        control: { kind: 'slider', min: 10, max: 500, step: 10, unit: ' nm' },
+      }),
+    ],
+  },
+  {
+    title: 'Datablocks',
+    items: [
+      sharedSetting({
+        id: 'labels.datablocks.mode',
+        label: 'Datablock Mode',
+        keywords: ['label', 'tag', 'hide', 'callsign'],
+        get: (settings) => settings.display.datablockMode,
+        set: (store, datablockMode) => store.updateDisplay({ datablockMode }),
+        control: {
+          kind: 'select',
+          options: [
+            { value: 'full', label: 'Full (callsign + type + altitude + speed)' },
+            {
+              value: 'airline',
+              label: 'Airline Codes Only (ICAO code for airline flights, hides GA tail numbers)',
+            },
+            { value: 'none', label: 'None (hide labels, show aircraft only)' },
+          ],
+        },
+      }),
+      deviceSetting({
+        id: 'labels.datablocks.fontSize',
+        label: 'Datablock Font Size',
+        hint: 'Font size for aircraft datablock labels.',
+        keywords: ['text', 'bigger', 'smaller', 'read'],
+        get: (settings) => settings.aircraft.datablockFontSize,
+        set: (store, datablockFontSize) => store.updateAircraftSettings({ datablockFontSize }),
+        control: { kind: 'slider', min: 8, max: 20, step: 1, unit: ' px' },
+      }),
+      sharedSetting({
+        id: 'labels.datablocks.leaderLength',
+        label: 'Leader Line Length',
+        hint: 'Length of leader lines connecting datablocks to aircraft, less on a narrow window.',
+        keywords: ['label', 'distance'],
+        get: (settings) => settings.display.leaderDistance,
+        set: (store, leaderDistance) => store.updateDisplay({ leaderDistance }),
+        // The label layout draws a gap of ten pixels for each stored unit
+        control: { kind: 'slider', min: 0.5, max: 5, step: 0.5, scale: 10, unit: ' px' },
+      }),
+      sharedSetting({
+        id: 'labels.datablocks.defaultDirection',
+        label: 'Default Datablock Direction',
+        hint: 'Default position for datablocks on new airports. Press 5+Enter to reset all datablocks to this default.',
+        keywords: ['label'],
+        get: (settings) => settings.display.defaultDatablockDirection,
+        set: (store, defaultDatablockDirection) => store.updateDisplay({ defaultDatablockDirection }),
+        control: {
+          kind: 'select',
+          options: [
+            { value: 7, label: '7 - Top-Left' },
+            { value: 8, label: '8 - Top' },
+            { value: 9, label: '9 - Top-Right' },
+            { value: 4, label: '4 - Left' },
+            { value: 6, label: '6 - Right' },
+            { value: 1, label: '1 - Bottom-Left' },
+            { value: 2, label: '2 - Bottom' },
+            { value: 3, label: '3 - Bottom-Right' },
+          ],
+        },
+      }),
+      sharedSetting({
+        id: 'labels.datablocks.avoidOverlaps',
+        label: 'Auto-rearrange to Avoid Overlaps',
+        hint: 'Automatically shift datablocks to prevent them from overlapping each other.',
+        keywords: ['label'],
+        get: (settings) => settings.display.autoAvoidOverlaps,
+        set: (store, autoAvoidOverlaps) => store.updateDisplay({ autoAvoidOverlaps }),
+        control: { kind: 'toggle' },
+      }),
+      sharedSetting({
+        id: 'labels.datablocks.groundLabels',
+        label: 'Ground Traffic Labels',
+        hint: 'Reduce gate clutter by hiding labels for parked/stationary aircraft.',
+        keywords: ['declutter'],
+        dependsOn: { met: ({ shared }) => shared.display.showGroundTraffic, reason: 'Needs Show Ground Traffic' },
+        get: (settings) => settings.display.groundLabelMode,
+        set: (store, groundLabelMode) => store.updateDisplay({ groundLabelMode }),
+        control: {
+          kind: 'select',
+          options: [
+            { value: 'all', label: 'All Ground Aircraft' },
+            { value: 'moving', label: 'Moving Only (custom speed)' },
+            { value: 'activeOnly', label: 'Active Only (> 5 kts)' },
+            { value: 'none', label: 'Hide All Ground Labels' },
+          ],
+        },
+      }),
+      sharedSetting({
+        id: 'labels.datablocks.groundMinSpeed',
+        label: 'Minimum Speed for Labels',
+        hint: "Aircraft below this speed won't show labels (considered parked).",
+        keywords: ['ground', 'taxi'],
+        dependsOn: {
+          met: ({ shared }) => shared.display.showGroundTraffic && shared.display.groundLabelMode === 'moving',
+          reason: 'Needs Show Ground Traffic and Moving Only labels',
+        },
+        get: (settings) => settings.display.groundLabelMinSpeed,
+        set: (store, groundLabelMinSpeed) => store.updateDisplay({ groundLabelMinSpeed }),
+        control: { kind: 'slider', min: 1, max: 10, step: 1, unit: ' kts' },
+      }),
+    ],
+  },
+  {
+    title: 'Inset view datablocks',
+    items: [
+      sharedSetting({
+        id: 'labels.insets.mode',
+        label: 'Inset Datablock Mode',
+        hint: 'Controls what information is shown in aircraft labels for inset viewports.',
+        keywords: ['picture in picture'],
+        get: (settings) => settings.display.inset.datablockMode,
+        set: (store, datablockMode) => store.updateDisplay({ inset: { datablockMode } }),
+        control: {
+          kind: 'select',
+          options: [
+            { value: 'callsign', label: 'Callsign Only (single line)' },
+            { value: 'full', label: 'Full (callsign + type + altitude + speed)' },
+            { value: 'match', label: 'Match Main Viewport' },
+          ],
+        },
+      }),
+      sharedSetting({
+        id: 'labels.insets.groundLabels',
+        label: 'Inset Ground Labels',
+        hint: 'Crucial Phases shows labels for aircraft holding short, lined up, taking off, landing, or on go-around.',
+        keywords: ['picture in picture'],
+        get: (settings) => settings.display.inset.groundLabelMode,
+        set: (store, groundLabelMode) => store.updateDisplay({ inset: { groundLabelMode } }),
+        control: {
+          kind: 'select',
+          options: [
+            { value: 'crucialPhases', label: 'Crucial Phases Only (hold short, lined up, etc.)' },
+            { value: 'moving', label: 'Moving Aircraft Only' },
+            { value: 'activeOnly', label: 'Active Only (> 5 kts)' },
+            { value: 'all', label: 'All Ground Aircraft' },
+            { value: 'none', label: 'Hide All Ground Labels' },
+            { value: 'match', label: 'Match Main Viewport' },
+          ],
+        },
+      }),
+      sharedSetting({
+        id: 'labels.insets.edgeMargin',
+        label: 'Edge Visibility Margin',
+        hint: 'Hide datablocks for aircraft near viewport edges. 0% = show all, 30% = very restrictive.',
+        keywords: ['picture in picture', 'border'],
+        get: (settings) => settings.display.inset.visibilityMargin,
+        set: (store, visibilityMargin) => store.updateDisplay({ inset: { visibilityMargin } }),
+        control: { kind: 'slider', min: 0, max: 0.3, step: 0.01, scale: 100, unit: '%' },
       }),
     ],
   },

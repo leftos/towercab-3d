@@ -1,9 +1,20 @@
 import { CONNECTIONS_SECTIONS } from '@/components/UI/settings/registry/connections'
+import { DEVELOPER_SECTIONS } from '@/components/UI/settings/registry/developer'
 import { LABELS_SECTIONS } from '@/components/UI/settings/registry/labels'
 import { SCENE_SECTIONS } from '@/components/UI/settings/registry/scene'
-import type { SettingDef } from '@/components/UI/settings/registry/types'
+import type { PanelItem, SectionItem, SettingDef } from '@/components/UI/settings/registry/types'
 
-/** Every registered setting, in the order the category pages show them */
-export const SETTINGS: readonly SettingDef[] = [CONNECTIONS_SECTIONS, LABELS_SECTIONS, SCENE_SECTIONS]
+export function isPanel(item: SectionItem): item is PanelItem {
+  return 'kind' in item
+}
+
+/** Every registered setting, in the order the category pages show them; the panels between them are left out */
+export const SETTINGS: readonly SettingDef[] = [
+  CONNECTIONS_SECTIONS,
+  LABELS_SECTIONS,
+  SCENE_SECTIONS,
+  DEVELOPER_SECTIONS,
+]
   .flat()
-  .flatMap((section) => section.settings)
+  .flatMap((section) => section.items)
+  .filter((item): item is SettingDef => !isPanel(item))

@@ -25,7 +25,7 @@ For most cases, only these four edits are needed — the migration system's "rep
 1. Add the field to the relevant interface in `src/renderer/types/settings.ts` (e.g., `CesiumSettings`, `GraphicsSettings`, `CameraSettings`, `WeatherSettings`, `UISettings`).
 2. Add the default value to `DEFAULT_SETTINGS` in the same file.
 3. Increment the `version` number in `src/renderer/stores/settingsStore.ts`.
-4. Add a UI control in the appropriate `Settings*Tab.tsx` (e.g., `SettingsCesiumTab.tsx`, `SettingsGraphicsTab.tsx`).
+4. Add a UI control in the appropriate `Settings*Tab.tsx` (e.g., `SettingsCesiumTab.tsx`, `SettingsGraphicsTab.tsx`). For Traffic & Labels and Developer, add an entry to `components/UI/settings/registry/labels.ts` or `developer.ts` instead.
 
 **You DO need a custom migration only if:**
 - Renaming an existing field (the repair step doesn't migrate values)
@@ -56,7 +56,7 @@ This is the path with the well-known footgun. **Skipping step 4 silently drops t
    - Mark optional fields with `#[serde(default)]` so legacy settings files still load.
    - Match the TS type: `string` → `String`, `number` → `f64` or `i64`, `boolean` → `bool`, optional → `Option<T>`.
    - Class the field in `FIELD_CLASSES` (public, host-owned, host-private or secret) and, if not public, in `remote_view` / `merge_remote_write`; host-private (a path on the host) is blanked in the remote view and kept on a remote write. A test fails until every JSON path is classed.
-5. Add the UI control in the appropriate settings tab (often `SettingsModsTab.tsx`, `SettingsCesiumTab.tsx`, etc.).
+5. Add the UI control in the appropriate settings tab (often `SettingsModsTab.tsx`, `SettingsCesiumTab.tsx`, etc.), or, for Traffic & Labels, a `sharedSetting` entry in `components/UI/settings/registry/labels.ts`.
 
 After editing, `pnpm run typecheck` (TS) and `cargo check` in `src-tauri/` (Rust) will both surface mistakes, but the silent-drop bug only fails at runtime when a user saves and reloads.
 

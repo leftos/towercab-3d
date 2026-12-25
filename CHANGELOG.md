@@ -11,6 +11,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Changed
 - Settings is now a drawer at the right edge that you can resize: the view beside it stays live, and camera keys keep working.
+- Label and traffic settings now share one page in Settings, and each one you change gets a button that puts it back.
 - The app runs much smoother with insets open, because aircraft too far away to be drawn no longer take up time.
 - New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.

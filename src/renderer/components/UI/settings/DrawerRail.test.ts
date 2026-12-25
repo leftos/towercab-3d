@@ -8,13 +8,22 @@ const buttons = (html: string) => html.match(/<button[^>]*>/g) ?? []
 describe('DrawerRail', () => {
   const html = renderToStaticMarkup(createElement(DrawerRail, { current: 'graphics', onSelect: () => {} }))
 
-  it('has a named button with a tooltip for each of the eight categories, in order', () => {
-    const names = ['Configuration', 'Aircraft', 'Graphics', 'Controls', 'Performance', 'Mods', 'Advanced', 'About']
-    expect(buttons(html)).toHaveLength(8)
-    buttons(html).forEach((button, i) => {
-      expect(button).toContain(`title="${names[i]}`)
-      expect(button).toContain(`aria-label="${names[i]}`)
-    })
+  it('has a named button with a tooltip for each category, in order', () => {
+    const names = [
+      'Configuration',
+      'Traffic &amp; Labels',
+      'Aircraft',
+      'Graphics &amp; Weather',
+      'Controls &amp; Camera',
+      'Performance',
+      'Mods',
+      'Advanced',
+      'Developer',
+      'About',
+    ]
+    const attributes = (name: string) => buttons(html).map((button) => button.match(` ${name}="([^"]*)"`)?.[1])
+    expect(attributes('title')).toEqual(names)
+    expect(attributes('aria-label')).toEqual(names)
   })
 
   it('marks only the open category as current', () => {

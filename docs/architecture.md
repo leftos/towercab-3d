@@ -38,6 +38,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
 | Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `SettingRow.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
+| Migrate a settings category into the drawer | [plans/settings-drawer.md](plans/settings-drawer.md) → the old `components/UI/Settings*Tab.tsx` → `components/UI/settings/registry/<category>.ts` → `registry/index.ts` → `registry/pages.ts` → `components/UI/settings/CategoryPage.tsx` → `components/UI/SettingsDrawer.tsx` → `components/UI/settings/DrawerRail.tsx` → `src-tauri/src/settings.rs` (`FIELD_CLASSES`, at the repo root) | "Settings registry and rows" below |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
 | Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
@@ -358,11 +359,13 @@ Remote Mode (Browser):
 
 #### Settings registry and rows
 
-The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. No component mounts them: the `Settings*Tab.tsx` pages that `SettingsDrawer` hosts are the settings UI, and a new setting goes into them.
+The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: Traffic & Labels and Developer); `SettingsDrawer` hosts a `Settings*Tab.tsx` page for each other category. A new setting goes into whichever draws its category.
 
-`components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
+`components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. A section's `items` are settings and `PanelItem`s (hand-written components, such as `DiagnosticPanel`, listed so a search can find them), which `SETTINGS` leaves out.
 
-`SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value.
+An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
+
+`SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value. In a remote browser, `shownRowState` draws a shared row read-only, with "Set on the host computer".
 
 ## Camera State Flow
 
@@ -1044,6 +1047,7 @@ App.tsx (root)
 │   └─ Measure button
 │
 ├─ SettingsDrawer (docked drawer: icon rail and one category page)
+│   ├─ CategoryPage (Traffic & Labels, Developer: sections from settings/registry/)
 │   ├─ SettingsGeneralTab
 │   │   ├─ Cesium Ion token
 │   │   ├─ Theme, FOV, camera/mouse speed
@@ -1060,7 +1064,6 @@ App.tsx (root)
 │   │   └─ AdvancedGraphicsSettings (MSAA, shadows, ambient occlusion)
 │   ├─ SettingsPerformanceTab
 │   │   ├─ Tile cache sizes
-│   │   ├─ Aircraft data radius
 │   │   └─ Replay buffer settings
 │   ├─ SettingsHelpTab
 │   │   └─ Keyboard shortcuts reference
@@ -1128,8 +1131,7 @@ ControlsBar.tsx (main orchestrator)
          │
          ├─ SettingsPerformanceTab.tsx
          │    ├─ Tile cache configuration
-         │    ├─ Data radius settings
-         │    └─ Replay buffer management
+                  │    └─ Replay buffer management
          │
          ├─ SettingsHelpTab.tsx
          │    └─ Keyboard shortcuts reference table
@@ -1313,6 +1315,7 @@ src/renderer/
 │   │   ├─ SettingsAboutTab.tsx (version and map data credits)
 │   │   ├─ ContributeDialog.tsx
 │   │   ├─ settings/
+│   │   │   ├─ CategoryPage.tsx (pages built from registry/)
 │   │   │   ├─ TerrainSettings.tsx
 │   │   │   ├─ LightingSettings.tsx
 │   │   │   ├─ WeatherSettings.tsx
@@ -1329,6 +1332,7 @@ src/renderer/
 │
 ├─ stores/
 │   ├─ aircraftFilterStore.ts
+│   ├─ aircraftRemovalListeners.ts (subscribers told when the timeline drops aircraft; imports nothing)
 │   ├─ aircraftTimelineStore.ts (debug timeline modal)
 │   ├─ airportStore.ts
 │   ├─ datablockPositionStore.ts

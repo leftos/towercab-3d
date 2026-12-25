@@ -190,6 +190,32 @@
   scrollbar-color: var(--white-a30) transparent;
 }
 
+/* A page built from the registry: each section's title sticks to the top while its rows scroll under it */
+
+.settings-drawer-body:has(> .drawer-section) {
+  padding-top: 0;
+  /* A row reached with the keyboard stops below the title */
+  scroll-padding-top: 44px;
+}
+
+.drawer-section {
+  padding-bottom: 12px;
+}
+
+.drawer-section-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 0 3px;
+  padding: 11px 0 6px;
+  /* The drawer's own background, so that nothing shows through */
+  background: linear-gradient(var(--bg-panel-strong) 0 0) var(--bg-app);
+  border-bottom: 1px solid var(--white-a10);
+  font-size: 13.5px;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--accent) 40%, var(--text-primary));
+}
+
 /* Keeps a mod's checkbox and name on one line, with its badges under them */
 .settings-drawer-body .mod-name {
   flex: 1 1 60%;

@@ -4,7 +4,7 @@ import type { SettingSection } from '@/components/UI/settings/registry/types'
 export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
   {
     title: 'Real-Time Updates (vNAS)',
-    settings: [
+    items: [
       deviceSetting({
         id: 'connections.vnas.yaatLocalUrl',
         label: 'YAAT Local server URL',

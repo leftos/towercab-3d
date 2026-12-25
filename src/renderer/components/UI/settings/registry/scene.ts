@@ -16,7 +16,7 @@ function setBuildingsScope(store: DeviceStore, scope: ViewScope): void {
 export const SCENE_SECTIONS: readonly SettingSection[] = [
   {
     title: 'Picture quality',
-    settings: [
+    items: [
       deviceSetting({
         id: 'scene.quality.msaa',
         label: 'MSAA Samples',
@@ -51,7 +51,7 @@ export const SCENE_SECTIONS: readonly SettingSection[] = [
   },
   {
     title: 'Buildings',
-    settings: [
+    items: [
       deviceSetting({
         id: 'scene.buildings.show',
         label: 'Show 3D Buildings (OSM)',
@@ -72,7 +72,7 @@ export const SCENE_SECTIONS: readonly SettingSection[] = [
   },
   {
     title: 'Shadows',
-    settings: [
+    items: [
       deviceSetting({
         id: 'scene.shadows.darkness',
         label: 'Shadow Darkness',

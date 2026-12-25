@@ -1,6 +1,20 @@
-import { Cable, CloudSun, Gamepad2, Gauge, Info, type LucideIcon, Package, Plane, Wrench } from 'lucide-react'
+import {
+  Cable,
+  CloudSun,
+  Code,
+  Gamepad2,
+  Gauge,
+  Info,
+  type LucideIcon,
+  Package,
+  Plane,
+  Tag,
+  Wrench,
+} from 'lucide-react'
+import type { RegistryPageId } from '@/components/UI/settings/registry/pages'
 
 export type DrawerCategoryId =
+  | RegistryPageId
   | 'configuration'
   | 'aircraft'
   | 'graphics'
@@ -21,12 +35,14 @@ interface DrawerCategory {
 /** The drawer's categories, in rail order */
 export const DRAWER_CATEGORIES: readonly DrawerCategory[] = [
   { id: 'configuration', name: 'Configuration', shortName: 'Config', icon: Cable },
-  { id: 'aircraft', name: 'Aircraft & Labels', shortName: 'Aircraft', icon: Plane },
+  { id: 'labels', name: 'Traffic & Labels', shortName: 'Labels', icon: Tag },
+  { id: 'aircraft', name: 'Aircraft', shortName: 'Aircraft', icon: Plane },
   { id: 'graphics', name: 'Graphics & Weather', shortName: 'Graphics', icon: CloudSun },
   { id: 'controls', name: 'Controls & Camera', shortName: 'Controls', icon: Gamepad2 },
   { id: 'performance', name: 'Performance', shortName: 'Perf', icon: Gauge },
   { id: 'mods', name: 'Mods', shortName: 'Mods', icon: Package },
   { id: 'advanced', name: 'Advanced', shortName: 'Advanced', icon: Wrench },
+  { id: 'developer', name: 'Developer', shortName: 'Developer', icon: Code },
   { id: 'about', name: 'About', shortName: 'About', icon: Info },
 ]
 

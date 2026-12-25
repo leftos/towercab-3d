@@ -92,6 +92,7 @@ import type { SerializedTimeline } from '../types/diagnostic'
 import type { VatsimSnapshot } from '../types/replay'
 import { calculateBearing } from '../utils/aircraft/geoMath'
 import { calculateDistanceNM } from '../utils/geoMath'
+import { notifyAircraftRemoved } from './aircraftRemovalListeners'
 import { useReplayStore } from './replayStore'
 import { useSettingsStore } from './settingsStore'
 import { pilotToTimelineEntry, useVatsimStore, type VatsimTimelineEntry } from './vatsimStore'
@@ -126,30 +127,6 @@ export function registerBroadcastCallbacks(
 ): void {
   observationBroadcastCallback = onObservations
   removalBroadcastCallback = onRemovals
-}
-
-/**
- * Subscribers notified whenever aircraft are removed from the timeline (via
- * explicit removal or stale-prune). Used by upstream sources like vnasStore to
- * clean their per-aircraft state Maps so they don't leak across the session.
- */
-type AircraftRemovalListener = (callsigns: string[]) => void
-const aircraftRemovalListeners = new Set<AircraftRemovalListener>()
-
-export function addAircraftRemovalListener(listener: AircraftRemovalListener): () => void {
-  aircraftRemovalListeners.add(listener)
-  return () => aircraftRemovalListeners.delete(listener)
-}
-
-function notifyAircraftRemoved(callsigns: string[]): void {
-  if (callsigns.length === 0) return
-  for (const listener of aircraftRemovalListeners) {
-    try {
-      listener(callsigns)
-    } catch (error) {
-      console.error('[Timeline] Aircraft removal listener threw:', error)
-    }
-  }
 }
 
 /** A removed timeline kept for diagnostic export */

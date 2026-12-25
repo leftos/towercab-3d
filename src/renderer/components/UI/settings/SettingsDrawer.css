@@ -74,12 +74,20 @@
   cursor: pointer;
 }
 
-.drawer-reset:hover {
-  background: color-mix(in srgb, var(--accent-warn) 25%, transparent);
+.drawer-reset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
+.drawer-reset:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-warn) 25%, transparent);
+}
 .drawer-reset b {
   font-weight: 600;
+}
+
+.drawer-notice {
+  color: var(--accent-warn);
 }
 
 /* Toggle: the checkbox lies unseen over the drawn track */
@@ -243,6 +251,13 @@
   gap: 8px;
 }
 
+.drawer-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.drawer-button,
 .drawer-text button {
   height: 32px;
   padding: 0 12px;
@@ -260,6 +275,7 @@
   color: var(--text-tertiary);
 }
 
+.drawer-button:hover,
 .drawer-text button:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--white-a20);
 }
@@ -364,6 +380,7 @@
   .drawer-slider input,
   .drawer-select,
   .drawer-text input,
+  .drawer-button,
   .drawer-text button {
     height: 44px;
   }

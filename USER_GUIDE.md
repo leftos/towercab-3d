@@ -150,11 +150,12 @@ The following settings are synchronized across all connected devices (stored on 
 - Datablock positions (per-aircraft label placements)
 - Viewport layouts
 - Recent airports list
+- Traffic filters and datablock settings (all but the datablock font size); a remote browser shows these read-only
 
 The following settings remain local to each device (stored in browser):
 - Graphics quality (terrain, shadows, MSAA)
-- Display preferences (theme, label distance)
-- Performance settings (tile cache, data radius)
+- Display preferences (theme, datablock font size)
+- Performance settings (tile cache, aircraft count and data radius)
 - UI preferences (panel visibility, etc.)
 
 ### Connection Status Indicator
@@ -821,7 +822,7 @@ Access these settings in **Settings > Graphics & Weather > Terrain**.
 
 ## Settings
 
-Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below.
+Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. On Traffic & Labels and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
@@ -855,35 +856,44 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 
 The credits for the terrain and imagery it unlocks are in the strip at the bottom of the main view and in Settings > About.
 
-### Aircraft & Labels Tab
+### Traffic & Labels Tab
 
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Visibility Range** | How far aircraft labels appear, including for aircraft too small on screen to draw as models; weather, Aircraft Data Radius and Max Aircraft Count can also limit them | 30 nm |
 | **Show Ground Traffic** | Display aircraft on ground | On |
 | **Show Airborne Traffic** | Display flying aircraft | On |
-| **Datablock Display** | Label detail level | Full |
+| **Max Aircraft Count** | Limit on aircraft shown, labels and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
+| **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
+| **Datablock Mode** | Label detail level | Full |
 | **Datablock Font Size** | Size of label text | 12 px |
-| **Leader Line Length** | Distance from aircraft to label | 2.0 |
+| **Leader Line Length** | Distance from aircraft to label, 5 to 50 px (less on a narrow window) | 20 px |
 | **Default Datablock Direction** | Default label position (numpad-style) | 7 (top-left) |
 | **Auto-Rearrange Datablocks** | Prevent label overlaps | On |
-| **Ground Traffic Labels** | Filter labels for ground aircraft | All |
-| **Built-in Model Tint** | Color tint for generic models | Light Blue |
-| **Aircraft Silhouettes** | Black outlines on built-in models (high GPU cost) | Off |
-| **Orientation Emulation** | Aircraft pitch/roll physics simulation | On |
-| **Emulation Intensity** | Strength of pitch/roll effects | 100% |
-| **Show Aircraft Panel** | Toggle the right-side aircraft list | On |
+| **Ground Traffic Labels** | Filter labels for ground aircraft; needs Show Ground Traffic | All |
 
-**Datablock Display Modes:**
+In a remote browser, the settings that all devices share are shown read-only, marked "Set on the host computer". Datablock Font Size, Max Aircraft Count and Aircraft Data Radius are each device's own and can be changed there.
+
+**Datablock Modes:**
 - **Full**: Shows callsign, aircraft type, altitude, and speed
 - **Airline Codes Only**: Shows only the airline ICAO code (e.g., "UAL" instead of "UAL123")
 - **None**: Hides labels entirely, showing only aircraft models
 
 **Ground Traffic Label Modes:**
 - **All**: Show labels for all ground aircraft
-- **Moving Only**: Show labels only for aircraft above a speed threshold
+- **Moving Only**: Show labels only for aircraft above a speed threshold (Minimum Speed for Labels)
 - **Active Only**: Show labels only for aircraft above 5 knots
 - **None**: Hide all ground aircraft labels (models still visible)
+
+### Aircraft Tab
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Built-in Model Tint** | Color tint for generic models | Light Blue |
+| **Aircraft Silhouettes** | Black outlines on built-in models (high GPU cost) | Off |
+| **Orientation Emulation** | Aircraft pitch/roll physics simulation | On |
+| **Emulation Intensity** | Strength of pitch/roll effects | 100% |
+| **Show Aircraft Panel** | Toggle the right-side aircraft list | On |
 
 ### Graphics & Weather Tab
 
@@ -960,8 +970,6 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 |---------|-------------|---------|
 | **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles (iPad 500, phone 200) |
 | **Disk Cache Size** | Persistent tile cache on disk | 2 GB |
-| **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
-| **Max Aircraft Count** | Limit on aircraft shown, labels and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
 | **Max Replay Duration** | How far back replay can go | 15 min (iPad 5, phone 3) |
 
 **Performance Tips:**
@@ -976,8 +984,14 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Theme** | Light or dark interface | Dark |
-| **Interpolation Debug Logs** | Log aircraft position calculations | Off |
-| **Debug Coordinate Overlay** | Show camera coordinates | Off |
+
+### Developer Tab
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Enable Interpolation Debug Logs** | Log interpolation data for the followed aircraft to the browser console | Off |
+| **Enable Debug Coordinate Overlay** | Show camera coordinates; click to copy terrain coordinates | Off |
+| **Import Diagnostic** | Load a `.tc3d-diag` file of raw timeline data; while it is shown, **Clear Diagnostic Data** returns to live traffic | - |
 
 ### About Tab
 

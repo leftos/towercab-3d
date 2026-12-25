@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { CategoryPage } from '@/components/UI/settings/CategoryPage'
 import { DRAWER_CATEGORIES, type DrawerCategoryId, DrawerRail } from '@/components/UI/settings/DrawerRail'
 import {
   useDrawerEscape,
@@ -9,6 +10,7 @@ import {
   useDrawerWidthToken,
 } from '@/components/UI/settings/drawerHooks'
 import { DRAWER_MIN_WIDTH } from '@/components/UI/settings/drawerRules'
+import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import SettingsAboutTab from './SettingsAboutTab'
 import SettingsAdvancedTab from './SettingsAdvancedTab'
@@ -33,7 +35,7 @@ type PageProps = Omit<SettingsDrawerProps, 'isOpen'> & { onRestartNeeded: () => 
 
 type PanelProps = PageProps & { category: DrawerCategoryId; onSelect: (id: DrawerCategoryId) => void }
 
-function CategoryPage({ category, ...props }: PageProps & { category: DrawerCategoryId }) {
+function DrawerPage({ category, ...props }: PageProps & { category: DrawerCategoryId }) {
   switch (category) {
     case 'configuration':
       return (
@@ -43,6 +45,9 @@ function CategoryPage({ category, ...props }: PageProps & { category: DrawerCate
           importStatus={props.importStatus}
         />
       )
+    case 'labels':
+    case 'developer':
+      return <CategoryPage sections={REGISTRY_PAGES[category]} />
     case 'aircraft':
       return <SettingsAircraftLabelsTab />
     case 'graphics':
@@ -107,7 +112,7 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
           </button>
         </header>
         <div key={category} className="settings-drawer-body">
-          <CategoryPage category={category} {...page} />
+          <DrawerPage category={category} {...page} />
         </div>
       </div>
     </aside>

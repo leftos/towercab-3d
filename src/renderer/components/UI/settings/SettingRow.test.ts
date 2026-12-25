@@ -2,10 +2,10 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTINGS } from '@/components/UI/settings/registry'
-import { deviceInsetValue, deviceSetting } from '@/components/UI/settings/registry/defineSetting'
+import { deviceInsetValue, deviceSetting, sharedSetting } from '@/components/UI/settings/registry/defineSetting'
 import type { SettingDef } from '@/components/UI/settings/registry/types'
 import { draftFor, TextControl, TextControlView } from '@/components/UI/settings/SettingControls'
-import { SettingRow, SettingRowView } from '@/components/UI/settings/SettingRow'
+import { SettingRow, SettingRowView, shownRowState } from '@/components/UI/settings/SettingRow'
 import {
   referenceSettings,
   resetFocusSelector,
@@ -17,6 +17,12 @@ import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
+import { isRemoteMode } from '@/utils/remoteMode'
+
+vi.mock('@/utils/remoteMode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/remoteMode')>()),
+  isRemoteMode: vi.fn(() => false),
+}))
 
 interface ElementProps {
   children?: ReactNode
@@ -47,7 +53,8 @@ function settingById(id: string): SettingDef {
 }
 
 const stateOf = (def: SettingDef) => settingRowState(def, rowValuesReader(def)())
-const rowOf = (def: SettingDef) => createElement(SettingRowView, { def, state: stateOf(def), rowRef: null })
+const rowOf = (def: SettingDef) =>
+  createElement(SettingRowView, { def, state: shownRowState(def, stateOf(def), false), rowRef: null })
 
 const html = (def: SettingDef) => renderToStaticMarkup(rowOf(def))
 const resetButton = (def: SettingDef) => elementsOf(rowOf(def)).find((e) => e.props.className === 'drawer-reset')
@@ -283,6 +290,70 @@ describe('a row whose setting depends on another', () => {
   })
 })
 
+describe('a changed row in a remote browser and on the desktop', () => {
+  const HOST = 'Set on the host computer'
+  const NEEDS = 'Needs Enable Shadows'
+  const dependsOn: SettingDef['dependsOn'] = { met: ({ device }) => device.graphics.enableShadows, reason: NEEDS }
+  const sharedToggle = (needs?: SettingDef['dependsOn']) =>
+    sharedSetting({
+      id: 'test.shared',
+      label: 'Shared',
+      dependsOn: needs,
+      get: (settings) => settings.display.showAirborneTraffic,
+      set: (store, showAirborneTraffic) => store.updateDisplay({ showAirborneTraffic }),
+      control: { kind: 'toggle' },
+    })
+  const deviceToggle = (needs?: SettingDef['dependsOn']) =>
+    deviceSetting({
+      id: 'test.device',
+      label: 'Device',
+      dependsOn: needs,
+      get: (settings) => settings.ui.showAircraftPanel,
+      set: (store, showAircraftPanel) => store.updateUISettings({ showAircraftPanel }),
+      control: { kind: 'toggle' },
+    })
+
+  afterEach(() => {
+    vi.mocked(isRemoteMode).mockReturnValue(false)
+  })
+
+  it.each([
+    { name: 'shared, remote', def: sharedToggle(), remote: true, met: true, reason: HOST },
+    { name: 'shared, remote, dependency met', def: sharedToggle(dependsOn), remote: true, met: true, reason: HOST },
+    { name: 'shared, remote, dependency unmet', def: sharedToggle(dependsOn), remote: true, met: false, reason: HOST },
+    { name: 'shared, desktop', def: sharedToggle(), remote: false, met: true, reason: null },
+    { name: 'shared, desktop, dependency met', def: sharedToggle(dependsOn), remote: false, met: true, reason: null },
+    {
+      name: 'shared, desktop, dependency unmet',
+      def: sharedToggle(dependsOn),
+      remote: false,
+      met: false,
+      reason: NEEDS,
+    },
+    { name: 'device, remote', def: deviceToggle(), remote: true, met: true, reason: null },
+    { name: 'device, remote, dependency met', def: deviceToggle(dependsOn), remote: true, met: true, reason: null },
+    { name: 'device, remote, dependency unmet', def: deviceToggle(dependsOn), remote: true, met: false, reason: NEEDS },
+    {
+      name: 'device, desktop, dependency unmet',
+      def: deviceToggle(dependsOn),
+      remote: false,
+      met: false,
+      reason: NEEDS,
+    },
+  ])('$name: is disabled for the right reason, or not at all', async ({ def, remote, met, reason }) => {
+    vi.mocked(isRemoteMode).mockReturnValue(remote)
+    useSettingsStore.getState().updateGraphicsSettings({ enableShadows: met })
+    await settingParts(def)[0].write(false)
+
+    const markup = renderToStaticMarkup(createElement(SettingRow, { def }))
+    const shownReasons = [HOST, NEEDS].filter((text) => markup.includes(text))
+    expect(shownReasons).toEqual(reason === null ? [] : [reason])
+    expect(/<input[^>]*disabled=""/.test(markup)).toBe(reason !== null)
+    expect(markup).toContain('class="drawer-reset"')
+    expect(/<button[^>]*disabled=""/.test(markup)).toBe(reason === HOST)
+  })
+})
+
 describe('the YAAT Local server URL', () => {
   it('works only with the VATSIM data source, a shared setting', () => {
     expect(html(YAAT)).not.toContain('Needs the VATSIM data source')
@@ -452,8 +523,7 @@ describe('the connected row', () => {
       const read = rowValuesReader(def)
       const before = read()
       useSettingsStore.getState().updateUISettings({ aircraftPanelWidth: 333 })
-      useSettingsStore.getState().updateGraphicsSettings({ enableHdr: true })
-      void useGlobalSettingsStore.getState().updateDisplay({ leaderDistance: 4 })
+      void useGlobalSettingsStore.getState().updateDisabledMods(['x'])
       expect(read()).toBe(before)
     },
   )
