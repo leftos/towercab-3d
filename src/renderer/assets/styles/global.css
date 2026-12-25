@@ -63,6 +63,10 @@
   /* Top of what stands above the controls bar: the credits band, or the touch button where it is taller */
   --bottom-clear: calc(var(--controls-h) + var(--map-credits-h));
 
+  /* Width the settings drawer takes at the right edge, 0 while it is closed or fills the window.
+     useDrawerWidthToken sets it while the drawer is open beside the scene. */
+  --drawer-w: 0px;
+
   /* Touch controls */
   --touch-toggle-size: 48px;
   --joystick-size: 140px;

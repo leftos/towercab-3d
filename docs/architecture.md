@@ -36,6 +36,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
+| The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
 | Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `SettingRow.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
 | Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
@@ -270,7 +271,7 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
 
 **Local Settings (graphics, UI preferences - per browser/device):**
 ```
-User changes setting in SettingsModal
+User changes setting in SettingsDrawer
     ↓
 settingsStore.updateSetting()
     ↓ [Zustand persist middleware]
@@ -346,9 +347,18 @@ Remote Mode (Browser):
   Browser globalSettingsStore updates
 ```
 
+#### Settings drawer shell
+
+`SettingsDrawer.tsx`, mounted by `ControlsBar`, is docked at the right edge: an icon rail (`settings/DrawerRail.tsx`, whose `DRAWER_CATEGORIES` lists the categories) beside the current category's page. `settings/drawerRules.ts` holds the pure width and Escape rules, `settings/drawerHooks.ts` the focus, Escape, shortcut and resize handling.
+
+- **Input:** the drawer is not on the modal stack. `useDrawerFocus` keeps `uiFeedbackStore.isSettingsFocused` true while a control in it has the focus, and `isInputBlocked()` includes it; the replay keys and the `.` command check it directly.
+- **Escape:** `useDrawerEscape` listens in the capture phase and calls `preventDefault` when it closes the drawer, so `useCameraInput` does not also stop following. Only with the focus in the drawer does it also stop the key's propagation; from elsewhere an open search, menu or popover closes with the drawer. An element marked `data-owns-escape` (an inset's name field, the map credits' lightbox) keeps the key while focused. Repeats of a held Escape do nothing, in the drawer and the camera.
+- **Opening:** `settingsOpenRequested` makes `ControlsBar` open the drawer, and `useDrawerShortcut` focuses the rail and acknowledges.
+- **Width:** stored per device as `ui.settingsDrawerWidth` (`settingsStore`) and clamped when drawn. While the drawer is open beside the scene, the `--drawer-w` token holds the drawn width, and a `settings-drawer-width` window event follows each change for code that reads the token. A drawer that fills the window hides the panels, tools and tips it would cover (`SettingsDrawer.css`).
+
 #### Settings registry and rows
 
-The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. No component mounts them: `SettingsModal`'s tabs are the settings UI, and a new setting goes into them.
+The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. No component mounts them: the `Settings*Tab.tsx` pages that `SettingsDrawer` hosts are the settings UI, and a new setting goes into them.
 
 `components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
 
@@ -776,6 +786,7 @@ updateStore
 uiFeedbackStore
 ├─ toasts: Toast[]
 ├─ notifications: Notification[]
+├─ isSettingsFocused, openModalCount, isCommandInputActive → isInputBlocked()
 └─ Used by:
      ├─ ToastContainer (toast display)
      └─ Various components (show feedback)
@@ -1029,10 +1040,10 @@ App.tsx (root)
 │   │   ├─ Playback controls (play/pause/step)
 │   │   ├─ Timeline scrubber
 │   │   └─ Speed selector
-│   ├─ Settings button (opens SettingsModal)
+│   ├─ Settings button (opens SettingsDrawer)
 │   └─ Measure button
 │
-├─ SettingsModal (tabbed modal container)
+├─ SettingsDrawer (docked drawer: icon rail and one category page)
 │   ├─ SettingsGeneralTab
 │   │   ├─ Cesium Ion token
 │   │   ├─ Theme, FOV, camera/mouse speed
@@ -1093,9 +1104,9 @@ ControlsBar.tsx (main orchestrator)
          │    ├─ Timeline scrubber with time display
          │    └─ Speed selector and LIVE button
          │
-         ├─ SettingsModal.tsx (tab container)
-         │    ├─ Modal wrapper with tab navigation
-         │    └─ Renders active tab component
+         ├─ SettingsDrawer.tsx (category container)
+         │    ├─ Docked drawer with an icon rail
+         │    └─ Renders the current category's page
          │
          ├─ SettingsGeneralTab.tsx
          │    ├─ Cesium Ion token input
@@ -1293,7 +1304,7 @@ src/renderer/
 │   ├─ UI/
 │   │   ├─ ControlsBar.tsx (main controls orchestrator)
 │   │   ├─ ReplayControls.tsx (replay UI mode)
-│   │   ├─ SettingsModal.tsx (tabbed modal container)
+│   │   ├─ SettingsDrawer.tsx (docked settings drawer)
 │   │   ├─ SettingsGeneralTab.tsx
 │   │   ├─ SettingsDisplayTab.tsx
 │   │   ├─ SettingsGraphicsTab.tsx (delegates to settings/ components)

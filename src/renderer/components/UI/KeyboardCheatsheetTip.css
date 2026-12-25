@@ -2,7 +2,7 @@
   position: fixed;
   /* Above the map credits band and the touch button */
   bottom: calc(var(--bottom-clear) + 8px);
-  left: 50%;
+  left: calc((100% - var(--drawer-w)) / 2);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -17,7 +17,7 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   z-index: 900;
   animation: kbd-tip-slide-up 0.25s ease;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - var(--drawer-w) - 32px);
 }
 
 @keyframes kbd-tip-slide-up {

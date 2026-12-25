@@ -3,6 +3,8 @@
   /* top, left/right, and width are controlled via inline style — top/edge for
      drag-to-reposition, edge selection for left/right docking, width for
      resizing. */
+  /* Fits beside the settings drawer; drawnPanelWidth in useAircraftPanelDrag keeps to the same limit */
+  max-width: calc(100vw - var(--drawer-w) - 20px);
   /* Ends above the map credits band and the touch button; useAircraftPanelDrag keeps to the same limit */
   max-height: calc(100vh - var(--topbar-h) - var(--bottom-clear) - 20px);
   background: var(--bg-panel);

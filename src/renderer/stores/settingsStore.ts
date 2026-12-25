@@ -161,6 +161,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [40, migrateBuildingEffects],
   [42, migrateInsetTerrainAndCache],
   [43, migrateChosenQualityLevel],
+  [44, dropSettingsModalPosition],
 ]
 
 /**
@@ -502,7 +503,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 43,
+      version: 44,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -700,6 +701,14 @@ function migrateChosenQualityLevel(state: any): any {
   return { ...state, chosenQualityLevel }
 }
 
+/** v43 → v44: The settings window became a docked drawer, so its stored position goes; the repair step adds the width */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function dropSettingsModalPosition(state: any): any {
+  console.log('[Settings] Migrating v43 to v44: settings window position removed')
+  const { settingsModalPosition: _position, ...ui } = state.ui ?? {}
+  return { ...state, ui }
+}
+
 // ============================================================================
 // REPAIR STEP: Fills missing settings from the defaults
 // ============================================================================
@@ -874,7 +883,7 @@ function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       aircraftPanelDockSide: oldSettings.aircraftPanelDockSide ?? DEFAULT_SETTINGS.ui.aircraftPanelDockSide,
       aircraftPanelEdgeDocked: oldSettings.aircraftPanelEdgeDocked ?? DEFAULT_SETTINGS.ui.aircraftPanelEdgeDocked,
       aircraftPanelPosition: oldSettings.aircraftPanelPosition ?? DEFAULT_SETTINGS.ui.aircraftPanelPosition,
-      settingsModalPosition: oldSettings.settingsModalPosition ?? DEFAULT_SETTINGS.ui.settingsModalPosition,
+      settingsDrawerWidth: DEFAULT_SETTINGS.ui.settingsDrawerWidth,
       dockRunwayPanel: oldSettings.dockRunwayPanel ?? DEFAULT_SETTINGS.ui.dockRunwayPanel,
     },
     fsltl: {

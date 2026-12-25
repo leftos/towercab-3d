@@ -11,7 +11,7 @@
 .debug-coord-panel {
   position: absolute;
   top: 10px;
-  right: 10px;
+  right: calc(var(--drawer-w) + 10px);
   background: rgba(0, 0, 0, 0.8);
   border: 1px solid rgba(0, 255, 0, 0.5);
   border-radius: 4px;

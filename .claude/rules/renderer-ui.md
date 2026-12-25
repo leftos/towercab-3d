@@ -29,9 +29,10 @@ Component-specific one-off colours (such as the bespoke palette in `SettingsMods
 
 ## Modals and cross-component triggers
 
-- **A modal registers with the modal stack:** `useUIFeedbackStore.pushModal()` on open and `popModal()` on close. `App.tsx` and the other global keyboard handlers gate on `isInputBlocked()`, true while any modal is open or `CommandInput` is active, so a modal that skips this lets camera shortcuts fire under it.
-- **A global handler drives state another component owns through a request/acknowledge pair on `uiFeedbackStore`** (`settingsOpenRequested` with `requestOpenSettings()` and `acknowledgeOpenSettings()`, since the Settings modal lives in `ControlsBar`), as `clearTerrainCacheRequested` does.
-- **No React Portals.** Modals mount inline; a backdrop uses `position: fixed` with `role="presentation"` and `onClick={onClose}`, and a `// biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop` comment. `SettingsModal` is the pattern to copy: its Escape handler and its `pushModal` / `popModal` registration.
+- **A modal registers with the modal stack:** `useUIFeedbackStore.pushModal()` on open and `popModal()` on close. `App.tsx` and the other global keyboard handlers gate on `isInputBlocked()`, true while any modal is open, `CommandInput` is active or the focus is in the settings drawer (`isSettingsFocused`), so a modal that skips this lets camera shortcuts fire under it.
+- **The settings drawer (`SettingsDrawer`) is not a modal** and stays off the modal stack: the scene beside it is live. Its rules for focus, Escape and width are in `components/UI/settings/drawerHooks.ts` and `drawerRules.ts`; something docked at the right edge offsets itself by `var(--drawer-w)`. A new control that needs Escape for itself is marked `data-owns-escape`.
+- **A global handler drives state another component owns through a request/acknowledge pair on `uiFeedbackStore`** (`settingsOpenRequested` with `requestOpenSettings()` and `acknowledgeOpenSettings()`: `ControlsBar` opens the settings drawer, which takes the focus and acknowledges), as `clearTerrainCacheRequested` does.
+- **No React Portals.** Modals mount inline; a backdrop uses `position: fixed` with `role="presentation"` and `onClick={onClose}`, and a `// biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop` comment. `KeyboardCheatsheet` is the pattern to copy: its Escape handler and its `pushModal` / `popModal` registration.
 
 ## Stores and imports
 

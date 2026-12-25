@@ -508,7 +508,7 @@ describe('new install weather quality', () => {
     const stored = storageState.items.get('settings-store')
     expect(stored).toBeDefined()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(43)
+    expect(persisted.version).toBe(44)
     expect(persisted.state.weather.stageQuality).toBe('medium')
   })
 
@@ -717,7 +717,7 @@ describe('applyQualityLevel', () => {
     const stored = storageState.storage.getItem('settings-store')
     expect(stored).not.toBeNull()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(43)
+    expect(persisted.version).toBe(44)
     expect(persisted.state.customQuality).toEqual(handMade)
   })
 
@@ -896,6 +896,29 @@ describe('graphics quality on a version 42 state', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 42 }))
     await useSettingsStore.persist.rehydrate()
     expect(useSettingsStore.getState().customQuality).toEqual(kept)
+  })
+})
+
+describe('the settings drawer width on a version 43 state', () => {
+  function v43State(): Record<string, unknown> {
+    const { settingsDrawerWidth: _width, ...ui } = structuredClone(DEFAULT_SETTINGS.ui)
+    return { ...structuredClone(DEFAULT_SETTINGS), ui: { ...ui, settingsModalPosition: { x: 12, y: -30 } } }
+  }
+
+  it('drops the old window position, adds the default width and keeps the rest', () => {
+    const migrated = migrate(v43State(), 43)
+    expect(migrated.ui).not.toHaveProperty('settingsModalPosition')
+    expect(migrated.ui.settingsDrawerWidth).toBe(420)
+    expect(migrated.ui).toEqual(DEFAULT_SETTINGS.ui)
+  })
+
+  it('is stored at version 44 after a rehydrate', async () => {
+    storageState.storage.setItem('settings-store', JSON.stringify({ state: v43State(), version: 43 }))
+    await useSettingsStore.persist.rehydrate()
+    const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
+    expect(persisted.version).toBe(44)
+    expect(persisted.state.ui).not.toHaveProperty('settingsModalPosition')
+    expect(persisted.state.ui.settingsDrawerWidth).toBe(420)
   })
 })
 

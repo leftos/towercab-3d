@@ -497,7 +497,7 @@ export type {
  *
  * 6. **Settings types** → `settings.ts`
  *    - Application settings (grouped structure)
- *    - Used by: settingsStore, SettingsModal
+ *    - Used by: settingsStore, SettingsDrawer
  *
  * 7. **Modding types** → `mod.ts`
  *    - Custom aircraft/tower models

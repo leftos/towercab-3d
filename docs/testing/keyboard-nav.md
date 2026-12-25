@@ -1,6 +1,6 @@
 # Keyboard Navigation Test Script
 
-A manual procedure for verifying keyboard-only navigation works without focus traps or unreachable controls. Run before any UI release; rerun after touching `App.tsx`, `TopBar.tsx`, `ControlsBar.tsx`, `AircraftPanel.tsx`, or any modal component.
+A manual procedure for verifying keyboard-only navigation works without focus traps or unreachable controls. Run before any UI release; rerun after touching `App.tsx`, `TopBar.tsx`, `ControlsBar.tsx`, `AircraftPanel.tsx`, `SettingsDrawer.tsx`, or any modal component.
 
 ## Setup
 
@@ -66,14 +66,27 @@ For each modal, confirm: open via shortcut → focus is sensible inside → Esca
 | Modal | Open with | Expected close behaviour |
 |-------|-----------|--------------------------|
 | KeyboardCheatsheet | `?` | Escape closes (handler at `KeyboardCheatsheet.tsx`). Search input auto-focuses on open. |
-| SettingsModal | `Ctrl+,` | Escape closes. Tabs are reachable via Tab. |
 | AirportSelector | Click airport button or `Enter` on airport button | Escape or click-outside closes. Search input auto-focuses. |
 | BookmarkManager | `Ctrl+B` | Input auto-focuses. `Enter` saves; `Escape` closes. |
 | TokenPrompt | First launch only (or clear `globalSettings.cesiumIonAccessToken`) | **Known gap — no Escape handler.** Clicking "Skip for now" or "Save Token" closes. |
 
 **Known gap (do not fix here):** modals do not implement focus traps. Tab past the last element will escape into the page background. Note any drift but do not block on it.
 
-## Pass 5 — Shortcut blocking
+## Pass 5 — Settings drawer
+
+The drawer is not a modal. With it closed, press `Ctrl+,` (`Cmd+,` on Mac) and confirm:
+
+- The drawer opens and the current category's icon button has the focus.
+- Tab reaches the other category buttons, the close button and the page's controls; in a window wider than 640 px, Shift+Tab also reaches the resize edge, where Left and Right change the width.
+- With the focus in the drawer, camera keys, `?`, `.` and the replay keys do nothing, and `Ctrl+,` returns the focus to the current category.
+- Click the scene: camera keys work again with the drawer still open.
+- While following an aircraft, `Escape` closes the drawer and the camera keeps following.
+- With the focus on the scene and a label position, a half-made measurement or the tower positioning wizard pending, `Escape` cancels that and leaves the drawer open.
+- With the focus outside the drawer and a controls-bar menu or the global search open, `Escape` closes it and the drawer together.
+- While renaming an inset, or with the map credits' lightbox focused, `Escape` acts there and leaves the drawer open.
+- Holding `Escape` acts once: the repeats close nothing more and do not stop following.
+
+## Pass 6 — Shortcut blocking
 
 Open any modal (e.g. press `?` to open KeyboardCheatsheet). With the modal still open, press:
 
@@ -85,7 +98,7 @@ These shortcuts are gated by `useUIFeedbackStore.isInputBlocked()` in the overla
 
 Also test: focus the search input inside `AircraftPanel`, type a normal character (`a`). It must appear in the input, not trigger the runway-look-at action keyed to the same letter.
 
-## Pass 6 — Reduced motion
+## Pass 7 — Reduced motion
 
 In Chrome DevTools → Rendering → "Emulate CSS media feature prefers-reduced-motion" → set to `reduce`. Reload the page. Confirm:
 

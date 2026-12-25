@@ -22,10 +22,12 @@ import './ControlsBar.css'
 /** Renderer strings that indicate the GPU fell back to CPU/software rasterization. */
 const SOFTWARE_RENDERER_PATTERN = /basic render driver|swiftshader|software|warp|llvmpipe/i
 
-function SettingsGraphicsWeatherTab() {
-  // Restart required dialog state
-  const [showRestartDialog, setShowRestartDialog] = useState(false)
+interface SettingsGraphicsWeatherTabProps {
+  /** Called when a changed setting takes effect only after a restart */
+  onRestartNeeded: () => void
+}
 
+function SettingsGraphicsWeatherTab({ onRestartNeeded }: SettingsGraphicsWeatherTabProps) {
   // GPU rendering backend (global setting, desktop-only, applied on restart)
   const renderingBackend = useGlobalSettingsStore((state) => state.renderingBackend)
   const setRenderingBackend = useGlobalSettingsStore((state) => state.setRenderingBackend)
@@ -121,7 +123,7 @@ function SettingsGraphicsWeatherTab() {
               value={renderingBackend}
               onChange={(e) => {
                 void setRenderingBackend(e.target.value as RenderingBackend)
-                setShowRestartDialog(true)
+                onRestartNeeded()
               }}
               className="select-input"
             >
@@ -1046,32 +1048,6 @@ function SettingsGraphicsWeatherTab() {
           </p>
         </div>
       </CollapsibleSection>
-
-      {/* Restart required dialog for Graphics Backend changes */}
-      {showRestartDialog && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop
-        <div className="modal-overlay" role="presentation" onClick={() => setShowRestartDialog(false)}>
-          {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops click propagation to overlay */}
-          <div className="restart-dialog" role="dialog" onClick={(e) => e.stopPropagation()}>
-            <h3>Restart Required</h3>
-            <p>This change will take effect the next time you start the app.</p>
-            <div className="modal-buttons">
-              <button
-                type="button"
-                className="modal-button confirm"
-                onClick={() => setShowRestartDialog(false)}
-                style={{
-                  background: 'rgba(79, 195, 247, 0.2)',
-                  borderColor: 'rgba(79, 195, 247, 0.4)',
-                  color: '#4fc3f7',
-                }}
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   )
 }

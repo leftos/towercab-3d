@@ -223,7 +223,7 @@ The bottom bar has two modes, toggled by the button on the far left:
 **Right Section:**
 - **Measure**: Activates distance measuring tool
 - **Add Inset**: Creates a new inset viewport
-- **Settings Button**: Opens configuration modal
+- **Settings Button**: Opens or closes the [Settings](#settings) drawer
 
 #### Replay Controls Mode
 
@@ -243,7 +243,7 @@ Switch to this mode to scrub through recorded traffic history:
 **Right Section:**
 - **Speed Selector**: 0.5x, 1x, 2x, or 4x playback speed
 - **LIVE Button**: Return to real-time data
-- **Settings Button**: Opens configuration modal
+- **Settings Button**: Opens or closes the [Settings](#settings) drawer
 
 ### Aircraft Panel (Right Side)
 
@@ -821,9 +821,12 @@ Access these settings in **Settings > Graphics & Weather > Terrain**.
 
 ## Settings
 
-Access settings by clicking the gear icon in the bottom-right corner. Settings are organized into tabs.
+Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below.
 
-**Tip:** The Settings modal can be dragged by its title bar to any position on screen. Your position preference is remembered across sessions.
+- **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
+- **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
+- **Escape:** with the focus in the drawer, Escape closes it. Otherwise it first cancels a label position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open search, menu or popover. Closing the drawer this way does not stop following an aircraft. An inset's name field and the map credits' lightbox keep Escape for themselves while they have the focus, and holding the key down acts once.
+- **Around it:** the Aircraft Panel, map credits, zoom readout and touch buttons move left to stay beside the drawer, and move back when it closes. Menus opened from the top and bottom bars appear over it.
 
 ### Configuration Tab
 
@@ -1187,7 +1190,8 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 
 | Key | Action |
 |-----|--------|
-| Escape | Close modals, stop following, exit measuring mode |
+| Ctrl+, (Cmd+, on Mac) | Open Settings and focus its icon column |
+| Escape | Close modals or the Settings drawer, stop following, exit measuring mode |
 
 ---
 
@@ -1242,7 +1246,7 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 1. Click on the 3D view to ensure it has focus
 2. Press Escape to clear any active states
 3. Press R to reset the camera
-4. Check if a modal or input field has focus
+4. Check if a modal, an input field or the Settings drawer has focus
 
 ### "Settings could not be read" at Start
 

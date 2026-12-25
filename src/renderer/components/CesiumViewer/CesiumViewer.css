@@ -30,7 +30,7 @@
   justify-content: flex-end;
   z-index: 11;
   /* useMapCreditBand adds this space to the strip's height to set --map-credits-h */
-  padding: 0 6px 4px;
+  padding: 0 calc(var(--drawer-w) + 6px) 4px 6px;
   pointer-events: none;
 }
 
@@ -41,7 +41,7 @@
 /* On touch screens the strip starts at the left and stops short of the touch button beside it */
 :root:has(.touch-controls-toggle) .cesium-viewer-container .cesium-viewer-bottom {
   justify-content: flex-start;
-  padding-right: calc(var(--touch-toggle-size) + 16px);
+  padding-right: calc(var(--drawer-w) + var(--touch-toggle-size) + 16px);
 }
 
 .cesium-viewer-container .cesium-viewer-bottom .cesium-widget-credits {

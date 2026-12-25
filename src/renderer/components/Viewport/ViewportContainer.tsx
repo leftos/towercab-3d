@@ -157,6 +157,7 @@ function ViewportContainer({ viewportId, isInset = false, children }: ViewportCo
               ref={labelInputRef}
               type="text"
               className="viewport-label-input"
+              data-owns-escape
               value={editLabelValue}
               onChange={(e) => setEditLabelValue(e.target.value)}
               onBlur={handleLabelSave}

@@ -136,12 +136,6 @@
   backdrop-filter: blur(4px);
 }
 
-.settings-modal-overlay.no-blur {
-  backdrop-filter: none;
-  background: transparent;
-  pointer-events: none;
-}
-
 .settings-modal {
   background: var(--bg-panel-strong);
   border: 1px solid var(--white-a15);
@@ -152,10 +146,6 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-}
-
-.settings-modal-overlay.no-blur .settings-modal {
-  pointer-events: auto;
 }
 
 .settings-header {
@@ -171,39 +161,6 @@
   font-size: 18px;
   font-weight: 600;
   color: white;
-}
-
-/* Settings Tabs */
-.settings-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--white-a10);
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.tab-button {
-  background: transparent;
-  border: none;
-  padding: 10px 12px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: all 0.2s ease;
-  margin-bottom: -1px;
-  white-space: nowrap;
-}
-
-.tab-button:hover {
-  color: rgba(255, 255, 255, 0.9);
-  background: var(--white-a05);
-}
-
-.tab-button.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
 }
 
 .close-button {

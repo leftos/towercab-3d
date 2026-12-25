@@ -125,6 +125,8 @@ export function guardCreditLightbox(display: CreditDisplay): void {
   }
 
   overlay.tabIndex = -1
+  // The lightbox owns Escape for itself while it has the focus
+  overlay.setAttribute('data-owns-escape', '')
   // Set while a click or Escape on the lightbox is being handled, the only times Cesium closes it and
   // restores focus; cleared by the blur it causes, or after the event when it closed nothing.
   let closing = false

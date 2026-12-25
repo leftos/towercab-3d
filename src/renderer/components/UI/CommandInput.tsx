@@ -119,6 +119,7 @@ function CommandInput() {
 
       // Activate on period (start of command)
       if (key === '.' && !isActive) {
+        if (useUIFeedbackStore.getState().isSettingsFocused) return
         setIsActive(true)
         setInputBuffer('.')
         event.preventDefault()

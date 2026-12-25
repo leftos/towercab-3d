@@ -3,6 +3,7 @@ import { PLAYBACK_SPEEDS } from '../../constants/replay'
 import { useReplayPlayback } from '../../hooks/useReplayPlayback'
 import { useAircraftTimelineStore } from '../../stores/aircraftTimelineStore'
 import { useReplayStore } from '../../stores/replayStore'
+import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import type { PlaybackSpeed } from '../../types/replay'
 import { formatDuration, formatRelativeTime, formatUTCTime } from '../../utils/formatting'
 import './ControlsBar.css'
@@ -102,6 +103,7 @@ function ReplayControls({ onSettingsClick }: ReplayControlsProps) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return
       }
+      if (useUIFeedbackStore.getState().isSettingsFocused) return
 
       switch (e.key) {
         case ' ':

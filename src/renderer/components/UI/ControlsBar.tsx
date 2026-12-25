@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
 import { modService } from '../../services/ModService'
 import { useAirportStore } from '../../stores/airportStore'
@@ -20,7 +20,7 @@ import ImportModal from './ImportModal'
 import type { MoreMenuSubmenuItem } from './MoreMenu'
 import MoreMenu from './MoreMenu'
 import ReplayControls from './ReplayControls'
-import SettingsModal from './SettingsModal'
+import SettingsDrawer from './SettingsDrawer'
 import './ControlsBar.css'
 
 type BarMode = 'controls' | 'replay'
@@ -87,14 +87,12 @@ function ControlsBar() {
   const pushModal = useUIFeedbackStore((state) => state.pushModal)
   const popModal = useUIFeedbackStore((state) => state.popModal)
   const settingsOpenRequested = useUIFeedbackStore((state) => state.settingsOpenRequested)
-  const acknowledgeOpenSettings = useUIFeedbackStore((state) => state.acknowledgeOpenSettings)
 
   useEffect(() => {
-    if (settingsOpenRequested) {
-      setShowSettings(true)
-      acknowledgeOpenSettings()
-    }
-  }, [settingsOpenRequested, acknowledgeOpenSettings])
+    if (settingsOpenRequested) setShowSettings(true)
+  }, [settingsOpenRequested])
+
+  const closeSettings = useCallback(() => setShowSettings(false), [])
 
   // Determine if we have a valid reference point (airport or orbit-following)
   const hasReference = hasViewingContext(currentAirport, followMode, followingCallsign)
@@ -900,10 +898,9 @@ function ControlsBar() {
         )}
       </div>
 
-      {/* Settings Modal */}
-      <SettingsModal
+      <SettingsDrawer
         isOpen={showSettings}
-        onClose={() => setShowSettings(false)}
+        onClose={closeSettings}
         onShowImportModal={() => setShowImportModal(true)}
         onShowExportModal={() => setShowExportModal(true)}
         importStatus={importStatus}

@@ -1,0 +1,256 @@
+.settings-drawer {
+  position: fixed;
+  top: var(--topbar-h);
+  right: 0;
+  bottom: var(--controls-h);
+  /* Over the aircraft panel (90), under both bars (100), whose popups cover it */
+  z-index: 95;
+  display: flex;
+  /* The panel colour over an opaque one, so that nothing under the drawer shows through */
+  background: linear-gradient(var(--bg-panel-strong) 0 0) var(--bg-app);
+  border-left: 1px solid var(--white-a20);
+  color: var(--text-primary);
+}
+
+/* The top bar is lower in these windows (TopBar.css) */
+@media (max-width: 899px) {
+  .settings-drawer {
+    top: var(--topbar-h-compact);
+  }
+}
+
+@media (max-width: 600px) {
+  .settings-drawer {
+    top: var(--topbar-h-mobile);
+  }
+}
+
+.settings-drawer :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* These stand above the drawer, so they would cover one that fills the window */
+:root:has(.settings-drawer.fills-window)
+  :is(
+    .touch-controls-toggle,
+    .touch-controls-container,
+    .debug-coord-panel,
+    .metar-overlay,
+    .weather-debug-toggle,
+    .weather-debug-panel,
+    .vnas-panel-toggle,
+    .vnas-panel,
+    .measuring-tool,
+    .tower-positioning-overlay,
+    .kbd-tip
+  ) {
+  visibility: hidden;
+}
+
+/* Their usual place is above the bars, so they would cover the drawer */
+:root:has(.settings-drawer) :is(.magnification-indicator, .data-loading-overlay, .active-indicator) {
+  z-index: 94;
+}
+
+/* Wraps beside the drawer instead of running over it */
+:root:has(.settings-drawer) .metar-overlay {
+  max-width: calc(100vw - var(--drawer-w) - 16px);
+  white-space: normal;
+}
+
+/* Grip: straddles the left edge */
+
+.settings-drawer-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  z-index: 2;
+  width: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.settings-drawer-grip::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 22px);
+  left: 3px;
+  width: 4px;
+  height: 44px;
+  border-radius: 2px;
+  background: var(--white-a30);
+}
+
+.settings-drawer-grip:hover::after {
+  background: var(--accent);
+}
+
+/* Rail */
+
+.settings-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+  width: 52px;
+  padding: 8px 6px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: var(--white-a05);
+  border-right: 1px solid var(--white-a10);
+}
+
+.settings-rail button {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 42px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.settings-rail button:hover {
+  background: var(--white-a10);
+  color: var(--text-primary);
+}
+
+.settings-rail button[aria-current] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.settings-rail span {
+  display: none;
+  font-size: 11.5px;
+}
+
+/* Header and page */
+
+.settings-drawer-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.settings-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px 8px 18px;
+  border-bottom: 1px solid var(--white-a10);
+}
+
+.settings-drawer-header h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.settings-drawer-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.settings-drawer-close:hover {
+  background: var(--white-a10);
+  color: var(--text-primary);
+}
+
+/* Drawn inside the button, which the rail would cut off */
+.settings-rail button:focus-visible {
+  outline-offset: -2px;
+}
+
+.settings-drawer-body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 18px 24px;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--white-a30) transparent;
+}
+
+/* Keeps a mod's checkbox and name on one line, with its badges under them */
+.settings-drawer-body .mod-name {
+  flex: 1 1 60%;
+}
+
+/* The pages' rows were laid out for a wide window: in the drawer they wrap */
+
+.settings-drawer-body
+  :is(
+    .radio-group,
+    .token-input-row,
+    .import-export-buttons,
+    .shortcut,
+    .slider-with-value,
+    .mod-header-row,
+    .mod-checkbox,
+    .pending-changes-bar,
+    .update-result-item,
+    [style*="display: flex"]
+  ) {
+  flex-wrap: wrap;
+}
+
+.settings-drawer-body :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.restart-dialog .modal-button.accent {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
+}
+
+/* On a touch screen everything pressed is at least 44 px tall, and the rail shows its names */
+@media (pointer: coarse) {
+  .settings-drawer-grip {
+    left: -16px;
+    width: 28px;
+  }
+
+  .settings-drawer-grip::after {
+    left: 14px;
+    height: 64px;
+  }
+
+  .settings-rail {
+    width: 72px;
+    padding: 6px 4px;
+  }
+
+  .settings-rail button {
+    height: 58px;
+  }
+
+  .settings-rail span {
+    display: block;
+  }
+
+  .settings-drawer-close {
+    width: 44px;
+    height: 44px;
+  }
+}
