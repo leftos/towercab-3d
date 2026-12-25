@@ -98,3 +98,48 @@ describe('MetarService cloud cover', () => {
     expect(station.cloudLayers[0]?.coverage).toBe(0.6875)
   })
 })
+
+describe('MetarService obscuration', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubMetar(stations: object[]): void {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(stations)))
+  }
+
+  const station = (icaoId: string, rawOb: string) => ({
+    icaoId,
+    lat: 40,
+    lon: -75,
+    visib: 1,
+    clouds: [],
+    fltCat: 'IFR',
+    rawOb,
+  })
+
+  it('reads obscuration in fetchMetar', async () => {
+    stubMetar([station('KFOG', 'KFOG 121200Z 27010KT 1SM FG VV002 10/10 A2990')])
+
+    const metar = await metarService.fetchMetar('KFOG')
+
+    expect(metar?.obscuration).toBe('fog')
+  })
+
+  it('reads obscuration in fetchNearestMetar', async () => {
+    stubMetar([station('KHAZ', 'KHAZ 121200Z 27010KT 2SM HZ OVC010 10/05 A2990')])
+
+    const metar = await metarService.fetchNearestMetar(41, -76)
+
+    expect(metar?.obscuration).toBe('haze')
+  })
+
+  it('reads obscuration into the DistancedMetar from fetchNearestMetars', async () => {
+    stubMetar([station('KSMK', 'KSMK 121200Z 27010KT 1SM FU OVC010 10/05 A2990')])
+
+    const [result] = await metarService.fetchNearestMetars(40, -75)
+
+    expect(result?.obscuration).toBe('smoke')
+  })
+})

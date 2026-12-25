@@ -128,6 +128,7 @@ function interpolatedWeatherEqual(a: InterpolatedWeather, b: InterpolatedWeather
   return (
     Math.abs(a.visibility - b.visibility) < 0.1 &&
     a.skyObscured === b.skyObscured &&
+    a.obscuration === b.obscuration &&
     Math.abs(a.fogDensity - b.fogDensity) < 0.0001 &&
     cloudLayersEqual(a.cloudLayers, b.cloudLayers) &&
     windEqual(a.wind, b.wind) &&

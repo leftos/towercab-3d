@@ -11,6 +11,7 @@ function station(overrides: Partial<DistancedMetar> = {}): DistancedMetar {
     visibility: 10,
     fogDensity: 0,
     skyObscured: false,
+    obscuration: null,
     cloudLayers: [],
     precipitation: { active: false, types: [], hasThunderstorm: false },
     wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
@@ -85,6 +86,24 @@ describe('interpolateWeather skyObscured', () => {
     const farther = station({ icao: 'KFAR', distanceNM: 20, skyObscured: true })
 
     expect(interpolateWeather([farther, nearest])?.skyObscured).toBe(false)
+  })
+})
+
+describe('interpolateWeather obscuration', () => {
+  it('takes the nearest station obscuration whatever the order', () => {
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, obscuration: 'haze' })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, obscuration: 'smoke' })
+
+    expect(interpolateWeather([farther, nearest])?.obscuration).toBe('haze')
+    expect(interpolateWeather([nearest, farther])?.obscuration).toBe('haze')
+  })
+
+  it('takes no obscuration from the nearest station even when a farther one reports it', () => {
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, obscuration: null })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, obscuration: 'fog' })
+
+    expect(interpolateWeather([farther, nearest])?.obscuration).toBeNull()
+    expect(interpolateWeather([nearest, farther])?.obscuration).toBeNull()
   })
 })
 

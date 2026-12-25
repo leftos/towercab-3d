@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
 import type { Precipitation } from '@/types'
 
 /**
@@ -451,6 +452,29 @@ describe('useCesiumPrecipitation', () => {
       '0.435',
       '0.500',
     ])
+  })
+
+  function sunAtSine(sine: number): Cesium.Cartesian3 {
+    const frame = Cesium.Transforms.eastNorthUpToFixedFrame(eyeInCab)
+    const up = Cesium.Matrix4.getColumn(frame, 2, new Cesium.Cartesian4())
+    const east = Cesium.Matrix4.getColumn(frame, 0, new Cesium.Cartesian4())
+    const horizontal = Math.sqrt(1 - sine * sine)
+    return new Cesium.Cartesian3(
+      sine * up.x + horizontal * east.x,
+      sine * up.y + horizontal * east.y,
+      sine * up.z + horizontal * east.z,
+    )
+  }
+
+  it.each([
+    [WEATHER_DAYLIGHT_START_SINE, 0],
+    [(WEATHER_DAYLIGHT_START_SINE + WEATHER_DAYLIGHT_END_SINE) / 2, 0.5],
+    [WEATHER_DAYLIGHT_END_SINE, 1],
+  ])('sets the rain daylight at sun sine %s to %s', (sine, expected) => {
+    render()
+    context.uniformState.sunDirectionWC = sunAtSine(sine)
+    const additive = uniform<number>(run(1)[0], 'u_additive')
+    expect(additive).toBeCloseTo(1 - expected, 12)
   })
 })
 

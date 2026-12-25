@@ -30,6 +30,7 @@ function makeMetar(icaoId: string, storm: boolean): MetarData {
     icaoId,
     visib: storm ? 2 : 10,
     skyObscured: false,
+    obscuration: null,
     clouds: storm ? [{ cover: 'BKN', base: 1000 }] : [],
     fltCat: storm ? 'IFR' : 'VFR',
     obsTime: 0,
@@ -48,6 +49,7 @@ const CLEAR_STATION: DistancedMetar = {
   visibility: 10,
   fogDensity: 0,
   skyObscured: false,
+  obscuration: null,
   cloudLayers: [],
   precipitation: { active: false, types: [], hasThunderstorm: false },
   wind: { direction: 270, speed: 10, gustSpeed: null, isVariable: false },
@@ -333,6 +335,20 @@ describe('weatherStore request ordering', () => {
 
     await store.fetchInterpolatedWeather(37.82, -122.37)
     expect(useWeatherStore.getState().interpolatedWeather?.skyObscured).toBe(true)
+  })
+
+  it('replaces a stored interpolation that differs only in obscuration', async () => {
+    const clear: DistancedMetar = { ...CLEAR_STATION, obscuration: null }
+    const hazy: DistancedMetar = { ...CLEAR_STATION, obscuration: 'haze' }
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValueOnce([clear]).mockResolvedValueOnce([hazy])
+    const store = useWeatherStore.getState()
+
+    store.setUseInterpolation(true)
+    await store.fetchInterpolatedWeather(37.62, -122.37)
+    expect(useWeatherStore.getState().interpolatedWeather?.obscuration).toBeNull()
+
+    await store.fetchInterpolatedWeather(37.82, -122.37)
+    expect(useWeatherStore.getState().interpolatedWeather?.obscuration).toBe('haze')
   })
 
   it('keeps the interpolated weather when a refresh finds no stations', async () => {

@@ -111,6 +111,7 @@ export type {
   FogDensity,
   InterpolatedWeather,
   InterpolationSource,
+  Obscuration,
   Precipitation,
   PrecipitationIntensity,
   PrecipitationState,

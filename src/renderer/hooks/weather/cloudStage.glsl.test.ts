@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WEATHER_STAGE_PRESETS } from '@/constants'
+import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE, WEATHER_STAGE_PRESETS } from '@/constants'
 import stageHookSource from '@/hooks/useCesiumWeatherStages.ts?raw'
 import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
 import { deckEdgeElevationDeg, EARTH_RADIUS_M, horizonDipDeg } from '@/utils/cloudDeckGeometry'
@@ -18,6 +18,14 @@ function glslNumber(source: string, pattern: RegExp): number {
 }
 
 describe('cloud deck shader', () => {
+  it('reads the shared daylight curve edges', () => {
+    expect(WEATHER_DAYLIGHT_START_SINE).toBe(-0.2)
+    expect(WEATHER_DAYLIGHT_END_SINE).toBe(0.1)
+    expect(glslFunction(CLOUD_STAGE_FS, 'float daylight(')).toContain(
+      `smoothstep(${WEATHER_DAYLIGHT_START_SINE}, ${WEATHER_DAYLIGHT_END_SINE}, sunEnu().z)`,
+    )
+  })
+
   it('curves the slab with the earth, using the same radius as the CPU geometry', () => {
     expect(CLOUD_STAGE_FS).toContain('float deckZ(vec3 p)')
     expect(CLOUD_STAGE_FS).toContain('vec2 belowLevel(vec3 ro, vec3 rd, float h)')
@@ -57,8 +65,9 @@ describe('cloud deck shader', () => {
   it.each([
     ['cloud', CLOUD_STAGE_FS],
     ['composite', WEATHER_COMPOSITE_FS],
-  ])('shades the cloud underside and the fog with the same grey in the %s pass', (_pass, source) => {
-    expect(glslFunction(source, 'vec3 fogColor(')).toContain('FOG_GREY *')
+  ])('takes the fog colour from the tint uniform and the ray in the %s pass', (_pass, source) => {
+    expect(glslFunction(source, 'vec3 fogColor(')).toContain('u_fogTint *')
+    expect(glslFunction(source, 'void main(')).toContain('fogColor(rd)')
     expect(source).not.toContain('0.40, 0.43, 0.50')
   })
 
@@ -115,7 +124,7 @@ describe('lightning shader', () => {
 
   it('lights the ground and the sky before the fog, so it swallows both, and behind the clouds', () => {
     expect(composite).toContain('scene.rgb = mix(scene.rgb, vec3(1.0), skyGlowAt(rd));')
-    const order = ['surfaceFlash(', 'skyGlowAt(', 'mix(fogColor()', '(1.0 - cloud.a)'].map((part) =>
+    const order = ['surfaceFlash(', 'skyGlowAt(', 'mix(fogColor(rd)', '(1.0 - cloud.a)'].map((part) =>
       composite.indexOf(part),
     )
     expect(order.every((index) => index >= 0)).toBe(true)

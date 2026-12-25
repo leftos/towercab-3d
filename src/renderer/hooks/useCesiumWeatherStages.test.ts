@@ -126,12 +126,21 @@ vi.mock('@/stores/settingsStore', () => ({
 
 const weather = vi.hoisted(() => ({
   cloudLayers: [] as unknown[],
-  currentMetar: null as { icaoId: string; visib?: number; skyObscured?: boolean } | null,
+  currentMetar: null as {
+    icaoId: string
+    visib?: number
+    skyObscured?: boolean
+    obscuration?: 'fog' | 'mist' | 'haze' | 'smoke' | null
+  } | null,
   lastFetchTime: 0,
   isDebugOverriding: false,
   error: null as string | null,
   useInterpolation: false,
-  interpolatedWeather: null as { visibility?: number; skyObscured?: boolean } | null,
+  interpolatedWeather: null as {
+    visibility?: number
+    skyObscured?: boolean
+    obscuration?: 'fog' | 'mist' | 'haze' | 'smoke' | null
+  } | null,
   precipitation: { hasThunderstorm: false },
   wind: { direction: 0, speed: 0, gustSpeed: null as number | null, isVariable: false },
   cameraPosition: null as { lat: number; lon: number } | null,
@@ -888,6 +897,26 @@ describe('useCesiumWeatherStages drawn fog', () => {
     expect(drawnFog()?.densityPerMeter).toBeCloseTo(stageFogDensity(2, 1), 12)
     hookState.unmount()
     expect(drawnFog()).toBeNull()
+  })
+
+  it('carries the fog tint and glow on both passes', async () => {
+    weather.currentMetar = { icaoId: 'KOAK', visib: 2, skyObscured: false, obscuration: 'haze' }
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+
+    const cloudPass = cesiumFakes.created.find((created) => created.uniforms && 'u_layer0' in created.uniforms)
+    const compositePass = cesiumFakes.created.find((created) => created.uniforms && 'cloudTexture' in created.uniforms)
+    for (const stage of [cloudPass, compositePass]) {
+      expect(stage).toBeDefined()
+      const uniforms = stage?.uniforms
+      if (!uniforms) throw new Error('stage has no uniforms')
+      expect(uniforms.u_fogTint).toBeTypeOf('function')
+      expect(uniforms.u_fogGlow).toBeTypeOf('function')
+      const tint = uniforms.u_fogTint() as Cesium.Cartesian3
+      expect([tint.x, tint.y, tint.z]).toEqual([0.7, 0.66, 0.58])
+      expect(uniforms.u_fogGlow()).toBe(0.15)
+    }
   })
 })
 

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What colour should the weather fog be?</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #14181d; color: #e6e9ed; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1880px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
+  h2 { font-size: 23px; line-height: 1.3; margin: 56px 0 2px; }
+  h3 { font-size: 18px; margin: 0 0 2px; }
+  p { max-width: 90ch; margin: 0 0 10px; }
+  dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 14px; margin: 20px 0 0; }
+  dt { font-weight: 600; grid-row: 1; }
+  dd { margin: 0; max-width: 56ch; }
+  .row { margin-top: 24px; }
+  .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+  figure { position: relative; margin: 0; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { position: absolute; left: 8px; bottom: 8px; padding: 1px 9px; background: #14181dd9; border-radius: 4px; font-size: 14px; }
+  .notes { margin-top: 56px; padding-top: 4px; border-top: 1px solid #343c46; }
+  .notes h2 { margin-top: 28px; }
+  table { border-collapse: collapse; margin: 8px 0 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: 5px 28px 5px 0; border-bottom: 1px solid #343c46; }
+  th { font-weight: 600; }
+  @media (max-width: 1000px) {
+    .lanes, dl { grid-template-columns: 1fr; }
+    dt { grid-row: auto; margin-top: 10px; }
+    table { display: block; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>What colour should the weather fog be?</h1>
+  <p>Today every kind of fog is the same grey, and it goes dark while the sun is still up. The stills compare that with two other ways of colouring it. How far you can see is the same in all three.</p>
+  <p>Boston Logan (KBOS) from the app’s own tower eye. The aircraft on the field are parked models, 490 to 1,710&nbsp;m away. Click a still to enlarge it.</p>
+  <dl>
+    <dt>A: today</dt>
+    <dd>One grey for everything, a third as bright just after sunrise as at noon.</dd>
+    <dt>B: colour by report</dt>
+    <dd>Its own colour for fog, mist, haze and smoke, a gentler darkening, and a slight warm glow toward a low sun.</dd>
+    <dt>C: B mixed with the sky</dt>
+    <dd>B mixed halfway to the colour of the clear sky at the horizon in each direction, never darker than B.</dd>
+  </dl>
+  <h2>Fog, 1 mile</h2>
+  <p>Reported as <code>1SM FG</code>.</p>
+  <section class="row" id="fog-noon">
+    <h3>Noon</h3>
+    <p>A and B are the same here; C turns blue-green, because it takes on the colour of the clear sky at the horizon.</p>
+    <div class="lanes">
+      <figure><img src="img/fog-noon-a.jpg" width="1276" height="640" alt="Fog, 1 mile, noon, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/fog-noon-b.jpg" width="1276" height="640" alt="Fog, 1 mile, noon, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/fog-noon-c.jpg" width="1276" height="640" alt="Fog, 1 mile, noon, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="fog-toward">
+    <h3>Just after sunrise, looking toward the sun</h3>
+    <p>Compare the fog with the runways: in A it is far darker than the ground, in B a little brighter than it, and in C a pale column stands over the sun with green edges.</p>
+    <div class="lanes">
+      <figure><img src="img/fog-toward-a.jpg" width="1276" height="640" alt="Fog, 1 mile, just after sunrise, looking toward the sun, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/fog-toward-b.jpg" width="1276" height="640" alt="Fog, 1 mile, just after sunrise, looking toward the sun, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/fog-toward-c.jpg" width="1276" height="640" alt="Fog, 1 mile, just after sunrise, looking toward the sun, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="fog-away">
+    <h3>Just after sunrise, looking away from the sun</h3>
+    <p>B stays a neutral grey as bright as the ground; C turns olive, the colour of the app’s own sky there at this hour.</p>
+    <div class="lanes">
+      <figure><img src="img/fog-away-a.jpg" width="1276" height="640" alt="Fog, 1 mile, just after sunrise, looking away from the sun, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/fog-away-b.jpg" width="1276" height="640" alt="Fog, 1 mile, just after sunrise, looking away from the sun, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/fog-away-c.jpg" width="1276" height="640" alt="Fog, 1 mile, just after sunrise, looking away from the sun, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="fog-night">
+    <h3>Night, 22:00</h3>
+    <p>All three are the same, and the fog is darker than the ground in each of them.</p>
+    <div class="lanes">
+      <figure><img src="img/fog-night-a.jpg" width="1276" height="640" alt="Fog, 1 mile, night, 22:00, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/fog-night-b.jpg" width="1276" height="640" alt="Fog, 1 mile, night, 22:00, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/fog-night-c.jpg" width="1276" height="640" alt="Fog, 1 mile, night, 22:00, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <h2>Haze, 4 miles</h2>
+  <p>Reported as <code>4SM HZ</code>.</p>
+  <section class="row" id="haze-noon">
+    <h3>Noon</h3>
+    <p>B gives the haze a sand colour against the blue sky; C loses most of it and looks close to A.</p>
+    <div class="lanes">
+      <figure><img src="img/haze-noon-a.jpg" width="1276" height="640" alt="Haze, 4 miles, noon, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/haze-noon-b.jpg" width="1276" height="640" alt="Haze, 4 miles, noon, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/haze-noon-c.jpg" width="1276" height="640" alt="Haze, 4 miles, noon, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="haze-toward">
+    <h3>Just after sunrise, looking toward the sun</h3>
+    <p>A draws a dark band under a lighter sky; B and C fill the band with warm light, and C has a bright patch at the sun.</p>
+    <div class="lanes">
+      <figure><img src="img/haze-toward-a.jpg" width="1276" height="640" alt="Haze, 4 miles, just after sunrise, looking toward the sun, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/haze-toward-b.jpg" width="1276" height="640" alt="Haze, 4 miles, just after sunrise, looking toward the sun, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/haze-toward-c.jpg" width="1276" height="640" alt="Haze, 4 miles, just after sunrise, looking toward the sun, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="haze-away">
+    <h3>Just after sunrise, looking away from the sun</h3>
+    <p>Look at the band over the city: near black in A, a dull beige in B, a mustard yellow in C.</p>
+    <div class="lanes">
+      <figure><img src="img/haze-away-a.jpg" width="1276" height="640" alt="Haze, 4 miles, just after sunrise, looking away from the sun, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/haze-away-b.jpg" width="1276" height="640" alt="Haze, 4 miles, just after sunrise, looking away from the sun, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/haze-away-c.jpg" width="1276" height="640" alt="Haze, 4 miles, just after sunrise, looking away from the sun, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="haze-night">
+    <h3>Night, 22:00</h3>
+    <p>The haze looks the same in all three: its colour is too dark to see at night.</p>
+    <div class="lanes">
+      <figure><img src="img/haze-night-a.jpg" width="1276" height="640" alt="Haze, 4 miles, night, 22:00, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/haze-night-b.jpg" width="1276" height="640" alt="Haze, 4 miles, night, 22:00, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/haze-night-c.jpg" width="1276" height="640" alt="Haze, 4 miles, night, 22:00, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <h2>Smoke, 3 miles</h2>
+  <p>Reported as <code>3SM FU</code>.</p>
+  <section class="row" id="smoke-noon">
+    <h3>Noon</h3>
+    <p>Only B looks like smoke at noon; C mixes the brown back to a pale grey-green.</p>
+    <div class="lanes">
+      <figure><img src="img/smoke-noon-a.jpg" width="1276" height="640" alt="Smoke, 3 miles, noon, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/smoke-noon-b.jpg" width="1276" height="640" alt="Smoke, 3 miles, noon, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/smoke-noon-c.jpg" width="1276" height="640" alt="Smoke, 3 miles, noon, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="smoke-toward">
+    <h3>Just after sunrise, looking toward the sun</h3>
+    <p>B is a brown bank, a little darker than the ground; in C the sky’s glare turns most of it pale.</p>
+    <div class="lanes">
+      <figure><img src="img/smoke-toward-a.jpg" width="1276" height="640" alt="Smoke, 3 miles, just after sunrise, looking toward the sun, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/smoke-toward-b.jpg" width="1276" height="640" alt="Smoke, 3 miles, just after sunrise, looking toward the sun, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/smoke-toward-c.jpg" width="1276" height="640" alt="Smoke, 3 miles, just after sunrise, looking toward the sun, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="smoke-away">
+    <h3>Just after sunrise, looking away from the sun</h3>
+    <p>B stays brown; C shifts to olive. Both are lighter than A.</p>
+    <div class="lanes">
+      <figure><img src="img/smoke-away-a.jpg" width="1276" height="640" alt="Smoke, 3 miles, just after sunrise, looking away from the sun, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/smoke-away-b.jpg" width="1276" height="640" alt="Smoke, 3 miles, just after sunrise, looking away from the sun, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/smoke-away-c.jpg" width="1276" height="640" alt="Smoke, 3 miles, just after sunrise, looking away from the sun, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="smoke-night">
+    <h3>Night, 22:00</h3>
+    <p>Nearly black in all three; B and C are slightly darker than A.</p>
+    <div class="lanes">
+      <figure><img src="img/smoke-night-a.jpg" width="1276" height="640" alt="Smoke, 3 miles, night, 22:00, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/smoke-night-b.jpg" width="1276" height="640" alt="Smoke, 3 miles, night, 22:00, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/smoke-night-c.jpg" width="1276" height="640" alt="Smoke, 3 miles, night, 22:00, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <h2>Mist, 3 miles, under an overcast at 800 ft</h2>
+  <p>Reported as <code>3SM BR OVC008</code>.</p>
+  <section class="row" id="ovc-toward">
+    <h3>Just after sunrise, looking toward the sun</h3>
+    <p>Look for a line where the cloud’s underside meets the mist: none shows in any lane, but C puts a clear sky’s glow under a solid cloud.</p>
+    <div class="lanes">
+      <figure><img src="img/ovc-toward-a.jpg" width="1276" height="640" alt="Mist, 3 miles, under an overcast at 800 ft, just after sunrise, looking toward the sun, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/ovc-toward-b.jpg" width="1276" height="640" alt="Mist, 3 miles, under an overcast at 800 ft, just after sunrise, looking toward the sun, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/ovc-toward-c.jpg" width="1276" height="640" alt="Mist, 3 miles, under an overcast at 800 ft, just after sunrise, looking toward the sun, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="ovc-away">
+    <h3>Just after sunrise, looking away from the sun</h3>
+    <p>The cloud and the mist meet without a line in A and B; in C the mist below is olive and the cloud above is grey.</p>
+    <div class="lanes">
+      <figure><img src="img/ovc-away-a.jpg" width="1276" height="640" alt="Mist, 3 miles, under an overcast at 800 ft, just after sunrise, looking away from the sun, lane A"><figcaption>A: today</figcaption></figure>
+      <figure><img src="img/ovc-away-b.jpg" width="1276" height="640" alt="Mist, 3 miles, under an overcast at 800 ft, just after sunrise, looking away from the sun, lane B"><figcaption>B: colour by report</figcaption></figure>
+      <figure><img src="img/ovc-away-c.jpg" width="1276" height="640" alt="Mist, 3 miles, under an overcast at 800 ft, just after sunrise, looking away from the sun, lane C"><figcaption>C: B mixed with the sky</figcaption></figure>
+    </div>
+  </section>
+  <div class="notes">
+    <h2>The numbers of each lane</h2>
+    <table>
+      <tr><th></th><th>A</th><th>B</th><th>C</th></tr>
+      <tr><th>Day colour, red green blue</th><td>.62 .66 .70 for all</td><td>fog .62 .66 .70<br>mist .67 .70 .73<br>haze .70 .66 .58<br>smoke .50 .43 .36</td><td>as B</td></tr>
+      <tr><th>Full darkness to full daylight, sine of the sun’s height</th><td>-0.1 to 0.25</td><td>-0.2 to 0.1, fog and clouds together</td><td>as B</td></tr>
+      <tr><th>Brightness left at night</th><td>8 %</td><td>8 %</td><td>8 %</td></tr>
+      <tr><th>Glow toward a low sun</th><td>none</td><td>1.0 .72 .42 at 15 %, cosine to the power 8, none under the overcast</td><td>as B</td></tr>
+      <tr><th>Share of the horizon sky</th><td>none</td><td>none</td><td>50 %, taken 1.5 degrees up, scaled up where it would be darker than B</td></tr>
+    </table>
+    <h2>Brightness just after sunrise</h2>
+    <p>0 is black and 1 is white, read from the stills in a band just above the horizon. Without fog the ground reads .56, and the sky .86 toward the sun and .43 away from it.</p>
+    <table>
+      <tr><th></th><th>A</th><th>B</th><th>C</th></tr>
+      <tr><th>Fog, toward the sun</th><td>.23</td><td>.65</td><td>.75</td></tr>
+      <tr><th>Fog, away from the sun</th><td>.23</td><td>.56</td><td>.56</td></tr>
+      <tr><th>Haze, toward / away</th><td>.24 / .24</td><td>.66 / .57</td><td>.76 / .57</td></tr>
+      <tr><th>Smoke, toward / away</th><td>.23 / .23</td><td>.47 / .38</td><td>.66 / .40</td></tr>
+      <tr><th>Mist under the overcast, toward / away</th><td>.24 / .24</td><td>.60 / .60</td><td>.72 / .60</td></tr>
+    </table>
+    <h2>Looks wrong in all three lanes</h2>
+    <p>At night the ground stays bright while the fog is nearly black. The app darkens the ground at night only when night darkening is turned on, and it is off by default.</p>
+    <p>Just after sunrise the clear sky away from the sun is olive at the horizon and shows stars. That is the sky as the app draws it, and lane C copies its colour.</p>
+  </div>
+</main>
+</body>
+</html>

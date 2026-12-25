@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { useEffect, useRef } from 'react'
+import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
 import { lightningStrength } from '@/hooks/useLightning'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
 import { useAirportStore } from '@/stores/airportStore'
@@ -33,10 +34,6 @@ const CAB_ABOVE_M = 5
 
 /** Colour a full flash adds to the drops, 0 to 1 */
 const FLASH_COLOR = [0.8, 0.87, 1.0] as const
-
-/** Sine of the sun's elevation where daylight starts, and how much more makes it full */
-const DAYLIGHT_START_SINE = -0.1
-const DAYLIGHT_RANGE_SINE = 0.35
 
 /** Without an airport, distance the camera moves before the drops' axes are set up again, metres */
 const FREE_FRAME_REACH_M = 20_000
@@ -503,7 +500,8 @@ class PrecipitationPrimitive {
     this.viewport.y = context.drawingBufferHeight
 
     const sunSine = Cesium.Cartesian3.dot(context.uniformState.sunDirectionWC, axes.up)
-    const day = Cesium.Math.clamp((sunSine - DAYLIGHT_START_SINE) / DAYLIGHT_RANGE_SINE, 0, 1)
+    const dayRange = WEATHER_DAYLIGHT_END_SINE - WEATHER_DAYLIGHT_START_SINE
+    const day = Cesium.Math.clamp((sunSine - WEATHER_DAYLIGHT_START_SINE) / dayRange, 0, 1)
     this.daylight = day * day * (3 - 2 * day)
     const flash = lightningStrength(this.viewer)
     for (const field of this.fields) {

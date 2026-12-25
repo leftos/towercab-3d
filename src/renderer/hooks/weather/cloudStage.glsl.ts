@@ -1,3 +1,5 @@
+import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
+
 /**
  * GLSL for the cloud and fog post-process stages drawn by `useCesiumWeatherStages`.
  *
@@ -25,6 +27,8 @@ uniform mat3 u_ecefToEnu;
 uniform float u_visibility;
 uniform float u_fogExtinction;
 uniform float u_fogHeightScale;
+uniform vec3 u_fogTint;
+uniform float u_fogGlow;
 // Lightning: strength of the flash (0 for none) and its place, z being the height above the curved datum.
 uniform float u_flash;
 uniform vec3 u_flashPos;
@@ -55,14 +59,22 @@ vec3 sunEnu() {
 }
 
 float daylight() {
-  return smoothstep(-0.1, 0.25, sunEnu().z);
+  return smoothstep(${WEATHER_DAYLIGHT_START_SINE}, ${WEATHER_DAYLIGHT_END_SINE}, sunEnu().z);
 }
 
-// Daylight fog colour, shared with the cloud underside so the deck and the haze meet without a seam.
+// Neutral fog grey the cloud underside keeps, so the deck and the haze meet without a seam.
 const vec3 FOG_GREY = vec3(0.62, 0.66, 0.70);
 
-vec3 fogColor() {
-  return FOG_GREY * (0.08 + 0.92 * daylight());
+// Colour the low sun adds to the fog, round its direction.
+const vec3 GLOW_COLOR = vec3(1.0, 0.72, 0.42);
+
+vec3 fogColor(vec3 rd) {
+  vec3 sun = sunEnu();
+  vec3 fog = u_fogTint * (0.08 + 0.92 * daylight());
+  // The glow lies round the sun's direction, only while the sun is low, and never shows after dusk.
+  float low = smoothstep(-0.12, 0.0, sun.z) * (1.0 - smoothstep(0.06, 0.35, sun.z));
+  fog += GLOW_COLOR * u_fogGlow * low * pow(max(dot(rd, sun), 0.0), 8.0);
+  return min(fog, vec3(1.0));
 }
 
 // Length of the segment from ro over distance d along rd that lies below the anchor ground (z < 0).
@@ -364,7 +376,7 @@ void main() {
   float alpha = 1.0 - transmittance;
   if (weightSum > 0.0) {
     float fogT = fogTransmittance(ro, rd, weightedT / weightSum);
-    color = color * fogT + fogColor() * (1.0 - fogT) * alpha;
+    color = color * fogT + fogColor(rd) * (1.0 - fogT) * alpha;
   }
   out_FragColor = vec4(color, alpha);
 }
@@ -456,7 +468,7 @@ void main() {
     scene.rgb = mix(scene.rgb, vec3(1.0), skyGlowAt(rd));
   }
   float fogT = fogTransmittance(u_camPosEnu, rd, dist);
-  vec3 fogged = mix(fogColor(), scene.rgb, fogT);
+  vec3 fogged = mix(fogColor(rd), scene.rgb, fogT);
   out_FragColor = vec4(fogged * (1.0 - cloud.a) + cloud.rgb, scene.a);
 }
 `

@@ -4,7 +4,7 @@
  * Configuration for METAR weather interpolation and auto-airport switching features.
  */
 
-import type { WeatherQualityPreset } from '@/types'
+import type { Obscuration, WeatherQualityPreset } from '@/types'
 
 // ============================================================================
 // WEATHER INTERPOLATION
@@ -247,6 +247,23 @@ export const CLOUD_CEILING_COVERAGE_THRESHOLD = 5 / 8
  * 5 oktas, the lower bound of BKN
  */
 export const WEATHER_STAGE_SUN_SHADE_COVERAGE = CLOUD_CEILING_COVERAGE_THRESHOLD
+
+/** Daylight fog colour by kind of obscuration, RGB 0..1 */
+export const WEATHER_STAGE_FOG_TINTS: Readonly<Record<Obscuration, readonly [number, number, number]>> = {
+  fog: [0.62, 0.66, 0.7],
+  mist: [0.67, 0.7, 0.73],
+  haze: [0.7, 0.66, 0.58],
+  smoke: [0.5, 0.43, 0.36],
+}
+
+/** Strength of the stage fog's low-sun glow unless a drawn cloud layer is broken or overcast or the sky is obscured */
+export const WEATHER_STAGE_FOG_GLOW = 0.15
+
+/** Sine of the sun's elevation where daylight starts */
+export const WEATHER_DAYLIGHT_START_SINE = -0.2
+
+/** Sine of the sun's elevation where daylight is full */
+export const WEATHER_DAYLIGHT_END_SINE = 0.1
 
 /** Visibility (statute miles) at and above which the stage draws no fog */
 export const WEATHER_STAGE_NO_FOG_VISIBILITY_SM = 10

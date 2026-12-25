@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { WindState } from '@/types'
-import { parsePresentWeather, parseSkyObscured, parseVisibilitySM, parseWind } from '@/utils/metarParser'
+import type { Obscuration, WindState } from '@/types'
+import {
+  parseObscuration,
+  parsePresentWeather,
+  parseSkyObscured,
+  parseVisibilitySM,
+  parseWind,
+} from '@/utils/metarParser'
 
 /** A whole report with one present-weather group (or several) in its place */
 const withWeather = (group: string) => `KMSN 261753Z 07007KT 5SM ${group} BKN020 M01/M03 A2990`
@@ -146,6 +152,50 @@ describe('parseSkyObscured', () => {
     '',
   ])('reports a visible sky for %s', (rawOb) => {
     expect(parseSkyObscured(rawOb)).toBe(false)
+  })
+})
+
+describe('parseObscuration', () => {
+  it.each<[string, Obscuration | null]>([
+    ['FG', 'fog'],
+    ['BR', 'mist'],
+    ['HZ', 'haze'],
+    ['FU', 'smoke'],
+    ['DU', 'haze'],
+    ['SA', 'haze'],
+    ['SS', 'haze'],
+    ['VA', 'smoke'],
+    ['-RABR', 'mist'],
+    ['+SNFG', 'fog'],
+    ['FZFG', 'fog'],
+    ['MIFG', 'fog'],
+    ['BLDU', 'haze'],
+    ['DRSA', null],
+    ['BLSN', null],
+    ['VCFG', null],
+    ['REFG', null],
+    ['HZ FU', 'smoke'],
+    ['FG BR', 'fog'],
+  ])('reads %s as %s', (group, expected) => {
+    expect(parseObscuration(withWeather(group))).toBe(expected)
+  })
+
+  it('reads no obscuration from a BR after RMK or an FG inside a TEMPO group', () => {
+    expect(parseObscuration(withEnding('RMK BR'))).toBeNull()
+    expect(parseObscuration(withEnding('TEMPO FG'))).toBeNull()
+  })
+
+  it.each([[''], ['METAR '], ['SPECI '], ['METAR COR ']])(
+    'reads no obscuration from the identifier in "%sEGSS"',
+    (start) => {
+      expect(parseObscuration(`${start}EGSS 261820Z 16004KT 10SM FEW020 12/08 Q1015`)).toBeNull()
+    },
+  )
+
+  it('reads no obscuration from a report without one', () => {
+    expect(parseObscuration(withWeather(''))).toBeNull()
+    expect(parseObscuration('KMSN 261753Z 07007KT 10SM SCT150 07/02 A2990')).toBeNull()
+    expect(parseObscuration('')).toBeNull()
   })
 })
 

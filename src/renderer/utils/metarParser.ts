@@ -1,7 +1,7 @@
 // Pure parsing of a METAR or SPECI report: present weather and wind from the raw text, visibility from the API's field
 
 import { WEATHER_STAGE_NO_FOG_VISIBILITY_SM } from '@/constants'
-import type { Precipitation, PrecipitationIntensity, PrecipitationType, WindState } from '@/types'
+import type { Obscuration, Precipitation, PrecipitationIntensity, PrecipitationType, WindState } from '@/types'
 
 /** What the report says is happening at the station now */
 interface PresentWeather {
@@ -27,7 +27,23 @@ const METAR_PRECIP_CODES: Record<string, PrecipitationType> = {
  * mist or fog after them, or one other phenomenon
  */
 const WEATHER_TOKEN =
-  /^(?:(RE)|([-+])?(VC)?)((?:MI|BC|PR|DR|BL|SH|TS|FZ)*)(?:((?:DZ|RA|SN|SG|IC|PL|GR|GS|UP)+)(?:BR|FG)?|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)?$/
+  /^(?:(RE)|([-+])?(VC)?)((?:MI|BC|PR|DR|BL|SH|TS|FZ)*)(?:((?:DZ|RA|SN|SG|IC|PL|GR|GS|UP)+)(BR|FG)?|(BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS))?$/
+
+/** The obscuration a weather token's phenomenon code reports */
+const OBSCURATION_BY_CODE: Readonly<Record<string, Obscuration>> = {
+  FG: 'fog',
+  BR: 'mist',
+  HZ: 'haze',
+  DU: 'haze',
+  SA: 'haze',
+  SS: 'haze',
+  DS: 'haze',
+  FU: 'smoke',
+  VA: 'smoke',
+}
+
+/** Order in which a report naming several kinds of obscuration picks one */
+const OBSCURATION_PRIORITY: readonly Obscuration[] = ['smoke', 'haze', 'fog', 'mist']
 
 /** One whole wind token: direction, speed, optional gust, unit */
 const WIND_TOKEN = /^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/
@@ -115,6 +131,34 @@ export function parsePresentWeather(rawOb: string): PresentWeather {
  */
 export function parseSkyObscured(rawOb: string): boolean {
   return bodyTokens(rawOb).some((token) => SKY_OBSCURED_TOKEN.test(token))
+}
+
+/** The kind of obscuration one weather token reports, ignoring recent weather, vicinity and drifting */
+function obscurationOfToken(token: string): Obscuration | null {
+  const match = WEATHER_TOKEN.exec(token)
+  if (!match) return null
+  const [, recent, , vicinity, descriptors = '', , afterPrecipitation, phenomenon] = match
+  if (recent || vicinity || descriptors.includes('DR')) return null
+  const code = afterPrecipitation ?? phenomenon
+  return code ? (OBSCURATION_BY_CODE[code] ?? null) : null
+}
+
+/**
+ * Parse the kind of obscuration a raw METAR reports for the station now
+ *
+ * Reads the phenomenon groups FG (fog), BR (mist), HZ, DU, SA, SS and DS (haze), and FU and VA (smoke),
+ * including a mist or fog after precipitation ("-RABR", "+SNFG"). Descriptors before a code do not change
+ * its kind (MIFG and FZFG are fog, BLDU is haze). Recent weather ("REFG"), weather in the vicinity
+ * ("VCFG"), drifting ("DRSA") and PO, SQ, FC and PY are not obscuration here. With several, smoke wins
+ * over haze, haze over fog, and fog over mist.
+ *
+ * Refuses the station identifier, remarks and trend forecasts.
+ *
+ * @param rawOb Raw METAR string
+ */
+export function parseObscuration(rawOb: string): Obscuration | null {
+  const kinds = new Set(bodyTokens(rawOb).map(obscurationOfToken))
+  return OBSCURATION_PRIORITY.find((kind) => kinds.has(kind)) ?? null
 }
 
 /**

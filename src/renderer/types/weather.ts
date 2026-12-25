@@ -266,6 +266,9 @@ export interface WindState {
 // WEATHER INTERPOLATION TYPES
 // ============================================================================
 
+/** Kind of obscuration a METAR reports */
+export type Obscuration = 'fog' | 'mist' | 'haze' | 'smoke'
+
 /**
  * METAR data with distance from a reference point (camera position)
  *
@@ -280,6 +283,7 @@ export interface WindState {
  *   distanceNM: 12.5,
  *   visibility: 6,
  *   skyObscured: false,
+ *   obscuration: null,
  *   fogDensity: 0.002,
  *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN' }],
  *   precipitation: { active: false, types: [], hasThunderstorm: false },
@@ -301,6 +305,8 @@ export interface DistancedMetar {
   visibility: number
   /** Whether the report has a vertical visibility group (VV) */
   skyObscured: boolean
+  /** Kind of obscuration the report gives, or null for none */
+  obscuration: Obscuration | null
   /** Computed fog density (0 to ~0.015) */
   fogDensity: number
   /** Parsed cloud layers */
@@ -344,6 +350,7 @@ export interface InterpolationSource {
  * const weather: InterpolatedWeather = {
  *   visibility: 7.2,           // Weighted average
  *   skyObscured: false,        // From the nearest station
+ *   obscuration: null,         // From the nearest station
  *   fogDensity: 0.0015,        // Weighted average
  *   cloudLayers: [...],        // Merged and weighted
  *   precipitation: {...},      // From nearest station with active precip
@@ -361,6 +368,8 @@ export interface InterpolatedWeather {
   visibility: number
   /** Whether the nearest station reports an obscured sky */
   skyObscured: boolean
+  /** Obscuration the nearest station reports, or null for none */
+  obscuration: Obscuration | null
   /** Blended fog density (0 to ~0.015) */
   fogDensity: number
   /** Blended cloud layers (altitudes and coverages averaged) */

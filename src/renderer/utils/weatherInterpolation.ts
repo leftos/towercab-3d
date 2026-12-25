@@ -16,6 +16,7 @@ import type {
   DistancedMetar,
   InterpolatedWeather,
   InterpolationSource,
+  Obscuration,
   PrecipitationState,
   WindState,
 } from '@/types'
@@ -100,8 +101,9 @@ export function interpolateWeather(
   // Interpolate visibility (weighted average)
   const visibility = significantStations.reduce((sum, m, i) => sum + m.visibility * normalizedWeights[i], 0)
 
-  // Select sky obscured (from nearest station)
+  // Select sky obscured and obscuration (from nearest station)
   const skyObscured = selectSkyObscured(significantStations)
+  const obscuration = selectObscuration(significantStations)
 
   // Interpolate fog density (weighted average)
   const fogDensity = significantStations.reduce((sum, m, i) => sum + m.fogDensity * normalizedWeights[i], 0)
@@ -118,6 +120,7 @@ export function interpolateWeather(
   return {
     visibility,
     skyObscured,
+    obscuration,
     fogDensity,
     cloudLayers,
     precipitation,
@@ -219,15 +222,27 @@ function selectPrecipitation(metars: DistancedMetar[]): PrecipitationState {
   }
 }
 
-/**
- * Whether the nearest station reports an obscured sky.
- */
-function selectSkyObscured(metars: DistancedMetar[]): boolean {
+/** The station nearest the camera among those with significant weight */
+function nearestStation(metars: DistancedMetar[]): DistancedMetar | undefined {
   let nearest: DistancedMetar | undefined
   for (const metar of metars) {
     if (!nearest || metar.distanceNM < nearest.distanceNM) nearest = metar
   }
-  return nearest?.skyObscured ?? false
+  return nearest
+}
+
+/**
+ * Whether the nearest station reports an obscured sky.
+ */
+function selectSkyObscured(metars: DistancedMetar[]): boolean {
+  return nearestStation(metars)?.skyObscured ?? false
+}
+
+/**
+ * The obscuration the nearest station reports, or null when none does.
+ */
+function selectObscuration(metars: DistancedMetar[]): Obscuration | null {
+  return nearestStation(metars)?.obscuration ?? null
 }
 
 /**

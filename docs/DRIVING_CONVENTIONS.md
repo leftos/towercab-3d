@@ -231,6 +231,8 @@ Do not wait for real weather to test weather rendering: the dev-only `WeatherDeb
 
 A value forced with `setState` lasts only until the next METAR refresh writes over it, visibility included: force it again just before the still, and read it back. `stores.weather.getState().setDebugOverriding(true)` keeps refreshes from replacing the cloud layers, precipitation and wind; they still write the METAR and fog density, so visibility is forced again as above.
 
+The fog's colour follows `currentMetar.obscuration` (`'fog'`, `'mist'`, `'haze'`, `'smoke'` or `null`): force it in the same `setState` as `visib`, keeping the rest of `currentMetar`. With weather interpolation on, `interpolatedWeather.obscuration` is read instead. A change eases in, so wait for it to finish before capturing.
+
 A dev-only switch passed at launch turns on dev-only behaviour the normal build hides: `pnpm run dev -- --agent` sets `TC3D_AGENT_RUN=1`, which only debug builds read.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering-opportunities-design.md "Spike first?" under F1. Seen: Wave 1 run.
 

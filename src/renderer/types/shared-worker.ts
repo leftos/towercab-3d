@@ -20,7 +20,7 @@ import type {
   WeatherSettings,
 } from './settings'
 import type { AircraftState } from './vatsim'
-import type { WindState } from './weather'
+import type { Obscuration, WindState } from './weather'
 
 /**
  * Message types for SharedWorker communication
@@ -123,6 +123,8 @@ export interface SerializedWeather {
   visibility: number
   /** Whether the METAR reports an obscured sky (a vertical visibility group) */
   skyObscured: boolean
+  /** Kind of obscuration the METAR reports, or null for none */
+  obscuration: Obscuration | null
   cloudLayers: Array<{
     altitude: number
     coverage: number

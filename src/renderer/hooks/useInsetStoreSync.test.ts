@@ -77,6 +77,7 @@ const WEATHER = {
   fogDensity: 0.001,
   visibility: 6,
   skyObscured: false,
+  obscuration: 'haze' as const,
   cloudLayers: [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }],
   wind: WIND,
 }
@@ -116,14 +117,23 @@ describe('useInsetStoreSync', () => {
     expect(useWeatherStore.getState().wind).toEqual(WIND)
   })
 
-  it('sends the wind with the weather message to insets', () => {
-    const posted: Array<{ type: string; payload?: { wind?: unknown } }> = []
+  it("puts the METAR's obscuration into the inset's minimal METAR", () => {
+    hookState.begin()
+    useInsetStoreSync({ settings: null, weather: WEATHER, cesiumToken: null, imagery: null, airport: null })
+    hookState.runEffects()
+
+    expect(useWeatherStore.getState().currentMetar?.obscuration).toBe('haze')
+  })
+
+  it('sends the wind and obscuration with the weather message to insets', () => {
+    const posted: Array<{ type: string; payload?: { wind?: unknown; obscuration?: unknown } }> = []
     vi.stubGlobal(
       'SharedWorker',
       class {
         port = {
           start: () => {},
-          postMessage: (message: { type: string; payload?: { wind?: unknown } }) => posted.push(message),
+          postMessage: (message: { type: string; payload?: { wind?: unknown; obscuration?: unknown } }) =>
+            posted.push(message),
         }
         onerror: unknown = null
       },
@@ -131,9 +141,26 @@ describe('useInsetStoreSync', () => {
     const main = useViewportStore.getState().viewports[0]
     useViewportStore.setState({ viewports: [main, { ...main, id: 'inset-1' }] })
     settingsSharedWorkerService.initialize()
-    useWeatherStore.setState({ wind: WIND, fogDensity: 0.002 })
+    useWeatherStore.setState({
+      wind: WIND,
+      fogDensity: 0.002,
+      currentMetar: {
+        icaoId: 'KSFO',
+        visib: 6,
+        skyObscured: false,
+        obscuration: 'smoke',
+        clouds: [],
+        fltCat: 'MVFR',
+        obsTime: 0,
+        rawOb: '',
+        precipitation: [],
+        hasThunderstorm: false,
+        wind: WIND,
+      },
+    })
     const weatherMessage = posted.findLast((message) => message.type === 'weather-update')
     expect(weatherMessage?.payload?.wind).toEqual(WIND)
+    expect(weatherMessage?.payload?.obscuration).toBe('smoke')
     useViewportStore.setState({ viewports: [main] })
   })
 })
