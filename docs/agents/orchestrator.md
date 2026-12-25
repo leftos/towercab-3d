@@ -22,6 +22,8 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 
   Write their paths relative to the file (`import.meta.dirname`), put an old version of a file there instead of reading git history, keep big data out, never put a token there, and delete the folder when it is done with. `pnpm install` and `tauri dev` stay on this PC.
 
+  The one exception: a scratch script that needs this PC's logins or tools (`gh`, a browser sign-in, a local app) goes under `.tmp/<name>/`, outside `.tmp/routed/`, since the builder has none of them. A read-only `gh` probe of a few seconds runs bare, without the gate.
+
   Profiling and timing runs stay on this PC, never on a builder: `--slot critical --alone --local` with a `--reason`, 5 to 10 minutes at a time (owner). Build before, in a heavy slot, so the critical slot holds measuring alone, and cut the cases until a run fits.
 
   A run that draws the globe on the Windows builder (a set of stills) goes through `scripts/dev/gate-with-ion-token.ps1` in place of `tools/gate.ps1 run` (`docs/DRIVING_CONVENTIONS.md`, the headless rule); app stills stay on this PC until a tracked script takes them there (TC3D-556, Take app stills on a gate builder with the Cesium token passed safely).
