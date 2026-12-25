@@ -1,6 +1,6 @@
 # Settings drawer
 
-Status: design agreed, not started. Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The seven-tab Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods moves to its own screen.
+Status: design agreed, not started; it ships in the open release. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands. Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The seven-tab Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods moves to its own screen.
 
 ## Where it stands
 
@@ -35,6 +35,7 @@ Status: design agreed, not started. Linear project `Settings drawer`, on the fea
 | Expert knobs | Hidden behind one "Show advanced" switch at the top of the drawer, per device. Search still finds them and offers to reveal. |
 | Remote browsers | Shared settings render read-only with a "set on the host" badge, never hidden. |
 | Cross-cutting | Search, reset per row and per section, a "changed from default" filter, scope and restart badges, an agent handle. |
+| Changed | A setting is marked as changed against the chosen Graphics Quality level; one that no level sets, against its default. |
 | Mods | Its own screen opened from the controls bar. MSFS model sources and cache stay in the drawer. |
 | Rollout | Registry and primitives, then the shell, then one category per commit, then the cross-cutting features, then deleting the old code. The app is usable after every commit. |
 
@@ -87,7 +88,7 @@ Each step is one issue and one commit on `feat/settings-drawer`.
 
 1. TC3D-76: add `lucide-react` (1.51.0 is current; peer `react ^19` is covered). Registry types, row primitives, `SettingsDrawer.css`. Tests: every id unique; every default inside its range and options; primitives show reset only when changed and reset writes the default.
 2. TC3D-79: drawer shell with rail, resize and keyboard rules, hosting the old tab bodies under a temporary rail. Settings migration: drop `settingsModalPosition`, add the drawer width and the advanced switch.
-3. TC3D-80: the Mods screen.
+3. TC3D-80: the Mods screen, built on `feat/custom-scenery` as the Mods and Scenery screen, since the scenery download needs it; this branch gets it from `main`.
 4. TC3D-81 to TC3D-89: one per category (General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer), each moving its rows to the registry and deleting the migrated JSX. Storage & Replay (TC3D-88) removes the duplicate tile-cache control unless TC3D-78 fixed it on `main` first.
 5. TC3D-90: search and the changed-from-default filter.
 6. TC3D-91: the advanced switch, scope and restart badges, remote read-only.
