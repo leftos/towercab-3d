@@ -1,0 +1,502 @@
+# KSMF modelling dossier, part 1
+
+Sacramento International as it stands: the control tower with its base building (1967), Terminal B (2011) and Parking Garage 2 (opened November 2026). Issue TC3D-544 (Model KSMF scenery: control tower and key buildings).
+
+**Part 2, not covered here:** the pedestrian walkway from Terminal B to Concourse B. The owner chose it together with the garage. It stands, but was not open when this was written.
+
+## Read this first
+
+- **The tower has five sides.** It is one of the FAA's standard towers by I. M. Pei. Shaft, catwalk, cab and roof are all regular pentagons, turned the same way.
+- **The base building is sunk in an earth bank.** Only its north-west front is open. On the other sides the ground rises to the roof, about 3.5 m. The federal terrain model leaves the bank out, so the tower model has to bring it.
+- **The published cab eye level cannot be right.** The FAA gives 125 ft. The window sill is 1.4 m above that.
+- **Terminal B's roof is not two arches.** Each wing is a row of strips, alternately high and low by 2.7 m, on both sides of a glass spine. A flat-roofed block and the train station stand behind them.
+- **OSM draws the garage 43 m too short.** The whole south block, with the panel wall the tower sees, is missing from the outline.
+- **The garage has three glass lift towers on the side facing Terminal B**, with sloping roofs above the top deck. The survey names none of them.
+
+## How to read the numbers
+
+- **P** is published, **L** is measured in the USGS lidar, **A** is measured on an aerial, **M** is measured in a photo whose camera was solved, **F** is estimated from a photo, **I** is inferred. Anything whose present state no source shows is marked UNCONFIRMED.
+- **Lidar**: [USGS 3DEP CA_NoCAL_Wildfires_B5a_2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_CA_NoCAL_Wildfires_B5a_2018/ept.json). The name says 2018, but the points here were flown on **10 February 2019**, by their own time stamps. It holds about 4 returns a square metre and is the only public survey found for the airport.
+- **The garage is newer than the lidar.** Every garage height is M, tied to the lidar through its neighbours.
+- **The laser hardly saw the tower's walls**: about 200 returns on the shaft, and none on the cab glass.
+- **Elevations** are in the lidar's own datum, NAVD88 by 3DEP practice.
+- **Aerials**: [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer). At level 19 it is **24 January 2026**, 0.31 m pixels, and shows the garage half built. At levels 20 and 21 it is the county's own survey of **28 February 2022**, 0.076 m pixels. Both lie within about 1 m of the lidar on the ground.
+- **Tall things lean in both aerials.** In January 2026 a point 10 m up is drawn 3.7 m too far north and 1.6 m too far east. In 2022 the cab is drawn about 9 m south of its foot. Never read a position off a roof.
+- **OSM** ids, tags and geometry were read on 25 December 2026.
+
+### How the photos were measured
+
+| Photo | Used for | Misfit |
+|---|---|---|
+| [P-4, garage corner and tower from the south-west, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-4.jpg) | cab levels, shaft, whips, garage | 1.5 pixels, about 0.1 m at the tower |
+| [P-74, garage from the south-south-east, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-74.jpg) | lift towers, east wall, ramp | 5 pixels, 0.2 to 0.5 m |
+| [P-1, garage south face, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-1.jpg) | south face, west ramp | 2 pixels, about 0.1 m |
+| Tower from the north car park, figure 1-2 of the [FAA assessment](https://www.faa.gov/sites/faa.gov/files/SMF_Draft_ATCT_Supplemental_EA_03April2026_508.pdf), published April 2026 | second check of the cab, vents, base front | 1.5 pixels, about 0.05 m |
+| [Terminal B at dusk](https://populous.com/uploads/2025/07/SMF_Populous_Fentress.jpg), undated, before the garage was built | glass front, louvres, night look | 2 pixels along the roof edges, more at their inner ends |
+
+The three garage photos carry their date in the file name only. Their cameras were solved together, with one focal length. The cameras are under "Silhouette check".
+
+## Control tower
+
+### Present state
+
+- Newest views: photo P-4 of 23 October 2026 and the FAA figure of April 2026. Both agree with the lidar.
+- In use since 1967. The FAA assessment recommends tower and base building as eligible for the National Register.
+- **It is to go.** The FAA's plan is to take it out of service and demolish it with its base building once the new tower works. See "Planned works".
+
+### Local frame
+
+- **u** runs along the base building's front at bearing **46.0**, and **v** along 316.0, toward the car park. Zero is the shaft's axis. Zero height is the car park in front, **7.15 m** elevation.
+- The pentagon's flat faces look along bearings **28, 100, 172, 244 and 316**, so one face is parallel to the front. Its corners lie at 64, 136, 208, 280 and 352. Shaft and roof rim give the same angle within 1 degree.
+
+### Tower dimensions
+
+"Half width" is the distance from the axis to the middle of a flat side. A side is 1.45 times as long, and a corner 1.24 times as far out.
+
+| Part | Height | Half width | Basis |
+|---|---|---|---|
+| Whips on the roof, five seen, tips | 45.5 to 46.3 m | | M |
+| Small five-sided box in the middle of the roof, top | 43.45 m | about 1 | L |
+| Roof rim, top of the upper red band | **43.1 m** | 4.75 | L, M |
+| Roof deck inside the rim | 42.75 m | | L |
+| Glass head, foot of the upper red band | 41.8 m | 4.33 | M |
+| Glass sill | **39.55 m** | 3.70 | M |
+| Foot of the lower red band | 38.7 m | 3.55 | M |
+| **Cab floor** | **38.7 m**, taken as the foot of that band | | I |
+| Catwalk rail, top | 38.4 to 38.6 m | 5.2 | L, M |
+| Catwalk deck, open steel grating | **37.35 m** | 5.1 | L, M |
+| Shaft, top | 37.2 m | 3.15 | M |
+| Shaft, where the flare begins | about 32.5 m | 2.95 | M |
+| Shaft, from there down | | **2.9** | L 2.90, M 2.97 |
+| Shaft, near the base roof | 7 m | 3.0 | M |
+
+- The flare at the top is slight and curved: 0.2 m on each side over the last 5 m.
+- The glass leans outward by about 15 degrees. The bands above and below follow the same slope.
+- **Two panes to a side**, with one post in the middle and posts at the corners. The upper band has four panels to a side.
+- Between the deck and the lower band, 1.35 m, there is a set-back wall, partly concrete coloured (F).
+- **Level joints** run round the shaft every 2.6 m: at 33.75, 31.1, 25.95, 23.4, 15.65, 13.05, 10.45 and 7.8 m, with those between not read. One upright joint runs down the middle of each side (M).
+- **Four small vents** with hoods stand on the north-west side at 28.0, 22.9, 17.6 and 12.3 m (M).
+- At least three more whips stand on the catwalk rail, tips at 39.3 to 40.6 m (M).
+
+### What the published heights mean
+
+| Source | Figure | What it is |
+|---|---|---|
+| [FAA obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP), record 06-028026, code 1A | 152 ft above ground, 175 ft above sea level: 46.3 and 53.3 m | the tips of the whips: 46.3 m and 53.5 m elevation in the photo |
+| [FAA assessment](https://www.faa.gov/sites/faa.gov/files/SMF_Draft_ATCT_Supplemental_EA_03April2026_508.pdf), April 2026, and the airport's master plan | "175 feet" above ground | **the sea-level figure, misread as height above ground** (I) |
+| The same assessment | cab eye level 125 ft, 38.1 m | not the eye: the sill is at 39.55 m. Close to the cab floor (I) |
+| [Airport release, 2023](https://flysmf.gov/articles/smf-receives-faa-funding-for-relocation-of-air-traffic-control-tower) (as given in the survey and a search extract) | 130 ft, 39.6 m | the window sill, if anything |
+| The assessment | cab 350 sq ft, 32.5 sq m | a pentagon of half width 2.99 m, which fits inside the cab's foot |
+
+**The lidar and the photos win.** They agree with the obstacle file and with each other.
+
+### Eye height
+
+**Use 40.2 m above the tower's ground, 47.35 m elevation.** It is good to about 0.5 m.
+
+- It is the inferred floor and the 1.52 m the FAA uses for siting (the source is in the [KDEN dossier](kden.md)). The eye is then 0.65 m above the sill and 1.6 m below the glass head.
+- With the floor at the published 125 ft the eye would be at 39.6 m, level with the sill, so the true value is not lower than that.
+- **For the manifest**: 47.35 less the published field elevation of 26.9 ft (8.2 m, [AirNav](https://www.airnav.com/airport/KSMF)) is **39.15 m**. Check it against the elevation in the app's own airport table.
+- The tower's ground lies 1.05 m below the field elevation.
+- Put the eye on the shaft's axis.
+
+### Base building and bank
+
+| Part | Plan, u and v | Height | Basis |
+|---|---|---|---|
+| Main roof | u -17.2 to 17.0, v -4.5 to 22.65 | 3.55 m | L |
+| Concrete roof beam along the front | u -15.6 to 15.6, v 22.65 | from 2.3 to about 4 m | M |
+| Handrail on that beam | the same | 4.35 m | L |
+| Raised concrete blocks at both ends of the front | u -17.2 to -15.1 and 14.9 to 17.0, v 8.3 to 19.9 | 5.6 m | L |
+| Recess under the beam, with doors and windows between concrete piers | set back about 1 m or more | 2.3 m | F |
+| Low box beside the shaft | u -1.3 to 0.7, v 3.6 to 7.5 | 5.6 m | L |
+| Plant on the roof | u -15 to -9, v 2 to 6 | 5.2 m | L |
+
+- The shaft stands in the south-east part of the roof, 4.5 m from its edge.
+- **The bank**: level with the roof at 3.4 to 3.6 m out to about 15 m from the axis on the east, south and west. It falls to the car parks at 20 m to the north-west ends and at 26 to 32 m to the south. On the east it runs into the wall of the flyover, 24 to 30 m off.
+- Outside stairs climb the bank beside both raised blocks (F).
+- Bushes 1.5 to 2 m high stand on the bank. They are not part of the model.
+
+### Position
+
+| Point | Value | Basis |
+|---|---|---|
+| Shaft axis at ground level: use this as the origin | **38.690610, -121.590995** | L, good to 0.2 m |
+| Bearing of the front, for `rotation` | 46.0 | L |
+| Ground, car park side | 7.15 m | L |
+| Terrain model at the axis, [USGS point service](https://epqs.nationalmap.gov/v1/docs) | 7.3 m, and 7.3 m on the bank too: **the bank is missing from it** | 2 November 2019 |
+
+### OpenStreetMap
+
+| Id | Tags | Covers | Residual |
+|---|---|---|---|
+| way/940722021 | man_made=tower, no height | a five-sided outline of the tower | centre **8.9 m** west of the real axis: traced from a leaning roof |
+| way/399084361 | building=yes, no height | base building only | edges within 1.5 m |
+
+**Hide** both. Neither covers anything else.
+
+### Materials and colours
+
+Photo P-4 is close to neutral: sunlit white paint in it reads `#E8E9DB`, a little short of blue. The FAA figure has no white surface in plain sun, so use it for contrast only.
+
+| Part | P-4, 23 October 2026 | FAA figure | Build with (F) |
+|---|---|---|---|
+| Shaft, cast concrete with board marks | `#BBA68C` sun, `#5E6467` shade | `#B4AB97` sun, `#585A58` shade | warm pale beige `#B8AA94` |
+| Red bands | `#E29787` sun, `#5F4F4D` shade | `#8B5D56` sun, `#50312C` shade | faded brick red `#A8685C` |
+| Glass | `#29363B`, `#37474F` | `#3A576C`, `#12273E` | dark, slightly green `#24302F` |
+| Catwalk and rail | `#2F353E` | `#433D3E` | dark rusty brown `#3E3634` |
+| Base building walls | | `#C1B59C` sun, dark streaks | the shaft's beige, stained |
+| Base roof | near white (2022 aerial) | | off-white |
+
+- The paint of the red bands is worn and blotchy. In low sun they are the brightest thing on the tower.
+
+### At night
+
+- The obstacle file lists the tower as lit red (code R). No night photo was found. Number, place and flash of the lamps are UNCONFIRMED.
+
+### What a controller would notice
+
+1. The slim five-sided shaft with hardly any flare, and a cab wider than the shaft in two faded red bands.
+2. The dark catwalk ring, wider than the cab.
+3. From inside, only the rail is near: its top is 1.0 m below the sill and 1.5 m outside it, so it hardly shows.
+
+## Terminal B
+
+### Present state
+
+- The roof of the January 2026 aerial is the roof of the 2019 lidar and the 2022 aerial. Its south-west and south-east ends show in the photos of 23 October 2026, unchanged.
+- **New since the lidar**: the pedestrian walkway now meets the building's north side, west of the station. That joint belongs to part 2.
+- Opened in October 2011 (search extract). Corgan with Fentress ([Building Design + Construction](https://www.bdcnetwork.com/home/news/55161184/long-span-steel-roof-framing-provides-airport-with-open-spaces-evokes-natural-wonders)).
+
+### Local frame
+
+- **u** runs across the building at bearing **90.7**, from the Garage 2 side to the Garage 1 side, and **v** along 0.7, away from the tower. Zero is the middle of the glass spine. Zero height is the south plaza, **8.25 m** elevation.
+- The arched halls mirror each other about u 0 within 0.2 m.
+- Origin: **38.691749, -121.591464**, 133 m from the tower at bearing 342. `rotation` is 90.7.
+- Ground: the streets on both sides lie 0.4 m lower than the plaza.
+
+### Arched halls
+
+All L. Each arch is a true circle arc over the width of one wing; every strip fits one within 0.04 m.
+
+| Strip, south to north | v | Kind |
+|---|---|---|
+| Slatted sun roof beyond the glass | -47.5 to -39.4 | low, 0.1 m lower than the others |
+| 1 | -39.4 to -30.5 | low |
+| 2 | -31.2 to -10.6 | **high** |
+| 3 | -10.6 to 2.9 | low |
+| 4 | 2.9 to 23.4 | **high** |
+| 5 | 23.4 to 40.9 | low |
+
+| Arch | Outer edge | Top | Inner edge at the spine | Radius |
+|---|---|---|---|---|
+| High | u 53.1, height 22.25 | u 25.6, height **26.55** | u 10 to 11, height 25.3 | 93.3 m |
+| Low | u 52.6, height 19.35 | u 23.9, height **23.9** | u 10 to 11, height 22.9 | 93.8 m |
+
+- The numbers are for the east wing. The west wing is the same with u negative.
+- The high strips overhang the low ones on both sides by up to 2.4 m. The step between them, 2.7 m, holds a strip of windows (F).
+- **Glass spine**: u -9.35 to 9.3, v -39.8 to 39.4. Its top is an arc of radius 43.8 m: 27.15 m at the edges and **28.25 m** in the middle. Nothing else on the building is higher.
+- The roof's edge band is about 1.05 m deep (M). The sun roof beyond the glass is an open grid on ribs, and its inner ends beside the spine are cut on a slant.
+
+### Glass front
+
+From the solved dusk photo (M) and the lidar.
+
+| Part | Value |
+|---|---|
+| Glass plane | v -40.5 |
+| West front | u -46.1 to -6.1 at the foot; the outer edge leans out to -48.0 at 18.5 m |
+| East front | the mirror image, u about 6 to 8 at the spine and 46.4 outside |
+| Upright posts | every 3.08 m |
+| Solid grey band, the edge of the departures floor | 4.6 to 6.6 m |
+| Louvres on the wings | 11 level blades, 0.92 m apart, from 8.7 to 17.7 m, from u 44.6 inward to about 7.5 |
+| Louvres on the spine | 19 blades, 1.07 m apart, from 7.6 to 26.7 m, u -4.5 to 4.7 |
+
+- The corner strip outside the louvres, 1.5 m wide at the foot, is bare glass.
+- The east and west walls lean outward with that edge, about 6 degrees.
+
+### Behind the arches
+
+All L.
+
+| Part | Plan, u and v | Height |
+|---|---|---|
+| Low link roof, glazed in the middle | u -43 to 47, v 40 to 48 | 18.85 m |
+| Flat-roofed block, walls | u -51.1 to 51.1, v 49 to 66 | |
+| Its roof deck | | 23.5 m |
+| Its raised rim, a thin frame standing out past the walls | u -53.1 to 53.1, v 46.9 to 67.2 | **25.55 m** |
+| Dish and plant on that roof | u -12 to -9, v 58 to 62 | up to 27 m |
+| Train station | u -14.1 to 14.1, v 66 to 102.6 | 23.1 m |
+
+### Kerbs and canopies
+
+All L; both sides alike.
+
+| Part | Plan | Height |
+|---|---|---|
+| Departures road deck | from the building out to u 72 | 6.4 m, its wall 7.4 m |
+| Upper canopies, V-shaped with a valley | u 47.3 to 59.0, valley at 52.3 to 53.2, v -55.5 to 59.6 with a gap at the footbridges | tips 11.7 to 11.85, valley 10.9 m |
+| Lower canopies over the outer kerb | u 71.7 to 78.6, v -38.4 to 57 | 5.5 m outside, 4.95 m inside |
+| Footbridges to the garages | v 31.4 to 37.7, west to u -99, east to u 124 | roof 17.55 m, floor 13.3 m |
+
+- The road deck falls south of v -60: 5.7 m at v -105.
+- **Decide with the art director** whether the model brings the departures deck. The canopies stand on it, and OSM has it only as a road.
+
+### Published figures
+
+- Roof girders span 120 ft, 36.6 m (P, Building Design + Construction). The wings are 43 m wide between spine and edge, which fits.
+- No published height was found.
+
+### Position in OpenStreetMap
+
+| Id | Tags | Covers | Residual |
+|---|---|---|---|
+| way/133659980 | building=yes, aeroway=terminal, building:levels=3 | halls, flat-roofed block and station | sides within 0.3 m of the roof edge; it stops at the glass, 8 m short of the slatted roof; station arm 1 to 2.5 m off |
+| way/1342362528 | building=yes, amenity=shelter, layer=1 | the lower canopy on the east kerb | within 1 m |
+
+- **Hide** both. Nothing else is inside them.
+- The west canopies, both upper canopies and the footbridges are not mapped as buildings. The model must bring the canopies.
+- way/1342362529 (man_made=bridge) and way/133876450 are the east footbridge, and way/190865370 the west one. None is a building.
+
+### Materials and colours
+
+| Part | Measured | What it is |
+|---|---|---|
+| Arched roofs, from above | `#E2E0DE`, 28 February 2022 | pale metal with fine seams running north to south |
+| Flat roofs | `#FCFCF8`, 2022 | white |
+| Spine from above | `#566C6C`, 2022 | green-grey glass in a pale grid |
+| Roof edge in sun | `#E9E7D7`, 23 October 2026 | white-painted metal |
+| Under the overhang | `#3B4048`, 23 October 2026 | in shade |
+| Departures deck | `#C0C0BC`, 2022 | concrete |
+
+### At night
+
+From the dusk photo. It has a strong violet cast: its sky reads `#DBD8F6` and the white roof edge `#AB92AA`.
+
+- The halls glow warm from inside, most of all at the two passenger floors. The wood ceiling under the arches is lit from below.
+- The undersides of the road deck and the upper canopies are the brightest surfaces, warm white (`#D9AE78` and `#D8C1A1`).
+- The louvres stay as dark lines across the glow. The outside of the roof is not lit.
+- No obstacle record exists for the building, and no obstruction light was seen.
+
+### What a controller would notice
+
+1. It fills the view to the north, from 80 to 235 m off, and **the controller looks down on it**. The spine's top is 11 m below the eye.
+2. The rows of white arches with dark gaps between them, and the dark glass spine down the middle, matter more than the glass front.
+3. The slatted roof edge on the near side, 9 to 11 degrees below the horizon, hides the upper part of the glass.
+4. The big red rabbit in the hall, "Leap", and the other works inside are art. Leave them out.
+
+## Parking Garage 2
+
+### Present state
+
+- Opened on 19 November 2026 ([KCRA](https://www.kcra.com/article/new-sacramento-international-airport-parking-garage-higher-parking-rates-this-week/74453901), date as given in the survey; [Parsons](https://www.parsons.com/2026/11/advancing-smforward-a-major-milestone-at-sacramento-international-airport/), 24 November 2026, reports the opening). The newest views are three contractor photos of 23 October 2026, when frame, panels and lift towers were nearly done.
+- The January 2026 aerial shows the south block as bare columns and no lift towers. Do not copy its roof.
+- **An older lift tower with the footbridge stays** at the north-east corner, inside the garage's outline.
+
+### Local frame
+
+- **u** runs along bearing **90.7** and **v** along 0.7, the same directions as Terminal B. Zero is the middle of the outline. Zero height is the garage's ground, **7.8 m** elevation.
+- Origin: **38.690907, -121.593409**, 213 m from the tower at bearing 279. `rotation` is 90.7.
+- To change to Terminal B's frame, take 168.0 from u, 95.6 from v and 0.45 m from the height.
+
+### Outline
+
+| Edge | Where | Basis |
+|---|---|---|
+| East wall | u 69.1, v -78.7 to 132 | M |
+| West wall | u -69, v about -80 to 55 | A |
+| North wall | v 132, u 6 to 69 | P length, A within 1.5 m |
+| Cut north-west corner | a straight wall from 6, 132 to -69, 55 | A |
+| South block, south face | v **-132.6**, u -35.8 to 40.7 | M |
+| South block, east side | u 40.7, from the south face to the ramp | M |
+| East ramp, round | centre 57.0, -101.5, outer radius **14.6** | M |
+| West ramp, round | centre -53.3, -101.5, outer radius 14.6 | M |
+| Open eye of each ramp | radius about 5.7 | A |
+
+- **Published size**: 453 by 868 ft ([Otto](https://www.ottoconstruction.com/project/smf-terminal-b-parking-garage/)), 138.1 by 264.6 m. Measured: 138 by 266 m. The north wall is the weak one: the leaning aerial puts it at v 133.4, and the table takes 132 from the published length.
+- The ramps stand in the notches at the two south corners, outside the walls. The south block runs on 16 m past them.
+
+### Levels
+
+| Level | Height of the deck | Basis |
+|---|---|---|
+| 1 | 0 | |
+| 2 to 6 | 3.45, 6.9, 10.3, 13.75 and **17.2 m** | M; the same as the landings of the old lift tower in the lidar |
+| Top of walls and panels | **18.45 m** | M |
+| Light poles on the top deck, tips | about 25 m | M, within 1 m |
+
+- Floors are 3.43 m apart. Panel joints in the photos fall on the floor levels within 0.15 m.
+- Columns stand 5.8 m apart along the south face, with rows 17.2 m apart (A, M).
+- The frame is square openings between flat beams and columns, painted white. It is in view on the east side of the south block and at the ramps.
+
+### Ramps
+
+- Each is a continuous spiral that climbs one floor, 3.43 m, a turn. The two are mirror images: seen from above, the east one climbs anticlockwise and the west one clockwise.
+- The outer beam is about 1.2 m deep, with a dark rail of three bars above it. At the south point of each ramp its top is at 16.8, 13.35, 9.95 and 6.5 m.
+- Few columns: they stand 40 to 45 degrees apart on the outer ring.
+
+### Panel walls
+
+- **South face**: four rows of flat perforated panels from 3.4 to 18.45 m, over a concrete base with dark openings. The panels are 3 ft wide and 11 ft high (0.91 by 3.35 m; P [Cornell](https://aap.cornell.edu/news/stories/sacramento-international-airport-commissions-art-chair-paul-ramirez-jonas-to-create-permanent-public-installation/), read as a search extract), and the photo agrees.
+- **East wall**: the same height, down to about 2.4 m, over a tan base. In raking light it looks finely ribbed.
+- **Which sides**: panels cover three sides ([Airport Improvement](https://airportimprovement.com/article/sacramento-international-airport-announces-new-public-artwork-for-parking-garage/)). The photos show the south and east faces. The third is probably the north (I, from the [contractor's rendering](https://www.ottoconstruction.com/wp-content/uploads/2024/04/v05-scaled.jpg)). UNCONFIRMED.
+- The panels carry a named artwork, "The Trip Around the Block is the Trip Around the World" by Paul Ramírez Jonas. **Use a plain perforated pattern**, not its pictures or words.
+
+### Lift towers on the east wall
+
+Three alike, their south sides at v **-38.3, 19.8 and 77.9**. The first two are measured; the third is placed at the same step of 58.1 m, and its roof fits (M).
+
+| Part of one tower | Value | Basis |
+|---|---|---|
+| Plan at the ground | u 69.3 to 73.9, about 13 m long in v | M, length F |
+| Outer glass face | upright to 10.4 m, then leans out to u 75.7 at 20 m | M |
+| Roof | a slab 0.5 m thick from u 64 to 78.4, curved a little, falling outward | M |
+| Roof, west and east end | top 22.75 m; underside 19.65 m | M |
+| Room on the top deck | glass, u 65.9 to 69, under the high end of the roof | M |
+| Grey solid panels on the south side | u 69.3 to 72.4, from 3.3 to 18.35 m, two wide, joints at each floor | M |
+
+- The third tower has a plain concrete shaft, about 4.5 m wide, standing up through its roof to about 22.5 m (F).
+
+### Old lift tower and footbridge
+
+- Two boxes, all L: u 59.5 to 68.6, v 113.9 to 133.6, top 22.9 m; and u 59.5 to 67.6, v 105.6 to 113.9, top 21.65 m.
+- The footbridge to Terminal B leaves it at v 127 to 133.3, roof 18.0 m.
+
+### Top deck
+
+- Grey concrete with white stall lines. White column stubs about 1.1 m high stand in rows, every fourth or so yellow.
+- **Three long white parapets** run east to west beside narrow open slots, at v about -39, 20 and 78, from u -18 to 46 (M, within 3 m).
+- A white box about 4 by 4 m stands near the head of the east ramp, at 46, -80 (F).
+
+### Neighbours that came with it
+
+None is in OSM. Bring them or leave them out as one decision.
+
+| Part | Where | Basis |
+|---|---|---|
+| Parking office, flat roof, beige | south of the south block, its south-west corner at 5, -164 | roof 5.7 m, M; its east end not seen |
+| West toll canopy, white and grey, orange end | v about -166, u -59 to -15 | top 4.9 m, M |
+| East toll canopy, the same | u 60 to 82, v -179 to -171 | M |
+
+### OpenStreetMap
+
+| Id | Tags | Covers | Residual |
+|---|---|---|---|
+| way/1586661031 | building=yes, parking=multi-storey, no height | the garage without its south block and most of the ramps, and the old lift tower | **43 m short in the south**; its north edge follows a leaning roof, 6 m too far north |
+
+- **Hide** it. The old lift tower goes with it, so the model must bring that tower, and the west footbridge.
+- node/11237517173 is only the name label.
+
+### Materials and colours
+
+In P-74 white paint in shade reads `#B3B8BB`, close to neutral.
+
+| Part | Measured, 23 October 2026 | Build with (F) |
+|---|---|---|
+| Frame and ramps, white paint | `#E8E9DB` sun (P-4), `#A8B0B7` shade (P-74) | white `#E6E7E3` |
+| Panels, south face | `#BCBCB7` (P-1), `#C7C9BD` (P-4) | pale grey, half transparent look over a darker frame |
+| Panels, east wall | `#CACAC4` | the same |
+| Concrete base, south | `#979085`; its openings `#4C4636` | |
+| Tan base, east | `#967C58` | |
+| Lift tower solid panels | `#B1B1AD` | mid grey metal |
+| Lift tower roof edge | `#9BA4AE` | blue-grey metal |
+| Lift tower glass | `#5E706C` | green-grey glass, stairs showing behind |
+| Top deck | `#666562`, wet in places | grey concrete |
+| Yellow stubs | `#CAAB2A` | |
+| Toll canopy ends | `#ED5E19` | orange |
+
+### At night
+
+- Lights inside the garage shine through the panels (read as a search extract from the artist's university). No night photo was found.
+- The lift towers will glow: the [contractor's rendering](https://www.ottoconstruction.com/wp-content/uploads/2024/04/v04-scaled.jpg) shows it, but that is not a photo. UNCONFIRMED.
+- It has no obstacle record, and no obstruction light was seen on its poles.
+
+### What a controller would notice
+
+1. It takes up the whole west side, from bearing 240 to 320, 140 to 290 m off. The top deck is 22 m below the eye, so the controller sees **all of the deck**: pole rows, stubs, stall lines, parapets.
+2. The long pale east wall with the three glass towers and their sloping roofs, which are the only parts that break its line.
+3. The east spiral ramp at the near left corner, seen from above into its open eye.
+4. The south face is seen at a slant only. Its pattern matters little from the cab.
+
+## Planned works
+
+| What | When | Source |
+|---|---|---|
+| New control tower, 1.35 km north of this one | contract of 19 September 2026; building from summer 2027 to February 2030 | [airport](https://flysmf.gov/articles/faa-awards-contract-for-new-air-traffic-control-tower-at-sacramento-international-airport) |
+| **Demolition of this tower and its base building** | after the new tower takes over, about 2030; no date given | [FAA assessment](https://www.faa.gov/sites/faa.gov/files/SMF_Draft_ATCT_Supplemental_EA_03April2026_508.pdf), a draft of April 2026; no final decision was found |
+| New tower's height | 190 ft in the assessment; 205 ft wanted by the county | [Sacramento Bee, reprinted](https://www.aviationpros.com/airport-business/airport-infrastructure-operations/news/55417236/sacramento-airport-may-pay-up-to-25-million-to-raise-new-control-tower-height), November 2026; the board's vote was not found |
+| Lease of the new tower's land | notice filed 18 November 2026 | [state register](https://ceqanet.lci.ca.gov/2026110571) |
+| Walkway from Terminal B to Concourse B | opening in early 2027 | survey |
+
+No planned demolition or rebuilding of Terminal B or Garage 2 was found.
+
+## Silhouette check
+
+Longitude and latitude, elevation, focal length and image size in pixels. The picture centre is the optical centre unless a shift is given. "Lean" is how far an upright line tips to the right in the picture.
+
+| Photo | Camera | Elevation | Looks along | Focal length, image | Lean |
+|---|---|---|---|---|---|
+| **Tower, whole outline**: [P-4](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-4.jpg) | 38.689045, -121.593708 | 28.4 m | bearing 65.0, 1.4 up | 3818, 3704 x 2083 | -0.8 |
+| **Tower, cab and base front**: figure 1-2 of the [assessment](https://www.faa.gov/sites/faa.gov/files/SMF_Draft_ATCT_Supplemental_EA_03April2026_508.pdf), PDF page 12 | 38.691048, -121.591073 | 8.6 m | bearing 180.7, 16.6 up | 1262, 1214 x 1275; centre shifted 19 right, 82 down | -0.7 |
+| **Garage, from above**: [P-74](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-74.jpg) | 38.689484, -121.592531 | 39.4 m | bearing 342.9, 16.5 down | 3818, 3840 x 2160 | -2.0 |
+| **Garage, south face**: [P-1](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-1.jpg) | 38.688649, -121.594016 | 15.3 m | bearing 8.7, 0.6 up | 3818, 3689 x 2075 | 0.1 |
+| **Terminal B, south front**: [dusk photo](https://populous.com/uploads/2025/07/SMF_Populous_Fentress.jpg) | 38.690657, -121.591919 | 9.6 m | bearing 22.5, level | 895, 1448 x 814; centre shifted 32 right, 203 down | 0.1 |
+
+- **Tower**: P-4 for the outline, since the whole shaft and cab stand against the sky. The lowest few metres are behind a tree. The FAA figure then checks the cab from below and from the other side.
+- **Garage**: P-74 and P-1 together. P-4 shows the south-east corner and the east ramp too.
+- **Terminal B**: the dusk photo for the front. For the roof lay the plan over the 2022 aerial.
+
+## Where sources disagree
+
+| Point | Sources | Which wins |
+|---|---|---|
+| Tower height | 130 ft (airport), 152 ft (obstacle file), 175 ft (FAA assessment, master plan, Bee) | **152 ft to the whips**, 43.1 m to the roof rim |
+| Eye level | 125 ft (FAA assessment); sill measured at 39.55 m | the photos; two views from opposite sides give the same sill |
+| Tower position | OSM, 8.9 m off; obstacle file, 0.9 m off | lidar |
+| Garage length | OSM 230 m; Otto 264.6 m; aerial and photos 266 m | Otto, which the photos support |
+| Garage floors | "five floors" (county notice of 2023); six levels (Otto, Parsons) | six decks, the ground included |
+| Garage spaces | 5,512 (Otto page), 5,537 (Otto's head and Vanir) | does not matter for the model |
+| New tower | 192 ft (airport 2023), 190 ft (assessment), 205 ft (county 2026) | open, and not modelled |
+
+## UNCONFIRMED
+
+| Open point | Build meanwhile |
+|---|---|
+| Tower: cab floor and eye height | floor 38.7 m, eye 40.2 m above the tower's ground |
+| Tower: number, place and flash of the red lamps | two steady red lamps on opposite corners of the roof rim |
+| Tower: the wall between catwalk and lower red band | concrete coloured, half width 3.2 m, one door |
+| Tower: south and east sides of the shaft | plain, with the same joints and no vents |
+| Tower: whether the terrain the app draws has the bank | bring the bank as part of the model, and check the ground in the app |
+| Terminal B: east and west walls behind the canopies | glass with the same posts, no louvres |
+| Terminal B: north side of the flat-roofed block | plain white panels; leave the walkway joint to part 2 |
+| Terminal B: colours of the front in daylight | white metal and grey-green glass as on the garage's towers |
+| Garage: west, north-west and north walls, seen in no photo | open white frame on the west and north-west, panels on the north |
+| Garage: depth of the lift towers, and the third one's lower part | 13 m, all three alike |
+| Garage: roof as finished, with signs, solar panels or cars | empty deck |
+| Garage and lift towers at night | a soft white glow behind the panels and in the glass |
+
+- Read only as search extracts: the airport's 2023 release (130 ft) and the Cornell page (panel size, night light). No dimension used here rests on them alone.
+
+## References
+
+Links only. The photos are under their owners' rights and are not committed.
+
+| Link | Shows | Date |
+|---|---|---|
+| [USGS lidar CA_NoCAL_Wildfires_B5a_2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_CA_NoCAL_Wildfires_B5a_2018/ept.json) | tower, base building, Terminal B, old lift tower | 10 February 2019 |
+| [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) | plan of everything | 24 January 2026 and 28 February 2022 |
+| [Photo P-4](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-4.jpg) | **newest view and best outline of the tower** | 23 October 2026, by file name |
+| [Photo P-74](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-74.jpg) | **garage from above**, lift towers, east ramp | 23 October 2026, by file name |
+| [Photo P-1](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-1.jpg) | garage south face, west ramp, toll canopy, office | 23 October 2026, by file name |
+| [FAA draft assessment](https://www.faa.gov/sites/faa.gov/files/SMF_Draft_ATCT_Supplemental_EA_03April2026_508.pdf) | tower up close, its figures, the demolition plan | 3 April 2026 |
+| [Terminal B at dusk](https://populous.com/uploads/2025/07/SMF_Populous_Fentress.jpg) | **best view of the south front**, night look | undated |
+| [Severud Associates](https://www.severud.com/?p=4395) | the standard tower's design: five-sided cab and shaft, control building below grade | 17 September 2019 |
+| [FAA obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP) | tower's tip height and lighting code | file of 22 December 2026 |
+| [AirNav KSMF](https://www.airnav.com/airport/KSMF) | field elevation | read 25 December 2026 |
+| [Airport on the new tower](https://flysmf.gov/articles/faa-awards-contract-for-new-air-traffic-control-tower-at-sacramento-international-airport) | contract and dates | September 2026 |
+| [Sacramento Bee, reprinted](https://www.aviationpros.com/airport-business/airport-infrastructure-operations/news/55417236/sacramento-airport-may-pay-up-to-25-million-to-raise-new-control-tower-height) | height change, dates | 10 November 2026 |
+| [Otto Construction](https://www.ottoconstruction.com/project/smf-terminal-b-parking-garage/) | garage size and structure, renderings | undated |
+| [Parsons](https://www.parsons.com/2026/11/advancing-smforward-a-major-milestone-at-sacramento-international-airport/) | garage opening | 24 November 2026 |
+| [Airport Improvement](https://airportimprovement.com/article/sacramento-international-airport-announces-new-public-artwork-for-parking-garage/) | the artwork and its three sides | 15 September 2025 |
+| [County notice on the garage](https://ceqanet.lci.ca.gov/2005082017/17) | approval, link to the old lift tower | July 2023 |
+| [Building Design + Construction](https://www.bdcnetwork.com/home/news/55161184/long-span-steel-roof-framing-provides-airport-with-open-spaces-evokes-natural-wonders) | Terminal B's roof girders | undated |
