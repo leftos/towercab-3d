@@ -215,6 +215,21 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
   },
 }
 
+/** How strongly wet ground shows; each is a strength at full wetness, 0 for none */
+export interface WetGroundLook {
+  /** Share of the ground's brightness that goes */
+  readonly darken: number
+  /** Strength of the sky's sheen, on top of what the viewing angle gives */
+  readonly sheen: number
+  /** Strength of the mirrored light of buildings, aircraft and lamps; 0 runs no search for it */
+  readonly mirror: number
+  /** How much more the puddles shine than the ground between them */
+  readonly puddles: number
+}
+
+/** The look of wet ground */
+export const WET_GROUND_LOOK: WetGroundLook = { darken: 0.35, sheen: 0.6, mirror: 1, puddles: 0.4 }
+
 /** Inset area, as a fraction of the main viewport's, from which an inset uses the main view's preset */
 export const WEATHER_STAGE_INSET_FULL_AREA_RATIO = 0.5
 

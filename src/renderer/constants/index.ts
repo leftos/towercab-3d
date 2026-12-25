@@ -264,7 +264,9 @@ export {
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   WEATHER_STAGE_REANCHOR_DISTANCE_M,
   WEATHER_STAGE_SUN_SHADE_COVERAGE,
+  WET_GROUND_LOOK,
   type WeatherStageQuality,
+  type WetGroundLook,
 } from './weather'
 
 // ============================================================================

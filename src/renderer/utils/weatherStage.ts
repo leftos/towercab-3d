@@ -628,6 +628,11 @@ export interface WeatherStageGateInput {
   /** Whether a thunderstorm is going on, its onset and cessation delays applied */
   stormActive: boolean
   isInset: boolean
+  showPrecipitation: boolean
+  /** Whether the ground is wet at all (`useGroundWetness`); it is from the first frame of rain on */
+  groundWet: boolean
+  /** The quality preset this viewport's stage uses (`stagePresetForViewport`) */
+  preset: WeatherQualityPreset
 }
 
 /** What the stage draws */
@@ -638,6 +643,8 @@ export interface WeatherStageGates {
   fog: boolean
   /** Whether a storm's flashes are drawn */
   lightning: boolean
+  /** Whether the ground is drawn wet */
+  wetGround: boolean
   /** Clouds or fog are wanted but hidden because the logarithmic depth buffer is off */
   missingLogDepth: boolean
 }
@@ -647,7 +654,8 @@ export interface WeatherStageGates {
  * `showBabylonFog` the fog, under the `showWeatherEffects` master switch; the
  * top-down view draws none, and without the logarithmic depth buffer the
  * stage hides itself. A thunderstorm brings the stage in for its flashes even
- * with clouds and fog off, unless `showLightning` is off; insets draw none.
+ * with clouds and fog off, unless `showLightning` is off; insets draw none. Wet
+ * ground brings it in likewise, under `showPrecipitation` and above Low quality.
  *
  * @param input - Settings, view mode and depth buffer state
  * @returns What the stage draws
@@ -656,10 +664,16 @@ export function weatherStageGates(input: WeatherStageGateInput): WeatherStageGat
   const active = input.showWeatherEffects && input.viewMode !== 'topdown'
   const wanted = active && (input.showClouds || input.showBabylonFog)
   const lightning = active && flashesWanted(input)
-  if (!input.logDepth || !(wanted || lightning)) {
-    return { stage: false, clouds: false, fog: false, lightning: false, missingLogDepth: wanted }
+  const wetGround = active && wetGroundWanted(input)
+  if (!input.logDepth || !(wanted || lightning || wetGround)) {
+    return { stage: false, clouds: false, fog: false, lightning: false, wetGround: false, missingLogDepth: wanted }
   }
-  return { stage: true, clouds: input.showClouds, fog: input.showBabylonFog, lightning, missingLogDepth: false }
+  const { showClouds: clouds, showBabylonFog: fog } = input
+  return { stage: true, clouds, fog, lightning, wetGround, missingLogDepth: false }
+}
+
+function wetGroundWanted(input: WeatherStageGateInput): boolean {
+  return input.showPrecipitation && input.groundWet && !input.isInset && input.preset !== 'low'
 }
 
 function flashesWanted(input: WeatherStageGateInput): boolean {
@@ -923,20 +937,22 @@ export function effectiveObscuration(input: {
 
 /**
  * Whether the stage has anything to draw; without a frame (no anchor yet),
- * or with no cloud layers, no fog and no storm that can flash, it is disabled so its passes cost nothing.
+ * or with no cloud layers, no fog, no storm that can flash and no wet ground, it is disabled so its passes cost nothing.
  * Through such a storm it stays enabled between flashes: Cesium frees a disabled
  * stage's shaders, so enabling it per flash would compile them each time.
  *
  * @param work.layerCount - Cloud layers the stage draws
  * @param work.fogDensity - Fog density per meter, 0 for no fog
  * @param work.lightning - Whether a storm's flashes are drawn (`weatherStageGates`), lit now or not
+ * @param work.wetGround - Whether wet ground is drawn (`weatherStageGates`)
  * @param work.hasFrame - Whether the stage's east-north-up frame is set
  */
 export function weatherStageHasWork(work: {
   layerCount: number
   fogDensity: number
   lightning: boolean
+  wetGround: boolean
   hasFrame: boolean
 }): boolean {
-  return work.hasFrame && (work.layerCount > 0 || work.fogDensity > 0 || work.lightning)
+  return work.hasFrame && (work.layerCount > 0 || work.fogDensity > 0 || work.lightning || work.wetGround)
 }

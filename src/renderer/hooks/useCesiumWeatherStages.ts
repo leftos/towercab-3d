@@ -7,6 +7,7 @@ import {
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   type WeatherStageQuality,
 } from '@/constants'
+import { drawnWetness, useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
 import { type Lightning, lightningNow, useLightning } from '@/hooks/useLightning'
 import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -144,6 +145,8 @@ interface StageRefs {
   wind: { current: WindState }
   /** Stepped by `useLightning`; only read here */
   lightning: Lightning
+  /** Stepped by `useGroundWetness`; only read here */
+  wetGround: WetGround
   /** Knobs of this viewport's preset; the uniform callbacks read them live */
   quality: { current: WeatherStageQuality }
 }
@@ -183,7 +186,10 @@ function currentShift(frame: EnuFrame): number {
   return groundBlendShift(frame.shiftStartM, performance.now() - frame.shiftStartMs)
 }
 
-/** Enables the stage only while it has a frame and something to draw, a fog still easing out included, or while a storm can flash */
+/**
+ * Enables the stage only while it has a frame and something to draw, a fog still easing out included,
+ * or while a storm can flash or the ground is wet
+ */
 function syncStageEnabled(refs: StageRefs): void {
   const stage = refs.stage.current
   if (!stage) return
@@ -192,6 +198,7 @@ function syncStageEnabled(refs: StageRefs): void {
     layerCount,
     fogDensity: Math.max(fogDensity, refs.fog.current.density),
     lightning: refs.lightning.enabled,
+    wetGround: refs.wetGround.enabled,
     hasFrame: refs.frame.current !== null,
   })
 }
@@ -244,9 +251,11 @@ function createStage(
   resolutionScale: number,
 ): Cesium.PostProcessStageComposite {
   const { frame: frameRef, inputs: inputsRef, fog: fogRef, quality: qualityRef, lightning, drift: driftRef } = refs
+  const { wetGround } = refs
   const scratchCam = new Cesium.Cartesian3()
   const scratchFlash = new Cesium.Cartesian3()
   const scratchTint = new Cesium.Cartesian3()
+  const scratchLook = new Cesium.Cartesian4()
   const scratchDriftX = new Cesium.Cartesian4()
   const scratchDriftY = new Cesium.Cartesian4()
   const layerUniform = (index: number) => () => inputsRef.current.layers[index]
@@ -318,7 +327,17 @@ function createStage(
   const composite = new Cesium.PostProcessStage({
     name: COMPOSITE_PASS_NAME,
     fragmentShader: WEATHER_COMPOSITE_FS,
-    uniforms: { ...shared, cloudTexture: CLOUD_PASS_NAME, u_skyGlowPeak: () => inputsRef.current.skyGlowPeak },
+    uniforms: {
+      ...shared,
+      cloudTexture: CLOUD_PASS_NAME,
+      u_skyGlowPeak: () => inputsRef.current.skyGlowPeak,
+      u_noiseOffset: () => frame().noiseOffset,
+      u_wetness: () => drawnWetness(wetGround),
+      u_wetLook: () => {
+        const { darken, sheen, mirror, puddles } = wetGround.look
+        return Cesium.Cartesian4.fromElements(darken, sheen, mirror, puddles, scratchLook)
+      },
+    },
   })
 
   return new Cesium.PostProcessStageComposite({
@@ -610,7 +629,8 @@ export function useDrawnFogSource(viewer: Cesium.Viewer | null, fogDrawn: boolea
  * obscured (`stageFogHeightM`), and follows a preset or visibility scale change
  * live. Its knobs come from the `stageQuality` preset (see `useStagePreset` for
  * insets): steps, radius and the look knobs apply live, and a new cloud pass
- * resolution rebuilds the stage. Draws nothing in the top-down view, and is
+ * resolution rebuilds the stage. Rain wets the ground (`useGroundWetness`), drawn
+ * under the flashes and the fog. Draws nothing in the top-down view, and is
  * disabled while there is no anchor or nothing to draw. Without a logarithmic
  * depth buffer on the scene the stage stays out (no clouds or METAR fog are
  * drawn) and one warning is logged. The stage is kept last among the scene's
@@ -637,6 +657,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const showClouds = useSettingsStore((state) => state.weather.showClouds)
   const showBabylonFog = useSettingsStore((state) => state.weather.showBabylonFog)
   const showLightning = useSettingsStore((state) => state.weather.showLightning ?? true)
+  const showPrecipitation = useSettingsStore((state) => state.weather.showPrecipitation)
   const visibilityScale = useSettingsStore((state) => state.weather.visibilityScale)
   const fogIntensity = useSettingsStore((state) => state.weather.fogIntensity)
   const cloudLayers = useWeatherStore((state) => state.cloudLayers)
@@ -653,6 +674,8 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const logDepth = viewer && !viewer.isDestroyed() ? viewer.scene.logarithmicDepthBuffer : true
   const { viewMode, isInset, insetAreaShare } = options
   const { lightning, stormActive } = useLightning(viewer, options.airportIcao)
+  const { wetGround, groundWet } = useGroundWetness(viewer, options.airportIcao)
+  const preset = useStagePreset(isInset, insetAreaShare)
   const gates = weatherStageGates({
     showWeatherEffects,
     showClouds,
@@ -662,9 +685,12 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     showLightning,
     stormActive,
     isInset,
+    showPrecipitation,
+    groundWet,
+    preset,
   })
 
-  const quality = weatherStageQuality(useStagePreset(isInset, insetAreaShare))
+  const quality = weatherStageQuality(preset)
   const refs = useRef<StageRefs>({
     frame: { current: null },
     inputs: { current: NO_INPUTS },
@@ -683,6 +709,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     driftTimeMs: { current: null },
     wind: { current: wind },
     lightning,
+    wetGround,
     quality: { current: quality },
   }).current
   useLayoutEffect(() => {
@@ -694,6 +721,9 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   useLayoutEffect(() => {
     lightning.enabled = gates.lightning
   }, [lightning, gates.lightning])
+  useLayoutEffect(() => {
+    wetGround.enabled = gates.wetGround
+  }, [wetGround, gates.wetGround])
   const warnedLogDepthRef = useRef(false)
   const anchor = useWeatherAnchor(viewer, options)
 

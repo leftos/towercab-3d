@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WeatherStagesOptions } from '@/hooks/useCesiumWeatherStages'
+import type { PrecipitationState } from '@/types'
 
 /**
  * Drives `useCesiumWeatherStages` without a DOM: react's hooks are replaced by a minimal
@@ -118,6 +119,7 @@ const settings = vi.hoisted(() => ({
     fogIntensity: 1,
     stageQuality: 'high' as string,
     showLightning: true,
+    showPrecipitation: true,
   },
 }))
 vi.mock('@/stores/settingsStore', () => ({
@@ -141,7 +143,7 @@ const weather = vi.hoisted(() => ({
     skyObscured?: boolean
     obscuration?: 'fog' | 'mist' | 'haze' | 'smoke' | null
   } | null,
-  precipitation: { hasThunderstorm: false },
+  precipitation: { hasThunderstorm: false } as Partial<PrecipitationState>,
   wind: { direction: 0, speed: 0, gustSpeed: null as number | null, isVariable: false },
   cameraPosition: null as { lat: number; lon: number } | null,
 }))
@@ -189,8 +191,9 @@ vi.mock('cesium', async (importOriginal) => {
   }
 })
 
-import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS } from '@/constants'
+import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS, WET_GROUND_LOOK } from '@/constants'
 import { useCesiumWeatherStages, useDrawnFogSource, WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
+import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
 import { drawnFog } from '@/utils/drawnFog'
 import { stageFogDensity } from '@/utils/weatherStage'
@@ -301,6 +304,7 @@ beforeEach(() => {
     showClouds: true,
     showBabylonFog: true,
     showLightning: true,
+    showPrecipitation: true,
     visibilityScale: 1,
   })
   writeMetar('KOAK', false)
@@ -936,5 +940,134 @@ describe('useDrawnFogSource', () => {
 
     hookState.unmount()
     expect(drawnFog()).toBeNull()
+  })
+})
+
+describe('useCesiumWeatherStages wet ground', () => {
+  let nowMs = 0
+
+  beforeEach(() => {
+    nowMs = 100000
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
+    Object.assign(settings.weather, { showClouds: false, showBabylonFog: false })
+    return () => vi.restoreAllMocks()
+  })
+
+  function writeRain(intensity: 'light' | 'heavy' | null): void {
+    writeMetar('KOAK', false)
+    const types = intensity ? [{ type: 'rain' as const, intensity, code: 'RA' }] : []
+    weather.precipitation = { active: types.length > 0, types, hasThunderstorm: false }
+  }
+
+  /** Draws `seconds` frames of one second and renders what they changed */
+  function run(viewer: FakeViewer, seconds: number): void {
+    for (let i = 0; i < seconds; i++) {
+      nowMs += 1000
+      viewer.scene.preRender.raiseEvent()
+      settle(viewer)
+    }
+  }
+
+  const stageOf = (viewer: FakeViewer) =>
+    viewer.scene.postProcessStages.list.find((stage) => (stage as { name: string }).name === WEATHER_STAGE_NAME) as
+      | { enabled: boolean }
+      | undefined
+
+  function uniform(name: string): unknown {
+    const stage = cesiumFakes.created.findLast((created) => created.uniforms?.[name])
+    if (!stage?.uniforms) throw new Error(`no stage has ${name}`)
+    return stage.uniforms[name]()
+  }
+
+  const handle = (viewer: FakeViewer) => wetGroundHandle(viewer as unknown as Cesium.Viewer)
+
+  async function viewerIn(intensity: 'light' | 'heavy' | null): Promise<FakeViewer> {
+    writeRain(intensity)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    run(viewer, 1)
+    await renderSettled(viewer)
+    return viewer
+  }
+
+  /** A dry airport where heavy rain has gone on for 30 s */
+  async function halfWetViewer(): Promise<FakeViewer> {
+    const viewer = await viewerIn(null)
+    writeRain('heavy')
+    settle(viewer)
+    run(viewer, 30)
+    await renderSettled(viewer)
+    return viewer
+  }
+
+  it('brings the stage in for rain with clouds and fog off, at once wet where it already rains', async () => {
+    const viewer = await viewerIn('heavy')
+    expect(stageOf(viewer)?.enabled).toBe(true)
+    expect(uniform('u_wetness')).toBeCloseTo(1, 3)
+  })
+
+  it('leaves the stage out when it is dry and nothing else is drawn', async () => {
+    expect(stageOf(await viewerIn(null))).toBeUndefined()
+  })
+
+  it('ramps when rain starts, without a render per frame', async () => {
+    const viewer = await halfWetViewer()
+    expect(uniform('u_wetness')).toBeCloseTo(0.5, 6)
+    hookState.clear()
+    nowMs += 1000
+    viewer.scene.preRender.raiseEvent()
+    expect(hookState.isDirty()).toBe(false)
+    expect(uniform('u_wetness')).toBeCloseTo(31 / 60, 6)
+  })
+
+  it.each([
+    ['precipitation is off', () => Object.assign(settings.weather, { showPrecipitation: false })],
+    ['the quality is low', () => Object.assign(settings.weather, { stageQuality: 'low' })],
+    ['the view is top-down', () => Object.assign(options, { viewMode: 'topdown' })],
+  ])('goes at once while %s and comes back where the ramp has got to', async (_reason, turnOff) => {
+    options = { ...OPTIONS }
+    const viewer = await halfWetViewer()
+    turnOff()
+    settle(viewer)
+    expect(uniform('u_wetness')).toBe(0)
+    expect(stageOf(viewer)).toBeUndefined()
+    run(viewer, 10)
+
+    Object.assign(settings.weather, { showPrecipitation: true, stageQuality: 'high' })
+    options = { ...OPTIONS }
+    await renderSettled(viewer)
+    expect(stageOf(viewer)?.enabled).toBe(true)
+    expect(uniform('u_wetness')).toBeCloseTo(40 / 60, 6)
+  })
+
+  it('takes the stage out once the ground has dried', async () => {
+    const viewer = await viewerIn('light')
+    writeRain(null)
+    settle(viewer)
+    run(viewer, 300)
+    expect(stageOf(viewer)).toBeDefined()
+    run(viewer, 70)
+    expect(stageOf(viewer)).toBeUndefined()
+  })
+
+  it('holds the wetness and the look from the dev handle, and lets both go', async () => {
+    const viewer = await viewerIn('light')
+    const look = { darken: 0.1, sheen: 0.2, mirror: 0.3, puddles: 0.4 }
+    handle(viewer).hold(0.25)
+    handle(viewer).setLook(look)
+    run(viewer, 1)
+    expect(uniform('u_wetness')).toBe(0.25)
+    expect(uniform('u_wetLook')).toMatchObject({ x: 0.1, y: 0.2, z: 0.3, w: 0.4 })
+    expect(handle(viewer).state()).toMatchObject({ drawn: 0.25, held: 0.25, look })
+
+    handle(viewer).hold(null)
+    handle(viewer).setLook(null)
+    run(viewer, 1)
+    expect(uniform('u_wetness')).toBeCloseTo(0.6, 2)
+    expect(handle(viewer).state()).toMatchObject({ held: null, look: WET_GROUND_LOOK })
+  })
+
+  it('has no handle for a viewer it does not run for', () => {
+    expect(() => handle(fakeViewer())).toThrow('no wet ground runs for this viewer')
   })
 })

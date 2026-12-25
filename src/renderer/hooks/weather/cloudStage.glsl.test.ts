@@ -138,3 +138,48 @@ describe('lightning shader', () => {
     )
   })
 })
+
+describe('wet ground shader', () => {
+  const composite = glslFunction(WEATHER_COMPOSITE_FS, 'void main(')
+
+  it('runs no wet code while the ground is dry, nor on the cab or the sky', () => {
+    expect(composite).toContain('if (u_wetness > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {')
+    expect(WEATHER_COMPOSITE_FS.match(/wetGround\(/g)).toHaveLength(2)
+  })
+
+  it('wets the ground before the flash and the fog, so both lie over it', () => {
+    const order = ['wetGround(', 'surfaceFlash(', 'mix(fogColor(rd)'].map((part) => composite.indexOf(part))
+    expect(order.every((index) => index >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('rebuilds the normal once for the flash and the wet ground', () => {
+    expect(composite.match(/surfaceNormal\(/g)).toHaveLength(1)
+    expect(WEATHER_COMPOSITE_FS.match(/surfaceNormal\(/g)).toHaveLength(2)
+  })
+
+  it('leaves a pixel without a usable slope dry, although its normal reads up', () => {
+    const normal = glslFunction(WEATHER_COMPOSITE_FS, 'vec3 surfaceNormal(')
+    const [dry, up, known] = ['known = 0.0;', 'return vec3(0.0, 0.0, 1.0);', 'known = unbroken('].map((part) =>
+      normal.indexOf(part),
+    )
+    expect(dry).toBeGreaterThanOrEqual(0)
+    expect(dry).toBeLessThan(up)
+    expect(up).toBeLessThan(known)
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'float wetWeight(')).toContain('u_wetness * known *')
+  })
+
+  it('takes 12 depth steps at most for the mirrored light, and none while it is off', () => {
+    const steps = glslNumber(WEATHER_COMPOSITE_FS, /const int MIRROR_STEPS = (\d+);/)
+    const edgeSteps = glslNumber(WEATHER_COMPOSITE_FS, /const int MIRROR_EDGE_STEPS = (\d+);/)
+    const refines = glslNumber(WEATHER_COMPOSITE_FS, /const int MIRROR_REFINES = (\d+);/)
+    expect(steps + refines + edgeSteps).toBeLessThanOrEqual(12)
+    const blur = glslNumber(WEATHER_COMPOSITE_FS, /const int MIRROR_BLUR = (\d+);/)
+    expect(1 + 2 * blur).toBe(5)
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec3 wetGround(')).toContain('if (u_wetLook.z > 0.0) {')
+  })
+
+  it('fixes the puddles in the world', () => {
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'float puddles(')).toContain('p.xy + u_noiseOffset.xy')
+  })
+})
