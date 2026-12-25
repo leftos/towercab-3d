@@ -27,7 +27,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 
 ### Remote Browser Access
 - Access TowerCab from any device on your local network (iPad, tablets, other PCs)
-- The desktop app serves it on port 8765 once you start the server in Settings → Configuration → Remote Browser Access; only devices on your local network can connect unless you allow others
+- The desktop app serves it on port 8765 once you start the server in Settings → Connections → Remote Browser Access; only devices on your local network can connect unless you allow others
 - Unified data streaming: all aircraft data (VATSIM, vNAS, RealTraffic) streamed via WebSocket
 - Automatic vNAS 1Hz updates when host has active CRC session (no configuration needed)
 - All mods, models, and settings served from host PC
@@ -154,7 +154,7 @@ pnpm install
 pnpm run dev  # Starts the desktop app
 ```
 
-Start the server in Settings → Configuration → Remote Browser Access; it is then reachable at `http://[your-pc-ip]:8765` from other devices on your local network.
+Start the server in Settings → Connections → Remote Browser Access; it is then reachable at `http://[your-pc-ip]:8765` from other devices on your local network.
 
 ### 2. Get a Cesium Ion Token
 
@@ -319,7 +319,7 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are organized into tabs: General, Configuration, Traffic & Labels, Aircraft Models, Graphics, Weather, Camera & Input, Storage & Replay, Mods, Developer, and About.
+Settings are organized into tabs: General, Connections, Traffic & Labels, Aircraft Models, Graphics, Weather, Camera & Input, Storage & Replay, Mods, Developer, and About.
 
 ### General Tab
 | Setting | Description | Range/Options |
@@ -333,14 +333,18 @@ Settings are organized into tabs: General, Configuration, Traffic & Labels, Airc
 | Import / Export Settings | Save settings to a file or load them | Buttons (desktop app) |
 | Repair Settings Migration | Re-check for settings missing after an upgrade | Button (desktop app) |
 
-### Configuration Tab
+### Connections Tab
 | Setting | Description | Range/Options |
 |---------|-------------|---------------|
 | Cesium Ion Token | API key for terrain/imagery (shared across devices) | Required |
+| Imagery Provider | Cesium Ion (Bing Maps) or Google Maps, which needs your own API key | Cesium Ion/Google Maps |
+| Hue, Saturation, Brightness, Contrast | Colors of the current provider's imagery | Sliders |
 | Data Source | Choose VATSIM or RealTraffic | VATSIM/RealTraffic |
 | RealTraffic License Key | Required for RealTraffic data | Optional |
-| HTTP Server | Enable remote browser access on port 8765 | On/Off |
+| Query Radius | Aircraft fetch radius (RealTraffic only) | 10-200 nm |
 | Max Parked Aircraft | Max stationary aircraft (RealTraffic only) | 0-200 |
+| vNAS | Connect for 1Hz updates (desktop app, VATSIM only) | Environment |
+| HTTP Server | Enable remote browser access | Start/Stop, port (default 8765) |
 
 ### Traffic & Labels Tab
 | Setting | Description | Options |

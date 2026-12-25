@@ -226,7 +226,6 @@
 .settings-drawer-body
   :is(
     .radio-group,
-    .token-input-row,
     .slider-with-value,
     .mod-header-row,
     .mod-checkbox,

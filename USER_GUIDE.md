@@ -75,11 +75,11 @@ Remote browsers receive all data from the host PC rather than polling sources di
 ### Setting Up Remote Access
 
 1. **Start the Server** on your main PC
-   - Go to Settings > Configuration > Remote Browser Access and click "Start Server" (or tick "Start server automatically on app launch"); it listens on port 8765
+   - Go to Settings > Connections > Remote Browser Access and click "Start Server" (or tick "Start server automatically on app launch"); it listens on port 8765
    - The same section lists all available LAN IP addresses
 
 2. **Find Your PC's IP Address**
-   - **Easiest:** Check Settings > Configuration > Remote Browser Access for all available addresses
+   - **Easiest:** Check Settings > Connections > Remote Browser Access for all available addresses
    - **Windows:** Open Command Prompt and run `ipconfig`. Look for "IPv4 Address" under your network adapter (e.g., `192.168.1.100`)
    - **macOS/Linux:** Open Terminal and run `ifconfig` or `ip addr`. Look for your network interface's IP address
 
@@ -88,7 +88,7 @@ Remote browsers receive all data from the host PC rather than polling sources di
    - Navigate to `http://[your-pc-ip]:8765` (e.g., `http://192.168.1.100:8765`)
    - The TowerCab interface will load with all your settings and mods
 
-By default only devices on your local network can connect, and only by your PC's IP address, its name (e.g. `http://DESKTOP-ABC:8765`) or `name.local`. To reach the PC over a VPN or the internet, turn on **Allow devices outside the local network** in Settings > Configuration > Remote Browser Access. Anyone who can reach the port can then connect, so turn it on only on a network you trust.
+By default only devices on your local network can connect, and only by your PC's IP address, its name (e.g. `http://DESKTOP-ABC:8765`) or `name.local`. To reach the PC over a VPN or the internet, turn on **Allow devices outside the local network** in Settings > Connections > Remote Browser Access. Anyone who can reach the port can then connect, so turn it on only on a network you trust.
 
 ### Touch Controls (iPad/Mobile)
 
@@ -172,7 +172,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 
 ### Limitations in Remote Mode
 
-- **Configuration Settings:** Global settings (Cesium token, MSFS paths, etc.) are managed by the host. The Configuration tab shows a notice explaining this.
+- **Connections tab:** The Cesium token, Google Maps key, RealTraffic license key, vNAS connection, YAAT Local server URL and server controls are not shown. The other settings, the imagery provider included, are read-only, marked "Set on the host computer"
 - **FSLTL Conversion:** Models are converted on the host PC, using its texture scale. A browser converts one model at a time and shares the host with the desktop app, so when the host is busy a model may appear a little later; the browser asks again by itself, up to 3 times
 - **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
 - **Updates:** Update checks and downloads happen on the host PC only
@@ -423,7 +423,7 @@ Aircraft at vNAS-enabled airports show a green indicator in the aircraft panel w
 TowerCab can also join your CRC session on a [YAAT](https://github.com/leftos/yaat) training server. Pick the server in the vNAS **Environment** list before connecting:
 
 - **YAAT1** — the public YAAT server. Sign in with VATSIM, as for Live.
-- **YAAT Local** — a YAAT server running on your own machine in development mode. It appears in the list only while one answers at the **YAAT Local server URL** (Settings → Configuration, default `http://localhost:5130`). It signs in with your VATSIM CID: TowerCab uses the CID of your saved VATSIM login, or asks for it once if you have none.
+- **YAAT Local** — a YAAT server running on your own machine in development mode. It appears in the list only while one answers at the **YAAT Local server URL** (Settings → Connections → Real-Time Updates (vNAS), default `http://localhost:5130`). It signs in with your VATSIM CID: TowerCab uses the CID of your saved VATSIM login, or asks for it once if you have none.
 
 Connect CRC to the same YAAT server and start a session; TowerCab joins it the way it joins a vNAS session. YAAT sends all aircraft updates over its hub connection, so traffic keeps YAAT's own update rate.
 
@@ -817,7 +817,7 @@ Access these settings in **Settings > Graphics > Terrain & Buildings**.
 
 ## Settings
 
-Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. On General, Traffic & Labels, Aircraft Models, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
+Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. On General, Connections, Traffic & Labels, Aircraft Models, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
@@ -839,15 +839,29 @@ Click the gear icon in the bottom-right corner to open or close the settings. Th
 
 In a remote browser, Updates, Import / Export Settings and Repair Settings Migration are hidden.
 
-### Configuration Tab
+### Connections Tab
+
+The rail labels this tab **Connect** on a touch screen.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Cesium Ion Token** | API key for terrain/imagery (required) | - |
-| **Data Source** | VATSIM or RealTraffic | VATSIM |
-| **RealTraffic License Key** | Required for RealTraffic data | - |
-| **HTTP Server** | Enable remote browser access on port 8765 | Off |
+| **API Token** (Cesium Ion) | Token for terrain/imagery (required) | - |
+| **Imagery Provider** | Cesium Ion (Bing Maps) or Google Maps | Cesium Ion |
+| **Google Maps API Key** | Required for Google Maps imagery; usable only while Google Maps is the provider | - |
+| **Hue Shift, Saturation, Brightness, Contrast** | Colors of the current provider's imagery; each provider keeps its own | 0°, 100%, 100%, 100% |
+| **Aircraft Data Source** | VATSIM or RealTraffic. Changing or resetting it also switches the traffic | VATSIM |
+| **RealTraffic License Key** | Required for RealTraffic data; **Connect** saves it and signs in | - |
+| **Query Radius** | RealTraffic only: how far from the tower aircraft are fetched | 100 nm |
+| **Max Parked Aircraft** | RealTraffic only: parked aircraft to include (0 = none) | 50 |
+| **vNAS Connection** | Connect to and disconnect from vNAS or a YAAT server (VATSIM only) | - |
+| **YAAT Local server URL** | Where a local YAAT dev server is looked for (VATSIM only); marked "This device only" | `http://localhost:5130` |
+| **Remote Server** | **Start Server** and **Stop Server**, with the server's addresses while it runs | Stopped |
+| **Server Port** | 1024 to 65535, saved with **Save** or by **Start Server**; locked while the server runs | 8765 |
+| **Start server automatically on app launch** | Starts the server when the app opens | Off |
+| **Minimize to tray when closing** | Keeps a running server going when you close the window | On |
 | **Allow devices outside the local network** | Let VPN or internet devices connect to the HTTP server | Off |
+
+The Cesium token, Google Maps key and RealTraffic license key show as dots, with **Show** and **Hide** buttons. They have no reset button and never count as changed. If something cannot be saved, a "Could not save ..." line says so, and you can try again.
 
 **Getting a Cesium Ion Token:**
 1. Create a free account at [cesium.com/ion](https://cesium.com/ion)

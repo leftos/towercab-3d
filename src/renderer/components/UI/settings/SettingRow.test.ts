@@ -9,6 +9,7 @@ import { SettingRow, SettingRowView, shownRowState } from '@/components/UI/setti
 import {
   referenceSettings,
   resetFocusSelector,
+  resetSetting,
   rowValuesReader,
   settingParts,
   settingRowState,
@@ -444,6 +445,43 @@ describe('the YAAT Local server URL', () => {
     useGlobalSettingsStore.setState((state) => ({ realtraffic: { ...state.realtraffic, dataSource: 'realtraffic' } }))
     expect(html(YAAT)).toContain('Needs the VATSIM data source')
     expect(html(YAAT)).toMatch(/<input[^>]*disabled=""/)
+  })
+})
+
+describe('a secret row', () => {
+  const SECRET = deviceSetting({
+    id: 'test.secret',
+    label: 'Secret',
+    get: (settings) => settings.vnas.yaatLocalUrl,
+    set: (store, yaatLocalUrl) => store.updateVnasSettings({ yaatLocalUrl }),
+    control: { kind: 'text', secret: true },
+  })
+
+  it('never counts as changed, offers no reset and is left alone by one', () => {
+    useSettingsStore.getState().updateVnasSettings({ yaatLocalUrl: 'made-up' })
+    expect(stateOf(SECRET).changed).toBe(false)
+    expect(resetButton(SECRET)).toBeUndefined()
+    resetSetting(SECRET)
+    expect(useSettingsStore.getState().vnas.yaatLocalUrl).toBe('made-up')
+  })
+
+  it('shows dots and a button that shows the text', () => {
+    expect(html(SECRET)).toMatch(/<input[^>]*type="password"/)
+    expect(html(SECRET)).toContain('aria-label="Show Secret"')
+    expect(html(YAAT)).not.toContain('aria-label="Show')
+  })
+})
+
+describe('the badge of a row', () => {
+  it("says that the YAAT Local URL is this device's own, to a screen reader too", () => {
+    const id = 'setting-connections.vnas.yaatLocalUrl-scope'
+    expect(html(YAAT)).toContain(`<span id="${id}" class="drawer-badge">This device only</span>`)
+    expect(html(YAAT)).toMatch(new RegExp(`<input[^>]*aria-describedby="[^"]*${id}`))
+  })
+
+  it('is missing on any other row', () => {
+    expect(html(DARKNESS)).not.toContain('drawer-badge')
+    expect(html(GROUND)).not.toContain('drawer-badge')
   })
 })
 

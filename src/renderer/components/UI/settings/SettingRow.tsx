@@ -65,6 +65,9 @@ function focusInRow(row: HTMLElement, selector: string | null): void {
   if (!target || document.activeElement !== target) row.focus({ preventScroll: true })
 }
 
+/** Why a shared setting is read-only in a remote browser */
+export const HOST_REASON = 'Set on the host computer'
+
 interface ShownRowState extends SettingRowState {
   resetDisabled: boolean
 }
@@ -80,7 +83,7 @@ interface ShownRowState extends SettingRowState {
  */
 export function shownRowState(def: SettingDef, state: SettingRowState, remote: boolean): ShownRowState {
   if (!remote || def.scope === 'device') return { ...state, resetDisabled: false }
-  return { ...state, blockedReason: 'Set on the host computer', resetDisabled: true }
+  return { ...state, blockedReason: HOST_REASON, resetDisabled: true }
 }
 
 interface RowProps {
@@ -133,21 +136,36 @@ function rowClass({ main, inset, changed, blockedReason }: SettingRowState): str
     .join(' ')
 }
 
+/** The row's name, tied to its field when it has just one, with the badge of a setting of this device */
+function RowLabel({ def, state, badgeId }: RowProps & { badgeId?: string }) {
+  const oneField = !state.inset && !['segmented', 'axes'].includes(state.main.control.kind)
+  const content = (
+    <>
+      {def.label}
+      {badgeId && (
+        <span id={badgeId} className="drawer-badge">
+          This device only
+        </span>
+      )}
+    </>
+  )
+  if (!oneField) return <span className="drawer-label">{content}</span>
+  return (
+    <label className="drawer-label" htmlFor={settingFieldId(def, 'main')}>
+      {content}
+    </label>
+  )
+}
+
 export function SettingRowView({ def, state, rowRef }: RowProps & { rowRef: Ref<HTMLDivElement> }) {
   const id = settingFieldId(def, 'main')
   const hintId = def.hint ? `${id}-hint` : undefined
   const reasonId = state.blockedReason ? `${id}-reason` : undefined
-  const describedBy = [hintId, reasonId].filter(Boolean).join(' ') || undefined
-  const oneField = !state.inset && !['segmented', 'axes'].includes(state.main.control.kind)
+  const badgeId = def.scope === 'device' && def.deviceBadge ? `${id}-scope` : undefined
+  const describedBy = [badgeId, hintId, reasonId].filter(Boolean).join(' ') || undefined
   return (
     <div ref={rowRef} tabIndex={-1} className={rowClass(state)} data-setting={def.id}>
-      {oneField ? (
-        <label className="drawer-label" htmlFor={id}>
-          {def.label}
-        </label>
-      ) : (
-        <span className="drawer-label">{def.label}</span>
-      )}
+      <RowLabel def={def} state={state} badgeId={badgeId} />
       <div className="drawer-control">
         <RowControl def={def} state={state} describedBy={describedBy} />
       </div>

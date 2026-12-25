@@ -328,7 +328,7 @@ A page with the viewport migration's mark and no mark of a migration's own count
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
 Tauri Mode (Desktop):
-  User changes Cesium token → globalSettingsStore.updateCesiumIonToken()
+  User changes Cesium token → globalSettingsStore.setCesiumIonToken()
       ↓
   globalSettingsApi.write() → Tauri command: write_global_settings
       ↓
@@ -339,7 +339,7 @@ Tauri Mode (Desktop):
   globalSettingsStore initialized
 
 Remote Mode (Browser):
-  User changes Cesium token → globalSettingsStore.updateCesiumIonToken()
+  User changes Cesium token → globalSettingsStore.setCesiumIonToken()
       ↓
   HTTP POST: /api/global-settings
       ↓
@@ -362,11 +362,13 @@ Remote Mode (Browser):
 
 #### Settings registry and rows
 
-The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Traffic & Labels, Aircraft Models, Weather, Camera & Input, Storage & Replay and Developer); `SettingsDrawer` hosts a `Settings*Tab.tsx` page for each other category. A new setting goes into whichever draws its category.
+The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Connections, Traffic & Labels, Aircraft Models, Weather, Camera & Input, Storage & Replay and Developer); `SettingsDrawer` hosts a `Settings*Tab.tsx` page for each other category. A new setting goes into whichever draws its category.
 
 `components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. A section's `items` are settings and `PanelItem`s (hand-written components, such as `DiagnosticPanel`, listed so a search can find them), which `SETTINGS` leaves out. 
 
-A panel marked `tauriOnly` is left out in a remote browser, as is a section with nothing left to show. A panel's action button that can become unavailable, by its own press included, is `settings/ActionButton.tsx`, which stays focusable (`aria-disabled`) so the focus stays in the drawer. The MSFS model panels run their actions through `runPanelAction` (`settings/panels/panelAction.ts`), so an error shows in the panel whose action failed.
+A panel marked `tauriOnly` is left out in a remote browser, as is a section with nothing left to show. A panel's action button that can become unavailable, by its own press included, is `settings/ActionButton.tsx`, which stays focusable (`aria-disabled`) so the focus stays in the drawer. The MSFS model panels and the imagery provider run their actions through `runPanelAction` (`settings/panels/panelAction.ts`), so an error shows in the panel whose action failed.
+
+The Connections panels save through `trySave` (same file), which shows "Could not save ..." and leaves the value due for another try. A token or key is a `SecretSaveRow` or the license panel around `SecretInput`: dots with Show and Hide, no reset, never counted as changed. `settings/trafficSource.ts` switches the traffic with the data source, and `settings/remoteServer.ts` starts and stops the server and syncs the tray.
 
 An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
 

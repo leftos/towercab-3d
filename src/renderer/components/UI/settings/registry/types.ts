@@ -65,7 +65,7 @@ export interface ChoiceSpec<V extends SettingValue> {
 export interface TextSpec {
   kind: 'text'
   placeholder?: string
-  /** Hides the text as it is typed and never repeats it elsewhere */
+  /** Shows dots until the row's Show button is pressed, never repeats the text elsewhere, and has no reset */
   secret?: boolean
 }
 
@@ -137,6 +137,8 @@ export interface DeviceSetting extends SettingInfo, SettingBinding<DeviceSetting
   scope: 'device'
   /** The inset views' value of a Main/Insets pair; the setting's own value is then the main view's */
   pair?: SettingBinding<DeviceSettings, DeviceStore>
+  /** Marks the row as this device's own, on a page whose other rows every device shares */
+  deviceBadge?: boolean
 }
 
 export interface SharedSetting extends SettingInfo, SettingBinding<GlobalSettings, SharedStore> {

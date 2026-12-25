@@ -15,7 +15,20 @@ vi.mock('@/stores/indexingStore', () => ({
   },
 }))
 
-import type { ControlSpec, SettingValue } from '@/components/UI/settings/registry/types'
+// Switching the source starts and stops the traffic downloads; here it only writes the setting
+vi.mock('@/components/UI/settings/trafficSource', () => ({
+  switchTrafficSource: vi.fn((store: SharedStore, dataSource: DataSourceType) =>
+    store.updateRealTraffic({ dataSource }),
+  ),
+  connectRealTraffic: vi.fn(),
+}))
+
+vi.mock('@/utils/tauriApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/tauriApi')>()),
+  isTauri: vi.fn(() => false),
+}))
+
+import type { ControlSpec, SettingValue, SharedStore } from '@/components/UI/settings/registry/types'
 import {
   currentSettings,
   isChanged,
@@ -25,7 +38,7 @@ import {
 } from '@/components/UI/settings/settingAccess'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type { QualityLevel } from '@/types'
+import type { DataSourceType, QualityLevel } from '@/types'
 import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_SETTINGS } from '@/types/settings'
 import { matchQualityLevel } from '@/utils/qualityLevel'
 

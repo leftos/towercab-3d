@@ -274,26 +274,6 @@
   cursor: not-allowed;
 }
 
-.text-input {
-  width: 100%;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--white-a20);
-  border-radius: 6px;
-  padding: 10px 12px;
-  font-size: 13px;
-  color: white;
-  outline: none;
-  transition: border-color 0.2s ease;
-}
-
-.text-input:focus {
-  border-color: var(--accent);
-}
-
-.text-input::placeholder {
-  color: var(--white-a30);
-}
-
 .select-input {
   width: 100%;
   background: rgba(0, 0, 0, 0.3);
@@ -775,48 +755,6 @@
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-/* ============================================================================
-   CESIUM ION TOKEN INPUT
-   ============================================================================ */
-
-.token-input-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.token-input-row .token-input {
-  flex: 1;
-}
-
-.token-save-button {
-  padding: 8px 16px;
-  background: var(--accent);
-  color: #000;
-  border: none;
-  border-radius: 4px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.token-save-button:disabled {
-  background: var(--white-a10);
-  color: var(--white-a30);
-  cursor: not-allowed;
-}
-
-.token-save-button:hover:not(:disabled) {
-  background: #81d4fa;
-}
-
-.token-save-button.saved {
-  background: #4caf50;
-  color: #fff;
 }
 
 /* Contribution Dialog */

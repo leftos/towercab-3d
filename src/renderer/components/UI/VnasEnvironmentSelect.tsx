@@ -5,7 +5,6 @@
  * YAAT Local URL and offers YAAT Local only when a YAAT dev server answers there.
  */
 
-import type { CSSProperties } from 'react'
 import { useEffect, useState } from 'react'
 import { useSettingsStore } from '../../stores/settingsStore'
 import type { VnasEnvironment } from '../../types/vnas'
@@ -15,8 +14,9 @@ import { getVnasEnvironmentOptions, mustLeaveYaatLocal } from '../../utils/vnasE
 interface VnasEnvironmentSelectProps {
   value: VnasEnvironment
   onChange: (environment: VnasEnvironment) => void
+  /** The accessible name, since no label is tied to the select */
+  ariaLabel: string
   className?: string
-  style?: CSSProperties
 }
 
 /**
@@ -36,7 +36,7 @@ async function probeYaatLocal(url: string): Promise<boolean> {
   }
 }
 
-export function VnasEnvironmentSelect({ value, onChange, className, style }: VnasEnvironmentSelectProps) {
+export function VnasEnvironmentSelect({ value, onChange, ariaLabel, className }: VnasEnvironmentSelectProps) {
   const yaatLocalUrl = useSettingsStore((state) => state.vnas.yaatLocalUrl)
   // null while the probe runs; remote browsers never probe, since vNAS sign-in is host-only
   const [yaatLocalAvailable, setYaatLocalAvailable] = useState<boolean | null>(isRemoteMode() ? false : null)
@@ -65,8 +65,8 @@ export function VnasEnvironmentSelect({ value, onChange, className, style }: Vna
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as VnasEnvironment)}
+      aria-label={ariaLabel}
       className={className}
-      style={style}
     >
       {options.map((option) => (
         <option key={option.value} value={option.value}>

@@ -134,12 +134,20 @@ export function referenceSettings(level: QualityLevel): AllSettings {
   return reference
 }
 
+/** Whether the setting is a token or key, whose default is no value at all */
+function isSecret({ control }: SettingDef): boolean {
+  return control.kind === 'text' && control.secret === true
+}
+
+/** Whether the user changed the setting; a secret never counts, since the reset this offers would erase it */
 export function isChanged(def: SettingDef, settings: AllSettings, reference: AllSettings): boolean {
+  if (isSecret(def)) return false
   return settingParts(def).some((part) => !sameValue(part.read(settings), part.read(reference)))
 }
 
-/** Writes the setting's value at the chosen quality level, or its default when no level sets it */
+/** Writes the setting's value at the chosen quality level, or its default when no level sets it; a secret is left alone */
 export function resetSetting(def: SettingDef): void {
+  if (isSecret(def)) return
   const reference = referenceSettings(useSettingsStore.getState().chosenQualityLevel)
   for (const part of settingParts(def)) void part.write(part.read(reference))
 }

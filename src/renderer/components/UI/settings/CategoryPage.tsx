@@ -5,9 +5,9 @@ import { SettingRow } from '@/components/UI/settings/SettingRow'
 import { isRemoteMode } from '@/utils/remoteMode'
 import '@/components/UI/SettingsDrawer.css'
 
-/** Whether the page shows an item here: a remote browser leaves out the panels for the desktop app alone */
+/** Whether the page shows an item here: a remote browser leaves out what works only in the desktop app */
 function isShown(item: SectionItem, remote: boolean): boolean {
-  return !(remote && isPanel(item) && item.tauriOnly)
+  return !(remote && item.tauriOnly)
 }
 
 function PageSection({ title, items }: SettingSection) {
