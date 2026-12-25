@@ -326,7 +326,7 @@ Remote Mode (Browser):
 
 ### Official Scenery Store
 
-`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. No screen uses those commands yet.
+`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases; [scenery-publishing.md](scenery-publishing.md) says how to publish one. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. No screen uses those commands yet.
 
 `SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh and an install take a `Publisher`. Nothing updates by itself.
 

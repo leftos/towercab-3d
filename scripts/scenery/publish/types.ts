@@ -1,0 +1,57 @@
+export interface SceneryFile {
+  name: string
+  size: number
+  sha256: string
+}
+
+export interface ListedAirport {
+  code: string
+  name: string
+  release: number
+  format: number
+  files: SceneryFile[]
+}
+
+export interface SceneryList {
+  release: number
+  airports: ListedAirport[]
+}
+
+export interface ScannedAirport {
+  code: string
+  name: string
+  folder: string
+  files: SceneryFile[]
+  contents: Record<string, Buffer>
+}
+
+export interface ReleaseTag {
+  tag: string
+  draft: boolean
+}
+
+export type ReleaseState = 'missing' | 'draft' | 'published'
+
+export type PublishedListRead = { kind: 'missing' } | { kind: 'bytes'; bytes: Buffer }
+
+export interface ReleaseAsset {
+  name: string
+  size: number
+}
+
+export interface UploadFile {
+  name: string
+  path: string
+}
+
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}

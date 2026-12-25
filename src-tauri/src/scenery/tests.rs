@@ -2688,3 +2688,38 @@ fn error_texts_name_no_path_or_address() {
         "two errors read the same"
     );
 }
+
+/// The list `scripts/scenery/publish.ts` made from the four real folders is one the app reads.
+#[test]
+fn the_published_fixture_list_is_read_by_the_app() {
+    fn decode_base64(text: &str) -> Vec<u8> {
+        const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut bytes = Vec::new();
+        let (mut buffer, mut bits) = (0u32, 0u8);
+        for byte in text.bytes().filter(|b| !b.is_ascii_whitespace() && *b != b'=') {
+            let value = ALPHABET.iter().position(|c| *c == byte).expect("base64") as u32;
+            buffer = (buffer << 6) | value;
+            bits += 6;
+            if bits >= 8 {
+                bits -= 8;
+                bytes.push((buffer >> bits) as u8);
+            }
+        }
+        bytes
+    }
+    let pub_text =
+        String::from_utf8(decode_base64(include_str!("fixtures/published-list.pub"))).unwrap();
+    let key_line = pub_text.lines().nth(1).expect("key line");
+    let key = minisign_verify::PublicKey::from_base64(key_line).unwrap();
+    let list = parse_list(include_bytes!("fixtures/published-list.txt"), &key).unwrap();
+    assert_eq!(list.release, 1);
+    let airports: Vec<_> = list
+        .airports
+        .iter()
+        .map(|airport| (airport.code.as_str(), airport.release, airport.format))
+        .collect();
+    assert_eq!(
+        airports,
+        [("KDEN", 1, 1), ("KLAX", 1, 1), ("KOAK", 1, 1), ("KSFO", 1, 1)]
+    );
+}

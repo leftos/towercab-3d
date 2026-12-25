@@ -1,0 +1,106 @@
+untrusted comment: signature from tauri secret key
+RURV6z8LrSn02DqXjpYhD6d1zmABWs++bGjxXYMEcOLo8s8Q/pFKVj5iSqOc4l9S/l2vv+JFpUnGtzvSpQfBgFI1e6vB33YwOgg=
+trusted comment: timestamp:1798232152	file:scenery-1.json
+Sxb4k7Q7B3CMrS/QWgJWIacdGitERaOZwt+QPqbr8tn+5w7tgsdBY64MFQIYsfE0CNwcC6OSS8eOR++QwL4yAg==
+{
+  "release": 1,
+  "airports": [
+    {
+      "code": "KDEN",
+      "name": "Denver",
+      "release": 1,
+      "format": 1,
+      "files": [
+        {
+          "name": "jeppesen-terminal.glb",
+          "size": 4184180,
+          "sha256": "b1361daafc7cf42414acbd3466668dc9f6a83aacb563f908f1d35dc0f8816720"
+        },
+        {
+          "name": "manifest.json",
+          "size": 1155,
+          "sha256": "0956c909b36d5fda3713f7fa351b21c278b90a5c8fe16b2c96da7c4997ffa997"
+        },
+        {
+          "name": "tower.glb",
+          "size": 1345368,
+          "sha256": "0b87bb5ce0f2021362eefc8d6586f125056e659ce6157a92d8906514a97ee81b"
+        },
+        {
+          "name": "westin-hotel.glb",
+          "size": 175520,
+          "sha256": "e713cab286c42b1942a6494885ad81eae9c053ad2a22e040526253aefe0c5814"
+        }
+      ]
+    },
+    {
+      "code": "KLAX",
+      "name": "Los Angeles",
+      "release": 1,
+      "format": 1,
+      "files": [
+        {
+          "name": "manifest.json",
+          "size": 888,
+          "sha256": "457eda816c955bdea3b5c72d425896b28806367e41b61efe16fa270bd8828e26"
+        },
+        {
+          "name": "theme-building.glb",
+          "size": 1495032,
+          "sha256": "75119b4b5a2c3a1438be838630e3a94800c380b29bae80380e8272bcabd7790f"
+        },
+        {
+          "name": "tower.glb",
+          "size": 1258480,
+          "sha256": "9cae470d32fa144bd4b35d0873fb78b85d35ff4c895685f0c3bba2f699a4ef38"
+        }
+      ]
+    },
+    {
+      "code": "KOAK",
+      "name": "Oakland",
+      "release": 1,
+      "format": 1,
+      "files": [
+        {
+          "name": "manifest.json",
+          "size": 867,
+          "sha256": "0e27c528a7b64d822f34cd2c6f79784a9ddfb043f7605620f90e939d68b00474"
+        },
+        {
+          "name": "run-up-enclosure.glb",
+          "size": 1017744,
+          "sha256": "7c3e4468e7a266d8cd72ccf17a92d5f4c63eaaf68910119a9725d67f53d7bc36"
+        },
+        {
+          "name": "tower.glb",
+          "size": 695052,
+          "sha256": "027ec92fba2d53c702c803fd4ee678e3bb87bd89670b2414d230ac06518e8ade"
+        }
+      ]
+    },
+    {
+      "code": "KSFO",
+      "name": "San Francisco",
+      "release": 1,
+      "format": 1,
+      "files": [
+        {
+          "name": "international-terminal.glb",
+          "size": 3065592,
+          "sha256": "53fdcb7e4d20b828b89c4abea368a0d495fcde0fd514893016beb699754b87c5"
+        },
+        {
+          "name": "manifest.json",
+          "size": 1354,
+          "sha256": "65f82644035020f10b8617056085f7374b61c9dbeaef7967648c4779209f9b26"
+        },
+        {
+          "name": "tower.glb",
+          "size": 1462016,
+          "sha256": "30f1245f05af10b38b2d962e2e53ead3e386971317620fea3e5e466303d75ecd"
+        }
+      ]
+    }
+  ]
+}

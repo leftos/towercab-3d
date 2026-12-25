@@ -9,8 +9,17 @@
     "strict": true,
     "target": "ES2023",
     "lib": ["ES2023"],
+    "allowImportingTsExtensions": true,
     "outDir": "out-node",
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "scripts/dev/**/*.ts"]
+  "include": [
+    "vite.config.ts",
+    "scripts/dev/**/*.ts",
+    "scripts/scenery/publish.ts",
+    "scripts/scenery/publish/**/*.ts",
+    "tests/publishScenery.test.ts",
+    "src/renderer/utils/sceneryManifest.ts",
+    "src/renderer/types/mod.ts"
+  ]
 }

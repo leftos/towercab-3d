@@ -10,7 +10,7 @@ Every airport's buildings come from OSM extrusions with a facade shader, so the 
 
 - **Airports in this release:** KSFO, KLAX and KDEN, with a showcase of the San Francisco Bay Area and its neighbours: KOAK, KSJC, KSMF, KRNO, KMRY, KSTS and KAPC. KIAD and KJFK follow in the next one. Exteriors only.
 - **Per airport:** the tower plus its signature building(s); everything else stays OSM. The showcase airports (KSFO and the seven around it) get a few more: key buildings and fixed landmarks such as a hangar, a garage, a beacon, a disused tower or museum aircraft on display. No jet bridges, light masts or signs.
-- **Shipping:** nothing is bundled. The user downloads official scenery on demand inside the app (TC3D-550, Download official scenery mods from inside the app), from a signed list that can change at any time; a splash screen shown once links to the menu, which is part of a **Mods and Scenery** screen of its own. Updates come by a button, never by themselves. A user's own mod for the airport wins.
+- **Shipping:** nothing is bundled. The user downloads official scenery on demand inside the app (TC3D-550, Download official scenery mods from inside the app), from a signed list that can change at any time; a splash screen shown once links to the menu, which is part of a **Mods and Scenery** screen of its own. Updates come by a button, never by themselves. Publishing is in [scenery-publishing.md](../scenery-publishing.md). A user's own mod for the airport wins.
 - **On demand only:** only the airport being shown has its models in memory.
 - **Format:** a new `scenery` mod type (many models plus the OSM buildings they replace); it delivers TC3D-173 (Let mods override landmark buildings by OSM way id). Tower mods keep working.
 - **Order:** KSFO first; the others only after the owner approves KSFO. The shaded sides of models are lit right (TC3D-531) before the showcase airports are modelled. The owner approves each airport by itself.
@@ -105,7 +105,7 @@ Linear: one parent, "Custom scenery for iconic airports", in `vNext`, with the i
 - **Gates:** Biome, typecheck, vitest, clippy and cargo test, as in `docs/agents/orchestrator.md`.
 - **In the app**, headless and then desktop with `--agent`, at each airport: models sit on the ground, no OSM building shows through, the cab view is clear, night lights fade in, an inset and a remote browser match the main view, and disabling the mod brings the OSM buildings back.
 - **Performance:** frame time at KSFO, main view plus two insets, before and after.
-- **Installer:** a production build contains the scenery and loads it on first launch.
+- **Installer:** a production build contains no scenery; it downloads it from a published release.
 
 ## Risks
 
