@@ -134,7 +134,7 @@ Download the latest build for your platform from [GitHub Releases](https://githu
   ```bash
   xattr -dr com.apple.quarantine "/Applications/TowerCab 3D.app"
   ```
-  MSFS itself doesn't run on macOS, but FSLTL/AIG models copied from a Windows MSFS install can still be converted and used (Settings → MSFS Aircraft Models).
+  MSFS itself doesn't run on macOS, but FSLTL/AIG models copied from a Windows MSFS install can still be converted and used (Settings → Aircraft Models).
 
 The app checks for updates on startup and notifies you when a new version is available. Continue to [Get a Cesium Ion Token](#2-get-a-cesium-ion-token) below.
 
@@ -319,7 +319,7 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are organized into tabs: General, Configuration, Traffic & Labels, Aircraft, Graphics, Weather, Camera & Input, Storage & Replay, Mods, Developer, and About.
+Settings are organized into tabs: General, Configuration, Traffic & Labels, Aircraft Models, Graphics, Weather, Camera & Input, Storage & Replay, Mods, Developer, and About.
 
 ### General Tab
 | Setting | Description | Range/Options |
@@ -340,13 +340,6 @@ Settings are organized into tabs: General, Configuration, Traffic & Labels, Airc
 | Data Source | Choose VATSIM or RealTraffic | VATSIM/RealTraffic |
 | RealTraffic License Key | Required for RealTraffic data | Optional |
 | HTTP Server | Enable remote browser access on port 8765 | On/Off |
-| MSFS Community Path | Path to MSFS Community folder for model conversion | Directory path |
-| Enable FSLTL Models | Use converted FSLTL aircraft models | On/Off |
-| Enable AIG Models | Use converted AIG aircraft models | On/Off |
-| Model Priority | Which model source to prefer | FSLTL First/AIG First |
-| Texture Scale | Resolution for converted model textures | Full/2K/1K/512 |
-| Cache Directory | Where to store converted models | Directory path |
-| Cache Size Limit | Max disk space for model cache | 500 MB - 20 GB |
 | Max Parked Aircraft | Max stationary aircraft (RealTraffic only) | 0-200 |
 
 ### Traffic & Labels Tab
@@ -364,13 +357,21 @@ Settings are organized into tabs: General, Configuration, Traffic & Labels, Airc
 | Auto-Rearrange Datablocks | Prevent label overlaps | On/Off |
 | Ground Traffic Labels | Filter labels for ground aircraft | All/Moving/Active Only/None |
 
-### Aircraft Tab
+### Aircraft Models Tab
 | Setting | Description | Options |
 |---------|-------------|---------|
-| Built-in Model Tint | Color tint for generic models | White/Light Blue/Tan/Yellow/Orange/Gray |
-| Aircraft Silhouettes | Black outlines on built-in models (high GPU cost) | On/Off |
-| Orientation Emulation | Aircraft pitch/roll physics simulation | On/Off |
-| Emulation Intensity | Strength of pitch/roll effects | 25%-150% |
+| FSLTL Model Brightness | Brightness of imported FSLTL models | 50%-300% |
+| Built-in Model Brightness | Brightness of the built-in (FR24) models | 50%-300% |
+| Built-in Model Tint | Color tint for the built-in models | White/Light Blue/Tan/Yellow/Orange/Gray |
+| Emulate Aircraft Pitch/Roll | Tilt aircraft with climb, descent and turn rate | On/Off |
+| Orientation Intensity | Strength of pitch/roll effects | 25%-150% |
+| Aircraft Outlines | Black outlines on built-in models (high GPU cost) | On/Main Only/Off |
+| Model Sources | MSFS Community folder, and FSLTL and AIG in priority order (desktop app) | Folder, switches, order |
+| VMR Files | Custom model matching rules (desktop app) | Import, order, remove |
+| Texture Quality | Resolution for converted model textures | Full/2K/1K/512 |
+| Cache Size Limit | Max disk space for model cache | 500 MB - 20 GB, Unlimited |
+| Skip generic VMR matches | Ignore rules that map to generic white models | On/Off |
+| Model Cache | Cache folder, usage and clearing (desktop app) | Folder, button |
 
 ### Graphics Tab
 | Setting | Description | Options |

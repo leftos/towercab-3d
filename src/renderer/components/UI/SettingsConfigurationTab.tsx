@@ -14,7 +14,6 @@ import type { VnasEnvironment } from '../../types/vnas'
 import { isRemoteMode } from '../../utils/remoteMode'
 import { httpServerApi, isTauri, type ServerStatus, shellApi } from '../../utils/tauriApi'
 import { getVnasErrorLine, getVnasFacilityChip, getVnasStateLabel } from '../../utils/vnasStatusText'
-import MSFSModelSettingsPanel from './MSFSModelSettingsPanel'
 import CollapsibleSection from './settings/CollapsibleSection'
 import { VnasEnvironmentSelect } from './VnasEnvironmentSelect'
 import { YaatLocalCidPrompt } from './YaatLocalCidPrompt'
@@ -805,8 +804,6 @@ function SettingsConfigurationTab() {
           )}
         </CollapsibleSection>
       )}
-
-      <MSFSModelSettingsPanel />
 
       {isTauri() && (
         <CollapsibleSection title="Remote Browser Access">

@@ -2,46 +2,6 @@
  * FSLTL Import Panel Styles
  */
 
-.fsltl-import-panel {
-  padding: 0;
-}
-
-.fsltl-import-panel h3 {
-  margin: 0 0 12px 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.fsltl-section {
-  margin-bottom: 16px;
-}
-
-.fsltl-section > label {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  margin-bottom: 6px;
-  color: var(--text-secondary);
-}
-
-.fsltl-section select {
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: 4px;
-  border: 1px solid var(--white-a15);
-  background: var(--white-a05);
-  color: var(--text-primary);
-  font-size: 12px;
-}
-
-/* Dropdown option styling - use dark background for visibility */
-.fsltl-section select option {
-  background: #2a2a2a;
-  color: #e0e0e0;
-  padding: 4px 8px;
-}
-
 .fsltl-path-row {
   display: flex;
   gap: 8px;
@@ -240,61 +200,7 @@
   margin-top: 12px;
 }
 
-.fsltl-error {
-  margin-top: 12px;
-  padding: 8px;
-  background: rgba(244, 67, 54, 0.1);
-  border: 1px solid rgba(244, 67, 54, 0.3);
-  border-radius: 4px;
-  color: #f44336;
-  font-size: 11px;
-  white-space: pre-wrap;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.fsltl-error ul {
-  margin: 4px 0 0 0;
-  padding-left: 16px;
-}
-
-.fsltl-error li {
-  margin: 2px 0;
-}
-
 /* Remote mode styles */
-.fsltl-remote-notice {
-  background: rgba(255, 152, 0, 0.1);
-  border: 1px solid rgba(255, 152, 0, 0.3);
-  border-radius: 6px;
-  padding: 12px;
-  margin-bottom: 16px;
-}
-
-.fsltl-remote-notice p {
-  margin: 0;
-  font-size: 12px;
-  color: #ff9800;
-  line-height: 1.5;
-}
-
-.fsltl-status-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--white-a05);
-  border: 1px solid var(--white-a15);
-  border-radius: 6px;
-}
-
-.fsltl-status-value {
-  font-size: 13px;
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
 .fsltl-status-badge {
   padding: 4px 10px;
   border-radius: 12px;
@@ -389,12 +295,7 @@
     color 0.15s;
 }
 
-.msfs-arrow-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.msfs-arrow-btn:hover:not(:disabled) {
+.msfs-arrow-btn:hover {
   background: var(--white-a05);
   color: var(--text-primary);
 }
@@ -521,16 +422,6 @@
 }
 
 /* Cache settings */
-.msfs-cache-limit-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.msfs-cache-limit-row select {
-  flex: 1;
-}
-
 .msfs-cache-stats {
   display: flex;
   gap: 12px;

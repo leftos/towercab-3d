@@ -339,6 +339,15 @@
   background: var(--white-a20);
 }
 
+/* Arrow buttons keep the focus with aria-disabled at an end of a list or while indexing */
+
+.drawer-section .msfs-arrow-btn[aria-disabled="true"],
+.drawer-section .msfs-arrow-btn[aria-disabled="true"]:hover {
+  background: none;
+  color: var(--white-a20);
+  cursor: not-allowed;
+}
+
 /* Segmented: each radio lies unseen over its label */
 
 .drawer-segmented {
@@ -456,4 +465,19 @@
   .drawer-reset {
     min-height: 44px;
   }
+}
+
+/* A source switch keeps the focus with aria-disabled while its source indexes */
+
+.drawer-section .msfs-source-checkbox:has(input[aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.drawer-section .msfs-source-checkbox input[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.drawer-section .msfs-source-checkbox input[aria-disabled="true"] + span {
+  opacity: 0.5;
 }

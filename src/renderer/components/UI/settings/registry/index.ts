@@ -3,6 +3,7 @@ import { CONNECTIONS_SECTIONS } from '@/components/UI/settings/registry/connecti
 import { DEVELOPER_SECTIONS } from '@/components/UI/settings/registry/developer'
 import { GENERAL_SECTIONS } from '@/components/UI/settings/registry/general'
 import { LABELS_SECTIONS } from '@/components/UI/settings/registry/labels'
+import { MODELS_SECTIONS } from '@/components/UI/settings/registry/models'
 import { SCENE_SECTIONS } from '@/components/UI/settings/registry/scene'
 import { STORAGE_SECTIONS } from '@/components/UI/settings/registry/storage'
 import type { PanelItem, SectionItem, SettingDef } from '@/components/UI/settings/registry/types'
@@ -17,6 +18,7 @@ export const SETTINGS: readonly SettingDef[] = [
   GENERAL_SECTIONS,
   CONNECTIONS_SECTIONS,
   LABELS_SECTIONS,
+  MODELS_SECTIONS,
   SCENE_SECTIONS,
   WEATHER_SECTIONS,
   CAMERA_SECTIONS,

@@ -13,7 +13,7 @@ describe('DrawerRail', () => {
       'General',
       'Configuration',
       'Traffic &amp; Labels',
-      'Aircraft',
+      'Aircraft Models',
       'Graphics',
       'Weather',
       'Camera &amp; Input',

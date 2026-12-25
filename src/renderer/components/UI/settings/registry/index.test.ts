@@ -1,5 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTINGS } from '@/components/UI/settings/registry'
+
+vi.mock('@/services/AircraftModelService', () => ({
+  aircraftModelService: { clearCache: vi.fn() },
+}))
+
+vi.mock('@/services/MSFSModelConversionService', () => ({
+  MSFSModelConversionService: { indexSourceOnDemand: vi.fn() },
+}))
+
+vi.mock('@/stores/indexingStore', () => ({
+  useIndexingStore: {
+    getState: () => ({ startIndexing: vi.fn(), updateProgress: vi.fn(), finishIndexing: vi.fn(), cancel: vi.fn() }),
+  },
+}))
+
 import type { ControlSpec, SettingValue } from '@/components/UI/settings/registry/types'
 import {
   currentSettings,
@@ -58,6 +73,11 @@ function otherValues(control: ControlSpec, value: SettingValue): SettingValue[] 
   }
 }
 
+/** A shared setting may reach its store a few microtasks after its write is called */
+function settle(): Promise<void> {
+  return new Promise((done) => setTimeout(done, 0))
+}
+
 beforeEach(() => {
   // The stores warn that this Node run has nothing to save to
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -93,38 +113,43 @@ describe('the settings registry', () => {
     }
   })
 
-  it.each(BY_ID)('%s reads back what it writes', (_id, def) => {
+  it.each(BY_ID)('%s reads back what it writes', async (_id, def) => {
     for (const part of settingParts(def)) {
       for (const next of otherValues(part.control, part.read(currentSettings()))) {
         void part.write(next)
+        await settle()
         expect(part.read(currentSettings())).toBe(next)
       }
     }
   })
 
-  it.each(BY_ID)('%s is changed once written and unchanged once reset', (_id, def) => {
+  it.each(BY_ID)('%s is changed once written and unchanged once reset', async (_id, def) => {
     const changed = () => isChanged(def, currentSettings(), referenceSettings('high'))
     expect(changed()).toBe(false)
     for (const part of settingParts(def)) {
       for (const next of otherValues(part.control, part.read(currentSettings()))) {
         void part.write(next)
+        await settle()
         expect(changed()).toBe(true)
         resetSetting(def)
+        await settle()
         expect(changed()).toBe(false)
       }
     }
   })
 
-  it.each(LEVELS)('shows %s again once every row is reset', (level) => {
+  it.each(LEVELS)('shows %s again once every row is reset', async (level) => {
     useSettingsStore.getState().applyQualityLevel(level)
     for (const def of SETTINGS) {
       for (const part of settingParts(def)) {
         void part.write(otherValues(part.control, part.read(currentSettings()))[0])
       }
     }
+    await settle()
     expect(matchQualityLevel(useSettingsStore.getState())).toBe('custom')
 
     for (const def of SETTINGS) resetSetting(def)
+    await settle()
     expect(matchQualityLevel(useSettingsStore.getState())).toBe(level)
   })
 })

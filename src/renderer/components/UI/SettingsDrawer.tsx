@@ -13,7 +13,6 @@ import { DRAWER_MIN_WIDTH } from '@/components/UI/settings/drawerRules'
 import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
 import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import SettingsAboutTab from './SettingsAboutTab'
-import SettingsAircraftLabelsTab from './SettingsAircraftLabelsTab'
 import SettingsConfigurationTab from './SettingsConfigurationTab'
 import SettingsGraphicsWeatherTab from './SettingsGraphicsWeatherTab'
 import SettingsModsTab from './SettingsModsTab'
@@ -34,14 +33,13 @@ function DrawerPage({ category, ...props }: PageProps & { category: DrawerCatego
     case 'configuration':
       return <SettingsConfigurationTab />
     case 'labels':
+    case 'models':
     case 'developer':
     case 'weather':
     case 'camera':
     case 'storage':
     case 'general':
       return <CategoryPage sections={REGISTRY_PAGES[category]} />
-    case 'aircraft':
-      return <SettingsAircraftLabelsTab />
     case 'graphics':
       return <SettingsGraphicsWeatherTab onRestartNeeded={props.onRestartNeeded} />
     case 'mods':

@@ -177,6 +177,7 @@ The indicator uses source-aware thresholds: vNAS data is considered stale after 
 - **MSFS Model List:** A browser gets the models of the sources that are enabled on the host and installed in its Community folder. While the host is still listing them (just after it starts, for example), the browser uses last session's models and asks again every 10 seconds, for up to 15 minutes; after that, reload the page to ask again
 - **Updates:** Update checks and downloads happen on the host PC only
 - **General tab:** Updates, Import / Export Settings and Repair Settings Migration are not shown
+- **Aircraft Models tab:** Model Sources, VMR Files and Model Cache are not shown, and the other MSFS model settings are read-only
 - **Mods:** All mods must be installed on the host PC (remote clients access them via HTTP)
 
 ### Firewall Configuration
@@ -816,7 +817,7 @@ Access these settings in **Settings > Graphics > Terrain & Buildings**.
 
 ## Settings
 
-Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. On General, Traffic & Labels, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
+Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live. The column of icons on its left switches between the categories (tabs) described below. On General, Traffic & Labels, Aircraft Models, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
@@ -847,15 +848,6 @@ In a remote browser, Updates, Import / Export Settings and Repair Settings Migra
 | **RealTraffic License Key** | Required for RealTraffic data | - |
 | **HTTP Server** | Enable remote browser access on port 8765 | Off |
 | **Allow devices outside the local network** | Let VPN or internet devices connect to the HTTP server | Off |
-| **MSFS Community Path** | Path to MSFS Community folder | Auto-detected |
-| **Enable FSLTL Models** | Use converted FSLTL aircraft models | On |
-| **Enable AIG Models** | Use converted AIG aircraft models | On |
-| **Model Priority** | Which model source to prefer | FSLTL First |
-| **Texture Scale** | Resolution for converted textures | 1K |
-| **Cache Directory** | Where to store converted models | App temp folder |
-| **Cache Size Limit** | Max disk space for model cache | 5 GB |
-
-See the [MSFS Model Support](#msfs-model-support) section for details on using FSLTL and AIG models.
 
 **Getting a Cesium Ion Token:**
 1. Create a free account at [cesium.com/ion](https://cesium.com/ion)
@@ -894,14 +886,33 @@ In a remote browser, the settings that all devices share are shown read-only, ma
 - **Active Only**: Show labels only for aircraft above 5 knots
 - **None**: Hide all ground aircraft labels (models still visible)
 
-### Aircraft Tab
+### Aircraft Models Tab
+
+**Aircraft rendering:**
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Built-in Model Tint** | Color tint for generic models | Light Blue |
-| **Aircraft Silhouettes** | Black outlines on built-in models (high GPU cost) | Off |
-| **Orientation Emulation** | Aircraft pitch/roll physics simulation | On |
-| **Emulation Intensity** | Strength of pitch/roll effects | 100% |
+| **FSLTL Model Brightness** | Brightness of imported FSLTL models; 100% keeps the livery colors | 100% |
+| **Built-in Model Brightness** | Brightness of the built-in (FR24) models | 170% |
+| **Built-in Model Tint** | Color tint for the built-in models | Light Blue |
+| **Emulate Aircraft Pitch/Roll** | Tilts aircraft based on climb, descent and turn rate | On |
+| **Orientation Intensity** | Strength of pitch/roll; needs Emulate Aircraft Pitch/Roll | 100% |
+| **Aircraft Outlines** | Black outlines on built-in models (high GPU cost): On, Main Only (not in insets) or Off | Off |
+
+**MSFS aircraft models:**
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Model Sources** | The MSFS Community Folder, and FSLTL and AIG, each with a switch, in priority order | Both on, FSLTL first |
+| **VMR Files** | Imported model matching rules, in priority order | None |
+| **Texture Quality** | Resolution for converted textures | 1K |
+| **Cache Size Limit** | Max disk space for the model cache | 5 GB |
+| **Skip generic VMR matches** | Ignores rules that map to generic white models, so an airline-liveried model is found and scaled instead | Off |
+| **Model Cache** | Model Cache Directory, Cache Status and **Clear Cache** | App data folder |
+
+In a remote browser, Model Sources, VMR Files and Model Cache are hidden, and Texture Quality, Cache Size Limit and Skip generic VMR matches are read-only, marked "Set on the host computer".
+
+See the [MSFS Model Support](#msfs-model-support) section for details on using FSLTL and AIG models.
 
 ### Graphics Tab
 
@@ -1071,11 +1082,11 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 
 ### Setup
 
-1. Open **Settings > Configuration**
-2. Set your **MSFS Community folder path** (auto-detected if MSFS is installed)
+1. Open **Settings > Aircraft Models** (desktop app)
+2. Set your **MSFS Community Folder** (auto-detected if MSFS is installed)
 3. Enable **FSLTL** and/or **AIG** models as desired
-4. Set **Model Priority** to choose which source takes precedence when both have a livery
-5. Optionally configure a **Cache Directory** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
+4. Order the sources under **Model Sources** to choose which takes precedence when both have a livery
+5. Optionally choose a **Model Cache Directory** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
 
 ### Model Matching
 
