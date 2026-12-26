@@ -24,9 +24,10 @@
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
   - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
     - [ ] TC3D-567 Install and remove official scenery from the running app · release vNext
-      - [ ] TC3D-586 Add the scenery public key and try the download end to end · release vNext
+      - [/] TC3D-586 Add the scenery public key and try the download end to end · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
+  - [ ] TC3D-624 Fix the end wall and glass roof of the KDEN Westin hotel · release vNext
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-554 Stand the default camera on the scenery tower's own ground · release vNext+1
@@ -62,12 +63,14 @@
 ### No milestone
 - [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext+1
 - [ ] TC3D-330 Draw rain, snow and lightning in inset viewports · release vNext
+  - [ ] TC3D-621 Draw rain and snow in insets, fewer drops as they get smaller · release vNext
+  - [ ] TC3D-622 Flash insets with the main view in a thunderstorm · release vNext
 - [ ] TC3D-332 Draw cloud types from METAR cover and CB/TCU · release vNext
 - [ ] TC3D-334 Upscale the cloud pass temporally with a depth-aware upsample · release vNext
 - [ ] TC3D-335 Replace the cloud value noise and one-sample lighting with Perlin-Worley noise and multi-scattering · release vNext
-- [ ] TC3D-337 Draw rain droplets on the tower cab glass · release vNext
+  - [/] TC3D-623 Give clouds billowing shapes and torn edges · release vNext
+- [/] TC3D-337 Draw rain droplets on the tower cab glass · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
-- [/] TC3D-604 Try rain splashes on wet ground and let the owner decide · release vNext
 
 ## OSM buildings
 
@@ -309,7 +312,6 @@
 - [ ] TC3D-536 Raise the Rust toolchain to 1.101.0
 - [ ] TC3D-537 Route the dev app and vNAS builds to the builder
 - [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
-- [/] TC3D-618 Try the headless shell in place of Edge for stills and playwright-headless · release vNext
 
 ## Dependency updates
 
