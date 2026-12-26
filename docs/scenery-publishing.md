@@ -46,6 +46,8 @@ The script publishes what is in the `scenery/{ICAO}/` folders of the working tre
 
 The password is asked for on the terminal, or read from `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. When nothing changed, both commands print `nothing to publish` and ask for no password.
 
+Node can also load the password from a private file outside the repository: `node --env-file={file} scripts/scenery/publish.ts publish`, the file holding `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. That file is not the repo's `.env`, because the app's installer signing uses the same name for another key.
+
 The summary starts `list {N}: ... airport(s) to publish, ... file(s) to upload, list ... bytes`, then has one line for each changed airport: `new {version}` or `{old} -> {new}` with its number of files, or `name only`.
 
 An airport marked `already public` has a release with exactly these files, for example from a run that stopped partway. Its files are checked and not uploaded again.
