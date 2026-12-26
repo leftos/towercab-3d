@@ -23,6 +23,7 @@ import { useWeatherStore } from '@/stores/weatherStore'
 import type { ViewMode, WeatherQualityPreset, WindState } from '@/types'
 import { type CloudDriftState, createCloudDrift, stepCloudDrift } from '@/utils/cloudDrift'
 import { type CloudFormUniforms, type CloudLayerUniform, cloudFormUniforms, isStormForm } from '@/utils/cloudForm'
+import { cloudLightAt } from '@/utils/cloudLight'
 import { stormsWithin } from '@/utils/cloudNoise'
 import {
   type CloudNoiseTextures,
@@ -494,6 +495,23 @@ function cloudNoiseUniforms(noise: CloudNoiseTextures, quality: { current: Weath
   }
 }
 
+/** The colours the sun and the sky give the clouds, from the sun's height over the frame */
+function cloudLightUniforms(viewer: Cesium.Viewer, frame: () => EnuFrame) {
+  const { context } = viewer.scene as unknown as {
+    context: { uniformState: { sunDirectionWC: Cesium.Cartesian3 } }
+  }
+  const sunEnu = new Cesium.Cartesian3()
+  const light = { sun: new Cesium.Cartesian3(), sky: new Cesium.Cartesian3() }
+  const current = () => {
+    Cesium.Matrix3.multiplyByVector(frame().ecefToEnuRotation, context.uniformState.sunDirectionWC, sunEnu)
+    return cloudLightAt(Cesium.Math.toDegrees(Math.asin(Cesium.Math.clamp(sunEnu.z, -1, 1))), light)
+  }
+  return {
+    u_sunColor: () => current().sun,
+    u_skyColor: () => current().sky,
+  }
+}
+
 /**
  * Builds the cloud and composite passes. Without noise textures the cloud pass is
  * an empty one, since a 3D sampler cannot be left unbound. Cesium reads uniforms only while the
@@ -562,6 +580,7 @@ function createStage(
       ...shared,
       ...(noise ? cloudNoiseUniforms(noise, qualityRef) : {}),
       ...cloudLayerUniforms(refs),
+      ...cloudLightUniforms(viewer, frame),
       u_steps: () => Cesium.Math.clamp(Math.round(qualityRef.current.steps), 4, CLOUD_STAGE_MAX_STEPS),
       u_densityScale: () => qualityRef.current.densityScale,
       u_radius: () => qualityRef.current.radius,

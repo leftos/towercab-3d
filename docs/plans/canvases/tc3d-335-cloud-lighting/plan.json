@@ -1,0 +1,15 @@
+{
+  "views": [
+    {"name":"sct-noon","hour":12,"heading":300,"pitch":12,"clouds":[{"type":"SCT","altitudeFt":3000,"convective":null}],"visibilitySM":10},
+    {"name":"bkn-low-toward","sunElevation":8,"fromSun":0,"pitch":12,"clouds":[{"type":"BKN","altitudeFt":3500,"convective":null}],"visibilitySM":10},
+    {"name":"bkn-low-away","sunElevation":8,"fromSun":180,"pitch":12,"clouds":[{"type":"BKN","altitudeFt":3500,"convective":null}],"visibilitySM":10},
+    {"name":"sct-sunset-toward","sunElevation":0,"fromSun":0,"pitch":12,"clouds":[{"type":"SCT","altitudeFt":3000,"convective":null}],"visibilitySM":10},
+    {"name":"bkn-sunset","sunElevation":0,"heading":300,"pitch":12,"clouds":[{"type":"BKN","altitudeFt":3500,"convective":null}],"visibilitySM":10},
+    {"name":"ovc-day","hour":12,"heading":205,"pitch":12,"clouds":[{"type":"OVC","altitudeFt":800,"convective":null}],"visibilitySM":10},
+    {"name":"cb-day","hour":12,"heading":120,"pitch":14,"clouds":[{"type":"FEW","altitudeFt":3000,"convective":"CB"}],"visibilitySM":10},
+    {"name":"bkn-haze","hour":12,"heading":110,"pitch":8,"clouds":[{"type":"BKN","altitudeFt":2000,"convective":null}],"visibilitySM":3},
+    {"name":"bkn-haze-sunset","sunElevation":0,"heading":300,"pitch":8,"clouds":[{"type":"BKN","altitudeFt":2000,"convective":null}],"visibilitySM":3},
+    {"name":"sct-dusk","sunElevation":-4,"fromSun":0,"pitch":12,"clouds":[{"type":"SCT","altitudeFt":3000,"convective":null}],"visibilitySM":10},
+    {"name":"cb-night-flash","hour":22,"heading":253,"pitch":18,"clouds":[{"type":"SCT","altitudeFt":3000,"convective":"CB"}],"visibilitySM":10,"flash":253}
+  ]
+}

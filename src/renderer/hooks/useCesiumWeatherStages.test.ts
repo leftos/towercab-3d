@@ -298,6 +298,7 @@ function fakeViewer() {
       frustum: { fovy: Math.PI / 4, aspectRatio: 1.5 },
     },
     scene: {
+      context: { uniformState: { sunDirectionWC: new Cesium.Cartesian3(0, 0, 1) } },
       postProcessStages: stages,
       preRender: new Cesium.Event(),
       terrainProviderChanged: new Cesium.Event(),
@@ -654,6 +655,56 @@ describe('useCesiumWeatherStages cloud noise', () => {
       cloudNoise.arrive({})
       expect(cloudNoise.made).toHaveLength(0)
     })
+  })
+})
+
+describe('useCesiumWeatherStages cloud light', () => {
+  /** Puts the sun this many degrees above the horizon of the airport, in the west. */
+  function setSun(viewer: FakeViewer, elevationDeg: number): void {
+    const elevation = Cesium.Math.toRadians(elevationDeg)
+    const place = Cesium.Cartesian3.fromDegrees(OPTIONS.refLon ?? 0, OPTIONS.refLat ?? 0)
+    const toFixed = Cesium.Transforms.eastNorthUpToFixedFrame(place)
+    const enu = new Cesium.Cartesian3(-Math.cos(elevation), 0, Math.sin(elevation))
+    Cesium.Matrix4.multiplyByPointAsVector(toFixed, enu, viewer.scene.context.uniformState.sunDirectionWC)
+  }
+
+  function expectLight(sun: readonly number[], sky: readonly number[]): void {
+    const pass = cesiumFakes.created.findLast((created) => created.textureScale !== undefined)
+    // Both are read before either is checked, as a draw does.
+    const drawn = [pass?.uniforms?.u_sunColor?.(), pass?.uniforms?.u_skyColor?.()] as (Cesium.Cartesian3 | undefined)[]
+    for (const [i, expected] of [sun, sky].entries()) {
+      expect(drawn[i]?.x).toBeCloseTo(expected[0], 6)
+      expect(drawn[i]?.y).toBeCloseTo(expected[1], 6)
+      expect(drawn[i]?.z).toBeCloseTo(expected[2], 6)
+    }
+  }
+
+  beforeEach(() => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+  })
+
+  it.each([
+    ['at noon', 60, [1.0, 0.98, 0.95], [0.58, 0.65, 0.73]],
+    ['at a low sun', 2, [1.07, 0.88, 0.68], [0.595, 0.635, 0.7]],
+    ['at night', -30, [1.0, 0.98, 0.95], [0.62, 0.66, 0.7]],
+  ])('gives the cloud pass the colours of the sun and the sky %s', async (_when, elevationDeg, sun, sky) => {
+    const viewer = fakeViewer()
+    setSun(viewer, elevationDeg)
+    await renderSettled(viewer)
+    expectLight(sun, sky)
+  })
+
+  it('follows the sun after the stage is added again to stay last', async () => {
+    const viewer = fakeViewer()
+    setSun(viewer, 60)
+    await renderSettled(viewer)
+    const passes = cloudTextures().length
+    viewer.scene.postProcessStages.add({ name: 'added later' })
+    viewer.scene.preRender.raiseEvent()
+    await renderSettled(viewer)
+    expect(cloudTextures().length).toBeGreaterThan(passes)
+    setSun(viewer, 2)
+    expectLight([1.07, 0.88, 0.68], [0.595, 0.635, 0.7])
   })
 })
 

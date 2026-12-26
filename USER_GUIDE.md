@@ -744,7 +744,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
 - Clouds have billowing shapes, with torn edges at [Weather Quality](#weather-settings) High and Medium; at Low the edges are smooth
 - Clouds appear once their noise files have loaded; a failed download is tried again every 30 seconds
-- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer with a BKN or OVC layer above it is drawn grey on top, with no bright streaks along the horizon. A CB or TCU counts a layer as above it only when that layer's base is at least halfway up the cloud, so one that rises through a deck stays sunlit
+- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer with a BKN or OVC layer above it gets no direct sun on top, with no bright streaks along the horizon. A CB or TCU counts a layer as above it only when that layer's base is at least halfway up the cloud, so one that rises through a deck stays sunlit
+- Clouds take the light of the hour: the sunlit side turns cream with a low sun and orange at sunset, the shadow side takes a sky colour (the haze's under heavy cover or in low visibility), and thin edges toward the sun glow
 - The type of cloud follows the report. CB is drawn as tall storm clouds with flat anvils, TCU as towering cumulus. Otherwise BKN and OVC are stratus below 2,000 ft above the ground and stratocumulus from there; FEW and SCT are cumulus below 6,500 ft and flat patches from there
 - A layer above can cut off the clouds under it, and a cut-off CB has no anvil. CB and TCU rise through a layer that is close above their base
 - A layer hovering at one of these limits keeps its type instead of changing back and forth

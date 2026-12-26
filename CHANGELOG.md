@@ -27,6 +27,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - The interpolated weather line now marks thunderclouds and towering clouds, as in SCT045CB.
 - Clouds now billow with ragged edges (smooth at Low **Weather Quality**), and drawing them slows the app far less.
 - Clouds now take the shape the report calls for: flat low decks, separate fair-weather clouds, tall towering ones, and thunderclouds with an anvil.
+- Clouds now take the light of the hour: cream under a low sun, orange at sunset, with thin edges that glow toward the sun.
 - Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.

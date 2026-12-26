@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE, WEATHER_STAGE_PRESETS } from '@/constants'
-import { CLOUD_NOISE, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_NOISE, CLOUD_STORM, WEATHER_STAGE_FOG_TINTS, WET_GROUND_SPLASHES } from '@/constants/weather'
 import stageHookSource from '@/hooks/useCesiumWeatherStages.ts?raw'
 import {
   CLOUD_STAGE_FS,
@@ -70,8 +70,32 @@ describe('cloud deck shader', () => {
     expect(source).not.toContain('0.40, 0.43, 0.50')
   })
 
-  it('takes the cloud underside colour from the fog grey', () => {
-    expect(glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')).toContain('vec3 dark = FOG_GREY *')
+  it('takes the shadow side from the sky, and from the haze under an overcast, in haze and at night', () => {
+    const light = glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')
+    expect(light).toContain('vec3 sky = shadowColor(layer.z);')
+    expect(light).toContain('vec3 dark = sky *')
+    const shadow = glslFunction(CLOUD_STAGE_FS, 'vec3 shadowColor(')
+    // By coverage: the sky's colour up to 0.5, part of the way at 0.7, the haze's at 1.
+    expect(shadow).toContain('float overcast = smoothstep(0.5, 1.0, coverage);')
+    // By visibility: the sky's colour from 12 km and in clear air (0), the haze's at 3 statute miles, past 4 km part of the way.
+    expect(shadow).toContain('float seen = smoothstep(4000.0, 12000.0, u_visibility);')
+    expect(shadow).toContain('float hazy = u_visibility > 0.0 ? 1.0 - seen : 0.0;')
+    expect(shadow).toContain('return mix(u_skyColor, haze, max(max(overcast, hazy), 1.0 - daylight()));')
+  })
+
+  it('tints the haze on the shadow side only by the fog drawn and the daylight, never by the cover', () => {
+    const shadow = glslFunction(CLOUD_STAGE_FS, 'vec3 shadowColor(')
+    // No fog drawn (hazy is 0) or night (daylight is 0): the fog grey at any cover and tint. 3 SM by day: the tint.
+    expect(shadow).toContain('float hazy = u_visibility > 0.0 ? 1.0 - seen : 0.0;')
+    expect(shadow).toContain('vec3 haze = mix(FOG_GREY, u_fogTint, hazy * daylight());')
+    expect(shadow.match(/u_fogTint/g)).toHaveLength(1)
+  })
+
+  it('has a fog grey equal to the tint of plain fog, which so changes nothing', () => {
+    const grey = CLOUD_STAGE_FS.match(/const vec3 FOG_GREY = vec3\(([^)]*)\);/)?.[1]
+      .split(',')
+      .map(Number)
+    expect(grey).toEqual(WEATHER_STAGE_FOG_TINTS.fog)
   })
 
   it('drifts each layer with its own offset instead of a fixed time term', () => {
@@ -93,6 +117,67 @@ describe('cloud deck shader', () => {
     const lightsWithShade = (source: string) => /mix\([^;]*,\s*shade\)/.test(glslFunction(source, 'vec3 cloudLight('))
     expect(lightsWithShade(CLOUD_STAGE_FS)).toBe(true)
     expect(lightsWithShade(CLOUD_STAGE_FS.replace(', shade)', ', 0.0)'))).toBe(false)
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')).toContain('vec3 bright = mix(u_sunColor, sky, shade);')
+  })
+})
+
+describe('sunlight in the clouds', () => {
+  const light = () => glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')
+  const direct = () => glslFunction(CLOUD_STAGE_FS, 'float sunlight(')
+
+  it('works the phase out once a ray, before the march', () => {
+    const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
+    expect(CLOUD_STAGE_FS.match(/takeSunAngle\(/g)).toHaveLength(2)
+    expect(main.indexOf('takeSunAngle(rd, sun);')).toBeGreaterThanOrEqual(0)
+    expect(main.indexOf('takeSunAngle(rd, sun);')).toBeLessThan(main.indexOf('marchLayers('))
+    for (const perSample of [glslFunction(CLOUD_STAGE_FS, 'void gather('), light(), direct()])
+      expect(perSample).not.toMatch(/henyey|lobes\(|phase\(|pow\(|dot\(/)
+  })
+
+  it('scales the phase to 1 at right angles to the sun, with flatter lobes an octave on', () => {
+    const lobes = glslFunction(CLOUD_STAGE_FS, 'float lobes(')
+    expect(lobes).toContain('float ahead = henyey(cosAngle, 0.55 * keep);')
+    expect(lobes).toContain('float behind = henyey(cosAngle, -0.2 * keep);')
+    expect(lobes).toContain('return mix(ahead, behind, 0.35);')
+    expect(glslFunction(CLOUD_STAGE_FS, 'float phase(')).toContain(
+      'return mix(1.0, lobes(cosAngle, keep) / lobes(0.0, keep), 0.35);',
+    )
+    const angle = glslFunction(CLOUD_STAGE_FS, 'void takeSunAngle(')
+    expect(angle).toContain('const float KEEP = 0.5;')
+    expect(angle).toContain(
+      'g_phases = vec3(phase(cosAngle, 1.0), phase(cosAngle, KEEP), phase(cosAngle, KEEP * KEEP));',
+    )
+  })
+
+  it('sums three octaves of one light sample', () => {
+    expect(direct()).toContain('const float DEPTH = 0.6;')
+    expect(direct()).toContain('const float LIGHT = 0.4;')
+    expect(direct().match(/exp\(/g)).toHaveLength(3)
+    expect(direct().match(/g_phases\.[xyz]/g)).toEqual(['g_phases.x', 'g_phases.y', 'g_phases.z'])
+    expect(direct()).not.toMatch(/texture|cloudDensity|cellShade/)
+    expect(light().match(/cloudDensity\(/g)).toHaveLength(1)
+    expect(light().match(/cellShade\(/g)).toHaveLength(1)
+    expect(light()).not.toMatch(/texture|for \(/)
+  })
+
+  it('leaves the plain light at night and under an overcast', () => {
+    expect(direct()).toContain('float covered = smoothstep(0.7, 1.0, coverage);')
+    expect(direct()).toContain('return mix(plain, many, g_sunUp * (1.0 - covered));')
+    expect(glslFunction(CLOUD_STAGE_FS, 'void takeSunAngle(')).toContain('g_sunUp = smoothstep(-0.1, 0.0, sun.z);')
+  })
+
+  it('rolls off what is over the knee before the flash is added', () => {
+    expect(light()).toMatch(/return rollOff\(lit \* \(0\.08 \+ 0\.92 \* daylight\(\)\)\);/)
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec3 rollOff(')).toContain('const float KNEE = 0.9;')
+    expect(CLOUD_STAGE_FS.match(/rollOff\(/g)).toHaveLength(2)
+    const gather = glslFunction(CLOUD_STAGE_FS, 'void gather(')
+    expect(gather.indexOf('cloudLight(')).toBeLessThan(gather.indexOf('flashLight('))
+  })
+
+  it('dims no edge by its density', () => {
+    expect(CLOUD_STAGE_FS).not.toMatch(/powder/i)
+    expect(CLOUD_STAGE_FS).toContain('vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {')
+    expect(light()).not.toMatch(/\bdensity\b/)
   })
 })
 

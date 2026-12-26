@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How should clouds be lit?</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #14181d; color: #e6e9ed; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 2400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
+  h2 { font-size: 22px; line-height: 1.3; margin: 0 0 2px; }
+  p { max-width: 100ch; margin: 0 0 10px; }
+  dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 12px; margin: 20px 0 0; }
+  dt { font-weight: 600; grid-row: 1; }
+  dd { margin: 0; max-width: 56ch; }
+  .row { margin-top: 48px; }
+  .facts { color: #aab3be; margin-bottom: 2px; }
+  code { font: 14px Consolas, monospace; color: #e6e9ed; }
+  .facts code { margin-right: 6px; }
+  .lanes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  figure { position: relative; margin: 0; }
+  figure button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+  button:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { position: absolute; left: 8px; bottom: 8px; padding: 1px 9px; background: #14181dd9; border-radius: 4px; font-size: 14px; pointer-events: none; }
+  .notes { margin-top: 56px; padding-top: 28px; border-top: 1px solid #343c46; }
+  .notes h2 { margin-top: 28px; }
+  .notes h2:first-child { margin-top: 0; }
+  table { border-collapse: collapse; margin: 8px 0 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: 5px 28px 5px 0; border-bottom: 1px solid #343c46; }
+  th { font-weight: 600; }
+  dialog { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0b0d10; color: inherit; }
+  dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  dialog nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; }
+  dialog nav button { padding: 4px 12px; border: 1px solid #4a5563; border-radius: 4px; background: #1d232a; color: inherit; font: inherit; cursor: pointer; }
+  dialog nav button[aria-pressed="true"] { background: #e6e9ed; color: #14181d; }
+  dialog nav span { margin-left: auto; color: #aab3be; }
+  dialog img { width: 100%; height: 100%; object-fit: contain; }
+  @media (max-width: 1000px) {
+    .lanes, dl { grid-template-columns: 1fr; }
+    dt { grid-row: auto; margin-top: 10px; }
+    table { display: block; overflow-x: auto; }
+  }
+</style>
+</head>
+<body data-no-lightbox>
+<main>
+  <h1>How should clouds be lit?</h1>
+  <p>Today a cloud is white where the sun reaches it and grey where it does not, at every hour, and it looks the same toward the sun as away from it. The other three lanes each add one thing to the lane before.</p>
+  <p>San Francisco (KSFO) from the tower, weather quality High, no wind. Within a row only the light on the clouds differs. Click a picture for full size, then press A, B, C or D to switch lanes in place, and the up and down arrows for the next view.</p>
+  <dl>
+    <dt>A: today</dt>
+    <dd>White and grey, darker at night.</dd>
+    <dt>B: sun and sky colour</dt>
+    <dd>The lit side takes the colour of the sun: white by day, cream when it is low, orange at sunset. The shaded side takes a cool sky colour, and goes back to the grey of the haze under a closed sky or in fog.</dd>
+    <dt>C: B with a silver lining</dt>
+    <dd>Thin edges near the sun light up, and some light gets through to the shaded side. The brightest parts are held back so that they keep their colour.</dd>
+    <dt>D: C with darker edges</dt>
+    <dd>Thin parts of the cloud get darker when you look away from the sun, which brings out the lumps.</dd>
+  </dl>
+  <section class="row" id="sct-noon">
+    <h2>Scattered at 3,000 ft, noon</h2>
+    <p class="facts"><code>SCT030</code> Sun 29 degrees up. Looking north-west, the sun behind on the left.</p>
+    <p>Look at the shaded undersides: a warm grey in A, a cool blue-grey in B and C. In D the lit faces turn greyer and the lumps in them show more.</p>
+    <div class="lanes">
+      <figure><button type="button"><img src="img/sct-noon-a.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, noon, lane A"></button><figcaption>A: today</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-noon-b.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, noon, lane B"></button><figcaption>B: sun and sky colour</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-noon-c.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, noon, lane C"></button><figcaption>C: B with a silver lining</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-noon-d.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, noon, lane D"></button><figcaption>D: C with darker edges</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="bkn-low-toward">
+    <h2>Broken at 3,500 ft, low sun, looking toward it</h2>
+    <p class="facts"><code>BKN035</code> Sun 8 degrees up. The sun stands just over the hills, behind the cloud.</p>
+    <p>Look at the thin edges round the sun: white in A, a dull cream in B, bright cream in C. The grey underside gets a little lighter in C. D looks the same as C, because its darkening is off toward the sun.</p>
+    <div class="lanes">
+      <figure><button type="button"><img src="img/bkn-low-toward-a.webp" width="1920" height="1080" alt="Broken at 3,500 ft, low sun, looking toward it, lane A"></button><figcaption>A: today</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-low-toward-b.webp" width="1920" height="1080" alt="Broken at 3,500 ft, low sun, looking toward it, lane B"></button><figcaption>B: sun and sky colour</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-low-toward-c.webp" width="1920" height="1080" alt="Broken at 3,500 ft, low sun, looking toward it, lane C"></button><figcaption>C: B with a silver lining</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-low-toward-d.webp" width="1920" height="1080" alt="Broken at 3,500 ft, low sun, looking toward it, lane D"></button><figcaption>D: C with darker edges</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="bkn-low-away">
+    <h2>Broken at 3,500 ft, low sun, looking away from it</h2>
+    <p class="facts"><code>BKN035</code> Sun 8 degrees up. The same moment, turned round.</p>
+    <p>Look at the large lit patch at the top: white in A, cream in B and C. D breaks it up into lumps and takes some of its light.</p>
+    <div class="lanes">
+      <figure><button type="button"><img src="img/bkn-low-away-a.webp" width="1920" height="1080" alt="Broken at 3,500 ft, low sun, looking away from it, lane A"></button><figcaption>A: today</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-low-away-b.webp" width="1920" height="1080" alt="Broken at 3,500 ft, low sun, looking away from it, lane B"></button><figcaption>B: sun and sky colour</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-low-away-c.webp" width="1920" height="1080" alt="Broken at 3,500 ft, low sun, looking away from it, lane C"></button><figcaption>C: B with a silver lining</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-low-away-d.webp" width="1920" height="1080" alt="Broken at 3,500 ft, low sun, looking away from it, lane D"></button><figcaption>D: C with darker edges</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="sct-sunset-toward">
+    <h2>Scattered at 3,000 ft, sunset, looking toward the sun</h2>
+    <p class="facts"><code>SCT030</code> Sun on the horizon. Looking south-west.</p>
+    <p>The clearest view of what C adds. The edges are grey in A and orange but dim in B; in C they glow, and you can see which edges are thin.</p>
+    <div class="lanes">
+      <figure><button type="button"><img src="img/sct-sunset-toward-a.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, sunset, looking toward the sun, lane A"></button><figcaption>A: today</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-sunset-toward-b.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, sunset, looking toward the sun, lane B"></button><figcaption>B: sun and sky colour</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-sunset-toward-c.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, sunset, looking toward the sun, lane C"></button><figcaption>C: B with a silver lining</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-sunset-toward-d.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, sunset, looking toward the sun, lane D"></button><figcaption>D: C with darker edges</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="bkn-sunset">
+    <h2>Broken at 3,500 ft, sunset, from the tower</h2>
+    <p class="facts"><code>BKN035</code> Sun on the horizon. Looking north-west, the sun 60 degrees to the left.</p>
+    <p>Look at how far the orange goes over the whole sky, and how it sits against the dark sky and the grey ground, which stay as they are today.</p>
+    <div class="lanes">
+      <figure><button type="button"><img src="img/bkn-sunset-a.webp" width="1920" height="1080" alt="Broken at 3,500 ft, sunset, from the tower, lane A"></button><figcaption>A: today</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-sunset-b.webp" width="1920" height="1080" alt="Broken at 3,500 ft, sunset, from the tower, lane B"></button><figcaption>B: sun and sky colour</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-sunset-c.webp" width="1920" height="1080" alt="Broken at 3,500 ft, sunset, from the tower, lane C"></button><figcaption>C: B with a silver lining</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-sunset-d.webp" width="1920" height="1080" alt="Broken at 3,500 ft, sunset, from the tower, lane D"></button><figcaption>D: C with darker edges</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="cb-day">
+    <h2>Thunderstorm at 3,000 ft, noon</h2>
+    <p class="facts"><code>FEW030CB</code> Sun 29 degrees up. Looking south-east.</p>
+    <p>Open it full size. A, B and C differ little: a cooler shadow side. D puts a fine speckle on the lit side of the tower.</p>
+    <div class="lanes">
+      <figure><button type="button"><img src="img/cb-day-a.webp" width="1920" height="1080" alt="Thunderstorm at 3,000 ft, noon, lane A"></button><figcaption>A: today</figcaption></figure>
+      <figure><button type="button"><img src="img/cb-day-b.webp" width="1920" height="1080" alt="Thunderstorm at 3,000 ft, noon, lane B"></button><figcaption>B: sun and sky colour</figcaption></figure>
+      <figure><button type="button"><img src="img/cb-day-c.webp" width="1920" height="1080" alt="Thunderstorm at 3,000 ft, noon, lane C"></button><figcaption>C: B with a silver lining</figcaption></figure>
+      <figure><button type="button"><img src="img/cb-day-d.webp" width="1920" height="1080" alt="Thunderstorm at 3,000 ft, noon, lane D"></button><figcaption>D: C with darker edges</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="bkn-haze-sunset">
+    <h2>Broken at 2,000 ft in 3 miles of haze, sunset</h2>
+    <p class="facts"><code>3SM BKN020</code> Sun on the horizon. Looking north-west, the sun 60 degrees to the left.</p>
+    <p>Look where the clouds run into the haze. The haze stays grey in every lane, so in B, C and D orange clouds fade into grey. There is no hard line.</p>
+    <div class="lanes">
+      <figure><button type="button"><img src="img/bkn-haze-sunset-a.webp" width="1920" height="1080" alt="Broken at 2,000 ft in 3 miles of haze, sunset, lane A"></button><figcaption>A: today</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-haze-sunset-b.webp" width="1920" height="1080" alt="Broken at 2,000 ft in 3 miles of haze, sunset, lane B"></button><figcaption>B: sun and sky colour</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-haze-sunset-c.webp" width="1920" height="1080" alt="Broken at 2,000 ft in 3 miles of haze, sunset, lane C"></button><figcaption>C: B with a silver lining</figcaption></figure>
+      <figure><button type="button"><img src="img/bkn-haze-sunset-d.webp" width="1920" height="1080" alt="Broken at 2,000 ft in 3 miles of haze, sunset, lane D"></button><figcaption>D: C with darker edges</figcaption></figure>
+    </div>
+  </section>
+  <section class="row" id="sct-dusk">
+    <h2>Scattered at 3,000 ft, dusk</h2>
+    <p class="facts"><code>SCT030</code> Sun 4 degrees below the horizon. Looking to where the sun went down.</p>
+    <p>B, C and D are nearly the same: blue-grey clouds with a faint pink edge, against plain grey in A.</p>
+    <div class="lanes">
+      <figure><button type="button"><img src="img/sct-dusk-a.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, dusk, lane A"></button><figcaption>A: today</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-dusk-b.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, dusk, lane B"></button><figcaption>B: sun and sky colour</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-dusk-c.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, dusk, lane C"></button><figcaption>C: B with a silver lining</figcaption></figure>
+      <figure><button type="button"><img src="img/sct-dusk-d.webp" width="1920" height="1080" alt="Scattered at 3,000 ft, dusk, lane D"></button><figcaption>D: C with darker edges</figcaption></figure>
+    </div>
+  </section>
+  <div class="notes">
+    <h2>Views left out</h2>
+    <p>Three views show no difference worth judging. A thunderstorm at night with a flash of lightning (<code>SCT030CB</code>) and an overcast by day (<code>OVC008</code>) look the same in all four lanes, as intended. Broken clouds in 3 miles of haze at noon differ only by a slightly lighter lit side in C and D; the sunset view above shows the same haze with a difference you can see.</p>
+    <h2>Looks wrong in the pictures</h2>
+    <p>In every lane, today’s included: the sky is dark green with stars at sunset, and the ground hardly darkens. The clouds do not change that.</p>
+    <p>In B, C and D: orange clouds stand over a sky, a haze and a ground that do not turn orange with them.</p>
+    <p>In D only: the speckle on the thunderstorm. It comes from the steps the cloud is drawn in, not from the cloud.</p>
+    <h2>The colours</h2>
+    <p>Red, green and blue by the height of the sun, blended evenly from one row to the next. Clouds then darken toward night exactly as they do today.</p>
+    <table>
+      <tr><th>Sun, degrees</th><th>Lit side</th><th>Shaded side</th></tr>
+      <tr><td>20 and higher</td><td>1.00 .98 .95</td><td>.58 .65 .73</td></tr>
+      <tr><td>10</td><td>1.00 .95 .87</td><td>.59 .65 .72</td></tr>
+      <tr><td>4</td><td>1.02 .89 .73</td><td>.59 .64 .71</td></tr>
+      <tr><td>0</td><td>1.12 .87 .63</td><td>.60 .63 .69</td></tr>
+      <tr><td>-3</td><td>1.00 .80 .70</td><td>.58 .62 .70</td></tr>
+      <tr><td>-6</td><td>.90 .85 .87</td><td>.58 .63 .71</td></tr>
+      <tr><td>-12 and lower</td><td colspan="2">as today: 1.00 .98 .95 and .62 .66 .70</td></tr>
+    </table>
+    <p>What each lane costs in frame rate is not measured here.</p>
+  </div>
+</main>
+<dialog aria-label="Full-size picture">
+  <nav></nav>
+  <img alt="">
+</dialog>
+<script>
+  const rows = [...document.querySelectorAll('.row')].map((row) => ({
+    title: row.querySelector('h2').textContent,
+    figures: [...row.querySelectorAll('figure')],
+  }))
+  const dialog = document.querySelector('dialog')
+  const nav = dialog.querySelector('nav')
+  const big = dialog.querySelector('img')
+  let row = 0
+  let lane = 0
+  const button = (text, act) => {
+    const made = document.createElement('button')
+    made.type = 'button'
+    made.textContent = text
+    made.onclick = act
+    nav.append(made)
+    return made
+  }
+  const show = (nextRow, nextLane) => {
+    row = (nextRow + rows.length) % rows.length
+    lane = (nextLane + 4) % 4
+    const small = rows[row].figures[lane].querySelector('img')
+    big.src = small.src
+    big.alt = small.alt
+    title.textContent = rows[row].title
+    tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === lane)))
+  }
+  const tabs = rows[0].figures.map((figure, i) => button(figure.querySelector('figcaption').textContent, () => show(row, i)))
+  const title = document.createElement('span')
+  nav.append(title)
+  button('Close', () => dialog.close())
+  rows.forEach(({ figures }, r) => figures.forEach((figure, l) => {
+    figure.querySelector('button').onclick = () => {
+      show(r, l)
+      dialog.showModal()
+    }
+  }))
+  dialog.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return
+    const picked = 'abcd'.indexOf(event.key.toLowerCase())
+    if (event.key.length === 1 && picked >= 0) show(row, picked)
+    else if (event.key === 'ArrowRight') show(row, lane + 1)
+    else if (event.key === 'ArrowLeft') show(row, lane - 1)
+    else if (event.key === 'ArrowDown') show(row + 1, lane)
+    else if (event.key === 'ArrowUp') show(row - 1, lane)
+    else return
+    event.preventDefault()
+  })
+</script>
+</body>
+</html>
