@@ -27,9 +27,6 @@
   - [ ] TC3D-547 Model KSTS scenery: control tower and key buildings · release vNext
   - [ ] TC3D-548 Model KAPC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
-  - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
-    - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
-      - [/] TC3D-639 Offer official scenery by banner, splash and picker mark · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
@@ -68,11 +65,10 @@
 
 ### No milestone
 - [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext+1
-- [ ] TC3D-330 Draw rain, snow and lightning in inset viewports · release vNext
-  - [ ] TC3D-622 Flash insets with the main view in a thunderstorm · release vNext
 - [ ] TC3D-334 Upscale the cloud pass temporally with a depth-aware upsample · release vNext
 - [/] TC3D-335 Light clouds with a phase function, sky light, sunset colour and multiple scattering · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
+- [ ] TC3D-659 Give an inset the main view's cloud drift when it opens · release vNext+1
 
 ## OSM buildings
 
@@ -180,24 +176,22 @@
 - [ ] TC3D-362 Ease the drawn height correctly when display time goes back mid-transition · release vNext
 - [ ] TC3D-374 Verify four unverified review findings on feat/aircraft-motion · release vNext
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
-- [ ] TC3D-378 Hold a vNAS aircraft whose firm stop the stop test misses, instead of extrapolating it · release vNext
 - [ ] TC3D-379 Keep a hovering helicopter out of lane B contact entry · release vNext
 - [ ] TC3D-391 Tidy the contact hold's stillness limits after TC3D-371 · release vNext
 - [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext
-- [ ] TC3D-408 Draw a moving aircraft left with one sample after a vNAS drop · release vNext
+- [/] TC3D-408 Draw a moving aircraft left with one sample after a vNAS drop · release vNext
 - [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext
 - [ ] TC3D-426 Parked-bracket ramp follow-ups: late receipt, heading and height on late capture, ramp vertical rate · release vNext
 - [ ] TC3D-452 Draw a helicopter hovering under 5 kt at its reported height · release vNext
-- [ ] TC3D-455 Move an aircraft leaving vNAS coverage to its next VATSIM report without a jump · release vNext
-- [/] TC3D-456 Stop a taxiing vNAS aircraft where its samples end instead of sliding on · release vNext
+- [/] TC3D-455 Move an aircraft leaving vNAS coverage to its next VATSIM report without a jump · release vNext
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height · release vNext
 - [ ] TC3D-458 Stop vNAS departures slowing onto the runway from reading Roll Out · release vNext
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
 - [ ] TC3D-588 Drawn aircraft stand still for one frame at each new report · release vNext+1
-- [/] TC3D-650 Do not read a taxiing aircraft as stopped from copies of one vNAS sample
 - [ ] TC3D-651 Order vNAS samples across a clock step in the three cases left over
 - [ ] TC3D-654 Bound how far a fast roll on the ground goes on without vNAS data · release vNext+1
+- [ ] TC3D-661 Ease an aircraft's position when it goes from extrapolation, or a wait, into a bracket
 
 ## Remote server hardening
 
@@ -306,6 +300,7 @@
 - [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
 - [ ] TC3D-646 Make the terrain debugging scripts read missing runway heights as the app does
 - [ ] TC3D-655 Let Biome check tests/, which biome.json leaves out
+- [ ] TC3D-662 Post release announcements to the TowerCab 3D Discord
 
 ## Dependency updates
 
@@ -376,6 +371,7 @@
 - [ ] TC3D-633 Say what was imported when the browser storage is full · release vNext+1
 - [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
+- [ ] TC3D-660 Review the app's own words for the habits of LLM prose
 
 ## Design files
 
