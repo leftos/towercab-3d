@@ -9,6 +9,7 @@ export const STORAGE_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'storage.storage.tileCache',
+        fileKeys: ['memory.inMemoryTileCacheSize', 'graphics.insetGraphics.cache'],
         label: 'Tile Cache',
         hint: 'Higher values = smoother panning, more RAM usage.',
         keywords: ['memory', 'terrain', 'imagery', 'performance'],
@@ -43,6 +44,7 @@ export const STORAGE_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'storage.replay.bufferDuration',
+        fileKeys: ['memory.maxReplayDurationMinutes'],
         label: 'Replay Buffer Duration',
         hint: 'How far back you can scrub.',
         keywords: ['record', 'rewind', 'memory'],

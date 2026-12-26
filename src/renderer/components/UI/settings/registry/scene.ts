@@ -97,6 +97,7 @@ const PICTURE_QUALITY: SettingSection = {
     },
     deviceSetting({
       id: 'scene.quality.maxFramerate',
+      fileKeys: ['graphics.maxFramerate', 'graphics.insetGraphics.maxFramerate'],
       label: 'Max Framerate',
       hint: 'Limits rendering to reduce GPU usage. Use 60 FPS for most displays.',
       keywords: ['performance', 'lag', 'stutter', 'frame rate'],
@@ -111,6 +112,7 @@ const PICTURE_QUALITY: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.quality.msaa',
+      fileKeys: ['graphics.msaaSamples', 'graphics.insetGraphics.msaa'],
       label: 'MSAA Samples',
       hint: 'Multisample anti-aliasing. Higher values reduce jagged edges.',
       keywords: ['antialiasing', 'smooth', 'blurry'],
@@ -140,6 +142,7 @@ const PICTURE_QUALITY: SettingSection = {
     }),
     sharedSetting({
       id: 'scene.quality.backend',
+      fileKeys: 'machine',
       label: 'Graphics Backend',
       hint:
         'GPU API used by the desktop app. Direct3D 11 is the most reliable on Windows. OpenGL and Vulkan can ' +
@@ -169,6 +172,7 @@ const PICTURE_QUALITY: SettingSection = {
     },
     deviceSetting({
       id: 'scene.quality.ambientOcclusion',
+      fileKeys: ['graphics.enableAmbientOcclusion'],
       label: 'Ambient Occlusion (HBAO)',
       hint: 'Darkens creases and corners for depth. Can cause visible banding artifacts - disable if you see dark bands.',
       get: (settings) => settings.graphics.enableAmbientOcclusion,
@@ -177,6 +181,7 @@ const PICTURE_QUALITY: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.quality.fxaa',
+      fileKeys: ['graphics.enableFxaa'],
       label: 'FXAA (Fast Approximate Anti-Aliasing)',
       hint: 'Post-process anti-aliasing. Works with MSAA for smoother edges.',
       advanced: true,
@@ -186,6 +191,7 @@ const PICTURE_QUALITY: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.quality.hdr',
+      fileKeys: ['graphics.enableHdr'],
       label: 'HDR (High Dynamic Range)',
       hint: 'Enables high dynamic range rendering. May cause color banding on some GPUs.',
       advanced: true,
@@ -195,6 +201,7 @@ const PICTURE_QUALITY: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.quality.logDepth',
+      fileKeys: ['graphics.enableLogDepth'],
       label: 'Logarithmic Depth Buffer',
       hint: 'Improves depth precision at large distances. Reduces z-fighting artifacts.',
       advanced: true,
@@ -210,6 +217,7 @@ const BUILDINGS: SettingSection = {
   items: [
     deviceSetting({
       id: 'scene.buildings.show',
+      fileKeys: ['cesium.show3DBuildings', 'graphics.insetGraphics.buildings'],
       label: 'Show 3D Buildings (OSM)',
       hint: 'Display OpenStreetMap 3D buildings. May impact performance.',
       keywords: ['houses', 'city', 'terminal'],
@@ -219,6 +227,7 @@ const BUILDINGS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.buildings.quality',
+      fileKeys: ['cesium.buildingQuality'],
       label: 'Building Quality',
       hint: 'Higher quality keeps buildings visible at greater zoom distances but uses more memory.',
       dependsOn: needsBuildings,
@@ -235,6 +244,7 @@ const BUILDINGS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.buildings.detail',
+      fileKeys: ['cesium.buildingEffects'],
       label: 'Building Detail',
       hint: 'Reduced draws distant walls without windows in daylight, which is faster on tablets and phones. Nights look the same.',
       dependsOn: needsBuildings,
@@ -256,6 +266,7 @@ const TERRAIN: SettingSection = {
   items: [
     deviceSetting({
       id: 'scene.terrain.quality',
+      fileKeys: ['cesium.terrainQuality', 'graphics.insetGraphics.terrain'],
       label: 'Terrain Quality',
       hint: 'Lower quality loads faster. Higher quality shows more detail at distance.',
       keywords: ['ground', 'sharp', 'blurry'],
@@ -286,6 +297,7 @@ const TERRAIN: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.terrain.flatten',
+      fileKeys: ['cesium.enableTerrainFlattening'],
       label: 'Flatten Airport Runways',
       hint: 'Flattens runway surfaces to their proper elevations. Prevents aircraft from bouncing on uneven terrain.',
       keywords: ['bumpy'],
@@ -295,6 +307,7 @@ const TERRAIN: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.terrain.preloadTiles',
+      fileKeys: ['graphics.insetGraphics.preloadTiles'],
       label: 'Preload Tiles in Insets',
       hint: 'Preload nearby tiles for smoother camera movement in inset viewports.',
       advanced: true,
@@ -304,6 +317,7 @@ const TERRAIN: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.terrain.blendDistance',
+      fileKeys: ['cesium.terrainBlendDistance'],
       label: 'Runway Edge Blend Distance',
       hint: 'Smooth transition zone between flat runway and natural terrain. Higher = smoother edges.',
       advanced: true,
@@ -323,6 +337,7 @@ const LIGHTING: SettingSection = {
   items: [
     deviceSetting({
       id: 'scene.light.timeMode',
+      fileKeys: ['cesium.timeMode'],
       label: 'Time of Day',
       keywords: ['sun', 'night', 'clock'],
       get: (settings) => settings.cesium.timeMode,
@@ -337,6 +352,7 @@ const LIGHTING: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.light.localTime',
+      fileKeys: ['cesium.fixedTimeHour'],
       label: 'Local Time',
       hint: 'The hour the sun is held at.',
       keywords: ['night', 'day', 'clock'],
@@ -350,6 +366,7 @@ const LIGHTING: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.light.globe',
+      fileKeys: ['cesium.enableLighting'],
       label: 'Globe Lighting',
       hint: 'Enables sun-based lighting on terrain. Affects day/night cycle.',
       get: (settings) => settings.cesium.enableLighting,
@@ -358,6 +375,7 @@ const LIGHTING: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.light.groundAtmosphere',
+      fileKeys: ['graphics.enableGroundAtmosphere'],
       label: 'Ground Atmosphere',
       hint: 'Adds atmospheric haze effect to distant terrain.',
       get: (settings) => settings.graphics.enableGroundAtmosphere,
@@ -366,6 +384,7 @@ const LIGHTING: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.light.moon',
+      fileKeys: ['graphics.showMoon'],
       label: 'Show Moon',
       hint: 'Draws the moon in the sky. Always hidden under overcast clouds.',
       get: (settings) => settings.graphics.showMoon,
@@ -374,6 +393,7 @@ const LIGHTING: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.light.nightDarkening',
+      fileKeys: ['graphics.enableNightDarkening'],
       label: 'Night-Time Darkening',
       hint: 'Darkens satellite imagery at night based on sun position.',
       dependsOn: needsLighting,
@@ -383,6 +403,7 @@ const LIGHTING: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.light.darkeningIntensity',
+      fileKeys: ['graphics.nightDarkeningIntensity'],
       label: 'Darkening Intensity',
       hint: 'Higher values make nights darker.',
       dependsOn: needsDarkening,
@@ -392,6 +413,7 @@ const LIGHTING: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.light.aircraftNightVisibility',
+      fileKeys: ['graphics.aircraftNightVisibility'],
       label: 'Aircraft Night Visibility',
       hint: 'Boosts aircraft brightness at night. 1.0 = no boost, 1.5 = moderate, 2.0+ = bright.',
       keywords: ['plane', 'dark'],
@@ -408,6 +430,7 @@ const SHADOWS: SettingSection = {
   items: [
     deviceSetting({
       id: 'scene.shadows.show',
+      fileKeys: ['graphics.enableShadows', 'graphics.insetGraphics.shadows'],
       label: 'Enable Shadows',
       hint: 'Enables shadow casting for terrain and 3D models. High performance impact for insets.',
       get: shadowsScope,
@@ -416,6 +439,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.darkness',
+      fileKeys: ['graphics.shadowDarkness'],
       label: 'Shadow Darkness',
       hint: 'Shadow intensity. 0% = invisible, 100% = black.',
       dependsOn: needsShadows,
@@ -425,6 +449,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.aircraftOnly',
+      fileKeys: ['graphics.aircraftShadowsOnly'],
       label: 'Aircraft Shadows Only',
       hint: 'Only aircraft cast shadows. Disables terrain self-shadowing for better performance.',
       dependsOn: needsShadows,
@@ -434,6 +459,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.soft',
+      fileKeys: ['graphics.shadowSoftness'],
       label: 'Soft Shadows',
       hint: 'Blur shadow edges. Disable for sharper (but potentially aliased) shadows.',
       dependsOn: needsShadows,
@@ -443,6 +469,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.mapSize',
+      fileKeys: ['graphics.shadowMapSize'],
       label: 'Shadow Map Size',
       hint: 'Shadow texture resolution. Higher = sharper shadows, more VRAM. 8192 uses ~256MB VRAM.',
       dependsOn: needsShadows,
@@ -460,6 +487,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.maxDistance',
+      fileKeys: ['graphics.shadowMaxDistance'],
       label: 'Shadow Max Distance',
       hint: 'Maximum distance for rendering shadows. Higher values reduce banding but may impact performance.',
       dependsOn: needsShadows,
@@ -469,6 +497,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.fading',
+      fileKeys: ['graphics.shadowFadingEnabled'],
       label: 'Shadow Fading',
       hint: 'Fade shadows at the edge of shadow distance.',
       advanced: true,
@@ -479,6 +508,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.normalOffset',
+      fileKeys: ['graphics.shadowNormalOffset'],
       label: 'Normal Offset',
       hint: 'Reduces shadow acne artifacts. Try disabling if you see banding.',
       advanced: true,
@@ -489,6 +519,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.depthBias',
+      fileKeys: ['graphics.shadowDepthBias'],
       label: 'Shadow Depth Bias',
       hint: 'Reduces shadow banding. Increase if you see striped shadows.',
       keywords: ['stripes'],
@@ -500,6 +531,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.offsetFactor',
+      fileKeys: ['graphics.shadowPolygonOffsetFactor'],
       label: 'Polygon Offset Factor',
       hint: 'Shadow depth offset multiplier based on polygon slope.',
       advanced: true,
@@ -510,6 +542,7 @@ const SHADOWS: SettingSection = {
     }),
     deviceSetting({
       id: 'scene.shadows.offsetUnits',
+      fileKeys: ['graphics.shadowPolygonOffsetUnits'],
       label: 'Polygon Offset Units',
       hint: 'Constant shadow depth offset.',
       advanced: true,

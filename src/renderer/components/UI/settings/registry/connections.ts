@@ -53,6 +53,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       },
       sharedSetting({
         id: 'connections.imagery.hueShift',
+        fileKeys: ['imagery.cesiumAdjustments.hueShift', 'imagery.googleAdjustments.hueShift'],
         label: 'Hue Shift',
         hint: 'Shifts colors warmer (positive) or cooler (negative). Each imagery provider keeps its own colors.',
         keywords: ['satellite', 'tint'],
@@ -62,6 +63,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'connections.imagery.saturation',
+        fileKeys: ['imagery.cesiumAdjustments.saturation', 'imagery.googleAdjustments.saturation'],
         label: 'Saturation',
         hint: 'How intense the colors of the satellite imagery are.',
         keywords: ['gray', 'vivid'],
@@ -71,6 +73,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'connections.imagery.brightness',
+        fileKeys: ['imagery.cesiumAdjustments.brightness', 'imagery.googleAdjustments.brightness'],
         label: 'Brightness',
         hint: 'Overall brightness of the satellite imagery.',
         keywords: ['dark', 'light'],
@@ -80,6 +83,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'connections.imagery.contrast',
+        fileKeys: ['imagery.cesiumAdjustments.contrast', 'imagery.googleAdjustments.contrast'],
         label: 'Contrast',
         hint: 'Contrast between the light and dark areas of the satellite imagery.',
         get: (settings) => currentAdjustments(settings).contrast,
@@ -93,6 +97,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
     items: [
       sharedSetting({
         id: 'connections.traffic.source',
+        fileKeys: ['realtraffic.dataSource'],
         label: 'Aircraft Data Source',
         hint: 'VATSIM shows virtual pilots. RealTraffic shows real aircraft from ADS-B (requires a license).',
         get: (settings) => settings.realtraffic.dataSource,
@@ -115,6 +120,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       },
       sharedSetting({
         id: 'connections.realtraffic.radius',
+        fileKeys: ['realtraffic.radiusNm'],
         label: 'Query Radius',
         hint: 'Aircraft within this radius of the tower will be fetched.',
         keywords: ['range', 'distance'],
@@ -125,6 +131,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'connections.realtraffic.maxParked',
+        fileKeys: ['realtraffic.maxParkedAircraft'],
         label: 'Max Parked Aircraft',
         hint:
           'Parked aircraft to include (0 = disabled). Active aircraft have priority; parked fill remaining ' +
@@ -150,6 +157,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       },
       deviceSetting({
         id: 'connections.vnas.yaatLocalUrl',
+        fileKeys: 'machine',
         label: 'YAAT Local server URL',
         hint: 'Offered as an environment only when a local YAAT dev server answers here.',
         advanced: true,
@@ -177,6 +185,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       },
       sharedSetting({
         id: 'connections.server.autoStart',
+        fileKeys: 'machine',
         label: 'Start server automatically on app launch',
         hint: 'When enabled, the HTTP server will start automatically when TowerCab 3D opens.',
         get: (settings) => settings.server.enabled,
@@ -185,6 +194,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'connections.server.minimizeToTray',
+        fileKeys: 'machine',
         label: 'Minimize to tray when closing (while server is running)',
         hint:
           'When enabled, closing the window minimizes to the system tray instead of quitting, so remote clients ' +
@@ -195,6 +205,7 @@ export const CONNECTIONS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'connections.server.allowNonLocalClients',
+        fileKeys: 'machine',
         label: 'Allow devices outside the local network',
         hint:
           'Off: only devices on your local network can connect. Turn on only if you reach TowerCab 3D through a VPN ' +

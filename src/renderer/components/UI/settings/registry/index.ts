@@ -1,3 +1,4 @@
+import { ABOUT_SECTIONS } from '@/components/UI/settings/registry/about'
 import { CAMERA_SECTIONS } from '@/components/UI/settings/registry/camera'
 import { CONNECTIONS_SECTIONS } from '@/components/UI/settings/registry/connections'
 import { DEVELOPER_SECTIONS } from '@/components/UI/settings/registry/developer'
@@ -24,6 +25,7 @@ export const SETTINGS: readonly SettingDef[] = [
   CAMERA_SECTIONS,
   STORAGE_SECTIONS,
   DEVELOPER_SECTIONS,
+  ABOUT_SECTIONS,
 ]
   .flat()
   .flatMap((section) => section.items)

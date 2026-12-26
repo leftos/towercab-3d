@@ -7,6 +7,7 @@ const device = (id: string, info: Partial<SettingInfo> = {}) =>
   deviceSetting({
     id,
     label: id,
+    fileKeys: 'machine',
     ...info,
     get: (settings) => settings.graphics.enableHdr,
     set: (store, enableHdr) => store.updateGraphicsSettings({ enableHdr }),
@@ -17,6 +18,7 @@ const shared = (id: string, info: Partial<SettingInfo> = {}) =>
   sharedSetting({
     id,
     label: id,
+    fileKeys: 'machine',
     ...info,
     get: (settings) => settings.display.showAirborneTraffic,
     set: (store, showAirborneTraffic) => store.updateDisplay({ showAirborneTraffic }),

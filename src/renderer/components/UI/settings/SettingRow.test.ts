@@ -82,6 +82,7 @@ const YAAT = settingById('connections.vnas.yaatLocalUrl')
 const MSAA_BUTTONS = deviceSetting({
   id: 'test.msaa',
   label: 'MSAA',
+  fileKeys: 'machine',
   get: (settings) => settings.graphics.msaaSamples,
   set: (store, msaaSamples) => store.updateGraphicsSettings({ msaaSamples }),
   control: {
@@ -151,6 +152,7 @@ describe('a slider with its own format', () => {
   const HALVES = deviceSetting({
     id: 'test.halves',
     label: 'Halves',
+    fileKeys: 'machine',
     get: (settings) => settings.graphics.shadowDarkness,
     set: (store, shadowDarkness) => store.updateGraphicsSettings({ shadowDarkness }),
     control: { kind: 'slider', min: 0, max: 1, step: 0.1, format: (value) => `${value * 10} tenths` },
@@ -429,6 +431,7 @@ describe('a changed row in a remote browser and on the desktop', () => {
     sharedSetting({
       id: 'test.shared',
       label: 'Shared',
+      fileKeys: 'machine',
       dependsOn: needs,
       get: (settings) => settings.display.showAirborneTraffic,
       set: (store, showAirborneTraffic) => store.updateDisplay({ showAirborneTraffic }),
@@ -438,6 +441,7 @@ describe('a changed row in a remote browser and on the desktop', () => {
     deviceSetting({
       id: 'test.device',
       label: 'Device',
+      fileKeys: 'machine',
       dependsOn: needs,
       get: (settings) => settings.ui.showAircraftPanel,
       set: (store, showAircraftPanel) => store.updateUISettings({ showAircraftPanel }),
@@ -498,6 +502,7 @@ describe('a secret row', () => {
   const SECRET = deviceSetting({
     id: 'test.secret',
     label: 'Secret',
+    fileKeys: 'machine',
     get: (settings) => settings.vnas.yaatLocalUrl,
     set: (store, yaatLocalUrl) => store.updateVnasSettings({ yaatLocalUrl }),
     control: { kind: 'text', secret: true },
@@ -557,6 +562,7 @@ describe('a failed save', () => {
   const TOGGLE = deviceSetting({
     id: 'test.hdr',
     label: 'HDR',
+    fileKeys: 'machine',
     get: (settings) => settings.graphics.enableHdr,
     set: (store, enableHdr) => {
       store.updateGraphicsSettings({ enableHdr })
@@ -567,6 +573,7 @@ describe('a failed save', () => {
   const PAIR = deviceSetting({
     id: 'test.pair',
     label: 'Buildings',
+    fileKeys: 'machine',
     get: (settings) => settings.cesium.show3DBuildings,
     set: (store, show3DBuildings) => {
       store.updateCesiumSettings({ show3DBuildings })
@@ -621,6 +628,7 @@ describe('a failed save that a later write replaced', () => {
   const SLOW = deviceSetting({
     id: 'test.slow',
     label: 'Slow',
+    fileKeys: 'machine',
     get: (settings) => settings.ui.aircraftPanelWidth,
     set: (store, aircraftPanelWidth) => {
       store.updateUISettings({ aircraftPanelWidth })

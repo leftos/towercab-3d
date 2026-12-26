@@ -31,6 +31,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'weather.report.enableWeatherEffects',
+        fileKeys: ['weather.showWeatherEffects'],
         label: 'Enable Weather Effects',
         hint: 'Fetches real weather data for the current airport.',
         keywords: ['metar'],
@@ -40,6 +41,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'weather.report.enableInterpolation',
+        fileKeys: ['weather.enableWeatherInterpolation'],
         label: 'Interpolate Weather from Nearby Stations',
         hint: 'Blend weather from the 3 nearest METAR stations based on camera position.',
         dependsOn: weatherEffects,
@@ -57,6 +59,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       },
       deviceSetting({
         id: 'weather.report.stageQuality',
+        fileKeys: ['weather.stageQuality'],
         label: 'Weather Quality',
         hint: 'Cloud, fog, rain and snow detail. Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller insets use a lower quality. Low also leaves the ground dry in rain.',
         keywords: ['performance', 'slow'],
@@ -79,6 +82,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'weather.clouds.showClouds',
+        fileKeys: ['weather.showClouds'],
         label: 'Show Cloud Layers',
         keywords: ['sky'],
         dependsOn: weatherEffects,
@@ -93,6 +97,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'weather.fog.cesiumFog',
+        fileKeys: ['weather.showCesiumFog'],
         label: 'Cesium Fog (Distance Fade)',
         hint: 'Reduces terrain/imagery draw distance based on visibility.',
         keywords: ['haze', 'mist'],
@@ -103,6 +108,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'weather.fog.babylonFog',
+        fileKeys: ['weather.showBabylonFog'],
         label: 'Babylon Fog (Visual Atmosphere)',
         hint: 'Draws visible fog over aircraft, buildings and terrain, and hides the labels of aircraft lost in it.',
         keywords: ['haze', 'mist'],
@@ -113,6 +119,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'weather.fog.intensity',
+        fileKeys: ['weather.fogIntensity'],
         label: 'Fog Intensity',
         hint: 'How opaque the fog dome appears. Lower = clearer.',
         keywords: ['haze', 'mist', 'foggy'],
@@ -123,6 +130,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'weather.fog.visibilityScale',
+        fileKeys: ['weather.visibilityScale'],
         label: 'Visibility Scale',
         hint: 'Multiplier for fog distance. 2.0 = see twice as far as METAR visibility.',
         keywords: ['haze', 'mist', 'fog', 'far'],
@@ -138,6 +146,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'weather.precipitation.show',
+        fileKeys: ['weather.showPrecipitation'],
         label: 'Show Precipitation (Rain/Snow)',
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.showPrecipitation,
@@ -146,6 +155,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'weather.precipitation.glassDroplets',
+        fileKeys: ['weather.showGlassDroplets'],
         label: 'Droplets on the glass',
         hint: 'Raindrops on the tower cab windows while it rains. Not drawn at Low weather quality.',
         keywords: ['rain', 'window', 'cab'],
@@ -156,6 +166,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'weather.precipitation.intensity',
+        fileKeys: ['weather.precipitationIntensity'],
         label: 'Precipitation Intensity',
         hint: 'Particle density for rain and snow effects.',
         keywords: ['rain', 'snow'],
@@ -166,6 +177,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'weather.precipitation.lightning',
+        fileKeys: ['weather.showLightning'],
         label: 'Show Lightning (Thunderstorms)',
         keywords: ['flash', 'storm'],
         dependsOn: weatherEffects,

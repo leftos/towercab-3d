@@ -1,3 +1,4 @@
+import { ABOUT_SECTIONS } from '@/components/UI/settings/registry/about'
 import { CAMERA_SECTIONS } from '@/components/UI/settings/registry/camera'
 import { CONNECTIONS_SECTIONS } from '@/components/UI/settings/registry/connections'
 import { DEVELOPER_SECTIONS } from '@/components/UI/settings/registry/developer'
@@ -20,6 +21,7 @@ export type RegistryPageId =
   | 'weather'
   | 'camera'
   | 'storage'
+  | 'about'
 
 /** The sections of each page, in the order it shows them */
 export const REGISTRY_PAGES: Readonly<Record<RegistryPageId, readonly SettingSection[]>> = {
@@ -32,4 +34,5 @@ export const REGISTRY_PAGES: Readonly<Record<RegistryPageId, readonly SettingSec
   weather: WEATHER_SECTIONS,
   camera: CAMERA_SECTIONS,
   storage: STORAGE_SECTIONS,
+  about: ABOUT_SECTIONS,
 }

@@ -8,6 +8,7 @@ export const DEVELOPER_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'developer.debugging.interpolationLogs',
+        fileKeys: ['advanced.enableInterpolationDebugLogs'],
         label: 'Enable Interpolation Debug Logs',
         hint: 'Logs detailed interpolation data to the browser console for the followed aircraft.',
         advanced: true,
@@ -17,6 +18,7 @@ export const DEVELOPER_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'developer.debugging.coordinateOverlay',
+        fileKeys: ['advanced.enableDebugCoordinateOverlay'],
         label: 'Enable Debug Coordinate Overlay',
         hint: 'Shows a panel with camera coordinates. Click anywhere to copy terrain coordinates to clipboard.',
         advanced: true,

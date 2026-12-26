@@ -32,7 +32,7 @@ export interface SearchResults {
  */
 export function catalog(remote: boolean): readonly CatalogEntry[] {
   return DRAWER_CATEGORIES.flatMap(({ id, name }) => {
-    if (id === 'mods' || id === 'about') return []
+    if (id === 'mods') return []
     return REGISTRY_PAGES[id].flatMap(({ title, items }) =>
       items
         .filter((item) => isAvailable(item, remote))

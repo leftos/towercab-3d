@@ -23,7 +23,6 @@ import { SearchField } from '@/components/UI/settings/SearchField'
 import { catalog, isExpert } from '@/components/UI/settings/settingSearch'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { isRemoteMode } from '@/utils/remoteMode'
-import SettingsAboutTab from './SettingsAboutTab'
 import SettingsModsTab from './SettingsModsTab'
 import './ControlsBar.css'
 import './SettingsDrawer.css'
@@ -48,11 +47,10 @@ function DrawerPage({ category, ...props }: PageProps & { category: DrawerCatego
     case 'camera':
     case 'storage':
     case 'general':
+    case 'about':
       return <CategoryPage sections={REGISTRY_PAGES[category]} />
     case 'mods':
       return <SettingsModsTab onRequestClose={props.onClose} />
-    case 'about':
-      return <SettingsAboutTab />
   }
 }
 

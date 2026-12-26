@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import type { RegistryPageId } from '@/components/UI/settings/registry/pages'
 
-export type DrawerCategoryId = RegistryPageId | 'mods' | 'about'
+export type DrawerCategoryId = RegistryPageId | 'mods'
 
 interface DrawerCategory {
   id: DrawerCategoryId

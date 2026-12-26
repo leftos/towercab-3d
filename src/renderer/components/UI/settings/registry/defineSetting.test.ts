@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { deviceInsetValue, deviceSetting, sharedSetting } from '@/components/UI/settings/registry/defineSetting'
 import type { DeviceSetting, DeviceStore, SharedSetting } from '@/components/UI/settings/registry/types'
 
-const INFO = { id: 'test.setting', label: 'Test' }
+const INFO = { id: 'test.setting', label: 'Test', fileKeys: 'machine' } as const
 const TOGGLE = { kind: 'toggle' } as const
 const SLIDER = { kind: 'slider', min: 0, max: 1, step: 1 } as const
 

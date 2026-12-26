@@ -42,7 +42,7 @@ function withoutValueType<Settings, Store, V extends SettingValue>(
  * @returns The registry entry, or `'write get before set'` when a setter written first kept `V` at `any`
  */
 export function deviceSetting<V extends SettingValue = NotInferredYet>(
-  definition: SettingInfo & TypedBinding<DeviceSettings, DeviceStore, V> & Pick<DeviceSetting, 'pair'>,
+  definition: SettingInfo & TypedBinding<DeviceSettings, DeviceStore, V> & Pick<DeviceSetting, 'fileKeys' | 'pair'>,
 ): Checked<V, DeviceSetting> {
   const setting = { ...definition, ...withoutValueType(definition), scope: 'device' as const }
   return setting as unknown as Checked<V, DeviceSetting>
@@ -67,7 +67,7 @@ export function deviceInsetValue<V extends SettingValue = NotInferredYet>(
  * @returns The registry entry, or `'write get before set'` when a setter written first kept `V` at `any`
  */
 export function sharedSetting<V extends SettingValue = NotInferredYet>(
-  definition: SettingInfo & TypedBinding<GlobalSettings, SharedStore, V>,
+  definition: SettingInfo & TypedBinding<GlobalSettings, SharedStore, V> & Pick<SharedSetting, 'fileKeys'>,
 ): Checked<V, SharedSetting> {
   const setting = { ...definition, ...withoutValueType(definition), scope: 'shared' as const }
   return setting as unknown as Checked<V, SharedSetting>

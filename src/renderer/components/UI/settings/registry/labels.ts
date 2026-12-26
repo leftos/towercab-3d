@@ -7,6 +7,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
     items: [
       sharedSetting({
         id: 'labels.traffic.visibilityRange',
+        fileKeys: ['display.labelVisibilityDistance'],
         label: 'Visibility Range',
         hint: 'Maximum range for displaying aircraft and labels around the tower.',
         keywords: ['distance', 'far'],
@@ -16,6 +17,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.traffic.showGround',
+        fileKeys: ['display.showGroundTraffic'],
         label: 'Show Ground Traffic',
         keywords: ['taxi', 'parked'],
         get: (settings) => settings.display.showGroundTraffic,
@@ -24,6 +26,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.traffic.showAirborne',
+        fileKeys: ['display.showAirborneTraffic'],
         label: 'Show Airborne Traffic',
         keywords: ['flying'],
         get: (settings) => settings.display.showAirborneTraffic,
@@ -32,6 +35,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'labels.traffic.maxAircraft',
+        fileKeys: ['aircraft.maxAircraftDisplay'],
         label: 'Max Aircraft Count',
         hint: 'Maximum number of aircraft to render simultaneously. Lower values improve performance on slower devices.',
         keywords: ['limit', 'slow'],
@@ -41,6 +45,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'labels.traffic.dataRadius',
+        fileKeys: ['memory.aircraftDataRadiusNM'],
         label: 'Aircraft Data Radius',
         hint: 'Leave out aircraft beyond this radius, except ones you follow. Should be larger than Visibility Range above.',
         get: (settings) => settings.memory.aircraftDataRadiusNM,
@@ -54,6 +59,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
     items: [
       sharedSetting({
         id: 'labels.datablocks.mode',
+        fileKeys: ['display.datablockMode'],
         label: 'Datablock Mode',
         keywords: ['label', 'tag', 'hide', 'callsign'],
         get: (settings) => settings.display.datablockMode,
@@ -72,6 +78,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'labels.datablocks.fontSize',
+        fileKeys: ['aircraft.datablockFontSize'],
         label: 'Datablock Font Size',
         hint: 'Font size for aircraft datablock labels.',
         keywords: ['text', 'bigger', 'smaller', 'read'],
@@ -81,6 +88,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.datablocks.leaderLength',
+        fileKeys: ['display.leaderDistance'],
         label: 'Leader Line Length',
         hint: 'Length of leader lines connecting datablocks to aircraft, less on a narrow window.',
         keywords: ['label', 'distance'],
@@ -91,6 +99,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.datablocks.defaultDirection',
+        fileKeys: ['display.defaultDatablockDirection'],
         label: 'Default Datablock Direction',
         hint: 'Default position for datablocks on new airports. Press 5+Enter to reset all datablocks to this default.',
         keywords: ['label'],
@@ -112,6 +121,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.datablocks.avoidOverlaps',
+        fileKeys: ['display.autoAvoidOverlaps'],
         label: 'Auto-rearrange to Avoid Overlaps',
         hint: 'Automatically shift datablocks to prevent them from overlapping each other.',
         keywords: ['label'],
@@ -121,6 +131,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.datablocks.groundLabels',
+        fileKeys: ['display.groundLabelMode'],
         label: 'Ground Traffic Labels',
         hint: 'Reduce gate clutter by hiding labels for parked/stationary aircraft.',
         keywords: ['declutter'],
@@ -139,6 +150,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.datablocks.groundMinSpeed',
+        fileKeys: ['display.groundLabelMinSpeed'],
         label: 'Minimum Speed for Labels',
         hint: "Aircraft below this speed won't show labels (considered parked).",
         keywords: ['ground', 'taxi'],
@@ -158,6 +170,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
     items: [
       sharedSetting({
         id: 'labels.insets.mode',
+        fileKeys: ['display.inset.datablockMode'],
         label: 'Inset Datablock Mode',
         hint: 'Controls what information is shown in aircraft labels for inset viewports.',
         keywords: ['picture in picture'],
@@ -174,6 +187,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.insets.groundLabels',
+        fileKeys: ['display.inset.groundLabelMode'],
         label: 'Inset Ground Labels',
         hint: 'Crucial Phases shows labels for aircraft holding short, lined up, taking off, landing, or on go-around.',
         keywords: ['picture in picture'],
@@ -193,6 +207,7 @@ export const LABELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'labels.insets.edgeMargin',
+        fileKeys: ['display.inset.visibilityMargin'],
         label: 'Edge Visibility Margin',
         hint: 'Hide datablocks for aircraft near viewport edges. 0% = show all, 30% = very restrictive.',
         keywords: ['picture in picture', 'border'],

@@ -11,6 +11,7 @@ const DEFAULT_CAMERA = DEFAULT_SETTINGS.camera
 function invertAxes(info: SettingInfo, key: InvertKey): DeviceSetting {
   return deviceSetting({
     ...info,
+    fileKeys: [`camera.${key}.invertX`, `camera.${key}.invertY`],
     keywords: ['invert', 'flip', 'reverse', 'axis', 'x', 'y', 'heading', 'pitch'],
     get: (settings) => settings.camera[key] ?? DEFAULT_CAMERA[key],
     set: (store, axes) => store.updateCameraSettings({ [key]: axes }),
@@ -24,6 +25,7 @@ export const CAMERA_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'camera.camera.mouseSensitivity',
+        fileKeys: ['camera.mouseSensitivity'],
         label: 'Mouse Sensitivity',
         hint: 'Right-click drag sensitivity for camera rotation.',
         keywords: ['look', 'drag', 'fast', 'slow'],
@@ -33,6 +35,7 @@ export const CAMERA_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'camera.camera.joystickSensitivity',
+        fileKeys: ['camera.joystickSensitivity'],
         label: 'Joystick Sensitivity',
         hint: 'Virtual joystick movement speed on touch devices.',
         keywords: ['touch', 'ipad'],
@@ -42,6 +45,7 @@ export const CAMERA_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'camera.camera.lag',
+        fileKeys: ['camera.orbitCameraLag'],
         label: 'Camera Lag (Cinematic)',
         hint: 'How quickly the orbit camera reacts to aircraft heading and altitude changes. Higher values feel like a chase camera.',
         keywords: ['orbit', 'follow', 'smooth'],
@@ -93,6 +97,7 @@ export const CAMERA_SECTIONS: readonly SettingSection[] = [
       ),
       deviceSetting({
         id: 'camera.invert.wheelZoom',
+        fileKeys: ['camera.invertWheelZoom'],
         label: 'Invert Wheel Zoom',
         hint: 'Flip scroll-wheel zoom direction.',
         keywords: ['scroll'],

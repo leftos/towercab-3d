@@ -117,6 +117,26 @@ export interface SettingDependency {
   reason: string | ((settings: AllSettings) => string)
 }
 
+/**
+ * The dotted path of every value a store's settings hold, objects entered down to each field. An array, a value
+ * that may be null and a record with any key are each one value, owned whole.
+ */
+type ValuePath<Values> = {
+  [Name in keyof Values & string]: Values[Name] extends readonly unknown[]
+    ? Name
+    : Values[Name] extends object
+      ? string extends keyof Values[Name]
+        ? Name
+        : `${Name}.${ValuePath<Values[Name]>}`
+      : Name
+}[keyof Values & string]
+
+/**
+ * The keys under which a settings file holds a setting: the dotted path of every value the setting writes,
+ * or `'machine'` for a setting of one machine, which no file holds.
+ */
+export type FileKeys<Values> = readonly [ValuePath<Values>, ...ValuePath<Values>[]] | 'machine'
+
 /** What is said about a setting, apart from its value */
 export interface SettingInfo {
   /** Stable and dotted, category first: `scene.shadows.darkness` */
@@ -137,12 +157,14 @@ export interface SettingInfo {
 
 export interface DeviceSetting extends SettingInfo, SettingBinding<DeviceSettings, DeviceStore> {
   scope: 'device'
+  fileKeys: FileKeys<DeviceSettings>
   /** The inset views' value of a Main/Insets pair; the setting's own value is then the main view's */
   pair?: SettingBinding<DeviceSettings, DeviceStore>
 }
 
 export interface SharedSetting extends SettingInfo, SettingBinding<GlobalSettings, SharedStore> {
   scope: 'shared'
+  fileKeys: FileKeys<GlobalSettings>
 }
 
 /** One setting: `device` lives in `settingsStore`, `shared` in `globalSettingsStore` for every device */

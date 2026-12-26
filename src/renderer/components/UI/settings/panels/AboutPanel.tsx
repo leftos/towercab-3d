@@ -1,24 +1,24 @@
 import * as Cesium from 'cesium'
 import { useEffect, useState } from 'react'
-import { buildingTypeService } from '../../services/BuildingTypeService'
-import { buildMapCreditList, FIXED_MAP_CREDITS, openCreditLink, readCesiumCreditHtml } from '../../utils/mapCredits'
-import { shellApi } from '../../utils/tauriApi'
-import CollapsibleSection from './settings/CollapsibleSection'
-import './SettingsAboutTab.css'
+import CollapsibleSection from '@/components/UI/settings/CollapsibleSection'
+import { buildingTypeService } from '@/services/BuildingTypeService'
+import { buildMapCreditList, FIXED_MAP_CREDITS, openCreditLink, readCesiumCreditHtml } from '@/utils/mapCredits'
+import { shellApi } from '@/utils/tauriApi'
+import '@/components/UI/settings/panels/AboutPanel.css'
 
 /** Extracts a credit's visible text from its html. */
 function htmlToText(html: string): string {
   return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
 }
 
-/** Cesium's own credits as read when the tab opened, and whether they could be read. */
+/** Cesium's own credits as read when the page opened, and whether they could be read. */
 interface CesiumCreditSnapshot {
   html: readonly string[]
   unavailable: boolean
 }
 
 /**
- * Reads Cesium's credits once, when the tab opens.
+ * Reads Cesium's credits once, when the page opens.
  *
  * The credits belong to the viewer's last rendered frame, so this is a snapshot of what the app is
  * showing right now rather than a live subscription.
@@ -44,7 +44,8 @@ function CesiumCredit({ html }: { html: string }) {
   )
 }
 
-function SettingsAboutTab() {
+/** The app's version and the credits of the map data it shows */
+export function AboutPanel() {
   const [cesiumCredits] = useState(readCesiumCredits)
   const [buildingTypeLines, setBuildingTypeLines] = useState<readonly string[] | null>(null)
   const [buildingTypeCreditsUnavailable, setBuildingTypeCreditsUnavailable] = useState(false)
@@ -101,5 +102,3 @@ function SettingsAboutTab() {
     </>
   )
 }
-
-export default SettingsAboutTab

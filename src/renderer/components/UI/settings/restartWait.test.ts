@@ -46,6 +46,7 @@ const BACKEND = 'scene.quality.backend'
 const MSAA: SettingDef = deviceSetting({
   id: 'test.msaa',
   label: 'MSAA',
+  fileKeys: 'machine',
   restart: true,
   get: (settings) => settings.graphics.msaaSamples,
   set: (store, msaaSamples) => store.updateGraphicsSettings({ msaaSamples }),
@@ -60,6 +61,7 @@ const MSAA: SettingDef = deviceSetting({
 const SECRET: SettingDef = deviceSetting({
   id: 'test.secret',
   label: 'Secret',
+  fileKeys: 'machine',
   restart: true,
   get: (settings) => settings.vnas.yaatLocalCid,
   set: (store, yaatLocalCid) => store.updateVnasSettings({ yaatLocalCid }),

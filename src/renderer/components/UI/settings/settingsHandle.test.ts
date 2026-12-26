@@ -24,6 +24,7 @@ vi.mock('@/hooks/useInsetStoreSync', () => ({
 const SECRET = deviceSetting({
   id: 'test.secret',
   label: 'Secret',
+  fileKeys: 'machine',
   get: (settings) => settings.vnas.yaatLocalUrl,
   set: (store, yaatLocalUrl) => store.updateVnasSettings({ yaatLocalUrl }),
   control: { kind: 'text', secret: true },
@@ -32,6 +33,7 @@ const SECRET = deviceSetting({
 const SHARED_SECRET = sharedSetting({
   id: 'test.sharedSecret',
   label: 'Shared Secret',
+  fileKeys: 'machine',
   get: (settings) => settings.imagery.googleMapsApiKey,
   set: (store, googleMapsApiKey) => store.updateImagery({ googleMapsApiKey }),
   control: { kind: 'text', secret: true },
@@ -40,6 +42,7 @@ const SHARED_SECRET = sharedSetting({
 const SHARED_TEXT = sharedSetting({
   id: 'test.sharedText',
   label: 'Shared Text',
+  fileKeys: 'machine',
   get: (settings) => settings.imagery.googleMapsApiKey,
   set: (store, googleMapsApiKey) => store.updateImagery({ googleMapsApiKey }),
   control: { kind: 'text' },
@@ -48,6 +51,7 @@ const SHARED_TEXT = sharedSetting({
 const SHARED_SEGMENTED = sharedSetting({
   id: 'test.sharedSegmented',
   label: 'Shared Segmented',
+  fileKeys: 'machine',
   get: (settings) => settings.display.datablockMode,
   set: (store, datablockMode) => store.updateDisplay({ datablockMode }),
   control: {
@@ -63,6 +67,7 @@ const SHARED_SEGMENTED = sharedSetting({
 const SHARED_TAURI_ONLY = sharedSetting({
   id: 'test.sharedTauriOnly',
   label: 'Shared Tauri Only',
+  fileKeys: 'machine',
   tauriOnly: true,
   get: (settings) => settings.display.showAirborneTraffic,
   set: (store, showAirborneTraffic) => store.updateDisplay({ showAirborneTraffic }),
@@ -74,6 +79,7 @@ let finishSlowWrite: (() => void) | undefined
 const SLOW_SHARED = sharedSetting({
   id: 'test.slowShared',
   label: 'Slow Shared',
+  fileKeys: 'machine',
   get: (settings) => settings.server.enabled,
   set: (store, enabled) =>
     new Promise<void>((resolve) => {
@@ -87,6 +93,7 @@ const SLOW_SHARED = sharedSetting({
 const CLAMPED = deviceSetting({
   id: 'test.clamped',
   label: 'Clamped',
+  fileKeys: 'machine',
   get: (settings) => settings.graphics.shadowDarkness,
   set: (store, shadowDarkness) => store.updateGraphicsSettings({ shadowDarkness }),
   control: { kind: 'slider', min: 0, max: 10, step: 1 },
@@ -95,6 +102,7 @@ const CLAMPED = deviceSetting({
 const STEP_NONWHOLE = deviceSetting({
   id: 'test.stepNonWhole',
   label: 'Step Non Whole',
+  fileKeys: 'machine',
   get: (settings) => settings.graphics.shadowDarkness,
   set: (store, shadowDarkness) => store.updateGraphicsSettings({ shadowDarkness }),
   control: { kind: 'slider', min: 0, max: 10, step: 0.5 },
@@ -103,6 +111,7 @@ const STEP_NONWHOLE = deviceSetting({
 const MIN_NONWHOLE = deviceSetting({
   id: 'test.minNonWhole',
   label: 'Min Non Whole',
+  fileKeys: 'machine',
   get: (settings) => settings.graphics.shadowDarkness,
   set: (store, shadowDarkness) => store.updateGraphicsSettings({ shadowDarkness }),
   control: { kind: 'slider', min: 0.5, max: 10, step: 1 },
@@ -111,6 +120,7 @@ const MIN_NONWHOLE = deviceSetting({
 const FAILING_SHARED = sharedSetting({
   id: 'test.failingShared',
   label: 'Failing Shared',
+  fileKeys: 'machine',
   get: (settings) => settings.display.showAirborneTraffic,
   set: (store, showAirborneTraffic) => {
     void store.updateDisplay({ showAirborneTraffic })
@@ -124,6 +134,7 @@ const pairFailure = { main: false, inset: false }
 const FAILING_PAIR = deviceSetting({
   id: 'test.failingPair',
   label: 'Failing Pair',
+  fileKeys: 'machine',
   get: (settings) => settings.cesium.show3DBuildings,
   set: (store, show3DBuildings) => {
     store.updateCesiumSettings({ show3DBuildings })
@@ -143,6 +154,7 @@ const FAILING_PAIR = deviceSetting({
 const FAILING_SECRET = deviceSetting({
   id: 'test.failingSecret',
   label: 'Failing Secret',
+  fileKeys: 'machine',
   get: (settings) => settings.vnas.yaatLocalUrl,
   set: (store, yaatLocalUrl) => {
     store.updateVnasSettings({ yaatLocalUrl })
@@ -154,6 +166,7 @@ const FAILING_SECRET = deviceSetting({
 const FAILING_SHARED_SECRET = sharedSetting({
   id: 'test.failingSharedSecret',
   label: 'Failing Shared Secret',
+  fileKeys: 'machine',
   get: (settings) => settings.imagery.googleMapsApiKey,
   set: (store, googleMapsApiKey) => {
     void store.updateImagery({ googleMapsApiKey })

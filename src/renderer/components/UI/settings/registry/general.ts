@@ -11,6 +11,7 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'general.panels.showAircraftPanel',
+        fileKeys: ['ui.showAircraftPanel'],
         label: 'Show Aircraft Panel',
         keywords: ['list', 'traffic', 'sidebar'],
         get: (settings) => settings.ui.showAircraftPanel,
@@ -19,6 +20,7 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'general.panels.aircraftPanelDockSide',
+        fileKeys: ['ui.aircraftPanelDockSide'],
         label: 'Aircraft Panel Dock Side',
         hint: 'Which screen edge the aircraft panel anchors to. It collapses to a thin strip on tablet-width views.',
         get: (settings) => settings.ui.aircraftPanelDockSide,
@@ -39,6 +41,7 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
       },
       deviceSetting({
         id: 'general.panels.dockRunwayPanel',
+        fileKeys: ['ui.dockRunwayPanel'],
         label: 'Dock Runway Panel',
         hint: 'Keeps the runway selection panel open after you pick a runway, so you can switch thresholds without reopening it.',
         keywords: ['runways', 'pin'],
@@ -53,6 +56,7 @@ export const GENERAL_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'general.airports.autoSwitchNearest',
+        fileKeys: ['camera.enableAutoAirportSwitch'],
         label: 'Auto-Switch to Nearest Airport',
         hint: 'Automatically switch to the nearest airport as you move the camera.',
         get: (settings) => settings.camera.enableAutoAirportSwitch,

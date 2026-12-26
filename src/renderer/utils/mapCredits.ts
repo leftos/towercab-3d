@@ -8,7 +8,7 @@ export interface FixedMapCredit {
   href: string
 }
 
-/** One entry of the map data credit list shown on the About tab. */
+/** One entry of the map data credit list shown on the About page. */
 export type MapCreditEntry =
   | { kind: 'fixed'; text: string; href: string }
   | { kind: 'text'; text: string }
@@ -17,7 +17,7 @@ export type MapCreditEntry =
 /**
  * Credit lines the app always shows, in display order.
  *
- * Fixed entries are data so a new map source adds one entry here instead of changing the About tab;
+ * Fixed entries are data so a new map source adds one entry here instead of changing the About page;
  * the sources of the building-type lookup arrive through its index instead.
  */
 export const FIXED_MAP_CREDITS: readonly FixedMapCredit[] = [
@@ -175,7 +175,7 @@ interface CreditDisplayInternals {
 let creditSource: CreditDisplay | null = null
 
 /**
- * Registers the display whose last frame's credits the About tab reads, or clears it with null.
+ * Registers the display whose last frame's credits the About page reads, or clears it with null.
  *
  * Only the main viewer registers: insets show the same terrain and imagery.
  *

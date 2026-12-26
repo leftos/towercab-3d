@@ -16,6 +16,7 @@ const toggle = (id: string) =>
   deviceSetting({
     id,
     label: id,
+    fileKeys: 'machine',
     get: (settings) => settings.graphics.enableHdr,
     set: (store, enableHdr) => store.updateGraphicsSettings({ enableHdr }),
     control: { kind: 'toggle' },
@@ -101,6 +102,7 @@ const sharedToggle = (id: string) =>
   sharedSetting({
     id,
     label: id,
+    fileKeys: 'machine',
     get: (settings) => settings.display.showAirborneTraffic,
     set: (store, showAirborneTraffic) => store.updateDisplay({ showAirborneTraffic }),
     control: { kind: 'toggle' },

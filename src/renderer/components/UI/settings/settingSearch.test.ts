@@ -21,6 +21,7 @@ const entry = (info: Partial<SettingInfo>, section = 'Section'): CatalogEntry =>
   item: deviceSetting({
     id: 'test.entry',
     label: 'Entry',
+    fileKeys: 'machine',
     ...info,
     get: (settings) => settings.graphics.enableHdr,
     set: (store, enableHdr) => store.updateGraphicsSettings({ enableHdr }),
@@ -43,6 +44,11 @@ describe('searching the settings', () => {
     expect(find('metar')).toContain('weather.currentReport.metar')
     expect(find('livery folder')).toContain('models.msfs.modelSources')
     expect(find('updates backup')).not.toContain('general.updates.check')
+  })
+
+  it("finds the About page's panel by its keywords", () => {
+    expect(find('credits')).toContain('about.app.credits')
+    expect(find('version')).toContain('about.app.credits')
   })
 
   it('finds by section and category', () => {

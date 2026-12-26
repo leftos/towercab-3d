@@ -25,6 +25,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
     items: [
       deviceSetting({
         id: 'models.rendering.fsltlBrightness',
+        fileKeys: ['graphics.fsltlModelBrightness'],
         label: 'FSLTL Model Brightness',
         hint: 'Brightness for imported FSLTL models. 100% preserves livery colors.',
         keywords: ['aircraft', 'plane', 'dark', 'light', 'livery'],
@@ -34,6 +35,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'models.rendering.builtinBrightness',
+        fileKeys: ['graphics.builtinModelBrightness'],
         label: 'Built-in Model Brightness',
         hint: 'Brightness for built-in (FR24) models.',
         keywords: ['aircraft', 'plane', 'dark', 'light'],
@@ -43,6 +45,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'models.rendering.builtinTint',
+        fileKeys: ['graphics.builtinModelTintColor'],
         label: 'Built-in Model Tint',
         hint: 'Tint color for built-in models. Light Blue contrasts with terrain for better visibility.',
         keywords: ['colour', 'color'],
@@ -62,6 +65,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'models.rendering.orientationEmulation',
+        fileKeys: ['aircraft.orientationEmulation'],
         label: 'Emulate Aircraft Pitch/Roll',
         hint: 'Tilts aircraft based on climb/descent and turn rates.',
         keywords: ['bank', 'tilt', 'motion'],
@@ -71,6 +75,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'models.rendering.orientationIntensity',
+        fileKeys: ['aircraft.orientationIntensity'],
         label: 'Orientation Intensity',
         hint: '100% = realistic. Lower for subtle, higher for exaggerated motion.',
         dependsOn: {
@@ -83,6 +88,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
       }),
       deviceSetting({
         id: 'models.rendering.outlines',
+        fileKeys: ['graphics.enableAircraftSilhouettes', 'graphics.insetGraphics.silhouettes'],
         label: 'Aircraft Outlines',
         hint: 'Adds black edge outlines to built-in (FR24) aircraft models. High GPU cost (~20%) - use Built-in Model Tint instead for better performance.',
         keywords: ['silhouette', 'edge'],
@@ -121,6 +127,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
       },
       sharedSetting({
         id: 'models.msfs.textureQuality',
+        fileKeys: ['msfsModels.textureScale'],
         label: 'Texture Quality',
         hint: 'Texture resolution for converted models. Lower settings reduce file size and memory usage.',
         keywords: ['livery', 'sharp', 'blurry'],
@@ -138,6 +145,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'models.msfs.cacheLimit',
+        fileKeys: ['msfsModels.cacheLimitMB'],
         label: 'Cache Size Limit',
         hint: 'Oldest models are automatically removed when the cache exceeds this limit.',
         get: (settings) => (settings.msfsModels.cacheLimitMB === null ? 'unlimited' : settings.msfsModels.cacheLimitMB),
@@ -158,6 +166,7 @@ export const MODELS_SECTIONS: readonly SettingSection[] = [
       }),
       sharedSetting({
         id: 'models.msfs.skipGenericVmr',
+        fileKeys: ['msfsModels.skipGenericVmrMatches'],
         label: 'Skip generic VMR matches',
         hint: 'Ignores rules that map to generic white models, so an airline-liveried model is found and scaled instead.',
         advanced: true,
