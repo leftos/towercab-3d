@@ -90,6 +90,7 @@ CesiumJS reads glTF base colour, metallic-roughness, normal and emissive maps, v
 - Large glass walls vary pane by pane: up to 3 L* in base colour, and up to 1 in 5 panes with a pale blind (`#6B6862`) over the top 20 to 60%. Cab glass has no blinds.
 - **A tilted pane reflects what it faces.** Cab glass leans outward, so from the field it reflects ground and reads dark. That is correct; do not lighten it. Model the true lean angle.
 - **A tint seen in dated photos** may go into the base colour, up to C* 15 and no lighter than `#2A3338`. Name the photo in the brief.
+- **Curtain strips may be lighter than tinted glass,** and tinted glass may carry its tint in the reflection (`specularColorFactor` by channel, `specularFactor` under 1), so that it goes dark at night.
 - **Never paint** a sky, clouds, a horizon, a neighbouring building or a sun glint into glass.
 - **By night** unlit glass is nearly black: L* 3 to 12 in the still. Lit glass is emissive (section 7).
 

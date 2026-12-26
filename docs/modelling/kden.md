@@ -52,7 +52,7 @@ The app has since given the shaded sides of models more light. Every L\* and C\*
 
 ## Jeppesen Terminal
 
-Built by `scripts/scenery/kden/jeppesen_terminal.py`: 128,300 triangles, 4.18 MB, 12 materials, 5 images. Its [brief](briefs/kden-jeppesen-terminal.md) has four stages, and all are built. The same run makes the hotel beside it, `westin-hotel.glb`: 2,700 triangles, 0.18 MB.
+Built by `scripts/scenery/kden/jeppesen_terminal.py`: 129,800 triangles, 4.25 MB, 12 materials, 5 images. Its [brief](briefs/kden-jeppesen-terminal.md) has four stages, and all are built. The same run makes the hotel beside it, `westin-hotel.glb`: 3,300 triangles, 0.26 MB. The [corrections](briefs/kden-westin-hotel-corrections.md) to the hotel's end walls and the two glass roofs win over the brief.
 
 **The four switches at the top of the script hold the owner's choices:** amber roof, hotel, decks, vault. `--choices` builds every side and renders the owner's stills; `--roof`, `--no-hotel`, `--ground` and `--no-vault` build one other side for one run, and refuse to install it. With `recess` the terminal is 4.05 MB.
 
@@ -146,12 +146,30 @@ Built by `scripts/scenery/kden/jeppesen_terminal.py`: 128,300 triangles, 4.18 MB
 - **The lidar gives its foot, not only its roof.** The body ends at 11 m, on columns, over a plaza at 5.8 m. The slab the brief calls a podium, at 10.4 m, is a ledge along both long sides. What stands at u 94 to 107 is the road that passes, at 8 to 9 m.
 - **Straighten a photo on four corners of a wall to count its windows.** The aerial gives seven bays and ten storeys of 2.93 m on the west end. The photo of October 2026 gives the same storeys on the south face, and four dark upright stretches, at 28.5 to 37.5 and 58.5 to 70.5 m either side of the middle.
 - **The roof falls more steeply than the brief's table.** At u 20 the lidar reads 37.2 m, and the first table had 37.9. With 37.2 built, the curve lies within 0.45 m of the lidar from u 0 to 40; before, it was up to 0.9 m too high at u 16 to 18.
-- **One image serves all four faces, and its rooms must not come back.** With 8 storeys in the image and three stretches a side starting at the same bays, the cab saw the same block of lit rooms four times. The image now holds 16 storeys, and every run of bays between two cuts starts at a bay and a storey of its own.
+- **One image serves both long faces, and its rooms must not come back.** With 8 storeys in the image and three stretches a side starting at the same bays, the cab saw the same block of lit rooms four times. The image now holds 16 storeys, and every run of bays between two cuts starts at a bay and a storey of its own.
 - **Count the repeats, do not judge them by eye.** `blocks_again` reads the lit rooms off the finished file and counts the blocks of 5 by 5 that come back, mirrored ones too: over 160 on each face before, none now. The image's last four bays are blank, for the dark stretches.
 - **Two models that belong together take one place in the manifest.** The app asks for its ground at each model's own spot. With terrain flattening off, the hotel's spot lay 9.7 m lower than the terminal's, and the vault stood out of the hotel. The hotel's offset of 198.4 m is now in its mesh, and both entries hold the same position.
 
+### The hotel's end walls and the station roof
+
+- **The app's ground under the station roof** lies between -7.5 and -7.3 m with terrain flattening on, but for a hollow beside the podium (-8.7 m). Its highest point is at -7.297 m, and the floor lies 0.3 m over that, at -6.99 m. With flattening off the railway's cutting is there: -17.6 to -19.9 m, and -21.5 m in the coarse tiles that far cameras load.
+- **Skirts at -16.5 m end in the air there with flattening off.** The station's floor, back wall and beam run down to -22 m instead. From outside the roof then stands on a grey drum 11 m high.
+- **With flattening off the app draws way/348668325** as a pale round slab over the station. With flattening on that slab is buried, which is why no still showed it. The terminal hides it now.
+- **Lay a roof that is one curve across in strips along it.** Every strip between two lines of equal u is flat, so the whole station roof costs 820 triangles, and the bars drawn along v stay straight whatever the plan's edge does. The plaza roof's fan of cells needs 3,150.
+- **Rectify the satellite picture to see what a roof has to cover.** Seen from above in the app and laid out in u and v, the picture of the real roof lies inside the new outline all round, but for a thin grey line 1.3 m outside it on the west side.
+- **A tone worked back through the app's curve still has to be read there.** The end wall's first tones came out at C\* 4.6 in place of 7 to 12. In the shade the app shows about 0.15 of a base colour's linear light, not the 0.33 the brief took, and adds neutral light on top.
+- **Give the reflection the teal, not only the base colour.** An untinted reflection greys the wall: at 3 no base colour within the look guide's C\* 15 reaches the target (worked out from the readings).
+
+  At a weight of 0.35 and a colour of (4.1, 6.0, 6.4), about half of the teal lies in the reflection. The end wall then measures L\* 16, C\* 8 in the close still and L\* 17, C\* 8 in the card's.
+- **The exporter keeps the two specular numbers apart** while the strength is 1 or less: it goes out as `specularFactor`, and the tint, over 1 or not, as `specularColorFactor`. A strength over 1 is multiplied into the colour, and the factor stays 1.
+- **An upright's sunlit side is what makes it show from afar.** In the close still, on one and the same glass, uprights 0.10 m proud stand 24 L\* over it and uprights 0.03 m proud only 11. At 1 km they are no steadier for being flatter. On the darker glass that is built they stand 28 over it.
+- **A tint in the reflection goes dark at night; one in the base colour does not.** The app cuts reflections to a tenth then, while its night light falls on the base colour. With the teal shared between the two, the end wall's unlit windows measure L\* 9, the strips of curtain 10. The end wall's lamps burn at 1.02 of the long faces' to look as bright.
+
 ### Still open
 
+- **The end wall seen almost along its face is a slate blue-grey,** L\* 23, C\* 6, as from the south-east, where a photo of 28 July 2016 reads L\* 3 to 14. The weight of 0.35 is what keeps it that dark, for it also limits what glass seen that flat reflects: with an untinted reflection of 1.5 the wall reads L\* 40.
+- **The end wall's unlit windows are a little lighter by night** than the long faces', L\* 9 against 4, and still teal. Both lie within the look guide's 3 to 12.
+- **In the aerial of September 2025 the station roof's point lies about 30 pixels, 3 m, further south** than the model's, once the camera is fitted to the hotel's corners. The lidar of two years puts it where it is built, and that end of the photo lies beyond every point the camera was fitted to.
 - **From the cab the road decks show plainly,** 36 m out on either side. The brief expected them hardly to differ.
 - **How the hotel looks at night is an estimate:** 40 percent of its rooms lit, warm. No photo was measured.
 - **The hotel's dark upright stretches do not show by day.** The sky in the glass covers them in the stills.

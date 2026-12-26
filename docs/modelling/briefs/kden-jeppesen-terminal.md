@@ -277,7 +277,8 @@ way/589135822 runs from under the south canopy, beneath the hotel, to v -228.8. 
 - **With flattening off** the ground at the origin measures 1635.31 m, so the terminal stands 2.9 m too high there. The hotel takes the same place in the manifest, with its offset in its mesh, and so moves with it.
 - `cameraPosition` belongs to the tower's script; this one leaves it alone.
 - **Nothing is drawn** in the app for way/461365914 ("Bridge to A Gates") or way/589135822 (the vault), looked at with the models off.
-- **Stay drawn:** way/81468355, the link that touches the model at v 252.6, way/81468339, the office building, way/348668325, the station roof, way/318989106 and way/318989615, the garage canopies, the garages, and way/348668321, the hotel, unless choice 2 says otherwise.
+- **Stay drawn:** way/81468355, the link that touches the model at v 252.6, way/81468339, the office building, way/318989106 and way/318989615, the garage canopies, the garages, and way/348668321, the hotel, unless choice 2 says otherwise.
+- **The station roof replaces way/348668325,** which the terminal hides. The [corrections](kden-westin-hotel-corrections.md) give its shape.
 
 ## Materials
 

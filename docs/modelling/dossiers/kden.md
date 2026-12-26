@@ -422,7 +422,7 @@ Neighbours that stay:
 | way/461365914 | man_made=bridge, bridge=covered, no building tag: "Bridge to A Gates" | **overlaps** the model from v 183 north. The app may not draw it: look before relying on it |
 | way/589135822 | building=roof, glass, layer=1: the glass vault between terminal and hotel | **overlaps** the south end canopy: it runs from v -147.7 to -228.8, u -18.6 to 20.2; real crown 17.2 m, passing under the fabric |
 | way/348668321 | building=yes, building:levels=14, layer=2: the Westin hotel | v -186.4 to -210.8; 26 m from the southern tips |
-| way/348668325 | building=roof, layer=1: glass roof over the station | from v -213.7 |
+| way/348668325 | building=roof, layer=1: glass roof over the station | **hidden** with the terminal, which models it, by the [corrections](../briefs/kden-westin-hotel-corrections.md): from v -213.7 to -272.4 |
 | way/318989106, way/318989615 | building=roof: west and east garage canopies | from u -117 and 118, 29 m clear; real roofs 11.4 to 12.4 m |
 | way/206629422, way/206629411, way/563582811, relation/19318569 | Garage West, two parts of Garage East, and a relation that joins the two parts | from u -150 and 149 |
 | way/413443140 | building=yes, small | v 207 to 239, u -88 to -61, 27 m from the west wing |

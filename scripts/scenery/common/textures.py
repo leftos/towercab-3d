@@ -62,12 +62,13 @@ def image(name, pixels, data=False):
     return made
 
 
-def material(name, colour="#FFFFFF", roughness=0.5, metallic=0.0, base=None, normal=None, glow=None, glow_image=None, reflection=1.0):
+def material(name, colour="#FFFFFF", roughness=0.5, metallic=0.0, base=None, normal=None, glow=None, glow_image=None, reflection=1.0, tint=(1, 1, 1)):
     """A single-sided, opaque material whose colour is multiplied by the mesh's shade.
 
     With a base image the colour multiplies the image too, unless it is white.
     glow (linear red, green, blue) or glow_image is the light it gives off at night.
-    reflection is KHR_materials_specular's strength: 1 is ordinary paint, 2 is clear glass.
+    reflection is KHR_materials_specular's strength: 1 is ordinary paint, 2 is clear glass. Under 1 it also weakens what glass seen flat reflects.
+    tint is the reflection's own colour, linear, and may go over 1: tinted glass that shows it by day and goes dark with the reflection at night.
     """
     made = bpy.data.materials.new(name)
     made.use_backface_culling = True
@@ -78,6 +79,7 @@ def material(name, colour="#FFFFFF", roughness=0.5, metallic=0.0, base=None, nor
     surface.inputs["IOR"].default_value = 1.5
     # The exporter writes level 0.5 as a factor of 1, and carries anything above 1 in the colour.
     surface.inputs["Specular IOR Level"].default_value = 0.5 * reflection
+    surface.inputs["Specular Tint"].default_value = (*tint, 1.0)
 
     multiply = nodes.new("ShaderNodeMix")
     multiply.data_type, multiply.blend_type = "RGBA", "MULTIPLY"

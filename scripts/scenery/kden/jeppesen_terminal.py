@@ -408,16 +408,34 @@ PLAZA_SKIRT = SKIRT - 0.06
 
 DARK_FLOOR = ((76.98, 90.0), 131.02, -7.0)  # u, v either way, top: over the app's highest ground here, -7.25 m, to hide the satellite picture
 
-# ---------------------------------------------------------------- the glass vault south of the hall (brief, choice 4: L)
+# ---------------------------------------------------------------- the glass vault south of the hall (brief, choice 4: L): the plaza roof
 # Its middle lies at u 0: the lidar's two sides, the walls and the posts are all even about it, not about the brief's 0.3.
 VAULT_CURVE = ((0, 17.05), (3, 16.9), (6, 16.35), (9, 15.2), (12, 13.7), (15, 12.0), (17, 10.5), (18, 9.4), (18.5, 8.9))  # from the middle, height
 VAULT_PLAN = ((-228.8, 0), (-222, 13), (-212, 18.5), (-198, 18.5), (-184, 18.5), (-175, 16), (-165, 13.5), (-160, 10), (-155, 7.5), (-148.5, 0))
 VAULT_ROWS = (0, 0.12, 0.5, 1.1, 2.0, 3.2, 4.8, 6.8, 9.5, 12.5, 16.5, 21.0, 26.0, 31.0, 35.0, 38.5, 43.0)  # from the north tip to where it is widest
 VAULT_ROWS_SOUTH = (24.0, 20.0, 16.8, 13.5, 10.5, 8.0, 5.8, 4.0, 2.5, 1.4, 0.6, 0.15, 0)  # and from there to the south tip
 VAULT_ACROSS = 24  # steps across
-VAULT_GLASS, VAULT_EDGE = 0.25, (0.5, 0.4)  # thickness; width and depth of the white edge
+VAULT_GLASS, VAULT_EDGE = 0.25, (0.5, 1.1)  # thickness; width and depth of the pale edge beam (corrections, M). The station roof has the same
 VAULT_WALL = ((18.25, 18.75), (-212.0, -184.0))  # u either way, v
 VAULT_POSTS = (0.2, 9.0, (-162.0, -176.0))  # radius, u either way, v (S)
+
+# ---------------------------------------------------------------- the glass roof over the rail station, south of the podium (corrections: L)
+# From the middle, height. The last pair is chosen: the curve runs on below ground at the slope it has there
+STATION_CURVE = (
+    *((0, 5.73), (2, 5.62), (4, 5.42), (6, 5.08), (8, 4.58), (10, 3.93), (12, 3.11), (14, 2.12), (16, 0.94)),
+    *((18, -0.42), (20, -1.97), (22, -3.99), (24, -6.54), (26, -9.07), (27.2, -10.6)),
+)
+STATION_SOUTH = ((-272.4, 0), (-271.9, 4), (-270.5, 8), (-268.2, 12), (-264.4, 16), (-259.0, 20), (-255.4, 22), (-251.3, 24), (-239.0, 27.2))
+STATION_NORTH = ((-225.8, 24), (-221.5, 22), (-218.2, 20), (-215.5, 18), (-213.4, 17))  # v and half width, as above; the last is at the wall
+STATION_WALL = -213.4  # it ends here, 0.1 m inside the podium
+STATION_STEPS = (12, 12)  # steps across on either side: beside the wall, and from there out to where it is widest
+STATION_FOOT = 24.3  # further from the middle its beam is a wall that runs down to the skirt
+# Top: 0.3 m over the app's highest ground inside the outline, -7.30 m with terrain flattening on. How far inside the edge (chosen). Shade at the
+# south point and at the wall
+STATION_FLOOR = (-6.99, 0.1, (0.75, 0.55))
+STATION_BACK = ((-213.6, -213.45), 24.0, 0.2)  # the glass wall behind it: v, half width, how far its top lies under the roof's curve
+# Where floor, back wall and beam end. With terrain flattening off the railway's cutting is there, and the ground lies as low as -21.5 m
+STATION_SKIRTS = (-22.0, -22.02, -22.04)
 
 # ---------------------------------------------------------------- north wing, u from west to east (dossier, L, unless marked)
 WING_V = 135.8  # begins just inside the hall's north wall (brief)
@@ -468,6 +486,22 @@ HOTEL_SHEET = (1024, 16, 16)  # pixels both ways, bays and storeys in it
 HOTEL_BLINDS = (0.2, "#6B6862")  # share of the windows with a blind down over 20 to 60 percent, and its colour (look guide, section 4)
 HOTEL_LIT = (0.40, (0.25, 0.55), 14)  # share of the rooms with a light on, how bright they are, seed (S: no night photo was measured)
 
+# The end walls (corrections 1). Places across are metres from the north edge, the same on both ends
+HOTEL_END_BAYS = (3.5, 3.0, 3.0, 2.2, 3.0, 3.0, 3.5)  # M, aerial of 3 September 2025 and photo of 28 July 2016
+HOTEL_END_ROWS, HOTEL_TOP_RAIL = 9, 39.5  # rows of windows, on the long faces' lines, and the one rail over them (M)
+HOTEL_RAIL, HOTEL_UPRIGHT = (0.15, 0.15), (0.10, 0.10)  # width and how far proud. At 0.03 the uprights lost half their strength in the close still
+HOTEL_POSTS = (0.2, 0.4)  # width of the posts at the north and the south edge (S), as proud as the uprights
+HOTEL_OVER = (0.03, 0.06)  # posts and rails reach this far past the corners (chosen), so that no two faces lie in one plane
+HOTEL_BAR_SUNK, HOTEL_BAR_TOP = (0.10, 0.06), 40.47  # how deep uprights and rails begin inside the wall, and where the uprights end (chosen)
+HOTEL_END_SHEET = (1024, 512, (12.0, 40.8))  # pixels a side of the colour and of the glow image, and the heights they reach from and to
+# Set by the app's stills, in the shade. They hold about half of the wall's teal and its reflection the rest: the app's night light falls on these,
+# while it dims reflections. The bars are paler than the metal in front of them, for from afar the renderer mixes them with the glass
+HOTEL_END_TONES = {"dark": "#0A1B1F", "window": "#2C4D4E", "curtain": "#3E5E5D", "bar": "#E6EAEC"}
+HOTEL_END_TINT = (4.1, 6.0, 6.4)  # linear red, green and blue of its reflection, before the strength in HOTEL_MATERIALS
+HOTEL_CURTAINS = ((0.0, 0.9), (7.0, 8.4), (9.9, 11.3), (12.8, 13.7), (20.2, 21.2))  # M, west end: from and to
+HOTEL_CURTAIN_LOTS = (0.2, 0.2, 5)  # how far they move from row to row, share of the windows drawn shut, seed (S)
+HOTEL_END_LIT = 1.02  # of the long faces' light: both are to look equally bright on screen
+
 # ---------------------------------------------------------------- looks: name, colour, roughness, reflection (brief, "Materials")
 MATERIALS = {
     "fabric": ("fabric", "#EEEDE6", 0.85, 1.0),
@@ -484,9 +518,11 @@ MATERIALS = {
     "dark": ("dark_gap", "#3A3C3E", 0.90, 1.0),
 }
 COLUMN = tuple(to_linear(rgb("#CFC8BC")) / to_linear(rgb("#EDEADF")))  # tint that turns white paint into the columns' colour
+EDGE_BEAM = tuple(to_linear(rgb("#C3C5C6")) / to_linear(rgb("#EDEADF")))  # and into that of the glass roofs' edge beams (corrections 3)
 UNDERSIDE = 0.80  # of the fabric's colour (brief)
 HOTEL_MATERIALS = {
     "facade": ("hotel_glass", "#FFFFFF", 0.15, 5.5),
+    "end": ("hotel_end_glass", "#FFFFFF", 0.15, 0.35),  # its reflection is tinted; one with no tint, at 5.5 and still at 3, makes it grey in the app
     "membrane": ("hotel_roof", "#CFD3D6", 0.90, 1.0),
     "metal": ("hotel_metal", "#B9BDBF", 0.85, 1.0),
     "concrete": ("concrete", "#C9C5BC", 0.85, 1.0),
@@ -637,6 +673,7 @@ def lay_strips():
 
 
 STRIPS = lay_strips()
+STATION_BACK_SPOT = STRIPS["wing"].spot(0.5, 2.95)  # the middle of a pane in the dark line over a storey, which is unlit by night
 PLAIN = {  # where a face lies that shows no pattern: the middle of a panel, or a plain strip
     "panel": (0.25, 0.125),
     "roof": STRIPS["plain white"].spot(0.5),
@@ -1875,9 +1912,9 @@ def vault_height():
     return smooth_line([(way * d, z, 1) for d, z in VAULT_CURVE for way in (-1, 1)], stiffness=0.003)
 
 
-def vault_way(height):
-    """The way round the vault's curve from its crown, in metres, by u."""
-    u = np.linspace(0, VAULT_CURVE[-1][0] + 0.5, 400)
+def vault_way(height, reach):
+    """The way round a roof's curve from its crown, in metres, by u."""
+    u = np.linspace(0, reach, 400)
     way = np.concatenate([[0], np.cumsum(np.hypot(np.diff(u), np.diff(height(u))))])
     return lambda at: float(np.sign(at) * np.interp(abs(at), u, way))
 
@@ -1899,35 +1936,64 @@ def vault_outline():
     return outer, outer - VAULT_EDGE[0] * out, out
 
 
+class Barrel:
+    """The shell of a glass roof: one curve across, height(u), a sheet of glass and a pale beam along its edge, as one closed shape."""
+
+    def __init__(self, name, height, reach):
+        self.solid, self.height, self.way = Solid(name), height, vault_way(height, reach)
+        self.lay = Quarter(self.solid, 1, 1)
+
+    def up(self, u):
+        return normalised([-(self.height(u + 0.01) - self.height(u - 0.01)) / 0.02, 0, 1])
+
+    def at(self, p, depth):
+        """A point of the shell over a place in plan, some depth under its top, measured square to the glass."""
+        return np.array([*p, self.height(p[0]) - depth / self.up(p[0])[2]])
+
+    def beam(self, outer, rim, out, foot=None, beyond=np.inf):
+        """The beam between two lines in plan, point by point. Further than beyond from the middle it runs down to the height foot."""
+        deep = VAULT_EDGE[1]
+        sunk = np.abs(rim[:, 0]) > beyond
+        low = lambda p, k: np.array([*p, foot]) if sunk[k] else self.at(p, deep)
+        shade = lambda corner: [np.multiply(EDGE_BEAM, beam_shade(p[2])) for p in corner]
+        for i, j in pairwise(range(len(outer))):
+            a, b, c, d = outer[i], outer[j], rim[j], rim[i]
+            tops, sides = [self.up(p[0]) for p in (a, b, c, d)], [np.array([*out[k], 0]) for k in (i, j, j, i)]
+            outward = sides[0] + sides[1]
+            under = None if sunk[i] or sunk[j] else [-n for n in tops]
+            for corner, facing, normals in (
+                ([self.at(p, 0) for p in (a, b, c, d)], (0, 0, 1), tops),
+                ([low(p, k) for p, k in ((a, i), (b, j), (c, j), (d, i))], (0, 0, -1), under),
+                ([self.at(a, 0), self.at(b, 0), low(b, j), low(a, i)], outward, sides),
+                ([self.at(d, VAULT_GLASS), self.at(c, VAULT_GLASS), low(c, j), low(d, i)], -outward, [-n for n in sides]),
+            ):
+                self.lay.face(corner, "paint", facing, normals, shade=shade(corner))
+
+    def glass(self, cell):
+        """Top and underside of the glass over a cell in plan. The top's bars follow the way round the curve."""
+        tops = [self.up(p[0]) for p in cell]
+        bars = [STRIPS["vault"].spot(self.way(p[0]) / STRIPS["vault"].bay) for p in cell]
+        self.lay.face([self.at(p, 0) for p in cell], "vault", (0, 0, 1), tops, bars)
+        self.lay.face([self.at(p, VAULT_GLASS) for p in cell], "vault", (0, 0, -1), [-n for n in tops])
+
+
+def beam_shade(z):
+    """The soft part of the darkening at the ground: the beam's corners stand too far apart for its hard lowest row."""
+    return 0.84 + 0.16 * min(max((z - GROUND) / 1.4, 0), 1)
+
+
 def build_vault():
-    """A glass barrel cut to a leaf in plan, closed, with a white edge all round."""
-    solid, height = Solid("vault"), vault_height()
-    lay = Quarter(solid, 1, 1)
-    up = lambda u: normalised([-(height(u + 0.01) - height(u - 0.01)) / 0.02, 0, 1])
-    at = lambda p, depth: np.array([*p, height(p[0]) - depth / up(p[0])[2]])  # a point of the shell, some depth under its top
+    """A glass barrel cut to a leaf in plan, closed, with a pale edge beam all round."""
+    height = vault_height()
+    shell = Barrel("vault", height, VAULT_CURVE[-1][0] + 0.5)
     outer, inner, out = vault_outline()
-    round_ = lambda half, turn=(-1, 1): np.vstack([half, half[-2:0:-1] * turn])  # both sides as one loop
-    outer, rim, out = round_(outer), round_(inner), round_(out)
-    deep = VAULT_EDGE[1]
-    for i in range(len(outer)):
-        j = (i + 1) % len(outer)
-        a, b, c, d = outer[i], outer[j], rim[j], rim[i]
-        tops, sides = [up(p[0]) for p in (a, b, c, d)], [np.array([*out[k], 0]) for k in (i, j, j, i)]
-        outward = sides[0] + sides[1]
-        lay.face([at(p, 0) for p in (a, b, c, d)], "paint", (0, 0, 1), tops)
-        lay.face([at(p, deep) for p in (a, b, c, d)], "paint", (0, 0, -1), [-n for n in tops])
-        lay.face([at(a, 0), at(b, 0), at(b, deep), at(a, deep)], "paint", outward, sides)
-        lay.face([at(d, VAULT_GLASS), at(c, VAULT_GLASS), at(c, deep), at(d, deep)], "paint", -outward, [-n for n in sides])
-    round_way = vault_way(height)
+    round_ = lambda half, turn=(-1, 1): np.vstack([half, half[-2::-1] * turn])  # both sides as one loop, back to where it began
+    shell.beam(round_(outer), round_(inner), round_(out))
     share = np.linspace(-1, 1, VAULT_ACROSS + 1)
     for (half, v), (after, w) in pairwise(inner):
         for s, t in pairwise(share):
-            cell = [(half * s, v), (half * t, v), (after * t, w), (after * s, w)]
-            tops = [up(p[0]) for p in cell]
-            bars = [STRIPS["vault"].spot(round_way(p[0]) / STRIPS["vault"].bay) for p in cell]
-            lay.face([at(p, 0) for p in cell], "vault", (0, 0, 1), tops, bars)
-            lay.face([at(p, VAULT_GLASS) for p in cell], "vault", (0, 0, -1), [-n for n in tops])
-    return [solid, *build_vault_feet(height)]
+            shell.glass([(half * s, v), (half * t, v), (after * t, w), (after * s, w)])
+    return [shell.solid, *build_vault_feet(height)]
 
 
 def build_vault_feet(height):
@@ -1938,6 +2004,113 @@ def build_vault_feet(height):
     solids = [block("vault wall", (inner, outer), v, (SKIRT, head), "tan", top="tan", under="tan", east=east) for east in (1, -1)]
     top = float(height(u)) - VAULT_GLASS / 2
     return solids + [ground_column("vault post", east * u, w, radius, top, "paint", sides=10) for east in (1, -1) for w in places]
+
+
+# ================================================================ the glass roof over the station
+class StationEdge:
+    """The station roof's plan on the east side: its outline from the south point to the wall, closely spaced, and lines that run inside it."""
+
+    def __init__(self):
+        square = smooth_line([(v, half**2, 1 if half else 100) for v, half in (*STATION_SOUTH, *STATION_NORTH)], stiffness=20)
+        south = STATION_SOUTH[0][0]
+        v = south + (STATION_WALL + 0.5 - south) * np.linspace(0, 1, 3000) ** 2  # a little past the wall, for the lines inside to reach it too
+        self.outer = np.column_stack([np.sqrt(np.maximum(square(v), 0)), v])
+        self.outer[0, 0] = 0
+        along = np.gradient(self.outer, axis=0)
+        self.out = normalised(np.column_stack([along[:, 1], -along[:, 0]]))
+        self.out[0] = 0, -1
+
+    def at(self, inside, k):
+        """Places on the line that runs some metres inside the outline, by their number along it."""
+        line, count = self.outer - inside * self.out, np.arange(len(self.outer))
+        return np.column_stack([np.interp(k, count, line[:, axis]) for axis in (0, 1)])
+
+    def facing(self, k):
+        return normalised(np.column_stack([np.interp(k, np.arange(len(self.out)), self.out[:, axis]) for axis in (0, 1)]))
+
+    def cut(self, inside, u):
+        """The numbers of the places on such a line that lie u from the middle, on its southern and its northern side, and of its end at the wall."""
+        line, count = self.outer - inside * self.out, np.arange(len(self.outer))
+        far = int(line[:, 0].argmax())
+        end = np.interp(STATION_WALL, line[far:, 1], count[far:])
+        return np.interp(u, line[: far + 1, 0], count[: far + 1]), np.interp(-np.asarray(u), -line[far:, 0], count[far:]), end
+
+    def columns(self, inside):
+        """u of the roof's cuts from the middle outward: one falls where the line meets the wall, and they draw together where it is widest."""
+        beside, beyond = STATION_STEPS
+        corner = self.at(inside, [self.cut(inside, 0.0)[2]])[0, 0]
+        widest = (self.outer - inside * self.out)[:, 0].max()
+        return np.concatenate([np.linspace(0, corner, beside + 1), corner + (widest - corner) * np.sin(np.linspace(0, np.pi / 2, beyond + 1)[1:])])
+
+    def across(self, inside, u):
+        """v of the southern and the northern side of such a line at u, the northern no further than the wall."""
+        south, north, end = self.cut(inside, np.abs(u))
+        return self.at(inside, south)[:, 1], self.at(inside, np.minimum(north, end))[:, 1]
+
+
+def station_height():
+    """Height of the station roof by distance from its middle, as a function."""
+    return smooth_line([(way * d, z, 1) for d, z in STATION_CURVE for way in (-1, 1)], stiffness=0.003, pieces=10)
+
+
+def build_station():
+    """The glass roof over the rail station: the shell with its beam, open at the south and closed by the podium's wall, a floor and a glass wall."""
+    edge, height, wide = StationEdge(), station_height(), VAULT_EDGE[0]
+    shell = Barrel("station roof", height, STATION_CURVE[-1][0])
+    columns, beside = edge.columns(wide), STATION_STEPS[0]
+    south, north, end = edge.cut(wide, columns)
+    line = np.concatenate([north[beside + 1 :], south[-2::-1]])  # the beam's points on the east side, from the wall to the south point
+    both = lambda first, rest, turn=(-1, 1): np.vstack([first, rest, rest[-2::-1] * turn, first * turn])
+    outer = both(edge.at(0, [edge.cut(0, 0.0)[2]]), edge.at(0, line))
+    rim, out = both(edge.at(wide, [end]), edge.at(wide, line)), both(edge.facing([end]), edge.facing(line))
+    shell.beam(outer, rim, out, STATION_SKIRTS[2], STATION_FOOT)
+    for i, facing in ((0, 1), (-1, 1)):  # where the beam ends inside the podium
+        tones = [np.multiply(EDGE_BEAM, beam_shade(shell.at(rim[i], 0)[2]))] * 5
+        depths = ((outer[i], 0), (rim[i], 0), (rim[i], VAULT_GLASS), (rim[i], VAULT_EDGE[1]), (outer[i], VAULT_EDGE[1]))
+        shell.lay.face([shell.at(p, depth) for p, depth in depths], "paint", (0, facing, 0), shade=tones)
+    cuts = np.concatenate([-columns[:0:-1], columns])
+    low, high = edge.across(wide, cuts)
+    for i, j in pairwise(range(len(cuts))):
+        a, b = cuts[i], cuts[j]
+        shell.glass([(a, low[i]), (b, low[j]), (b, high[j]), (a, high[i])])
+        if max(abs(a), abs(b)) <= columns[beside] + 1e-6:
+            ends = [shell.at((u, STATION_WALL), depth) for u, depth in ((a, 0), (b, 0), (b, VAULT_GLASS), (a, VAULT_GLASS))]
+            shell.lay.face(ends, "vault", (0, 1, 0))
+    return [shell.solid, build_station_floor(edge), build_station_back(height, cuts)]
+
+
+def build_station_floor(edge):
+    """A level floor inside the roof's edge, which hides the satellite picture of this very roof. Its front runs down as the skirt."""
+    level, inside, shades = STATION_FLOOR
+    solid, foot, half = Solid("station floor"), STATION_SKIRTS[0], edge.columns(inside)
+    lay, cuts = Quarter(solid, 1, 1), np.concatenate([-half[:0:-1], half])
+    south, north = edge.across(inside, cuts)
+    shade = lambda corner: [float(np.interp(p[1], (STATION_SOUTH[0][0], STATION_WALL), shades)) for p in corner]
+    faces = []
+    for i, j in pairwise(range(len(cuts))):
+        a, b = cuts[i], cuts[j]
+        faces += [([(a, south[i], z), (b, south[j], z), (b, north[j], z), (a, north[i], z)], (0, 0, way)) for z, way in ((level, 1), (foot, -1))]
+        faces += [([(a, v[i], foot), (b, v[j], foot), (b, v[j], level), (a, v[i], level)], (0, way, 0)) for v, way in ((south, -1), (north, 1))]
+    for corner, facing in faces:
+        lay.face([np.array(p) for p in corner], "deck", facing, shade=shade(corner))
+    return solid
+
+
+def build_station_back(height, cuts):
+    """The glass wall against the podium behind the station roof: plain dark glass, which gives no light at night."""
+    (front, back), half, under = STATION_BACK
+    solid, foot = Solid("station back wall"), STATION_SKIRTS[1]
+    lay = Quarter(solid, 1, 1)
+    cuts = np.array([-half, *cuts[np.abs(cuts) < half - 0.1], half])
+    top = lambda u: float(height(u)) - under
+    faces = [([(half * way, v, z) for v, z in ((front, foot), (front, top(half)), (back, top(half)), (back, foot))], (way, 0, 0)) for way in (-1, 1)]
+    for a, b in pairwise(cuts):
+        faces += [([(a, v, foot), (b, v, foot), (b, v, top(b)), (a, v, top(a))], (0, way, 0)) for v, way in ((front, -1), (back, 1))]
+        faces.append(([(a, front, top(a)), (b, front, top(b)), (b, back, top(b)), (a, back, top(a))], (0, 0, 1)))
+        faces.append(([(a, front, foot), (b, front, foot), (b, back, foot), (a, back, foot)], (0, 0, -1)))
+    for corner, facing in faces:
+        lay.face([np.array(p) for p in corner], "coated", facing, uvs=[STATION_BACK_SPOT] * 4)
+    return solid
 
 
 def build_door_block():
@@ -2248,7 +2421,7 @@ def build(choice):
     for east in (1, -1):
         solids += [*build_side(east, decks), *build_kerb_canopy(east)]
     solids += [build_plaza()] if decks else []
-    solids += build_vault() if choice.vault else []
+    solids += [*build_vault(), *build_station()] if choice.vault else []
     counts = {}
     for solid in solids:
         counts[solid.name] = counts.get(solid.name, 0) + len(solid.triangles)
@@ -2340,26 +2513,59 @@ def build_hotel_body():
     return solid
 
 
+def end_wall(z):
+    """How far from the middle the leaning end walls stand at a height."""
+    (inner, low), (outer, high) = HOTEL_END
+    return inner + (z - low) * (outer - inner) / (high - low)
+
+
+def end_spot(p):
+    """The place on the end walls' image of a point u, v and height."""
+    low, high = HOTEL_END_SHEET[2]
+    return (HOTEL_V[1] - p[1]) / (HOTEL_V[1] - HOTEL_V[0]), (p[2] - low) / (high - low)
+
+
+def end_bars():
+    """The bars on an end wall: posts and uprights as places across from and to, rails as heights from and to; and the feet of the window rows."""
+    wide, feet = HOTEL_V[1] - HOTEL_V[0], HOTEL_WINDOW[0] + HOTEL_STOREY * np.arange(HOTEL_END_ROWS)
+    posts = (0.0, HOTEL_POSTS[0]), (wide - HOTEL_POSTS[1], wide)
+    uprights = [(at - HOTEL_UPRIGHT[0] / 2, at + HOTEL_UPRIGHT[0] / 2) for at in np.cumsum(HOTEL_END_BAYS)[:-1]]
+    middles = [*feet, *(feet + HOTEL_WINDOW[1]), HOTEL_TOP_RAIL]
+    return posts, uprights, [(z - HOTEL_RAIL[0] / 2, z + HOTEL_RAIL[0] / 2) for z in sorted(middles)], feet
+
+
 def build_hotel_ends(lay, cuts, roof, curb):
     """The leaning end walls, cut at the same heights as the long faces, and the ends of the raised edges."""
     south, north = HOTEL_V
-    tint = tuple(to_linear(rgb(GLASS_COATED)) / to_linear(rgb(GLASS_HEAD)))  # darker than the long faces (brief: #1E3338 against #5A6162)
-    bay = lambda v: 3 + (v - south) / (north - south) * 7
-    for east, storeys in ((1, 3), (-1, 11)):
-        spot = lambda p, storeys=storeys: facade_spot(bay(p[1]), p[2], storeys)
+    for east in (1, -1):
         for a, b in pairwise(cuts):
             last = b == cuts[-1]
             high = float(roof(b)) if last else hotel_foot(b)
             across = (south, south + HOTEL_CURB_WIDE, north - HOTEL_CURB_WIDE, north) if last else (south, north)
             lines = [np.array([east * a, v, hotel_foot(a)]) for v in (south, north)], [np.array([east * b, v, high]) for v in across]
-            glass = high > HOTEL_BAND + 1e-6
-            lay.strip(*lines, "facade" if glass else "metal", (east, 0, -0.5), tint if glass else 1.0, spot)
+            lay.strip(*lines, "end" if high > HOTEL_BAND + 1e-6 else "metal", (east, 0, -0.5), 1.0, end_spot)
         low, high = float(roof(cuts[-1])), float(curb(cuts[-1]))
         for face, line in ((south, south + HOTEL_CURB_WIDE), (north, north - HOTEL_CURB_WIDE)):
             outer, back = (
                 [np.array([east * cuts[-1], v, z]) for z in heights] for v, heights in ((face, (low, high - HOTEL_RIM, high)), (line, (low, high)))
             )
             lay.strip(outer, back, "metal", (east, 0, 0))
+
+
+def build_hotel_bars():
+    """The grid in front of both end walls: every bar a closed shape that follows the wall's lean, level at its foot and its head."""
+    posts, uprights, rails, _ = end_bars()
+    north, level = HOTEL_V[1], np.hypot(1, end_wall(1.0) - end_wall(0.0))  # metres along the ground for a metre square to the wall
+    (first, last), (post, rail) = posts, HOTEL_OVER
+    across = (first[0] - post, first[1]), *uprights, (last[0], last[1] + post)
+    bars = [(between, (HOTEL_BAND, HOTEL_BAR_TOP), HOTEL_UPRIGHT[1], HOTEL_BAR_SUNK[0]) for between in across]
+    bars += [((first[0] - rail, last[1] + rail), heights, HOTEL_RAIL[1], HOTEL_BAR_SUNK[1]) for heights in rails]
+    solids = []
+    for (a, b), (low, high), proud, sunk in bars:
+        back, front = -sunk * level, proud * level
+        section = [(end_wall(z) + off, z) for z, off in ((low, back), (low, front), (high, front), (high, back))]
+        solids += [profile("hotel end bar", section, (north - b, north - a), ["metal"] * 4, lambda *_: (0.5, 0.5), east=east) for east in (1, -1)]
+    return solids
 
 
 def build_hotel_base():
@@ -2420,16 +2626,60 @@ def draw_rooms():
     return to_srgb((level[storey][:, bay] * fall[:, None] * (1 - bars))[:, :, None] * WARM)
 
 
+def end_parts(pixels):
+    """Of the end walls' image by pixel: the row of windows (-1 between two), metres up the window, metres from the north edge, the bay, the bars."""
+    posts, uprights, rails, feet = end_bars()
+    (low, high), wide = HOTEL_END_SHEET[2], HOTEL_V[1] - HOTEL_V[0]
+    up, across = low + (np.arange(pixels) + 0.5) * (high - low) / pixels, (np.arange(pixels) + 0.5) * wide / pixels
+    row = np.searchsorted(feet, up, side="right") - 1
+    rise = up - feet[np.maximum(row, 0)]
+    row = np.where((row >= 0) & (rise < HOTEL_WINDOW[1]), row, -1)
+    cover = lambda bars, start, a_metre: sum(stripe(pixels, ((a + b) / 2 - start) * a_metre, (b - a) * a_metre) for a, b in bars)
+    level, upright = cover(rails, low, pixels / (high - low)), cover((*posts, *uprights), 0, pixels / wide)
+    bars = 1 - (1 - np.minimum(upright, 1)[None]) * (1 - np.minimum(level, 1)[:, None])
+    return row, rise, across, np.searchsorted(np.cumsum(HOTEL_END_BAYS)[:-1], across), bars
+
+
+def draw_end_wall():
+    """Windows with teal curtains and side walls behind them, in upright strips, between dark bands and behind the pale grid."""
+    row, _, across, bay, bars = end_parts(HOTEL_END_SHEET[0])
+    tone = {name: rgb(colour) for name, colour in HOTEL_END_TONES.items()}
+    move, shut, seed = HOTEL_CURTAIN_LOTS
+    rng = np.random.default_rng(seed)
+    colour = textures.blank(len(across), len(row), tone["dark"])
+    count = len(HOTEL_END_BAYS)
+    closed = rng.permutation(HOTEL_END_ROWS * count).reshape(HOTEL_END_ROWS, count) < round(shut * HOTEL_END_ROWS * count)
+    for k in range(HOTEL_END_ROWS):
+        strips = [(a + shift * (a > 0), b + shift) for (a, b), shift in zip(HOTEL_CURTAINS, rng.uniform(-move, move, len(HOTEL_CURTAINS)))]
+        teal = np.any([(across >= a) & (across < b) for a, b in strips], axis=0) | closed[k][bay]
+        panes = np.where(teal[:, None], tone["curtain"], tone["window"])
+        colour[row == k] = lighter(panes, rng.uniform(-PANE_TONES / 2, PANE_TONES / 2, count)[bay])
+    return textures.blend(colour, tone["bar"], bars)
+
+
+def draw_end_rooms():
+    """The end walls' rooms with a light on: as many and as warm as on the long faces, and as bright on screen. The top row is dark."""
+    row, rise, _, bay, bars = end_parts(HOTEL_END_SHEET[1])
+    share, (low, high), seed = HOTEL_LIT
+    rng, rooms = np.random.default_rng(seed), (HOTEL_END_ROWS, len(HOTEL_END_BAYS))
+    level = rng.uniform(low, high, rooms) * (rng.permutation(np.prod(rooms)).reshape(rooms) < share * np.prod(rooms))
+    fall = np.where(row >= 0, 0.65 + 0.35 * rise / HOTEL_WINDOW[1], 0)
+    return to_srgb(HOTEL_END_LIT * (level[row][:, bay] * fall[:, None] * (1 - bars))[:, :, None] * WARM)
+
+
 def build_hotel():
     """The hotel in the terminal's own axes: both stand on one place in the manifest, so that the app gives both the same ground."""
-    face, rooms = textures.image("hotel_facade", draw_facade()), textures.image("hotel_facade_glow", draw_rooms())
-    made = {
-        key: textures.material(
-            name, colour, rough, base=face if key == "facade" else None, glow_image=rooms if key == "facade" else None, reflection=shine
-        )
-        for key, (name, colour, rough, shine) in HOTEL_MATERIALS.items()
-    }
-    return to_object("kden_westin_hotel", [build_hotel_body(), *build_hotel_base()], made)
+    drawn = {"facade": ("hotel_facade", draw_facade, draw_rooms), "end": ("hotel_end", draw_end_wall, draw_end_rooms)}
+    images = {key: (textures.image(name, day()), textures.image(f"{name}_glow", night())) for key, (name, day, night) in drawn.items()}
+    made = {}
+    for key, (name, colour, rough, shine) in HOTEL_MATERIALS.items():
+        day, night = images.get(key, (None, None))
+        tint = HOTEL_END_TINT if key == "end" else (1, 1, 1)
+        made[key] = textures.material(name, colour, rough, base=day, glow_image=night, reflection=shine, tint=tint)
+    for node in made["end"].node_tree.nodes:  # it covers the wall once, so its two edges are not neighbours
+        if node.type == "TEX_IMAGE":
+            node.extension = "EXTEND"
+    return to_object("kden_westin_hotel", [build_hotel_body(), *build_hotel_bars(), *build_hotel_base()], made)
 
 
 # ================================================================ measuring
@@ -2517,14 +2767,14 @@ DRUM_PLACES = [
 
 def measure_box(report, ask, decks, vault):
     low, high = ask.points.min(0), ask.points.max(0)
-    south = -228.8 if vault else PLAZA[1][0] if decks else -171.5
+    south = STATION_SOUTH[0][0] if vault else PLAZA[1][0] if decks else -171.5
     side = 113.0 if decks else 89.3
     for name, value, target in (
         *(("south", low[1], south), ("north", high[1], NORTH_END)),
         *(("west", low[0], -side), ("east", high[0], side), ("top", high[2], 48.4)),
     ):
         report.size(f"bounding box, {name}", value, target)
-    report.near("bounding box, foot", low[2], -16.55, 0.05)
+    report.near("bounding box, foot", low[2], STATION_SKIRTS[2] if vault else -16.55, 0.05)
 
 
 def measure_roof(report, ask):
@@ -2703,7 +2953,7 @@ def measure_supports(report, ask):
 
 
 def measure_glass(report, ask, vault):
-    """Which white or concrete parts cross a glass wall: only those that stand against one or carry the vault."""
+    """Which white or concrete parts cross a glass wall: only those that stand against one, carry the vault or lie under the station roof."""
     apart, count = UPRIGHTS[:2]
     uprights = 0
     for north, k in ((n, k) for n in (1, -1) for k in range(-count, count + 1)):
@@ -2717,7 +2967,8 @@ def measure_glass(report, ask, vault):
         if shape.looks <= {"cap_paint", "road_deck"} and shape.low[2] < 32:
             near = [g for g in glass if (g.low <= shape.high).all() and (g.high >= shape.low).all()]
             crossing += any(shape.meets(g, *panes) for g in near)
-    report.near("parts that cross glass: valley posts, uprights and the vault's posts alone", int(crossing), 28 + 22 + (4 if vault else 0), 0)
+    wanted = 28 + 22 + (4 + 1 if vault else 0)
+    report.near("parts that cross glass: valley posts, uprights, the vault's posts and the station floor alone", int(crossing), wanted, 0)
 
 
 def measure_ground(report, ask, decks):
@@ -2779,6 +3030,58 @@ def measure_vault(report, ask):
         report.near(f"vault, half width at v {v}", wide, half, 0.6)
     report.near("vault, length of its white edge", np.ptp(edge[:, 1]), 80.3, 0.1)
     report.near("vault, walls under its edge", len(ask.within("tan_masonry", (-19, 19), (-213, -183), (-17, 9))), 2, 0)
+    measure_beam(report, ask, "vault", (VAULT_PLAN[0][0], VAULT_CURVE[0][1]), [(way * 18.2, -198.0, 7.0) for way in (1, -1)])
+
+
+def measure_beam(report, ask, name, point, sides):
+    """Depth of an edge beam, square to the glass, at the southern point (v, crown) and at places beside it given by a height under it; its colour."""
+    v, crown = point
+    for u, w, z in [(0.01, v + 0.2, crown - 4), *sides]:
+        below, above = ask.hit((u, w, z), UP), ask.hit((u, w, crown + 5), DOWN)
+        slope = (ask.hit((u + 0.05, w, crown + 5), DOWN)[0][2] - ask.hit((u - 0.05, w, crown + 5), DOWN)[0][2]) / 0.1
+        report.near(f"{name}, depth of its beam at u {u:.0f}", (above[0][2] - below[0][2]) / np.hypot(slope, 1), VAULT_EDGE[1], 0.05)
+        report.near(f"{name}, its beam met from above and below at u {u:.0f}", int(below[1] == above[1] == "cap_paint"), 1, 0)
+    triangle = ask.probe.hit(place((0.01, v + 0.2, crown + 5)), place(DOWN))[2]
+    paint = next(m for m in ask.model.materials if m["name"] == "cap_paint")["pbrMetallicRoughness"]["baseColorFactor"][:3]
+    shown = to_srgb(ask.model.colours[triangle].mean(0) * paint) * 255
+    report.near(f"{name}, colour of its beam, furthest from #C3C5C6", float(np.abs(shown - rgb("#C3C5C6") * 255).max()), 0, 1.5)
+
+
+def measure_station(report, ask):
+    """The glass roof over the rail station (corrections 2 and "How it is judged", 5)."""
+    for v in (-230.0, -265.0):
+        report.near(f"station roof, crown at v {v}", ask.top(0, v, 8), STATION_CURVE[0][1], 0.1)
+    for d, z in STATION_CURVE[1:-1]:
+        for side in (1, -1):
+            report.near(f"station roof, height at u {side * d}", station_top(ask, side * d, -239.03), z, 0.1)
+    roof = [s for s in ask.shapes if "vault_glass" in s.looks and s.high[2] < 8]
+    report.near("station roof, shapes with its glass", len(roof), 1, 0)
+    report.near("station roof, its south point, v", roof[0].low[1], STATION_SOUTH[0][0], 0.25)
+    report.near("station roof, half width, west and east, the furthest from 27.2", min(-roof[0].low[0], roof[0].high[0]), 27.2, 0.6)
+    for v, half in (*STATION_SOUTH[1:-1], *STATION_NORTH[:-1]):
+        for side in (1, -1):
+            seen = [d for d in np.arange(0, 29, 0.05) if station_top(ask, side * d, v) is not None]
+            report.near(f"station roof, half width at v {v}, {'east' if side > 0 else 'west'}", max(seen, default=0), half, 0.6)
+    measure_beam(report, ask, "station roof", (STATION_SOUTH[0][0], STATION_CURVE[0][1]), [(way * 16, -263.9, -4) for way in (1, -1)])
+    beam = ask.hit((0.01, VAULT_PLAN[0][0] + 0.2, 8), UP)
+    report.near("station roof, gap to the plaza roof's beam over it, m", beam[0][2] - ask.top(0, VAULT_PLAN[0][0] + 0.2, 8), 10.2, 0.3)
+    report.near("station roof, its crown under the podium's top, m", HOTEL_PODIUM[2] - roof[0].high[2], 0.07, 0.05)
+    level = STATION_FLOOR[0]
+    # Every metre across, for the floor's pieces are 1.4 m wide at most. Further out the roof and its beam come down to the floor: start just over it
+    spots = [(u, v) for u in np.arange(-23.5, 24) for v in np.arange(-271, -214, 3.0) if station_top(ask, u, v) is not None]
+    found = [ask.hit((u, v, -3 if abs(u) < 19 else level + 0.05), DOWN) for u, v in spots]
+    shown = sum(hit is not None and hit[1] == "road_deck" and abs(hit[0][2] - level) < 0.01 for hit in found)
+    report.near("station floor, places that show it at its height", shown, len(spots), 0)
+    report.at_least("station floor, places looked at", len(spots), 200)
+    back = [ask.hit((u, -218, z), (0, 1, 0)) for u, z in ((0, 0), (0, 5.2), (-12, 2), (12, 2), (-21, -4), (21, -4))]
+    met = [hit[1] == "coated_glass" and abs(hit[0][1] - STATION_BACK[0][0]) < 0.01 for hit in back]
+    report.near("station roof, glass wall behind it, places met of 6", sum(met), 6, 0)
+
+
+def station_top(ask, u, v):
+    """Height of the station roof at a place, met from above and under the plaza roof, or None beside it. Near its foot it lies under its floor."""
+    seen = (ask.hit((u + 0.003, v, start), DOWN) for start in (7.5, STATION_FLOOR[0] - 0.01))
+    return next((found[0][2] for found in seen if found and found[1] in ("vault_glass", "cap_paint")), None)
 
 
 def measure_caps(report, ask):
@@ -3214,7 +3517,7 @@ def measure_hotel(path, out):
     model, middle = glb.Glb(path), sum(HOTEL_V) / 2
     report, ask = measure.Report(), Measure(model)
     top = ask.top
-    measure.standard(report, model, 8_000, images=2, side=1024, materials=len(HOTEL_MATERIALS))
+    measure.standard(report, model, 5_000, megabytes=0.40, images=4, side=1024, materials=len(HOTEL_MATERIALS))
     low, high = ask.points.min(0), ask.points.max(0)
     for name, value, target in (("west", low[0], -96.5), ("east", high[0], 96.5), ("top", high[2], 43.95), ("foot", low[2], SKIRT)):
         report.size(f"hotel, bounding box, {name}", value, target)
@@ -3233,7 +3536,9 @@ def measure_hotel(path, out):
     report.near("hotel, podium", top(77.9, HOTEL_V[0] - 4.3), HOTEL_PODIUM[2], 0.1)
     report.near("hotel, ledge beside the plaza", top(50, -187.0), HOTEL_LEDGES[2][1], 0.1)
     light = Light(ask)
-    report.near("hotel, materials that give light: its glass alone", int(set(light.sheets) == {"hotel_glass"}), 1, 0)
+    report.near("hotel, materials that give light: its glass alone", int(set(light.sheets) == {"hotel_glass", "hotel_end_glass"}), 1, 0)
+    measure_hotel_ends(report, ask, light)
+    measure_hotel_reflections(report, model)
     for face, way in (("south", 1), ("north", -1)):
         rooms = hotel_windows(light, middle - 20 * way, way)
         report.at_most(f"hotel, brightest window at night, {face}", float(rooms.max()), 0.80)
@@ -3241,6 +3546,42 @@ def measure_hotel(path, out):
         report.near(f"hotel, blocks of 5 by 5 rooms that come back on its {face} face", blocks_again(rooms > 0.05, 5), 0, 0)
     report.write(out)
     return report
+
+
+def measure_hotel_ends(report, ask, light):
+    """The end walls' grid, how far it stands proud, and their rooms at night (corrections 1)."""
+    north, windows = HOTEL_V[1], HOTEL_WINDOW[0] + HOTEL_WINDOW[1] / 2 + HOTEL_STOREY * np.arange(HOTEL_END_ROWS)
+    middles = np.cumsum(HOTEL_END_BAYS) - np.array(HOTEL_END_BAYS) / 2
+    lean = 1 / np.hypot(1, end_wall(1.0) - end_wall(0.0))  # metres square to the wall for a metre along the ground
+    for east, name in ((1, "east"), (-1, "west")):
+        proud = lambda s, z, way=east: (way * ask.hit((way * 120, north - s, z), (-way, 0, 0))[0][0] - end_wall(z)) * lean
+        across = np.array([proud(s, windows[4]) for s in np.arange(0.005, 21.2, 0.01)]) > 0.02
+        up = np.array([proud(middles[2], z) for z in np.arange(HOTEL_BAND + 0.005, 40.4, 0.01)]) > 0.05
+        runs = lambda seen: int((np.diff(seen.astype(int)) == 1).sum() + seen[0])
+        report.near(f"hotel, {name} end wall, uprights and posts", runs(across), len(HOTEL_END_BAYS) + 1, 0)
+        report.near(f"hotel, {name} end wall, rails", runs(up), 2 * HOTEL_END_ROWS + 1, 0)
+        report.near(f"hotel, {name} end wall, width of all uprights and posts, m", across.sum() * 0.01, 1.2, 0.05)
+        report.near(f"hotel, {name} end wall, height of all rails, m", up.sum() * 0.01, 19 * 0.15, 0.1)
+        for part, s, z, target in (("an upright", 9.5, windows[4], 0.10), ("a post", 21.0, windows[4], 0.10), ("a rail", 8.0, 13.19, 0.15)):
+            report.near(f"hotel, {name} end wall, {part} stands proud, m", proud(s, z), target, 0.01)
+        seen = [[light.at((east * 120, north - s, z), (-east, 0, 0)) for s in middles] for z in windows]
+        rooms = np.array([[shine.max() for shine, _ in row] for row in seen])
+        report.near(f"hotel, {name} end wall, windows that show its glass", sum(look == "hotel_end_glass" for row in seen for _, look in row), 63, 0)
+        report.near(f"hotel, {name} end wall, share of its windows lit", float((rooms > 0.05).mean()), HOTEL_LIT[0], 0.02)
+        report.at_most(f"hotel, {name} end wall, brightest window at night", float(rooms.max()), 0.55)
+        top = [light.at((east * 120, north - s, z), (-east, 0, 0))[0].max() for s in middles for z in (38.9, 40.0)]
+        report.at_most(f"hotel, {name} end wall, light of its top row", float(max(top)), 0)
+
+
+def measure_hotel_reflections(report, model):
+    """What KHR_materials_specular holds for each material: the exporter writes a strength over 1 into the colour, and leaves out a plain 1."""
+    named = {m["name"]: m for m in model.materials}
+    for key, (name, _, _, strength) in HOTEL_MATERIALS.items():
+        held = named[name].get("extensions", {}).get("KHR_materials_specular", {})
+        tint = np.multiply(HOTEL_END_TINT if key == "end" else (1, 1, 1), max(strength, 1))
+        missed = np.abs(np.subtract(held.get("specularColorFactor", (1, 1, 1)), tint)).max()
+        report.near(f"{name}: reflection, its weight", held.get("specularFactor", 1), min(strength, 1), 0.001)
+        report.near(f"{name}: reflection, furthest from its colour", float(missed), 0, 0.01)
 
 
 def hotel_windows(light, v, way):
@@ -3288,6 +3629,7 @@ def measure_terminal(path, out, choice):
     measure_ground(report, ask, decks)
     if vault:
         measure_vault(report, ask)
+        measure_station(report, ask)
     measure_blocks(report, ask)
     measure_materials(report, model, vault)
     measure_light(report, ask, choice)
@@ -3345,6 +3687,15 @@ VIEWS = {
     },
     "44_look_bridge": {"eye": (285.1, 44.9, 29.9), "yaw": -127.9, "pitch": -15.6, "view": 50.1, "size": (1916, 980), "light": NOON},
     "45_look_300": {"eye": (0, 300.3, 13.4), "yaw": -90, "pitch": 0.2, "size": (1916, 980), "light": WEST, "hotel": True},
+    # The approval cameras of the hotel's corrections, and the two glass roofs
+    "51_app_close": {"eye": (-350.0, 330.1, 75.0), "yaw": -65.2, "pitch": -8.7, "view": 42, "size": (1920, 1080), "light": NOON, "hotel": True},
+    "52_app_other": {"eye": (-490.0, -189.9, 45.0), "yaw": 33.2, "pitch": -3.5, "view": 45, "size": (1920, 1080), "light": NOON, "hotel": True},
+    "53_app_card": {"eye": (-429.9, 480.1, 95.0), "yaw": -47.6, "pitch": -7.6, "view": 49, "size": (1920, 1080), "light": NOON, "hotel": True},
+    "54_station_south": {"eye": (-330, 14, GROUND + 1.7), "target": (-240, 0, 1), "view": 50, "size": (1600, 900), "light": WEST, "hotel": True},
+    "55_roofs_plan": {"eye": (-232, 0, 300), "yaw": 0, "pitch": -90, "flat": 130, "size": (1600, 1000), "light": NOON, "hotel": True},
+    "56_station_foot": {"eye": (-262, 48, 2), "target": (-240, 22, -6), "view": 50, "size": (1600, 1000), "light": WEST, "hotel": True},
+    "57_station_wall": {"eye": (-240, 42, 4), "target": (-214, 14, 0), "view": 50, "size": (1600, 1000), "light": WEST, "hotel": True},
+    "58_end_close": {"eye": (-222, 124, 30), "target": (-206, 90, 27), "view": 45, "size": (1600, 1200), "light": WEST, "hotel": True},
     "18_roof_low_sun": {"eye": (100, 160, 60), "target": (60, 0, 28), "view": 50, "size": (1600, 1100), "light": (bearing(265), 9)},
 }
 for name in (
@@ -3362,6 +3713,7 @@ for name in (
     "43_look_air",
     "44_look_bridge",
     "45_look_300",
+    "51_app_close",
 ):
     VIEWS[f"{name}_night"] = {**VIEWS[name], "night": True}
 for name in ("1_south_east", "2_west_air", "10_plan"):
@@ -3427,7 +3779,7 @@ ENTRY = {
     "modelFile": "jeppesen-terminal.glb",
     "scale": 1,
     "position": {"lat": LATITUDE, "lon": LONGITUDE, "height": -GROUND, "rotation": AXIS},
-    "replaces": ["relation/4428836", "way/589135822"],
+    "replaces": ["relation/4428836", "way/589135822", "way/348668325"],
 }
 
 
@@ -3452,7 +3804,7 @@ def make(choice, out, *, build_anew=True):
         if choice.hotel:
             views.clear_scene()
             glb.export([build_hotel()], beside)
-            glb.slim(beside, [name for key, (name, *_) in HOTEL_MATERIALS.items() if key != "facade"])
+            glb.slim(beside, [name for key, (name, *_) in HOTEL_MATERIALS.items() if key not in ("facade", "end")])
     reports = [measure_terminal(path, out / "jeppesen_terminal_measures.json", choice)]
     if choice.hotel:
         reports.append(measure_hotel(beside, out / "westin_hotel_measures.json"))

@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KDEN",
   "author": "TowerCab 3D",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "airport": "KDEN",
   "models": [
     {
@@ -33,7 +33,8 @@
       },
       "replaces": [
         "relation/4428836",
-        "way/589135822"
+        "way/589135822",
+        "way/348668325"
       ]
     },
     {
