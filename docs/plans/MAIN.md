@@ -5,7 +5,6 @@
 ## Custom scenery
 
 - [ ] TC3D-634 Build all 534 US towered airports in 3D from public laser scans
-  - [/] TC3D-641 Correct the camera height and position at the US towers the laser scans show clearly · release vNext
   - [ ] TC3D-642 Draw windows and doors on generated scenery buildings · release vNext+1
   - [ ] TC3D-643 Build the first 20 generated US airports as a base layer under official scenery · release vNext+1
   - [ ] TC3D-644 Build the remaining US towered airports as generated scenery · release vNext+2
@@ -20,6 +19,9 @@
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-544 Model KSMF scenery: control tower and key buildings · release vNext
+    - [ ] TC3D-647 Model KSMF: walkway from Terminal B to Concourse B · release vNext
+    - [/] TC3D-648 Model KSMF: Terminal B · release vNext
+    - [ ] TC3D-649 Model KSMF: Parking Garage 2 · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
   - [ ] TC3D-547 Model KSTS scenery: control tower and key buildings · release vNext
@@ -27,7 +29,7 @@
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
   - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
-      - [ ] TC3D-639 Offer official scenery by banner, splash and picker mark · release vNext
+      - [/] TC3D-639 Offer official scenery by banner, splash and picker mark · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
@@ -66,7 +68,6 @@
 - [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext+1
 - [ ] TC3D-330 Draw rain, snow and lightning in inset viewports · release vNext
   - [ ] TC3D-622 Flash insets with the main view in a thunderstorm · release vNext
-- [/] TC3D-332 Draw cloud types from METAR cover and CB/TCU · release vNext
 - [ ] TC3D-334 Upscale the cloud pass temporally with a depth-aware upsample · release vNext
 - [ ] TC3D-335 Replace the cloud value noise and one-sample lighting with Perlin-Worley noise and multi-scattering · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
@@ -115,10 +116,8 @@
 - [ ] TC3D-42 Remote browsers keep stale vNAS data after a vNAS session ends
 
 ### No milestone
-- [ ] TC3D-353 Log a CRC join's session without a second airport lookup · release vNext
 - [ ] TC3D-352 Tidy the vNAS sign-in error paths left by TC3D-227 · release vNext
 - [ ] TC3D-348 Report SSE stream errors in the vNAS crate's sign-in instead of a closed connection · release vNext
-- [ ] TC3D-346 Delete dead vNAS auth and session commands and guard start_auth against a live session · release vNext
 - [ ] TC3D-364 Harden the vNAS lag re-sync and connect paths on the host · release vNext
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
 
@@ -188,7 +187,6 @@
 - [ ] TC3D-426 Parked-bracket ramp follow-ups: late receipt, heading and height on late capture, ramp vertical rate · release vNext
 - [ ] TC3D-427 A vNAS sample received out of order never takes part in a bracket · release vNext
 - [ ] TC3D-452 Draw a helicopter hovering under 5 kt at its reported height · release vNext
-- [ ] TC3D-453 Keep taking vNAS samples after the PC clock steps back · release vNext
 - [ ] TC3D-455 Move an aircraft leaving vNAS coverage to its next VATSIM report without a jump · release vNext
 - [ ] TC3D-456 Stop a taxiing vNAS aircraft where its samples end instead of sliding on · release vNext
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height · release vNext
@@ -196,6 +194,8 @@
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
 - [ ] TC3D-588 Drawn aircraft stand still for one frame at each new report · release vNext+1
+- [ ] TC3D-650 Do not read a taxiing aircraft as stopped from copies of one vNAS sample
+- [ ] TC3D-651 Order vNAS samples across a clock step in the three cases left over
 
 ## Remote server hardening
 
@@ -216,7 +216,6 @@
 
 ## Settings drawer
 
-- [ ] TC3D-215 Make the orbit pitch default the same in the frontend and the host · release vNext
 - [ ] TC3D-516 Check that the terrain quality change drops any tiles, and always ends · release vNext+1
 - [ ] TC3D-534 Keep the settings a partial import does not name · release vNext+1
 - [ ] TC3D-560 Apply the Theme setting or take it out · release vNext+1
@@ -271,6 +270,7 @@
 - [ ] TC3D-439 Add an Integration Footguns section to docs/architecture.md
 - [ ] TC3D-495 Make a showcase video for the next release: buildings, weather and scenery · release vNext
 - [ ] TC3D-573 Write the art director's overlay for this repo
+- [ ] TC3D-652 Compare each release in screenshots with the one before and with v0.2.0 · release vNext
 
 ## Tooling and CI
 
@@ -376,7 +376,6 @@
 - [ ] TC3D-626 Stop showing the last airport's rain, clouds and fog at an airport without a METAR · release vNext+1
 - [ ] TC3D-627 Save pending changes and sign RealTraffic out before an app update restarts · release vNext+1
 - [ ] TC3D-629 Check the lightning against flash-safety guidance
-- [ ] TC3D-630 KSMF's built-in tower position puts the camera 6 m too high
 - [ ] TC3D-632 Check rain, droplets, clouds and scenery on the iPad before the release · release vNext
 - [ ] TC3D-633 Say what was imported when the browser storage is full · release vNext+1
 - [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
@@ -385,14 +384,14 @@
 
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-181, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
-- [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, TC3D-332, TC3D-334, Babylon to Cesium migration
+- [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, TC3D-334, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, TC3D-108, Cinematic camera
 - [macos-release.md](macos-release.md) — TC3D-24
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
-- [releases.md](releases.md) — Babylon to Cesium migration
+- [releases.md](releases.md) — TC3D-652, Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59

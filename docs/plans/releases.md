@@ -18,4 +18,5 @@ An issue joins a later slot with `linear release add towercab-3d --slot K <ID>`,
 
 - A review finding booked while an item is built joins `vNext+1`, unless it blocks a `vNext` item's merge or is a security or data-loss bug; those join `vNext`.
 - Urgent and High issues still join `vNext` through `linear sync-priority`, as `docs/plan-operations.md` gives it.
+- Every release's GitHub notes show its major visual changes in screenshots beside the same view in the release before it and in v0.2.0-alpha. For v0.3 they stand in the v0.3.0-alpha notes, linked from v0.3.1-alpha's.
 - A release cut moves every slot down one (`vNext+1` becomes `vNext`, and so on), so the plan above shifts with it.
