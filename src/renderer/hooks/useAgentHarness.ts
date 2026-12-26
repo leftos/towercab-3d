@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
+import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import type { AgentHarness, TowerModelHandle } from '@/types'
 import { performanceMonitor } from '@/utils/performanceMonitor'
@@ -124,6 +125,9 @@ export function useAgentHarness(
         },
         get wetGround() {
           return wetGroundHandle(viewer)
+        },
+        get cabGlass() {
+          return cabGlassHandle(viewer)
         },
         get towerModel() {
           return getTowerModel()

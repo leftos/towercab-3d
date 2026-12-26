@@ -272,6 +272,29 @@ export const WET_GROUND_SPLASHES = {
   groundBandEndM: 1.5,
 } as const
 
+/** How many droplets heavy rain leaves on the tower cab glass; each share is of the places a droplet can be, 0 to 1 */
+export interface CabGlassLook {
+  readonly smallBeads: number
+  readonly mediumBeads: number
+  readonly largeBeads: number
+  /** Share of the streak columns with a running drop */
+  readonly streaks: number
+  /** Width of a streak column, thousandths of a radian */
+  readonly streakColumnMrad: number
+  /** Mean radius of a running drop, thousandths of a radian */
+  readonly streakHeadMrad: number
+}
+
+/** The look of rain on the tower cab glass: about 13 percent of it is under a drop in heavy rain */
+export const CAB_GLASS_LOOK: CabGlassLook = {
+  smallBeads: 0.65,
+  mediumBeads: 0.5,
+  largeBeads: 0.1,
+  streaks: 0.75,
+  streakColumnMrad: 40,
+  streakHeadMrad: 4.5,
+}
+
 /** Inset area, as a fraction of the main viewport's, from which an inset uses the main view's preset */
 export const WEATHER_STAGE_INSET_FULL_AREA_RATIO = 0.5
 

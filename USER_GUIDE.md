@@ -757,6 +757,12 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
 - Not drawn in inset viewports or the top-down view
 
+**Droplets on the Glass:**
+- While the camera is in the tower cab, at any airport, rain (drizzle and hail included) leaves beads and running streaks on the windows, which bend the view and the falling rain behind them. Snow and ice pellets leave none
+- They build up in 8 seconds and dry in 30 seconds after the rain, and fade out when you look steeply up or down. Another airport starts with dry glass
+- Needs Show Precipitation (Rain/Snow) and Droplets on the glass on, and [Weather Quality](#weather-settings) at Medium or High
+- Not drawn in inset viewports or the top-down view
+
 **Wet Ground:**
 - In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows. Snow and ice pellets do not wet it
 - Raindrops splash on the wet ground only close to the camera: the splashes fade from 15 m away and end at 25 m, so a camera high above the ground, as in a tall tower cab, shows none. Drizzle and hail make no splashes
@@ -789,8 +795,9 @@ When weather effects are enabled:
 | Fog Intensity | How thick weather fog looks (0.5x-2x) |
 | Visibility Scale | Multiplier for fog distance (2x = see twice as far as METAR) |
 | Enable Clouds | Toggle cloud layer display on/off |
-| Weather Quality | Cloud, fog, rain and snow detail (Low, Medium, High). Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows automatically use a lower quality. Low also leaves cloud edges smooth and the ground dry in rain. |
-| Show Precipitation (Rain/Snow) | Toggle rain, snow and wet ground on/off |
+| Weather Quality | Cloud, fog, rain and snow detail (Low, Medium, High). Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows automatically use a lower quality. Low also leaves cloud edges smooth, the ground dry in rain and the cab glass clear. |
+| Show Precipitation (Rain/Snow) | Toggle rain, snow, wet ground and droplets on the glass on/off |
+| Droplets on the glass | Raindrops on the tower cab windows while it rains (under Show Precipitation; on by default, kept per browser) |
 | Precipitation Intensity | Multiplier for the number of drops and flakes (0.5x-2x) |
 
 ### Automatic Weather Updates
@@ -934,7 +941,8 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
 | **Weather Quality** | Cloud, fog, rain and snow detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
-| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR, and wet ground in rain | On |
+| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR, and wet ground and droplets on the cab glass in rain | On |
+| **Droplets on the glass** | Raindrops on the tower cab windows while it rains; not at Low Weather Quality | On |
 | **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |
 

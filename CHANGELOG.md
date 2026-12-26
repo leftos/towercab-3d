@@ -5,6 +5,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Rain now leaves droplets and running streaks on the tower cab windows; the new **Droplets on the glass** switch turns them off.
 - Click or tap an aircraft's label to follow it, in the main view and in insets.
 - New **Graphics Quality** choice at the top of Settings → Graphics sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
 - New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.

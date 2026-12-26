@@ -483,7 +483,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 42,
+      version: 43,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -799,6 +799,7 @@ function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       visibilityScale: oldSettings.visibilityScale ?? DEFAULT_SETTINGS.weather.visibilityScale,
       showPrecipitation: oldSettings.showPrecipitation ?? DEFAULT_SETTINGS.weather.showPrecipitation,
       precipitationIntensity: oldSettings.precipitationIntensity ?? DEFAULT_SETTINGS.weather.precipitationIntensity,
+      showGlassDroplets: DEFAULT_SETTINGS.weather.showGlassDroplets,
       showLightning:
         oldSettings.showLightning ?? oldSettings.weather?.showLightning ?? DEFAULT_SETTINGS.weather.showLightning,
       enableWeatherInterpolation:

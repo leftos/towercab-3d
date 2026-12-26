@@ -847,6 +847,9 @@ export interface WeatherSettings {
    */
   precipitationIntensity: number
 
+  /** Show rain droplets on the tower cab glass, above Low weather quality (default: true) */
+  showGlassDroplets: boolean
+
   /** Show lightning flashes during thunderstorms (default: true) */
   showLightning: boolean
 
@@ -2046,6 +2049,7 @@ export const DEFAULT_SETTINGS: Omit<
     visibilityScale: 1.0,
     showPrecipitation: true,
     precipitationIntensity: 1.0,
+    showGlassDroplets: true,
     showLightning: true,
     enableWeatherInterpolation: true,
     stageQuality: 'high',

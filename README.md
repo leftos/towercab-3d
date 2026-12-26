@@ -372,6 +372,7 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 | Visibility Scale | Fog distance multiplier | 0.5x-2x |
 | Enable Clouds | Cloud layers at METAR ceilings | On/Off |
 | Show Precipitation (Rain/Snow) | Rain and snow from the METAR | On/Off |
+| Droplets on the glass | Raindrops on the tower cab windows while it rains | On/Off |
 | Precipitation Intensity | Multiplier for the number of drops and flakes | 0.5x-2x |
 | Enable Lightning | Lightning flashes during storms | On/Off |
 

@@ -118,7 +118,7 @@ export const SUBCATEGORY_MAPPINGS: Record<string, Record<string, { label: string
     },
     precipitation: {
       label: 'Precipitation',
-      properties: ['showPrecipitation', 'precipitationIntensity'],
+      properties: ['showPrecipitation', 'showGlassDroplets', 'precipitationIntensity'],
     },
     lightning: {
       label: 'Lightning & Interpolation',

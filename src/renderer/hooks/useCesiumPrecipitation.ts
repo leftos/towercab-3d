@@ -2,6 +2,7 @@ import * as Cesium from 'cesium'
 import { useEffect, useRef } from 'react'
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
 import { lightningStrength } from '@/hooks/useLightning'
+import { CabGlass, drawsGlass, type GlassWeather } from '@/hooks/weather/cabGlass'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
 import { useAirportStore } from '@/stores/airportStore'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -120,8 +121,10 @@ interface PrivateEngine {
   DrawCommand: new (options: object) => DrawCommand
   Pass: { OVERLAY: number | undefined }
   RenderState: { fromCache(options: object): unknown }
+  Sampler: unknown
   ShaderProgram: { fromCache(options: object): ShaderProgram }
   ShaderSource: new (options: object) => unknown
+  Texture: unknown
   VertexArray: new (options: object) => GpuResource
 }
 
@@ -131,6 +134,8 @@ interface PrivateContext {
   uniformState: { sunDirectionWC: Cesium.Cartesian3 }
   drawingBufferWidth: number
   drawingBufferHeight: number
+  _gl: object
+  createViewportQuadCommand: () => unknown
 }
 
 interface PrivateFrameState {
@@ -157,35 +162,50 @@ const engineField = (name: keyof PrivateEngine): [string, PrivateFieldCheck] => 
   () => engine[name] !== undefined,
 ]
 
-/** Every private field a frame reads, and whether it is there */
-const PRIVATE_FIELDS: ReadonlyArray<[string, PrivateFieldCheck]> = [
-  engineField('Buffer'),
-  engineField('BufferUsage'),
-  engineField('DrawCommand'),
-  engineField('Pass'),
-  ['Cesium.Pass.OVERLAY', () => engine.Pass.OVERLAY !== undefined],
-  engineField('RenderState'),
-  engineField('ShaderProgram'),
-  engineField('ShaderSource'),
-  engineField('VertexArray'),
-  ['frameState.passes', (_scene, frame) => frame.passes !== undefined],
-  ['frameState.commandList', (_scene, frame) => frame.commandList !== undefined],
-  ['frameState.useLogDepth', (_scene, frame) => frame.useLogDepth !== undefined],
-  [
-    'frameState.context.uniformState.sunDirectionWC',
-    (_scene, frame) => frame.context?.uniformState?.sunDirectionWC !== undefined,
+/** Every private field a frame reads, and whether it is there: all of them for the drops, and those only the cab glass needs */
+const PRIVATE_FIELDS: Readonly<Record<'drops' | 'glass', ReadonlyArray<[string, PrivateFieldCheck]>>> = {
+  drops: [
+    engineField('Buffer'),
+    engineField('BufferUsage'),
+    engineField('DrawCommand'),
+    engineField('Pass'),
+    ['Cesium.Pass.OVERLAY', () => engine.Pass.OVERLAY !== undefined],
+    engineField('RenderState'),
+    engineField('ShaderProgram'),
+    engineField('ShaderSource'),
+    engineField('VertexArray'),
+    ['frameState.passes', (_scene, frame) => frame.passes !== undefined],
+    ['frameState.commandList', (_scene, frame) => frame.commandList !== undefined],
+    ['frameState.useLogDepth', (_scene, frame) => frame.useLogDepth !== undefined],
+    [
+      'frameState.context.uniformState.sunDirectionWC',
+      (_scene, frame) => frame.context?.uniformState?.sunDirectionWC !== undefined,
+    ],
+    ['frameState.context.drawingBufferWidth', (_scene, frame) => frame.context?.drawingBufferWidth !== undefined],
+    ['frameState.context.drawingBufferHeight', (_scene, frame) => frame.context?.drawingBufferHeight !== undefined],
+    [
+      'scene._view.globeDepth.depthStencilTexture',
+      // A new viewer has the field before it has the texture.
+      (scene) => scene._view?.globeDepth !== undefined && 'depthStencilTexture' in scene._view.globeDepth,
+    ],
   ],
-  ['frameState.context.drawingBufferWidth', (_scene, frame) => frame.context?.drawingBufferWidth !== undefined],
-  ['frameState.context.drawingBufferHeight', (_scene, frame) => frame.context?.drawingBufferHeight !== undefined],
-  [
-    'scene._view.globeDepth.depthStencilTexture',
-    // A new viewer has the field before it has the texture.
-    (scene) => scene._view?.globeDepth !== undefined && 'depthStencilTexture' in scene._view.globeDepth,
+  glass: [
+    engineField('Sampler'),
+    engineField('Texture'),
+    ['frameState.context._gl', (_scene, frame) => frame.context?._gl !== undefined],
+    [
+      'frameState.context.createViewportQuadCommand',
+      (_scene, frame) => frame.context?.createViewportQuadCommand !== undefined,
+    ],
   ],
-]
+}
 
-function missingPrivateField(scene: PrivateScene, frame: PrivateFrameState): string | null {
-  for (const [name, isThere] of PRIVATE_FIELDS) {
+function missingPrivateField(
+  part: keyof typeof PRIVATE_FIELDS,
+  scene: PrivateScene,
+  frame: PrivateFrameState,
+): string | null {
+  for (const [name, isThere] of PRIVATE_FIELDS[part]) {
     if (!isThere(scene as Incomplete<PrivateScene>, frame as Incomplete<PrivateFrameState>)) return name
   }
   return null
@@ -420,6 +440,15 @@ class PrecipitationPrimitive {
   private readonly cameraEnu = new Cesium.Cartesian3()
   private readonly enuToEye = new Cesium.Matrix3()
   private readonly viewport = new Cesium.Cartesian2()
+  private readonly glass: CabGlass
+  private readonly glassWeather: GlassWeather = {
+    isOn: false,
+    rateMmH: 0,
+    wind: useWeatherStore.getState().wind,
+    airportIcao: null,
+    fetchTimeMs: 0,
+    isOverridden: false,
+  }
 
   /**
    * @param viewer - The viewer the drops are drawn in
@@ -428,7 +457,12 @@ class PrecipitationPrimitive {
   constructor(
     private readonly viewer: Cesium.Viewer,
     private readonly isHidden: () => boolean,
-  ) {}
+  ) {
+    const { enuToEye, cameraEnu, cab } = this
+    this.glass = new CabGlass(viewer, { enuToEye, cameraEnu, cab, depthTexture: () => this.depthTexture() }, (frame) =>
+      missingPrivateField('glass', viewer.scene as unknown as PrivateScene, frame as PrivateFrameState),
+    )
+  }
 
   update(frame: PrivateFrameState): void {
     if (this.failed || (frame.passes && (!frame.passes.render || frame.passes.pick))) return
@@ -439,6 +473,7 @@ class PrecipitationPrimitive {
       this.failed = true
       console.error('[Precipitation] Drawing rain and snow failed, so none is drawn:', error)
       this.releaseGpu()
+      this.glass.release()
     }
   }
 
@@ -449,6 +484,7 @@ class PrecipitationPrimitive {
   destroy(): void {
     this.destroyed = true
     this.releaseGpu()
+    this.glass.destroy()
   }
 
   private currentTargets(): DropTargets {
@@ -476,24 +512,37 @@ class PrecipitationPrimitive {
     const targets = this.currentTargets()
     stepDropRamp(this.rain.ramp, targets.rain, dtS)
     stepDropRamp(this.snow.ramp, targets.snow, dtS)
+    const { wind, lastFetchTime, isDebugOverriding } = useWeatherStore.getState()
+    placeCab(this.axes, this.viewer.camera.positionWC, this.cameraEnu, this.cab)
+    this.glassWeather.isOn = drawsGlass(useSettingsStore.getState().weather)
+    this.glassWeather.rateMmH = targets.rain.rateMmH
+    this.glassWeather.wind = wind
+    this.glassWeather.airportIcao = useAirportStore.getState().currentAirport?.icao ?? null
+    this.glassWeather.fetchTimeMs = lastFetchTime
+    this.glassWeather.isOverridden = isDebugOverriding
+    this.glass.step(this.glassWeather, dtS)
     this.rain.count = Math.round(this.rain.ramp.count)
     // One kind can thin out while the other builds up.
     this.snow.count = Math.min(Math.round(this.snow.ramp.count), MAX_DROPS - this.rain.count)
     if (this.rain.count + this.snow.count === 0) return
     this.timeS += dtS
-    stepDropWind(this.wind, useWeatherStore.getState().wind, dtS, Math.random)
+    stepDropWind(this.wind, wind, dtS, Math.random)
     for (const field of this.fields) {
       if (field.count > 0) field.fall(dtS, this.wind.eastMs, this.wind.northMs)
     }
   }
 
   private draw(frame: PrivateFrameState): void {
-    if (this.rain.count + this.snow.count === 0) {
-      this.releaseGpu()
-      return
-    }
+    const hasDrops = this.rain.count + this.snow.count > 0
+    if (!hasDrops) this.releaseGpu()
+    if (!hasDrops && this.glass.wetness === 0) return
     if (this.isHidden() || this.isFieldMissing(frame) || !this.depthTexture()) return
     this.prepare(frame.context)
+    if (hasDrops) this.pushDrops(frame)
+    this.glass.draw(frame)
+  }
+
+  private pushDrops(frame: PrivateFrameState): void {
     this.buildGpu(frame)
     for (const field of this.fields) {
       if (field.count === 0 || !field.command) continue
@@ -503,7 +552,7 @@ class PrecipitationPrimitive {
   }
 
   private isFieldMissing(frame: PrivateFrameState): boolean {
-    const missing = missingPrivateField(this.viewer.scene as unknown as PrivateScene, frame)
+    const missing = missingPrivateField('drops', this.viewer.scene as unknown as PrivateScene, frame)
     if (missing === null) return false
     if (!this.loggedMissing) {
       this.loggedMissing = true
@@ -519,7 +568,6 @@ class PrecipitationPrimitive {
   private prepare(context: PrivateContext): void {
     const { axes, cameraEnu, wind } = this
     const { camera } = this.viewer
-    placeCab(axes, camera.positionWC, cameraEnu, this.cab)
     Cesium.Matrix4.getMatrix3(camera.viewMatrix, this.enuToEye)
     Cesium.Matrix3.multiply(this.enuToEye, axes.enuToFixedRotation, this.enuToEye)
     this.viewport.x = context.drawingBufferWidth
@@ -606,17 +654,19 @@ export interface PrecipitationOptions {
  * Draws the rain and snow of the METAR in the scene: streaks and flakes in boxes round the
  * camera, hidden by buildings, terrain and aircraft in front of them and left out inside the
  * tower cab. Drops fall at their real speed, drift with the wind and its gusts, and are lit by
- * lightning.
+ * lightning. While the camera is in the cab, rain also leaves droplets on its glass (`CabGlass`),
+ * which outlast the last drop.
  *
  * Reads `weatherStore` (precipitation and wind) every frame, and the settings
- * `showWeatherEffects`, `showPrecipitation`, `precipitationIntensity` and `stageQuality`
+ * `showWeatherEffects`, `showPrecipitation`, `precipitationIntensity`, `showGlassDroplets` and `stageQuality`
  * (whose preset's `precipitationShare` scales the counts). The number of drops builds up and
  * thins out with the weather (`stepDropRamp`), also while the top-down view hides them; a
  * setting switched off removes them at once. What is on the graphics card is built with the
  * first drop and destroyed with the last.
  *
  * Cesium has no public way to draw instanced quads after the post-process stages, so this uses
- * private classes and fields of its engine. When one is missing it logs which and draws nothing.
+ * private classes and fields of its engine. When one is missing it logs which and draws nothing; one
+ * that only the glass needs stops the droplets alone.
  *
  * @param viewer - Cesium viewer of this viewport
  * @param options - Kind of viewport and view

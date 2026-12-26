@@ -154,6 +154,9 @@ export interface AgentHarness {
   /** The main viewport's wet ground, read live on each access */
   readonly wetGround: WetGroundHandle
 
+  /** The rain droplets on the main viewport's tower cab glass, read live on each access */
+  readonly cabGlass: CabGlassHandle
+
   /** The tower cab model of the main viewport, read live on each access */
   readonly towerModel: TowerModelHandle
 }
@@ -254,6 +257,22 @@ export interface WetGroundHandle {
     held: number | null
     look: WetGroundLook
     splashes: boolean
+  }
+}
+
+/** Dev handle on the rain droplets on the tower cab glass of the main viewport */
+export interface CabGlassHandle {
+  /** Holds the wetness at a value from 0 to 1; null returns it to the weather's, which went on meanwhile */
+  hold: (wetness: number | null) => void
+  /**
+   * The wetness drawn this frame (0 while gated off or outside the cab), the weather's own, the one held, and
+   * whether the camera is in the tower cab
+   */
+  state: () => {
+    drawn: number
+    weather: number
+    held: number | null
+    inCab: boolean
   }
 }
 
