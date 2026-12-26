@@ -19,15 +19,6 @@
  */
 export const AIRCRAFT_POOL_SIZE = 100
 
-/**
- * Maximum number of full 3D aircraft models to pool
- *
- * Models are loaded from:
- * - mods/aircraft/{TYPE}/model.glb (user mods)
- * - Built-in aircraft models (future feature)
- */
-export const MODEL_POOL_SIZE = 50
-
 // ============================================================================
 // FACADE SHADER
 // ============================================================================

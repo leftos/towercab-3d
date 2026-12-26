@@ -339,7 +339,7 @@ Source: CLAUDE.md@10da63e "Logs"; the usage comment of scripts/shipping/build/de
 
 A CPU profile of the page merges every window: the main view and each inset share one page thread, so a hot function shows once for all of them. Before profiling, wrap each window's `requestAnimationFrame` callback in a function with its own name (`main`, `inset 1`), and the time splits by view.
 
-Time a view aimed at traffic. With four insets at Heathrow the same build ran at 55 to 58 fps facing away from the aircraft and 34 to 37 fps facing them. Compare two builds with the same views, the same traffic and the same number of insets.
+Time a view aimed at traffic. With four insets at Heathrow the same build ran at 55 to 58 fps facing away from the aircraft and 34 to 37 fps facing them. Compare two builds with the same views, the same traffic and the same number of insets. A check of pooled models needs an aircraft that wants `b738.glb` and enough turns to use every slot, and an inset check says whether the inset was opened before or after the traffic came.
 
 With three or more insets, read `window.__tc3d.insetTurns()` in the main window beside every frame rate: while `on` is true the insets draw by turns, so their rates and the main view's are not those of insets that all draw. It gives `on`, `active` (insets drawing), `fullMs` (the work of a main frame in which all draw, a lower bound on a screen faster than the cap), `mainIntervalMs` and `switches`; it is null in an inset's frame.
 

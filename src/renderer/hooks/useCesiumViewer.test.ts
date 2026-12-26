@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const cesiumState = vi.hoisted(() => ({ viewerOptions: [] as Array<Record<string, unknown>> }))
+const reactState = vi.hoisted(() => ({ cleanups: [] as Array<() => void> }))
 
 // Run the hook's effects at once: the repo has no React renderer for tests.
 vi.mock('react', () => ({
   useRef: <T>(initial: T) => ({ current: initial }),
   useState: <T>(initial: T) => [initial, () => {}] as const,
   useEffect: (effect: () => (() => void) | undefined) => {
-    effect()
+    const cleanup = effect()
+    if (cleanup) reactState.cleanups.push(cleanup)
   },
 }))
 
@@ -101,6 +103,7 @@ function viewerSettings(isInset: boolean): CesiumViewerSettings {
 
 beforeEach(() => {
   cesiumState.viewerOptions.length = 0
+  reactState.cleanups.length = 0
   vi.stubGlobal('document', {})
 })
 
@@ -121,5 +124,18 @@ describe('useCesiumViewer render loop option', () => {
 
     expect(cesiumState.viewerOptions).toHaveLength(1)
     expect(cesiumState.viewerOptions[0].useDefaultRenderLoop).toBe(true)
+  })
+})
+
+describe('useCesiumViewer model pool refs', () => {
+  it('owns the FSLTL flags with the other pool maps and clears them on cleanup', () => {
+    const { modelPoolRefs } = useCesiumViewer({ current: {} as HTMLDivElement }, 'main', viewerSettings(false))
+    modelPoolRefs.modelPoolIsFsltl.current.set(0, true)
+    modelPoolRefs.modelPoolUrls.current.set(0, './a320.glb')
+
+    for (const cleanup of reactState.cleanups) cleanup()
+
+    expect(modelPoolRefs.modelPoolIsFsltl.current.size).toBe(0)
+    expect(modelPoolRefs.modelPoolUrls.current.size).toBe(0)
   })
 })

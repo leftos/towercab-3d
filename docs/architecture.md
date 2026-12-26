@@ -12,7 +12,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 
 | Task | Files, in order | Deep doc |
 |---|---|---|
-| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
+| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/aircraft/modelPool.ts` (slot choice, release, load bookkeeping, hidden-model updates) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/modelPool.test.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
 | Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Aircraft Data Flow" below |
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
@@ -1244,12 +1244,9 @@ Each hook manages its own resource disposal:
 
 ### Memory Management
 
-```
-Aircraft Model Pool (100 pre-loaded models)
-    ├─ Avoids per-aircraft Model.fromGltfAsync() calls
-    ├─ Dynamic model swapping when aircraft type changes
-    └─ Cleanup: Hides unused pool slots, resets URL tracking
+The aircraft model pool preloads its `Cesium.Model` primitives (`AIRCRAFT_POOL_SIZE`), and `utils/aircraft/modelPool.ts` holds its bookkeeping: each slot's URL and FSLTL flag describe the model in it or on its way into it (an empty URL names none). A released slot is hidden and keeps both, and an aircraft first gets a free slot that already holds its file. A hidden model whose textures are ready is updated only every `HIDDEN_MODEL_UPDATE_INTERVAL` frames, spread over the pool.
 
+```
 Tile Caching Strategy
     ├─ In-memory: 50-5000 tiles (user configurable)
     ├─ Service Worker: 0.1-10 GB disk cache
@@ -1303,8 +1300,8 @@ Weather API Failure
 
 Model Loading Failure
     ├─ Logs error to console
-    ├─ Resets pool slot URL to default (b738.glb)
-    └─ Retries on next aircraft type change
+    ├─ Restores the slot's record of the model it still holds (an emptied URL stays empty)
+    └─ Retries on the next frame
 
 Terrain Sampling Failure
     ├─ Falls back to geoidOffset = 0

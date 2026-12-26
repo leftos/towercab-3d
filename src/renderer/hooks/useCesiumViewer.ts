@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { useEffect, useRef, useState } from 'react'
 import { useViewportGraphics } from '@/hooks/useViewportGraphics'
+import { skipUpdateWhileHidden } from '@/utils/aircraft/modelPool'
 import { setIonAccessToken } from '@/utils/devIonServer'
 import { creditContainerFor, guardCreditLightbox, setMapCreditSource } from '@/utils/mapCredits'
 import { toCesiumShadowDarkness } from '@/utils/shadowDarkness'
@@ -63,6 +64,8 @@ export interface ModelPoolRefs {
   modelPoolAssignments: React.MutableRefObject<Map<number, string | null>>
   /** Map of pool index to current model URL */
   modelPoolUrls: React.MutableRefObject<Map<number, string>>
+  /** Map of pool index to whether its model is a FSLTL/custom VMR model (for color blend logic) */
+  modelPoolIsFsltl: React.MutableRefObject<Map<number, boolean>>
   /** Set of pool indices currently loading a new model */
   modelPoolLoading: React.MutableRefObject<Set<number>>
   /** Flag indicating all pool models are loaded */
@@ -158,6 +161,7 @@ export function useCesiumViewer(
   const modelPoolRef = useRef<Map<number, Cesium.Model>>(new Map())
   const modelPoolAssignmentsRef = useRef<Map<number, string | null>>(new Map())
   const modelPoolUrlsRef = useRef<Map<number, string>>(new Map())
+  const modelPoolIsFsltlRef = useRef<Map<number, boolean>>(new Map())
   const modelPoolLoadingRef = useRef<Set<number>>(new Set())
   const modelPoolReadyRef = useRef<boolean>(false)
 
@@ -190,6 +194,7 @@ export function useCesiumViewer(
       modelPoolRef.current.clear()
       modelPoolAssignmentsRef.current.clear()
       modelPoolUrlsRef.current.clear()
+      modelPoolIsFsltlRef.current.clear()
       modelPoolLoadingRef.current.clear()
       modelPoolReadyRef.current = false
     }
@@ -360,6 +365,7 @@ export function useCesiumViewer(
       })
         .then((model) => {
           if (newViewer.isDestroyed()) return
+          skipUpdateWhileHidden(model, i)
           newViewer.scene.primitives.add(model)
           modelPoolRef.current.set(i, model)
           modelsLoaded++
@@ -377,6 +383,7 @@ export function useCesiumViewer(
     const modelPool = modelPoolRef.current
     const modelPoolAssignments = modelPoolAssignmentsRef.current
     const modelPoolUrls = modelPoolUrlsRef.current
+    const modelPoolIsFsltl = modelPoolIsFsltlRef.current
     const modelPoolLoading = modelPoolLoadingRef.current
 
     return () => {
@@ -389,6 +396,7 @@ export function useCesiumViewer(
       modelPool.clear()
       modelPoolAssignments.clear()
       modelPoolUrls.clear()
+      modelPoolIsFsltl.clear()
       modelPoolLoading.clear()
       modelPoolReadyRef.current = false
     }
@@ -429,6 +437,7 @@ export function useCesiumViewer(
       modelPool: modelPoolRef,
       modelPoolAssignments: modelPoolAssignmentsRef,
       modelPoolUrls: modelPoolUrlsRef,
+      modelPoolIsFsltl: modelPoolIsFsltlRef,
       modelPoolLoading: modelPoolLoadingRef,
       modelPoolReady: modelPoolReadyRef,
     },
