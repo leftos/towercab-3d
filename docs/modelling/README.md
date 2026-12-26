@@ -7,6 +7,8 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 ## Order of work
 
 1. **Read the dossier's numbers against each other.** Heights that do not add up, or a plan that does not match the OSM footprint, go back before anything is built.
+
+   Official scenery is measured only on free sources: NAIP aerial photos (public domain), public laser scans and FAA records. Ground photos are for looking, not copying. Esri, Google and Bing imagery is never measured, since their terms do not allow publishing data taken from it.
 2. **Block out** the whole silhouette from the dossier's sizes, with no detail, and render it from the view of a dated photo. The silhouette is right before any detail goes on.
 3. **Detail** from large to small, stopping where the art direction says a distance no longer shows it.
 4. **Materials and night lights.**
@@ -24,6 +26,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 
 - **The controller stands inside the tower model.** Its meshes are closed shells with outward normals and single-sided materials, so from inside they are not drawn and the view stays clear. One double-sided material, or one flipped face, hangs in front of the controller's eyes. Render from the cab eye on every build.
 - **A hidden level face close behind a wall shows through it,** and so does a sloped one that falls away less steeply than the camera looks down on it. Set the slope from the highest view that matters; the look guide's geometry rules say how such faces are built.
+- **The app's 4x anti-aliasing draws a hidden edge that touches a wall as 1-pixel dashes through it.** Turn the hidden edge away from the viewer, or set it back from the wall. With anti-aliasing off the dashes are gone, so a still with `msaaSamples` at 1 tells them from other lines; [KSMF](ksmf.md#seen-in-the-app) has the measurements.
 - **Glass is opaque.** Cesium draws both sides of a see-through face, so a transparent cab window would tint the controller's view. The look guide's glass section says how opaque glass still reads as glass.
 - **Export tangents.** A material with a normal map needs a tangent (the direction the map's own x runs in) at every vertex. Without them CesiumJS works them out from the texture coordinates, and faces that sit on one spot of the texture come out speckled; Blender's stills never show it. `export` in `scripts/scenery/common/glb.py` writes and mends them, and `measure.standard` fails the build when one is missing, not of unit length, or not at right angles to its normal.
 - **Emissive means lit at night.** The app fades it out by day, so a surface that should glow only after dusk needs nothing else, and one that is merely bright in daylight must not use it.

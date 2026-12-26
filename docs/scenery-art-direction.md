@@ -150,6 +150,8 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 - **No hidden level face close behind an outer wall** (proposed). Seen almost edge-on it comes through the wall as a line or a row of dashes.
 
   A roof deck begins 0.6 m or more behind the outer face, its parapet's inner face leaning if need be. A wide deck falls a little toward its middle and a ceiling rises to a point, so that the near half turns away from a viewer at its own height. A shallow slot in a thin wall is a flush dark cell, not a recess. A sloped face must fall away more steeply than the highest view that matters looks down on it, or it still draws a line.
+
+  The cause is the app's 4x anti-aliasing: it draws a hidden edge that touches a wall as 1-pixel dashes through it (proposed, measured at KSMF). Turn the hidden edge away from the viewer, or set it back from the wall.
 - Spend triangles on the outline first. On a tower, about half the budget belongs to the cab, its roof and its deck.
 
 ## 6. Textures

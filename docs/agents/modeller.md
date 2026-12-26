@@ -10,6 +10,8 @@ Read in this order: [scenery-art-direction.md](../scenery-art-direction.md) (the
 
 **The models show the airport as it stands today.** The dossier's newest dated source wins over anything older, your own memory of the building included. A shape the dossier marks UNCONFIRMED is checked against recent footage before it is built, or reported.
 
+**Measure official scenery only on free sources:** NAIP aerial photos (public domain), public laser scans and FAA records. Look at ground photos, never copy them. Never measure Esri, Google or Bing imagery: their terms do not allow publishing data taken from it.
+
 ## Running Blender
 
 This repo has no `tools/shared/blender`. A job is a Python script under `scripts/scenery/`, run headless by `scripts/scenery/blender-job.ps1` through the gate from the worktree root:

@@ -1,0 +1,31 @@
+{
+  "type": "scenery",
+  "name": "KSMF",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KSMF",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.69061,
+        "lon": -121.590995,
+        "height": 0,
+        "rotation": 46.0
+      },
+      "replaces": [
+        "way/399084361",
+        "way/940722021"
+      ]
+    }
+  ],
+  "cameraPosition": {
+    "lat": 38.69061,
+    "lon": -121.590995,
+    "height": 39.0,
+    "heading": 2.0
+  }
+}

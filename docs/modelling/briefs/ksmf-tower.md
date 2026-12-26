@@ -84,9 +84,10 @@ Heights are metres above the tower's ground.
 ## Window bars
 
 - Ten: one in the middle of each side, 0.15 m wide (M, 0.12 to 0.19), and one on each corner, 0.10 m wide (F: both photos show hardly any corner post). All 0.10 m deep, closed boxes in `steel_brown`.
-- **Each runs in one line for the eye, from the ceiling's edge to the walkway deck.** Over the glass head a second box leads on to the ceiling, moved toward the axis as at KSJC. Below the sill the bar goes on behind the lower red band and the set-back wall, and ends 0.05 m below the deck's top at a 3.10.
+- **Each runs in one line for the eye, from the ceiling's edge to the walkway deck.** Over the glass head a second box leads on to the ceiling, moved toward the axis as at KSJC. Below the sill the bar goes on behind the lower red band and the set-back wall, and ends 0.05 m below the deck's top, a middle bar at a 3.12.
 - The controller sees through band and wall, since their backs are not drawn. A bar that stopped at the sill would hang in the air there. From outside, band and wall hide the lower part.
-- Over the sill the bars stand 0.03 m proud of the glass. Below it they lie wholly behind band and wall. No level end lies close behind either: cut the foot on the slant.
+- A middle bar has a pale strip 0.09 m wide in `#A59A89` up its outer face, between two edges of steel (M: pale in both photos). Corner bars are plain steel.
+- Over the sill the middle bars stand 0.03 m proud of the glass and the corner bars 0.01 m. Below it they lie wholly behind band and wall. No level end lies close behind either: cut the foot on the slant.
 
 ## Bands and set-back wall
 
@@ -100,7 +101,7 @@ Heights are metres above the tower's ground.
 |---|---|---|
 | Posts | Thirty, 0.06 m square: one on each corner and five between on each side, 1.25 m apart, a 5.15 | D, FAA figure |
 | Rails | Top rail 0.06 m at 38.5 m; one lower rail 0.05 m at 37.95 m | L, M; the real one has four or five thin rods |
-| Beams under the deck | Under each post, 0.10 m wide, from 37.2 down to 37.0 m, from the shaft to a 5.05 | D, FAA figure; depth F |
+| Beams under the deck | Under each post, 0.10 m wide, from 37.2 down to 37.12 m (37.09 at the corners), from the shaft to a 5.05, shaded to 0.6 | D, FAA figure; depth and shade chosen |
 
 - The deck runs in to the set-back wall and shares its foot. Undersides of deck and beams keep 0.03 m apart from every other level face.
 - The pale boxes, floodlights and cables on the walkway are left out.
@@ -129,7 +130,7 @@ Heights are metres above the tower's ground.
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Main roof | u -17.2 to 17.0, v -4.5 to 22.15 | A flat ridge along u 0: 3.67 m there, 3.45 at u -13 and 13 and outward, the same along all of v | D, lidar |
+| Main roof | u -17.2 to 17.0, v -4.5 to 22.15 | A ridge along u 0: 3.67 m there and 3.45 at u -13 and 13. From v 14.15 it rises toward the front beam, by up to 0.24 m, and outward of u -13 and 13 slightly toward the blocks | D, lidar; the rises chosen |
 | Front beam | Face at v 22.8, u -16.1 to 16.1, 0.3 m thick at the top; its ends turn back to the raised blocks at v 19.9 | 2.25 to 4.35 m | L top, M foot |
 | Handrail on the beam | 0.05 m, posts every 2.42 m from u 15.1 | Top 4.7 m | D |
 | Raised blocks | u -17.2 to -15.1 and 14.9 to 17.0, v 8.3 to 19.9 | 5.6 m, a level joint at 4.35 | L, M |
@@ -139,7 +140,7 @@ Heights are metres above the tower's ground.
 | Small box on the south corner | u -17.0 to -15.4, v -4.9 to -3.6 | 4.0 m | L, A |
 
 - **The shaft comes through the roof.** Cut the roof along the shaft's outline and end it 0.03 m inside the shaft's wall.
-- **The beam's inner face leans,** from 0.3 m behind its front at the top to 0.65 m at the roof. So the roof begins 0.65 m behind the front and draws no line through it (look guide, section 5).
+- **The beam's inner face leans,** from 0.3 m behind its front at the top to 0.65 m at the roof. So the roof begins 0.65 m behind the front. The roof also rises toward the beam, in two steps, which turns its edge away from the viewer, so that the app's anti-aliasing draws fewer dashes through the beam (look guide, section 5).
 - Where two boxes overlap, their hidden faces differ by 0.03 m.
 - The orange-red box on a post on the east block, wall lamps, pipes, cameras and cables are left out.
 
@@ -164,7 +165,7 @@ The recess under the beam, seen from the car park. Places along u are good to 0.
 
 - Two, up the bank beside the raised blocks (L for the slope, F for the width). Each climbs from the ground at v 17.4 to 3.5 m at v 9.5.
 - **East:** u 17.03 to 20.0. **West:** u -21.3 to -19.0.
-- Closed shapes with 21 equal steps, in `base_concrete`, standing 0.05 m proud of the bank. No handrails.
+- Closed shapes with 21 equal steps, in `base_concrete`, standing 0.08 m proud of the bank at their foot. No handrails.
 
 # The earth bank
 
@@ -199,10 +200,10 @@ One closed shape in `bank_earth`, round three sides of the base building. Height
 | -24 | 0 | 0 | 0 | 0 | 0.2 | 1.5 | 1.7 | 0.8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | -28 | 0 | 0 | 0 | 0 | 0 | 0.3 | 0.5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-- **Toe, where it meets the ground:** u, v (-23.5, 17.5), (-29, 12), (-31.5, 4.6), (-31.8, -3), (-27.1, -9.5), (-18.2, -18.2), (-14, -22.1), (-10, -29), then along the flyover v = u - 27 to (38, 11), and back by (34.2, 18.5) to (17, 19.5) (L).
+- **Toe, where it meets the ground:** u, v (-23.5, 17.5), (-29, 12), (-31.5, 4.6), (-31.8, -3), (-27.1, -9.5), (-18.2, -18.2), (-14, -22.1), (-10, -29), then along the flyover v = u - 27 to (38, 11), and back by (34.2, 18.5) to (22.5, 19.18) (L). In front of the side door it is cut back to the stairs' foot, so that the door is not buried (chosen).
 - **Against the walls** it stands at 3.35 m, 0.1 m under the roof's edge, and goes 0.03 m into the wall. At the raised blocks it follows the stairs.
 - **At the flyover it slopes to the ground over 5 m** (S). In truth it runs level into the flyover's wall, 19 m from the axis at bearing 90. The app draws no flyover, so a level bank would end there in a cliff.
-- Smooth shading over the slopes. At most 600 triangles. No bushes, fences, lamp posts, kerb or paving.
+- Smooth shading over the slopes, lit as if they sloped half as much: each normal lies halfway between the slope's own and upright. At most 600 triangles. No bushes, fences, lamp posts, kerb or paving.
 - **This is the one ground piece the look guide's section 8 does not foresee.** It is raised earth with a lidar source, not a plate: nothing of it lies flat on the ground outside the toe.
 
 ## The rule for one bank, whatever the terrain does
@@ -245,7 +246,7 @@ The app adds `cameraPosition.height` to its own field elevation, 27 ft (8.23 m, 
 }
 ```
 
-- `cameraPosition`: `{ "lat": 38.690610, "lon": -121.590995, "height": 39.0, "heading": 27.5 }`. The heading is the bundled one. The bundled height, 46.3 m, is the tip of the whips and is not used.
+- `cameraPosition`: `{ "lat": 38.690610, "lon": -121.590995, "height": 39.0, "heading": 2.0 }`. The heading looks between two window bars, with the eye on the axis: the bundled 27.5 looks straight at the bar at bearing 28. The bundled height, 46.3 m, is the tip of the whips and is not used.
 - Use `install` in `scripts/scenery/common/manifest.py`. It writes a new `scenery/KSMF/manifest.json`. No `removes`, no `flashingLight`.
 
 ## OSM buildings
@@ -283,11 +284,11 @@ Eleven, all opaque, single-sided, metallic 0.
 | `red_band` | Both bands | `#A8746A`, joints `#5F453F` | 0.75 | 1 |
 | `cab_glass` | Cab panes only | `#151B1B` at the foot to `#283432` at the head | 0.10 | 2 |
 | `base_glass` | Glass in the recess | `#33383A` | 0.60 | 1 |
-| `steel_brown` | Window bars, deck, its edge and beams, posts, rails, side door | `#665852` | 0.85 | 1 |
-| `matt_top` | Roofs | Base roof `#D3D4D2`; cab roof and rim `#BDB4A9` by vertex colour | 0.90 | 1 |
+| `steel_brown` | Window bars, deck, its edge and beams, posts, rails, side door | `#635753` | 0.85 | 1 |
+| `matt_top` | Roofs | Base roof `#EBEBE8`; cab roof and rim `#BDB4A9` by vertex colour | 0.90 | 1 |
 | `pale_box` | Plant, low boxes, vents, handrail | `#B9BDBF` | 0.85 | 1 |
 | `dark_gap` | Ceiling, recess soffit, dark back wall and floor, whips, lamp posts | `#3A3C3E`; whips and lamp posts `#7F858A` by a strip | 0.90 | 1 |
-| `bank_earth` | The bank | `#BFB7AF` | 0.95 | 1 |
+| `bank_earth` | The bank | `#DDD3C8` | 0.95 | 1 |
 | `obstruction_light` | The lamps, nothing else | `#C4756F` | 0.50 | 1 |
 
 **Why these differ from the photos' own colours.** The app darkens dark paint strongly (look guide, "The app's tone curve"). Each base is worked back from its tone beside white or concrete in the same photo and light. The worked-out column uses the guide's factor of 0.58; KSJC's white came out lighter than that, so expect 3 to 5 L* more.
@@ -309,7 +310,7 @@ Eleven, all opaque, single-sided, metallic 0.
 
 - **Five:** a shaft tile, colour and relief, 512 px, that wraps both ways; one trim sheet, colour and glow, 1024 px; an earth tile, colour, 512 px.
 - **Shaft tile:** one half of a side by one course of 2.6 m, a level joint at its foot, the upright joint at one edge, faint level board marks in the relief. Rows are cut at the real joint heights. The course below 7.8 m is stretched to the skirt, so that no joint nobody has seen is drawn there.
-- **Earth tile:** 8 m, soft mottling of 3 L* at most, no single mark that can be picked out at 300 m.
+- **Earth tile:** 8 m, soft mottling in two sizes with amplitudes 0.18 and 0.13, a standard deviation of 2.3 to 2.6 L* on the screen, like the soil in the satellite picture. No single mark can be picked out at 300 m.
 - **Streaks:** faint upright ones under the tops of beam and blocks, 5 L* at most, on the sheet. The photo's are far stronger; the look guide's limit on weathering wins.
 - Contact darkening as in the guide's section 8 on walls that meet the ground. **None on the bank, and none where a wall meets the bank's top** but a fade of 0.85 over 0.5 m. Glass and lamps take none. Tangents wherever there is a normal map.
 
