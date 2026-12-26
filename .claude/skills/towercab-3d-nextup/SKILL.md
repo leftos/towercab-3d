@@ -55,8 +55,9 @@ The orchestration rules (agents, reviewers, gate commands, app checks, landing) 
 ## Concurrency
 
 - Worktrees: a towercab-only item gets one worktree, an item that touches the crate gets the pair (the `orchestrator` skill's `landing.md`, "Worktrees"); `vnas.js` builds a pair's host half against its crate half, the sibling.
-- **At most five subagents run at a time, of every kind together** (owner): implementers, `dispatch` runs, explorers, researchers, modellers, debuggers, reviewers and mock builders all count, and so does one resumed by a message. A step that would start a sixth waits for a slot, and a review or fix round of an item near landing goes before a new exploration. The user-level "explore the whole slice at once" is cut to what fits.
-- Slots: of those five, implementers take two main slots plus three rotating (owner, TC3D-62 and claude-config CC-541): the main slots go to the `Babylon to Cesium migration` and `OSM buildings` projects, the rotating slots to every other queued item in turn. A main slot whose project has no item ready takes the next queued item. Each worktree compiles the Tauri app into its own `target/` (minutes cold), and most items share a hotspot above.
+- Slots: the user-level ceiling of five heavy runs (the `orchestrator` skill's "Concurrency") is split into two main slots and three rotating (owner): the main slots go to the `Babylon to Cesium migration` and `OSM buildings` projects, the rotating slots to every other queued item in turn. A main slot whose project has no item ready takes the next queued item.
+
+  A review or fix round of an item near landing goes before a new item. Each worktree compiles the Tauri app into its own `target/` (minutes cold), and most items share a hotspot above.
 - Context: read `bash ~/.claude/tools/context-usage/context-usage.sh` at every landing; past 600K the loop stops refilling, per the user-level `nextup`.
 - Depends on, where file lists hide it: a crate API one item adds and a host (`src-tauri/src/vnas.rs`) item consumes; a Tauri command one item adds and a frontend item invokes; two items that each bump the settings `version` (the second rebases its bump).
 
