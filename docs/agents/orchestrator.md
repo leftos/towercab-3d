@@ -26,6 +26,8 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 
   Profiling and timing runs stay on this PC, never on a builder: `--slot critical --alone --local` with a `--reason`, 5 to 10 minutes at a time (owner). Build before, in a heavy slot, so the critical slot holds measuring alone, and cut the cases until a run fits.
 
+  A measuring series that may run on a builder (memory, counts) passes `--os windows` on every call, so that no run falls back to this PC unseen, and starts each run after the one before it has ended.
+
   A run that draws the globe on the Windows builder (a set of stills) goes through `scripts/dev/gate-with-ion-token.ps1` in place of `tools/gate.ps1 run` (`docs/DRIVING_CONVENTIONS.md`, the headless rule).
 
   App stills are taken there too: `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>]` (`docs/DRIVING_CONVENTIONS.md`, "Take app stills with the tracked script").
