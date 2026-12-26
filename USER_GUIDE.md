@@ -866,6 +866,8 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 
 The credits for the terrain and imagery it unlocks are in the strip at the bottom of the main view and in Settings > About.
 
+**Google Maps imagery** (optional, with your own API key under **Imagery Provider** on this tab): if Google refuses the key or cannot be reached, Bing imagery is shown instead and the main view says so for 8 seconds, once per key. If Bing cannot be loaded either, the imagery already on screen stays and the message says no other imagery is available.
+
 ### Aircraft & Labels Tab
 
 | Setting | Description | Default |

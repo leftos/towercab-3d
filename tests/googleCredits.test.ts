@@ -53,6 +53,7 @@ vi.mock('react', () => ({
 }))
 
 import { useImageryProvider } from '@/hooks/useImageryProvider'
+import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import { attachGoogleCopyright, buildGoogleViewportUrl, googleZoomForHeight } from '@/utils/googleCredits'
 
 const KEY = 'secret-key'
@@ -455,5 +456,195 @@ describe('useImageryProvider with Google', () => {
     expect(viewer.imageryLayers.length).toBe(1)
     expect(Cesium.IonImageryProvider.fromAssetId).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useImageryProvider failure feedback', () => {
+  const adjustments = { hueShift: 0, saturation: 1, brightness: 1, contrast: 1 }
+  const settings = (provider: 'google' | 'cesium', googleKey = KEY, ionToken = 'token') => ({
+    provider,
+    googleMapsApiKey: googleKey,
+    cesiumIonToken: ionToken,
+    cesiumAdjustments: adjustments,
+    googleAdjustments: adjustments,
+  })
+  const REFUSED_WITH_BING = 'Google refused the Maps key, so Bing imagery is shown. Check the key in Settings.'
+  const REFUSED_NO_FALLBACK = 'Google refused the Maps key, and no other imagery is available.'
+
+  let showFeedback: ReturnType<typeof vi.fn>
+  let realShowFeedback: ReturnType<typeof useUIFeedbackStore.getState>['showFeedback']
+  let fromUrlSpy: ReturnType<typeof vi.spyOn>
+  let fromAssetIdSpy: ReturnType<typeof vi.spyOn>
+  let fromProviderAsyncSpy: ReturnType<typeof vi.spyOn>
+  let errorSpy: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    realShowFeedback = useUIFeedbackStore.getState().showFeedback
+    showFeedback = vi.fn()
+    useUIFeedbackStore.setState({ showFeedback })
+    fromUrlSpy = vi.spyOn(Cesium.Google2DImageryProvider, 'fromUrl').mockRejectedValue({ statusCode: 403 })
+    fromAssetIdSpy = vi
+      .spyOn(Cesium.IonImageryProvider, 'fromAssetId')
+      .mockResolvedValue(googleProvider as unknown as Cesium.IonImageryProvider)
+    fromProviderAsyncSpy = vi.spyOn(Cesium.ImageryLayer, 'fromProviderAsync').mockReturnValue({} as Cesium.ImageryLayer)
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    useUIFeedbackStore.setState({ showFeedback: realShowFeedback })
+  })
+
+  it('a refused Google key falls back to Bing, logs one text line, and tells the main view for 8 seconds', async () => {
+    const { viewer } = fakeViewer()
+    hooks.render(() => useImageryProvider(viewer, settings('google')))
+    await settle()
+
+    expect(fromProviderAsyncSpy).not.toHaveBeenCalled()
+    expect(viewer.imageryLayers.length).toBe(1)
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+    expect(showFeedback).toHaveBeenCalledWith(REFUSED_WITH_BING, 'error', 8000)
+    expect(errorSpy).toHaveBeenCalledTimes(1)
+    expect(typeof errorSpy.mock.calls[0][0]).toBe('string')
+    expect(errorSpy.mock.calls[0][0]).toContain('Google')
+    expect(errorSpy.mock.calls[0][0]).toContain('403')
+  })
+
+  it('an inset shows no error toast for a refused Google key', async () => {
+    const { viewer } = fakeViewer()
+    hooks.render(() => useImageryProvider(viewer, settings('google'), true))
+    await settle()
+
+    expect(fromUrlSpy).toHaveBeenCalledTimes(1)
+    expect(viewer.imageryLayers.length).toBe(1)
+    expect(showFeedback).not.toHaveBeenCalled()
+  })
+
+  it('a refused Google key tells the main view only once when the viewer is rebuilt with a new ion token', async () => {
+    const first = fakeViewer()
+    hooks.render(() => useImageryProvider(first.viewer, settings('google', KEY, 'token-1')))
+    await settle()
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+
+    const second = fakeViewer()
+    hooks.render(() => useImageryProvider(second.viewer, settings('google', KEY, 'token-2')))
+    await settle()
+
+    expect(fromUrlSpy).toHaveBeenCalledTimes(2)
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+  })
+
+  it('a key is told again after Google works with it, and another key is told', async () => {
+    fromUrlSpy
+      .mockRejectedValueOnce({ statusCode: 403 })
+      .mockResolvedValueOnce(googleProvider)
+      .mockRejectedValueOnce({ statusCode: 403 })
+      .mockRejectedValueOnce({ statusCode: 403 })
+    const first = fakeViewer()
+    hooks.render(() => useImageryProvider(first.viewer, settings('google', KEY, '')))
+    await settle()
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+    expect(showFeedback).toHaveBeenLastCalledWith(REFUSED_NO_FALLBACK, 'error', 8000)
+
+    const second = fakeViewer()
+    hooks.render(() => useImageryProvider(second.viewer, settings('google', KEY, '')))
+    await settle()
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+
+    const third = fakeViewer()
+    hooks.render(() => useImageryProvider(third.viewer, settings('google', KEY, '')))
+    await settle()
+    expect(showFeedback).toHaveBeenCalledTimes(2)
+
+    hooks.render(() => useImageryProvider(third.viewer, settings('google', 'second-key', '')))
+    await settle()
+    expect(showFeedback).toHaveBeenCalledTimes(3)
+    expect(fromUrlSpy).toHaveBeenCalledTimes(4)
+  })
+
+  it('a failed Bing choice keeps the old layer, logs one text line, and shows no toast', async () => {
+    fromAssetIdSpy.mockRejectedValue({ statusCode: 500 })
+    const { viewer } = fakeViewer()
+    const old = { destroy: vi.fn() }
+    const oldLayer = old as unknown as Cesium.ImageryLayer
+    viewer.imageryLayers.add(oldLayer, 0)
+    hooks.render(() => useImageryProvider(viewer, settings('cesium')))
+    await settle()
+
+    expect(fromProviderAsyncSpy).not.toHaveBeenCalled()
+    expect(viewer.imageryLayers.length).toBe(1)
+    expect(viewer.imageryLayers.get(0)).toBe(oldLayer)
+    expect(old.destroy).not.toHaveBeenCalled()
+    expect(showFeedback).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalledTimes(1)
+    expect(typeof errorSpy.mock.calls[0][0]).toBe('string')
+    expect(errorSpy.mock.calls[0][0]).toContain('Cesium Ion')
+    expect(errorSpy.mock.calls[0][0]).toContain('500')
+  })
+
+  it('a refused Google key whose Bing fallback fails says no other imagery is available', async () => {
+    fromAssetIdSpy.mockRejectedValue({ statusCode: 500 })
+    const { viewer } = fakeViewer()
+    const old = { destroy: vi.fn() }
+    const oldLayer = old as unknown as Cesium.ImageryLayer
+    viewer.imageryLayers.add(oldLayer, 0)
+    hooks.render(() => useImageryProvider(viewer, settings('google')))
+    await settle()
+
+    expect(viewer.imageryLayers.length).toBe(1)
+    expect(viewer.imageryLayers.get(0)).toBe(oldLayer)
+    expect(old.destroy).not.toHaveBeenCalled()
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+    expect(showFeedback).toHaveBeenCalledWith(REFUSED_NO_FALLBACK, 'error', 8000)
+    expect(errorSpy).toHaveBeenCalledTimes(2)
+    expect(errorSpy.mock.calls.every((call) => typeof call[0] === 'string')).toBe(true)
+  })
+
+  it('a destroyed viewer starts no imagery attempt', async () => {
+    fromUrlSpy.mockResolvedValue(googleProvider)
+    const { viewer } = fakeViewer()
+    let destroyed = true
+    vi.spyOn(viewer, 'isDestroyed').mockImplementation(() => destroyed)
+    hooks.render(() => useImageryProvider(viewer, settings('google', KEY, '')))
+    await settle()
+    expect(fromUrlSpy).not.toHaveBeenCalled()
+
+    destroyed = false
+    hooks.render(() => useImageryProvider(viewer, settings('google', 'other-key', '')))
+    await settle()
+
+    expect(fromUrlSpy).not.toHaveBeenCalled()
+    expect(viewer.imageryLayers.length).toBe(0)
+    expect(showFeedback).not.toHaveBeenCalled()
+  })
+
+  it('the key that failed is the key remembered when it is cleared while loading', async () => {
+    const pending: { reject(error: unknown): void }[] = []
+    fromUrlSpy.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          pending.push({ reject })
+        }),
+    )
+    const first = fakeViewer()
+    hooks.render(() => useImageryProvider(first.viewer, settings('google', KEY, '')))
+    hooks.render(() => useImageryProvider(first.viewer, settings('google', '', '')))
+    expect(pending).toHaveLength(1)
+    pending[0].reject({ statusCode: 403 })
+    await settle()
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+    expect(showFeedback).toHaveBeenCalledWith(REFUSED_NO_FALLBACK, 'error', 8000)
+
+    const second = fakeViewer()
+    hooks.render(() => useImageryProvider(second.viewer, settings('google', KEY, '')))
+    expect(pending).toHaveLength(2)
+    pending[1].reject({ statusCode: 403 })
+    await settle()
+    expect(showFeedback).toHaveBeenCalledTimes(1)
+
+    hooks.render(() => useImageryProvider(second.viewer, settings('google', 'second-key', '')))
+    expect(pending).toHaveLength(3)
+    pending[2].reject({ statusCode: 403 })
+    await settle()
+    expect(showFeedback).toHaveBeenCalledTimes(2)
   })
 })

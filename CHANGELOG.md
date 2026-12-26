@@ -44,6 +44,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Insets with 3D buildings on no longer reload them each time you change another setting.
 - Map credits wrap instead of being cut off on narrow windows, and on touch screens the camera button moved to the right edge, clear of them.
 - With Google imagery, the map now shows the copyright line for the area in view.
+- When Google refuses your Maps key or cannot be reached, the app now tells you that it shows Bing imagery instead.
 - Applying the suggested iPad or phone settings no longer turns 3D buildings off.
 - An iPad mini is now offered the iPad settings, not the phone ones, and starts with Medium weather quality.
 - Map credit links open once instead of twice, middle-clicked links open in your browser, and the data attribution window is centred.
