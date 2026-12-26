@@ -90,14 +90,24 @@ function applyDataFeedPolicy(state: SessionState): void {
   }
 }
 
-/** Fetch the joined session's ARTCC and resolved airport list, for debugging and the UI */
+/** Fetch the joined session's ARTCC and log it; the store logs the airports wherever it asks for them */
 async function logSessionInfo(): Promise<void> {
-  const vnas = useVnasStore.getState()
   try {
-    const [artcc, airports] = await Promise.all([vnas.getSessionArtcc(), vnas.getSessionAirports()])
-    console.log('[vNAS] Session info - ARTCC:', artcc, 'Airports:', airports)
+    const artcc = await useVnasStore.getState().getSessionArtcc()
+    console.log('[vNAS] Session info - ARTCC:', artcc)
   } catch (err) {
     console.warn('[vNAS] Failed to fetch session info:', err)
+  }
+}
+
+/**
+ * Ask for the session's airports again while the list is empty. A join looks them up once, so a
+ * failed Data API answer leaves none, and a page reloaded onto a connected session saw no join.
+ */
+async function askForMissingAirports(): Promise<void> {
+  const vnas = useVnasStore.getState()
+  if (vnas.sessionFacilities.length === 0) {
+    await vnas.getSessionAirports()
   }
 }
 
@@ -125,6 +135,10 @@ export async function handleSessionStateEvent(state: SessionState): Promise<void
   if (state === 'subscribing' || state === 'connected') {
     await logSessionInfo()
   }
+  // Not at subscribing, where the join's own lookup is under way
+  if (state === 'connected') {
+    await askForMissingAirports()
+  }
 }
 
 // Module-level flag to prevent double initialization from React Strict Mode.
@@ -142,7 +156,6 @@ export function useVnasEvents(): void {
   const setSubscribedFacilities = useVnasStore((state) => state.setSubscribedFacilities)
   const isSubscribedTo = useVnasStore((state) => state.isSubscribedTo)
   const getSessionArtcc = useVnasStore((state) => state.getSessionArtcc)
-  const getSessionAirports = useVnasStore((state) => state.getSessionAirports)
   const vnasState = useVnasStore((state) => state.status.state)
   const subscribedFacilities = useVnasStore((state) => state.status.subscribedFacilities)
   const currentAirport = useAirportStore((state) => state.currentAirport)
@@ -233,13 +246,16 @@ export function useVnasEvents(): void {
             await connect()
             console.log('[vNAS] Connected after session restore')
 
-            // Fetch session info (airports available for 1Hz updates)
+            // Fetch the session's ARTCC and log it
             try {
-              const [artcc, airports] = await Promise.all([getSessionArtcc(), getSessionAirports()])
-              console.log('[vNAS] Session info after restore - ARTCC:', artcc, 'Airports:', airports)
+              const artcc = await getSessionArtcc()
+              console.log('[vNAS] Session info after restore - ARTCC:', artcc)
             } catch (err) {
               console.warn('[vNAS] Failed to fetch session info after restore:', err)
             }
+
+            // A host that was already connected emits no join, so nothing else fetches the airports
+            await askForMissingAirports()
 
             // Auto-subscribe to current airport if one is selected
             const currentAirport = useAirportStore.getState().currentAirport
@@ -277,6 +293,5 @@ export function useVnasEvents(): void {
     subscribeToFacility,
     setSubscribedFacilities,
     getSessionArtcc,
-    getSessionAirports,
   ])
 }

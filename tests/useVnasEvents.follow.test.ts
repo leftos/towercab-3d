@@ -1,11 +1,23 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** A Tauri-shaped window before the store modules load; see vnasStore.subscribe.test.ts. */
 const { invokeMock } = vi.hoisted(() => {
   const invoke = vi.fn()
-  globalThis.window = { __TAURI_INTERNALS__: { invoke } } as unknown as Window & typeof globalThis
+  // `transformCallback` is what the event API's `listen` registers its handler with
+  globalThis.window = { __TAURI_INTERNALS__: { invoke, transformCallback: () => 0 } } as unknown as Window & typeof globalThis
   return { invokeMock: invoke }
 })
+
+/** The effects a hook call registered; a test runs them as React would after the first render */
+const effects = vi.hoisted((): Array<() => unknown> => [])
+
+/** The server render below runs the hook but never its effects, so they are taken here */
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  useEffect: (effect: () => unknown) => effects.push(effect),
+}))
 
 /** The airport store as the follow reads it: the airport list, the airport in view and the picker. */
 const airportState = vi.hoisted(() => ({
@@ -16,7 +28,9 @@ const airportState = vi.hoisted(() => ({
 
 /** Cuts the aircraftTimelineStore → viewportStore → airportStore → vnasStore cycle; see vnasStore.subscribe.test.ts. */
 vi.mock('../src/renderer/stores/airportStore', () => ({
-  useAirportStore: { getState: () => airportState },
+  useAirportStore: Object.assign((selector: (state: typeof airportState) => unknown) => selector(airportState), {
+    getState: () => airportState,
+  }),
 }))
 vi.mock('../src/renderer/stores/vatsimStore', () => ({
   useVatsimStore: { getState: () => ({ startPolling: () => {}, stopPolling: () => {} }) },
@@ -25,7 +39,7 @@ vi.mock('../src/renderer/stores/globalSettingsStore', () => ({
   useGlobalSettingsStore: { getState: () => ({ realtraffic: { dataSource: 'vatsim' } }) },
 }))
 
-import { handleSessionStateEvent } from '../src/renderer/hooks/useVnasEvents'
+import { handleSessionStateEvent, useVnasEvents } from '../src/renderer/hooks/useVnasEvents'
 import { useUIFeedbackStore } from '../src/renderer/stores/uiFeedbackStore'
 import { useVnasStore } from '../src/renderer/stores/vnasStore'
 import type { VnasStatus } from '../src/renderer/types/vnas'
@@ -100,6 +114,8 @@ async function fakeHost(command: string, args?: Record<string, unknown>): Promis
         subscribedFacilities: [...hostStatus.subscribedFacilities, String(args?.facilityId)],
       }
       return null
+    case 'vnas_try_restore_session':
+      return true
     case 'vnas_connect':
       duringConnect?.()
       return null
@@ -186,6 +202,59 @@ describe('following a joined session', () => {
     expect(showFeedback).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['CRC', { ...ROOM_JOINED, sessionKind: 'crc' } as const],
+    ['room', ROOM_JOINED],
+  ])('looks up the airports of a %s session once per join', async (_kind, joined) => {
+    hostStatus = joined
+
+    await handleSessionStateEvent('subscribing')
+    await handleSessionStateEvent('connected')
+
+    const lookups = invokeMock.mock.calls.filter(([command]) => command === 'vnas_get_session_airports')
+    expect(lookups).toHaveLength(1)
+  })
+
+  it('asks for a CRC session\'s airports again at connected when the join got none', async () => {
+    hostStatus = { ...ROOM_JOINED, sessionKind: 'crc' }
+    hostAirports = []
+    await handleSessionStateEvent('subscribing')
+
+    hostAirports = ['OAK']
+    await handleSessionStateEvent('connected')
+
+    const lookups = invokeMock.mock.calls.filter(([command]) => command === 'vnas_get_session_airports')
+    expect(lookups).toHaveLength(2)
+    expect(useVnasStore.getState().sessionFacilities).toEqual(['OAK'])
+  })
+
+  // The hook sets up once per module, so this is the file's only test that calls it
+  it('asks for the airports after restoring onto a host that is already connected', async () => {
+    hostStatus = { ...ROOM_JOINED, state: 'connected', sessionKind: 'crc' }
+    // The restore's last step, after everything it fetches
+    const restored = new Promise<void>((resolve) => {
+      vi.spyOn(console, 'log').mockImplementation((message: unknown) => {
+        if (message === '[vNAS] Auto-subscribing to:') {
+          resolve()
+        }
+      })
+    })
+
+    renderToStaticMarkup(
+      createElement(() => {
+        useVnasEvents()
+        return null
+      })
+    )
+    for (const effect of effects) {
+      effect()
+    }
+    await restored
+    vi.mocked(console.log).mockRestore()
+
+    expect(useVnasStore.getState().sessionFacilities).toEqual(['OAK'])
+  })
+
   it('stays at the room airport when it is already in view', async () => {
     airportState.currentAirport = { icao: 'KOAK' }
 
@@ -223,7 +292,6 @@ describe('following a joined session', () => {
     airportsGate = deferred()
     const subscribed = invoked('vnas_subscribe_facility')
 
-    // The session info log after the follow still waits on the airports
     const handled = handleSessionStateEvent('subscribing')
     await subscribed
 
@@ -231,8 +299,17 @@ describe('following a joined session', () => {
     expect(subscribeCalls()).toEqual(['SFO'])
     expect(useVnasStore.getState().sessionFacilities).toEqual([])
 
+    // Nothing awaits a CRC session's lookup, so wait for the store to take its answer
+    const filled = new Promise<void>((resolve) => {
+      const unsubscribe = useVnasStore.subscribe((store) => {
+        if (store.sessionFacilities.length > 0) {
+          unsubscribe()
+          resolve()
+        }
+      })
+    })
     airportsGate.resolve()
-    await handled
+    await Promise.all([handled, filled])
     expect(useVnasStore.getState().sessionFacilities).toEqual(['OAK'])
   })
 
