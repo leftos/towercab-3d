@@ -7,6 +7,7 @@ San Jose Mineta as it stands, part 1: the control tower with its base building (
 - **The tower is to be replaced and then demolished.** The contract for the new one was awarded on 27 August 2026 and runs to 31 August 2029. The old tower stays in use until the new one is commissioned.
 - **158 ft is not the tower's height above ground.** It is close to the obstacle file's height above sea level, 159 ft. The whips end 33.4 m above the ground, the roof rim 29.9 m.
 - **The field elevation is 4.3 m above the tower's ground.** An eye height taken from the ground and put on the field elevation stands 4 m too high.
+- **The published "cab eye level", 23.88 m, lies about 1 m under the glass.** It fits the cab's floor. The eye is at about 25.4 m: see "Eye height".
 - **Shaft and cab have different plans.** The shaft is a plain square. Cab and walkway have eight sides, four long and four short, not a regular octagon.
 - **There are eight Signature hangars, in five blocks, and the nearest stands 130 m from the cab.** The published count of seven leaves out the last one, which the lidar caught unfinished in April 2020.
 - **Terminal B's roof and ground both climb to the south-east**, by 0.3 %: about 1.4 m over the main building.
@@ -30,7 +31,7 @@ San Jose Mineta as it stands, part 1: the control tower with its base building (
 | [Terminal B from a departing aircraft, 19 January 2025](https://commons.wikimedia.org/wiki/File:SJC_Terminal_B_(January_2025).jpg) | airside front | 5.5 pixels; heights good to about 0.5 m |
 | Hangar 2 from the street, first photo on the [Nucor page](https://www.nucorbuildingsystems.com/project-gallery/signature-flight-hangar/), page of 29 November 2018 | wall bands | 5.3 pixels; heights good to about 0.3 m |
 
-The two tower photos were solved separately and agree within 0.1 m on every wall joint. The cameras are under "Silhouette check".
+The two tower photos were solved separately and agree within 0.1 m on every wall joint. Both were fetched again and laid over the new lidar cut: shaft, rim, glass head and whips fall within about 2 pixels. The cameras are under "Silhouette check".
 
 ## Control tower
 
@@ -53,21 +54,23 @@ The two tower photos were solved separately and agree within 0.1 m on every wall
 | Part | Height | Half width | Basis |
 |---|---|---|---|
 | Whips, tallest | **33.4 m** | on the rim | M; P 109 ft, 33.2 m |
-| Cab rim, top | **29.9 m** | 5.1; 5.53 to a short side | L |
+| Cab rim, top of a coping band | **29.9 m** | 5.1; 5.53 to a short side | L |
+| Coping band, foot: stands 0.2 m out from the fascia | 29.45 m | 5.22; 5.65 to a short side | L, M |
 | Roof deck inside the rim | 28.6 m | 4.55 | L |
 | Boxes and platform on the roof, L-shaped in plan | 29.7 to 30.0 m | within 4.0 | L |
 | Fascia, foot; glass head | 27.4 m | 4.5 | M, both photos |
+| **Glass, foot** | **24.9 m**, between 24.8 and 25.2 | 3.9 | M: 25.0 to 25.2 in the 2024 photo, 24.8 to 24.9 in the assessment's |
 | Cab wall at the walkway | 23.5 to 24.8 m | 3.4 rising to 3.87 | L |
 | Walkway rail, top | 24.4 m | 5.45; 5.87 to a short side | L |
 | Walkway deck | 23.4 m | 5.3 | L |
 | Walkway edge, foot | 22.9 m | 5.4 | M |
-| Soffit meets the shaft: middle of a face, and corner | 22.8 and 21.7 m | 4.04 | M |
+| Soffit meets the shaft, corners included | 22.8 m | 4.04 | M: the sunlit south-west corner runs up to it in the 2024 photo |
 | Shaft, down to the ground | | **4.04**, square | L, median misfit 0.03 m |
 
 - **Cab**: eight flat walls in one straight lean, about 13 degrees outward, from the walkway to the rim. At the rim the long sides are 5.45 m and the short ones 3.35 m (L).
-- **Shaft**: 8.07 m square with sharp corners and no taper. Each face seen has one upright strip in the middle, set back, 1.1 to 1.3 m wide (L, M), from the walkway to the base roof or the ground.
+- **Shaft**: 8.07 m square with sharp corners and no taper. Each face seen has one upright strip in the middle, 1.1 to 1.3 m wide (L, M), from the walkway to the base roof or the ground. The south strip lies in the plane of its wall (L); no photo shows a step on the others.
 - **Level joints** in the shaft at 6.05, 9.1, 12.2, 15.3, 18.3 and 21.6 m (M, both photos), every 3.08 m.
-- **Windows in the west strip**, one a floor, at 7.1 to 8.5, 10.3 to 11.6, 13.4 to 14.7, 16.5 to 17.8 and 19.4 to 20.6 m (M). The panels between them are opaque.
+- **Windows in the west strip**, one a floor, at 7.1 to 8.5, 10.3 to 11.6, 13.4 to 14.7, 16.5 to 17.8 and 19.4 to 20.6 m (M). The panels between them are opaque. The north strip has a window on each floor too (F, assessment photo). The south strip shows one only, at 19.4 to 20.6 m; below 9 m it is hidden (F, 2024 photo).
 - **Panes**: one mullion in the middle of a long side, none in a short side (F, both photos).
 - The rail is made of tinted, see-through panels between posts, with a post at each corner and one near the middle of a long side (F).
 
@@ -82,30 +85,30 @@ The two tower photos were solved separately and agree within 0.1 m on every wall
 | -4.9, -1.4 | 31.2 | -1.3, -4.85 | 31.8 |
 | 1.6, -4.85 | 31.8 | | |
 
-Two small wind sensors stand among them, at -4.85, 0.5 (30.6 m) and about -0.2, -4.85 (31.0 m). The east side was not seen.
+Two small wind sensors stand among them, at -4.85, 0.5 (30.6 m) and about -0.2, -4.85 (31.0 m). The east side was not seen. Four more whips were found in one photo each, good to about 0.5 m along the rim: -3.7, 3.9 (31.9 m), -1.5, 4.9 (31.3), 2.6, 4.8 (33.1) and 3.6, -4.0 (31.8). The lidar caught no whip: its highest return is 30.3 m.
 
 ### What the published heights mean
 
 | Source | Figure | What it is |
 |---|---|---|
-| [FAA assessment](https://www.flysanjose.com/sites/default/files/jwilson/SJC_ATCT_Final_EA_120225.pdf.pdf), December 2025, page 1 | cab eye level 78 ft 4 in, 23.88 m above ground | the controller's eye. **The only published figure for the cab** |
+| [FAA assessment](https://www.flysanjose.com/sites/default/files/jwilson/SJC_ATCT_Final_EA_120225.pdf.pdf), December 2025, page 1 | cab eye level 78 ft 4 in, 23.88 m above ground | **not the eye as built:** it lies about 1 m under the glass and fits the cab's floor. The only published figure for the cab |
 | The same, page 1 | eight levels plus the cab; cab 560 sq ft, 52 m² | the rim's outline encloses about 93 m², so this is the floor inside |
 | The same, visual effects section | "approximately 158 feet AGL" | **wrong as height above ground**; the top above sea level |
 | [FAA obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP), 06-028177, code 1A, record of 2013 | 109 ft above ground, 159 ft above sea level: 33.2 and 48.5 m | the whips: 33.4 and 48.1 m measured |
 | [Signature addendum](https://www.flysanjose.com/sites/default/files/Consult_Report_2013.pdf), October 2013 | 109 ft | the same |
 | OSM height=29.80, ele=43.74 | 29.8 m | the rim: 29.9 m in the lidar |
 
-**No published figure was found for the cab floor or for the roof.** The floor is inferred from the eye level, the roof comes from the lidar.
+**No published figure was found for the cab floor or for the roof.** The floor is inferred from the "eye level", the roof comes from the lidar.
 
 ### Eye height
 
-**Use 39.1 m elevation, 24.4 m above the tower's ground.** It lies between 38.5 and 39.1:
+**Use 40.1 m elevation, 25.4 m above the tower's ground** (I, good to about 0.3 m).
 
-- Published eye level on the lidar's ground gives 14.66 + 23.88 = **38.5 m**.
-- The obstacle file puts the tower's ground at 50 ft, 15.24 m. That gives **39.1 m**.
-- The upper value is chosen (I). At 38.5 the eye would be only 0.5 m above the walkway deck and below the top of the rail. At 39.1 it is level with that top.
-- Cab floor: 5 ft below the eye, so about **22.9 m** above the ground, 37.6 m elevation (I; the 5 ft is the FAA siting height, see the [KDEN dossier](kden.md)).
-- **For the manifest**: the field elevation is 62.3 ft, 19.0 m ([AirNav](https://www.airnav.com/airport/KSJC), 25 December 2026), so the height is 39.1 - 19.0 = **20.1 m**. Check it against the elevation in the app's own airport table.
+- The assessment's "cab eye level", 23.88 m, cannot be the eye. The glass begins at 24.9 m (M, both photos), and the lidar has solid returns from the cab's wall up to 24.8 m.
+- Read as the **cab floor** it fits: 0.5 m above the walkway deck, with the glass head 3.5 m above it. The FAA siting height of 5 ft over the floor (see the [KDEN dossier](kden.md)) then gives 23.88 + 1.52 = 25.4 m.
+- The 38.5 and 39.1 m given here before both took 23.88 m for the eye, on two different grounds. Both lie under the glass.
+- **For the manifest**: the app's own field elevation is 62 ft, 18.90 m ([AirNav](https://www.airnav.com/airport/KSJC) has 62.3 ft), so the true eye is at 21.2 m.
+- The app draws the ground at the tower at **14.64 m** with terrain flattening on and **15.19 m** with it off (measured in the app). The manifest takes **21.5 m**, which keeps the eye in the glass on both: see the [brief](../briefs/ksjc-tower.md#eye-height-and-manifest).
 
 ### Base building
 
@@ -122,8 +125,10 @@ It has its own axes: **u** to bearing **49.5**, **v** to bearing 319.5, zero at 
 | Bin enclosure by the car park | u -2.6 to 4.0, v 25.4 to 29.2 | 1.5 to 2.4 m |
 | Fence along the southern apron | u -40 to 6.2 and beyond, v -23.6 | 4.0 to 4.8 m |
 
-- The block is a dark band over a recessed band of windows, with dark red-brown piers at the ends (F, assessment photo). The window band runs from about the fence line to mid height.
-- Two satellite dishes and a yagi aerial stand on its roof beside the shaft (F).
+- The roof has a flat rim and no parapet: it falls from 4.4 m along both v edges to 4.13 m in a valley at v 1.1. The two corners at u -30.4 have a notch about 1 m deep (L).
+- The block is a dark band, 2.5 to 4.4 m, over recessed walls and windows, with dark red-brown piers at the ends (M, assessment photo, about 0.15 m).
+- North-west side: six panes at u -29.0 to -21.9, the entrance at -21.9 to -19.9, two panes to -17.8, then plain wall. Panes 1.35 to 2.5 m. South-west side: panes from v 6.1 to about 0, the rest behind a tree (M). No photo shows the other two sides.
+- Two satellite dishes, top 5.4 m, and a mast with a yagi aerial, 6.2 m, stand on its roof near u -9, v 8 to 10 (F, L).
 - Published floor area: 4,370 sq ft, 406 m² (P assessment). The roof covers about 475 m² with its overhang.
 
 ### OpenStreetMap
@@ -144,22 +149,24 @@ The FAA's white sign in the 2024 photo reads `#EEF0F3`, so **that photo is nearl
 | Part | Measured, 28 February 2024 | Build with (F) |
 |---|---|---|
 | Shaft panels | `#ECEFF4` in sun, `#4F6785` in shade | white `#E6E6E3` |
-| Strip, opaque panels | `#A79388` in sun, `#050F25` in shade | taupe brown `#8C7A6E` |
+| Strip, opaque panels | south `#A59184` in sun; west `#051024` in shade, darker than that taupe would be | taupe on the south, nearly black on the others; paints in the [brief](../briefs/ksjc-tower.md#materials) |
 | Strip, windows | `#3F4A52` in sun | dark grey glass `#2E363C` |
 | Cab fascia | `#434447` in sun, `#151922` in shade | dark brown-grey `#454341` |
 | Cab glass | `#060C15`, and `#344753` where it reflects | dark neutral `#1E252B` |
 | Rail panels | `#3C5163` in shade | blue-green tinted glass, drawn opaque |
-| Base building | `#151C25` against the light | dark grey-brown; true colour UNCONFIRMED |
+| Base building, band | `#151C24` against the light, 0.09 of the white shaft beside it, neutral | dark grey; true colour UNCONFIRMED |
+| Base building, piers and recessed walls | `#16181F`, slightly redder than the band | dark red-brown brick; true colour UNCONFIRMED |
 | Base roof | cream on the aerial | light beige |
 
 ### At night
 
 - The obstacle file lists the tower as lit red (code R). No night photo was found, and no lamp can be told from the whips by day. Number, place and flash are UNCONFIRMED.
+- The tower works 18 hours a day (P, assessment, page 1).
 
 ### What a controller would notice
 
 1. From outside: a white square shaft with a dark stripe up each face, a black-brown cab wider than the shaft, and a crown of whips.
-2. From inside the cab: the walkway rail close below, the flat roof of the base building, and the near corner of hangar 8 at 130 m.
+2. From inside the cab: the walkway rail and deck close below, and the near corner of hangar 8 at 130 m. The deck hides the ground nearer than about 60 to 70 m, and the base building with it.
 
 ## Terminal B
 
@@ -305,7 +312,7 @@ The January 2025 photo is overcast and close to neutral: the white roof reads `#
 
 ### What a controller would notice
 
-1. The whole airside front, 845 m off at the nearest, from bearing 20 to 78, seen nearly square on at the hall. All of it lies below the horizon: the raised band by 0.2 degrees, the apron by 1.7.
+1. The whole airside front, 845 m off at the nearest, from bearing 20 to 78, seen nearly square on at the hall. All of it lies below the horizon: the raised band by 0.3 degrees, the apron by 1.8.
 2. A long white wave with regular dark tick marks, and green bays in two places.
 3. The raised band, the only break in the roof line, at bearing 50.
 4. The dark glass ribbon, the row of pale stubs and the masts in front.
@@ -407,9 +414,9 @@ No night photo was found, and the obstacle file has no entry for any hangar. UNC
 
 ### What a controller would notice
 
-1. The near end wall of hangar 8, 130 m off at bearing 273, its roof 4.6 degrees below the horizon. The white roof planes lie open to view and hide the street side completely.
+1. The near end wall of hangar 8, 130 m off at bearing 273, its roof 5 degrees below the horizon. The white roof planes lie open to view and hide the street side completely.
 2. The apron fronts run away at a slant, all doors in one line, to hangar 7.
-3. **Hangar 7 alone reaches the horizon**: its front edge is level with the eye at 720 to 820 m.
+3. **Hangar 7 alone reaches the horizon**: its front edge is within 0.1 degree of the eye's level at 720 to 820 m.
 4. The gaps between the pairs at u 0 and 170 to 205, the second one with the low executive terminal.
 
 ### OpenStreetMap
@@ -461,7 +468,8 @@ The Commission's project list of August 2026 has no Terminal B extension in it.
 | Point | Sources | Which wins |
 |---|---|---|
 | Tower height | 158 ft above ground (assessment); 109 ft (obstacle file, addendum) | 109 ft: the lidar and photos give 33.4 m |
-| Ground at the tower | 50 ft, 15.24 m (obstacle file); 14.66 m (lidar) | lidar for the model; it leaves the eye open by 0.6 m |
+| Ground at the tower | 50 ft, 15.24 m (obstacle file); 14.66 m (lidar) | lidar |
+| Cab eye level | 23.88 m (assessment); glass from 24.9 m up (both photos, and wall returns in the lidar up to 24.8 m) | the photos and the lidar: 23.88 m is read as the floor |
 | Start of the new tower | June 2026, December 2026, early 2027 | early 2027, the latest source |
 | Number of hangars | seven (Nucor, Weitz, addendum); eight on the aerial | eight |
 | Length of hangar 8 | 69.5 m (lidar, unfinished); 77 m (aerial) | aerial |
@@ -473,11 +481,10 @@ The Commission's project list of August 2026 has no Terminal B extension in it.
 | Open point | Build meanwhile |
 |---|---|
 | State after 8 August 2025 | as described; look for a newer aerial before release |
-| Tower: eye height, 38.5 to 39.1 m | 39.1 m |
-| Tower: glass sill, hidden by the rail in both photos | 23.9 m above ground |
-| Tower: east and north faces of shaft and cab, whips on the east side | repeat the west face; four more whips |
-| Tower: red lamps, number, place and flash | two steady red lamps on opposite corners of the rim |
-| Tower: colour and windows of the base building in good light | dark grey-brown, one window band |
+| Tower: eye height, inferred from the floor | 40.1 m elevation |
+| Tower: east and north faces of shaft and cab, whips on the east side | repeat the north face; three more whips |
+| Tower: red lamps, number, place and flash | two steady red lamps on opposite corners of the rim (chosen) |
+| Tower: colour and windows of the base building in good light | dark grey band, dark brick, windows on the two sides seen |
 | Terminal: airside at night | dim warm ribbon and glazed bays |
 | Terminal: outline of each street sheet | three or four long overlapping sheets, from the 2012 photo |
 | Interim gates: colour and windows | light grey ribbed metal, a thin high window band |
@@ -487,7 +494,8 @@ The Commission's project list of August 2026 has no Terminal B extension in it.
 | The terrain height the app draws at all three | compare with the ground elevations above |
 
 - The Weitz page refused a direct fetch and was read only as a search extract. No figure here rests on it but the completion date.
-- The assessment's photo taken from the tower was tried as a check on the eye height. The fit was too poor to use.
+- The assessment's photo taken from the tower (Figure 1-3) is no check on the eye height. Its best fit is a camera about 19.5 m above the ground, at the top window of the shaft's west strip, not in the cab. The fit is poor, 6 pixels.
+- The Airport-Data page refused a direct fetch (error 403) when the photos were fetched again, so nothing in the tower's figures rests on it.
 
 ## References
 

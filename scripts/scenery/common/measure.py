@@ -10,6 +10,8 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+from common import textures
+
 ZERO_AREA = 1e-7  # square metres
 
 
@@ -216,6 +218,43 @@ class Probe:
                 return np.array(point), self.glb.materials[self.glb.material[triangle]]["name"], triangle
             start, reach = point + direction * 1e-4, reach - distance - 1e-4
         return None
+
+
+class Look:
+    """Reads the finished file's colours at a point the probe has met, in linear light."""
+
+    def __init__(self, model):
+        self.model, self.pictures = model, [textures.to_linear(model.picture(i)) for i in range(len(model.images))]
+
+    def _at(self, triangle, point, texture):
+        """The vertex colour there, and the picture's colour, or 1 without one."""
+        weights = np.linalg.lstsq(np.column_stack(self.model.corners[triangle]), point, rcond=None)[0]
+        shade = weights @ self.model.colours[triangle]
+        if not texture:
+            return shade, 1.0
+        picture = self.pictures[self.model.json["textures"][texture["index"]]["source"]]
+        (u, v), (height, width) = weights @ self.model.uvs[triangle] % 1, picture.shape[:2]
+        return shade, picture[min(int((1 - v) * height), height - 1), min(int(u * width), width - 1)]
+
+    def base(self, hit):
+        paint = self.model.materials[self.model.material[hit[2]]]["pbrMetallicRoughness"]
+        shade, drawn = self._at(hit[2], hit[0], paint.get("baseColorTexture"))
+        return np.array(paint.get("baseColorFactor", (1, 1, 1, 1))[:3]) * shade * drawn
+
+    def glow(self, hit):
+        made = self.model.materials[self.model.material[hit[2]]]
+        return np.array(made.get("emissiveFactor", (0, 0, 0)), float) * self._at(hit[2], hit[0], made.get("emissiveTexture"))[1]
+
+
+def lightness(linear):
+    """L* of a linear colour."""
+    y = float(np.asarray(linear) @ (0.2126, 0.7152, 0.0722))
+    return 116 * y ** (1 / 3) - 16 if y > 0.008856 else 903.3 * y
+
+
+def farthest(linear, wanted):
+    """The farthest channel of a linear colour from an sRGB one, of 255."""
+    return np.abs(textures.to_srgb(linear) - wanted).max() * 255
 
 
 def hidden_levels(report, glb, left, reach=0.599, run_in=0.07, clear=40.0, spacing=0.25):

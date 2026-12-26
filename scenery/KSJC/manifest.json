@@ -1,0 +1,35 @@
+{
+  "type": "scenery",
+  "name": "KSJC",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KSJC",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.35967,
+        "lon": -121.931657,
+        "height": 0,
+        "rotation": 94.0
+      },
+      "replaces": [
+        "way/614129592",
+        "way/614129590",
+        "way/758476470",
+        "way/758476471",
+        "way/758476473",
+        "way/758476474"
+      ]
+    }
+  ],
+  "cameraPosition": {
+    "lat": 37.35967,
+    "lon": -121.931657,
+    "height": 21.5,
+    "heading": 336.6
+  }
+}
