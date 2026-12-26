@@ -1,4 +1,5 @@
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
+import { WET_GROUND_SPLASHES } from '@/constants/weather'
 
 /**
  * GLSL for the cloud and fog post-process stages drawn by `useCesiumWeatherStages`.
@@ -9,8 +10,9 @@ import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/consta
  * directions come from Cesium's inverse projection and inverse view. A flash of
  * lightning lights the clouds in the cloud pass, and the scene and the open sky
  * in the composite, only while `u_flash` is above 0. Rain darkens the ground and
- * gives it a sheen in the composite, only while `u_wetness` is above 0. Cloud
- * layers sit on a datum that falls away with the earth's curvature (`deckZ`),
+ * gives it a sheen in the composite, only while `u_wetness` is above 0, and
+ * splashes on it near the terrain the camera looks at, only while `u_splashRate` is above 0 too.
+ * Cloud layers sit on a datum that falls away with the earth's curvature (`deckZ`),
  * mirrored on the CPU in `utils/cloudDeckGeometry.ts`.
  *
  * Scene distance per pixel comes from the stage's `depthTexture`. With the
@@ -386,6 +388,91 @@ void main() {
 }
 `
 
+/** A number as a GLSL float literal */
+function glslFloat(value: number): string {
+  return Number.isInteger(value) ? value.toFixed(1) : String(value)
+}
+
+/**
+ * Light a cell's splashes add on average over its area and over time, as a share of the sky's, if every chance
+ * splashes: what far rings turn into. The ring's profile has the area of a band as wide as its soft edge, and
+ * the speck's 0.3 of its full disc.
+ */
+function splashMean(): number {
+  const { cellM, periodS, lifeS, ringFromM, ringToM, softM, ringStrength, speckM, speckStrength, speckLife } =
+    WET_GROUND_SPLASHES
+  const ring = 2 * Math.PI * softM * ringStrength * (ringFromM / 2 + (ringToM - ringFromM) / 6)
+  const speck = 0.3 * Math.PI * speckM ** 2 * speckStrength * (speckLife / 2)
+  return ((ring + speck) * (lifeS / periodS)) / cellM ** 2
+}
+
+const SPLASHES = /* glsl */ `const float SPLASH_CELL_M = ${glslFloat(WET_GROUND_SPLASHES.cellM)};
+const float SPLASH_MARGIN_M = ${glslFloat(WET_GROUND_SPLASHES.marginM)};
+const float SPLASH_PERIOD_S = ${glslFloat(WET_GROUND_SPLASHES.periodS)};
+const float SPLASH_PERIOD_WRAP = ${glslFloat(WET_GROUND_SPLASHES.wrapPeriods)};
+const float SPLASH_LIFE_S = ${glslFloat(WET_GROUND_SPLASHES.lifeS)};
+const float SPLASH_START_RADIUS_M = ${glslFloat(WET_GROUND_SPLASHES.ringFromM)};
+const float SPLASH_RADIUS_M = ${glslFloat(WET_GROUND_SPLASHES.ringToM)};
+const float SPLASH_SOFT_M = ${glslFloat(WET_GROUND_SPLASHES.softM)};
+const float SPLASH_RING = ${glslFloat(WET_GROUND_SPLASHES.ringStrength)};
+const float SPLASH_SPECK_M = ${glslFloat(WET_GROUND_SPLASHES.speckM)};
+const float SPLASH_SPECK = ${glslFloat(WET_GROUND_SPLASHES.speckStrength)};
+const float SPLASH_SPECK_LIFE = ${glslFloat(WET_GROUND_SPLASHES.speckLife)};
+const float SPLASH_RATE_SCALE = ${glslFloat(WET_GROUND_SPLASHES.rateScaleMmH)};
+const float SPLASH_FADE_M = ${glslFloat(WET_GROUND_SPLASHES.fadeM)};
+const float SPLASH_END_M = ${glslFloat(WET_GROUND_SPLASHES.endM)};
+const float SPLASH_GROUND_BAND_M = ${glslFloat(WET_GROUND_SPLASHES.groundBandM)};
+const float SPLASH_GROUND_BAND_END_M = ${glslFloat(WET_GROUND_SPLASHES.groundBandEndM)};
+const float SPLASH_MEAN = ${splashMean().toFixed(6)};
+// Cells after which the pattern repeats, over 300 m apart, so that no two in reach are alike.
+const float SPLASH_CELL_WRAP = ${glslFloat(WET_GROUND_SPLASHES.cellWrap)};
+
+// One splash, r meters from its middle and at this age (0 to 1). A pixel wider than the soft edge widens it, and
+// dims it by as much, so that the light stays the same.
+float splashShape(float r, float age, float footprintM) {
+  float edge = max(SPLASH_SOFT_M, footprintM);
+  float ring = 1.0 - smoothstep(0.0, edge, abs(r - mix(SPLASH_START_RADIUS_M, SPLASH_RADIUS_M, age)));
+  float speckM = max(SPLASH_SPECK_M, footprintM);
+  float speck = 1.0 - smoothstep(0.0, speckM, r);
+  float speckShare = SPLASH_SPECK_M * SPLASH_SPECK_M / (speckM * speckM);
+  return SPLASH_RING * ring * (1.0 - age) * SPLASH_SOFT_M / edge
+    + SPLASH_SPECK * speck * speckShare * max(1.0 - age / SPLASH_SPECK_LIFE, 0.0);
+}
+
+// Share of the ground splashes drawn at point p: in full within SPLASH_GROUND_BAND_M of the terrain height the
+// view samples, gone at SPLASH_GROUND_BAND_END_M above or below it, and none while that height is unknown.
+float splashGround(vec3 p) {
+  return u_splashGround.y * (1.0 - smoothstep(SPLASH_GROUND_BAND_M, SPLASH_GROUND_BAND_END_M, abs(p.z - u_splashGround.x)));
+}
+
+// Light that rain splashing on the wet ground adds. Each ground cell has its own phase, and in every period a new
+// place and a new chance to splash. Rings too small to see turn into their mean, which ends at SPLASH_END_M.
+vec3 splashLight(vec3 rd, float dist, float wet) {
+  if (dist >= SPLASH_END_M) {
+    return vec3(0.0);
+  }
+  vec2 world = (u_splashOffset + rd.xy * dist) / SPLASH_CELL_M;
+  vec2 cell = mod(floor(world), SPLASH_CELL_WRAP);
+  float periods = u_splashTime / SPLASH_PERIOD_S + hash13(vec3(cell, 7.0));
+  float turn = mod(floor(periods), SPLASH_PERIOD_WRAP);
+  float age = fract(periods) * SPLASH_PERIOD_S / SPLASH_LIFE_S;
+  float chance = 1.0 - exp(-u_splashRate / SPLASH_RATE_SCALE);
+  float footprintM = 2.0 * dist / (czm_projection[1][1] * czm_viewport.w * max(-rd.z, 0.02));
+  float splash = 0.0;
+  if (age < 1.0 && hash13(vec3(cell, turn + 1100.0)) < chance) {
+    vec2 place = vec2(hash13(vec3(cell, turn + 2200.0)), hash13(vec3(cell, turn + 3300.0)));
+    vec2 at = fract(world) * SPLASH_CELL_M;
+    vec2 toEdge = min(at, SPLASH_CELL_M - at);
+    // What a wide pixel's soft edge would carry over the cell's edge fades out before it.
+    float inside = smoothstep(0.0, SPLASH_MARGIN_M - SPLASH_RADIUS_M, min(toEdge.x, toEdge.y));
+    float r = length(at - mix(vec2(SPLASH_MARGIN_M), vec2(SPLASH_CELL_M - SPLASH_MARGIN_M), place));
+    splash = inside * splashShape(r, age, footprintM);
+  }
+  float unseen = smoothstep(0.5 * SPLASH_RADIUS_M, SPLASH_RADIUS_M, footprintM);
+  float share = mix(splash, chance * SPLASH_MEAN, unseen) * (1.0 - smoothstep(SPLASH_FADE_M, SPLASH_END_M, dist));
+  return fogColor(vec3(rd.xy, abs(rd.z))) * wet * share;
+}`
+
 export const WEATHER_COMPOSITE_FS = /* glsl */ `
 ${COMMON}
 uniform sampler2D cloudTexture;
@@ -400,8 +487,17 @@ uniform vec4 u_cab;
 uniform vec3 u_camFromTower;
 // As in the cloud pass; only its horizontal part is used, to fix the puddles in the world.
 uniform vec3 u_noiseOffset;
+// Rain rate that splashes, millimetres an hour (0 for no splashes), and the splash clock, wrapped, in seconds.
+uniform float u_splashRate;
+uniform float u_splashTime;
+// The camera's horizontal position from the noise origin, wrapped on the CPU to whole cell wraps, meters.
+uniform vec2 u_splashOffset;
+// The terrain height where the view line meets the ground, in the frame's axes, meters, and 1 when it is known, else 0.
+uniform vec2 u_splashGround;
 
 ${NOISE}
+
+${SPLASHES}
 
 // Soft glow low in the sky, gone 20 degrees either side of the flash and 20 degrees up.
 float skyGlowAt(vec3 rd) {
@@ -641,6 +737,10 @@ void main() {
     float wet = insideCab(p) ? 0.0 : wetWeight(n, known, dist);
     if (wet > 0.0) {
       scene.rgb = wetGround(scene.rgb, p, rd, dist, wet);
+      float splash = splashGround(p);
+      if (u_splashRate > 0.0 && splash > 0.0) {
+        scene.rgb += max(1.0 - scene.rgb, 0.0) * splash * splashLight(rd, dist, wet);
+      }
     }
   }
   if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {

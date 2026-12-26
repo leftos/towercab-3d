@@ -230,6 +230,48 @@ export interface WetGroundLook {
 /** The look of wet ground */
 export const WET_GROUND_LOOK: WetGroundLook = { darken: 0.35, sheen: 0.6, mirror: 1, puddles: 0.4 }
 
+/**
+ * Splashes of rain on wet ground, at their real size. The sizes and times follow a drop's splash; the
+ * strengths and the rate scale are set by eye.
+ */
+export const WET_GROUND_SPLASHES = {
+  /** Side of a ground cell, which holds one splash at a time, meters */
+  cellM: 0.3,
+  /** Cells after which the splash pattern repeats */
+  cellWrap: 1024,
+  /** Least distance of a splash's middle from its cell's edge, meters */
+  marginM: 0.075,
+  /** Time from one chance of a splash in a cell to the next, seconds */
+  periodS: 0.4,
+  /** Periods after which the splash clock starts again */
+  wrapPeriods: 1024,
+  /** Time a splash lasts, seconds */
+  lifeS: 0.25,
+  /** Radius of the ring as it starts and as it goes, meters */
+  ringFromM: 0.01,
+  ringToM: 0.055,
+  /** Width of the ring's soft edge on either side, meters, where a pixel is smaller */
+  softM: 0.006,
+  /** Share of the sky's light a new ring adds */
+  ringStrength: 0.8,
+  /** Radius of the speck in the middle, meters */
+  speckM: 0.012,
+  /** Share of the sky's light a new speck adds */
+  speckStrength: 0.9,
+  /** Share of the splash's life the speck lasts */
+  speckLife: 0.3,
+  /** Rain rate at which 1 - 1/e of the chances splash, millimetres an hour */
+  rateScaleMmH: 6,
+  /** Distance from which the splashes fade out, meters */
+  fadeM: 15,
+  /** Distance at which the splashes are gone, meters: set by the camera's nearness to the ground */
+  endM: 25,
+  /** Height off the ground up to which splashes are drawn in full, meters */
+  groundBandM: 0.75,
+  /** Height off the ground at which they are gone, meters */
+  groundBandEndM: 1.5,
+} as const
+
 /** Inset area, as a fraction of the main viewport's, from which an inset uses the main view's preset */
 export const WEATHER_STAGE_INSET_FULL_AREA_RATIO = 0.5
 

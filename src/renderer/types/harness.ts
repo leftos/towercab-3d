@@ -242,12 +242,18 @@ export interface WetGroundHandle {
   hold: (wetness: number | null) => void
   /** Replaces the look; null returns to `WET_GROUND_LOOK` */
   setLook: (look: WetGroundLook | null) => void
-  /** The wetness drawn this frame (0 while wet ground is gated off), the weather's own, the one held, and the look */
+  /** Turns the rain splashes on wet ground on or off; on by default */
+  setSplashes: (on: boolean) => void
+  /**
+   * The wetness drawn this frame (0 while wet ground is gated off), the weather's own, the one held, the look,
+   * and whether the splashes are turned on
+   */
   state: () => {
     drawn: number
     weather: number
     held: number | null
     look: WetGroundLook
+    splashes: boolean
   }
 }
 

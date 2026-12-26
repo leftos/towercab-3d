@@ -7,8 +7,9 @@ import {
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   type WeatherStageQuality,
 } from '@/constants'
+import { WET_GROUND_SPLASHES } from '@/constants/weather'
 import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
-import { drawnWetness, useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
+import { drawnSplashRate, drawnWetness, useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
 import { type Lightning, lightningNow, useLightning } from '@/hooks/useLightning'
 import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -21,6 +22,7 @@ import { type FlashSetting, flashSetting } from '@/utils/lightning'
 import { aircraftModelHeading } from '@/utils/modelOrientation'
 import {
   anchorGround,
+  type EnuVector,
   easedFog,
   effectiveObscuration,
   effectiveSkyObscured,
@@ -235,8 +237,70 @@ function setFrame(refs: StageRefs, frame: EnuFrame | null): void {
   syncStageEnabled(refs)
 }
 
+/** Seconds after which the splashes repeat: a whole number of their periods, so that the wrap does not show */
+const SPLASH_WRAP_S = WET_GROUND_SPLASHES.periodS * WET_GROUND_SPLASHES.wrapPeriods
+
+/** The splash clock: the flash clock in seconds, wrapped here to keep the shader's float exact */
+function splashTimeS(lightning: Lightning): number {
+  const seconds = lightningNow(lightning) / 1000
+  return ((seconds % SPLASH_WRAP_S) + SPLASH_WRAP_S) % SPLASH_WRAP_S
+}
+
+/** One cell wrap on the ground: cells after which the splash pattern repeats, meters */
+const SPLASH_WRAP_M = WET_GROUND_SPLASHES.cellM * WET_GROUND_SPLASHES.cellWrap
+
+function wrapSplashM(value: number): number {
+  return ((value % SPLASH_WRAP_M) + SPLASH_WRAP_M) % SPLASH_WRAP_M
+}
+
+/**
+ * Wraps a splash ground offset to whole cell wraps, meters, in [0, one wrap), giving the shader's uniform.
+ *
+ * @param offset - Horizontal position of the camera's ground point from the noise origin, in the frame's axes, meters
+ * @param target - Vector written with the wrapped offset
+ * @returns `target`
+ */
+export function splashCellOffset(offset: EnuVector, target: Cesium.Cartesian2): Cesium.Cartesian2 {
+  target.x = wrapSplashM(offset.x)
+  target.y = wrapSplashM(offset.y)
+  return target
+}
+
+/** Distance along the view line at which the splash ground is sampled, meters: the ground in view lies here */
+const SPLASH_GROUND_SAMPLE_M = 12
+
+/**
+ * The composite's splash ground uniform: the height of the terrain where the view line meets the ground,
+ * in the frame's axes and carrying the frame's ground shift, meters, and 1 when it is known, else 0. The
+ * terrain is sampled SPLASH_GROUND_SAMPLE_M along the view line, where the ground in view lies, so the
+ * sample stays in the tiles the camera looks at. A frame allocates nothing.
+ */
+function splashGroundUniform(viewer: Cesium.Viewer, wetGround: WetGround, frame: { current: EnuFrame | null }) {
+  const point = new Cesium.Cartesian3()
+  const cartographic = new Cesium.Cartographic()
+  const inFrame = new Cesium.Cartesian3()
+  const ground = new Cesium.Cartesian2()
+  return (): Cesium.Cartesian2 => {
+    ground.x = 0
+    ground.y = 0
+    if (drawnSplashRate(wetGround) <= 0) return ground
+    const current = frame.current
+    if (!current) return ground
+    const camera = viewer.camera
+    Cesium.Cartesian3.multiplyByScalar(camera.directionWC, SPLASH_GROUND_SAMPLE_M, point)
+    Cesium.Cartesian3.add(camera.positionWC, point, point)
+    if (!Cesium.Cartographic.fromCartesian(point, Cesium.Ellipsoid.WGS84, cartographic)) return ground
+    const height = viewer.scene.globe.getHeight(cartographic)
+    if (height === undefined || !Number.isFinite(height)) return ground
+    Cesium.Matrix4.multiplyByPoint(current.fixedToEnu, point, inFrame)
+    ground.x = inFrame.z - (cartographic.height - height) + currentShift(current)
+    ground.y = 1
+    return ground
+  }
+}
+
 /** The composite pass's own uniforms: the clouds, the glow of a flash on the sky, and the wet ground */
-function compositeUniforms(viewer: Cesium.Viewer, { inputs, wetGround }: StageRefs) {
+function compositeUniforms(viewer: Cesium.Viewer, { inputs, wetGround, lightning, frame: frameRef }: StageRefs) {
   const scratchLook = new Cesium.Cartesian4()
   const cabAxes = new DropAxes()
   const camFromTower = new Cesium.Cartesian3()
@@ -250,6 +314,9 @@ function compositeUniforms(viewer: Cesium.Viewer, { inputs, wetGround }: StageRe
       const { darken, sheen, mirror, puddles } = wetGround.look
       return Cesium.Cartesian4.fromElements(darken, sheen, mirror, puddles, scratchLook)
     },
+    u_splashRate: () => drawnSplashRate(wetGround),
+    u_splashTime: () => splashTimeS(lightning),
+    u_splashGround: splashGroundUniform(viewer, wetGround, frameRef),
     u_cab: () => {
       updateCab()
       return cab
@@ -279,6 +346,8 @@ function createStage(
 ): Cesium.PostProcessStageComposite {
   const { frame: frameRef, inputs: inputsRef, fog: fogRef, quality: qualityRef, lightning, drift: driftRef } = refs
   const scratchCam = new Cesium.Cartesian3()
+  const scratchSplashCam = new Cesium.Cartesian3()
+  const scratchSplashOffset = new Cesium.Cartesian2()
   const scratchFlash = new Cesium.Cartesian3()
   const scratchTint = new Cesium.Cartesian3()
   const scratchDriftX = new Cesium.Cartesian4()
@@ -356,6 +425,18 @@ function createStage(
       ...shared,
       ...compositeUniforms(viewer, refs),
       u_noiseOffset: () => frame().noiseOffset,
+      u_splashOffset: () => {
+        const current = frame()
+        Cesium.Matrix4.multiplyByPoint(current.fixedToEnu, viewer.camera.positionWC, scratchSplashCam)
+        return splashCellOffset(
+          {
+            x: scratchSplashCam.x + current.noiseOffset.x,
+            y: scratchSplashCam.y + current.noiseOffset.y,
+            z: 0,
+          },
+          scratchSplashOffset,
+        )
+      },
     },
   })
 

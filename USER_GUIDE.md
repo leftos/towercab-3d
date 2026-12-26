@@ -756,7 +756,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Not drawn in inset viewports or the top-down view
 
 **Wet Ground:**
-- In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows. Snow and ice pellets do not wet it, and there are no splashes
+- In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows. Snow and ice pellets do not wet it
+- Raindrops splash on the wet ground only close to the camera: the splashes fade from 15 m away and end at 25 m, so a camera high above the ground, as in a tall tower cab, shows none. Drizzle and hail make no splashes
 - Heavy rain soaks dry ground in 1 minute, and soaked ground is dry 10 minutes after the rain stops. At an airport where it already rains, the ground is wet at once
 - Reflections show only what is on screen, and the tower cab stays dry
 - Needs Show Precipitation (Rain/Snow) on and [Weather Quality](#weather-settings) at Medium or High
