@@ -216,16 +216,19 @@ export interface WeatherStageHandle {
   }
 }
 
-/** Dev handle on the lightning of the main viewport */
+/** Dev handle on the lightning of a viewport */
 export interface LightningHandle {
   /**
    * Starts a flash on the next frame, in place of one in progress.
    *
    * @param bearingDeg - Degrees clockwise from north seen from the camera, or null to draw one
-   * @throws Error while no storm is active or flashes are not drawn (settings, top-down view)
+   * @throws Error in an inset, and in the main window while no storm is active or flashes are not made (settings)
    */
   trigger: (bearingDeg: number | null) => void
-  /** The storm, the flash's strength and bearing this frame, and the time to the next; null for none */
+  /**
+   * The storm, the flash's strength and bearing this frame, and the time to the next; null for none.
+   * An inset gives the main window's storm and the strength it draws, with a null bearing and time.
+   */
   state: () => {
     stormActive: boolean
     strength: number
@@ -233,7 +236,8 @@ export interface LightningHandle {
     nextInMs: number | null
   }
   /**
-   * Holds the time the flashes and the cloud drift run on, so a flash can be looked at at its peak;
+   * Holds the time the flashes and the cloud drift run on, so a flash can be looked at at its peak.
+   * In an inset it holds the drift alone, since its flashes run on the main window's clock;
    * null returns it to `performance.now()`, the timeline the held time is on too.
    */
   setClock: (ms: number | null) => void

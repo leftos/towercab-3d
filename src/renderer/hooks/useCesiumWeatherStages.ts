@@ -1002,7 +1002,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   // The scene's flag is fixed when the viewer is created; it is false without fragmentDepth too.
   const logDepth = viewer && !viewer.isDestroyed() ? viewer.scene.logarithmicDepthBuffer : true
   const { viewMode, isInset, insetAreaShare, airportIcao } = options
-  const { lightning, stormActive } = useLightning(viewer, options.airportIcao)
+  const { lightning, stormActive } = useLightning(viewer, options.airportIcao, isInset)
   const { wetGround, groundWet } = useGroundWetness(viewer, options.airportIcao)
   const preset = useStagePreset(isInset, insetAreaShare)
   const gates = weatherStageGates({
@@ -1028,11 +1028,12 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     refs.wind.current = wind
   }, [wind, refs])
   useLayoutEffect(() => {
+    lightning.runs = showWeatherEffects && showLightning
     lightning.enabled = gates.lightning
     lightning.intoCloud = (position) => {
       if (viewer) flashIntoCloud(refs, viewer.camera, position)
     }
-  }, [lightning, gates.lightning, refs, viewer])
+  }, [lightning, showWeatherEffects, showLightning, gates.lightning, refs, viewer])
   useLayoutEffect(() => {
     wetGround.enabled = gates.wetGround
   }, [wetGround, gates.wetGround])

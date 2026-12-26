@@ -781,7 +781,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - With CB clouds drawn, a flash strikes inside one of them when a large enough one stands 2 to 20 km away, within 30 degrees of the flash's direction
 - With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
 - After switching airports, flashes wait for the new airport's weather; after a camera jump they wait for the next weather update, at most 5 minutes
-- Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off
+- Inset viewports flash at the same moment as the main view, on their clouds, rain and snow too, and keep flashing while the main view is top-down
+- Not drawn in a top-down view or with the Logarithmic Depth Buffer graphics setting off. With Enable Lightning or weather effects off, nothing flashes in any view
 
 ### Weather-Based Visibility
 

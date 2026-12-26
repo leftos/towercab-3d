@@ -736,8 +736,9 @@ export interface WeatherStageGates {
  * `showBabylonFog` the fog, under the `showWeatherEffects` master switch; the
  * top-down view draws none, and without the logarithmic depth buffer the
  * stage hides itself. A thunderstorm brings the stage in for its flashes even
- * with clouds and fog off, unless `showLightning` is off; insets draw none. Wet
- * ground brings it in likewise, under `showPrecipitation` and above Low quality.
+ * with clouds and fog off, unless `showLightning` is off; an inset draws the main
+ * window's flashes. Wet ground brings it in likewise, under `showPrecipitation`,
+ * above Low quality and never in an inset.
  *
  * @param input - Settings, view mode and depth buffer state
  * @returns What the stage draws
@@ -759,7 +760,7 @@ function wetGroundWanted(input: WeatherStageGateInput): boolean {
 }
 
 function flashesWanted(input: WeatherStageGateInput): boolean {
-  return input.showLightning && input.stormActive && !input.isInset
+  return input.showLightning && input.stormActive
 }
 
 /**

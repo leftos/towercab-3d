@@ -1,5 +1,5 @@
 import * as Cesium from 'cesium'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WeatherStagesOptions } from '@/hooks/useCesiumWeatherStages'
 import type { PrecipitationState } from '@/types'
 
@@ -257,7 +257,7 @@ import {
   WEATHER_STAGE_NAME,
 } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
-import { lightningHandle } from '@/hooks/useLightning'
+import { lightningHandle, lightningStrength, type MainLightning } from '@/hooks/useLightning'
 import { stormsWithin } from '@/utils/cloudNoise'
 import { drawnFog } from '@/utils/drawnFog'
 import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
@@ -367,14 +367,28 @@ function writeMetar(icaoId: string, hasThunderstorm: boolean): void {
   weather.precipitation = { hasThunderstorm }
 }
 
+/** The main window as the top window it is: its own parent */
+function stubMainWindow(): void {
+  const main: { parent?: object } = {}
+  main.parent = main
+  vi.stubGlobal('window', main)
+}
+
+afterEach(() => {
+  hookState.unmount()
+  vi.unstubAllGlobals()
+})
+
 beforeEach(() => {
   hookState.unmount()
+  stubMainWindow()
   hookState.reset()
   cloudNoise.reset()
   cesiumFakes.created.length = 0
   options = OPTIONS
   Object.assign(settings.weather, {
     stageQuality: 'high',
+    showWeatherEffects: true,
     showClouds: true,
     showBabylonFog: true,
     showLightning: true,
@@ -1175,6 +1189,130 @@ describe('useCesiumWeatherStages lightning', () => {
     const viewer = await litViewer()
     hookState.unmount()
     expect(viewer.scene.preRender.numberOfListeners).toBe(0)
+  })
+  /**
+   * Opens an inset under `parent`. A main viewer rendered before stays as it was:
+   * its hook is dropped without cleanup, so what it published stays readable.
+   */
+  async function openInset(parent: object = window): Promise<FakeViewer> {
+    hookState.reset()
+    options = { ...OPTIONS, isInset: true }
+    vi.stubGlobal('window', { parent })
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    await renderSettled(viewer)
+    frame(viewer, 16)
+    return viewer
+  }
+
+  /** A main window that publishes whatever `published` holds when read */
+  function publisher(change: Partial<MainLightning> = {}) {
+    const position = Cesium.Cartesian3.fromDegrees(-122.19, 37.7213, 9)
+    const published: MainLightning = { stormActive: true, strength: 1, position, ...change }
+    return { published, main: { __mainLightning: () => published } }
+  }
+
+  const published = () => {
+    const read = window.__mainLightning
+    if (!read) throw new Error('nothing is published')
+    return read()
+  }
+
+  it('keeps no storm of its own in an inset, whatever its weather store reports', async () => {
+    writeMetar('KOAK', true)
+    const viewer = await openInset({})
+    expect(watch(viewer, 400)).toEqual(CALM)
+  })
+
+  it('publishes a flash that fades on the main clock though the main view draws no more frames', async () => {
+    await litViewer()
+    expect(published()).toMatchObject({ stormActive: true, strength: 1 })
+    nowMs += 110
+    expect(published().strength).toBeGreaterThan(0)
+    expect(published().strength).toBeLessThan(1)
+    nowMs += 2000
+    expect(published().strength).toBe(0)
+  })
+
+  it('goes dark and leaves the storm in an inset when the main storm ends mid-flash', async () => {
+    const storm = publisher({ strength: 0.6 })
+    const viewer = await openInset(storm.main)
+    expect(uniform('u_flash')).toBe(0.6)
+    expect(lightning(viewer).stormActive).toBe(true)
+
+    Object.assign(storm.published, { stormActive: false, strength: 0 })
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBe(0)
+    expect(lightning(viewer).stormActive).toBe(false)
+  })
+
+  it('lights neither clouds nor drops in an inset with lightning off', async () => {
+    settings.weather.showLightning = false
+    const viewer = await openInset(publisher().main)
+    expect(lightning(viewer).stormActive).toBe(true)
+    expect(uniform('u_flash')).toBe(0)
+    expect(lightningStrength(viewer as unknown as Cesium.Viewer)).toBe(0)
+  })
+
+  it('draws on without flashes when the main window publishes no storm', async () => {
+    const viewer = await openInset({})
+    frame(viewer, 16)
+    expect(lightning(viewer)).toMatchObject({ stormActive: false, strength: 0 })
+    expect(uniform('u_flash')).toBe(0)
+  })
+
+  it("keeps the flash's place in an inset while its own camera moves", async () => {
+    await litViewer()
+    const inMain = flashPos()
+    const viewer = await openInset()
+    expect(weatherStage(viewer)?.enabled).toBe(true)
+    const before = flashPos()
+    expect(before.x).toBeCloseTo(inMain.x, 6)
+    expect(before.y).toBeCloseTo(inMain.y, 6)
+
+    viewer.camera.positionWC = Cesium.Cartesian3.fromDegrees(-122.21, 37.73, 200)
+    viewer.camera.heading = 2
+    frame(viewer, 50)
+    expect(uniform('u_flash')).toBeGreaterThan(0)
+    expect(Cesium.Cartesian3.distance(flashPos(), before)).toBeLessThan(0.001)
+  })
+
+  it("drifts an inset's clouds on its own clock while the main clock is held", async () => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+    weather.wind = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
+    const main = await litViewer()
+    lightningHandle(main as unknown as Cesium.Viewer).setClock(nowMs)
+    settings.weather.showClouds = true
+    const viewer = await openInset()
+    const drifted = () => (uniform('u_layerDriftX') as Cesium.Cartesian4).x
+    const before = drifted()
+    frame(viewer, 30000)
+    expect(Math.abs(drifted() - before)).toBeGreaterThan(1)
+  })
+
+  it('makes flashes for insets while the main view is top-down, and stays dark itself', async () => {
+    options = { ...OPTIONS, viewMode: 'topdown' }
+    const viewer = await litViewer()
+    expect(published().strength).toBe(1)
+    expect(lightningStrength(viewer as unknown as Cesium.Viewer)).toBe(0)
+  })
+
+  it.each([
+    ['lightning', { showLightning: false }],
+    ['weather effects', { showWeatherEffects: false }],
+  ])('makes no flash at all with %s off', async (_setting, change) => {
+    Object.assign(settings.weather, change)
+    writeMetar('KOAK', true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    let brightest = 0
+    for (let i = 0; i < 300; i++) {
+      frame(viewer, 100)
+      brightest = Math.max(brightest, published().strength)
+    }
+    expect(published().stormActive).toBe(true)
+    expect(brightest).toBe(0)
   })
 })
 

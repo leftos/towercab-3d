@@ -1164,10 +1164,13 @@ describe('weatherStageGates', () => {
   it.each([
     ['without a storm', { stormActive: false }],
     ['with lightning off', { showLightning: false }],
-    ['in an inset', { isInset: true }],
   ])('draws as without a storm %s', (_reason, change) => {
     expect(weatherStageGates({ ...storm, ...change })).toEqual(weatherStageGates(allOn))
     expect(weatherStageGates({ ...storm, ...noClouds, ...change }).stage).toBe(false)
+  })
+
+  it("draws a storm's flashes in an inset", () => {
+    expect(weatherStageGates({ ...storm, ...noClouds, isInset: true })).toMatchObject({ stage: true, lightning: true })
   })
 
   it.each([

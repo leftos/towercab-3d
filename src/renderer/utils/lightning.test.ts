@@ -112,6 +112,11 @@ describe('flashStrength', () => {
     expect(flashStrength(flash, 3000)).toBe(0)
   })
 
+  it("is dark while the clock stands before the flash's start", () => {
+    expect(flashStrength(flash, 0)).toBe(0)
+    expect(flashStrength(flash, flash.startMs - 0.001)).toBe(0)
+  })
+
   it('jumps up at each stroke and falls to 1/e in 110 ms', () => {
     expect(flashStrength(flash, 1000)).toBe(1)
     expect(flashStrength(flash, 1110)).toBeCloseTo(Math.exp(-1), 6)

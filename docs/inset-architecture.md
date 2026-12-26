@@ -136,6 +136,12 @@ Turns start when, for a while, the main view's frames are late and the work of d
 
 The load counts each window's drawing and one run of each window's interpolation loop (`utils/interpolationWork.ts`) per main frame, so it is a lower bound on a screen faster than the frame rate cap. It is page thread time only: a device whose graphics card is the limit is not recognised.
 
+### Lightning
+
+An inset has no thunderstorm of its own, and lightning does not go over the SharedWorker. The main window decides the storm and starts the flashes, in a top-down view too, and publishes them as `window.__mainLightning` (`publishLightning` in `hooks/useLightning.ts`).
+
+Each inset reads it through `window.parent` in `preRender` (`readMainLightning`), so it flashes with the main view, with the strength timed on the main window's clock. Without a main window to read, or where the inset's own view draws no flashes (top-down, no logarithmic depth buffer), it stays dark. With lightning or weather effects off, no flash is made at all.
+
 ## Iframe Communication (postMessage)
 
 In addition to SharedWorkers, iframes use `postMessage` for direct communication:

@@ -432,7 +432,7 @@ export const NO_LIGHTNING: LightningTimeline = {
 
 /** What the timeline is stepped with each frame */
 export interface LightningStepInput extends StormInput {
-  /** Whether flashes are drawn at all (settings, view mode, depth buffer) */
+  /** Whether flashes are made at all (settings); a view that draws none still makes them for its insets */
   enabled: boolean
   /** Start a flash now, at this bearing or at a drawn one for null; null for no request */
   request: { bearingDeg: number | null } | null
