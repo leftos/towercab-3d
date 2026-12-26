@@ -27,7 +27,9 @@ async function applySceneryChange(payload: unknown): Promise<void> {
     return
   }
   try {
-    if (await modService.reloadOfficialScenery(code)) useAirportStore.getState().followDefaultCamera(code)
+    const change = await modService.reloadOfficialScenery(code)
+    if (change === 'none') return
+    useAirportStore.getState().followDefaultCamera(code, { turnIfUnmoved: change === 'installed' })
   } catch (error) {
     console.error(`[sceneryChanges] Failed to re-read the official scenery of ${code}:`, error)
   }

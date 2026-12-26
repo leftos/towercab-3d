@@ -9,8 +9,8 @@ vi.mock('react', () => ({
 
 const fakes = vi.hoisted(() => ({
   staleOfficialScenery: vi.fn<() => Promise<string[]>>(),
-  reloadOfficialScenery: vi.fn<(code: string) => Promise<boolean>>(),
-  followDefaultCamera: vi.fn<(code: string) => void>(),
+  reloadOfficialScenery: vi.fn<(code: string) => Promise<SceneryChange>>(),
+  followDefaultCamera: vi.fn<(code: string, options: { turnIfUnmoved: boolean }) => void>(),
 }))
 vi.mock('@/utils/tauriApi', () => ({ isTauri: () => false }))
 vi.mock('@/services/ModService', () => ({
@@ -24,6 +24,7 @@ vi.mock('@/stores/airportStore', () => ({
 }))
 
 import { openPresence, usePresenceWebSocket } from '@/hooks/usePresenceWebSocket'
+import type { SceneryChange } from '@/services/ModService'
 
 class FakeSocket {
   static instances: FakeSocket[] = []
@@ -90,7 +91,7 @@ beforeEach(() => {
   visibility = 'visible'
   reactMock.effect = null
   fakes.staleOfficialScenery.mockReset().mockResolvedValue([])
-  fakes.reloadOfficialScenery.mockReset().mockResolvedValue(true)
+  fakes.reloadOfficialScenery.mockReset().mockResolvedValue('changed')
   fakes.followDefaultCamera.mockReset()
   vi.stubGlobal('window', { location: { protocol: 'http:', host: 'host:8765' } })
   vi.stubGlobal('document', fakeDocument)
@@ -219,7 +220,7 @@ describe('openPresence', () => {
     await settle()
 
     expect(fakes.reloadOfficialScenery).toHaveBeenCalledWith('KSFO')
-    expect(fakes.followDefaultCamera).toHaveBeenCalledWith('KSFO')
+    expect(fakes.followDefaultCamera).toHaveBeenCalledWith('KSFO', { turnIfUnmoved: false })
     stop()
   })
 

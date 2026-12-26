@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SceneryChange } from '@/services/ModService'
 
 type Handler = (event: { payload: unknown }) => void
 
@@ -7,8 +8,8 @@ const fakes = vi.hoisted(() => ({
   listen: vi.fn<(event: string, handler: (event: { payload: unknown }) => void) => Promise<() => void>>(),
   loadMods: vi.fn<() => Promise<void>>(),
   staleOfficialScenery: vi.fn<() => Promise<string[]>>(),
-  reloadOfficialScenery: vi.fn<(code: string) => Promise<boolean>>(),
-  followDefaultCamera: vi.fn<(code: string) => void>(),
+  reloadOfficialScenery: vi.fn<(code: string) => Promise<SceneryChange>>(),
+  followDefaultCamera: vi.fn<(code: string, options: { turnIfUnmoved: boolean }) => void>(),
 }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: fakes.listen }))
 vi.mock('@/utils/tauriApi', () => ({ isTauri: fakes.isTauri }))
@@ -57,7 +58,7 @@ beforeEach(() => {
   fakes.staleOfficialScenery.mockReset().mockResolvedValue([])
   fakes.reloadOfficialScenery.mockImplementation(async (code) => {
     calls.push(`reload ${code}`)
-    return true
+    return 'changed'
   })
   fakes.followDefaultCamera.mockImplementation((code) => {
     calls.push(`camera ${code}`)
@@ -97,10 +98,22 @@ describe('loadModsAndFollowScenery', () => {
 
   it('leaves the camera when the re-read brought no change', async () => {
     const send = await startListening()
-    fakes.reloadOfficialScenery.mockResolvedValue(false)
+    fakes.reloadOfficialScenery.mockResolvedValue('none')
     send({ payload: { code: 'KSFO' } })
     await settle()
     expect(fakes.followDefaultCamera).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['installed', true],
+    ['changed', false],
+    ['removed', false],
+  ] as const)('after scenery was %s, lets the view turn: %s', async (change, turnIfUnmoved) => {
+    const send = await startListening()
+    fakes.reloadOfficialScenery.mockResolvedValue(change)
+    send({ payload: { code: 'KSFO' } })
+    await settle()
+    expect(fakes.followDefaultCamera).toHaveBeenCalledWith('KSFO', { turnIfUnmoved })
   })
 
   it('re-reads a three-character airport code', async () => {
@@ -180,6 +193,17 @@ describe('scenery notices', () => {
     const { catchUpWithScenery } = await freshModule()
     await catchUpWithScenery()
     expect(calls).toEqual(['reload KSFO', 'camera KSFO', 'reload KLAX', 'camera KLAX'])
+  })
+
+  it('lets the view turn for each caught-up airport that was installed', async () => {
+    fakes.staleOfficialScenery.mockResolvedValue(['KSFO', 'KLAX'])
+    fakes.reloadOfficialScenery.mockResolvedValueOnce('installed').mockResolvedValueOnce('changed')
+    const { catchUpWithScenery } = await freshModule()
+    await catchUpWithScenery()
+    expect(fakes.followDefaultCamera.mock.calls).toEqual([
+      ['KSFO', { turnIfUnmoved: true }],
+      ['KLAX', { turnIfUnmoved: false }],
+    ])
   })
 
   it('does nothing when every registered path matches the host', async () => {

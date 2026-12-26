@@ -239,6 +239,14 @@ export interface ModLoadingResult {
   loadFailure: string | null
 }
 
+/** What re-reading an airport's official scenery did to the scenery registered for it */
+export type SceneryChange = 'none' | 'installed' | 'changed' | 'removed'
+
+function sceneryChangeOf(wasRegistered: boolean, isRegistered: boolean): SceneryChange {
+  if (wasRegistered) return isRegistered ? 'changed' : 'removed'
+  return isRegistered ? 'installed' : 'none'
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -271,7 +279,7 @@ class ModService {
   // The last re-read of official scenery asked for; the next one waits for it, whether it succeeds or fails
   private lastReload: Promise<unknown> = Promise.resolve()
   // The re-read of each airport that has not reached the host's list yet; later asks share it
-  private pendingReloads: Map<string, Promise<boolean>> = new Map()
+  private pendingReloads: Map<string, Promise<SceneryChange>> = new Map()
   // Goes up once each time a load ends or official scenery changes; listeners are told then
   private registryVersion = 0
   private registryListeners = new Set<() => void>()
@@ -366,11 +374,11 @@ class ModService {
    * Reads one airport's official scenery again and registers it, or drops it when the host no longer has it
    * Calls run one after the other, behind the load of the mods; no other airport's scenery is touched
    * @param icao - Airport code, in any letter case
-   * @returns Whether the airport had official scenery before or has it now. False before the load of the mods
-   * starts, since that load reads the scenery itself
+   * @returns What happened to the airport's registered scenery; 'none' also before the load of the mods starts,
+   * since that load reads the scenery itself
    * @throws When the mods or the manifest cannot be read; the registered scenery then stays as it was
    */
-  reloadOfficialScenery(icao: string): Promise<boolean> {
+  reloadOfficialScenery(icao: string): Promise<SceneryChange> {
     const airport = icao.toUpperCase()
     const pending = this.pendingReloads.get(airport)
     if (pending) return pending
@@ -382,10 +390,10 @@ class ModService {
     return reload
   }
 
-  private async runReload(airport: string): Promise<boolean> {
+  private async runReload(airport: string): Promise<SceneryChange> {
     if (!this.loadPromise) {
       this.pendingReloads.delete(airport)
-      return false
+      return 'none'
     }
     await this.loadPromise
 
@@ -396,12 +404,13 @@ class ModService {
     const found = modInfo ? { modInfo, manifest: await modApi.readModManifest(modInfo.path) } : null
 
     // Nothing below waits, so no one sees the airport between its old state and its new one
+    const wasRegistered = this.officialScenery.has(airport)
     const hadScenery = this.dropOfficialScenery(airport, found?.modInfo.path ?? null)
-    if (!hadScenery && !found) return false
+    if (!hadScenery && !found) return 'none'
     if (found) this.loadSceneryMod(found.manifest, found.modInfo, true, gitInfoOf(found.modInfo))
     this.sortOfficialRows()
     this.announceRegistryChange()
-    return true
+    return sceneryChangeOf(wasRegistered, this.officialScenery.has(airport))
   }
 
   /**

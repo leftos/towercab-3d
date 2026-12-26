@@ -1090,6 +1090,8 @@ Add custom control tower models for specific airports. Mods match by ICAO airpor
 
 A scenery mod holds many models for one airport. They are drawn wherever a view draws 3D buildings: the main view, and inset windows while **Show 3D Buildings** is **On**. The OpenStreetMap buildings they replace or remove are hidden, and a replaced building stays until its model can draw.
 
+When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
+
 Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. Inset windows show the scenery's own tower even where a tower mod replaces it in the main view.
 
 If you make scenery, a checker for your mod folder comes with the app: see [Making a scenery mod, step by step](MODDING.md#making-a-scenery-mod-step-by-step).

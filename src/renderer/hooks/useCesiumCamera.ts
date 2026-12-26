@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AIRPORT_FLYTO_DURATION, CAMERA_MIN_AGL, GLOBE_FLYTO_DURATION, GLOBE_VIEW_HEIGHT } from '../constants/camera'
 import { useAirportStore } from '../stores/airportStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { MAIN_VIEWPORT_ID } from '../stores/viewport/viewportHelpers'
 import { useViewportStore } from '../stores/viewportStore'
+import type { ViewMode } from '../types'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import {
   applyPositionOffsets,
@@ -23,6 +25,47 @@ interface CameraControls {
   resetView: () => void
   followAircraft: (callsign: string) => void
   stopFollowing: () => void
+}
+
+/** Where a flight leaves its view's own camera: at an airport, or back after a follow */
+interface Landing {
+  viewportId: string
+  icao: string | null
+  viewMode: ViewMode
+  heading: number
+  pitch: number
+}
+
+/** Writes the flight's exact target, unless the view has since left the airport, the mode or the free camera */
+function holdTarget({ viewportId, icao, viewMode, heading, pitch }: Landing): void {
+  if ((useAirportStore.getState().currentAirport?.icao ?? null) !== icao) return
+  useViewportStore.setState((prev) => ({
+    viewports: prev.viewports.map((v) =>
+      v.id === viewportId && v.cameraState.viewMode === viewMode && !v.cameraState.followingCallsign
+        ? { ...v, cameraState: { ...v.cameraState, heading, pitch } }
+        : v,
+    ),
+  }))
+}
+
+/** A first scenery install waits for the main view's flight, so the store hears of its start and end */
+function takeOff(viewportId: string): void {
+  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().beginMainFlight()
+}
+
+/** Lets the store see the flying view as it is, before the flight writes `written` over it */
+function checkFlight(viewportId: string, written: { heading?: number; pitch?: number }): void {
+  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().checkMainFlight(written)
+}
+
+function land(landing: Landing): void {
+  checkFlight(landing.viewportId, {})
+  holdTarget(landing)
+  if (landing.viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().landMainFlight()
+}
+
+function abortFlight(viewportId: string): void {
+  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().cancelMainFlight()
 }
 
 /**
@@ -456,12 +499,10 @@ export function useCesiumCamera(
         const cameraHeading = Cesium.Math.toDegrees(viewer.camera.heading)
         const cameraPitch = Cesium.Math.toDegrees(viewer.camera.pitch)
         const normalizedHeading = ((cameraHeading % 360) + 360) % 360
-        if (Math.abs(normalizedHeading - state.heading) > 0.5 || Math.abs(cameraPitch - state.pitch) > 0.5) {
-          updateCameraState({
-            heading: normalizedHeading,
-            pitch: cameraPitch,
-          })
-        }
+        const moved = Math.abs(normalizedHeading - state.heading) > 0.5 || Math.abs(cameraPitch - state.pitch) > 0.5
+        const written = moved ? { heading: normalizedHeading, pitch: cameraPitch } : {}
+        checkFlight(viewportId, written)
+        if (moved) updateCameraState(written)
         return
       }
 
@@ -789,6 +830,7 @@ export function useCesiumCamera(
     // Animate smoothly when restoring camera after unfollowing
     if (isEndingFollow && viewMode === '3d') {
       isAnimatingToFollowRef.current = true
+      takeOff(viewportId)
       const clampedRestorePos = clampToTerrain(offsetPos)
       const cameraPosition = Cesium.Cartesian3.fromDegrees(
         clampedRestorePos.longitude,
@@ -823,10 +865,12 @@ export function useCesiumCamera(
           if (viewer.camera.frustum instanceof Cesium.PerspectiveFrustum) {
             viewer.camera.frustum.fov = Cesium.Math.toRadians(fov)
           }
+          land({ viewportId, icao: currentIcao, viewMode, heading, pitch })
         },
         cancel: () => {
           isAnimatingToFollowRef.current = false
           fovAnimationRef.current = null
+          abortFlight(viewportId)
         },
       })
       return
@@ -885,6 +929,7 @@ export function useCesiumCamera(
       // Use flyTo for airport switches to allow terrain tiles to load progressively
       if (isAirportSwitch) {
         isFlyingToAirportRef.current = true
+        takeOff(viewportId)
         viewer.camera.flyTo({
           destination: cameraPosition,
           orientation: {
@@ -898,9 +943,11 @@ export function useCesiumCamera(
             if (viewer.camera.frustum instanceof Cesium.PerspectiveFrustum) {
               viewer.camera.frustum.fov = Cesium.Math.toRadians(60)
             }
+            land({ viewportId, icao: currentIcao, viewMode, heading, pitch: -90 })
           },
           cancel: () => {
             isFlyingToAirportRef.current = false
+            abortFlight(viewportId)
           },
         })
         return
@@ -1014,6 +1061,7 @@ export function useCesiumCamera(
     // Use flyTo for airport switches to allow terrain tiles to load progressively
     if (isAirportSwitch) {
       isFlyingToAirportRef.current = true
+      takeOff(viewportId)
       viewer.camera.flyTo({
         destination: cameraPosition,
         orientation: {
@@ -1028,9 +1076,11 @@ export function useCesiumCamera(
           if (viewer.camera.frustum instanceof Cesium.PerspectiveFrustum) {
             viewer.camera.frustum.fov = Cesium.Math.toRadians(targetFov)
           }
+          land({ viewportId, icao: currentIcao, viewMode, heading: targetHeading, pitch: targetPitch })
         },
         cancel: () => {
           isFlyingToAirportRef.current = false
+          abortFlight(viewportId)
         },
       })
       return
@@ -1051,6 +1101,7 @@ export function useCesiumCamera(
     }
   }, [
     viewer,
+    viewportId,
     getOffsetTowerPos,
     viewMode,
     heading,

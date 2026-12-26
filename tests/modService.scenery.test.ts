@@ -290,6 +290,23 @@ describe('ModService.reloadOfficialScenery', () => {
     for (let i = 0; i < 50; i++) await Promise.resolve()
   }
 
+  const good = at('KSFO')
+  const bad = { ...at('KSFO'), name: 1 }
+
+  it.each<[string, Manifest | null, Manifest | null, string]>([
+    ['nothing before or after', null, null, 'none'],
+    ['a first install', null, good, 'installed'],
+    ['an update', good, good, 'changed'],
+    ['a removal', good, null, 'removed'],
+    ['a refused update', good, bad, 'removed'],
+    ['a refused first install', null, bad, 'none'],
+  ])('reports %s', async (_name, before, after, change) => {
+    const service = await load(before ? { [OFFICIAL]: before } : {})
+    serve(after ? { [release('KSFO', 4)]: after } : {})
+
+    expect(await service.reloadOfficialScenery('KSFO')).toBe(change)
+  })
+
   it("a change at KLAX keeps KSFO's object", async () => {
     const before = { [USER]: scenery('user'), [release('KLAX', 1)]: at('KLAX'), [OFFICIAL]: at('KSFO') }
     const service = await load(before, [USER.toLowerCase()])
@@ -298,7 +315,7 @@ describe('ModService.reloadOfficialScenery', () => {
     const rows = result.scenery.filter(({ icao }) => icao === 'KSFO')
     serve({ [USER]: scenery('user'), [release('KLAX', 2)]: at('KLAX'), [OFFICIAL]: at('KSFO') })
 
-    expect(await service.reloadOfficialScenery('klax')).toBe(true)
+    expect(await service.reloadOfficialScenery('klax')).toBe('changed')
 
     expect(kept).not.toBeNull()
     expect(service.getScenery('KSFO')).toBe(kept)
@@ -377,14 +394,14 @@ describe('ModService.reloadOfficialScenery', () => {
     service.reportSceneryModelError(OFFICIAL_ID, 'tower', new Error('no such file'))
     serve({ [USER]: scenery('user') })
 
-    expect(await service.reloadOfficialScenery('KSFO')).toBe(true)
+    expect(await service.reloadOfficialScenery('KSFO')).toBe('removed')
 
     expect(service.getScenery('KSFO')).toBeNull()
     expect(service.getInsetScenery('KSFO')).toBeNull()
     expect(service.getModLoadingResult().scenery.map(({ id }) => id)).toEqual([USER.toLowerCase()])
     expect(service.getModLoadingResult().errors).toEqual([])
     const version = service.getRegistryVersion()
-    expect(await service.reloadOfficialScenery('KSFO')).toBe(false)
+    expect(await service.reloadOfficialScenery('KSFO')).toBe('none')
     expect(service.getRegistryVersion()).toBe(version)
   })
 
@@ -405,7 +422,7 @@ describe('ModService.reloadOfficialScenery', () => {
     expect(service.getModLoadingResult()).toBe(result)
     expect(result.errors).toEqual([])
     expect(service.getRegistryVersion()).toBe(version)
-    expect(await service.reloadOfficialScenery('KSFO')).toBe(true)
+    expect(await service.reloadOfficialScenery('KSFO')).toBe('changed')
   })
 
   it('a change during the first load is applied after it', async () => {
@@ -426,14 +443,14 @@ describe('ModService.reloadOfficialScenery', () => {
     modsApi.discoverAllMods.mockResolvedValue([])
     finishLoad(at('KSFO'))
     await loading
-    expect(await reload).toBe(true)
+    expect(await reload).toBe('removed')
     expect(service.getScenery('KSFO')).toBeNull()
   })
 
   it('a change before the first load leaves the load to start with its own ids', async () => {
     serve({ [USER]: scenery('user') })
     const service = await freshService()
-    expect(await service.reloadOfficialScenery('KSFO')).toBe(false)
+    expect(await service.reloadOfficialScenery('KSFO')).toBe('none')
     await service.loadMods([USER.toLowerCase()])
     expect(service.getScenery('KSFO')).toBeNull()
   })
@@ -462,7 +479,7 @@ describe('ModService.reloadOfficialScenery', () => {
     const second = service.reloadOfficialScenery('KSFO')
     finishFirst()
 
-    expect(await Promise.all([first, second])).toEqual([true, true])
+    expect(await Promise.all([first, second])).toEqual(['changed', 'changed'])
     expect(service.getModLoadingResult().scenery.map(({ path }) => path)).toEqual([release('KSFO', 5)])
     expect(service.getScenery('KSFO')?.models[0].modelUrl).toBe(`${release('KSFO', 5)}/tower.glb`)
   })
@@ -498,8 +515,8 @@ describe('ModService.reloadOfficialScenery', () => {
     expect(modsApi.discoverAllMods).toHaveBeenCalledTimes(1)
 
     finishFirst([mod(3)])
-    expect(await Promise.all(waiting)).toEqual([true, true, true])
-    expect(await first).toBe(true)
+    expect(await Promise.all(waiting)).toEqual(['changed', 'changed', 'changed'])
+    expect(await first).toBe('changed')
     expect(modsApi.discoverAllMods).toHaveBeenCalledTimes(2)
     expect(service.getScenery('KSFO')?.models[0].modelUrl).toBe(`${release('KSFO', 4)}/tower.glb`)
   })

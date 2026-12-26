@@ -108,11 +108,14 @@ const aircraft = new Map([
   ],
 ])
 
+/** The view the hook under test drives */
+let shownId = 'main'
+
 function render(cameraState: Record<string, unknown> = {}): void {
   const current = stores.viewport.getState().viewports[0]?.cameraState
-  stores.viewport.getState().viewports = [{ id: 'main', cameraState: { ...current, ...cameraState } }]
+  stores.viewport.getState().viewports = [{ id: shownId, cameraState: { ...current, ...cameraState } }]
   hookRenderer.begin()
-  useCesiumCamera(viewer, 'main', aircraft)
+  useCesiumCamera(viewer, shownId, aircraft)
   for (const run of hookRenderer.pending.splice(0)) run()
 }
 
@@ -194,7 +197,17 @@ function expectNotPlacedAfter(placements: number): void {
   expect(heights).toHaveLength(placements)
 }
 
+/** What the store is told of the main view's flights, with the camera it holds at a landing */
+const flights = {
+  beginMainFlight: vi.fn(),
+  landMainFlight: vi.fn(() => stores.viewport.getState().viewports[0].cameraState.heading),
+  cancelMainFlight: vi.fn(),
+  /** Gives the heading the store holds when asked, which is the one before the hook's write */
+  checkMainFlight: vi.fn((_written: object) => stores.viewport.getState().viewports[0].cameraState.heading),
+}
+
 Object.assign(stores.viewport.getState(), {
+  ...flights,
   setHeading: (heading: number) => render({ heading }),
   setPitch: (pitch: number) => render({ pitch }),
 })
@@ -208,6 +221,8 @@ beforeEach(() => {
   stores.viewport.getState().viewports = []
   Object.assign(stores.airport.getState(), { currentAirport: KSFO })
   flight = null
+  shownId = 'main'
+  vi.clearAllMocks()
   lookTowards(118, -10)
   hookRenderer.setRender(() => render())
 })
@@ -525,4 +540,97 @@ it('switches off the lift Cesium gives a camera below the terrain', () => {
   render({ viewMode: '3d', followMode: 'tower', followingCallsign: null, heading: 118, pitch: -10, fov: 60 })
 
   expect(controller.enableCollisionDetection).toBe(false)
+})
+
+describe('where a camera flight ends', () => {
+  const shown = () => stores.viewport.getState().viewports[0].cameraState
+  /** Draws frames in which the flying camera stands this far off, so the store holds its heading and pitch */
+  const flyAt = (headingDegrees: number, pitchDegrees: number) => {
+    lookTowards(headingDegrees, pitchDegrees)
+    frame(FIELD)
+  }
+
+  it.each([
+    { name: 'to another airport', takeOff: flyToAnotherAirport, target: { heading: 118, pitch: -10 } },
+    { name: 'back from a followed aircraft', takeOff: flyBackFromFollowedAircraft, target: { heading: 200, pitch: -10 } },
+    {
+      name: 'to another airport, top-down',
+      takeOff: () => {
+        render({ ...TOWER_VIEW, viewMode: 'topdown', pitch: -90 })
+        selectAirport(KOAK)
+        return currentFlight()
+      },
+      target: { heading: 118, pitch: -90 },
+    },
+  ])('holds the exact target of the flight $name, then lands it', ({ takeOff, target }) => {
+    const { complete } = takeOff()
+    expect(flights.beginMainFlight).toHaveBeenCalledTimes(1)
+    flyAt(target.heading - 0.9, target.pitch + 0.9)
+    flyAt(target.heading - 0.4, target.pitch + 0.4)
+
+    complete()
+
+    expect(shown()).toMatchObject(target)
+    expect(flights.landMainFlight).toHaveReturnedWith(target.heading)
+    expect(flights.cancelMainFlight).not.toHaveBeenCalled()
+  })
+
+  it('asks the store about each frame and the landing before it writes over the view', () => {
+    const { complete } = flyToAnotherAirport()
+    const before = shown().heading
+
+    flyAt(100, -12)
+
+    expect(flights.checkMainFlight).toHaveBeenLastCalledWith({ heading: expect.closeTo(100), pitch: expect.closeTo(-12) })
+    expect(flights.checkMainFlight).toHaveLastReturnedWith(before)
+    const flying = shown().heading
+    flyAt(100.2, -12)
+    expect(flights.checkMainFlight).toHaveBeenLastCalledWith({})
+
+    complete()
+
+    expect(flights.checkMainFlight).toHaveBeenLastCalledWith({})
+    expect(flights.checkMainFlight).toHaveLastReturnedWith(flying)
+  })
+
+  it('drops the flight that is cancelled', () => {
+    const { cancel } = flyToAnotherAirport()
+
+    cancel()
+
+    expect(flights.cancelMainFlight).toHaveBeenCalledTimes(1)
+    expect(flights.landMainFlight).not.toHaveBeenCalled()
+  })
+
+  it('writes no target over a view that left the 3D view during the flight', () => {
+    const { complete } = flyToAnotherAirport()
+    render({ viewMode: 'topdown', heading: 33, pitch: -90 })
+
+    complete()
+
+    expect(shown()).toMatchObject({ heading: 33, pitch: -90 })
+  })
+
+  it('writes no target over the view of an airport picked during the flight', () => {
+    const { complete } = flyToAnotherAirport()
+    selectAirport(KSFO)
+    render({ heading: 33 })
+
+    complete()
+
+    expect(shown().heading).toBe(33)
+  })
+
+  it("tells the store nothing of an inset's flight", () => {
+    shownId = 'inset-1'
+    const { complete } = flyToAnotherAirport()
+    flyAt(117.6, -9.6)
+
+    complete()
+
+    expect(shown()).toMatchObject({ heading: 118, pitch: -10 })
+    expect(flights.beginMainFlight).not.toHaveBeenCalled()
+    expect(flights.landMainFlight).not.toHaveBeenCalled()
+    expect(flights.checkMainFlight).not.toHaveBeenCalled()
+  })
 })

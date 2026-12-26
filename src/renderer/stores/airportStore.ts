@@ -54,6 +54,25 @@ function isSamePlace(a: View3dPosition | null, b: View3dPosition | null): boolea
   return a?.lat === b?.lat && a?.lon === b?.lon && a?.height === b?.height
 }
 
+/** The heading the airport's default camera has of its own, or null */
+export function defaultHeadingOf(icao: string | null): number | null {
+  return icao === null ? null : (modService.getDefaultCamera(icao)?.heading ?? null)
+}
+
+/**
+ * Turns the main view, if the user has not moved it, to the new eye's heading. A change that is no first install
+ * turns nothing, and drops a turn still waiting for a flight when the scenery or its heading is gone
+ */
+function followHeading(icao: string, turnIfUnmoved: boolean, eyeChanged: boolean): void {
+  const heading = defaultHeadingOf(icao)
+  const viewports = useViewportStore.getState()
+  if (!turnIfUnmoved) {
+    if (heading === null || !modService.getScenery(icao)) viewports.cancelWaitingTurn()
+    return
+  }
+  if (eyeChanged && heading !== null) viewports.turnMainViewIfUnmoved(heading)
+}
+
 interface AirportStore {
   // Data
   airports: Map<string, Airport>
@@ -74,7 +93,7 @@ interface AirportStore {
   selectAirport: (icao: string, options?: SelectAirportOptions) => void
   deselectAirport: () => void
   /** Moves the 3D views to the default eye of `icao` when that airport is on screen and its eye changed */
-  followDefaultCamera: (icao: string) => void
+  followDefaultCamera: (icao: string, options: { turnIfUnmoved: boolean }) => void
   searchAirports: (query: string) => Airport[]
   addToRecent: (icao: string) => void
   setAirportSelectorOpen: (open: boolean) => void
@@ -128,17 +147,16 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
     updateUrlParams(null)
   },
 
-  followDefaultCamera: (icao: string) => {
-    const { currentAirport, customTowerPosition } = get()
+  followDefaultCamera: (icao, { turnIfUnmoved }) => {
+    const { currentAirport, customTowerPosition, customHeading } = get()
     if (currentAirport?.icao.toUpperCase() !== icao.toUpperCase()) return
 
     const eye = defaultEye(icao, currentAirport)
-    if (isSamePlace(customTowerPosition, eye.customTowerPosition)) {
-      set({ customHeading: eye.customHeading })
-      return
-    }
-    set(eye)
-    useViewportStore.getState().clearEyeOffsets()
+    const moved = !isSamePlace(customTowerPosition, eye.customTowerPosition)
+    set(moved ? eye : { customHeading: eye.customHeading })
+    // Before the offsets are cleared, so a saved view restored with offsets still counts as unmoved
+    followHeading(icao, turnIfUnmoved, moved || customHeading !== eye.customHeading)
+    if (moved) useViewportStore.getState().clearEyeOffsets()
   },
 
   // Select an airport

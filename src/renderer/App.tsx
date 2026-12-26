@@ -382,6 +382,8 @@ function App() {
         // Without this, remote browsers that have no local camera history would show a bare default.
         useViewportStore.getState().resetToDefault()
       }
+      // The restored view is where this page starts; the user has moved nothing yet
+      useViewportStore.getState().markCameraUnmoved()
     })
 
     // Persist camera state changes for this URL (debounced, 2s hysteresis)
