@@ -20,7 +20,7 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 - Crate changes, in the crate root through its own `tools/gate.ps1`: `cargo test --release`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, and `cargo doc --no-deps` with no warnings.
 - Scratch tests and scripts (a probe, a mutation run, an oracle script) go under `.tmp/routed/<name>/`, never elsewhere in `.tmp/`: that folder is sent to the builder with each routed run of the worktree and what the run writes there comes back, so they need no `--local` (`pnpm vitest run --config .tmp/routed/<name>/vitest.config.ts`, `node .tmp/routed/<name>/<script>.mjs`).
 
-  Write their paths relative to the file (`import.meta.dirname`), put an old version of a file there instead of reading git history, keep big data out, never put a token there, and delete the folder when it is done with. `pnpm install` and `tauri dev` stay on this PC.
+  Write their paths relative to the file (`import.meta.dirname`), put an old version of a file there instead of reading git history, keep big data out, never put a token there, and delete the folder when it is done with. `pnpm install` and `tauri dev` stay on this PC. A debug app build (`pnpm exec tauri build --debug --no-bundle …`) is routed like a test run; only the step that starts the app is `--local`.
 
   The one exception: a scratch script that needs this PC's logins or tools (`gh`, a browser sign-in, a local app) goes under `.tmp/<name>/`, outside `.tmp/routed/`, since the builder has none of them. A read-only `gh` probe of a few seconds runs bare, without the gate.
 
