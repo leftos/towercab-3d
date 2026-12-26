@@ -245,7 +245,7 @@ function extendSpeedRecord(record: SpeedRecord, sample: SpeedSample): number {
  * ## Data Flow
  * 1. User initiates OAuth flow via startAuth()
  * 2. Browser opens auth.vfsp.net, user logs in with VATSIM
- * 3. After callback, completeAuth() is called
+ * 3. After callback, handleOAuthCallback() is called
  * 4. connect() establishes SignalR WebSocket
  * 5. subscribeToFacility() registers for TowerCabAircraft updates
  * 6. Aircraft updates arrive via handleAircraftUpdate()
@@ -301,7 +301,6 @@ interface VnasStore {
   /** Save the CID and sign in to YAAT Local with it */
   signInYaatLocalWithCid: (cid: string) => Promise<void>
   startAuth: (environment: VnasEnvironment) => Promise<string>
-  completeAuth: () => Promise<void>
   handleOAuthCallback: (callbackUrl: string) => Promise<void>
   connect: () => Promise<void>
   /**
@@ -323,7 +322,6 @@ interface VnasStore {
   isConnected: () => boolean
   canSubscribe: () => boolean
   isAuthenticated: () => boolean
-  getSessionFacilities: () => Promise<string[]>
   getSessionArtcc: () => Promise<string | null>
   getSessionAirports: () => Promise<string[]>
   canSubscribeTo: (facilityId: string) => boolean
@@ -371,6 +369,15 @@ export interface SubscribeOptions {
 
 /** The states in which the host drops the session's kind and subscriptions (a session ended or was replaced) */
 const SESSION_CHANGE_STATES: readonly VnasStatus['state'][] = ['disconnected', 'waitingForSession', 'subscribing']
+
+/** The states in which the host holds a session, joined or on its way, that a new sign-in must not replace */
+const LIVE_SESSION_STATES: readonly VnasStatus['state'][] = [
+  'connecting',
+  'joiningSession',
+  'waitingForSession',
+  'subscribing',
+  'connected',
+]
 
 /**
  * The store fields a session state from the host changes, by the host's own rules
@@ -627,40 +634,18 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       return authUrl
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      set((state) => ({
-        status: {
-          ...state.status,
-          state: 'disconnected',
-          error: `Auth failed: ${message}`,
-          lastSessionEnd: null,
-        },
-      }))
-      throw error
-    }
-  },
-
-  /**
-   * Complete the OAuth flow after browser callback.
-   */
-  completeAuth: async () => {
-    if (isRemoteMode()) {
-      // Remote clients don't authenticate - host handles vNAS connection
-      return
-    }
-
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-      await invoke('vnas_complete_auth')
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      set((state) => ({
-        status: {
-          ...state.status,
-          state: 'disconnected',
-          error: `Auth completion failed: ${message}`,
-          lastSessionEnd: null,
-        },
-      }))
+      set((state) => {
+        // The host refuses to replace a live session, which the page must keep showing
+        const live = LIVE_SESSION_STATES.includes(state.status.state)
+        return {
+          status: {
+            ...state.status,
+            state: live ? state.status.state : 'disconnected',
+            error: `Auth failed: ${message}`,
+            lastSessionEnd: live ? state.status.lastSessionEnd : null,
+          },
+        }
+      })
       throw error
     }
   },
@@ -1084,28 +1069,6 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
   isAuthenticated: (): boolean => {
     const state = get().status.state
     return state === 'connecting' || state === 'joiningSession' || state === 'subscribing' || state === 'connected'
-  },
-
-  /**
-   * Get list of facility IDs available in the current CRC session.
-   * These are the airports the user can subscribe to for 1Hz data.
-   */
-  getSessionFacilities: async (): Promise<string[]> => {
-    if (isRemoteMode()) {
-      // In remote mode, session facilities are synced from host via WebSocket init message
-      return get().sessionFacilities
-    }
-
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-      const facilities = await invoke<string[]>('vnas_get_session_facilities')
-      set({ sessionFacilities: facilities })
-      console.log(`[vNAS] Session facilities: ${facilities.join(', ') || '(none)'}`)
-      return facilities
-    } catch (error) {
-      console.error('[vNAS] Failed to get session facilities:', error)
-      return []
-    }
   },
 
   /**

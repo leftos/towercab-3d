@@ -1474,6 +1474,16 @@ mod real_impl {
             return Err(YAAT_LOCAL_NO_OAUTH.to_string());
         }
 
+        // A live session is never replaced, and the caller waits for a URL, so this is an error
+        if let Some(service) = state.current_service().await {
+            if is_session_active(&service).await {
+                tracing::debug!("vNAS session already active, refusing to start OAuth");
+                return Err(
+                    "Already connected to vNAS. Disconnect before signing in again.".to_string(),
+                );
+            }
+        }
+
         // Update status
         state.update_status(|status| {
             status.state = SessionState::Authenticating;
@@ -1568,29 +1578,6 @@ mod real_impl {
             status.environment = Environment::YaatLocal;
             status.error = None;
         });
-
-        Ok(())
-    }
-
-    /// Complete the OAuth flow after browser callback.
-    /// This waits for the SSE callback from auth.vfsp.net.
-    #[tauri::command]
-    pub async fn vnas_complete_auth(state: State<'_, VnasState>) -> Result<(), String> {
-        // Get service reference
-        let service = state
-            .current_service()
-            .await
-            .ok_or("OAuth not started - call vnas_start_auth first")?;
-
-        // Wait for OAuth callback (this blocks until user completes browser auth)
-        service.complete_oauth().await.map_err(|e| {
-            state.set_error(Some(e.to_string()));
-            state.update_state(SessionState::Disconnected);
-            format!("OAuth failed: {}", e)
-        })?;
-
-        tracing::info!("vNAS OAuth completed");
-        state.update_state(SessionState::Connecting);
 
         Ok(())
     }
@@ -2238,25 +2225,6 @@ mod real_impl {
         )
     }
 
-    /// Get the facility IDs available in the current session.
-    ///
-    /// These are the airports the user can subscribe to for 1Hz data,
-    /// based on their CRC session's ARTCC and positions.
-    /// Returns an empty list if not connected to a session.
-    #[tauri::command]
-    pub async fn vnas_get_session_facilities(
-        state: State<'_, VnasState>,
-    ) -> Result<Vec<String>, String> {
-        let service = state
-            .current_service()
-            .await
-            .ok_or_else(|| "vNAS service not initialized".to_string())?;
-
-        let facilities = service.available_facilities().await;
-        cache_session_facilities(&facilities);
-        Ok(facilities)
-    }
-
     /// Get the ARTCC ID for the current session.
     /// Returns None if not connected to a session.
     #[tauri::command]
@@ -2733,12 +2701,6 @@ mod stub_impl {
         Err(UNAVAILABLE_MSG.to_string())
     }
 
-    /// Complete the OAuth flow (stub)
-    #[tauri::command]
-    pub async fn vnas_complete_auth(_state: State<'_, VnasState>) -> Result<(), String> {
-        Err(UNAVAILABLE_MSG.to_string())
-    }
-
     /// Handle OAuth callback from deep link (stub)
     #[tauri::command]
     pub async fn vnas_handle_oauth_callback(
@@ -2800,14 +2762,6 @@ mod stub_impl {
     #[tauri::command]
     pub fn vnas_is_authenticated(_state: State<'_, VnasState>) -> bool {
         false
-    }
-
-    /// Get the facility IDs available in the current session (stub)
-    #[tauri::command]
-    pub async fn vnas_get_session_facilities(
-        _state: State<'_, VnasState>,
-    ) -> Result<Vec<String>, String> {
-        Err(UNAVAILABLE_MSG.to_string())
     }
 
     /// Get the ARTCC ID for the current session (stub)
