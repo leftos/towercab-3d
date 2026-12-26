@@ -9,7 +9,8 @@
  * shear of its own base, so a changing base never rescales an offset already
  * grown. An offset belongs to the deck a slot held at the last step: when the
  * layers appear, go or move, a surviving deck takes the offset of the last
- * step's nearest deck rather than another slot's.
+ * step's nearest deck of its kind (CB or TCU, or neither) rather than another
+ * slot's.
  */
 
 import { KNOTS_TO_MS } from '@/constants'
@@ -24,6 +25,8 @@ export interface CloudDriftLayer {
   baseM: number
   /** Whether the slot holds a layer */
   active: boolean
+  /** Whether the layer is a CB or TCU */
+  isStorm: boolean
 }
 
 /** Eased wind and each layer slot's accumulated drift offset, in meters east and north */
@@ -41,6 +44,8 @@ export interface CloudDriftState {
   basesM: number[]
   /** Whether each layer slot held a layer at the last step */
   active: boolean[]
+  /** Whether each active layer slot held a CB or TCU at the last step */
+  storms: boolean[]
 }
 
 /** A fresh drift at rest with no known direction, no offset and no layers */
@@ -53,6 +58,7 @@ export function createCloudDrift(): CloudDriftState {
     offsetNorthM: Array.from({ length: WEATHER_STAGE_MAX_LAYERS }, () => 0),
     basesM: Array.from({ length: WEATHER_STAGE_MAX_LAYERS }, () => 0),
     active: Array.from({ length: WEATHER_STAGE_MAX_LAYERS }, () => false),
+    storms: Array.from({ length: WEATHER_STAGE_MAX_LAYERS }, () => false),
   }
 }
 
@@ -86,10 +92,12 @@ function easedDisplacement(v0: number, vT: number, dtS: number, decay: number): 
   return vT * dtS + (v0 - vT) * CLOUD_DRIFT_EASE_S * (1 - decay)
 }
 
-/** Whether the layers' bases or active slots differ from the last step's */
+/** Whether the layers' bases, kinds or active slots differ from the last step's */
 function layersChanged(state: CloudDriftState, layers: readonly CloudDriftLayer[]): boolean {
   return layers.some(
-    (layer, slot) => layer.active !== state.active[slot] || (layer.active && layer.baseM !== state.basesM[slot]),
+    (layer, slot) =>
+      layer.active !== state.active[slot] ||
+      (layer.active && (layer.baseM !== state.basesM[slot] || layer.isStorm !== state.storms[slot])),
   )
 }
 
@@ -108,15 +116,22 @@ function nearestActiveSlot(active: readonly boolean[], bases: readonly number[],
   return source
 }
 
-/** Hands each active slot the offset of the last step's nearest active deck, all read before any is written */
+/**
+ * The last step's slot a layer takes its offset from: the nearest of its kind, or of either kind when there was
+ * none of its own, -1 when no slot was active
+ */
+function sourceSlot(state: CloudDriftState, layer: CloudDriftLayer): number {
+  const ofKind = state.active.map((active, slot) => active && state.storms[slot] === layer.isStorm)
+  return nearestActiveSlot(ofKind.includes(true) ? ofKind : state.active, state.basesM, layer.baseM)
+}
+
+/** Hands each active slot the offset of its source deck (`sourceSlot`), all read before any is written */
 function reassignOffsets(state: CloudDriftState, layers: readonly CloudDriftLayer[]): void {
-  const oldActive = state.active.slice()
-  const oldBases = state.basesM.slice()
   const oldEast = state.offsetEastM.slice()
   const oldNorth = state.offsetNorthM.slice()
   for (let slot = 0; slot < WEATHER_STAGE_MAX_LAYERS; slot++) {
     if (!layers[slot].active) continue
-    const source = nearestActiveSlot(oldActive, oldBases, layers[slot].baseM)
+    const source = sourceSlot(state, layers[slot])
     if (source < 0) continue
     state.offsetEastM[slot] = oldEast[source]
     state.offsetNorthM[slot] = oldNorth[source]
@@ -129,6 +144,7 @@ function rememberLayers(state: CloudDriftState, layers: readonly CloudDriftLayer
     state.active[slot] = layers[slot].active
     if (layers[slot].active) {
       state.basesM[slot] = layers[slot].baseM
+      state.storms[slot] = layers[slot].isStorm
     }
   }
 }
@@ -137,15 +153,16 @@ function rememberLayers(state: CloudDriftState, layers: readonly CloudDriftLayer
  * Advances the cloud drift by dtS seconds under the reported wind.
  *
  * When the layers differ from the last step's, each active slot first takes over
- * the offset of the last step's active slot whose base is nearest to its own
- * (ties go to the lower slot; with none active before it keeps its own), then
+ * the offset of the last step's active slot of its kind whose base is nearest to
+ * its own, or of either kind when there was none of its kind (ties go to the
+ * lower slot; with none active before it keeps its own), then
  * the velocity eases towards the wind over CLOUD_DRIFT_EASE_S in closed form and
  * each active slot's offset grows by the eased displacement times its shear.
  * Inactive slots do not move and are not read.
  *
  * @param state - Stepped in place
  * @param wind - The weather store's wind; gusts are not used
- * @param layers - Each layer slot's base and whether it holds a layer
+ * @param layers - Each layer slot's base, kind and whether it holds a layer
  * @param dtS - Seconds since the last step; 0 changes nothing except a layer reassignment
  */
 export function stepCloudDrift(

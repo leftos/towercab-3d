@@ -1,13 +1,13 @@
 import * as Cesium from 'cesium'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  CLOUD_THICKNESS_BY_TYPE_M,
+  LIGHTNING_DISTANCE_MAX_M,
   WEATHER_STAGE_MAX_LAYERS,
   WEATHER_STAGE_PRESETS,
   WEATHER_STAGE_REANCHOR_CHECK_MS,
   type WeatherStageQuality,
 } from '@/constants'
-import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
 import { DropAxes, placeCab } from '@/hooks/useCesiumPrecipitation'
 import { drawnSplashRate, drawnWetness, useGroundWetness, type WetGround } from '@/hooks/useGroundWetness'
 import { type Lightning, lightningNow, useLightning } from '@/hooks/useLightning'
@@ -22,6 +22,8 @@ import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { ViewMode, WeatherQualityPreset, WindState } from '@/types'
 import { type CloudDriftState, createCloudDrift, stepCloudDrift } from '@/utils/cloudDrift'
+import { type CloudFormUniforms, type CloudLayerUniform, cloudFormUniforms, isStormForm } from '@/utils/cloudForm'
+import { stormsWithin } from '@/utils/cloudNoise'
 import {
   type CloudNoiseTextures,
   createCloudNoiseTextures,
@@ -29,7 +31,7 @@ import {
   loadCloudNoise,
 } from '@/utils/cloudNoiseTexture'
 import { setDrawnFogSource } from '@/utils/drawnFog'
-import { type FlashSetting, flashSetting } from '@/utils/lightning'
+import { cloudForFlash, type FlashSetting, flashSetting } from '@/utils/lightning'
 import { aircraftModelHeading } from '@/utils/modelOrientation'
 import {
   anchorGround,
@@ -41,22 +43,24 @@ import {
   type FogEase,
   type FogEaseInput,
   type FogTint,
+  type FormMemory,
   type FrameGround,
   groundBlendShift,
   groundShiftStart,
   horizontalNoiseOffset,
   NO_FOG_EASE,
+  NO_FORM_MEMORY,
   type NoiseOriginAnchor,
   nextFogEase,
   nextWeatherAnchor,
   noiseOriginNeedsReset,
-  stageClouds,
   stageDrawsFog,
   stageFogDensity,
   stageFogExtinction,
   stageFogGlow,
   stageFogHeightM,
   stageFogTint,
+  stageHeldClouds,
   stagePresetForViewport,
   type WeatherAnchor,
   type WeatherReference,
@@ -88,12 +92,36 @@ interface EnuFrame {
   shiftStartMs: number
 }
 
+/** How the shader shapes each layer (`cloudFormUniforms`), a column or component a layer */
+interface FormInputs {
+  /** Distance between clouds, billow size, gain and gloom */
+  formShape: Cesium.Matrix4
+  /** Fill, lumps, column and anvil */
+  formCells: Cesium.Matrix4
+  uneven: Cesium.Cartesian4
+  /** 1 where the layer is cumulonimbus */
+  storm: Cesium.Cartesian4
+}
+
+const NO_FORM = cloudFormUniforms({ base: 0, thickness: 1, coverage: 0, form: 'stratus', capped: false })
+
+/** The clouds of the highest cumulonimbus layer, for a flash to start in */
+interface FlashClouds {
+  slot: number
+  cellM: number
+  /** How strong the weakest storm with room for a flash is, by the storm map */
+  weakest: number
+}
+
 /** Uniform values derived from the weather store and settings, refreshed when they change */
-interface StageInputs extends FlashSetting {
+interface StageInputs extends FlashSetting, FormInputs {
+  flashClouds: FlashClouds | null
   /** Always WEATHER_STAGE_MAX_LAYERS entries; unused slots are inactive (w = 0) */
   layers: Cesium.Cartesian4[]
   /** Per layer (x..w = layer 0..3), 1 when a higher layer shades it from direct sun (`layerSunShade`) */
   layerShade: Cesium.Cartesian4
+  /** Per layer slot, whether it holds a CB or TCU */
+  layerStorm: readonly boolean[]
   layerCount: number
   /** Fog density per meter the fog eases to (`stageFogDensity`), 0 for no fog */
   fogDensity: number
@@ -110,9 +138,36 @@ interface StageInputs extends FlashSetting {
 /** The base fog height scale before the first input, meters */
 const DEFAULT_FOG_HEIGHT_M = WEATHER_STAGE_PRESETS.high.fogHeightScale
 
+/** Packs the forms of the drawn layers for the shader */
+function formInputs(drawn: readonly CloudLayerUniform[]): FormInputs {
+  const forms: CloudFormUniforms[] = NO_LAYERS.map((_, slot) =>
+    drawn[slot] ? cloudFormUniforms(drawn[slot]) : NO_FORM,
+  )
+  const columns = (pick: (form: CloudFormUniforms) => number[]) => Cesium.Matrix4.fromArray(forms.flatMap(pick))
+  return {
+    formShape: columns(({ cellM, billow, gain, gloom }) => [cellM, billow, gain, gloom]),
+    formCells: columns(({ fill, lumps, column, anvil }) => [fill, lumps, column, anvil]),
+    uneven: Cesium.Cartesian4.fromArray(forms.map(({ uneven }) => uneven)),
+    storm: Cesium.Cartesian4.fromArray(forms.map(({ storm }) => storm)),
+  }
+}
+
+function flashCloudsOf(drawn: readonly CloudLayerUniform[]): FlashClouds | null {
+  const slot = drawn.findLastIndex((layer) => layer.form === 'cumulonimbus')
+  if (slot < 0) return null
+  const { cellM, fill } = cloudFormUniforms(drawn[slot])
+  return { slot, cellM, weakest: 1 - fill + CLOUD_STORM.flashStrength }
+}
+
+/** The layer slots while no layer is drawn */
+const NO_LAYERS = Array.from({ length: WEATHER_STAGE_MAX_LAYERS }, () => new Cesium.Cartesian4(0, 1, 0, 0))
+
 const NO_INPUTS: StageInputs = {
-  layers: Array.from({ length: WEATHER_STAGE_MAX_LAYERS }, () => new Cesium.Cartesian4(0, 1, 0, 0)),
+  layers: NO_LAYERS,
+  ...formInputs([]),
+  flashClouds: null,
   layerShade: new Cesium.Cartesian4(0, 0, 0, 0),
+  layerStorm: NO_LAYERS.map(() => false),
   layerCount: 0,
   fogDensity: 0,
   fogHeightM: DEFAULT_FOG_HEIGHT_M,
@@ -155,6 +210,8 @@ interface StageRefs {
   /** Inputs of the last effect run, which decide the next ease (`nextFogEase`) */
   fogInput: { current: FogEaseInput }
   stage: { current: Cesium.PostProcessStageComposite | null }
+  /** The forms the layers were last drawn as (`stageHeldClouds`) */
+  formMemory: { current: FormMemory }
   /** Cloud drift: eased wind and per-layer offsets, stepped in `preRender` (`stepCloudDrift`) */
   drift: { current: CloudDriftState }
   /** `lightningNow` of the last drift step, or null before the first */
@@ -167,6 +224,8 @@ interface StageRefs {
   wetGround: WetGround
   /** The noise the clouds are shaped from, on this viewer's context; null while there is none to draw clouds with */
   noise: { current: CloudNoiseTextures | null }
+  /** The storm map's bytes, for finding a storm on the CPU; null while there is none */
+  stormMap: { current: Uint8Array | null }
   /** Knobs of this viewport's preset; the uniform callbacks read them live */
   quality: { current: WeatherStageQuality }
 }
@@ -269,8 +328,40 @@ function stepDrift(refs: StageRefs): void {
   const lastMs = refs.driftTimeMs.current
   refs.driftTimeMs.current = nowMs
   const dtS = lastMs === null ? 0 : Math.max(0, (nowMs - lastMs) / 1000)
-  const layers = refs.inputs.current.layers.map((layer) => ({ baseM: layer.x, active: layer.w > 0 }))
+  const { layers: slots, layerStorm } = refs.inputs.current
+  const layers = slots.map((layer, slot) => ({ baseM: layer.x, active: layer.w > 0, isStorm: layerStorm[slot] }))
   stepCloudDrift(refs.drift.current, refs.wind.current, layers, dtS)
+}
+
+/** Moves a flash's place to the middle of a drawn cumulonimbus near its bearing (`cloudForFlash`), if there is one */
+function flashIntoCloud(refs: StageRefs, camera: Cesium.Camera, position: Cesium.Cartesian3): void {
+  const { flashClouds } = refs.inputs.current
+  const [frame, map] = [refs.frame.current, refs.stormMap.current]
+  if (!flashClouds || !frame || !map) return
+  const { slot, cellM, weakest } = flashClouds
+  const { offsetEastM, offsetNorthM } = refs.drift.current
+  // Places in the noise field of the cumulonimbus's layer, where the clouds stand on the storm map.
+  const center = { eastM: frame.noisePlace.x + offsetEastM[slot], northM: frame.noisePlace.y + offsetNorthM[slot] }
+  const toFrame = (point: Cesium.Cartesian3) =>
+    Cesium.Matrix4.multiplyByPoint(frame.fixedToEnu, point, new Cesium.Cartesian3())
+  const inField = (point: Cesium.Cartesian3) => ({
+    eastM: Cesium.Cartesian3.dot(frame.noiseEast, point) + center.eastM,
+    northM: Cesium.Cartesian3.dot(frame.noiseNorth, point) + center.northM,
+  })
+  const inFrame = toFrame(position)
+  const [from, flash] = [inField(toFrame(camera.positionWC)), inField(inFrame)]
+  const at = { x: from.eastM / cellM, y: from.northM / cellM }
+  const clouds = stormsWithin(map, at, weakest, LIGHTNING_DISTANCE_MAX_M / cellM).map(({ x, y }) => ({
+    eastM: x * cellM,
+    northM: y * cellM,
+  }))
+  const cloud = cloudForFlash({ clouds, camera: from, flash, center, radiusM: refs.quality.current.radius })
+  if (!cloud) return
+  const [eastM, northM] = [cloud.eastM - flash.eastM, cloud.northM - flash.northM]
+  inFrame.x += frame.noiseEast.x * eastM + frame.noiseNorth.x * northM
+  inFrame.y += frame.noiseEast.y * eastM + frame.noiseNorth.y * northM
+  const enuToFixed = Cesium.Matrix4.inverseTransformation(frame.fixedToEnu, new Cesium.Matrix4())
+  Cesium.Matrix4.multiplyByPoint(enuToFixed, inFrame, position)
 }
 
 function setFrame(refs: StageRefs, frame: EnuFrame | null): void {
@@ -382,17 +473,23 @@ function cloudLayerUniforms({ inputs, drift }: StageRefs) {
     u_layer2: layerUniform(2),
     u_layer3: layerUniform(3),
     u_layerShade: () => inputs.current.layerShade,
+    u_formShape: () => inputs.current.formShape,
+    u_formCells: () => inputs.current.formCells,
+    u_formUneven: () => inputs.current.uneven,
+    u_formStorm: () => inputs.current.storm,
     u_layerCount: () => inputs.current.layerCount,
     u_layerDriftX: driftUniform(drift.current.offsetEastM),
     u_layerDriftY: driftUniform(drift.current.offsetNorthM),
   }
 }
 
-/** The cloud pass's noise: both textures, and how strongly the detail tears the edges; Low leaves them smooth */
+/** The cloud pass's noise: its textures, and how strongly the detail tears the edges; Low leaves them smooth */
 function cloudNoiseUniforms(noise: CloudNoiseTextures, quality: { current: WeatherStageQuality }) {
   return {
     u_shapeNoise: () => noise.shape,
     u_detailNoise: () => noise.detail,
+    u_cellMap: () => noise.cells,
+    u_stormMap: () => noise.storms,
     u_erosion: () => (quality.current === WEATHER_STAGE_PRESETS.low ? 0 : CLOUD_NOISE.erosion),
   }
 }
@@ -683,6 +780,7 @@ function useCloudNoise(viewer: Cesium.Viewer | null, refs: StageRefs): CloudNois
           return
         }
         refs.noise.current = createCloudNoiseTextures(viewer, noise)
+        refs.stormMap.current = noise.storms
         setTextures(refs.noise.current)
       })
     }
@@ -820,12 +918,14 @@ function initialStageRefs(
     },
     fogInput: { current: INITIAL_FOG_INPUT },
     stage: { current: null },
+    formMemory: { current: NO_FORM_MEMORY },
     drift: { current: createCloudDrift() },
     driftTimeMs: { current: null },
     wind: { current: wind },
     lightning,
     wetGround,
     noise: { current: null },
+    stormMap: { current: null },
     quality: { current: quality },
   }
 }
@@ -889,6 +989,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const visibilityScale = useSettingsStore((state) => state.weather.visibilityScale)
   const fogIntensity = useSettingsStore((state) => state.weather.fogIntensity)
   const cloudLayers = useWeatherStore((state) => state.cloudLayers)
+  const overridden = useWeatherStore((state) => state.isDebugOverriding)
   const metarSM = useWeatherStore((state) => state.currentMetar?.visib)
   const metarObscured = useWeatherStore((state) => state.currentMetar?.skyObscured)
   const metarObscuration = useWeatherStore((state) => state.currentMetar?.obscuration)
@@ -900,7 +1001,7 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
 
   // The scene's flag is fixed when the viewer is created; it is false without fragmentDepth too.
   const logDepth = viewer && !viewer.isDestroyed() ? viewer.scene.logarithmicDepthBuffer : true
-  const { viewMode, isInset, insetAreaShare } = options
+  const { viewMode, isInset, insetAreaShare, airportIcao } = options
   const { lightning, stormActive } = useLightning(viewer, options.airportIcao)
   const { wetGround, groundWet } = useGroundWetness(viewer, options.airportIcao)
   const preset = useStagePreset(isInset, insetAreaShare)
@@ -928,7 +1029,10 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   }, [wind, refs])
   useLayoutEffect(() => {
     lightning.enabled = gates.lightning
-  }, [lightning, gates.lightning])
+    lightning.intoCloud = (position) => {
+      if (viewer) flashIntoCloud(refs, viewer.camera, position)
+    }
+  }, [lightning, gates.lightning, refs, viewer])
   useLayoutEffect(() => {
     wetGround.enabled = gates.wetGround
   }, [wetGround, gates.wetGround])
@@ -938,7 +1042,14 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
   const cloudsOn = gates.clouds && noise !== null
 
   useEffect(() => {
-    const { drawn, shade } = stageClouds(cloudsOn ? cloudLayers : [], CLOUD_THICKNESS_BY_TYPE_M)
+    const { staged, memory } = stageHeldClouds(refs.formMemory.current, {
+      airportIcao,
+      overridden,
+      cloudLayers,
+      cloudsOn,
+    })
+    refs.formMemory.current = memory
+    const { drawn, shade } = staged
     const visibSM = effectiveVisibilitySM({ metarSM, useInterpolation, interpolatedSM })
     const skyObscured = effectiveSkyObscured({ metarObscured, useInterpolation, interpolatedObscured }) ?? false
     const obscuration = effectiveObscuration({ metarObscuration, useInterpolation, interpolatedObscuration }) ?? null
@@ -966,11 +1077,14 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     refs.fog.current.ease = nextFogEase(refs.fog.current.ease, refs.fogInput.current, fogInput, performance.now())
     refs.fogInput.current = fogInput
     refs.inputs.current = {
-      layers: NO_INPUTS.layers.map((inactive, index) => {
+      ...formInputs(drawn),
+      flashClouds: flashCloudsOf(drawn),
+      layers: NO_LAYERS.map((inactive, index) => {
         const layer = drawn[index]
         return layer ? new Cesium.Cartesian4(layer.base, layer.thickness, layer.coverage, 1) : inactive
       }),
       layerShade: new Cesium.Cartesian4(shade[0] ?? 0, shade[1] ?? 0, shade[2] ?? 0, shade[3] ?? 0),
+      layerStorm: NO_LAYERS.map((_, index) => drawn[index] !== undefined && isStormForm(drawn[index].form)),
       layerCount: drawn.length,
       fogDensity,
       fogHeightM,
@@ -984,6 +1098,8 @@ export function useCesiumWeatherStages(viewer: Cesium.Viewer | null, options: We
     cloudsOn,
     gates.fog,
     cloudLayers,
+    airportIcao,
+    overridden,
     metarSM,
     metarObscured,
     metarObscuration,

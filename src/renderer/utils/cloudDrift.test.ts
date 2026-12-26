@@ -9,11 +9,23 @@ function wind(direction: number, speed: number, isVariable = false): WindState {
   return { direction, speed, gustSpeed: null, isVariable }
 }
 
-/** Four layer slots at the given bases, active from slot 0 up to the last base given */
+/** Four layer slots at the given bases, active from slot 0 up to the last base given, none of them a storm */
 function decks(...bases: number[]): CloudDriftLayer[] {
   return Array.from({ length: 4 }, (_, slot) => ({
     baseM: bases[slot] ?? 0,
     active: slot < bases.length,
+    isStorm: false,
+  }))
+}
+
+/** A layer of one of the two kinds, and its base in meters */
+type Placed = readonly [kind: 'storm' | 'deck', baseM: number]
+
+/** Four layer slots holding these layers from slot 0 up */
+function placed(layers: readonly Placed[]): CloudDriftLayer[] {
+  return decks(...layers.map(([, baseM]) => baseM)).map((slot, at) => ({
+    ...slot,
+    isStorm: layers[at]?.[0] === 'storm',
   }))
 }
 
@@ -174,6 +186,82 @@ describe('stepCloudDrift', () => {
     expect(state.offsetNorthM[0]).toBe(at1000.north)
     expect(state.offsetEastM[1]).toBe(at4000.east)
     expect(state.offsetNorthM[1]).toBe(at4000.north)
+  })
+
+  it.each<[string, Placed[], number[], Placed[], number[]]>([
+    [
+      'a storm and a deck that both move',
+      [
+        ['storm', 600],
+        ['deck', 680],
+      ],
+      [1000, 400],
+      [
+        ['storm', 650],
+        ['deck', 690],
+      ],
+      [1000, 400],
+    ],
+    [
+      'a storm and a deck that swap slots',
+      [
+        ['storm', 600],
+        ['deck', 600],
+      ],
+      [1000, 400],
+      [
+        ['deck', 600],
+        ['storm', 610],
+      ],
+      [400, 1000],
+    ],
+    [
+      'two that swap slots at one base',
+      [
+        ['storm', 600],
+        ['deck', 600],
+      ],
+      [1000, 400],
+      [
+        ['deck', 600],
+        ['storm', 600],
+      ],
+      [400, 1000],
+    ],
+    [
+      'a new storm beside a deck',
+      [['deck', 680]],
+      [400],
+      [
+        ['storm', 650],
+        ['deck', 690],
+      ],
+      [400, 400],
+    ],
+    ['a deck after only a storm', [['storm', 600]], [1000], [['deck', 610]], [1000]],
+    [
+      'two decks',
+      [
+        ['deck', 600],
+        ['deck', 1500],
+      ],
+      [1000, 400],
+      [
+        ['deck', 610],
+        ['deck', 1490],
+      ],
+      [1000, 400],
+    ],
+  ])('hands on the offsets by kind, then by base: %s', (_case, before, offsets, after, expected) => {
+    const state = createCloudDrift()
+    step(state, STILL, 0, placed(before))
+    offsets.forEach((offsetM, slot) => {
+      state.offsetEastM[slot] = offsetM
+    })
+
+    step(state, STILL, 0, placed(after))
+
+    expect(state.offsetEastM.slice(0, after.length)).toEqual(expected)
   })
 
   it('keeps a finite offset when every layer is gone and one returns', () => {

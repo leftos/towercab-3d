@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { THUNDERSTORM_CESSATION_DELAY, THUNDERSTORM_ONSET_DELAY } from '@/constants'
+import { THUNDERSTORM_CESSATION_DELAY, THUNDERSTORM_ONSET_DELAY, WEATHER_STAGE_PRESETS } from '@/constants'
 import {
   cameraJumped,
+  cloudForFlash,
   createFlash,
   flashBearing,
   flashSetting,
@@ -157,22 +158,90 @@ describe('cameraJumped', () => {
   })
 })
 
+describe('cloudForFlash', () => {
+  const HERE = { eastM: 0, northM: 0 }
+  /** The place this far from the camera in this direction */
+  function place(bearingDeg: number, distanceM: number) {
+    const bearing = (bearingDeg * Math.PI) / 180
+    return { eastM: Math.sin(bearing) * distanceM, northM: Math.cos(bearing) * distanceM }
+  }
+  const find = (flashDeg: number, clouds: ReturnType<typeof place>[]) =>
+    cloudForFlash({ clouds, camera: HERE, flash: place(flashDeg, 9000), center: HERE, radiusM: 100000 })
+
+  it('takes a cloud on the bearing at 15 km', () => {
+    expect(find(0, [place(0, 15000)])).toEqual(place(0, 15000))
+  })
+
+  it('takes one ahead at 18 km over the nearest one, behind the camera', () => {
+    expect(find(90, [place(270, 3000), place(95, 18000)])).toEqual(place(95, 18000))
+  })
+
+  it('takes no cloud nearer than 2 km, on top of the camera', () => {
+    expect(find(0, [place(0, 1999)])).toBeNull()
+    expect(find(0, [place(0, 2000)])).toEqual(place(0, 2000))
+    expect(find(0, [place(0, 300), place(10, 8000)])).toEqual(place(10, 8000))
+  })
+
+  it('stays where only clouds past 20 km are', () => {
+    expect(find(0, [place(0, 20100), place(10, 30000)])).toBeNull()
+    expect(find(0, [place(0, 19900)])).toEqual(place(0, 19900))
+  })
+
+  it('stays where the only cloud is 31 degrees off, or there is none', () => {
+    expect(find(0, [place(31, 9000)])).toBeNull()
+    expect(find(0, [place(329, 9000)])).toBeNull()
+    expect(find(0, [place(29, 9000)])).toEqual(place(29, 9000))
+    expect(find(0, [])).toBeNull()
+  })
+
+  it('takes only clouds within the drawn radius, 40 km at Low', () => {
+    const from = (radiusM: number) =>
+      cloudForFlash({
+        clouds: [{ eastM: 45000, northM: 0 }],
+        camera: { eastM: 30000, northM: 0 },
+        flash: { eastM: 39000, northM: 0 },
+        center: HERE,
+        radiusM,
+      })
+    expect(WEATHER_STAGE_PRESETS.low.radius).toBe(40000)
+    expect(from(WEATHER_STAGE_PRESETS.low.radius)).toBeNull()
+    expect(from(WEATHER_STAGE_PRESETS.high.radius)).toEqual({ eastM: 45000, northM: 0 })
+  })
+
+  it('takes the nearer of two on nearly the same bearing, else the one nearest the bearing', () => {
+    expect(find(0, [place(5, 12000), place(5.5, 7000)])).toEqual(place(5.5, 7000))
+    expect(find(0, [place(5, 12000), place(10, 7000)])).toEqual(place(5, 12000))
+  })
+
+  it('measures the bearing across north', () => {
+    expect(find(359, [place(4, 8000), place(340, 8000)])).toEqual(place(4, 8000))
+  })
+})
+
 describe('flashSetting', () => {
   it('puts the flash inside the top layer, with no sky glow', () => {
     const layers = [
-      { base: 762, thickness: 450, coverage: 0.6875 },
-      { base: 1371.6, thickness: 600, coverage: 1 },
+      { base: 762, thickness: 450, coverage: 0.6875, form: 'stratocumulus' as const, capped: false },
+      { base: 1371.6, thickness: 600, coverage: 1, form: 'stratocumulus' as const, capped: false },
     ]
     expect(flashSetting(layers)).toEqual({ flashHeightM: 1371.6 + 0.45 * 600, skyGlowPeak: 0 })
+  })
+
+  it('puts the flash inside the cumulonimbus, under a higher layer', () => {
+    const cb = { base: 762, thickness: 1700, coverage: 0.4375, form: 'cumulonimbus' as const, capped: true }
+    const tcu = { base: 600, thickness: 3000, coverage: 0.1875, form: 'toweringCumulus' as const, capped: false }
+    const above = { base: 2700, thickness: 450, coverage: 0.6875, form: 'stratocumulus' as const, capped: false }
+    expect(flashSetting([tcu, cb, above]).flashHeightM).toBeCloseTo(762 + 0.45 * 1700, 6)
+    expect(flashSetting([tcu, above]).flashHeightM).toBeCloseTo(2700 + 0.45 * 450, 6)
   })
 
   it('puts it at 1,800 m with the sky glow when no layer is drawn', () => {
     expect(flashSetting([])).toEqual({ flashHeightM: 1800, skyGlowPeak: 0.35 })
   })
 
-  const few = { base: 600, thickness: 250, coverage: 0.1875 }
-  const sct = { base: 914, thickness: 350, coverage: 0.4375 }
-  const bkn = { base: 1500, thickness: 450, coverage: 0.6875 }
+  const few = { base: 600, thickness: 250, coverage: 0.1875, form: 'cumulus' as const, capped: false }
+  const sct = { base: 914, thickness: 350, coverage: 0.4375, form: 'cumulus' as const, capped: false }
+  const bkn = { base: 1500, thickness: 450, coverage: 0.6875, form: 'stratocumulus' as const, capped: false }
   it.each([
     ['FEW only', [few], 0.35, 600 + 0.45 * 250],
     ['SCT only', [sct], 0.35, 914 + 0.45 * 350],

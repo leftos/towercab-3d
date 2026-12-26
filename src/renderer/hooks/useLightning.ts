@@ -28,6 +28,8 @@ export interface Lightning {
   strength: number
   /** World position of the flash in progress, level with the camera when it started; its height comes from the layers */
   position: Cesium.Cartesian3
+  /** Moves the place of a new flash into a cloud where there is one to hold it; set by the weather stage */
+  intoCloud: (position: Cesium.Cartesian3) => void
   /** Whether flashes are drawn (`weatherStageGates`) */
   enabled: boolean
   /** The weather store's thunderstorm report, as far as it belongs to where the viewer is */
@@ -43,6 +45,7 @@ function createLightning(): Lightning {
     timeline: NO_LIGHTNING,
     strength: 0,
     position: new Cesium.Cartesian3(),
+    intoCloud: () => {},
     enabled: false,
     report: NO_STORM_REPORT,
     request: null,
@@ -76,6 +79,7 @@ function placeFlash(lightning: Lightning, flash: Flash, camera: Cesium.Camera): 
   const north = Math.cos(bearing) * flash.distanceM
   const enuToFixed = Cesium.Transforms.eastNorthUpToFixedFrame(camera.positionWC)
   Cesium.Matrix4.multiplyByPoint(enuToFixed, new Cesium.Cartesian3(east, north, 0), lightning.position)
+  lightning.intoCloud(lightning.position)
 }
 
 function stepFrame(lightning: Lightning, camera: Cesium.Camera): void {

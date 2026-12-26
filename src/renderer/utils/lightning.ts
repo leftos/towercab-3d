@@ -27,7 +27,8 @@ import {
   WEATHER_REFRESH_INTERVAL,
   WEATHER_STAGE_SUN_SHADE_COVERAGE,
 } from '@/constants'
-import type { CloudLayerUniform } from '@/utils/weatherStage'
+import { LIGHTNING_BEARING_TIE_DEG, LIGHTNING_CLOUD_BEARING_MAX_DEG } from '@/constants/weather'
+import type { CloudLayerUniform } from '@/utils/cloudForm'
 
 /** Draws numbers from 0 up to but not including 1 */
 export type RandomSource = () => number
@@ -343,6 +344,53 @@ export function steppedReport(report: StormReport, nowMs: number): StormReport {
   return { ...report, instantChange: false, waitUntilMs: waiting ? report.waitUntilMs : null }
 }
 
+/** A horizontal place in meters, in axes shared by all that are compared */
+export interface FlashPlace {
+  eastM: number
+  northM: number
+}
+
+/** Distance and bearing (degrees clockwise from north) of a place from another */
+function fromPlace(from: FlashPlace, to: FlashPlace): { distanceM: number; bearingDeg: number } {
+  const [eastM, northM] = [to.eastM - from.eastM, to.northM - from.northM]
+  return { distanceM: Math.hypot(eastM, northM), bearingDeg: (Math.atan2(eastM, northM) * 180) / Math.PI }
+}
+
+/**
+ * The cloud a flash moves into: of those between LIGHTNING_DISTANCE_MIN_M and LIGHTNING_DISTANCE_MAX_M of the camera
+ * and within the drawn deck, the one nearest to the flash's bearing from the camera; of several within LIGHTNING_BEARING_TIE_DEG of that one,
+ * the nearest to the camera.
+ *
+ * @param input.clouds - Middles of the clouds
+ * @param input.camera - Where the camera is
+ * @param input.flash - Where the flash was meant to be
+ * @param input.center - Middle of the drawn deck
+ * @param input.radiusM - Radius of the drawn deck
+ * @returns The cloud's middle, or null when none is within LIGHTNING_CLOUD_BEARING_MAX_DEG of the flash's bearing
+ */
+export function cloudForFlash(input: {
+  clouds: readonly FlashPlace[]
+  camera: FlashPlace
+  flash: FlashPlace
+  center: FlashPlace
+  radiusM: number
+}): FlashPlace | null {
+  const { clouds, camera, flash, center, radiusM } = input
+  const { bearingDeg: flashDeg } = fromPlace(camera, flash)
+  const near = clouds
+    .map((cloud) => {
+      const { distanceM, bearingDeg } = fromPlace(camera, cloud)
+      const turnDeg = wrapDegrees(bearingDeg - flashDeg)
+      return { cloud, distanceM, offDeg: Math.min(turnDeg, 360 - turnDeg) }
+    })
+    .filter(({ distanceM }) => distanceM >= LIGHTNING_DISTANCE_MIN_M && distanceM <= LIGHTNING_DISTANCE_MAX_M)
+    .filter(({ offDeg }) => offDeg <= LIGHTNING_CLOUD_BEARING_MAX_DEG)
+    .filter(({ cloud }) => fromPlace(center, cloud).distanceM <= radiusM)
+  const leastDeg = Math.min(...near.map(({ offDeg }) => offDeg))
+  const tied = near.filter(({ offDeg }) => offDeg <= leastDeg + LIGHTNING_BEARING_TIE_DEG)
+  return tied.sort((a, b) => a.distanceM - b.distanceM)[0]?.cloud ?? null
+}
+
 /** Where a flash sits against the cloud layers drawn */
 export interface FlashSetting {
   /** Height of the flash above the ground, in meters */
@@ -352,17 +400,17 @@ export interface FlashSetting {
 }
 
 /**
- * Where a flash sits for the layers the stage draws: inside the top one, or at
+ * Where a flash sits for the layers the stage draws: inside the highest cumulonimbus, else the top one, or at
  * LIGHTNING_NO_CLOUD_HEIGHT_M without any. With no layer of BKN or more there is
  * too little cloud to light, so the open sky glows as well.
  *
  * @param layers - The stage's layers, lowest first (`buildCloudLayerUniforms`)
  */
 export function flashSetting(layers: readonly CloudLayerUniform[]): FlashSetting {
-  const top = layers.at(-1)
+  const cloud = layers.findLast((layer) => layer.form === 'cumulonimbus') ?? layers.at(-1)
   const broken = layers.some((layer) => layer.coverage >= WEATHER_STAGE_SUN_SHADE_COVERAGE)
   return {
-    flashHeightM: top ? top.base + LIGHTNING_CLOUD_HEIGHT_FRACTION * top.thickness : LIGHTNING_NO_CLOUD_HEIGHT_M,
+    flashHeightM: cloud ? cloud.base + LIGHTNING_CLOUD_HEIGHT_FRACTION * cloud.thickness : LIGHTNING_NO_CLOUD_HEIGHT_M,
     skyGlowPeak: broken ? 0 : LIGHTNING_SKY_GLOW_PEAK,
   }
 }

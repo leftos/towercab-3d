@@ -744,7 +744,11 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
 - Clouds have billowing shapes, with torn edges at [Weather Quality](#weather-settings) High and Medium; at Low the edges are smooth
 - Clouds appear once their noise files have loaded; a failed download is tried again every 30 seconds
-- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
+- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer with a BKN or OVC layer above it is drawn grey on top, with no bright streaks along the horizon. A CB or TCU counts a layer as above it only when that layer's base is at least halfway up the cloud, so one that rises through a deck stays sunlit
+- The type of cloud follows the report. CB is drawn as tall storm clouds with flat anvils, TCU as towering cumulus. Otherwise BKN and OVC are stratus below 2,000 ft above the ground and stratocumulus from there; FEW and SCT are cumulus below 6,500 ft and flat patches from there
+- A layer above can cut off the clouds under it, and a cut-off CB has no anvil. CB and TCU rise through a layer that is close above their base
+- A layer hovering at one of these limits keeps its type instead of changing back and forth
+- With weather interpolation, CB or TCU is drawn when the stations reporting it carry at least half the weight at that height, and the other stations' cloud there is drawn as a layer of its own
 - Aircraft behind clouds may have hidden datablocks
 - Drift with the reported wind (between stations, the interpolated one), easing to a new wind over about a minute; with no wind they come to a stop, after about 100 seconds. Gusts are left out
 - A layer moves at the reported speed at ground level, rising evenly to twice that at 3,000 m above the ground and higher
@@ -774,6 +778,7 @@ TowerCab 3D displays real-time weather based on METAR reports.
 
 **Lightning:**
 - In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
+- With CB clouds drawn, a flash strikes inside one of them when a large enough one stands 2 to 20 km away, within 30 degrees of the flash's direction
 - With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
 - After switching airports, flashes wait for the new airport's weather; after a camera jump they wait for the next weather update, at most 5 minutes
 - Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off

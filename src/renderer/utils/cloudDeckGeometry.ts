@@ -61,25 +61,6 @@ export function deckEdgeElevationDeg(
 }
 
 /**
- * Order in which a ray from the camera meets the cloud layers, as the cloud shader marches them.
- *
- * Layers under the camera come first, highest down, then the layers over it, lowest up. The
- * ray's slope does not change the order: on the curved deck a ray that starts downward still
- * rises into the layers above the camera.
- *
- * Args:
- *   cameraDeckZM: Camera height above the curved deck datum in meters.
- *   layerBasesM: Layer bases in meters, sorted lowest first.
- *
- * Returns:
- *   Layer indices in march order.
- */
-export function cloudLayerMarchOrder(cameraDeckZM: number, layerBasesM: readonly number[]): number[] {
-  const below = layerBasesM.filter((base) => base <= cameraDeckZM).length
-  return layerBasesM.map((_base, k) => (k < below ? below - 1 - k : k))
-}
-
-/**
  * Smallest curved-deck radius whose base edge reaches the geometric horizon.
  *
  * Solves (base - d^2 / (2R) - camera) / d = -sqrt(2 camera / R) for d, in the
