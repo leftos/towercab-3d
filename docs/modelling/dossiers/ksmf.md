@@ -7,7 +7,7 @@ Sacramento International as it stands: the control tower with its base building 
 ## Read this first
 
 - **The tower has five sides.** It is one of the FAA's standard towers by I. M. Pei. Shaft, catwalk, cab and roof are all regular pentagons, turned the same way.
-- **The base building is sunk in an earth bank.** Only its north-west front is open. On the other sides the ground rises to the roof, about 3.5 m. The federal terrain model leaves the bank out, so the tower model has to bring it.
+- **The base building is sunk in an earth bank.** Only its north-west front is open. On the other sides the ground rises to the roof, about 3.5 m. The federal terrain model leaves the bank out, and so does the ground the app draws, so the tower model has to bring it.
 - **The published cab eye level cannot be right.** The FAA gives 125 ft. The window sill is 1.4 m above that.
 - **Terminal B's roof is not two arches.** Each wing is a row of strips, alternately high and low by 2.7 m, on both sides of a glass spine. A flat-roofed block and the train station stand behind them.
 - **OSM draws the garage 43 m too short.** The whole south block, with the panel wall the tower sees, is missing from the outline.
@@ -74,7 +74,7 @@ The three garage photos carry their date in the file name only. Their cameras we
 - The glass leans outward by about 15 degrees. The bands above and below follow the same slope.
 - **Two panes to a side**, with one post in the middle and posts at the corners. The upper band has four panels to a side.
 - Between the deck and the lower band, 1.35 m, there is a set-back wall, partly concrete coloured (F).
-- **Level joints** run round the shaft every 2.6 m: at 33.75, 31.1, 25.95, 23.4, 15.65, 13.05, 10.45 and 7.8 m, with those between not read. One upright joint runs down the middle of each side (M).
+- **Level joints** run round the shaft every 2.6 m: at 36.3, 33.75, 31.1, 25.95, 23.4, 15.65, 13.05, 10.45 and 7.8 m, with those between not read. One upright joint runs down the middle of each side (M).
 - **Four small vents** with hoods stand on the north-west side at 28.0, 22.9, 17.6 and 12.3 m (M).
 - At least three more whips stand on the catwalk rail, tips at 39.3 to 40.6 m (M).
 
@@ -96,7 +96,7 @@ The three garage photos carry their date in the file name only. Their cameras we
 
 - It is the inferred floor and the 1.52 m the FAA uses for siting (the source is in the [KDEN dossier](kden.md)). The eye is then 0.65 m above the sill and 1.6 m below the glass head.
 - With the floor at the published 125 ft the eye would be at 39.6 m, level with the sill, so the true value is not lower than that.
-- **For the manifest**: 47.35 less the published field elevation of 26.9 ft (8.2 m, [AirNav](https://www.airnav.com/airport/KSMF)) is **39.15 m**. Check it against the elevation in the app's own airport table.
+- **For the manifest: 39.0 m.** The app adds that to its own field elevation, 27 ft or 8.23 m, and stands the model on the ground it draws: 7.01 m at the axis with terrain flattening on and 6.79 m with it off, measured in the app on 25 December 2026. The eye is then 40.22 m or 40.44 m up in the model. The older 39.15 was worked out from the real ground, 7.15 m, and the published 26.9 ft ([AirNav](https://www.airnav.com/airport/KSMF)).
 - The tower's ground lies 1.05 m below the field elevation.
 - Put the eye on the shaft's axis.
 
@@ -104,16 +104,17 @@ The three garage photos carry their date in the file name only. Their cameras we
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Main roof | u -17.2 to 17.0, v -4.5 to 22.65 | 3.55 m | L |
-| Concrete roof beam along the front | u -15.6 to 15.6, v 22.65 | from 2.3 to about 4 m | M |
-| Handrail on that beam | the same | 4.35 m | L |
+| Main roof | u -17.2 to 17.0, v -4.5 to 22.65 | a flat ridge: 3.67 m along u 0, 3.45 m from u 13 outward on both sides | L |
+| Concrete roof beam along the front | u -16.1 to 16.1, front at v 22.8; its ends turn back to the raised blocks | from 2.25 (M) to **4.35 m** (L, and 4.2 to 4.4 M) | L, M |
+| Handrail on that beam | the same, posts every 2.4 m | 4.7 m | M |
 | Raised concrete blocks at both ends of the front | u -17.2 to -15.1 and 14.9 to 17.0, v 8.3 to 19.9 | 5.6 m | L |
-| Recess under the beam, with doors and windows between concrete piers | set back about 1 m or more | 2.3 m | F |
+| Recess under the beam, with glass between four concrete piers | back wall 1.4 to 2.4 m behind the beam's front; piers at u 6.85, 0.6, -5.7 and -12.0 | 2.3 m | M |
 | Low box beside the shaft | u -1.3 to 0.7, v 3.6 to 7.5 | 5.6 m | L |
 | Plant on the roof | u -15 to -9, v 2 to 6 | 5.2 m | L |
 
 - The shaft stands in the south-east part of the roof, 4.5 m from its edge.
-- **The bank**: level with the roof at 3.4 to 3.6 m out to about 15 m from the axis on the east, south and west. It falls to the car parks at 20 m to the north-west ends and at 26 to 32 m to the south. On the east it runs into the wall of the flyover, 24 to 30 m off.
+- **The bank**: level with the roof at 3.4 to 3.6 m out to about 15 m from the axis on the east and 24 m on the west. To the south and south-east it falls gently from 12 m out, to 2.9 m at 18 m and 2 m at 24 m. It meets the car parks 26 m off in the south and 32 m off in the south-west.
+- On the east it runs level into the wall of the flyover, which follows the line v = u - 27: 19 m off at bearing 90 and 27 m at bearing 46. A height table is in the [brief](../briefs/ksmf-tower.md).
 - Outside stairs climb the bank beside both raised blocks (F).
 - Bushes 1.5 to 2 m high stand on the bank. They are not part of the model.
 
@@ -125,6 +126,7 @@ The three garage photos carry their date in the file name only. Their cameras we
 | Bearing of the front, for `rotation` | 46.0 | L |
 | Ground, car park side | 7.15 m | L |
 | Terrain model at the axis, [USGS point service](https://epqs.nationalmap.gov/v1/docs) | 7.3 m, and 7.3 m on the bank too: **the bank is missing from it** | 2 November 2019 |
+| Ground the app draws, at the axis | 7.01 m with terrain flattening on, 6.79 m with it off. Level within 0.05 m for 40 m round: **no bank there either** | measured in the app, 25 December 2026 |
 
 ### OpenStreetMap
 
@@ -133,7 +135,7 @@ The three garage photos carry their date in the file name only. Their cameras we
 | way/940722021 | man_made=tower, no height | a five-sided outline of the tower | centre **8.9 m** west of the real axis: traced from a leaning roof |
 | way/399084361 | building=yes, no height | base building only | edges within 1.5 m |
 
-**Hide** both. Neither covers anything else.
+**Hide** both. Neither covers anything else. The app draws only the base building today; the tower's outline does not appear in a still from straight above.
 
 ### Materials and colours
 
@@ -466,7 +468,6 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Tower: number, place and flash of the red lamps | two steady red lamps on opposite corners of the roof rim |
 | Tower: the wall between catwalk and lower red band | concrete coloured, half width 3.2 m, one door |
 | Tower: south and east sides of the shaft | plain, with the same joints and no vents |
-| Tower: whether the terrain the app draws has the bank | bring the bank as part of the model, and check the ground in the app |
 | Terminal B: east and west walls behind the canopies | glass with the same posts, no louvres |
 | Terminal B: north side of the flat-roofed block | plain white panels; leave the walkway joint to part 2 |
 | Terminal B: colours of the front in daylight | white metal and grey-green glass as on the garage's towers |
