@@ -126,6 +126,17 @@ beforeEach(() => {
   modsApi.getCustomTowerPositionIcaos.mockReset().mockResolvedValue([])
 })
 
+describe('ModService.hasUserScenery', () => {
+  it("answers for the user's own scenery only, in any letter case", async () => {
+    const withUser = await load({ [USER]: scenery('user'), [OFFICIAL]: scenery('official') })
+    expect(withUser.hasUserScenery('ksfo')).toBe(true)
+    expect(withUser.hasUserScenery('KMRY')).toBe(false)
+
+    const officialOnly = await load({ [OFFICIAL]: scenery('official') })
+    expect(officialOnly.hasUserScenery('KSFO')).toBe(false)
+  })
+})
+
 describe('ModService.getScenery', () => {
   const both = { [USER]: scenery('user'), [OFFICIAL]: scenery('official') }
 

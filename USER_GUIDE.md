@@ -412,6 +412,8 @@ Type in the search box to find airports. The search supports multiple query type
 
 Results appear as you type, showing up to 50 matches. Press **Enter** to select the first result.
 
+In the desktop app, airports with official TowerCab 3D scenery are marked **Scenery**.
+
 ### vNAS Integration
 
 When using VATSIM with CRC (vNAS), the **vNAS** tab shows airports in your current session that can receive 1Hz real-time updates. This reduces display delay from ~17 seconds (standard VATSIM) to ~1.5 seconds.
@@ -504,7 +506,7 @@ When following an aircraft, the panel shows:
 
 ## Global Aircraft Search
 
-Press **Ctrl+K** (or **Cmd+K** on Mac) to open the global search panel.
+Press **Ctrl+K** (or **Cmd+K** on Mac) to open the global search panel. While it is open, camera keys and other shortcuts wait.
 
 ### Searching
 
@@ -1026,6 +1028,8 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 4. Set **Model Priority** to choose which source takes precedence when both have a livery
 5. Optionally configure a **Cache Directory** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
 
+While the indexing window is open, camera keys and shortcuts wait.
+
 ### Model Matching
 
 TowerCab 3D matches aircraft to models in this order:
@@ -1086,6 +1090,20 @@ The **Mods and Scenery** button in the controls bar and the replay bar opens thi
 **Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 
 **Escape** or the X closes the screen and returns the focus to the **Mods and Scenery** button, and so does a click beside it unless a switch is unsaved. It fills a narrow window. The screen and Settings are never open together, and the command line does not open over it. See [MODDING.md](MODDING.md) for the manifest formats.
+
+### Official Scenery Offers
+
+These appear in the desktop app only, never in a remote browser. All of them wait until the first-start prompts are done, and hide while a dialog, a screen, the airport picker, the command input or the tower positioning wizard is open.
+
+When you select an airport whose official TowerCab 3D scenery is not installed, a banner offers it. There is no offer while **Show 3D Buildings** is off, for an airport you have your own scenery mod for, or while the app's update banner is showing.
+
+- **Download** installs it: the banner shows the progress with **Cancel** and closes by itself when done. If the download fails, it says why, with **Try again** and a close button
+- **Not now** hides the offer for that airport until you restart the app
+- **Don't ask again** stops the offer for that airport
+
+A splash is shown once, after the list of airports is fetched, if official scenery is offered and you have none installed. It comes back as **New official scenery** when the list names airports the app has not told you about, naming up to five and counting the rest. **Choose airports** opens the [Mods and Scenery screen](#mods-and-scenery-screen).
+
+Resetting or importing settings keeps your **Don't ask again** answers and which airports you have been told about.
 
 ### Aircraft Mods
 

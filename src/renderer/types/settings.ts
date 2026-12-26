@@ -1034,6 +1034,12 @@ export interface UISettings {
    */
   touchOnboardingCompleted: boolean
 
+  /** ICAO codes of airports whose official scenery banner was answered with "Don't ask again" (default: []) */
+  sceneryBannerDismissed: string[]
+
+  /** ICAO codes of airports the user has been told official scenery of (default: null, until the first splash is decided) */
+  sceneryAnnounced: string[] | null
+
   /**
    * Aircraft panel width in pixels (180-500, default: 280)
    *
@@ -2078,6 +2084,8 @@ export const DEFAULT_SETTINGS: Omit<
     deviceOptimizationPromptDismissed: false,
     keyboardCheatsheetDismissed: false,
     touchOnboardingCompleted: false,
+    sceneryBannerDismissed: [],
+    sceneryAnnounced: null,
     aircraftPanelWidth: 280,
     aircraftPanelHeight: 0,
     aircraftPanelDockSide: 'right',

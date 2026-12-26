@@ -485,7 +485,7 @@ describe('new install weather quality', () => {
     const stored = storageState.items.get('settings-store')
     expect(stored).toBeDefined()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(42)
+    expect(persisted.version).toBe(44)
     expect(persisted.state.weather.stageQuality).toBe('medium')
   })
 
@@ -694,7 +694,7 @@ describe('applyQualityLevel', () => {
     const stored = storageState.storage.getItem('settings-store')
     expect(stored).not.toBeNull()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(42)
+    expect(persisted.version).toBe(44)
     expect(persisted.state.customQuality).toEqual(handMade)
   })
 
@@ -870,5 +870,64 @@ describe('graphics quality on a version 42 state', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 42 }))
     await useSettingsStore.persist.rehydrate()
     expect(useSettingsStore.getState().customQuality).toEqual(kept)
+  })
+})
+
+describe('answered scenery prompts', () => {
+  const answered = { sceneryBannerDismissed: ['KSFO'], sceneryAnnounced: ['KSFO', 'KMRY'] }
+  const answer = () => useSettingsStore.getState().updateUISettings(answered)
+
+  it.each<[string, object]>([
+    ['a file with only a theme', { ui: { theme: 'light' } }],
+    ['a file without a ui group', { cesium: { terrainQuality: 2 } }],
+    ['a file with other values', { ui: { theme: 'light', sceneryBannerDismissed: ['KOAK'], sceneryAnnounced: null } }],
+    ['an old flat file', { cesiumIonToken: '' }],
+  ])('stay through an import of %s', (_name, imported) => {
+    answer()
+
+    expect(useSettingsStore.getState().importSettings(JSON.stringify(imported))).toBe(true)
+
+    expect(useSettingsStore.getState().ui).toMatchObject(answered)
+  })
+
+  it('stay through a reset, which does reset the touch tour', () => {
+    answer()
+    useSettingsStore.getState().updateUISettings({ touchOnboardingCompleted: true })
+
+    useSettingsStore.getState().resetToDefaults()
+
+    expect(useSettingsStore.getState().ui).toMatchObject({ ...answered, touchOnboardingCompleted: false })
+  })
+})
+
+describe('scenery prompts on a version 42 state', () => {
+  async function rehydrateUi(stored: Record<string, unknown>) {
+    const ui: Record<string, unknown> = {
+      ...structuredClone(DEFAULT_SETTINGS.ui),
+      theme: 'light',
+      aircraftPanelWidth: 333,
+    }
+    delete ui.sceneryBannerDismissed
+    delete ui.sceneryAnnounced
+    const state = { ...structuredClone(DEFAULT_SETTINGS), ui: { ...ui, ...stored } }
+    storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 42 }))
+    await useSettingsStore.persist.rehydrate()
+    return { before: ui, after: useSettingsStore.getState().ui }
+  }
+
+  it('adds both fields and keeps the other ui fields', async () => {
+    const { before, after } = await rehydrateUi({})
+    expect(after).toEqual({ ...before, sceneryBannerDismissed: [], sceneryAnnounced: null })
+  })
+
+  it.each<[string, unknown, string[], string[] | null]>([
+    ['keeps only the strings of an array', ['KSFO', 3], ['KSFO'], ['KSFO']],
+    ['drops a string that is not an array', 'KSFO', [], null],
+    ['keeps valid values', ['KSFO', 'KMRY'], ['KSFO', 'KMRY'], ['KSFO', 'KMRY']],
+    ['keeps empty arrays', [], [], []],
+  ])('%s', async (_name, stored, dismissed, announced) => {
+    const { after } = await rehydrateUi({ sceneryBannerDismissed: stored, sceneryAnnounced: stored })
+    expect(after.sceneryBannerDismissed).toEqual(dismissed)
+    expect(after.sceneryAnnounced).toEqual(announced)
   })
 })

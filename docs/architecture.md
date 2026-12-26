@@ -36,7 +36,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Drawing scenery models, hiding the buildings they replace, their day and night light, scenery in insets | `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` → `tests/sceneryOnDemand.test.ts` | "Hook Call Order" below, step 4d; [inset-architecture.md](inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Hook Call Order" below, step 4d |
 | Official scenery on the host (signed list, downloads, install, cancel, remove, sweep, status, the window's commands) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `commands.rs` → `tests.rs`, all in that folder; then `services/SceneryService.ts` → `services/SceneryService.test.ts` | "Official Scenery Store" below |
-| Offer or show official scenery in the UI | `services/SceneryService.ts` → `stores/sceneryStore.ts` → `utils/sceneryCards.ts` → `utils/modsScreen.ts` → `hooks/useSceneryPictures.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/` → `tests/sceneryStore.test.ts`, `tests/sceneryCards.test.ts`, `tests/sceneryFocus.test.ts`, `tests/modsScreen.test.ts`, `tests/useSceneryPictures.test.ts` | "Official Scenery Store" below |
+| Offer or show official scenery in the UI | `services/SceneryService.ts` → `stores/sceneryStore.ts` → `utils/sceneryCards.ts` → `utils/modsScreen.ts` → `hooks/useSceneryPictures.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/`; the offers: `utils/sceneryOffers.ts` → `hooks/useSceneryOfferGate.ts` → `components/UI/SceneryBanner.tsx` → `components/UI/ScenerySplash.tsx` → `components/UI/AirportSelector.tsx`; tests: `utils/sceneryOffers.test.ts`, `hooks/useSceneryOfferGate.test.ts`, `components/UI/SceneryBanner.test.ts`, `components/UI/ScenerySplash.test.ts`, `components/UI/dialogModalStack.test.ts`, `tests/sceneryStore.test.ts`, `tests/sceneryCards.test.ts`, `tests/sceneryFocus.test.ts`, `tests/modsScreen.test.ts`, `tests/useSceneryPictures.test.ts` | "Official Scenery Store" below |
 | Publish official scenery | `scripts/scenery/publish.ts` → `scripts/scenery/publish/` → `src-tauri/src/scenery/list.rs` → `tests/publishScenery.test.ts` | [scenery-publishing.md](scenery-publishing.md) |
 | Move or add official scenery files, or see them in dev | `scenery/{ICAO}/` → `scripts/scenery/{airport}/` with `scripts/scenery/common/manifest.py` → `scripts/scenery/dev-store.ts` → `scripts/dev/mods.ts` → `scripts/dev/devApi.ts` → `src-tauri/src/mods.rs` → `src-tauri/src/scenery/store.rs` | [agents/modeller.md](agents/modeller.md) |
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/MSFSModelSettingsPanel.tsx` | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
@@ -333,6 +333,8 @@ A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app
 
 **Migrations:** `MIGRATIONS` in `settingsStore.ts` is the ordered table of named migration functions; a stored state older than an entry's version runs it, and `repairSettings` runs last, filling missing fields from the defaults and replacing a `weather.stageQuality` that is no preset with `defaultWeatherQuality`. `importSettings` does the same for an imported weather quality.
 
+A reset and an import both keep `ui.sceneryBannerDismissed` and `ui.sceneryAnnounced` (`keepingSceneryAnswers`).
+
 **When the settings file cannot be read at start:** `initializeGlobalSettings` resolves only after a good read, so nothing after the first loading step runs. Until then `saveSettings` writes nothing, no migration runs, and `LoadingScreen` shows `SettingsFailureCard`: Retry, and for a damaged file on the desktop "Start over with defaults".
 
 The host tells the two causes apart (`SettingsReadError` in `settings.rs`: `unavailable` or `damaged`); a remote browser only learns that the read failed. After a good read nothing stops the start: a listener or migration that throws is logged.
@@ -434,6 +436,12 @@ Whenever `scenery-changed` is sent, browsers on the network are told too, over t
 The commands are the desktop window's alone: no HTTP route runs them. The page calls them through `services/SceneryService.ts`, which also cancels an install the host does not know of yet, and in a remote browser fails every call as `notAvailable`.
 
 **In the page:** `stores/sceneryStore.ts` owns the calls, so closing the screen changes no download. The app starts it and fetches the list at each start, and the Official scenery page fetches it again when the screen opens. The page is `components/UI/mods/OfficialSceneryPage.tsx`, its card and page states and its focus rule are in `utils/sceneryCards.ts`, and `hooks/useSceneryPictures.ts` gets the pictures.
+
+**Offers** (desktop only): `components/UI/SceneryBanner.tsx` offers the selected airport's scenery and follows the download started there, `components/UI/ScenerySplash.tsx` tells of official scenery, and `AirportSelector` marks airports that have it listed or installed. What each shows is decided in `utils/sceneryOffers.ts` (`sceneryBannerView`, `scenerySplashDecision`, `hasOfficialScenery`).
+
+`useSceneryOfferGate` (`isOfferClear`) holds back the banner and the splash until the first-start prompts are done, and while a modal, controls bar screen, the airport picker, a command input or the tower positioning wizard is open.
+
+`ui.sceneryBannerDismissed` holds the airports answered "Don't ask again", and `ui.sceneryAnnounced` those the user has been told of (null until the first splash is decided). "Not now" on the banner is kept in memory until the app ends.
 
 A status answer that an ended or changed install overtook is dropped and read again. An install this page asked for ends by its own call; any other, such as one found at the host after a reload, ends by `scenery-download-ended`.
 
@@ -897,17 +905,20 @@ uiFeedbackStore
 ├─ toasts: Toast[]
 ├─ notifications: Notification[]
 ├─ barScreen: 'settings' | 'mods' | null (the controls bar screen that is open, so Settings and Mods and Scenery are never open together)
+├─ openModalCount (the modal stack: pushModal, popModal)
 └─ Used by:
      ├─ ToastContainer (toast display)
      ├─ ControlsBar (opens and closes its screens)
      ├─ CommandInput (does not open over Mods and Scenery)
+     ├─ useSceneryOfferGate (holds scenery offers back under an open modal or screen)
      └─ Various components (show feedback)
 
 sceneryStore (desktop only, not persisted; see "Official Scenery Store")
 ├─ airports, jobs, failures, removals, refreshState
 └─ Used by:
      ├─ OfficialSceneryPage (cards and their actions)
-     └─ ModsButton and ModsModal (number of updates)
+     ├─ ModsButton and ModsModal (number of updates)
+     └─ SceneryBanner, ScenerySplash and AirportSelector (scenery offers and the picker's mark)
 
 replayStore
 ├─ snapshots: VatsimSnapshot[] (circular buffer, 15s intervals)
@@ -1211,6 +1222,10 @@ App.tsx (root)
 ├─ ContributeDialog (tower position contribution prompt)
 │   └─ GitHub integration for sharing custom positions
 │
+├─ SceneryBanner (desktop only; offers the selected airport's official scenery)
+│
+├─ ScenerySplash (desktop only; tells of official scenery)
+│
 ├─ AircraftPanel (right sidebar, collapsible)
 │   ├─ Filter controls (search, airport traffic, distance)
 │   └─ Aircraft list (sorted by distance)
@@ -1227,6 +1242,8 @@ App.tsx (root)
 └─ MeasuringTool (overlay when active)
     └─ Distance measurements on terrain
 ```
+
+Footgun: a new dialog must register on the modal stack (`useModalRegistration`, or `pushModal` and `popModal` of `uiFeedbackStore`), or `SceneryBanner` and `ScenerySplash` lie over it, and camera keys and shortcuts act under it.
 
 ## UI Component Decomposition
 

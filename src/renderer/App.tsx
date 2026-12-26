@@ -22,6 +22,8 @@ import MetarOverlay from './components/UI/MetarOverlay'
 import ModelMatchingModal from './components/UI/ModelMatchingModal'
 import { MSFSIndexingModal } from './components/UI/MSFSIndexingModal'
 import { PerformanceHUD } from './components/UI/PerformanceHUD'
+import SceneryBanner from './components/UI/SceneryBanner'
+import ScenerySplash from './components/UI/ScenerySplash'
 import TokenPrompt from './components/UI/TokenPrompt'
 import TopBar from './components/UI/TopBar'
 import TouchControls, { TouchCommandInput } from './components/UI/TouchControls'
@@ -36,6 +38,7 @@ import { useAirportSyncListener } from './hooks/useAirportSyncListener'
 import { usePresenceWebSocket } from './hooks/usePresenceWebSocket'
 import { useRemoteObservations } from './hooks/useRemoteObservations'
 import { useRemoteVnasSubscription } from './hooks/useRemoteVnasSubscription'
+import { useSceneryOfferGate } from './hooks/useSceneryOfferGate'
 import { useTabletDockBehavior } from './hooks/useTabletDockBehavior'
 import { useVnasEvents } from './hooks/useVnasEvents'
 import { useVnasSubscription } from './hooks/useVnasSubscription'
@@ -164,6 +167,10 @@ function App() {
 
   // Touch command modal state (opened from TopBar's MobileToolsFlyout)
   const [showTouchCommand, setShowTouchCommand] = useState(false)
+  const isSceneryOfferClear = useSceneryOfferGate({
+    isTokenPromptOpen: showTokenPrompt,
+    isTouchCommandOpen: showTouchCommand,
+  })
 
   // Keyboard cheatsheet modal state (opened via `?` key or TopBar help button)
   const [showCheatsheet, setShowCheatsheet] = useState(false)
@@ -635,6 +642,7 @@ function App() {
     <div className="app">
       <TopBar onCommandClick={() => setShowTouchCommand(true)} onHelpClick={openCheatsheet} />
       <UpdateNotification />
+      <SceneryBanner isClear={isSceneryOfferClear} />
       <MetarOverlay />
       <MagnificationIndicator />
       <DataLoadingOverlay />
@@ -680,6 +688,7 @@ function App() {
 
       {/* Touch onboarding (auto-shown after device prompt is dismissed) */}
       <TouchOnboarding />
+      <ScenerySplash isClear={isSceneryOfferClear} />
 
       {/* Keyboard cheatsheet (? key or TopBar help button) */}
       <KeyboardCheatsheet isOpen={showCheatsheet} onClose={() => setShowCheatsheet(false)} />

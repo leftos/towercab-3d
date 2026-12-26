@@ -12,12 +12,14 @@ interface Call {
 
 let calls: Call[]
 let shown: [string, string][]
+let gaveUp: string[]
 let loader: ReturnType<typeof createPictureLoader>
 
 beforeEach(() => {
   vi.restoreAllMocks()
   calls = []
   shown = []
+  gaveUp = []
   sceneryCard.mockReset()
   sceneryCard.mockImplementation(
     (code) =>
@@ -25,7 +27,10 @@ beforeEach(() => {
         calls.push({ code, resolve, reject })
       }),
   )
-  loader = createPictureLoader((code, url) => shown.push([code, url]))
+  loader = createPictureLoader(
+    (code, url) => shown.push([code, url]),
+    (code) => gaveUp.push(code),
+  )
 })
 
 /** Settles the oldest call and lets everything that follows from it run */
@@ -70,6 +75,7 @@ it('gives up after three failures, with one warning', async () => {
   loader.want(['KSFO'])
   expect(calls).toEqual([])
   expect(shown).toEqual([])
+  expect(gaveUp).toEqual(['KSFO'])
   expect(warned).toHaveBeenCalledOnce()
 })
 
@@ -81,6 +87,7 @@ it('drops what comes after closing, and asks no more', async () => {
   await fails()
   expect(calls).toEqual([])
   expect(shown).toEqual([])
+  expect(gaveUp).toEqual([])
   expect(warned).not.toHaveBeenCalled()
 })
 

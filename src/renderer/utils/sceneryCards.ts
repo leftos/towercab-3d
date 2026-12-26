@@ -71,7 +71,7 @@ const SPOKEN_STATES: Record<SceneryCardState, string> = {
 
 const REMOVE: SceneryCardButton = { action: 'remove', label: 'Remove', isPrimary: false, isDisabled: false }
 
-function megabytes(bytes: number): string {
+export function megabytes(bytes: number): string {
   return (bytes / BYTES_PER_MB).toFixed(1)
 }
 
@@ -98,7 +98,7 @@ function statusText(data: SceneryData, airport: SceneryAirport, state: SceneryCa
   }
 }
 
-function progressOf({ doneBytes, totalBytes }: SceneryJob): number {
+export function progressOf({ doneBytes, totalBytes }: SceneryJob): number {
   return totalBytes ? Math.min(100, Math.round((doneBytes / totalBytes) * 100)) : 0
 }
 

@@ -906,6 +906,11 @@ class ModService {
     return copy
   }
 
+  /** Whether a scenery mod of the user's own is registered for an airport, given in any letter case */
+  hasUserScenery(icao: string): boolean {
+    return this.userScenery.has(icao.toUpperCase())
+  }
+
   /** The scenery registered for an upper-case ICAO code: the user's own mod, else the official one */
   private registeredScenery(key: string): LoadedScenery | null {
     return (this.userScenery.get(key) ?? this.officialScenery.get(key))?.scenery ?? null

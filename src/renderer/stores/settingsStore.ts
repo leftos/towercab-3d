@@ -170,6 +170,12 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
  * updateGraphicsSettings({ enableShadows: false })
  * ```
  */
+/** The `ui` group `next` with the answered scenery prompts of `current`, which no reset or import brings back */
+function keepingSceneryAnswers(next: typeof DEFAULT_SETTINGS.ui, current: typeof DEFAULT_SETTINGS.ui) {
+  const { sceneryBannerDismissed, sceneryAnnounced } = current
+  return { ...next, sceneryBannerDismissed, sceneryAnnounced }
+}
+
 export const useSettingsStore = create<SettingsStoreWithPresets>()(
   persist(
     (set, get) => ({
@@ -354,11 +360,12 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
       // ========================================================================
 
       resetToDefaults: () =>
-        set({
+        set((state) => ({
           ...DEFAULT_SETTINGS,
+          ui: keepingSceneryAnswers(DEFAULT_SETTINGS.ui, state.ui),
           ...defaultQualityGroups(),
           customQuality: null,
-        }),
+        })),
 
       // ========================================================================
       // EXPORT / IMPORT
@@ -394,7 +401,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
           // If it's the old flat structure, migrate it
           if ('cesiumIonToken' in imported && !('cesium' in imported)) {
             const migrated = migrateOldSettings(imported)
-            set(migrated)
+            set((state) => ({ ...migrated, ui: keepingSceneryAnswers(migrated.ui, state.ui) }))
             return true
           }
 
@@ -441,7 +448,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             updates.vnas = { ...DEFAULT_SETTINGS.vnas, ...imported.vnas }
           }
 
-          set(updates)
+          set((state) => ({ ...updates, ui: keepingSceneryAnswers(updates.ui ?? state.ui, state.ui) }))
           return true
         } catch {
           return false
@@ -483,7 +490,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 42,
+      version: 44,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -672,6 +679,11 @@ function migrateInsetTerrainAndCache(state: any): any {
 // ============================================================================
 // REPAIR STEP: Fills missing settings from the defaults
 // ============================================================================
+/** The string entries of a stored array, or null when the stored value is not an array */
+function stringsOf(value: unknown): string[] | null {
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : null
+}
+
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function repairSettings(state: any): any {
   return {
@@ -694,7 +706,12 @@ function repairSettings(state: any): any {
     memory: { ...DEFAULT_SETTINGS.memory, ...state.memory },
     fsltl: { ...DEFAULT_SETTINGS.fsltl, ...state.fsltl },
     aircraft: { ...DEFAULT_SETTINGS.aircraft, ...state.aircraft },
-    ui: { ...DEFAULT_SETTINGS.ui, ...state.ui },
+    ui: {
+      ...DEFAULT_SETTINGS.ui,
+      ...state.ui,
+      sceneryBannerDismissed: stringsOf(state.ui?.sceneryBannerDismissed) ?? [],
+      sceneryAnnounced: stringsOf(state.ui?.sceneryAnnounced),
+    },
     realtraffic: { ...DEFAULT_SETTINGS.realtraffic, ...state.realtraffic },
     advanced: { ...DEFAULT_SETTINGS.advanced, ...state.advanced },
     vnas: { ...DEFAULT_SETTINGS.vnas, ...state.vnas },
@@ -838,6 +855,8 @@ function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       keyboardCheatsheetDismissed:
         oldSettings.keyboardCheatsheetDismissed ?? DEFAULT_SETTINGS.ui.keyboardCheatsheetDismissed,
       touchOnboardingCompleted: oldSettings.touchOnboardingCompleted ?? DEFAULT_SETTINGS.ui.touchOnboardingCompleted,
+      sceneryBannerDismissed: DEFAULT_SETTINGS.ui.sceneryBannerDismissed,
+      sceneryAnnounced: DEFAULT_SETTINGS.ui.sceneryAnnounced,
       aircraftPanelWidth: oldSettings.aircraftPanelWidth ?? DEFAULT_SETTINGS.ui.aircraftPanelWidth,
       aircraftPanelHeight: oldSettings.aircraftPanelHeight ?? DEFAULT_SETTINGS.ui.aircraftPanelHeight,
       aircraftPanelDockSide: oldSettings.aircraftPanelDockSide ?? DEFAULT_SETTINGS.ui.aircraftPanelDockSide,
