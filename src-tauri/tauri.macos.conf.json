@@ -5,6 +5,7 @@
     "resources": [
       "resources/fsltl_converter",
       "resources/airports.json",
+      "resources/check_scenery.py",
       "resources/runways.csv",
       "resources/airport-surfaces.json.gz",
       "resources/aerodromes.json.gz",

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseSceneryManifest } from '../src/renderer/utils/sceneryManifest'
 
@@ -167,5 +169,21 @@ describe('parseSceneryManifest', () => {
       'name: 1 is not text',
       'models[1].scale: -1 is not a number above 0',
     ])
+  })
+})
+
+interface ManifestCase {
+  name: string
+  manifest: unknown
+  errors: string[]
+}
+
+describe('manifest cases shared with the Python checker', () => {
+  const cases = JSON.parse(
+    readFileSync(resolve(__dirname, 'fixtures/scenery-manifest-cases.json'), 'utf8'),
+  ) as ManifestCase[]
+
+  it.each(cases)('$name', (entry) => {
+    expect(errorsOf(entry.manifest)).toEqual(entry.errors)
   })
 })

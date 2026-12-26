@@ -1092,6 +1092,8 @@ A scenery mod holds many models for one airport. They are drawn wherever a view 
 
 Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. Inset windows show the scenery's own tower even where a tower mod replaces it in the main view.
 
+If you make scenery, a checker for your mod folder comes with the app: see [Making a scenery mod, step by step](MODDING.md#making-a-scenery-mod-step-by-step).
+
 ### Bundled Tower Positions
 
 TowerCab 3D includes accurate tower positions for **US airports** based on FAA obstruction data. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.

@@ -97,10 +97,10 @@ The mod will be loaded automatically on next app restart.
 Use the included PowerShell script to update all git repositories in your mods folder:
 
 ```powershell
-.\scripts\update-mods.ps1
+.\resources\update-mods.ps1
 ```
 
-This finds all git repos in the mods folder and runs `git pull` on each.
+Run it from the folder the app is installed in (Windows only). This finds all git repos in the mods folder and runs `git pull` on each.
 
 ### Creating Your Own Mod Repository
 
@@ -114,11 +114,13 @@ Share the repository URL with others so they can clone it!
 ### Important Notes
 
 - The folder name doesn't matter - TowerCab 3D reads the `manifest.json` to determine mod type
+- Mods are found at any depth of the `mods` folder, scenery included, not only in `aircraft` and `towers` folders. A `manifest.json` lying directly in `mods` itself is not looked at
 - Git repos can contain multiple mods at any folder depth
 - The `manifest.json` file determines the mod type (in priority order):
   1. Explicit `"type": "aircraft"`, `"type": "tower"` or `"type": "scenery"` field (recommended; required for scenery)
   2. Presence of `aircraftTypes` field → aircraft mod
   3. Presence of `airports` field → tower mod
+- A manifest the app cannot parse, or that has no type it knows, is left out without a line under **Errors**. The [scenery checker](#8-check-the-mod) reports it for a folder you name, or for any in `mods` when you name none
 - Restart TowerCab 3D after cloning new repos or updating mods
 
 ## Aircraft Mods
@@ -271,7 +273,7 @@ You can specify where the tower cab (camera viewpoint) should be positioned inde
 |-------|------|----------|-------------|
 | `lat` | number | Yes | Latitude of camera position |
 | `lon` | number | Yes | Longitude of camera position |
-| `height` | number | Yes | Height above ground level in meters |
+| `height` | number | Yes | Height above the airport's field elevation in meters |
 | `heading` | number | No | Default camera heading in degrees (0=north, default 0) |
 
 When these are set, they become the default camera position for that airport (used on first visit or when pressing Shift+Home).
@@ -356,7 +358,7 @@ The OSM ids above are placeholders.
 | `models[].flashingLight` | object | No | A flashing obstruction light (see [Model Lighting](#model-lighting)): `material`, the name of a glTF material, and `flashesPerMinute`, above 0 and at most 60 (both required) |
 | `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
 | `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
-| `cameraPosition` | object | No | `lat`, `lon` and `height` above ground in meters (required), `heading` (default 0) |
+| `cameraPosition` | object | No | `lat`, `lon` and `height` above the field elevation in meters (required), `heading` (default 0) |
 
 An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** on the Mods and Scenery screen names each bad field.
 
@@ -387,6 +389,127 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 - An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
 - Of two scenery mods of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
 - Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)
+
+### Making a scenery mod, step by step
+
+#### 1. Start from the example
+
+The KSFO scenery is a complete example to copy: <https://github.com/leftos/towercab-3d/tree/main/scenery/KSFO>. It holds `manifest.json` and two models, `tower.glb` and `international-terminal.glb` (the `card.webp` picture beside them is not needed). To get it without Git, download the repository with **Code** > **Download ZIP** and take the `scenery/KSFO` folder out of it.
+
+Copy the folder into the `mods` folder under a name of your own, such as `mods/MySFO`, and change `name` and `author` in its manifest. Your own scenery replaces the official scenery for that airport as a whole: a building you leave out of your mod is not filled in from the official one.
+
+#### 2. Find the OSM ids of the buildings your model stands in for
+
+1. Go to <https://www.openstreetmap.org> and zoom in on the airport
+2. Choose the **Query features** tool (the arrow with a question mark) and click the building
+3. Open the result: its page is headed **Way** or **Relation** with a number. In the manifest that is `way/<number>` or `relation/<number>`
+
+An id is hidden whole. If your model covers a small part of a large outline and you name that outline, all of it goes, so model everything inside it or leave the id out.
+
+In the KSFO example, the tower's `replaces` holds `way/462265110` and `way/554547693`, the two parts that make up the tower in OSM. `way/550704745` is in `removes`: a block that no longer stands.
+
+#### 3. Set the origin, axes and scale
+
+- One unit is one metre. In Blender, Z is up, and `scale` stays 1
+- Put the origin in the middle of the building's footprint, at ground level
+- Carry the walls on below ground as a skirt, so that sloping ground shows no gap: 3 m for a tower, 5 m for a large building. Where the ground under the building varies by more than 3 m, make the skirt that difference plus 2 m
+- At `rotation` 0 the model's +X axis faces north, and `rotation` turns it clockwise. So a building whose long side runs along +X takes that side's compass bearing as its `rotation`
+- Export as GLB with **+Y Up** on
+
+#### 4. Place the camera
+
+`cameraPosition.height` is the height of the controller's eye above the airport's field elevation, in metres. It is not the height of the top of the building.
+
+The ground beside a tower can lie above or below the field elevation. At KSFO it lies about 1 m below, so the manifest's `height` is 62 for an eye about 63 m above the ground beside the tower.
+
+#### 5. Build the tower the camera stands in
+
+The camera sits inside your `"tower"` model. Make it a closed body with single-sided faces and opaque glass. The camera then sees out through the back of the faces, while people outside see the glass.
+
+In Blender, turn on **Backface Culling** in each material's settings, or it is exported double-sided. A face turned inside out hangs in front of the controller's eye. The checker does not look for those, so check the view from the cab in the app. A double-sided or see-through material on the tower it does report, as an **ERROR**.
+
+#### 6. Export tangents and keep within the budgets
+
+A material with a normal map needs tangents in the file. In Blender's glTF export, tick **Data** > **Mesh** > **Tangents**, which is off to begin with. Blender needs a UV map for them, and may ask you to triangulate the mesh first.
+
+For scenery, the checker warns above these budgets:
+
+| What | Budget |
+|------|--------|
+| Triangles, `"tower"` model | 60,000 |
+| Triangles, any other model | 150,000 |
+| Size of each model's files together | 5 MB |
+| Width and height of each texture | 2048 px |
+
+#### 7. Add a flashing lamp (optional)
+
+KSFO has none, so here is a small manifest with one. The model needs a material named `Beacon` that has an emissive colour.
+
+```json
+{
+  "type": "scenery",
+  "name": "My Beacon",
+  "author": "Your Name",
+  "version": "1.0.0",
+  "airport": "KJFK",
+  "models": [
+    {
+      "id": "mast",
+      "modelFile": "mast.glb",
+      "position": { "lat": 40.6413, "lon": -73.7781 },
+      "flashingLight": { "material": "Beacon", "flashesPerMinute": 30 }
+    }
+  ]
+}
+```
+
+#### 8. Check the mod
+
+A checker, `check_scenery.py`, is installed with the app. It needs Python 3.9 or newer and nothing else.
+
+| System | Where the checker is |
+|--------|----------------------|
+| Windows | `resources\check_scenery.py` in the folder the app is installed in (by default `%LOCALAPPDATA%\TowerCab 3D`) |
+| macOS | `TowerCab 3D.app/Contents/Resources/resources/check_scenery.py` |
+
+Run it on your mod's folder. On Windows, in PowerShell:
+
+```powershell
+python "$env:LOCALAPPDATA\TowerCab 3D\resources\check_scenery.py" "$env:LOCALAPPDATA\TowerCab 3D\mods\MySFO"
+```
+
+On macOS, in Terminal:
+
+```bash
+app="/Applications/TowerCab 3D.app/Contents/Resources"
+python3 "$app/resources/check_scenery.py" "$app/mods/MySFO"
+```
+
+The full form is `check_scenery.py [--strict] [folder ...]`. With no folder, it checks every scenery mod in the app's `mods` folder, and reports any manifest there that the app would leave out without saying so.
+
+For each model it prints its size, triangles and file size, then what it found, or `OK` when there is no error or warning. These lines are from a small test mod with a fault of each kind:
+
+```
+ERROR Model "hangar": no glowing material is named "beacon", so nothing flashes
+WARNING Model "hangar": image "walls" is 4096 x 4096 px, over the 2048 px limit
+NOTE Model "hangar": image "sign" size not read: it is WebP
+```
+
+- **ERROR**: something is wrong and needs fixing
+- **WARNING**: the mod may work, but something is over a budget or looks wrong
+- **NOTE**: something the checker could not look at; it counts neither as an error nor as a warning
+
+The checker exits with 0 when there is no error, 1 when there is one, and 2 when it was called wrongly or found nothing to check. With `--strict`, a warning also gives 1.
+
+Without Python, Blender can run it. Put the checker's path in place of `{script}` and your mod's folder in place of `{folder}`. Anything for the checker, `--strict` included, goes after the `--`:
+
+```
+blender --background --factory-startup --python {script} -- {folder}
+```
+
+#### 9. See it in the app
+
+Restart TowerCab 3D, open **Mods and Scenery** > **Your mods** and find your mod under **Scenery**. Look at the **Errors** page, then go to the airport and look at your models by day and by night, from the cab and from outside.
 
 ## Custom Tower Positions
 
@@ -442,7 +565,7 @@ Both `view3d` and `view2d` are optional. If only one is provided, the other uses
 |-------|------|----------|-------------|
 | `lat` | number | Yes | Latitude of the tower cab position (double precision) |
 | `lon` | number | Yes | Longitude of the tower cab position (double precision) |
-| `height` | number | Yes | Height above ground level in meters |
+| `height` | number | Yes | Height above the airport's field elevation in meters |
 | `heading` | number | No | Default camera heading in degrees (0=north). Defaults to 0 |
 
 ### 2D View Fields (`view2d`)
@@ -634,7 +757,7 @@ Click **Mods and Scenery** in the controls bar or the replay bar. **Your mods** 
 - **Aircraft Models**: Lists all aircraft mods with their aircraft types
 - **VMR Files**: Shows loaded VMR files and rule counts
 - **Tower Positions**: Shows counts of bundled and custom tower positions
-The screen's **Errors** page, with a count in the menu, lists mods that failed to load (missing manifest, invalid model file, etc.), two scenery mods of your own for one airport, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
+The screen's **Errors** page, with a count in the menu, lists mods that failed to load (bad manifest fields, a model that fails to load, etc.), two scenery mods of your own for one airport, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 
 ### Enabling/Disabling Mods
 
@@ -649,7 +772,7 @@ Disabled mods will be skipped during loading. This is useful for troubleshooting
 
 ## Testing Mods
 
-1. Place your mod folder in the appropriate `mods/aircraft` or `mods/towers` directory
+1. Place your mod folder anywhere under `mods`, such as in `mods/aircraft` or `mods/towers`
 2. Restart TowerCab 3D
 3. The application will load your mod automatically
 4. Open **Mods and Scenery** to verify your mod was loaded correctly

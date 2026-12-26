@@ -1,0 +1,1856 @@
+[
+  {
+    "name": "valid minimal",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "valid full",
+    "manifest": {
+      "type": "scenery",
+      "name": "KSFO",
+      "author": "x",
+      "version": "1.0.0",
+      "description": "",
+      "airport": "ksfo",
+      "models": [
+        {
+          "id": "tower",
+          "role": "tower",
+          "modelFile": "models/Tower.GLTF",
+          "scale": 0.5,
+          "position": {
+            "lat": -90,
+            "lon": 180,
+            "height": 10,
+            "rotation": 45
+          },
+          "replaces": [
+            "way/1",
+            "relation/456"
+          ],
+          "flashingLight": {
+            "material": "obstruction_light",
+            "flashesPerMinute": 30
+          }
+        },
+        {
+          "id": "terminal",
+          "modelFile": "models/terminal.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "way/2"
+          ]
+        }
+      ],
+      "removes": [
+        "way/3"
+      ],
+      "cameraPosition": {
+        "lat": 37.6,
+        "lon": -122.3,
+        "height": 62,
+        "heading": 118
+      }
+    },
+    "errors": []
+  },
+  {
+    "name": "valid repeated buildings in one list",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "way/1",
+            "way/1"
+          ]
+        }
+      ],
+      "removes": [
+        "way/2",
+        "way/2"
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "valid steady model beside a flashing one on one file",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "flashingLight": {
+            "material": "lamp",
+            "flashesPerMinute": 60
+          }
+        },
+        {
+          "id": "b",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "valid airport with digits",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "K1A",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "root list",
+    "manifest": [
+      1.0,
+      {
+        "a": "\u00e9"
+      }
+    ],
+    "errors": [
+      "manifest: [1,{\"a\":\"\u00e9\"}] is not an object"
+    ]
+  },
+  {
+    "name": "root string",
+    "manifest": "x",
+    "errors": [
+      "manifest: \"x\" is not an object"
+    ]
+  },
+  {
+    "name": "missing name",
+    "manifest": {
+      "type": "scenery",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "name: missing, must be text"
+    ]
+  },
+  {
+    "name": "name as a number",
+    "manifest": {
+      "type": "scenery",
+      "name": 7,
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "name: 7 is not text"
+    ]
+  },
+  {
+    "name": "blank name with a byte order mark",
+    "manifest": {
+      "type": "scenery",
+      "name": "\ufeff",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "name: \"\ufeff\" is not text"
+    ]
+  },
+  {
+    "name": "author as a boolean",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": true,
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "author: true is not text"
+    ]
+  },
+  {
+    "name": "missing version",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "version: missing, must be text"
+    ]
+  },
+  {
+    "name": "version as a number",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": 1,
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "version: 1 is not text"
+    ]
+  },
+  {
+    "name": "description as a number",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "description": 1.0
+    },
+    "errors": [
+      "description: 1 is not text"
+    ]
+  },
+  {
+    "name": "description as null",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "description": null
+    },
+    "errors": [
+      "description: null is not text"
+    ]
+  },
+  {
+    "name": "missing airport",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "airport: missing, must be 3 or 4 letters or digits"
+    ]
+  },
+  {
+    "name": "long airport",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KSFOX",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "airport: \"KSFOX\" is not 3 or 4 letters or digits"
+    ]
+  },
+  {
+    "name": "short airport",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KS",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "airport: \"KS\" is not 3 or 4 letters or digits"
+    ]
+  },
+  {
+    "name": "non-ASCII airport",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJ\u00c9F",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "airport: \"KJ\u00c9F\" is not 3 or 4 letters or digits"
+    ]
+  },
+  {
+    "name": "missing models",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK"
+    },
+    "errors": [
+      "models: missing, must be a non-empty list"
+    ]
+  },
+  {
+    "name": "empty models",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": []
+    },
+    "errors": [
+      "models: [] is not a non-empty list"
+    ]
+  },
+  {
+    "name": "models as an object",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": {}
+    },
+    "errors": [
+      "models: {} is not a non-empty list"
+    ]
+  },
+  {
+    "name": "model as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        "x"
+      ]
+    },
+    "errors": [
+      "models[0]: \"x\" is not an object"
+    ]
+  },
+  {
+    "name": "role gate",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "gate"
+        }
+      ]
+    },
+    "errors": [
+      "models[0].role: \"gate\" is not \"tower\""
+    ]
+  },
+  {
+    "name": "role as a number",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": 1
+        }
+      ]
+    },
+    "errors": [
+      "models[0].role: 1 is not \"tower\""
+    ]
+  },
+  {
+    "name": "missing id",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].id: missing, must be text"
+    ]
+  },
+  {
+    "name": "blank id",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": " ",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].id: \" \" is not text"
+    ]
+  },
+  {
+    "name": "id as a number",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": 5,
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].id: 5 is not text"
+    ]
+  },
+  {
+    "name": "missing model file",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: missing, must be a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "model file as a number",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": 1,
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: 1 is not a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "model file tower.obj",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "tower.obj",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: \"tower.obj\" is not a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "model file ../a.glb",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "../a.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: \"../a.glb\" is not a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "model file a\\b.glb",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "a\\b.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: \"a\\\\b.glb\" is not a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "model file C:/a.glb",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "C:/a.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: \"C:/a.glb\" is not a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "model file http://x/a.glb",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "http://x/a.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: \"http://x/a.glb\" is not a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "model file /a.glb",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "/a.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: \"/a.glb\" is not a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "model file a/../b.glb",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "a/../b.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].modelFile: \"a/../b.glb\" is not a .glb or .gltf file inside the mod folder"
+    ]
+  },
+  {
+    "name": "zero scale",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "scale": 0
+        }
+      ]
+    },
+    "errors": [
+      "models[0].scale: 0 is not a number above 0"
+    ]
+  },
+  {
+    "name": "negative scale",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "scale": -1
+        }
+      ]
+    },
+    "errors": [
+      "models[0].scale: -1 is not a number above 0"
+    ]
+  },
+  {
+    "name": "scale as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "scale": "1"
+        }
+      ]
+    },
+    "errors": [
+      "models[0].scale: \"1\" is not a number above 0"
+    ]
+  },
+  {
+    "name": "scale as a boolean",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "scale": true
+        }
+      ]
+    },
+    "errors": [
+      "models[0].scale: true is not a number above 0"
+    ]
+  },
+  {
+    "name": "scale as null",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "scale": null
+        }
+      ]
+    },
+    "errors": [
+      "models[0].scale: null is not a number above 0"
+    ]
+  },
+  {
+    "name": "missing position",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb"
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position: missing, must be an object"
+    ]
+  },
+  {
+    "name": "position as a list",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": []
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position: [] is not an object"
+    ]
+  },
+  {
+    "name": "missing latitude",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position.lat: missing, must be a number from -90 to 90"
+    ]
+  },
+  {
+    "name": "latitude too high",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 90.1,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position.lat: 90.1 is not a number from -90 to 90"
+    ]
+  },
+  {
+    "name": "latitude as a boolean",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": true,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position.lat: true is not a number from -90 to 90"
+    ]
+  },
+  {
+    "name": "missing longitude",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position.lon: missing, must be a number from -180 to 180"
+    ]
+  },
+  {
+    "name": "longitude too high",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 180.5
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position.lon: 180.5 is not a number from -180 to 180"
+    ]
+  },
+  {
+    "name": "longitude as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": "0"
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position.lon: \"0\" is not a number from -180 to 180"
+    ]
+  },
+  {
+    "name": "height as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0,
+            "height": "1"
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position.height: \"1\" is not a number"
+    ]
+  },
+  {
+    "name": "rotation as a boolean",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0,
+            "rotation": true
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].position.rotation: true is not a number"
+    ]
+  },
+  {
+    "name": "replaces as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": "way/1"
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replaces: \"way/1\" is not a list"
+    ]
+  },
+  {
+    "name": "replaces id way/01",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "way/01"
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replaces[0]: \"way/01\" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "replaces id way/1 ",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "way/1 "
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replaces[0]: \"way/1 \" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "replaces id node/1",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "node/1"
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replaces[0]: \"node/1\" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "replaces id Way/1",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "Way/1"
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replaces[0]: \"Way/1\" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "replaces id way/\u0661",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "way/\u0661"
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replaces[0]: \"way/\u0661\" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "replaces id relation/0",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "relation/0"
+          ]
+        }
+      ]
+    },
+    "errors": [
+      "models[0].replaces[0]: \"relation/0\" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "removes as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "removes": "way/1"
+    },
+    "errors": [
+      "removes: \"way/1\" is not a list"
+    ]
+  },
+  {
+    "name": "malformed removed id",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "removes": [
+        "way/1",
+        "way-12"
+      ]
+    },
+    "errors": [
+      "removes[1]: \"way-12\" is not way/<number> or relation/<number>"
+    ]
+  },
+  {
+    "name": "flashing light as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "flashingLight": "x"
+        }
+      ]
+    },
+    "errors": [
+      "models[0].flashingLight: \"x\" is not an object"
+    ]
+  },
+  {
+    "name": "flashing light without fields",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "flashingLight": {}
+        }
+      ]
+    },
+    "errors": [
+      "models[0].flashingLight.material: missing, must be text",
+      "models[0].flashingLight.flashesPerMinute: missing, must be a number above 0 and at most 60"
+    ]
+  },
+  {
+    "name": "flashing light with wrong types",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "flashingLight": {
+            "material": 1,
+            "flashesPerMinute": "30"
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].flashingLight.material: 1 is not text",
+      "models[0].flashingLight.flashesPerMinute: \"30\" is not a number above 0 and at most 60"
+    ]
+  },
+  {
+    "name": "zero flashes",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "flashingLight": {
+            "material": "lamp",
+            "flashesPerMinute": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].flashingLight.flashesPerMinute: 0 is not a number above 0 and at most 60"
+    ]
+  },
+  {
+    "name": "too many flashes",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "flashingLight": {
+            "material": "lamp",
+            "flashesPerMinute": 61
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[0].flashingLight.flashesPerMinute: 61 is not a number above 0 and at most 60"
+    ]
+  },
+  {
+    "name": "camera as a string",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "cameraPosition": "x"
+    },
+    "errors": [
+      "cameraPosition: \"x\" is not an object"
+    ]
+  },
+  {
+    "name": "camera without fields",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "cameraPosition": {}
+    },
+    "errors": [
+      "cameraPosition.lat: missing, must be a number from -90 to 90",
+      "cameraPosition.lon: missing, must be a number from -180 to 180",
+      "cameraPosition.height: missing, must be a number"
+    ]
+  },
+  {
+    "name": "camera with bad values",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "cameraPosition": {
+        "lat": 91,
+        "lon": 0,
+        "height": 1,
+        "heading": "n"
+      }
+    },
+    "errors": [
+      "cameraPosition.lat: 91 is not a number from -90 to 90",
+      "cameraPosition.heading: \"n\" is not a number"
+    ]
+  },
+  {
+    "name": "id used twice",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        },
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[1].id: \"t\" is already used by models[0]"
+    ]
+  },
+  {
+    "name": "tower role used twice",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "tower"
+        },
+        {
+          "id": "b",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "tower"
+        }
+      ]
+    },
+    "errors": [
+      "models[1].role: \"tower\" is already used by models[0]"
+    ]
+  },
+  {
+    "name": "building named by two models and removes",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "way/1",
+            "way/2"
+          ]
+        },
+        {
+          "id": "b",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "relation/1",
+            "way/2"
+          ]
+        }
+      ],
+      "removes": [
+        "way/3",
+        "relation/1"
+      ]
+    },
+    "errors": [
+      "models[1].replaces[1]: \"way/2\" is already used by models[0]",
+      "removes[1]: \"relation/1\" is already used by models[1]"
+    ]
+  },
+  {
+    "name": "building named by a model and removes",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "replaces": [
+            "way/5"
+          ]
+        }
+      ],
+      "removes": [
+        "way/5"
+      ]
+    },
+    "errors": [
+      "removes[0]: \"way/5\" is already used by models[0]"
+    ]
+  },
+  {
+    "name": "flashing materials differ in one file",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "flashingLight": {
+            "material": "lamp",
+            "flashesPerMinute": 30
+          }
+        },
+        {
+          "id": "b",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "flashingLight": {
+            "material": "beacon",
+            "flashesPerMinute": 30
+          }
+        }
+      ]
+    },
+    "errors": [
+      "models[1].flashingLight.material: \"beacon\" differs from the one models[0] flashes in the same file"
+    ]
+  },
+  {
+    "name": "lists every bad field",
+    "manifest": {
+      "type": "scenery",
+      "name": 1,
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        },
+        {
+          "id": "b",
+          "modelFile": "b.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "scale": -1
+        }
+      ]
+    },
+    "errors": [
+      "name: 1 is not text",
+      "models[1].scale: -1 is not a number above 0"
+    ]
+  },
+  {
+    "name": "reports a model's bad fields in order",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "role": 1,
+          "flashingLight": 1,
+          "modelFile": 1,
+          "scale": 0,
+          "position": 1,
+          "replaces": 1
+        }
+      ]
+    },
+    "errors": [
+      "models[0].role: 1 is not \"tower\"",
+      "models[0].flashingLight: 1 is not an object",
+      "models[0].id: missing, must be text",
+      "models[0].modelFile: 1 is not a .glb or .gltf file inside the mod folder",
+      "models[0].scale: 0 is not a number above 0",
+      "models[0].position: 1 is not an object",
+      "models[0].replaces: 1 is not a list"
+    ]
+  }
+]

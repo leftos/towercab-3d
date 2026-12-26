@@ -7,6 +7,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Added
 - KSFO, KLAX, KDEN and KOAK have their real control towers, with landmarks such as KLAX's Theme Building and KDEN's tented terminal, modelled as they stand today and lit at night.
 - Scenery mods can replace an airport's generic 3D buildings with hand-made models, lit after dusk and with flashing obstruction lights, in the main view and in insets.
+- A checker for scenery mods comes with the app and finds faults before you load a mod; the modding guide now walks through making one.
 - Click or tap an aircraft's label to follow it, in the main view and in insets.
 - New **Graphics Quality** choice at the top of Settings → Graphics sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
 - New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
