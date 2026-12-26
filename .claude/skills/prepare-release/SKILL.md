@@ -192,7 +192,7 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
 
    The **Installing on macOS** footer is mandatory on every release (the build is unsigned); include it verbatim. Apply the body via `gh release edit vX.X.X-alpha --notes-file <path>` (write to a temp file under `.tmp/` to avoid quoting issues).
 
-   Whether an uploaded asset shows inline in the notes is not proven: open the draft and look. Where a picture does not show, replace its image line with a link, `[caption](<asset URL>)`, taking the URL from `gh release view vX.X.X-alpha --json assets`.
+   Uploaded pictures show inline in published notes. Their address may not work while the release is a draft, so a picture missing there is no fault: look again after publishing. One still missing then becomes a link, `[caption](<asset URL>)`, with the URL from `gh release view vX.X.X-alpha --json assets`.
 
 5. **Publish the release.** First show the owner the joined pictures, unless they have already seen these, and after publishing check again that each shows or links in the published notes.
 
