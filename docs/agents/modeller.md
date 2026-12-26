@@ -21,7 +21,7 @@ pwsh -NoProfile -File tools/gate.ps1 run --cd <WT> --log <WT>/.tmp/<name>.log --
 ```
 
 - The gate sends it to a builder, so it leaves this PC's graphics card alone. Paths after `--` are relative to the worktree, and everything under `.tmp/scenery/` comes back.
-- A run with `--install` writes `scenery/{ICAO}/`, which does not come back: run it here, as a second step with `--no-build --install` and `--local --reason "installs the model"` before the `--`.
+- A run with `--install` writes `scenery/{ICAO}/`. It goes through the gate like any other run, without `--local`, and the files it changed come back. Run it as a second step with `--no-build --install`, so that the GLB that was measured is the one installed.
 - The log's `CYCLES DEVICE` line says what drew the stills. Noise differs between graphics cards, so compare only stills drawn on one machine.
 
 - Build scripts: `scripts/scenery/{airport}/{model}.py`, sizes as named constants at the top, each with its dossier source in a comment. Helpers two models share live in `scripts/scenery/common/`.

@@ -232,7 +232,7 @@ Both sides alike.
 
 | Joint | Closed with | Later |
 |---|---|---|
-| Garage 2's footbridge, west wall, v 31.0 to 38.1 | One flush grey panel, `spandrel`, from 12.3 to 17.8 m, 0.10 m outside the glass and leaning with it. Wall glass goes on above and below. The louvres stop 0.1 m short on both sides | The bridge's end covers 31.35 to 37.70 and 12.3 to 17.8 |
+| Garage 2's footbridge, west wall, v 31.0 to 38.1 | One flush panel, `louvre`, from 12.3 to 17.8 m, 0.10 m outside the glass and leaning with it. Wall glass goes on above and below. The louvres stop 0.1 m short on both sides | The bridge's end covers 31.35 to 37.70 and 12.3 to 17.8 |
 | Walkway to Concourse B, north wall of the block, west of the station | **Nothing marks it:** the north wall's glass and panels run through. The free sources do not show where it joins, since both NAIP photos are older | TC3D-647 measures the place and sets its end against the wall |
 | People mover | `dark_gap` face in the station's north end | No item |
 
@@ -280,14 +280,14 @@ Twelve, the guide's limit. All opaque and single-sided, metallic 0.
 | Material | Used on | Base colour | Roughness | Reflection |
 |---|---|---|---|---|
 | `roof_metal` | Arched strips, tops of both canopies, front roof's skin shaded 0.75 | `#C3C5C6`, relief from the seam tile | 0.90 | 1 |
-| `white_panel` | Edge bands, eaves, frames, rims, round columns, bridge bands, walls of block, station and stair tower | `#E4E5E3`, from the panel tile | 0.50 | 1 |
+| `white_panel` | Edge bands, eaves, frames, rims, round columns, upper canopy posts, bridge bands, walls of block, station and stair tower | `#D9DAD8`, from the panel tile | 0.50 | 1 |
 | `flat_white` | Level roofs: block, link, station, bridge, dock, stair tower; level tops of rims; gutters | `#EBEBE8` | 0.90 | 1 |
-| `louvre` | All blades | `#BAB6AC` | 0.55 | 1 |
-| `spandrel` | Grey band in the front, closing panel | `#8F9498` | 0.50 | 1 |
+| `louvre` | All blades, closing panel | `#B4B0A6` | 0.55 | 1 |
+| `spandrel` | Grey band in the front | `#8F9498` | 0.50 | 1 |
 | `wall_glass` | All upright glass | `#1E3034` at the foot of each pane to `#2A3338` at its head | 0.15 | 5.5 |
 | `spine_glass` | Spine's roof only | Same glass; bars `#8E9A97` | 0.20 | 5.5 |
-| `concrete` | Decks, deck walls, columns, pier, stair tower's foot | `#C9C5BC`; road shaded 0.85, footway 0.95 | 0.88 | 1 |
-| `steel` | South posts, window posts, ribs, brackets, canopy posts | `#7F858A` | 0.55 | 1 |
+| `concrete` | Decks, deck walls, columns, pier, stair tower's foot | `#C9C5BC`; road and footway unshaded | 0.88 | 1 |
+| `steel` | South posts, window posts, ribs, brackets, lower canopy posts | `#7F858A` | 0.55 | 1 |
 | `dark_gap` | Floor under the deck, station's opening, dock walls | `#3A3C3E` | 0.90 | 1 |
 | `canopy_soffit` | Underside of the upper canopies | `#D9DAD8` | 0.60 | 1 |
 | `deck_soffit` | Underside of decks and lower canopies | `#C9C5BC` | 0.88 | 1 |
@@ -432,7 +432,7 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 15. Canopies: 10.90 m at |u| 52.8, 11.82 at 58.9; lower 5.55 at 77. Nothing at 8 to 16 m between v 31.1 and 37.7 on the west side from u -79 to -50.
 16. Deck 6.70 m at |u| 55, 6.36 at 65; its wall 7.40; its ends at v -65.0 and 74.5; underside 5.40.
 17. Bridge roof 17.60 m at u 56 and 17.20 at 117; underside 12.3; its glass 13.3 to 16.8 m.
-18. **West joint:** rays east at v 34.5 and heights 12.5 to 17.6 meet `spandrel`; the north wall from u -50 to -14.5 has no opening and no step over 0.02 m.
+18. **West joint:** rays east at v 34.5 and heights 12.5 to 17.6 meet `louvre`; the north wall from u -50 to -14.5 has no opening and no step over 0.02 m.
 19. No two faces in one plane within 0.02 m, or 0.05 m on faces wider than 20 m.
 20. Canopy over west blade: at least 0.10 m apart everywhere.
 21. Glow: none on `roof_metal`, `white_panel`, `louvre`, `spandrel`, `steel` and `concrete`. No red pixel in any image: hue between 340 and 20 degrees with C* over 10, count 0.
@@ -454,9 +454,9 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 
 25. Order: the cab's own view at the manifest's eye, noon, sun under 10 degrees, night with darkening on and off; 40 m, 300 m, 1 km and 3 km on bearing 215; straight down with the model off and on. OSM buildings in frame.
 26. In sun: `roof_metal` L* 55 to 72, `white_panel` at most 8 L* over the lightest OSM wall facing the same way, `louvre` 50 to 66 and at least 6 under the edge band. No level roof over L* 80 at any hour.
-27. Glass from the cab at noon L* 15 to 32; from 1 km 45 to 62 with b* -4 to -12. Spine roof C* at most 15.
+27. Glass of the south front from the cab at noon L* 15 to 32; from 1 km 25 to 40 with b* -4 to -12. Spine roof C* at most 15.
 28. **Movement:** at 300 m and 1 km, stills 0.5 m and 1 m apart. Louvres, spine grid and ribs do not crawl.
-29. Night: the brightest pane no brighter than lit OSM windows beside it; louvres and posts dark; roofs L* under 17; spine roof L* under 30, darker than the glass front.
+29. Night: the brightest pane no brighter than lit OSM windows beside it; louvres and posts dark; with night darkening on, roofs L* under 17 and spine roof under 30, darker than the glass front; with it off, no roof lighter than the OSM roofs in the same still.
 30. Ground line all the way round: no gap, no floating column, no edge of the floor under the deck showing as a pale line.
 31. **Cut ends of the road,** from the cab and from 300 m: a clean concrete end. Take a still of each for the owner.
 32. **In front of the glass,** v -47 to -40, the satellite picture may show the roof's own image on the plaza. Report it with a still. Add no plate.

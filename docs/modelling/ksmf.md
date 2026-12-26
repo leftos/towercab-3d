@@ -1,6 +1,6 @@
 # KSMF: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksmf.md), the sizes in the [brief](briefs/ksmf-tower.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksmf.md), the sizes in each building's brief; what holds for every model is in [the guide](README.md).
 
 The tower is complete and installed, and has been seen in the app by day, in low sun and at night, with terrain flattening on and off. It is the present tower, though a new one is planned.
 
@@ -75,3 +75,40 @@ Measure the ground at the six points in the brief before each new release of the
 - **The bank's sides differ under the blue sky colour.** There the south side stands 5 L\* over the soil at its toe and 9 over the darker soil farther off.
 - **The base roof is one plain tone,** where NAIP shows grey repair strips and stains.
 - **Bushes, stair rails and lamp posts are left out,** as the brief has it, so the bank looks barer than the real one.
+
+## Terminal B
+
+Built by `scripts/scenery/ksmf/terminal_b.py`: about 25,000 triangles, 1.5 MB, 12 materials, 6 images. The sizes are in its [brief](briefs/ksmf-terminal-b.md).
+
+### Measuring the real building
+
+- **The brief's roof, posts, blades and canopies fit the solved photos.** Laid over the west half of the dusk photo and over the photo of October 2026, their edges fall within about 3 pixels.
+- **The raised road's inner side has the same sloping foot as its outer beam.** Both photos show it beside the plaza, though the brief names the outer side only.
+- **The canopies' ribs end short of the tips** in the dusk photo. They stop 0.7 m inside them.
+- **The app draws the plaza level.** With terrain flattening on, the origin and both glass corners lie within 0.03 m of each other at 7.07 m, and with it off within 0.30 m. So `height` stays 0, and the terminal stands about 1 m lower beside the tower than the real one.
+
+### Building it
+
+- **Four helpers make nearly every part.** `slab` draws a sheet between two profiles, `rings` goes through loops of points, `walls` goes round a path, and `Plan` fills fields seen from above with steps between them.
+- **`Plan` needs heights that do not alternate round a corner.** Where two high fields meet only at a corner between two low ones, four walls share one upright edge and the shape counts as open.
+- **Ribs follow the sheet's straight pieces, not its circle.** Over a bay of 3.083 m the two differ by 0.012 m, enough to bring a rib's face into another one's plane.
+- **Spread a fold's drop over a bay on the underside.** Taken at once, 0.10 m bent the edge band's foot and the ribs.
+- **Give the lids inside walls and columns the shape of a pit.** A level lid lies hidden close behind the edge of whatever it carries.
+- **Keep each allowance of `hidden_levels` as narrow as its cause.** A range of heights for one harmless face also passed the deck's wall top, which then showed at 1 km as a dashed line along the whole wall.
+- **Keep a drawing's edge off the edge of its area in a shared image.** A bar drawn half on each side of the border showed as a broken hairline in the middle of the spine's glass, because the app blends neighbouring pixels. The spine's ground floor starts 0.30 m inside its half, and the drawing goes on past its own middle.
+- **Moving a drawing inside the image moves it over the panes' tones.** Each bay has a tone of its own, and the edge between two of them then lay inside a pane. The spine's ground floor has one tone out to its outer post, where a bar hides the change.
+- **A check that finds parts by material needs its own limits.** The closed panel is in the blades' material, and its lower edge counted as a blade over the canopy until the check left out its place.
+
+### Seen in the app
+
+- **The winter noon sun lights the south front square on.** White panels of `#E4E5E3` measured L\* 79, beside at most 70 on the OSM walls that face the same way. `#D9DAD8` gives 75.
+- **A weak glow needs less than the table says.** The spine's roof at 0.12 measured L\* 34 at night with darkening on; (0.080, 0.072, 0.064) gives 27.
+- **Grey in shade turns nearly black.** The tone curve takes most from dark colours. `#8F9498` on the closed panel in the west wall measured L\* 24 to 26 at noon and looked dark blue; the blades' own `#B4B0A6` gives 28 to 30, without the blue. The upper canopy posts measured 37 to 46 in steel, `#7F858A`, and 62 to 74 in `white_panel`.
+- **From the cab the tower's own catwalk hides the near end of the east deck.** The west one is in view.
+
+### Still open
+
+- **Glass from 1 km is darker than the look guide's range,** about L\* 30. It measures the same from 5 and from 40 m up, so looking down on it is not the reason.
+- **A few faint dashes are left on the front roof's rim and on the spine's front edge** at 300 m and 1 km. The rim's skin runs level at its top and cannot turn away from the viewer.
+- **The deck's road is darker than the concrete road in the satellite picture** at both cut ends, about L\* 61 beside 75, though it is unshaded.
+- **The lane lines on the deck are faint.** They stand about 3 L\* over the unshaded road, and at 300 m they can hardly be seen.
