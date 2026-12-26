@@ -257,7 +257,7 @@ import {
 } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
-import { nearestCloudCell } from '@/utils/cloudNoise'
+import { cloudCellsWithin } from '@/utils/cloudNoise'
 import { drawnFog } from '@/utils/drawnFog'
 import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
@@ -429,6 +429,71 @@ describe('useCesiumWeatherStages cloud noise', () => {
     expect(shape[4]).toBe(0)
     expect(cells[0]).toBeGreaterThan(0)
     expect([cells[3], cells[7]]).toEqual([0, 0])
+  })
+
+  it('tells the cloud pass which layers overlap', async () => {
+    weather.cloudLayers = [
+      { altitude: 300, coverage: 0.4375, type: 'SCT', convective: null },
+      { altitude: 1200, coverage: 0.1875, type: 'FEW', convective: 'CB' },
+      { altitude: 1300, coverage: 0.6875, type: 'BKN', convective: null },
+    ]
+    await renderSettled(fakeViewer())
+    expect(uniform('u_layerGroup')).toEqual(new Cesium.Cartesian4(0, 1, 1, 3))
+  })
+
+  describe('held forms', () => {
+    const covered = (coverage: number) => [
+      { altitude: 900, coverage, type: coverage >= 0.625 ? 'BKN' : 'SCT', convective: null },
+    ]
+    /** Whether the first layer is drawn as clouds that stand apart (cumulus) */
+    const apart = () => (uniform('u_formShape') as Cesium.Matrix4)[0] > 0
+
+    async function heldCumulus(): Promise<FakeViewer> {
+      const viewer = fakeViewer()
+      weather.cloudLayers = covered(0.62)
+      await renderSettled(viewer)
+      weather.cloudLayers = covered(0.63)
+      settle(viewer)
+      expect(apart()).toBe(true)
+      return viewer
+    }
+
+    it.each([false, true])('holds a form just past its limit (inset: %s)', async (isInset) => {
+      options = { ...OPTIONS, isInset, insetAreaShare: isInset ? 0.6 : null }
+      const viewer = await heldCumulus()
+      weather.cloudLayers = covered(0.67)
+      settle(viewer)
+      expect(apart()).toBe(false)
+    })
+
+    it.each([
+      [
+        'the debug override is set',
+        () => {
+          weather.isDebugOverriding = true
+        },
+      ],
+      [
+        'the airport changes',
+        () => {
+          options = { ...options, airportIcao: 'KSFO' }
+        },
+      ],
+    ])('drops it when %s', async (_case, change) => {
+      const viewer = await heldCumulus()
+      change()
+      settle(viewer)
+      expect(apart()).toBe(false)
+    })
+
+    it('drops it when the clouds are switched off', async () => {
+      const viewer = await heldCumulus()
+      settings.weather.showClouds = false
+      settle(viewer)
+      settings.weather.showClouds = true
+      settle(viewer)
+      expect(apart()).toBe(false)
+    })
   })
 
   it('gives the cloud pass the noise cubes and the cell map', async () => {
@@ -831,7 +896,7 @@ describe('useCesiumWeatherStages lightning', () => {
     expect(flashPos().z).toBeCloseTo(1000 + 0.45 * 450, 6)
   })
 
-  it('starts the flash in the middle of a cumulonimbus, wherever it would have fallen', async () => {
+  it('moves the flash into the middle of a cumulonimbus near its bearing', async () => {
     writeMetar('KOAK', true)
     weather.cloudLayers = [{ altitude: 900, coverage: 0.4375, type: 'SCT', convective: 'CB' }]
     // A map on which every cloud fills its place.
@@ -841,16 +906,32 @@ describe('useCesiumWeatherStages lightning', () => {
     frame(viewer)
     frame(viewer, 1100)
     frame(viewer, 16)
-    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(90)
+    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(180)
     frame(viewer, 16)
     expect(uniform('u_flash')).toBeGreaterThan(0)
     const { x, y, z } = flashPos()
     const place = uniform('u_noisePlace') as Cesium.Cartesian2
     const at = { x: (x + place.x) / 16000, y: (y + place.y) / 16000 }
-    const middle = nearestCloudCell(new Uint8Array(512 ** 2 * 2).fill(255), at, 1)
-    expect(middle?.x).toBeCloseTo(at.x, 2)
-    expect(middle?.y).toBeCloseTo(at.y, 2)
+    expect(cloudCellsWithin(new Uint8Array(512 ** 2 * 2).fill(255), at, 1, 0.001)).toHaveLength(1)
+    expect(Math.abs(Cesium.Math.toDegrees(Math.atan2(x, y)) - 180)).toBeLessThan(30)
+    expect(Math.hypot(x, y)).toBeLessThan(20000)
     expect(z).toBeCloseTo(900 + 0.45 * 8000, 6)
+  })
+
+  it('leaves the flash where it was meant when no cumulonimbus is near its bearing', async () => {
+    writeMetar('KOAK', true)
+    weather.cloudLayers = [{ altitude: 900, coverage: 0.4375, type: 'SCT', convective: 'CB' }]
+    // A map without a cloud.
+    cloudNoise.loaded = { cells: new Uint8Array(512 ** 2 * 2) }
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    frame(viewer, 1100)
+    frame(viewer, 16)
+    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(90)
+    frame(viewer, 16)
+    const { x, y } = flashPos()
+    expect(Cesium.Math.toDegrees(Math.atan2(x, y))).toBeCloseTo(90, 1)
   })
 
   it('keeps the flash among the four drawn layers under an overcast fifth', async () => {

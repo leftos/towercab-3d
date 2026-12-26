@@ -13,12 +13,17 @@ Pairs in `img/`, `<view>-before.webp` (main) and `<view>-after.webp`, same camer
 | `ovc-stratus` | OVC008 | stratus |
 | `bkn-stratocumulus` | BKN035 | stratocumulus, as before |
 | `sct-tcu` | SCT030TCU | towering cumulus |
-| `cb-under-bkn` | FEW025CB BKN090 | cumulonimbus cut off under stratocumulus |
+| `cb-under-bkn` | FEW025CB BKN090 | cumulonimbus that rises through stratocumulus |
+| `cb-through-bkn` | FEW025CB BKN030 | cumulonimbus, whose tower the deck hides |
+| `cb-level-bkn` | FEW030CB BKN030 | the same with both bases at one height |
+| `above-cb-through-bkn` | SCT030CB BKN035 from 12,000 m | cumulonimbus over the deck it rises through |
 | `cb-open` | FEW030CB | cumulonimbus with its anvil |
 | `above-sct` | SCT030 from 3,500 m | cumulus |
 | `above-cb` | SCT030CB from 12,000 m | cumulonimbus |
 | `cb-dusk` | FEW030CB at 16:18 | cumulonimbus |
 | `inset-cb` | FEW030CB, main view and an inset | cumulonimbus |
+
+The last three views have `<view>-in-turn.webp` in place of a picture before: the same tree with overlapping layers drawn one after the other, as they were at first. Without wind and with the clock held, two pictures of one view still differ by the grain of the march.
 
 `cb-flash-after.webp` is a flash of lightning inside the cumulonimbus at night; it has no picture before.
 
@@ -33,11 +38,15 @@ Pairs in `img/`, `<view>-before.webp` (main) and `<view>-after.webp`, same camer
 | FEW, SCT | below 6,500 ft | cumulus, 500 and 700 m |
 | FEW, SCT | from 6,500 ft | flat patches of stratocumulus, 250 and 350 m |
 
-The top of a cumulonimbus, towering cumulus or cumulus stays under the next layer's base; cumulus keeps at least 250 m.
+The top of cumulus stays under the next layer's base, but cumulus keeps at least 250 m. A cumulonimbus ends under the lowest layer that leaves it at least 2,000 m, a towering cumulus under the lowest that leaves it 1,000 m; they rise through nearer layers, and are not shaded by them. Only the four layers drawn count.
+
+Layers whose slabs overlap are drawn together: a ray gathers from all of them in the order of distance. Between two stations, a merged layer is a CB or TCU when the stations that report it hold at least half of its weight.
+
+A layer hardly past a limit of the table (0.04 of cover or 150 ft) keeps the type it was last drawn as, until the clouds are switched off, the airport changes or the debug panel takes or releases the weather. An inset does not learn of the debug panel.
 
 ## Cost
 
-GPU time per frame of the clouds at 1920x1080, RTX 4090, in milliseconds, both trees measured with `cost.json` on the same browser:
+GPU time per frame of the clouds at 1920x1080, RTX 4090, in milliseconds, both trees measured with `cost.json` on the same browser. "After" is a tree that still drew overlapping layers one after the other, so `storm-four` and `cb-under-bkn`, whose layers overlap, stand to be measured again, and `cb-through-decks` (FEW030CB BKN030 OVC100, at most 1.6 ms at High) for the first time:
 
 | View | High before | High after | Medium before | Medium after |
 |---|---|---|---|---|
@@ -72,9 +81,9 @@ Percent of the picture more than half covered, looking straight down from 40 km.
 | BKN | stratocumulus | 74.1 | 74.4 | 75.1 |
 | BKN | towering cumulus | 73.1 | 72.8 | 73.3 |
 | BKN | cumulonimbus | 71.8 | 72.1 | 73.4 |
-| FEW | cumulonimbus cut off by a layer above | 9.5 | 9.9 | 9.6 |
-| SCT | cumulonimbus cut off | 37.7 | 40.5 | 40.1 |
-| BKN | cumulonimbus cut off | 74.2 | 74.1 | 74.4 |
+| FEW | cumulonimbus cut off by a layer above | 10.1 | 10.0 | 9.2 |
+| SCT | cumulonimbus cut off | 40.0 | 40.6 | 41.1 |
+| BKN | cumulonimbus cut off | 76.5 | 76.3 | 76.1 |
 | SCT | towering cumulus cut off | 40.0 | 40.0 | 41.9 |
 | BKN | towering cumulus cut off | 75.1 | 73.9 | 76.1 |
 | OVC | baseline | 100.0 | 100.0 | 100.0 |

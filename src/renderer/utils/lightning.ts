@@ -27,6 +27,7 @@ import {
   WEATHER_REFRESH_INTERVAL,
   WEATHER_STAGE_SUN_SHADE_COVERAGE,
 } from '@/constants'
+import { LIGHTNING_BEARING_TIE_DEG, LIGHTNING_CLOUD_BEARING_MAX_DEG } from '@/constants/weather'
 import type { CloudLayerUniform } from '@/utils/cloudForm'
 
 /** Draws numbers from 0 up to but not including 1 */
@@ -341,6 +342,54 @@ export function stormInput(report: StormReport, nowMs: number): StormInput {
 export function steppedReport(report: StormReport, nowMs: number): StormReport {
   const waiting = report.waitUntilMs !== null && nowMs < report.waitUntilMs
   return { ...report, instantChange: false, waitUntilMs: waiting ? report.waitUntilMs : null }
+}
+
+/** A horizontal place in meters, in axes shared by all that are compared */
+export interface FlashPlace {
+  eastM: number
+  northM: number
+}
+
+/** Distance and bearing (degrees clockwise from north) of a place from another */
+function fromPlace(from: FlashPlace, to: FlashPlace): { distanceM: number; bearingDeg: number } {
+  const [eastM, northM] = [to.eastM - from.eastM, to.northM - from.northM]
+  return { distanceM: Math.hypot(eastM, northM), bearingDeg: (Math.atan2(eastM, northM) * 180) / Math.PI }
+}
+
+/**
+ * The cloud a flash moves into: of those within LIGHTNING_DISTANCE_MAX_M of the camera and within the drawn deck,
+ * the one nearest to the flash's bearing from the camera; of several within LIGHTNING_BEARING_TIE_DEG of that one,
+ * the nearest to the camera.
+ *
+ * @param input.clouds - Middles of the clouds
+ * @param input.camera - Where the camera is
+ * @param input.flash - Where the flash was meant to be
+ * @param input.center - Middle of the drawn deck
+ * @param input.radiusM - Radius of the drawn deck
+ * @returns The cloud's middle, or null when none is within LIGHTNING_CLOUD_BEARING_MAX_DEG of the flash's bearing
+ */
+export function cloudForFlash(input: {
+  clouds: readonly FlashPlace[]
+  camera: FlashPlace
+  flash: FlashPlace
+  center: FlashPlace
+  radiusM: number
+}): FlashPlace | null {
+  const { clouds, camera, flash, center, radiusM } = input
+  const { bearingDeg: flashDeg } = fromPlace(camera, flash)
+  const near = clouds
+    .map((cloud) => {
+      const { distanceM, bearingDeg } = fromPlace(camera, cloud)
+      const turnDeg = wrapDegrees(bearingDeg - flashDeg)
+      return { cloud, distanceM, offDeg: Math.min(turnDeg, 360 - turnDeg) }
+    })
+    .filter(
+      ({ distanceM, offDeg }) => distanceM <= LIGHTNING_DISTANCE_MAX_M && offDeg <= LIGHTNING_CLOUD_BEARING_MAX_DEG,
+    )
+    .filter(({ cloud }) => fromPlace(center, cloud).distanceM <= radiusM)
+  const leastDeg = Math.min(...near.map(({ offDeg }) => offDeg))
+  const tied = near.filter(({ offDeg }) => offDeg <= leastDeg + LIGHTNING_BEARING_TIE_DEG)
+  return tied.sort((a, b) => a.distanceM - b.distanceM)[0]?.cloud ?? null
 }
 
 /** Where a flash sits against the cloud layers drawn */

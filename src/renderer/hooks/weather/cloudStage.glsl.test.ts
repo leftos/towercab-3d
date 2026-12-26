@@ -94,9 +94,7 @@ describe('cloud deck shader', () => {
     expect(glslFunction(CLOUD_STAGE_FS, 'vec2 noisePlace(')).toContain(
       'return vec2(dot(u_noiseEast, p), dot(u_noiseNorth, p)) + u_noisePlace;',
     )
-    const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
-    expect(main).toContain('g_drift = layerDrift(i);')
-    expect(main.indexOf('g_drift = layerDrift(i);')).toBeLessThan(main.indexOf('marchLayer('))
+    expect(glslFunction(CLOUD_STAGE_FS, 'void takeForm(')).toContain('g_drift = layerDrift(i);')
   })
 
   it('marches each layer with the sun shade its layer data gives it', () => {
@@ -145,11 +143,10 @@ describe('cloud noise in the shader', () => {
   })
 
   it('takes the form of each layer before it marches it', () => {
-    const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
-    for (const form of ['g_shape = u_formShape[i];', 'g_cells = u_formCells[i];', 'g_uneven = u_formUneven[i];']) {
-      expect(main).toContain(form)
-      expect(main.indexOf(form)).toBeLessThan(main.indexOf('marchLayer('))
-    }
+    const takeForm = glslFunction(CLOUD_STAGE_FS, 'void takeForm(')
+    for (const form of ['g_shape = u_formShape[i];', 'g_cells = u_formCells[i];', 'g_uneven = u_formUneven[i];'])
+      expect(takeForm).toContain(form)
+    expect(glslFunction(CLOUD_STAGE_FS, 'void main(')).toMatch(/takeForm\(i\);\s*marchLayer\(/)
   })
 
   it('fades what the detail adds out at both faces of the slab, and keeps what it takes away', () => {
@@ -168,6 +165,46 @@ describe('cloud noise in the shader', () => {
   it('has a cloud pass without clouds that needs no noise', () => {
     expect(NO_CLOUDS_FS).toContain('out_FragColor = vec4(0.0);')
     expect(NO_CLOUDS_FS).not.toContain('uniform')
+  })
+})
+
+describe('overlapping layers in the shader', () => {
+  const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
+  const group = glslFunction(CLOUD_STAGE_FS, 'void marchGroup(')
+
+  it('marches a layer that overlaps no other alone, and those that do once, together', () => {
+    expect(main).toMatch(
+      /if \(standsAlone\(i, count\)\) \{[^}]*marchLayer\([^}]*\} else if \(leadsGroup\(i, below\)\) \{[^}]*marchGroup\(/,
+    )
+    expect(glslFunction(CLOUD_STAGE_FS, 'bool standsAlone(')).toContain(
+      'return layerGroup(i) == i && (i + 1 >= count || layerGroup(i + 1) != i);',
+    )
+    expect(glslFunction(CLOUD_STAGE_FS, 'bool leadsGroup(')).toContain(
+      'return i < below ? i + 1 == below || layerGroup(i + 1) != layerGroup(i) : layerGroup(i) == i;',
+    )
+  })
+
+  it('takes the samples of all of them in the order of distance', () => {
+    const nearest = glslFunction(CLOUD_STAGE_FS, 'int nearestMarch(')
+    expect(nearest).toContain(
+      'if (marches[j].t < marches[j].to && (nearest < 0 || marches[j].t < marches[nearest].t)) {',
+    )
+    expect(group).toContain('int j = nearestMarch(marches);')
+    expect(group).toContain('if (j < 0 || got.transmittance < 0.01) {')
+  })
+
+  it('takes each sample with the form, drift and shade of its own layer', () => {
+    expect(group.match(/takeForm\(j\);/g)).toHaveLength(2)
+    expect(group.lastIndexOf('takeForm(j);')).toBeLessThan(group.indexOf('gather('))
+    expect(group).toContain('gather(got, ro + rd * m.t, layer, layerShade(j), sun, m.t, m.dt);')
+  })
+
+  it('steps through each of them as it would alone', () => {
+    const start = glslFunction(CLOUD_STAGE_FS, 'March startMarch(')
+    expect(start).toContain('cellGrowth(stretch)')
+    expect(glslFunction(CLOUD_STAGE_FS, 'void marchCells(')).toContain('cellGrowth(stretch)')
+    expect(start).toContain('(stretch.y - stretch.x) / u_steps')
+    expect(glslFunction(CLOUD_STAGE_FS, 'void nextCellStep(')).toMatch(/if \(m\.near \|\| nearTo\) \{/)
   })
 })
 

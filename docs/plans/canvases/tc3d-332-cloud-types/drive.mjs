@@ -245,9 +245,9 @@ const CASES = {
   // Under a layer that cuts them off and adds its own share, that of 'flat FEW'
   'cut tcu SCT': ['SCT', 3000, 'TCU', 1740, 9000],
   'cut tcu BKN': ['BKN', 3000, 'TCU', 1740, 9000],
-  'cut cb FEW': ['FEW', 3000, 'CB', 1740, 9000],
-  'cut cb SCT': ['SCT', 3000, 'CB', 1740, 9000],
-  'cut cb BKN': ['BKN', 3000, 'CB', 1740, 9000],
+  'cut cb FEW': ['FEW', 3000, 'CB', 2170, 10500],
+  'cut cb SCT': ['SCT', 3000, 'CB', 2170, 10500],
+  'cut cb BKN': ['BKN', 3000, 'CB', 2170, 10500],
 }
 
 const FAR_PICTURES = 24

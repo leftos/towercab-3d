@@ -5,9 +5,12 @@
 
 import { FEET_TO_METERS } from '@/constants'
 import {
+  CB_THICKNESS_MIN_M,
   CLOUD_CAP_SHARE,
+  CLOUD_CEILING_COVERAGE_THRESHOLD,
   CLOUD_CELL_FILL,
   CLOUD_CELLS,
+  CLOUD_FORM_HOLD,
   CLOUD_LAYER_APART_M,
   CLOUD_NOISE,
   CLOUD_SHEETS,
@@ -17,6 +20,7 @@ import {
   CUMULUS_BASE_BELOW_FT,
   CUMULUS_THICKNESS_MIN_M,
   STRATUS_BASE_BELOW_FT,
+  TCU_THICKNESS_MIN_M,
 } from '@/constants/weather'
 import type { CloudLayer } from '@/types'
 
@@ -39,37 +43,70 @@ function isCellForm(form: CloudForm): form is CellForm {
   return form in CLOUD_CELLS
 }
 
+function isBroken(type: string): boolean {
+  return type === 'BKN' || type === 'OVC'
+}
+
 function formOf({ altitude, type, convective }: CloudLayer): CloudForm {
   if (convective === 'CB') return 'cumulonimbus'
   if (convective === 'TCU') return 'toweringCumulus'
-  if (type === 'BKN' || type === 'OVC') {
+  if (isBroken(type)) {
     return altitude < STRATUS_BASE_BELOW_FT * FEET_TO_METERS ? 'stratus' : 'stratocumulus'
   }
   const low = altitude < CUMULUS_BASE_BELOW_FT * FEET_TO_METERS
   return low && (type === 'FEW' || type === 'SCT') ? 'cumulus' : 'stratocumulus'
 }
 
+const FORM_LIMITS_M = [STRATUS_BASE_BELOW_FT, CUMULUS_BASE_BELOW_FT].map((feet) => feet * FEET_TO_METERS)
+
+/** The layer as it is, and with its cover, its base or both on the other side of a limit it is hardly past */
+function nearbyLayers(layer: CloudLayer): CloudLayer[] {
+  const { altitude, coverage, type } = layer
+  const nearCover = Math.abs(coverage - CLOUD_CEILING_COVERAGE_THRESHOLD) < CLOUD_FORM_HOLD.coverage
+  const types = nearCover ? [type, isBroken(type) ? 'SCT' : 'BKN'] : [type]
+  const across = FORM_LIMITS_M.filter((limit) => Math.abs(altitude - limit) < CLOUD_FORM_HOLD.baseFt * FEET_TO_METERS)
+  const altitudes = [altitude, ...across.map((limit) => (altitude < limit ? limit : limit - 1))]
+  return types.flatMap((nearType) => altitudes.map((base) => ({ ...layer, type: nearType, altitude: base })))
+}
+
+/** The layer to take the form of: one on the near side of a limit while the form drawn last calls for it */
+function heldLayer(layer: CloudLayer, held: CloudForm | null): CloudLayer {
+  return nearbyLayers(layer).find((nearby) => formOf(nearby) === held) ?? layer
+}
+
+/** Height that the layers above leave to clouds of a form, or Infinity where none cuts them off */
+function roomUnder(baseM: number, form: CellForm, basesM: readonly number[]): number {
+  const rooms = basesM
+    .filter((aboveM) => aboveM - baseM >= CLOUD_LAYER_APART_M)
+    .map((aboveM) => (aboveM - baseM) * CLOUD_CAP_SHARE)
+  if (form === 'cumulus') return Math.max(Math.min(...rooms), CUMULUS_THICKNESS_MIN_M)
+  const leastM = form === 'cumulonimbus' ? CB_THICKNESS_MIN_M : TCU_THICKNESS_MIN_M
+  return Math.min(...rooms.filter((roomM) => roomM >= leastM))
+}
+
 /**
  * The form a layer is drawn as and its thickness.
  *
  * CB and TCU decide first. Broken and overcast layers are stratus under STRATUS_BASE_BELOW_FT and stratocumulus from
- * there; few and scattered ones are cumulus under CUMULUS_BASE_BELOW_FT and flat patches from there. The top of
- * clouds that stand apart stays under the next layer's base.
+ * there; few and scattered ones are cumulus under CUMULUS_BASE_BELOW_FT and flat patches from there. Hardly past one
+ * of these limits (CLOUD_FORM_HOLD), a layer keeps the form it was last drawn as. The top of cumulus stays under the next
+ * layer's base; a CB or TCU ends under the lowest layer that leaves it its least thickness, and rises through nearer ones.
  *
  * @param layer - A layer with cloud in it
- * @param basesM - The bases of the report's cloudy layers in meters, in any order; its own may be among them
+ * @param basesM - The bases of the layers drawn in meters, in any order; its own may be among them
+ * @param held - The form it was last drawn as, or null for a layer not drawn before
  */
 export function cloudFormOf(
   layer: CloudLayer,
   basesM: readonly number[],
+  held: CloudForm | null,
 ): { form: CloudForm; thicknessM: number; capped: boolean } {
-  const form = formOf(layer)
-  const thicknessM = CLOUD_THICKNESS_M[form][layer.type] ?? CLOUD_THICKNESS_M[form].other
+  const drawnLike = heldLayer(layer, held)
+  const form = formOf(drawnLike)
+  const thicknessM = CLOUD_THICKNESS_M[form][drawnLike.type] ?? CLOUD_THICKNESS_M[form].other
   if (!isCellForm(form)) return { form, thicknessM, capped: false }
-  const above = basesM.filter((baseM) => baseM - layer.altitude >= CLOUD_LAYER_APART_M)
-  const roomM = (Math.min(...above) - layer.altitude) * CLOUD_CAP_SHARE
-  if (roomM >= thicknessM) return { form, thicknessM, capped: false }
-  return { form, thicknessM: form === 'cumulus' ? Math.max(roomM, CUMULUS_THICKNESS_MIN_M) : roomM, capped: true }
+  const roomM = roomUnder(layer.altitude, form, basesM)
+  return roomM < thicknessM ? { form, thicknessM: roomM, capped: true } : { form, thicknessM, capped: false }
 }
 
 /**

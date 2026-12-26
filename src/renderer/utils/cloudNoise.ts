@@ -5,7 +5,7 @@
  *
  * Pure and deterministic: only arithmetic and square roots that every engine rounds alike, so
  * `scripts/dev/cloudNoise.ts` writes the same files on every machine. The app loads those files and calls
- * only `noiseMips`, `cellMapMips` and `nearestCloudCell`.
+ * only `noiseMips`, `cellMapMips` and `cloudCellsWithin`.
  */
 
 /** Cells along a side of the shape cube */
@@ -328,39 +328,33 @@ export function cellMapMips(texels: Uint8Array, size: number): Uint8Array[] {
   return mips
 }
 
-/** Cells each way that `nearestCloudCell` looks */
-const CELL_SEARCH = 2
-
 function texelAt(cells: number): number {
   const wrapped = ((cells % CLOUD_CELL_MAP_CELLS) + CLOUD_CELL_MAP_CELLS) % CLOUD_CELL_MAP_CELLS
   return Math.floor((wrapped / CLOUD_CELL_MAP_CELLS) * CLOUD_CELL_MAP_SIZE) % CLOUD_CELL_MAP_SIZE
 }
 
 /**
- * The middle of the nearest cloud that stands where clouds fill a share of the sky.
+ * The middles of the clouds near a place that stand where clouds fill a share of the sky.
  *
  * @param map - The cell map
  * @param at - Where to look from, in cells; any distance from the map's corner, since it repeats
  * @param share - Share of the sky the clouds fill, 0..1
- * @returns Its place in cells, or null when no cloud within two cells is there at that share
+ * @param reach - How far to look, in cells
+ * @returns Their places in cells
  */
-export function nearestCloudCell(
+export function cloudCellsWithin(
   map: Uint8Array,
   at: { x: number; y: number },
   share: number,
-): { x: number; y: number } | null {
-  let nearest: { x: number; y: number } | null = null
-  let best = Infinity
-  for (let iy = Math.floor(at.y) - CELL_SEARCH; iy <= Math.floor(at.y) + CELL_SEARCH; iy++) {
-    for (let ix = Math.floor(at.x) - CELL_SEARCH; ix <= Math.floor(at.x) + CELL_SEARCH; ix++) {
+  reach: number,
+): { x: number; y: number }[] {
+  const found: { x: number; y: number }[] = []
+  for (let iy = Math.floor(at.y - reach); iy <= Math.floor(at.y + reach); iy++) {
+    for (let ix = Math.floor(at.x - reach); ix <= Math.floor(at.x + reach); ix++) {
       const { x, y } = cellMiddle(ix, iy)
       const outside = 1 - map[(texelAt(y) * CLOUD_CELL_MAP_SIZE + texelAt(x)) * 2] / 255
-      const distance = Math.hypot(x - at.x, y - at.y)
-      if (outside * outside < share && distance < best) {
-        nearest = { x, y }
-        best = distance
-      }
+      if (outside * outside < share && Math.hypot(x - at.x, y - at.y) <= reach) found.push({ x, y })
     }
   }
-  return nearest
+  return found
 }

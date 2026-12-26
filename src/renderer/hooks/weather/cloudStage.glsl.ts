@@ -16,6 +16,7 @@ import { CLOUD_CELL_MAP_CELLS } from '@/utils/cloudNoise'
  * The clouds are shaped from two cubes of noise (`utils/cloudNoise.ts`) that repeat through the sky. A layer is
  * either a sheet, one field of noise under a threshold, or clouds that stand apart, each on a place of the cell map
  * with a flat base and an outline of its own; `utils/cloudForm.ts` picks which and gives the numbers.
+ * Layers whose slabs overlap are marched together, sample by sample in the order of distance.
  * Cloud layers sit on a datum that falls away with the earth's curvature (`deckZ`),
  * mirrored on the CPU in `utils/cloudDeckGeometry.ts`.
  *
@@ -169,6 +170,9 @@ uniform vec4 u_layer2;
 uniform vec4 u_layer3;
 // Per layer (x..w = layer 0..3): 1 when a higher BKN or OVC layer shades it from direct sun.
 uniform vec4 u_layerShade;
+// Per layer (x..w = layer 0..3): the lowest of the layers whose slabs overlap its own, directly or through others; itself
+// when none does.
+uniform vec4 u_layerGroup;
 // Per layer (a column each): distance between its clouds in meters (0 for a sheet), size of the billows, how steeply it
 // thickens, how much darker its underside is.
 uniform mat4 u_formShape;
@@ -396,11 +400,26 @@ float layerShade(int i) {
   return u_layerShade.w;
 }
 
+int layerGroup(int i) {
+  if (i == 0) return int(u_layerGroup.x);
+  if (i == 1) return int(u_layerGroup.y);
+  if (i == 2) return int(u_layerGroup.z);
+  return int(u_layerGroup.w);
+}
+
 vec2 layerDrift(int i) {
   if (i == 0) return vec2(u_layerDriftX.x, u_layerDriftY.x);
   if (i == 1) return vec2(u_layerDriftX.y, u_layerDriftY.y);
   if (i == 2) return vec2(u_layerDriftX.z, u_layerDriftY.z);
   return vec2(u_layerDriftX.w, u_layerDriftY.w);
+}
+
+// Makes layer i the one the density and the light are taken of.
+void takeForm(int i) {
+  g_drift = layerDrift(i);
+  g_shape = u_formShape[i];
+  g_cells = u_formCells[i];
+  g_uneven = u_formUneven[i];
 }
 
 // Exit distance of the ray from the cylinder of radius u_radius around the airport.
@@ -502,10 +521,15 @@ const float CELL_STEP_M = 4000.0;
 // Share of the preset's steps taken before the finer ones.
 const float CELL_STEP_SHARE = 0.75;
 
+// Factor from one of those steps to the next.
+float cellGrowth(vec2 stretch) {
+  return pow((stretch.y + CELL_STEP_M) / (stretch.x + CELL_STEP_M), 1.0 / (CELL_STEP_SHARE * u_steps));
+}
+
 // Clouds that stand apart leave most of the way clear, so it is crossed in steps that only ask whether one is near, and
 // each step with one near at either end is taken again in finer ones.
 void marchCells(vec3 ro, vec3 rd, vec2 stretch, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
-  float growth = pow((stretch.y + CELL_STEP_M) / (stretch.x + CELL_STEP_M), 1.0 / (CELL_STEP_SHARE * u_steps));
+  float growth = cellGrowth(stretch);
   float from = stretch.x;
   float next = (from + CELL_STEP_M) * pow(growth, jitter);
   bool nearFrom = nearCell(ro + rd * from, layer);
@@ -541,6 +565,109 @@ void marchLayer(vec3 ro, vec3 rd, float tScene, vec4 layer, float shade, float j
   }
 }
 
+// How far the march through one of several overlapping layers has come.
+struct March {
+  // Distance of its next sample, or of its next step while no samples are left; at to it has ended.
+  float t;
+  float to;
+  // Samples left before the next step, and their length.
+  int left;
+  float dt;
+  // Where the next step starts and, plus CELL_STEP_M, ends; its growth, and whether a cloud is near its start.
+  float from;
+  float next;
+  float growth;
+  bool near;
+};
+
+// The march through the layer whose form is taken, in the steps it takes alone.
+March startMarch(vec3 ro, vec3 rd, float tScene, vec4 layer, float jitter) {
+  vec2 stretch = layerStretch(ro, rd, tScene, layer);
+  March m = March(stretch.x, stretch.y, 0, 0.0, stretch.x, 0.0, 0.0, false);
+  if (stretch.y <= stretch.x) {
+    return m;
+  }
+  if (g_shape.x > 0.0) {
+    m.growth = cellGrowth(stretch);
+    m.next = (stretch.x + CELL_STEP_M) * pow(m.growth, jitter);
+    m.near = nearCell(ro + rd * stretch.x, layer);
+  } else {
+    m.dt = (stretch.y - stretch.x) / u_steps;
+    m.t = stretch.x + m.dt * jitter;
+    m.left = int(u_steps);
+    m.from = stretch.y;
+  }
+  return m;
+}
+
+// Crosses a step with no cloud near it, or sets out on the finer samples of one with a cloud.
+void nextCellStep(inout March m, vec3 ro, vec3 rd, vec4 layer, float jitter) {
+  float to = min(m.next - CELL_STEP_M, m.to);
+  bool nearTo = nearCell(ro + rd * to, layer);
+  if (m.near || nearTo) {
+    m.dt = (to - m.from) / float(CELL_FINE_STEPS);
+    m.t = m.from + m.dt * jitter;
+    m.left = CELL_FINE_STEPS;
+  } else {
+    m.t = to;
+  }
+  m.from = to;
+  m.near = nearTo;
+  m.next *= m.growth;
+}
+
+// Slot of the march whose next sample is the nearest, or -1 once all have ended.
+int nearestMarch(March marches[4]) {
+  int nearest = -1;
+  for (int j = 0; j < 4; j++) {
+    if (marches[j].t < marches[j].to && (nearest < 0 || marches[j].t < marches[nearest].t)) {
+      nearest = j;
+    }
+  }
+  return nearest;
+}
+
+const int GROUP_STEPS = 4 * (CELL_FINE_STEPS + 1) * MAX_STEPS;
+
+// Marches the ray through all layers of a group at once, sample by sample in the order of distance.
+void marchGroup(int group, int count, vec3 ro, vec3 rd, float tScene, float jitter, vec3 sun, inout Gathered got) {
+  March marches[4];
+  for (int j = 0; j < 4; j++) {
+    marches[j] = March(0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, false);
+    if (j < count && layerGroup(j) == group) {
+      takeForm(j);
+      marches[j] = startMarch(ro, rd, tScene, layerAt(j), jitter);
+    }
+  }
+  for (int n = 0; n < GROUP_STEPS; n++) {
+    int j = nearestMarch(marches);
+    if (j < 0 || got.transmittance < 0.01) {
+      break;
+    }
+    takeForm(j);
+    vec4 layer = layerAt(j);
+    March m = marches[j];
+    if (m.left == 0) {
+      nextCellStep(m, ro, rd, layer, jitter);
+    } else {
+      gather(got, ro + rd * m.t, layer, layerShade(j), sun, m.t, m.dt);
+      m.left--;
+      m.t = m.left == 0 ? m.from : m.t + m.dt;
+    }
+    marches[j] = m;
+  }
+}
+
+// Whether no other layer overlaps layer i.
+bool standsAlone(int i, int count) {
+  return layerGroup(i) == i && (i + 1 >= count || layerGroup(i + 1) != i);
+}
+
+// Whether layer i is the first of its group that main comes to: the highest at or below the camera, else the lowest.
+bool leadsGroup(int i, int below) {
+  return i < below ? i + 1 == below || layerGroup(i + 1) != layerGroup(i) : layerGroup(i) == i;
+}
+
 // Number of the first count layers whose base is at or below the camera's height on the curved datum.
 int layersBelow(float camZ, int count) {
   int below = 0;
@@ -565,17 +692,18 @@ void main() {
   int below = layersBelow(deckZ(ro), count);
   // Layers arrive sorted by base, lowest first. A ray meets the layers under the camera from the
   // highest down and the ones over it from the lowest up, whatever its slope: on the curved deck a
-  // ray that starts downward still rises into the layers above it.
+  // ray that starts downward still rises into the layers above it. Layers that overlap are met together.
   for (int k = 0; k < 4; k++) {
     if (k >= count) {
       break;
     }
     int i = k < below ? below - 1 - k : k;
-    g_drift = layerDrift(i);
-    g_shape = u_formShape[i];
-    g_cells = u_formCells[i];
-    g_uneven = u_formUneven[i];
-    marchLayer(ro, rd, tScene, layerAt(i), layerShade(i), jitter, sun, got);
+    if (standsAlone(i, count)) {
+      takeForm(i);
+      marchLayer(ro, rd, tScene, layerAt(i), layerShade(i), jitter, sun, got);
+    } else if (leadsGroup(i, below)) {
+      marchGroup(layerGroup(i), count, ro, rd, tScene, jitter, sun, got);
+    }
   }
 
   float alpha = 1.0 - got.transmittance;

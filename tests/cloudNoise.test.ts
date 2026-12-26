@@ -7,7 +7,7 @@ import {
   CLOUD_DETAIL_SIZE,
   CLOUD_SHAPE_SIZE,
   cellMapMips,
-  nearestCloudCell,
+  cloudCellsWithin,
   noiseMips,
 } from '@/utils/cloudNoise'
 import { cloudNoiseFiles } from '../scripts/dev/cloudNoise'
@@ -94,7 +94,7 @@ describe('cell map', () => {
     }
   })
 
-  it('finds the middle of the nearest cloud that fills its place, across the seam too', () => {
+  it('finds the middles of the clouds near a place that fill theirs, across the seam too', () => {
     const share = 0.1
     const outside = (x: number, y: number) => {
       const texel = (v: number) => Math.floor((((v / CLOUD_CELL_MAP_CELLS) % 1) + 1) * CLOUD_CELL_MAP_SIZE) % CLOUD_CELL_MAP_SIZE
@@ -105,15 +105,17 @@ describe('cell map', () => {
       { x: 12.4, y: 7.7 },
       { x: -40.2, y: 75.3 },
     ]) {
-      const cell = nearestCloudCell(kept, at, share)
-      if (!cell) throw new Error('no cloud near')
-      expect(Math.hypot(cell.x - at.x, cell.y - at.y)).toBeLessThan(5)
-      expect(outside(cell.x, cell.y)).toBeLessThan(share)
+      const found = cloudCellsWithin(kept, at, share, 3)
+      expect(found.length).toBeGreaterThan(0)
+      for (const cell of found) {
+        expect(Math.hypot(cell.x - at.x, cell.y - at.y)).toBeLessThanOrEqual(3)
+        expect(outside(cell.x, cell.y)).toBeLessThan(share)
+      }
     }
   })
 
   it('finds none where no cloud fills its place', () => {
-    expect(nearestCloudCell(kept, { x: 3, y: 3 }, 0)).toBeNull()
+    expect(cloudCellsWithin(kept, { x: 3, y: 3 }, 0, 3)).toEqual([])
   })
 
   it('halves down to one texel, each the mean of the four under it', () => {

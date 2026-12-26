@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { THUNDERSTORM_CESSATION_DELAY, THUNDERSTORM_ONSET_DELAY } from '@/constants'
+import { THUNDERSTORM_CESSATION_DELAY, THUNDERSTORM_ONSET_DELAY, WEATHER_STAGE_PRESETS } from '@/constants'
 import {
   cameraJumped,
+  cloudForFlash,
   createFlash,
   flashBearing,
   flashSetting,
@@ -154,6 +155,60 @@ describe('cameraJumped', () => {
     expect(cameraJumped({ lat: 60, lon: 0 }, { lat: 60.09, lon: 0 })).toBe(true)
     expect(cameraJumped({ lat: 60, lon: 0 }, { lat: 60, lon: 0.16 })).toBe(false)
     expect(cameraJumped({ lat: 60, lon: 0 }, { lat: 60, lon: 0.17 })).toBe(true)
+  })
+})
+
+describe('cloudForFlash', () => {
+  const HERE = { eastM: 0, northM: 0 }
+  /** The place this far from the camera in this direction */
+  function place(bearingDeg: number, distanceM: number) {
+    const bearing = (bearingDeg * Math.PI) / 180
+    return { eastM: Math.sin(bearing) * distanceM, northM: Math.cos(bearing) * distanceM }
+  }
+  const find = (flashDeg: number, clouds: ReturnType<typeof place>[]) =>
+    cloudForFlash({ clouds, camera: HERE, flash: place(flashDeg, 9000), center: HERE, radiusM: 100000 })
+
+  it('takes a cloud on the bearing at 15 km', () => {
+    expect(find(0, [place(0, 15000)])).toEqual(place(0, 15000))
+  })
+
+  it('takes one ahead at 18 km over the nearest one, behind the camera', () => {
+    expect(find(90, [place(270, 3000), place(95, 18000)])).toEqual(place(95, 18000))
+  })
+
+  it('stays where only clouds past 20 km are', () => {
+    expect(find(0, [place(0, 20100), place(10, 30000)])).toBeNull()
+    expect(find(0, [place(0, 19900)])).toEqual(place(0, 19900))
+  })
+
+  it('stays where the only cloud is 31 degrees off, or there is none', () => {
+    expect(find(0, [place(31, 9000)])).toBeNull()
+    expect(find(0, [place(329, 9000)])).toBeNull()
+    expect(find(0, [place(29, 9000)])).toEqual(place(29, 9000))
+    expect(find(0, [])).toBeNull()
+  })
+
+  it('takes only clouds within the drawn radius, 40 km at Low', () => {
+    const from = (radiusM: number) =>
+      cloudForFlash({
+        clouds: [{ eastM: 45000, northM: 0 }],
+        camera: { eastM: 30000, northM: 0 },
+        flash: { eastM: 39000, northM: 0 },
+        center: HERE,
+        radiusM,
+      })
+    expect(WEATHER_STAGE_PRESETS.low.radius).toBe(40000)
+    expect(from(WEATHER_STAGE_PRESETS.low.radius)).toBeNull()
+    expect(from(WEATHER_STAGE_PRESETS.high.radius)).toEqual({ eastM: 45000, northM: 0 })
+  })
+
+  it('takes the nearer of two on nearly the same bearing, else the one nearest the bearing', () => {
+    expect(find(0, [place(5, 12000), place(5.5, 7000)])).toEqual(place(5.5, 7000))
+    expect(find(0, [place(5, 12000), place(10, 7000)])).toEqual(place(5, 12000))
+  })
+
+  it('measures the bearing across north', () => {
+    expect(find(359, [place(4, 8000), place(340, 8000)])).toEqual(place(4, 8000))
   })
 })
 

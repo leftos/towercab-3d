@@ -130,6 +130,12 @@ export const LIGHTNING_DISTANCE_MIN_M = 2000
 /** Farthest a flash falls from the camera (meters) */
 export const LIGHTNING_DISTANCE_MAX_M = 20000
 
+/** Farthest a flash turns from its bearing to start inside a cumulonimbus, degrees */
+export const LIGHTNING_CLOUD_BEARING_MAX_DEG = 30
+
+/** Bearings of two clouds that count as one, degrees: the flash takes the nearer cloud */
+export const LIGHTNING_BEARING_TIE_DEG = 1
+
 /** Height of a flash inside its cloud layer, the cumulonimbus or else the top one, as a fraction of its thickness above its base */
 export const LIGHTNING_CLOUD_HEIGHT_FRACTION = 0.45
 
@@ -375,7 +381,7 @@ export const CLOUD_THICKNESS_M: Readonly<Record<CloudForm, Readonly<Record<strin
   cumulonimbus: { other: 8000 },
 }
 
-/** Least height of one layer's base above another's (meters) for the lower one's clouds to end under it */
+/** Least height of one layer's base above another's (meters) for cumulus in the lower one to end under it */
 export const CLOUD_LAYER_APART_M = 30
 
 /** Share of the way to the next layer's base that clouds growing towards it fill */
@@ -383,6 +389,16 @@ export const CLOUD_CAP_SHARE = 0.95
 
 /** Least thickness (meters) a layer above leaves to cumulus */
 export const CUMULUS_THICKNESS_MIN_M = 250
+
+/** Least thickness (meters) of a CB and a TCU: a layer above that leaves less does not cut them, they rise through it */
+export const CB_THICKNESS_MIN_M = 2000
+export const TCU_THICKNESS_MIN_M = 1000
+
+/** How far past the limit between two forms a layer's cover (0..1) or base (feet) goes before its form changes */
+export const CLOUD_FORM_HOLD = { coverage: 0.04, baseFt: 150 } as const
+
+/** Change of a layer's base (feet) from which it counts as another layer */
+export const CLOUD_LAYER_MOVED_FT = 500
 
 /** A sheet of cloud: one field of noise under a threshold */
 export interface CloudSheetLook {

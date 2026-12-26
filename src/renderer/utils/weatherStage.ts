@@ -6,6 +6,7 @@
  */
 
 import {
+  FEET_TO_METERS,
   STATUTE_MILES_TO_METERS,
   WEATHER_STAGE_AIRPORT_REANCHOR_DISTANCE_M,
   WEATHER_STAGE_FOG_EASE_MS,
@@ -24,41 +25,82 @@ import {
   WEATHER_STAGE_SUN_SHADE_COVERAGE,
   type WeatherStageQuality,
 } from '@/constants'
-import { METAR_VISIBILITY_OPTICAL_DEPTH } from '@/constants/weather'
+import { CLOUD_LAYER_MOVED_FT, type CloudForm, METAR_VISIBILITY_OPTICAL_DEPTH } from '@/constants/weather'
 import type { CloudLayer, Obscuration, ViewMode, WeatherQualityPreset } from '@/types'
 import { haversineDistanceNm } from '@/utils/aircraft/geoMath'
 import { type CloudLayerUniform, cloudFormOf } from '@/utils/cloudForm'
 import { nmToMeters } from '@/utils/coordinates'
 
+/** The form a layer was last drawn as, and its base in meters then */
+export type HeldForm = Pick<CloudLayerUniform, 'base' | 'form'>
+
+/** The held form of each layer, or null: each form goes to one layer, the nearest less than CLOUD_LAYER_MOVED_FT away */
+function matchHeldForms(layers: readonly CloudLayer[], held: readonly HeldForm[]): (CloudForm | null)[] {
+  const pairs = layers
+    .flatMap(({ altitude }, at) => held.map(({ base }, from) => ({ at, from, apartM: Math.abs(altitude - base) })))
+    .filter(({ apartM }) => apartM < CLOUD_LAYER_MOVED_FT * FEET_TO_METERS)
+    .sort((a, b) => a.apartM - b.apartM)
+  const forms: (CloudForm | null)[] = layers.map(() => null)
+  const taken = new Set<number>()
+  for (const { at, from } of pairs) {
+    if (forms[at] !== null || taken.has(from)) continue
+    forms[at] = held[from].form
+    taken.add(from)
+  }
+  return forms
+}
+
 /**
  * Cloud layers for the stage: clear layers dropped, lowest first, each with the
  * form and slab thickness its cover, height and convective suffix call for (`cloudFormOf`).
+ * Only the lowest WEATHER_STAGE_MAX_LAYERS, which are drawn, cut off the clouds under them.
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
+ * @param held - The forms the layers were last drawn as; empty to go by the report alone
  * @returns Every layer, lowest first
  */
-export function buildCloudLayerUniforms(layers: readonly CloudLayer[]): CloudLayerUniform[] {
+export function buildCloudLayerUniforms(layers: readonly CloudLayer[], held: readonly HeldForm[]): CloudLayerUniform[] {
   const cloudy = layers.filter((layer) => layer.coverage > 0).sort((a, b) => a.altitude - b.altitude)
-  const basesM = cloudy.map((layer) => layer.altitude)
-  return cloudy.map((layer) => {
-    const { form, thicknessM, capped } = cloudFormOf(layer, basesM)
+  const basesM = cloudy.slice(0, WEATHER_STAGE_MAX_LAYERS).map((layer) => layer.altitude)
+  const heldForms = matchHeldForms(cloudy, held)
+  return cloudy.map((layer, at) => {
+    const { form, thicknessM, capped } = cloudFormOf(layer, basesM, heldForms[at])
     return { base: layer.altitude, thickness: thicknessM, coverage: layer.coverage, form, capped }
   })
 }
 
 /**
  * Whether each cloud layer is shaded from direct sun by a higher layer of BKN or
- * more (WEATHER_STAGE_SUN_SHADE_COVERAGE): a shaded layer's top is lit no
- * brighter than its underside, so its tops seen through gaps in it do not shine.
+ * more (WEATHER_STAGE_SUN_SHADE_COVERAGE) whose base lies at or above the middle
+ * of its slab: a shaded layer's top is lit no brighter than its underside, so its
+ * tops seen through gaps in the higher one do not shine, while a cumulonimbus
+ * that rises through a deck stays lit.
  *
  * @param layers - Cloud layers, lowest first (`buildCloudLayerUniforms`); pass every
  *   layer, not just the drawn ones, so a layer above the cloud pass still shades them
  * @returns Per layer, 1 when shaded and 0 when lit, in the same order
  */
 export function layerSunShade(layers: readonly CloudLayerUniform[]): number[] {
-  return layers.map((layer) =>
-    layers.some((above) => above.base > layer.base && above.coverage >= WEATHER_STAGE_SUN_SHADE_COVERAGE) ? 1 : 0,
+  return layers.map(({ base, thickness }) =>
+    layers.some((above) => above.base >= base + thickness / 2 && above.coverage >= WEATHER_STAGE_SUN_SHADE_COVERAGE)
+      ? 1
+      : 0,
   )
+}
+
+/**
+ * Which cloud layers overlap in height, so that the shader draws them together.
+ *
+ * @param layers - Cloud layers, lowest first (`buildCloudLayerUniforms`)
+ * @returns Per layer, the slot of the lowest layer its slab overlaps, directly or through others; its own when none
+ */
+export function layerGroups(layers: readonly CloudLayerUniform[]): number[] {
+  let [first, topM] = [0, -Infinity]
+  return layers.map(({ base, thickness }, slot) => {
+    if (base >= topM) first = slot
+    topM = Math.max(topM, base + thickness)
+    return first
+  })
 }
 
 /** Cloud layers staged for the shader: the drawn layers and their sun shade */
@@ -67,6 +109,10 @@ export interface StagedClouds {
   drawn: CloudLayerUniform[]
   /** Per drawn layer, 1 when shaded and 0 when lit, judged from every reported layer (`layerSunShade`) */
   shade: number[]
+  /** Per drawn layer, the lowest one it overlaps with (`layerGroups`) */
+  groups: number[]
+  /** The form every reported layer has now, to hold at the next staging */
+  forms: HeldForm[]
   /** A drawn layer is broken or overcast */
   overcast: boolean
 }
@@ -77,10 +123,11 @@ export interface StagedClouds {
  * lowest WEATHER_STAGE_MAX_LAYERS are returned, for the cloud pass to draw.
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
- * @returns The drawn layers, their sun shade and whether any drawn layer is BKN or OVC
+ * @param held - The `forms` of the last staging; empty to go by the report alone
+ * @returns The drawn layers, their sun shade and overlaps, and whether any drawn layer is BKN or OVC
  */
-export function stageClouds(layers: readonly CloudLayer[]): StagedClouds {
-  const all = buildCloudLayerUniforms(layers)
+export function stageClouds(layers: readonly CloudLayer[], held: readonly HeldForm[]): StagedClouds {
+  const all = buildCloudLayerUniforms(layers, held)
   const drawn = all.slice(0, WEATHER_STAGE_MAX_LAYERS)
   const drawnLayers = layers
     .filter((layer) => layer.coverage > 0)
@@ -89,8 +136,61 @@ export function stageClouds(layers: readonly CloudLayer[]): StagedClouds {
   return {
     drawn,
     shade: layerSunShade(all).slice(0, WEATHER_STAGE_MAX_LAYERS),
+    groups: layerGroups(drawn),
+    forms: all.map(({ base, form }) => ({ base, form })),
     overcast: drawnLayers.some((layer) => layer.type === 'BKN' || layer.type === 'OVC'),
   }
+}
+
+/** Where cloud layers come from; held forms do not outlive a change of it */
+interface CloudSource {
+  airportIcao: string | null
+  /** Whether the debug panel holds the weather */
+  overridden: boolean
+}
+
+/** What a view remembers between stagings to hold the forms of its layers */
+export interface FormMemory extends CloudSource {
+  forms: readonly HeldForm[]
+  /** The layers last staged */
+  cloudLayers: readonly CloudLayer[]
+  /** The source changed and these are still the layers of the one before it */
+  outdated: boolean
+}
+
+/** The memory of a view that has staged nothing */
+export const NO_FORM_MEMORY: FormMemory = {
+  airportIcao: null,
+  overridden: false,
+  forms: [],
+  cloudLayers: [],
+  outdated: false,
+}
+
+function sameLayers(a: readonly CloudLayer[], b: readonly CloudLayer[]): boolean {
+  const key = (layers: readonly CloudLayer[]) =>
+    layers.map(({ altitude, coverage, type, convective }) => [altitude, coverage, type, convective].join()).join(';')
+  return key(a) === key(b)
+}
+
+/**
+ * Stages a view's clouds, holding the form of each layer that is hardly past a limit between two forms
+ * (`cloudFormOf`). The held forms are dropped with the clouds off and when the airport or the debug override
+ * changes; layers left over from before such a change are not remembered either.
+ *
+ * @param memory - What the last call returned, or NO_FORM_MEMORY
+ * @param input - The weather store's layers, where they come from and whether the clouds are drawn
+ */
+export function stageHeldClouds(
+  memory: FormMemory,
+  input: CloudSource & { cloudLayers: readonly CloudLayer[]; cloudsOn: boolean },
+): { staged: StagedClouds; memory: FormMemory } {
+  const { airportIcao, overridden, cloudLayers, cloudsOn } = input
+  const moved = airportIcao !== memory.airportIcao || overridden !== memory.overridden
+  const outdated = (moved || memory.outdated) && sameLayers(cloudLayers, memory.cloudLayers)
+  const staged = stageClouds(cloudsOn ? cloudLayers : [], moved ? [] : memory.forms)
+  const forms = outdated ? [] : staged.forms
+  return { staged, memory: { airportIcao, overridden, forms, cloudLayers, outdated } }
 }
 
 /**
@@ -187,7 +287,7 @@ export function stageFogGlow(input: {
   skyObscured: boolean
 }): number {
   if (input.skyObscured) return 0
-  const staged = stageClouds(input.cloudsOn ? input.cloudLayers : [])
+  const staged = stageClouds(input.cloudsOn ? input.cloudLayers : [], [])
   return staged.overcast ? 0 : WEATHER_STAGE_FOG_GLOW
 }
 

@@ -292,6 +292,43 @@
         },
         "visibilitySM": 10
       }
+    },
+    {
+      "name": "cb-through-decks",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 120,
+        "pitch": 14
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "FEW",
+            "altitudeFt": 3000,
+            "convective": "CB"
+          },
+          {
+            "type": "BKN",
+            "altitudeFt": 3000,
+            "convective": null
+          },
+          {
+            "type": "OVC",
+            "altitudeFt": 10000,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
     }
   ]
 }

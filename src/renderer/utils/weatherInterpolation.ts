@@ -131,10 +131,27 @@ export function interpolateWeather(
   }
 }
 
-/** CB when any layer in a band has CB, else TCU when any has TCU, else none */
-function bandConvective(layers: readonly { layer: CloudLayer }[]): Convective | null {
-  if (layers.some((l) => l.layer.convective === 'CB')) return 'CB'
-  if (layers.some((l) => l.layer.convective === 'TCU')) return 'TCU'
+/** A station's layer, the station's index and its weight */
+interface StationLayer {
+  layer: CloudLayer
+  station: number
+  weight: number
+}
+
+/** Rounding that the weights of stations that hold just half may fall short by */
+const WEIGHT_ROUNDING = 1e-9
+
+/** The weight of the stations that report any of these layers, each counted once */
+function stationWeight(layers: readonly StationLayer[]): number {
+  const weights = new Map(layers.map(({ station, weight }) => [station, weight]))
+  return [...weights.values()].reduce((sum, weight) => sum + weight, 0)
+}
+
+/** CB when the stations reporting CB hold at least half the band's weight, else TCU when those of either do, else none */
+function bandConvective(layers: readonly StationLayer[]): Convective | null {
+  const half = stationWeight(layers) / 2 - WEIGHT_ROUNDING
+  if (stationWeight(layers.filter(({ layer }) => layer.convective === 'CB')) >= half) return 'CB'
+  if (stationWeight(layers.filter(({ layer }) => layer.convective !== null)) >= half) return 'TCU'
   return null
 }
 
@@ -146,11 +163,11 @@ function bandConvective(layers: readonly { layer: CloudLayer }[]): Convective | 
  */
 function interpolateCloudLayers(metars: DistancedMetar[], weights: number[]): CloudLayer[] {
   // Collect all cloud layers with their weights
-  const allLayers: Array<{ layer: CloudLayer; weight: number }> = []
+  const allLayers: StationLayer[] = []
 
-  metars.forEach((m, i) => {
+  metars.forEach((m, station) => {
     m.cloudLayers.forEach((layer) => {
-      allLayers.push({ layer, weight: weights[i] })
+      allLayers.push({ layer, station, weight: weights[station] })
     })
   })
 
@@ -158,14 +175,14 @@ function interpolateCloudLayers(metars: DistancedMetar[], weights: number[]): Cl
 
   // Group layers by altitude band
   const bandSizeMeters = CLOUD_ALTITUDE_BAND_FEET * 0.3048
-  const bands = new Map<number, Array<{ layer: CloudLayer; weight: number }>>()
+  const bands = new Map<number, StationLayer[]>()
 
-  allLayers.forEach(({ layer, weight }) => {
-    const bandKey = Math.round(layer.altitude / bandSizeMeters) * bandSizeMeters
+  allLayers.forEach((stationLayer) => {
+    const bandKey = Math.round(stationLayer.layer.altitude / bandSizeMeters) * bandSizeMeters
     if (!bands.has(bandKey)) {
       bands.set(bandKey, [])
     }
-    bands.get(bandKey)!.push({ layer, weight })
+    bands.get(bandKey)!.push(stationLayer)
   })
 
   // For each band, calculate weighted average altitude and coverage

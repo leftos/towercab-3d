@@ -206,30 +206,87 @@ describe('interpolateWeather cloud cover', () => {
     expect(merged?.type).toBe('SCT')
   })
 
-  it('marks a band CB when a layer with weight 0.2 has CB and one with weight 0.8 has none', () => {
-    const metars = [
-      station({ icao: 'KONE', distanceNM: 10, cloudLayers: [layer(0.6875, 'BKN')] }),
-      station({ icao: 'KTWO', distanceNM: 20, cloudLayers: [layer(0.4375, 'SCT', 'CB')] }),
-    ]
+  /** The band's suffix from stations with these weights and suffixes, all but their layers alike */
+  function mergedSuffix(...stations: [weight: number, convective: Convective | null][]): Convective | null | undefined {
+    const metars = stations.map(([weight, convective], at) =>
+      station({ icao: `K${at}`, distanceNM: 10 / Math.sqrt(weight), cloudLayers: [layer(0.4375, 'SCT', convective)] }),
+    )
+    const merged = interpolateWeather(metars, { minWeight: 0 })?.cloudLayers
+    expect(merged).toHaveLength(1)
+    return merged?.[0].convective
+  }
 
-    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('CB')
+  it.each([
+    [
+      [
+        [0.9, null],
+        [0.1, 'CB'],
+      ],
+      null,
+    ],
+    [
+      [
+        [0.51, null],
+        [0.49, 'CB'],
+      ],
+      null,
+    ],
+    [
+      [
+        [0.5, null],
+        [0.5, 'CB'],
+      ],
+      'CB',
+    ],
+    [
+      [
+        [0.5, null],
+        [0.25, 'CB'],
+        [0.25, 'CB'],
+      ],
+      'CB',
+    ],
+    [
+      [
+        [0.4, null],
+        [0.3, 'CB'],
+        [0.3, 'TCU'],
+      ],
+      'TCU',
+    ],
+    [
+      [
+        [0.51, null],
+        [0.49, 'TCU'],
+      ],
+      null,
+    ],
+    [
+      [
+        [0.5, 'CB'],
+        [0.5, 'TCU'],
+      ],
+      'CB',
+    ],
+    [[[1, 'TCU']], 'TCU'],
+    [[[1, 'CB']], 'CB'],
+  ] as [[number, Convective | null][], Convective | null][])(
+    'merges the suffixes %j of one band into %s',
+    (stations, suffix) => {
+      expect(mergedSuffix(...stations)).toBe(suffix)
+    },
+  )
+
+  it('keeps the suffix of a station alone that reports more layers in the band', () => {
+    const cloudLayers = [layer(0.1875, 'FEW', 'CB'), layer(0.4375, 'SCT'), layer(0.6875, 'BKN')]
+    expect(interpolateWeather([station({ cloudLayers })])?.cloudLayers[0]?.convective).toBe('CB')
   })
 
-  it('marks a band CB when it has both CB and TCU layers', () => {
-    const metars = [
-      station({ icao: 'KONE', cloudLayers: [layer(0.4375, 'SCT', 'TCU')] }),
-      station({ icao: 'KTWO', cloudLayers: [layer(0.4375, 'SCT', 'CB')] }),
-    ]
-
-    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('CB')
-  })
-
-  it('marks a band TCU when a layer has TCU and none has CB', () => {
+  it('leaves the suffix of another band alone', () => {
     const metars = [
       station({ icao: 'KONE', distanceNM: 10, cloudLayers: [layer(0.6875, 'BKN')] }),
-      station({ icao: 'KTWO', distanceNM: 20, cloudLayers: [layer(0.4375, 'SCT', 'TCU')] }),
+      station({ icao: 'KTWO', distanceNM: 20, cloudLayers: [{ ...layer(0.4375, 'SCT', 'CB'), altitude: 1500 }] }),
     ]
-
-    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('TCU')
+    expect(interpolateWeather(metars)?.cloudLayers.map(({ convective }) => convective)).toEqual([null, 'CB'])
   })
 })
