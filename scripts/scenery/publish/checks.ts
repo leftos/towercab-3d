@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseSceneryManifest } from '../../../src/renderer/utils/sceneryManifest.ts'
+import { CARD, NO_CARD, checkCard } from './card.ts'
 import { compareStrings, isRecord, messageOf, type ScannedAirport, type SceneryFile } from './types.ts'
 import { parseSceneryVersion } from './version.ts'
 
@@ -207,7 +208,7 @@ function classifyFiles(files: FolderFile[], errors: string[]): { manifest?: Fold
   const manifest = files.find((file) => file.name === MANIFEST)
   const glbs: FolderFile[] = []
   for (const file of files) {
-    if (file.name === MANIFEST) continue
+    if (file.name === MANIFEST || file.name === CARD) continue
     if (!file.name.endsWith('.glb')) {
       errors.push(`${file.name}: unexpected file`)
       continue
@@ -246,6 +247,12 @@ function validateContents(code: string, files: FolderFile[], errors: string[]): 
   return version
 }
 
+function checkCardFile(files: FolderFile[]): string[] {
+  const card = files.find((file) => file.name === CARD)
+  if (!card) return [NO_CARD]
+  return card.bytes ? checkCard(card.bytes) : []
+}
+
 /** A file as the list names it. */
 export function describeFile(name: string, bytes: Buffer): SceneryFile {
   return { name, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }
@@ -273,6 +280,7 @@ function scanFolder(code: string, folder: string, cities: Map<string, string>, f
   }
   const files = collectFiles(folder, errors, fs)
   const version = validateContents(code, files, errors)
+  errors.push(...checkCardFile(files))
   if (errors.length > 0) return { code, errors, airport: null }
   if (version === null) throw new Error(`${code}: ${MANIFEST} has no version after the checks accepted it`)
   const name = cities.get(code) ?? ''

@@ -137,7 +137,50 @@ function listedBefore(code: string, name: string, version = '1.0.0'): ListedAirp
 
 /** The entry of an airport that did not change since the list. */
 function listedAsScanned(airport: ScannedAirport): ListedAirport {
-  return { code: airport.code, name: airport.name, version: airport.version, format: 1, files: airport.files }
+  const { code, name, version } = airport
+  const files = airport.files.filter((entry) => entry.name !== 'card.webp')
+  const picture = airport.files.find((entry) => entry.name === 'card.webp')
+  if (!picture) throw new Error(`${code} has no picture`)
+  return { code, name, version, format: 1, files, card: { size: picture.size, sha256: picture.sha256 } }
+}
+
+/** A WebP file of one chunk, whose header is right and whose picture data is `filler` zeros. */
+function webp(chunkType: string, header: Buffer, filler = 0): Buffer {
+  const data = Buffer.concat([header, Buffer.alloc(filler)])
+  const out = Buffer.alloc(20 + data.length + (data.length % 2))
+  out.write('RIFF', 0, 'latin1')
+  out.writeUInt32LE(out.length - 8, 4)
+  out.write(`WEBP${chunkType}`, 8, 'latin1')
+  out.writeUInt32LE(data.length, 16)
+  data.copy(out, 20)
+  return out
+}
+
+function lossyWebp(width = 640, height = 360, filler = 0): Buffer {
+  const header = Buffer.from([0, 0, 0, 0x9d, 0x01, 0x2a, 0, 0, 0, 0])
+  header.writeUInt16LE(width, 6)
+  header.writeUInt16LE(height, 8)
+  return webp('VP8 ', header, filler)
+}
+
+function losslessWebp(width: number, height: number): Buffer {
+  const header = Buffer.from([0x2f, 0, 0, 0, 0])
+  header.writeUInt32LE((width - 1) | ((height - 1) << 14), 1)
+  return webp('VP8L', header)
+}
+
+function extendedWebp(width: number, height: number): Buffer {
+  const header = Buffer.alloc(10)
+  header.writeUIntLE(width - 1, 4, 3)
+  header.writeUIntLE(height - 1, 7, 3)
+  return webp('VP8X', header)
+}
+
+/** The start of a file with its RIFF length set to match, as a header that ends early. */
+function cutWebp(bytes: Buffer, length: number): Buffer {
+  const cut = Buffer.from(bytes.subarray(0, length))
+  cut.writeUInt32LE(length - 8, 4)
+  return cut
 }
 
 function glbFromText(text: string, chunkType = 0x4e4f534a): Buffer {
@@ -173,7 +216,7 @@ function manifest(code: string, models: string[] = ['tower.glb'], version = '1.0
 }
 
 function defaultFiles(code: string, version = '1.0.0'): Record<string, Buffer | string> {
-  return { 'tower.glb': glb(), 'manifest.json': manifest(code, ['tower.glb'], version) }
+  return { 'tower.glb': glb(), 'manifest.json': manifest(code, ['tower.glb'], version), 'card.webp': lossyWebp() }
 }
 
 function writeFolder(root: string, code: string, files: Record<string, Buffer | string>): string {
@@ -490,11 +533,12 @@ function listUrl(release: number): string {
   return `${RELEASES}/download/list-${release}/scenery-1.txt`
 }
 
-/** The calls that publish one airport of the default two files under release id `id`. */
+/** The calls that publish one airport of the default files under release id `id`. */
 function airportCalls(tag: string, id: number): string[] {
   return [
     `createDraft:${tag}`,
     `publish:${id}:latest=false`,
+    `downloadPublic:${RELEASES}/download/${tag}/card.webp`,
     `downloadPublic:${RELEASES}/download/${tag}/manifest.json`,
     `downloadPublic:${RELEASES}/download/${tag}/tower.glb`,
   ]
@@ -800,6 +844,28 @@ describe('sceneryList', () => {
     expect(airportLines(plan.changed)).toEqual(['KSFO San Francisco Bay: name only'])
   })
 
+  it('listsTheCardApartFromTheFilesWithItsSizeAndHashAndUploadsIt', () => {
+    writeValidScenery(['KSFO'])
+    const plan = planPublication(null, checkScenery(sceneryRoot, CITIES), { releases: [], tags: [], files: new Map() }, false)
+    const [entry] = plan.list.airports
+    const card = { size: lossyWebp().length, sha256: sha256(lossyWebp()) }
+    expect(entry.card).toEqual(card)
+    expect(entry.files.map((listedFile) => listedFile.name)).toEqual(['manifest.json', 'tower.glb'])
+    expect(JSON.parse(plan.listBytes.toString('utf8')).airports[0].card).toEqual(card)
+    expect(parseListJson(plan.listBytes)).toEqual(plan.list)
+    const uploads = plan.changed.flatMap((change) => (change.kind === 'release' ? change.files : []))
+    expect(uploads.map((upload) => upload.name)).toEqual(['card.webp', 'manifest.json', 'tower.glb'])
+  })
+
+  it('refusesAChangedCardWithTheSameVersion', () => {
+    writeValidScenery(['KSFO'])
+    const previous: SceneryList = { release: 1, airports: checkScenery(sceneryRoot, CITIES).map(listedAsScanned) }
+    writeFolder(sceneryRoot, 'KSFO', { 'card.webp': lossyWebp(640, 360, 2) })
+    expect(() => planAfter(previous, checkScenery(sceneryRoot, CITIES))).toThrow(
+      new Error('KSFO changed since 1.0.0; raise its version'),
+    )
+  })
+
   it('publishesNothingWhenNothingChanged', async () => {
     writeValidScenery(['KSFO'])
     const current = checkScenery(sceneryRoot, CITIES)
@@ -891,7 +957,7 @@ describe('sceneryChecks', () => {
 
   it('takesTheListedSizesFromTheBytesReadNotLstat', () => {
     const model = glb()
-    writeFolder(sceneryRoot, 'KSFO', { 'manifest.json': manifest('KSFO'), 'tower.glb': model })
+    writeFolder(sceneryRoot, 'KSFO', { ...defaultFiles('KSFO'), 'tower.glb': model })
     const lying = {
       ...NODE_SCENERY_FILES,
       lstatSync(path: string) {
@@ -1027,15 +1093,49 @@ describe('sceneryChecks', () => {
       buffers: [{ uri: 'data:application/gltf-buffer;base64,AAAA' }],
       images: [{ uri: 'data:image/png;base64,AAAA' }],
     })
-    writeFolder(sceneryRoot, 'KSFO', { 'manifest.json': manifest('KSFO'), 'tower.glb': model })
+    writeFolder(sceneryRoot, 'KSFO', { ...defaultFiles('KSFO'), 'tower.glb': model })
     const airports = checkScenery(sceneryRoot, CITIES)
     expect(airports).toHaveLength(1)
     expect(airports[0].code).toBe('KSFO')
     expect(airports[0].name).toBe('San Francisco')
     expect(airports[0].files).toEqual([
+      { name: 'card.webp', size: lossyWebp().length, sha256: sha256(lossyWebp()) },
       { name: 'manifest.json', size: Buffer.byteLength(manifest('KSFO')), sha256: sha256(manifest('KSFO')) },
       { name: 'tower.glb', size: model.length, sha256: sha256(model) },
     ])
+  })
+
+  it('acceptsACardOfTheRightSizeInEachKindOfWebp', () => {
+    const atTheLimit = lossyWebp(640, 360, 150 * 1024 - 30)
+    expect(atTheLimit).toHaveLength(150 * 1024)
+    for (const picture of [lossyWebp(), losslessWebp(640, 360), extendedWebp(640, 360), atTheLimit]) {
+      writeFolder(sceneryRoot, 'KSFO', { ...defaultFiles('KSFO'), 'card.webp': picture })
+      const [airport] = checkScenery(sceneryRoot, CITIES)
+      expect(airport.contents['card.webp'].equals(picture)).toBe(true)
+    }
+  })
+
+  it('refusesASceneryFolderWithoutACard', () => {
+    const { 'card.webp': _card, ...others } = defaultFiles('KSFO')
+    writeFolder(sceneryRoot, 'KSFO', others)
+    expect(checkError(sceneryRoot)).toBe(
+      'scenery checks failed:\nKSFO: no card.webp, the WebP picture of 640 by 360 for the scenery screen',
+    )
+  })
+
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)])
+  it.each([
+    ['641 wide', lossyWebp(641, 360), 'is 641 by 360, expected 640 by 360'],
+    ['641 wide without loss', losslessWebp(641, 360), 'is 641 by 360, expected 640 by 360'],
+    ['361 high with an extended header', extendedWebp(640, 361), 'is 640 by 361, expected 640 by 360'],
+    ['PNG bytes under the name', png, 'is not a WebP file'],
+    ['over 150 KB', lossyWebp(640, 360, 150 * 1024 - 28), 'is 153602 bytes, over the limit of 153600 (150 KB)'],
+    ['a file cut short', lossyWebp(640, 360, 100).subarray(0, 60), 'has 60 bytes, but its header says 130'],
+    ['a header that ends early', cutWebp(lossyWebp(), 28), 'has no WebP header that gives its size'],
+    ['less than the name of the format', lossyWebp().subarray(0, 10), 'is not a WebP file'],
+  ])('refusesACardThatIsWrong: %s', (_what, picture, reason) => {
+    writeFolder(sceneryRoot, 'KSFO', { ...defaultFiles('KSFO'), 'card.webp': picture })
+    expect(checkError(sceneryRoot)).toBe(`scenery checks failed:\nKSFO: card.webp: ${reason}`)
   })
 
   it('reportsTwoBadFoldersTogether', () => {
@@ -1054,7 +1154,7 @@ describe('sceneryChecks', () => {
     const raw = JSON.parse(manifest('KSFO')) as Record<string, unknown>
     raw.version = '2.3.4'
     const text = JSON.stringify(raw)
-    writeFolder(sceneryRoot, 'KSFO', { 'manifest.json': text, 'tower.glb': glb() })
+    writeFolder(sceneryRoot, 'KSFO', { ...defaultFiles('KSFO'), 'manifest.json': text })
     const airports = checkScenery(sceneryRoot, CITIES)
     expect(airports[0].version).toBe('2.3.4')
     const manifestFile = airports[0].files.find((fileInfo) => fileInfo.name === 'manifest.json')
@@ -1358,21 +1458,21 @@ describe('publishFlow', () => {
     ])
     const lines = [
       'KLAX Los Angeles: name only',
-      'KOAK Oakland new 1.0.0 (2 files)',
-      'KSFO San Francisco 1.0.0 -> 1.1.0 (2 files)',
+      'KOAK Oakland new 1.0.0 (3 files)',
+      'KSFO San Francisco 1.0.0 -> 1.1.0 (3 files)',
     ]
     expect(fake.drafts).toEqual([
       {
         tag: 'KOAK-v1.0.0',
         title: 'Oakland (KOAK) 1.0.0',
         notes: 'Official TowerCab 3D scenery for Oakland (KOAK), version 1.0.0.',
-        files: ['manifest.json', 'tower.glb'],
+        files: ['card.webp', 'manifest.json', 'tower.glb'],
       },
       {
         tag: 'KSFO-v1.1.0',
         title: 'San Francisco (KSFO) 1.1.0',
         notes: 'Official TowerCab 3D scenery for San Francisco (KSFO), version 1.1.0.',
-        files: ['manifest.json', 'tower.glb'],
+        files: ['card.webp', 'manifest.json', 'tower.glb'],
       },
       { tag: 'list-12', title: 'Scenery list 12', notes: lines.join('\n'), files: ['scenery-1.txt'] },
     ])
@@ -1380,9 +1480,9 @@ describe('publishFlow', () => {
     expect(versionsOf(fake.latestList())).toEqual({ KLAX: '1.0.0', KOAK: '1.0.0', KSFO: '1.1.0' })
     const listSize = fake.publicFile(LATEST_LIST)!.length
     expect(out).toEqual([
-      `list 12: 2 airport(s) to publish, 4 file(s) to upload, list ${listSize} bytes`,
+      `list 12: 2 airport(s) to publish, 6 file(s) to upload, list ${listSize} bytes`,
       ...lines,
-      'published list 12: 2 airport(s) published, 4 file(s) uploaded',
+      'published list 12: 2 airport(s) published, 6 file(s) uploaded',
     ])
     expect([...out, ...error].join('\n')).not.toContain(PASSWORD)
   })
@@ -1633,8 +1733,8 @@ describe('publishFlow', () => {
     expect(code).toBe(0)
     expect(fake.calls).toEqual(STARTING_CALLS)
     expect(confirmCalls).toEqual([])
-    expect(out[0]).toMatch(/^list 1: 1 airport\(s\) to publish, 2 file\(s\) to upload, list \d+ bytes$/)
-    expect(out.slice(1)).toEqual(['KSFO San Francisco new 1.0.0 (2 files)'])
+    expect(out[0]).toMatch(/^list 1: 1 airport\(s\) to publish, 3 file\(s\) to upload, list \d+ bytes$/)
+    expect(out.slice(1)).toEqual(['KSFO San Francisco new 1.0.0 (3 files)'])
     expect(error.join('\n')).toMatch(/PUBLIC_KEY .* None/)
   })
 
@@ -1899,17 +1999,18 @@ describe('finishingAStoppedPublication', () => {
       'readPublishedList:list-1',
       `downloadPublic:${address}/tower.glb`,
       `downloadPublic:${address}/manifest.json`,
+      `downloadPublic:${address}/card.webp`,
     ])
     expect(fake.drafts.map((draft) => draft.tag)).toEqual(['KOAK-v1.0.0', 'list-2'])
     expect(versionsOf(fake.latestList())).toEqual({ KOAK: '1.0.0', KSFO: '1.1.0' })
-    expect(out[0]).toMatch(/^list 2: 1 airport\(s\) to publish, 2 file\(s\) to upload, list \d+ bytes$/)
+    expect(out[0]).toMatch(/^list 2: 1 airport\(s\) to publish, 3 file\(s\) to upload, list \d+ bytes$/)
     expect(out.slice(1)).toEqual([
-      'KOAK Oakland new 1.0.0 (2 files)',
-      'KSFO San Francisco 1.0.0 -> 1.1.0 (already public, 2 files checked)',
-      'published list 2: 1 airport(s) published, 2 file(s) uploaded',
+      'KOAK Oakland new 1.0.0 (3 files)',
+      'KSFO San Francisco 1.0.0 -> 1.1.0 (already public, 3 files checked)',
+      'published list 2: 1 airport(s) published, 3 file(s) uploaded',
     ])
     expect(fake.drafts[1].notes).toBe(
-      'KOAK Oakland new 1.0.0 (2 files)\nKSFO San Francisco 1.0.0 -> 1.1.0 (2 files)',
+      'KOAK Oakland new 1.0.0 (3 files)\nKSFO San Francisco 1.0.0 -> 1.1.0 (3 files)',
     )
   })
 
@@ -1919,7 +2020,8 @@ describe('finishingAStoppedPublication', () => {
     const cases: Array<[Record<string, Buffer | string>, string]> = [
       [{ ...same, 'tower.glb': flipped(glb()) }, 'tower.glb'],
       [{ ...same, 'extra.glb': glb() }, 'extra.glb'],
-      [{ 'manifest.json': same['manifest.json'] }, 'tower.glb'],
+      [{ 'manifest.json': same['manifest.json'], 'card.webp': same['card.webp'] }, 'tower.glb'],
+      [{ ...same, 'card.webp': flipped(lossyWebp()) }, 'card.webp'],
     ]
     for (const [contents, name] of cases) {
       const fake = fakeWithPublic(contents)
@@ -2107,7 +2209,7 @@ describe('theLatestAddress', () => {
       )
       expect(await runCommand(['check'], context)).toBe(1)
       expect(pauses).toEqual(Array(60).fill(5000))
-      expect(out).toContain('KSFO San Francisco 1.0.0 -> 1.1.0 (2 files)')
+      expect(out).toContain('KSFO San Francisco 1.0.0 -> 1.1.0 (3 files)')
       expect(error).toContain(
         `warning: list 12 is public, but the latest address still answers something else: ${what}; ` +
           `check it again with: ${CHECK_COMMAND}; if it stays wrong, make a new list with: ${AGAIN_COMMAND}`,
@@ -2192,7 +2294,7 @@ describe('previousListFallback', () => {
     const { context, out } = contextFor(fake)
     const code = await runCommand(['check', '--again'], context)
     expect(code).toBe(0)
-    expect(out.slice(1)).toEqual(['KOAK Oakland 1.0.0 -> 1.1.0 (2 files)'])
+    expect(out.slice(1)).toEqual(['KOAK Oakland 1.0.0 -> 1.1.0 (3 files)'])
     expect(fake.calls).toEqual([...REFUSED_CALLS, 'readPublishedList:list-5', `downloadPublic:${LATEST_LIST}`])
   })
 
@@ -2249,7 +2351,7 @@ describe('previousListFallback', () => {
     const { context, out } = contextFor(fake)
     expect(await runCommand(['publish', '--yes', '--again'], context)).toBe(0)
     expect(out[0]).toContain('list-5: its list does not verify, using list-4')
-    expect(out).toContain('KOAK Oakland 1.0.0 -> 1.1.0 (already public, 2 files checked)')
+    expect(out).toContain('KOAK Oakland 1.0.0 -> 1.1.0 (already public, 3 files checked)')
     expect(fake.drafts.map((draft) => draft.tag)).toEqual(['list-6'])
     expect(versionsOf(fake.latestList())).toEqual({ KDEN: '1.0.0', KOAK: '1.1.0', KSFO: '1.0.0' })
   })
@@ -2284,8 +2386,8 @@ describe('previousListFallback', () => {
     expect(await runCommand(['publish', '--yes', '--again'], first.context)).toBe(1)
     expect(first.out.join('\n')).toContain('list-4: its list does not verify, using none')
     expect(first.error.at(-1)).toBe(
-      'publish: KDEN-v1.0.0 is already public with other files (manifest.json, tower.glb); raise the version\n' +
-        'KSFO-v1.0.0 is already public with other files (manifest.json, tower.glb); raise the version',
+      'publish: KDEN-v1.0.0 is already public with other files (card.webp, manifest.json, tower.glb); raise the version\n' +
+        'KSFO-v1.0.0 is already public with other files (card.webp, manifest.json, tower.glb); raise the version',
     )
     expect(refused.drafts).toEqual([])
 
@@ -2293,7 +2395,7 @@ describe('previousListFallback', () => {
     const raised = fakeWithLists(lists)
     const second = contextFor(raised)
     expect(await runCommand(['publish', '--yes', '--again'], second.context)).toBe(0)
-    expect(second.out).toContain('KDEN Denver new 1.1.0 (2 files)')
+    expect(second.out).toContain('KDEN Denver new 1.1.0 (3 files)')
     expect(raised.drafts.map((draft) => draft.tag)).toEqual(['KDEN-v1.1.0', 'KOAK-v1.1.0', 'KSFO-v1.1.0', 'list-6'])
   })
 

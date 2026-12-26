@@ -17,7 +17,7 @@ use crate::scenery::{
 };
 
 /// The minisign public key, in base64, that scenery lists are signed with. Without one no list can
-/// be trusted, so refresh and install answer `NotAvailable`.
+/// be trusted, so refresh, install and card answer `NotAvailable`.
 const PUBLIC_KEY: Option<&str> = Some("RWQhwkNo5IlFos00qH3RZ9MQt4eeAKSq/NFESoCxnYFN+GObA9FF0YOr");
 
 /// Tells that the installed version of an airport is another one than before: `{code}`.
@@ -149,7 +149,7 @@ impl ProgressEvents<'_> {
     }
 }
 
-/// The commands on one store. The store and its locks need no publisher; refresh and install do.
+/// The commands on one store. The store and its locks need no publisher; refresh, install and card do.
 pub struct SceneryCommands<S> {
     store: SceneryStore,
     publisher: Option<Publisher<S>>,
@@ -187,6 +187,11 @@ impl<S: ScenerySource> SceneryCommands<S> {
 
     pub async fn refresh(&self) -> Result<(), SceneryError> {
         self.store.refresh_list(self.publisher()?).await
+    }
+
+    /// The file of an airport's card picture, from disk or fetched.
+    pub async fn card(&self, code: &str) -> Result<PathBuf, SceneryError> {
+        self.store.card(self.publisher()?, code).await
     }
 
     /// Installs or updates an airport. Refused while an install of that airport is under way.
@@ -241,7 +246,7 @@ impl<S: ScenerySource> SceneryCommands<S> {
 }
 
 /// The scenery of this app, managed by Tauri. It is there whatever is missing: without a folder
-/// every command but cancel answers `Disk`, without a publisher refresh and install answer
+/// every command but cancel answers `Disk`, without a publisher refresh, install and card answer
 /// `NotAvailable`.
 pub struct SceneryHost {
     commands: Option<SceneryCommands<HttpSource>>,
@@ -267,15 +272,20 @@ impl SceneryHost {
     }
 }
 
-/// Who publishes scenery for this build; none, with the reason logged, when that cannot be set up.
-fn publisher() -> Option<Publisher<HttpSource>> {
+/// The key this build trusts lists of; none, with the reason logged, when it has no good one.
+pub fn public_key() -> Option<PublicKey> {
     let Some(key) = PUBLIC_KEY else {
         tracing::info!("[Scenery] No downloads: this build has no public key");
         return None;
     };
-    let key = PublicKey::from_base64(key)
+    PublicKey::from_base64(key)
         .inspect_err(|e| tracing::error!("[Scenery] No downloads: bad public key: {e}"))
-        .ok()?;
+        .ok()
+}
+
+/// Who publishes scenery for this build; none, with the reason logged, when that cannot be set up.
+fn publisher() -> Option<Publisher<HttpSource>> {
+    let key = public_key()?;
     let source = HttpSource::new()
         .inspect_err(|e| tracing::error!("[Scenery] No downloads: no HTTP client: {e:?}"))
         .ok()?;
@@ -323,6 +333,15 @@ pub async fn scenery_remove(
     code: String,
 ) -> Result<(), SceneryError> {
     host.commands()?.remove(&code, &emitter(&app)).await
+}
+
+/// Answers the path of the picture, which the page turns into an address as it does for models.
+#[tauri::command]
+pub async fn scenery_card(
+    host: State<'_, SceneryHost>,
+    code: String,
+) -> Result<PathBuf, SceneryError> {
+    host.commands()?.card(&code).await
 }
 
 #[cfg(test)]

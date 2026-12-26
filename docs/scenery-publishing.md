@@ -25,7 +25,17 @@ An airport's version is the `version` in its `scenery/{ICAO}/manifest.json`, thr
 - the middle number for a new or rebuilt building;
 - the first number for a new look of the whole airport.
 
+The card picture is one of the airport's files, so a new picture needs a raised version too.
+
 One airport whose files changed without a raised version stops the whole publication. A change of only an airport's name, which is its city in `airports.json`, needs no new version: the new list carries it.
+
+## The card picture
+
+Each airport has a picture for its card in the app's scenery screen, `scenery/{ICAO}/card.webp`. It is uploaded with the airport's release, and the list gives its size and SHA-256 apart from the airport's files. The app downloads it on its own, without the scenery.
+
+The picture must be a WebP file of exactly 640 by 360 pixels and at most 150 KB (153,600 bytes). The script reads the format and the size from the file's header, and refuses an airport whose picture is missing or breaks a rule, saying what is wrong.
+
+Take it from the app: set the camera on the airport's hand-made buildings, take a still, crop it to 16:9, scale it to 640 by 360 and convert it to WebP. How to take a still is in [DRIVING_CONVENTIONS.md](DRIVING_CONVENTIONS.md).
 
 ## Publish
 
@@ -48,7 +58,7 @@ A warning that a release `is public but not in the list` names a version higher 
 
 Both commands refuse, before anything is uploaded:
 
-- a folder that fails its checks: the airport code and its city in `src-tauri/resources/airports.json`, a valid `manifest.json` for that airport, and only the `.glb` files it uses, each self-contained and within the size limit;
+- a folder that fails its checks: the airport code and its city in `src-tauri/resources/airports.json`, a valid `manifest.json` for that airport, only the `.glb` files it uses, each self-contained and within the size limit, and a right `card.webp`;
 - an airport in the previous list that has no folder any more;
 - a manifest whose `version` is not three plain numbers, or is `0.0.0`, which the dev copy uses;
 - an airport whose files changed with the same version (`changed since {version}; raise its version`), or whose version is lower than the published one;

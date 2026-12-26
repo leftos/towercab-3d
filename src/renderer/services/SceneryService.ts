@@ -1,6 +1,6 @@
 /**
  * Official airport scenery on the host: what is listed and installed, and the commands to refresh
- * the list and to install, cancel, update and remove an airport's scenery.
+ * the list, to install, cancel, update and remove an airport's scenery, and to get its card picture.
  *
  * Desktop only. In a remote browser every call fails as `notAvailable`.
  */
@@ -48,6 +48,8 @@ export interface SceneryAirport {
   updateAvailable: boolean
   /** This app cannot draw the listed version, and refuses to install it */
   needsNewerApp: boolean
+  /** The list gives a picture for the airport's card, which `sceneryCard` gets */
+  hasCard: boolean
 }
 
 /** An install that is queued or running */
@@ -181,6 +183,19 @@ export async function installScenery(code: string, onProgress?: (progress: Scene
 export async function cancelSceneryInstall(code: string): Promise<void> {
   if (callOffStart(code)) return
   return callHost<void>('scenery_cancel', { code })
+}
+
+/**
+ * The address of an airport's card picture, for an `<img>`
+ *
+ * The host fetches the picture when it does not have the one the list names. Fails as `notListed`
+ * when the list has none for the airport.
+ * @param code Airport code, such as KSFO
+ */
+export async function sceneryCard(code: string): Promise<string> {
+  const path = await callHost<string>('scenery_card', { code })
+  const { convertFileSrc } = await loadHost()
+  return convertFileSrc(path)
 }
 
 /** Stops an airport's install, if there is one, and removes its scenery */

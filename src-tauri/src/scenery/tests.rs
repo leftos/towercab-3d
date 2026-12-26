@@ -139,6 +139,7 @@ struct Published {
     version: SceneryVersion,
     format: u32,
     files: Vec<(&'static str, Vec<u8>)>,
+    card: Option<Vec<u8>>,
 }
 
 /// An airport published as version `1.{n}.0`.
@@ -150,6 +151,15 @@ fn published(code: &'static str, n: u16) -> Published {
         version: minor(n),
         format: 1,
         files: names.map(|name| (name, content(name))).to_vec(),
+        card: None,
+    }
+}
+
+/// `published`, with a picture for its card.
+fn published_with_card(code: &'static str, n: u16, card: &str) -> Published {
+    Published {
+        card: Some(card.as_bytes().to_vec()),
+        ..published(code, n)
     }
 }
 
@@ -181,22 +191,27 @@ impl Published {
             .iter()
             .map(|(name, content)| file_json(name, content))
             .collect();
-        serde_json::json!({
+        let mut json = serde_json::json!({
             "code": self.code,
             "name": format!("Name of {}", self.code),
             "version": self.version.to_string(),
             "format": self.format,
             "files": files,
-        })
+        });
+        if let Some(card) = &self.card {
+            json["card"] = serde_json::json!({ "size": card.len(), "sha256": sha256(card) });
+        }
+        json
     }
 }
 
+fn sha256(content: &[u8]) -> String {
+    let digest = Sha256::digest(content);
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn file_json(name: &str, content: &[u8]) -> serde_json::Value {
-    let sha256: String = Sha256::digest(content)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    serde_json::json!({ "name": name, "size": content.len(), "sha256": sha256 })
+    serde_json::json!({ "name": name, "size": content.len(), "sha256": sha256(content) })
 }
 
 fn list_json(release: u32, airports: &[Published]) -> serde_json::Value {
@@ -258,7 +273,9 @@ impl Fixture {
     }
 
     fn offer(&self, airport: &Published) {
-        for (name, content) in &airport.files {
+        let card = airport.card.iter().map(|content| ("card.webp", content));
+        let files = airport.files.iter().map(|(name, content)| (*name, content));
+        for (name, content) in files.chain(card) {
             // In two chunks, as a network would.
             let (head, tail) = content.split_at(content.len() / 2);
             let steps = vec![Step::Bytes(head.to_vec()), Step::Bytes(tail.to_vec())];
@@ -860,6 +877,233 @@ async fn the_list_fetch_ends_after_thirty_seconds() {
     assert_eq!(fixture.saved_list(), None);
 }
 
+// ----- Cards -----
+
+impl Fixture {
+    async fn card(&self, code: &str) -> Result<PathBuf, SceneryError> {
+        self.store.card(&self.publisher, code).await
+    }
+
+    fn card_path(&self, airport: &Published) -> PathBuf {
+        let sha256 = sha256(airport.card.as_ref().expect("a published card"));
+        let name = format!("{}-{sha256}.webp", airport.code);
+        self.root().join("cards").join(name)
+    }
+
+    /// The sweep of an app start that knows the publisher's key.
+    fn sweep_with_key(&self) {
+        sweep(&self.root(), Some(self.publisher.key()));
+    }
+
+    /// Everything in the cards folder, by path.
+    fn cards(&self) -> Vec<PathBuf> {
+        tree(&self.root().join("cards")).into_keys().collect()
+    }
+}
+
+#[tokio::test]
+async fn a_card_is_fetched_once_and_then_read_from_disk() {
+    let fixture = Fixture::new("card-once");
+    let airport = published_with_card("KSFO", 9, "a picture");
+    fixture.list(12, slice::from_ref(&airport)).await;
+    assert!(fixture.status().await.airports[0].has_card);
+    fixture.clear_fetched();
+    let path = fixture.card_path(&airport);
+    assert_eq!(fixture.card("KSFO").await, Ok(path.clone()));
+    assert_eq!(fixture.source.fetched(), [airport.url("card.webp")]);
+    assert_eq!(fs::read(&path).unwrap(), b"a picture");
+    // The source answers each address once, so another fetch would fail.
+    assert_eq!(fixture.card("KSFO").await, Ok(path.clone()));
+    assert_eq!(fixture.source.fetched(), [airport.url("card.webp")]);
+    assert_eq!(fixture.cards(), [path]);
+}
+
+#[tokio::test]
+async fn a_card_that_differs_from_the_list_is_damaged_and_leaves_no_file() {
+    let fixture = Fixture::new("card-damaged");
+    let airport = published_with_card("KSFO", 9, "a picture");
+    fixture.list(12, slice::from_ref(&airport)).await;
+    let bodies = [
+        ("another hash", vec![Step::Bytes(b"b picture".to_vec())]),
+        ("too short", vec![Step::Bytes(b"a pictur".to_vec())]),
+        // Reading on after the listed size would end in the failure instead.
+        (
+            "too long",
+            vec![
+                Step::Bytes(b"a picture".to_vec()),
+                Step::Bytes(b"s".to_vec()),
+                Step::Fail,
+            ],
+        ),
+    ];
+    for (what, body) in bodies {
+        fixture.source.answer(airport.url("card.webp"), body);
+        let refused = fixture.card("KSFO").await;
+        assert_eq!(refused, Err(SceneryError::Damaged), "{what}");
+        assert_eq!(fixture.cards(), Vec::<PathBuf>::new(), "{what}");
+    }
+    assert_eq!(fixture.card("KSFO").await, Err(SceneryError::Unavailable));
+    fixture.offer(&airport);
+    assert_eq!(fixture.card("KSFO").await, Ok(fixture.card_path(&airport)));
+}
+
+#[tokio::test]
+async fn a_card_the_new_list_does_not_name_stays_until_the_next_start() {
+    let fixture = Fixture::new("card-old");
+    let old = published_with_card("KSFO", 9, "old picture");
+    let kept = published_with_card("KOAK", 8, "kept picture");
+    fixture.list(12, &[old.clone(), kept.clone()]).await;
+    let old_path = fixture.card("KSFO").await.expect("old card");
+    let kept_path = fixture.card("KOAK").await.expect("kept card");
+    let new = published_with_card("KSFO", 10, "new picture");
+    fixture.list(13, &[new.clone(), kept]).await;
+    assert_eq!(fs::read(&old_path).unwrap(), b"old picture");
+    let new_path = fixture.card("KSFO").await.expect("new card");
+    assert_eq!(new_path, fixture.card_path(&new));
+    assert!(old_path.exists(), "a new card replaced the old file");
+    let part = fixture.root().join("cards").join("KSJC.webp.part");
+    fs::write(&part, "half").unwrap();
+
+    fixture.sweep_with_key();
+    let mut listed = [kept_path, new_path];
+    listed.sort();
+    assert_eq!(fixture.cards(), listed);
+}
+
+#[tokio::test]
+async fn a_start_without_a_list_it_can_read_and_trust_keeps_every_card() {
+    let fixture = Fixture::new("card-no-list");
+    let airport = published_with_card("KSFO", 9, "a picture");
+    fixture.list(12, slice::from_ref(&airport)).await;
+    let listed = fixture.card("KSFO").await.expect("card");
+    let unlisted = fixture.root().join("cards").join("KOAK-old.webp");
+    fs::write(&unlisted, "an old picture").unwrap();
+    let both = [unlisted, listed];
+
+    sweep(&fixture.root(), None);
+    assert_eq!(fixture.cards(), both, "without a key");
+    damage_saved_list(&fixture);
+    fixture.sweep_with_key();
+    assert_eq!(fixture.cards(), both, "with a damaged list");
+    let list = fixture.root().join("list.txt");
+    fs::remove_file(&list).unwrap();
+    fixture.sweep_with_key();
+    assert_eq!(fixture.cards(), both, "without a list");
+    fs::create_dir(&list).unwrap();
+    fixture.sweep_with_key();
+    assert_eq!(fixture.cards(), both, "with an unreadable list");
+}
+
+#[tokio::test]
+async fn a_card_that_cannot_be_deleted_does_not_stop_the_sweep() {
+    let fixture = Fixture::new("card-held");
+    fixture
+        .list(12, &[published_with_card("KSFO", 9, "a picture")])
+        .await;
+    let listed = fixture.card("KSFO").await.expect("card");
+    let cards = fixture.root().join("cards");
+    let (held_card, free_card) = (cards.join("KDEN-old.webp"), cards.join("KOAK-old.webp"));
+    for card in [&held_card, &free_card] {
+        fs::write(card, "an old picture").unwrap();
+    }
+    let unfinished = fixture.place("KOAK", 8, false);
+    let held = Undeletable::new(&held_card);
+    fixture.sweep_with_key();
+    assert!(held_card.exists() && listed.exists());
+    // On Unix the whole folder is held.
+    assert_eq!(free_card.exists(), cfg!(unix));
+    assert!(!unfinished.exists(), "the sweep stopped at the card");
+    drop(held);
+    fixture.sweep_with_key();
+    assert_eq!(fixture.cards(), [listed]);
+}
+
+#[test]
+fn two_calls_at_once_for_a_card_both_answer_and_leave_one_file() {
+    run_in_turn(async {
+        let fixture = Fixture::new("card-two-calls");
+        let airport = published_with_card("KSFO", 9, "a picture");
+        fixture.list(12, slice::from_ref(&airport)).await;
+        fixture.clear_fetched();
+        let (reached, is_reached) = oneshot::channel();
+        let (go_on, may_go_on) = oneshot::channel();
+        let steps = vec![
+            Step::Park(reached, may_go_on),
+            Step::Bytes(b"a picture".to_vec()),
+        ];
+        fixture.source.answer(airport.url("card.webp"), steps);
+        let call = || {
+            let (store, publisher) = (fixture.store.clone(), fixture.publisher.clone());
+            tokio::spawn(async move { store.card(&publisher, "KSFO").await })
+        };
+        let mut first = call();
+        until_parked(&mut first, is_reached).await;
+        let second = call();
+        settle().await;
+        go_on.send(()).expect("the first call waits");
+        let path = fixture.card_path(&airport);
+        assert_eq!(first.await.expect("first task"), Ok(path.clone()));
+        assert_eq!(second.await.expect("second task"), Ok(path.clone()));
+        assert_eq!(fixture.source.fetched(), [airport.url("card.webp")]);
+        assert_eq!(fixture.cards(), [path]);
+    });
+}
+
+#[tokio::test]
+async fn a_card_of_what_is_no_airport_code_is_refused() {
+    let fixture = Fixture::new("card-bad-code");
+    fixture
+        .list(12, &[published_with_card("KSFO", 9, "a picture")])
+        .await;
+    fixture.clear_fetched();
+    let before = tree(&fixture.root());
+    for code in ["", "ksfo", "KSFOX", "../K", "..", "K/O", "CON", "KOAK"] {
+        let refused = fixture.card(code).await;
+        assert_eq!(refused, Err(SceneryError::NotListed), "{code:?}");
+    }
+    assert_eq!(fixture.source.fetched(), Vec::<String>::new());
+    assert_eq!(tree(&fixture.root()), before);
+}
+
+#[tokio::test]
+async fn an_airport_without_a_good_card_has_none_and_the_list_is_read_as_before() {
+    let sha256 = "a".repeat(64);
+    let cards = [
+        None,
+        Some(serde_json::json!(null)),
+        Some(serde_json::json!("card.webp")),
+        Some(serde_json::json!({ "size": 5 })),
+        Some(serde_json::json!({ "size": -5, "sha256": sha256 })),
+        Some(serde_json::json!({ "size": 0, "sha256": sha256 })),
+        Some(serde_json::json!({ "size": 150 * 1024 + 1, "sha256": sha256 })),
+        Some(serde_json::json!({ "size": 5, "sha256": "../a" })),
+        Some(serde_json::json!({ "size": 5, "sha256": "A".repeat(64) })),
+    ];
+    for card in cards {
+        let fixture = Fixture::new("card-none");
+        let airport = published("KSFO", 9);
+        let mut json = list_json(12, slice::from_ref(&airport));
+        if let Some(card) = &card {
+            json["airports"][0]["card"] = card.clone();
+        }
+        let bytes = fixture.signer.sign(&json.to_string());
+        assert_eq!(fixture.refresh_with(bytes).await, Ok(()), "{card:?}");
+        let status = fixture.status().await.airports;
+        assert!(!status[0].has_card, "{card:?}");
+        assert_eq!(status[0].listed_size, Some(airport.size()));
+        let refused = fixture.card("KSFO").await;
+        assert_eq!(refused, Err(SceneryError::NotListed), "{card:?}");
+        fixture.offer(&airport);
+        assert_eq!(fixture.install("KSFO").await, Ok(()));
+        fixture.assert_whole(&airport);
+    }
+    let at_the_limit = parse_changed(|list| {
+        let card = serde_json::json!({ "size": 150 * 1024, "sha256": sha256 });
+        list["airports"][0]["card"] = card;
+    });
+    assert!(at_the_limit.unwrap().airports[0].card.is_some());
+}
+
 // ----- Install -----
 
 /// Everything below a folder: files with their contents, folders with none.
@@ -1246,7 +1490,7 @@ async fn a_dev_copy_is_offered_the_listed_version() {
     assert_eq!(fixture.install("KSFO").await, Ok(()));
     assert_eq!(fixture.installed_version("KSFO"), Some(minor(9)));
     assert!(copy.exists(), "the copy went before the sweep");
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert!(!copy.exists());
     fixture.assert_whole(&listed);
 }
@@ -1891,7 +2135,7 @@ async fn remove_leaves_a_folder_that_cannot_be_deleted_to_the_sweep() {
     assert_eq!(fixture.installed_version("KSFO"), None);
     assert!(older.exists() && !newer.exists());
     drop(held);
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert!(!fixture.airport("KSFO").exists());
 }
 
@@ -1981,7 +2225,7 @@ async fn sweep_keeps_the_newest_installed_version_alone() {
     let list = fixture.list(12, &[]).await;
     fs::write(fixture.root().join("list.txt.part"), "half").unwrap();
 
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     let folders: Vec<_> = tree(&fixture.root().join("files"))
         .into_iter()
         .filter_map(|(path, content)| content.is_none().then_some(path))
@@ -2004,7 +2248,7 @@ async fn sweep_goes_on_after_a_folder_that_cannot_be_deleted() {
     let after = fixture.place("KSFO", 9, false);
     let next = fixture.place("KOAK", 6, false);
     let _held = Undeletable::new(&held_folder.join("sub").join("held.glb"));
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert!(held_folder.exists());
     assert!(!next.exists() && !after.exists());
     assert_eq!(fixture.installed_version("KOAK"), Some(minor(8)));
@@ -2013,7 +2257,7 @@ async fn sweep_goes_on_after_a_folder_that_cannot_be_deleted() {
 #[tokio::test]
 async fn sweep_of_a_store_that_is_not_there_is_fine() {
     let fixture = Fixture::new("sweep-none");
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert!(!fixture.root().exists());
 }
 
@@ -2033,7 +2277,7 @@ async fn sweep_leaves_names_that_are_not_the_stores() {
     fs::write(fixture.root().join("files").join("KSJC"), "a file").unwrap();
     fs::write(fixture.airport("KSFO").join("1.5.0"), "a file").unwrap();
     let before = tree(&fixture.root());
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert_eq!(fixture.remove("KSFO").await, Ok(()));
     assert_eq!(tree(&fixture.root()), before);
 }
@@ -2052,7 +2296,7 @@ async fn folders_not_named_as_a_version_are_ignored_and_left_alone() {
     let status = fixture.status().await.airports;
     assert_eq!(status[0].installed_version, None);
     assert!(!status[0].update_available);
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert_eq!(tree(&fixture.airport("KSFO")), before);
     assert_eq!(fixture.install("KSFO").await, Ok(()));
     fixture.assert_whole(&listed);
@@ -2079,7 +2323,7 @@ async fn assert_link_left_alone(fixture: &Fixture, link: &Path, behind_link: &st
     assert_eq!(status[0].installed_version, None);
     assert_eq!(fixture.install("KSFO").await, Err(SceneryError::Disk));
     assert_eq!(fixture.remove("KSFO").await, Ok(()));
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert_eq!(tree(&outside), before);
     assert!(fs::symlink_metadata(link)
         .expect("the link")
@@ -2114,7 +2358,7 @@ async fn deleting_a_version_does_not_follow_a_link_inside_it() {
     for n in [9, 10] {
         link_folder(&fixture.place("KSFO", n, true).join("link"), &outside);
     }
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert_eq!(fixture.remove("KSFO").await, Ok(()));
     assert!(!fixture.airport("KSFO").exists());
     assert!(outside.join("precious.glb").exists());
@@ -2283,7 +2527,7 @@ fn sweep_needs_no_key() {
     let unfinished = fixture.place("KOAK", 8, false);
     let part = fixture.root().join("list.txt.part");
     fs::write(&part, "half").unwrap();
-    sweep(&fixture.root());
+    sweep(&fixture.root(), None);
     assert!(kept.join("manifest.json").exists());
     assert!(!old.exists() && !unfinished.exists() && !part.exists());
 }
@@ -2415,6 +2659,7 @@ async fn without_a_key_refresh_and_install_are_not_available_and_status_works() 
     let recorder = fixture.recorder(&airport);
 
     assert_eq!(commands.refresh().await, Err(SceneryError::NotAvailable));
+    assert_eq!(commands.card("KSFO").await, Err(SceneryError::NotAvailable));
     let refused = recorder.install(&commands, "KSFO").await;
     let refused = refused.expect_err("no key, no install");
     assert_eq!(
@@ -2794,6 +3039,7 @@ fn status_names_a_running_download() {
                 "listedSize": airport.size(),
                 "updateAvailable": false,
                 "needsNewerApp": false,
+                "hasCard": false,
             })
         };
         let half = first.content("tower.glb").len() / 2;

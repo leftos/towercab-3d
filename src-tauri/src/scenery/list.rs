@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::Path;
 use std::time::Duration;
 
@@ -13,12 +13,13 @@ use serde_json::value::RawValue;
 
 use crate::scenery::fetch::{fetch_error, list_url, ScenerySource};
 use crate::scenery::{
-    create_new_file, disk_error, remove_file_if_there, Held, Publisher, SceneryError, SceneryStore,
-    SceneryVersion,
+    disk_error, write_whole, Held, Publisher, SceneryError, SceneryStore, SceneryVersion,
 };
 
 /// The file that makes a version whole, in the list and on disk.
 pub(super) const MANIFEST: &str = "manifest.json";
+/// The picture of an airport in its release. Its name is fixed, so the list does not give it.
+pub(super) const CARD: &str = "card.webp";
 pub(super) const LIST_PART: &str = "list.txt.part";
 const LIST_FILE: &str = "list.txt";
 /// Lines of the minisign signature in front of the list's JSON.
@@ -29,6 +30,7 @@ const DRAWN_FORMAT: u32 = 1;
 const LIST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_LIST_BYTES: usize = 4 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
+const MAX_CARD_BYTES: u64 = 150 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(super) struct SceneryList {
@@ -46,9 +48,11 @@ pub(super) struct ListedAirport {
     pub(super) format: u32,
     /// None when the format is above `DRAWN_FORMAT`: what the list says of them is not read.
     pub(super) files: Vec<ListedFile>,
+    /// None when the list gives no card, or one that breaks a rule.
+    pub(super) card: Option<ListedCard>,
 }
 
-/// An airport as the list has it, with its files as they stand there.
+/// An airport as the list has it, with its files and its card as they stand there.
 #[derive(Deserialize)]
 struct PublishedAirport {
     code: String,
@@ -56,6 +60,7 @@ struct PublishedAirport {
     version: SceneryVersion,
     format: u32,
     files: Option<Box<RawValue>>,
+    card: Option<Box<RawValue>>,
 }
 
 impl TryFrom<PublishedAirport> for ListedAirport {
@@ -64,12 +69,15 @@ impl TryFrom<PublishedAirport> for ListedAirport {
     /// Reads the files only when this app knows what they must look like. One airport it does not
     /// know must not cost it the rest of the list.
     fn try_from(published: PublishedAirport) -> Result<Self, String> {
+        let card = published.card;
+        let card = card.and_then(|card| ListedCard::read(&published.code, &card));
         let mut airport = Self {
             code: published.code,
             name: published.name,
             version: published.version,
             format: published.format,
             files: Vec::new(),
+            card,
         };
         if !airport.needs_newer_app() {
             let files = published
@@ -86,6 +94,36 @@ pub(super) struct ListedFile {
     pub(super) name: String,
     pub(super) size: u64,
     pub(super) sha256: String,
+}
+
+/// The picture of an airport, for its card.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub(super) struct ListedCard {
+    pub(super) size: u64,
+    pub(super) sha256: String,
+}
+
+impl ListedCard {
+    /// Reads the card of an airport. A bad one is logged and counts as none: a picture must not
+    /// cost the app the list.
+    fn read(code: &str, published: &RawValue) -> Option<Self> {
+        let card = serde_json::from_str::<Self>(published.get()).map_err(|e| e.to_string());
+        card.and_then(Self::checked)
+            .inspect_err(|reason| {
+                tracing::warn!("[Scenery] Ignoring the listed card of {code:?}: {reason}");
+            })
+            .ok()
+    }
+
+    fn checked(self) -> Result<Self, String> {
+        if !(1..=MAX_CARD_BYTES).contains(&self.size) {
+            return Err(format!("it has size {}", self.size));
+        }
+        if !is_sha256(&self.sha256) {
+            return Err("it has no valid checksum".to_string());
+        }
+        Ok(self)
+    }
 }
 
 impl SceneryList {
@@ -276,14 +314,9 @@ fn accept_list(root: &Path, key: &PublicKey, bytes: &[u8]) -> Result<(), Scenery
 /// Writes the list through a temporary file, so that a reader never sees half of one.
 fn save_list(root: &Path, bytes: &[u8]) -> Result<(), SceneryError> {
     let part = root.join(LIST_PART);
-    let write = || -> io::Result<()> {
+    let write = || {
         fs::create_dir_all(root)?;
-        remove_file_if_there(&part)?;
-        let mut file = create_new_file(&part)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&part, root.join(LIST_FILE))
+        write_whole(&part, &root.join(LIST_FILE), bytes)
     };
     write().map_err(|e| disk_error("save the list through", &part, &e))
 }

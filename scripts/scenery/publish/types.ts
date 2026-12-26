@@ -4,12 +4,20 @@ export interface SceneryFile {
   sha256: string
 }
 
+/** The picture of an airport's card in the scenery screen; its file name is always the same. */
+export interface ListedCard {
+  size: number
+  sha256: string
+}
+
 export interface ListedAirport {
   code: string
   name: string
   version: string
   format: number
+  /** The manifest and the models. */
   files: SceneryFile[]
+  card?: ListedCard
 }
 
 export interface SceneryList {
@@ -21,6 +29,7 @@ export interface ScannedAirport {
   code: string
   name: string
   version: string
+  /** Every file of the airport's release: the manifest, the models and the card picture. */
   files: SceneryFile[]
   contents: Record<string, Buffer>
 }

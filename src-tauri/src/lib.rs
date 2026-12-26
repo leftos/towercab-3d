@@ -835,7 +835,7 @@ pub fn run() {
             // Old and unfinished official scenery goes before a window or an HTTP request can read it
             let scenery_root = match scenery::store_root(app.handle()) {
                 Ok(root) => {
-                    scenery::sweep(&root);
+                    scenery::sweep(&root, scenery::commands::public_key().as_ref());
                     Some(root)
                 }
                 Err(e) => {
@@ -1012,6 +1012,7 @@ pub fn run() {
             scenery::commands::scenery_install,
             scenery::commands::scenery_cancel,
             scenery::commands::scenery_remove,
+            scenery::commands::scenery_card,
             // VMR parsing commands
             vmr::parse_vmr_files,
             // Global settings commands

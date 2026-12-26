@@ -7,6 +7,7 @@
 //! Under the store's root:
 //! - `list.txt`: the last accepted list, whole, with its signature
 //! - `files/{ICAO}/{version}/`: one version of an airport, installed once it holds `manifest.json`
+//! - `cards/{ICAO}-{sha256}.webp`: the picture of a listed airport, whole, installed or not
 
 pub mod commands;
 mod fetch;
@@ -20,7 +21,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::future::Future;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as SyncMutex, PoisonError};
 
@@ -161,18 +162,31 @@ impl<S: ScenerySource> Publisher<S> {
     }
 }
 
+/// Locks by airport code.
+#[derive(Default)]
+struct CodeLocks(SyncMutex<HashMap<String, Arc<Mutex<()>>>>);
+
+impl CodeLocks {
+    fn of(&self, code: &str) -> Arc<Mutex<()>> {
+        let mut locks = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        locks.entry(code.to_string()).or_default().clone()
+    }
+}
+
 /// The scenery folder of this host, with the locks on it.
 ///
 /// An install takes the download lock, then its airport's; a removal its airport's alone. The list
-/// lock is never held together with either.
+/// lock and a card's lock are never held together with another.
 pub struct SceneryStore {
     root: PathBuf,
     /// Held from before the list is fetched until it is saved.
     list_lock: Arc<Mutex<()>>,
     /// Held by the one install that runs.
     download_lock: Arc<Mutex<()>>,
-    /// Held while the versions of an airport change, by code.
-    airport_locks: SyncMutex<HashMap<String, Arc<Mutex<()>>>>,
+    /// Held while the versions of an airport change.
+    airport_locks: CodeLocks,
+    /// Held while the card of an airport is looked for and fetched. No other work waits for one.
+    card_locks: CodeLocks,
     /// Runs once, right after a manifest got its name.
     #[cfg(test)]
     after_rename: tests::Hook,
@@ -185,18 +199,15 @@ impl SceneryStore {
             root,
             list_lock: Arc::default(),
             download_lock: Arc::default(),
-            airport_locks: SyncMutex::default(),
+            airport_locks: CodeLocks::default(),
+            card_locks: CodeLocks::default(),
             #[cfg(test)]
             after_rename: tests::Hook::default(),
         }
     }
 
     fn airport_lock(&self, code: &str) -> Arc<Mutex<()>> {
-        let mut locks = self
-            .airport_locks
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        locks.entry(code.to_string()).or_default().clone()
+        self.airport_locks.of(code)
     }
 }
 
@@ -271,4 +282,14 @@ fn remove_file_if_there(path: &Path) -> io::Result<()> {
 /// Creates a file that must not be there yet, so that no link is written through.
 fn create_new_file(path: &Path) -> io::Result<File> {
     OpenOptions::new().write(true).create_new(true).open(path)
+}
+
+/// Writes `path` through the temporary file `part`, so that a reader never sees half of it.
+fn write_whole(part: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    remove_file_if_there(part)?;
+    let mut file = create_new_file(part)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(part, path)
 }

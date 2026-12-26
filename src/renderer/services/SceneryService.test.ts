@@ -6,6 +6,7 @@ import {
   refreshSceneryList,
   removeScenery,
   type SceneryProgress,
+  sceneryCard,
 } from './SceneryService'
 
 type Listener = (event: { payload: SceneryProgress }) => void
@@ -14,10 +15,11 @@ const host = vi.hoisted(() => ({
   isTauri: true,
   invoke: vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>(),
   listen: vi.fn<(event: string, listener: unknown) => Promise<() => void>>(),
+  convertFileSrc: (path: string) => `http://asset.localhost/${encodeURIComponent(path)}`,
 }))
 
 vi.mock('@/utils/tauriApi', () => ({ isTauri: () => host.isTauri }))
-vi.mock('@tauri-apps/api/core', () => ({ invoke: host.invoke }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke: host.invoke, convertFileSrc: host.convertFileSrc }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: host.listen }))
 
 /** The listeners that stand, by event */
@@ -142,6 +144,7 @@ describe('the calls to the host', () => {
     ['install', () => installScenery('KSFO'), ['scenery_install', code]],
     ['cancel', () => cancelSceneryInstall('KSFO'), ['scenery_cancel', code]],
     ['remove', () => removeScenery('KSFO'), ['scenery_remove', code]],
+    ['card', () => sceneryCard('KSFO'), ['scenery_card', code]],
   ])('%s has its exact name and arguments', async (_name, call, expected) => {
     host.invoke.mockResolvedValue('the answer')
     await call()
@@ -170,6 +173,19 @@ describe('the calls to the host', () => {
   })
 })
 
+describe('sceneryCard', () => {
+  it('gives an address the page can show for the file the host names', async () => {
+    host.invoke.mockResolvedValue('C:\\scenery\\cards\\KSFO-ab.webp')
+    await expect(sceneryCard('KSFO')).resolves.toBe('http://asset.localhost/C%3A%5Cscenery%5Ccards%5CKSFO-ab.webp')
+  })
+
+  it('passes the error of the host on', async () => {
+    const error = { kind: 'notListed', message: 'The airport is not in the scenery list' }
+    host.invoke.mockRejectedValue(error)
+    await expect(sceneryCard('KSFO')).rejects.toMatchObject(error)
+  })
+})
+
 describe('in a remote browser', () => {
   it.each([
     ['status', () => getSceneryStatus()],
@@ -177,6 +193,7 @@ describe('in a remote browser', () => {
     ['install', () => installScenery('KSFO', () => {})],
     ['cancel', () => cancelSceneryInstall('KSFO')],
     ['remove', () => removeScenery('KSFO')],
+    ['card', () => sceneryCard('KSFO')],
   ])('%s is not available and never calls the host', async (_name, call) => {
     host.isTauri = false
     await expect(call()).rejects.toMatchObject({ kind: 'notAvailable' })

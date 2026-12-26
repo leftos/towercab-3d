@@ -1,8 +1,10 @@
+import { CARD } from './card.ts'
 import {
   compareStrings,
   isRecord,
   messageOf,
   type ListedAirport,
+  type ListedCard,
   type ReleaseEntry,
   type ScannedAirport,
   type SceneryFile,
@@ -92,6 +94,20 @@ function sortedFiles(files: SceneryFile[]): SceneryFile[] {
     .map((file) => ({ name: file.name, size: file.size, sha256: file.sha256 }))
 }
 
+/** The files of a listed airport's release, as a scan of its folder gives them. */
+function releaseFiles(airport: ListedAirport): SceneryFile[] {
+  return airport.card ? [...airport.files, { name: CARD, ...airport.card }] : airport.files
+}
+
+/** Splits the files of a release into what the list names as files and the card. */
+function listedFiles(files: SceneryFile[]): Pick<ListedAirport, 'files' | 'card'> {
+  const card = files.find((file) => file.name === CARD)
+  return {
+    files: files.filter((file) => file !== card),
+    ...(card && { card: { size: card.size, sha256: card.sha256 } }),
+  }
+}
+
 export function serializeList(list: SceneryList): Buffer {
   const airports = [...list.airports]
     .sort((a, b) => compareStrings(a.code, b.code))
@@ -101,6 +117,7 @@ export function serializeList(list: SceneryList): Buffer {
       version: airport.version,
       format: airport.format,
       files: sortedFiles(airport.files),
+      ...(airport.card && { card: { size: airport.card.size, sha256: airport.card.sha256 } }),
     }))
   const json = JSON.stringify({ release: list.release, airports }, null, 2)
   return Buffer.from(`${json}\n`, 'utf8')
@@ -113,6 +130,13 @@ function parseFileEntry(value: unknown, where: string): SceneryFile {
     throw new Error(`${where} has no name, size and sha256`)
   }
   return { name, size, sha256 }
+}
+
+function parseCard(value: unknown, where: string): ListedCard {
+  if (!isRecord(value) || typeof value.size !== 'number' || typeof value.sha256 !== 'string') {
+    throw new Error(`${where} has no size and sha256`)
+  }
+  return { size: value.size, sha256: value.sha256 }
 }
 
 function parseListedVersion(value: unknown, where: string): string {
@@ -128,7 +152,7 @@ function parseListedVersion(value: unknown, where: string): string {
 
 function parseAirportEntry(value: unknown, where: string): ListedAirport {
   if (!isRecord(value)) throw new Error(`${where} is not an object`)
-  const { code, name, version, format, files } = value
+  const { code, name, version, format, files, card } = value
   if (
     typeof code !== 'string' ||
     typeof name !== 'string' ||
@@ -143,6 +167,7 @@ function parseAirportEntry(value: unknown, where: string): ListedAirport {
     version: parseListedVersion(version, where),
     format,
     files: files.map((entry, at) => parseFileEntry(entry, `${where}.files[${at}]`)),
+    ...(card !== undefined && { card: parseCard(card, `${where}.card`) }),
   }
 }
 
@@ -183,7 +208,7 @@ export function differingFiles(expected: SceneryFile[], actual: SceneryFile[]): 
 }
 
 function isUnchanged(airport: ScannedAirport, before: ListedAirport): boolean {
-  return before.version === airport.version && differingFiles(before.files, airport.files).length === 0
+  return before.version === airport.version && differingFiles(releaseFiles(before), airport.files).length === 0
 }
 
 function airportsByCode(list: SceneryList | null): Map<string, ListedAirport> {
@@ -276,7 +301,7 @@ function decideAirport(
   const { code, name, version } = airport
   const files = sortedFiles(airport.files)
   return {
-    entry: { code, name, version, format: 1, files },
+    entry: { code, name, version, format: 1, ...listedFiles(files) },
     change: {
       kind: 'release',
       code,

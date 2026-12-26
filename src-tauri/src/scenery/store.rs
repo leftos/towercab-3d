@@ -1,6 +1,6 @@
-//! The versions on disk: find, install, remove and sweep.
+//! The versions and the cards on disk: find, install, fetch, remove and sweep.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -13,14 +13,17 @@ use sha2::{Digest, Sha256};
 use crate::scenery::fetch::{fetch_error, file_url, ScenerySource};
 use crate::scenery::list::{
     is_airport_code, is_scenery_file_name, read_list_file, read_saved_list, ListedAirport,
-    ListedFile, LIST_PART, MANIFEST,
+    ListedCard, ListedFile, CARD, LIST_PART, MANIFEST,
 };
 use crate::scenery::{
-    blocking, create_new_file, disk_error, is_missing_entry, remove_file_if_there, Cancel, Held,
-    Publisher, SceneryError, SceneryStore, SceneryVersion,
+    blocking, create_new_file, disk_error, is_missing_entry, remove_file_if_there, write_whole,
+    Cancel, Held, Publisher, SceneryError, SceneryStore, SceneryVersion,
 };
 
 const FILES_FOLDER: &str = "files";
+const CARDS_FOLDER: &str = "cards";
+/// What the name of a card ends with while it is written.
+const CARD_PART_SUFFIX: &str = ".part";
 const MANIFEST_PART: &str = "manifest.json.part";
 
 /// An installed version of an airport.
@@ -70,6 +73,8 @@ pub struct AirportStatus {
     pub update_available: bool,
     /// The listed version cannot be drawn, and so not installed, by this app.
     pub needs_newer_app: bool,
+    /// The list gives a picture for the airport's card.
+    pub has_card: bool,
 }
 
 /// What a request for a file of the store comes to.
@@ -347,6 +352,9 @@ fn airport_status(
         update_available: !needs_newer_app
             && installed_version.is_some_and(|installed| listed_version > Some(installed)),
         needs_newer_app,
+        has_card: listed
+            .as_ref()
+            .is_some_and(|airport| airport.card.is_some()),
         name: listed.map_or_else(|| code.clone(), |airport| airport.name),
         code,
     })
@@ -368,12 +376,20 @@ impl ListedAirport {
     }
 }
 
-/// Makes `folder` a folder of the store. A link in its place is an error.
+/// Makes `folder` a folder of the store, also when another task makes it at the same time. A link in
+/// its place is an error.
 fn ensure_own_folder(folder: &Path) -> io::Result<()> {
     if is_own_folder(folder)? {
         return Ok(());
     }
-    fs::create_dir(folder)
+    match fs::create_dir(folder) {
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists && is_own_folder(folder)? => Ok(()),
+        created => created,
+    }
+}
+
+fn hex(digest: &[u8]) -> String {
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Gives a version an empty folder, clearing what an interrupted install left in it.
@@ -424,12 +440,7 @@ impl Download {
 
     /// Checks the file against the list and flushes it to disk.
     fn finish(self, size: u64, sha256: &str) -> Result<(), SceneryError> {
-        let found: String = self
-            .hasher
-            .finalize()
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
+        let found = hex(&self.hasher.finalize());
         if self.written != size || found != sha256 {
             let (path, written) = (&self.path, self.written);
             tracing::warn!("[Scenery] Refusing {path:?}: {written} bytes of {size}, SHA-256 {found} for {sha256}");
@@ -617,6 +628,141 @@ impl SceneryStore {
 }
 
 // =============================================================================
+// Cards
+// =============================================================================
+
+/// The name holds the checksum, so a file under it is the picture the list means.
+fn card_name(code: &str, card: &ListedCard) -> String {
+    format!("{code}-{}.webp", card.sha256)
+}
+
+/// The card that the saved list gives an airport.
+struct WantedCard {
+    listed: ListedCard,
+    url: String,
+    path: PathBuf,
+    is_on_disk: bool,
+}
+
+fn find_card(root: &Path, key: &PublicKey, code: &str) -> Result<WantedCard, SceneryError> {
+    let airports = read_saved_list(root, key)?.map_or_else(Vec::new, |list| list.airports);
+    let airport = airports.into_iter().find(|airport| airport.code == code);
+    let Some((version, listed)) =
+        airport.and_then(|airport| Some((airport.version, airport.card?)))
+    else {
+        tracing::warn!("[Scenery] The saved list has no card for {code}");
+        return Err(SceneryError::NotListed);
+    };
+    let folder = root.join(CARDS_FOLDER);
+    let path = folder.join(card_name(code, &listed));
+    let look = || Ok(is_own_folder(&folder)? && is_own_file(&path)?);
+    let is_on_disk = look().map_err(|e| disk_error("look for", &path, &e))?;
+    Ok(WantedCard {
+        listed,
+        url: file_url(code, version, CARD),
+        path,
+        is_on_disk,
+    })
+}
+
+fn save_card(root: &Path, path: &Path, bytes: &[u8]) -> Result<(), SceneryError> {
+    let mut part = path.as_os_str().to_owned();
+    part.push(CARD_PART_SUFFIX);
+    let part = PathBuf::from(part);
+    let write = || {
+        fs::create_dir_all(root)?;
+        ensure_own_folder(&root.join(CARDS_FOLDER))?;
+        write_whole(&part, path, bytes)
+    };
+    write().map_err(|e| disk_error("save a card through", &part, &e))
+}
+
+/// The file names of the cards the saved list names; none when no list can be read and trusted.
+fn listed_cards(root: &Path, key: Option<&PublicKey>) -> Option<HashSet<String>> {
+    let list = read_saved_list(root, key?).ok()??;
+    let names = list
+        .airports
+        .iter()
+        .filter_map(|airport| Some(card_name(&airport.code, airport.card.as_ref()?)));
+    Some(names.collect())
+}
+
+/// Deletes half-written cards, and with a list to go by every card it does not name.
+fn sweep_cards(root: &Path, key: Option<&PublicKey>) {
+    let folder = root.join(CARDS_FOLDER);
+    let names = match is_own_folder(&folder) {
+        Ok(true) => names_in(&folder),
+        Ok(false) => return,
+        Err(e) => Err(e),
+    };
+    let names = match names {
+        Ok(names) => names,
+        Err(e) => return log_leftover(&folder, Err(e)),
+    };
+    let listed = listed_cards(root, key);
+    let is_unlisted = |name: &String| listed.as_ref().is_some_and(|cards| !cards.contains(name));
+    for name in names {
+        if name.ends_with(CARD_PART_SUFFIX) || is_unlisted(&name) {
+            let path = folder.join(name);
+            log_leftover(&path, remove_file_if_there(&path));
+        }
+    }
+}
+
+impl<S: ScenerySource> Publisher<S> {
+    /// Fetches a card into memory, never more of it than the list says it has.
+    async fn fetch_card(&self, url: &str, card: &ListedCard) -> Result<Vec<u8>, SceneryError> {
+        let mut body = self.source.fetch(url);
+        let mut bytes = Vec::new();
+        while let Some(chunk) = body.next().await {
+            let chunk = chunk.map_err(|e| fetch_error(url, &e))?;
+            if (bytes.len() + chunk.len()) as u64 > card.size {
+                let size = card.size;
+                tracing::warn!("[Scenery] Refusing {url}: more than the listed {size} bytes");
+                return Err(SceneryError::Damaged);
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        let found = hex(&Sha256::digest(&bytes));
+        if bytes.len() as u64 != card.size || found != card.sha256 {
+            let (read, size, sha256) = (bytes.len(), card.size, &card.sha256);
+            tracing::warn!(
+                "[Scenery] Refusing {url}: {read} bytes of {size}, SHA-256 {found} for {sha256}"
+            );
+            return Err(SceneryError::Damaged);
+        }
+        Ok(bytes)
+    }
+}
+
+impl SceneryStore {
+    /// The file of an airport's card, fetched when the one the saved list names is not on disk.
+    ///
+    /// `NotListed` when the list has no such airport, or no card for it. Waits only for another call
+    /// for the same airport's card, and nothing else waits for this one.
+    pub async fn card<S: ScenerySource>(
+        &self,
+        publisher: &Publisher<S>,
+        code: &str,
+    ) -> Result<PathBuf, SceneryError> {
+        if !is_airport_code(code) {
+            tracing::warn!("[Scenery] {code:?} is not an airport code");
+            return Err(SceneryError::NotListed);
+        }
+        let held = Held::take(&self.card_locks.of(code)).await;
+        let (root, key, wanted) = (self.root.clone(), publisher.key.clone(), code.to_string());
+        let card = held.run(move || find_card(&root, &key, &wanted)).await?;
+        if card.is_on_disk {
+            return Ok(card.path);
+        }
+        let bytes = publisher.fetch_card(&card.url, &card.listed).await?;
+        let root = self.root.clone();
+        let save = move || save_card(&root, &card.path, &bytes).map(|()| card.path);
+        held.run(save).await
+    }
+}
+
+// =============================================================================
 // Remove and sweep
 // =============================================================================
 
@@ -691,13 +837,16 @@ fn sweep_airports(root: &Path) {
     }
 }
 
-/// Deletes superseded and interrupted versions, empty airport folders and temporary files.
+/// Deletes superseded and interrupted versions, empty airport folders and temporary files,
+/// and the cards the saved list does not name.
 ///
-/// Nothing else may write to the store meanwhile. What cannot be deleted is logged and does not
+/// Without a `key`, or a list that can be read and trusted, every whole card stays. This is the only
+/// place that deletes one, so the path of a card stays good until the app ends. Nothing else may write to the store meanwhile. What cannot be deleted is logged and does not
 /// stop the rest.
-pub fn sweep(root: &Path) {
+pub fn sweep(root: &Path, key: Option<&PublicKey>) {
     let part = root.join(LIST_PART);
     log_leftover(&part, remove_file_if_there(&part));
+    sweep_cards(root, key);
     sweep_airports(root);
 }
 

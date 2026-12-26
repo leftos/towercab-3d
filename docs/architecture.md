@@ -328,9 +328,11 @@ Remote Mode (Browser):
 
 `src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases; [scenery-publishing.md](scenery-publishing.md) says how to publish one. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. No screen uses those commands yet.
 
-`SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh and an install take a `Publisher`. Nothing updates by itself.
+`SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh, an install and a card take a `Publisher`. Nothing updates by itself.
 
-**The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release`, a counter of publications, and its `airports`, each with a `code`, `name`, `version` and `files` (`name`, `size`, `sha256`). The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
+**The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release`, a counter of publications, and its `airports`, each with a `code`, `name`, `version`, `format`, `files` (`name`, `size`, `sha256`) and, for its picture, a `card` (`size`, `sha256`).
+
+The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
 
 An airport's `version` is three numbers of up to four digits without leading zeros (`SceneryVersion` in `version.rs`), compared as numbers. A file is downloaded from `https://github.com/leftos/towercab-3d-scenery/releases/download/{ICAO}-v{version}/{file}`, with no prefix on the file's name.
 
@@ -348,21 +350,34 @@ A fetch of the list that is not complete after `LIST_TIMEOUT` (30 s) is given up
 **Folders** under the root:
 
 ```
-list.txt                  the last accepted list, whole, with its signature
-files/{ICAO}/{version}/   one version of an airport
+list.txt                     the last accepted list, whole, with its signature
+files/{ICAO}/{version}/      one version of an airport
+cards/{ICAO}-{sha256}.webp   the card picture of a listed airport, installed or not
 ```
 
 The installed version of an airport is the highest version folder that holds a `manifest.json`, so finding it needs no network and no list. A folder whose name is not exactly a version is ignored and left alone. An install fetches the manifest last, as `manifest.json.part`, and renames it once every file has its listed size and SHA-256 and is flushed to disk. A failed install deletes its folder, and an older installed version stays.
 
-Removing an airport deletes its manifests, oldest first, then its folders. The sweep keeps each airport's installed version and deletes other versions, empty airport folders and temporary files. A link or junction in place of a store folder is neither followed nor deleted.
+Removing an airport deletes its manifests, oldest first, then its folders. The sweep keeps each airport's installed version and deletes other versions, empty airport folders, temporary files and superseded cards. A link or junction in place of a store folder is neither followed nor deleted.
 
-**Locks:** an install takes the one download lock, then its airport's lock; a removal takes its airport's lock alone, so it waits for no other airport's download. The list lock is held from before the list is fetched until it is saved, never together with the others. Finding the installed version and reading status take none, and neither does the sweep, which runs before anything else can write.
+**Cards:** an airport's picture for its card is `card.webp` in its release, a name the list does not give. A `card` that is malformed, larger than `MAX_CARD_BYTES` or without a valid checksum is logged and counts as none, and the list stays valid. It is read whatever the airport's `format`.
+
+`scenery_card` answers the path of the picture the saved list names, which `sceneryCard` in `SceneryService.ts` turns into an asset address. When it is not on disk it is fetched into memory, never past its listed size, checked against size and SHA-256, and written through a `.part` file.
+
+Only the sweep at start deletes cards, so a path once answered stays good until the app ends: a refresh deletes none, and removing an airport leaves its card. The sweep deletes `.part` files and the cards the saved list does not name. Without a list it can read and trust it keeps every whole card.
+
+**Locks:** an install takes the one download lock, then its airport's lock; a removal takes its airport's lock alone, so it waits for no other airport's download. The list lock is held from before the list is fetched until it is saved, never together with the others. Each airport's card has a lock of its own, which only calls for that card wait for.
+
+Finding the installed version and reading status take none, and neither does the sweep, which runs before anything else can write.
 
 **Cancel:** a cancel is heard while an install waits for its turn and downloads, until just before the manifest is renamed; after that the version is installed. A cancelled install deletes its folder. Removing an airport cancels that airport's install first.
 
-**Status** needs the disk alone. It holds every airport that is listed or installed (`code`, `name`, `installedVersion`, `listedVersion`, `listedSize`, `updateAvailable`, `needsNewerApp`), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`. Without a key the saved list counts as none. An update is offered, and an install downloads, only when the listed version is higher than the installed one.
+**Status** needs the disk alone, and counts the saved list as none without a key. It holds every airport that is listed or installed (`code`, `name`, `installedVersion`, `listedVersion`, `listedSize`, `updateAvailable`, `needsNewerApp`, `hasCard`), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`.
 
-**Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel` and `scenery_remove`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`. `PUBLIC_KEY` holds the key the lists are signed with; a build without one answers `notAvailable` to refresh and install.
+An update is offered, and an install downloads, only when the listed version is higher than the installed one.
+
+**Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel`, `scenery_remove` and `scenery_card`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`.
+
+`PUBLIC_KEY` holds the key the lists are signed with; a build without one answers `notAvailable` to refresh, install and card.
 
 **Events:** `scenery-changed` (`{code}`) is sent only when an install renamed a manifest or a removal deleted one. `scenery-progress` (`{code, progress, doneBytes, totalBytes}`) is sent every 5 percent of a download and at its end. Whenever `scenery-changed` is sent, browsers on the network are told too, over the presence socket (`docs/remote-access-architecture.md`, "Presence Tracking").
 
