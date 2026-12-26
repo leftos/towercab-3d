@@ -363,8 +363,8 @@ const glassByViewer = new WeakMap<Cesium.Viewer, CabGlass>()
 /**
  * The dev harness's handle on the droplets on a viewer's cab glass.
  *
- * @param viewer - A viewer that draws precipitation
- * @throws Error when it draws none: an inset, or weather effects or precipitation switched off
+ * @param viewer - The main view's viewer, drawing precipitation
+ * @throws Error when it has no glass: an inset, or weather effects or precipitation switched off
  */
 export function cabGlassHandle(viewer: Cesium.Viewer): CabGlassHandle {
   const glass = glassByViewer.get(viewer)

@@ -755,7 +755,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
 - [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
-- Not drawn in inset viewports or the top-down view
+- Inset viewports draw them too, fewer the smaller they are: on top of what Weather Quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter
+- Not drawn in the top-down view
 
 **Droplets on the Glass:**
 - While the camera is in the tower cab, at any airport, rain (drizzle and hail included) leaves beads and running streaks on the windows, which bend the view and the falling rain behind them. Snow and ice pellets leave none

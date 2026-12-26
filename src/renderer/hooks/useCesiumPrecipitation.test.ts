@@ -172,6 +172,7 @@ import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
 import { DROP_BUILD_UP_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
+import { weatherStageQuality } from '@/utils/weatherStage'
 
 interface DropCommand {
   pass: number
@@ -291,10 +292,15 @@ class FakePicture extends gpu.Resource {
   generateMipmap(): void {}
 }
 
-function render(options: { isInset?: boolean; isTopDownView?: boolean } = {}): void {
+function render(options: { isInset?: boolean; isTopDownView?: boolean; insetAreaShare?: number | null } = {}): void {
   hookState.begin()
   // biome-ignore lint/correctness/useHookAtTopLevel: driven by the minimal renderer above, one render per call
-  useCesiumPrecipitation(viewer as unknown as Cesium.Viewer, { isInset: false, isTopDownView: false, ...options })
+  useCesiumPrecipitation(viewer as unknown as Cesium.Viewer, {
+    isInset: false,
+    isTopDownView: false,
+    insetAreaShare: null,
+    ...options,
+  })
   hookState.runEffects()
 }
 
@@ -423,10 +429,33 @@ describe('useCesiumPrecipitation', () => {
     expect(frame()[0].instanceCount).toBe(150_000)
   })
 
-  it('draws nothing in an inset', () => {
-    render({ isInset: true })
-    expect(run(5).length).toBe(0)
-    expect(primitives).toHaveLength(0)
+  it.each([
+    { insetAreaShare: 0.07, count: 37_500 },
+    { insetAreaShare: 0.3, count: 75_000 },
+    { insetAreaShare: 0.6, count: 150_000 },
+  ])(
+    'draws a quarter, half or all of the drops in an inset by its size: $count at $insetAreaShare',
+    ({ insetAreaShare, count }) => {
+      render({ isInset: true, insetAreaShare })
+      expect(run(DROP_BUILD_UP_S + 1)[0].instanceCount).toBe(count)
+    },
+  )
+
+  it('draws more drops when an inset grows, without a new primitive', () => {
+    render({ isInset: true, insetAreaShare: 0.07 })
+    run(DROP_BUILD_UP_S + 1)
+    const [primitive] = primitives
+
+    render({ isInset: true, insetAreaShare: 0.6 })
+    expect(run(DROP_BUILD_UP_S + 1)[0].instanceCount).toBe(150_000)
+    expect(primitives).toEqual([primitive])
+  })
+
+  it("thins an inset's drops after the weather quality has", () => {
+    settings.weather.stageQuality = 'low'
+    render({ isInset: true, insetAreaShare: 0.07 })
+    const count = Math.round(150_000 * weatherStageQuality('low').precipitationShare * 0.25)
+    expect(run(DROP_BUILD_UP_S + 1)[0].instanceCount).toBe(count)
   })
 
   it.each(['showWeatherEffects', 'showPrecipitation'] as const)('draws nothing with %s off', (setting) => {
@@ -733,8 +762,11 @@ describe('the droplets on the tower cab glass', () => {
   })
 
   it('are not drawn in an inset', () => {
-    render({ isInset: true })
-    expect(run(10)).toHaveLength(0)
+    render({ isInset: true, insetAreaShare: 0.6 })
+    const commands = run(10)
+    execute(commands)
+    expect(kinds(commands)).toEqual(['drops'])
+    expect(gpu.glassLog).toEqual([])
   })
 
   it('are hidden in the top-down view while the glass goes on getting wet', () => {

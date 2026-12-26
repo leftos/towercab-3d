@@ -17,6 +17,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
 - Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.
+- Insets now show the reported rain and snow too, with fewer drops the smaller they are.
 - In rain the ground turns dark and wet, with puddles, reflections and splashes near the camera; it dries within 10 minutes after the rain.
 - **Weather quality** now also sets how much rain and snow is drawn: Medium draws 75% and Low 45% of what High draws.
 - The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.

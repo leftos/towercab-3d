@@ -277,7 +277,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering
 
 Anything drawn additively with alpha 0 on the transparent Babylon canvas is missed by CDP screenshots and canvas `drawImage`. Verify such effects with the hook's `readPixels(x, y, w, h)` on the Babylon canvas (RGBA, bottom-left row order) or a video, never a still screenshot.
 
-Rain and snow are not such an effect: they are part of the Cesium frame, so a page screenshot shows them, and `readPixels` does not. They are drawn only in the main view, not top-down or in insets.
+Rain and snow are not such an effect: they are part of the Cesium frame, so a page screenshot shows them, and `readPixels` does not. They are drawn in the main view and in insets (fewer in a smaller inset), not top-down.
 
 The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including rain, snow, the clouds, fog, lightning and wet ground of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots, as are the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`).
 

@@ -11,6 +11,7 @@ import {
   type DropTarget,
   dropFrameSeconds,
   dropTargets,
+  insetDropShare,
   MAX_DROPS,
   rainDropDiameterMm,
   rainFallSpeed,
@@ -168,6 +169,23 @@ describe('dropTargets', () => {
   it('asks for nothing while the report is inactive', () => {
     const { rain, snow } = dropTargets({ ...report(['rain', 'heavy']), active: false }, 1, 1)
     expect([rain.count, snow.count]).toEqual([0, 0])
+  })
+})
+
+describe('insetDropShare', () => {
+  it.each([
+    { areaShare: null, share: 1 },
+    { areaShare: Number.NaN, share: 1 },
+    { areaShare: 0, share: 1 },
+    { areaShare: -1, share: 1 },
+    { areaShare: 1, share: 1 },
+    { areaShare: 0.5, share: 1 },
+    { areaShare: 0.4999, share: 0.5 },
+    { areaShare: 0.15, share: 0.5 },
+    { areaShare: 0.1499, share: 0.25 },
+    { areaShare: 0.01, share: 0.25 },
+  ])('draws $share of the drops at an area share of $areaShare', ({ areaShare, share }) => {
+    expect(insetDropShare(areaShare)).toBe(share)
   })
 })
 

@@ -16,6 +16,7 @@ import {
   type DropTargets,
   dropFrameSeconds,
   dropTargets,
+  insetDropShare,
   MAX_DROPS,
   rainDropDiameterMm,
   rainFallSpeed,
@@ -440,7 +441,7 @@ class PrecipitationPrimitive {
   private readonly cameraEnu = new Cesium.Cartesian3()
   private readonly enuToEye = new Cesium.Matrix3()
   private readonly viewport = new Cesium.Cartesian2()
-  private readonly glass: CabGlass
+  private readonly glass: CabGlass | null
   private readonly glassWeather: GlassWeather = {
     isOn: false,
     rateMmH: 0,
@@ -452,14 +453,18 @@ class PrecipitationPrimitive {
 
   /**
    * @param viewer - The viewer the drops are drawn in
-   * @param isHidden - Whether the view draws no drops now; their number goes on changing meanwhile
+   * @param view - What the viewport asks of its drops
    */
   constructor(
     private readonly viewer: Cesium.Viewer,
-    private readonly isHidden: () => boolean,
+    private readonly view: PrecipitationView,
   ) {
-    const { enuToEye, cameraEnu, cab } = this
-    this.glass = new CabGlass(viewer, { enuToEye, cameraEnu, cab, depthTexture: () => this.depthTexture() }, (frame) =>
+    this.glass = view.isInset ? null : this.createGlass()
+  }
+
+  private createGlass(): CabGlass {
+    const { viewer, enuToEye, cameraEnu, cab } = this
+    return new CabGlass(viewer, { enuToEye, cameraEnu, cab, depthTexture: () => this.depthTexture() }, (frame) =>
       missingPrivateField('glass', viewer.scene as unknown as PrivateScene, frame as PrivateFrameState),
     )
   }
@@ -473,7 +478,7 @@ class PrecipitationPrimitive {
       this.failed = true
       console.error('[Precipitation] Drawing rain and snow failed, so none is drawn:', error)
       this.releaseGpu()
-      this.glass.release()
+      this.glass?.release()
     }
   }
 
@@ -484,13 +489,13 @@ class PrecipitationPrimitive {
   destroy(): void {
     this.destroyed = true
     this.releaseGpu()
-    this.glass.destroy()
+    this.glass?.destroy()
   }
 
   private currentTargets(): DropTargets {
     const { precipitation } = useWeatherStore.getState()
     const { precipitationIntensity: slider, stageQuality } = useSettingsStore.getState().weather
-    const share = weatherStageQuality(stageQuality).precipitationShare
+    const share = weatherStageQuality(stageQuality).precipitationShare * this.view.dropShare()
     if (
       !this.targets ||
       this.targetsOf !== precipitation ||
@@ -512,15 +517,9 @@ class PrecipitationPrimitive {
     const targets = this.currentTargets()
     stepDropRamp(this.rain.ramp, targets.rain, dtS)
     stepDropRamp(this.snow.ramp, targets.snow, dtS)
-    const { wind, lastFetchTime, isDebugOverriding } = useWeatherStore.getState()
+    const { wind } = useWeatherStore.getState()
     placeCab(this.axes, this.viewer.camera.positionWC, this.cameraEnu, this.cab)
-    this.glassWeather.isOn = drawsGlass(useSettingsStore.getState().weather)
-    this.glassWeather.rateMmH = targets.rain.rateMmH
-    this.glassWeather.wind = wind
-    this.glassWeather.airportIcao = useAirportStore.getState().currentAirport?.icao ?? null
-    this.glassWeather.fetchTimeMs = lastFetchTime
-    this.glassWeather.isOverridden = isDebugOverriding
-    this.glass.step(this.glassWeather, dtS)
+    this.stepGlass(targets.rain.rateMmH, dtS)
     this.rain.count = Math.round(this.rain.ramp.count)
     // One kind can thin out while the other builds up.
     this.snow.count = Math.min(Math.round(this.snow.ramp.count), MAX_DROPS - this.rain.count)
@@ -532,14 +531,26 @@ class PrecipitationPrimitive {
     }
   }
 
+  private stepGlass(rateMmH: number, dtS: number): void {
+    if (!this.glass) return
+    const { wind, lastFetchTime, isDebugOverriding } = useWeatherStore.getState()
+    this.glassWeather.isOn = drawsGlass(useSettingsStore.getState().weather)
+    this.glassWeather.rateMmH = rateMmH
+    this.glassWeather.wind = wind
+    this.glassWeather.airportIcao = useAirportStore.getState().currentAirport?.icao ?? null
+    this.glassWeather.fetchTimeMs = lastFetchTime
+    this.glassWeather.isOverridden = isDebugOverriding
+    this.glass.step(this.glassWeather, dtS)
+  }
+
   private draw(frame: PrivateFrameState): void {
     const hasDrops = this.rain.count + this.snow.count > 0
     if (!hasDrops) this.releaseGpu()
-    if (!hasDrops && this.glass.wetness === 0) return
-    if (this.isHidden() || this.isFieldMissing(frame) || !this.depthTexture()) return
+    if (!hasDrops && !this.glass?.wetness) return
+    if (this.view.isHidden() || this.isFieldMissing(frame) || !this.depthTexture()) return
     this.prepare(frame.context)
     if (hasDrops) this.pushDrops(frame)
-    this.glass.draw(frame)
+    this.glass?.draw(frame)
   }
 
   private pushDrops(frame: PrivateFrameState): void {
@@ -642,10 +653,22 @@ class PrecipitationPrimitive {
   }
 }
 
+/** What a viewport asks of its drops, read as they are drawn */
+interface PrecipitationView {
+  /** Whether the viewport is an inset, which has no droplets on the glass */
+  isInset: boolean
+  /** Whether the view draws no drops now; their number goes on changing meanwhile */
+  isHidden: () => boolean
+  /** Share of the weather quality's drops this viewport draws */
+  dropShare: () => number
+}
+
 /** What `useCesiumPrecipitation` needs to know of its viewport */
 export interface PrecipitationOptions {
-  /** Whether the viewport is an inset, which draws no rain or snow */
+  /** Whether the viewport is an inset, which draws fewer drops the smaller it is and none on the glass */
   isInset: boolean
+  /** The inset's area as a fraction of the main viewport's; null until the main window has sent it */
+  insetAreaShare: number | null
   /** Whether the view looks straight down, where none is drawn */
   isTopDownView: boolean
 }
@@ -656,6 +679,9 @@ export interface PrecipitationOptions {
  * tower cab. Drops fall at their real speed, drift with the wind and its gusts, and are lit by
  * lightning. While the camera is in the cab, rain also leaves droplets on its glass (`CabGlass`),
  * which outlast the last drop.
+ *
+ * An inset draws the drops too, a share of them by its area (`insetDropShare`), and no droplets
+ * on the glass.
  *
  * Reads `weatherStore` (precipitation and wind) every frame, and the settings
  * `showWeatherEffects`, `showPrecipitation`, `precipitationIntensity`, `showGlassDroplets` and `stageQuality`
@@ -672,14 +698,20 @@ export interface PrecipitationOptions {
  * @param options - Kind of viewport and view
  */
 export function useCesiumPrecipitation(viewer: Cesium.Viewer | null, options: PrecipitationOptions): void {
-  const { isInset, isTopDownView } = options
+  const { isInset, insetAreaShare, isTopDownView } = options
   const isOn = useSettingsStore((state) => state.weather.showWeatherEffects && state.weather.showPrecipitation)
   const isTopDownRef = useRef(isTopDownView)
   isTopDownRef.current = isTopDownView
+  const dropShareRef = useRef(1)
+  dropShareRef.current = isInset ? insetDropShare(insetAreaShare) : 1
 
   useEffect(() => {
-    if (!viewer || viewer.isDestroyed() || isInset || !isOn) return
-    const primitive = new PrecipitationPrimitive(viewer, () => isTopDownRef.current)
+    if (!viewer || viewer.isDestroyed() || !isOn) return
+    const primitive = new PrecipitationPrimitive(viewer, {
+      isInset,
+      isHidden: () => isTopDownRef.current,
+      dropShare: () => dropShareRef.current,
+    })
     viewer.scene.primitives.add(primitive)
     return () => {
       // A destroyed viewer has destroyed its primitives.
