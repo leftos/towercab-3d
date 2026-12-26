@@ -155,6 +155,7 @@
   background: rgba(79, 195, 247, 0.3);
 }
 
+.import-modal .close-button:disabled,
 .import-actions .control-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;

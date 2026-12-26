@@ -17,7 +17,7 @@ export type CheckState = 'checked' | 'unchecked' | 'indeterminate'
  * Tree node data for the settings tree view
  */
 export interface TreeNodeData {
-  /** Unique path identifier, e.g., 'local.graphics.shadows' */
+  /** Unique path identifier, e.g., 'settings.scene.shadows' */
   id: string
 
   /** Display label, e.g., 'Shadows' */
@@ -39,77 +39,62 @@ export interface TreeNodeData {
   badge?: string
 }
 
-/**
- * Mapping of setting keys to their property names
- * Used for selective export/import
- */
-export interface SettingMapping {
-  /** The tree node ID path */
-  id: string
-
-  /** The setting category (cesium, graphics, camera, etc.) */
-  category: string
-
-  /** The sub-category within the setting group */
-  subCategory?: string
-
-  /** The individual setting property names */
-  properties: string[]
+/** The saved views of one airport, each part on its own */
+export interface AirportParts {
+  /** All viewports for this airport (main + insets with geometry/camera) */
+  viewports?: readonly unknown[]
+  /** Currently active viewport ID */
+  activeViewportId?: string
+  /** Saved default viewport configuration */
+  defaultConfig?: { viewports: unknown[]; activeViewportId: string }
+  /** 3D view mode camera defaults */
+  default3d?: object
+  /** 2D/topdown view mode camera defaults */
+  default2d?: object
+  /** Camera bookmarks by slot (0-99) */
+  bookmarks?: object
+  /** Datablock position (numpad style) */
+  datablockPosition?: number
 }
 
 /**
- * Selective export data format (version 3)
- * Extends the base ExportData with selective settings
+ * A settings file (version 3): the ticked values under the paths they have in their stores
  */
 export interface SelectiveExportData {
   version: 3
   exportDate: string
   appVersion: string
 
-  /** Selected local settings by category */
-  localSettings?: {
-    cesium?: Record<string, unknown>
-    graphics?: Record<string, unknown>
-    camera?: Record<string, unknown>
-    weather?: Record<string, unknown>
-    memory?: Record<string, unknown>
-    aircraft?: Record<string, unknown>
-    ui?: Record<string, unknown>
-    fsltl?: Record<string, unknown>
-  }
+  /** Values of `settingsStore`, this device's own */
+  localSettings?: Record<string, unknown>
 
-  /** Selected global settings */
-  globalSettings?: {
-    cesiumIonToken?: string
-    fsltl?: Record<string, unknown>
-    airports?: Record<string, unknown>
-    server?: Record<string, unknown>
-  }
+  /** Values of `globalSettingsStore`, shared with remote browsers */
+  globalSettings?: Record<string, unknown>
 
   /** Per-airport data */
-  airports: Record<
-    string,
-    {
-      /** All viewports for this airport (main + insets with geometry/camera) */
-      viewports?: unknown[]
-      /** Currently active viewport ID */
-      activeViewportId?: string
-      /** Saved default viewport configuration */
-      defaultConfig?: {
-        viewports: unknown[]
-        activeViewportId: string
-      }
-      /** 3D view mode camera defaults */
-      default3d?: Record<string, unknown>
-      /** 2D/topdown view mode camera defaults */
-      default2d?: Record<string, unknown>
-      /** Camera bookmarks (0-99 slots) */
-      bookmarks?: Record<number, unknown>
-      /** Datablock position (numpad style) */
-      datablockPosition?: number
-    }
-  >
+  airports: Record<string, AirportParts>
 
-  /** List of selected IDs for reference during import */
+  /** The ids of the ticked leaves */
   exportedPaths: string[]
+}
+
+/** One airport as version 1 and version 2 files hold it */
+export interface ExportedAirportData {
+  /** Version 1 */
+  camera?: {
+    default3d?: object
+    defaultTopdown?: object
+    bookmarks?: object
+  }
+  /** Version 2 */
+  viewports?: AirportParts
+}
+
+/** A settings file of version 1 or 2, whose `globalSettings` is the whole `settingsStore` */
+export interface ExportData {
+  version: number
+  exportDate: string
+  appVersion: string
+  globalSettings?: Record<string, unknown>
+  airports: Record<string, ExportedAirportData>
 }

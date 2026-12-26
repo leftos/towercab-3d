@@ -4,7 +4,14 @@
  */
 
 import { shallow } from 'zustand/shallow'
-import type { AllSettings, ControlSpec, SettingDef, SettingValue } from '@/components/UI/settings/registry/types'
+import type {
+  AllSettings,
+  ChoiceSpec,
+  ControlSpec,
+  SettingDef,
+  SettingValue,
+  SliderSpec,
+} from '@/components/UI/settings/registry/types'
 import { formatSettingValue } from '@/components/UI/settings/settingFormat'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { settingsAtLevel, useSettingsStore } from '@/stores/settingsStore'
@@ -53,6 +60,62 @@ export interface SettingRowState {
   /** Why the setting does nothing at the moment; null when it works */
   blockedReason: string | null
   onReset(): void
+}
+
+function toggleValue(value: unknown): boolean | undefined {
+  return typeof value === 'boolean' ? value : undefined
+}
+
+/** Whether the slider takes whole numbers only: both its min and its step are whole */
+export function isWholeSlider(control: SliderSpec): boolean {
+  return Number.isInteger(control.min) && Number.isInteger(control.step)
+}
+
+function sliderValue(control: SliderSpec, value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  if (value < control.min || value > control.max) return undefined
+  if (isWholeSlider(control) && !Number.isInteger(value)) return undefined
+  return value
+}
+
+function optionValue(control: ChoiceSpec<SettingValue>, value: unknown): SettingValue | undefined {
+  return control.options.find((option) => option.value === value)?.value
+}
+
+function textValue(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+function axesValue(value: unknown): AxisInvertSettings | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const keys = Object.keys(value)
+  if (keys.length !== 2 || !keys.includes('invertX') || !keys.includes('invertY')) return undefined
+  const axes = value as Record<string, unknown>
+  if (typeof axes.invertX !== 'boolean' || typeof axes.invertY !== 'boolean') return undefined
+  return { invertX: axes.invertX, invertY: axes.invertY }
+}
+
+/**
+ * Checks a value from outside the app, such as a settings file, against a control.
+ *
+ * @param control - The control that sets the value
+ * @param value - The value to check
+ * @returns The value the control takes, or undefined when it refuses it
+ */
+export function valueFor(control: ControlSpec, value: unknown): SettingValue | undefined {
+  switch (control.kind) {
+    case 'toggle':
+      return toggleValue(value)
+    case 'slider':
+      return sliderValue(control, value)
+    case 'select':
+    case 'segmented':
+      return optionValue(control, value)
+    case 'text':
+      return textValue(value)
+    case 'axes':
+      return axesValue(value)
+  }
 }
 
 /** Whether two values of one setting are the same; the two flags of an axes value are compared one by one */

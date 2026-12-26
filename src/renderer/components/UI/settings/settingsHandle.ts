@@ -5,22 +5,18 @@
  * changed state and blocked reasons as a row of the settings drawer.
  */
 
-import type {
-  ChoiceSpec,
-  ControlSpec,
-  SettingDef,
-  SettingValue,
-  SliderSpec,
-} from '@/components/UI/settings/registry/types'
+import type { ControlSpec, SettingDef, SettingValue } from '@/components/UI/settings/registry/types'
 import {
+  isWholeSlider,
   resetSetting,
   rowValuesReader,
   type SettingRowValues,
   settingParts,
+  valueFor,
 } from '@/components/UI/settings/settingAccess'
 import { isInsetContext } from '@/hooks/useInsetStoreSync'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
-import type { AxisInvertSettings, SettingEntry, SettingsHandle, SettingView } from '@/types'
+import type { SettingEntry, SettingsHandle, SettingView } from '@/types'
 import { isRemoteMode } from '@/utils/remoteMode'
 
 /** A registry entry with its reader, as one handle keeps them */
@@ -32,56 +28,6 @@ interface SettingReader {
 /** Whether the setting is a token or key, whose values are never reported */
 function isSecret(def: SettingDef): boolean {
   return def.control.kind === 'text' && def.control.secret === true
-}
-
-function toggleValue(value: unknown): boolean | undefined {
-  return typeof value === 'boolean' ? value : undefined
-}
-
-/** Whether the slider takes whole numbers only: both its min and its step are whole */
-function isWholeSlider(control: SliderSpec): boolean {
-  return Number.isInteger(control.min) && Number.isInteger(control.step)
-}
-
-function sliderValue(control: SliderSpec, value: unknown): number | undefined {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
-  if (value < control.min || value > control.max) return undefined
-  if (isWholeSlider(control) && !Number.isInteger(value)) return undefined
-  return value
-}
-
-function optionValue(control: ChoiceSpec<SettingValue>, value: unknown): SettingValue | undefined {
-  return control.options.find((option) => option.value === value)?.value
-}
-
-function textValue(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined
-}
-
-function axesValue(value: unknown): AxisInvertSettings | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const keys = Object.keys(value)
-  if (keys.length !== 2 || !keys.includes('invertX') || !keys.includes('invertY')) return undefined
-  const axes = value as Record<string, unknown>
-  if (typeof axes.invertX !== 'boolean' || typeof axes.invertY !== 'boolean') return undefined
-  return { invertX: axes.invertX, invertY: axes.invertY }
-}
-
-/** The value the control takes, or undefined when it refuses it */
-function valueFor(control: ControlSpec, value: unknown): SettingValue | undefined {
-  switch (control.kind) {
-    case 'toggle':
-      return toggleValue(value)
-    case 'slider':
-      return sliderValue(control, value)
-    case 'select':
-    case 'segmented':
-      return optionValue(control, value)
-    case 'text':
-      return textValue(value)
-    case 'axes':
-      return axesValue(value)
-  }
 }
 
 /** What the control allows, in words, never naming the refused value */

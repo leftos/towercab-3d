@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { SelectiveExportData } from '@/types/exportImport'
-import { type ExportData, importData, isSelectiveExportData, readImportFile } from '../../services/ExportImportService'
-import { buildImportTree, getAllLeafIds } from '../../services/SettingsTreeBuilder'
-import SettingsTreeView from './SettingsTreeView'
+import SettingsTreeView from '@/components/UI/SettingsTreeView'
+import { type ImportResult, importData, readImportFile } from '@/services/ExportImportService'
+import { buildImportTree, getAllLeafIds } from '@/services/SettingsTreeBuilder'
+import type { ExportData, SelectiveExportData } from '@/types/exportImport'
 import './ImportModal.css'
 
 interface ImportModalProps {
@@ -13,51 +13,85 @@ interface ImportModalProps {
 
 type ImportStep = 'source' | 'select' | 'complete'
 
+const CLOSE_DELAY_MS = 2000
+
+/** The action that leaves the step or the window, or nothing to do while an import runs */
+export function unlessImporting(isImporting: boolean, leave: () => void): () => void {
+  return isImporting ? () => {} : leave
+}
+
+/** Whether the window closes by itself: a message that something was left out stays until it was read */
+export function closesByItself(result: ImportResult | null): boolean {
+  return result?.success === true && result.complete
+}
+
+interface ImportCloseButtonProps {
+  isImporting: boolean
+  onClose: () => void
+}
+
+export function ImportCloseButton({ isImporting, onClose }: ImportCloseButtonProps) {
+  return (
+    <button type="button" className="close-button" onClick={onClose} disabled={isImporting}>
+      &times;
+    </button>
+  )
+}
+
+interface ImportActionsProps {
+  isImporting: boolean
+  hasSelection: boolean
+  onBack: () => void
+  onImport: () => void
+}
+
+export function ImportActions({ isImporting, hasSelection, onBack, onImport }: ImportActionsProps) {
+  return (
+    <div className="import-actions">
+      <button type="button" className="control-button" onClick={onBack} disabled={isImporting}>
+        Back
+      </button>
+      <button
+        type="button"
+        className="control-button primary"
+        onClick={onImport}
+        disabled={!hasSelection || isImporting}
+      >
+        Import Selected
+      </button>
+    </div>
+  )
+}
+
 function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps) {
   const [step, setStep] = useState<ImportStep>('source')
   const [error, setError] = useState<string | null>(null)
   const [exportData, setExportData] = useState<ExportData | SelectiveExportData | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [mergeMode, setMergeMode] = useState<'replace' | 'merge'>('merge')
-  const [importResult, setImportResult] = useState<string | null>(null)
+  const [isImporting, setIsImporting] = useState(false)
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // Build tree from import data
-  const treeNodes = useMemo(() => {
-    if (!exportData) return []
+  const leave = unlessImporting(isImporting, onClose)
 
-    // Handle v3 (SelectiveExportData) format
-    if (isSelectiveExportData(exportData)) {
-      return buildImportTree({
-        localSettings: exportData.localSettings as Record<string, unknown>,
-        globalSettings: exportData.globalSettings as Record<string, unknown>,
-        airports: exportData.airports as Record<string, unknown>,
-      })
+  // The parent hands over new callbacks on every render, which must neither restart nor outdate the timer
+  const finish = useRef(() => {})
+  useEffect(() => {
+    finish.current = () => {
+      onSuccess()
+      onClose()
     }
+  })
 
-    // Handle v2 (ExportData) format - globalSettings contains all local settings
-    // Convert v2 airports format to the expected structure
-    const airportsForTree: Record<string, unknown> = {}
-    for (const [icao, data] of Object.entries(exportData.airports)) {
-      // v2 wraps airport config in viewports property
-      if (data.viewports) {
-        airportsForTree[icao] = data.viewports
-      } else if (data.camera) {
-        // v1 legacy format - convert camera to viewport format
-        airportsForTree[icao] = {
-          bookmarks: data.camera.bookmarks,
-          default3d: data.camera.default3d,
-          default2d: data.camera.defaultTopdown,
-        }
-      }
-    }
+  const isClosing = closesByItself(importResult)
+  useEffect(() => {
+    if (!isClosing) return
+    const timer = setTimeout(() => finish.current(), CLOSE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [isClosing])
 
-    return buildImportTree({
-      localSettings: exportData.globalSettings as Record<string, unknown>,
-      globalSettings: undefined, // v2 doesn't have separate global settings
-      airports: airportsForTree,
-    })
-  }, [exportData])
+  const treeNodes = useMemo(() => (exportData ? buildImportTree(exportData) : []), [exportData])
 
   // Get all leaf IDs for default selection
   const allLeafIds = useMemo(() => getAllLeafIds(treeNodes), [treeNodes])
@@ -89,40 +123,17 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
     }
   }, [allLeafIds, step])
 
-  const handleImport = () => {
-    if (!exportData) return
+  const handleImport = async () => {
+    if (!exportData || isImporting) return
 
-    // Extract selected airports and global settings flag from selectedIds
-    const selectedAirports: string[] = []
-    let importGlobalSettings = false
-
-    for (const id of selectedIds) {
-      if (id.startsWith('global.') || id.startsWith('local.')) {
-        importGlobalSettings = true
-      } else if (id.startsWith('airports.')) {
-        const parts = id.split('.')
-        if (parts.length >= 2) {
-          const icao = parts[1]
-          if (!selectedAirports.includes(icao)) {
-            selectedAirports.push(icao)
-          }
-        }
-      }
-    }
-
-    const result = importData(exportData, {
-      importGlobalSettings,
-      selectedAirports,
-      mergeMode,
-    })
+    setError(null)
+    setIsImporting(true)
+    const result = await importData(exportData, { selectedIds, mergeMode })
+    setIsImporting(false)
 
     if (result.success) {
-      setImportResult(result.message)
+      setImportResult(result)
       setStep('complete')
-      setTimeout(() => {
-        onSuccess()
-        onClose()
-      }, 2000)
     } else {
       setError(result.message)
     }
@@ -141,15 +152,15 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
   // Close modal on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') unlessImporting(isImporting, onClose)()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [isImporting, onClose])
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop
-    <div className="settings-modal-overlay" role="presentation" onClick={onClose}>
+    <div className="settings-modal-overlay" role="presentation" onClick={leave}>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops click propagation to overlay */}
       <div className="settings-modal import-modal" role="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="settings-header">
@@ -158,9 +169,7 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
             {step === 'select' && 'Select What to Import'}
             {step === 'complete' && 'Import Complete'}
           </h2>
-          <button type="button" className="close-button" onClick={onClose}>
-            &times;
-          </button>
+          <ImportCloseButton isImporting={isImporting} onClose={leave} />
         </div>
 
         <div className="settings-content">
@@ -273,19 +282,12 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
                 </div>
               </div>
 
-              <div className="import-actions">
-                <button type="button" className="control-button" onClick={() => setStep('source')}>
-                  Back
-                </button>
-                <button
-                  type="button"
-                  className="control-button primary"
-                  onClick={handleImport}
-                  disabled={selectedIds.size === 0}
-                >
-                  Import Selected
-                </button>
-              </div>
+              <ImportActions
+                isImporting={isImporting}
+                hasSelection={selectedIds.size > 0}
+                onBack={unlessImporting(isImporting, () => setStep('source'))}
+                onImport={handleImport}
+              />
 
               {error && <div className="import-error">{error}</div>}
             </>
@@ -305,7 +307,7 @@ function ImportModal({ onClose, onSuccess, onElectronImport }: ImportModalProps)
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                 <polyline points="22 4 12 14.01 9 11.01" />
               </svg>
-              <p>{importResult}</p>
+              <p>{importResult?.message}</p>
             </div>
           )}
         </div>

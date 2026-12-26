@@ -65,7 +65,7 @@ export function settingsAtLevel(level: QualityLevel): typeof DEFAULT_SETTINGS {
 }
 
 /** What an import writes: its groups, and the quality level when the settings then match one */
-function withImportedLevel(
+export function withImportedLevel(
   state: QualitySettingsGroups,
   imported: Partial<typeof DEFAULT_SETTINGS>,
 ): Partial<typeof DEFAULT_SETTINGS> & { chosenQualityLevel?: QualityLevel } {
@@ -771,7 +771,7 @@ function repairSettings(state: any): any {
  * @returns New grouped settings object
  */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary old settings format
-function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
+export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
   return {
     cesium: {
       cesiumIonToken: oldSettings.cesiumIonToken ?? DEFAULT_SETTINGS.cesium.cesiumIonToken,

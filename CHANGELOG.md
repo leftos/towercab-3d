@@ -36,8 +36,10 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 - Low terminal parts now draw as glass walls, not skybridges, big hangars get taller doors, and lit entry doors glow down to the ground.
 - Round control towers show a window strip on every side, and a tall wall next to a low part now has all its windows.
+- Exporting settings now also includes those shared with remote browsers, except keys, tokens, the server settings, the YAAT address and Graphics Backend.
 
 ### Fixed
+- Importing settings now changes only what you ticked, and importing several airports keeps all of them.
 - A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.
 - Label and traffic settings no longer go back to old values each time the app starts.
 - A leader line length with a half in it no longer stops every shared setting from being saved.

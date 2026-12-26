@@ -846,7 +846,7 @@ Click the gear icon in the bottom-right corner to open or close the settings. Th
 The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. A dot on a category's icon means it holds a changed setting. On General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Section links:** on a page with more than two sections, links under the page's name jump to each one.
-- **Search:** type in **Search settings** to search every setting and panel on every category except Mods and About. Each word typed has to match; case and accents do not matter. Results can be changed where they are, and are grouped under a **Category / Section** link that opens that page and highlights the first row of the group. Expert matches are listed last.
+- **Search:** type in **Search settings** to search every setting and panel on every category except Mods. Each word typed has to match; case and accents do not matter. Results can be changed where they are, and are grouped under a **Category / Section** link that opens that page and highlights the first row of the group. Expert matches are listed last.
 - **Show advanced:** off by default and kept per device. While it is off, a page leaves out its expert settings, and **Show {n} advanced settings here** at its end turns the switch on. A changed expert setting is always shown, and opening an expert search result turns the switch on.
 - **Changed:** **Changed {n}** counts and shows every setting that differs from its default (or from the chosen Graphics Quality level), with **Reset section** for each group. Press it again, or pick a category, to go back.
 - **Tags:** **All devices** (changing it changes it everywhere), **This device**, **Set on the host PC** (in a remote browser, where shared settings are read-only), **Expert** and **Needs restart**. A section title names whose settings it holds, and a row that differs has its own tag.
@@ -871,10 +871,20 @@ The column of icons on its left switches between the categories (tabs) described
 | **Dock Runway Panel** | Keeps the runway selection panel open after you pick a runway; the same setting as the pin on that panel | Off |
 | **Auto-Switch to Nearest Airport** | Switch to the nearest airport as you move the camera | Off |
 | **Updates** | **Check for Updates**, with the current version | - |
-| **Import / Export Settings** | Save your settings to a file or load them from one (also brings settings over from the Electron version); the result shows as a line under the buttons | - |
+| **Import / Export Settings** | Save your settings to a file or load them from one (also brings settings over from the Electron version); the result shows as a line under the buttons; see [Import and Export Settings](#import-and-export-settings) | - |
 | **Repair Settings Migration** | Re-checks for settings that went missing after an upgrade | - |
 
 In a remote browser, Updates, Import / Export Settings and Repair Settings Migration are hidden.
+
+#### Import and Export Settings
+
+Both windows show a tree with a tick box for each part: the settings by category and section as in the drawer, **Views and panels** (METAR overlay, Aircraft Panel size, answered prompts, default, recent and favorite airports), and each airport's saved views.
+
+An export holds what you tick, including settings shared with remote browsers. It never holds keys or tokens, the server settings, the YAAT Local server URL or Graphics Backend, and it does not hold the model folders, VMR files or model cache.
+
+An import reads files from this and earlier versions, changes only what you tick and the file holds, and keeps every ticked airport. For bookmarks, **Merge** adds the file's to yours and **Replace** puts them in place of yours.
+
+Values that are not valid are left out, and the result says how many. If the file uses RealTraffic and you have no license key here, the traffic source is left as it is. A result that reports anything left out stays open until you close it.
 
 ### Connections Tab
 

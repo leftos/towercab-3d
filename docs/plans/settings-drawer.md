@@ -4,23 +4,24 @@ Status: steps 1 (registry and row primitives), 2 (the drawer shell), 5 (search a
 
 In step 4, General (TC3D-81), Connections (TC3D-82), Traffic & Labels (TC3D-83), Aircraft Models (TC3D-84), Scene (TC3D-85), Weather (TC3D-86), Developer (TC3D-89), Camera & Input (TC3D-87) and Storage & Replay (TC3D-88, with the one tile-cache control in Storage) are built from the registry.
 
-Mods and About still host old tab pages under a temporary rail. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
+In step 8 (TC3D-93) the export and import trees are built from the registry and About is a registry page; only Mods still hosts an old tab page. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
 
 Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The seven-tab Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods moves to its own screen.
 
 ## Where it stands
 
-- `SettingsDrawer.tsx` shows one category at a time, picked from `DrawerRail`: `CategoryPage` for the pages in `registry/pages.ts` (General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer), else an old tab page (`Settings*Tab.tsx`).
+- `SettingsDrawer.tsx` shows one category at a time, picked from `DrawerRail`: `CategoryPage` for the pages in `registry/pages.ts` (General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer, About), else the Mods tab page (`SettingsModsTab.tsx`).
 
   The rail during the migration lists the new categories beside the old ones (Aircraft & Labels is now Aircraft Models, Graphics & Weather is split into Scene and Weather). Its width persists in `ui.settingsDrawerWidth`.
-- About 120 settings. Registry pages do not collapse; the sections of the old tab pages are `CollapsibleSection`s, collapsed by default, and the open state is lost when the tab changes.
-- The old tabs share only one component, `CollapsibleSection`; they do not use the registry rows. Every row in them, slider, toggle and select is hand-written JSX over `ControlsBar.css` classes. Labels, ranges, units, hints and store paths live in the JSX.
+- About 120 settings. Registry pages do not collapse; the sections of the Mods tab page are `CollapsibleSection`s, collapsed by default, and the open state is lost when the tab changes.
+- The Mods tab page does not use the registry rows: it is hand-written JSX over `ControlsBar.css` classes, with `CollapsibleSection`, which nothing else uses.
+- Export and import read the registry's `fileKeys`, plus `services/unregisteredSettings.ts` for the values with no row.
 - Search covers every setting and panel of the registry pages, "Changed" lists the changed settings with a reset per section, "Show advanced" hides expert rows, and rows and section titles carry scope, Expert and restart tags.
 - A page with more than two sections links to each, the rail has a dot on a category with a changed setting, and settings waiting for a restart (`settings/restartWait.ts`) get a Restart now button.
 - The scene beside the drawer stays live for every category.
 - In remote mode, registry pages show shared rows read-only and leave out `tauriOnly` items.
 - The drawer is off the modal stack: camera shortcuts are blocked only while the focus is in it (`isSettingsFocused`).
-- The drawer's rules and rail are tested (`drawerRules.test.ts`, `DrawerRail.test.ts`); `CategoryPage` and `DiagnosticPanel` have their own; the old tab pages have no tests of their own beyond `tests/jsxNesting.test.ts`.
+- The drawer's rules and rail are tested (`drawerRules.test.ts`, `DrawerRail.test.ts`); `CategoryPage` and `DiagnosticPanel` have their own; the Mods tab page has no tests of its own beyond `tests/jsxNesting.test.ts`.
 
 ## Pain points it fixes
 
@@ -108,7 +109,7 @@ Each step is one issue and one commit on `feat/settings-drawer`.
 5. TC3D-90 (done): search and the changed-from-default filter.
 6. TC3D-91 (done): the advanced switch, scope and restart badges, remote read-only.
 7. TC3D-92 (done): the agent handle.
-8. TC3D-93: `SettingsTreeBuilder` reads the registry; delete the old tabs, `CollapsibleSection` if unused and the dead `ControlsBar.css` classes.
+8. TC3D-93: `SettingsTreeBuilder` reads the registry; delete the old tabs, `CollapsibleSection` if unused and the dead `ControlsBar.css` classes. Done: the registry trees and the About page. Waiting for the Mods screen from `main` (step 3): deleting the Mods tab, `CollapsibleSection` and the `ControlsBar.css` classes only they use.
 9. TC3D-94: docs: `docs/architecture.md` Settings section (with TC3D-77), the `add-setting` skill (a new setting is a registry entry), USER_GUIDE, `docs/testing/keyboard-nav.md`, CHANGELOG, glossary entries for registry, drawer and rail.
 
 ## Risks

@@ -617,7 +617,7 @@ Host paths are not treated as secret, and converted GLBs embed their MSFS source
 
 The host webview reads every field except `vnasTokens` (`read_global_settings` never returns them). Only Rust writes the tokens (`read_vnas_tokens` / `write_vnas_tokens`, used by `vnas.rs`): a host write keeps the tokens already in the file, and an empty ion token from the host keeps the stored one. `vnasTokens` is not in the TypeScript `GlobalSettings` type.
 
-A settings export (`getSettings()`) holds no tokens, and importing one applies only `port`, `enabled` and `minimizeToTray` from its `server` block, so an imported file cannot open the server to other networks.
+A settings export holds no keys or tokens and nothing from the `server` block, and an import takes nothing from that block, so an imported file cannot open the server to other networks.
 
 ## Device Optimization
 

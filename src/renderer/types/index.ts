@@ -381,7 +381,6 @@ export type {
   // Tree view types
   CheckState,
   SelectiveExportData,
-  SettingMapping,
   TreeNodeData,
 } from './exportImport'
 

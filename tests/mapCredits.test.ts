@@ -11,7 +11,7 @@ import {
   setMapCreditSource,
 } from '../src/renderer/utils/mapCredits'
 
-/** Stands in for the DOMParser-based text extraction the About tab passes in. */
+/** Stands in for the DOMParser-based text extraction the About page passes in. */
 function stripTags(html: string): string {
   return html.replace(/<[^>]*>/g, '')
 }
