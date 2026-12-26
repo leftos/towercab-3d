@@ -5,7 +5,7 @@
 ## Custom scenery
 
 - [ ] TC3D-634 Build all 534 US towered airports in 3D from public laser scans
-  - [ ] TC3D-641 Correct the camera height and position at the US towers the laser scans show clearly · release vNext
+  - [/] TC3D-641 Correct the camera height and position at the US towers the laser scans show clearly · release vNext
   - [ ] TC3D-642 Draw windows and doors on generated scenery buildings · release vNext+1
   - [ ] TC3D-643 Build the first 20 generated US airports as a base layer under official scenery · release vNext+1
   - [ ] TC3D-644 Build the remaining US towered airports as generated scenery · release vNext+2
@@ -20,7 +20,6 @@
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-544 Model KSMF scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-645 Measure KSMF again wherever only Esri's photos gave a size, before it is published · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
   - [ ] TC3D-547 Model KSTS scenery: control tower and key buildings · release vNext
@@ -28,7 +27,6 @@
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
   - [ ] TC3D-550 Download official scenery mods from inside the app · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
-      - [/] TC3D-637 List official scenery on the Mods and Scenery screen with download, update and remove · release vNext
       - [ ] TC3D-639 Offer official scenery by banner, splash and picker mark · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
@@ -147,8 +145,7 @@
 
 ## Aircraft motion model
 
-### feat/aircraft-motion merge (#264) (18/33 done)
-- [ ] TC3D-387 Pin the two untested branches of TC3D-369's drawn-offset ease · release vNext
+### feat/aircraft-motion merge (#264) (19/33 done)
 - [ ] TC3D-304 Test the phase-state drop on a scrub back and size the RealTraffic regression tolerance · release vNext
 - [ ] TC3D-299 Bound when the departure Rolling label ends in the motion suite · release vNext
 - [ ] TC3D-298 Split stabilizePhase and detectRawFlightPhase and drop their dead state · release vNext
@@ -180,7 +177,6 @@
 - [ ] TC3D-340 Split runInterpolationFrame into per-stage functions · release vNext
 - [ ] TC3D-342 Learn resting height only from aircraft in contact, capped per callsign · release vNext
 - [ ] TC3D-362 Ease the drawn height correctly when display time goes back mid-transition · release vNext
-- [ ] TC3D-372 Resting-height tests pass when the height is missing (toBeCloseTo accepts null) · release vNext
 - [ ] TC3D-374 Verify four unverified review findings on feat/aircraft-motion · release vNext
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
 - [ ] TC3D-378 Hold a vNAS aircraft whose firm stop the stop test misses, instead of extrapolating it · release vNext
@@ -312,6 +308,7 @@
 - [ ] TC3D-536 Raise the Rust toolchain to 1.101.0
 - [ ] TC3D-537 Route the dev app and vNAS builds to the builder
 - [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
+- [ ] TC3D-646 Make the terrain debugging scripts read missing runway heights as the app does
 
 ## Dependency updates
 
@@ -335,8 +332,6 @@
 - [ ] TC3D-159 Design VR on Cesium through WebXR
 - [ ] TC3D-185 Design night and dusk lighting that follows natural light across the whole scene · release vNext+2
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext+1
-- [ ] TC3D-200 Runways with no end elevation are flattened to sea level · release vNext
-- [ ] TC3D-207 apt.dat pavement extractor drops pavements and turns taxi lines into holes · release vNext
 - [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
 
 ## Cleanup singles
@@ -403,5 +398,5 @@
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
 - [settings-drawer.md](settings-drawer.md) — TC3D-93, TC3D-94, TC3D-568, Settings drawer
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
-- [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-200, TC3D-207, TC3D-593, TC3D-635
+- [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-593, TC3D-635
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210, TC3D-635
