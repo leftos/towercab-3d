@@ -49,6 +49,9 @@ function restFt(type: string | null, callsign = 'NONE1'): number | null {
   return r === null ? null : r / FT
 }
 
+// NaN while none is learned, so a closeness check cannot pass on null
+const learnedRestFt = (type: string | null, callsign = 'NONE1') => restFt(type, callsign) ?? Number.NaN
+
 describe('the estimator', () => {
   it('is not learned at 2 samples and is learned at 3', () => {
     record('A320', [9, 9])
@@ -178,7 +181,7 @@ describe('the callsign', () => {
   it("a callsign's own resting height wins over its type's", () => {
     record('A320', [9, 9, 9], 0, 'vnas', 'AAL1')
     record('A320', [0, 0, 0], 0, 'vnas', 'DAL2')
-    expect(restFt('A320', 'DAL2')).toBeCloseTo(0, 9)
+    expect(learnedRestFt('A320', 'DAL2')).toBeCloseTo(0, 9)
     expect(restFt('A320', 'AAL1')).toBeCloseTo(9, 9)
     expect(restFt('A320')).toBeCloseTo(4.5, 9)
     expect((rest.heightOverRest('DAL2', 'A320', 10 * FT) ?? Number.NaN) / FT).toBeCloseTo(10, 9)
@@ -189,7 +192,7 @@ describe('the callsign', () => {
     record('A320', [0, 0], 0, 'vnas', 'DAL2')
     expect(restFt('A320', 'DAL2'), 'with 2 samples of its own').toBeCloseTo(9, 9)
     record('A320', [0], 0, 'vnas', 'DAL2')
-    expect(restFt('A320', 'DAL2'), 'with 3 samples of its own').toBeCloseTo(0, 9)
+    expect(learnedRestFt('A320', 'DAL2'), 'with 3 samples of its own').toBeCloseTo(0, 9)
   })
 
   it('forgetting a callsign drops its own value and falls back to the type', () => {
@@ -277,7 +280,7 @@ describe('the timeline store', () => {
       const store = tl.useAircraftTimelineStore.getState()
       for (let t = 0; t < 5; t++) store.addObservation(TEACHER, vnasSample(t, 9), METADATA)
       for (let t = 0; t < 3; t++) store.addObservation(OWN, vnasSample(t, 0), METADATA)
-      expect(restFt('A320', OWN), 'its own').toBeCloseTo(0, 9)
+      expect(learnedRestFt('A320', OWN), 'its own').toBeCloseTo(0, 9)
       expect(restFt('A320'), "the type's").toBeCloseTo(9, 9)
     }
 
@@ -331,7 +334,7 @@ describe('the timeline store', () => {
       for (let t = 0; t < 5; t++) store.addObservation(TEACHER, vnasSample(t, 9), METADATA)
       for (let t = 0; t < 3; t++) store.addObservation(OWN, vnasSample(t, 0), { ...METADATA, aircraftType: firstType })
       store.addObservation(OWN, vnasSample(3, 0), METADATA)
-      expect(restFt('A320', OWN)).toBeCloseTo(0, 9)
+      expect(learnedRestFt('A320', OWN)).toBeCloseTo(0, 9)
     })
   })
 
