@@ -362,7 +362,7 @@ Removing an airport deletes its manifests, oldest first, then its folders. The s
 
 **Status** needs the disk alone. It holds every airport that is listed or installed (`code`, `name`, `installedVersion`, `listedVersion`, `listedSize`, `updateAvailable`, `needsNewerApp`), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`. Without a key the saved list counts as none. An update is offered, and an install downloads, only when the listed version is higher than the installed one.
 
-**Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel` and `scenery_remove`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`. The build has no public key yet (`PUBLIC_KEY` is `None`), so refresh and install answer `notAvailable`.
+**Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel` and `scenery_remove`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`. `PUBLIC_KEY` holds the key the lists are signed with; a build without one answers `notAvailable` to refresh and install.
 
 **Events:** `scenery-changed` (`{code}`) is sent only when an install renamed a manifest or a removal deleted one. `scenery-progress` (`{code, progress, doneBytes, totalBytes}`) is sent every 5 percent of a download and at its end. Whenever `scenery-changed` is sent, browsers on the network are told too, over the presence socket (`docs/remote-access-architecture.md`, "Presence Tracking").
 

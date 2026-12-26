@@ -18,7 +18,7 @@ use crate::scenery::{
 
 /// The minisign public key, in base64, that scenery lists are signed with. Without one no list can
 /// be trusted, so refresh and install answer `NotAvailable`.
-const PUBLIC_KEY: Option<&str> = None;
+const PUBLIC_KEY: Option<&str> = Some("RWQhwkNo5IlFos00qH3RZ9MQt4eeAKSq/NFESoCxnYFN+GObA9FF0YOr");
 
 /// Tells that the installed version of an airport is another one than before: `{code}`.
 const CHANGED_EVENT: &str = "scenery-changed";
@@ -323,4 +323,16 @@ pub async fn scenery_remove(
     code: String,
 ) -> Result<(), SceneryError> {
     host.commands()?.remove(&code, &emitter(&app)).await
+}
+
+#[cfg(test)]
+mod public_key_tests {
+    use super::PUBLIC_KEY;
+    use minisign_verify::PublicKey;
+
+    #[test]
+    fn the_build_carries_a_public_key_that_parses() {
+        let key = PUBLIC_KEY.expect("the build carries a public key");
+        PublicKey::from_base64(key).expect("the public key parses");
+    }
 }
