@@ -53,11 +53,48 @@ function terrainReady(provider: Cesium.TerrainProvider | undefined): provider is
   return provider !== undefined && !(provider instanceof Cesium.EllipsoidTerrainProvider)
 }
 
+/** Cesium's draw lists, private to it: per frustum and pass, the commands and how many the last frame wrote. */
+interface PrivateScene {
+  _defaultView?: { frustumCommandsList?: Array<{ commands: unknown[][]; indices: number[] }> }
+}
+
+let loggedMissingDrawLists = false
+
+function logMissingDrawLists(): void {
+  if (loggedMissingDrawLists) return
+  loggedMissingDrawLists = true
+  console.error(
+    "[GroundedModel] Cesium's private field _defaultView.frustumCommandsList is missing, " +
+      'so removed models stay in memory until their draw slots are reused',
+  )
+}
+
+// Cesium restarts each pass's command count every frame but never shortens the array, so the commands past the
+// count keep a removed model and its memory alive. After the next frame, everything past the count is old.
+function dropStaleDrawCommands(scene: Cesium.Scene): void {
+  const dropAfterFrame = (): void => {
+    scene.postRender.removeEventListener(dropAfterFrame)
+    const frustums = (scene as unknown as PrivateScene)._defaultView?.frustumCommandsList
+    if (!frustums) {
+      logMissingDrawLists()
+      return
+    }
+    for (const { commands, indices } of frustums) {
+      commands.forEach((passCommands, pass) => {
+        passCommands.length = Math.min(passCommands.length, indices[pass])
+      })
+    }
+  }
+  scene.postRender.addEventListener(dropAfterFrame)
+}
+
 function removeModel(viewer: Cesium.Viewer, model: Cesium.Model): void {
   viewer.scene.primitives.remove(model)
   if (!model.isDestroyed()) {
     model.destroy()
   }
+  dropStaleDrawCommands(viewer.scene)
+  viewer.scene.requestRender()
 }
 
 function cartographicOf(point: { lat: number; lon: number }): Cesium.Cartographic {

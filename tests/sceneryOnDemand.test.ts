@@ -55,6 +55,17 @@ interface LoadOptions {
 }
 
 const TERRAIN = 5
+
+/** Cesium's draw lists of one frustum, which its type file leaves out. */
+interface FrustumCommands {
+  commands: Array<Array<{ owner: FakeModel }>>
+  indices: number[]
+}
+const { FrustumCommands, Pass } = Cesium as unknown as {
+  FrustumCommands: new () => FrustumCommands
+  Pass: { OPAQUE: number }
+}
+const OPAQUE_PASS = Pass.OPAQUE
 const loadSpy = cesiumFakes.fromGltfAsync
 
 /** The sky CesiumJS lights models with at every hour, measured at KSFO: blue above, grey below. */
@@ -111,6 +122,7 @@ function fakeViewer() {
       postRender: new Cesium.Event(),
       postUpdate: new Cesium.Event(),
       requestRender: vi.fn(),
+      _defaultView: { frustumCommandsList: [new FrustumCommands()] },
     },
   }
 }
@@ -244,6 +256,23 @@ function added(): FakeModel[] {
   return viewer.scene.primitives.add.mock.calls.map(([model]) => model as FakeModel)
 }
 
+/**
+ * Draws one frame as Cesium's View does: it sets each pass's count back to 0 and writes the frame's commands over the
+ * old ones, so commands past the count stay in the list. The end of the frame is raised as postRender.
+ */
+function drawFrame(models: FakeModel[]): void {
+  const [frustum] = viewer.scene._defaultView.frustumCommandsList
+  frustum.indices.fill(0)
+  for (const model of models) frustum.commands[OPAQUE_PASS][frustum.indices[OPAQUE_PASS]++] = { owner: model }
+  viewer.scene.postRender.raiseEvent(viewer.scene, new Cesium.JulianDate())
+}
+
+/** The models that Cesium's draw lists still refer to. */
+function listedOwners(): FakeModel[] {
+  const [frustum] = viewer.scene._defaultView.frustumCommandsList
+  return frustum.commands[OPAQUE_PASS].map(({ owner }) => owner)
+}
+
 /** Makes the load of one model wait; every other model loads at once. */
 function holdLoad(suffix: string) {
   let land!: () => void
@@ -350,6 +379,20 @@ describe('scenery on demand', () => {
     expect(viewer.scene.primitives.remove.mock.calls.map(([model]) => model)).toEqual(models)
     for (const model of models) expect(model.destroy).toHaveBeenCalledTimes(1)
     expect(getState().icao).toBeNull()
+  })
+
+  it('keeps no draw command of the old airport’s models in Cesium’s lists after the switch', async () => {
+    render({ icao: 'KLGB' })
+    await flush()
+    const models = added()
+    drawFrame(models)
+    expect(listedOwners()).toEqual(models)
+
+    render({ icao: 'KHWD' })
+    await flush()
+    drawFrame([])
+
+    expect(listedOwners()).toEqual([])
   })
 
   it('requests nothing again on a registry change that leaves the scenery the same, with a tower mod', async () => {

@@ -206,6 +206,7 @@ function fakeViewer(terrainProvider: unknown) {
       globe: { getHeight: vi.fn(() => undefined), terrainProviderChanged: new Cesium.Event() },
       light: { color: new Cesium.Color(0.9, 0.8, 0.7, 1), intensity: 2 },
       requestRender: vi.fn(),
+      postRender: new Cesium.Event(),
     },
   }
 }

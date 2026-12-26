@@ -33,6 +33,12 @@ function fakeModel() {
 }
 type FakeModel = ReturnType<typeof fakeModel>
 
+/** Cesium's draw lists of one frustum: per pass, the commands and how many of them the last frame wrote. */
+interface FakeFrustum {
+  commands: string[][]
+  indices: number[]
+}
+
 /** A viewer that destroys a model it removes, and all it holds with itself; its scene throws from then on. */
 function fakeViewer(terrainProvider: unknown) {
   let destroyed = false
@@ -60,6 +66,8 @@ function fakeViewer(terrainProvider: unknown) {
       },
       globe: { getHeight: vi.fn((): number | undefined => undefined), terrainProviderChanged: new Cesium.Event() },
       requestRender: vi.fn(),
+      postRender: new Cesium.Event(),
+      _defaultView: { frustumCommandsList: [] } as { frustumCommandsList: FakeFrustum[] } | undefined,
     },
   }
 }
@@ -559,5 +567,100 @@ describe('addGroundedModel', () => {
     expect(heightOf(model)).toBe(TERRAIN)
     expect(handle.groundHeight()).toBe(TERRAIN)
     expect(viewer.scene.requestRender).not.toHaveBeenCalled()
+  })
+})
+
+/** Draws one frame as Cesium's View does: each pass's count restarts at 0 and the old commands are written over. */
+function drawFrame(viewer: ReturnType<typeof fakeViewer>, passCommands: string[][][]): void {
+  viewer.scene._defaultView?.frustumCommandsList.forEach((frustum, f) => {
+    passCommands[f].forEach((written, pass) => {
+      frustum.indices[pass] = written.length
+      frustum.commands[pass].splice(0, written.length, ...written)
+    })
+  })
+  viewer.scene.postRender.raiseEvent()
+}
+
+/** Starts models on one viewer and lands them. */
+async function startLanded(viewer: ReturnType<typeof fakeViewer>, count: number) {
+  const handles = []
+  for (let i = 0; i < count; i++) {
+    cesiumFakes.fromGltfAsync.mockResolvedValueOnce(fakeModel())
+    handles.push(start(viewer).handle)
+  }
+  await flush()
+  return handles
+}
+
+describe('draw lists after a model is removed', () => {
+  const oldLists = (): FakeFrustum[] => [
+    { commands: [['a', 'old', 'old'], ['old']], indices: [3, 1] },
+    {
+      commands: [
+        ['old', 'old'],
+        ['b', 'old'],
+      ],
+      indices: [2, 2],
+    },
+  ]
+
+  it('cuts each pass of each frustum to the count the next frame wrote', async () => {
+    const viewer = fakeViewer({})
+    viewer.scene._defaultView = { frustumCommandsList: oldLists() }
+    const [handle] = await startLanded(viewer, 1)
+
+    handle.dispose()
+    drawFrame(viewer, [
+      [['a'], []],
+      [[], ['b']],
+    ])
+    expect(viewer.scene.requestRender).toHaveBeenCalled()
+
+    expect(viewer.scene._defaultView.frustumCommandsList.map(({ commands }) => commands)).toEqual([
+      [['a'], []],
+      [[], ['b']],
+    ])
+  })
+
+  it('stops listening after that frame', async () => {
+    const viewer = fakeViewer({})
+    viewer.scene._defaultView = { frustumCommandsList: oldLists() }
+    const handles = await startLanded(viewer, 2)
+
+    for (const handle of handles) handle.dispose()
+    viewer.scene.postRender.raiseEvent()
+
+    expect(viewer.scene.postRender.numberOfListeners).toBe(0)
+  })
+
+  it('logs once and throws nothing without Cesium’s draw lists', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const viewer = fakeViewer({})
+    viewer.scene._defaultView = undefined
+    const handles = await startLanded(viewer, 2)
+
+    expect(() => {
+      for (const handle of handles) {
+        handle.dispose()
+        viewer.scene.postRender.raiseEvent()
+      }
+    }).not.toThrow()
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      "[GroundedModel] Cesium's private field _defaultView.frustumCommandsList is missing, " +
+        'so removed models stay in memory until their draw slots are reused',
+    )
+  })
+
+  it('adds no listener when disposed before the model lands', async () => {
+    const land = holdLoad(fakeModel())
+    const viewer = fakeViewer(undefined)
+    const { handle } = start(viewer)
+
+    handle.dispose()
+    land()
+    await flush()
+
+    expect(viewer.scene.postRender.numberOfListeners).toBe(0)
   })
 })
