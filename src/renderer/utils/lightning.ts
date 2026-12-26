@@ -27,7 +27,7 @@ import {
   WEATHER_REFRESH_INTERVAL,
   WEATHER_STAGE_SUN_SHADE_COVERAGE,
 } from '@/constants'
-import type { CloudLayerUniform } from '@/utils/weatherStage'
+import type { CloudLayerUniform } from '@/utils/cloudForm'
 
 /** Draws numbers from 0 up to but not including 1 */
 export type RandomSource = () => number
@@ -352,17 +352,17 @@ export interface FlashSetting {
 }
 
 /**
- * Where a flash sits for the layers the stage draws: inside the top one, or at
+ * Where a flash sits for the layers the stage draws: inside the highest cumulonimbus, else the top one, or at
  * LIGHTNING_NO_CLOUD_HEIGHT_M without any. With no layer of BKN or more there is
  * too little cloud to light, so the open sky glows as well.
  *
  * @param layers - The stage's layers, lowest first (`buildCloudLayerUniforms`)
  */
 export function flashSetting(layers: readonly CloudLayerUniform[]): FlashSetting {
-  const top = layers.at(-1)
+  const cloud = layers.findLast((layer) => layer.form === 'cumulonimbus') ?? layers.at(-1)
   const broken = layers.some((layer) => layer.coverage >= WEATHER_STAGE_SUN_SHADE_COVERAGE)
   return {
-    flashHeightM: top ? top.base + LIGHTNING_CLOUD_HEIGHT_FRACTION * top.thickness : LIGHTNING_NO_CLOUD_HEIGHT_M,
+    flashHeightM: cloud ? cloud.base + LIGHTNING_CLOUD_HEIGHT_FRACTION * cloud.thickness : LIGHTNING_NO_CLOUD_HEIGHT_M,
     skyGlowPeak: broken ? 0 : LIGHTNING_SKY_GLOW_PEAK,
   }
 }

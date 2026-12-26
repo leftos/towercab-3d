@@ -173,7 +173,7 @@ const cloudNoise = vi.hoisted(() => {
     loads: 0,
     /** Whether the graphics card takes no 3D texture */
     textureless: false,
-    made: [] as { shape: object; detail: object; destroyed: boolean }[],
+    made: [] as { shape: object; detail: object; cells: object; destroyed: boolean }[],
     arrive(noise: object | null) {
       for (const waiter of fake.waiting.splice(0)) waiter(noise)
     },
@@ -198,7 +198,12 @@ vi.mock('@/utils/cloudNoiseTexture', () => ({
   }),
   createCloudNoiseTextures: () => {
     if (cloudNoise.textureless) return null
-    const textures = { shape: { name: 'shape' }, detail: { name: 'detail' }, destroyed: false }
+    const textures = {
+      shape: { name: 'shape' },
+      detail: { name: 'detail' },
+      cells: { name: 'cells' },
+      destroyed: false,
+    }
     cloudNoise.made.push(textures)
     return textures
   },
@@ -252,6 +257,7 @@ import {
 } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
+import { nearestCloudCell } from '@/utils/cloudNoise'
 import { drawnFog } from '@/utils/drawnFog'
 import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
@@ -407,11 +413,30 @@ describe('useCesiumWeatherStages cloud noise', () => {
     weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
   })
 
-  it('gives the cloud pass both noise cubes', async () => {
+  it('gives each layer slot the form its cloud type is drawn with', async () => {
+    weather.cloudLayers = [
+      { altitude: 900, coverage: 0.1875, type: 'FEW', convective: 'CB' },
+      { altitude: 3900, coverage: 0.6875, type: 'BKN', convective: null },
+    ]
+    await renderSettled(fakeViewer())
+    const layers = [uniform('u_layer0'), uniform('u_layer1')] as Cesium.Cartesian4[]
+    expect(layers[0].y).toBeCloseTo(0.95 * 3000, 6)
+    expect(layers[1].y).toBe(450)
+    const shape = uniform('u_formShape') as Cesium.Matrix4
+    const cells = uniform('u_formCells') as Cesium.Matrix4
+    // A matrix holds a layer a column: the first column is slot 0's.
+    expect(shape[0]).toBeGreaterThan(0)
+    expect(shape[4]).toBe(0)
+    expect(cells[0]).toBeGreaterThan(0)
+    expect([cells[3], cells[7]]).toEqual([0, 0])
+  })
+
+  it('gives the cloud pass the noise cubes and the cell map', async () => {
     await renderSettled(fakeViewer())
     expect(uniform('u_layerCount')).toBe(1)
     expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
     expect(uniform('u_detailNoise')).toBe(cloudNoise.made[0].detail)
+    expect(uniform('u_cellMap')).toBe(cloudNoise.made[0].cells)
   })
 
   it('draws no clouds until the noise is there, while the fog goes on', async () => {
@@ -804,6 +829,28 @@ describe('useCesiumWeatherStages lightning', () => {
     frame(viewer)
     expect(uniform('u_skyGlowPeak')).toBe(0)
     expect(flashPos().z).toBeCloseTo(1000 + 0.45 * 450, 6)
+  })
+
+  it('starts the flash in the middle of a cumulonimbus, wherever it would have fallen', async () => {
+    writeMetar('KOAK', true)
+    weather.cloudLayers = [{ altitude: 900, coverage: 0.4375, type: 'SCT', convective: 'CB' }]
+    // A map on which every cloud fills its place.
+    cloudNoise.loaded = { cells: new Uint8Array(512 ** 2 * 2).fill(255) }
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    frame(viewer, 1100)
+    frame(viewer, 16)
+    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(90)
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBeGreaterThan(0)
+    const { x, y, z } = flashPos()
+    const place = uniform('u_noisePlace') as Cesium.Cartesian2
+    const at = { x: (x + place.x) / 16000, y: (y + place.y) / 16000 }
+    const middle = nearestCloudCell(new Uint8Array(512 ** 2 * 2).fill(255), at, 1)
+    expect(middle?.x).toBeCloseTo(at.x, 2)
+    expect(middle?.y).toBeCloseTo(at.y, 2)
+    expect(z).toBeCloseTo(900 + 0.45 * 8000, 6)
   })
 
   it('keeps the flash among the four drawn layers under an overcast fifth', async () => {

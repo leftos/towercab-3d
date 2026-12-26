@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useWeatherStore } from '@/stores/weatherStore'
-import type { CloudLayer, PrecipitationType } from '@/types'
+import type { CloudLayer, Convective, PrecipitationType } from '@/types'
 import { cloudCoverage } from '@/utils/metarDerived'
 import './WeatherDebugPanel.css'
 
@@ -11,6 +11,20 @@ type CloudCoverage = 'CLR' | 'FEW' | 'SCT' | 'BKN' | 'OVC'
 interface DebugCloudLayer {
   coverage: CloudCoverage
   altitudeHundreds: number // Altitude in hundreds of feet AGL
+  convective: Convective | null
+}
+
+/** The store's cloud layers for those set in the panel: lowest first, clear ones left out */
+export function debugCloudLayers(layers: readonly DebugCloudLayer[]): CloudLayer[] {
+  return layers
+    .filter((l) => l.coverage !== 'CLR')
+    .map((l) => ({
+      type: l.coverage,
+      coverage: cloudCoverage(l.coverage),
+      altitude: l.altitudeHundreds * 100 * 0.3048, // Convert hundreds of feet to meters
+      convective: l.convective,
+    }))
+    .sort((a, b) => a.altitude - b.altitude)
 }
 
 /**
@@ -66,18 +80,7 @@ export function WeatherDebugPanel() {
       isVariable: false,
     })
 
-    // Apply cloud layers
-    const layers: CloudLayer[] = cloudLayersOverride
-      .filter((l) => l.coverage !== 'CLR')
-      .map((l) => ({
-        type: l.coverage,
-        coverage: cloudCoverage(l.coverage),
-        altitude: l.altitudeHundreds * 100 * 0.3048, // Convert hundreds of feet to meters
-        convective: null,
-      }))
-      .sort((a, b) => a.altitude - b.altitude)
-
-    setCloudLayers(layers)
+    setCloudLayers(debugCloudLayers(cloudLayersOverride))
 
     // Enable debug override mode to prevent METAR updates from overwriting
     setDebugOverriding(true)
@@ -99,7 +102,7 @@ export function WeatherDebugPanel() {
   // Cloud layer management
   const addCloudLayer = () => {
     if (cloudLayersOverride.length >= 4) return // Max 4 layers
-    setCloudLayersOverride([...cloudLayersOverride, { coverage: 'SCT', altitudeHundreds: 30 }])
+    setCloudLayersOverride([...cloudLayersOverride, { coverage: 'SCT', altitudeHundreds: 30, convective: null }])
   }
 
   const removeCloudLayer = (index: number) => {
@@ -216,6 +219,7 @@ export function WeatherDebugPanel() {
                 <span key={`${layer.type}-${layer.altitude}`} className="weather-debug-cloud-tag">
                   {layer.type}
                   {String(Math.round(layer.altitude / 0.3048 / 100)).padStart(3, '0')}
+                  {layer.convective}
                 </span>
               ))}
             </div>
@@ -244,6 +248,15 @@ export function WeatherDebugPanel() {
                 title="Altitude in hundreds of feet AGL"
               />
               <span className="weather-debug-altitude-label">00 ft</span>
+              <select
+                value={layer.convective ?? ''}
+                onChange={(e) => updateCloudLayer(index, { convective: (e.target.value || null) as Convective | null })}
+                title="Cloud type: none, towering cumulus or cumulonimbus"
+              >
+                <option value="">--</option>
+                <option value="TCU">TCU</option>
+                <option value="CB">CB</option>
+              </select>
               <button
                 type="button"
                 onClick={() => removeCloudLayer(index)}

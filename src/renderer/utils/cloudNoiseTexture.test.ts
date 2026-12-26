@@ -31,11 +31,12 @@ vi.mock('cesium', () => {
   }
   return {
     VERSION: 'test',
+    Texture: Texture3D,
     get Texture3D() {
       return fakes.present ? Texture3D : undefined
     },
     Sampler,
-    PixelFormat: { RED: 'red' },
+    PixelFormat: { RED: 'red', RG: 'rg' },
     PixelDatatype: { UNSIGNED_BYTE: 'byte' },
     TextureWrap: { REPEAT: 'repeat' },
     TextureMinificationFilter: { LINEAR_MIPMAP_LINEAR: 'mipmap' },
@@ -52,7 +53,9 @@ const answer = (length: number, ok = true) => ({
   status: ok ? 200 : 404,
   arrayBuffer: async () => new ArrayBuffer(length),
 })
-const fetchCube = vi.fn(async (url: string) => answer(url.includes('shape') ? 128 ** 3 : 32 ** 3))
+const BYTES = { shape: 128 ** 3, detail: 32 ** 3, cells: 512 ** 2 * 2 }
+const sizeOf = (url: string) => Object.entries(BYTES).find(([name]) => url.includes(`/${name}-`))?.[1] ?? 0
+const fetchCube = vi.fn(async (url: string) => answer(sizeOf(url)))
 
 /** The module fresh, as a new window has it */
 async function freshModule() {
@@ -77,7 +80,7 @@ afterEach(() => {
 })
 
 describe('loadCloudNoise', () => {
-  it('fetches both cubes once, however often it is asked', async () => {
+  it('fetches every noise file once, however often it is asked', async () => {
     const { loadCloudNoise } = await freshModule()
     const [first, second] = await Promise.all([loadCloudNoise(), loadCloudNoise()])
     expect(second).toBe(first)
@@ -85,6 +88,7 @@ describe('loadCloudNoise', () => {
     expect(fetchCube.mock.calls.map(([url]) => url)).toEqual([
       './cloud-noise/shape-128.bin',
       './cloud-noise/detail-32.bin',
+      './cloud-noise/cells-512.bin',
     ])
     expect(errors).not.toHaveBeenCalled()
   })
@@ -116,9 +120,9 @@ describe('loadCloudNoise after a failure', () => {
     vi.stubGlobal('fetch', failing)
     const { loadCloudNoise } = await freshModule()
     expect(await Promise.all([loadCloudNoise(), loadCloudNoise()])).toEqual([null, null])
-    expect(failing).toHaveBeenCalledTimes(2)
+    expect(failing).toHaveBeenCalledTimes(3)
     expect(await Promise.all([loadCloudNoise(), loadCloudNoise()])).toEqual([null, null])
-    expect(failing).toHaveBeenCalledTimes(4)
+    expect(failing).toHaveBeenCalledTimes(6)
     expect(errors).toHaveBeenCalledTimes(1)
     expect(said).not.toHaveBeenCalled()
 
@@ -127,25 +131,30 @@ describe('loadCloudNoise after a failure', () => {
     expect(first).not.toBeNull()
     expect(second).toBe(first)
     expect(await loadCloudNoise()).toBe(first)
-    expect(fetchCube).toHaveBeenCalledTimes(2)
+    expect(fetchCube).toHaveBeenCalledTimes(3)
     expect(said.mock.calls).toEqual([['[CloudNoise] The cloud noise is here after a retry']])
   })
 })
 
 describe('createCloudNoiseTextures', () => {
-  const noise = { shape: new Uint8Array(128 ** 3).fill(9), detail: new Uint8Array(32 ** 3).fill(7) }
+  const noise = {
+    shape: new Uint8Array(128 ** 3).fill(9),
+    detail: new Uint8Array(32 ** 3).fill(7),
+    cells: new Uint8Array(512 ** 2 * 2).fill(5),
+  }
 
-  it('makes one repeating cube of each on the viewer context, down to a single cell', async () => {
+  it('makes one repeating texture of each on the viewer context, down to a single cell', async () => {
     const { createCloudNoiseTextures } = await freshModule()
     const textures = createCloudNoiseTextures(viewer, noise)
-    expect([textures?.shape, textures?.detail]).toEqual(fakes.made)
-    expect(fakes.made.map(({ options }) => options.width)).toEqual([128, 32])
+    expect([textures?.shape, textures?.detail, textures?.cells]).toEqual(fakes.made)
+    expect(fakes.made.map(({ options }) => options.width)).toEqual([128, 32, 512])
     for (const { options } of fakes.made) {
       expect(options.context).toBe(context)
       expect(options.flipY).toBe(false)
-      expect(options.sampler.options).toMatchObject({ wrapS: 'repeat', wrapT: 'repeat', wrapR: 'repeat' })
-      expect(options.source.mipLevels.at(-1)).toHaveLength(1)
+      expect(options.sampler.options).toMatchObject({ wrapS: 'repeat', wrapT: 'repeat' })
     }
+    expect(fakes.made.map(({ options }) => options.source.mipLevels.at(-1)?.length)).toEqual([1, 1, 2])
+    expect(fakes.made[0].options.sampler.options).toMatchObject({ wrapR: 'repeat' })
     expect(fakes.made[0].options.source.arrayBufferView).toBe(noise.shape)
   })
 
@@ -157,22 +166,22 @@ describe('createCloudNoiseTextures', () => {
     expect(errors).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves no half behind when the second cube cannot be made', async () => {
-    fakes.failAt = 1
+  it.each([1, 2])('leaves nothing behind when texture %i after the first cannot be made', async (failAt) => {
+    fakes.failAt = failAt
     const { createCloudNoiseTextures } = await freshModule()
     expect(createCloudNoiseTextures(viewer, noise)).toBeNull()
-    expect(fakes.made.map((texture) => texture.destroyed)).toEqual([true])
+    expect(fakes.made.map((texture) => texture.destroyed)).toEqual(Array(failAt).fill(true))
   })
 
-  it('frees both cubes, but none of a viewer that is already destroyed', async () => {
+  it('frees every texture, but none of a viewer that is already destroyed', async () => {
     const { createCloudNoiseTextures, destroyCloudNoiseTextures } = await freshModule()
     const textures = createCloudNoiseTextures(viewer, noise)
     if (!textures) throw new Error('no textures')
     destroyed = true
     destroyCloudNoiseTextures(viewer, textures)
-    expect(fakes.made.map((texture) => texture.destroyed)).toEqual([false, false])
+    expect(fakes.made.map((texture) => texture.destroyed)).toEqual([false, false, false])
     destroyed = false
     destroyCloudNoiseTextures(viewer, textures)
-    expect(fakes.made.map((texture) => texture.destroyed)).toEqual([true, true])
+    expect(fakes.made.map((texture) => texture.destroyed)).toEqual([true, true, true])
   })
 })

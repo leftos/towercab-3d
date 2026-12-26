@@ -10,7 +10,7 @@ import {
   WEATHER_STAGE_PRESETS,
 } from '@/constants'
 import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
-import type { CloudLayer, Obscuration, WeatherQualityPreset } from '@/types'
+import type { CloudLayer, Convective, Obscuration, WeatherQualityPreset } from '@/types'
 import { insetAreaShare } from '@/utils/insetAreaShare'
 import { flashSetting } from '@/utils/lightning'
 import {
@@ -52,8 +52,6 @@ import {
   weatherStageHasWork,
   weatherStageQuality,
 } from '@/utils/weatherStage'
-
-const THICKNESS = { FEW: 250, SCT: 350, BKN: 450, OVC: 600 }
 
 const PRESETS: WeatherQualityPreset[] = ['low', 'medium', 'high']
 
@@ -222,47 +220,57 @@ describe('stagePresetForViewport', () => {
   })
 })
 
-function layer(altitude: number, coverage: number, type: string): CloudLayer {
-  return { altitude, coverage, type } as CloudLayer
+function layer(altitude: number, coverage: number, type: string, convective: Convective | null = null): CloudLayer {
+  return { altitude, coverage, type, convective }
 }
 
 describe('buildCloudLayerUniforms', () => {
   it('returns nothing for no layers', () => {
-    expect(buildCloudLayerUniforms([], THICKNESS)).toEqual([])
+    expect(buildCloudLayerUniforms([])).toEqual([])
   })
 
-  it('drops clear layers and sorts the rest lowest first with thickness by cover code', () => {
-    const uniforms = buildCloudLayerUniforms(
-      [layer(1500, 1, 'OVC'), layer(300, 0, 'CLR'), layer(760, 0.75, 'BKN')],
-      THICKNESS,
-    )
+  it('drops clear layers and sorts the rest lowest first, each with its form', () => {
+    const uniforms = buildCloudLayerUniforms([layer(1500, 1, 'OVC'), layer(300, 0, 'CLR'), layer(760, 0.75, 'BKN')])
     expect(uniforms).toEqual([
-      { base: 760, thickness: 450, coverage: 0.75 },
-      { base: 1500, thickness: 600, coverage: 1 },
+      { base: 760, thickness: 450, coverage: 0.75, form: 'stratocumulus', capped: false },
+      { base: 1500, thickness: 600, coverage: 1, form: 'stratocumulus', capped: false },
     ])
   })
 
+  it('caps a cumulonimbus by the next cloudy layer, not by a clear one', () => {
+    const uniforms = buildCloudLayerUniforms([
+      layer(3000, 0.6875, 'BKN'),
+      layer(1500, 0, 'CLR'),
+      layer(1000, 0.1875, 'FEW', 'CB'),
+    ])
+    expect(uniforms[0]).toMatchObject({ base: 1000, form: 'cumulonimbus', capped: true })
+    expect(uniforms[0].thickness).toBeCloseTo(1900, 6)
+  })
+
   it('keeps every layer when more than four are reported', () => {
-    const uniforms = buildCloudLayerUniforms(
-      [1800, 300, 1200, 600, 900].map((altitude) => layer(altitude, 0.5, 'SCT')),
-      THICKNESS,
-    )
+    const uniforms = buildCloudLayerUniforms([1800, 300, 1200, 600, 900].map((altitude) => layer(altitude, 0.5, 'SCT')))
     expect(uniforms.map((u) => u.base)).toEqual([300, 600, 900, 1200, 1800])
   })
 
   it('gives an unknown cover code the default thickness', () => {
-    expect(buildCloudLayerUniforms([layer(500, 0.5, 'VV')], THICKNESS)[0].thickness).toBe(400)
+    expect(buildCloudLayerUniforms([layer(500, 0.5, 'VV')])[0].thickness).toBe(400)
   })
 
   it('leaves the input order untouched', () => {
     const input = [layer(900, 0.5, 'SCT'), layer(300, 0.5, 'SCT')]
-    buildCloudLayerUniforms(input, THICKNESS)
+    buildCloudLayerUniforms(input)
     expect(input.map((l) => l.altitude)).toEqual([900, 300])
   })
 })
 
 describe('layerSunShade', () => {
-  const slab = (base: number, coverage: number) => ({ base, thickness: 450, coverage })
+  const slab = (base: number, coverage: number) => ({
+    base,
+    thickness: 450,
+    coverage,
+    form: 'stratocumulus' as const,
+    capped: false,
+  })
   const FEW = 0.1875
   const SCT = 0.4375
   const BKN = 0.6875
@@ -304,26 +312,23 @@ describe('stageClouds', () => {
       layer(1500, OVC, 'OVC'),
     ]
 
-    const staged = stageClouds(layers, THICKNESS)
+    const staged = stageClouds(layers)
 
     expect(staged.drawn).toHaveLength(4)
     expect(staged.shade).toEqual([1, 1, 1, 1])
   })
 
   it('draws the four lowest layers when more are reported', () => {
-    const staged = stageClouds(
-      [1800, 300, 1200, 600, 900].map((altitude) => layer(altitude, 0.5, 'SCT')),
-      THICKNESS,
-    )
+    const staged = stageClouds([1800, 300, 1200, 600, 900].map((altitude) => layer(altitude, 0.5, 'SCT')))
     expect(staged.drawn.map((u) => u.base)).toEqual([300, 600, 900, 1200])
   })
 
   it('stages four or fewer layers as buildCloudLayerUniforms and layerSunShade do', () => {
     const input = [layer(900, SCT, 'SCT'), layer(300, 0.6875, 'BKN'), layer(600, OVC, 'OVC')]
 
-    const staged = stageClouds(input, THICKNESS)
+    const staged = stageClouds(input)
 
-    expect(staged.drawn).toEqual(buildCloudLayerUniforms(input, THICKNESS))
+    expect(staged.drawn).toEqual(buildCloudLayerUniforms(input))
     expect(staged.shade).toEqual(layerSunShade(staged.drawn))
   })
 })
@@ -338,7 +343,7 @@ describe('stageClouds with flashSetting', () => {
       layer(7620, 1, 'OVC'),
     ]
 
-    const staged = stageClouds(layers, THICKNESS)
+    const staged = stageClouds(layers)
 
     expect(flashSetting(staged.drawn)).toEqual({
       flashHeightM: 2438 + LIGHTNING_CLOUD_HEIGHT_FRACTION * 350,

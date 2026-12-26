@@ -160,19 +160,27 @@ describe('cameraJumped', () => {
 describe('flashSetting', () => {
   it('puts the flash inside the top layer, with no sky glow', () => {
     const layers = [
-      { base: 762, thickness: 450, coverage: 0.6875 },
-      { base: 1371.6, thickness: 600, coverage: 1 },
+      { base: 762, thickness: 450, coverage: 0.6875, form: 'stratocumulus' as const, capped: false },
+      { base: 1371.6, thickness: 600, coverage: 1, form: 'stratocumulus' as const, capped: false },
     ]
     expect(flashSetting(layers)).toEqual({ flashHeightM: 1371.6 + 0.45 * 600, skyGlowPeak: 0 })
+  })
+
+  it('puts the flash inside the cumulonimbus, under a higher layer', () => {
+    const cb = { base: 762, thickness: 1700, coverage: 0.4375, form: 'cumulonimbus' as const, capped: true }
+    const tcu = { base: 600, thickness: 3000, coverage: 0.1875, form: 'toweringCumulus' as const, capped: false }
+    const above = { base: 2700, thickness: 450, coverage: 0.6875, form: 'stratocumulus' as const, capped: false }
+    expect(flashSetting([tcu, cb, above]).flashHeightM).toBeCloseTo(762 + 0.45 * 1700, 6)
+    expect(flashSetting([tcu, above]).flashHeightM).toBeCloseTo(2700 + 0.45 * 450, 6)
   })
 
   it('puts it at 1,800 m with the sky glow when no layer is drawn', () => {
     expect(flashSetting([])).toEqual({ flashHeightM: 1800, skyGlowPeak: 0.35 })
   })
 
-  const few = { base: 600, thickness: 250, coverage: 0.1875 }
-  const sct = { base: 914, thickness: 350, coverage: 0.4375 }
-  const bkn = { base: 1500, thickness: 450, coverage: 0.6875 }
+  const few = { base: 600, thickness: 250, coverage: 0.1875, form: 'cumulus' as const, capped: false }
+  const sct = { base: 914, thickness: 350, coverage: 0.4375, form: 'cumulus' as const, capped: false }
+  const bkn = { base: 1500, thickness: 450, coverage: 0.6875, form: 'stratocumulus' as const, capped: false }
   it.each([
     ['FEW only', [few], 0.35, 600 + 0.45 * 250],
     ['SCT only', [sct], 0.35, 914 + 0.45 * 350],

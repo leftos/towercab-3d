@@ -6,8 +6,6 @@
  */
 
 import {
-  CLOUD_THICKNESS_BY_TYPE_M,
-  CLOUD_THICKNESS_DEFAULT_M,
   STATUTE_MILES_TO_METERS,
   WEATHER_STAGE_AIRPORT_REANCHOR_DISTANCE_M,
   WEATHER_STAGE_FOG_EASE_MS,
@@ -29,38 +27,23 @@ import {
 import { METAR_VISIBILITY_OPTICAL_DEPTH } from '@/constants/weather'
 import type { CloudLayer, Obscuration, ViewMode, WeatherQualityPreset } from '@/types'
 import { haversineDistanceNm } from '@/utils/aircraft/geoMath'
+import { type CloudLayerUniform, cloudFormOf } from '@/utils/cloudForm'
 import { nmToMeters } from '@/utils/coordinates'
-
-/** One cloud slab as the shader's vec4(base, thickness, coverage, active) wants it */
-export interface CloudLayerUniform {
-  /** Cloud base in meters above the anchor's ground */
-  base: number
-  /** Slab thickness in meters */
-  thickness: number
-  /** Sky fraction covered, 0..1 */
-  coverage: number
-}
 
 /**
  * Cloud layers for the stage: clear layers dropped, lowest first, each with the
- * slab thickness of its cover code.
+ * form and slab thickness its cover, height and convective suffix call for (`cloudFormOf`).
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
- * @param thicknessByType - Slab thickness in meters by METAR cover code
  * @returns Every layer, lowest first
  */
-export function buildCloudLayerUniforms(
-  layers: readonly CloudLayer[],
-  thicknessByType: Readonly<Record<string, number>>,
-): CloudLayerUniform[] {
-  return layers
-    .filter((layer) => layer.coverage > 0)
-    .sort((a, b) => a.altitude - b.altitude)
-    .map((layer) => ({
-      base: layer.altitude,
-      thickness: thicknessByType[layer.type] ?? CLOUD_THICKNESS_DEFAULT_M,
-      coverage: layer.coverage,
-    }))
+export function buildCloudLayerUniforms(layers: readonly CloudLayer[]): CloudLayerUniform[] {
+  const cloudy = layers.filter((layer) => layer.coverage > 0).sort((a, b) => a.altitude - b.altitude)
+  const basesM = cloudy.map((layer) => layer.altitude)
+  return cloudy.map((layer) => {
+    const { form, thicknessM, capped } = cloudFormOf(layer, basesM)
+    return { base: layer.altitude, thickness: thicknessM, coverage: layer.coverage, form, capped }
+  })
 }
 
 /**
@@ -94,14 +77,10 @@ export interface StagedClouds {
  * lowest WEATHER_STAGE_MAX_LAYERS are returned, for the cloud pass to draw.
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
- * @param thicknessByType - Slab thickness in meters by METAR cover code
  * @returns The drawn layers, their sun shade and whether any drawn layer is BKN or OVC
  */
-export function stageClouds(
-  layers: readonly CloudLayer[],
-  thicknessByType: Readonly<Record<string, number>>,
-): StagedClouds {
-  const all = buildCloudLayerUniforms(layers, thicknessByType)
+export function stageClouds(layers: readonly CloudLayer[]): StagedClouds {
+  const all = buildCloudLayerUniforms(layers)
   const drawn = all.slice(0, WEATHER_STAGE_MAX_LAYERS)
   const drawnLayers = layers
     .filter((layer) => layer.coverage > 0)
@@ -208,7 +187,7 @@ export function stageFogGlow(input: {
   skyObscured: boolean
 }): number {
   if (input.skyObscured) return 0
-  const staged = stageClouds(input.cloudsOn ? input.cloudLayers : [], CLOUD_THICKNESS_BY_TYPE_M)
+  const staged = stageClouds(input.cloudsOn ? input.cloudLayers : [])
   return staged.overcast ? 0 : WEATHER_STAGE_FOG_GLOW
 }
 

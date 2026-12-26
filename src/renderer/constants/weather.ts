@@ -130,7 +130,7 @@ export const LIGHTNING_DISTANCE_MIN_M = 2000
 /** Farthest a flash falls from the camera (meters) */
 export const LIGHTNING_DISTANCE_MAX_M = 20000
 
-/** Height of a flash inside the top cloud layer, as a fraction of its thickness above its base */
+/** Height of a flash inside its cloud layer, the cumulonimbus or else the top one, as a fraction of its thickness above its base */
 export const LIGHTNING_CLOUD_HEIGHT_FRACTION = 0.45
 
 /** Height of a flash above the ground when no cloud layer is drawn (meters) */
@@ -333,6 +333,8 @@ export const CLOUD_NOISE = {
   high: 1.12,
   /** How steeply a cloud thickens in from its edge */
   edgeGain: 4,
+  /** Coverage from which a sheet is overcast and leaves no gap */
+  overcastCoverage: 0.95,
   /** Strength of the torn edges, which Low leaves out */
   erosion: 2,
   /**
@@ -355,16 +357,124 @@ export const CLOUD_NOISE = {
 /** How long after a failed load of the cloud noise a view asks for it again, ms */
 export const CLOUD_NOISE_RETRY_MS = 30000
 
-/** Cloud slab thickness in meters by METAR cover code */
-export const CLOUD_THICKNESS_BY_TYPE_M: Readonly<Record<string, number>> = {
-  FEW: 250,
-  SCT: 350,
-  BKN: 450,
-  OVC: 600,
+/** The kinds of cloud a layer is drawn as */
+export type CloudForm = 'stratus' | 'stratocumulus' | 'cumulus' | 'toweringCumulus' | 'cumulonimbus'
+
+/** Base above the ground (feet) under which a broken or overcast layer is stratus */
+export const STRATUS_BASE_BELOW_FT = 2000
+
+/** Base above the ground (feet) from which few and scattered clouds are flat patches instead of cumulus */
+export const CUMULUS_BASE_BELOW_FT = 6500
+
+/** Slab thickness in meters by cloud form and METAR cover code; `other` is for a code not listed */
+export const CLOUD_THICKNESS_M: Readonly<Record<CloudForm, Readonly<Record<string, number>> & { other: number }>> = {
+  stratus: { BKN: 300, OVC: 400, other: 400 },
+  stratocumulus: { FEW: 250, SCT: 350, BKN: 450, OVC: 600, other: 400 },
+  cumulus: { FEW: 500, SCT: 700, other: 700 },
+  toweringCumulus: { other: 3000 },
+  cumulonimbus: { other: 8000 },
 }
 
-/** Cloud slab thickness in meters for a cover code missing from CLOUD_THICKNESS_BY_TYPE_M */
-export const CLOUD_THICKNESS_DEFAULT_M = 400
+/** Least height of one layer's base above another's (meters) for the lower one's clouds to end under it */
+export const CLOUD_LAYER_APART_M = 30
+
+/** Share of the way to the next layer's base that clouds growing towards it fill */
+export const CLOUD_CAP_SHARE = 0.95
+
+/** Least thickness (meters) a layer above leaves to cumulus */
+export const CUMULUS_THICKNESS_MIN_M = 250
+
+/** A sheet of cloud: one field of noise under a threshold */
+export interface CloudSheetLook {
+  /** Size of the billows against `CLOUD_NOISE.shapeTileM` */
+  readonly billow: number
+  /** How steeply an overcast sheet thickens with the noise, and what it holds everywhere on top of that */
+  readonly overcastGain: number
+  readonly overcastFloor: number
+  /** What a sheet with gaps holds on top of its noise, so that it leaves the share of the sky it should */
+  readonly brokenFloor: number
+}
+
+/** Clouds that stand apart, each on a place of the cell map (`cloudCellMap`) */
+export interface CloudCellLook {
+  readonly billow: number
+  /** Mean distance from one cloud to the next, meters */
+  readonly cellM: number
+  /** How steeply a cloud thickens in from its surface */
+  readonly gain: number
+  /** How far the billows push its surface in and out, as a share of its half width */
+  readonly lumps: number
+  /** Its outline from the side: 2 is a dome, more a column with a flatter top */
+  readonly column: number
+  /** Share by which its body is narrower than its spread-out top; 0 for none */
+  readonly anvil: number
+  /** How much lower than the slab the lowest clouds end, as a share of it */
+  readonly uneven: number
+  /** How much darker than other undersides its underside is, as a share */
+  readonly gloom: number
+  /** Factor on `CLOUD_CELL_FILL` short of a full sky, so that the billows and the anvil leave the share as it should be */
+  readonly fill: number
+  /** The same for clouds that a layer above cuts off, which have neither anvil nor rounded top */
+  readonly cutFill: number
+}
+
+/** The look of the forms that are sheets */
+export const CLOUD_SHEETS: Readonly<Record<'stratus' | 'stratocumulus', CloudSheetLook>> = {
+  stratus: { billow: 1.8, overcastGain: 4, overcastFloor: 0.45, brokenFloor: 0.2 },
+  stratocumulus: { billow: 1, overcastGain: 1.4, overcastFloor: 0.28, brokenFloor: 0 },
+}
+
+/** The look of the forms that are clouds standing apart */
+export const CLOUD_CELLS: Readonly<Record<'cumulus' | 'toweringCumulus' | 'cumulonimbus', CloudCellLook>> = {
+  cumulus: {
+    billow: 0.3,
+    cellM: 2600,
+    gain: 5,
+    lumps: 0.9,
+    column: 2,
+    anvil: 0,
+    uneven: 0.4,
+    gloom: 0.08,
+    fill: 1,
+    cutFill: 1,
+  },
+  toweringCumulus: {
+    billow: 0.55,
+    cellM: 6500,
+    gain: 8,
+    lumps: 0.8,
+    column: 3,
+    anvil: 0,
+    uneven: 0.4,
+    gloom: 0.2,
+    fill: 0.79,
+    cutFill: 0.83,
+  },
+  cumulonimbus: {
+    billow: 1.3,
+    cellM: 16000,
+    gain: 12,
+    lumps: 0.75,
+    column: 6,
+    anvil: 0.55,
+    uneven: 0.25,
+    gloom: 0.35,
+    fill: 1.3,
+    cutFill: 0.86,
+  },
+}
+
+/**
+ * Share of the sky that clouds standing apart fill at a coverage, as the sheets draw it: the coverage of each cover
+ * code and points between. Past 1 even the thinnest place of a full sky holds cloud.
+ */
+export const CLOUD_CELL_FILL: readonly (readonly [coverage: number, fill: number])[] = [
+  [0, 0],
+  [0.1875, 0.1],
+  [0.4375, 0.39],
+  [0.6875, 0.73],
+  [1, 1.6],
+]
 
 /** Time constant (seconds) over which cloud decks ease to a change of wind */
 export const CLOUD_DRIFT_EASE_S = 20

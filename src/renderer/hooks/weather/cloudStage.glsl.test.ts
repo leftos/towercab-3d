@@ -35,7 +35,8 @@ describe('cloud deck shader', () => {
   it('curves the slab with the earth, using the same radius as the CPU geometry', () => {
     expect(CLOUD_STAGE_FS).toContain('float deckZ(vec3 p)')
     expect(CLOUD_STAGE_FS).toContain('vec2 belowLevel(vec3 ro, vec3 rd, float h)')
-    expect(glslFunction(CLOUD_STAGE_FS, 'void marchLayer(')).toContain('belowLevel(')
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec2 layerStretch(')).toContain('belowLevel(')
+    expect(glslFunction(CLOUD_STAGE_FS, 'void marchLayer(')).toContain('layerStretch(')
     expect(glslFunction(CLOUD_STAGE_FS, 'float cloudDensity(')).toContain('deckZ(p)')
     expect(glslNumber(CLOUD_STAGE_FS, /const float EARTH_R = ([\d.]+);/)).toBe(EARTH_RADIUS_M)
   })
@@ -78,7 +79,7 @@ describe('cloud deck shader', () => {
   })
 
   it('takes the cloud underside colour from the fog grey', () => {
-    expect(glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')).toContain('vec3 dark = FOG_GREY;')
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')).toContain('vec3 dark = FOG_GREY *')
   })
 
   it('drifts each layer with its own offset instead of a fixed time term', () => {
@@ -88,7 +89,7 @@ describe('cloud deck shader', () => {
       'vec3 world = vec3(noisePlace(p) + g_drift, z);',
     )
     expect(glslFunction(CLOUD_STAGE_FS, 'vec3 flashLight(')).toContain(
-      'float lumps = fbm(vec3(noisePlace(p) + g_drift, 0.0) / 1300.0 + 7.0);',
+      'float lumps = fbm(vec3(noisePlace(p) + g_drift, lumpsZ) / 1300.0 + 7.0);',
     )
     expect(glslFunction(CLOUD_STAGE_FS, 'vec2 noisePlace(')).toContain(
       'return vec2(dot(u_noiseEast, p), dot(u_noiseNorth, p)) + u_noisePlace;',
@@ -113,20 +114,42 @@ describe('cloud deck shader', () => {
 
 describe('cloud noise in the shader', () => {
   const density = glslFunction(CLOUD_STAGE_FS, 'float cloudDensity(')
+  const sheet = glslFunction(CLOUD_STAGE_FS, 'float sheetDensity(')
+  const cell = glslFunction(CLOUD_STAGE_FS, 'float cellDensity(')
+  const billowed = glslFunction(CLOUD_STAGE_FS, 'float billowedDepth(')
+  const torn = glslFunction(CLOUD_STAGE_FS, 'float tornDensity(')
   const billow = glslFunction(CLOUD_STAGE_FS, 'float billowNoise(')
   const detail = glslFunction(CLOUD_STAGE_FS, 'float edgeDetail(')
 
   it('shapes the clouds from the noise cubes alone, read at a chosen level', () => {
-    expect(density).toContain('billowNoise(world, lod)')
-    expect(density).toContain('edgeDetail(world, hf, dist)')
-    for (const source of [density, billow, detail]) expect(source).not.toMatch(/fbm|valueNoise|hash13|texture\(/)
+    expect(sheet).toContain('billowNoise(world / g_shape.y, lod)')
+    expect(cell).toContain('billowedDepth(depth, world, dist)')
+    expect(billowed).toContain('textureLod(u_shapeNoise,')
+    expect(torn).toContain('edgeDetail(world, hf, dist)')
+    for (const source of [density, sheet, cell, billowed, torn, billow, detail])
+      expect(source).not.toMatch(/fbm|valueNoise|hash13|texture\(/)
     expect(billow.match(/textureLod\(u_shapeNoise,/g)).toHaveLength(2)
     expect(detail.match(/textureLod\(u_detailNoise,/g)).toHaveLength(2)
   })
 
   it('reads the detail only near an edge, near the camera and where the preset asks for it', () => {
-    expect(density).toMatch(/if \(u_erosion > 0\.0 && atEdge && dist < [\d.]+\) \{\s*d \+= edgeDetail\(/)
+    expect(torn).toMatch(/if \(u_erosion > 0\.0 && atEdge && dist < [\d.]+\) \{\s*d \+= edgeDetail\(/)
     expect(CLOUD_STAGE_FS.match(/edgeDetail\(/g)).toHaveLength(2)
+  })
+
+  it('draws a layer with a distance between clouds as clouds apart, and any other as a sheet', () => {
+    expect(density).toContain('g_shape.x > 0.0 ? cellDensity(world, hf, dist) : sheetDensity(world, hf, dist, layer.z)')
+    expect(glslFunction(CLOUD_STAGE_FS, 'void marchLayer(')).toMatch(
+      /if \(g_shape\.x > 0\.0\) \{\s*marchCells\([^}]*\} else \{\s*marchSheet\(/,
+    )
+  })
+
+  it('takes the form of each layer before it marches it', () => {
+    const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
+    for (const form of ['g_shape = u_formShape[i];', 'g_cells = u_formCells[i];', 'g_uneven = u_formUneven[i];']) {
+      expect(main).toContain(form)
+      expect(main.indexOf(form)).toBeLessThan(main.indexOf('marchLayer('))
+    }
   })
 
   it('fades what the detail adds out at both faces of the slab, and keeps what it takes away', () => {

@@ -1,0 +1,297 @@
+{
+  "views": [
+    {
+      "name": "four-layers",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 300,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "FEW",
+            "altitudeFt": 1500,
+            "convective": null
+          },
+          {
+            "type": "SCT",
+            "altitudeFt": 3500,
+            "convective": null
+          },
+          {
+            "type": "BKN",
+            "altitudeFt": 8000,
+            "convective": null
+          },
+          {
+            "type": "OVC",
+            "altitudeFt": 15000,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    },
+    {
+      "name": "sct-cumulus",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 300,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "SCT",
+            "altitudeFt": 3000,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    },
+    {
+      "name": "sct-tcu",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 120,
+        "pitch": 14
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "SCT",
+            "altitudeFt": 3000,
+            "convective": "TCU"
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    },
+    {
+      "name": "cb-under-bkn",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 120,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "FEW",
+            "altitudeFt": 2500,
+            "convective": "CB"
+          },
+          {
+            "type": "BKN",
+            "altitudeFt": 9000,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    },
+    {
+      "name": "cb-open",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 120,
+        "pitch": 14
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "FEW",
+            "altitudeFt": 3000,
+            "convective": "CB"
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    },
+    {
+      "name": "above-cb",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 12000,
+        "heading": 120,
+        "pitch": -14
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "SCT",
+            "altitudeFt": 3000,
+            "convective": "CB"
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    },
+    {
+      "name": "above-sct",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 3500,
+        "heading": 300,
+        "pitch": -14
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "SCT",
+            "altitudeFt": 3000,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    },
+    {
+      "name": "storm-four",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 300,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "FEW",
+            "altitudeFt": 2000,
+            "convective": "CB"
+          },
+          {
+            "type": "SCT",
+            "altitudeFt": 4000,
+            "convective": null
+          },
+          {
+            "type": "BKN",
+            "altitudeFt": 8000,
+            "convective": null
+          },
+          {
+            "type": "OVC",
+            "altitudeFt": 15000,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    },
+    {
+      "name": "tcu-four",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 300,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "SCT",
+            "altitudeFt": 2000,
+            "convective": null
+          },
+          {
+            "type": "SCT",
+            "altitudeFt": 4000,
+            "convective": "TCU"
+          },
+          {
+            "type": "SCT",
+            "altitudeFt": 8000,
+            "convective": null
+          },
+          {
+            "type": "SCT",
+            "altitudeFt": 15000,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      }
+    }
+  ]
+}
