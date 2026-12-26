@@ -144,7 +144,15 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
 
 1. **Wait for the workflow to finish.** Poll `gh run list --workflow=release.yml --limit=1` until the run completes. The Windows installer build typically takes 10–20 minutes. If it crosses 25 minutes without finishing, surface the run URL (`gh run view <id> --web`) so the user can investigate, and stop.
 2. **If the run failed**, surface the failed step and the run URL. Do not retry automatically — release failures usually indicate something the user needs to look at.
-3. **If the run succeeded**, build the release body locally:
+3. **If the run succeeded**, take the comparison pictures. Every release shows its major visual changes beside the release before it and beside `v0.2.0-alpha`.
+
+   - Views: the fixed views of `scripts/dev/stills/plans/release.json`, plus one view added to it for each new visual feature in the version's CHANGELOG section, each with a `caption`.
+   - Builds: `v0.2.0-alpha`, the previous release and this one, in that order, each labelled with its version. Every view is taken in all three, so a new feature shows beside its absence. A view with a `since` is left out of the builds before that label, which must be one of the three.
+   - Take and join them as `docs/DRIVING_CONVENTIONS.md`, "Compare builds with the compare script", says.
+   - Look at every joined `<view>.png` and read `report.json` for `problems`, `thrown` and `missing`. Retake a wrong picture before going on.
+   - Upload the joined pictures to the draft: `gh release upload vX.X.X-alpha <folder>/<view>.png ...`.
+
+4. **Build the release body** locally:
 
    ```
    ## Highlights
@@ -152,6 +160,18 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
    - [highlight 1]
    - [highlight 2]
    - ...
+
+   ---
+
+   ## What it looks like
+
+   ![[caption of view 1]](https://github.com/leftos/towercab-3d/releases/download/vX.X.X-alpha/[view 1].png)
+
+   [caption of view 1]
+
+   [... each view the same way]
+
+   [one line crediting CesiumJS and the imagery providers]
 
    ---
 
@@ -171,12 +191,17 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
    ```
 
    The **Installing on macOS** footer is mandatory on every release (the build is unsigned); include it verbatim. Apply the body via `gh release edit vX.X.X-alpha --notes-file <path>` (write to a temp file under `.tmp/` to avoid quoting issues).
-4. **Publish the release.** `release.yml` leaves it a draft, so users are offered the update only from this step on: `gh release edit vX.X.X-alpha --draft=false --latest`, then check that `gh release view vX.X.X-alpha --json isDraft` says false.
+
+   Whether an uploaded asset shows inline in the notes is not proven: open the draft and look. Where a picture does not show, replace its image line with a link, `[caption](<asset URL>)`, taking the URL from `gh release view vX.X.X-alpha --json assets`.
+
+5. **Publish the release.** First show the owner the joined pictures, unless they have already seen these, and after publishing check again that each shows or links in the published notes.
+
+   `release.yml` leaves it a draft, so users are offered the update only from this step on: `gh release edit vX.X.X-alpha --draft=false --latest`, then check that `gh release view vX.X.X-alpha --json isDraft` says false.
 
    Publishing also posts the notes' `## Highlights` and the release link to the TowerCab 3D Discord (`.github/workflows/discord-release.yml`), so the notes must be final before this step, and nobody dispatches that workflow as well. Check that its run is green (`gh run list --workflow=discord-release.yml --limit=1`).
 
    A red run posted nothing, or says what Discord answered: fix the cause, then run it by hand with `gh workflow run discord-release.yml -f tag=vX.X.X-alpha`. Add `-f dry_run=true` to only print the message in the run's log.
-5. **Complete the Linear release — no confirmation.** This runs without asking once the release is published, from the repo root:
+6. **Complete the Linear release — no confirmation.** This runs without asking once the release is published, from the repo root:
 
    ```
    uv run --project ~/.claude/tools/linear python -m linear release complete towercab-3d --version vX.X.X-alpha --sha $(git rev-parse vX.X.X-alpha^{commit}) --repo-root .

@@ -90,6 +90,32 @@ Each view stands alone: settings and weather go back to the start-up state befor
 The token reaches only the script and its dev server, never the browser, git, a log, the report or a picture. Any other child process that the script or the dev server starts takes its environment from `withoutIonToken` (`scripts/dev/childEnv.ts`).
 Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/childEnv.ts; scripts/dev/gate-with-ion-token.ps1. Seen: documented.
 
+### Compare builds with the compare script
+<!-- rule: compare-builds-script scope: project -->
+
+`scripts/dev/stills/compare.ts` takes the same views in several builds and joins them into one picture per view, the builds side by side with each build's label above its part and the view's caption below. The release views are in `scripts/dev/stills/plans/release.json`.
+
+`node scripts/dev/stills/compare.ts <plan.json> --builds <label>=<tree>,... [--take <label>] [--only <view>,...] [--out <folder>]`
+
+`--builds` names each build and the tree it is served from, in the order the parts stand; a release's labels are its versions. `--take` takes one build of that list, `--only` takes some views and `--out` names the output folder. Without `--take` every listed build is taken and joined.
+
+A view's `since` names the first build in `--builds` that has it, and earlier builds do not take it. A `since` that names no listed build refuses the plan.
+
+The output folder is `.tmp/routed/release-stills/`, or `.tmp/routed/release-stills/<label>/` with `--take`, unless `--out` names another. It holds `<view>--<label>.png` per picture, `report.json` and, once joined, `<view>.png`. A run first removes the old report and the selected views' old pictures; a full run also removes each build's `<label>/report.json`.
+
+Every build is served with its own Vite and this repo's dev API, so each tree needs `pnpm install`. Live traffic and weather are blocked, the page's date comes from the plan, and a build's dev server with no Cesium ion token stops that build.
+
+On the Windows gate builder, take each build by itself. Make a worktree of its tag, copy `scripts/dev` of this repo to `<tag tree>/.tmp/routed/stills-tool/dev`, and run from this repo, with the paths after `--` read from the tag tree:
+
+`pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --cd <tag tree> --log <log> --timeout 1200 --slot heavy --os windows -- node .tmp/routed/stills-tool/dev/stills/compare.ts .tmp/routed/stills-tool/dev/stills/plans/release.json --builds <label>=.,<label>=.,<label>=. --take <label>`
+
+Give every run the same plan file and the same list of labels. Copy each run's output folder from its tag tree to `<folder>/<label>/`, then join them on this PC with `node scripts/dev/stills/compare.ts --join <folder>`, which writes `<view>.png` and one merged `report.json` into `<folder>`. Reports of another plan, date or list of builds are refused.
+
+The run and `--join` exit 1 when any picture has a problem (not taken, not settled, or the page not holding what the plan asks for) or an uncaught error of the page; `report.json` lists them per picture as `problems` and `thrown`.
+
+A part of a view that a build does not have (a setting, a store, an airport's official scenery) is drawn without, listed as `missing` in `report.json`, and does not fail the run.
+Source: scripts/dev/stills/compare.ts; scripts/dev/stills/serveTag.ts; scripts/dev/stills/plans/release.json. Seen: documented.
+
 ### Launch in the background with the debug port, start when the hook answers, and stop what you started
 <!-- rule: launch-isolated-lifecycle -->
 
