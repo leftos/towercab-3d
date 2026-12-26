@@ -14,13 +14,13 @@
   - [ ] TC3D-472 Merge feat/custom-scenery to main (#277) · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
   - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-577 Model KOAK: Oakland Maintenance Center hangar · release vNext
+    - [/] TC3D-577 Model KOAK: Oakland Maintenance Center hangar · release vNext
     - [ ] TC3D-578 Model KOAK: Terminal 1 · release vNext
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
+    - [ ] TC3D-663 Model KSJC: Terminal B with its concourse · release vNext
   - [ ] TC3D-544 Model KSMF scenery: control tower and key buildings · release vNext
     - [ ] TC3D-647 Model KSMF: walkway from Terminal B to Concourse B · release vNext
-    - [/] TC3D-648 Model KSMF: Terminal B · release vNext
     - [ ] TC3D-649 Model KSMF: Parking Garage 2 · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
@@ -66,7 +66,6 @@
 ### No milestone
 - [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext+1
 - [ ] TC3D-334 Upscale the cloud pass temporally with a depth-aware upsample · release vNext
-- [/] TC3D-335 Light clouds with a phase function, sky light, sunset colour and multiple scattering · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
 - [ ] TC3D-659 Give an inset the main view's cloud drift when it opens · release vNext+1
 
@@ -114,10 +113,10 @@
 - [ ] TC3D-42 Remote browsers keep stale vNAS data after a vNAS session ends
 
 ### No milestone
-- [ ] TC3D-352 Tidy the vNAS sign-in error paths left by TC3D-227 · release vNext
-- [ ] TC3D-348 Report SSE stream errors in the vNAS crate's sign-in instead of a closed connection · release vNext
 - [ ] TC3D-364 Harden the vNAS lag re-sync and connect paths on the host · release vNext
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
+- [ ] TC3D-664 Send the session's airports to remote browsers when the vNAS session changes · release vNext+1
+- [ ] TC3D-667 Check the state of the sign-in callback before redeeming its code · release vNext
 
 ## MSFS model converter
 
@@ -192,6 +191,8 @@
 - [ ] TC3D-651 Order vNAS samples across a clock step in the three cases left over
 - [ ] TC3D-654 Bound how far a fast roll on the ground goes on without vNAS data · release vNext+1
 - [ ] TC3D-661 Ease an aircraft's position when it goes from extrapolation, or a wait, into a bracket
+- [ ] TC3D-665 Ease an aircraft into vNAS coverage instead of jumping it to its first sample · release vNext+1
+- [ ] TC3D-666 Hold the drawn heading, not the sample's, when vNAS drops · release vNext+1
 
 ## Remote server hardening
 
@@ -255,11 +256,9 @@
 - [ ] TC3D-109 Fix architecture.md's stale camera, store and inset sections
 - [ ] TC3D-261 Boil settled decision mocks down to a decision record and a rebuild recipe
 - [ ] TC3D-305 Rewrite the vnasStore block in architecture.md from VnasStatus
-- [ ] TC3D-421 Drop the retired path rule and line references from the prepare-release skill · release vNext
 - [ ] TC3D-439 Add an Integration Footguns section to docs/architecture.md
 - [ ] TC3D-495 Make a showcase video for the next release: buildings, weather and scenery · release vNext
 - [ ] TC3D-573 Write the art director's overlay for this repo
-- [/] TC3D-652 Compare each release in screenshots with the one before and with v0.2.0 · release vNext
 - [ ] TC3D-658 Correct the Tab order in docs/testing/keyboard-nav.md
 
 ## Tooling and CI
@@ -300,7 +299,6 @@
 - [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
 - [ ] TC3D-646 Make the terrain debugging scripts read missing runway heights as the app does
 - [ ] TC3D-655 Let Biome check tests/, which biome.json leaves out
-- [ ] TC3D-662 Post release announcements to the TowerCab 3D Discord
 
 ## Dependency updates
 
@@ -384,7 +382,7 @@
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
-- [releases.md](releases.md) — TC3D-652, Babylon to Cesium migration
+- [releases.md](releases.md) — Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
