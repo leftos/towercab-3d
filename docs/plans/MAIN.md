@@ -16,6 +16,7 @@
     - [ ] TC3D-578 Model KOAK: Terminal 1 · release vNext
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
+    - [/] TC3D-625 Model KSJC: control tower and base building · release vNext
   - [ ] TC3D-544 Model KSMF scenery: control tower and key buildings · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
@@ -27,7 +28,7 @@
       - [/] TC3D-586 Add the scenery public key and try the download end to end · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
-  - [ ] TC3D-624 Fix the end wall and glass roof of the KDEN Westin hotel · release vNext
+  - [/] TC3D-624 Fix the end wall and glass roof of the KDEN Westin hotel · release vNext
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
 - [ ] TC3D-554 Stand the default camera on the scenery tower's own ground · release vNext+1
@@ -68,8 +69,6 @@
 - [ ] TC3D-332 Draw cloud types from METAR cover and CB/TCU · release vNext
 - [ ] TC3D-334 Upscale the cloud pass temporally with a depth-aware upsample · release vNext
 - [ ] TC3D-335 Replace the cloud value noise and one-sample lighting with Perlin-Worley noise and multi-scattering · release vNext
-  - [/] TC3D-623 Give clouds billowing shapes and torn edges · release vNext
-- [/] TC3D-337 Draw rain droplets on the tower cab glass · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
 
 ## OSM buildings
@@ -229,7 +228,6 @@
   - [ ] TC3D-93 Build the settings export tree from the registry and delete the old Settings tabs · release vNext
   - [ ] TC3D-94 Document the settings drawer · release vNext
   - [ ] TC3D-569 Merge feat/settings-drawer to main (#278) · release vNext
-  - [/] TC3D-611 Settings drawer: section links, change dots on the rail, and the waiting-for-restart button · release vNext
 - [ ] TC3D-589 Show that an update check is running and what it found · release vNext+1
 - [ ] TC3D-590 Say that weather interpolation works only without a selected airport · release vNext+1
 
@@ -377,6 +375,8 @@
 - [ ] TC3D-597 Draw aircraft outlines again when Aircraft Outlines is on · release vNext+1
 - [ ] TC3D-598 Smooth the rough edges of the Aircraft Models settings: brightness, cache count, small arrows · release vNext+1
 - [ ] TC3D-603 Keep the ground dark at night when an imagery colour slider moves · release vNext+1
+- [ ] TC3D-626 Stop showing the last airport's rain, clouds and fog at an airport without a METAR · release vNext+1
+- [ ] TC3D-627 Save pending changes and sign RealTraffic out before an app update restarts · release vNext+1
 
 ## Design files
 
