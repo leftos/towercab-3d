@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { selectViewportCameraState } from '../../hooks/useActiveViewportCamera'
 import { useAircraftFiltering } from '../../hooks/useAircraftFiltering'
 import { useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
-import { useAircraftPanelDrag } from '../../hooks/useAircraftPanelDrag'
+import {
+  drawnPanelWidth,
+  type PanelResizeStart,
+  readPxVar,
+  resizedPanel,
+  useAircraftPanelDrag,
+} from '../../hooks/useAircraftPanelDrag'
 import { markAircraftPanelDockUserOverride } from '../../hooks/useTabletDockBehavior'
 import { geoidService } from '../../services/GeoidService'
 import { useAircraftFilterStore } from '../../stores/aircraftFilterStore'
@@ -23,6 +29,7 @@ import {
   type SmartSortContext,
 } from '../../utils/smartSort'
 import { formatAltitude, formatGroundspeed, formatHeading, getTowerPosition } from '../../utils/towerHeight'
+import { DRAWER_WIDTH_PROPERTY } from './settings/drawerRules'
 import './AircraftPanel.css'
 
 type SortOption = 'smart' | 'distance' | 'cameraDistance' | 'callsign' | 'altitude' | 'speed'
@@ -47,9 +54,7 @@ interface AircraftListItem {
   displayDelay: number
 }
 
-// Minimum and maximum panel dimensions
-const MIN_PANEL_WIDTH = 180
-const MAX_PANEL_WIDTH = 500
+// Minimum and maximum panel heights
 const MIN_PANEL_HEIGHT = 200
 const MAX_PANEL_HEIGHT = 1200
 
@@ -61,6 +66,7 @@ function AircraftPanel() {
 
   // Panel dimensions and dock state from settings
   const panelWidth = useSettingsStore((state) => state.ui.aircraftPanelWidth)
+  const storedPosition = useSettingsStore((state) => state.ui.aircraftPanelPosition)
   const panelHeight = useSettingsStore((state) => state.ui.aircraftPanelHeight)
   const dockSide = useSettingsStore((state) => state.ui.aircraftPanelDockSide)
   const edgeDocked = useSettingsStore((state) => state.ui.aircraftPanelEdgeDocked)
@@ -94,9 +100,13 @@ function AircraftPanel() {
 
   // Resize state
   const [isResizing, setIsResizing] = useState<'width' | 'height' | 'corner' | null>(null)
-  const resizeStartRef = useRef<{ startX: number; startY: number; startWidth: number; startHeight: number } | null>(
-    null,
-  )
+  const resizeStartRef = useRef<{
+    startX: number
+    startY: number
+    storedWidth: number
+    resize: PanelResizeStart
+    startHeight: number
+  } | null>(null)
 
   // Resize handlers using pointer events (works for both mouse and touch)
   const handleResizeStart = useCallback(
@@ -107,20 +117,29 @@ function AircraftPanel() {
       resizeStartRef.current = {
         startX: e.clientX,
         startY: e.clientY,
-        startWidth: panelWidth,
+        storedWidth: panelWidth,
+        resize: {
+          drawnWidth: drawnPanelWidth({
+            windowWidth: window.innerWidth,
+            drawerWidth: readPxVar(DRAWER_WIDTH_PROPERTY, 0),
+            panelWidth,
+          }),
+          drawnX: dragPosition.x,
+          wanted: storedPosition,
+        },
         startHeight: panelHeight || 400, // Use 400 as default if height is 0 (auto)
       }
       // Capture pointer to continue receiving events even if pointer leaves element
       ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
     },
-    [panelWidth, panelHeight],
+    [panelWidth, panelHeight, dragPosition.x, storedPosition],
   )
 
   const handleResizeMove = useCallback(
     (e: React.PointerEvent) => {
       if (!isResizing || !resizeStartRef.current) return
 
-      const { startX, startY, startWidth, startHeight } = resizeStartRef.current
+      const { startX, startY, storedWidth, resize, startHeight } = resizeStartRef.current
       // The width-resize handle lives on the inner edge: left of the panel
       // when right-docked, right of the panel when left-docked. Dragging the
       // handle inward (toward the center of the screen) should always grow
@@ -129,8 +148,12 @@ function AircraftPanel() {
       const deltaY = e.clientY - startY
 
       if (isResizing === 'width' || isResizing === 'corner') {
-        const newWidth = Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, startWidth + deltaX))
-        updateUISettings({ aircraftPanelWidth: newWidth })
+        const resized = resizedPanel(resize, deltaX, {
+          windowWidth: window.innerWidth,
+          drawerWidth: readPxVar(DRAWER_WIDTH_PROPERTY, 0),
+          panelWidth: storedWidth,
+        })
+        updateUISettings({ aircraftPanelWidth: resized.width, aircraftPanelPosition: resized.position })
       }
 
       if (isResizing === 'height' || isResizing === 'corner') {
@@ -424,7 +447,9 @@ function AircraftPanel() {
   const panelStyle: React.CSSProperties = {
     width: panelWidth,
     top: anchorTop,
-    ...(dockSide === 'right' ? { right: anchorEdgePx, left: 'auto' } : { left: anchorEdgePx, right: 'auto' }),
+    ...(dockSide === 'right'
+      ? { right: `calc(var(--drawer-w) + ${anchorEdgePx}px)`, left: 'auto' }
+      : { left: anchorEdgePx, right: 'auto' }),
     ...(panelHeight > 0 ? { height: panelHeight, maxHeight: 'none' } : {}),
   }
 

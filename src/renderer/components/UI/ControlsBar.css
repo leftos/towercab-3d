@@ -136,12 +136,6 @@
   backdrop-filter: blur(4px);
 }
 
-.settings-modal-overlay.no-blur {
-  backdrop-filter: none;
-  background: transparent;
-  pointer-events: none;
-}
-
 .settings-modal {
   background: var(--bg-panel-strong);
   border: 1px solid var(--white-a15);
@@ -152,10 +146,6 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-}
-
-.settings-modal-overlay.no-blur .settings-modal {
-  pointer-events: auto;
 }
 
 .settings-header {
@@ -171,39 +161,6 @@
   font-size: 18px;
   font-weight: 600;
   color: white;
-}
-
-/* Settings Tabs */
-.settings-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--white-a10);
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.tab-button {
-  background: transparent;
-  border: none;
-  padding: 10px 12px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: all 0.2s ease;
-  margin-bottom: -1px;
-  white-space: nowrap;
-}
-
-.tab-button:hover {
-  color: rgba(255, 255, 255, 0.9);
-  background: var(--white-a05);
-}
-
-.tab-button.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
 }
 
 .close-button {
@@ -306,65 +263,6 @@
   height: 16px;
 }
 
-/* Disabled shadow settings group */
-.shadow-settings-group.disabled {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.shadow-settings-group.disabled input,
-.shadow-settings-group.disabled select {
-  cursor: not-allowed;
-}
-
-.text-input {
-  width: 100%;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--white-a20);
-  border-radius: 6px;
-  padding: 10px 12px;
-  font-size: 13px;
-  color: white;
-  outline: none;
-  transition: border-color 0.2s ease;
-}
-
-.text-input:focus {
-  border-color: var(--accent);
-}
-
-.text-input::placeholder {
-  color: var(--white-a30);
-}
-
-.select-input {
-  width: 100%;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--white-a20);
-  border-radius: 6px;
-  padding: 10px 12px;
-  font-size: 13px;
-  color: white;
-  outline: none;
-  cursor: pointer;
-  transition: border-color 0.2s ease;
-  -webkit-appearance: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23999' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  padding-right: 32px;
-}
-
-.select-input:focus {
-  border-color: var(--accent);
-}
-
-.select-input option {
-  background: #1e1e28;
-  color: white;
-}
-
 .setting-hint {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.4);
@@ -378,56 +276,6 @@
 
 .setting-hint a:hover {
   text-decoration: underline;
-}
-
-.slider-with-value {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.slider-with-value input[type="range"] {
-  flex: 1;
-  height: 4px;
-  -webkit-appearance: none;
-  background: var(--white-a20);
-  border-radius: 2px;
-  outline: none;
-}
-
-.slider-with-value input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  background: var(--accent);
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.slider-with-value span {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.8);
-  min-width: 50px;
-  font-family: var(--font-mono);
-}
-
-.radio-group {
-  display: flex;
-  gap: 16px;
-}
-
-.radio-group label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  margin-bottom: 0;
-}
-
-.radio-group input[type="radio"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
 }
 
 .radio-group-vertical {
@@ -450,35 +298,6 @@
   height: 16px;
   accent-color: var(--accent);
   flex-shrink: 0;
-}
-
-.shortcuts-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.shortcut {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 12px;
-  background: var(--white-a05);
-  border-radius: 4px;
-}
-
-.shortcut .keys {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--accent);
-  background: rgba(79, 195, 247, 0.1);
-  padding: 4px 8px;
-  border-radius: 3px;
-}
-
-.shortcut .action {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.7);
 }
 
 /* Camera info display */
@@ -541,17 +360,6 @@
   font-size: 11px;
   font-weight: 400;
   color: rgba(255, 255, 255, 0.4);
-}
-
-/* Import/Export buttons */
-.import-export-buttons {
-  display: flex;
-  gap: 12px;
-}
-
-.import-export-buttons .control-button {
-  flex: 1;
-  justify-content: center;
 }
 
 /* ============================================================================
@@ -860,48 +668,6 @@
   }
 }
 
-/* ============================================================================
-   CESIUM ION TOKEN INPUT
-   ============================================================================ */
-
-.token-input-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.token-input-row .token-input {
-  flex: 1;
-}
-
-.token-save-button {
-  padding: 8px 16px;
-  background: var(--accent);
-  color: #000;
-  border: none;
-  border-radius: 4px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.token-save-button:disabled {
-  background: var(--white-a10);
-  color: var(--white-a30);
-  cursor: not-allowed;
-}
-
-.token-save-button:hover:not(:disabled) {
-  background: #81d4fa;
-}
-
-.token-save-button.saved {
-  background: #4caf50;
-  color: #fff;
-}
-
 /* Contribution Dialog */
 .contribute-dialog {
   width: 420px;
@@ -1015,30 +781,6 @@
 .modal-button.confirm:hover {
   background: rgba(239, 83, 80, 0.3);
   border-color: rgba(239, 83, 80, 0.6);
-}
-
-/* Restart Required Dialog */
-.restart-dialog {
-  background: var(--bg-panel-strong);
-  border: 1px solid var(--white-a15);
-  border-radius: var(--radius-lg);
-  padding: 24px;
-  min-width: 300px;
-  max-width: 90vw;
-  text-align: center;
-}
-
-.restart-dialog h3 {
-  margin: 0 0 8px 0;
-  font-size: 18px;
-  font-weight: 500;
-  color: white;
-}
-
-.restart-dialog p {
-  margin: 0 0 20px 0;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 14px;
 }
 
 /* ============================================================================
@@ -1414,73 +1156,4 @@
   background: rgba(79, 195, 247, 0.3);
   border-radius: 8px;
   margin-left: 2px;
-}
-
-/* Side-by-side settings for main/inset controls */
-.setting-pair {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.setting-pair > .setting-column {
-  flex: 1;
-  min-width: 0;
-}
-
-.setting-pair > .setting-column:first-child {
-  flex: 1.2;
-}
-
-.setting-column-label {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.5);
-  margin-bottom: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.setting-column .select-input {
-  font-size: 12px;
-  padding: 8px 10px;
-}
-
-/* 3-way toggle (On / Main only / Off) */
-.three-way-toggle {
-  display: flex;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--white-a20);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.three-way-toggle button {
-  flex: 1;
-  padding: 8px 12px;
-  font-size: 12px;
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.6);
-  cursor: pointer;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-
-.three-way-toggle button:not(:last-child) {
-  border-right: 1px solid var(--white-a10);
-}
-
-.three-way-toggle button:hover {
-  background: var(--white-a05);
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.three-way-toggle button.active {
-  background: rgba(79, 195, 247, 0.2);
-  color: var(--accent);
-}
-
-.three-way-toggle button.active-off {
-  background: var(--white-a05);
-  color: rgba(255, 255, 255, 0.5);
 }

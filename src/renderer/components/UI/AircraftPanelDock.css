@@ -30,7 +30,7 @@
 }
 
 .aircraft-panel-dock[data-dock-side="right"] {
-  right: 10px;
+  right: calc(var(--drawer-w) + 10px);
 }
 
 .aircraft-panel-dock[data-dock-side="left"] {

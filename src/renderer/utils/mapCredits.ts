@@ -8,7 +8,7 @@ export interface FixedMapCredit {
   href: string
 }
 
-/** One entry of the map data credit list shown on the About tab. */
+/** One entry of the map data credit list shown on the About page. */
 export type MapCreditEntry =
   | { kind: 'fixed'; text: string; href: string }
   | { kind: 'text'; text: string }
@@ -17,7 +17,7 @@ export type MapCreditEntry =
 /**
  * Credit lines the app always shows, in display order.
  *
- * Fixed entries are data so a new map source adds one entry here instead of changing the About tab;
+ * Fixed entries are data so a new map source adds one entry here instead of changing the About page;
  * the sources of the building-type lookup arrive through its index instead.
  */
 export const FIXED_MAP_CREDITS: readonly FixedMapCredit[] = [
@@ -125,6 +125,8 @@ export function guardCreditLightbox(display: CreditDisplay): void {
   }
 
   overlay.tabIndex = -1
+  // The lightbox owns Escape for itself while it has the focus
+  overlay.setAttribute('data-owns-escape', '')
   // Set while a click or Escape on the lightbox is being handled, the only times Cesium closes it and
   // restores focus; cleared by the blur it causes, or after the event when it closed nothing.
   let closing = false
@@ -173,7 +175,7 @@ interface CreditDisplayInternals {
 let creditSource: CreditDisplay | null = null
 
 /**
- * Registers the display whose last frame's credits the About tab reads, or clears it with null.
+ * Registers the display whose last frame's credits the About page reads, or clears it with null.
  *
  * Only the main viewer registers: insets show the same terrain and imagery.
  *

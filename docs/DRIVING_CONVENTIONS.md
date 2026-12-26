@@ -124,6 +124,16 @@ Under a red build, the startup errors a missing or stale build causes are sympto
 A restart is not covered yet: the documented route stops the app and runs `pnpm run dev` again, so a red build leaves no app running at all. The rule is build first, then stop, then launch, so a red build leaves the old app running and its errors are read while it still runs.
 Source: `needsRebuild()` and the frontend and converter build steps in scripts/shipping/build/dev-wrapper.js; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; another project's decision record and changelog fixes. Seen: 0 here (seeded from godot-mcp).
 
+### Test a real restart on a debug exe that carries the page
+<!-- rule: restart-needs-bundled-page scope: project -->
+
+A restart cannot be tested in a dev run: its page server ends with the app, so the restarted app has no page to load. Build a debug exe with the page inside it, routed to the gate builder: `pnpm exec tauri build --debug --no-bundle --config src-tauri/tauri.dev.conf.json --config src-tauri/tauri.agent.conf.json`.
+
+`window.__tc3d` is missing in such an exe, since its frontend is a production build, so drive it through the page itself over CDP. Launch it with the debugging port in `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and `TC3D_AGENT_RUN=1`, which the restarted app inherits. The restarted app is a new process, so the process id recorded at launch no longer names it.
+
+Every start of the exe registers the `tc3d:` links to it, so the links open that build until another one starts and registers them.
+Source: `restart_app`, `window_state_plugin` and the `register_all` call in src-tauri/src/lib.rs; the `import.meta.env.DEV` gate in src/renderer/hooks/useAgentHarness.ts; `build` in src-tauri/tauri.conf.json. Seen: measured.
+
 ### Start the app quiet and out of the user's way, set at window creation
 <!-- rule: quiet-by-default -->
 
@@ -249,6 +259,16 @@ Put live engine objects on the hook instead. (Importing a source module by its d
 
 That holds only until a hot update. After Vite hot-reloads a module, a store imported by its source path can be a second, empty copy that the app does not use, so reads look blank and writes do nothing: restart the dev server after an edit, or go through `window.__tc3d.stores`.
 Source: commit b39260a (docs/plans/MAIN.md Wave 1 friction list, "Babylon was reachable only by import()…"); `stores` and `camera` in src/renderer/hooks/useAgentHarness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: Wave 1 run; led to commit 20ccd0b.
+
+### Read and change settings through the registry handle
+<!-- rule: settings-through-handle scope: project -->
+
+To read, change or reset a setting the registry holds, use `window.__tc3d.settings` (`list()`, `get(id)`, `set(id, value, view?)`, `reset(id)`) in place of `stores.settings`: it covers device and shared settings, checks each value against its control, and reports a secret's value as null. Use the stores for what the registry does not list, such as what a custom panel holds.
+
+`set` takes `view` `'inset'` for the inset half of a Main/Insets pair; a slider whose min and step are whole takes whole numbers only. `set` and `reset` throw when a value is refused or cannot be saved. An entry's `blockedReason` says why a set value does nothing at the moment.
+
+An inset frame refuses all four calls, so make them in the main window. A remote browser, which the frontend-only and headless pages count as, refuses to set or reset shared and desktop-only settings.
+Source: `createSettingsHandle` in src/renderer/components/UI/settings/settingsHandle.ts; `SettingsHandle` in src/renderer/types/harness.ts. Seen: documented.
 
 ### Return nothing or a small plain value from an evaluate, never a live engine object
 <!-- rule: evaluate-returns-plain-values -->
@@ -445,7 +465,7 @@ Source: the TC3D-373 root-cause note (`.tmp/tc3d-373-371-rootcause.md`, "Lessons
 ### Gate the whole hook behind the bundler's dev flag
 <!-- rule: dev-flag-gates-hook -->
 
-The entire install body sits inside `if (import.meta.env.DEV)`, so Vite drops it from production bundles; there is no runtime setting or query parameter that turns it on in a release. Every extension (`perf()` exists; `settings`, `cinematic` are planned) is specified as "dev-only like the rest".
+The entire install body sits inside `if (import.meta.env.DEV)`, so Vite drops it from production bundles; there is no runtime setting or query parameter that turns it on in a release. Every extension (`perf()` and `settings` exist; `cinematic` is planned) is specified as "dev-only like the rest".
 Source: the `import.meta.env.DEV` block in `useAgentHarness` (src/renderer/hooks/useAgentHarness.ts); the module comment of src/renderer/types/harness.ts; docs/plans/rendering-opportunities-design.md "Summary" (spike S0). Seen: documented.
 
 ### Put every path that activates the window behind one gate, pinned by source tests
@@ -465,7 +485,7 @@ Source: the effect and its cleanup in `useAgentHarness` (src/renderer/hooks/useA
 ### Merge inherited browser arguments in the native host instead of overwriting them
 <!-- rule: merge-inherited-webview-args -->
 
-The Tauri host set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` for its own GPU flags and discarded whatever the launching shell had set, so `--remote-debugging-port` never reached WebView2 and CDP attach was impossible. The host now appends the inherited value to its own flags. Any app that sets its webview's browser arguments must preserve the caller's.
+The Tauri host set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` for its own GPU flags and discarded whatever the launching shell had set, so `--remote-debugging-port` never reached WebView2 and CDP attach was impossible. The host now appends the inherited value to its own flags, less any inherited copy of those flags and any inherited `--use-angle`, which an earlier start of the app may have left there. Any app that sets its webview's browser arguments must preserve the caller's.
 Source: `set_webview2_args` in src-tauri/src/lib.rs (its comment on keeping flags from the launching environment); commit 0275468. Seen: once, blocked the first CDP attach.
 
 ### Expose one typed window global, declared on Window
@@ -493,7 +513,7 @@ Source: `readPixels` in src/renderer/hooks/useAgentHarness.ts. Seen: documented.
 
 `camera.set` hands its fields to the viewport store's `setHeading`, `setPitch` and `setFov` and returns nothing, and those setters normalise the heading and clamp pitch and FOV to their limits, so a value out of range is changed with no word to the caller; writes through `stores.*.setState` are not read back either.
 
-The rule from another project, where setters given the wrong type changed nothing and logged nothing: the hook converts each value by its declared type, sets it, reads it back, and when the read-back differs puts the old value back and fails with the before and after values. Not met; the planned `settings.set`, validated against the control's range, is the natural first place.
+The rule from another project, where setters given the wrong type changed nothing and logged nothing: the hook converts each value by its declared type, sets it, reads it back, and when the read-back differs puts the old value back and fails with the before and after values. Partly met: `settings.set` checks the value against its control, throws on a refusal or a failed save and returns the entry read back, but restores no old value; `camera.set` and `stores.*.setState` do none of this.
 Source: `camera.set` in src/renderer/hooks/useAgentHarness.ts; `setHeading`, `setPitch` and `setFov` in src/renderer/stores/viewportStore.ts; docs/plans/settings-drawer.md "Agent handle"; another project's decision record. Seen: 0 here (seeded from godot-mcp).
 
 ### Convert page pixels with the canvas's own backing-store ratio, not devicePixelRatio

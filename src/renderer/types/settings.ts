@@ -17,7 +17,7 @@
  * The actual settingsStore.ts will be migrated to use this in Phase 5.
  *
  * @see settingsStore - Store that will use these types (after Phase 5 migration)
- * @see SettingsModal - UI component for editing settings
+ * @see SettingsDrawer - UI component for editing settings
  */
 
 /**
@@ -630,12 +630,6 @@ export interface GraphicsSettings {
    */
   shadowPolygonOffsetUnits: number
 
-  /**
-   * Camera near plane distance in meters (default: 0.1)
-   * Higher values improve shadow/depth precision but clip nearby objects
-   */
-  cameraNearPlane: number
-
   // Model rendering
   /**
    * Brightness multiplier for built-in (FR24) models (0.5-3.0, default: 1.7)
@@ -1083,12 +1077,18 @@ export interface UISettings {
   aircraftPanelPosition: { x: number; y: number } | null
 
   /**
-   * Settings modal position offset from center (default: { x: 0, y: 0 })
+   * Width in pixels the user dragged the settings drawer to, on this device (default: 420)
    *
-   * The modal can be dragged by its header, and the position is persisted.
-   * Values are pixel offsets from the centered position.
+   * It is clamped to the window when drawn, never when stored.
    */
-  settingsModalPosition: { x: number; y: number }
+  settingsDrawerWidth: number
+
+  /**
+   * Show the advanced settings in the settings drawer, on this device (default: false)
+   *
+   * While off, a page leaves them out, except those that are changed, and counts them at its end.
+   */
+  showAdvancedSettings: boolean
 
   /**
    * Keep the runway selection panel docked/expanded (default: false)
@@ -1865,7 +1865,7 @@ export interface FSLTLSettings {
  * 1. Refactor settingsStore.ts to use this grouped structure
  * 2. Add migration logic to convert old flat localStorage to grouped
  * 3. Update all consumers (~15 files) to access nested properties
- * 4. Update SettingsModal to use grouped update functions
+ * 4. Update SettingsDrawer to use grouped update functions
  *
  * @example
  * // OLD (current flat structure):
@@ -2013,7 +2013,6 @@ export const DEFAULT_SETTINGS: Omit<
     shadowDepthBias: 0.0004,
     shadowPolygonOffsetFactor: 1.1,
     shadowPolygonOffsetUnits: 4.0,
-    cameraNearPlane: 0.1,
     builtinModelBrightness: 1.7,
     builtinModelTintColor: 'lightBlue',
     fsltlModelBrightness: 1.0,
@@ -2087,7 +2086,8 @@ export const DEFAULT_SETTINGS: Omit<
     aircraftPanelDockSide: 'right',
     aircraftPanelEdgeDocked: false,
     aircraftPanelPosition: null,
-    settingsModalPosition: { x: 0, y: 0 },
+    settingsDrawerWidth: 420,
+    showAdvancedSettings: false,
     dockRunwayPanel: false,
   },
   fsltl: {

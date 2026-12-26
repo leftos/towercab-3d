@@ -32,21 +32,28 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | How fast each view draws (frame caps, inset loop, frame timing, inset turns) | `components/CesiumViewer/CesiumViewer.tsx` (`targetFrameRate`, inset loop effect) → `utils/insetRenderLoop.ts` → `utils/insetTurns.ts` → `hooks/useInsetTurns.ts` → `hooks/useFrameListeners.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `hooks/useAgentHarness.ts` (`perf`, `insetTurns`) | [inset-architecture.md](inset-architecture.md), "Rendering" |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
-| MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/MSFSModelSettingsPanel.tsx` | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
+| MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/settings/panels/ModelSourcesPanel.tsx`, `VmrFilesPanel.tsx`, `ModelCachePanel.tsx` (`settings/registry/models.ts`) | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
 | Which glTF a livery's model comes from (attachments, LOD choice, aircraft.cfg parsing, borrowed models) | `src-tauri/src/msfs.rs` (`parse_aircraft_cfg_str` → `find_gltf_in_model_dir`, `is_attachment_gltf` → `AircraftFolder::own_model_gltf` → `ModelRegistry` → `IndexContext::resolve`) | [msfs-model-conversion.md](msfs-model-conversion.md), "Livery Texture Folder Order" |
 | Converter tests, or the GLB source lookup | `scripts/shipping/conversion/test_*.py` → `scripts/debugging/lookup_glb_source.py` → `.claude/rules/msfs-conversion.md` | [msfs-model-conversion.md](msfs-model-conversion.md), "Debugging" |
 | MSFS model conversion: a livery fails to convert, job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [msfs-model-conversion.md](msfs-model-conversion.md), "Conversion Owner" |
-| Imagery provider, its fallback and its colours | `components/UI/SettingsConfigurationTab.tsx` → `stores/globalSettingsStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useImageryProvider.ts` → `utils/imagerySwitch.ts` → `hooks/useInsetStoreSync.ts` → `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts` | "Imagery Provider" below |
-| Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
+| Imagery provider, its fallback and its colours | `components/UI/settings/registry/connections.ts` → `stores/globalSettingsStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useImageryProvider.ts` → `utils/imagerySwitch.ts` → `hooks/useInsetStoreSync.ts` → `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts` | "Imagery Provider" below |
+| Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/settings/registry/about.ts` → `components/UI/settings/panels/AboutPanel.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
 | Add a facade class, or type a building from new OSM tags or a new lookup source | `utils/buildingStyle.ts` (`FacadeClass`, `CLASS_RULES`) → `utils/facadeShader.ts` (`FACADE_GRAMMARS`, `FACADE_LIGHTS`, `WALL_TONES`, `facadeLook`) → `types/buildingTypes.ts` → `services/BuildingTypeService.ts` → `scripts/shipping/data-generation/build-building-types.py` (`FILTER_EXPRESSIONS`, `OUTLINE_KEYS`, `TYPING_KEYS`, `JOIN_TIERS`), `faa_obstacles.py` and `overture_places.py` beside it → `utils/buildingStyle.test.ts`, `utils/facadeShader.test.ts`, `scripts/shipping/data-generation/test_build_building_types.py` | "OSM Buildings Facades" below, [building-type-lookup.md](building-type-lookup.md) |
 | Change the building shape fallback (hangar, garage, house), the aerodrome fences, or when buildings restyle | `utils/buildingStyle.ts` → `utils/airportBuildingTyping.ts` → `services/AerodromeService.ts` → `utils/buildingBaseLookup.ts` (the drain) → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingStyle.test.ts` → `utils/airportBuildingTyping.test.ts` | "OSM Buildings Facades" below; `docs/building-type-lookup.md` |
 | Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
 | Change how wall faces link into runs, or what closed, longest or the run band do to the look | `utils/buildingFaces.ts` → `constants/rendering.ts` → `utils/facadeFit.ts` → `utils/facadeShader.ts` → `utils/buildingFaces.test.ts` → `utils/facadeFit.test.ts` → `utils/facadeShader.test.ts` | "OSM Buildings Facades" below |
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
-| What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
+| What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/settings/registry/scene.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
+| The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `components/UI/settings/SearchField.tsx` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
+| Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `pageRules.ts` → `CategoryPage.tsx` → `SettingRow.tsx` → `SettingTags.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
+| Settings search, the Changed filter, or where a result leads | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerView.ts` → `settingSearch.ts` → `ResultsPage.tsx` → `changedFilter.ts` → `changedHooks.ts` → `pageRules.ts` → `drawerHooks.ts` (`useDrawerPlace`) → `MarkedText.tsx` → `settingSearch.test.ts`, `drawerView.test.ts`, `changedFilter.test.ts`, `ResultsPage.test.ts` | "Settings drawer search and filter" below |
+| A setting that needs a restart, or how the app restarts | `components/UI/settings/restartWait.ts` → `components/UI/settings/changedHooks.ts` (`useWaitingIds`) → `components/UI/SettingsDrawer.tsx` and `settings/SettingRow.tsx` (the buttons) → `services/UpdateService.ts` → `stores/realTrafficStore.ts` (`signOut`) → `stores/globalSettingsStore.ts` (`msfsUpdatesSaved`) → `src-tauri/src/lib.rs` (`restart_app`, `wait_for_previous_app`, `joined_webview2_args`) → `components/UI/settings/restartWait.test.ts` | "Settings waiting for a restart" below |
+| Migrate a settings category into the drawer | [plans/settings-drawer.md](plans/settings-drawer.md) → the old `components/UI/Settings*Tab.tsx` → `components/UI/settings/registry/<category>.ts` → `registry/index.ts` → `registry/pages.ts` → `components/UI/settings/CategoryPage.tsx` → `components/UI/SettingsDrawer.tsx` → `components/UI/settings/DrawerRail.tsx` → `components/UI/settings/panels/` → `stores/uiFeedbackStore.ts` (a panel or row asking the shell) → `src-tauri/src/settings.rs` (`FIELD_CLASSES`, at the repo root) → `registry/<category>.test.ts`, `registry/index.test.ts`, `components/UI/settings/DrawerRail.test.ts` | "Settings registry and rows" below |
+| Remove a per-device setting | `types/settings.ts` → `stores/settingsStore.ts` (the clamp, `migrateOldSettings`, `importSettings`, `MIGRATIONS` and the persist `version`) → `components/UI/settings/registry/` → `services/unregisteredSettings.ts` → `services/flatFileKeys.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
+| Change what a settings export or import holds | `components/UI/settings/registry/` (`fileKeys`, `registry/fileKeys.test.ts`) → `services/unregisteredSettings.ts` → `services/settingsFileLeaves.ts` → `services/SettingsTreeBuilder.ts` → `services/ExportImportService.ts` → `services/settingsFileContents.ts` → `services/settingsImport.ts` → `services/airportParts.ts` → `services/airportChecks.ts` → `components/UI/ExportWizardModal.tsx` → `components/UI/ImportModal.tsx` → `tests/exportImportService.test.ts` | "Settings Persistence Flow" below |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
-| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/insetRenderLoop.ts` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
+| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/insetRenderLoop.ts` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/settings/registry/scene.ts` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | Change how runways and pavement are flattened, or what clears the terrain | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `services/AirportSurfacesService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` → `components/CesiumViewer/CesiumViewer.tsx` (Clear Terrain Cache) → `terrain/FlatteningTerrainProvider.test.ts` | [plans/terrain-flattening-review.md](plans/terrain-flattening-review.md) |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
@@ -289,7 +296,7 @@ Another airport's ground is dry until its weather comes, and leaving an airport 
 
 **Local Settings (graphics, UI preferences - per browser/device):**
 ```
-User changes setting in SettingsModal
+User changes setting in SettingsDrawer
     ↓
 settingsStore.updateSetting()
     ↓ [Zustand persist middleware]
@@ -310,21 +317,33 @@ Apply settings to Cesium/Babylon
 
 **Quality levels:** `QUALITY_LEVELS` (`constants/qualityLevels.ts`) holds every value the Low, Medium, High and Ultra levels set, the 3D buildings switch included; the maximum frame rates, the replay length and the inset buildings switch belong to no level. The shown level is not stored: `matchQualityLevel` (`utils/qualityLevel.ts`) compares the settings with each level and reads `custom` when none matches.
 
-`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` out, import does not touch it, and a reset clears it. `GraphicsQualitySelect`, at the top of the Graphics & Weather tab, shows the matched level and calls `applyQualityLevel`.
+What is stored is `chosenQualityLevel`, the level a setting is compared with to tell whether it was changed: applying a level or a device preset writes it, never as Custom, and changing a single setting or picking `custom` leaves it. A stored state without it gets the level its values match, else the device's default level (`migrateChosenQualityLevel`).
+
+`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` and `chosenQualityLevel` out. Import does not touch `customQuality`, and writes `chosenQualityLevel` when the settings then match a level (`withImportedLevel`). A reset clears `customQuality` and sets `chosenQualityLevel` to the default level.
+
+`GraphicsQualitySelect`, at the top of the Scene page, shows the matched level and calls `applyQualityLevel`.
 
 **Level costs:** on an RTX 4090 at 1080p in tower view, a frame took 8.9 ms at High, 11.6 ms at Ultra and 42.6 ms with everything at its highest. Outlines are off at every level for their GPU cost, and HDR because its cost is unmeasured and it can band. A later setting that changes drawing cost, such as a render resolution, joins `QUALITY_LEVELS`.
 
 **Device presets:** `SETTINGS_PRESETS` in `constants/qualityLevels.ts` gives each device class a quality level and a replay length (`deviceSettingsPreset`: desktop without touch, High; `ipad` for every iPad and any other touch device not classed `mobile`, Medium; `mobile` for phones, Android tablets and low-end touch devices other than iPads, Low).
 
-`applyPreset` writes both through `presetApplied` (`utils/devicePreset.ts`), leaving `show3DBuildings` as it was, and keeps a Custom set as `applyQualityLevel` does.
+`applyPreset` writes both through `presetApplied` (`utils/devicePreset.ts`), leaving `show3DBuildings` as it was, writes the preset's level to `chosenQualityLevel`, and keeps a Custom set as `applyQualityLevel` does.
 
 `DeviceOptimizationPrompt` offers a touch device's browser its preset, listing what it sets (`presetChangesList`). When its delay ends, `devicePromptChoice` shows it only if `presetWouldChange`; in the desktop app, or when nothing would change, it sets `deviceOptimizationPromptDismissed` without showing, so `TouchOnboarding`, which waits on that flag, follows.
 
-A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app, else the device's preset): its level (`defaultQualityLevel`), 3D buildings switch included, and its replay length.
+A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app, else the device's preset): its level (`defaultQualityLevel`), 3D buildings switch included, and its replay length, with that level as `chosenQualityLevel`. The device's preset is read once per page (`DEVICE_PRESET`), so a window that crosses a width limit keeps the same defaults.
 
 `DEFAULT_SETTINGS` is what migrations and import merge over, so an existing user keeps their values; a migration that adds building detail or weather quality takes them from the same level (`defaultBuildingEffects`, `defaultWeatherQuality`). Outside the desktop app, `storeFirstDefaults` writes a new install's defaults to `localStorage` at once, so they do not change between visits.
 
-**Migrations:** `MIGRATIONS` in `settingsStore.ts` is the ordered table of named migration functions; a stored state older than an entry's version runs it, and `repairSettings` runs last, filling missing fields from the defaults and replacing a `weather.stageQuality` that is no preset with `defaultWeatherQuality`. `importSettings` does the same for an imported weather quality.
+**Migrations:** `MIGRATIONS` in `settingsStore.ts` is the ordered table of named migration functions; a stored state older than an entry's version runs it, and `repairSettings` runs last, filling missing fields from the defaults and replacing a `weather.stageQuality` that is no preset with `defaultWeatherQuality`. `importSettings`, which brings in the Electron version's settings (`MigrationService`), does the same for an imported weather quality.
+
+**Settings files:** `ExportImportService` writes a version 3 file holding only what was ticked: device settings in `localSettings`, shared ones in `globalSettings`, per-airport data in `airports`. `settingsFileContents.ts` reads versions 1 to 3 into the current stores' paths.
+
+The export and import trees come from `settingsGroups` (`settingsFileLeaves.ts`): each drawer category's sections, from the registry's `fileKeys`, then the values with no row (`unregisteredSettings.ts`). Settings marked `'machine'`, keys and tokens are in no file.
+
+`importTickedSettings` (`settingsImport.ts`) writes only the ticked values the file holds, each checked first; an invalid one is left out and counted, and a shared one that cannot be saved is put back. The traffic source stays as it is when the file asks for RealTraffic and there is no license key.
+
+`airportParts.ts` imports the ticked parts of every airport in the file, each checked by `airportChecks.ts`. Nothing is imported until the shared settings have loaded.
 
 **When the settings file cannot be read at start:** `initializeGlobalSettings` resolves only after a good read, so nothing after the first loading step runs. Until then `saveSettings` writes nothing, no migration runs, and `LoadingScreen` shows `SettingsFailureCard`: Retry, and for a damaged file on the desktop "Start over with defaults".
 
@@ -343,7 +362,7 @@ A page with the viewport migration's mark and no mark of a migration's own count
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
 Tauri Mode (Desktop):
-  User changes Cesium token → globalSettingsStore.updateCesiumIonToken()
+  User changes Cesium token → globalSettingsStore.setCesiumIonToken()
       ↓
   globalSettingsApi.write() → Tauri command: write_global_settings
       ↓
@@ -354,7 +373,7 @@ Tauri Mode (Desktop):
   globalSettingsStore initialized
 
 Remote Mode (Browser):
-  User changes Cesium token → globalSettingsStore.updateCesiumIonToken()
+  User changes Cesium token → globalSettingsStore.setCesiumIonToken()
       ↓
   HTTP POST: /api/global-settings
       ↓
@@ -362,6 +381,81 @@ Remote Mode (Browser):
       ↓ [HTTP response]
   Browser globalSettingsStore updates
 ```
+
+#### Settings drawer shell
+
+`SettingsDrawer.tsx`, mounted by `ControlsBar`, is docked at the right edge: an icon rail (`settings/DrawerRail.tsx`, whose `DRAWER_CATEGORIES` lists the categories) beside a search field (`settings/SearchField.tsx`), the "Show advanced" switch and "Changed" button (`settings/DrawerOptions.tsx`), and the body: the current category's page, search results or the changed settings.
+
+The rail puts a dot on a category that holds a changed setting (`changedCategories` in `settings/changedFilter.ts`; Mods and About never have one). The header holds the restart button while a setting waits for a restart.
+
+`settings/drawerRules.ts` holds the pure width and Escape rules, `settings/drawerHooks.ts` the focus, Escape, shortcut and resize handling.
+
+- **Input:** the drawer is not on the modal stack. `useDrawerFocus` keeps `uiFeedbackStore.isSettingsFocused` true while a control in it has the focus, and `isInputBlocked()` includes it; the replay keys and the `.` command check it directly.
+- **Escape:** `useDrawerEscape` listens in the capture phase and calls `preventDefault` when it closes the drawer, so `useCameraInput` does not also stop following. Only with the focus in the drawer does it also stop the key's propagation; from elsewhere an open search, menu or popover closes with the drawer.
+
+  An element marked `data-owns-escape` (an inset's name field, the map credits' lightbox, a filled search field, which Escape clears) keeps the key while focused. Repeats of a held Escape do nothing, in the drawer and the camera.
+- **Opening:** `settingsOpenRequested` makes `ControlsBar` open the drawer, and `useDrawerShortcut` focuses the rail (the search field while results or the changed settings are shown) and acknowledges.
+- **Import and export:** the General page asks with `uiFeedbackStore.requestSettingsTransfer`; `ControlsBar` opens the import or export modal, acknowledges, and reports an import's outcome through `showSettingsTransferMessage`, which the page shows as a line.
+- **Keyboard shortcuts:** the Camera & Input page asks with `uiFeedbackStore.requestOpenCheatsheet`; `App.tsx` opens `KeyboardCheatsheet` and acknowledges, and the sheet gives the focus back when it closes.
+- **Restart:** a change to a `restart: true` setting raises no dialog; see "Settings waiting for a restart" below.
+- **Replay and diagnostic files:** `useReplayFileImport` (`settings/panels/useReplayFileImport.ts`) opens them for the Storage & Replay and Developer panels. Why a file could not be used goes to `uiFeedbackStore.fileImportMessages`, which the panel shows as a line, even if it was closed while the file was read.
+- **Width:** stored per device as `ui.settingsDrawerWidth` (`settingsStore`) and clamped when drawn. While the drawer is open beside the scene, the `--drawer-w` token holds the drawn width, and a `settings-drawer-width` window event follows each change for code that reads the token. A drawer that fills the window hides the panels, tools and tips it would cover (`SettingsDrawer.css`).
+
+#### Settings registry and rows
+
+The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer).
+
+`SettingsDrawer` hosts `SettingsModsTab.tsx` for Mods; About is a registry page (`registry/about.ts`, `settings/panels/AboutPanel.tsx`). A new setting goes into its category's registry file.
+
+`components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. A section's `items` are settings and `PanelItem`s (hand-written components, such as `DiagnosticPanel`, listed so a search can find them), which `SETTINGS` leaves out. 
+
+A panel marked `tauriOnly` is left out in a remote browser, as is a section with nothing left to show. A panel marked `unlabelled` has its label written above it in search results.
+
+A panel's action button that can become unavailable, by its own press included, is `settings/ActionButton.tsx`, which stays focusable (`aria-disabled`) so the focus stays in the drawer. The MSFS model panels and the imagery provider run their actions through `runPanelAction` (`settings/panels/panelAction.ts`), so an error shows in the panel whose action failed.
+
+The Connections panels save through `trySave` (same file), which shows "Could not save ..." and leaves the value due for another try. A token or key is a `SecretSaveRow` or the license panel around `SecretInput`: dots with Show and Hide, no reset, never counted as changed. `settings/trafficSource.ts` switches the traffic with the data source, and `settings/remoteServer.ts` starts and stops the server and syncs the tray.
+
+An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
+
+Each entry names its `fileKeys`: the dotted paths under which a settings file holds it (a Main/Insets pair names the main view's first), or `'machine'` for a setting of one machine. `registry/fileKeys.test.ts` checks them against what the entry writes.
+
+`SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value.
+
+The `axes` control draws the Invert X and Invert Y switches of one `AxisInvertSettings` value, and `settingAccess.ts` compares it flag by flag. A row whose `dependsOn` is unmet is disabled with its `reason`, a fixed text or a function of the settings. In a remote browser, `shownRowState` draws a shared row read-only (`isReadOnly` in `pageRules.ts`).
+
+`pageContent` (`pageRules.ts`) decides what a page shows. While `ui.showAdvancedSettings` (per device, off by default) is off, settings marked `advanced` are left out and counted by the "Show {n} advanced settings here" button at the page's end. A changed one stays shown, and `useKeptIds` (`changedHooks.ts`) keeps its row in view after a reset.
+
+A page that shows more than two sections starts with a link to each (`SectionLinks` in `CategoryPage.tsx`); `goToSection` scrolls the section to the top of the page and focuses its title. Search results and the Changed view have no such links.
+
+`SettingTags.tsx` holds the tags. A section title names the scope of most of its rows (`sectionScope`): All devices, This device, or in a remote browser Set on the host PC. A row of the other scope carries its own tag. Advanced rows carry Expert, and `restart` rows Needs restart.
+
+#### Settings drawer search and filter
+
+`drawerView.ts` holds what fills the drawer: typing shows search results, "Changed {n}" shows the changed settings, and choosing a category goes back to its page. `catalog` (`settingSearch.ts`) lists every setting and panel of the registry pages that this device has, so Mods is not searched.
+
+`searchSettings` needs every typed word to match the label, keywords, section, category or hint (a panel by label and keywords only), best first, with advanced matches listed apart. `ResultsPage.tsx` draws both views with live rows, grouped under a "Category / Section" link; in search results and the Changed view only shared rows carry a scope tag.
+
+The link leads to the group's first item on its page, which `useDrawerPlace` scrolls to, focuses and highlights; an advanced item turns "Show advanced" on. The Changed view gives each group a Reset section button (`changedFilter.ts`), which skips settings only the host PC may change, and keeps a reset row until the view is left.
+
+A slider with a `format` function writes its value with it, as Local Time does (`formatTimeHour`). `SegmentedControl` can mark one option `unavailable`, with its reason, as Graphics Quality does for Custom. `ActiveRendererPanel` (`settings/panels/`) shows the renderer that `performanceMonitor` reports, under Graphics Backend.
+
+#### Settings waiting for a restart
+
+`settings/restartWait.ts` lists the `restart: true` settings that differ from the value the running app started with, so a setting put back to that value stops waiting. While any waits, the drawer header has a "… waits for a restart. Restart now" button and each waiting row a line with "Restart now". Nothing waits in a remote browser or an inset frame.
+
+The start values are taken when the module loads, the shared ones once `globalSettingsStore` has initialized. They are kept in session storage, so a reload of the page does not move them; a secret's start value is kept in memory only.
+
+`restartNow` runs these steps, and a press while it runs joins it:
+
+1. Sign RealTraffic out (`realTrafficStore.signOut`, waiting at most 3 s), then wait at most 10 s for running model-settings saves (`msfsUpdatesSaved`). Both repeat while a sign-out found a session, since the user can connect again during the wait. A late sign-out clears only the session it names (`RealTrafficService`).
+2. Flush the pending camera and inset sync (`flushPendingGlobalSync`) and write the shared settings.
+3. Call the host command `restart_app` (`restartApp` in `UpdateService.ts`, which the update notification uses too).
+
+A save that does not finish, a failed write or a failed restart shows "Could not restart the app". RealTraffic is then signed in again in the background, only if it was signed out here, is still the chosen source and is still disconnected.
+
+On the host (`src-tauri/src/lib.rs`), `restart_app` calls `request_restart`, not `restart`, so that `RunEvent::Exit` runs and the window-state plugin saves the window's place and size. On Windows it first sets `TC3D_PREVIOUS_APP_PID`.
+
+The new app reads and removes that variable and waits up to 10 s for the old process to end before it sets up WebView2, which refuses to create a window while the old app runs. It drops an inherited `--use-angle` flag (`joined_webview2_args`), so the Graphics Backend setting decides.
 
 ## Camera State Flow
 
@@ -801,11 +895,12 @@ updateStore
 ├─ updateInfo: UpdateInfo | null
 └─ Used by:
      ├─ UpdateNotification (update banner)
-     └─ Settings Help tab (manual update check)
+     └─ Settings General page (manual update check)
 
 uiFeedbackStore
 ├─ toasts: Toast[]
 ├─ notifications: Notification[]
+├─ isSettingsFocused, openModalCount, isCommandInputActive → isInputBlocked()
 └─ Used by:
      ├─ ToastContainer (toast display)
      └─ Various components (show feedback)
@@ -894,7 +989,9 @@ It holds the ion logo, ion's on-screen notices, "© OpenStreetMap contributors" 
 
 `attachGoogleCopyright` (`utils/googleCredits.ts`, attached by `useImageryProvider.ts`, never for an inset) asks `tile.googleapis.com/tile/v1/viewport` for that line: the visible rectangle top-down, else a 20 km box around the camera, when the camera settles and every 10 km of travel, at most every 30 s. The request URL holds the key, so never log it.
 
-`creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal` and stops the click there, since the shell plugin's own click listener on the page body would open the link a second time, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera. The About tab reads the same display through `setMapCreditSource`.
+`creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal` and stops the click there, since the shell plugin's own click listener on the page body would open the link a second time, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera.
+
+The About page reads the same display through `setMapCreditSource`.
 
 Any other new-window request from the page (a middle-click, `window.open`) reaches `handle_new_window` in `src-tauri/src/lib.rs`: web and mail links go to the system browser, every other scheme is refused, and no second app window opens. `build_configured_windows` builds the main window in `.setup` with that handler, so the config's windows carry `create = false` at run time.
 
@@ -1069,31 +1166,17 @@ App.tsx (root)
 │   │   ├─ Playback controls (play/pause/step)
 │   │   ├─ Timeline scrubber
 │   │   └─ Speed selector
-│   ├─ Settings button (opens SettingsModal)
+│   ├─ Settings button (opens SettingsDrawer)
 │   └─ Measure button
 │
-├─ SettingsModal (tabbed modal container)
-│   ├─ SettingsGeneralTab
-│   │   ├─ Cesium Ion token
-│   │   ├─ Theme, FOV, camera/mouse speed
-│   │   └─ Import/Export settings
-│   ├─ SettingsDisplayTab
-│   │   ├─ Label visibility distance
-│   │   ├─ Datablock display mode
-│   │   ├─ Aircraft panel toggles
-│   │   └─ Orientation emulation settings
-│   ├─ SettingsGraphicsTab (container, delegates to specialized components)
-│   │   ├─ TerrainSettings (terrain quality, 3D buildings)
-│   │   ├─ LightingSettings (time of day mode)
-│   │   ├─ WeatherSettings (fog, clouds, precipitation)
-│   │   └─ AdvancedGraphicsSettings (MSAA, shadows, ambient occlusion)
-│   ├─ SettingsPerformanceTab
-│   │   ├─ Tile cache sizes
-│   │   ├─ Aircraft data radius
-│   │   └─ Replay buffer settings
-│   ├─ SettingsHelpTab
-│   │   └─ Keyboard shortcuts reference
-│   └─ SettingsAboutTab (last tab)
+├─ SettingsDrawer (docked drawer: icon rail and one category page)
+│   ├─ DrawerRail (the categories)
+│   ├─ SearchField and DrawerOptions (Show advanced, Changed)
+│   ├─ SearchPage or ChangedPage (ResultsPage.tsx, in place of the page)
+│   ├─ CategoryPage (the pages in registry/pages.ts: sections from settings/registry/)
+│   └─ SettingsModsTab
+│
+│   The About page (registry/about.ts) is a CategoryPage holding panels/AboutPanel.tsx:
 │       ├─ App version
 │       └─ Map data credits (utils/mapCredits.ts; the main view's own strip is Cesium's credit display, styled in CesiumViewer.css)
 │
@@ -1133,40 +1216,16 @@ ControlsBar.tsx (main orchestrator)
          │    ├─ Timeline scrubber with time display
          │    └─ Speed selector and LIVE button
          │
-         ├─ SettingsModal.tsx (tab container)
-         │    ├─ Modal wrapper with tab navigation
-         │    └─ Renders active tab component
+         ├─ SettingsDrawer.tsx (category container)
+         │    ├─ Docked drawer with an icon rail
+         │    └─ Renders the current category's page
          │
-         ├─ SettingsGeneralTab.tsx
-         │    ├─ Cesium Ion token input
-         │    ├─ Theme, camera, mouse settings
-         │    └─ Import/Export functionality
+         ├─ SettingsModsTab.tsx
          │
-         ├─ SettingsDisplayTab.tsx
-         │    ├─ Label visibility controls
-         │    ├─ Datablock display options
-         │    ├─ Aircraft panel toggles
-         │    └─ Orientation emulation settings
-         │
-         ├─ SettingsGraphicsTab.tsx (container)
-         │    └─ Composes specialized graphics components:
-         │         ├─ TerrainSettings.tsx
-         │         ├─ LightingSettings.tsx
-         │         ├─ WeatherSettings.tsx
-         │         └─ AdvancedGraphicsSettings.tsx
-         │
-         ├─ SettingsPerformanceTab.tsx
-         │    ├─ Tile cache configuration
-         │    ├─ Data radius settings
-         │    └─ Replay buffer management
-         │
-         ├─ SettingsHelpTab.tsx
-         │    └─ Keyboard shortcuts reference table
-         │
-         ├─ SettingsAboutTab.tsx
+         ├─ settings/panels/AboutPanel.tsx (the About page)
          │    ├─ App version
          │    └─ Map data credits: Cesium ion logo, © OpenStreetMap contributors, the building-type ODbL line, the lines from building-types/index.json (BuildingTypeService.loadAttribution), then the credits Cesium collected
-         │         for the terrain and imagery in use when the tab opened (read once through utils/mapCredits.ts; the main viewer registers its CreditDisplay with setMapCreditSource in useCesiumViewer.ts)
+         │         for the terrain and imagery in use when the page opened (read once through utils/mapCredits.ts; the main viewer registers its CreditDisplay with setMapCreditSource in useCesiumViewer.ts)
          │
          └─ ContributeDialog.tsx
               └─ GitHub contribution prompt for tower positions
@@ -1330,19 +1389,17 @@ src/renderer/
 │   ├─ UI/
 │   │   ├─ ControlsBar.tsx (main controls orchestrator)
 │   │   ├─ ReplayControls.tsx (replay UI mode)
-│   │   ├─ SettingsModal.tsx (tabbed modal container)
-│   │   ├─ SettingsGeneralTab.tsx
-│   │   ├─ SettingsDisplayTab.tsx
-│   │   ├─ SettingsGraphicsTab.tsx (delegates to settings/ components)
-│   │   ├─ SettingsPerformanceTab.tsx
-│   │   ├─ SettingsHelpTab.tsx
-│   │   ├─ SettingsAboutTab.tsx (version and map data credits)
+│   │   ├─ SettingsDrawer.tsx (docked settings drawer)
+│   │   ├─ SettingsModsTab.tsx
 │   │   ├─ ContributeDialog.tsx
 │   │   ├─ settings/
-│   │   │   ├─ TerrainSettings.tsx
-│   │   │   ├─ LightingSettings.tsx
-│   │   │   ├─ WeatherSettings.tsx
-│   │   │   └─ AdvancedGraphicsSettings.tsx
+│   │   │   ├─ CategoryPage.tsx (pages built from registry/)
+│   │   │   ├─ DrawerRail.tsx (the categories)
+│   │   │   ├─ SearchField.tsx, DrawerOptions.tsx, drawerView.ts (search field, switch, what fills the drawer)
+│   │   │   ├─ ResultsPage.tsx, settingSearch.ts, changedFilter.ts, changedHooks.ts (search and Changed views)
+│   │   │   ├─ pageRules.ts, SettingRow.tsx, SettingTags.tsx (what a page shows, rows and their tags)
+│   │   │   ├─ registry/ (one file of settings per category)
+│   │   │   └─ panels/ (hand-written rows; AboutPanel.tsx is the version and map data credits)
 │   │   └─ ... (other UI components)
 │   └─ Viewport/ (ViewportManager, ViewportContainer, InsetCesiumViewer)
 │
@@ -1355,6 +1412,7 @@ src/renderer/
 │
 ├─ stores/
 │   ├─ aircraftFilterStore.ts
+│   ├─ aircraftRemovalListeners.ts (subscribers told when the timeline drops aircraft; imports nothing)
 │   ├─ aircraftTimelineStore.ts (debug timeline modal)
 │   ├─ airportStore.ts
 │   ├─ datablockPositionStore.ts
@@ -1382,7 +1440,7 @@ src/renderer/
 │   ├─ AircraftDimensionsService.ts (aircraft size data for scaling)
 │   ├─ ModService.ts (custom model loading)
 │   ├─ RunwayService.ts (runway data for flight phase)
-│   └─ UpdateService.ts (app update checking)
+│   └─ UpdateService.ts (app update checking and the app restart)
 │
 ├─ utils/
 │   ├─ enuTransforms.ts (coordinate conversions)

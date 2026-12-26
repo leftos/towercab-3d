@@ -114,7 +114,7 @@ function DeviceOptimizationPrompt() {
         </div>
 
         <p className="device-opt-note">
-          You can change these later in Settings → Graphics, or pick another Graphics Quality there
+          You can change these later in Settings → Scene, or pick another Graphics Quality there
         </p>
       </div>
     </div>

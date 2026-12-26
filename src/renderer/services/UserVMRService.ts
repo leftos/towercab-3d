@@ -14,7 +14,7 @@
  * - ModelName: Model folder name or MSFS model path (with // for alternatives)
  * - CallsignPrefix: Optional airline ICAO code for airline-specific liveries
  *
- * @see MSFSModelSettingsPanel - UI for selecting VMR files
+ * @see VmrFilesPanel - UI for selecting VMR files
  * @see globalSettingsStore.msfsModels.vmrFiles - Stores VMR file paths
  */
 

@@ -11,7 +11,7 @@ import {
   setMapCreditSource,
 } from '../src/renderer/utils/mapCredits'
 
-/** Stands in for the DOMParser-based text extraction the About tab passes in. */
+/** Stands in for the DOMParser-based text extraction the About page passes in. */
 function stripTags(html: string): string {
   return html.replace(/<[^>]*>/g, '')
 }
@@ -288,6 +288,7 @@ function fakeElement(inside?: unknown) {
     },
     contains: (node: unknown) => node !== null && node === inside,
     blur: vi.fn(),
+    setAttribute: vi.fn(),
   }
 }
 
@@ -304,6 +305,12 @@ describe('guardCreditLightbox', () => {
     const { overlay } = guarded()
 
     expect(overlay.tabIndex).toBe(-1)
+  })
+
+  it('the overlay is marked as the owner of Escape, so the settings drawer leaves the key to it', () => {
+    const { overlay } = guarded()
+
+    expect(overlay.setAttribute).toHaveBeenCalledWith('data-owns-escape', '')
   })
 
   it('Escape inside the lightbox does not propagate past it; other keys do', () => {

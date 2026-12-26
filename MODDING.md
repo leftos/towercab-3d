@@ -12,7 +12,7 @@ Additionally, TowerCab 3D can automatically use models from:
 - **FSLTL (FS Live Traffic Liveries)**: High-quality airline liveries for MSFS
 - **AIG (AI Ground)**: Additional AI traffic models for MSFS
 
-FSLTL and AIG models are converted on-demand when aircraft appear. See the **Settings > Configuration** tab to configure model sources and priorities.
+FSLTL and AIG models are converted on-demand when aircraft appear. See the **Settings > Aircraft Models** tab to configure model sources and priorities.
 
 ### Supported Formats
 
@@ -745,7 +745,7 @@ When VMR rules are present, they take **highest priority** over other model sour
 5. **Custom Mods** - manifest.json based (no VMR)
 6. **Built-in** - Default models
 
-**Note:** You can configure whether FSLTL or AIG takes priority in **Settings > Configuration > Model Priority**.
+**Note:** You can configure whether FSLTL or AIG takes priority in **Settings > Aircraft Models > Model Sources**.
 
 ### Example Folder Structure
 

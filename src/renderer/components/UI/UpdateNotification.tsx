@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import {
   downloadAndInstallUpdate,
-  restartApp,
+  restartToUpdate,
   startAutoUpdateCheck,
   stopAutoUpdateCheck,
 } from '../../services/UpdateService'
@@ -43,7 +43,7 @@ function UpdateNotification() {
   }, [])
 
   const handleRestart = useCallback(() => {
-    restartApp()
+    restartToUpdate()
   }, [])
 
   const handleDismiss = useCallback(() => {

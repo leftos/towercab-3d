@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef } from 'react'
+import { isFreshEscape } from '../components/UI/settings/drawerRules'
 import {
   FOLLOW_ZOOM_MAX,
   FOLLOW_ZOOM_MIN,
@@ -606,7 +607,7 @@ export function useCameraInput(
             positioningState.proceedToStep2()
             return
           }
-          if (key === 'Escape') {
+          if (key === 'Escape' && !event.repeat) {
             positioningState.stopPositioning()
             return
           }
@@ -677,7 +678,7 @@ export function useCameraInput(
             window.dispatchEvent(new CustomEvent('tower-positioning-save'))
             return
           }
-          if (key === 'Escape') {
+          if (key === 'Escape' && !event.repeat) {
             positioningState.goBackToStep1()
             return
           }
@@ -723,6 +724,8 @@ export function useCameraInput(
           }
           return
         case 'Escape': {
+          // The settings drawer closed on this press, and a repeat of a held key does nothing
+          if (!isFreshEscape(event)) return
           // First check if we're in datablock position mode
           const datablockStore = useDatablockPositionStore.getState()
           if (datablockStore.pendingDirection) {

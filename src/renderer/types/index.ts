@@ -381,7 +381,6 @@ export type {
   // Tree view types
   CheckState,
   SelectiveExportData,
-  SettingMapping,
   TreeNodeData,
 } from './exportImport'
 
@@ -461,6 +460,10 @@ export type {
   FrameTimingSummary,
   FrameWindowSummary,
   PercentileStat,
+  // Settings registry agent handle
+  SettingEntry,
+  SettingsHandle,
+  SettingView,
   // Tower cab model state
   TowerModelHandle,
   // Cloud and fog stage drive aids
@@ -503,7 +506,7 @@ export type {
  *
  * 6. **Settings types** → `settings.ts`
  *    - Application settings (grouped structure)
- *    - Used by: settingsStore, SettingsModal
+ *    - Used by: settingsStore, SettingsDrawer
  *
  * 7. **Modding types** → `mod.ts`
  *    - Custom aircraft/tower models

@@ -16,6 +16,8 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::sync::Mutex;
+#[cfg(windows)]
+use std::time::Duration;
 
 use serde::Serialize;
 #[cfg(windows)]
@@ -633,6 +635,36 @@ fn check_fsltl_model_exists(output_path: String, model_name: String) -> Result<b
 // WEBVIEW CONFIGURATION
 // =============================================================================
 
+/// The browser arguments this app adds to WebView2 for GPU and rendering performance.
+#[cfg(any(target_os = "windows", test))]
+const WEBVIEW2_FIXED_ARGS: [&str; 7] = [
+    "--enable-gpu-rasterization",
+    "--enable-zero-copy",
+    "--ignore-gpu-blocklist",
+    "--enable-webgl2-compute-context",
+    "--force_high_performance_gpu",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
+];
+
+/// Joins the app's WebView2 flags with the inherited ones, dropping inherited copies of the
+/// app's own flags and any inherited `--use-angle` choice, so an earlier start's arguments do
+/// not pile up.
+#[cfg(any(target_os = "windows", test))]
+fn joined_webview2_args(use_angle: Option<&str>, inherited: &str) -> String {
+    let mut args: Vec<&str> = WEBVIEW2_FIXED_ARGS.to_vec();
+    let angle_flag;
+    if let Some(backend) = use_angle {
+        angle_flag = format!("--use-angle={}", backend);
+        args.push(&angle_flag);
+    }
+    let inherited_args = inherited
+        .split_whitespace()
+        .filter(|token| !WEBVIEW2_FIXED_ARGS.contains(token) && !token.starts_with("--use-angle="));
+    args.extend(inherited_args);
+    args.join(" ")
+}
+
 /// Set WebView2 browser arguments for GPU optimization.
 ///
 /// `identifier` is the app bundle identifier, used to locate global-settings.json so the
@@ -641,32 +673,13 @@ fn check_fsltl_model_exists(output_path: String, model_name: String) -> Result<b
 fn set_webview2_args(identifier: &str) {
     #[cfg(target_os = "windows")]
     {
-        // GPU and rendering optimizations (same as Electron had)
-        let mut args: Vec<&str> = vec![
-            "--enable-gpu-rasterization",
-            "--enable-zero-copy",
-            "--ignore-gpu-blocklist",
-            "--enable-webgl2-compute-context",
-            "--force_high_performance_gpu",
-            "--disable-renderer-backgrounding",
-            "--disable-backgrounding-occluded-windows",
-        ];
+        // Keep flags from the launching environment (e.g. --remote-debugging-port for automation).
+        let inherited = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
 
         // ANGLE backend from the persisted global setting (restart-required). Defaults to D3D11,
         // the robust hardware path on Windows. Forcing OpenGL/Vulkan can drop to the WARP software
         // rasterizer (Microsoft Basic Render Driver) on GPUs with weak drivers — i.e. CPU rendering.
-        let use_angle = resolve_angle_backend(identifier).map(|b| format!("--use-angle={}", b));
-        if let Some(ref arg) = use_angle {
-            args.push(arg);
-        }
-
-        // Keep flags from the launching environment (e.g. --remote-debugging-port for automation).
-        let mut joined = args.join(" ");
-        let inherited = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
-        if !inherited.trim().is_empty() {
-            joined.push(' ');
-            joined.push_str(inherited.trim());
-        }
+        let joined = joined_webview2_args(resolve_angle_backend(identifier), &inherited);
         tracing::info!("[WebView2] Additional browser args: {}", joined);
         std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", joined);
     }
@@ -777,6 +790,102 @@ fn build_configured_windows<R: tauri::Runtime>(app: &tauri::App<R>) -> tauri::Re
 }
 
 // =============================================================================
+// RESTART
+// =============================================================================
+
+/// Carries the process ID of the app that restarts itself to the app it starts.
+#[cfg(windows)]
+const PREVIOUS_APP_PID_VAR: &str = "TC3D_PREVIOUS_APP_PID";
+
+/// How long a restarted app waits for the app that started it to end.
+#[cfg(windows)]
+const PREVIOUS_APP_WAIT: Duration = Duration::from_secs(10);
+
+/// Restarts the app. On Windows the new app is told which process to wait for: Tauri starts it
+/// before this one ends, and WebView2 refuses to create its window while this one still runs.
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) {
+    #[cfg(windows)]
+    std::env::set_var(PREVIOUS_APP_PID_VAR, std::process::id().to_string());
+    // Not `restart()`: called on the main thread, as here, it skips `RunEvent::Exit`, on which the
+    // window-state plugin saves the window's place and size
+    app.request_restart();
+}
+
+/// The process ID in the value of [`PREVIOUS_APP_PID_VAR`]; none when it is unset or no number.
+#[cfg(windows)]
+fn previous_app_pid(value: Option<&std::ffi::OsStr>) -> Option<u32> {
+    let text = value?.to_string_lossy();
+    match text.parse() {
+        Ok(pid) => Some(pid),
+        Err(e) => {
+            tracing::warn!("[Restart] {PREVIOUS_APP_PID_VAR} is no process ID, not waiting: {e}");
+            None
+        }
+    }
+}
+
+/// Waits until a process has ended, at most `limit`.
+///
+/// Returns whether it has ended, which a process that does not exist has; a wait that times out
+/// or fails is logged.
+#[cfg(windows)]
+fn wait_for_process_end(pid: u32, limit: Duration) -> bool {
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, ERROR_INVALID_PARAMETER, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    };
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE,
+    };
+
+    // SAFETY: OpenProcess takes any process ID; a null handle is its failure.
+    let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+    if process.is_null() {
+        let error = std::io::Error::last_os_error();
+        // What Windows answers for an ID that no process has
+        if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) {
+            return true;
+        }
+        tracing::warn!(
+            "[Restart] Could not open the previous app (process {pid}), starting anyway: {error}"
+        );
+        return false;
+    }
+    let limit_ms = u32::try_from(limit.as_millis()).unwrap_or(INFINITE - 1);
+    // SAFETY: the handle is open until the CloseHandle below.
+    let outcome = unsafe { WaitForSingleObject(process, limit_ms) };
+    let error = std::io::Error::last_os_error();
+    // SAFETY: the handle is open and closed only here.
+    unsafe { CloseHandle(process) };
+    match outcome {
+        WAIT_OBJECT_0 => return true,
+        WAIT_TIMEOUT => tracing::warn!(
+            "[Restart] The previous app (process {pid}) did not end within {} s, starting anyway",
+            limit.as_secs()
+        ),
+        _ => tracing::warn!("[Restart] Could not wait for the previous app (process {pid}), starting anyway: {error}"),
+    }
+    false
+}
+
+/// Takes a variable out of this process's environment, so that no process it starts inherits it.
+#[cfg(windows)]
+fn take_env_var(name: &str) -> Option<std::ffi::OsString> {
+    let value = std::env::var_os(name);
+    std::env::remove_var(name);
+    value
+}
+
+/// Waits for the app that restarted into this one to end. Any other start does not wait.
+#[cfg(windows)]
+fn wait_for_previous_app() {
+    if let Some(pid) = previous_app_pid(take_env_var(PREVIOUS_APP_PID_VAR).as_deref()) {
+        tracing::info!("[Restart] Waiting for the previous app (process {pid}) to end");
+        wait_for_process_end(pid, PREVIOUS_APP_WAIT);
+    }
+}
+
+// =============================================================================
 // APP ENTRY POINT
 // =============================================================================
 
@@ -784,6 +893,9 @@ fn build_configured_windows<R: tauri::Runtime>(app: &tauri::App<R>) -> tauri::Re
 pub fn run() {
     // Initialize tracing subscriber (logs to file if --log flag was passed)
     init_logging();
+
+    #[cfg(windows)]
+    wait_for_previous_app();
 
     // Build the Tauri context up front so we can read the bundle identifier (used to locate
     // global-settings.json) before the WebView2 process — and its GPU backend — is created.
@@ -820,7 +932,6 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(window_state_plugin())
-        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             // The one owner of every model conversion, for the host window and the HTTP server
             app.manage(conversion::ConversionOwner::new(std::sync::Arc::new(
@@ -1065,9 +1176,164 @@ pub fn run() {
             vnas::vnas_get_session_airports,
             // Logging
             log_from_frontend,
+            // App commands
+            restart_app,
         ])
         .run(context)
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod webview2_args_tests {
+    use super::joined_webview2_args;
+
+    const FIXED: [&str; 7] = [
+        "--enable-gpu-rasterization",
+        "--enable-zero-copy",
+        "--ignore-gpu-blocklist",
+        "--enable-webgl2-compute-context",
+        "--force_high_performance_gpu",
+        "--disable-renderer-backgrounding",
+        "--disable-backgrounding-occluded-windows",
+    ];
+
+    fn tokens(joined: &str) -> Vec<&str> {
+        joined.split_whitespace().collect()
+    }
+
+    #[test]
+    fn replaces_the_angle_of_an_earlier_start_and_keeps_fixed_flags_once() {
+        let inherited = joined_webview2_args(Some("d3d11"), "");
+        let joined = joined_webview2_args(Some("gl"), &inherited);
+        let list = tokens(&joined);
+        let angles: Vec<&str> = list
+            .iter()
+            .copied()
+            .filter(|token| token.starts_with("--use-angle="))
+            .collect();
+        assert_eq!(angles, ["--use-angle=gl"]);
+        for flag in FIXED {
+            assert_eq!(
+                list.iter().filter(|token| **token == flag).count(),
+                1,
+                "{flag}"
+            );
+        }
+        assert_eq!(list.len(), FIXED.len() + 1);
+    }
+
+    #[test]
+    fn drops_the_angle_of_an_earlier_start_when_auto_is_chosen() {
+        let inherited = joined_webview2_args(Some("d3d11"), "");
+        let joined = joined_webview2_args(None, &inherited);
+        let list = tokens(&joined);
+        assert!(!list.iter().any(|token| token.starts_with("--use-angle=")));
+        assert_eq!(list, FIXED);
+    }
+
+    #[test]
+    fn keeps_a_user_flag_after_the_apps_own_and_takes_only_the_new_angle() {
+        let joined =
+            joined_webview2_args(Some("d3d11"), "--remote-debugging-port=9222 --use-angle=gl");
+        assert_eq!(
+            tokens(&joined),
+            [
+                "--enable-gpu-rasterization",
+                "--enable-zero-copy",
+                "--ignore-gpu-blocklist",
+                "--enable-webgl2-compute-context",
+                "--force_high_performance_gpu",
+                "--disable-renderer-backgrounding",
+                "--disable-backgrounding-occluded-windows",
+                "--use-angle=d3d11",
+                "--remote-debugging-port=9222",
+            ]
+        );
+    }
+
+    #[test]
+    fn gives_the_fixed_flags_and_the_angle_when_nothing_is_inherited() {
+        let joined = joined_webview2_args(Some("gl"), "");
+        assert_eq!(
+            tokens(&joined),
+            [
+                "--enable-gpu-rasterization",
+                "--enable-zero-copy",
+                "--ignore-gpu-blocklist",
+                "--enable-webgl2-compute-context",
+                "--force_high_performance_gpu",
+                "--disable-renderer-backgrounding",
+                "--disable-backgrounding-occluded-windows",
+                "--use-angle=gl",
+            ]
+        );
+    }
+}
+
+#[cfg(all(test, windows))]
+mod restart_tests {
+    use super::{previous_app_pid, take_env_var, wait_for_process_end};
+    use std::ffi::{OsStr, OsString};
+    use std::process::{Child, Command, Stdio};
+    use std::time::Duration;
+
+    /// Ends the wait of a test that hangs; no test measures it.
+    const HANG_GUARD: Duration = Duration::from_secs(60);
+
+    /// A process that runs until its standard input is closed.
+    fn waiting_child() -> Child {
+        Command::new("cmd")
+            .args(["/c", "set /p x="])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("cmd should start")
+    }
+
+    #[test]
+    fn previous_app_pid_is_none_without_a_value() {
+        assert_eq!(previous_app_pid(None), None);
+    }
+
+    #[test]
+    fn previous_app_pid_reads_a_number() {
+        assert_eq!(previous_app_pid(Some(OsStr::new("123"))), Some(123));
+    }
+
+    #[test]
+    fn previous_app_pid_is_none_for_text_that_is_no_number() {
+        assert_eq!(previous_app_pid(Some(OsStr::new("abc"))), None);
+    }
+
+    #[test]
+    fn take_env_var_gives_the_value_and_removes_the_variable() {
+        const NAME: &str = "TC3D_TEST_TAKE_ENV_VAR";
+        std::env::set_var(NAME, "123");
+        assert_eq!(take_env_var(NAME), Some(OsString::from("123")));
+        assert_eq!(std::env::var_os(NAME), None);
+    }
+
+    #[test]
+    fn wait_for_process_end_tells_a_running_process_from_an_ended_one() {
+        let mut child = waiting_child();
+        let ended_while_running = wait_for_process_end(child.id(), Duration::ZERO);
+        drop(child.stdin.take());
+        let ended_after_close = wait_for_process_end(child.id(), HANG_GUARD);
+        child.wait().expect("cmd should be waited for");
+        assert!(!ended_while_running);
+        assert!(ended_after_close);
+    }
+
+    #[test]
+    fn wait_for_process_end_counts_a_process_that_is_gone_as_ended() {
+        let mut child = waiting_child();
+        let pid = child.id();
+        drop(child.stdin.take());
+        child.wait().expect("cmd should be waited for");
+        drop(child);
+        assert!(wait_for_process_end(pid, HANG_GUARD));
+    }
 }
 
 #[cfg(test)]

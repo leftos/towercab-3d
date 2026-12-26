@@ -1,0 +1,220 @@
+{
+  "version": 3,
+  "exportDate": "2026-01-02T03:04:05.000Z",
+  "appVersion": "0.0.15",
+  "airports": {
+    "KOAK": {
+      "viewports": [
+        {
+          "id": "main",
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1,
+            "zIndex": 0
+          },
+          "cameraState": {
+            "viewMode": "3d",
+            "heading": 0,
+            "pitch": -10,
+            "fov": 60,
+            "positionOffsetX": 0,
+            "positionOffsetY": 0,
+            "positionOffsetZ": 0,
+            "topdownAltitude": 2000,
+            "followingCallsign": null,
+            "followMode": "tower",
+            "followZoom": 1,
+            "preFollowState": null,
+            "orbitDistance": 500,
+            "orbitHeading": 315,
+            "orbitPitch": 15,
+            "lookAtTarget": null,
+            "pendingLookAtPosition": null,
+            "cameraVersion": 0,
+            "savedMode3dState": null,
+            "savedMode2dState": null
+          },
+          "label": "Main"
+        }
+      ],
+      "activeViewportId": "main",
+      "bookmarks": {
+        "3": {
+          "viewMode": "3d",
+          "heading": 90,
+          "pitch": -10,
+          "fov": 60,
+          "positionOffsetX": 12,
+          "positionOffsetY": -4,
+          "positionOffsetZ": 0,
+          "topdownAltitude": 2000
+        }
+      },
+      "datablockPosition": 9
+    }
+  },
+  "exportedPaths": [
+    "local.cesium.terrain",
+    "local.cesium.timeLighting",
+    "local.graphics.antialiasing",
+    "local.graphics.postProcessing",
+    "local.graphics.shadows",
+    "local.graphics.modelAppearance",
+    "local.graphics.nightEffects",
+    "local.graphics.performance",
+    "local.camera.fov",
+    "local.camera.speed",
+    "local.camera.sensitivity",
+    "local.camera.behavior",
+    "local.weather.master",
+    "local.weather.fog",
+    "local.weather.clouds",
+    "local.weather.precipitation",
+    "local.weather.lightning",
+    "local.memory.tileCache",
+    "local.memory.dataRadius",
+    "local.memory.replay",
+    "local.aircraft.visibility",
+    "local.aircraft.trafficFilters",
+    "local.aircraft.datablock",
+    "local.aircraft.leaderLines",
+    "local.aircraft.orientation",
+    "local.ui.theme",
+    "local.ui.panels",
+    "local.ui.prompts",
+    "local.fsltl.paths",
+    "local.fsltl.textureQuality",
+    "local.fsltl.enableModels",
+    "global.fsltl",
+    "global.airports",
+    "global.server",
+    "airports.KOAK.viewports",
+    "airports.KOAK.bookmarks",
+    "airports.KOAK.datablockPosition"
+  ],
+  "localSettings": {
+    "cesium": {
+      "terrainQuality": 4,
+      "show3DBuildings": false,
+      "buildingEffects": "reduced",
+      "timeMode": "fixed",
+      "fixedTimeHour": 18.5,
+      "enableLighting": false
+    },
+    "graphics": {
+      "msaaSamples": 2,
+      "enableFxaa": false,
+      "enableHdr": false,
+      "enableLogDepth": true,
+      "enableGroundAtmosphere": true,
+      "showMoon": true,
+      "enableAmbientOcclusion": false,
+      "enableAircraftSilhouettes": false,
+      "enableShadows": true,
+      "shadowMapSize": 4096,
+      "shadowMaxDistance": 10000,
+      "shadowDarkness": 0.8,
+      "shadowSoftness": true,
+      "shadowFadingEnabled": false,
+      "shadowNormalOffset": true,
+      "aircraftShadowsOnly": true,
+      "shadowDepthBias": 0.0004,
+      "shadowPolygonOffsetFactor": 1.1,
+      "shadowPolygonOffsetUnits": 4,
+      "builtinModelBrightness": 1.7,
+      "builtinModelTintColor": "orange",
+      "fsltlModelBrightness": 1,
+      "enableNightDarkening": false,
+      "nightDarkeningIntensity": 0.7,
+      "aircraftNightVisibility": 1.5,
+      "maxFramerate": 120
+    },
+    "camera": {
+      "defaultFov": 75,
+      "cameraSpeed": 8,
+      "mouseSensitivity": 1.5,
+      "joystickSensitivity": 7,
+      "enableAutoAirportSwitch": true
+    },
+    "weather": {
+      "showWeatherEffects": true,
+      "showCesiumFog": true,
+      "showBabylonFog": true,
+      "fogIntensity": 1.4,
+      "visibilityScale": 1,
+      "showClouds": true,
+      "cloudOpacity": 0.7,
+      "stageQuality": "medium",
+      "showPrecipitation": true,
+      "showGlassDroplets": false,
+      "precipitationIntensity": 1,
+      "showLightning": true,
+      "enableWeatherInterpolation": true
+    },
+    "memory": {
+      "inMemoryTileCacheSize": 750,
+      "diskCacheSizeGB": 5,
+      "aircraftDataRadiusNM": 150,
+      "maxReplayDurationMinutes": 25
+    },
+    "aircraft": {
+      "labelVisibilityDistance": 44,
+      "maxAircraftDisplay": 320,
+      "showGroundTraffic": false,
+      "showAirborneTraffic": true,
+      "datablockMode": "none",
+      "datablockFontSize": 15,
+      "leaderDistance": 4,
+      "autoAvoidOverlaps": true,
+      "defaultDatablockDirection": 7,
+      "pinFollowedAircraftToTop": false,
+      "orientationEmulation": true,
+      "orientationIntensity": 0.5
+    },
+    "ui": {
+      "theme": "light",
+      "showAircraftPanel": false,
+      "showMetarOverlay": true,
+      "aircraftPanelWidth": 333,
+      "aircraftPanelHeight": 444,
+      "askToContributePositions": false,
+      "deviceOptimizationPromptDismissed": true,
+      "keyboardCheatsheetDismissed": true
+    },
+    "fsltl": {
+      "sourcePath": "C:/Example/fsltl-traffic-base",
+      "outputPath": "C:/Example/converted",
+      "textureScale": "512",
+      "enableFsltlModels": false
+    }
+  },
+  "globalSettings": {
+    "fsltl": {
+      "sourcePath": "C:/Example/fsltl-traffic-base",
+      "outputPath": "C:/Example/converted",
+      "textureScale": "512",
+      "enableFsltlModels": false
+    },
+    "airports": {
+      "defaultIcao": "KOAK",
+      "recentAirports": [
+        "KOAK",
+        "KSFO"
+      ],
+      "vatsimFavorites": [
+        "KBOS"
+      ],
+      "realtrafficFavorites": [
+        "EDDF"
+      ]
+    },
+    "server": {
+      "port": 9123,
+      "enabled": true,
+      "allowNonLocalClients": true,
+      "minimizeToTray": false
+    }
+  }
+}

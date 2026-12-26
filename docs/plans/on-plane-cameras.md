@@ -82,7 +82,7 @@ Each step that a user can see lands with its `CHANGELOG.md` bullet. The Task Ind
 ## Risks
 
 - Orientation on VATSIM-only data is emulated; locked attitude shows every artifact. The project is queued after `Aircraft motion model` for that reason, and the horizon-level setting is the user's escape.
-- Near plane: the `cameraNearPlane` effect is commented out (`CesiumViewer.tsx:346-379`), so Cesium's default applies. Step 3 checks the wing and belly cameras for clipping against the nearby airframe.
+- Near plane: the app sets none, so Cesium's default applies, and an on-plane camera sets its own near plane. Step 3 checks the wing and belly cameras for clipping against the nearby airframe.
 - Derived anchors will sit wrong on some models (an odd glTF origin, a mis-scaled model). The manifest override is the fix for mods; the model-matching modal (F3) is where a bad FSLTL match shows.
 
 ## Terms

@@ -493,7 +493,7 @@ export function useCesiumLabels(params: UseCesiumLabelsParams) {
 
     // Second pass: Project aircraft to screen and prepare for layout algorithm
     const modelRadius = viewMode === 'topdown' ? 15 : 15
-    // Leader distance setting: 4px per unit distance
+    // Leader distance setting: 10px per unit distance
     // On mobile (< 1200px width), scale down leader lines to appear proportional
     const leaderDistance = useGlobalSettingsStore.getState().display.leaderDistance ?? 2
     const screenWidth = viewer.canvas.clientWidth

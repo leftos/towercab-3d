@@ -7,8 +7,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { downloadExport, exportSelectiveData } from '../../services/ExportImportService'
-import { buildExportTree, getAllLeafIds } from '../../services/SettingsTreeBuilder'
+import { downloadExport, exportSelectiveData } from '@/services/ExportImportService'
+import { buildExportTree, getAllLeafIds } from '@/services/SettingsTreeBuilder'
 import SettingsTreeView from './SettingsTreeView'
 import './ExportWizardModal.css'
 
@@ -48,23 +48,14 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
 
   // Calculate summary statistics
   const summary = useMemo(() => {
-    const localCategories = new Set<string>()
-    const globalItems = new Set<string>()
+    const settingsCategories = new Set<string>()
     const airports = new Set<string>()
     let bookmarkCount = 0
     let viewportCount = 0
 
     for (const id of selectedIds) {
-      if (id.startsWith('local.')) {
-        const parts = id.split('.')
-        if (parts.length >= 2) {
-          localCategories.add(parts[1])
-        }
-      } else if (id.startsWith('global.')) {
-        const parts = id.split('.')
-        if (parts.length >= 2) {
-          globalItems.add(parts[1])
-        }
+      if (id.startsWith('settings.')) {
+        settingsCategories.add(id.split('.')[1])
       } else if (id.startsWith('airports.')) {
         const parts = id.split('.')
         if (parts.length >= 2) {
@@ -80,8 +71,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
     }
 
     return {
-      localCategoryCount: localCategories.size,
-      globalItemCount: globalItems.size,
+      settingsCategoryCount: settingsCategories.size,
       airportCount: airports.size,
       bookmarkCount,
       viewportCount,
@@ -152,7 +142,7 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
               <div className="export-summary">
                 <h3>Export Summary</h3>
                 <div className="summary-grid">
-                  {summary.localCategoryCount > 0 && (
+                  {summary.settingsCategoryCount > 0 && (
                     <div className="summary-item">
                       <span className="summary-icon">
                         <svg
@@ -169,29 +159,8 @@ function ExportWizardModal({ onClose }: ExportWizardModalProps) {
                           <path d="M2 12l10 5 10-5" />
                         </svg>
                       </span>
-                      <span className="summary-label">Local Settings</span>
-                      <span className="summary-value">{summary.localCategoryCount} categories</span>
-                    </div>
-                  )}
-                  {summary.globalItemCount > 0 && (
-                    <div className="summary-item">
-                      <span className="summary-icon">
-                        <svg
-                          aria-hidden="true"
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <circle cx="12" cy="12" r="10" />
-                          <line x1="2" y1="12" x2="22" y2="12" />
-                          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                        </svg>
-                      </span>
-                      <span className="summary-label">Global Settings</span>
-                      <span className="summary-value">{summary.globalItemCount} items</span>
+                      <span className="summary-label">Settings</span>
+                      <span className="summary-value">{summary.settingsCategoryCount} categories</span>
                     </div>
                   )}
                   {summary.airportCount > 0 && (

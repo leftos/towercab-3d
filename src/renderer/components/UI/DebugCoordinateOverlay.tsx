@@ -2,7 +2,7 @@
  * Debug Coordinate Overlay
  *
  * Shows camera position coordinates and allows clicking to copy coordinates.
- * Enable via Settings > Advanced > Debugging
+ * Enable via Settings > Developer > Debugging
  */
 
 import * as Cesium from 'cesium'

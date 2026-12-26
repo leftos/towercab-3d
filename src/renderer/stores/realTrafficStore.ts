@@ -23,6 +23,24 @@ interface ReferencePosition {
   longitude: number
 }
 
+const SIGN_OUT_WAIT_MS = 3000
+
+/** Waits for the service's sign-out, or the bound when it does not end in time */
+async function deauthenticateWithin(ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const bound = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms)
+  })
+  const signOut = realTrafficService.deauthenticate().catch((error: unknown) => {
+    console.warn('[RealTraffic] Deauth during sign-out failed:', error)
+  })
+  try {
+    await Promise.race([signOut, bound])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 interface RealTrafficStore {
   // Connection state
   status: RTConnectionStatus
@@ -53,6 +71,7 @@ interface RealTrafficStore {
   // Actions
   authenticate: (licenseKey: string) => Promise<boolean>
   disconnect: () => void
+  signOut: () => Promise<{ wasPolling: boolean } | null>
   fetchData: () => Promise<void>
   scheduleNextFetch: () => void
   startPolling: () => void
@@ -146,6 +165,20 @@ export const useRealTrafficStore = create<RealTrafficStore>((set, get) => ({
   },
 
   /**
+   * Sign out of RealTraffic, waiting a bounded time for the server to release the session
+   *
+   * @returns Whether polling was running when the sign-out began; null when not connected
+   */
+  signOut: async (): Promise<{ wasPolling: boolean } | null> => {
+    if (get().status !== 'connected') return null
+    const wasPolling = get().isPolling
+    get().stopPolling()
+    set({ status: 'disconnected' })
+    await deauthenticateWithin(SIGN_OUT_WAIT_MS)
+    return { wasPolling }
+  },
+
+  /**
    * Fetch traffic data from RealTraffic API
    */
   fetchData: async () => {
@@ -190,8 +223,9 @@ export const useRealTrafficStore = create<RealTrafficStore>((set, get) => ({
     if (!result.success) {
       // Handle authentication errors specially - attempt automatic reconnection
       if (result.error?.includes('Session expired') || result.error?.includes('Not authenticated')) {
-        console.log('[RealTraffic] Session expired, attempting automatic reconnection...')
         set({ isLoading: false })
+        if (get().status !== 'connected') return
+        console.log('[RealTraffic] Session expired, attempting automatic reconnection...')
 
         // Get the license key from settings and attempt re-authentication
         const licenseKey = useGlobalSettingsStore.getState().realtraffic.licenseKey

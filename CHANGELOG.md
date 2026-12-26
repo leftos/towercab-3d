@@ -7,10 +7,16 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Added
 - Rain now leaves droplets and running streaks on the tower cab windows; the new **Droplets on the glass** switch turns them off.
 - Click or tap an aircraft's label to follow it, in the main view and in insets.
-- New **Graphics Quality** choice at the top of Settings → Graphics sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
-- New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
+- New **Graphics Quality** choice at the top of Settings → Scene sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
+- Settings has a search field, and **Changed** lists every setting you changed, with a reset for each section.
+- New **Building Detail** setting under Settings → Scene; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed
+- Settings is now a drawer at the right edge that you can resize: the view beside it stays live, and camera keys keep working.
+- Settings has new General, Connections, Traffic & Labels, Aircraft Models, Scene (once Graphics), Weather, Camera & Input and Storage & Replay pages, where each setting you change gets a button that puts it back.
+- In Settings, a dot marks each page you changed, links jump to its sections, and **Restart now** saves your changes and restarts the app.
+- Expert settings stay out of the way until you turn on **Show advanced**, and tags show what applies to all devices or needs a restart.
+- The Cesium token, Google Maps key and RealTraffic license key now show as dots until you press **Show**.
 - Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and glow softly toward a low sun.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
 - With three or more insets open, they now take turns drawing when the main view cannot keep up, which keeps the main view smoother.
@@ -31,8 +37,10 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
 - Low terminal parts now draw as glass walls, not skybridges, big hangars get taller doors, and lit entry doors glow down to the ground.
 - Round control towers show a window strip on every side, and a tall wall next to a low part now has all its windows.
+- Exporting settings now also includes those shared with remote browsers, except keys, tokens, the server settings, the YAAT address and Graphics Backend.
 
 ### Fixed
+- Importing settings now changes only what you ticked, and importing several airports keeps all of them.
 - A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.
 - Label and traffic settings no longer go back to old values each time the app starts.
 - A leader line length with a half in it no longer stops every shared setting from being saved.
@@ -71,7 +79,11 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Skybridges and other raised building parts no longer glow along their underside at night.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
+- The keyboard shortcuts sheet now says what Q, E and the zoom keys really do, and no longer lists keys that do nothing.
 - Insets now choose their cloud and fog detail by their share of the view, so a large inset no longer drops to a coarser level too early.
+
+### Removed
+- The Theme, Cloud Opacity, Default FOV, Camera Speed, Disk Cache Size and Camera Near Plane settings are gone, since none of them changed anything.
 
 ## [0.3.1-alpha] - 2026-12-23
 

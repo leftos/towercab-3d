@@ -264,7 +264,7 @@ CDLA-Permissive 2.0 puts no restriction on Results (3.1), defined as any outcome
 
 **FAA DOF:** a US federal government work (17 U.S.C. 105), no licence duty; a courtesy line names it.
 
-**About screen text.** The Settings tab "About" (TC3D-345) lists the data credits, and the main view shows Cesium's on-screen credits as a strip in its bottom-right corner (TC3D-433). The lookup adds, under the About tab's data credits:
+**About screen text.** The Settings drawer's About page lists the data credits, and the main view shows Cesium's on-screen credits as a strip in its bottom-right corner (TC3D-433). The lookup adds, under the About page's data credits:
 
 - "Map data © OpenStreetMap contributors, available under the Open Database License (ODbL)." Linked to https://www.openstreetmap.org/copyright. This line also credits the OSM Buildings the view draws.
 - "Building types near airports are derived from OpenStreetMap and are available under the ODbL."
@@ -320,8 +320,8 @@ The CesiumViewer effect's ordering (one restyle after the load settles, none aft
 - Hybrid: houses come from a runtime size rule, not the lookup; the lookup keeps evidence hints and drops the landuse priors (owner). The rule's storeys and where it runs are orchestrator decisions.
 - House rule fences: the rule fires only for a building known to be outside every loaded boundary, and stays off at an airport without a boundary (owner).
 - House rule excludes known businesses: a name or a business key keeps a building from HOUSE (owner).
-- Credits: the lookup's credit lines sit with the other map data credits on the About tab (`SettingsAboutTab.tsx`).
+- Credits: the lookup's credit lines sit with the other map data credits on the About page (`settings/panels/AboutPanel.tsx`).
 
 ## Pre-existing issues seen
 
-- `hooks/useCesiumViewer.ts` shows Cesium's credit strip in the main view's bottom-right corner (insets and `ModelPreviewModal.tsx` hide theirs), so the app shows the on-screen credit for Cesium ion, Google and the OSM Buildings tileset (`showCreditsOnScreen`). TC3D-345 lists the credits on the About tab (`SettingsAboutTab.tsx`), and TC3D-433 added the strip; the lookup's credits follow the same path.
+- `hooks/useCesiumViewer.ts` shows Cesium's credit strip in the main view's bottom-right corner (insets and `ModelPreviewModal.tsx` hide theirs), so the app shows the on-screen credit for Cesium ion, Google and the OSM Buildings tileset (`showCreditsOnScreen`). TC3D-345 lists the credits on the About page (`settings/panels/AboutPanel.tsx`), and TC3D-433 added the strip; the lookup's credits follow the same path.

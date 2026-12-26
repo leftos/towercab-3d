@@ -8,6 +8,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { DRAWER_WIDTH_PROPERTY } from '@/components/UI/settings/drawerRules'
+import { readPxVar } from '@/hooks/useAircraftPanelDrag'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import { useViewportStore } from '../../stores/viewportStore'
@@ -518,7 +520,9 @@ function TouchControls() {
       if (rect) {
         const cx = rect.left + rect.width / 2
         const cy = rect.top + rect.height / 2
-        const horizontal = cx < window.innerWidth / 2 ? 'L' : 'R'
+        // The middle of what the settings drawer leaves free
+        const middle = (window.innerWidth - readPxVar(DRAWER_WIDTH_PROPERTY, 0)) / 2
+        const horizontal = cx < middle ? 'L' : 'R'
         const vertical = cy < window.innerHeight / 2 ? 'T' : 'B'
         const corner = `${vertical}${horizontal}` as 'BL' | 'BR' | 'TL' | 'TR'
         updateCameraSettings({ joystickCorner: corner })
