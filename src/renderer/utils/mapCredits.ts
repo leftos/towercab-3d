@@ -26,6 +26,17 @@ export const FIXED_MAP_CREDITS: readonly FixedMapCredit[] = [
     text: 'Building types near airports are derived from OpenStreetMap and are available under the ODbL.',
     href: 'https://opendatacommons.org/licenses/odbl/1-0/',
   },
+  {
+    text:
+      'Some runway heights are derived from the Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and ' +
+      '© Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; ' +
+      'all rights reserved.',
+    href: 'https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM',
+  },
+  {
+    text: 'Taxiways and aprons are derived from the airport data of X-Plane, under the GNU GPL.',
+    href: 'https://developer.x-plane.com/article/airport-data-apt-dat-12-00-file-format-specification/',
+  },
 ]
 
 /**

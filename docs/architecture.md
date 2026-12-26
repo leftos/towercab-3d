@@ -48,6 +48,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
 | Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/insetRenderLoop.ts` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | Change how runways and pavement are flattened, or what clears the terrain | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `services/AirportSurfacesService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` → `components/CesiumViewer/CesiumViewer.tsx` (Clear Terrain Cache) → `terrain/FlatteningTerrainProvider.test.ts` | [plans/terrain-flattening-review.md](plans/terrain-flattening-review.md) |
+| Change where runway end heights come from | `services/RunwayService.ts` → `utils/fieldElevation.ts` → `services/AirportPolygonService.ts` → `public/runway-elevations.json` → `scripts/shipping/data-generation/build-runway-elevations.py` → `services/RunwayService.test.ts`, `services/AirportPolygonService.test.ts` | "Runway Heights" |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +X axis along a compass bearing; aircraft add 180 so their nose is on -X, and the cab adds 90 (`towerModelMatrix`) so its +X faces east at manifest `rotation` 0, the convention KOAK's mod is tuned to. The cab's console lines start `[useTowerModel]`.
@@ -902,6 +903,19 @@ Footgun: the `--map-credits-h` token in `global.css` is the band above the contr
 
 Any bottom-anchored overlay in the main view must clear the band, or `--bottom-clear` where it can also meet the touch button; the joystick tokens (`--joystick-bottom`, `--joystick-size`, `--joystick-reach`) place what must clear the joystick. The fourth default inset position in `getNextInsetPosition` is a fixed fraction, so it does not follow a wrapped strip.
 
+### Runway Heights
+
+A runway end's `elevationFt` is null when unknown; 0 is a height at sea level. The first of these that answers gives the height an end is flattened to:
+
+1. The runway file (the live OurAirports file, or the bundled `runways.csv`).
+2. `public/runway-elevations.json`, served with the page to the desktop app and remote browsers alike; `RunwayService` fills only ends without a height, and logs an error if the table cannot be read.
+3. The other end's height.
+4. The airport's field elevation (`fieldElevationFt` in `utils/fieldElevation.ts`, where 0 means unknown).
+
+With none of these, `AirportPolygonService` does not flatten the runway and logs one warning that names it.
+
+`scripts/shipping/data-generation/build-runway-elevations.py` builds the table from FAA NASR, USGS, Copernicus GLO-30, the other end and the field elevation, and refuses terrain readings of the sea; its docstring holds the run command. Its test needs no geodata package: `uv run --no-project --python 3.12 python -m unittest discover -s scripts/shipping/data-generation -p "test_build_runway_elevations.py" -v`.
+
 ### OSM Buildings Facades
 
 To change how a building is typed, read `utils/buildingStyle.ts` (`classify`, `storeysAndWall`, the shape rules), `utils/buildingTags.ts`, `utils/buildingBaseLookup.ts` (`getTileFeatureStats`, the drain), `utils/buildingFaces.ts` (the face table), the tileset and airport effects in `CesiumViewer.tsx`, `utils/airportBuildingTyping.ts` (the airport effect's settle logic and `fenceArea`), `services/BuildingTypeService.ts` (the lookup), `services/AerodromeService.ts`, and the tests `utils/buildingStyle.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/buildingFaces.test.ts`, `utils/airportBuildingTyping.test.ts` and `services/BuildingTypeService.test.ts`; the lookup's data and build are in `scripts/shipping/data-generation/build-building-types.py` and `docs/building-type-lookup.md`; for how windows are fitted to a wall, `utils/facadeFit.ts` and `utils/facadeShader.ts`.
@@ -1437,5 +1451,6 @@ External services:
 - **VATSIM data feed**: `https://data.vatsim.net/v3/vatsim-data.json`, polled every second.
 - **RealTraffic**: optional real-world ADS-B traffic with about 2-3 s updates, with a license key subscription.
 - **Airport database**: the `mwgg/Airports` raw JSON on GitHub, fetched at startup.
+- **Runway database**: the OurAirports `runways.csv`, fetched live with a bundled fallback; missing end heights come from `runway-elevations.json` ("Runway Heights").
 - **Aviation Weather**: `https://aviationweather.gov/api/data/metar` for METAR, refreshed every 5 minutes.
 - **FSLTL and AIG models**: optional MSFS aircraft models from the Community folder, converted on the fly ([msfs-model-conversion.md](msfs-model-conversion.md)).

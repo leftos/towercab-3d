@@ -14,6 +14,8 @@
 
 import * as Cesium from 'cesium'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAirportStore } from '@/stores/airportStore'
+import { fieldElevationFt } from '@/utils/fieldElevation'
 import { airportPolygonService } from '../services/AirportPolygonService'
 import { airportSurfacesService } from '../services/AirportSurfacesService'
 import { useViewportStore } from '../stores/viewportStore'
@@ -61,6 +63,9 @@ export function useTerrainFlattening({
 }: UseTerrainFlatteningOptions): void {
   // Get refreshCamera action to trigger camera recalculation after terrain changes
   const refreshCamera = useViewportStore((state) => state.refreshCamera)
+
+  // Height for runways whose ends have none
+  const airportElevationFt = useAirportStore((state) => fieldElevationFt(state.currentAirport))
 
   // Track if we've wrapped the terrain provider
   const isWrappedRef = useRef(false)
@@ -182,7 +187,12 @@ export function useTerrainFlattening({
     }
 
     // Generate polygons (includes pavements if loaded)
-    const config = airportPolygonService.generateRunwayPolygons(currentAirportIcao, runways, blendDistance)
+    const config = airportPolygonService.generateRunwayPolygons(
+      currentAirportIcao,
+      runways,
+      airportElevationFt,
+      blendDistance,
+    )
 
     // Track whether pavements were included
     const pavementsIncluded = pavementsNowAvailable && airportSurfacesService.hasAirportData(currentAirportIcao)
@@ -209,7 +219,17 @@ export function useTerrainFlattening({
     // Note: We don't clear the terrain cache here. New tile requests are flattened
     // with the updated polygons, and tiles already drawn refresh as the camera moves.
     // Only clear cache when DISABLING flattening (to restore original terrain).
-  }, [viewer, currentAirportIcao, runways, enabled, blendDistance, wrapTerrainProvider, refreshCamera, surfacesLoaded])
+  }, [
+    viewer,
+    currentAirportIcao,
+    runways,
+    airportElevationFt,
+    enabled,
+    blendDistance,
+    wrapTerrainProvider,
+    refreshCamera,
+    surfacesLoaded,
+  ])
 
   // Cleanup on unmount
   useEffect(() => {

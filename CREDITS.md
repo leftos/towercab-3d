@@ -22,6 +22,15 @@ Airport pavement for terrain flattening: airport data of the [X-Plane Scenery Ga
 - **Modifications:** Changed by TowerCab 3D: only pavement outlines and holes are kept, curves are straight lines, coordinates are rounded.
 - **Recreate:** `scripts/shipping/data-generation/extract-airport-surfaces.py` regenerates the data and the licence text from an installed X-Plane 12.
 
+### `runway-elevations.json`
+
+Heights for the runway ends that the OurAirports runway file leaves without one, used for terrain flattening.
+
+- **File:** `src/renderer/public/runway-elevations.json`
+- **Source:** [FAA NASR](https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/) and [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) (US government works); [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM); [OurAirports](https://ourairports.com/data/) (public domain)
+- **Copernicus notice:** © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
+- **Recreate:** `scripts/shipping/data-generation/build-runway-elevations.py` regenerates the table; its docstring holds the inputs and the command.
+
 ## Third-party assets
 
 ### `cab-environment.env`

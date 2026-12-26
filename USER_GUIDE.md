@@ -824,7 +824,7 @@ The terrain flattening system:
 ### Coverage
 
 Terrain flattening data is available for airports worldwide:
-- **Runways**: Elevation data from OurAirports database
+- **Runways**: Positions and elevations from the OurAirports database. A runway end it gives no elevation takes one from a table shipped with the app (FAA, USGS and Copernicus data), in the desktop app and remote browsers alike. Failing both, it takes the other end's, then the airport's field elevation. A runway with none of these is not flattened
 - **Taxiways/Aprons**: Polygon data from the X-Plane Scenery Gateway airports shipped with X-Plane 12
 
 ### Settings
@@ -1008,7 +1008,9 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 
 The last tab (the tab bar wraps to a second row at desktop width). It shows the app version, on the desktop and in remote browsers alike.
 
-Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, any source credits that come with the building-type data (plain text), and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
+Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, the Copernicus DEM notice for runway heights, the X-Plane (GNU GPL) line for taxiways and aprons, and any source credits that come with the building-type data (plain text).
+
+After those comes every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 
 The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
 

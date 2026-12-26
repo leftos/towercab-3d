@@ -281,7 +281,7 @@ async function runE2ETest(icao: string) {
   // Generate flattening polygons using actual service
   console.log('Generating flattening polygons...')
   const blendDistance = 50
-  const config = airportPolygonService.generateRunwayPolygons(icao, runways, blendDistance)
+  const config = airportPolygonService.generateRunwayPolygons(icao, runways, surfacesData?.airports[icao]?.e ?? null, blendDistance)
   const polygons = config.polygons
 
   const runwayPolygons = polygons.filter(p => p.source === 'runway')

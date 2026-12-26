@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**", "!src/renderer/public/building-types"]
+    "includes": ["src/**", "!src/renderer/public/building-types", "!src/renderer/public/runway-elevations.json"]
   },
   "formatter": {
     "enabled": true,

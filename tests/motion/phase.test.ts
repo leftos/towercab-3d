@@ -18,7 +18,7 @@ const M_PER_DEG_LON = 111320 * Math.cos((LAT0 * Math.PI) / 180)
  * Runway 09/27 at the test site: 09's threshold at the origin, 3000 m long, both ends at
  * `endElevationFt` on a field at `airportElevationFt` (10 ft MSL by default).
  */
-function makeContext(endElevationFt = 10, airportElevationFt = 10): SmartSortContext {
+function makeContext(endElevationFt: number | null = 10, airportElevationFt = 10): SmartSortContext {
   const far = { lat: LAT0, lon: LON0 + 3000 / M_PER_DEG_LON }
   return {
     airportLat: LAT0,
@@ -257,13 +257,13 @@ it('7.3 an overflying aircraft at altitude is not labelled "Short Final" or "Fin
   }
 })
 
-it('7.3 finals still show at a field whose runway end elevations are missing, parsed as 0 (TC3D-49)', async () => {
+it('7.3 finals still show at a field whose runway end elevations are missing (TC3D-49)', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
     vi.setSystemTime(Date.UTC(2026, 0, 1, 12))
     const { detectFlightPhase } = await import('@/utils/aircraft/flightPhaseDetector')
-    // A 5000 ft field whose runway ends carry no elevation: RunwayService parses the blank as 0.
-    const context = makeContext(0, 5000)
+    // A 5000 ft field whose runway ends carry no elevation.
+    const context = makeContext(null, 5000)
     const at4 = await onFinalCourse('NO-ELEV-4NM', 4, 5000 + 1274, 140, -743)
     const at1 = await onFinalCourse('NO-ELEV-1NM', 1, 5000 + 319, 140, -743)
     let far = ''

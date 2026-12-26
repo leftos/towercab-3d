@@ -34,6 +34,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Fixed
 - **Flatten Airport Runways** now also levels the taxiways and aprons it left out at almost every airport, and small airports with a single paved area.
+- Runways whose data lacks a height, as at Chicago O'Hare, no longer sink into a deep trench with **Flatten Airport Runways** on.
 - A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.
 - Label and traffic settings no longer go back to old values each time the app starts.
 - A leader line length with a half in it no longer stops every shared setting from being saved.

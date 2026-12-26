@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { fieldElevationFt } from '@/utils/fieldElevation'
 import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
 import { modService } from '../../services/ModService'
 import { useAirportStore } from '../../stores/airportStore'
@@ -117,16 +118,16 @@ function ControlsBar() {
     if (!runways.length) return []
 
     // Collect all valid thresholds
-    const thresholds: { end: RunwayEnd; label: string }[] = []
+    const thresholds: { end: RunwayEnd; otherEnd: RunwayEnd; label: string }[] = []
 
     for (const runway of runways) {
       // Check if lowEnd has valid coordinates
       if (runway.lowEnd.lat !== 0 || runway.lowEnd.lon !== 0) {
-        thresholds.push({ end: runway.lowEnd, label: runway.lowEnd.ident })
+        thresholds.push({ end: runway.lowEnd, otherEnd: runway.highEnd, label: runway.lowEnd.ident })
       }
       // Check if highEnd has valid coordinates
       if (runway.highEnd.lat !== 0 || runway.highEnd.lon !== 0) {
-        thresholds.push({ end: runway.highEnd, label: runway.highEnd.ident })
+        thresholds.push({ end: runway.highEnd, otherEnd: runway.lowEnd, label: runway.highEnd.ident })
       }
     }
 
@@ -145,7 +146,8 @@ function ControlsBar() {
       onClick: () => {
         // Pass geographic coordinates - lookAtPosition calculates heading/pitch
         // from the active viewport's camera position (works correctly for insets)
-        lookAtPosition(t.end.lat, t.end.lon, t.end.elevationFt)
+        const altitudeFt = t.end.elevationFt ?? fieldElevationFt(currentAirport) ?? t.otherEnd.elevationFt ?? 0
+        lookAtPosition(t.end.lat, t.end.lon, altitudeFt)
         // Only close dropdown if not docked
         if (!dockRunwayPanel) {
           setShowRunwayDropdown(false)
