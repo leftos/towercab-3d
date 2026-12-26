@@ -6,10 +6,13 @@
  */
 
 import {
+  CLOUD_THICKNESS_BY_TYPE_M,
   CLOUD_THICKNESS_DEFAULT_M,
   STATUTE_MILES_TO_METERS,
   WEATHER_STAGE_AIRPORT_REANCHOR_DISTANCE_M,
   WEATHER_STAGE_FOG_EASE_MS,
+  WEATHER_STAGE_FOG_GLOW,
+  WEATHER_STAGE_FOG_TINTS,
   WEATHER_STAGE_FULL_FOG_VISIBILITY_SM,
   WEATHER_STAGE_GROUND_BLEND_MS,
   WEATHER_STAGE_INSET_FULL_AREA_RATIO,
@@ -23,7 +26,8 @@ import {
   WEATHER_STAGE_SUN_SHADE_COVERAGE,
   type WeatherStageQuality,
 } from '@/constants'
-import type { CloudLayer, ViewMode, WeatherQualityPreset } from '@/types'
+import { METAR_VISIBILITY_OPTICAL_DEPTH } from '@/constants/weather'
+import type { CloudLayer, Obscuration, ViewMode, WeatherQualityPreset } from '@/types'
 import { haversineDistanceNm } from '@/utils/aircraft/geoMath'
 import { nmToMeters } from '@/utils/coordinates'
 
@@ -80,6 +84,8 @@ export interface StagedClouds {
   drawn: CloudLayerUniform[]
   /** Per drawn layer, 1 when shaded and 0 when lit, judged from every reported layer (`layerSunShade`) */
   shade: number[]
+  /** A drawn layer is broken or overcast */
+  overcast: boolean
 }
 
 /**
@@ -89,16 +95,22 @@ export interface StagedClouds {
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
  * @param thicknessByType - Slab thickness in meters by METAR cover code
- * @returns The drawn layers and their sun shade
+ * @returns The drawn layers, their sun shade and whether any drawn layer is BKN or OVC
  */
 export function stageClouds(
   layers: readonly CloudLayer[],
   thicknessByType: Readonly<Record<string, number>>,
 ): StagedClouds {
   const all = buildCloudLayerUniforms(layers, thicknessByType)
+  const drawn = all.slice(0, WEATHER_STAGE_MAX_LAYERS)
+  const drawnLayers = layers
+    .filter((layer) => layer.coverage > 0)
+    .sort((a, b) => a.altitude - b.altitude)
+    .slice(0, drawn.length)
   return {
-    drawn: all.slice(0, WEATHER_STAGE_MAX_LAYERS),
+    drawn,
     shade: layerSunShade(all).slice(0, WEATHER_STAGE_MAX_LAYERS),
+    overcast: drawnLayers.some((layer) => layer.type === 'BKN' || layer.type === 'OVC'),
   }
 }
 
@@ -116,7 +128,21 @@ export function stageFogFade(visibSM: number): number {
 }
 
 /**
- * Fog density for the stage per meter: one over the visibility in meters, scaled by `stageFogFade`.
+ * The drawn visibility in meters: the visibility floored at
+ * WEATHER_STAGE_MIN_VISIBILITY_SM and scaled by the `visibilityScale` setting.
+ * The fog's density and its height scale both come from it.
+ *
+ * @param visibSM - Visibility in statute miles
+ * @param visibilityScale - The `visibilityScale` weather setting (2 = see twice as far)
+ * @returns Drawn visibility in meters
+ */
+function drawnVisibilityM(visibSM: number, visibilityScale: number): number {
+  return Math.max(visibSM, WEATHER_STAGE_MIN_VISIBILITY_SM) * STATUTE_MILES_TO_METERS * visibilityScale
+}
+
+/**
+ * Fog density for the stage per meter: one over the drawn visibility in meters
+ * (`drawnVisibilityM`), scaled by `stageFogFade`.
  *
  * @param visibSM - Visibility in statute miles, undefined without a METAR
  * @param visibilityScale - The `visibilityScale` weather setting (2 = see twice as far)
@@ -130,37 +156,134 @@ export function stageFogDensity(visibSM: number | undefined, visibilityScale: nu
   if (fade === 0) {
     return 0
   }
-  return fade / (Math.max(visibSM, WEATHER_STAGE_MIN_VISIBILITY_SM) * STATUTE_MILES_TO_METERS * visibilityScale)
+  return fade / drawnVisibilityM(visibSM, visibilityScale)
 }
 
 /**
- * An ease of the stage's fog density after a visibility step: the gap between
- * the density shown and the new target when the step came, closed over
+ * Height scale the stage's fog falls off over, in meters: the preset's base
+ * height, or the drawn visibility in meters (`drawnVisibilityM`) when the sky is
+ * obscured and that is higher. With the scale at the drawn visibility, the fog
+ * straight up leaves as little contrast as along the ground over it.
+ *
+ * @param input.baseM - The quality preset's `fogHeightScale`
+ * @param input.skyObscured - Whether the effective METAR reports a vertical visibility group
+ * @param input.visibilitySM - The effective visibility in statute miles, undefined without one
+ * @param input.visibilityScale - The `visibilityScale` weather setting (2 = see twice as far)
+ * @returns Height in meters
+ */
+export function stageFogHeightM(input: {
+  baseM: number
+  skyObscured: boolean
+  visibilitySM: number | undefined
+  visibilityScale: number
+}): number {
+  if (!input.skyObscured || input.visibilitySM === undefined) {
+    return input.baseM
+  }
+  return Math.max(input.baseM, drawnVisibilityM(input.visibilitySM, input.visibilityScale))
+}
+
+/**
+ * Daylight colour of the stage's fog for the obscuration the effective METAR reports.
+ *
+ * @param obscuration - Obscuration kind, or null for none (the neutral fog colour)
+ * @returns RGB 0..1 from WEATHER_STAGE_FOG_TINTS
+ */
+export function stageFogTint(obscuration: Obscuration | null): FogTint {
+  return WEATHER_STAGE_FOG_TINTS[obscuration ?? 'fog']
+}
+
+/**
+ * Strength of the low-sun glow in the stage's fog: WEATHER_STAGE_FOG_GLOW,
+ * unless the sky is obscured or a drawn cloud layer is broken or overcast.
+ *
+ * @param input.cloudLayers - Cloud layers the store reports
+ * @param input.cloudsOn - Whether the cloud gate is open; with the clouds off the glow shows
+ * @param input.skyObscured - Whether the effective METAR reports a vertical visibility group
+ * @returns Glow strength, 0 or WEATHER_STAGE_FOG_GLOW
+ */
+export function stageFogGlow(input: {
+  cloudLayers: readonly CloudLayer[]
+  cloudsOn: boolean
+  skyObscured: boolean
+}): number {
+  if (input.skyObscured) return 0
+  const staged = stageClouds(input.cloudsOn ? input.cloudLayers : [], CLOUD_THICKNESS_BY_TYPE_M)
+  return staged.overcast ? 0 : WEATHER_STAGE_FOG_GLOW
+}
+
+/** Fog colour in daylight, RGB 0..1 */
+export type FogTint = readonly [number, number, number]
+
+/** The stage's fog values: density, height scale, tint and glow, shown or targeted */
+export interface FogValues {
+  /** Density per meter */
+  density: number
+  /** Height scale in meters */
+  heightM: number
+  /** Daylight fog colour, RGB 0..1 */
+  tint: FogTint
+  /** Strength of the low-sun glow */
+  glow: number
+}
+
+/**
+ * An ease of the stage's fog values after a step: the gaps between what is
+ * shown and the new targets when the step came, closed over
  * WEATHER_STAGE_FOG_EASE_MS. The ease is decided by `nextFogEase`.
  */
 export interface FogEase {
   /** Density shown minus the new target when the ease started, per meter */
   gap: number
+  /** Height scale shown minus the new target when the ease started, meters */
+  heightGapM: number
+  /** Tint shown minus the new target when the ease started, RGB */
+  tintGap: FogTint
+  /** Glow shown minus the new target when the ease started */
+  glowGap: number
   startMs: number
 }
 
-/** An ease with nothing left to close: the density is the target */
-export const NO_FOG_EASE: FogEase = { gap: 0, startMs: 0 }
+const ZERO_TINT: FogTint = [0, 0, 0]
 
-/**
- * Starts an ease toward a new target's fog density from the density shown now.
- *
- * @param currentDensity - Density shown now (`easedFogDensity` of the previous ease)
- * @param targetDensity - The new METAR's density (`stageFogDensity`)
- * @param nowMs - Time of the step
- */
-export function startFogEase(currentDensity: number, targetDensity: number, nowMs: number): FogEase {
-  return { gap: currentDensity - targetDensity, startMs: nowMs }
+/** An ease with nothing left to close: the density, height, tint and glow are the targets */
+export const NO_FOG_EASE: FogEase = { gap: 0, heightGapM: 0, tintGap: ZERO_TINT, glowGap: 0, startMs: 0 }
+
+/** The gap left to close at `nowMs`, with a smoothstep over WEATHER_STAGE_FOG_EASE_MS; 0 once the ease has run */
+function remainingGap(gap: number, startMs: number, nowMs: number): number {
+  const x = Math.min(Math.max((nowMs - startMs) / WEATHER_STAGE_FOG_EASE_MS, 0), 1)
+  return x === 1 ? 0 : gap * (1 - x * x * (3 - 2 * x))
+}
+
+/** Whether two fog colours are equal channel by channel */
+function sameTint(a: FogTint, b: FogTint): boolean {
+  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
 }
 
 /**
- * Fog density to draw: the target plus what is left of the ease's gap, which
- * closes with a smoothstep over WEATHER_STAGE_FOG_EASE_MS.
+ * Starts an ease toward new fog values, from what is shown now. With no density
+ * shown there is nothing of the old colour on screen, so the tint and the glow
+ * apply at once.
+ *
+ * @param shown - Fog values shown now (the eased values of the previous ease)
+ * @param target - The new values to ease toward
+ * @param nowMs - Time of the step
+ */
+export function startFogEase(shown: FogValues, target: FogValues, nowMs: number): FogEase {
+  const onScreen = shown.density > 0
+  return {
+    gap: shown.density - target.density,
+    heightGapM: shown.heightM - target.heightM,
+    tintGap: onScreen
+      ? [shown.tint[0] - target.tint[0], shown.tint[1] - target.tint[1], shown.tint[2] - target.tint[2]]
+      : ZERO_TINT,
+    glowGap: onScreen ? shown.glow - target.glow : 0,
+    startMs: nowMs,
+  }
+}
+
+/**
+ * Fog density to draw: the target plus what is left of the ease's gap.
  *
  * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
  * @param targetDensity - Density the fog is heading to now
@@ -168,30 +291,137 @@ export function startFogEase(currentDensity: number, targetDensity: number, nowM
  * @returns Density per meter, never below 0; exactly the target once the ease has run
  */
 export function easedFogDensity(ease: FogEase, targetDensity: number, nowMs: number): number {
-  const x = Math.min(Math.max((nowMs - ease.startMs) / WEATHER_STAGE_FOG_EASE_MS, 0), 1)
-  if (x === 1 || ease.gap === 0) {
+  if (ease.gap === 0) {
     return targetDensity
   }
-  const remaining = 1 - x * x * (3 - 2 * x)
-  return Math.max(0, targetDensity + ease.gap * remaining)
+  return Math.max(0, targetDensity + remainingGap(ease.gap, ease.startMs, nowMs))
+}
+
+/**
+ * Fog height scale to draw: the target plus what is left of the ease's height gap.
+ *
+ * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
+ * @param targetHeightM - Height scale the fog is heading to now
+ * @param nowMs - Current time, on the clock `ease.startMs` was taken on
+ * @returns Height in meters, never below 0; exactly the target once the ease has run
+ */
+export function easedFogHeightM(ease: FogEase, targetHeightM: number, nowMs: number): number {
+  if (ease.heightGapM === 0) {
+    return targetHeightM
+  }
+  return Math.max(0, targetHeightM + remainingGap(ease.heightGapM, ease.startMs, nowMs))
+}
+
+/**
+ * Fog tint to draw: the target colour plus what is left of the ease's tint gap.
+ *
+ * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
+ * @param targetTint - Colour the fog is heading to now
+ * @param nowMs - Current time, on the clock `ease.startMs` was taken on
+ * @returns Colour to draw, RGB 0..1; exactly the target once the ease has run
+ */
+export function easedFogTint(ease: FogEase, targetTint: FogTint, nowMs: number): FogTint {
+  const [r, g, b] = ease.tintGap
+  if (r === 0 && g === 0 && b === 0) {
+    return targetTint
+  }
+  return [
+    targetTint[0] + remainingGap(r, ease.startMs, nowMs),
+    targetTint[1] + remainingGap(g, ease.startMs, nowMs),
+    targetTint[2] + remainingGap(b, ease.startMs, nowMs),
+  ]
+}
+
+/**
+ * Fog glow to draw: the target glow plus what is left of the ease's glow gap.
+ *
+ * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
+ * @param targetGlow - Glow strength the fog is heading to now
+ * @param nowMs - Current time, on the clock `ease.startMs` was taken on
+ * @returns Glow strength, never below 0; exactly the target once the ease has run
+ */
+export function easedFogGlow(ease: FogEase, targetGlow: number, nowMs: number): number {
+  if (ease.glowGap === 0) {
+    return targetGlow
+  }
+  return Math.max(0, targetGlow + remainingGap(ease.glowGap, ease.startMs, nowMs))
+}
+
+/**
+ * Fog values to draw at `nowMs`: each target plus what is left of its ease gap.
+ *
+ * @param ease - The last METAR step's ease (`startFogEase`), or NO_FOG_EASE
+ * @param target - The values the fog is heading to now
+ * @param nowMs - Current time, on the clock `ease.startMs` was taken on
+ * @returns Density, height scale, tint and glow to draw
+ */
+export function easedFog(ease: FogEase, target: FogValues, nowMs: number): FogValues {
+  return {
+    density: easedFogDensity(ease, target.density, nowMs),
+    heightM: easedFogHeightM(ease, target.heightM, nowMs),
+    tint: easedFogTint(ease, target.tint, nowMs),
+    glow: easedFogGlow(ease, target.glow, nowMs),
+  }
 }
 
 /** The inputs the fog's ease is decided on */
 export interface FogEaseInput {
   /** Visibility input in SM (`effectiveVisibilitySM`), undefined when there is none */
   visibilitySM: number | undefined
+  /** Whether the effective METAR reports a vertical visibility group (`effectiveSkyObscured`) */
+  skyObscured: boolean
   /** Whether the fog gate is open (`gates.fog`) */
   gateOpen: boolean
   /** Target density per meter (`stageFogDensity`, or 0 when the gate is closed) */
   targetDensity: number
+  /** Target height scale in meters (`stageFogHeightM`) */
+  targetHeightM: number
+  /** Target tint (`stageFogTint`) */
+  targetTint: FogTint
+  /** Target glow strength (`stageFogGlow`) */
+  targetGlow: number
+  /** Whether the cloud gate is open (`gates.clouds`): switching it changes the glow without a weather step */
+  cloudsOn: boolean
+}
+
+/** The target fog values of one input */
+function targetValues(input: FogEaseInput): FogValues {
+  return {
+    density: input.targetDensity,
+    heightM: input.targetHeightM,
+    tint: input.targetTint,
+    glow: input.targetGlow,
+  }
+}
+
+/** Whether the gate is open on both runs and a weather input or target changed */
+function easesFog(next: FogEaseInput, previous: FogEaseInput): boolean {
+  if (!next.gateOpen || !previous.gateOpen) return false
+  return (
+    next.visibilitySM !== previous.visibilitySM ||
+    next.skyObscured !== previous.skyObscured ||
+    !sameTint(next.targetTint, previous.targetTint) ||
+    (next.cloudsOn === previous.cloudsOn && next.targetGlow !== previous.targetGlow)
+  )
+}
+
+/** Whether any target fog value but the glow differs between two runs */
+function targetsDiffer(next: FogEaseInput, previous: FogEaseInput): boolean {
+  return (
+    next.targetDensity !== previous.targetDensity ||
+    next.targetHeightM !== previous.targetHeightM ||
+    !sameTint(next.targetTint, previous.targetTint)
+  )
 }
 
 /**
- * Ease to use after the fog's inputs changed. A visibility step (the gate open on
- * both runs and the visibility input changed, METAR or interpolated) eases from
- * the density drawn at this instant; any other change of the target (the
- * visibility scale, the gate opening or closing, a view change) applies at once;
- * with nothing changed the ease in flight is left alone.
+ * Ease to use after the fog's inputs changed. A weather step (the gate open on
+ * both runs and the visibility, sky obscuration, obscuration kind or glow
+ * changed, METAR or interpolated) eases the density, height scale, tint and
+ * glow from what is drawn at this instant; switching the clouds applies the glow
+ * at once and leaves the rest of the ease in flight; any other change of a target (the
+ * visibility scale, the preset height, the gate opening or closing, a view
+ * change) applies at once; with nothing changed the ease in flight is left alone.
  *
  * @param ease - The ease in flight
  * @param previous - The inputs the last run drew with
@@ -200,11 +430,14 @@ export interface FogEaseInput {
  * @returns The ease to draw with
  */
 export function nextFogEase(ease: FogEase, previous: FogEaseInput, next: FogEaseInput, nowMs: number): FogEase {
-  if (next.gateOpen && previous.gateOpen && next.visibilitySM !== previous.visibilitySM) {
-    return startFogEase(easedFogDensity(ease, previous.targetDensity, nowMs), next.targetDensity, nowMs)
+  if (easesFog(next, previous)) {
+    return startFogEase(easedFog(ease, targetValues(previous), nowMs), targetValues(next), nowMs)
   }
-  if (next.targetDensity !== previous.targetDensity) {
+  if (targetsDiffer(next, previous)) {
     return NO_FOG_EASE
+  }
+  if (next.targetGlow !== previous.targetGlow) {
+    return { ...ease, glowGap: 0 }
   }
   return ease
 }
@@ -250,67 +483,57 @@ const PRESET_ONE_STEP_DOWN: Readonly<Record<WeatherQualityPreset, WeatherQuality
   low: 'low',
 }
 
-/** Whether the non-positive inset or main area warning has been logged on this page */
-let warnedNonPositiveArea = false
+/** Whether the non-positive inset area share warning has been logged on this page */
+let warnedNonPositiveAreaShare = false
 
 /**
- * The preset an inset viewport's stage uses, from its size against the main viewport:
- * the main view's preset from WEATHER_STAGE_INSET_FULL_AREA_RATIO of the main area, one
- * step down from WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO, and Low below that.
+ * The preset an inset viewport's stage uses, from its share of the main viewport:
+ * the main view's preset from WEATHER_STAGE_INSET_FULL_AREA_RATIO of the main
+ * viewport's area, one step down from WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO,
+ * and Low below that.
  *
  * @param mainPreset - The main view's preset (the `stageQuality` weather setting)
- * @param insetArea - The inset's area in CSS pixels squared
- * @param mainArea - The main viewport's area in the same unit
- * @returns The inset's preset; the main preset, with one warning per page, when either area is not positive
+ * @param areaShare - The inset's area as a fraction of the main viewport's area
+ * @returns The inset's preset; the main preset, with one warning per page, when the share is not positive
  */
-export function insetStageQuality(
-  mainPreset: WeatherQualityPreset,
-  insetArea: number,
-  mainArea: number,
-): WeatherQualityPreset {
+export function insetStageQuality(mainPreset: WeatherQualityPreset, areaShare: number): WeatherQualityPreset {
   const preset = validStagePreset(mainPreset)
-  if (!(insetArea > 0) || !(mainArea > 0)) {
-    if (!warnedNonPositiveArea) {
-      warnedNonPositiveArea = true
-      console.warn(
-        `[WeatherStage] Inset area ${insetArea} or main area ${mainArea} is not positive; using the main preset ${preset}`,
-      )
+  if (!(areaShare > 0)) {
+    if (!warnedNonPositiveAreaShare) {
+      warnedNonPositiveAreaShare = true
+      console.warn(`[WeatherStage] Inset area share ${areaShare} is not positive; using the main preset ${preset}`)
     }
     return preset
   }
-  const ratio = insetArea / mainArea
-  if (ratio >= WEATHER_STAGE_INSET_FULL_AREA_RATIO) return preset
-  if (ratio >= WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO) return PRESET_ONE_STEP_DOWN[preset]
+  if (areaShare >= WEATHER_STAGE_INSET_FULL_AREA_RATIO) return preset
+  if (areaShare >= WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO) return PRESET_ONE_STEP_DOWN[preset]
   return 'low'
 }
 
-/** A viewport's kind and the areas its quality preset depends on */
+/** A viewport's kind and its share of the main viewport, which its quality preset depends on */
 export interface ViewportStagePresetInput {
   /** The `stageQuality` weather setting, the main view's preset */
   stageQuality: WeatherQualityPreset
   /** Whether the viewport is an inset */
   isInset: boolean
-  /** The inset's area in CSS pixels squared; null when it cannot be read */
-  insetArea: number | null
-  /** The main window's area in the same unit; null when it cannot be read */
-  mainArea: number | null
+  /** The inset's area as a fraction of the main viewport's; null until the main window has sent it */
+  insetAreaShare: number | null
 }
 
 /**
  * The quality preset a viewport's stage uses: the `stageQuality` setting in the
- * main view, or an inset at its size against the main window (`insetStageQuality`).
+ * main view, or an inset at its share of the main viewport (`insetStageQuality`).
  *
- * @param input - The stored preset, the viewport's kind and the areas
+ * @param input - The stored preset, the viewport's kind and the inset's share
  * @returns The preset this viewport's stage uses
  */
 export function stagePresetForViewport({
   stageQuality,
   isInset,
-  insetArea,
-  mainArea,
+  insetAreaShare,
 }: ViewportStagePresetInput): WeatherQualityPreset {
-  if (!isInset || insetArea === null || mainArea === null) return validStagePreset(stageQuality)
-  return insetStageQuality(stageQuality, insetArea, mainArea)
+  if (!isInset || insetAreaShare === null) return validStagePreset(stageQuality)
+  return insetStageQuality(stageQuality, insetAreaShare)
 }
 
 /** Cesium `scene.fog` values the weather hook writes */
@@ -344,15 +567,16 @@ const SCENE_FOG_TUNED_MINIMUM_BRIGHTNESS = 0.1
 /**
  * Extinction the stage's fog uses, from the quality knob and the user's `fogIntensity`.
  *
- * The shader multiplies the optical depth integral by `u_fogExtinction`, so fogIntensity 1
- * keeps the base extinction, 2 doubles the optical depth and 0 removes the fog.
+ * The shader multiplies its density integral, which reaches 1 at the reported visibility at ground
+ * level, by `u_fogExtinction`. A base extinction and fogIntensity of 1 leave 5 percent of the
+ * contrast at that distance; fogIntensity 2 doubles the optical depth and 0 removes the fog.
  *
  * @param baseExtinction - The active preset's `fogExtinction` (see `weatherStageQuality`)
  * @param fogIntensity - The `fogIntensity` weather setting
  * @returns Extinction for the shader, floored at 0
  */
 export function stageFogExtinction(baseExtinction: number, fogIntensity: number): number {
-  return Math.max(0, baseExtinction * fogIntensity)
+  return Math.max(0, baseExtinction * fogIntensity) * METAR_VISIBILITY_OPTICAL_DEPTH
 }
 
 /**
@@ -404,6 +628,11 @@ export interface WeatherStageGateInput {
   /** Whether a thunderstorm is going on, its onset and cessation delays applied */
   stormActive: boolean
   isInset: boolean
+  showPrecipitation: boolean
+  /** Whether the ground is wet at all (`useGroundWetness`); it is from the first frame of rain on */
+  groundWet: boolean
+  /** The quality preset this viewport's stage uses (`stagePresetForViewport`) */
+  preset: WeatherQualityPreset
 }
 
 /** What the stage draws */
@@ -414,6 +643,8 @@ export interface WeatherStageGates {
   fog: boolean
   /** Whether a storm's flashes are drawn */
   lightning: boolean
+  /** Whether the ground is drawn wet */
+  wetGround: boolean
   /** Clouds or fog are wanted but hidden because the logarithmic depth buffer is off */
   missingLogDepth: boolean
 }
@@ -423,7 +654,8 @@ export interface WeatherStageGates {
  * `showBabylonFog` the fog, under the `showWeatherEffects` master switch; the
  * top-down view draws none, and without the logarithmic depth buffer the
  * stage hides itself. A thunderstorm brings the stage in for its flashes even
- * with clouds and fog off, unless `showLightning` is off; insets draw none.
+ * with clouds and fog off, unless `showLightning` is off; insets draw none. Wet
+ * ground brings it in likewise, under `showPrecipitation` and above Low quality.
  *
  * @param input - Settings, view mode and depth buffer state
  * @returns What the stage draws
@@ -432,10 +664,16 @@ export function weatherStageGates(input: WeatherStageGateInput): WeatherStageGat
   const active = input.showWeatherEffects && input.viewMode !== 'topdown'
   const wanted = active && (input.showClouds || input.showBabylonFog)
   const lightning = active && flashesWanted(input)
-  if (!input.logDepth || !(wanted || lightning)) {
-    return { stage: false, clouds: false, fog: false, lightning: false, missingLogDepth: wanted }
+  const wetGround = active && wetGroundWanted(input)
+  if (!input.logDepth || !(wanted || lightning || wetGround)) {
+    return { stage: false, clouds: false, fog: false, lightning: false, wetGround: false, missingLogDepth: wanted }
   }
-  return { stage: true, clouds: input.showClouds, fog: input.showBabylonFog, lightning, missingLogDepth: false }
+  const { showClouds: clouds, showBabylonFog: fog } = input
+  return { stage: true, clouds, fog, lightning, wetGround, missingLogDepth: false }
+}
+
+function wetGroundWanted(input: WeatherStageGateInput): boolean {
+  return input.showPrecipitation && input.groundWet && !input.isInset && input.preset !== 'low'
 }
 
 function flashesWanted(input: WeatherStageGateInput): boolean {
@@ -656,21 +894,65 @@ export function effectiveVisibilitySM(input: {
 }
 
 /**
+ * Whether the sky is obscured for the stage: the interpolated value while
+ * weather interpolation is active (as the store does for cloud layers and fog
+ * density), else the METAR's.
+ *
+ * @param input.metarObscured - Current METAR's sky obscuration, undefined without one
+ * @param input.useInterpolation - Whether weather interpolation drives the weather store
+ * @param input.interpolatedObscured - Interpolated sky obscuration, undefined before the first result
+ * @returns Whether the sky is obscured, undefined without either
+ */
+export function effectiveSkyObscured(input: {
+  metarObscured: boolean | undefined
+  useInterpolation: boolean
+  interpolatedObscured: boolean | undefined
+}): boolean | undefined {
+  if (input.useInterpolation && input.interpolatedObscured !== undefined) {
+    return input.interpolatedObscured
+  }
+  return input.metarObscured
+}
+
+/**
+ * Obscuration for the stage: the interpolated value while weather interpolation
+ * is active, else the METAR's; null from the interpolation is a value and
+ * undefined is none.
+ *
+ * @param input.metarObscuration - Current METAR's obscuration, undefined without one
+ * @param input.useInterpolation - Whether weather interpolation drives the weather store
+ * @param input.interpolatedObscuration - Interpolated obscuration, undefined before the first result
+ * @returns Obscuration kind, null for none, or undefined without either
+ */
+export function effectiveObscuration(input: {
+  metarObscuration: Obscuration | null | undefined
+  useInterpolation: boolean
+  interpolatedObscuration: Obscuration | null | undefined
+}): Obscuration | null | undefined {
+  if (input.useInterpolation && input.interpolatedObscuration !== undefined) {
+    return input.interpolatedObscuration
+  }
+  return input.metarObscuration
+}
+
+/**
  * Whether the stage has anything to draw; without a frame (no anchor yet),
- * or with no cloud layers, no fog and no storm that can flash, it is disabled so its passes cost nothing.
+ * or with no cloud layers, no fog, no storm that can flash and no wet ground, it is disabled so its passes cost nothing.
  * Through such a storm it stays enabled between flashes: Cesium frees a disabled
  * stage's shaders, so enabling it per flash would compile them each time.
  *
  * @param work.layerCount - Cloud layers the stage draws
  * @param work.fogDensity - Fog density per meter, 0 for no fog
  * @param work.lightning - Whether a storm's flashes are drawn (`weatherStageGates`), lit now or not
+ * @param work.wetGround - Whether wet ground is drawn (`weatherStageGates`)
  * @param work.hasFrame - Whether the stage's east-north-up frame is set
  */
 export function weatherStageHasWork(work: {
   layerCount: number
   fogDensity: number
   lightning: boolean
+  wetGround: boolean
   hasFrame: boolean
 }): boolean {
-  return work.hasFrame && (work.layerCount > 0 || work.fogDensity > 0 || work.lightning)
+  return work.hasFrame && (work.layerCount > 0 || work.fogDensity > 0 || work.lightning || work.wetGround)
 }

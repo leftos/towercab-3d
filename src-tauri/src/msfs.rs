@@ -162,49 +162,91 @@ fn decode_cfg_bytes(bytes: &[u8]) -> String {
     }
 }
 
+/// The aircraft.cfg sections whose keys are read
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CfgSection {
+    General,
+    Variation,
+    Fltsim,
+    Other,
+}
+
+impl CfgSection {
+    /// The section a trimmed `[...]` header line opens
+    fn from_header(header: &str) -> Self {
+        match header.to_lowercase().as_str() {
+            "[general]" => Self::General,
+            "[variation]" => Self::Variation,
+            lower if lower.starts_with("[fltsim") => Self::Fltsim,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// The keys of an [fltsim] section read so far
+#[derive(Debug, Default)]
+struct PendingLivery {
+    title: Option<String>,
+    texture: Option<String>,
+    icao_airline: Option<String>,
+    atc_id: Option<String>,
+    model: Option<String>,
+}
+
+impl PendingLivery {
+    /// Take the value of `line`, whose lower-case key is `key`; the first non-empty model value is
+    /// also kept in `first_named`
+    fn set_key(&mut self, key: &str, line: &str, first_named: &mut Option<String>) {
+        match key {
+            "title" => replace_if_some(&mut self.title, extract_cfg_value_inline(line)),
+            "texture" => replace_if_some(&mut self.texture, extract_cfg_value_inline(line)),
+            "icao_airline" => replace_if_some(&mut self.icao_airline, extract_upper_value(line)),
+            "atc_id" => replace_if_some(&mut self.atc_id, extract_upper_value(line)),
+            "model" => self.model = Some(read_model_value(line, first_named)),
+            _ => {}
+        }
+    }
+
+    /// The livery of a completed section, None without a title; the texture folder is empty when the
+    /// section names none (FSLTL generic liveries)
+    fn finish(self) -> Option<AircraftCfgLivery> {
+        Some(AircraftCfgLivery {
+            title: self.title?,
+            texture_folder: self.texture.unwrap_or_default(),
+            icao_airline: self.icao_airline,
+            atc_id: self.atc_id,
+            model_folder: self.model,
+        })
+    }
+}
+
+/// Overwrite `target` only with a value, so an empty cfg entry keeps the earlier one
+fn replace_if_some(target: &mut Option<String>, value: Option<String>) {
+    if value.is_some() {
+        *target = value;
+    }
+}
+
+/// The upper-case value of a cfg line, None when it is empty
+fn extract_upper_value(line: &str) -> Option<String> {
+    extract_cfg_value_inline(line).map(|value| value.to_uppercase())
+}
+
 /// Parse aircraft.cfg text once and extract all needed information
 fn parse_aircraft_cfg_str(content: &str) -> ParsedAircraftCfg {
     let mut result = ParsedAircraftCfg::default();
-    let mut in_general_section = false;
-    let mut in_variation_section = false;
-    let mut in_fltsim_section = false;
-    let mut current_title: Option<String> = None;
-    let mut current_texture: Option<String> = None;
-    let mut current_icao_airline: Option<String> = None;
-    let mut current_atc_id: Option<String> = None;
-    let mut current_model: Option<String> = None;
+    let mut section = CfgSection::Other;
+    let mut pending: Option<PendingLivery> = None;
 
     for line in content.lines() {
         let trimmed = line.trim();
 
-        // Check for section headers
         if trimmed.starts_with('[') {
-            // Save previous livery if complete
-            if in_fltsim_section {
-                if let (Some(title), Some(texture)) = (current_title.take(), current_texture.take())
-                {
-                    result.liveries.push(AircraftCfgLivery {
-                        title,
-                        texture_folder: texture,
-                        icao_airline: current_icao_airline.take(),
-                        atc_id: current_atc_id.take(),
-                        model_folder: current_model.take(),
-                    });
-                }
-            }
-
-            let section_lower = trimmed.to_lowercase();
-            in_general_section = section_lower == "[general]";
-            in_variation_section = section_lower == "[variation]";
-            in_fltsim_section = section_lower.starts_with("[fltsim");
-
-            if in_fltsim_section {
-                current_title = None;
-                current_texture = Some(String::new()); // Default empty for FSLTL generic
-                current_icao_airline = None;
-                current_atc_id = None;
-                current_model = None;
-            }
+            result
+                .liveries
+                .extend(pending.take().and_then(PendingLivery::finish));
+            section = CfgSection::from_header(trimmed);
+            pending = (section == CfgSection::Fltsim).then(PendingLivery::default);
             continue;
         }
 
@@ -214,65 +256,28 @@ fn parse_aircraft_cfg_str(content: &str) -> ParsedAircraftCfg {
         };
         let key = key.trim().to_ascii_lowercase();
 
-        // Parse [General] section - only need ICAO type designator
-        if in_general_section && key == "icao_type_designator" {
-            if let Some(val) = extract_cfg_value_inline(trimmed) {
-                result.icao_type = Some(val.to_uppercase());
-            }
+        if let Some(livery) = pending.as_mut() {
+            livery.set_key(&key, trimmed, &mut result.model_folder);
+            continue;
         }
-
-        // Parse [VARIATION] section - base_container specifies the base model folder
-        if in_variation_section && key == "base_container" {
-            if let Some(val) = extract_cfg_value_inline(trimmed) {
-                // Store the raw value (e.g., "..\FSLTL_B77LF")
-                result.base_container = Some(val);
+        match (section, key.as_str()) {
+            (CfgSection::General, "icao_type_designator") => {
+                replace_if_some(&mut result.icao_type, extract_upper_value(trimmed));
             }
-        }
-
-        // Parse [fltsim] sections
-        if in_fltsim_section {
-            match key.as_str() {
-                "title" => {
-                    if let Some(val) = extract_cfg_value_inline(trimmed) {
-                        current_title = Some(val);
-                    }
-                }
-                "texture" => {
-                    if let Some(val) = extract_cfg_value_inline(trimmed) {
-                        current_texture = Some(val);
-                    }
-                }
-                "icao_airline" => {
-                    if let Some(val) = extract_cfg_value_inline(trimmed) {
-                        current_icao_airline = Some(val.to_uppercase());
-                    }
-                }
-                "atc_id" => {
-                    if let Some(val) = extract_cfg_value_inline(trimmed) {
-                        current_atc_id = Some(val.to_uppercase());
-                    }
-                }
-                "model" => {
-                    current_model = Some(read_model_value(trimmed, &mut result.model_folder))
-                }
-                _ => {}
+            // The raw value (e.g., "..\FSLTL_B77LF")
+            (CfgSection::Variation, "base_container") => {
+                replace_if_some(
+                    &mut result.base_container,
+                    extract_cfg_value_inline(trimmed),
+                );
             }
+            _ => {}
         }
     }
 
-    // Don't forget last livery
-    if in_fltsim_section {
-        if let (Some(title), Some(texture)) = (current_title, current_texture) {
-            result.liveries.push(AircraftCfgLivery {
-                title,
-                texture_folder: texture,
-                icao_airline: current_icao_airline,
-                atc_id: current_atc_id,
-                model_folder: current_model,
-            });
-        }
-    }
-
+    result
+        .liveries
+        .extend(pending.and_then(PendingLivery::finish));
     result
 }
 
@@ -354,9 +359,9 @@ impl FolderFingerprint {
     }
 }
 
-/// Bump when the cache format or the indexed contents change. v13: index paths are lexical, as
-/// the model.cfg and base_container name them.
-const MODEL_CACHE_VERSION: u32 = 13;
+/// Bump when the cache format or the indexed contents change. v14: a glTF with `cargo` in its name
+/// can be a folder's main model.
+const MODEL_CACHE_VERSION: u32 = 14;
 
 /// Distinguishes the temp file of each save, so two saves in one process never share one
 static CACHE_SAVE_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -987,7 +992,7 @@ fn saved_package_path(
 /// package, so a listing never replaces an index it cannot show to be outdated.
 fn read_saved_package(app: &tauri::AppHandle, config: &SourceConfig) -> Option<String> {
     let settings = crate::settings::get_global_settings_file(app)
-        .and_then(|file| crate::settings::read_settings_file(&file));
+        .and_then(|file| Ok(crate::settings::read_settings_file(&file)?));
     match settings {
         Ok(settings) => saved_package_path(&settings.msfs_models, config),
         Err(e) => {
@@ -1022,11 +1027,11 @@ fn gltf_lod_priority(filename: &str) -> i32 {
     100 // No LOD number found - lowest priority
 }
 
-/// Check if a GLTF filename is an attachment/sub-model (not the main aircraft).
-/// MSFS uses separate GLTF files for cargo doors, cockpit, interior, etc.
+/// Whether a glTF's file name marks it as the cockpit or the interior, never the main aircraft.
+/// Other overlays (a cargo door) carry no LOD number, so they rank behind the main model instead.
 fn is_attachment_gltf(filename: &str) -> bool {
     let lower = filename.to_lowercase();
-    lower.contains("cockpit") || lower.contains("interior") || lower.contains("cargo")
+    lower.contains("cockpit") || lower.contains("interior")
 }
 
 /// The best exterior glTF of the first `model*` folder (sorted by name, case-insensitive) that has one
@@ -1257,7 +1262,7 @@ fn texture_dirs_with_fallbacks(texture_dir: &Path, package_root: &Path) -> Vec<S
 }
 
 /// Find GLTF file inside a model.XXX directory
-/// Prefers exterior models (excludes cockpit/interior), prefers lower LOD numbers
+/// Excludes cockpit and interior models, prefers lower LOD numbers; a name without one ranks last
 fn find_gltf_in_model_dir(model_dir: &std::path::Path) -> Option<String> {
     let gltf_files: Vec<_> = fs::read_dir(model_dir)
         .ok()
@@ -3245,6 +3250,49 @@ mod tests {
     }
 
     #[test]
+    fn cfg_livery_without_a_title_is_dropped() {
+        let cfg = "[fltsim.0]\ntexture=ONE\natc_id=N1\n\
+                   [fltsim.1]\ntitle=Named\n\
+                   [fltsim.2]\ntitle=\ntexture=THREE\nmodel=300\n\
+                   [general]\ntitle=Not A Livery\n\
+                   [fltsim.3]\ntexture=FOUR\n";
+        let parsed = parse_aircraft_cfg_str(cfg);
+        assert_eq!(parsed.liveries.len(), 1);
+        let livery = &parsed.liveries[0];
+        assert_eq!(livery.title, "Named");
+        assert_eq!(livery.texture_folder, "", "no texture key");
+        assert_eq!(livery.atc_id, None, "nothing carries over from fltsim.0");
+        assert_eq!(livery.model_folder, None, "no model key");
+        assert_eq!(parsed.model_folder.as_deref(), Some("300"));
+    }
+
+    #[test]
+    fn cfg_values_keep_their_case_rules_and_empty_values_do_not_overwrite() {
+        let cfg = "[GENERAL]\nICAO_Type_Designator = crj2\nicao_type_designator=\n\
+                   [Variation]\nbase_container = \"..\\FSLTL_b77LF\"\nbase_container=\"\"\n\
+                   [FLTSIM.0]\nTitle=My Livery\ntitle=\ntexture=Tex\ntexture=\"\"\n\
+                   icao_airline=ual\nicao_airline=\natc_id=n100ve\natc_id=\n\
+                   model=Dome\nmodel=\n\
+                   [fltsim.1]\ntitle=Second\nmodel=CP\n";
+        let parsed = parse_aircraft_cfg_str(cfg);
+        assert_eq!(parsed.icao_type.as_deref(), Some("CRJ2"));
+        assert_eq!(parsed.base_container.as_deref(), Some("..\\FSLTL_b77LF"));
+        assert_eq!(parsed.model_folder.as_deref(), Some("dome"));
+        assert_eq!(parsed.liveries.len(), 2);
+        let livery = &parsed.liveries[0];
+        assert_eq!(livery.title, "My Livery");
+        assert_eq!(livery.texture_folder, "Tex");
+        assert_eq!(livery.icao_airline.as_deref(), Some("UAL"));
+        assert_eq!(livery.atc_id.as_deref(), Some("N100VE"));
+        assert_eq!(
+            livery.model_folder.as_deref(),
+            Some(""),
+            "an empty model overwrites"
+        );
+        assert_eq!(parsed.liveries[1].model_folder.as_deref(), Some("cp"));
+    }
+
+    #[test]
     fn cfg_bytes_decode_windows_1252_high_range() {
         let high: Vec<u8> = (0x80..=0x9F).collect();
         let decoded: Vec<char> = decode_cfg_bytes(&high).chars().collect();
@@ -4317,6 +4365,49 @@ mod tests {
             has_component(dome, "model.dome"),
             "model=dome uses model.dome, got {dome}"
         );
+    }
+
+    #[test]
+    fn cargo_named_model_is_the_liverys_model() {
+        let tmp = TempFolder::new();
+        let aircraft = airplanes(tmp.path()).join("AIGAIM_T_C208");
+        write_fixture(
+            &aircraft.join("aircraft.cfg"),
+            "[General]\nicao_type_designator=C208\n[fltsim.0]\ntitle=T Pod\ntexture=POD\nmodel=cp\n",
+        );
+        write_fixture(&aircraft.join("model").join("C208_LOD0.gltf"), "");
+        write_fixture(&aircraft.join("model.cp").join("T Cargo Pod_LOD0.gltf"), "");
+        for dir in ["texture.POD", "texture"] {
+            fs::create_dir_all(aircraft.join(dir)).expect("create texture folder");
+        }
+
+        let models = list_models_unified(tmp.path(), &aig_config(), None, "");
+
+        let pod = model_named(&models, "T Pod");
+        assert!(
+            has_component(&pod.gltf_path, "model.cp"),
+            "model=cp uses the glTF in model.cp, got {}",
+            pod.gltf_path
+        );
+        for dir in ["texture.POD", "texture"] {
+            assert!(
+                pod.texture_dirs.iter().any(|d| has_component(d, dir)),
+                "expected {dir} in {:?}",
+                pod.texture_dirs
+            );
+        }
+    }
+
+    #[test]
+    fn overlay_without_lod_loses_to_the_lod_model() {
+        let tmp = TempFolder::new();
+        let model_dir = tmp.path().join("model");
+        write_fixture(&model_dir.join("AIG_X_PW_LOD0.gltf"), "");
+        write_fixture(&model_dir.join("AIG_X_PW_cargoF.gltf"), "");
+
+        let gltf = find_gltf_in_model_dir(&model_dir).expect("the folder has a main model");
+
+        assert!(has_component(&gltf, "AIG_X_PW_LOD0.gltf"), "got {gltf}");
     }
 
     #[test]

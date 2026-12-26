@@ -2,6 +2,7 @@ import type * as BABYLON from '@babylonjs/core'
 import * as Cesium from 'cesium'
 import { useEffect } from 'react'
 import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
+import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import type { AgentHarness, TowerModelHandle } from '@/types'
@@ -47,9 +48,9 @@ function weatherStageHandle(viewer: Cesium.Viewer): WeatherStageHandle {
  *
  * The global exposes the Cesium viewer, the Babylon overlay engine and scene,
  * and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
- * `project`, `readPixels` and `perf` helpers and the `weatherStage`, `lightning`, `towerModel` and `scenery` handles.
- * Agent-driven tests use it to inspect and drive the running app through the `tauri-app` and `playwright`
- * MCP servers.
+ * `project`, `readPixels`, `perf` and `insetTurns` helpers and the `weatherStage`, `lightning`, `wetGround`,
+ * `towerModel` and `scenery` handles. Agent-driven tests use it to inspect and drive the running app through
+ * the `tauri-app` and `playwright` MCP servers.
  *
  * The whole body sits behind `import.meta.env.DEV`, so Vite drops it from
  * production bundles.
@@ -124,9 +125,13 @@ export function useAgentHarness(
           current: performanceMonitor.getMetrics(),
           window: performanceMonitor.getFrameWindow(),
         }),
+        insetTurns: () => window.__insetTurns?.state() ?? null,
         weatherStage: weatherStageHandle(viewer),
         get lightning() {
           return lightningHandle(viewer)
+        },
+        get wetGround() {
+          return wetGroundHandle(viewer)
         },
         get towerModel() {
           return getTowerModel()

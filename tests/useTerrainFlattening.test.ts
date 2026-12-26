@@ -1,7 +1,7 @@
 import * as Cesium from 'cesium'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTerrainFlattening } from '@/hooks/useTerrainFlattening'
-import { getFlatteningTerrainProvider, getHeightAndSlopeFromPolygons } from '@/terrain/FlatteningTerrainProvider'
+import { getHeightAndSlopeFromPolygons } from '@/terrain/FlatteningTerrainProvider'
 import type { Runway } from '@/types/airport'
 import type { FlatteningPolygon } from '@/types/terrain'
 import { hookRenderer } from './setup/hookRenderer'
@@ -293,17 +293,6 @@ describe('a terrain provider that comes later', () => {
 
     expect(view.announced).toEqual([null, 102])
     expect(view.invalidateAllTiles).not.toHaveBeenCalled()
-  })
-
-  it('gets the tile cache size read before it came', () => {
-    const provider = createProvider()
-    const setTileCacheSize = vi.spyOn(getFlatteningTerrainProvider(provider), 'setTileCacheSize')
-    const view = createViewer()
-    mount([view])
-
-    view.setProvider(provider)
-
-    expect(setTileCacheSize).toHaveBeenLastCalledWith(500)
   })
 })
 

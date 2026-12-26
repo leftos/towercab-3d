@@ -1,6 +1,18 @@
 import { useMemo } from 'react'
-import type { FollowMode, ViewMode, ViewportCameraState } from '@/types'
+import type { FollowMode, ViewMode, Viewport, ViewportCameraState } from '@/types'
 import { useViewportStore } from '../stores/viewportStore'
+
+/**
+ * Returns the camera state of the viewport with the given id, or of the active
+ * viewport when no id is given. Returns undefined when no viewport matches.
+ */
+export function selectViewportCameraState(
+  state: { viewports: Viewport[]; activeViewportId: string },
+  viewportId?: string,
+): ViewportCameraState | undefined {
+  const targetId = viewportId ?? state.activeViewportId
+  return state.viewports.find((viewport) => viewport.id === targetId)?.cameraState
+}
 
 /**
  * Provides reactive access to the active viewport's camera state and control actions.

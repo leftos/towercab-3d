@@ -17,7 +17,7 @@ import { join, resolve, sep } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDevApiHandler, type DevApiOptions, refuseApiWebSocket } from '../scripts/dev/devApi'
+import { createDevApiHandler, type DevApiOptions, devApiOptionsFromEnv, refuseApiWebSocket } from '../scripts/dev/devApi'
 import { devSceneryRoot } from '../scripts/dev/mods'
 import { devSettingsView, ION_PLACEHOLDER, remoteView } from '../scripts/dev/settingsView'
 
@@ -133,6 +133,7 @@ function fetchSpy(reply: () => Response = () => new Response('{}', { status: 200
 function options(overrides: Partial<DevApiOptions> = {}): DevApiOptions {
   return {
     settingsFile: fixture.settingsFile,
+    ionToken: null,
     modsRoot: fixture.modsRoot,
     sceneryRoot: fixture.sceneryRoot,
     bundledTowerPositionsDir: fixture.bundledTowerPositionsDir,
@@ -1179,6 +1180,161 @@ describe('devApi', () => {
         req.end()
       })
       expect({ path, outcome }).toEqual({ path, outcome: 'closed' })
+    }
+  })
+
+  it('ionTokenOptionCaseTable', async () => {
+    const endpoint = { type: 'TERRAIN', url: 'https://assets.ion.cesium.com/1/', accessToken: 'per-asset-token' }
+    const rows: {
+      name: string
+      content: string | null
+      options: (string | null)[]
+      settingsStatus: string
+      healthIon: boolean[]
+      globalStatus: number
+      globalToken: string | null
+      forwardStatus: number
+      bearer: string | null
+    }[] = [
+      {
+        name: 'found, token, null',
+        content: JSON.stringify(STORED_SETTINGS),
+        options: [null],
+        settingsStatus: 'found',
+        healthIon: [true],
+        globalStatus: 200,
+        globalToken: ION_PLACEHOLDER,
+        forwardStatus: 200,
+        bearer: 'SECRET-ion',
+      },
+      {
+        name: 'found, token, set',
+        content: JSON.stringify(STORED_SETTINGS),
+        options: ['SECRET-env'],
+        settingsStatus: 'found',
+        healthIon: [true],
+        globalStatus: 200,
+        globalToken: ION_PLACEHOLDER,
+        forwardStatus: 200,
+        bearer: 'SECRET-env',
+      },
+      {
+        name: 'found, blank, set',
+        content: JSON.stringify({ ...STORED_SETTINGS, cesiumIonToken: '' }),
+        options: ['SECRET-env'],
+        settingsStatus: 'found',
+        healthIon: [true],
+        globalStatus: 200,
+        globalToken: ION_PLACEHOLDER,
+        forwardStatus: 200,
+        bearer: 'SECRET-env',
+      },
+      {
+        name: 'missing, null',
+        content: null,
+        options: [null],
+        settingsStatus: 'missing',
+        healthIon: [false],
+        globalStatus: 200,
+        globalToken: '',
+        forwardStatus: 401,
+        bearer: null,
+      },
+      {
+        name: 'missing, set',
+        content: null,
+        options: ['SECRET-env'],
+        settingsStatus: 'missing',
+        healthIon: [true],
+        globalStatus: 200,
+        globalToken: ION_PLACEHOLDER,
+        forwardStatus: 200,
+        bearer: 'SECRET-env',
+      },
+      {
+        name: 'unreadable, null or set',
+        content: '{"cesiumIonToken":',
+        options: [null, 'SECRET-env'],
+        settingsStatus: 'unreadable',
+        healthIon: [false, true],
+        globalStatus: 500,
+        globalToken: null,
+        forwardStatus: 500,
+        bearer: null,
+      },
+    ]
+    for (const row of rows) {
+      for (let index = 0; index < row.options.length; index++) {
+        const name = `${row.name} #${index}`
+        if (row.content === null) rmSync(fixture.settingsFile, { force: true })
+        else writeFileSync(fixture.settingsFile, row.content)
+        const logger = silentLogger()
+        const upstream = fetchSpy(
+          () => new Response(JSON.stringify(endpoint), { status: 200, headers: { 'content-type': 'application/json' } }),
+        )
+        const port = await listen(options({ fetch: upstream, logger, ionToken: row.options[index] }))
+
+        const health = await send(port, '/api/dev-health')
+        expect({ name, health: JSON.parse(health.body) }).toEqual({
+          name,
+          health: { settings: row.settingsStatus, ionToken: row.healthIon[index], modsRoot: 'found', sceneryRoot: 'found' },
+        })
+
+        const settings = await send(port, '/api/global-settings', { headers: SAME_ORIGIN })
+        expect({ name, status: settings.status }).toEqual({ name, status: row.globalStatus })
+        expect(settings.body).not.toMatch(/SECRET-/)
+        if (row.globalStatus === 200) {
+          const view = JSON.parse(settings.body) as Record<string, unknown>
+          expect({ name, token: view.cesiumIonToken }).toEqual({ name, token: row.globalToken })
+          if (row.settingsStatus === 'found') expect({ name, backend: view.renderingBackend }).toEqual({ name, backend: 'd3d11' })
+          else expect({ name, view }).toEqual({ name, view: { cesiumIonToken: row.globalToken } })
+        }
+
+        const callsBefore = upstream.mock.calls.length
+        const forwarded = await send(port, '/api/ion/v1/assets/1/endpoint', { headers: SAME_ORIGIN })
+        expect({ name, status: forwarded.status }).toEqual({ name, status: row.forwardStatus })
+        expect(forwarded.body).not.toMatch(/SECRET-/)
+        if (row.bearer === null) {
+          expect({ name, upstreamCalls: upstream.mock.calls.length - callsBefore }).toEqual({ name, upstreamCalls: 0 })
+        } else {
+          const [, init] = upstream.mock.calls[upstream.mock.calls.length - 1]
+          expect({ name, auth: new Headers(init?.headers).get('authorization') }).toEqual({ name, auth: `Bearer ${row.bearer}` })
+        }
+        if (row.forwardStatus === 401) {
+          expect(JSON.parse(forwarded.body).error).toBe('Neither TC3D_ION_TOKEN nor the dev settings file holds a Cesium ion token')
+        }
+        expect(allLoggedText(logger)).not.toMatch(/SECRET-/)
+      }
+    }
+  })
+
+  it('ionForwarderHidesEchoOfTheOptionToken', async () => {
+    const logger = silentLogger()
+    const upstream = fetchSpy(
+      () => new Response('{"message":"token SECRET-env is invalid"}', { status: 400, headers: { 'content-type': 'application/json' } }),
+    )
+    const port = await listen(options({ fetch: upstream, logger, ionToken: 'SECRET-env' }))
+    const reply = await send(port, '/api/ion/v1/assets/1/endpoint', { headers: SAME_ORIGIN })
+    expect(reply.status).toBe(502)
+    expect(reply.body).not.toMatch(/SECRET-/)
+    expect(allLoggedText(logger)).not.toMatch(/SECRET-/)
+    const [, init] = upstream.mock.calls[0]
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer SECRET-env')
+  })
+
+  it('devApiOptionsFromEnvReadsTheIonToken', () => {
+    const repoRoot = resolve(__dirname, '..')
+    const saved = process.env.TC3D_ION_TOKEN
+    try {
+      delete process.env.TC3D_ION_TOKEN
+      expect(devApiOptionsFromEnv(repoRoot, silentLogger()).ionToken).toBeNull()
+      process.env.TC3D_ION_TOKEN = '   '
+      expect(devApiOptionsFromEnv(repoRoot, silentLogger()).ionToken).toBeNull()
+      process.env.TC3D_ION_TOKEN = '  SECRET-env  '
+      expect(devApiOptionsFromEnv(repoRoot, silentLogger()).ionToken).toBe('SECRET-env')
+    } finally {
+      if (saved === undefined) delete process.env.TC3D_ION_TOKEN
+      else process.env.TC3D_ION_TOKEN = saved
     }
   })
 })

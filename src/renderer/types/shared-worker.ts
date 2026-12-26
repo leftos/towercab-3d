@@ -21,6 +21,7 @@ import type {
   WeatherSettings,
 } from './settings'
 import type { AircraftState } from './vatsim'
+import type { Convective, Obscuration, PrecipitationState, WindState } from './weather'
 
 /**
  * Message types for SharedWorker communication
@@ -121,11 +122,21 @@ export interface SerializedWeather {
   fogDensity: number
   /** Visibility in statute miles (for weather-based datablock culling) */
   visibility: number
+  /** Whether the METAR reports an obscured sky (a vertical visibility group) */
+  skyObscured: boolean
+  /** Kind of obscuration the METAR reports, or null for none */
+  obscuration: Obscuration | null
   cloudLayers: Array<{
     altitude: number
     coverage: number
     type: string
+    /** Convective suffix the layer carries, or null for none */
+    convective: Convective | null
   }>
+  /** Wind the inset's clouds drift with */
+  wind: WindState
+  /** Rain, snow and storm the inset draws */
+  precipitation: PrecipitationState
 }
 
 /**

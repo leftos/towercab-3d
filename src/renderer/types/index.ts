@@ -102,6 +102,7 @@ export type {
   Ceiling,
   // Cloud layers
   CloudLayer,
+  Convective,
   // Weather interpolation
   DistancedMetar,
   // Fog the weather stage draws now
@@ -111,6 +112,7 @@ export type {
   FogDensity,
   InterpolatedWeather,
   InterpolationSource,
+  Obscuration,
   Precipitation,
   PrecipitationIntensity,
   PrecipitationState,
@@ -172,6 +174,8 @@ export type {
   MSFSModelSettings,
   // MSFS model types (on-the-fly conversion)
   MSFSModelSource,
+  QualityLevel,
+  QualityValues,
   RealTrafficSettings,
   // GPU rendering backend (ANGLE) selection
   RenderingBackend,
@@ -179,6 +183,7 @@ export type {
   // Main settings store (NEW grouped structure for Phase 5)
   SettingsStore,
   ShadowQuality,
+  ShownQualityLevel,
   // Quality/mode enums
   TerrainQuality,
   Theme,
@@ -261,9 +266,6 @@ export {
 // ============================================================================
 
 export type {
-  // Conversion progress
-  ConversionProgress,
-  ConvertedModelInfo,
   FSLTLAircraftInfo,
   FSLTLAirlineInfo,
   // Model types
@@ -280,7 +282,6 @@ export type {
 
 export {
   createEmptyRegistry,
-  DEFAULT_CONVERSION_PROGRESS,
   // Default values
   DEFAULT_FSLTL_SETTINGS,
   parseModelName,
@@ -465,6 +466,8 @@ export type {
   WeatherStageHandle,
   WeatherStageSetParams,
   WeatherStageTestAircraft,
+  // Wet ground drive aids
+  WetGroundHandle,
 } from './harness'
 
 // ============================================================================

@@ -1,6 +1,10 @@
 import * as Cesium from 'cesium'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getFlatteningTerrainProvider, getHeightAndSlopeFromPolygons } from '@/terrain/FlatteningTerrainProvider'
+import {
+  createFlatteningTerrainProvider,
+  getFlatteningTerrainProvider,
+  getHeightAndSlopeFromPolygons,
+} from '@/terrain/FlatteningTerrainProvider'
 import type { FlatteningPolygon } from '@/types/terrain'
 
 const RAW_HEIGHT = 100
@@ -124,14 +128,31 @@ describe('a tile in flight across a polygon change', () => {
     expect(heightOf(await first)).toBeCloseTo(60, 3)
 
     const second = request(provider)
+    base.resolve()
     expect(heightOf(await second)).toBeCloseTo(60, 3)
-    expect(base.requestTileGeometry).toHaveBeenCalledTimes(1)
+    expect(base.requestTileGeometry).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives two requests in flight together a flattened tile each', async () => {
+    const base = createBase()
+    const provider = getFlatteningTerrainProvider(base.provider)
+    const first = request(provider)
+    const second = request(provider)
+
+    provider.setFlatteningPolygons(apronAt(20))
+    base.resolve()
+    base.resolve()
+
+    const tiles = [await first, await second]
+    expect(tiles[0]).not.toBe(tiles[1])
+    for (const tile of tiles) expect(heightOf(tile)).toBeCloseTo(20, 3)
+    expect(base.requestTileGeometry).toHaveBeenCalledTimes(2)
   })
 
   it.each([
     { name: 'a clear', change: 'clear' },
     { name: 'an empty set', change: 'empty' },
-  ])('is returned as it came, and not cached, after $name', async ({ change }) => {
+  ])('is returned as it came, and not kept, after $name', async ({ change }) => {
     const base = createBase()
     const provider = getFlatteningTerrainProvider(base.provider)
     provider.setFlatteningPolygons(apronAt(20))
@@ -150,7 +171,7 @@ describe('a tile in flight across a polygon change', () => {
   })
 })
 
-describe('a cached tile across a polygon change', () => {
+describe('a tile asked for again after a polygon change', () => {
   it('asks the base provider again after the polygons change, and has the new height', async () => {
     const base = createBase()
     const provider = getFlatteningTerrainProvider(base.provider)
@@ -218,5 +239,80 @@ describe('one wrapper per provider', () => {
   it('answers no polygon height for a provider that was never wrapped', () => {
     getFlatteningTerrainProvider(createBase().provider).setFlatteningPolygons(apronAt(20))
     expect(polygonHeight(createBase().provider)).toBeUndefined()
+  })
+})
+
+type Point = [number, number]
+type MeshableData = Cesium.TerrainData & { createMesh: (options: object) => Promise<unknown> }
+
+describe('createFlatteningTerrainProvider', () => {
+  const LEVEL = 10
+  const { x, y } = tilingScheme.positionToTileXY(Cesium.Cartographic.fromDegrees(-122.2, 37.7), LEVEL)
+  const RECTANGLE = tilingScheme.tileXYToRectangle(x, y, LEVEL)
+  const CENTER = Cesium.Rectangle.center(RECTANGLE)
+
+  /** A flat two-triangle tile at height 0, a new object on every call, as CesiumTerrainProvider returns */
+  function serverTile(): Cesium.QuantizedMeshTerrainData {
+    return new Cesium.QuantizedMeshTerrainData({
+      minimumHeight: 0,
+      maximumHeight: 100,
+      quantizedVertices: new Uint16Array([0, 0, 32767, 32767, 0, 32767, 0, 32767, 0, 0, 0, 0]),
+      indices: new Uint16Array([0, 3, 1, 0, 2, 3]),
+      boundingSphere: new Cesium.BoundingSphere(new Cesium.Cartesian3(1, 2, 3), 10000),
+      horizonOcclusionPoint: new Cesium.Cartesian3(3, 2, 1),
+      westIndices: [0, 1],
+      southIndices: [0, 2],
+      eastIndices: [2, 3],
+      northIndices: [1, 3],
+      westSkirtHeight: 1,
+      southSkirtHeight: 1,
+      eastSkirtHeight: 1,
+      northSkirtHeight: 1,
+    } as unknown as ConstructorParameters<typeof Cesium.QuantizedMeshTerrainData>[0])
+  }
+
+  /** Stands in for Cesium's mesh worker, which reads the vertex buffer's length first */
+  async function meshWorker({ quantizedVertices }: { quantizedVertices?: Uint16Array }): Promise<object> {
+    if (!quantizedVertices) throw new TypeError("Cannot read properties of undefined (reading 'length')")
+    return { indices: new Uint16Array(6).buffer, vertices: new Float32Array(24).buffer, center: {}, encoding: {} }
+  }
+
+  /** A square of ground at 50 m around the tile's center, its half side given in tile widths */
+  function square(halfSide: number, eastOffset = 0) {
+    const half = Cesium.Math.toDegrees(RECTANGLE.width) * halfSide
+    const lon = Cesium.Math.toDegrees(CENTER.longitude) + eastOffset
+    const lat = Cesium.Math.toDegrees(CENTER.latitude)
+    const vertices: Point[] = [
+      [lon - half, lat - half],
+      [lon + half, lat - half],
+      [lon + half, lat + half],
+      [lon - half, lat + half],
+      [lon - half, lat - half],
+    ]
+    return { id: 'apron', vertices, elevation: 50, blendDistance: 0, source: 'apron' as const }
+  }
+
+  beforeEach(() => {
+    const { TaskProcessor } = Cesium as unknown as { TaskProcessor: { prototype: { scheduleTask: typeof meshWorker } } }
+    vi.spyOn(TaskProcessor.prototype, 'scheduleTask').mockImplementation(meshWorker)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    { tile: 'it flattened', polygon: square(1), height: 50 },
+    { tile: 'a polygon touches without holding a vertex', polygon: square(0.1), height: 0 },
+    { tile: 'no polygon touches', polygon: square(0.1, 5), height: 0 },
+  ])('gives the globe a meshable tile each time it asks: a tile $tile', async ({ polygon, height }) => {
+    const base = { tilingScheme, requestTileGeometry: async () => serverTile() }
+    const provider = createFlatteningTerrainProvider(base as unknown as Cesium.CesiumTerrainProvider)
+    provider.setFlatteningPolygons([polygon])
+
+    for (const _request of ['first load', 'after the globe dropped its tiles']) {
+      const data = (await provider.requestTileGeometry(x, y, LEVEL)) as MeshableData
+      expect(data.interpolateHeight(RECTANGLE, CENTER.longitude, CENTER.latitude)).toBeCloseTo(height, 1)
+      await expect(data.createMesh({ tilingScheme, x, y, level: LEVEL })).resolves.toBeDefined()
+    }
   })
 })

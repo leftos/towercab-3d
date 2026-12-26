@@ -1,7 +1,16 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import type { BuildingEffects, SettingsPreset, WeatherQualityPreset } from '@/types'
-import { deviceSettingsPreset } from '@/utils/deviceDetection'
+import { QUALITY_LEVELS, SETTINGS_PRESETS } from '@/constants'
+import type {
+  BuildingEffects,
+  QualityLevel,
+  QualityValues,
+  SettingsPreset,
+  ShownQualityLevel,
+  WeatherQualityPreset,
+} from '@/types'
+import { defaultSettingsPreset, presetApplied } from '@/utils/devicePreset'
+import { matchQualityLevel, type QualitySettingsGroups, qualityValuesOf, withQualityValues } from '@/utils/qualityLevel'
 import { isInsetContext, isTauri, pageStorage } from '@/utils/tauriApi'
 import { isWeatherQualityPreset } from '@/utils/weatherStage'
 import type {
@@ -20,127 +29,51 @@ import type {
 } from '../types/settings'
 import { DEFAULT_INSET_GRAPHICS_SETTINGS, DEFAULT_SETTINGS } from '../types/settings'
 
-// ============================================================================
-// Preset System Types and Constants
-// ============================================================================
-
 /**
- * Partial settings that a preset can override
+ * The graphics quality level a new install starts at, and the one a reset gives it:
+ * High in the desktop app, whatever touch screen the machine reports, since the app
+ * runs only on desktops; in a remote browser, the device preset's level
+ * (`SETTINGS_PRESETS`): High on a desktop, Medium on an iPad or tablet, Low on a
+ * phone. Outside a browser (a test run in Node), where there is no device to ask,
+ * it is High.
+ *
+ * @returns The quality level a new or reset install takes
  */
-interface PresetSettings {
-  graphics?: Partial<GraphicsSettings>
-  memory?: Partial<MemorySettings>
-  cesium?: Partial<CesiumSettings>
-  weather: Pick<WeatherSettings, 'stageQuality'>
+export function defaultQualityLevel(): QualityLevel {
+  return SETTINGS_PRESETS[defaultSettingsPreset()].level
 }
 
 /**
- * Settings presets for different device types
- *
- * Presets only override specific settings - other settings are preserved.
- * This allows users to customize non-performance settings while using a preset.
+ * The quality groups a new install starts with and a reset writes: the default
+ * level's values and the default preset's replay length.
  */
-export const SETTINGS_PRESETS: Record<SettingsPreset, PresetSettings> = {
-  desktop: {
-    graphics: {
-      msaaSamples: 4,
-      enableShadows: true,
-      shadowMapSize: 2048,
-      enableAmbientOcclusion: false,
-      enableFxaa: true,
-    },
-    memory: {
-      inMemoryTileCacheSize: 2000,
-      maxReplayDurationMinutes: 15,
-    },
-    cesium: {
-      terrainQuality: 3,
-      buildingEffects: 'full',
-    },
-    weather: {
-      stageQuality: 'high',
-    },
-  },
-  ipad: {
-    graphics: {
-      msaaSamples: 2,
-      enableShadows: false,
-      shadowMapSize: 1024,
-      enableAmbientOcclusion: false,
-      enableFxaa: true,
-      enableAircraftSilhouettes: false,
-    },
-    memory: {
-      inMemoryTileCacheSize: 500,
-      maxReplayDurationMinutes: 5,
-    },
-    cesium: {
-      terrainQuality: 2,
-      buildingEffects: 'reduced',
-    },
-    weather: {
-      stageQuality: 'medium',
-    },
-  },
-  mobile: {
-    graphics: {
-      msaaSamples: 1,
-      enableShadows: false,
-      shadowMapSize: 1024,
-      enableAmbientOcclusion: false,
-      enableFxaa: false,
-      enableAircraftSilhouettes: false,
-      enableHdr: false,
-    },
-    memory: {
-      inMemoryTileCacheSize: 200,
-      maxReplayDurationMinutes: 3,
-    },
-    cesium: {
-      terrainQuality: 1,
-      buildingEffects: 'reduced',
-    },
-    weather: {
-      stageQuality: 'low',
-    },
-  },
+function defaultQualityGroups(): QualitySettingsGroups {
+  const spec = SETTINGS_PRESETS[defaultSettingsPreset()]
+  const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[spec.level])
+  return {
+    ...groups,
+    memory: { ...groups.memory, maxReplayDurationMinutes: spec.maxReplayDurationMinutes },
+  }
 }
 
 /**
  * The weather stage quality a new install starts at, and the one a reset or a
- * settings migration gives it: High in the desktop app, whatever touch screen the
- * machine reports, since the app runs only on desktops; in a remote browser, the
- * device preset's (`SETTINGS_PRESETS`): Medium on an iPad or tablet, Low on a phone.
- * Outside a browser (a test run in Node), where there is no device to ask, it is Desktop's.
+ * settings migration gives it: the default quality level's.
  *
  * @returns The `weather.stageQuality` a new or reset install takes
  */
 export function defaultWeatherQuality(): WeatherQualityPreset {
-  if (typeof window === 'undefined') return SETTINGS_PRESETS.desktop.weather.stageQuality
-  if (isTauri()) return 'high'
-  return SETTINGS_PRESETS[deviceSettingsPreset()].weather.stageQuality
-}
-
-/** The building effects a device preset sets; every preset defines one. */
-function presetBuildingEffects(preset: SettingsPreset): BuildingEffects {
-  const effects = SETTINGS_PRESETS[preset].cesium?.buildingEffects
-  if (!effects) throw new Error(`Settings preset '${preset}' has no buildingEffects`)
-  return effects
+  return QUALITY_LEVELS[defaultQualityLevel()].weather.stageQuality
 }
 
 /**
  * The building detail a new install starts at, and the one a reset or a settings
- * migration gives it: Full in the desktop app, whatever touch screen the machine
- * reports, since the app runs only on desktops; in a remote browser, the device
- * preset's (`SETTINGS_PRESETS`): Reduced on an iPad or tablet and on a phone.
- * Outside a browser (a test run in Node), where there is no device to ask, it is Desktop's.
+ * migration gives it: the default quality level's.
  *
  * @returns The `cesium.buildingEffects` a new or reset install takes
  */
 export function defaultBuildingEffects(): BuildingEffects {
-  if (typeof window === 'undefined') return presetBuildingEffects('desktop')
-  if (isTauri()) return 'full'
-  return presetBuildingEffects(deviceSettingsPreset())
+  return QUALITY_LEVELS[defaultQualityLevel()].cesium.buildingEffects
 }
 
 /**
@@ -158,6 +91,7 @@ interface SettingsStoreWithPresets {
   realtraffic: RealTrafficSettings
   advanced: AdvancedSettings
   vnas: VnasSettings
+  customQuality: QualityValues | null
 
   updateCesiumSettings: (updates: Partial<CesiumSettings>) => void
   updateGraphicsSettings: (updates: Partial<GraphicsSettings>) => void
@@ -174,6 +108,7 @@ interface SettingsStoreWithPresets {
   exportSettings: () => string
   importSettings: (json: string) => boolean
   applyPreset: (preset: SettingsPreset) => void
+  applyQualityLevel: (level: ShownQualityLevel) => void
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: migrations pass along arbitrary persisted state
@@ -239,8 +174,9 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
   persist(
     (set, get) => ({
       ...DEFAULT_SETTINGS,
-      cesium: { ...DEFAULT_SETTINGS.cesium, buildingEffects: defaultBuildingEffects() },
-      weather: { ...DEFAULT_SETTINGS.weather, stageQuality: defaultWeatherQuality() },
+      // DEFAULT_SETTINGS keeps existing users' values for migrations and import; only a new install or a reset writes the device's quality level.
+      ...defaultQualityGroups(),
+      customQuality: null,
 
       // ========================================================================
       // UPDATE FUNCTIONS (Group-based)
@@ -420,8 +356,8 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
       resetToDefaults: () =>
         set({
           ...DEFAULT_SETTINGS,
-          cesium: { ...DEFAULT_SETTINGS.cesium, buildingEffects: defaultBuildingEffects() },
-          weather: { ...DEFAULT_SETTINGS.weather, stageQuality: defaultWeatherQuality() },
+          ...defaultQualityGroups(),
+          customQuality: null,
         }),
 
       // ========================================================================
@@ -513,6 +449,23 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
       },
 
       // ========================================================================
+      // QUALITY LEVELS
+      // ========================================================================
+
+      applyQualityLevel: (level: ShownQualityLevel) =>
+        set((state) => {
+          if (level === 'custom') {
+            if (matchQualityLevel(state) !== 'custom' && state.customQuality) {
+              return withQualityValues(state, state.customQuality)
+            }
+            return state
+          }
+          const values = QUALITY_LEVELS[level]
+          const kept = matchQualityLevel(state) === 'custom' ? { customQuality: qualityValuesOf(state) } : {}
+          return { ...withQualityValues(state, values), ...kept }
+        }),
+
+      // ========================================================================
       // PRESETS
       // ========================================================================
 
@@ -520,13 +473,11 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
         const preset = SETTINGS_PRESETS[presetName]
         if (!preset) return
 
-        // Apply preset values on top of current settings (preserves non-preset values)
-        set((state) => ({
-          graphics: { ...state.graphics, ...preset.graphics },
-          memory: { ...state.memory, ...preset.memory },
-          cesium: { ...state.cesium, ...preset.cesium },
-          weather: { ...state.weather, ...preset.weather },
-        }))
+        set((state) => {
+          const next = presetApplied(state, presetName)
+          const kept = matchQualityLevel(state) === 'custom' ? { customQuality: qualityValuesOf(state) } : {}
+          return { ...next, ...kept }
+        })
       },
     }),
     {

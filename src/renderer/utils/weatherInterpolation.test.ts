@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DistancedMetar, PrecipitationState } from '@/types'
+import type { Convective, DistancedMetar, PrecipitationState } from '@/types'
 import { interpolateWeather } from '@/utils/weatherInterpolation'
 
 function station(overrides: Partial<DistancedMetar> = {}): DistancedMetar {
@@ -10,6 +10,8 @@ function station(overrides: Partial<DistancedMetar> = {}): DistancedMetar {
     distanceNM: 10,
     visibility: 10,
     fogDensity: 0,
+    skyObscured: false,
+    obscuration: null,
     cloudLayers: [],
     precipitation: { active: false, types: [], hasThunderstorm: false },
     wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
@@ -71,8 +73,102 @@ describe('interpolateWeather precipitation', () => {
   })
 })
 
+describe('interpolateWeather skyObscured', () => {
+  it('takes an obscured sky from the nearest station', () => {
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, skyObscured: true })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, skyObscured: false })
+
+    expect(interpolateWeather([farther, nearest])?.skyObscured).toBe(true)
+  })
+
+  it('takes a visible sky from the nearest station', () => {
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, skyObscured: false })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, skyObscured: true })
+
+    expect(interpolateWeather([farther, nearest])?.skyObscured).toBe(false)
+  })
+})
+
+describe('interpolateWeather obscuration', () => {
+  it('takes the nearest station obscuration whatever the order', () => {
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, obscuration: 'haze' })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, obscuration: 'smoke' })
+
+    expect(interpolateWeather([farther, nearest])?.obscuration).toBe('haze')
+    expect(interpolateWeather([nearest, farther])?.obscuration).toBe('haze')
+  })
+
+  it('takes no obscuration from the nearest station even when a farther one reports it', () => {
+    const nearest = station({ icao: 'KNEAR', distanceNM: 5, obscuration: null })
+    const farther = station({ icao: 'KFAR', distanceNM: 20, obscuration: 'fog' })
+
+    expect(interpolateWeather([farther, nearest])?.obscuration).toBeNull()
+    expect(interpolateWeather([nearest, farther])?.obscuration).toBeNull()
+  })
+})
+
+describe('interpolateWeather wind', () => {
+  const fixed = { direction: 270, speed: 10, gustSpeed: null, isVariable: false }
+  const variable = { direction: 0, speed: 10, gustSpeed: null, isVariable: true }
+  const calm = { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
+  const vrb6 = { direction: 0, speed: 6, gustSpeed: null, isVariable: true }
+
+  it('calls a blended wind variable only when every station reports a variable wind', () => {
+    const mixed = [
+      station({ icao: 'KONE', wind: fixed }),
+      station({ icao: 'KTWO', wind: variable }),
+      station({ icao: 'KTHREE', wind: fixed }),
+    ]
+    expect(interpolateWeather(mixed)?.wind.isVariable).toBe(false)
+
+    const allVariable = mixed.map((metar) => ({ ...metar, wind: variable }))
+    expect(interpolateWeather(allVariable)?.wind.isVariable).toBe(true)
+  })
+
+  it('blends a variable wind with a calm station as variable at the weighted speed', () => {
+    // Inverse-square weights 0.6 and 0.4 for distances 10 and 10 * sqrt(1.5).
+    const blended = interpolateWeather([
+      station({ icao: 'KONE', distanceNM: 10, wind: vrb6 }),
+      station({ icao: 'KTWO', distanceNM: 10 * Math.sqrt(1.5), wind: calm }),
+    ])?.wind
+    expect(blended?.isVariable).toBe(true)
+    expect(blended?.speed).toBe(4) // 6 kt * 0.6 = 3.6 kt before rounding
+  })
+
+  it('leaves a calm station out of the direction average', () => {
+    const blended = interpolateWeather([
+      station({ icao: 'KONE', distanceNM: 10, wind: fixed }),
+      station({ icao: 'KTWO', distanceNM: 10, wind: calm }),
+    ])?.wind
+    expect(blended?.direction).toBe(270)
+    expect(blended?.isVariable).toBe(false)
+  })
+
+  it('keeps a steady wind beside a variable one, not variable', () => {
+    const blended = interpolateWeather([
+      station({ icao: 'KONE', distanceNM: 10, wind: fixed }),
+      station({ icao: 'KTWO', distanceNM: 10, wind: variable }),
+    ])?.wind
+    expect(blended?.direction).toBe(270)
+    expect(blended?.isVariable).toBe(false)
+  })
+
+  it('reports calm, not variable, when every station is calm', () => {
+    const blended = interpolateWeather([
+      station({ icao: 'KONE', distanceNM: 10, wind: calm }),
+      station({ icao: 'KTWO', distanceNM: 10, wind: calm }),
+    ])?.wind
+    expect(blended).toEqual({ direction: 0, speed: 0, gustSpeed: null, isVariable: false })
+  })
+})
+
 describe('interpolateWeather cloud cover', () => {
-  const layer = (coverage: number, type: string) => ({ altitude: 600, coverage, type })
+  const layer = (coverage: number, type: string, convective: Convective | null = null) => ({
+    altitude: 600,
+    coverage,
+    type,
+    convective,
+  })
 
   it('types one BKN station at coverage 0.6875 as BKN', () => {
     const metars = [station({ cloudLayers: [layer(0.6875, 'BKN')] })]
@@ -108,5 +204,32 @@ describe('interpolateWeather cloud cover', () => {
 
     expect(merged?.coverage).toBeCloseTo(0.62, 12)
     expect(merged?.type).toBe('SCT')
+  })
+
+  it('marks a band CB when a layer with weight 0.2 has CB and one with weight 0.8 has none', () => {
+    const metars = [
+      station({ icao: 'KONE', distanceNM: 10, cloudLayers: [layer(0.6875, 'BKN')] }),
+      station({ icao: 'KTWO', distanceNM: 20, cloudLayers: [layer(0.4375, 'SCT', 'CB')] }),
+    ]
+
+    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('CB')
+  })
+
+  it('marks a band CB when it has both CB and TCU layers', () => {
+    const metars = [
+      station({ icao: 'KONE', cloudLayers: [layer(0.4375, 'SCT', 'TCU')] }),
+      station({ icao: 'KTWO', cloudLayers: [layer(0.4375, 'SCT', 'CB')] }),
+    ]
+
+    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('CB')
+  })
+
+  it('marks a band TCU when a layer has TCU and none has CB', () => {
+    const metars = [
+      station({ icao: 'KONE', distanceNM: 10, cloudLayers: [layer(0.6875, 'BKN')] }),
+      station({ icao: 'KTWO', distanceNM: 20, cloudLayers: [layer(0.4375, 'SCT', 'TCU')] }),
+    ]
+
+    expect(interpolateWeather(metars)?.cloudLayers[0]?.convective).toBe('TCU')
   })
 })

@@ -126,6 +126,17 @@ function placed(geometry: Omit<PrismGeometry, 'modelMatrix'>, modelMatrix: Cesiu
   return { faces, runs: faceRuns(faces, featureFrame(stats, 0)) }
 }
 
+/** Feature 0 of a geometry as the table build leaves it, and the work of every step. */
+function tabled(geometry: PrismGeometry) {
+  const stats = computeFeatureStats([geometry], 1)
+  const builder = new FaceBuilder([geometry], stats)
+  const work: FaceStepWork[] = []
+  while (!builder.done) {
+    work.push(builder.step({ triangles: FACE_BUILD_CHUNK_TRIANGLES, planeTests: FACE_BUILD_CHUNK_PLANE_TESTS }))
+  }
+  return { stats, faces: builder.faces[0], runs: builder.runs[0], work }
+}
+
 /** A face in the feature's model coordinates, no longer relative to its base vertex. */
 interface AbsoluteFace {
   readonly n: Vec3
@@ -637,6 +648,104 @@ describe('faceRuns', () => {
     expect(quadRuns(walls, FRAME_NORTH)).toEqual([2])
   })
 
+  it('links two walls whose tops differ by 5.9 m and not by 6.1 m', () => {
+    expect(
+      quadRuns(
+        northPair(40, [
+          [0, 40],
+          [0, 45.9],
+        ]),
+        FRAME_EQUATOR,
+      ),
+    ).toEqual([2])
+    expect(
+      quadRuns(
+        northPair(40, [
+          [0, 40],
+          [0, 46.1],
+        ]),
+        FRAME_EQUATOR,
+      ),
+    ).toEqual([1, 1])
+  })
+
+  it('keeps a cut-off wall under 4 m wide on the run beside it, and gives a wider one its own', () => {
+    const cutOff = (length: number): number[] => {
+      const corner = walk([0, 0], 0, 40)
+      return quadRuns(
+        [
+          { from: [0, 0], to: corner, z: [0, 72] },
+          { from: corner, to: walk(corner, 10, length), z: [0, 20] },
+        ],
+        FRAME_NORTH,
+      )
+    }
+
+    expect(cutOff(3.9)).toEqual([2])
+    expect(cutOff(4.1)).toEqual([1, 1])
+  })
+
+  it('keeps a high corner piece 8.4 m wide on the low wall beside it, and gives a wide high wall its own', () => {
+    const cornerRuns = (scale: number): number[] => {
+      const lengths = [15, 2.2, 1.8, 1.7, 1.9, 0.8].map((length, w) => (w === 0 ? length : length * scale))
+      const degrees = [0, 3, 6, 11, 27, 36]
+      const tops = [1.7, 9.8, 14.1, 18.8, 23.5, 28]
+      const points: [number, number][] = [[0, 0]]
+      for (let w = 0; w < tops.length; w++) points.push(walk(points[w], degrees[w], lengths[w]))
+      return quadRuns(
+        tops.map((top, w) => ({ from: points[w], to: points[w + 1], z: [0, top] })),
+        FRAME_NORTH,
+      )
+    }
+
+    expect(cornerRuns(1)).toEqual([6])
+    expect(cornerRuns(2).sort((a, b) => a - b)).toEqual([1, 5])
+  })
+
+  it('gives a low wall 6 m wide its own run beside a high wall 48 m wide', () => {
+    const corner = walk([0, 0], 0, 48)
+    const walls: WallQuad[] = [
+      { from: [0, 0], to: corner, z: [0, 20] },
+      { from: corner, to: walk(corner, 10, 6), z: [0, 5] },
+    ]
+
+    expect(quadRuns(walls, FRAME_NORTH)).toEqual([1, 1])
+  })
+
+  it('measures the whole cut-off run, not each of its faces', () => {
+    const corner = walk([0, 0], 0, 40)
+    const second = walk(corner, 10, 2.5)
+    const walls: WallQuad[] = [
+      { from: [0, 0], to: corner, z: [0, 72] },
+      { from: corner, to: second, z: [0, 20] },
+      { from: second, to: walk(second, 15, 2.5), z: [0, 20] },
+    ]
+
+    expect(quadRuns(walls, FRAME_NORTH).sort((a, b) => a - b)).toEqual([1, 2])
+  })
+
+  it('measures a cut-off run whose last face is the widest', () => {
+    const corner = walk([0, 0], 0, 40)
+    const second = walk(corner, 10, 2.5)
+    const walls: WallQuad[] = [
+      { from: [0, 0], to: corner, z: [0, 72] },
+      { from: corner, to: second, z: [0, 20] },
+      { from: second, to: walk(second, 15, 3), z: [0, 20] },
+    ]
+
+    expect(quadRuns(walls, FRAME_NORTH).sort((a, b) => a - b)).toEqual([1, 2])
+  })
+
+  it('keeps a corner of narrow steps in one run with the walls beside it', () => {
+    const tops = [60, 23.1, 14.4, 9.5, 1.1, 60]
+    const lengths = [40, 3, 3, 3, 3, 40]
+    const points: [number, number][] = [[0, 0]]
+    for (let w = 0; w < tops.length; w++) points.push(walk(points[w], 10 * w, lengths[w]))
+    const walls = points.slice(1).map((to, w): WallQuad => ({ from: points[w], to, z: [0, tops[w]] }))
+
+    expect(quadRuns(walls, FRAME_NORTH)).toEqual([6])
+  })
+
   it('does not link two 72 m walls across a corner gap wider than RUN_LINK_M', () => {
     const height = [0, 72] as const
 
@@ -729,6 +838,467 @@ describe('faceRuns', () => {
     expect(runs.map((run) => [run.faces, run.closed])).toEqual([[16, true]])
     expect(wallRuns(outline((v) => v + (RUN_LINK_M + 0.001) / 2))).toEqual(runs)
     expect(wallRuns(outline((v) => -v))).toEqual(runs)
+  })
+
+  /** A closed footprint whose sides have these outward normal angles, in degrees, and distances from the origin. */
+  function sidesPolygon(sides: readonly (readonly [number, number])[]): [number, number][] {
+    const normals = sides.map(([degrees]) => {
+      const radians = (degrees * Math.PI) / 180
+      return [Math.cos(radians), Math.sin(radians)] as const
+    })
+    return sides.map(([, b], i) => {
+      const before = (i + sides.length - 1) % sides.length
+      const a = sides[before][1]
+      const [ax, ay] = normals[before]
+      const [bx, by] = normals[i]
+      const det = ax * by - ay * bx
+      return [(a * by - b * ay) / det, (b * ax - a * bx) / det]
+    })
+  }
+
+  /** Each side's outward normal angle in degrees, from the turn after each side; the first side faces 0. */
+  function sideAngles(turnsDeg: readonly number[]): number[] {
+    let angle = 0
+    return turnsDeg.map((turn) => {
+      angle += turn
+      return angle - turn
+    })
+  }
+
+  /** A closed footprint whose corners turn by `turnsDeg` (degrees, summing to 360), each side tangent to a circle. */
+  function turnPolygon(turnsDeg: readonly number[], radius: number): [number, number][] {
+    return sidesPolygon(sideAngles(turnsDeg).map((degrees) => [degrees, radius] as const))
+  }
+
+  it('closes a 16-sided ring with one 32 degree joint into one closed run', () => {
+    const turns = [32, ...Array<number>(15).fill((360 - 32) / 15)]
+    const runs = build([{ id: 0, outer: turnPolygon(turns, 20), z: [0, 10] }]).runs()
+
+    expect(runs).toHaveLength(1)
+    expect(runs[0].closed).toBe(true)
+    expect(runs[0].faces).toHaveLength(16)
+  })
+
+  it('closes a 17-sided ring with two 25.3 degree joints into one closed run', () => {
+    const turns = [25.3, 25.3, ...Array<number>(15).fill((360 - 2 * 25.3) / 15)]
+    const runs = build([{ id: 0, outer: turnPolygon(turns, 20), z: [0, 10] }]).runs()
+
+    expect(runs).toHaveLength(1)
+    expect(runs[0].closed).toBe(true)
+    expect(runs[0].faces).toHaveLength(17)
+  })
+
+  it.each<[string, number]>([
+    ['octagon', 8],
+    ['12-gon', 12],
+    ['14-gon', 14],
+  ])('leaves a regular %s as open faces of their own', (_name, sides) => {
+    const turns = Array<number>(sides).fill(360 / sides)
+    const runs = build([{ id: 0, outer: turnPolygon(turns, 20), z: [0, 10] }]).runs()
+
+    expect(runs).toHaveLength(sides)
+    expect(runs.every((run) => !run.closed && run.faces.length === 1)).toBe(true)
+  })
+
+  it('keeps a square and a box with 45 degree chamfers as open runs of their own', () => {
+    const chamfered: [number, number][] = [
+      [1, 0],
+      [9, 0],
+      [10, 1],
+      [10, 7],
+      [9, 8],
+      [1, 8],
+      [0, 7],
+      [0, 1],
+    ]
+    const square = build([{ id: 0, outer: RECT_10X8, z: [0, 10] }]).runs()
+    const box = build([{ id: 0, outer: chamfered, z: [0, 10] }]).runs()
+
+    expect(square).toHaveLength(4)
+    expect(box).toHaveLength(8)
+    for (const runs of [square, box]) expect(runs.every((run) => !run.closed && run.faces.length === 1)).toBe(true)
+  })
+
+  it('keeps an outline open where the wide joints are more than a quarter of its joints', () => {
+    const wide = 5
+    const narrow = 16 - wide
+    const turns = [...Array<number>(wide).fill(30), ...Array<number>(narrow).fill((360 - 30 * wide) / narrow)]
+    const runs = build([{ id: 0, outer: turnPolygon(turns, 20), z: [0, 10] }]).runs()
+
+    expect(runs).toHaveLength(wide)
+    expect(runs.every((run) => !run.closed)).toBe(true)
+  })
+
+  it('closes an outline where the wide joints are exactly a quarter of its joints', () => {
+    const wide = 4
+    const narrow = 16 - wide
+    const turns = [...Array<number>(wide).fill(30), ...Array<number>(narrow).fill((360 - 30 * wide) / narrow)]
+    const runs = build([{ id: 0, outer: turnPolygon(turns, 20), z: [0, 10] }]).runs()
+
+    expect(runs).toHaveLength(1)
+    expect(runs[0].closed).toBe(true)
+    expect(runs[0].faces).toHaveLength(16)
+  })
+
+  it('keeps an open wall line with one 32 degree joint as today', () => {
+    const corner = walk([0, 0], 0, 10)
+    const after = walk(corner, 32, 10)
+    const end = walk(after, 32, 10)
+    const runs = wallRuns([
+      [[-10, 0], corner],
+      [corner, after],
+      [after, end],
+    ])
+
+    expect(runs.map((run) => [run.faces, run.closed])).toEqual([
+      [1, false],
+      [2, false],
+    ])
+  })
+
+  it('gives a closing ring the same runs whatever its start vertex and triangle order', () => {
+    const turns = [32, ...Array<number>(15).fill((360 - 32) / 15)]
+    const outer = turnPolygon(turns, 20)
+    const plain = build([{ id: 0, outer, z: [0, 10] }])
+    const expected = plain.runs()
+    const seam = endPoint(expected[0].faces[0], expected[0].faces[0].s0, plain.stats)
+
+    for (const [rotateStart, reverseTriangles] of [
+      [1, false],
+      [5, true],
+      [9, false],
+    ] as const) {
+      const built = build([{ id: 0, outer, z: [0, 10] }], { rotateStart, reverseTriangles })
+      const runs = built.runs()
+      const start = endPoint(runs[0].faces[0], runs[0].faces[0].s0, built.stats)
+
+      expect(runs).toHaveLength(1)
+      expect(runs[0].closed).toBe(expected[0].closed)
+      expect(runs[0].faces).toHaveLength(expected[0].faces.length)
+      expect(Math.abs(runs[0].length - expected[0].length)).toBeLessThan(0.01)
+      expect(Math.hypot(start[0] - seam[0], start[1] - seam[1])).toBeLessThan(0.01)
+    }
+  })
+
+  /** The runs of a 10 m high outline, longest first, by face count and closure. */
+  function outlineRuns(outer: readonly (readonly [number, number])[]): [number, boolean][] {
+    return build([{ id: 0, outer, z: [0, 10] }], { roof: 'none' })
+      .runs()
+      .map((run): [number, boolean] => [run.faces.length, run.closed])
+      .sort((a, b) => b[0] - a[0])
+  }
+
+  /** The runs of a ring with these corner turns, longest first, by face count and closure. */
+  function ringRuns(turnsDeg: readonly number[], radius = 20): [number, boolean][] {
+    return outlineRuns(turnPolygon(turnsDeg, radius))
+  }
+
+  /** 10 m high walls from point to point as one feature's geometry, each facing right of its walk. */
+  function wallGeometry(walls: readonly (readonly [readonly [number, number], readonly [number, number]])[]) {
+    const positions = walls.flatMap(([a, b]) => [...a, 0, ...b, 0, ...b, 10, ...a, 10])
+    return {
+      positions: new Float32Array(positions),
+      featureIds: new Float32Array(walls.length * 4),
+      indices: new Uint16Array(walls.flatMap((_, w) => [0, 1, 2, 0, 2, 3].map((v) => 4 * w + v))),
+      modelMatrix: ENU,
+    }
+  }
+
+  it('keeps a chain that does not close open at its one wide joint among eleven', () => {
+    const points: [number, number][] = [[0, 0]]
+    for (let i = 0; i < 12; i++) points.push(walk(points[i], 10 * i + (i > 5 ? 20 : 0), 10))
+    const { runs } = placed(wallGeometry(points.slice(1).map((point, i) => [points[i], point] as const)), ENU)
+
+    expect(runs.map((run) => [run.faces.length, run.closed])).toEqual([
+      [6, false],
+      [6, false],
+    ])
+  })
+
+  it('closes a ring at a joint of 34 degrees and leaves it open at one of 36', () => {
+    const ring = (wide: number) => ringRuns([wide, ...Array<number>(15).fill((360 - wide) / 15)])
+
+    expect(ring(34)).toEqual([[16, true]])
+    expect(ring(36)).toEqual([[16, false]])
+  })
+
+  /**
+   * A 16-sided ring whose one wide joint turns left by `ringTurn`, and a wall leaving that corner at
+   * `wallTurn`, positive to the left.
+   */
+  function ringWithBranch(ringTurn: number, wallTurn: number, wallLength?: number) {
+    const outer = turnPolygon([ringTurn, ...Array<number>(15).fill((360 - ringTurn) / 15)], 20)
+    const sides = outer.map((point, i) => [point, outer[(i + 1) % outer.length]] as const)
+    const corner = outer[1]
+    const length = wallLength ?? Math.hypot(outer[2][0] - corner[0], outer[2][1] - corner[1])
+    return wallGeometry([...sides, [corner, walk(corner, 90 + wallTurn, length)] as const])
+  }
+
+  it('takes the smaller turn of two joints that could close a chain', () => {
+    const shape = (ringTurn: number, wallTurn: number) =>
+      placed(ringWithBranch(ringTurn, wallTurn, 30), ENU)
+        .runs.map((run) => [run.faces.length, run.closed])
+        .sort((a, b) => Number(b[0]) - Number(a[0]))
+
+    expect(shape(28, 34)).toEqual([
+      [16, true],
+      [1, false],
+    ])
+    expect(shape(34, 28)).toEqual([
+      [16, false],
+      [1, false],
+    ])
+  })
+
+  it('takes the same one of two joints with equal turns in any triangle order', () => {
+    // The ring's first wall ends at (0, 0) walking east. The ring's next wall and a wall of its own leave there as
+    // mirror images, 30 degrees to either side; the first wall alone reaches 0.5 m lower, so the base lies on the
+    // mirror line and the two joints tie to the last bit.
+    const outer = turnPolygon([30, ...Array<number>(15).fill(22)], 20)
+    const ring = outer.map(([x, y], i): [number, number] => (i < 2 ? [y - outer[1][1], 0] : [y - outer[1][1], 20 - x]))
+    const sides = ring.map((point, i) => [point, ring[(i + 1) % ring.length]] as const)
+    const geometry = wallGeometry([...sides, [ring[1], [ring[2][0], -ring[2][1]]]])
+    geometry.positions[2] = -0.5
+    geometry.positions[5] = -0.5
+    const triangles = Array.from({ length: geometry.indices.length / 3 }, (_, t) => [
+      ...geometry.indices.subarray(3 * t, 3 * t + 3),
+    ])
+    const expected = placed(geometry, ENU).runs
+    const orders = [5, 13, 23, 33].map((step) => triangles.map((_, i) => triangles[(i * step) % triangles.length]))
+    for (const order of [[...triangles].reverse(), ...orders]) {
+      const { runs } = placed({ ...geometry, indices: new Uint16Array(order.flat()) }, ENU)
+
+      expect(runs.map((run) => run.closed).sort()).toEqual(expected.map((run) => run.closed).sort())
+      expectSameRuns(runs, expected, 1e-6)
+    }
+  })
+
+  it('closes a ring of 250 faces and leaves one of 300, past the per-feature cap, as its open runs', () => {
+    const ring = (faces: number) => {
+      const turns = Array<number>(faces).fill(300 / (faces - 2))
+      turns[0] = 30
+      turns[faces / 2] = 30
+      return ringRuns(turns, 2000)
+    }
+
+    expect(ring(250)).toEqual([[250, true]])
+    expect(ring(300)).toEqual([
+      [150, false],
+      [150, false],
+    ])
+  })
+
+  it('keeps as many walls of two 150-sided rings as their open runs do, past the per-feature cap', () => {
+    const turns = Array<number>(150).fill(300 / 148)
+    turns[0] = 30
+    turns[75] = 30
+    const rings = [0, 400].map((east) => ({
+      id: 0,
+      outer: turnPolygon(turns, 60).map(([x, y]) => [x + east, y] as const),
+      z: [0, 40] as const,
+    }))
+    const { runs } = tabled(prismGeometry(rings, { roof: 'none' }))
+    expect(runs.map((run) => [run.faces.length, run.closed])).toEqual([
+      [75, false],
+      [75, false],
+      [75, false],
+    ])
+  })
+
+  it('leaves a ring open where closing it would lift the lowest windows of half its walls by a storey', () => {
+    const turns = Array<number>(16).fill(300 / 14)
+    turns[0] = 30
+    turns[8] = 30
+    const ring = turnPolygon(turns, 10)
+    const geometry = wallGeometry(ring.map((from, i) => [from, ring[(i + 1) % 16]] as const))
+    // One wall in the middle of the second half starts 7 m up.
+    for (const vertex of [0, 1]) geometry.positions[(4 * 12 + vertex) * 3 + 2] = 7
+    const bottoms = tabled(geometry).runs.map((run) => [
+      run.faces.length,
+      Math.round(Math.max(...run.faces.map((face) => face.h0))),
+    ])
+    expect(bottoms.sort((a, b) => a[1] - b[1])).toEqual([
+      [8, 0],
+      [8, 7],
+    ])
+  })
+
+  it('closes a ring where closing it lifts the lowest windows of half its walls by 0.8 m and not 1.2 m', () => {
+    const ring = (startUp: number) => {
+      const turns = Array<number>(16).fill(300 / 14)
+      turns[0] = 30
+      turns[8] = 30
+      const outline = turnPolygon(turns, 10)
+      const geometry = wallGeometry(outline.map((from, i) => [from, outline[(i + 1) % 16]] as const))
+      for (const vertex of [0, 1]) geometry.positions[(4 * 12 + vertex) * 3 + 2] = startUp
+      return tabled(geometry).runs.map((run) => [run.faces.length, run.closed])
+    }
+
+    expect(ring(1.2)).toEqual([
+      [8, false],
+      [8, false],
+    ])
+    expect(ring(0.8)).toEqual([[16, true]])
+  })
+
+  it('closes a ring where closing it drops the highest windows of half its walls by 0.4 m and not 0.6 m', () => {
+    const ring = (drop: number) => {
+      const turns = Array<number>(16).fill(300 / 14)
+      turns[0] = 30
+      turns[8] = 30
+      const outline = turnPolygon(turns, 10)
+      const geometry = wallGeometry(outline.map((from, i) => [from, outline[(i + 1) % 16]] as const))
+      for (const vertex of [2, 3]) geometry.positions[(4 * 12 + vertex) * 3 + 2] = 10 - drop
+      return tabled(geometry).runs
+    }
+    const open = ring(0.6).map((run) => [
+      run.faces.length,
+      run.closed,
+      Math.round(Math.min(...run.faces.map((face) => face.h1))),
+    ])
+
+    expect(open.sort((a, b) => Number(a[2]) - Number(b[2]))).toEqual([
+      [8, false, 9],
+      [8, false, 10],
+    ])
+    expect(ring(0.4).map((run) => [run.faces.length, run.closed])).toEqual([[16, true]])
+  })
+
+  it('keeps a ring open where rejoining a narrow low wall would drop the highest windows of the other half by 20 m', () => {
+    const turns = Array<number>(16).fill((360 - 60 - 2 * 5.7) / 12)
+    turns[0] = 30
+    turns[8] = 30
+    turns[11] = 5.7
+    turns[12] = 5.7
+    const outline = turnPolygon(turns, 20)
+    const geometry = wallGeometry(outline.map((from, i) => [from, outline[(i + 1) % 16]] as const))
+    // Wall 12 is narrow, 20 m lower than the others, and rejoined to the walls beside it.
+    for (let wall = 0; wall < 16; wall++) {
+      if (wall === 12) continue
+      for (const vertex of [2, 3]) geometry.positions[(4 * wall + vertex) * 3 + 2] = 30
+    }
+    const runs = tabled(geometry).runs.map((run) => [
+      run.faces.length,
+      run.closed,
+      Math.round(Math.min(...run.faces.map((face) => face.h1))),
+    ])
+
+    expect(runs.sort((a, b) => Number(a[2]) - Number(b[2]))).toEqual([
+      [8, false, 10],
+      [8, false, 30],
+    ])
+  })
+
+  /** The runs of a 17-sided ring cut by two 25.3 degree joints into 8 walls of one height range and 9 of another. */
+  function halvesRuns(eight: readonly [number, number], nine: readonly [number, number]): [number, boolean][] {
+    const turns = Array<number>(17).fill((360 - 2 * 25.3) / 15)
+    turns[0] = 25.3
+    turns[8] = 25.3
+    const outline = turnPolygon(turns, 10)
+    const geometry = wallGeometry(outline.map((from, i) => [from, outline[(i + 1) % 17]] as const))
+    for (let wall = 0; wall < 17; wall++) {
+      const [bottom, top] = wall >= 1 && wall <= 8 ? eight : nine
+      for (const [vertex, height] of [bottom, bottom, top, top].entries()) {
+        geometry.positions[(4 * wall + vertex) * 3 + 2] = height
+      }
+    }
+    return tabled(geometry)
+      .runs.map((run): [number, boolean] => [run.faces.length, run.closed])
+      .sort((a, b) => b[0] - a[0])
+  }
+
+  it.each<[string, [number, number], [number, number]]>([
+    ['start 0.8 m apart', [0, 10], [0.8, 10]],
+    ['end 0.4 m apart', [0, 10], [0, 10.4]],
+  ])('closes a 17-sided ring whose halves %s', (_name, eight, nine) => {
+    expect(halvesRuns(eight, nine)).toEqual([[17, true]])
+  })
+
+  it.each<[string, [number, number], [number, number]]>([
+    ['start 1.2 m apart', [0, 10], [1.2, 10]],
+    ['end 0.6 m apart', [0, 10], [0, 10.6]],
+    ['have rows at 0 to 5.5 m and 2.9 to 8.4 m', [0, 5.5], [2.9, 8.4]],
+    ['are 14 m and 11.5 m high', [0, 14], [0, 11.5]],
+    ['are 12.3 m and 11.9 m high, on two sides of the tower strips', [0, 12.3], [0, 11.9]],
+  ])('leaves a 17-sided ring open whose halves %s', (_name, eight, nine) => {
+    expect(halvesRuns(eight, nine)).toEqual([
+      [9, false],
+      [8, false],
+    ])
+  })
+
+  /** A box around the origin whose corners are arcs of `radius`, each turning by `cornerTurns` (summing to 90). */
+  function roundedBox(
+    width: number,
+    depth: number,
+    radius: number,
+    cornerTurns: readonly number[],
+  ): [number, number][] {
+    const sides = [0, 1, 2, 3].flatMap((quarter) => {
+      const x = (quarter === 0 || quarter === 3 ? 1 : -1) * (width / 2 - radius)
+      const y = (quarter < 2 ? 1 : -1) * (depth / 2 - radius)
+      return sideAngles(cornerTurns).map((turned): [number, number] => {
+        const radians = ((90 * quarter + turned) * Math.PI) / 180
+        return [90 * quarter + turned, x * Math.cos(radians) + y * Math.sin(radians) + radius]
+      })
+    })
+    return sidesPolygon(sides)
+  }
+
+  it.each([
+    [60, 60],
+    [80, 40],
+  ])('leaves a %i x %i m hangar with rounded corners as one open run a side', (width, depth) => {
+    expect(outlineRuns(roundedBox(width, depth, 6, [20, 20, 20, 30]))).toEqual([
+      [4, false],
+      [4, false],
+      [4, false],
+      [4, false],
+    ])
+  })
+
+  it.each<[string, string, number, number, boolean]>([
+    ['closes', 'just under', 1.6, 0.1239, true],
+    ['leaves open', 'just over', 1.65, 0.1259, false],
+  ])(
+    '%s a 16-sided ring with one wide joint and one face %s an eighth of its length',
+    (_verb, _side, pulledIn, share, closed) => {
+      // Pulling one side in towards the middle lengthens it.
+      const angles = sideAngles([32, ...Array<number>(15).fill((360 - 32) / 15)])
+      const outer = sidesPolygon(angles.map((degrees, i) => [degrees, i === 8 ? 20 - pulledIn : 20] as const))
+      const runs = build([{ id: 0, outer, z: [0, 10] }], { roof: 'none' }).runs()
+      const longest = Math.max(...runs[0].faces.map((face) => face.s1 - face.s0))
+
+      expect(longest / runs[0].length).toBeCloseTo(share, 3)
+      expect(runs.map((run) => [run.faces.length, run.closed])).toEqual([[16, closed]])
+    },
+  )
+
+  it('closes a 30 x 20 m oval of 24 faces with its wide joints at the tight ends', () => {
+    const turns = Array<number>(24).fill((360 - 2 * 30) / 22)
+    turns[0] = 30
+    turns[12] = 30
+    const sides = sideAngles(turns).map((degrees): [number, number] => {
+      const radians = (degrees * Math.PI) / 180
+      return [degrees, Math.hypot(15 * Math.cos(radians), 10 * Math.sin(radians))]
+    })
+
+    expect(outlineRuns(sidesPolygon(sides))).toEqual([[24, true]])
+  })
+
+  it('counts the closing pass over 3,000 faces with 30 degree turns, at most 8 looks a face', () => {
+    const faces = 3000
+    const points: [number, number][] = [[0, 0]]
+    for (let i = 0; i < faces; i++) points.push(walk(points[i], 30 * i, 5 + 0.05 * i))
+    const { work, runs } = tabled(wallGeometry(points.slice(1).map((point, i) => [points[i], point] as const)))
+    const linkWork = work.reduce((sum, done) => sum + done.linkWork, 0)
+    // The first pass: two wall triangles a face, the faces, and each face's one neighbour as a candidate.
+    const closing = linkWork - 2 * faces - faces - (faces - 1)
+
+    expect(runs.every((run) => !run.closed && run.faces.length === 1)).toBe(true)
+    // Every joint is looked at, and every face is walked.
+    expect(closing).toBeGreaterThanOrEqual(2 * (faces - 1))
+    expect(closing).toBeLessThanOrEqual(8 * faces)
   })
 
   it('keeps s0 and s1 as the foot ends of a triangle standing on its tip where walls do not lean', () => {

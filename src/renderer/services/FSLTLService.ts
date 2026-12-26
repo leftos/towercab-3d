@@ -24,7 +24,6 @@
  */
 
 import type {
-  ConversionProgress,
   FSLTLAirlineInfo,
   FSLTLModel,
   FSLTLRegistry,
@@ -32,13 +31,7 @@ import type {
   FSLTLTypeInfo,
   VMRRule,
 } from '../types/fsltl'
-import {
-  createEmptyRegistry,
-  DEFAULT_CONVERSION_PROGRESS,
-  parseModelName,
-  registryFromJSON,
-  registryToJSON,
-} from '../types/fsltl'
+import { createEmptyRegistry, parseModelName, registryFromJSON, registryToJSON } from '../types/fsltl'
 // Note: useSettingsStore was used for enableFsltlModels setting, now disabled
 import { isTauri } from '../utils/tauriApi'
 import { aircraftDimensionsService } from './AircraftDimensionsService'
@@ -87,9 +80,6 @@ class FSLTLServiceClass {
 
   /** Whether registry has been loaded from IndexedDB */
   private registryLoaded = false
-
-  /** Current conversion progress */
-  private _conversionProgress: ConversionProgress = { ...DEFAULT_CONVERSION_PROGRESS }
 
   /** Event listeners for model updates */
   private updateListeners: Array<() => void> = []
@@ -948,34 +938,6 @@ class FSLTLServiceClass {
    */
   clearStorageError(): void {
     this._lastStorageError = null
-  }
-
-  // ==========================================================================
-  // CONVERSION PROGRESS
-  // ==========================================================================
-
-  /**
-   * Get current conversion progress
-   */
-  get conversionProgress(): ConversionProgress {
-    return { ...this._conversionProgress }
-  }
-
-  /**
-   * Update conversion progress
-   */
-  updateProgress(progress: Partial<ConversionProgress>): void {
-    this._conversionProgress = {
-      ...this._conversionProgress,
-      ...progress,
-    }
-  }
-
-  /**
-   * Reset conversion progress to idle
-   */
-  resetProgress(): void {
-    this._conversionProgress = { ...DEFAULT_CONVERSION_PROGRESS }
   }
 
   // ==========================================================================

@@ -108,21 +108,22 @@ The round button at the right edge, above the controls bar, shows or hides the v
 
 ### Device Optimization
 
-On first connection from a touch device, you'll be prompted to apply optimized graphics settings:
+A new install starts with graphics settings chosen for the device: the desktop app and a desktop browser get full settings with 3D buildings on, iPads and other wide touch screens lighter ones with buildings on at reduced detail, and phones, Android tablets and low-end touch devices other than iPads the lightest, with buildings off.
+
+A new install and a reset also set the replay length: 15 minutes in the desktop app and a desktop browser, 5 on an iPad or other wide touch screen, 3 on a phone.
+
+In a browser on a touch device, you may also be offered optimized settings, but only when applying them would change something; a new iPad or phone already has them and sees no window. The window lists what it sets. **Apply Optimizations** leaves **Show 3D Buildings** as you have it, and **Keep My Settings** closes it. The desktop app never shows it.
 
 **iPad/Tablet Preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
-- Reduced shadow quality for smoother performance
+- Shadows off for smoother performance
 - Lower MSAA anti-aliasing (2x instead of 4x)
 - Smaller tile cache to conserve memory
 - Lower weather quality (Medium)
 - 3D building detail Reduced (phones too)
+- Replay kept for 5 minutes (3 on phones)
 - Optimized for 60 FPS on mobile devices
 
-**Desktop Preset:**
-- Full quality graphics settings maintained
-- Recommended for PCs and laptops with dedicated GPUs
-
-You can always manually adjust these settings later in the Graphics tab.
+You can change these later in **Settings > Graphics & Weather**, by hand or with [Graphics Quality](#graphics--weather-tab).
 
 ### URL Bookmarks (Direct Links)
 
@@ -630,6 +631,8 @@ Each viewport maintains its own:
 ### Performance Considerations
 
 - Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets in Settings > Graphics & Weather)
+- Each inset keeps drawing while its camera is still, up to its frame rate setting, and shows the same time of day as the main view (Real Time or your Fixed Time)
+- With three or more insets, if the main view cannot keep up, the insets take turns drawing, so each may update less often; they all draw every time again once there is room. This needs no setting, and a computer limited by its graphics card may not trigger it
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 
@@ -730,21 +733,37 @@ TowerCab 3D displays real-time weather based on METAR reports.
 **Fog Effects:**
 - Visibility-based fog that limits terrain draw distance
 - Visual fog at the visibility boundary, drawn behind aircraft, buildings and terrain that are closer than the fog (not drawn in top-down view)
-- Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the visibility changes (a new METAR, or a move of the interpolated visibility); the Visibility Scale slider, the fog toggle and the top-down view apply at once
+- Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the report changes (a new METAR, or a move of the interpolated weather); the Visibility Scale slider, the fog toggle and the top-down view apply at once
+- The fog takes its colour from what the report says is in the air: fog, mist (BR), haze (HZ, and dust or sand: DU, SA, SS, DS) or smoke (FU, and volcanic ash: VA), with the neutral fog grey when it names none. With more than one, smoke wins over haze, haze over fog and fog over mist. Recent, vicinity and low drifting groups (REFG, VCFG, DRSA) do not count. Between stations, the nearest one's report decides
+- With a low sun, the fog glows warm towards it. There is no glow under a broken or overcast cloud layer that is being drawn, or with a vertical visibility; with Enable Clouds off the glow shows, and switching clouds applies it at once
+- Fog is as thick as the report says: near the ground, about 5% of the contrast is left at the reported visibility, so things beyond it are practically gone
+- A report with a vertical visibility (`VV002`, or `VV///`) means the sky cannot be seen, and the fog then hides the open sky as well. Shallow or patchy fog (MIFG, BCFG) reported with a good visibility is not drawn
 - Adjustable intensity and visibility scale
 - A METAR reporting 9999, CAVOK or 10SM counts as 10 statute miles, so no fog is drawn
 
 **Cloud Layers:**
 - Clouds positioned at METAR-reported ceiling altitudes, hidden by anything closer to the camera
 - With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
-- Scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
+- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
 - Aircraft behind clouds may have hidden datablocks
+- Drift with the reported wind (between stations, the interpolated one), easing to a new wind over about a minute; with no wind they come to a stop, after about 100 seconds. Gusts are left out
+- A layer moves at the reported speed at ground level, rising evenly to twice that at 3,000 m above the ground and higher
+- With variable wind the clouds keep the last known direction at the new speed, or stand still if none is known
 
 **Rain and Snow:**
 - Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
+- [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
 - Not drawn in inset viewports or the top-down view
+
+**Wet Ground:**
+- In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows. Snow and ice pellets do not wet it
+- Raindrops splash on the wet ground only close to the camera: the splashes fade from 15 m away and end at 25 m, so a camera high above the ground, as in a tall tower cab, shows none. Drizzle and hail make no splashes
+- Heavy rain soaks dry ground in 1 minute, and soaked ground is dry 10 minutes after the rain stops. At an airport where it already rains, the ground is wet at once
+- Reflections show only what is on screen, and the tower cab stays dry
+- Needs Show Precipitation (Rain/Snow) on and [Weather Quality](#weather-settings) at Medium or High
+- Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off
 
 **Lightning:**
 - In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
@@ -770,8 +789,8 @@ When weather effects are enabled:
 | Fog Intensity | How thick weather fog looks (0.5x-2x) |
 | Visibility Scale | Multiplier for fog distance (2x = see twice as far as METAR) |
 | Enable Clouds | Toggle cloud layer display on/off |
-| Weather Quality | Cloud and fog detail (Low, Medium, High). Lower draws clouds nearer and coarser for a faster frame; smaller inset windows automatically use a lower quality |
-| Show Precipitation (Rain/Snow) | Toggle rain and snow on/off |
+| Weather Quality | Cloud, fog, rain and snow detail (Low, Medium, High). Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows automatically use a lower quality. Low also leaves the ground dry in rain. |
+| Show Precipitation (Rain/Snow) | Toggle rain, snow and wet ground on/off |
 | Precipitation Intensity | Multiplier for the number of drops and flakes (0.5x-2x) |
 
 ### Automatic Weather Updates
@@ -850,6 +869,8 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 
 The credits for the terrain and imagery it unlocks are in the strip at the bottom of the main view and in Settings > About.
 
+**Google Maps imagery** (optional, with your own API key under **Imagery Provider** on this tab): if Google refuses the key or cannot be reached, Bing imagery is shown instead and the main view says so for 8 seconds, once per key. If Bing cannot be loaded either, the imagery already on screen stays and the message says no other imagery is available.
+
 ### Aircraft & Labels Tab
 
 | Setting | Description | Default |
@@ -882,32 +903,47 @@ The credits for the terrain and imagery it unlocks are in the strip at the botto
 
 ### Graphics & Weather Tab
 
+**Graphics Quality**, at the top of the tab, sets the graphics settings all at once:
+
+| Level | For |
+|-------|-----|
+| **Low** | Phones and slow computers: no 3D buildings or shadows |
+| **Medium** | Tablets and laptops: simpler 3D buildings, no shadows |
+| **High** | The standard look: detailed 3D buildings and shadows |
+| **Ultra** | A strong graphics card: sharper ground, more houses and smoother edges |
+
+It reads **Custom** as soon as a setting that a level sets is changed by hand. Picking a level over a Custom mix keeps that mix, and picking **Custom** brings it back; Custom is greyed out while there is none to bring back. A reset forgets it, and settings export leaves it out.
+
+A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length or 3D buildings in insets.
+
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Max Framerate** | Limit rendering framerate | 60 |
-| **MSAA Samples** | Anti-aliasing quality | 4x |
-| **Terrain Quality** | Level of terrain detail | High (3) |
+| **MSAA Samples** | Anti-aliasing quality | 4x (iPad 2x, phone 1x) |
+| **Terrain Quality** | Level of terrain detail | High (3) (iPad 2, phone 1) |
 | **Terrain Flattening** | Flatten runways/taxiways for smooth ground movement | On |
 | **Terrain Blend Distance** | Transition zone at surface edges | 50m |
-| **Show 3D Buildings** | OpenStreetMap building models, and the models of [scenery mods](#scenery-mods): **On**, **Main Only** (not in insets) or **Off** | Off |
+| **Show 3D Buildings** | OpenStreetMap building models, and the models of [scenery mods](#scenery-mods): **On**, **Main Only** (not in insets) or **Off** | On (phone Off) |
 | **Building Quality** | LOD for 3D buildings | Low |
 | **Building Detail** | With 3D buildings on: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
-| **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On |
+| **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On (iPad and phone Off) |
 | **Shadow Mode** | Which objects cast shadows | Aircraft Only |
 | **Enable Fog** | METAR-based fog effects | On |
 | **Fog Intensity** | Fog opacity multiplier | 1x |
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
-| **Weather Quality** | Cloud and fog detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
-| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
+| **Weather Quality** | Cloud, fog, rain and snow detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
+| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR, and wet ground in rain | On |
 | **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |
+
+In the Default column here and on the Performance tab, "iPad" means iPads and other wide touch screens in a browser, and "phone" means phones, Android tablets and low-end touch devices other than iPads.
 
 **Terrain Quality Levels:**
 1. **Low**: Fastest loading, minimal detail
 2. **Medium-Low**: Balanced performance
-3. **High**: Good detail (default)
+3. **High**: Good detail (default on desktop)
 4. **Very High**: Detailed terrain
 5. **Ultra**: Maximum detail (may impact performance)
 
@@ -938,11 +974,11 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles |
+| **In-Memory Tile Cache** | Cached terrain tiles in memory | 2000 tiles (iPad 500, phone 200) |
 | **Disk Cache Size** | Persistent tile cache on disk | 2 GB |
 | **Aircraft Data Radius** | How far from your airport aircraft are processed and drawn; the whole traffic feed is still received, and followed aircraft stay drawn beyond it | 100 nm |
 | **Max Aircraft Count** | Limit on aircraft shown, labels and models alike; the closest to the camera are picked, and the followed aircraft is always among them | 200 |
-| **Max Replay Duration** | How far back replay can go | 15 min |
+| **Max Replay Duration** | How far back replay can go | 15 min (iPad 5, phone 3) |
 
 **Performance Tips:**
 - Lower terrain quality for smoother performance on older hardware
@@ -988,7 +1024,7 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 2. Set your **MSFS Community folder path** (auto-detected if MSFS is installed)
 3. Enable **FSLTL** and/or **AIG** models as desired
 4. Set **Model Priority** to choose which source takes precedence when both have a livery
-5. Optionally configure a **Cache Directory** for persistent storage
+5. Optionally configure a **Cache Directory** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
 
 ### Model Matching
 
@@ -1244,6 +1280,15 @@ See [MODDING.md](MODDING.md) for complete modding instructions including:
 2. Press Escape to clear any active states
 3. Press R to reset the camera
 4. Check if a modal or input field has focus
+
+### "Settings could not be read" at Start
+
+**Symptom:** The loading screen stays, with a card about the settings
+
+**Solutions:**
+1. "Settings could not be read": another program holds the file. Click **Retry**
+2. "The settings file is damaged": click **Start over with defaults**. Your settings are reset, map key included; saved views stay, and the damaged file is kept beside the new one with `.corrupt-` in its name
+3. In a remote browser: check that the computer running TowerCab 3D is on and reachable, then click **Retry**
 
 ### Mods Not Loading
 

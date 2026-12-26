@@ -161,6 +161,16 @@ export function facadeHash12(p: Vec2): number {
 }
 
 /**
+ * Seed numbers that place a window's glass, lit, group and bay picks at different points: the shader
+ * reads the same constants in `facadeShader.ts`.
+ */
+export const LIT_SEED_SCALE = 1.37
+export const LIT_SEED_OFFSET: Vec2 = [7, 3]
+export const GROUP_SEED_OFFSET: Vec2 = [13, 5]
+export const BAY_SEED_SCALE = 1.91
+export const BAY_SEED_ROW = 7.5
+
+/**
  * The hashes that pick a window's glass shade and whether it is lit, as the shader takes them from
  * the window's cell and its run's identity.
  *
@@ -177,25 +187,33 @@ export function windowHashes(cell: Vec2, run: number): { glass: number; lit: num
 
 /**
  * The points a window's glass and lit picks hash before its run's identity, as the shader seeds them:
- * two different points for every cell.
+ * two different points for every cell. The row is clamped at 0, so the foot in the base band takes
+ * the ground row's picks, as the shader's `pickId`.
  *
  * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
  */
 export function cellSeeds(cell: Vec2): { glass: Vec2; lit: Vec2 } {
-  const id: Vec2 = [Math.floor(cell[0]), Math.floor(cell[1])]
-  return { glass: id, lit: [id[0] * 1.37 + 7, id[1] * 1.37 + 3] }
+  const id: Vec2 = [Math.floor(cell[0]), Math.max(Math.floor(cell[1]), 0)]
+  return {
+    glass: id,
+    lit: [id[0] * LIT_SEED_SCALE + LIT_SEED_OFFSET[0], id[1] * LIT_SEED_SCALE + LIT_SEED_OFFSET[1]],
+  }
 }
 
 /**
  * The point a window's lit group hashes before its run's identity, as the shader's `facadeWindowLit`
  * seeds it: the group's place along its row and the row, scaled by `LIT_GROUP_SCALE` and offset.
+ * The row is clamped at 0 like `cellSeeds`.
  *
  * @param cell - The point's place in the fitted grid (`FacadeFit.cell`)
  * @param groupBays - Bays a lit group spans along a row (`FacadeLight.groupBays`)
  */
 export function groupSeed(cell: Vec2, groupBays: number): Vec2 {
-  const id: Vec2 = [Math.floor(cell[0]), Math.floor(cell[1])]
-  return [Math.floor(id[0] / groupBays) * LIT_GROUP_SCALE + 13, id[1] * LIT_GROUP_SCALE + 5]
+  const id: Vec2 = [Math.floor(cell[0]), Math.max(Math.floor(cell[1]), 0)]
+  return [
+    Math.floor(id[0] / groupBays) * LIT_GROUP_SCALE + GROUP_SEED_OFFSET[0],
+    id[1] * LIT_GROUP_SCALE + GROUP_SEED_OFFSET[1],
+  ]
 }
 
 /** Share of a lit group's windows that glow, and of a dark group's. */
@@ -412,7 +430,7 @@ export function bayPick(bay: number, run: number): number {
  * @param bay - The bay's index along its run
  */
 export function bayPickSeed(bay: number): Vec2 {
-  return [bay * 1.91, 7.5]
+  return [bay * BAY_SEED_SCALE, BAY_SEED_ROW]
 }
 
 /**

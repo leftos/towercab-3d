@@ -66,7 +66,7 @@ export function cloudCoverage(cover: string): number {
 
 /**
  * Convert METAR cloud layers to CloudLayer format, dropping layers with no
- * cloud cover.
+ * cloud cover and carrying each layer's convective suffix.
  *
  * @param clouds - METAR cloud layers, base in feet AGL
  * @returns Cloud layers in the given order, altitude in meters AGL
@@ -78,5 +78,6 @@ export function toCloudLayers(clouds: readonly MetarCloudLayer[]): CloudLayer[] 
       altitude: c.base * 0.3048, // Convert feet to meters
       coverage: cloudCoverage(c.cover),
       type: c.cover.toUpperCase(),
+      convective: c.convective,
     }))
 }

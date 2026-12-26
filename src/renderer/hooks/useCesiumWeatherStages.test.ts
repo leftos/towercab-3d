@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WeatherStagesOptions } from '@/hooks/useCesiumWeatherStages'
+import type { PrecipitationState } from '@/types'
 
 /**
  * Drives `useCesiumWeatherStages` without a DOM: react's hooks are replaced by a minimal
@@ -118,6 +119,7 @@ const settings = vi.hoisted(() => ({
     fogIntensity: 1,
     stageQuality: 'high' as string,
     showLightning: true,
+    showPrecipitation: true,
   },
 }))
 vi.mock('@/stores/settingsStore', () => ({
@@ -126,13 +128,23 @@ vi.mock('@/stores/settingsStore', () => ({
 
 const weather = vi.hoisted(() => ({
   cloudLayers: [] as unknown[],
-  currentMetar: null as { icaoId: string; visib?: number } | null,
+  currentMetar: null as {
+    icaoId: string
+    visib?: number
+    skyObscured?: boolean
+    obscuration?: 'fog' | 'mist' | 'haze' | 'smoke' | null
+  } | null,
   lastFetchTime: 0,
   isDebugOverriding: false,
   error: null as string | null,
   useInterpolation: false,
-  interpolatedWeather: null as { visibility?: number } | null,
-  precipitation: { hasThunderstorm: false },
+  interpolatedWeather: null as {
+    visibility?: number
+    skyObscured?: boolean
+    obscuration?: 'fog' | 'mist' | 'haze' | 'smoke' | null
+  } | null,
+  precipitation: { hasThunderstorm: false } as Partial<PrecipitationState>,
+  wind: { direction: 0, speed: 0, gustSpeed: null as number | null, isVariable: false },
   cameraPosition: null as { lat: number; lon: number } | null,
 }))
 vi.mock('@/stores/weatherStore', () => ({
@@ -143,6 +155,13 @@ vi.mock('@/stores/weatherStageStore', () => ({
   useWeatherStageStore: (selector: (state: { cameraOverride: null; testAircraft: null }) => unknown) =>
     selector({ cameraOverride: null, testAircraft: null }),
 }))
+
+const airport = vi.hoisted(() => ({
+  currentAirport: null as object | null,
+  towerHeight: 50,
+  customTowerPosition: null,
+}))
+vi.mock('@/stores/airportStore', () => ({ useAirportStore: { getState: () => airport } }))
 
 const cesiumFakes = vi.hoisted(() => ({
   created: [] as Array<{ name: string; textureScale?: number; uniforms?: Record<string, () => unknown> }>,
@@ -179,9 +198,19 @@ vi.mock('cesium', async (importOriginal) => {
   }
 })
 
-import { useCesiumWeatherStages, useDrawnFogSource, WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
+import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS, WEATHER_STAGE_GROUND_BLEND_MS, WET_GROUND_LOOK } from '@/constants'
+import { WET_GROUND_SPLASHES } from '@/constants/weather'
+import {
+  splashCellOffset,
+  useCesiumWeatherStages,
+  useDrawnFogSource,
+  WEATHER_STAGE_NAME,
+} from '@/hooks/useCesiumWeatherStages'
+import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
 import { drawnFog } from '@/utils/drawnFog'
+import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
+import { getTowerPosition } from '@/utils/towerHeight'
 import { stageFogDensity } from '@/utils/weatherStage'
 
 function fakeViewer() {
@@ -207,6 +236,13 @@ function fakeViewer() {
     terrainProvider: {},
     camera: {
       positionWC: Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 60),
+      directionWC: Cesium.Cartesian3.normalize(
+        Cesium.Cartesian3.negate(Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 60), new Cesium.Cartesian3()),
+        new Cesium.Cartesian3(),
+      ),
+      get positionCartographic(): Cesium.Cartographic {
+        return Cesium.Cartographic.fromCartesian(this.positionWC) ?? new Cesium.Cartographic()
+      },
       heading: 0,
       frustum: { fovy: Math.PI / 4, aspectRatio: 1.5 },
     },
@@ -215,7 +251,7 @@ function fakeViewer() {
       preRender: new Cesium.Event(),
       terrainProviderChanged: new Cesium.Event(),
       logarithmicDepthBuffer: true,
-      globe: { getHeight: () => undefined },
+      globe: { getHeight: (() => undefined) as (cartographic: Cesium.Cartographic) => number | undefined },
     },
   }
 }
@@ -229,6 +265,7 @@ const OPTIONS: WeatherStagesOptions = {
   interpolatedAircraft: new Map(),
   viewMode: '3d',
   isInset: false,
+  insetAreaShare: null,
 }
 
 let options = OPTIONS
@@ -284,12 +321,22 @@ beforeEach(() => {
   hookState.reset()
   cesiumFakes.created.length = 0
   options = OPTIONS
-  Object.assign(settings.weather, { stageQuality: 'high', showClouds: true, showBabylonFog: true, showLightning: true })
+  Object.assign(settings.weather, {
+    stageQuality: 'high',
+    showClouds: true,
+    showBabylonFog: true,
+    showLightning: true,
+    showPrecipitation: true,
+    visibilityScale: 1,
+  })
   writeMetar('KOAK', false)
   weather.isDebugOverriding = false
   weather.error = null
   weather.cameraPosition = null
+  weather.useInterpolation = false
+  weather.interpolatedWeather = null
   weather.cloudLayers = []
+  weather.wind = { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
 })
 
 describe('useCesiumWeatherStages', () => {
@@ -301,6 +348,52 @@ describe('useCesiumWeatherStages', () => {
     settings.weather.stageQuality = 'low'
     await renderSettled(viewer)
     expect(cloudTextures()).toEqual([0.5, 0.25])
+  })
+})
+
+describe('useCesiumWeatherStages cloud drift', () => {
+  function uniform(name: string): Cesium.Cartesian4 {
+    const stage = cesiumFakes.created.findLast((created) => created.uniforms?.[name])
+    if (!stage?.uniforms) throw new Error(`no stage has ${name}`)
+    return stage.uniforms[name]() as Cesium.Cartesian4
+  }
+
+  it('drifts each deck at its wind-eased speed and shear on the flash clock', async () => {
+    weather.wind = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
+    weather.cloudLayers = [
+      { altitude: 1000, coverage: 0.6875, type: 'BKN' },
+      { altitude: 3000, coverage: 0.6875, type: 'BKN' },
+    ]
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    const clock = lightningHandle(viewer as unknown as Cesium.Viewer)
+    clock.setClock(0)
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+    clock.setClock(60000)
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+
+    // Closed form from rest over 60 s with a 20 s ease and a 3,000 m shear top.
+    const eased = 25 * KNOTS_TO_MS * (60 - 20 * (1 - Math.exp(-60 / 20)))
+    const expectedAt = (baseM: number) => -eased * (1 + Math.min(baseM / 3000, 1))
+    const eastX = uniform('u_layerDriftX').x
+    const eastY = uniform('u_layerDriftX').y
+    const northX = uniform('u_layerDriftY').x
+    const northY = uniform('u_layerDriftY').y
+    expect(Math.abs(eastX - expectedAt(1000))).toBeLessThan(1)
+    expect(Math.abs(eastY - expectedAt(3000))).toBeLessThan(1)
+    expect(Math.abs(northX)).toBeLessThan(1e-6)
+    expect(Math.abs(northY)).toBeLessThan(1e-6)
+
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+    viewer.scene.preRender.raiseEvent()
+    settle(viewer)
+    expect(uniform('u_layerDriftX').x).toBeCloseTo(eastX, 9)
+    expect(uniform('u_layerDriftX').y).toBeCloseTo(eastY, 9)
+    expect(uniform('u_layerDriftY').x).toBeCloseTo(northX, 9)
+    expect(uniform('u_layerDriftY').y).toBeCloseTo(northY, 9)
   })
 })
 
@@ -690,6 +783,71 @@ describe('useCesiumWeatherStages drawn fog', () => {
     weather.currentMetar = { icaoId: 'KOAK', visib }
   }
 
+  function reportMetar(visib: number, skyObscured: boolean): void {
+    weather.currentMetar = { icaoId: 'KOAK', visib, skyObscured }
+  }
+
+  function fogHeightScale(): number {
+    const stage = cesiumFakes.created.findLast((created) => created.uniforms?.u_fogHeightScale)
+    if (!stage?.uniforms) throw new Error('no stage has u_fogHeightScale')
+    return stage.uniforms.u_fogHeightScale() as number
+  }
+
+  it('raises the fog height scale to the visibility when the sky is obscured', async () => {
+    reportMetar(0.5, true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 0)
+    expect(fogHeightScale()).toBeCloseTo(400, 9)
+    frame(viewer, 3000)
+    expect(fogHeightScale()).toBeCloseTo((400 + 0.5 * STATUTE_MILES_TO_METERS) / 2, 9)
+    frame(viewer, 3000)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS, 9)
+  })
+
+  it('applies a visibility scale change to the drawn height at once with an obscured sky', async () => {
+    reportMetar(0.5, true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS, 9)
+
+    settings.weather.visibilityScale = 2
+    settle(viewer)
+    frame(viewer, 0)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS * 2, 9)
+  })
+
+  it('keeps the preset fog height scale when the sky is not obscured', async () => {
+    reportMetar(0.5, false)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 0)
+    expect(fogHeightScale()).toBe(400)
+    frame(viewer, 6000)
+    expect(fogHeightScale()).toBe(400)
+  })
+
+  it('takes the interpolated sky obscuration while interpolation is on', async () => {
+    weather.useInterpolation = true
+    weather.currentMetar = { icaoId: 'KOAK', visib: 0.5, skyObscured: false }
+    weather.interpolatedWeather = { visibility: 0.5, skyObscured: true }
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS, 9)
+  })
+
+  it('falls back to the METAR sky obscuration while interpolation has no result', async () => {
+    weather.useInterpolation = true
+    weather.interpolatedWeather = null
+    reportMetar(0.5, true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+    expect(fogHeightScale()).toBeCloseTo(0.5 * STATUTE_MILES_TO_METERS, 9)
+  })
+
   it('publishes the eased density, partway through and at the end of the ease', async () => {
     reportVisibility(2)
     const viewer = fakeViewer()
@@ -766,6 +924,26 @@ describe('useCesiumWeatherStages drawn fog', () => {
     hookState.unmount()
     expect(drawnFog()).toBeNull()
   })
+
+  it('carries the fog tint and glow on both passes', async () => {
+    weather.currentMetar = { icaoId: 'KOAK', visib: 2, skyObscured: false, obscuration: 'haze' }
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer, 6000)
+
+    const cloudPass = cesiumFakes.created.find((created) => created.uniforms && 'u_layer0' in created.uniforms)
+    const compositePass = cesiumFakes.created.find((created) => created.uniforms && 'cloudTexture' in created.uniforms)
+    for (const stage of [cloudPass, compositePass]) {
+      expect(stage).toBeDefined()
+      const uniforms = stage?.uniforms
+      if (!uniforms) throw new Error('stage has no uniforms')
+      expect(uniforms.u_fogTint).toBeTypeOf('function')
+      expect(uniforms.u_fogGlow).toBeTypeOf('function')
+      const tint = uniforms.u_fogTint() as Cesium.Cartesian3
+      expect([tint.x, tint.y, tint.z]).toEqual([0.7, 0.66, 0.58])
+      expect(uniforms.u_fogGlow()).toBe(0.15)
+    }
+  })
 })
 
 describe('useDrawnFogSource', () => {
@@ -784,5 +962,363 @@ describe('useDrawnFogSource', () => {
 
     hookState.unmount()
     expect(drawnFog()).toBeNull()
+  })
+})
+
+describe('useCesiumWeatherStages wet ground', () => {
+  let nowMs = 0
+
+  beforeEach(() => {
+    nowMs = 100000
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
+    Object.assign(settings.weather, { showClouds: false, showBabylonFog: false })
+    return () => vi.restoreAllMocks()
+  })
+
+  function writeRain(intensity: 'light' | 'moderate' | 'heavy' | null): void {
+    writeMetar('KOAK', false)
+    const types = intensity ? [{ type: 'rain' as const, intensity, code: 'RA' }] : []
+    weather.precipitation = { active: types.length > 0, types, hasThunderstorm: false }
+  }
+
+  /** Draws `seconds` frames of one second and renders what they changed */
+  function run(viewer: FakeViewer, seconds: number): void {
+    for (let i = 0; i < seconds; i++) {
+      nowMs += 1000
+      viewer.scene.preRender.raiseEvent()
+      settle(viewer)
+    }
+  }
+
+  /** Runs frames until the splash ramp has run its course: each frame counts DROP_FRAME_MAX_S at most */
+  function rampSplashes(viewer: FakeViewer, seconds: number): void {
+    run(viewer, Math.ceil(seconds / DROP_FRAME_MAX_S))
+  }
+
+  const stageOf = (viewer: FakeViewer) =>
+    viewer.scene.postProcessStages.list.find((stage) => (stage as { name: string }).name === WEATHER_STAGE_NAME) as
+      | { enabled: boolean }
+      | undefined
+
+  function uniform(name: string): unknown {
+    const stage = cesiumFakes.created.findLast((created) => created.uniforms?.[name])
+    if (!stage?.uniforms) throw new Error(`no stage has ${name}`)
+    return stage.uniforms[name]()
+  }
+
+  const handle = (viewer: FakeViewer) => wetGroundHandle(viewer as unknown as Cesium.Viewer)
+
+  async function viewerIn(intensity: 'light' | 'moderate' | 'heavy' | null): Promise<FakeViewer> {
+    writeRain(intensity)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    run(viewer, 1)
+    await renderSettled(viewer)
+    return viewer
+  }
+
+  /** A dry airport where heavy rain has gone on for 30 s */
+  async function halfWetViewer(): Promise<FakeViewer> {
+    const viewer = await viewerIn(null)
+    writeRain('heavy')
+    settle(viewer)
+    run(viewer, 30)
+    await renderSettled(viewer)
+    return viewer
+  }
+
+  it('brings the stage in for rain with clouds and fog off, at once wet where it already rains', async () => {
+    const viewer = await viewerIn('heavy')
+    expect(stageOf(viewer)?.enabled).toBe(true)
+    expect(uniform('u_wetness')).toBeCloseTo(1, 3)
+  })
+
+  it('gives the shader the cab the camera is in, and none outside it or without an airport', async () => {
+    const viewer = await viewerIn('heavy')
+    expect(uniform('u_cab')).toMatchObject({ w: 0 })
+    const koak = { icao: 'KOAK', lat: 37.7213, lon: -122.2208, elevation: 9 }
+    airport.currentAirport = koak
+    const { longitude, latitude, height } = getTowerPosition(koak as never, airport.towerHeight)
+    viewer.camera.positionWC = Cesium.Cartesian3.fromDegrees(longitude, latitude, height + 2)
+    expect(uniform('u_cab')).toMatchObject({ x: 7, y: 6, z: 5, w: 1 })
+    expect((uniform('u_camFromTower') as Cesium.Cartesian3).z).toBeCloseTo(2, 3)
+    viewer.camera.positionWC = Cesium.Cartesian3.fromDegrees(longitude, latitude, height + 20)
+    expect(uniform('u_cab')).toMatchObject({ w: 0 })
+    airport.currentAirport = null
+  })
+
+  it('leaves the stage out when it is dry and nothing else is drawn', async () => {
+    expect(stageOf(await viewerIn(null))).toBeUndefined()
+  })
+
+  it('ramps when rain starts, without a render per frame', async () => {
+    const viewer = await halfWetViewer()
+    expect(uniform('u_wetness')).toBeCloseTo(0.5, 6)
+    hookState.clear()
+    nowMs += 1000
+    viewer.scene.preRender.raiseEvent()
+    expect(hookState.isDirty()).toBe(false)
+    expect(uniform('u_wetness')).toBeCloseTo(31 / 60, 6)
+  })
+
+  it.each([
+    ['precipitation is off', () => Object.assign(settings.weather, { showPrecipitation: false })],
+    ['the quality is low', () => Object.assign(settings.weather, { stageQuality: 'low' })],
+    ['the view is top-down', () => Object.assign(options, { viewMode: 'topdown' })],
+  ])('goes at once while %s and comes back where the ramp has got to', async (_reason, turnOff) => {
+    options = { ...OPTIONS }
+    const viewer = await halfWetViewer()
+    turnOff()
+    settle(viewer)
+    expect(uniform('u_wetness')).toBe(0)
+    expect(stageOf(viewer)).toBeUndefined()
+    run(viewer, 10)
+
+    Object.assign(settings.weather, { showPrecipitation: true, stageQuality: 'high' })
+    options = { ...OPTIONS }
+    await renderSettled(viewer)
+    expect(stageOf(viewer)?.enabled).toBe(true)
+    expect(uniform('u_wetness')).toBeCloseTo(40 / 60, 6)
+  })
+
+  it('takes the stage out once the ground has dried', async () => {
+    const viewer = await viewerIn('light')
+    writeRain(null)
+    settle(viewer)
+    run(viewer, 300)
+    expect(stageOf(viewer)).toBeDefined()
+    run(viewer, 70)
+    expect(stageOf(viewer)).toBeUndefined()
+  })
+
+  it('holds the wetness and the look from the dev handle, and lets both go', async () => {
+    const viewer = await viewerIn('light')
+    const look = { darken: 0.1, sheen: 0.2, mirror: 0.3, puddles: 0.4 }
+    handle(viewer).hold(0.25)
+    handle(viewer).setLook(look)
+    run(viewer, 1)
+    expect(uniform('u_wetness')).toBe(0.25)
+    expect(uniform('u_wetLook')).toMatchObject({ x: 0.1, y: 0.2, z: 0.3, w: 0.4 })
+    expect(handle(viewer).state()).toMatchObject({ drawn: 0.25, held: 0.25, look })
+
+    handle(viewer).hold(null)
+    handle(viewer).setLook(null)
+    run(viewer, 1)
+    expect(uniform('u_wetness')).toBeCloseTo(0.6, 2)
+    expect(handle(viewer).state()).toMatchObject({ held: null, look: WET_GROUND_LOOK })
+  })
+
+  it('draws splashes by default until the dev handle turns them off, and none while off', async () => {
+    const viewer = await viewerIn('heavy')
+    rampSplashes(viewer, DROP_BUILD_UP_S)
+    expect(uniform('u_splashRate')).toBe(12)
+    handle(viewer).setSplashes(false)
+    expect(uniform('u_splashRate')).toBe(0)
+    handle(viewer).setSplashes(true)
+    expect(uniform('u_splashRate')).toBe(12)
+  })
+
+  it.each([
+    ['light', 1],
+    ['moderate', 4],
+    ['heavy', 12],
+  ] as const)('splashes at the rate of %s rain, %d mm/h', async (intensity, rate) => {
+    const viewer = await viewerIn(intensity)
+    rampSplashes(viewer, DROP_BUILD_UP_S)
+    expect(uniform('u_splashRate')).toBe(rate)
+  })
+
+  it('draws no splashes while wet ground is gated off, however wet it is held', async () => {
+    const viewer = await viewerIn('heavy')
+    handle(viewer).hold(1)
+    Object.assign(settings.weather, { showPrecipitation: false })
+    settle(viewer)
+    expect(uniform('u_splashRate')).toBe(0)
+  })
+
+  it('stops the splashes with the rain, while the ground is still wet', async () => {
+    const viewer = await viewerIn('heavy')
+    rampSplashes(viewer, DROP_BUILD_UP_S)
+    expect(uniform('u_splashRate')).toBe(12)
+    writeRain(null)
+    settle(viewer)
+    rampSplashes(viewer, DROP_THIN_OUT_S)
+    expect(uniform('u_wetness')).toBeGreaterThan(0.9)
+    expect(uniform('u_splashRate')).toBe(0)
+  })
+
+  it('gives the shader the terrain height where the view line reaches the ground, and whether it is known', async () => {
+    const viewer = await viewerIn('heavy')
+    rampSplashes(viewer, DROP_BUILD_UP_S)
+    viewer.scene.globe.getHeight = vi.fn(() => 10)
+    viewer.camera.positionWC = Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 14)
+    const enuToFixed = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 0))
+    const fixedToEnu = Cesium.Matrix4.inverseTransformation(enuToFixed, new Cesium.Matrix4())
+    const cameraZ = Cesium.Matrix4.multiplyByPoint(fixedToEnu, viewer.camera.positionWC, new Cesium.Cartesian3()).z
+    const known = uniform('u_splashGround') as Cesium.Cartesian2
+    expect(known.y).toBe(1)
+    expect(known.x).toBeCloseTo(cameraZ - 4, 6)
+
+    viewer.scene.globe.getHeight = vi.fn(() => undefined)
+    expect(uniform('u_splashGround')).toMatchObject({ x: 0, y: 0 })
+    viewer.scene.globe.getHeight = vi.fn(() => Number.NaN)
+    expect(uniform('u_splashGround')).toMatchObject({ x: 0, y: 0 })
+    const getHeight = vi.fn(() => 10)
+    viewer.scene.globe.getHeight = getHeight
+    viewer.camera.positionWC = Cesium.Cartesian3.ZERO
+    viewer.camera.directionWC = Cesium.Cartesian3.ZERO
+    expect(uniform('u_splashGround')).toMatchObject({ x: 0, y: 0 })
+    expect(getHeight).not.toHaveBeenCalled()
+  })
+
+  it('adds the frame’s ground shift to the splash ground while the frame blends to another ground', async () => {
+    cesiumFakes.sampleTerrainMostDetailed.mockResolvedValueOnce([{ height: 10 }])
+    const viewer = await viewerIn('heavy')
+    rampSplashes(viewer, DROP_BUILD_UP_S)
+    viewer.scene.globe.getHeight = vi.fn(() => 0)
+    viewer.scene.terrainProviderChanged.raiseEvent()
+    await renderSettled(viewer)
+    const ground = () => uniform('u_splashGround') as Cesium.Cartesian2
+    const cameraHeight = viewer.camera.positionCartographic.height
+    expect(ground().y).toBe(1)
+    expect(ground().x).toBeCloseTo((uniform('u_camPosEnu') as Cesium.Cartesian3).z - cameraHeight, 6)
+    nowMs += WEATHER_STAGE_GROUND_BLEND_MS / 2
+    expect(ground().y).toBe(1)
+    expect(ground().x).toBeCloseTo((uniform('u_camPosEnu') as Cesium.Cartesian3).z - cameraHeight, 6)
+  })
+
+  it('samples the terrain 12 m along the view line, north and level, and straight down', async () => {
+    const viewer = await viewerIn('heavy')
+    rampSplashes(viewer, DROP_BUILD_UP_S)
+    const camera = viewer.camera
+    const at = Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 14)
+    camera.positionWC = at
+    const anchorToFixed = Cesium.Transforms.eastNorthUpToFixedFrame(
+      Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 0),
+    )
+    const frameToEnu = Cesium.Matrix4.inverseTransformation(anchorToFixed, new Cesium.Matrix4())
+    const groundM = 10
+    const expectedX = (point: Cesium.Cartesian3) => {
+      const z = Cesium.Matrix4.multiplyByPoint(frameToEnu, point, new Cesium.Cartesian3()).z
+      const height = Cesium.Cartographic.fromCartesian(point)?.height ?? Number.NaN
+      return z - (height - groundM)
+    }
+    const asked: Cesium.Cartographic[] = []
+    viewer.scene.globe.getHeight = (cartographic: Cesium.Cartographic): number | undefined => {
+      asked.push(Cesium.Cartographic.clone(cartographic, new Cesium.Cartographic()))
+      return groundM
+    }
+    const pointAlong = (direction: Cesium.Cartesian3) =>
+      Cesium.Cartesian3.add(
+        at,
+        Cesium.Cartesian3.multiplyByScalar(direction, 12, new Cesium.Cartesian3()),
+        new Cesium.Cartesian3(),
+      )
+    const local = Cesium.Transforms.eastNorthUpToFixedFrame(at)
+    const north = Cesium.Matrix4.multiplyByPointAsVector(local, new Cesium.Cartesian3(0, 1, 0), new Cesium.Cartesian3())
+
+    camera.directionWC = north
+    const levelPoint = pointAlong(north)
+    const level = uniform('u_splashGround') as Cesium.Cartesian2
+    expect(level.y).toBe(1)
+    expect(level.x).toBeCloseTo(expectedX(levelPoint), 6)
+    expect(asked).toHaveLength(1)
+    expect(Cesium.Cartesian3.distance(Cesium.Cartographic.toCartesian(asked[0]), at)).toBeCloseTo(12, 5)
+    expect(asked[0].latitude).toBeGreaterThan(camera.positionCartographic.latitude)
+    expect(asked[0].longitude).toBeCloseTo(camera.positionCartographic.longitude, 9)
+
+    const down = Cesium.Matrix4.multiplyByPointAsVector(local, new Cesium.Cartesian3(0, 0, -1), new Cesium.Cartesian3())
+    camera.directionWC = down
+    asked.length = 0
+    const downPoint = pointAlong(down)
+    const below = uniform('u_splashGround') as Cesium.Cartesian2
+    expect(below.y).toBe(1)
+    expect(below.x).toBeCloseTo(expectedX(downPoint), 6)
+    expect(asked).toHaveLength(1)
+    expect(asked[0].latitude).toBeCloseTo(camera.positionCartographic.latitude, 9)
+    expect(asked[0].longitude).toBeCloseTo(camera.positionCartographic.longitude, 9)
+    expect(asked[0].height).toBeCloseTo(camera.positionCartographic.height - 12, 6)
+  })
+
+  it('gives no splash ground and asks the globe nothing while no splashes are drawn', async () => {
+    const viewer = await viewerIn('heavy')
+    rampSplashes(viewer, DROP_BUILD_UP_S)
+    writeRain(null)
+    settle(viewer)
+    rampSplashes(viewer, DROP_THIN_OUT_S)
+    const getHeight = vi.fn((): number | undefined => 10)
+    viewer.scene.globe.getHeight = getHeight
+    expect(uniform('u_splashGround')).toMatchObject({ x: 0, y: 0 })
+    expect(getHeight).not.toHaveBeenCalled()
+  })
+
+  it('runs the splashes on the flash clock, wrapped to whole splash periods', async () => {
+    const viewer = await viewerIn('heavy')
+    const wrapS = WET_GROUND_SPLASHES.periodS * WET_GROUND_SPLASHES.wrapPeriods
+    const at = (ms: number) => {
+      lightningHandle(viewer as unknown as Cesium.Viewer).setClock(ms)
+      return uniform('u_splashTime') as number
+    }
+    expect(at(1500)).toBeCloseTo(1.5, 6)
+    expect(at(wrapS * 1000 * 7 + 1500)).toBeCloseTo(1.5, 6)
+    for (const ms of [0, wrapS * 1000 - 0.001, wrapS * 1000, 8.64e7 * 30, -1e-9, -250]) {
+      expect(at(ms)).toBeGreaterThanOrEqual(0)
+      expect(at(ms)).toBeLessThan(wrapS)
+    }
+  })
+
+  it('wraps the splash offset into one cell wrap, so 50 km and 50 km less whole wraps give the same uniform', () => {
+    const wrap = WET_GROUND_SPLASHES.cellM * WET_GROUND_SPLASHES.cellWrap
+    const at = (x: number, y: number) => splashCellOffset({ x, y, z: 0 }, new Cesium.Cartesian2())
+    const far = at(50_000, -50_000)
+    const near = at(50_000 - 162 * wrap, -50_000 + 3 * wrap)
+    expect(Math.abs(far.x - near.x)).toBeLessThan(1e-6)
+    expect(Math.abs(far.y - near.y)).toBeLessThan(1e-6)
+    expect(at(0, 0).x).toBe(0)
+    expect(at(0, 0).y).toBe(0)
+    expect(at(wrap, wrap).x).toBe(0)
+    expect(at(wrap, wrap).y).toBe(0)
+    for (const [x, y] of [
+      [0, 0],
+      [wrap, wrap],
+      [50_000, -50_000],
+      [-0.1, -wrap * 2.5],
+    ] as const) {
+      const offset = at(x, y)
+      expect(offset.x).toBeGreaterThanOrEqual(0)
+      expect(offset.x).toBeLessThan(wrap)
+      expect(offset.y).toBeGreaterThanOrEqual(0)
+      expect(offset.y).toBeLessThan(wrap)
+    }
+    expect(at(-0.1, 0).x).toBeCloseTo(wrap - 0.1, 9)
+  })
+
+  it('gives the shader the camera’s horizontal offset from the noise origin, wrapped to a cell wrap', async () => {
+    const viewer = await viewerIn('heavy')
+    const wrap = WET_GROUND_SPLASHES.cellM * WET_GROUND_SPLASHES.cellWrap
+    const nearZero = (value: number) => Math.min(value, wrap - value)
+    const at = () => uniform('u_splashOffset') as Cesium.Cartesian2
+    const anchor = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(-122.2208, 37.7213, 0))
+    const cameraAt = (eastM: number, northM: number) =>
+      Cesium.Matrix4.multiplyByPoint(anchor, new Cesium.Cartesian3(eastM, northM, 60), new Cesium.Cartesian3())
+    expect(nearZero(at().x)).toBeLessThan(1e-6)
+    expect(nearZero(at().y)).toBeLessThan(1e-6)
+    viewer.camera.positionWC = cameraAt(20, 0)
+    expect(at().x).toBeCloseTo(20, 6)
+    expect(nearZero(at().y)).toBeLessThan(1e-6)
+    viewer.camera.positionWC = cameraAt(0, 50_000)
+    const far = splashCellOffset({ x: 0, y: 50_000, z: 0 }, new Cesium.Cartesian2())
+    const less = splashCellOffset({ x: 0, y: 50_000 - 162 * wrap, z: 0 }, new Cesium.Cartesian2())
+    expect(Math.abs(at().x - far.x)).toBeLessThan(1e-6)
+    expect(Math.abs(at().y - far.y)).toBeLessThan(1e-6)
+    expect(Math.abs(at().y - less.y)).toBeLessThan(1e-6)
+    expect(at().x).toBeGreaterThanOrEqual(0)
+    expect(at().x).toBeLessThan(wrap)
+    expect(at().y).toBeGreaterThanOrEqual(0)
+    expect(at().y).toBeLessThan(wrap)
+  })
+
+  it('has no handle for a viewer it does not run for', () => {
+    expect(() => handle(fakeViewer())).toThrow('no wet ground runs for this viewer')
   })
 })

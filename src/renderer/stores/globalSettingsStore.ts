@@ -18,6 +18,7 @@
 
 import { create } from 'zustand'
 import { listVmrFiles } from '@/services/fsltlApi'
+import { VIEWPORT_MIGRATION_KEY } from '@/stores/viewport/viewportMigrations'
 import type {
   DatablockDirection,
   DatablockMode,
@@ -45,6 +46,20 @@ import { globalSettingsApi, isTauri } from '@/utils/tauriApi'
 const MIGRATION_KEY = 'globalSettingsMigrationDone'
 // Migration key for display settings specifically (v2 migration)
 const DISPLAY_MIGRATION_KEY = 'globalSettingsDisplayMigrationDone'
+
+/**
+ * Whether this page already ran a migration. An own mark of `retry` means the migration's save is
+ * not known to have succeeded, so it must run again, whatever the viewport mark says; otherwise the
+ * viewport migration's mark also proves the migrations here ran, even where an older version
+ * removed their own marks.
+ */
+function alreadyMigrated(key: string): boolean {
+  const mark = localStorage.getItem(key)
+  if (mark === 'retry') {
+    return false
+  }
+  return mark !== null || localStorage.getItem(VIEWPORT_MIGRATION_KEY) !== null
+}
 
 /**
  * Check if there are settings in localStorage that should be migrated
@@ -111,14 +126,13 @@ function migrateFromLocalStorage(): Partial<GlobalSettings> | null {
  */
 function migrateDisplaySettings(): Partial<GlobalDisplaySettings> | null {
   // Check if migration already done
-  if (localStorage.getItem(DISPLAY_MIGRATION_KEY)) {
+  if (alreadyMigrated(DISPLAY_MIGRATION_KEY)) {
     return null
   }
 
   try {
     const stored = localStorage.getItem('settings-store')
     if (!stored) {
-      localStorage.setItem(DISPLAY_MIGRATION_KEY, 'true')
       return null
     }
 
@@ -126,7 +140,6 @@ function migrateDisplaySettings(): Partial<GlobalDisplaySettings> | null {
     const state = parsed?.state
 
     if (!state?.aircraft) {
-      localStorage.setItem(DISPLAY_MIGRATION_KEY, 'true')
       return null
     }
 
@@ -168,17 +181,68 @@ function migrateDisplaySettings(): Partial<GlobalDisplaySettings> | null {
       console.log('[GlobalSettings] Migrating display settings from localStorage:', Object.keys(migrated))
     }
 
-    localStorage.setItem(DISPLAY_MIGRATION_KEY, 'true')
     return hasMigration ? migrated : null
   } catch (error) {
     console.warn('[GlobalSettings] Display migration from localStorage failed:', error)
-    localStorage.setItem(DISPLAY_MIGRATION_KEY, 'true')
     return null
   }
 }
 
 // Migration key for FSLTL to MSFS settings (v3 migration)
 const MSFS_MIGRATION_KEY = 'globalSettingsMsfsMigrationDone'
+
+/** How many times the MSFS cache folder has been chosen, so an older scan yields to a newer choice */
+let cacheFolderChoices = 0
+
+/** Record a new choice of the MSFS cache folder and return its count */
+function chooseCacheFolder(): number {
+  cacheFolderChoices += 1
+  return cacheFolderChoices
+}
+
+/** Count the cache folder choice an update carries, if any, returning its count */
+function cacheChoiceOf(updates: Partial<MSFSModelSettings>): number | undefined {
+  return 'cacheDirectory' in updates ? chooseCacheFolder() : undefined
+}
+
+/** Whether a later folder choice has been made since `choice` was counted */
+function choiceSuperseded(choice: number | undefined): boolean {
+  return choice !== undefined && choice !== cacheFolderChoices
+}
+
+interface MsfsUpdatePlan {
+  updates: Partial<MSFSModelSettings>
+  scannedVmrFiles: string[] | undefined
+}
+
+/** Apply a later folder choice's precedence to this update, dropping its folder and scan when superseded */
+function settledMsfsUpdate(
+  updates: Partial<MSFSModelSettings>,
+  choice: number | undefined,
+  scannedVmrFiles: string[] | undefined,
+): MsfsUpdatePlan {
+  if (!choiceSuperseded(choice)) {
+    return { updates, scannedVmrFiles }
+  }
+  const applied = { ...updates }
+  delete applied.cacheDirectory
+  return { updates: applied, scannedVmrFiles: undefined }
+}
+
+/**
+ * The VMR files a folder holds, added to the list `existing` returns after the scan without
+ * duplicates. Logs the files it adds.
+ */
+async function mergeVmrFilesFromFolder(folder: string, existing: () => string[]): Promise<string[]> {
+  const vmrFiles = await listVmrFiles(folder)
+  const current = existing()
+  const existingVmrFiles = new Set(current)
+  const newVmrFiles = vmrFiles.filter((f) => !existingVmrFiles.has(f))
+  if (newVmrFiles.length > 0) {
+    console.log('[GlobalSettings] Auto-detected VMR files:', newVmrFiles)
+  }
+  return [...current, ...newVmrFiles]
+}
 
 /**
  * Migrate old FSLTL settings to new MSFS model settings
@@ -195,7 +259,7 @@ async function migrateFsltlToMsfs(settings: GlobalSettings): Promise<Partial<MSF
   }
 
   // Check if migration already done
-  if (localStorage.getItem(MSFS_MIGRATION_KEY)) {
+  if (alreadyMigrated(MSFS_MIGRATION_KEY)) {
     return null
   }
 
@@ -216,28 +280,26 @@ async function migrateFsltlToMsfs(settings: GlobalSettings): Promise<Partial<MSF
 
     // Auto-detect VMR files in the cache directory
     if (scanDir) {
-      const vmrFiles = await listVmrFiles(scanDir)
-      if (vmrFiles.length > 0) {
-        // Merge with existing vmrFiles (avoid duplicates)
-        const existingVmrFiles = new Set(settings.msfsModels.vmrFiles || [])
-        const newVmrFiles = vmrFiles.filter((f) => !existingVmrFiles.has(f))
-
-        if (newVmrFiles.length > 0) {
-          updates.vmrFiles = [...(settings.msfsModels.vmrFiles || []), ...newVmrFiles]
-          hasMigration = true
-          console.log('[GlobalSettings] Auto-detected VMR files:', newVmrFiles)
-        }
+      const existingVmrFiles = settings.msfsModels.vmrFiles || []
+      const vmrFiles = await mergeVmrFilesFromFolder(scanDir, () => existingVmrFiles)
+      if (vmrFiles.length > existingVmrFiles.length) {
+        updates.vmrFiles = vmrFiles
+        hasMigration = true
       }
     }
 
-    localStorage.setItem(MSFS_MIGRATION_KEY, 'true')
     return hasMigration ? updates : null
   } catch (error) {
     console.warn('[GlobalSettings] FSLTL to MSFS migration failed:', error)
-    localStorage.setItem(MSFS_MIGRATION_KEY, 'true')
     return null
   }
 }
+
+/**
+ * Why the settings could not be read: the file or the host could not be reached just now, or the
+ * file's content is not valid settings
+ */
+export type SettingsLoadFailure = 'unavailable' | 'damaged'
 
 interface GlobalSettingsState extends GlobalSettings {
   /** Whether the store has been initialized (loaded from disk) */
@@ -246,15 +308,27 @@ interface GlobalSettingsState extends GlobalSettings {
   /** Whether we're currently loading settings */
   loading: boolean
 
-  /** Error message if loading failed */
+  /** Why the last read failed; null before the first read ends and after one succeeds */
+  loadFailure: SettingsLoadFailure | null
+
+  /** Whether the last start over with defaults could not write the settings file */
+  startOverFailed: boolean
+
+  /** Error message if loading failed; it can hold a path, so it is never shown */
   error: string | null
 
   /** Path to the global settings file (for diagnostics) */
   settingsFilePath: string | null
 
   // Actions
-  /** Initialize the store by loading settings from disk */
+  /**
+   * Initialize the store by loading settings from disk. When the read fails the store stays
+   * uninitialized with `loadFailure` set, and calling this again retries.
+   */
   initialize: () => Promise<void>
+
+  /** Replace a damaged settings file with the defaults (desktop app only) */
+  startOverWithDefaults: () => Promise<void>
 
   /** Update Cesium Ion token */
   setCesiumIonToken: (token: string) => Promise<void>
@@ -311,14 +385,304 @@ interface GlobalSettingsState extends GlobalSettings {
 /**
  * Save settings to disk via Tauri or HTTP API
  * In remote browser mode, saves via HTTP which updates the host settings
+ *
+ * Until a read has succeeded the store holds defaults, so nothing is saved: a save sends every
+ * setting and would replace the user's.
  */
 async function saveSettings(settings: GlobalSettings): Promise<void> {
+  if (!useGlobalSettingsStore.getState().initialized) {
+    console.warn('[GlobalSettings] Not saved: the settings have not been read yet')
+    return
+  }
   try {
     await globalSettingsApi.write(settings)
+    completeRetryMark(DISPLAY_MIGRATION_KEY)
+    completeRetryMark(MSFS_MIGRATION_KEY)
   } catch (error) {
     console.error('[GlobalSettings] Failed to save settings:', error)
     throw error
   }
+}
+
+/** Fill in the defaults for every setting the stored ones lack, nested objects included */
+function mergeWithDefaults(settings: GlobalSettings): GlobalSettings {
+  return {
+    ...DEFAULT_GLOBAL_SETTINGS,
+    ...settings,
+    imagery: {
+      ...DEFAULT_GLOBAL_SETTINGS.imagery,
+      ...settings.imagery,
+      cesiumAdjustments: {
+        ...DEFAULT_GLOBAL_SETTINGS.imagery.cesiumAdjustments,
+        ...settings.imagery?.cesiumAdjustments,
+      },
+      googleAdjustments: {
+        ...DEFAULT_GLOBAL_SETTINGS.imagery.googleAdjustments,
+        ...settings.imagery?.googleAdjustments,
+      },
+    },
+    msfsModels: { ...DEFAULT_MSFS_MODEL_SETTINGS, ...settings.msfsModels },
+    fsltl: { ...DEFAULT_GLOBAL_SETTINGS.fsltl, ...settings.fsltl },
+    airports: { ...DEFAULT_GLOBAL_SETTINGS.airports, ...settings.airports },
+    server: { ...DEFAULT_GLOBAL_SETTINGS.server, ...settings.server },
+    realtraffic: { ...DEFAULT_GLOBAL_SETTINGS.realtraffic, ...settings.realtraffic },
+    viewports: {
+      ...DEFAULT_GLOBAL_SETTINGS.viewports,
+      ...settings.viewports,
+      airportConfigs: settings.viewports?.airportConfigs ?? DEFAULT_GLOBAL_SETTINGS.viewports.airportConfigs,
+      orbitSettings: settings.viewports?.orbitSettings ?? DEFAULT_GLOBAL_SETTINGS.viewports.orbitSettings,
+    },
+    display: { ...DEFAULT_GLOBAL_DISPLAY_SETTINGS, ...settings.display },
+  }
+}
+
+type SettingsRead =
+  | { failure: null; settings: GlobalSettings; settingsFilePath: string }
+  | { failure: SettingsLoadFailure; message: string }
+
+/** The text of an error thrown by the settings API; the host's read error carries it as `message` */
+function errorMessage(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    return String(error.message)
+  }
+  return String(error)
+}
+
+/** Set state on the load path; a listener that throws is logged, since the new state is already stored */
+function setLoadState(partial: Partial<GlobalSettingsState>): void {
+  try {
+    useGlobalSettingsStore.setState(partial)
+  } catch (error) {
+    console.error('[GlobalSettings] A listener failed:', errorMessage(error))
+  }
+}
+
+/** Only the host can say that the file is damaged; every other error may pass */
+function readFailureOf(error: unknown): SettingsLoadFailure {
+  const damaged = typeof error === 'object' && error !== null && 'kind' in error && error.kind === 'damaged'
+  return damaged ? 'damaged' : 'unavailable'
+}
+
+/** Read the settings from disk (or the HTTP API in browser mode), reporting a failure instead of throwing */
+async function readSettings(): Promise<SettingsRead> {
+  try {
+    const settingsFilePath = await globalSettingsApi.getPath()
+    const settings = await globalSettingsApi.read()
+    return { failure: null, settings, settingsFilePath }
+  } catch (error) {
+    const message = errorMessage(error)
+    console.error('[GlobalSettings] Failed to load:', message)
+    return { failure: readFailureOf(error), message }
+  }
+}
+
+/**
+ * Save the outcome of one migration, reporting whether the write succeeded. A failure is logged:
+ * the migrated values stay in use, unsaved.
+ */
+async function saveMigrated(settings: GlobalSettings, what: string): Promise<boolean> {
+  try {
+    await globalSettingsApi.write(settings)
+    console.log(`[GlobalSettings] Migrated ${what}, saved to disk`)
+    return true
+  } catch (error) {
+    console.error(`[GlobalSettings] Failed to save the migrated ${what}:`, errorMessage(error))
+    return false
+  }
+}
+
+/** Run one migration step; a throw counts as nothing to migrate, so the steps after it still run */
+async function runMigration<T>(what: string, step: () => T | Promise<T>): Promise<T | null> {
+  try {
+    return await step()
+  } catch (error) {
+    console.error(`[GlobalSettings] Failed to migrate ${what}:`, errorMessage(error))
+    return null
+  }
+}
+
+/**
+ * Record a migration's mark, reporting whether the page storage accepted it. A refusal is logged.
+ */
+function recordMigration(key: string, mark: 'true' | 'retry'): boolean {
+  try {
+    localStorage.setItem(key, mark)
+    return true
+  } catch (error) {
+    console.warn(`[GlobalSettings] Could not record the migration ${key}:`, errorMessage(error))
+    return false
+  }
+}
+
+/**
+ * Complete a migration whose save is not known to have succeeded once a later save wrote the
+ * migrated state. A page storage that refuses must not make the save fail.
+ */
+function completeRetryMark(key: string): void {
+  try {
+    if (localStorage.getItem(key) === 'retry') {
+      localStorage.setItem(key, 'true')
+    }
+  } catch (error) {
+    console.warn(`[GlobalSettings] Could not complete the migration ${key}:`, errorMessage(error))
+  }
+}
+
+/** Run the display migration step and record its outcome; a retry mark that cannot be written skips it */
+async function applyDisplayMigration(settings: GlobalSettings): Promise<GlobalSettings> {
+  const display = await runMigration('display settings', migrateDisplaySettings)
+  if (!display) {
+    recordMigration(DISPLAY_MIGRATION_KEY, 'true')
+    return settings
+  }
+  if (!recordMigration(DISPLAY_MIGRATION_KEY, 'retry')) {
+    return settings
+  }
+  const migrated = { ...settings, display: { ...settings.display, ...display } }
+  if (await saveMigrated(migrated, 'display settings')) {
+    recordMigration(DISPLAY_MIGRATION_KEY, 'true')
+  }
+  return migrated
+}
+
+/**
+ * Run the MSFS model migration step and record its outcome: it copies `outputPath` to
+ * `cacheDirectory` for pre-converted model reuse and finds the VMR files there.
+ */
+async function applyMsfsMigration(settings: GlobalSettings): Promise<GlobalSettings> {
+  const msfsModels = await runMigration('MSFS model settings', () => migrateFsltlToMsfs(settings))
+  if (!msfsModels) {
+    recordMigration(MSFS_MIGRATION_KEY, 'true')
+    return settings
+  }
+  if (!recordMigration(MSFS_MIGRATION_KEY, 'retry')) {
+    return settings
+  }
+  const migrated = { ...settings, msfsModels: { ...settings.msfsModels, ...msfsModels } }
+  if (await saveMigrated(migrated, 'MSFS model settings')) {
+    recordMigration(MSFS_MIGRATION_KEY, 'true')
+    completeRetryMark(DISPLAY_MIGRATION_KEY)
+  }
+  return migrated
+}
+
+/**
+ * Move settings an older version kept in localStorage or under other names to where they belong now,
+ * on the host only: a remote browser's load never writes to the host's settings
+ */
+async function migrateSettings(loaded: GlobalSettings): Promise<GlobalSettings> {
+  if (!isTauri()) {
+    return loaded
+  }
+  let settings = loaded
+
+  // Only when the settings file is new or empty
+  const needsMigration = !settings.cesiumIonToken && !settings.fsltl.sourcePath
+  const migrated = needsMigration
+    ? await runMigration('Cesium Ion token and FSLTL settings', migrateFromLocalStorage)
+    : null
+  if (migrated) {
+    settings = {
+      ...settings,
+      cesiumIonToken: migrated.cesiumIonToken || settings.cesiumIonToken,
+      fsltl: migrated.fsltl || settings.fsltl,
+    }
+    await saveMigrated(settings, 'Cesium Ion token and FSLTL settings')
+  }
+
+  settings = await applyDisplayMigration(settings)
+  settings = await applyMsfsMigration(settings)
+  return settings
+}
+
+/** Put the outcome of a read in the store: the settings, migrated, or why there are none */
+async function storeRead(read: SettingsRead): Promise<void> {
+  if (read.failure) {
+    setLoadState({ loading: false, loadFailure: read.failure, error: read.message })
+    return
+  }
+  const settings = await migrateSettings(mergeWithDefaults(read.settings))
+  setLoadState({
+    ...settings,
+    initialized: true,
+    loading: false,
+    loadFailure: null,
+    error: null,
+    settingsFilePath: read.settingsFilePath,
+  })
+  for (const resolve of waiting.splice(0)) {
+    resolve()
+  }
+  console.log('[GlobalSettings] Loaded from:', read.settingsFilePath)
+}
+
+async function loadSettings(): Promise<void> {
+  await storeRead(await readSettings())
+}
+
+/** Replace a damaged settings file with the defaults, unless one more read shows it is no longer damaged */
+async function startOver(): Promise<void> {
+  const read = await readSettings()
+  if (read.failure !== 'damaged') {
+    await storeRead(read)
+    return
+  }
+  try {
+    // The host copies the damaged file aside before it writes
+    await globalSettingsApi.write(DEFAULT_GLOBAL_SETTINGS)
+  } catch (error) {
+    const message = errorMessage(error)
+    console.error('[GlobalSettings] Failed to start over with defaults:', message)
+    setLoadState({ loading: false, loadFailure: 'damaged', error: message, startOverFailed: true })
+    return
+  }
+  await loadSettings()
+}
+
+/** The load or start over that is running, if any */
+let running: Promise<void> | null = null
+
+/** Calls waiting for the first good read to reach the store */
+const waiting: (() => void)[] = []
+
+/**
+ * Run `work` unless the settings are already read. While a load or start over runs, a second call
+ * waits for that one instead of starting another.
+ */
+function runAlone(work: () => Promise<void>): Promise<void> {
+  if (useGlobalSettingsStore.getState().initialized) {
+    return Promise.resolve()
+  }
+  if (!running) {
+    setLoadState({ loading: true, error: null, startOverFailed: false })
+    running = (async () => {
+      let failure: string | null = null
+      try {
+        await work()
+      } catch (error) {
+        failure = errorMessage(error)
+        console.error('[GlobalSettings] Failed to load:', failure)
+      }
+      running = null
+      const state = useGlobalSettingsStore.getState()
+      if (!state.initialized && state.loadFailure === null) {
+        setLoadState({ loadFailure: 'unavailable', error: failure ?? state.error, loading: false })
+      } else {
+        setLoadState({ loading: false })
+      }
+    })()
+  }
+  return running
+}
+
+/** Resolves once the settings have been read, at once when they already are */
+function settingsRead(): Promise<void> {
+  if (useGlobalSettingsStore.getState().initialized) {
+    return Promise.resolve()
+  }
+  return new Promise((resolve) => {
+    waiting.push(resolve)
+  })
 }
 
 export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) => ({
@@ -326,125 +690,19 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
   ...DEFAULT_GLOBAL_SETTINGS,
   initialized: false,
   loading: false,
+  loadFailure: null,
+  startOverFailed: false,
   error: null,
   settingsFilePath: null,
 
-  initialize: async () => {
-    if (get().initialized) {
-      return // Already initialized
+  initialize: () => runAlone(loadSettings),
+
+  startOverWithDefaults: async () => {
+    if (!isTauri()) {
+      console.error('[GlobalSettings] Only the desktop app can start over with default settings')
+      return
     }
-
-    set({ loading: true, error: null })
-
-    try {
-      // Get settings file path for diagnostics
-      const settingsFilePath = await globalSettingsApi.getPath()
-
-      // Load settings from disk (or HTTP API in browser mode)
-      let settings = await globalSettingsApi.read()
-
-      // Merge with defaults to handle new fields added in updates
-      // This ensures existing users get default values for new settings
-      settings = {
-        ...DEFAULT_GLOBAL_SETTINGS,
-        ...settings,
-        // Deep merge nested objects to preserve existing values while adding new fields
-        imagery: {
-          ...DEFAULT_GLOBAL_SETTINGS.imagery,
-          ...settings.imagery,
-          // Deep merge per-provider adjustments
-          cesiumAdjustments: {
-            ...DEFAULT_GLOBAL_SETTINGS.imagery.cesiumAdjustments,
-            ...settings.imagery?.cesiumAdjustments,
-          },
-          googleAdjustments: {
-            ...DEFAULT_GLOBAL_SETTINGS.imagery.googleAdjustments,
-            ...settings.imagery?.googleAdjustments,
-          },
-        },
-        msfsModels: { ...DEFAULT_MSFS_MODEL_SETTINGS, ...settings.msfsModels },
-        fsltl: { ...DEFAULT_GLOBAL_SETTINGS.fsltl, ...settings.fsltl },
-        airports: { ...DEFAULT_GLOBAL_SETTINGS.airports, ...settings.airports },
-        server: { ...DEFAULT_GLOBAL_SETTINGS.server, ...settings.server },
-        realtraffic: { ...DEFAULT_GLOBAL_SETTINGS.realtraffic, ...settings.realtraffic },
-        viewports: {
-          ...DEFAULT_GLOBAL_SETTINGS.viewports,
-          ...settings.viewports,
-          // Preserve nested viewport objects
-          airportConfigs: settings.viewports?.airportConfigs ?? DEFAULT_GLOBAL_SETTINGS.viewports.airportConfigs,
-          orbitSettings: settings.viewports?.orbitSettings ?? DEFAULT_GLOBAL_SETTINGS.viewports.orbitSettings,
-        },
-        display: { ...DEFAULT_GLOBAL_DISPLAY_SETTINGS, ...settings.display },
-      }
-
-      // Check if we need to migrate from localStorage (one-time migration)
-      // This only happens in Tauri mode when global settings file is new/empty
-      if (isTauri()) {
-        const needsMigration = !settings.cesiumIonToken && !settings.fsltl.sourcePath
-        if (needsMigration) {
-          const migrated = migrateFromLocalStorage()
-          if (migrated) {
-            // Merge migrated values with loaded settings
-            settings = {
-              ...settings,
-              cesiumIonToken: migrated.cesiumIonToken || settings.cesiumIonToken,
-              fsltl: migrated.fsltl || settings.fsltl,
-            }
-            // Save the migrated settings to disk
-            await globalSettingsApi.write(settings)
-            console.log('[GlobalSettings] Migration complete, saved to disk')
-          }
-        }
-      }
-
-      // Migrate display settings from localStorage (v2 migration), on the host only:
-      // a remote browser's load never writes to the host's settings
-      const displayMigrated = isTauri() ? migrateDisplaySettings() : null
-      if (displayMigrated) {
-        settings = {
-          ...settings,
-          display: { ...settings.display, ...displayMigrated },
-        }
-        // Save the migrated display settings
-        await globalSettingsApi.write(settings)
-        console.log('[GlobalSettings] Display settings migration complete')
-      }
-
-      // Migrate FSLTL settings to new MSFS system (v3 migration)
-      // - Copies outputPath to cacheDirectory for pre-converted model reuse
-      // - Auto-detects VMR files in the cache directory
-      const msfsMigrated = await migrateFsltlToMsfs(settings)
-      if (msfsMigrated) {
-        settings = {
-          ...settings,
-          msfsModels: { ...settings.msfsModels, ...msfsMigrated },
-        }
-        // Save the migrated MSFS settings
-        await globalSettingsApi.write(settings)
-        console.log('[GlobalSettings] FSLTL to MSFS migration complete')
-      }
-
-      set({
-        ...settings,
-        initialized: true,
-        loading: false,
-        error: null,
-        settingsFilePath,
-      })
-
-      console.log('[GlobalSettings] Loaded from:', settingsFilePath)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.error('[GlobalSettings] Failed to load:', message)
-
-      // Fall back to defaults
-      set({
-        ...DEFAULT_GLOBAL_SETTINGS,
-        initialized: true,
-        loading: false,
-        error: message,
-      })
-    }
+    await runAlone(startOver)
   },
 
   setCesiumIonToken: async (token: string) => {
@@ -473,10 +731,14 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
   },
 
   updateMsfsModels: async (updates: Partial<MSFSModelSettings>) => {
+    const choice = cacheChoiceOf(updates)
+    const before = get()
+    const scannedVmrFiles = await scanVmrFilesForUpdate(updates, before.msfsModels.cacheDirectory)
     const state = get()
+    const plan = settledMsfsUpdate(updates, choice, scannedVmrFiles)
     const newMsfsModels: MSFSModelSettings = {
       ...state.msfsModels,
-      ...updates,
+      ...plan.updates,
       // Validate texture scale
       textureScale: (updates.textureScale && ['full', '2k', '1k', '512'].includes(updates.textureScale)
         ? updates.textureScale
@@ -493,7 +755,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
             ? Math.max(MSFS_CACHE_LIMIT.MIN_MB, Math.min(MSFS_CACHE_LIMIT.MAX_MB, updates.cacheLimitMB))
             : state.msfsModels.cacheLimitMB,
       // Ensure vmrFiles is always an array
-      vmrFiles: updates.vmrFiles ?? state.msfsModels.vmrFiles,
+      vmrFiles: plan.scannedVmrFiles ?? plan.updates.vmrFiles ?? state.msfsModels.vmrFiles,
     }
     set({ msfsModels: newMsfsModels })
     await saveSettings(get().getSettings())
@@ -605,7 +867,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
       ...state.server,
       ...updates,
       // Validate port range
-      port: updates.port !== undefined ? Math.max(1024, Math.min(65535, updates.port)) : state.server.port,
+      port: updates.port !== undefined ? Math.max(1024, Math.min(65535, Math.round(updates.port))) : state.server.port,
     }
     set({ server: newServer })
     await saveSettings(get().getSettings())
@@ -731,6 +993,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
   },
 
   resetToDefaults: async () => {
+    chooseCacheFolder()
     set({ ...DEFAULT_GLOBAL_SETTINGS })
     await saveSettings(DEFAULT_GLOBAL_SETTINGS)
   },
@@ -755,37 +1018,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
   refresh: async () => {
     try {
       // Reload settings from disk/server
-      const settings = await globalSettingsApi.read()
-      // Merge with defaults for any missing fields
-      const mergedSettings = {
-        ...DEFAULT_GLOBAL_SETTINGS,
-        ...settings,
-        imagery: {
-          ...DEFAULT_GLOBAL_SETTINGS.imagery,
-          ...settings.imagery,
-          cesiumAdjustments: {
-            ...DEFAULT_GLOBAL_SETTINGS.imagery.cesiumAdjustments,
-            ...settings.imagery?.cesiumAdjustments,
-          },
-          googleAdjustments: {
-            ...DEFAULT_GLOBAL_SETTINGS.imagery.googleAdjustments,
-            ...settings.imagery?.googleAdjustments,
-          },
-        },
-        msfsModels: { ...DEFAULT_MSFS_MODEL_SETTINGS, ...settings.msfsModels },
-        fsltl: { ...DEFAULT_GLOBAL_SETTINGS.fsltl, ...settings.fsltl },
-        airports: { ...DEFAULT_GLOBAL_SETTINGS.airports, ...settings.airports },
-        server: { ...DEFAULT_GLOBAL_SETTINGS.server, ...settings.server },
-        realtraffic: { ...DEFAULT_GLOBAL_SETTINGS.realtraffic, ...settings.realtraffic },
-        viewports: {
-          ...DEFAULT_GLOBAL_SETTINGS.viewports,
-          ...settings.viewports,
-          airportConfigs: settings.viewports?.airportConfigs ?? DEFAULT_GLOBAL_SETTINGS.viewports.airportConfigs,
-          orbitSettings: settings.viewports?.orbitSettings ?? DEFAULT_GLOBAL_SETTINGS.viewports.orbitSettings,
-        },
-        display: { ...DEFAULT_GLOBAL_DISPLAY_SETTINGS, ...settings.display },
-      }
-      set(mergedSettings)
+      set(mergeWithDefaults(await globalSettingsApi.read()))
       console.log('[GlobalSettings] Refreshed from server')
     } catch (error) {
       console.error('[GlobalSettings] Failed to refresh:', error)
@@ -802,10 +1035,12 @@ export function useRealTrafficSettings(): GlobalSettings['realtraffic'] {
 
 /**
  * Initialize global settings store
- * Should be called early in app startup
+ * Should be called early in app startup. Resolves only once the settings have been read, so after
+ * a failed read it waits for a retry that succeeds.
  */
 export async function initializeGlobalSettings(): Promise<void> {
   await useGlobalSettingsStore.getState().initialize()
+  await settingsRead()
 
   // A remote browser's load never writes to the host's settings
   if (!isTauri()) {
@@ -858,10 +1093,129 @@ export function useViewportSettings(): GlobalViewportSettings {
 }
 
 /**
- * Repair settings by re-running migrations
+ * The VMR list after scanning a newly chosen cache folder, or undefined when this update does not
+ * scan one. The current folder is checked before the scan; the list to merge into is read after it.
+ */
+async function scanVmrFilesForUpdate(
+  updates: Partial<MSFSModelSettings>,
+  currentFolder: string | null,
+): Promise<string[] | undefined> {
+  const folder = updates.cacheDirectory
+  if (updates.vmrFiles !== undefined || !folder || folder === currentFolder || !isTauri()) {
+    return undefined
+  }
+  try {
+    return await mergeVmrFilesFromFolder(folder, () => {
+      return useGlobalSettingsStore.getState().msfsModels.vmrFiles ?? []
+    })
+  } catch (error) {
+    console.error('[GlobalSettings] Failed to scan VMR files in the new cache folder:', errorMessage(error))
+    return undefined
+  }
+}
+
+/** The FSLTL settings an older version kept in the page's settings store. */
+interface LocalFsltlSettings {
+  sourcePath?: string
+  outputPath?: string
+  textureScale?: string
+  enableFsltlModels?: boolean
+}
+
+/** A cache folder choice the repair made, with the count it took when it chose */
+interface FolderChoice {
+  folder: string
+  choice: number
+}
+
+/** Whether an FSLTL settings block names any path. */
+function hasFsltlPath(paths: { sourcePath?: string | null; outputPath?: string | null }): boolean {
+  return Boolean(paths.sourcePath || paths.outputPath)
+}
+
+/** The FSLTL settings recovered from the page storage, merged into the stored ones. */
+function recoveredFsltlSettings(
+  localFsltl: LocalFsltlSettings,
+  stored: GlobalSettings['fsltl'],
+): GlobalSettings['fsltl'] {
+  const localTextureScale = localFsltl.textureScale || '1k'
+  const textureScale = ['full', '2k', '1k', '512'].includes(localTextureScale)
+  return {
+    ...stored,
+    sourcePath: localFsltl.sourcePath || null,
+    outputPath: localFsltl.outputPath || null,
+    textureScale: (textureScale ? localTextureScale : stored.textureScale) as FSLTLTextureScale,
+    enableFsltlModels: localFsltl.enableFsltlModels ?? true,
+  }
+}
+
+/** The repair's cache folder choice, counted so an older scan yields to it */
+function repairFolderChoice(outputPath: string | null, currentFolder: string | null): FolderChoice | null {
+  if (!outputPath || currentFolder) {
+    return null
+  }
+  return { folder: outputPath, choice: chooseCacheFolder() }
+}
+
+/** The MSFS model settings after the repair's folder choice, unless a later folder choice superseded it */
+function recoveredMsfsModels(
+  stored: MSFSModelSettings,
+  folderChoice: FolderChoice | null,
+  scannedVmrFiles: string[] | undefined,
+): MSFSModelSettings {
+  if (!folderChoice || choiceSuperseded(folderChoice.choice)) {
+    return stored
+  }
+  return { ...stored, cacheDirectory: folderChoice.folder, vmrFiles: scannedVmrFiles ?? stored.vmrFiles }
+}
+
+/**
+ * The VMR files of a recovered cache folder, or undefined when the scan fails. The list to merge
+ * into is read after the scan.
+ */
+async function scanRecoveredVmrFiles(folder: string): Promise<string[] | undefined> {
+  try {
+    return await mergeVmrFilesFromFolder(folder, () => {
+      return useGlobalSettingsStore.getState().msfsModels.vmrFiles ?? []
+    })
+  } catch (error) {
+    console.error('[GlobalSettings] Failed to scan VMR files in the recovered cache folder:', errorMessage(error))
+    return undefined
+  }
+}
+
+/**
+ * Recover the FSLTL paths from the page storage's state, with the MSFS cache folder they name and
+ * its VMR files when that folder is empty, setting both and saving once. Returns whether paths
+ * were recovered. The state merged into is read after the VMR scan.
+ */
+async function recoverFsltlPaths(localFsltl: LocalFsltlSettings): Promise<boolean> {
+  const initial = useGlobalSettingsStore.getState()
+  if (!hasFsltlPath(localFsltl) || hasFsltlPath(initial.fsltl)) {
+    return false
+  }
+
+  const folderChoice = repairFolderChoice(localFsltl.outputPath || null, initial.msfsModels.cacheDirectory)
+  let scannedVmrFiles: string[] | undefined
+  if (folderChoice && isTauri()) {
+    scannedVmrFiles = await scanRecoveredVmrFiles(folderChoice.folder)
+  }
+
+  const store = useGlobalSettingsStore.getState()
+  const fsltl = recoveredFsltlSettings(localFsltl, store.fsltl)
+  const msfsModels = recoveredMsfsModels(store.msfsModels, folderChoice, scannedVmrFiles)
+  useGlobalSettingsStore.setState({ fsltl, msfsModels })
+  await saveSettings(useGlobalSettingsStore.getState().getSettings())
+  return true
+}
+
+/**
+ * Repair settings by re-running the migrations that can still recover them
  *
- * This clears migration flags and attempts to recover settings from localStorage
- * that may not have been properly migrated to global settings.
+ * This clears the localStorage settings migration flag and the old viewport migration flag, and
+ * attempts to recover settings from localStorage that may not have been properly migrated to
+ * global settings. The display and MSFS model migrations run once per page, so their flags stay
+ * set and a repair cannot copy old local settings over the saved ones again.
  *
  * Call this if settings were lost during an upgrade.
  * Returns a summary of what was recovered.
@@ -873,16 +1227,18 @@ export async function repairSettingsMigration(): Promise<{
   const recovered: string[] = []
   const errors: string[] = []
 
+  // The empty token and paths of a store that has read nothing are not lost settings
+  if (!useGlobalSettingsStore.getState().initialized) {
+    console.warn('[RepairSettings] Not repaired: the settings have not been read yet')
+    return { recovered, errors }
+  }
+
   console.log('[RepairSettings] Starting settings repair...')
 
   try {
-    // Clear migration keys
-    const migrationKeys = [
-      'globalSettingsMigrationDone',
-      'globalSettingsDisplayMigrationDone',
-      'globalSettingsMsfsMigrationDone',
-      'viewport-store-global-migration-v1',
-    ]
+    // Clear the migration keys that still have a recovery to re-run. The display and MSFS model
+    // migrations run once per page, so their keys stay set.
+    const migrationKeys = ['globalSettingsMigrationDone', 'viewport-store-global-migration-v1']
     for (const key of migrationKeys) {
       localStorage.removeItem(key)
     }
@@ -905,18 +1261,8 @@ export async function repairSettingsMigration(): Promise<{
           }
 
           // Recover FSLTL settings (only if current paths are empty)
-          if (state.fsltl) {
-            const localHasPath = state.fsltl.sourcePath || state.fsltl.outputPath
-            const storeHasPath = store.fsltl.sourcePath || store.fsltl.outputPath
-            if (localHasPath && !storeHasPath) {
-              await store.updateFsltl({
-                sourcePath: state.fsltl.sourcePath || null,
-                outputPath: state.fsltl.outputPath || null,
-                textureScale: state.fsltl.textureScale || '1k',
-                enableFsltlModels: state.fsltl.enableFsltlModels ?? true,
-              })
-              recovered.push('FSLTL paths')
-            }
+          if (state.fsltl && (await recoverFsltlPaths(state.fsltl))) {
+            recovered.push('FSLTL paths')
           }
         }
       } catch (e) {

@@ -19,15 +19,6 @@
  */
 export const AIRCRAFT_POOL_SIZE = 100
 
-/**
- * Maximum number of full 3D aircraft models to pool
- *
- * Models are loaded from:
- * - mods/aircraft/{TYPE}/model.glb (user mods)
- * - Built-in aircraft models (future feature)
- */
-export const MODEL_POOL_SIZE = 50
-
 // ============================================================================
 // FACADE SHADER
 // ============================================================================
@@ -100,6 +91,42 @@ export const RUN_LINK_M = 0.15
 /** Largest turn, in degrees, between two linked faces of a run. */
 export const RUN_TURN_DEG = 25
 
+/** Metres along the wall below which a run cut off by `FACE_TOP_JUMP_M` keeps its link to the walls beside it. */
+export const RUN_STEP_MIN_M = 4
+
+/**
+ * Metres along the wall below which the higher side of a `FACE_TOP_JUMP_M` cut keeps its link to the low
+ * wall beside it: a narrow tall piece gets no windows of its own.
+ */
+export const RUN_STEP_HIGH_MIN_M = 9
+
+/** Largest turn, in degrees, of a joint that joins open ends only to close their chain into a loop. */
+export const RUN_CLOSE_TURN_DEG = 35
+
+/** Largest share of a closed run's joints that may turn more than `RUN_TURN_DEG`, up to `RUN_CLOSE_TURN_DEG`. */
+export const RUN_CLOSE_SHARE_MAX = 0.25
+
+/** Most joints wider than `RUN_TURN_DEG` one wall end is tried with to close a loop, smallest turn first. */
+export const RUN_CLOSE_LINKS_PER_END = 4
+
+/**
+ * Largest share of a closed run's length its longest face may take when wide joints close it: a round
+ * building's faces are all short, while a box with rounded corners keeps its long flat sides.
+ */
+export const RUN_CLOSE_FACE_SHARE_MAX = 1 / 8
+
+/** Metres a run's window rows may start below a loop wide joints close it into: more than at the top, since buildings follow the ground. */
+export const RUN_CLOSE_BOTTOM_M = 1
+
+/** Metres a run's window rows may end above a loop wide joints close it into: a round building's tops are level. */
+export const RUN_CLOSE_TOP_M = 0.5
+
+/** Metres of wall height from which a control tower draws its window strips, so no loop joins runs on both sides of it. */
+export const TOWER_STRIP_MIN_M = 12
+
+/** Metres by which two linked faces' tops may differ before they are too far apart to link. */
+export const FACE_TOP_JUMP_M = 6
+
 /** Metres from a face's plane within which a wall fragment matches the face. */
 export const FACE_PLANE_TOL_M = 0.1
 
@@ -119,8 +146,9 @@ export const FACE_BUILD_CHUNK_TRIANGLES = 1000
 export const FACE_BUILD_CHUNK_PLANE_TESTS = 16000
 
 /**
- * Run-linking work (wall triangles read, faces linked and candidate pairs examined) one step of a tile's face
- * build passes before it ends, after the feature that passes it: about 60 boxes or 15 round towers.
+ * Run-linking work (wall triangles read, faces linked, candidate pairs examined, and the links and faces
+ * looked at to rejoin stepped runs and close loops) one step of a tile's face build passes before it ends:
+ * about 60 boxes or 15 round towers. The rest of a feature's work is not split.
  */
 export const FACE_LINK_CHUNK_WORK = 1000
 
@@ -399,6 +427,99 @@ export const LABEL_CENTER_SCREEN_THRESHOLD_PX = 5
  * further than this distance from the camera.
  */
 export const LABEL_PROJECTION_MIN_DISTANCE_M = 100
+
+// ============================================================================
+// INSET TURNS (utils/insetTurns.ts)
+// ============================================================================
+
+/** Insets that may draw per main view frame while they take turns: more leaves the main view no time, fewer looks jerky. */
+export const INSET_TURNS_DRAWS_PER_FRAME = 2
+
+/**
+ * Milliseconds since its last ask after which an inset no longer counts as drawing: covers an iframe that vanished,
+ * and is longer than the slowest frame that counts, so an inset on a very slow page stays active between its asks.
+ */
+export const INSET_TURNS_ACTIVE_MS = 2000
+
+/**
+ * Milliseconds with too few insets to take turns before turns end: an inset whose viewer is made again, or that
+ * reloads, is back sooner and finds them still on.
+ */
+export const INSET_TURNS_FEW_WAIT_MS = 1000
+
+/**
+ * Milliseconds without a main view frame after which the main view counts as stopped and every inset draws. An interval
+ * up to this is a slow frame of an overloaded page and counts; a longer one is a stall or a hidden page, which says
+ * nothing about the load, and is left out.
+ */
+export const INSET_TURNS_MAIN_GAP_MS = 1000
+
+/**
+ * Milliseconds without asking after which a waiting inset gives up its place: as long as the slowest frame that counts,
+ * so on a slow page it keeps the place until it asks again.
+ */
+export const INSET_TURNS_GIVE_UP_MS = 1000
+
+/**
+ * Share of an inset's own frame interval after which it is expected to ask again and its place is kept: halfway
+ * between two screen refreshes for a cap of half the screen's rate, so jitter does not matter.
+ */
+export const INSET_TURNS_DUE_SHARE = 0.75
+
+/** Highest frame rate the main view is judged against: a fast screen must not make insets take turns for good. */
+export const INSET_TURNS_TARGET_FPS_MAX = 60
+
+/** Main frame interval, as a share of its target, above which the main view is late: clear of ordinary jitter. */
+export const INSET_TURNS_LATE_FACTOR = 1.15
+
+/** Milliseconds of main frames whose median interval decides whether the main view is late: outlasts single stalls. */
+export const INSET_TURNS_LATE_WINDOW_MS = 2000
+
+/** Main frame intervals kept: the late window on a 240 Hz screen, with room to spare. */
+export const INSET_TURNS_INTERVAL_SAMPLES = 512
+
+/** Latest work times whose median stands for one view's cost: about half a second of frames. */
+export const INSET_TURNS_WORK_SAMPLES = 30
+
+/** Work times a view needs before its median is trusted. */
+export const INSET_TURNS_WORK_SAMPLES_MIN = 10
+
+/** Share of the target interval above which drawing every inset each frame does not fit. */
+export const INSET_TURNS_ON_SHARE = 0.95
+
+/** Share of the target interval up to which it fits again; the band below the ON share keeps the state from swinging. */
+export const INSET_TURNS_OFF_SHARE = 0.8
+
+/** Milliseconds the main view must be late and overfull without a break before insets take turns. */
+export const INSET_TURNS_ON_WAIT_MS = 2000
+
+/** Milliseconds everything must fit without a break before all insets draw again. */
+export const INSET_TURNS_OFF_WAIT_MS = 5000
+
+/** Longest the wait to draw all again grows to by doubling: a load that swings for good is still tried now and then. */
+export const INSET_TURNS_OFF_WAIT_MAX_MS = 300000
+
+/**
+ * Milliseconds after the load let all draw again within which a return to turns shows the wait was too short, and
+ * doubles it. Turns that ended because too few insets were left say nothing about the wait.
+ */
+export const INSET_TURNS_RELAPSE_MS = 30000
+
+/**
+ * Milliseconds without a switch, counted only while turns are off, after which the doubled wait returns to its first
+ * length: everything has drawn without trouble. Turns that stay on prove nothing of the kind, so they keep the doubled
+ * wait, and recovery can then need up to `INSET_TURNS_OFF_WAIT_MAX_MS` of a load that fits.
+ */
+export const INSET_TURNS_OFF_WAIT_RESET_MS = 120000
+
+/** Shortest time in milliseconds a state lasts before the load may switch it again, so no change follows on another. */
+export const INSET_TURNS_HOLD_MS = 10000
+
+/** Milliseconds after an inset starts drawing in which nothing switches: its first frames load and cost more. */
+export const INSET_TURNS_JOIN_SETTLE_MS = 3000
+
+/** Milliseconds between two looks at the load: its medians need no computing every frame. */
+export const INSET_TURNS_RULE_INTERVAL_MS = 250
 
 // ============================================================================
 // DATABLOCK POSITIONING

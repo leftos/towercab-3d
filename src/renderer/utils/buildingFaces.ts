@@ -7,9 +7,17 @@
  * its vertices, or starts a face of its own when it is large enough. A face keeps its plane, its
  * extent along the wall and its bottom and top. A run is a chain of vertical faces meeting end to
  * end through turns of at most `RUN_TURN_DEG`, so windows can fit along a whole curved or kinked
- * wall; a run that closes on itself is a closed loop. Every coordinate is relative to the feature's
- * lowest vertex (`baseMC`), along the feature's up, in the tile's model coordinates. A run's faces
- * stop at the lower of their two end tops, so the triangle of a gable end holds no rows.
+ * wall; a link whose faces' tops differ by more than `FACE_TOP_JUMP_M` is kept only where one side's
+ * run is narrower than `RUN_STEP_MIN_M` or the run with the higher top is narrower than
+ * `RUN_STEP_HIGH_MIN_M`. A run that closes on itself is a closed loop. A chain left open may still
+ * close through wider turns, up to `RUN_CLOSE_TURN_DEG`, when at most `RUN_CLOSE_SHARE_MAX` of its
+ * joints are that wide, the building fits in `FACES_PER_FEATURE_MAX` faces, no face is longer than
+ * `RUN_CLOSE_FACE_SHARE_MAX` of the loop, and every run joined keeps nearly the window band it had:
+ * at most `RUN_CLOSE_BOTTOM_M` lost at its bottom and `RUN_CLOSE_TOP_M` at its top, and its height
+ * on the same side of `TOWER_STRIP_MIN_M`.
+ * Every coordinate is relative to the feature's lowest vertex (`baseMC`), along the feature's up, in
+ * the tile's model coordinates. A run's faces stop at the lower of their two end tops, so the triangle
+ * of a gable end holds no rows.
  *
  * The table lays three RGBA float texels per face (`faceTexels`): (normal, plane offset),
  * (start, end, position along the run, run length, negative for a closed loop), (its run's highest
@@ -25,11 +33,21 @@ import {
   FACE_LINK_CHUNK_WORK,
   FACE_PLANE_MERGE_M,
   FACE_STRONG_ALTITUDE_M,
+  FACE_TOP_JUMP_M,
   FACE_VERTICAL_COS,
   FACES_PER_FEATURE_MAX,
   FACES_PER_TILE_MAX,
+  RUN_CLOSE_BOTTOM_M,
+  RUN_CLOSE_FACE_SHARE_MAX,
+  RUN_CLOSE_LINKS_PER_END,
+  RUN_CLOSE_SHARE_MAX,
+  RUN_CLOSE_TOP_M,
+  RUN_CLOSE_TURN_DEG,
   RUN_LINK_M,
+  RUN_STEP_HIGH_MIN_M,
+  RUN_STEP_MIN_M,
   RUN_TURN_DEG,
+  TOWER_STRIP_MIN_M,
 } from '@/constants'
 
 export type Vec3 = readonly [number, number, number]
@@ -414,7 +432,7 @@ function planeFaces(plane: Plane, triangles: WallTriangles, up: Vec3, lean: Vec3
   for (const piece of pieces) {
     const last = merged[merged.length - 1]
     if (last !== undefined && piece.s0 <= last.s1 + FACE_JOIN_GAP_M) joinPiece(last, piece)
-    else merged.push({ ...piece, sh: [...piece.sh] })
+    else merged.push(piece)
   }
   return merged.map(({ s0, s1, h0, h1, sh }) => {
     const [top0, top1] = endTops(sh, s0, s1, h0)
@@ -449,6 +467,8 @@ interface Link {
   readonly to: number
   readonly turn: number
   readonly gap: number
+  /** Whether the two faces' tops differ by more than `FACE_TOP_JUMP_M`. */
+  readonly stepped: boolean
 }
 
 /** Side of a link cell: a millimetre over `RUN_LINK_M`, so rounding never puts a gap of exactly that two cells away. */
@@ -495,7 +515,11 @@ class StartGrid {
   }
 }
 
-/** The link from one face's end to another's start, when the gap and the turn between them allow it. */
+/**
+ * The link from one face's end to another's start, when their gap and turn allow it: a turn up to
+ * `RUN_TURN_DEG`, stepped when the two tops differ by more than `FACE_TOP_JUMP_M`, or a wider turn up
+ * to `RUN_CLOSE_TURN_DEG` only when the tops agree.
+ */
 function linkBetween(
   faces: readonly Face[],
   ends: readonly [Vec3, Vec3][],
@@ -505,8 +529,13 @@ function linkBetween(
   const gap = distance(ends[from][1], ends[to][0])
   if (gap > RUN_LINK_M) return undefined
   const turn = Math.acos(Math.min(1, dot(faces[from].normal, faces[to].normal)))
-  return turn <= (RUN_TURN_DEG * Math.PI) / 180 ? { from, to, turn, gap } : undefined
+  const stepped = Math.abs(faces[from].h1 - faces[to].h1) > FACE_TOP_JUMP_M
+  const limit = stepped ? RUN_TURN_DEG : RUN_CLOSE_TURN_DEG
+  return turn <= (limit * Math.PI) / 180 ? { from, to, turn, gap, stepped } : undefined
 }
+
+/** Ties end on the face indices, so the runs do not depend on the order the cells are probed in. */
+const compareLinks = (a: Link, b: Link) => a.turn - b.turn || a.gap - b.gap || a.from - b.from || a.to - b.to
 
 /** Takes the links in order, each end once: each of the `count` faces' next face, or -1. */
 function takeLinks(links: readonly Link[], count: number): Int32Array {
@@ -520,31 +549,207 @@ function takeLinks(links: readonly Link[], count: number): Int32Array {
   return next
 }
 
+/** Walks the chain from `start` until it ends, comes back or meets a face walked before, marking its faces walked. */
+function walkChain(next: Int32Array, start: number, walked: Uint8Array): { chain: number[]; closed: boolean } {
+  const chain: number[] = []
+  let i = start
+  while (i !== -1 && walked[i] === 0) {
+    walked[i] = 1
+    chain.push(i)
+    i = next[i]
+  }
+  return { chain, closed: i === start }
+}
+
+/** The highest bottom and lowest top of a run's faces: the band its window rows lie in. */
+function bandOf(run: readonly number[], faces: readonly Face[]): [number, number] {
+  let bottom = -Infinity
+  let top = Infinity
+  for (const i of run) {
+    bottom = Math.max(bottom, faces[i].h0)
+    top = Math.min(top, faces[i].h1)
+  }
+  return [bottom, top]
+}
+
 /**
- * Links each vertical face's end to the next one's start, smallest turn first, each end once.
+ * Whether every open run between two wide joints keeps nearly its own band in the ring's: its bottom at
+ * most `RUN_CLOSE_BOTTOM_M` below the ring's, its top at most `RUN_CLOSE_TOP_M` above, and both heights
+ * on the same side of `TOWER_STRIP_MIN_M`. The chain starts at a face whose own joint is wide, so that
+ * first face ends the last run.
+ */
+function runsKeepBand(
+  chain: readonly number[],
+  wide: Uint8Array,
+  ring: readonly [number, number],
+  faces: readonly Face[],
+): boolean {
+  const ringHasStrips = ring[1] - ring[0] >= TOWER_STRIP_MIN_M
+  let run: number[] = []
+  for (let m = 1; m <= chain.length; m++) {
+    const face = chain[m % chain.length]
+    run.push(face)
+    if (wide[face] === 0) continue
+    const [bottom, top] = bandOf(run, faces)
+    if (ring[0] - bottom > RUN_CLOSE_BOTTOM_M || top - ring[1] > RUN_CLOSE_TOP_M) return false
+    if (top - bottom >= TOWER_STRIP_MIN_M !== ringHasStrips) return false
+    run = []
+  }
+  return true
+}
+
+/** The longest face's share of a chain's summed length. */
+function longestFaceShare(chain: readonly number[], faces: readonly Face[]): number {
+  let longest = 0
+  let total = 0
+  for (const i of chain) {
+    const length = faces[i].s1 - faces[i].s0
+    longest = Math.max(longest, length)
+    total += length
+  }
+  return longest / total
+}
+
+/**
+ * Whether a closed chain may close: the building fits in `FACES_PER_FEATURE_MAX` faces, at most
+ * `RUN_CLOSE_SHARE_MAX` of its joints are wide, its longest face takes at most
+ * `RUN_CLOSE_FACE_SHARE_MAX` of its length, and with two or more wide joints every open run the chain
+ * joins keeps nearly its own band (`runsKeepBand`).
+ */
+function keepsLoop(chain: readonly number[], wide: Uint8Array, faces: readonly Face[]): boolean {
+  if (faces.length > FACES_PER_FEATURE_MAX) return false
+  const wideJoints = chain.reduce((sum, i) => sum + wide[i], 0)
+  if (wideJoints > RUN_CLOSE_SHARE_MAX * chain.length) return false
+  if (longestFaceShare(chain, faces) > RUN_CLOSE_FACE_SHARE_MAX) return false
+  if (wideJoints < 2) return true
+  return runsKeepBand(chain, wide, bandOf(chain, faces), faces)
+}
+
+/** Joins ends still open through `links`, smallest turn first, and marks the faces whose ends it joined. */
+function joinOpen(next: Int32Array, links: readonly Link[]): Uint8Array {
+  const taken = new Uint8Array(next.length)
+  for (const to of next) if (to !== -1) taken[to] = 1
+  const added = new Uint8Array(next.length)
+  const open = links.filter(({ from, to }) => next[from] === -1 && taken[to] === 0)
+  for (const { from, to } of open.sort(compareLinks)) {
+    if (next[from] !== -1 || taken[to] === 1) continue
+    next[from] = to
+    taken[to] = 1
+    added[from] = 1
+  }
+  return added
+}
+
+/**
+ * Joins open ends through the `wide` links and keeps those joints only in chains they close and that
+ * `keepsLoop` allows. Each chain is walked once.
  *
- * @returns Each face's next face, or -1, and how many candidate pairs were examined
+ * @returns The links looked at and the faces walked
+ */
+function closeLoops(next: Int32Array, wide: readonly Link[], faces: readonly Face[]): number {
+  const added = joinOpen(next, wide)
+  const walked = new Uint8Array(next.length)
+  let work = wide.length
+  for (let start = 0; start < next.length; start++) {
+    if (added[start] === 0 || walked[start] === 1) continue
+    const { chain, closed } = walkChain(next, start, walked)
+    work += chain.length
+    if (closed && keepsLoop(chain, added, faces)) continue
+    for (const i of chain) if (added[i] === 1) next[i] = -1
+  }
+  return work
+}
+
+/** The length of each face's chain in `next`: the sum of `s1 - s0` over the faces it walks. */
+function chainWidths(next: Int32Array, faces: readonly Face[]): Float64Array {
+  const width = new Float64Array(faces.length)
+  const hasPrevious = new Uint8Array(faces.length)
+  for (const to of next) if (to !== -1) hasPrevious[to] = 1
+  const walked = new Uint8Array(faces.length)
+  const measure = (start: number): void => {
+    const { chain } = walkChain(next, start, walked)
+    let total = 0
+    for (const face of chain) total += faces[face].s1 - faces[face].s0
+    for (const face of chain) width[face] = total
+  }
+  for (let i = 0; i < faces.length; i++) if (hasPrevious[i] === 0) measure(i)
+  for (let i = 0; i < faces.length; i++) if (walked[i] === 0) measure(i)
+  return width
+}
+
+/**
+ * Rejoins the stepped links with at least one side in a run narrower than `RUN_STEP_MIN_M`, or with the
+ * face of the higher top in a run narrower than `RUN_STEP_HIGH_MIN_M`, so a narrow piece cut off by a top
+ * jump, above all a tall one beside a low wall, keeps the run it had. Widths are measured
+ * once, before any link is added.
+ *
+ * @returns The stepped links looked at and the faces walked
+ */
+function rejoinStepped(next: Int32Array, stepped: readonly Link[], faces: readonly Face[]): number {
+  if (stepped.length === 0) return 0
+  const width = chainWidths(next, faces)
+  const kept = stepped.filter(({ from, to }) => {
+    const higher = faces[from].h1 > faces[to].h1 ? from : to
+    return Math.min(width[from], width[to]) < RUN_STEP_MIN_M || width[higher] < RUN_STEP_HIGH_MIN_M
+  })
+  joinOpen(next, kept)
+  return stepped.length + faces.length
+}
+
+/** The links out of one face's end: the narrow ones, the stepped ones, and the best few wider ones. */
+interface EndLinks {
+  readonly narrow: Link[]
+  readonly stepped: Link[]
+  readonly wide: Link[]
+  readonly candidates: number
+}
+
+function linksFrom(faces: readonly Face[], ends: readonly [Vec3, Vec3][], starts: StartGrid, from: number): EndLinks {
+  const narrow: Link[] = []
+  const stepped: Link[] = []
+  const wide: Link[] = []
+  let candidates = 0
+  for (const to of starts.near(ends[from][1])) {
+    if (to === from) continue
+    candidates++
+    const link = linkBetween(faces, ends, from, to)
+    if (link === undefined) continue
+    if (link.stepped) stepped.push(link)
+    else if (link.turn <= (RUN_TURN_DEG * Math.PI) / 180) narrow.push(link)
+    else wide.push(link)
+  }
+  return { narrow, stepped, wide: wide.sort(compareLinks).slice(0, RUN_CLOSE_LINKS_PER_END), candidates }
+}
+
+/**
+ * Links each vertical face's end to the next one's start, smallest turn first, each end once; rejoins
+ * stepped links where a side's run is too narrow for windows of its own (`rejoinStepped`); then closes
+ * chains through the wider turns of `RUN_CLOSE_TURN_DEG` where `keepsLoop` allows it.
+ *
+ * @returns Each face's next face, or -1, and the work: candidate pairs, stepped links looked at and faces
+ * walked to rejoin them, wide links looked at again and faces walked to close loops
  */
 function linkFaces(
   faces: readonly Face[],
   ends: readonly [Vec3, Vec3][],
   frame: FeatureFrame,
-): { next: Int32Array; candidates: number } {
+): { next: Int32Array; work: number } {
   const starts = new StartGrid(faces, ends, frame)
-  const links: Link[] = []
-  let candidates = 0
+  const narrow: Link[] = []
+  const stepped: Link[] = []
+  const wide: Link[] = []
+  let work = 0
   for (let from = 0; from < faces.length; from++) {
     if (!faces[from].vertical) continue
-    for (const to of starts.near(ends[from][1])) {
-      if (to === from) continue
-      candidates++
-      const link = linkBetween(faces, ends, from, to)
-      if (link !== undefined) links.push(link)
-    }
+    const links = linksFrom(faces, ends, starts, from)
+    narrow.push(...links.narrow)
+    stepped.push(...links.stepped)
+    wide.push(...links.wide)
+    work += links.candidates
   }
-  // Ties end on the face indices, so the runs do not depend on the order the cells are probed in.
-  links.sort((a, b) => a.turn - b.turn || a.gap - b.gap || a.from - b.from || a.to - b.to)
-  return { next: takeLinks(links, faces.length), candidates }
+  const next = takeLinks(narrow.sort(compareLinks), faces.length)
+  const rejoined = rejoinStepped(next, stepped, faces)
+  return { next, work: work + rejoined + closeLoops(next, wide, faces) }
 }
 
 function makeRun(
@@ -593,10 +798,10 @@ function capAtEnds(face: Face): Face {
   return face.endTop < face.h1 ? { ...face, h1: Math.max(face.endTop, face.h0) } : face
 }
 
-/** `faceRuns`, with the number of candidate pairs its linking examined. */
-function chainFaces(faces: readonly Face[], frame: FeatureFrame): { runs: Run[]; candidates: number } {
+/** `faceRuns`, with the work of its linking (`linkFaces`). */
+function chainFaces(faces: readonly Face[], frame: FeatureFrame): { runs: Run[]; work: number } {
   const ends = faceEnds(faces, frame.up)
-  const { next, candidates } = linkFaces(faces, ends, frame)
+  const { next, work } = linkFaces(faces, ends, frame)
   const hasPrevious = new Uint8Array(faces.length)
   for (const to of next) if (to !== -1) hasPrevious[to] = 1
   const visited = new Uint8Array(faces.length)
@@ -615,7 +820,7 @@ function chainFaces(faces: readonly Face[], frame: FeatureFrame): { runs: Run[];
   for (let i = 0; i < faces.length; i++) {
     if (visited[i] === 0) runs.push(makeRun(faces, ends, seamFirst(walk(i), ends, frame), true))
   }
-  return { runs, candidates }
+  return { runs, work }
 }
 
 /**
@@ -731,7 +936,10 @@ export interface FaceStepWork {
   wallTriangles: number
   /** Tests of a wall triangle against a plane while grouping. */
   planeTests: number
-  /** Wall triangles read, faces linked and candidate pairs examined while linking runs. */
+  /**
+   * Work of linking runs: wall triangles read, faces linked, candidate pairs examined, and the links
+   * looked at and faces walked to rejoin stepped runs and close loops.
+   */
   linkWork: number
   /** The same for the step's last linked feature, the one that may take it past `FACE_LINK_CHUNK_WORK`. */
   lastFeatureLinkWork: number
@@ -754,7 +962,7 @@ type Phase = 'collect' | 'group' | 'link' | 'done'
  * - sort features' wall triangles and group the next `limits.triangles` of them into planes, ending at
  *   `limits.planeTests` plane tests, a feature past the limit sorted in a step of its own;
  * - link and cap the runs of the next features, ending after the feature that passes
- *   `FACE_LINK_CHUNK_WORK` wall triangles, faces and candidate pairs.
+ *   `FACE_LINK_CHUNK_WORK` wall triangles, faces, candidate pairs and linking work.
  */
 export class FaceBuilder {
   /** Each feature's faces, filled as features are linked. */
@@ -889,10 +1097,10 @@ export class FaceBuilder {
       const lean = vec3(this.stats.lean, f)
       this.faces[f] = this.planes[f].flatMap((plane) => planeFaces(plane, this.walls, up, lean))
       const walls = this.faces[f].map(capAtEnds)
-      const { runs, candidates } = chainFaces(walls, featureFrame(this.stats, f))
+      const { runs, work: linked } = chainFaces(walls, featureFrame(this.stats, f))
       this.runs[f] = capFeatureRuns(runs)
       this.planes[f] = []
-      work.lastFeatureLinkWork = this.walls.countOf(f) + walls.length + candidates
+      work.lastFeatureLinkWork = this.walls.countOf(f) + walls.length + linked
       work.linkWork += work.lastFeatureLinkWork
     }
     if (this.feature >= this.stats.count) this.phase = 'done'

@@ -16,6 +16,7 @@ import { formatTimeHour } from '../../utils/formatting'
 import { performanceMonitor } from '../../utils/performanceMonitor'
 import { isTauri } from '../../utils/tauriApi'
 import CollapsibleSection from './settings/CollapsibleSection'
+import GraphicsQualitySelect from './settings/GraphicsQualitySelect'
 import './ControlsBar.css'
 
 /** Renderer strings that indicate the GPU fell back to CPU/software rasterization. */
@@ -111,6 +112,7 @@ function SettingsGraphicsWeatherTab() {
 
   return (
     <>
+      <GraphicsQualitySelect />
       <CollapsibleSection title="Rendering Quality">
         <div className="setting-item">
           <span>Graphics Backend</span>
@@ -907,8 +909,8 @@ function SettingsGraphicsWeatherTab() {
                 <option value="high">High</option>
               </select>
               <p className="setting-hint">
-                Cloud and fog detail. Lower draws clouds nearer and coarser for a faster frame; smaller insets use a
-                lower quality.
+                Cloud, fog, rain and snow detail. Lower draws clouds nearer and coarser and fewer drops and flakes for a
+                faster frame; smaller insets use a lower quality. Low also leaves the ground dry in rain.
               </p>
             </div>
 

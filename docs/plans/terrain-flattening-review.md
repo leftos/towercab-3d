@@ -21,17 +21,17 @@ The data sources are OurAirports `runways.csv` (runways) and X-Plane `apt.dat` (
 | 2 | The taxiway-to-runway ramp never runs: `distanceToPolygonEdge(..., Infinity)` stops after the first edge, so ground beside a sloped runway jumps straight to the threshold-IDW height, leaving a cliff at the runway polygon edge | wrong-on-screen, wrong-height-for-aircraft | KDEN 17R/35L (11 m), YMML 16/34 (4.6 m) | measured |
 | 3 | The airport fill polygon (convex hull + 100 m) flattens all land inside it, pavement or not, to an IDW of runway thresholds; valleys are filled and hills cut by tens of metres, with cliffs at the hull edge | wrong-on-screen | KDEN (+40 m / -18 m), YMML (+35 m / -21 m), YMHB (-21 m) | measured |
 | 4 | Ground aircraft height and rendered ground disagree: aircraft use the analytic surface, the mesh only matches it at vertices, crossings disagree by rule, and coarser LODs drift further | wrong-height-for-aircraft | YMML (runway max 4 m, fill max 9 m), YSSY/YPPH crossings (~1 m), all airports at L12 (2-9 m) | measured |
-| 5 | The processed-tile cache hands Cesium the same `TerrainData` object again after Cesium has freed its buffers in `createMesh`, so the second mesh build fails and the tile falls back to an upsampled parent | wrong-on-screen (lost detail) | every airport; seen at YMML | measured (in app) |
+| 5 | Fixed: the processed-tile cache handed Cesium the same `TerrainData` object again after Cesium had freed its buffers in `createMesh`, so the second mesh build failed and the tile fell back to an upsampled parent | wrong-on-screen (lost detail) | every airport; seen at YMML | measured (in app) |
 | 6 | Modified tiles keep the server's oriented bounding box and horizon point; the recomputed bounding sphere is not what Cesium culls with | latent (culling) | KDEN (+28 m), KORD (-198 m), VILH (-3,236 m) outside the original box | measured (out-of-box amount); culling effect read |
 | 7 | Polygons change without reloading the globe's tiles: wrap happens after tiles may have loaded, blend-distance changes and late runway data never regenerate polygons | wrong-on-screen | app startup (log), YMML (blend slider) | blend slider measured in app; startup race and late runways read + log |
 | 8 | The apt.dat extractor drops the last pavement of every airport, drops single-pavement airports entirely, and turns linear-feature nodes into holes | wrong-on-screen (missing flattening) | all airports | measured (synthetic apt.dat) |
 | 9 | Runways are forced to a straight line between threshold elevations; where CWT shows a crowned runway the runway is sunk below its surroundings | wrong-on-screen | YMML 09/27 (5.7 m below CWT mid-runway), KORD 10C/28C (13.6 m) | suspected (truth unknown; CWT agrees with published thresholds) |
 | 10 | `childTileMask` forced to 15 on every rewritten tile | latent | YMML 48/76 tiles, YSSY 53/77 | measured |
-| 11 | In-flight tile requests across an airport switch mix the old airport's floors with the new runway list and land in the new cache | latent | airport switch | read |
+| 11 | In-flight tile requests across an airport switch mix the old airport's floors with the new runway list | latent | airport switch | read |
 | 12 | Hole rings get no blend; `degreesToMeters` uses a geometric-mean scale, so blend zones are anisotropic | latent | high latitude airports | read (math) |
 | 13 | Taxiway/fill slope comes from the "closest" runway (found with finding 2's broken distance), not from the surface the aircraft is on | wrong-height-for-aircraft (pitch) | sloped airports | read |
 | 14 | `terrain-flattening-e2e.ts` compares the flattened provider with itself (it wraps the instance it calls "original") | latent (tooling) | - | read |
-| 15 | No subsystem doc for flattening; `docs/architecture.md` does not mention it | latent (docs) | - | read |
+| 15 | No subsystem doc for flattening; `docs/architecture.md` has only a Task Index row for it | latent (docs) | - | read |
 
 ## Confirmed findings
 
@@ -83,6 +83,8 @@ The data sources are OurAirports `runways.csv` (runways) and X-Plane `apt.dat` (
 
 ### 5. The tile cache returns objects Cesium has already consumed
 
+Fixed: the wrapper keeps no processed tiles, so every request flattens a fresh one, and `setTileCacheSize` and `setFlatteningTileCacheSize` are gone. The bullets below describe the code before that.
+
 - `FlatteningTerrainProvider.ts:1037-1041` returns the cached `TerrainData` itself on a hit, and `:1055` and `:1101` cache unmodified tiles the same way. `QuantizedMeshTerrainData.createMesh` frees `_quantizedVertices`, `_indices` and the edge index arrays once the mesh is built (`QuantizedMeshTerrainData.js:362-374`) and has no early return when `_mesh` already exists.
 - Input: Cesium evicts a tile from its replacement queue (camera turns, zoom, a small `tileCacheSize`) and later requests it again while the wrapper's LRU (`setTileCacheSize`, same size as the globe's) still holds it.
 - What happens: the second `createMesh` throws in the worker, `GlobeSurfaceTile.transform` sets the tile to `FAILED` (`GlobeSurfaceTile.js:760-765`), and the tile is drawn from its upsampled parent until it leaves the globe again. Every later request hits the same freed object. Node: every airport returned the same object for a repeated request; app: see "In-app checks" (TypeError from the worker, a level-15 YMML tile drawn from upsampled level-14 data).
@@ -111,7 +113,7 @@ The data sources are OurAirports `runways.csv` (runways) and X-Plane `apt.dat` (
 
 - Slope (`FlatteningTerrainProvider.ts:1251-1291`): for taxiway and fill points the pitch is the closest runway's gradient times the heading alignment, with "closest" picked by the broken distance of finding 2, and it ignores the IDW surface the aircraft is actually on.
 - `scripts/debugging/terrain-flattening-e2e.ts:296-316` wraps `baseProvider` and then samples `baseProvider` as "original"; since the wrapper patches the instance in place, both columns are flattened. `terrain-grid-sampler.ts:849-853` does it correctly with two instances.
-- `docs/architecture.md` and `docs/coordinate-systems.md` (one line at `:111`) are the only docs; there is no subsystem doc for flattening.
+- `docs/architecture.md` and `docs/coordinate-systems.md` (one line at `:111`) are the only docs (the former has a Task Index row); there is no subsystem doc for flattening.
 
 ## Suspected findings
 
@@ -129,7 +131,7 @@ The data sources are OurAirports `runways.csv` (runways) and X-Plane `apt.dat` (
 
 ### 11. Airport switch race
 
-- The promise chain (`FlatteningTerrainProvider.ts:1051-1156`) uses `floors` captured at request time (old airport) and `runwayFloors` read at resolve time (new airport), and caches the result in the cache that `setFlatteningPolygons` just cleared. Only matters for neighbouring airports (KSFO/KOAK) or quick switches back.
+- The promise chain (`FlatteningTerrainProvider.ts:1051-1156`) uses `floors` captured at request time (old airport) and `runwayFloors` read at resolve time (new airport). The wrapper keeps no processed tiles, so the mixed result is not cached by it. Only matters for neighbouring airports (KSFO/KOAK) or quick switches back.
 
 ### 12. Holes and anisotropic blend
 
@@ -141,7 +143,7 @@ The data sources are OurAirports `runways.csv` (runways) and X-Plane `apt.dat` (
 
 Dev build (`pnpm run dev` with the CDP port), driven through the `tauri-app` MCP; snippets in `canvases/terrain-flattening-review/app-snippets.md`, page console in `.playwright-mcp/console-2026-10-21T10-45-25-757Z.log`. Globe `maximumScreenSpaceError` was 1 and `tileCacheSize` 2000 (the user's settings).
 
-- **Finding 5 confirmed in the app.** At YMML, `viewer.terrainProvider.requestTileGeometry` for the tiles under 16/34 (levels 13-15) returned the object Cesium was already drawing: `_quantizedVertices` undefined, `_mesh` defined, the same object on a second request. `createMesh` on it rejects with `TypeError: Cannot read properties of undefined (reading 'length')` from `Workers/createVerticesFromQuantizedTerrainMesh.js`.
+- **Finding 5 confirmed in the app, before its fix.** At YMML, `viewer.terrainProvider.requestTileGeometry` for the tiles under 16/34 (levels 13-15) returned the object Cesium was already drawing: `_quantizedVertices` undefined, `_mesh` defined, the same object on a second request. `createMesh` on it rejects with `TypeError: Cannot read properties of undefined (reading 'length')` from `Workers/createVerticesFromQuantizedTerrainMesh.js`.
 
   A level-14 tile that had only been sampled built once and failed on the second build.
   After shrinking `globe.tileCacheSize` to 20, turning the camera through 90/180/270° and back, and restoring the cache size, one level-15 tile at YMML (x 59132, y 23238, 144.8218-144.8273 E, 37.6501-37.6556 S, the north-west corner by the 09 threshold) that the server has (`getTileDataAvailable` true) was drawn from upsampled level-14 data, and the wrapper returned a freed object for it. Every other rendered level-15 tile had its own data.

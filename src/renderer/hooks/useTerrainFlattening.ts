@@ -18,7 +18,6 @@ import * as Cesium from 'cesium'
 import { useEffect, useRef, useState } from 'react'
 import { airportPolygonService } from '../services/AirportPolygonService'
 import { airportSurfacesService } from '../services/AirportSurfacesService'
-import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
 import { type FlatteningTerrainProvider, getFlatteningTerrainProvider } from '../terrain/FlatteningTerrainProvider'
 import type { Runway } from '../types/airport'
@@ -207,15 +206,9 @@ export function useTerrainFlattening({
 }: UseTerrainFlatteningOptions): void {
   // Get refreshCamera action to trigger camera recalculation after terrain changes
   const refreshCamera = useViewportStore((state) => state.refreshCamera)
-  // Get tile cache size setting to sync with flattening provider
-  const inMemoryTileCacheSize = useSettingsStore((state) => state.memory.inMemoryTileCacheSize)
   const surfacesLoaded = useSurfacesLoaded()
   const provider = useFlatteningProvider(viewer)
   const groundRef = useRef<FlattenedGround | null>(null)
-
-  useEffect(() => {
-    provider?.setTileCacheSize(inMemoryTileCacheSize)
-  }, [provider, inMemoryTileCacheSize])
 
   // A new viewer or provider starts without polygons, so the next effect builds them for it
   useEffect(() => {

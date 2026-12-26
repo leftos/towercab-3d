@@ -20,7 +20,7 @@ import {
   towerPositionOverrides,
 } from './mods'
 import { resolveUnderRoot } from './safePath'
-import { devSettingsFile, loadSettings, withIonPlaceholder } from './settingsView'
+import { devSettingsFile, ION_PLACEHOLDER, loadSettings, type StoredSettings } from './settingsView'
 import { fetchCapped, metarTarget } from './upstream'
 
 /**
@@ -41,6 +41,8 @@ export interface DevApiLogger {
 export interface DevApiOptions {
   /** The desktop app's global settings file, read fresh on every request and never written. */
   settingsFile: string
+  /** A Cesium ion token that stands in for the settings file's, or null for the file's own. */
+  ionToken: string | null
   /** The mods folder, or null for none. */
   modsRoot: string | null
   /** The official scenery folder (the serving tree's scenery/), or null for none. */
@@ -185,21 +187,37 @@ function streamFile(res: ServerResponse, path: string, contentType: string, logg
 export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
   const { logger } = options
 
-  function serveSettings(res: ServerResponse): void {
+  /**
+   * The settings as this server sees them: the file read fresh, with `options.ionToken` standing in
+   * for its token when set. `view` is the remote view (the file's, or an empty one for a missing
+   * file) and `token` is the token in effect, '' when there is none.
+   */
+  function effectiveSettings(): { status: StoredSettings['status']; view: Record<string, unknown>; token: string } {
     const settings = loadSettings(options.settingsFile)
+    const override = options.ionToken ? options.ionToken : null
+    const fileToken = settings.status === 'found' ? settings.ionToken : ''
+    return {
+      status: settings.status,
+      view: settings.status === 'found' ? settings.view : { cesiumIonToken: '' },
+      token: override ?? fileToken,
+    }
+  }
+
+  function serveSettings(res: ServerResponse): void {
+    const settings = effectiveSettings()
     if (settings.status === 'unreadable') {
       logger.warn('[dev-api] the dev settings file could not be read')
       sendJson(res, 500, SETTINGS_UNREADABLE)
       return
     }
-    sendJson(res, 200, settings.status === 'found' ? withIonPlaceholder(settings.view) : { cesiumIonToken: '' })
+    sendJson(res, 200, { ...settings.view, cesiumIonToken: settings.token ? ION_PLACEHOLDER : '' })
   }
 
   function serveHealth(res: ServerResponse): void {
-    const settings = loadSettings(options.settingsFile)
+    const settings = effectiveSettings()
     sendJson(res, 200, {
       settings: settings.status,
-      ionToken: settings.status === 'found' && settings.ionToken !== '',
+      ionToken: settings.token !== '',
       modsRoot: realFolder(options.modsRoot) ? 'found' : 'missing',
       sceneryRoot: realFolder(options.sceneryRoot) ? 'found' : 'missing',
     })
@@ -309,15 +327,15 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
   }
 
   async function forwardIonEndpoint(res: ServerResponse, assetId: string, query: URLSearchParams): Promise<void> {
-    const settings = loadSettings(options.settingsFile)
+    const settings = effectiveSettings()
     if (settings.status === 'unreadable') {
       logger.warn('[dev-api] the dev settings file could not be read')
       sendJson(res, 500, SETTINGS_UNREADABLE)
       return
     }
-    const token = settings.status === 'found' ? settings.ionToken : ''
+    const token = settings.token
     if (!token) {
-      sendJson(res, 401, { error: 'The dev settings file holds no Cesium ion token' })
+      sendJson(res, 401, { error: 'Neither TC3D_ION_TOKEN nor the dev settings file holds a Cesium ion token' })
       return
     }
     const target = new URL(`${ION_SERVER}/v1/assets/${assetId}/endpoint`)
@@ -467,12 +485,15 @@ export function refuseApiWebSocket(req: IncomingMessage, socket: Duplex): void {
 
 /**
  * The dev API's options from the environment: `TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and
- * `TC3D_SCENERY_DIR` when set, else the desktop dev build's settings file and mods folder, the
- * serving tree's `scenery/`, and the bundled resources in `repoRoot`.
+ * `TC3D_SCENERY_DIR` when set, else the desktop dev build's settings file and mods folder and the
+ * serving tree's `scenery/`; `TC3D_ION_TOKEN` (trimmed; empty or unset as null) as the ion token;
+ * and the bundled resources in `repoRoot`.
  */
 export function devApiOptionsFromEnv(repoRoot: string, logger: DevApiLogger): DevApiOptions {
+  const trimmedIonToken = (process.env.TC3D_ION_TOKEN ?? '').trim()
   return {
     settingsFile: devSettingsFile(process.env, process.platform),
+    ionToken: trimmedIonToken === '' ? null : trimmedIonToken,
     modsRoot: devModsRoot(process.env, repoRoot),
     sceneryRoot: devSceneryRoot(process.env, repoRoot),
     bundledTowerPositionsDir: join(repoRoot, 'src-tauri', 'resources', 'tower-positions'),

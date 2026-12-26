@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { useEffect, useRef } from 'react'
+import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
 import { lightningStrength } from '@/hooks/useLightning'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
 import { useAirportStore } from '@/stores/airportStore'
@@ -22,6 +23,7 @@ import {
   stepDropWind,
 } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
+import { weatherStageQuality } from '@/utils/weatherStage'
 
 /** Sizes of the three boxes of drops round the camera, metres */
 const BOX_SIZES_M = [24, 40, 72] as const
@@ -33,10 +35,6 @@ const CAB_ABOVE_M = 5
 
 /** Colour a full flash adds to the drops, 0 to 1 */
 const FLASH_COLOR = [0.8, 0.87, 1.0] as const
-
-/** Sine of the sun's elevation where daylight starts, and how much more makes it full */
-const DAYLIGHT_START_SINE = -0.1
-const DAYLIGHT_RANGE_SINE = 0.35
 
 /** Without an airport, distance the camera moves before the drops' axes are set up again, metres */
 const FREE_FRAME_REACH_M = 20_000
@@ -253,7 +251,7 @@ class DropField {
 type AirportState = ReturnType<typeof useAirportStore.getState>
 
 /** The east-north-up axes the drops fall in: at the tower viewpoint, or without an airport near the camera */
-class DropAxes {
+export class DropAxes {
   readonly up = new Cesium.Cartesian3()
   readonly enuToFixedRotation = new Cesium.Matrix3()
   readonly fixedToEnu = new Cesium.Matrix4()
@@ -300,6 +298,30 @@ class DropAxes {
     Cesium.Matrix3.getColumn(this.enuToFixedRotation, 2, this.up)
     this.isSet = true
   }
+}
+
+/**
+ * Finds the camera in the drops' axes, and the dry cab round the tower viewpoint.
+ *
+ * @param axes - Brought up to date for this camera
+ * @param cameraWC - Camera position in the world
+ * @param cameraEnu - Receives the camera's place in the axes, metres
+ * @param cab - Receives the cab's radius, its reach below and above, metres, and 1 while the camera is inside it, else 0
+ */
+export function placeCab(
+  axes: DropAxes,
+  cameraWC: Cesium.Cartesian3,
+  cameraEnu: Cesium.Cartesian3,
+  cab: Cesium.Cartesian4,
+): void {
+  axes.update(cameraWC)
+  Cesium.Matrix4.multiplyByPoint(axes.fixedToEnu, cameraWC, cameraEnu)
+  const inCab =
+    axes.atTower &&
+    Math.hypot(cameraEnu.x, cameraEnu.y) < CAB_RADIUS_M &&
+    cameraEnu.z > -CAB_BELOW_M &&
+    cameraEnu.z < CAB_ABOVE_M
+  Cesium.Cartesian4.fromElements(CAB_RADIUS_M, CAB_BELOW_M, CAB_ABOVE_M, inCab ? 1 : 0, cab)
 }
 
 /** The quad and the drops' random places, shared by rain and snow */
@@ -391,6 +413,7 @@ class PrecipitationPrimitive {
   private targets: DropTargets | null = null
   private targetsOf: PrecipitationState | null = null
   private targetsSlider = 0
+  private targetsShare = 0
 
   private readonly boxes = new Cesium.Cartesian3(...BOX_SIZES_M)
   private readonly cab = new Cesium.Cartesian4()
@@ -430,11 +453,18 @@ class PrecipitationPrimitive {
 
   private currentTargets(): DropTargets {
     const { precipitation } = useWeatherStore.getState()
-    const slider = useSettingsStore.getState().weather.precipitationIntensity
-    if (!this.targets || this.targetsOf !== precipitation || this.targetsSlider !== slider) {
-      this.targets = dropTargets(precipitation, slider)
+    const { precipitationIntensity: slider, stageQuality } = useSettingsStore.getState().weather
+    const share = weatherStageQuality(stageQuality).precipitationShare
+    if (
+      !this.targets ||
+      this.targetsOf !== precipitation ||
+      this.targetsSlider !== slider ||
+      this.targetsShare !== share
+    ) {
+      this.targets = dropTargets(precipitation, slider, share)
       this.targetsOf = precipitation
       this.targetsSlider = slider
+      this.targetsShare = share
     }
     return this.targets
   }
@@ -489,21 +519,15 @@ class PrecipitationPrimitive {
   private prepare(context: PrivateContext): void {
     const { axes, cameraEnu, wind } = this
     const { camera } = this.viewer
-    axes.update(camera.positionWC)
-    Cesium.Matrix4.multiplyByPoint(axes.fixedToEnu, camera.positionWC, cameraEnu)
-    const inCab =
-      axes.atTower &&
-      Math.hypot(cameraEnu.x, cameraEnu.y) < CAB_RADIUS_M &&
-      cameraEnu.z > -CAB_BELOW_M &&
-      cameraEnu.z < CAB_ABOVE_M
-    Cesium.Cartesian4.fromElements(CAB_RADIUS_M, CAB_BELOW_M, CAB_ABOVE_M, inCab ? 1 : 0, this.cab)
+    placeCab(axes, camera.positionWC, cameraEnu, this.cab)
     Cesium.Matrix4.getMatrix3(camera.viewMatrix, this.enuToEye)
     Cesium.Matrix3.multiply(this.enuToEye, axes.enuToFixedRotation, this.enuToEye)
     this.viewport.x = context.drawingBufferWidth
     this.viewport.y = context.drawingBufferHeight
 
     const sunSine = Cesium.Cartesian3.dot(context.uniformState.sunDirectionWC, axes.up)
-    const day = Cesium.Math.clamp((sunSine - DAYLIGHT_START_SINE) / DAYLIGHT_RANGE_SINE, 0, 1)
+    const dayRange = WEATHER_DAYLIGHT_END_SINE - WEATHER_DAYLIGHT_START_SINE
+    const day = Cesium.Math.clamp((sunSine - WEATHER_DAYLIGHT_START_SINE) / dayRange, 0, 1)
     this.daylight = day * day * (3 - 2 * day)
     const flash = lightningStrength(this.viewer)
     for (const field of this.fields) {
@@ -585,10 +609,11 @@ export interface PrecipitationOptions {
  * lightning.
  *
  * Reads `weatherStore` (precipitation and wind) every frame, and the settings
- * `showWeatherEffects`, `showPrecipitation` and `precipitationIntensity`. The number of drops
- * builds up and thins out with the weather (`stepDropRamp`), also while the top-down view hides
- * them; a setting switched off removes them at once. What is on the graphics card is built with
- * the first drop and destroyed with the last.
+ * `showWeatherEffects`, `showPrecipitation`, `precipitationIntensity` and `stageQuality`
+ * (whose preset's `precipitationShare` scales the counts). The number of drops builds up and
+ * thins out with the weather (`stepDropRamp`), also while the top-down view hides them; a
+ * setting switched off removes them at once. What is on the graphics card is built with the
+ * first drop and destroyed with the last.
  *
  * Cesium has no public way to draw instanced quads after the post-process stages, so this uses
  * private classes and fields of its engine. When one is missing it logs which and draws nothing.

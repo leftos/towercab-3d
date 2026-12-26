@@ -12,7 +12,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 
 | Task | Files, in order | Deep doc |
 |---|---|---|
-| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
+| Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/aircraft/modelPool.ts` (slot choice, release, load bookkeeping, hidden-model updates) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/modelPool.test.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
 | Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Aircraft Data Flow" below |
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
@@ -21,9 +21,14 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
 | Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts` | |
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
-| Rain, snow and lightning | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning) | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
+| Change the weather fog's colour | `hooks/weather/cloudStage.glsl.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `hooks/useCesiumPrecipitation.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below |
+| Carry a new METAR field to the stage and insets | `utils/metarParser.ts` → `services/MetarService.ts` → `types/weather.ts` → `utils/weatherInterpolation.ts` → `stores/weatherStore.ts` → `services/SettingsSharedWorkerService.ts` → `types/shared-worker.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useCesiumWeatherStages.ts` | "Weather Data Flow" below |
+| Rain, snow, lightning and wet ground | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning, `WET_GROUND_LOOK`) | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
+| The cost of rain and snow, its quality preset, or a new rain effect (wet ground, glass) | `hooks/useCesiumPrecipitation.ts` → `hooks/weather/precipitation.glsl.ts` → `utils/precipitationDrops.ts` → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `constants/qualityLevels.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`, `WET_GROUND_LOOK`) → `utils/weatherStage.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/towerHeight.ts` → `hooks/useInsetStoreSync.ts` | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
+| What moves in the weather (cloud drift, rain slant, the wind) | `utils/metarParser.ts` (`parseWind`) → `utils/weatherInterpolation.ts` (`interpolateWind`) → `stores/weatherStore.ts` (`wind`) → `hooks/useCesiumWeatherStages.ts` → `utils/cloudDrift.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` (`stepDropWind`) → `services/SettingsSharedWorkerService.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useLightning.ts` (`lightningNow`, the clock both steps read) | "Weather Data Flow", "Hook Call Order" step 4 below |
 | METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, drawn layer cap) | `utils/metarParser.ts` → `utils/metarDerived.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `utils/metarDerived.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | Which aircraft the weather hides (labels, Nearby Aircraft filter, insets) | `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useDatablockWeather.ts` → `hooks/useCesiumLabels.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumWeatherStages.ts` → `tests/weatherVisibility.test.ts` | "Weather Data Flow" below |
+| How fast each view draws (frame caps, inset loop, frame timing, inset turns) | `components/CesiumViewer/CesiumViewer.tsx` (`targetFrameRate`, inset loop effect) → `utils/insetRenderLoop.ts` → `utils/insetTurns.ts` → `hooks/useInsetTurns.ts` → `hooks/useFrameListeners.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `hooks/useAgentHarness.ts` (`perf`, `insetTurns`) | [inset-architecture.md](inset-architecture.md), "Rendering" |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
 | Scenery mods (manifest, discovery, registry, default camera, Mods and Scenery screen) | `utils/sceneryManifest.ts` → `types/mod.ts` → `services/ModService.ts` (`getScenery`, `getDefaultCamera`, `subscribe`, `reloadOfficialScenery`) → `services/sceneryChanges.ts` → `stores/airportStore.ts` (`selectAirport`, `followDefaultCamera`) → `hooks/useAirportScenery.ts` → `src-tauri/src/mods.rs` with `scripts/dev/mods.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/` → `utils/modsScreen.ts` | [MODDING.md](../MODDING.md) |
@@ -33,16 +38,22 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Official scenery on the host (signed list, downloads, install, cancel, remove, sweep, status, the window's commands) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `commands.rs` → `tests.rs`, all in that folder; then `services/SceneryService.ts` → `services/SceneryService.test.ts` | "Official Scenery Store" below |
 | Move or add official scenery files, or see them in dev | `scenery/{ICAO}/` → `scripts/scenery/{airport}/` with `scripts/scenery/common/manifest.py` → `scripts/scenery/dev-store.ts` → `scripts/dev/mods.ts` → `scripts/dev/devApi.ts` → `src-tauri/src/mods.rs` → `src-tauri/src/scenery/store.rs` | [agents/modeller.md](agents/modeller.md) |
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/MSFSModelSettingsPanel.tsx` | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
+| Which glTF a livery's model comes from (attachments, LOD choice, aircraft.cfg parsing, borrowed models) | `src-tauri/src/msfs.rs` (`parse_aircraft_cfg_str` → `find_gltf_in_model_dir`, `is_attachment_gltf` → `AircraftFolder::own_model_gltf` → `ModelRegistry` → `IndexContext::resolve`) | [msfs-model-conversion.md](msfs-model-conversion.md), "Livery Texture Folder Order" |
+| Converter tests, or the GLB source lookup | `scripts/shipping/conversion/test_*.py` → `scripts/debugging/lookup_glb_source.py` → `.claude/rules/msfs-conversion.md` | [msfs-model-conversion.md](msfs-model-conversion.md), "Debugging" |
 | MSFS model conversion: a livery fails to convert, job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [msfs-model-conversion.md](msfs-model-conversion.md), "Conversion Owner" |
+| Imagery provider, its fallback and its colours | `components/UI/SettingsConfigurationTab.tsx` → `stores/globalSettingsStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useImageryProvider.ts` → `utils/imagerySwitch.ts` → `hooks/useInsetStoreSync.ts` → `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts` | "Imagery Provider" below |
 | Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/SettingsAboutTab.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
 | Add a facade class, or type a building from new OSM tags or a new lookup source | `utils/buildingStyle.ts` (`FacadeClass`, `CLASS_RULES`) → `utils/facadeShader.ts` (`FACADE_GRAMMARS`, `FACADE_LIGHTS`, `WALL_TONES`, `facadeLook`) → `types/buildingTypes.ts` → `services/BuildingTypeService.ts` → `scripts/shipping/data-generation/build-building-types.py` (`FILTER_EXPRESSIONS`, `OUTLINE_KEYS`, `TYPING_KEYS`, `JOIN_TIERS`), `faa_obstacles.py` and `overture_places.py` beside it → `utils/buildingStyle.test.ts`, `utils/facadeShader.test.ts`, `scripts/shipping/data-generation/test_build_building_types.py` | "OSM Buildings Facades" below, [building-type-lookup.md](building-type-lookup.md) |
+| Change the building shape fallback (hangar, garage, house), the aerodrome fences, or when buildings restyle | `utils/buildingStyle.ts` → `utils/airportBuildingTyping.ts` → `services/AerodromeService.ts` → `utils/buildingBaseLookup.ts` (the drain) → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingStyle.test.ts` → `utils/airportBuildingTyping.test.ts` | "OSM Buildings Facades" below; `docs/building-type-lookup.md` |
 | Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
+| Change how wall faces link into runs, or what closed, longest or the run band do to the look | `utils/buildingFaces.ts` → `constants/rendering.ts` → `utils/facadeFit.ts` → `utils/facadeShader.ts` → `utils/buildingFaces.test.ts` → `utils/facadeFit.test.ts` → `utils/facadeShader.test.ts` | "OSM Buildings Facades" below |
 | How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` → `hooks/useCesiumLighting.ts` → `utils/sceneryLight.ts` → `utils/environmentMap.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
-| What a device gets by default (quality presets, the device prompt) | `utils/deviceDetection.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
+| What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/SettingsGraphicsWeatherTab.tsx` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | Model axes and orientation (which way a model's glTF front and sides face) | `utils/modelOrientation.ts` → `utils/modelOrientation.test.ts` → `MODDING.md` | The axis convention paragraph below this table |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
-| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
+| Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/insetRenderLoop.ts` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/SettingsGraphicsWeatherTab.tsx` | "Multi-Viewport Architecture", "Hook Call Order" below |
+| Change how runways and pavement are flattened, or what clears the terrain | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `services/AirportSurfacesService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` → `components/CesiumViewer/CesiumViewer.tsx` (Clear Terrain Cache) → `terrain/FlatteningTerrainProvider.test.ts` | [plans/terrain-flattening-review.md](plans/terrain-flattening-review.md) |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
 
 The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +Z axis along a compass bearing; aircraft add 180 so their nose is on -Z, and the cab adds 90 (`towerModelMatrix`) so its +X faces north at manifest `rotation` 0, the convention KOAK's mod is tuned to. Scenery models are placed by the same `towerModelMatrix`. The cab's console lines start `[useTowerModel]`.
@@ -115,7 +126,7 @@ useAircraftInterpolation() [60 Hz singleton]
          │           └─ useDatablockLayer draws labels and leader lines on a 2D canvas
          │
          └──→ useBabylonOverlay (60Hz rendering)
-                └─ Babylon scene, which draws nothing (rain and snow are useCesiumPrecipitation's; clouds, METAR fog and lightning the Cesium weather stage's)
+                └─ Babylon scene, which draws nothing (rain and snow are useCesiumPrecipitation's; clouds, METAR fog, lightning and wet ground the Cesium weather stage's)
 
 Note: AircraftPanel uses useAircraftFiltering for 1Hz UI updates
 ```
@@ -248,27 +259,36 @@ After a seek, or on first sight, an aircraft in contact deploys nothing for that
 Aviation Weather API (METAR)
     ↓ [fetch every 5 minutes]
 metarService (services/MetarService.ts): fetchMetar, fetchNearestMetar, fetchNearestMetars
-    │  present weather and wind are read from the raw report, and visibility from the API's visib field ("6+" and "10+" read as 10 SM), by utils/metarParser.ts
+    │  present weather, wind, obscuration kind, sky obscuration (VV) and the CB and TCU suffix of a cloud group are read from the raw report, and visibility from the API's visib field ("6+" and "10+" read as 10 SM), by utils/metarParser.ts
     ↓
 weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchInterpolatedWeather
-    ├─ currentMetar (visibility in statute miles) or interpolatedWeather
+    ├─ currentMetar (visibility in statute miles) or interpolatedWeather (obscuration and sky obscuration from the nearest station)
     ├─ fogDensity
-    ├─ cloudLayers: Array<{altitude (meters AGL), coverage, type}>
+    ├─ cloudLayers: Array<{altitude (meters AGL), coverage, type, convective (CB, TCU or null)}>
     ├─ precipitation (types, hasThunderstorm)
-    └─ wind
+    └─ wind (between stations interpolated; variable only when every station with wind reports variable)
          ↓
          ├──→ useCesiumWeather
          │      └─ Applies fog density to Cesium scene (tuned from METAR visibility only while the stage draws no fog; otherwise held at Cesium's clear-weather values so terrain is not fogged twice)
          │
          ├──→ useCesiumWeatherStages
-         │      └─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog), and a thunderstorm's lightning (not in insets)
+         │      ├─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset, the clouds drifting with the wind (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog), and a thunderstorm's lightning (not in insets)
+         │      └─ Also draws the ground wet in and after rain (useGroundWetness; not in insets or at Low quality)
          │
          ├──→ useCesiumPrecipitation
-         │      └─ Rain and snow, with the wind, hidden behind the scene depth (main view only, not top-down)
+         │      └─ Rain and snow, with the wind, hidden behind the scene depth, as many drops and flakes as the weather quality preset draws (main view only, not top-down)
          │
          └──→ useDatablockWeather
                 └─ Datablock weather visibility culling (utils/weatherVisibility.ts, off with weather effects off; the distance cull follows the fog the weather stage draws now, from utils/drawnFog.ts; the cloud cull follows showClouds and never applies in top-down)
 ```
+
+The stage's fog density follows the reported visibility alone; its daylight colour follows the obscuration kind (`stageFogTint`, `WEATHER_STAGE_FOG_TINTS`; none draws the `fog` grey), while the cloud underside keeps the neutral grey. A low-sun glow round the sun's direction (`stageFogGlow`, `WEATHER_STAGE_FOG_GLOW`) is off when the sky is obscured or a drawn cloud layer is BKN or OVC, and on with the clouds off.
+
+A weather step eases the tint and glow with the density and height over `WEATHER_STAGE_FOG_EASE_MS` (`nextFogEase`, `easedFog`); tint and glow apply at once while no density is shown, and switching the clouds applies the glow at once. The fog, clouds, lightning, rain, snow and wet ground share one daylight curve, from `WEATHER_DAYLIGHT_START_SINE` to `WEATHER_DAYLIGHT_END_SINE` of the sun's elevation.
+
+Rain wets the ground; snow and ice pellets do not. `nextGroundWetness` (utils/groundWetness.ts) ramps the wetness by real elapsed time, a minimised window's included, towards what the rain rate keeps up (`WETTING_S`, `DRYING_S`); the first weather of a place applies at once.
+
+Another airport's ground is dry until its weather comes, and leaving an airport keeps the ground. A camera jump without an airport holds it until the next weather, and a cleared weather store dries it by the ramp.
 
 ### Settings Persistence Flow
 
@@ -293,13 +313,37 @@ Apply settings to Cesium/Babylon
 
 `viewport-store` holds each airport's views, insets, defaults, bookmarks and label position, the orbit settings and the current airport. The main page starts with no current airport (`currentAirportIcao` is null until one is picked), so picking one saves nothing over the last airport's views; an inset keeps the stored airport, which it reads its label position by.
 
-**Device presets:** `SETTINGS_PRESETS` in `settingsStore.ts` holds the graphics, memory, terrain quality, building detail and weather quality values of each device class (`deviceSettingsPreset`: desktop without touch; `ipad` for every iPad and any other touch device not classed `mobile`; `mobile` for phones, Android tablets and low-end touch devices other than iPads); no preset changes `show3DBuildings`.
+**Quality levels:** `QUALITY_LEVELS` (`constants/qualityLevels.ts`) holds every value the Low, Medium, High and Ultra levels set, the 3D buildings switch included; the maximum frame rates, the replay length and the inset buildings switch belong to no level. The shown level is not stored: `matchQualityLevel` (`utils/qualityLevel.ts`) compares the settings with each level and reads `custom` when none matches.
 
-A touch device's browser is offered its preset by `DeviceOptimizationPrompt`, which lists what it changes.
+`applyQualityLevel` writes a level, first keeping a Custom set as the persisted `customQuality`, which picking `custom` writes back. Export leaves `customQuality` out, import does not touch it, and a reset clears it. `GraphicsQualitySelect`, at the top of the Graphics & Weather tab, shows the matched level and calls `applyQualityLevel`.
 
-A new, reset or migrated install takes `defaultBuildingEffects`: `full` in the desktop app, else the device preset's (`reduced` on a touch device, `full` without touch); `defaultWeatherQuality` picks the weather quality from the same presets. Outside the desktop app, `storeFirstDefaults` writes a new install's defaults to `localStorage` at once, so they do not change between visits.
+**Level costs:** on an RTX 4090 at 1080p in tower view, a frame took 8.9 ms at High, 11.6 ms at Ultra and 42.6 ms with everything at its highest. Outlines are off at every level for their GPU cost, and HDR because its cost is unmeasured and it can band. A later setting that changes drawing cost, such as a render resolution, joins `QUALITY_LEVELS`.
+
+**Device presets:** `SETTINGS_PRESETS` in `constants/qualityLevels.ts` gives each device class a quality level and a replay length (`deviceSettingsPreset`: desktop without touch, High; `ipad` for every iPad and any other touch device not classed `mobile`, Medium; `mobile` for phones, Android tablets and low-end touch devices other than iPads, Low).
+
+`applyPreset` writes both through `presetApplied` (`utils/devicePreset.ts`), leaving `show3DBuildings` as it was, and keeps a Custom set as `applyQualityLevel` does.
+
+`DeviceOptimizationPrompt` offers a touch device's browser its preset, listing what it sets (`presetChangesList`). When its delay ends, `devicePromptChoice` shows it only if `presetWouldChange`; in the desktop app, or when nothing would change, it sets `deviceOptimizationPromptDismissed` without showing, so `TouchOnboarding`, which waits on that flag, follows.
+
+A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app, else the device's preset): its level (`defaultQualityLevel`), 3D buildings switch included, and its replay length.
+
+`DEFAULT_SETTINGS` is what migrations and import merge over, so an existing user keeps their values; a migration that adds building detail or weather quality takes them from the same level (`defaultBuildingEffects`, `defaultWeatherQuality`). Outside the desktop app, `storeFirstDefaults` writes a new install's defaults to `localStorage` at once, so they do not change between visits.
 
 **Migrations:** `MIGRATIONS` in `settingsStore.ts` is the ordered table of named migration functions; a stored state older than an entry's version runs it, and `repairSettings` runs last, filling missing fields from the defaults and replacing a `weather.stageQuality` that is no preset with `defaultWeatherQuality`. `importSettings` does the same for an imported weather quality.
+
+**When the settings file cannot be read at start:** `initializeGlobalSettings` resolves only after a good read, so nothing after the first loading step runs. Until then `saveSettings` writes nothing, no migration runs, and `LoadingScreen` shows `SettingsFailureCard`: Retry, and for a damaged file on the desktop "Start over with defaults".
+
+The host tells the two causes apart (`SettingsReadError` in `settings.rs`: `unavailable` or `damaged`); a remote browser only learns that the read failed. After a good read nothing stops the start: a listener or migration that throws is logged.
+
+A one-time migration out of the page's storage runs only if it can record that it ran; otherwise it would put old values over newer ones at every start.
+
+**Display and MSFS model migrations:** `applyDisplayMigration` and `applyMsfsMigration` in `globalSettingsStore.ts` run once per page, on the desktop. A migration with something to save marks itself `retry` before the save and `true` after a successful one, and does not run if page storage refuses the `retry` mark. A `retry` mark runs it again at the next start, unless a later successful save from `saveSettings`, or the MSFS migration's save, completes it first.
+
+A page with the viewport migration's mark and no mark of a migration's own counts as migrated. Neither the start's automatic repair nor the Repair button (both `repairSettingsMigration`) clears these marks. The repair recovers empty FSLTL paths from the page's `settings-store`, with the cache folder they name (when none is set) and its VMR files, in one write.
+
+**Choosing a cache folder:** on the desktop `updateMsfsModels` scans a newly chosen folder and adds its VMR files to `msfsModels.vmrFiles`; the folder chosen last wins over a scan still running.
+
+**Leader distance on disk:** `serialize_leader_distance` (`settings.rs`) writes a whole `display.leaderDistance` as a JSON integer, so a build that reads the field as an integer still reads the file.
 
 **Global Settings (cesiumIonToken, FSLTL paths, bookmarks - shared across devices):**
 ```
@@ -487,6 +531,8 @@ ViewportManager (renders all viewports)
              └─ <CesiumViewer viewportId="uuid-2" isInset={true} />
 
 Performance Optimizations for Insets:
+- Frames: Cesium's default render loop is off; `startInsetRenderLoop` (utils/insetRenderLoop.ts) draws up to the inset frame rate setting, whether or not the camera moves
+- Turns: with three or more insets and a main view that cannot keep up, at most two draw per main frame (utils/insetTurns.ts; [inset-architecture.md](inset-architecture.md), "Taking Turns")
 - MSAA: the inset MSAA setting (2x, 4x or match main)
 - Shadows, 3D buildings, outlines and tile preloading: each off unless its inset setting is on
 - Terrain screen-space error: the inset terrain setting (16, 12 or match main)
@@ -543,25 +589,35 @@ CesiumViewer Component Mount
     │      ├─ Sun shadows are off while sunElevationDeg is below the horizon (null keeps them on)
     │      └─ Updates runtime when settings change
     │
-    ├─ 4. useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset }), returning its gates
-    │      ├─ Adds the cloud, fog and lightning post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
-    │      ├─ Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (its area against the main window's: at least 50% the main preset, at least 15% one step down, else Low; re-read 300 ms after a resize stops).
+    ├─ 4. useCesiumWeatherStages(viewer, { airportIcao, refLat, refLon, viewMode, isInset, insetAreaShare }), returning its gates
+    │      ├─ Adds the cloud, fog, lightning and wet ground post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
+    │      ├─ Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (the share of the main viewport its picture covers, title bar left out: at least 50% the main preset, at least 15% one step down, else Low). The main window measures the share (utils/insetAreaShare.ts): the first goes in the inset's URL, a changed one by `set-area-share` message once a resize settles.
     │      │  The default follows the device (`defaultWeatherQuality`): High without touch, Medium on every iPad (mini included) and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads; the desktop app is always High.
     │      │  A preset change rebuilds the stage only when resolutionScale changes, since Cesium reads textureScale at creation; steps, radius and the look knobs are read live
     │      ├─ At High the cloud deck reaches 100 km (the preset's radius; Medium 60 km, Low 40 km) and curves down with the earth (d²/2R); layers are marched by base height relative to the camera on that curved datum, not by ray slope. Undersides use the fog grey so the deck meets the distant haze; tops stay flat.
     │      │  A layer under a BKN or OVC layer (`layerSunShade`, `u_layerShade`) gets no direct sun on its tops, which light to the underside grey; `stageClouds` judges this from every reported layer and draws only the lowest `WEATHER_STAGE_MAX_LAYERS`, which also set the lightning (`flashSetting`).
     │      │  CLOUD_STAGE_MAX_STEPS caps the shader's MAX_STEPS and the u_steps clamp; utils/cloudDeckGeometry.ts mirrors the shader geometry for tests
     │      ├─ Fog density fades in linearly between 10 and 8 SM of visibility (`stageFogFade`); a change of the visibility input, METAR or interpolated, eases the drawn density over 6 s with smoothstep (`nextFogEase`, `easedFogDensity`, stepped in the stage's `preRender`), while a visibilityScale, fog toggle or top-down/3-D change applies at once
+    │      │  The fog thins with height over the preset's `fogHeightScale`. When the report has a vertical visibility group (`parseSkyObscured`; with interpolated weather, the nearest station's report) that height rises to the drawn visibility, the `visibilityScale` included (`stageFogHeightM`), which hides the open sky; it eases with the density (`easedFogHeightM`)
     │      ├─ While the stage draws fog, `useDrawnFogSource` registers its eased density and camera position as the window's source for `drawnFog` (utils/drawnFog.ts), which label and Aircraft Panel culling read; an inset window has its own
     │      ├─ Lightning: useLightning (hooks/useLightning.ts, pure model in utils/lightning.ts) steps the storm and its flashes in `preRender` with no timers, ahead of the stage's own listeners; the stage's uniforms only read it
     │      │  Flashes start LIGHTNING_INTERVAL_MIN to LIGHTNING_INTERVAL_MAX apart, fixed in the world; they light the clouds from inside, then terrain, buildings and aircraft from the flash's side (nothing within 6 m, so the tower cab stays clean)
     │      │  With no BKN or OVC layer drawn, the open sky also glows low down toward the flash (`flashSetting`)
     │      │  The storm follows weatherStore's thunderstorm report after THUNDERSTORM_ONSET_DELAY and THUNDERSTORM_CESSATION_DELAY; an airport change ends it until weather for the new airport is written,
     │      │  and a camera jump (WEATHER_CAMERA_JUMP_DEG) until the next weather write or WEATHER_REFRESH_INTERVAL; the first weather after either applies without a delay (`nextStormReport`)
+    │      ├─ Wet ground: useGroundWetness (hooks/useGroundWetness.ts, pure model in utils/groundWetness.ts) steps the wetness in `preRender` with no timers, ahead of the stage's own listeners, whether or not it is drawn; the stage's uniforms only read it
+    │      │  The composite pass (`wetGround`, `mirroredLight`, `puddles`; strengths in `WET_GROUND_LOOK`) darkens level surfaces, roofs included, and adds a sheen of the fog colour, puddles and mirrored light, which shows only what is on screen
+    │      │  It also draws rain splashes (`splashLight`; `WET_GROUND_SPLASHES`) on the wet ground, from rain alone (not drizzle or hail), only near the camera (gone at `endM`) and near the terrain height sampled along the view line (`splashGround`), so roofs and high wings get none
+    │      │  The splash rate ramps with the falling drops' build-up and thin-out times (`stepSplashRamp`), stepped with the wetness
+    │      │  It shares `surfaceNormal` with the lightning flash, and `placeCab` (hooks/useCesiumPrecipitation.ts) with the drops, so the tower cab the camera is in stays dry
     │      ├─ Split in one file into useWeatherAnchor, useWeatherStageFrame and useWeatherStageComposite
-    │      ├─ Reads showWeatherEffects, showClouds, showBabylonFog, showLightning, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth), weatherStore.useInterpolation / interpolatedWeather.visibility; disabled when there is nothing to draw (no anchor frame, or no layers, no fog and no storm that can flash; it stays enabled between flashes, since Cesium frees a disabled stage's shaders)
-    │      ├─ Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged if clouds or fog are wanted, and the view shows only the globe's distance fog, with no clouds, METAR fog or lightning
+    │      ├─ Reads showWeatherEffects, showClouds, showBabylonFog, showLightning, showPrecipitation, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth, which is ln 20 over the reported visibility at 1: `METAR_VISIBILITY_OPTICAL_DEPTH`, 5% contrast left), weatherStore.useInterpolation / interpolatedWeather.visibility
+    │      │  Disabled when there is nothing to draw (no anchor frame, or no layers, no fog, no storm that can flash and no wet ground); it stays enabled between flashes, since Cesium frees a disabled stage's shaders
+    │      ├─ Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged if clouds or fog are wanted, and the view shows only the globe's distance fog, with no clouds, METAR fog, lightning or wet ground
     │      ├─ Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled on terrainProviderChanged and retried each second on failure; ground changes between samples slide over 5 s; cloud noise is world-stable (origin resets past 50 km)
+    │      ├─ Cloud drift: `stepCloudDrift` (utils/cloudDrift.ts, pure) keeps an eased wind and one offset per layer slot, stepped once a frame in `preRender` on the lightning clock (`lightningNow`, which `setClock` holds) and passed as `u_layerDriftX` and `u_layerDriftY`, read in the shader through `g_drift`; the state lives with the viewer
+    │      │  The velocity eases over `CLOUD_DRIFT_EASE_S` to the wind, to rest with none; a deck's speed rises evenly from the reported one at the ground to twice it at `CLOUD_DRIFT_SHEAR_TOP_M` above the ground and holds above; variable wind keeps the last known direction (none known: rest); gusts are unused
+    │      │  A wind change or a layer appearing moves no cloud at once: when layers change, each takes the offset of the previous deck with the nearest base
     │      └─ useWeatherStageDriveAids runs after useCesiumCamera (dev camera and test-aircraft aids)
     │
     ├─ 4b. useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
@@ -571,8 +627,8 @@ CesiumViewer Component Mount
     │
     ├─ (then) useCesiumPrecipitation(viewer, { isInset, isTopDownView }) (rain and snow; main view only, hidden in top-down)
     │      ├─ Instanced drops in boxes round the camera, one draw command each for rain and snow in Cesium's overlay pass, after every post-process stage (GLSL in hooks/weather/precipitation.glsl.ts; counts, sizes, ramps and wind in utils/precipitationDrops.ts)
-    │      ├─ The shader discards drops behind the scene depth, and, while the camera is inside the dry cylinder round the tower viewpoint, drops inside it; lightning lights them (lightningStrength)
-    │      ├─ Counts follow the METAR intensity as a rain rate (RAIN_RATE_MM_H) times the precipitationIntensity setting, building up over DROP_BUILD_UP_S and thinning out over DROP_THIN_OUT_S
+    │      ├─ The shader discards drops behind the scene depth, and, while the camera is inside the dry cylinder round the tower viewpoint, drops inside it (`placeCab`); lightning lights them (lightningStrength)
+    │      ├─ Counts follow the METAR intensity as a rain rate (RAIN_RATE_MM_H) times the precipitationIntensity setting, cut to MAX_DROPS and then scaled by the `precipitationShare` of the `weather.stageQuality` preset, so each preset draws the same share of High's drops and flakes; they build up over DROP_BUILD_UP_S and thin out over DROP_THIN_OUT_S
     │      └─ Uses private Cesium renderer classes and fields: a missing one, or a shader error, draws no drops and logs once
     │
     ├─ 4c. useTowerModel(viewer, { sunElevation, nightDarkeningEnabled, nightDarkeningIntensity }), returning a getter for the dev harness' `towerModel`
@@ -633,6 +689,9 @@ CesiumViewer Component Mount
            ├─ Attaches the Cesium scene's per-frame listeners once per viewer; every option is read through a ref refreshed on each render, so a re-render never re-attaches them
            ├─ Phase marks for performanceMonitor, GPU timers (main viewport only) and the once-per-viewer `[GPU] Cesium renderer=...` log
            └─ In postRender: Babylon syncCamera + render, the weather store's updateCameraPosition and the auto-airport-switch position
+
+    (after useFrameListeners) useInsetTurns(viewer, { isInset, maxFps })
+           └─ Main window only: the arbiter of inset turns; it comes after the hooks that draw in postRender, so their work counts as the main view's
 
     (after the hooks above) useLabelFollowClick(viewer, areClicksTaken)
            └─ A click or one-finger tap on a label follows its aircraft, except while measuring or waiting for a label direction
@@ -696,6 +755,7 @@ airportStore
      ├─ CesiumViewer (terrain offset calculation; time zone and longitude for useBuildingLitHour)
      ├─ useCesiumCamera (tower position)
      ├─ useCesiumPrecipitation (tower viewpoint of the dry cylinder)
+     ├─ useCesiumWeatherStages (the same cylinder, for the wet ground)
       └─ useBabylonOverlay (root node setup)
 
 viewportStore (PRIMARY CAMERA STORE)
@@ -741,6 +801,8 @@ weatherStore
 └─ Used by:
      ├─ useCesiumWeather (fog effects)
      ├─ useDatablockWeather (label culling)
+     ├─ useCesiumWeatherStages (clouds, METAR fog and cloud drift)
+     ├─ useGroundWetness (wetness of the ground)
      └─ useCesiumPrecipitation (rain and snow)
 
 measureStore
@@ -902,6 +964,10 @@ The copy blends into a grey night sky as the lamps come on. `watchHarmonics` in 
 
 The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped by `neutralEnvironmentMapOptions()` in `utils/environmentMap.ts`. Creation sites: `createOsmBuildingsAsync` in `CesiumViewer.tsx`, `Model.fromGltfAsync` in `useCesiumViewer.ts`, `useAircraftModels.ts` and `utils/groundedModel.ts` (tower cab and scenery), and `ModelPreviewModal.tsx`. A new tileset or model creation site must pass the same options.
 
+### Imagery Provider
+
+`useImageryProvider` hands the Bing or Google choice to `utils/imagerySwitch.ts`. The old base layer stays until the new one is ready, a chosen provider and credential get one attempt, and a missing key or token swaps no layer. A failed Google load falls back to Bing where there is an ion token, with a main-view message once per key until that key loads. A failed load logs the provider and status code, never the error or the key.
+
 ### Map Provider Credits
 
 The main viewer shows Cesium's own credit display as a strip above the controls bar, one line at the bottom right where it fits and wrapped between credits where it does not (on touch screens it starts at the bottom left and stops short of the touch button).
@@ -932,19 +998,21 @@ Lookup hint: `scripts/shipping/data-generation/build-building-types.py` writes `
 
 `services/BuildingTypeService.ts` loads the index once (shared by `load` and `loadAttribution`, and a malformed airport or attribution list makes both reject) and the selected airport's file; `setBuildingTypeLookup` hands it to `buildingStyle.ts`. When a feature's own tags classify as GENERIC, `classifyFeature` classifies the lookup's hint tags for its element key (`elementKey`) instead; a part first tries what it has of its own ("Parts and control towers" below). The data is ODbL, with its licence, its README and the Overture places licence texts beside it.
 
-Parts and control towers: a building part is classed first by its own `part#` control tower tags (the tag list of the first `CLASS_RULES` rule), then by the lookup's hint under its part key (`pw<id>` for a way, `pr<id>` for a relation, from `part#elementType` and `part#elementId`), and only then by its inherited, unprefixed tags and its parent's hint. `man_made=tower` alone never makes a control tower, because it marks any mast.
+Parts and control towers: a building part is classed first by its own `part#` control tower tags (the tag list of the first `CLASS_RULES` rule), then by the lookup's hint under its part key (`pw<id>` for a way, `pr<id>` for a relation, from `part#elementType` and `part#elementId`), and only then by its inherited, unprefixed tags and its parent's hint.
+
+A part whose own `part#building:part` or `part#building` is `bridge` skips its part-key hint: in a terminal it is a bridge whatever its height tags say, and in any other parent it takes the parent's class. `man_made=tower` alone never makes a control tower, because it marks any mast.
 
 The build script, not the app, types a tower's shaft (`building=tower_shaft` under the part key), because the app cannot see a part's siblings. It takes the untyped part under a tagged cab part, or, in a control tower mapped as a `type=building` relation with no tagged part, every untyped part below the highest top. The committed lookup data gains these entries only when it is next regenerated.
 
 The data scripts' tests need `osmium` and `shapely`, and skip the osmium-tool smoke test when the tool is missing: `uv run --no-project --python 3.12 --with osmium --with shapely python -m unittest discover -s scripts/shipping/data-generation -p "test_*.py" -v`.
 
-Shape fallback: a building whose own tags and lookup hint both leave GENERIC is typed by footprint shape from its tile's stats (`getTileFeatureStats`), by where its point (`cesium#latitude`/`cesium#longitude`) lies against the aerodrome fences. The fence is three-state (`FenceSide`: INSIDE the selected airport's boundary, OUTSIDE every loaded fence with the selected airport having a boundary, or NEITHER, which includes no boundary data and another airport's fence), built by `fenceArea` in `utils/airportBuildingTyping.ts`. The hangar and garage rules fire on INSIDE only. The hangar rule runs first: area at least `SHAPE_HANGAR_MIN_AREA_M2` (1,500 m²), `cesium#estimatedHeight` at most 20 m, and storeys of 2 or fewer or untagged (a negative storey count counts as 0) gives HANGAR. Then area at least 1,000 m² with 4-8 storeys gives GARAGE, the storeys being tagged levels less `min_level`, or (tagged height less tagged `min_height`) / 3 m. The house rule fires on OUTSIDE only: an untyped `building=yes` that is not a part, with a footprint of `SHAPE_HOUSE_MIN_AREA_M2` to `SHAPE_HOUSE_MAX_AREA_M2` (50-400 m²), at most 2 storeys (tagged levels, else round((height less `min_height`) / 3 m), else `cesium#estimatedHeight` at most 8 m), and none of `name`, `shop`, `office`, `amenity`, `craft`, `tourism`, `leisure`, `healthcare`, `club`, `brand`, `operator`, gives HOUSE. The thresholds are the `SHAPE_*` constants in `buildingStyle.ts`. The class order is therefore own tags, lookup hint, shape, GENERIC; a building part puts what it has of its own ahead of these (above).
+Shape fallback: a building whose own tags and lookup hint both leave GENERIC is typed by footprint shape from its tile's stats (`getTileFeatureStats`), by where its point (`cesium#latitude`/`cesium#longitude`) lies against the aerodrome fences. The fence is three-state (`FenceSide`: INSIDE the selected airport's boundary, OUTSIDE every loaded fence, or NEITHER, which is no position or another airport's fence), built by `fenceArea` in `utils/airportBuildingTyping.ts`. `fenceArea` returns null for a selected airport without a loaded boundary, which turns the shape fallback and its per-tile restyle off. The hangar and garage rules fire on INSIDE only. The hangar rule runs first: area at least `SHAPE_HANGAR_MIN_AREA_M2` (1,500 m²), `cesium#estimatedHeight` at most 20 m, storeys of 2 or fewer or untagged (a negative storey count counts as 0), and no tagged `min_height` or `building:min_level` above 0, since a hangar stands on the ground, gives HANGAR. Then area at least 1,000 m² with 4-8 storeys gives GARAGE, the storeys being tagged levels less `building:min_level`, or those counted from a tagged height (`heightStoreys`): round((height less `min_height`) / 3 m), less a `building:min_level` above 0 when no `min_height` is tagged, at least 0. The house rule fires on OUTSIDE only: an untyped `building=yes` that is not a part, with a footprint of `SHAPE_HOUSE_MIN_AREA_M2` to `SHAPE_HOUSE_MAX_AREA_M2` (50-400 m²), at most 2 storeys (tagged levels, else round((height less `min_height`) / 3 m), else `cesium#estimatedHeight` at most 8 m), and none of `name`, `shop`, `office`, `amenity`, `craft`, `tourism`, `leisure`, `healthcare`, `club`, `brand`, `operator`, gives HOUSE. The thresholds are the `SHAPE_*` constants in `buildingStyle.ts`. The class order is therefore own tags, lookup hint, shape, GENERIC; a building part puts what it has of its own ahead of these (above).
 
 A shape-typed hangar or garage is a guess: a fire station inside the fence gets hangar walls (Oakland Fire Station No. 22, KSFO's United Cargo shed). Headless, KSFO had 9 and KOAK 10 buildings typed HANGAR and none GARAGE, nearly all untagged buildings of 1,500 m² or more at the 3 m default height.
 
-The area test is set by `setShapeFallbackArea(area | null)` and the lookup by `setBuildingTypeLookup` in `buildingStyle.ts`; the airport effect in `CesiumViewer.tsx` runs `startAirportBuildingTyping`, which sets both and restyles once when the airport's lookup load settles (a failed load counts as no lookup; a superseded or unmounted effect applies nothing). Each window, main or inset iframe, holds its own area and lookup; only the main window's viewer clears them. An airport change and the boundaries finishing loading restyle the whole tileset (`makeStyleDirty`). A building draws generic until its tile's stats exist; `attachBuildingLookup`'s drain then restyles each tile a pass built, through the private `content.applyStyle(tileset.style)` (guarded, one console error per failing tile), while the fallback is on. `attachBuildingLookup` takes a required `restyleWhen` predicate for this (`isShapeFallbackOn`). `tagValueNumber` and `isBuildingPart` live in the leaf module `utils/buildingTags.ts`, so `buildingBaseLookup.ts` does not import `buildingStyle.ts`.
+The area test is set by `setShapeFallbackArea(area | null)` and the lookup by `setBuildingTypeLookup` in `buildingStyle.ts`; the airport effect in `CesiumViewer.tsx` runs `startAirportBuildingTyping`, which sets both and restyles once when the airport's lookup load settles (a failed load counts as no lookup; a superseded or unmounted effect applies nothing). Each window, main or inset iframe, holds its own area and lookup; only the main window's viewer clears them. It also loads the boundaries beside the lookup with every airport, so a failed load is tried again. An airport change restyles the whole tileset (`makeStyleDirty`), and so do boundaries that arrive after it was applied, when the airport has one: the area, null until then, is made and set first. A building draws generic until its tile's stats exist; `attachBuildingLookup`'s drain then restyles each tile a pass built, through the private `content.applyStyle(tileset.style)` (guarded, one console error per failing tile), while the fallback is on. `attachBuildingLookup` takes a required `restyleWhen` predicate for this (`isShapeFallbackOn`). `tagValueNumber` and `isBuildingPart` live in the leaf module `utils/buildingTags.ts`, so `buildingBaseLookup.ts` does not import `buildingStyle.ts`.
 
-`services/AerodromeService.ts` loads the bundled aerodrome boundaries once (the Tauri resource `resources/aerodromes.json.gz`, or `/api/aerodromes` in a remote browser; a failed load rethrows and the next call retries) and answers `hasBoundary(icao)`, `containsAny(lon, lat)` (inside any loaded fence, tested against cached bounding boxes first) and `contains(icao, lon, lat)`: inside when the point lies in some polygon's outer ring and in none of that polygon's holes (each hole belongs to its own outer ring, so an island inside another polygon's hole counts as inside).
+`services/AerodromeService.ts` loads the bundled aerodrome boundaries once (the Tauri resource `resources/aerodromes.json.gz`, or `/api/aerodromes` in a remote browser; a failed load rethrows and the next call retries) and answers `fenceOf(icao)` (the airport's inside test, or null without a loaded boundary) and `containsAny(lon, lat)` (inside any loaded fence). `containsAny` tests only the boundaries listed under the place's one-degree cell, in an index built on the first question after a load. Both check a cached bounding box first, and are inside when the point lies in some polygon's outer ring and in none of that polygon's holes (each hole belongs to its own outer ring, so an island inside another polygon's hole counts as inside).
 
 A feature is a building part when it carries its own `part#elementId` (`isBuildingPart`); a part reads only its own `part#` tags for levels and height, never its parent building's. Height: a tagged `height` (the `part#` forms for a building part) less `min_height` and less a tagged roof; else, for a non-part, `cesium#estimatedHeight` less `min_height`. A building part with no tagged `part#height` has an unknown height (code 0) and uses the grammar's default storey. Tag numbers accept only a whole or decimal number with an optional `m` (one decimal comma allowed); `4;5` and `30 ft` count as absent. A tagged `roof:height` that is negative or at or above the total is ignored, and one leaving less than one 3 m storey is capped. Storeys are `building:levels` less `building:min_level`; the wall height packs in 2 m buckets, saturating at 54 m.
 
@@ -952,7 +1020,8 @@ Classes come from `CLASS_RULES` in `buildingStyle.ts`, in priority order; the ea
 
 - control towers (`aeroway=tower`/`control_tower`, `building=control_tower`, `service=aircraft_control`, `tower:type=aircraft_control`/`air_traffic_control`/`airport_control`): grey concrete with narrow window strips, a dark catwalk band and a glazed blue-green cab, dark at night;
 - tower shafts (`building=tower_shaft`, a lookup hint for the part under a cab): the same concrete and strips with no cab, dark at night;
-- terminals (`building=terminal`/`transportation`/`train_station`/`bridge`, `aeroway=terminal`): continuous window bands;
+- bridges (`building=bridge`, ahead of `aeroway=terminal`, and a part tagged `bridge` in a terminal): the terminal look, a skybridge where the wall is under 6 m;
+- terminals (`building=terminal`/`transportation`/`train_station`, `aeroway=terminal`): a glass curtain wall, a skybridge only on a part under 6 m standing `RAISED_PART_M` or more above the ground;
 - fire stations (`building=fire_station`, `amenity=fire_station`): apparatus doors;
 - hotels (`building=hotel`/`motel`, `tourism=hotel`/`motel`): a window per room;
 - parking garages (`building=parking`/`staircase`, `amenity=parking`, `parking=multi-storey`): open slab bands with no lit windows;
@@ -994,7 +1063,13 @@ Floor lines start at each building's own ground. The ion tiles carry no base hei
 
 A tile is left without a lookup when any of its primitives cannot be read (among the reasons: an index `count` that does not match its buffer's size, an attribute that would run past its buffer, a runtime node with no primitive list) or when its primitives are drawn in different model frames. A tile with no primitives, as the tileset's empty root tile has none, is skipped without a log line. A tile is also left without one when its Cesium model lacks a private field the read uses ("Footgun" below). Vertices and triangles that are not finite are left out of the measurements and the face table.
 
-The face table is a second per-tile float texture, built by `utils/buildingFaces.ts`: three RGBA32F texels per face (plane n,d; s0,s1,u0,L; the run's highest h0, the run's lowest h1, the run's first face index, 0), in rows whose width is a multiple of 3. Faces come per feature from its wall triangles, sorted strong first then largest first and grouped into planes within 0.05 m; runs chain faces across turns of 25 degrees or less. A building keeps at most 256 faces (whole runs, longest first) and a tile 65,536 (features in id order). A face stops at the lower of its two end tops (`Face.endTop`, `capAtEnds`), so a gable end holds no rows above its eave. The tiles extrude walls along the ellipsoid normal while a feature's up is geocentric, so wall edges lean about 0.19 degrees from up in the Bay Area; a tolerance for a wall's top grows with height by `FACE_LEAN_SLOPE` (`endTops`), and tall leaning walls keep their full height. Runs link faces by their foot ends (`Face.foot0`, `foot1`): `footEnds` takes the lean out of every vertex, so the link limit is the same at any height. `TileFeatureStats` carries `up`, `north`, `lean`, `faceFirst` and `faceCount` for them.
+The face table is a second per-tile float texture, built by `utils/buildingFaces.ts`: three RGBA32F texels per face (plane n,d; s0,s1,u0,L; the run's highest h0, the run's lowest h1, the run's first face index, 0), in rows whose width is a multiple of 3. Faces come per feature from its wall triangles, sorted strong first then largest first and grouped into planes within 0.05 m; runs chain faces into walls (below). A building keeps at most 256 faces (whole runs, longest first) and a tile 65,536 (features in id order). A face stops at the lower of its two end tops (`Face.endTop`, `capAtEnds`), so a gable end holds no rows above its eave. The tiles extrude walls along the ellipsoid normal while a feature's up is geocentric, so wall edges lean about 0.19 degrees from up in the Bay Area; a tolerance for a wall's top grows with height by `FACE_LEAN_SLOPE` (`endTops`), and tall leaning walls keep their full height. Runs link faces by their foot ends (`Face.foot0`, `foot1`): `footEnds` takes the lean out of every vertex, so the link limit is the same at any height. `TileFeatureStats` carries `up`, `north`, `lean`, `faceFirst` and `faceCount` for them.
+
+A run chains faces end to end (`linkFaces`) across turns of at most `RUN_TURN_DEG`, smallest turn first. A link whose faces' tops differ by more than `FACE_TOP_JUMP_M` is kept only where one side's run is narrower than `RUN_STEP_MIN_M`, or the higher side's is narrower than `RUN_STEP_HIGH_MIN_M` (`rejoinStepped`). A rejoined run keeps one row band for all its faces, so its rows stay under the lowest of their tops.
+
+A chain still open may close into a loop through turns up to `RUN_CLOSE_TURN_DEG` between faces whose tops do not differ that much (`closeLoops`, `keepsLoop`): at most `RUN_CLOSE_SHARE_MAX` of its joints that wide, no face over `RUN_CLOSE_FACE_SHARE_MAX` of its length, and the building within the face cap. With two or more wide joints, each run joined also keeps nearly its window band (`RUN_CLOSE_BOTTOM_M`, `RUN_CLOSE_TOP_M`) and stays on its side of `TOWER_STRIP_MIN_M`.
+
+So a round control tower closes into one loop and draws the four window strips of a closed run (`facadeTowerStrips`), not one.
 
 A custom shader has no per-tile uniform, so `installBuildingLookupStage()` wraps Cesium's private `BatchTexturePipelineStage.process`, which adds the `tc3d_buildingLookup` sampler and the `TC3D_BUILDING_LOOKUP` define to each tile's fragment shader and binds that tile's texture. The shader reads it only for a feature id inside the texture's width; any other id keeps the no-lookup defaults.
 
@@ -1002,19 +1077,21 @@ The same stage binds the face table as the fragment sampler `tc3d_buildingFaces`
 
 Builds run in `scene.postRender` under a per-frame budget (`BUILDING_LOOKUP_BUILD_BUDGET_MS`, 4 ms), and a tile builds across frames in steps: read-back, collect wall triangles (1,000 source triangles per step), group them into planes, link runs and caps, publish.
 
-A grouping step sorts and groups wall triangles building by building, up to 1,000 triangles or at most 16,000 plane tests; a building over 1,000 is sorted in a step of its own, and a triangle's scan carries on in the next step. Linking finds the faces that may follow a face through a grid of face starts. A linking step ends after the building that passes 1,000 units of work (wall triangles read, faces linked and candidate pairs examined).
+A grouping step sorts and groups wall triangles building by building, up to 1,000 triangles or at most 16,000 plane tests; a building over 1,000 is sorted in a step of its own, and a triangle's scan carries on in the next step. Linking finds the faces that may follow a face through a grid of face starts. A linking step ends after the building that passes 1,000 units of work (wall triangles read, faces linked, candidate pairs examined, and the links and faces looked at to rejoin stepped runs and close loops).
 
 The budget is checked before every step, on the clock passed to `attachBuildingLookup` as its required fifth argument `now` (`CesiumViewer.tsx` passes `() => performance.now()`), and a tile's stats and textures appear only on its publishing render. The building lookup's build budget runs on that clock; tests pass a fixed or hand-advanced clock, never a `performance.now` spy. Textures are released as tiles unload.
 
 A tile whose lookup is not built yet, or is skipped (too many features for the texture limit, unreadable geometry, a missing private model field, mixed model frames, no primitives, a build error, WebGL1), binds a 1 by 2 texture of `emptyLookupTexels()`, made by the same texture factory as built tiles (ground offset -1, hash 0, face range 0) and shows the flat far tint with no floor lines, in colour variant 0. Base, roof and footprint area stay on the CPU, through `getTileFeatureStats`.
 
-Window fitting: the shader matches each wall fragment to its face in the building's slice of the face table (`facadeFace`: the stored face normal gives the along-wall coordinate, the first match wins, the loop is bounded by the 256-face cap) and fits whole windows to the face's run (`facadeFit`). A wall fragment that matches no face, or a tile whose table has no faces, draws plain wall: no windows, slab lines or hangar seams. Across the run, bays n = max(1, round(span / class bay)), with a `FACADE_PIER_M` (0.6 m) pier at each end of an open run and none on a closed loop (periodic), so windows cross creases of up to 25 degrees inside a run. Rows are fixed first from the wall height (the run's lowest face top less its highest face bottom; `fittedRows`): from the packed level count when the class uses levels, at least ceil(wall / 6 m) and at most the rows that fit at 2.4 m between two thinnest bands (`STOREY_MAX_M`, `STOREY_MIN_M`, `BAND_MIN_M`), at least 1. Then the base band (`FACADE_BASE_BAND_M`, 0.4 m) and parapet (`FACADE_PARAPET_M`, 0.8 m) shrink in proportion, each to no less than `BAND_MIN_M`, before a row is dropped (`fittedBands`), so a short wall keeps a row; a wall under `WALL_MIN_M` draws no openings. Every floor and round takes `FIT_EPS_M` so float32 fits the same rows as doubles. Each run fits on its own, so rows do not continue across stacked building parts. Slab lines and hangar seams follow the fitted grid and draw only inside it. The lit and glass pattern hashes the cell and the run's identity (its first face index), so walls do not repeat each other's pattern. `utils/facadeFit.ts` holds the TypeScript twins (`matchFace`, `fitOpening`, `windowHashes`) that the shader's GLSL mirrors line for line; `utils/facadeFit.test.ts` runs them and `utils/facadeShader.test.ts` pins the GLSL bodies.
+Window fitting: the shader matches each wall fragment to its face in the building's slice of the face table (`facadeFace`: the stored face normal gives the along-wall coordinate, the first match wins, the loop is bounded by the 256-face cap) and fits whole windows to the face's run (`facadeFit`). A wall fragment that matches no face, or a tile whose table has no faces, draws plain wall: no windows, slab lines or hangar seams. Across the run, bays n = max(1, round(span / class bay)), with a `FACADE_PIER_M` (0.6 m) pier at each end of an open run and none on a closed loop (periodic), so windows cross the creases inside a run. Rows are fixed first from the wall height (the run's lowest face top less its highest face bottom; `fittedRows`): from the packed level count when the class uses levels, at least ceil(wall / 6 m) and at most the rows that fit at 2.4 m between two thinnest bands (`STOREY_MAX_M`, `STOREY_MIN_M`, `BAND_MIN_M`), at least 1. Then the base band (`FACADE_BASE_BAND_M`, 0.4 m) and parapet (`FACADE_PARAPET_M`, 0.8 m) shrink in proportion, each to no less than `BAND_MIN_M`, before a row is dropped (`fittedBands`), so a short wall keeps a row; a wall under `WALL_MIN_M` draws no openings. Every floor and round takes `FIT_EPS_M` so float32 fits the same rows as doubles. Each run fits on its own, so rows do not continue across stacked building parts. Slab lines and hangar seams follow the fitted grid and draw only inside it. The lit and glass pattern hashes the cell and the run's identity (its first face index), so walls do not repeat each other's pattern. `utils/facadeFit.ts` holds the TypeScript twins (`matchFace`, `fitOpening`, `windowHashes`) that the shader's GLSL mirrors line for line; `utils/facadeFit.test.ts` runs them and `utils/facadeShader.test.ts` pins the GLSL bodies.
 
-Console lines from `[buildingBaseLookup]`: `a building tile has unreadable primitives (...)` and `a building tile's primitives use different frames` (each once per tileset), `a tile has N features, more than the texture limit`, `a building tile's Cesium model is missing private field <field> (Cesium <version>)` (once per tileset), `WebGL1 cannot read buffers back; building facades show no floor lines`.
+The window picks clamp the row at 0 (`pickId`, `cellSeeds`, `groupSeed`), so a lit entry door's foot in the base band takes the ground row's light.
+
+Console lines from `[buildingBaseLookup]`: `a building tile has unreadable primitives (...)` and `a building tile's primitives use different frames` (each once per tileset), `a tile has N features, more than the texture limit`, `a building tile's Cesium model is missing private field <field> (Cesium <version>)` (once per tileset), `WebGL1 cannot read buffers back`. Each ends `show no floor lines and get no shape types`: such a tile has no footprint stats, so the shape rules never type its buildings.
 
 A tileset also logs once `a building tile has more wall faces than the face table holds; N of its features keep none, and their walls show no windows`.
 
-A build that throws logs an error naming the tile (`the building lookup or face table build failed for tile <url>; its facades show no floor lines`).
+A build that throws logs an error naming the tile (`the building lookup or face table build failed for tile <url>; its facades show no floor lines and get no shape types`).
 
 Footgun: the lookup depends on private Cesium names (`BatchTexturePipelineStage.process`, `ShaderDestination`, `Texture`, `Sampler`, the tile content's `_model`, the model's `_sceneGraph._runtimeNodes`, a runtime primitive's `drawCommand` and the GPU buffer fields). The bind side is checked at startup: `installBuildingLookupStage()` throws, naming the Cesium version, when a name is missing. On the read side, a missing `_model`, `_sceneGraph`, `_runtimeNodes` or `drawCommand` logs the field and the Cesium version once per tileset and drops the tile; the GPU buffer fields are not checked by name, so a Cesium upgrade that renames one shows no floor lines, with at most the warnings above. Re-check `utils/buildingBaseLookup.ts` on every Cesium upgrade.
 
@@ -1272,12 +1349,9 @@ Each hook manages its own resource disposal:
 
 ### Memory Management
 
-```
-Aircraft Model Pool (100 pre-loaded models)
-    ├─ Avoids per-aircraft Model.fromGltfAsync() calls
-    ├─ Dynamic model swapping when aircraft type changes
-    └─ Cleanup: Hides unused pool slots, resets URL tracking
+The aircraft model pool preloads its `Cesium.Model` primitives (`AIRCRAFT_POOL_SIZE`), and `utils/aircraft/modelPool.ts` holds its bookkeeping: each slot's URL and FSLTL flag describe the model in it or on its way into it (an empty URL names none). A released slot is hidden and keeps both, and an aircraft first gets a free slot that already holds its file. A hidden model whose textures are ready is updated only every `HIDDEN_MODEL_UPDATE_INTERVAL` frames, spread over the pool.
 
+```
 Tile Caching Strategy
     ├─ In-memory: 50-5000 tiles (user configurable)
     ├─ Service Worker: 0.1-10 GB disk cache
@@ -1331,8 +1405,8 @@ Weather API Failure
 
 Model Loading Failure
     ├─ Logs error to console
-    ├─ Resets pool slot URL to default (b738.glb)
-    └─ Retries on next aircraft type change
+    ├─ Restores the slot's record of the model it still holds (an emptied URL stays empty)
+    └─ Retries on the next frame
 
 Terrain Sampling Failure
     ├─ Falls back to geoidOffset = 0
@@ -1440,7 +1514,7 @@ src/renderer/
 │   ├─ units.ts (unit conversions, KNOTS_TO_MS)
 │   ├─ rendering.ts (model pool, shadows, colors)
 │   ├─ replay.ts (buffer size, snapshot interval)
-│   └─ weather.ts (cloud/fog and lightning params, layer geometry, animation)
+│   └─ weather.ts (cloud/fog, lightning and wet ground params, layer geometry, animation)
 │
 └─ docs/
     ├─ coordinate-systems.md (detailed coordinate system documentation)

@@ -4,20 +4,28 @@ import {
   LIGHTNING_SKY_GLOW_PEAK,
   STATUTE_MILES_TO_METERS,
   WEATHER_STAGE_FOG_EASE_MS,
+  WEATHER_STAGE_FOG_GLOW,
   WEATHER_STAGE_GROUND_BLEND_MS,
   WEATHER_STAGE_NOISE_ORIGIN_RESET_M,
   WEATHER_STAGE_PRESETS,
 } from '@/constants'
 import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
-import type { CloudLayer, WeatherQualityPreset } from '@/types'
+import type { CloudLayer, Obscuration, WeatherQualityPreset } from '@/types'
+import { insetAreaShare } from '@/utils/insetAreaShare'
 import { flashSetting } from '@/utils/lightning'
 import {
   anchorGround,
   buildCloudLayerUniforms,
   easedFogDensity,
+  easedFogGlow,
+  easedFogHeightM,
+  easedFogTint,
+  effectiveObscuration,
   effectiveVisibilitySM,
   type FogEase,
   type FogEaseInput,
+  type FogTint,
+  type FogValues,
   type FrameGround,
   groundBlendShift,
   groundShiftStart,
@@ -34,6 +42,9 @@ import {
   stageFogDensity,
   stageFogExtinction,
   stageFogFade,
+  stageFogGlow,
+  stageFogHeightM,
+  stageFogTint,
   stagePresetForViewport,
   startFogEase,
   type WeatherStageGateInput,
@@ -47,11 +58,12 @@ const THICKNESS = { FEW: 250, SCT: 350, BKN: 450, OVC: 600 }
 const PRESETS: WeatherQualityPreset[] = ['low', 'medium', 'high']
 
 describe('weatherStageQuality', () => {
-  it.each(PRESETS)('gives the %s preset all six knobs', (preset) => {
+  it.each(PRESETS)('gives the %s preset all seven knobs', (preset) => {
     expect(Object.keys(weatherStageQuality(preset)).sort()).toEqual([
       'densityScale',
       'fogExtinction',
       'fogHeightScale',
+      'precipitationShare',
       'radius',
       'resolutionScale',
       'steps',
@@ -79,12 +91,23 @@ describe('weatherStageQuality', () => {
       fogExtinction: 1.0,
       fogHeightScale: 400,
       radius: 100000,
+      precipitationShare: 1,
     })
   })
 
   it('gives Medium and Low lower cost knobs and the same look knobs as High', () => {
-    expect(weatherStageQuality('medium')).toMatchObject({ steps: 72, resolutionScale: 0.375, radius: 60000 })
-    expect(weatherStageQuality('low')).toMatchObject({ steps: 48, resolutionScale: 0.25, radius: 40000 })
+    expect(weatherStageQuality('medium')).toMatchObject({
+      steps: 72,
+      resolutionScale: 0.375,
+      radius: 60000,
+      precipitationShare: 0.75,
+    })
+    expect(weatherStageQuality('low')).toMatchObject({
+      steps: 48,
+      resolutionScale: 0.25,
+      radius: 40000,
+      precipitationShare: 0.45,
+    })
     const look = ({ densityScale, fogExtinction, fogHeightScale }: (typeof WEATHER_STAGE_PRESETS)['high']) => ({
       densityScale,
       fogExtinction,
@@ -115,11 +138,9 @@ describe('weatherStageQuality', () => {
 })
 
 describe('insetStageQuality', () => {
-  const MAIN = 1000
-
-  it.each(PRESETS)('keeps the main %s preset for an inset of exactly half the main area or more', (preset) => {
-    expect(insetStageQuality(preset, 500, MAIN)).toBe(preset)
-    expect(insetStageQuality(preset, 1000, MAIN)).toBe(preset)
+  it.each(PRESETS)('keeps the main %s preset for an inset of half the main viewport or more', (preset) => {
+    expect(insetStageQuality(preset, 0.5)).toBe(preset)
+    expect(insetStageQuality(preset, 1)).toBe(preset)
   })
 
   it.each([
@@ -127,31 +148,37 @@ describe('insetStageQuality', () => {
     ['medium', 'low'],
     ['low', 'low'],
   ] as const)('steps %s down to %s from exactly 15% to just under 50%', (main, expected) => {
-    expect(insetStageQuality(main, 150, MAIN)).toBe(expected)
-    expect(insetStageQuality(main, 499.9, MAIN)).toBe(expected)
+    expect(insetStageQuality(main, 0.15)).toBe(expected)
+    expect(insetStageQuality(main, 0.4999)).toBe(expected)
   })
 
-  it.each(PRESETS)('drops the main %s preset to Low under 15% of the main area', (preset) => {
-    expect(insetStageQuality(preset, 149.9, MAIN)).toBe('low')
+  it.each(PRESETS)('drops the main %s preset to Low under 15% of the main viewport', (preset) => {
+    expect(insetStageQuality(preset, 0.1499)).toBe('low')
   })
 
-  it.each([
-    [0, MAIN],
-    [-5, MAIN],
-    [500, 0],
-    [500, -1],
-    [Number.NaN, MAIN],
-  ])('keeps the main preset for inset area %s and main area %s', (insetArea, mainArea) => {
-    expect(insetStageQuality('medium', insetArea, mainArea)).toBe('medium')
+  it('steps a 200 x 210 px inset in a 390 x 700 px main viewport down from high to medium', () => {
+    const share = insetAreaShare({ width: 200, height: 210 }, { width: 390, height: 700 })
+    expect(share).toBeCloseTo(0.1538, 4)
+    expect(insetStageQuality('high', share ?? Number.NaN)).toBe('medium')
   })
 
-  it('warns once per page that an inset or main area is not positive', async () => {
+  it('drops a 0.24 x 0.30 layout in a 1920 x 1000 px main viewport from high to low', () => {
+    const share = insetAreaShare({ width: 460.8, height: 300 }, { width: 1920, height: 1000 })
+    expect(share).toBeCloseTo(0.072, 6)
+    expect(insetStageQuality('high', share ?? Number.NaN)).toBe('low')
+  })
+
+  it.each([0, -0.2, Number.NaN])('keeps the main preset for an area share of %s', (areaShare) => {
+    expect(insetStageQuality('medium', areaShare)).toBe('medium')
+  })
+
+  it('warns once per page that an area share is not positive', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       vi.resetModules()
       const fresh = await import('@/utils/weatherStage')
-      expect(fresh.insetStageQuality('medium', 0, MAIN)).toBe('medium')
-      expect(fresh.insetStageQuality('medium', 0, MAIN)).toBe('medium')
+      expect(fresh.insetStageQuality('medium', 0)).toBe('medium')
+      expect(fresh.insetStageQuality('medium', 0)).toBe('medium')
       expect(warn).toHaveBeenCalledTimes(1)
     } finally {
       warn.mockRestore()
@@ -160,47 +187,33 @@ describe('insetStageQuality', () => {
 })
 
 describe('stagePresetForViewport', () => {
-  const MAIN = 1000
-
-  it.each(PRESETS)('keeps the stored %s preset in the main view whatever the areas', (preset) => {
-    expect(stagePresetForViewport({ stageQuality: preset, isInset: false, insetArea: 100, mainArea: MAIN })).toBe(
-      preset,
-    )
-    expect(stagePresetForViewport({ stageQuality: preset, isInset: false, insetArea: null, mainArea: null })).toBe(
-      preset,
-    )
+  it.each(PRESETS)('keeps the stored %s preset in the main view whatever the share', (preset) => {
+    expect(stagePresetForViewport({ stageQuality: preset, isInset: false, insetAreaShare: 0.1 })).toBe(preset)
+    expect(stagePresetForViewport({ stageQuality: preset, isInset: false, insetAreaShare: null })).toBe(preset)
   })
 
-  it('keeps the stored preset for an inset at 60% of the main area', () => {
-    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetArea: 600, mainArea: MAIN })).toBe('high')
+  it('keeps the stored preset for an inset at 60% of the main viewport', () => {
+    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetAreaShare: 0.6 })).toBe('high')
   })
 
-  it('steps an inset at 30% of the main area one preset down', () => {
-    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetArea: 300, mainArea: MAIN })).toBe(
-      'medium',
-    )
+  it('steps an inset at 30% of the main viewport one preset down', () => {
+    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetAreaShare: 0.3 })).toBe('medium')
   })
 
-  it('drops an inset at 10% of the main area to Low', () => {
-    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetArea: 100, mainArea: MAIN })).toBe('low')
+  it('drops an inset at 10% of the main viewport to Low', () => {
+    expect(stagePresetForViewport({ stageQuality: 'high', isInset: true, insetAreaShare: 0.1 })).toBe('low')
   })
 
-  it('keeps the stored preset for an inset whose areas cannot be read', () => {
-    expect(stagePresetForViewport({ stageQuality: 'medium', isInset: true, insetArea: null, mainArea: null })).toBe(
-      'medium',
-    )
+  it('keeps the stored preset for an inset that has not been told its share yet', () => {
+    expect(stagePresetForViewport({ stageQuality: 'medium', isInset: true, insetAreaShare: null })).toBe('medium')
   })
 
   it('warns once for an invalid stored value and falls back to High', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const invalid = 'insane' as WeatherQualityPreset
-      expect(stagePresetForViewport({ stageQuality: invalid, isInset: false, insetArea: null, mainArea: null })).toBe(
-        'high',
-      )
-      expect(stagePresetForViewport({ stageQuality: invalid, isInset: true, insetArea: 300, mainArea: MAIN })).toBe(
-        'medium',
-      )
+      expect(stagePresetForViewport({ stageQuality: invalid, isInset: false, insetAreaShare: null })).toBe('high')
+      expect(stagePresetForViewport({ stageQuality: invalid, isInset: true, insetAreaShare: 0.3 })).toBe('medium')
       expect(weatherStageQuality(invalid)).toBe(WEATHER_STAGE_PRESETS.high)
       expect(warn).toHaveBeenCalledTimes(1)
     } finally {
@@ -377,12 +390,54 @@ describe('stageFogDensity', () => {
   })
 })
 
+describe('stageFogHeightM', () => {
+  const height = (skyObscured: boolean, visibilitySM: number | undefined, visibilityScale = 1) =>
+    stageFogHeightM({ baseM: 400, skyObscured, visibilitySM, visibilityScale })
+
+  it.each<[string, boolean, number | undefined, number, number]>([
+    ['not obscured', false, 0.5, 1, 400],
+    ['obscured with visibility below the base', true, 0.125, 1, 400],
+    ['obscured at 0.25 SM', true, 0.25, 1, 402.3],
+    ['obscured at 0.5 SM', true, 0.5, 1, 804.7],
+    ['obscured at 1 SM', true, 1, 1, 1609.3],
+    ['obscured without visibility', true, undefined, 1, 400],
+    ['obscured 0.5 SM at scale 2', true, 0.5, 2, 1609.3],
+    ['obscured 0.5 SM at scale 0.5', true, 0.5, 0.5, 402.3],
+    ['obscured 1 SM at scale 0.5', true, 1, 0.5, 804.7],
+    ['obscured 0.25 SM at scale 0.5', true, 0.25, 0.5, 400],
+    ['not obscured 0.5 SM at scale 2', false, 0.5, 2, 400],
+  ])('is %s: %s, %s SM at scale %s -> %s m', (_case, skyObscured, visibilitySM, visibilityScale, expected) => {
+    expect(height(skyObscured, visibilitySM, visibilityScale)).toBeCloseTo(expected, 0)
+  })
+
+  it.each([
+    [0.5, 0.5],
+    [1, 0.5],
+    [3, 0.5],
+    [0.5, 1],
+    [1, 1],
+    [3, 1],
+    [0.5, 2],
+    [1, 2],
+    [3, 2],
+  ])('keeps height times density at least 1 when obscured at %s SM and scale %s', (visibilitySM, scale) => {
+    const product = height(true, visibilitySM, scale) * stageFogDensity(visibilitySM, scale)
+    expect(product).toBeGreaterThanOrEqual(1 - 1e-12)
+  })
+})
+
 describe('fog ease', () => {
   const density = (visibSM: number) => stageFogDensity(visibSM, 1)
+  const values = (densityNow: number, heightM = 400): FogValues => ({
+    density: densityNow,
+    heightM,
+    tint: stageFogTint(null),
+    glow: 0,
+  })
 
   it('eases a METAR step from 10 SM to 6 SM with a smoothstep, reaching the target exactly at the ease time', () => {
     const target = density(6)
-    const ease = startFogEase(density(10), target, 0)
+    const ease = startFogEase(values(density(10)), values(target), 0)
     const fraction = (ms: number) => easedFogDensity(ease, target, ms) / target
     expect(fraction(0)).toBe(0)
     expect(fraction(1000)).toBeLessThan(0.1)
@@ -399,7 +454,7 @@ describe('fog ease', () => {
     ]) {
       const from = density(fromSM)
       const target = density(toSM)
-      const ease = startFogEase(from, target, 0)
+      const ease = startFogEase(values(from), values(target), 0)
       let previous = from
       for (let ms = 0; ms <= WEATHER_STAGE_FOG_EASE_MS + 2000; ms += 100) {
         const value = easedFogDensity(ease, target, ms)
@@ -412,16 +467,16 @@ describe('fog ease', () => {
   })
 
   it('starts a new METAR step mid-ease from the current value, without a jump', () => {
-    const first = startFogEase(density(10), density(6), 0)
+    const first = startFogEase(values(density(10)), values(density(6)), 0)
     const current = easedFogDensity(first, density(6), 3000)
-    const second = startFogEase(current, density(2), 3000)
+    const second = startFogEase(values(current), values(density(2)), 3000)
     expect(Math.abs(easedFogDensity(second, density(2), 3000) - current) / current).toBeLessThan(1e-9)
     expect(easedFogDensity(second, density(2), 3100)).toBeGreaterThan(current)
     expect(easedFogDensity(second, density(2), 3000 + WEATHER_STAGE_FOG_EASE_MS)).toBe(density(2))
   })
 
   it('tracks a target gliding 0.01 SM per frame for 10 s after a METAR step, without stalling', () => {
-    const ease = startFogEase(density(10), density(7), 0)
+    const ease = startFogEase(values(density(10)), values(density(7)), 0)
     let visibSM = 7
     let value = 0
     for (let frame = 0; frame <= 600; frame++) {
@@ -432,13 +487,91 @@ describe('fog ease', () => {
   })
 })
 
+describe('stageFogTint', () => {
+  it.each<[Obscuration | null, FogTint]>([
+    ['fog', [0.62, 0.66, 0.7]],
+    ['mist', [0.67, 0.7, 0.73]],
+    ['haze', [0.7, 0.66, 0.58]],
+    ['smoke', [0.5, 0.43, 0.36]],
+    [null, [0.62, 0.66, 0.7]],
+  ])('gives %s the daylight colour %s', (obscuration, tint) => {
+    expect(stageFogTint(obscuration)).toEqual(tint)
+  })
+})
+
+describe('stageFogGlow', () => {
+  const glow = (cloudLayers: CloudLayer[], cloudsOn = true, skyObscured = false) =>
+    stageFogGlow({ cloudLayers, cloudsOn, skyObscured })
+
+  it.each<[string, CloudLayer[], number]>([
+    ['none', [], WEATHER_STAGE_FOG_GLOW],
+    ['FEW', [layer(300, 0.1875, 'FEW')], WEATHER_STAGE_FOG_GLOW],
+    ['SCT', [layer(300, 0.4375, 'SCT')], WEATHER_STAGE_FOG_GLOW],
+    ['BKN', [layer(300, 0.6875, 'BKN')], 0],
+    ['OVC', [layer(300, 1, 'OVC')], 0],
+    [
+      'a BKN or OVC layer the cloud pass leaves out',
+      [
+        layer(300, 0.4375, 'SCT'),
+        layer(600, 0.4375, 'SCT'),
+        layer(900, 0.4375, 'SCT'),
+        layer(1200, 0.4375, 'SCT'),
+        layer(1500, 1, 'OVC'),
+      ],
+      WEATHER_STAGE_FOG_GLOW,
+    ],
+  ])('is %s under %s', (_case, cloudLayers, expected) => {
+    expect(glow(cloudLayers)).toBe(expected)
+  })
+
+  it('is 0 when the sky is obscured, whatever the layers', () => {
+    expect(glow([], true, true)).toBe(0)
+    expect(glow([layer(300, 0.1875, 'FEW')], true, true)).toBe(0)
+  })
+
+  it('shows with the clouds switched off and a BKN layer reported', () => {
+    expect(glow([layer(300, 0.6875, 'BKN')], false)).toBe(WEATHER_STAGE_FOG_GLOW)
+  })
+})
+
+describe('effectiveObscuration', () => {
+  it('takes the interpolated value while interpolation is on, null included', () => {
+    expect(
+      effectiveObscuration({ metarObscuration: 'haze', useInterpolation: true, interpolatedObscuration: null }),
+    ).toBeNull()
+    expect(
+      effectiveObscuration({ metarObscuration: 'haze', useInterpolation: true, interpolatedObscuration: 'smoke' }),
+    ).toBe('smoke')
+  })
+
+  it('falls back to the METAR value while interpolation has no result', () => {
+    expect(
+      effectiveObscuration({ metarObscuration: 'haze', useInterpolation: true, interpolatedObscuration: undefined }),
+    ).toBe('haze')
+    expect(
+      effectiveObscuration({ metarObscuration: undefined, useInterpolation: false, interpolatedObscuration: 'smoke' }),
+    ).toBeUndefined()
+  })
+})
+
 describe('nextFogEase', () => {
   const density = (visibSM: number | undefined, scale = 1) => stageFogDensity(visibSM, scale)
   const input = (
     visibilitySM: number | undefined,
     targetDensity = density(visibilitySM),
     gateOpen = true,
-  ): FogEaseInput => ({ visibilitySM, gateOpen, targetDensity })
+    skyObscured = false,
+    baseM = 400,
+  ): FogEaseInput => ({
+    visibilitySM,
+    skyObscured,
+    gateOpen,
+    targetDensity,
+    targetHeightM: stageFogHeightM({ baseM, skyObscured, visibilitySM, visibilityScale: 1 }),
+    targetTint: stageFogTint(null),
+    targetGlow: WEATHER_STAGE_FOG_GLOW,
+    cloudsOn: true,
+  })
   const draw = (ease: FogEase, targetDensity: number, nowMs: number) => easedFogDensity(ease, targetDensity, nowMs)
 
   it('eases a METAR step from 10 SM to 6 SM with the gate open', () => {
@@ -503,6 +636,52 @@ describe('nextFogEase', () => {
     expect(nextFogEase(NO_FOG_EASE, closed, closed, 0)).toBe(NO_FOG_EASE)
   })
 
+  it('eases the height when the sky is obscured at an unchanged visibility', () => {
+    const clear = input(0.5)
+    const obscured = input(0.5, density(0.5), true, true)
+    const ease = nextFogEase(NO_FOG_EASE, clear, obscured, 0)
+    expect(easedFogHeightM(ease, obscured.targetHeightM, 0)).toBeCloseTo(400, 9)
+    expect(easedFogHeightM(ease, obscured.targetHeightM, 3000)).toBeCloseTo((400 + obscured.targetHeightM) / 2, 9)
+    expect(easedFogHeightM(ease, obscured.targetHeightM, WEATHER_STAGE_FOG_EASE_MS)).toBeCloseTo(
+      obscured.targetHeightM,
+      9,
+    )
+  })
+
+  it('eases the height back from what is drawn when the sky clears mid-ease', () => {
+    const clear = input(0.5)
+    const obscured = input(0.5, density(0.5), true, true)
+    const first = nextFogEase(NO_FOG_EASE, clear, obscured, 0)
+    const drawnAtMs = easedFogHeightM(first, obscured.targetHeightM, 3000)
+    const second = nextFogEase(first, obscured, clear, 3000)
+    expect(easedFogHeightM(second, clear.targetHeightM, 3000)).toBeCloseTo(drawnAtMs, 9)
+    expect(easedFogHeightM(second, clear.targetHeightM, 3000 + WEATHER_STAGE_FOG_EASE_MS)).toBeCloseTo(
+      clear.targetHeightM,
+      9,
+    )
+  })
+
+  it('applies the height change at once while the gate is closed or opens', () => {
+    const closedClear = input(0.5, 0, false, false)
+    const closedObscured = input(0.5, 0, false, true)
+    const stillClosed = nextFogEase(NO_FOG_EASE, closedClear, closedObscured, 0)
+    expect(easedFogHeightM(stillClosed, closedObscured.targetHeightM, 0)).toBe(closedObscured.targetHeightM)
+
+    const openObscured = input(0.5, density(0.5), true, true)
+    const opened = nextFogEase(NO_FOG_EASE, closedObscured, openObscured, 0)
+    expect(easedFogHeightM(opened, openObscured.targetHeightM, 0)).toBe(openObscured.targetHeightM)
+  })
+
+  it('applies a preset height change at once, with or without an ease in flight', () => {
+    const low = input(0.5, density(0.5), true, true, 400)
+    const high = input(0.5, density(0.5), true, true, 1000)
+    const settled = nextFogEase(NO_FOG_EASE, low, high, 1000)
+    expect(easedFogHeightM(settled, high.targetHeightM, 1001)).toBe(1000)
+    const easing = nextFogEase(NO_FOG_EASE, input(0.5), low, 0)
+    const changed = nextFogEase(easing, low, high, 2000)
+    expect(easedFogHeightM(changed, high.targetHeightM, 2001)).toBe(1000)
+  })
+
   it('applies every frame of a visibilityScale drag at once, without restarting the ease', () => {
     const visibSM = 6
     let ease = nextFogEase(NO_FOG_EASE, input(10), input(visibSM, density(visibSM, 1)), 0)
@@ -518,13 +697,104 @@ describe('nextFogEase', () => {
   })
 })
 
+describe('fog tint and glow ease', () => {
+  const fog = (obscuration: Obscuration | null, targetGlow: number): FogEaseInput => ({
+    visibilitySM: 2,
+    skyObscured: false,
+    gateOpen: true,
+    targetDensity: stageFogDensity(2, 1),
+    targetHeightM: 400,
+    targetTint: stageFogTint(obscuration),
+    targetGlow,
+    cloudsOn: true,
+  })
+  const half = WEATHER_STAGE_FOG_EASE_MS / 2
+
+  it('eases the tint and glow half way at half the ease time', () => {
+    const from = fog(null, WEATHER_STAGE_FOG_GLOW)
+    const to = fog('haze', 0)
+    const ease = nextFogEase(NO_FOG_EASE, from, to, 0)
+    expect(easedFogTint(ease, to.targetTint, 0)).toEqual(stageFogTint(null))
+    expect(easedFogTint(ease, to.targetTint, half)[0]).toBeCloseTo((0.62 + 0.7) / 2, 12)
+    expect(easedFogTint(ease, to.targetTint, half)[1]).toBeCloseTo(0.66, 12)
+    expect(easedFogTint(ease, to.targetTint, half)[2]).toBeCloseTo((0.7 + 0.58) / 2, 12)
+    expect(easedFogGlow(ease, to.targetGlow, half)).toBeCloseTo(WEATHER_STAGE_FOG_GLOW / 2, 12)
+    expect(easedFogTint(ease, to.targetTint, WEATHER_STAGE_FOG_EASE_MS)).toEqual(to.targetTint)
+    expect(easedFogGlow(ease, to.targetGlow, WEATHER_STAGE_FOG_EASE_MS)).toBe(0)
+  })
+
+  it('eases a change of obscuration alone as a weather step', () => {
+    const ease = nextFogEase(NO_FOG_EASE, fog(null, WEATHER_STAGE_FOG_GLOW), fog('haze', WEATHER_STAGE_FOG_GLOW), 0)
+    expect(easedFogTint(ease, stageFogTint('haze'), half)[0]).toBeCloseTo(0.66, 12)
+  })
+
+  it('eases a change of glow alone as a weather step', () => {
+    const ease = nextFogEase(NO_FOG_EASE, fog('haze', WEATHER_STAGE_FOG_GLOW), fog('haze', 0), 0)
+    expect(easedFogGlow(ease, 0, half)).toBeCloseTo(WEATHER_STAGE_FOG_GLOW / 2, 12)
+  })
+
+  it('applies the glow at once when the clouds are switched, and leaves an ease in flight alone', () => {
+    const [none, haze] = [fog(null, 0), fog('haze', 0)]
+    const switched = { ...fog('haze', WEATHER_STAGE_FOG_GLOW), cloudsOn: false }
+    expect(easedFogGlow(nextFogEase(NO_FOG_EASE, haze, switched, 0), switched.targetGlow, 0)).toBe(
+      WEATHER_STAGE_FOG_GLOW,
+    )
+
+    const easing = nextFogEase(NO_FOG_EASE, none, haze, 0)
+    const after = nextFogEase(easing, haze, switched, half)
+    expect(after).toEqual(easing)
+  })
+
+  it('applies the tint and glow at once when no density is shown now', () => {
+    const from: FogEaseInput = {
+      ...fog(null, 0),
+      visibilitySM: undefined,
+      targetDensity: 0,
+    }
+    const to = fog('smoke', WEATHER_STAGE_FOG_GLOW)
+    const ease = nextFogEase(NO_FOG_EASE, from, to, 0)
+    expect(easedFogTint(ease, to.targetTint, 0)).toEqual(to.targetTint)
+    expect(easedFogGlow(ease, to.targetGlow, 0)).toBe(WEATHER_STAGE_FOG_GLOW)
+    expect(easedFogDensity(ease, to.targetDensity, 0)).toBe(0)
+  })
+
+  it('goes on from the colour and glow shown when a step interrupts an ease', () => {
+    const first = nextFogEase(NO_FOG_EASE, fog(null, WEATHER_STAGE_FOG_GLOW), fog('haze', 0), 0)
+    const shownTint = easedFogTint(first, stageFogTint('haze'), 3000)
+    const shownGlow = easedFogGlow(first, 0, 3000)
+    const second = nextFogEase(first, fog('haze', 0), fog('smoke', WEATHER_STAGE_FOG_GLOW), 3000)
+    const atStep = easedFogTint(second, stageFogTint('smoke'), 3000)
+    for (const channel of [0, 1, 2]) {
+      expect(atStep[channel]).toBeCloseTo(shownTint[channel], 9)
+    }
+    expect(easedFogGlow(second, WEATHER_STAGE_FOG_GLOW, 3000)).toBeCloseTo(shownGlow, 9)
+    expect(easedFogTint(second, stageFogTint('smoke'), 3000 + WEATHER_STAGE_FOG_EASE_MS)).toEqual(stageFogTint('smoke'))
+    expect(easedFogGlow(second, WEATHER_STAGE_FOG_GLOW, 3000 + WEATHER_STAGE_FOG_EASE_MS)).toBe(WEATHER_STAGE_FOG_GLOW)
+  })
+
+  it('applies the gate closing at once, also with an ease in flight', () => {
+    const easing = nextFogEase(NO_FOG_EASE, fog(null, WEATHER_STAGE_FOG_GLOW), fog('haze', 0), 0)
+    const closed: FogEaseInput = { ...fog('smoke', WEATHER_STAGE_FOG_GLOW), gateOpen: false, targetDensity: 0 }
+    const ended = nextFogEase(easing, fog('haze', 0), closed, 2000)
+    expect(easedFogTint(ended, closed.targetTint, 2000)).toEqual(closed.targetTint)
+    expect(easedFogGlow(ended, closed.targetGlow, 2000)).toBe(WEATHER_STAGE_FOG_GLOW)
+  })
+
+  it('applies the gate opening at once with the new tint and glow', () => {
+    const closed: FogEaseInput = { ...fog('haze', 0), gateOpen: false, targetDensity: 0 }
+    const opened = nextFogEase(NO_FOG_EASE, closed, fog('smoke', WEATHER_STAGE_FOG_GLOW), 5000)
+    expect(easedFogTint(opened, stageFogTint('smoke'), 5000)).toEqual(stageFogTint('smoke'))
+    expect(easedFogGlow(opened, WEATHER_STAGE_FOG_GLOW, 5000)).toBe(WEATHER_STAGE_FOG_GLOW)
+  })
+})
+
 describe('stageFogExtinction', () => {
-  it('is the base extinction at fogIntensity 1', () => {
-    expect(stageFogExtinction(1, 1)).toBe(1)
+  it('is ln 20 at fogIntensity 1', () => {
+    expect(stageFogExtinction(1, 1)).toBeCloseTo(Math.log(20), 12)
   })
 
   it('doubles the optical depth at fogIntensity 2', () => {
-    expect(stageFogExtinction(1, 2)).toBe(2)
+    expect(stageFogExtinction(1, 2)).toBeCloseTo(2 * Math.log(20), 12)
   })
 
   it('is 0 at fogIntensity 0', () => {
@@ -533,6 +803,11 @@ describe('stageFogExtinction', () => {
 
   it('clamps a negative fogIntensity to 0', () => {
     expect(stageFogExtinction(1, -1)).toBe(0)
+  })
+
+  it.each([0.25, 0.5, 1, 3, 6, 8])('leaves 5 percent of the contrast at the reported visibility (%d SM)', (visibSM) => {
+    const opticalDepth = stageFogExtinction(1, 1) * stageFogDensity(visibSM, 1) * visibSM * STATUTE_MILES_TO_METERS
+    expect(Math.abs(Math.exp(-opticalDepth) - 0.05)).toBeLessThan(1e-9)
   })
 })
 
@@ -604,6 +879,9 @@ describe('weatherStageGates', () => {
     showLightning: true,
     stormActive: false,
     isInset: false,
+    showPrecipitation: true,
+    groundWet: false,
+    preset: 'high',
   }
 
   it('draws clouds and fog with everything on', () => {
@@ -612,6 +890,7 @@ describe('weatherStageGates', () => {
       clouds: true,
       fog: true,
       lightning: false,
+      wetGround: false,
       missingLogDepth: false,
     })
   })
@@ -638,6 +917,7 @@ describe('weatherStageGates', () => {
       clouds: false,
       fog: false,
       lightning: false,
+      wetGround: false,
       missingLogDepth: false,
     })
   })
@@ -648,6 +928,7 @@ describe('weatherStageGates', () => {
       clouds: false,
       fog: false,
       lightning: false,
+      wetGround: false,
       missingLogDepth: true,
     })
   })
@@ -668,6 +949,7 @@ describe('weatherStageGates', () => {
       clouds: showClouds,
       fog: showBabylonFog,
       lightning: true,
+      wetGround: false,
       missingLogDepth: false,
     })
   })
@@ -694,6 +976,44 @@ describe('weatherStageGates', () => {
   it('flags missing log depth in a storm only when clouds or fog are wanted', () => {
     expect(weatherStageGates({ ...storm, logDepth: false }).missingLogDepth).toBe(true)
     expect(weatherStageGates({ ...storm, ...noClouds, logDepth: false }).missingLogDepth).toBe(false)
+  })
+
+  const wet = { ...allOn, groundWet: true }
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])('draws wet ground with clouds %s and fog %s', (showClouds, showBabylonFog) => {
+    expect(weatherStageGates({ ...wet, showClouds, showBabylonFog })).toEqual({
+      stage: true,
+      clouds: showClouds,
+      fog: showBabylonFog,
+      lightning: false,
+      wetGround: true,
+      missingLogDepth: false,
+    })
+  })
+
+  it('draws wet ground at medium quality too', () => {
+    expect(weatherStageGates({ ...wet, preset: 'medium' }).wetGround).toBe(true)
+  })
+
+  it.each([
+    ['the ground is dry', { groundWet: false }],
+    ['the master weather switch is off', { showWeatherEffects: false }],
+    ['precipitation is off', { showPrecipitation: false }],
+    ['the view is top-down', { viewMode: 'topdown' as const }],
+    ['the view is an inset', { isInset: true }],
+    ['the logarithmic depth buffer is off', { logDepth: false }],
+    ['the quality is low', { preset: 'low' as const }],
+  ])('draws no wet ground when %s', (_reason, change) => {
+    expect(weatherStageGates({ ...wet, ...change }).wetGround).toBe(false)
+    expect(weatherStageGates({ ...wet, ...noClouds, ...change })).toMatchObject({ stage: false, wetGround: false })
+  })
+
+  it('does not flag missing log depth for wet ground alone', () => {
+    expect(weatherStageGates({ ...wet, ...noClouds, logDepth: false }).missingLogDepth).toBe(false)
   })
 })
 
@@ -935,7 +1255,7 @@ describe('effectiveVisibilitySM', () => {
 })
 
 describe('weatherStageHasWork', () => {
-  const nothing = { layerCount: 0, fogDensity: 0, lightning: false, hasFrame: true }
+  const nothing = { layerCount: 0, fogDensity: 0, lightning: false, wetGround: false, hasFrame: true }
 
   it('is false with no cloud layers, no fog and no lightning', () => {
     expect(weatherStageHasWork(nothing)).toBe(false)
@@ -947,7 +1267,13 @@ describe('weatherStageHasWork', () => {
     expect(weatherStageHasWork({ ...nothing, lightning: true })).toBe(true)
   })
 
+  it('is true with wet ground alone', () => {
+    expect(weatherStageHasWork({ ...nothing, wetGround: true })).toBe(true)
+  })
+
   it('is false without a frame to draw in, whatever the weather', () => {
-    expect(weatherStageHasWork({ layerCount: 1, fogDensity: 800, lightning: true, hasFrame: false })).toBe(false)
+    expect(
+      weatherStageHasWork({ layerCount: 1, fogDensity: 800, lightning: true, wetGround: true, hasFrame: false }),
+    ).toBe(false)
   })
 })

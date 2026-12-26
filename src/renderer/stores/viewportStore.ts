@@ -292,12 +292,16 @@ const loadFromGlobalSettings = () => {
  */
 const loadGlobalSettingsWhenReady = () => {
   const migrateAndLoad = () => {
-    if (!isInsetContext()) {
-      migrateToGlobalSettings(
-        () => useGlobalSettingsStore.getState(),
-        () => useViewportStore.getState(),
-        syncToGlobalSettings,
-      )
+    try {
+      if (!isInsetContext()) {
+        migrateToGlobalSettings(
+          () => useGlobalSettingsStore.getState(),
+          () => useViewportStore.getState(),
+          syncToGlobalSettings,
+        )
+      }
+    } catch (error) {
+      console.error('[ViewportStore] Failed to migrate the saved views:', error)
     }
     loadFromGlobalSettings()
   }

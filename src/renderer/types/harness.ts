@@ -5,7 +5,7 @@
  * viewer, Babylon overlay and a few Zustand stores, so a test can read camera
  * state, aim the camera, project a coordinate to a screen point, read back
  * rendered pixels, read frame timings, drive the Cesium cloud and fog stage
- * (camera override, test aircraft) and its lightning, and read the tower cab's state. It is installed by `useAgentHarness`
+ * (camera override, test aircraft), its lightning and its wet ground, and read the tower cab's state. It is installed by `useAgentHarness`
  * and only exists in dev builds; production bundles drop it.
  *
  * @see useAgentHarness - Hook that installs the global
@@ -13,6 +13,8 @@
 
 import type * as BABYLON from '@babylonjs/core'
 import type * as Cesium from 'cesium'
+import type { WetGroundLook } from '@/constants'
+import type { InsetTurnsState } from '@/utils/insetTurns'
 import type { useSettingsStore } from '../stores/settingsStore'
 import type { useViewportStore } from '../stores/viewportStore'
 import type { useWeatherStore } from '../stores/weatherStore'
@@ -136,11 +138,21 @@ export interface AgentHarness {
    */
   perf: () => { current: PerformanceMetrics; window: FrameWindowSummary }
 
+  /**
+   * Whether the insets take turns drawing, and the load that decides it.
+   *
+   * @returns The state now, or null while the main window has no arbiter
+   */
+  insetTurns: () => InsetTurnsState | null
+
   /** The Cesium cloud and fog stage: drive aids and state */
   weatherStage: WeatherStageHandle
 
   /** The main viewport's lightning, read live on each access */
   readonly lightning: LightningHandle
+
+  /** The main viewport's wet ground, read live on each access */
+  readonly wetGround: WetGroundHandle
 
   /** The tower cab model of the main viewport, read live on each access */
   readonly towerModel: TowerModelHandle
@@ -245,6 +257,27 @@ export interface LightningHandle {
    * null returns it to `performance.now()`, the timeline the held time is on too.
    */
   setClock: (ms: number | null) => void
+}
+
+/** Dev handle on the wet ground of the main viewport */
+export interface WetGroundHandle {
+  /** Holds the wetness at a value from 0 to 1; null returns it to the weather's, which went on meanwhile */
+  hold: (wetness: number | null) => void
+  /** Replaces the look; null returns to `WET_GROUND_LOOK` */
+  setLook: (look: WetGroundLook | null) => void
+  /** Turns the rain splashes on wet ground on or off; on by default */
+  setSplashes: (on: boolean) => void
+  /**
+   * The wetness drawn this frame (0 while wet ground is gated off), the weather's own, the one held, the look,
+   * and whether the splashes are turned on
+   */
+  state: () => {
+    drawn: number
+    weather: number
+    held: number | null
+    look: WetGroundLook
+    splashes: boolean
+  }
 }
 
 declare global {

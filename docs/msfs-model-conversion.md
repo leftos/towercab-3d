@@ -106,10 +106,10 @@ Or via `aircraft.cfg` with `base_container`:
 base_container="..\FSLTL_A320"
 ```
 
-The converter handles both patterns:
-1. Parse `model.cfg` to extract relative path to base model's XML
-2. Fall back to `aircraft.cfg` `base_container` reference
-3. Derive GLTF path from the base model folder
+The indexer in `msfs.rs` handles both patterns, and the converter is given the resolved glTF path:
+1. Parse `model.cfg` to extract the relative path to the base model's XML (`parse_model_cfg`)
+2. Fall back to the `aircraft.cfg` `base_container` reference (`IndexContext::resolve`)
+3. Derive the glTF path from the base model folder
 
 Texture directories are discovered case-insensitively, matching any folder containing "texture" (e.g., `TEXTURE`, `texture.AAL`, `oci.texture_772er`).
 
@@ -696,60 +696,13 @@ Then the `base_container` folder's glTF, then for AIG the folder offering `model
 
 ### AIG Attachment GLTF Selected Instead of Main Model (Fixed)
 
-**Problem**: Some AIG freighter models (e.g., B757-200F) appeared with invisible/missing hulls — only cargo doors were visible.
+**Problem**: Some AIG freighter folders hold overlay glTFs (such as `AIG_B757-200_PW_cargoF.gltf`, the cargo doors alone) beside the main model's `LOD0` glTF. MSFS composes them at runtime through `<ModelAttachments>` in the XML; picking an overlay draws the doors with no hull.
 
-**Root Cause**: Bugs in `find_gltf_in_dir` and `find_gltf_in_model_dir` (Rust):
+**Choice of glTF** (`find_gltf_in_model_dir` in `msfs.rs`; `find_gltf_in_dir` applies it to the first `model*` folder that has one):
 
-1. **LOD matching only checked double-digit patterns** (`lod00`, `lod01`, etc.) but AIG models use single-digit LOD suffixes (`LOD0`, `LOD1`). Files like `AIG_B757-200_PW_LOD0.gltf` didn't match `"lod00"` and got the same fallback priority (5) as non-LOD files.
-
-2. **Attachment GTLFs weren't excluded**. MSFS uses separate GLTF files for cargo doors (`cargoF.gltf`), cockpit, etc. that are composited at runtime via `<ModelAttachments>` in the XML. When both `cargoF.gltf` and `LOD0.gltf` had the same priority, `min_by_key` picked whichever came first alphabetically — `cargoF.gltf` (cargo doors only, no hull).
-
-**Investigation**:
-```
-GLB contained only 6 meshes — all cargo doors:
-  x0_cargo_door_aft, x0_cargo_door_forward, x0_cargo_door_main (+ _fake variants)
-
-No fuselage, wings, engines, or tail geometry present.
-
-Model directory structure:
-  model.PW/AIG_B757-200_PW.xml          → Main XML (10 LODs + AttachModel for CargoDoors)
-  model.PW/AIG_B757-200_PW_cargoF.xml   → Cargo door attachment XML
-  model.PW/AIG_B757-200_PW_LOD0.gltf    → Main aircraft (correct)
-  model.PW/AIG_B757-200_PW_cargoF.gltf  → Cargo doors only (selected by bug)
-
-Priority assignment (old code):
-  "lod00" check → LOD0.gltf has "lod0" not "lod00" → priority 5
-  cargoF.gltf → no LOD pattern → priority 5
-  Both priority 5 → alphabetical: "cargo" < "LOD0" → cargoF selected!
-```
-
-**Fix**: Two changes to both `find_gltf_in_dir` and `find_gltf_in_model_dir`:
-
-1. **Regex-style LOD matching**: Extract LOD number from any `LOD\d+` pattern (handles both `LOD0` and `LOD00`)
-2. **Attachment filtering**: Exclude files containing `cargo`, `cockpit`, or `interior` in the filename
-
-```rust
-fn gltf_lod_priority(filename: &str) -> i32 {
-    let lower = filename.to_lowercase();
-    if let Some(lod_pos) = lower.find("lod") {
-        let after_lod = &lower[lod_pos + 3..];
-        let digit_str: String = after_lod.chars().take_while(|c| c.is_ascii_digit()).collect();
-        if let Ok(n) = digit_str.parse::<i32>() {
-            return n;  // LOD0 → 0, LOD1 → 1, etc.
-        }
-    }
-    100  // Non-LOD files get lowest priority
-}
-
-fn is_attachment_gltf(filename: &str) -> bool {
-    let lower = filename.to_lowercase();
-    lower.contains("cockpit") || lower.contains("interior") || lower.contains("cargo")
-}
-```
-
-**Result**: Freighter models now correctly select the main aircraft GLTF (LOD0) instead of cargo door attachments. The UPS 757-200F renders with full fuselage, wings, and engines.
-
-**Cache Invalidation**: Bumped `MODEL_CACHE_VERSION` to 9 and `CONVERTER_VERSION` to 8 to force re-indexing and re-conversion of affected models.
+- A file with `cockpit` or `interior` in its name is never the main model (`is_attachment_gltf`).
+- The lowest number after `lod` wins (`gltf_lod_priority`, `LOD0` and `LOD00` alike). A name without one ranks last, so an overlay loses to the LOD model beside it.
+- `cargo` in a name excludes nothing: a freighter or cargo-pod main model can carry it (`FSLTL` `B77L_cargo_LOD0`, an AIG `Cargo Pod` model).
 
 ## Animation Clips the Viewer Drives
 
@@ -819,7 +772,7 @@ Both must match; the Rust test `conversion::tests::converter_versions_match` che
 - **Atomic index writes**: `save_model_cache` in `msfs.rs` writes the model index to a temp file in the cache folder and renames it over `{source}_model_cache.json`.
 - **Damaged GLBs**: `scan_cache_directory` compares the length in each GLB's header with its file size. A mismatch, or a header that cannot be read, lists the GLB with no converter version (and logs a warning), so the app deletes it and converts the model again.
 - **Index path form**: every path in the index is joined by name, as the `model.cfg` or `base_container` spells it, never resolved through junctions. Canonical paths serve only comparisons and the package rule. `normalize_path_string` turns `\\?\UNC\server\share` into `\\server\share`, so a Community folder on a network share works.
-- **Index cache version**: `MODEL_CACHE_VERSION` is 13. The listing does not use a cache of another version and rebuilds it once with a full scan.
+- **Index cache version**: `MODEL_CACHE_VERSION` in `msfs.rs` names the cache format. The listing does not use a cache of another version and rebuilds it once with a full scan.
 
   The indexed contents match aircraft.cfg keys exactly (`atc_id_enable` does not overwrite `atc_id`, and `model = "X"` with spaces is read), and each livery lists only its own texture folders (see "Livery Texture Folder Order").
 

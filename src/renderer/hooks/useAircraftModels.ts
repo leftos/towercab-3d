@@ -2,6 +2,15 @@ import * as Cesium from 'cesium'
 import { useCallback, useEffect, useRef } from 'react'
 import { aircraftDimensionsService } from '@/services/AircraftDimensionsService'
 import {
+  beginSlotLoad,
+  choosePoolSlot,
+  type PoolBookkeeping,
+  releasePoolSlot,
+  restoreSlotAfterFailedLoad,
+  skipUpdateWhileHidden,
+  slotNeedsLoad,
+} from '@/utils/aircraft/modelPool'
+import {
   clearSurfaceState,
   surfaceFrameFor,
   updateSurfaceAnimation,
@@ -111,7 +120,8 @@ export function useAircraftModels(
   silhouetteRefs: SilhouetteRefs | null,
   sunElevation: number | null,
 ) {
-  const { modelPool, modelPoolAssignments, modelPoolUrls, modelPoolLoading, modelPoolReady } = modelPoolRefs
+  const { modelPool, modelPoolAssignments, modelPoolUrls, modelPoolIsFsltl, modelPoolLoading, modelPoolReady } =
+    modelPoolRefs
 
   // Get model brightness and tint color from settings - separate for built-in and FSLTL models
   const builtinModelBrightness = useSettingsStore((state) => state.graphics.builtinModelBrightness) ?? 1.7
@@ -122,9 +132,6 @@ export function useAircraftModels(
 
   // Track previous positions for diagnostic logging
   const prevModelPositionsRef = useRef<Map<string, Cesium.Cartesian3>>(new Map())
-
-  // Track which pool slots have FSLTL models (for color blend logic)
-  const modelPoolIsFsltlRef = useRef<Map<number, boolean>>(new Map())
 
   // Reverse lookup: callsign → pool index (O(1) lookup instead of O(poolSize) scan)
   const callsignToPoolIndexRef = useRef<Map<string, number>>(new Map())
@@ -148,6 +155,15 @@ export function useAircraftModels(
   // Update aircraft models
   const updateAircraftModels = useCallback(() => {
     if (!viewer || !modelPoolReady.current) return
+
+    const slotBookkeeping: PoolBookkeeping = {
+      assignments: modelPoolAssignments.current,
+      callsignToSlot: callsignToPoolIndexRef.current,
+      available: availablePoolSlotsRef.current,
+      urls: modelPoolUrls.current,
+      fsltl: modelPoolIsFsltl.current,
+      loading: modelPoolLoading.current,
+    }
 
     performanceMonitor.startTimer('aircraftUpdate')
 
@@ -328,13 +344,12 @@ export function useAircraftModels(
       let poolIndex = callsignToPoolIndexRef.current.get(aircraft.callsign) ?? -1
 
       if (poolIndex === -1) {
-        // Get an unused slot from the available set - O(1)
-        const firstAvailable = availablePoolSlotsRef.current.values().next()
-        if (!firstAvailable.done) {
-          poolIndex = firstAvailable.value
-          availablePoolSlotsRef.current.delete(poolIndex)
-          callsignToPoolIndexRef.current.set(aircraft.callsign, poolIndex)
-          modelPoolAssignments.current.set(poolIndex, aircraft.callsign)
+        // Get an unused slot, preferring one that already holds the wanted model
+        poolIndex = choosePoolSlot(slotBookkeeping.available, slotBookkeeping.urls, modelInfo.modelUrl) ?? -1
+        if (poolIndex !== -1) {
+          slotBookkeeping.available.delete(poolIndex)
+          slotBookkeeping.callsignToSlot.set(aircraft.callsign, poolIndex)
+          slotBookkeeping.assignments.set(poolIndex, aircraft.callsign)
 
           // Initialize gear state based on aircraft's current conditions
           // This ensures aircraft spawning in flight have gear up, while aircraft in ground contact have gear down
@@ -358,18 +373,11 @@ export function useAircraftModels(
 
           // If model URL changed, load the new model asynchronously
           // Skip empty URLs (pending conversions) - keep using current model until conversion completes
-          if (
-            currentModelUrl !== modelInfo.modelUrl &&
-            modelInfo.modelUrl &&
-            !modelPoolLoading.current.has(poolIndex)
-          ) {
-            modelPoolLoading.current.add(poolIndex)
-            modelPoolUrls.current.set(poolIndex, modelInfo.modelUrl)
-
+          if (slotNeedsLoad(currentModelUrl, modelInfo.modelUrl, modelPoolLoading.current.has(poolIndex))) {
             // Track if this is an FSLTL or custom VMR model (for color blend logic)
             // These models have custom liveries and should use FSLTL brightness/no tint
             const isFsltlOrVmrModel = modelInfo.isFsltl === true
-            modelPoolIsFsltlRef.current.set(poolIndex, isFsltlOrVmrModel)
+            const previousSlotModel = beginSlotLoad(poolIndex, modelInfo.modelUrl, isFsltlOrVmrModel, slotBookkeeping)
 
             // Calculate model color and blend amount based on brightness setting
             // FSLTL/VMR models use their own brightness slider to preserve livery colors
@@ -410,19 +418,20 @@ export function useAircraftModels(
                 }
 
                 // Add new model to scene and update pool
+                skipUpdateWhileHidden(newModel, poolIndex)
                 viewer.scene.primitives.add(newModel)
                 modelPool.current.set(poolIndex, newModel)
                 modelPoolLoading.current.delete(poolIndex)
               })
               .catch((err) => {
+                if (viewer.isDestroyed()) return
                 // Only log error once per URL to avoid console spam
                 if (!failedModelUrlsRef.current.has(modelUrl)) {
                   failedModelUrlsRef.current.add(modelUrl)
                   console.warn(`[Models] Failed to load ${modelUrl}:`, err.message || err)
                 }
-                modelPoolLoading.current.delete(poolIndex)
-                // Reset URL to trigger retry on next frame
-                modelPoolUrls.current.set(poolIndex, './b738.glb')
+                // Restore the slot's model so its URL differs from the wanted one and retries next frame
+                restoreSlotAfterFailedLoad(poolIndex, previousSlotModel, modelUrl, slotBookkeeping)
               })
           }
 
@@ -568,18 +577,12 @@ export function useAircraftModels(
         clearGearState(callsign)
         clearSurfaceState(callsign)
 
-        // Release this slot and hide the model
-        modelPoolAssignments.current.set(idx, null)
-        modelPoolIsFsltlRef.current.delete(idx)
-        callsignToPoolIndexRef.current.delete(callsign)
-        availablePoolSlotsRef.current.add(idx)
+        // Release this slot and hide the model; the slot keeps its URL and FSLTL flag
+        releasePoolSlot(idx, callsign, slotBookkeeping)
 
         const model = modelPool.current.get(idx)
         if (model) {
           model.show = false
-
-          // Reset model URL tracking (next aircraft may need different model)
-          modelPoolUrls.current.set(idx, './b738.glb')
         }
       }
     }
@@ -592,7 +595,7 @@ export function useAircraftModels(
       const builtinModels: Cesium.Model[] = []
       for (const [, idx] of callsignToPoolIndexRef.current.entries()) {
         const model = modelPool.current.get(idx)
-        const isFsltl = modelPoolIsFsltlRef.current.get(idx) ?? false
+        const isFsltl = modelPoolIsFsltl.current.get(idx) ?? false
         if (model?.show && !isFsltl) {
           builtinModels.push(model)
         }
@@ -607,6 +610,7 @@ export function useAircraftModels(
     modelPool,
     modelPoolAssignments,
     modelPoolUrls,
+    modelPoolIsFsltl,
     modelPoolLoading,
     modelPoolReady,
     viewMode,

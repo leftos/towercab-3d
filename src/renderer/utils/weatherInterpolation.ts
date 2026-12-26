@@ -13,9 +13,11 @@ import {
 } from '@/constants'
 import type {
   CloudLayer,
+  Convective,
   DistancedMetar,
   InterpolatedWeather,
   InterpolationSource,
+  Obscuration,
   PrecipitationState,
   WindState,
 } from '@/types'
@@ -56,6 +58,7 @@ export function calculateIDWWeights(distances: number[], power: number = INTERPO
  *
  * Uses inverse distance weighting for all numeric values:
  * - Visibility: weighted average
+ * - Sky obscured: from the nearest station
  * - Fog density: weighted average
  * - Cloud layers: grouped by altitude band, coverage averaged
  * - Wind: vector average for direction, scalar average for speed
@@ -99,6 +102,10 @@ export function interpolateWeather(
   // Interpolate visibility (weighted average)
   const visibility = significantStations.reduce((sum, m, i) => sum + m.visibility * normalizedWeights[i], 0)
 
+  // Select sky obscured and obscuration (from nearest station)
+  const skyObscured = selectSkyObscured(significantStations)
+  const obscuration = selectObscuration(significantStations)
+
   // Interpolate fog density (weighted average)
   const fogDensity = significantStations.reduce((sum, m, i) => sum + m.fogDensity * normalizedWeights[i], 0)
 
@@ -113,6 +120,8 @@ export function interpolateWeather(
 
   return {
     visibility,
+    skyObscured,
+    obscuration,
     fogDensity,
     cloudLayers,
     precipitation,
@@ -120,6 +129,13 @@ export function interpolateWeather(
     sourceStations,
     calculatedAt: Date.now(),
   }
+}
+
+/** CB when any layer in a band has CB, else TCU when any has TCU, else none */
+function bandConvective(layers: readonly { layer: CloudLayer }[]): Convective | null {
+  if (layers.some((l) => l.layer.convective === 'CB')) return 'CB'
+  if (layers.some((l) => l.layer.convective === 'TCU')) return 'TCU'
+  return null
 }
 
 /**
@@ -176,6 +192,7 @@ function interpolateCloudLayers(metars: DistancedMetar[], weights: number[]): Cl
       altitude: avgAltitude,
       coverage: Math.min(1, Math.max(0, avgCoverage)),
       type,
+      convective: bandConvective(layersInBand),
     })
   })
 
@@ -214,22 +231,47 @@ function selectPrecipitation(metars: DistancedMetar[]): PrecipitationState {
   }
 }
 
+/** The station nearest the camera among those with significant weight */
+function nearestStation(metars: DistancedMetar[]): DistancedMetar | undefined {
+  let nearest: DistancedMetar | undefined
+  for (const metar of metars) {
+    if (!nearest || metar.distanceNM < nearest.distanceNM) nearest = metar
+  }
+  return nearest
+}
+
+/**
+ * Whether the nearest station reports an obscured sky.
+ */
+function selectSkyObscured(metars: DistancedMetar[]): boolean {
+  return nearestStation(metars)?.skyObscured ?? false
+}
+
+/**
+ * The obscuration the nearest station reports, or null when none does.
+ */
+function selectObscuration(metars: DistancedMetar[]): Obscuration | null {
+  return nearestStation(metars)?.obscuration ?? null
+}
+
 /**
  * Interpolate wind direction and speed
  *
  * Uses vector averaging for direction to properly handle wrap-around
  * (e.g., 350° and 10° should average to 0°, not 180°).
  *
- * Speed and gust are simple weighted averages.
+ * Speed and gust are simple weighted averages. A calm station has no direction:
+ * it counts in the speed, but not in the direction average and not in whether
+ * the blend is variable. The blend is variable when at least one station has
+ * wind and every station with wind is variable.
  */
 function interpolateWind(metars: DistancedMetar[], weights: number[]): WindState {
   if (metars.length === 0) {
     return { direction: 0, speed: 0, gustSpeed: null, isVariable: false }
   }
 
-  // Check if any/all stations report variable wind
-  const anyVariable = metars.some((m) => m.wind.isVariable)
-  const allVariable = metars.every((m) => m.wind.isVariable)
+  const withWind = metars.filter((m) => m.wind.speed > 0)
+  const variable = withWind.length > 0 && withWind.every((m) => m.wind.isVariable)
 
   // Vector average for direction
   // Convert to unit vectors, weight, sum, convert back
@@ -237,20 +279,18 @@ function interpolateWind(metars: DistancedMetar[], weights: number[]): WindState
   let ySum = 0
 
   metars.forEach((m, i) => {
-    // Skip variable winds in direction calculation
-    if (!m.wind.isVariable) {
+    // Skip calm and variable winds in direction calculation
+    if (m.wind.speed > 0 && !m.wind.isVariable) {
       const rad = m.wind.direction * DEG_TO_RAD
       xSum += weights[i] * Math.sin(rad)
       ySum += weights[i] * Math.cos(rad)
     }
   })
 
-  // If all stations have variable winds, use nearest station's direction as fallback
-  // (or 0 if truly undefined) and mark as variable
+  // If every station with wind is variable, use the nearest such station's reported direction
   let direction: number
-  if (allVariable) {
-    // Use the nearest station's reported direction (even if variable)
-    direction = metars[0].wind.direction
+  if (variable) {
+    direction = withWind[0].wind.direction
   } else {
     direction = Math.atan2(xSum, ySum) * RAD_TO_DEG
     if (direction < 0) direction += 360
@@ -275,6 +315,6 @@ function interpolateWind(metars: DistancedMetar[], weights: number[]): WindState
     direction: Math.round(direction),
     speed: Math.round(speed),
     gustSpeed: gustSpeed !== null ? Math.round(gustSpeed) : null,
-    isVariable: anyVariable,
+    isVariable: variable,
   }
 }

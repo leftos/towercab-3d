@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  defaultBuildingEffects,
-  defaultWeatherQuality,
-  SETTINGS_PRESETS,
-  useSettingsStore,
-} from '@/stores/settingsStore'
+import { QUALITY_LEVELS, SETTINGS_PRESETS } from '@/constants'
+import { defaultBuildingEffects, defaultWeatherQuality, useSettingsStore } from '@/stores/settingsStore'
+import type { QualityLevel, QualityValues } from '@/types'
 import { DEFAULT_SETTINGS } from '@/types/settings'
 import { deviceSettingsPreset } from '@/utils/deviceDetection'
+import { presetWouldChange } from '@/utils/devicePreset'
+import { matchQualityLevel, qualityValuesOf, withQualityValues } from '@/utils/qualityLevel'
 
 // The persist middleware attaches `persist` (and its migrate option) only when `window.localStorage` exists at store creation.
 const storageState = vi.hoisted(() => {
@@ -216,17 +215,20 @@ describe('defaultBuildingEffects', () => {
 
 describe('SETTINGS_PRESETS weather quality', () => {
   it('gives desktop High, iPad Medium and phones Low', () => {
-    expect(SETTINGS_PRESETS.desktop.weather.stageQuality).toBe('high')
-    expect(SETTINGS_PRESETS.ipad.weather.stageQuality).toBe('medium')
-    expect(SETTINGS_PRESETS.mobile.weather.stageQuality).toBe('low')
+    expect(SETTINGS_PRESETS.desktop.level).toBe('high')
+    expect(SETTINGS_PRESETS.ipad.level).toBe('medium')
+    expect(SETTINGS_PRESETS.mobile.level).toBe('low')
+    expect(QUALITY_LEVELS[SETTINGS_PRESETS.desktop.level].weather.stageQuality).toBe('high')
+    expect(QUALITY_LEVELS[SETTINGS_PRESETS.ipad.level].weather.stageQuality).toBe('medium')
+    expect(QUALITY_LEVELS[SETTINGS_PRESETS.mobile.level].weather.stageQuality).toBe('low')
   })
 })
 
 describe('SETTINGS_PRESETS building effects', () => {
   it('gives desktop Full, iPad and phones Reduced', () => {
-    expect(SETTINGS_PRESETS.desktop.cesium?.buildingEffects).toBe('full')
-    expect(SETTINGS_PRESETS.ipad.cesium?.buildingEffects).toBe('reduced')
-    expect(SETTINGS_PRESETS.mobile.cesium?.buildingEffects).toBe('reduced')
+    expect(QUALITY_LEVELS[SETTINGS_PRESETS.desktop.level].cesium.buildingEffects).toBe('full')
+    expect(QUALITY_LEVELS[SETTINGS_PRESETS.ipad.level].cesium.buildingEffects).toBe('reduced')
+    expect(QUALITY_LEVELS[SETTINGS_PRESETS.mobile.level].cesium.buildingEffects).toBe('reduced')
   })
 })
 
@@ -510,6 +512,41 @@ describe('new install weather quality', () => {
   })
 })
 
+describe('new install quality level', () => {
+  it.each([
+    ['high', true, 'the desktop app', { ...DESKTOP, tauri: true }],
+    ['high', true, 'the desktop app on a touch laptop', { ...TOUCH_LAPTOP, tauri: true }],
+    ['medium', true, 'a remote browser on an iPad', IPAD],
+    ['low', false, 'a remote browser on a phone', PHONE],
+  ] as const)('starts a new install at %s with 3D buildings %s in %s', async (level, buildings, _name, device) => {
+    stubDevice(device)
+    storageState.items.clear()
+    vi.resetModules()
+    const fresh = await import('@/stores/settingsStore')
+    const state = fresh.useSettingsStore.getState()
+    expect(matchQualityLevel(state)).toBe(level)
+    expect(state.cesium.show3DBuildings).toBe(buildings)
+  })
+})
+
+describe('new install replay length', () => {
+  it.each([
+    [15, 'the desktop app', { ...DESKTOP, tauri: true }],
+    [15, 'the desktop app on an iPad', { ...IPAD, tauri: true }],
+    [15, 'the desktop app on a touch laptop', { ...TOUCH_LAPTOP, tauri: true }],
+    [15, 'a desktop browser', DESKTOP],
+    [5, 'a remote browser on a touch laptop', TOUCH_LAPTOP],
+    [5, 'a remote browser on an iPad', IPAD],
+    [3, 'a remote browser on a phone', PHONE],
+  ] as const)('starts a new install at %s minutes in %s', async (minutes, _name, device) => {
+    stubDevice(device)
+    storageState.items.clear()
+    vi.resetModules()
+    const fresh = await import('@/stores/settingsStore')
+    expect(fresh.useSettingsStore.getState().memory.maxReplayDurationMinutes).toBe(minutes)
+  })
+})
+
 describe('storing first defaults when storage is unavailable', () => {
   it('loads the store with this device defaults and warns when reading localStorage throws', async () => {
     stubDevice(IPAD)
@@ -590,5 +627,248 @@ describe('persisted version 39 building effects', () => {
     const { cesium } = useSettingsStore.getState()
     expect(cesium.buildingEffects).toBe('reduced')
     expect(cesium.terrainQuality).toBe(2)
+  })
+})
+
+function startAt(level: QualityLevel, customQuality: QualityValues | null = null): void {
+  useSettingsStore.setState({ ...withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[level]), customQuality })
+}
+
+function qualityGroups() {
+  const { graphics, cesium, weather, memory, customQuality } = useSettingsStore.getState()
+  return structuredClone({ graphics, cesium, weather, memory, customQuality })
+}
+
+describe('applyQualityLevel', () => {
+  it('keeps a hand-made set when picking Low and brings every quality value back when picking Custom', () => {
+    startAt('high')
+    useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false, msaaSamples: 2 })
+    const handMade = qualityValuesOf(useSettingsStore.getState())
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('custom')
+
+    useSettingsStore.getState().applyQualityLevel('low')
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('low')
+    expect(useSettingsStore.getState().customQuality).toEqual(handMade)
+
+    useSettingsStore.getState().applyQualityLevel('custom')
+    expect(qualityValuesOf(useSettingsStore.getState())).toEqual(handMade)
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('custom')
+    expect(useSettingsStore.getState().customQuality).toEqual(handMade)
+  })
+
+  it('keeps the hand-made set through Low then High and restores it on Custom', () => {
+    startAt('high')
+    useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false })
+    const handMade = qualityValuesOf(useSettingsStore.getState())
+
+    useSettingsStore.getState().applyQualityLevel('low')
+    useSettingsStore.getState().applyQualityLevel('high')
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('high')
+    expect(useSettingsStore.getState().customQuality).toEqual(handMade)
+
+    useSettingsStore.getState().applyQualityLevel('custom')
+    expect(qualityValuesOf(useSettingsStore.getState())).toEqual(handMade)
+  })
+
+  it('keeps High with one key changed by hand when Ultra is picked', () => {
+    startAt('high')
+    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 1 })
+    const handMade = qualityValuesOf(useSettingsStore.getState())
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('custom')
+
+    useSettingsStore.getState().applyQualityLevel('ultra')
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('ultra')
+    expect(useSettingsStore.getState().customQuality).toEqual(handMade)
+    expect(useSettingsStore.getState().customQuality?.graphics.msaaSamples).toBe(1)
+    expect(useSettingsStore.getState().customQuality?.graphics.shadowMapSize).toBe(
+      QUALITY_LEVELS.high.graphics.shadowMapSize,
+    )
+  })
+
+  it('persists the kept set after picking a level from a hand-made set', () => {
+    startAt('high')
+    useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false })
+    const handMade = qualityValuesOf(useSettingsStore.getState())
+    useSettingsStore.getState().applyQualityLevel('low')
+
+    const stored = storageState.storage.getItem('settings-store')
+    expect(stored).not.toBeNull()
+    const persisted = JSON.parse(stored ?? '{}')
+    expect(persisted.version).toBe(42)
+    expect(persisted.state.customQuality).toEqual(handMade)
+  })
+
+  it('changes nothing when Custom is picked with no kept set', () => {
+    startAt('high')
+    const before = qualityGroups()
+    useSettingsStore.getState().applyQualityLevel('custom')
+    expect(qualityGroups()).toEqual(before)
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('high')
+    expect(useSettingsStore.getState().customQuality).toBeNull()
+  })
+
+  it('changes nothing when Custom is picked while Custom is shown, even with an older set kept', () => {
+    startAt('high', QUALITY_LEVELS.low)
+    useSettingsStore.getState().updateGraphicsSettings({ enableHdr: true })
+    const before = qualityGroups()
+    expect(matchQualityLevel(useSettingsStore.getState())).toBe('custom')
+
+    useSettingsStore.getState().applyQualityLevel('custom')
+    expect(qualityGroups()).toEqual(before)
+    expect(useSettingsStore.getState().customQuality).toEqual(QUALITY_LEVELS.low)
+    expect(useSettingsStore.getState().graphics.enableHdr).toBe(true)
+  })
+
+  it.each(['low', 'medium', 'high', 'ultra'] as const)(
+    'picking %s keeps the frame rate limits, the inset buildings switch and the replay length',
+    (level) => {
+      startAt('high')
+      const { graphics } = useSettingsStore.getState()
+      useSettingsStore.getState().updateGraphicsSettings({
+        maxFramerate: 144,
+        insetGraphics: { ...graphics.insetGraphics, maxFramerate: 60, buildings: true },
+      })
+      useSettingsStore.getState().updateMemorySettings({ maxReplayDurationMinutes: 30 })
+
+      useSettingsStore.getState().applyQualityLevel(level)
+      const state = useSettingsStore.getState()
+      expect(state.graphics.maxFramerate).toBe(144)
+      expect(state.graphics.insetGraphics).toMatchObject({ maxFramerate: 60, buildings: true })
+      expect(state.memory.maxReplayDurationMinutes).toBe(30)
+    },
+  )
+})
+
+describe('applyPreset quality level', () => {
+  it.each([
+    ['desktop', 15],
+    ['ipad', 5],
+    ['mobile', 3],
+  ] as const)('gives the %s preset a %s minute replay length', (preset, minutes) => {
+    startAt('ultra')
+    useSettingsStore.getState().applyPreset(preset)
+    expect(useSettingsStore.getState().memory.maxReplayDurationMinutes).toBe(minutes)
+  })
+
+  it('keeps a hand-made set when a preset is applied', () => {
+    startAt('high')
+    useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false })
+    const handMade = qualityValuesOf(useSettingsStore.getState())
+
+    useSettingsStore.getState().applyPreset('ipad')
+    const state = useSettingsStore.getState()
+    expect(matchQualityLevel(state)).toBe('medium')
+    expect(state.customQuality).toEqual(handMade)
+    expect(state.cesium.show3DBuildings).toBe(true)
+
+    state.applyQualityLevel('custom')
+    expect(qualityValuesOf(useSettingsStore.getState())).toEqual(handMade)
+  })
+
+  it('leaves an older kept set alone when a preset is applied from a named level', () => {
+    startAt('high', QUALITY_LEVELS.ultra)
+    useSettingsStore.getState().applyPreset('ipad')
+    const state = useSettingsStore.getState()
+    expect(matchQualityLevel(state)).toBe('medium')
+    expect(state.customQuality).toEqual(QUALITY_LEVELS.ultra)
+  })
+})
+
+describe('resetToDefaults quality level', () => {
+  it.each([
+    ['medium', true, 'an iPad remote browser', IPAD],
+    ['low', false, 'a phone remote browser', PHONE],
+    ['high', true, 'an iPad in the desktop app', { ...IPAD, tauri: true }],
+  ] as const)('resets to %s with 3D buildings %s in %s and clears the kept set', (level, buildings, _name, device) => {
+    stubDevice(device)
+    useSettingsStore.setState({ customQuality: QUALITY_LEVELS.ultra })
+    useSettingsStore.getState().resetToDefaults()
+    const state = useSettingsStore.getState()
+    expect(matchQualityLevel(state)).toBe(level)
+    expect(state.cesium.show3DBuildings).toBe(buildings)
+    expect(state.customQuality).toBeNull()
+  })
+})
+
+describe('resetToDefaults replay length', () => {
+  it.each([
+    [15, 'the desktop app', { ...DESKTOP, tauri: true }],
+    [15, 'the desktop app on an iPad', { ...IPAD, tauri: true }],
+    [15, 'the desktop app on a touch laptop', { ...TOUCH_LAPTOP, tauri: true }],
+    [15, 'a desktop browser', DESKTOP],
+    [5, 'a remote browser on a touch laptop', TOUCH_LAPTOP],
+    [5, 'a remote browser on an iPad', IPAD],
+    [3, 'a remote browser on a phone', PHONE],
+  ] as const)('resets the replay length to %s minutes in %s', (minutes, _name, device) => {
+    stubDevice(device)
+    useSettingsStore.getState().updateMemorySettings({ maxReplayDurationMinutes: minutes === 15 ? 3 : 15 })
+    useSettingsStore.getState().resetToDefaults()
+    expect(useSettingsStore.getState().memory.maxReplayDurationMinutes).toBe(minutes)
+  })
+})
+
+describe('presetWouldChange after applyPreset', () => {
+  it.each(['desktop', 'ipad', 'mobile'] as const)('is false after applying the %s preset from any start', (preset) => {
+    for (const level of ['low', 'medium', 'high', 'ultra'] as const) {
+      startAt(level)
+      useSettingsStore.getState().updateMemorySettings({ maxReplayDurationMinutes: 30 })
+      useSettingsStore.getState().applyPreset(preset)
+      expect(presetWouldChange(useSettingsStore.getState(), preset)).toBe(false)
+    }
+  })
+
+  it.each(['desktop', 'ipad', 'mobile'] as const)(
+    'is false after applying the %s preset over a hand-made set',
+    (preset) => {
+      startAt('ultra')
+      useSettingsStore.getState().updateGraphicsSettings({ enableShadows: false })
+      useSettingsStore.getState().applyPreset(preset)
+      expect(presetWouldChange(useSettingsStore.getState(), preset)).toBe(false)
+    },
+  )
+})
+
+describe('customQuality on export and import', () => {
+  it('leaves the kept set out of an export', () => {
+    startAt('high', QUALITY_LEVELS.low)
+    const exported = useSettingsStore.getState().exportSettings()
+    expect(JSON.parse(exported)).not.toHaveProperty('customQuality')
+  })
+
+  it('leaves the kept set alone on an import', () => {
+    startAt('high', QUALITY_LEVELS.low)
+    const exported = useSettingsStore.getState().exportSettings()
+    expect(useSettingsStore.getState().importSettings(exported)).toBe(true)
+    expect(useSettingsStore.getState().customQuality).toEqual(QUALITY_LEVELS.low)
+  })
+})
+
+describe('graphics quality on a version 42 state', () => {
+  function v42State(): Record<string, unknown> {
+    return { ...structuredClone(DEFAULT_SETTINGS), cesium: { ...DEFAULT_SETTINGS.cesium, show3DBuildings: false } }
+  }
+
+  it('keeps every value of a version 42 state with buildings off and reads Custom', () => {
+    const state = v42State()
+    const migrated = migrate(state, 42)
+    expect(migrated).toEqual(state)
+    expect(matchQualityLevel(migrated)).toBe('custom')
+  })
+
+  it('keeps customQuality null after rehydrating a state that has none', async () => {
+    useSettingsStore.setState({ customQuality: null })
+    storageState.storage.setItem('settings-store', JSON.stringify({ state: v42State(), version: 42 }))
+    await useSettingsStore.persist.rehydrate()
+    const state = useSettingsStore.getState()
+    expect(state.customQuality).toBeNull()
+    expect(matchQualityLevel(state)).toBe('custom')
+  })
+
+  it('brings a stored customQuality back after a rehydrate', async () => {
+    const kept = structuredClone(QUALITY_LEVELS.low)
+    const state = { ...v42State(), customQuality: kept }
+    storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 42 }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState().customQuality).toEqual(kept)
   })
 })

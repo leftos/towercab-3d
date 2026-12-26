@@ -94,9 +94,12 @@ function isSnow(type: PrecipitationType): boolean {
  *
  * @param precipitation - The weather store's precipitation
  * @param slider - The Precipitation Intensity setting, a multiplier of the count
- * @returns Counts that together stay within MAX_DROPS, rain and snow cut by the same share
+ * @param share - The share of High's drops and flakes this quality draws, 0 to 1; applied
+ *   after the cut to MAX_DROPS so every quality draws the same fraction of High's count
+ * @returns Counts that together stay within `share` of MAX_DROPS, rain and snow cut by
+ *   the same share and then scaled by `share`
  */
-export function dropTargets(precipitation: PrecipitationState, slider: number): DropTargets {
+export function dropTargets(precipitation: PrecipitationState, slider: number, share: number): DropTargets {
   const rain: DropTarget = { count: 0, rateMmH: 0 }
   const snow: DropTarget = { count: 0, rateMmH: 0 }
   if (!precipitation.active) return { rain, snow }
@@ -104,12 +107,14 @@ export function dropTargets(precipitation: PrecipitationState, slider: number): 
     const target = isSnow(type) ? snow : rain
     const heavyCount = isSnow(type) ? HEAVY_SNOW_FLAKES : HEAVY_RAIN_DROPS
     target.rateMmH = Math.max(target.rateMmH, RAIN_RATE_MM_H[intensity])
-    const share = dropsPerCubicMetre(target.rateMmH) / dropsPerCubicMetre(RAIN_RATE_MM_H.heavy)
-    target.count = heavyCount * share * slider
+    const rateShare = dropsPerCubicMetre(target.rateMmH) / dropsPerCubicMetre(RAIN_RATE_MM_H.heavy)
+    target.count = heavyCount * rateShare * slider
   }
   const cut = Math.min(1, MAX_DROPS / Math.max(rain.count + snow.count, 1))
   rain.count *= cut
   snow.count *= cut
+  rain.count *= share
+  snow.count *= share
   return { rain, snow }
 }
 

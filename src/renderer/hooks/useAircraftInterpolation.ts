@@ -58,6 +58,7 @@ import {
   setRaisedRest,
   typeKey,
 } from '@/utils/aircraft/restingHeight'
+import { noteInterpolationWork } from '@/utils/interpolationWork'
 import { geoidService } from '../services/GeoidService'
 import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -1087,6 +1088,7 @@ function timelineToInterpolatedState(
 
 // Singleton animation loop function
 function updateInterpolation() {
+  const start = performance.now()
   try {
     runInterpolationFrame()
   } catch (error) {
@@ -1094,6 +1096,7 @@ function updateInterpolation() {
     // Without this, any throw inside the body permanently stops aircraft updates.
     console.error('[Interpolation] Frame failed, continuing loop:', error)
   } finally {
+    noteInterpolationWork(performance.now() - start)
     animationFrameId = requestAnimationFrame(updateInterpolation)
   }
 }

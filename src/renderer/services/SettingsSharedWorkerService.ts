@@ -16,6 +16,7 @@
  */
 
 import { modService } from '@/services/ModService'
+import { serializedWeather } from '@/utils/serializedWeather'
 import { registerBroadcastCallbacks } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
@@ -29,7 +30,6 @@ import type {
   SerializedImagery,
   SerializedModelInfo,
   SerializedSettings,
-  SerializedWeather,
   SharedWorkerInboundMessage,
 } from '../types/shared-worker'
 import { isRemoteMode } from '../utils/remoteMode'
@@ -252,7 +252,7 @@ class SettingsSharedWorkerService {
 
       this.postMessage({
         type: 'weather-update',
-        payload: this.serializeWeather(),
+        payload: serializedWeather(useWeatherStore.getState()),
         source: 'main',
       })
     })
@@ -297,7 +297,7 @@ class SettingsSharedWorkerService {
 
     this.postMessage({
       type: 'weather-update',
-      payload: this.serializeWeather(),
+      payload: serializedWeather(useWeatherStore.getState()),
       source: 'main',
     })
 
@@ -345,20 +345,6 @@ class SettingsSharedWorkerService {
       aircraft: settings.aircraft,
       ui: settings.ui,
       display: globalSettings.display,
-    }
-  }
-
-  private serializeWeather(): SerializedWeather {
-    const weather = useWeatherStore.getState()
-    return {
-      fogDensity: weather.fogDensity,
-      visibility: weather.currentMetar?.visib ?? 10,
-      cloudLayers:
-        weather.cloudLayers?.map((c) => ({
-          altitude: c.altitude,
-          coverage: c.coverage,
-          type: c.type,
-        })) ?? [],
     }
   }
 

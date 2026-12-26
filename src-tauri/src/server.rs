@@ -1045,7 +1045,7 @@ async fn list_msfs_converted_models(
     let settings_file = get_global_settings_file(&state.app_handle).map_err(failed)?;
 
     let cache_dir = read_settings_file(&settings_file)
-        .map_err(failed)?
+        .map_err(|e| failed(e.into()))?
         .msfs_models
         .cache_directory;
 
@@ -1086,7 +1086,7 @@ async fn serve_msfs_model(
     let settings_file = get_global_settings_file(&state.app_handle).map_err(failed)?;
 
     let cache_dir = read_settings_file(&settings_file)
-        .map_err(failed)?
+        .map_err(|e| failed(e.into()))?
         .msfs_models
         .cache_directory;
 

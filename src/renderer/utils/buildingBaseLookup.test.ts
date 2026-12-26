@@ -706,6 +706,7 @@ describe('attachBuildingLookup', () => {
 
     expect(error).toHaveBeenCalledTimes(1)
     expect(String(error.mock.calls[0][0])).toContain('broken.glb')
+    expect(String(error.mock.calls[0][0])).toContain('its facades show no floor lines and get no shape types')
     expect(createTexture).toHaveBeenCalledTimes(2)
     expect(getTileFeatureStats(broken.content)).toBeUndefined()
   })
@@ -781,7 +782,7 @@ describe('attachBuildingLookup', () => {
   })
 
   it('asks for another frame while a build is unfinished and once when it publishes, then rests', () => {
-    // An inset draws only the frames it is asked for, so nothing else brings the next pass.
+    // Each unfinished pass asks for the next frame, and a publish asks for one to show what it built.
     let time = 0
     const { fake, tileset, scene, render } = attachFakes(
       () => true,
@@ -1045,7 +1046,7 @@ describe('attachBuildingLookup', () => {
     for (const tile of tiles) expect(getTileFeatureStats(tile.content)).toBeUndefined()
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0][0])).toContain(
-      "[buildingBaseLookup] a building tile's primitives use different frames; such tiles show no floor lines",
+      "[buildingBaseLookup] a building tile's primitives use different frames; such tiles show no floor lines and get no shape types",
     )
   })
 
@@ -1061,7 +1062,7 @@ describe('attachBuildingLookup', () => {
     for (const tile of tiles) expect(getTileFeatureStats(tile.content)).toBeUndefined()
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0][0])).toContain(
-      '[buildingBaseLookup] a building tile has unreadable primitives (not a triangle list); such tiles show no floor lines',
+      '[buildingBaseLookup] a building tile has unreadable primitives (not a triangle list); such tiles show no floor lines and get no shape types',
     )
   })
 
@@ -1077,7 +1078,7 @@ describe('attachBuildingLookup', () => {
     const message = String(warn.mock.calls[0][0])
     expect(message).toContain('[buildingBaseLookup] ')
     expect(message).toContain('_sceneGraph')
-    expect(message).toContain('show no floor lines')
+    expect(message).toContain('show no floor lines and get no shape types')
     expect(message).toContain(`Cesium ${CESIUM_VERSION}`)
     expect(createTexture).not.toHaveBeenCalled()
     expect(getTileFeatureStats(tile.content)).toBeUndefined()
@@ -1181,7 +1182,7 @@ describe('attachBuildingLookup', () => {
     expect(getTileFeatureStats(tile.content)).toBeUndefined()
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0][0])).toContain(
-      '[buildingBaseLookup] a tile has 4097 features, more than the texture limit; its facades show no floor lines',
+      '[buildingBaseLookup] a tile has 4097 features, more than the texture limit; its facades show no floor lines and get no shape types',
     )
   })
 
@@ -1210,6 +1211,7 @@ describe('attachBuildingLookup', () => {
 
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0][0])).toContain('[buildingBaseLookup] WebGL1')
+    expect(String(warn.mock.calls[0][0])).toContain('building facades show no floor lines and get no shape types')
     expect(tileset.tileLoad.numberOfListeners).toBe(0)
     expect(tileset.tileUnload.numberOfListeners).toBe(0)
     expect(scene.postRender.numberOfListeners).toBe(0)

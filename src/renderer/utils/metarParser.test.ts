@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { WindState } from '@/types'
-import { parsePresentWeather, parseVisibilitySM, parseWind } from '@/utils/metarParser'
+import type { Obscuration, WindState } from '@/types'
+import {
+  parseConvectiveClouds,
+  parseObscuration,
+  parsePresentWeather,
+  parseSkyObscured,
+  parseVisibilitySM,
+  parseWind,
+} from '@/utils/metarParser'
 
 /** A whole report with one present-weather group (or several) in its place */
 const withWeather = (group: string) => `KMSN 261753Z 07007KT 5SM ${group} BKN020 M01/M03 A2990`
@@ -123,6 +130,107 @@ describe('parsePresentWeather', () => {
 
   it.each([[''], ['RA'], ['KMSN'], ['METAR'], ['METAR LIRA']])('reads nothing from the fragment "%s"', (rawOb) => {
     expect(summary(rawOb)).toBe('')
+  })
+})
+
+describe('parseSkyObscured', () => {
+  it.each([
+    'KSFO 121256Z 00000KT 1/4SM FG VV002 11/11 A3001',
+    'EGLL 120620Z 00000KT 0200 FG VV/// 05/05 Q1020',
+    'METAR KBOS 121254Z 04010KT 1/2SM SN VV008 M01/M02 A2990',
+  ])('reports an obscured sky for %s', (rawOb) => {
+    expect(parseSkyObscured(rawOb)).toBe(true)
+  })
+
+  it.each([
+    'KSFO 121256Z 28009KT 10SM FEW010 A3001',
+    'KMSN 261753Z 07007KT 5SM BKN020 M01/M03 A2990 TEMPO 0200 FG VV001',
+    'KMSN 261753Z 07007KT 5SM BKN020 M01/M03 A2990 RMK VV002',
+    'KMSN 261753Z 07007KT 5SM FG VV01 10/10 A2990',
+    'KMSN 261753Z 07007KT 5SM FG VV0020 10/10 A2990',
+    'VVTS 121256Z 28009KT 10SM FEW010 A3001',
+    'METAR VVTS 121256Z 28009KT 10SM FEW010 A3001',
+    '',
+  ])('reports a visible sky for %s', (rawOb) => {
+    expect(parseSkyObscured(rawOb)).toBe(false)
+  })
+})
+
+describe('parseConvectiveClouds', () => {
+  it.each<[string, Array<{ cover: string; base: number; convective: 'CB' | 'TCU' }>]>([
+    ['FEW020CB SCT045', [{ cover: 'FEW', base: 2000, convective: 'CB' }]],
+    ['SCT045TCU BKN080', [{ cover: 'SCT', base: 4500, convective: 'TCU' }]],
+    ['FEW020CB BKN020', [{ cover: 'FEW', base: 2000, convective: 'CB' }]],
+    ['BKN030 OVC080', []],
+    ['FEW///TCU', []],
+    ['//////CB', []],
+    ['///CB', []],
+    [
+      'FEW020CB FEW020CB',
+      [
+        { cover: 'FEW', base: 2000, convective: 'CB' },
+        { cover: 'FEW', base: 2000, convective: 'CB' },
+      ],
+    ],
+  ])('reads the convective cloud groups of "%s"', (body, expected) => {
+    expect(parseConvectiveClouds(withWeather(body))).toEqual(expected)
+  })
+
+  it.each([
+    ['a TEMPO group', 'TEMPO BKN020CB'],
+    ['a BECMG group', 'BECMG SCT040TCU'],
+    ['a remark with CB', 'RMK CB DSNT W'],
+    ['a remark with a cloud group', 'RMK AO2 BKN020CB'],
+  ])('reads nothing from %s', (_case, ending) => {
+    expect(parseConvectiveClouds(withEnding(ending))).toEqual([])
+  })
+
+  it('reads nothing from an empty report', () => {
+    expect(parseConvectiveClouds('')).toEqual([])
+  })
+})
+
+describe('parseObscuration', () => {
+  it.each<[string, Obscuration | null]>([
+    ['FG', 'fog'],
+    ['BR', 'mist'],
+    ['HZ', 'haze'],
+    ['FU', 'smoke'],
+    ['DU', 'haze'],
+    ['SA', 'haze'],
+    ['SS', 'haze'],
+    ['VA', 'smoke'],
+    ['-RABR', 'mist'],
+    ['+SNFG', 'fog'],
+    ['FZFG', 'fog'],
+    ['MIFG', 'fog'],
+    ['BLDU', 'haze'],
+    ['DRSA', null],
+    ['BLSN', null],
+    ['VCFG', null],
+    ['REFG', null],
+    ['HZ FU', 'smoke'],
+    ['FG BR', 'fog'],
+  ])('reads %s as %s', (group, expected) => {
+    expect(parseObscuration(withWeather(group))).toBe(expected)
+  })
+
+  it('reads no obscuration from a BR after RMK or an FG inside a TEMPO group', () => {
+    expect(parseObscuration(withEnding('RMK BR'))).toBeNull()
+    expect(parseObscuration(withEnding('TEMPO FG'))).toBeNull()
+  })
+
+  it.each([[''], ['METAR '], ['SPECI '], ['METAR COR ']])(
+    'reads no obscuration from the identifier in "%sEGSS"',
+    (start) => {
+      expect(parseObscuration(`${start}EGSS 261820Z 16004KT 10SM FEW020 12/08 Q1015`)).toBeNull()
+    },
+  )
+
+  it('reads no obscuration from a report without one', () => {
+    expect(parseObscuration(withWeather(''))).toBeNull()
+    expect(parseObscuration('KMSN 261753Z 07007KT 10SM SCT150 07/02 A2990')).toBeNull()
+    expect(parseObscuration('')).toBeNull()
   })
 })
 

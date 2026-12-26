@@ -8,21 +8,36 @@ All notable changes to TowerCab 3D will be documented in this file.
 - KSFO, KLAX, KDEN and KOAK have their real control towers, with landmarks such as KLAX's Theme Building and KDEN's tented terminal, modelled as they stand today and lit at night.
 - Scenery mods can replace an airport's generic 3D buildings with hand-made models, lit after dusk and with flashing obstruction lights, in the main view and in insets.
 - Click or tap an aircraft's label to follow it, in the main view and in insets.
+- New **Graphics Quality** choice at the top of Settings → Graphics sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
 - New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed
 - Mods moved from Settings to their own **Mods and Scenery** screen in the bottom bar, which also says how to fix a mod that did not load.
-- The app runs much smoother with insets open, because aircraft too far away to be drawn no longer take up time.
+- Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and glow softly toward a low sun.
+- The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
+- With three or more insets open, they now take turns drawing when the main view cannot keep up, which keeps the main view smoother.
+- New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
 - Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.
+- In rain the ground turns dark and wet, with puddles, reflections and splashes near the camera; it dries within 10 minutes after the rain.
+- **Weather quality** now also sets how much rain and snow is drawn: Medium draws 75% and Low 45% of what High draws.
 - The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
+- Fog is now as thick as the reported visibility says: things farther away than that are practically gone, where before you saw well past it.
+- A weather report that gives a vertical visibility (VV) now hides the sky in fog, instead of letting it show through overhead.
+- The interpolated weather line now marks thunderclouds and towering clouds, as in SCT045CB.
+- Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
 - Lit windows on distant 3D buildings are brighter, so the towns around an airport still glow at night.
+- Low terminal parts now draw as glass walls, not skybridges, big hangars get taller doors, and lit entry doors glow down to the ground.
+- Round control towers show a window strip on every side, and a tall wall next to a low part now has all its windows.
 
 ### Fixed
 - The tower and orbit cameras no longer jump up and stay there while the ground loads again after an airport switch or a flattening change.
 - Custom tower models now stay on the ground when terrain flattening changes it, instead of standing up to a metre too low.
+- A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.
+- Label and traffic settings no longer go back to old values each time the app starts.
+- A leader line length with a half in it no longer stops every shared setting from being saved.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
 - Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.
@@ -34,15 +49,19 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Insets with 3D buildings on no longer reload them each time you change another setting.
 - Map credits wrap instead of being cut off on narrow windows, and on touch screens the camera button moved to the right edge, clear of them.
 - With Google imagery, the map now shows the copyright line for the area in view.
+- When Google refuses your Maps key or cannot be reached, the app now tells you that it shows Bing imagery instead.
 - Applying the suggested iPad or phone settings no longer turns 3D buildings off.
 - An iPad mini is now offered the iPad settings, not the phone ones, and starts with Medium weather quality.
 - Map credit links open once instead of twice, middle-clicked links open in your browser, and the data attribution window is centred.
+- The ground no longer turns black for good when you press Clear Cache a second time with Flatten Airport Runways on.
 - Broken cloud layers now hide aircraft behind them everywhere, not only away from airports, and clouds look the same with weather blended between stations.
 - Rain, snow and storms now follow only the weather reported at the airport now, not the station's name, remarks, forecasts or blowing snow.
 - A livery added to an FSLTL or AIG aircraft you already have now appears the next time you start the app.
 - A browser on another device opened while the app is still listing FSLTL and AIG models now gets the rest once the list is complete.
 - Aircraft labels no longer stay on the globe after you leave an airport.
+- An aircraft no longer turns into another type after you look away and back.
 - An inset now keeps following the aircraft you picked in it.
+- Insets no longer freeze while their camera stands still, and they show the time of day you chose instead of the real time.
 - Aircraft labels now hide exactly where the fog you see hides the aircraft, so clear days hide none; the **Babylon Fog** setting decides it.
 - On clear days, aircraft labels now show out to your Visibility Range, even when the aircraft itself is too small to see.
 - Labels keep clear of the edges of the view itself, not of the whole window behind the top and bottom bars.
@@ -50,8 +69,11 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Switching airports no longer lets a slow weather report for the old one replace the new airport's clouds, fog and rain.
 - Weather around an aircraft you follow without an airport now updates every five minutes while the camera stays still.
 - 3D buildings no longer look daylit at night: the sun stops lighting them once it sets, and they dim along with the ground when night darkening is on.
+- Raised building parts at an airport are no longer drawn as hangars, and hangars and garages show again on another device after a failed download.
+- Skybridges and other raised building parts no longer glow along their underside at night.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
+- Insets now choose their cloud and fog detail by their share of the view, so a large inset no longer drops to a coarser level too early.
 
 ## [0.3.1-alpha] - 2026-12-23
 

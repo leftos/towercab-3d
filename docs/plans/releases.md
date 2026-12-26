@@ -10,6 +10,8 @@ The owner's plan for the next four releases. Linear's release placeholders (`vNe
 | `vNext+3` | Generated buildings and the settings drawer | OSM B2 (TC3D-168, 169, 170); project `Settings drawer` (`feat/settings-drawer`, TC3D-76 to 94, 106, 215) |
 | unplaced | Everything else | OSM B3 (TC3D-171 to 174), the design track, cameras, docs, tooling, dependency PRs and singles, until a slot frees |
 
+The open release has grown past its row: the Bay Area scenery showcase with its download screen (TC3D-461, Custom scenery for iconic airports) and the Settings rebuild (project `Settings drawer`) ship in it, by the owner's choice; KIAD and KJFK scenery follow in the release after.
+
 An issue joins a later slot with `linear release add towercab-3d --slot K <ID>`, and leaves every release with `linear release remove`.
 
 ## Rules
