@@ -919,6 +919,25 @@ function lastObservationOfSource(
 }
 
 /**
+ * The stored samples a new one is appended to, or null when it arrives within MIN_OBSERVATION_INTERVAL after the
+ * newest sample of its source and is skipped.
+ *
+ * `receivedAt` is a PC-clock time, so it steps back when the clock is set back (a time sync, a manual change). The new
+ * sample's source then loses its stored samples observed at or after it, which keeps its samples in time order.
+ */
+function admitObservation(
+  stored: AircraftObservation[],
+  observation: AircraftObservation,
+): AircraftObservation[] | null {
+  const lastObs = lastObservationOfSource(stored, observation.source)
+  if (!lastObs) return stored
+  const sinceLast = observation.receivedAt - lastObs.receivedAt
+  if (sinceLast >= MIN_OBSERVATION_INTERVAL) return stored
+  if (sinceLast >= 0) return null
+  return stored.filter((o) => o.source !== observation.source || o.observedAt < observation.observedAt)
+}
+
+/**
  * Filter observations to prefer vNAS when recent.
  * This is the same logic used in interpolateTimeline for consistency.
  *
@@ -2586,8 +2605,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       }
 
       // Check if this observation is too close to the last one from the same source
-      const lastObs = lastObservationOfSource(existing.observations, observation.source)
-      if (lastObs && observation.receivedAt - lastObs.receivedAt < MIN_OBSERVATION_INTERVAL) {
+      const kept = admitObservation(existing.observations, observation)
+      if (!kept) {
         // Too close, skip this observation but update metadata.
         // Preserve existing lastSource — the dropped observation didn't actually
         // contribute a position, so its source shouldn't be propagated. Matches
@@ -2599,8 +2618,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       }
 
       // Add to existing timeline
-      forgetStopDecisionsAfter(existing.observations, observation)
-      observations = [...existing.observations, observation]
+      forgetStopDecisionsAfter(kept, observation)
+      observations = [...kept, observation]
 
       // Prune old observations by age (and hard cap)
       const pruneResult = pruneObservations(observations, observation.receivedAt)
@@ -2711,8 +2730,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         oldestBefore = existing.observations[0]?.observedAt ?? null
 
         // Check if this observation is too close to the last one from the same source
-        const lastObs = lastObservationOfSource(existing.observations, observation.source)
-        if (lastObs && observation.receivedAt - lastObs.receivedAt < MIN_OBSERVATION_INTERVAL) {
+        const kept = admitObservation(existing.observations, observation)
+        if (!kept) {
           // Too close, skip but update metadata. Preserve existing lastSource —
           // the dropped observation's position wasn't kept, so the source of the
           // actual newest stored observation is unchanged.
@@ -2724,8 +2743,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
           continue
         }
 
-        forgetStopDecisionsAfter(existing.observations, observation)
-        observations = [...existing.observations, observation]
+        forgetStopDecisionsAfter(kept, observation)
+        observations = [...kept, observation]
 
         // Prune old observations by age (and hard cap)
         const pruneResult = pruneObservations(observations, observation.receivedAt)
