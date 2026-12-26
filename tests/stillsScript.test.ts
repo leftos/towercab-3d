@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { groundRainRate, steadyWetness } from '../src/renderer/utils/groundWetness'
 import {
   buildStillsMetar,
@@ -15,6 +15,7 @@ import {
   scrub,
   selectViews,
   staleOutputFiles,
+  startInOrder,
   validatePlan,
   wetnessToHold,
   whenSpawned,
@@ -200,10 +201,60 @@ describe('stills CLI and view selection', () => {
 
 describe('stills browser choice', () => {
   const existsAlways = () => true
+  const shellIn = (root: string, build: number) =>
+    join(root, `chromium_headless_shell-${build}`, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe')
 
   it('uses TC3D_BROWSER when set', () => {
-    const path = chooseBrowser({ TC3D_BROWSER: 'D:/custom/browser.exe' }, existsAlways, () => [])
-    expect(path).toBe('D:/custom/browser.exe')
+    const browsers = chooseBrowser({ TC3D_BROWSER: 'D:/custom/browser.exe' }, existsAlways, () => [])
+    expect(browsers).toEqual(['D:/custom/browser.exe'])
+  })
+
+  it('uses only TC3D_BROWSER even when a shell, a Chromium and Edge are installed', () => {
+    const env = { TC3D_BROWSER: 'D:/custom/browser.exe', PLAYWRIGHT_BROWSERS_PATH: 'M:/playwright' }
+    const browsers = chooseBrowser(env, existsAlways, () => ['chromium_headless_shell-1260', 'chromium-1260'])
+    expect(browsers).toEqual(['D:/custom/browser.exe'])
+  })
+
+  it('puts the headless shell before Chromium and Edge', () => {
+    const root = 'M:/playwright'
+    const names = ['chromium-1300', 'chromium_headless_shell-1260']
+    const browsers = chooseBrowser({ PLAYWRIGHT_BROWSERS_PATH: root }, existsAlways, () => names)
+    expect(browsers).toHaveLength(3)
+    expect(browsers[0]).toBe(shellIn(root, 1260))
+    expect(browsers[1]).toBe(join(root, 'chromium-1300', 'chrome-win64', 'chrome.exe'))
+    expect(browsers[2].toLowerCase()).toContain('msedge.exe')
+  })
+
+  it('picks the newest of several shells by number, under LOCALAPPDATA when no browsers path is set', () => {
+    const read: string[] = []
+    const readdir = (path: string) => {
+      read.push(path)
+      return ['chromium_headless_shell-999', 'chromium_headless_shell-1260', 'chromium_headless_shell-1148']
+    }
+    const root = join('L:/local', 'ms-playwright')
+    const browsers = chooseBrowser({ LOCALAPPDATA: 'L:/local' }, existsAlways, readdir)
+    expect(browsers[0]).toBe(shellIn(root, 1260))
+    expect(browsers.filter((path) => path.includes('chromium_headless_shell'))).toHaveLength(1)
+    expect(read).toEqual([root])
+  })
+
+  it('skips a shell folder without its exe', () => {
+    const root = 'M:/playwright'
+    const names = ['chromium_headless_shell-1260', 'chromium_headless_shell-1255']
+    const exists = (path: string) => !path.includes('1260')
+    const browsers = chooseBrowser({ PLAYWRIGHT_BROWSERS_PATH: root }, exists, () => names)
+    expect(browsers[0]).toBe(shellIn(root, 1255))
+  })
+
+  it('skips a missing browsers folder and raises any other read error', () => {
+    const failing = (code: string) => () => {
+      throw Object.assign(new Error(code), { code })
+    }
+    const env = { LOCALAPPDATA: 'L:/local' }
+    const browsers = chooseBrowser(env, existsAlways, failing('ENOENT'))
+    expect(browsers).toHaveLength(1)
+    expect(browsers[0].toLowerCase()).toContain('msedge.exe')
+    expect(() => chooseBrowser(env, existsAlways, failing('EACCES'))).toThrow('EACCES')
   })
 
   it('picks the newest Chromium under PLAYWRIGHT_BROWSERS_PATH', () => {
@@ -211,13 +262,56 @@ describe('stills browser choice', () => {
     const names = ['chromium-999', 'chromium-1234', 'chromium-headless-shell', 'ffmpeg-1011']
     const expected = join(root, 'chromium-1234', 'chrome-win64', 'chrome.exe')
     const exists = (path: string) => path === expected
-    const path = chooseBrowser({ PLAYWRIGHT_BROWSERS_PATH: root }, exists, () => names)
-    expect(path).toBe(expected)
+    const browsers = chooseBrowser({ PLAYWRIGHT_BROWSERS_PATH: root }, exists, () => names)
+    expect(browsers).toEqual([expected])
   })
 
   it('falls back to installed Edge when no override is set', () => {
-    const path = chooseBrowser({}, existsAlways, () => [])
-    expect(path.toLowerCase()).toContain('msedge.exe')
+    const browsers = chooseBrowser({}, existsAlways, () => [])
+    expect(browsers).toHaveLength(1)
+    expect(browsers[0].toLowerCase()).toContain('msedge.exe')
+  })
+})
+
+describe('stills browser start', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('starts the next browser after a failed start and names the reason in one line', async () => {
+    const lines = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const tried: string[] = []
+    const result = await startInOrder(['shell.exe', 'edge.exe'], async (path) => {
+      tried.push(path)
+      if (path === 'shell.exe') throw new Error('the browser exited with code 3')
+      return 'session'
+    })
+    expect(result).toEqual({ browser: 'edge.exe', launched: 'session' })
+    expect(tried).toEqual(['shell.exe', 'edge.exe'])
+    expect(lines).toHaveBeenCalledTimes(1)
+    expect(lines.mock.calls[0][0]).toContain('shell.exe')
+    expect(lines.mock.calls[0][0]).toContain('the browser exited with code 3')
+  })
+
+  it('leaves the rest alone when the first browser starts', async () => {
+    const start = vi.fn(async () => 'session')
+    const result = await startInOrder(['shell.exe', 'edge.exe'], start)
+    expect(result.browser).toBe('shell.exe')
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails the run when a browser named by TC3D_BROWSER does not start', async () => {
+    const env = { TC3D_BROWSER: 'D:/custom/browser.exe', LOCALAPPDATA: 'L:/local' }
+    const browsers = chooseBrowser(
+      env,
+      () => true,
+      () => ['chromium_headless_shell-1260'],
+    )
+    const start = vi.fn(async (): Promise<string> => {
+      throw new Error('the browser exited with code 3')
+    })
+    await expect(startInOrder(browsers, start)).rejects.toThrow('the browser exited with code 3')
+    expect(start).toHaveBeenCalledTimes(1)
   })
 })
 

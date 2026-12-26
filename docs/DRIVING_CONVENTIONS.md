@@ -2,6 +2,8 @@
 
 These are the rules for letting an agent drive the running TowerCab 3D app. Agents drive it through third-party `@playwright/mcp` servers declared in `.mcp.json`: `tauri-app` attaches to the desktop app's WebView2 over CDP (port 9222), `playwright` launches Edge against the Vite frontend alone, and `playwright-headless` runs headless Edge against `pnpm run vite:headless`, whose dev server answers `/api/*` itself.
 
+The stills script drives Playwright's headless shell itself, with Edge as its fallback (see app-stills-script).
+
 Inside the page they call the dev-only `window.__tc3d` hook, installed by `src/renderer/hooks/useAgentHarness.ts` and typed by `AgentHarness` in `src/renderer/types/harness.ts`.
 
 This file holds the launch recipes, the standing driving notes and the lessons behind them.
@@ -47,7 +49,7 @@ A check that needs only the rendered scene runs in the `playwright-headless` ser
 
 The browser never holds the Cesium ion token (a placeholder plus a dev-server forwarder), and the agent never reads or prints the token, the Google Maps key or the settings file: no `/api/global-settings` read, no unfiltered network listing; `/api/dev-health` says whether a token is loaded. The recipe, defaults and the full list follow.
 
-Recipe: start `pnpm run vite:headless` in the background (stop it when done), check `http://localhost:5174/api/dev-health`, then navigate to `http://localhost:5174/`. Headless Edge gets a real GPU with no extra flags.
+Recipe: start `pnpm run vite:headless` in the background (stop it when done), check `http://localhost:5174/api/dev-health`, then navigate to `http://localhost:5174/`. Headless Edge gets a real GPU with no extra flags. Playwright's headless shell does not: without the stills script's flags it draws on the Microsoft Basic Render Driver, so `playwright-headless` stays on Edge.
 
 The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab.viewer.dev\global-settings.json`) and the mods in the main checkout's `src-tauri/target/debug/mods` (found through git, so a worktree reads the same mods); `TC3D_SETTINGS_FILE` and `TC3D_MODS_DIR` replace them. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
 
@@ -76,6 +78,10 @@ Stills of the running app come from `scripts/dev/stills/shoot.ts`, which reads a
 A run on this PC goes through `tools/gate.ps1 run` with `--local` and a `--reason`.
 
 The pictures and `report.json` come back to `.tmp/routed/stills/<plan name>/` unless `--out` names another folder; the selected views' old pictures and the old report are deleted first.
+
+The browser is the newest Playwright headless shell (under `PLAYWRIGHT_BROWSERS_PATH`, else `%LOCALAPPDATA%\ms-playwright`), then the newest Chromium under `PLAYWRIGHT_BROWSERS_PATH`, then Edge. One that does not start is named on stderr and the next is tried.
+
+`TC3D_BROWSER=<exe>` names the only browser to use, with no fallback. The run prints the browser it used, and `report.json` holds it as `browser`. Timings taken on Edge cannot be compared with timings from the shell, so a comparison stays on one browser: set `TC3D_BROWSER` for both runs.
 
 Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole. The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
 
@@ -357,7 +363,7 @@ Source: commit b39260a ("fold the Wave 1 MCP friction notes (until now only in a
 ### Headless Edge over raw CDP: bring it to front, drop extensions, leave Vite alone
 <!-- rule: headless-edge-quirks scope: project -->
 
-Measured in headless checks driven over raw CDP (or `playwright-headless`):
+Measured on headless Edge in checks driven over raw CDP (or `playwright-headless`); the stills script's headless shell was not measured for them:
 - An agent without the `playwright-headless` tools drives the same pages from Node with the repo's Playwright library.
 - Headless Edge renders at 1 fps until `page.bringToFront()` is called (headless only; a hidden desktop window is the opposite, see hidden-window-keeps-rendering).
 - Launch it with `--disable-extensions`: even a fresh profile loaded extensions and logged about 88,000 "Unchecked runtime.lastError" lines in two minutes.

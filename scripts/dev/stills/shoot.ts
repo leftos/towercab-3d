@@ -143,33 +143,78 @@ export function costRefusal(env: NodeJS.ProcessEnv): string | null {
   return null
 }
 
+interface BrowserBuild {
+  prefix: string
+  exe: string
+}
+
+const HEADLESS_SHELL: BrowserBuild = {
+  prefix: 'chromium_headless_shell-',
+  exe: join('chrome-headless-shell-win64', 'chrome-headless-shell.exe'),
+}
+
+const CHROMIUM: BrowserBuild = { prefix: 'chromium-', exe: join('chrome-win64', 'chrome.exe') }
+
+/** Exe of the newest installed build under a Playwright browsers folder, or null when there is none. */
+function newestBuild(
+  root: string,
+  build: BrowserBuild,
+  exists: (path: string) => boolean,
+  readdir: (path: string) => string[],
+): string | null {
+  let names: string[] = []
+  try {
+    names = readdir(root)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  const numbers = names
+    .filter((name) => name.startsWith(build.prefix) && /^\d+$/.test(name.slice(build.prefix.length)))
+    .map((name) => Number(name.slice(build.prefix.length)))
+    .sort((a, b) => b - a)
+  const paths = numbers.map((number) => join(root, `${build.prefix}${number}`, build.exe))
+  return paths.find((path) => exists(path)) ?? null
+}
+
+/**
+ * The browsers a run may use, in the order it tries them: the newest Playwright headless shell, the
+ * newest Chromium under PLAYWRIGHT_BROWSERS_PATH, then Edge. TC3D_BROWSER replaces the whole list.
+ */
 export function chooseBrowser(
   env: NodeJS.ProcessEnv,
   exists: (path: string) => boolean = existsSync,
   readdir: (path: string) => string[] = readdirSync,
-): string {
+): string[] {
   const custom = env.TC3D_BROWSER?.trim()
-  if (custom) return custom
+  if (custom) return [custom]
   const root = env.PLAYWRIGHT_BROWSERS_PATH?.trim()
-  if (root) {
-    let names: string[] = []
+  const localAppData = env.LOCALAPPDATA?.trim()
+  const shellRoot = root || (localAppData ? join(localAppData, 'ms-playwright') : null)
+  const found = [
+    shellRoot ? newestBuild(shellRoot, HEADLESS_SHELL, exists, readdir) : null,
+    root ? newestBuild(root, CHROMIUM, exists, readdir) : null,
+    EDGE_PATHS.find((path) => exists(path)) ?? null,
+  ]
+  const browsers = found.filter((path) => path !== null)
+  if (browsers.length > 0) return browsers
+  throw new Error("no browser found: set TC3D_BROWSER, install Playwright's headless shell or install Edge")
+}
+
+/** Starts the first browser that can start; each failed one is named on stderr before the next is tried. */
+export async function startInOrder<T>(
+  browsers: readonly string[],
+  start: (browserPath: string) => Promise<T>,
+): Promise<{ browser: string; launched: T }> {
+  for (const [index, browser] of browsers.entries()) {
     try {
-      names = readdir(root)
+      return { browser, launched: await start(browser) }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    }
-    const candidates = names
-      .filter((name) => /^chromium-\d+$/.test(name))
-      .sort((a, b) => Number(b.slice(9)) - Number(a.slice(9)))
-    for (const name of candidates) {
-      const path = join(root, name, 'chrome-win64', 'chrome.exe')
-      if (exists(path)) return path
+      const next = browsers[index + 1]
+      if (next === undefined) throw error
+      console.error(`stills: ${browser} did not start: ${scrub(errorText(error))}; trying ${next}`)
     }
   }
-  for (const path of EDGE_PATHS) {
-    if (exists(path)) return path
-  }
-  throw new Error('no browser found: set TC3D_BROWSER, PLAYWRIGHT_BROWSERS_PATH or install Edge')
+  throw new Error('no browser to start')
 }
 
 /** Runs in every page document before its scripts: keeps console errors, warnings and uncaught errors. */
@@ -798,6 +843,7 @@ interface Cdp {
 }
 
 interface BrowserSession {
+  browser: string
   send: Cdp['send']
   call: (name: string, args?: unknown[], timeoutMs?: number) => Promise<unknown>
   runPrepare: (text: string) => Promise<void>
@@ -852,6 +898,10 @@ function stopProcess(child: ChildProcess): void {
 
 function cleanup(): void {
   for (const child of runtimeState.children.splice(0).reverse()) stopProcess(child)
+  removeProfile()
+}
+
+function removeProfile(): void {
   const profile = runtimeState.profile
   runtimeState.profile = null
   if (!profile) return
@@ -1002,9 +1052,9 @@ async function startServer(repoRoot: string): Promise<{ origin: string; port: nu
   throw new Error('the dev server did not print its ready line and answer /api/dev-health within 180 s')
 }
 
-async function launchBrowser(size: [number, number]): Promise<Launched> {
-  const browserPath = chooseBrowser(process.env)
+async function launchBrowser(browserPath: string, size: [number, number]): Promise<Launched> {
   if (!existsSync(browserPath)) throw new Error(`browser not found: ${browserPath}`)
+  removeProfile()
   const profile = mkdtempSync(join(tmpdir(), 'tc3d-stills-'))
   runtimeState.profile = profile
   const flags = [
@@ -1027,6 +1077,15 @@ async function launchBrowser(size: [number, number]): Promise<Launched> {
     env: withoutIonToken(process.env),
   })
   runtimeState.children.push(child)
+  try {
+    return await waitForDebugPort(child, profile)
+  } catch (error) {
+    stopProcess(child)
+    throw error
+  }
+}
+
+async function waitForDebugPort(child: ChildProcess, profile: string): Promise<Launched> {
   const started = whenSpawned(child, 'the browser')
   const activePortFile = join(profile, 'DevToolsActivePort')
   let spawned = false
@@ -1111,7 +1170,8 @@ async function attachPage(launched: Launched, size: [number, number]): Promise<A
 }
 
 async function openBrowser(size: [number, number], origin: string): Promise<BrowserSession> {
-  const launched = await launchBrowser(size)
+  const { browser, launched } = await startInOrder(chooseBrowser(process.env), (path) => launchBrowser(path, size))
+  console.log(`stills: browser ${browser}`)
   const attached = await attachPage(launched, size)
   const evaluate = makeEvaluate(attached.page.send)
   const call = (name: string, args: unknown[] = [], timeoutMs = 60000): Promise<unknown> =>
@@ -1141,6 +1201,7 @@ async function openBrowser(size: [number, number], origin: string): Promise<Brow
     return shot.data
   }
   return {
+    browser,
     send: attached.page.send,
     call,
     runPrepare: (text: string) => runPrepareWith(attached.page.send, text),
@@ -1183,6 +1244,7 @@ interface ViewReport {
 interface RunReport {
   plan: string
   size: [number, number]
+  browser: string
   pageErrors: string[]
   views: ViewReport[]
 }
@@ -1405,7 +1467,13 @@ async function execute(prepared: Prepared): Promise<number> {
     printViewLine(result.report, options.cost)
   }
   if (anyThrew) console.log('stills: the page threw during the run')
-  const report: RunReport = { plan: planName, size: plan.size, pageErrors, views: reports }
+  const report: RunReport = {
+    plan: planName,
+    size: plan.size,
+    browser: session.browser,
+    pageErrors,
+    views: reports,
+  }
   writeFileSync(join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
   console.log(`stills: wrote ${outDir} (${reports.length} views, report.json)`)
   await session.close()
