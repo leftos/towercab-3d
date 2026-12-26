@@ -1398,7 +1398,7 @@ export const DEFAULT_GLOBAL_VIEWPORT_SETTINGS: GlobalViewportSettings = {
   orbitSettings: {
     distance: 500,
     heading: 0,
-    pitch: -30,
+    pitch: 20,
   },
   lastAirportIcao: null,
 }
