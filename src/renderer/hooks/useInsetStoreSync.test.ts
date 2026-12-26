@@ -67,6 +67,8 @@ vi.mock('react', () => {
 import { useInsetStoreSync } from '@/hooks/useInsetStoreSync'
 import { useAirportStore } from '@/stores/airportStore'
 import { useWeatherStore } from '@/stores/weatherStore'
+import type { PrecipitationState } from '@/types'
+import type { SerializedWeather } from '@/types/shared-worker'
 
 await import('@/stores/vnasStore')
 const { settingsSharedWorkerService } = await import('@/services/SettingsSharedWorkerService')
@@ -80,6 +82,21 @@ const WEATHER = {
   obscuration: 'haze' as const,
   cloudLayers: [{ altitude: 1000, coverage: 0.6875, type: 'BKN', convective: 'CB' as const }],
   wind: WIND,
+  precipitation: { active: false, types: [], hasThunderstorm: false },
+}
+
+const DRY_PRECIPITATION: PrecipitationState = { active: false, types: [], hasThunderstorm: false }
+
+const LIGHT_RAIN: PrecipitationState = {
+  active: true,
+  types: [{ type: 'rain', intensity: 'light', code: '-RA' }],
+  hasThunderstorm: false,
+}
+
+const HEAVY_RAIN: PrecipitationState = {
+  active: true,
+  types: [{ type: 'rain', intensity: 'heavy', code: '+RA' }],
+  hasThunderstorm: false,
 }
 
 const SERIALIZED_AIRPORT = {
@@ -96,7 +113,10 @@ afterEach(() => {
   hookState.unmount()
   hookState.reset()
   useAirportStore.setState({ currentAirport: null })
-  useWeatherStore.setState({ wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false } })
+  useWeatherStore.setState({
+    wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
+    precipitation: DRY_PRECIPITATION,
+  })
   vi.unstubAllGlobals()
 })
 
@@ -133,6 +153,116 @@ describe('useInsetStoreSync', () => {
     expect(useWeatherStore.getState().cloudLayers).toEqual([
       { altitude: 1000, coverage: 0.6875, type: 'BKN', convective: 'CB' },
     ])
+  })
+
+  it('puts the heavy rain a payload carries into the inset weather store', () => {
+    hookState.begin()
+    useInsetStoreSync({
+      settings: null,
+      weather: { ...WEATHER, precipitation: HEAVY_RAIN },
+      cesiumToken: null,
+      imagery: null,
+      airport: null,
+    })
+    hookState.runEffects()
+
+    const precipitation = useWeatherStore.getState().precipitation
+    expect(precipitation.active).toBe(true)
+    expect(precipitation.types.map((t) => t.type)).toEqual(['rain'])
+    expect(precipitation.types[0].intensity).toBe('heavy')
+  })
+
+  it("keeps the store's precipitation object when a payload carries an equal value", () => {
+    hookState.begin()
+    useInsetStoreSync({
+      settings: null,
+      weather: { ...WEATHER, precipitation: HEAVY_RAIN },
+      cesiumToken: null,
+      imagery: null,
+      airport: null,
+    })
+    hookState.runEffects()
+    const kept = useWeatherStore.getState().precipitation
+
+    hookState.begin()
+    useInsetStoreSync({
+      settings: null,
+      weather: { ...WEATHER, precipitation: { ...HEAVY_RAIN, types: [{ ...HEAVY_RAIN.types[0] }] } },
+      cesiumToken: null,
+      imagery: null,
+      airport: null,
+    })
+    hookState.runEffects()
+
+    expect(useWeatherStore.getState().precipitation).toBe(kept)
+  })
+
+  it('clears the inset precipitation when a payload carries no rain', () => {
+    hookState.begin()
+    useInsetStoreSync({
+      settings: null,
+      weather: { ...WEATHER, precipitation: HEAVY_RAIN },
+      cesiumToken: null,
+      imagery: null,
+      airport: null,
+    })
+    hookState.runEffects()
+    expect(useWeatherStore.getState().precipitation.active).toBe(true)
+
+    hookState.begin()
+    useInsetStoreSync({
+      settings: null,
+      weather: { ...WEATHER, precipitation: DRY_PRECIPITATION },
+      cesiumToken: null,
+      imagery: null,
+      airport: null,
+    })
+    hookState.runEffects()
+
+    const precipitation = useWeatherStore.getState().precipitation
+    expect(precipitation.active).toBe(false)
+    expect(precipitation.types).toEqual([])
+  })
+
+  it('replaces light rain with heavy rain when a payload strengthens it', () => {
+    hookState.begin()
+    useInsetStoreSync({
+      settings: null,
+      weather: { ...WEATHER, precipitation: LIGHT_RAIN },
+      cesiumToken: null,
+      imagery: null,
+      airport: null,
+    })
+    hookState.runEffects()
+    expect(useWeatherStore.getState().precipitation.types[0].intensity).toBe('light')
+
+    hookState.begin()
+    useInsetStoreSync({
+      settings: null,
+      weather: { ...WEATHER, precipitation: HEAVY_RAIN },
+      cesiumToken: null,
+      imagery: null,
+      airport: null,
+    })
+    hookState.runEffects()
+
+    const precipitation = useWeatherStore.getState().precipitation
+    expect(precipitation).toBe(HEAVY_RAIN)
+    expect(precipitation.types[0].intensity).toBe('heavy')
+  })
+
+  it('treats a payload without precipitation as dry when the worker replays weather cached by an older build', () => {
+    const legacy: Partial<typeof WEATHER> = { ...WEATHER }
+    delete legacy.precipitation
+    const payload = legacy as unknown as SerializedWeather
+    useWeatherStore.setState({ precipitation: HEAVY_RAIN })
+
+    hookState.begin()
+    useInsetStoreSync({ settings: null, weather: payload, cesiumToken: null, imagery: null, airport: null })
+    expect(() => hookState.runEffects()).not.toThrow()
+
+    expect(useWeatherStore.getState().currentMetar?.visib).toBe(WEATHER.visibility)
+    expect(useWeatherStore.getState().precipitation).toEqual(DRY_PRECIPITATION)
   })
 
   it('sends the wind, obscuration and convective cloud layers with the weather message to insets', () => {

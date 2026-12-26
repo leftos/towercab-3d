@@ -16,16 +16,23 @@
  */
 
 import { useEffect, useRef } from 'react'
+import { precipitationEqual, useWeatherStore } from '@/stores/weatherStore'
+import type { PrecipitationState } from '@/types'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
 import { useSettingsStore } from '../stores/settingsStore'
-import { useWeatherStore } from '../stores/weatherStore'
 import type {
   SerializedAirport,
   SerializedImagery,
   SerializedSettings,
   SerializedWeather,
 } from '../types/shared-worker'
+
+/**
+ * Precipitation a payload without the field counts as. The SharedWorker outlives a page reload
+ * and can replay weather cached by an older build, whose payload predates the field.
+ */
+const DRY_PRECIPITATION: PrecipitationState = { active: false, types: [], hasThunderstorm: false }
 
 // Re-export isInsetContext from tauriApi for backward compatibility
 export { isInsetContext } from '../utils/tauriApi'
@@ -110,7 +117,9 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
   useEffect(() => {
     if (!weather) return
 
-    // Update fog density, cloud layers, wind and minimal METAR carrying visibility for this inset's own weather stage
+    // Update fog density, cloud layers, wind, precipitation and minimal METAR carrying visibility
+    const receivedPrecipitation = weather.precipitation ?? DRY_PRECIPITATION
+    const ownPrecipitation = useWeatherStore.getState().precipitation
     useWeatherStore.setState({
       fogDensity: weather.fogDensity,
       cloudLayers: weather.cloudLayers.map((layer) => ({
@@ -120,6 +129,10 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
         convective: layer.convective,
       })),
       wind: weather.wind,
+      // Keep the store's own object while the value is unchanged: readers take a new object as a new report
+      precipitation: precipitationEqual(ownPrecipitation, receivedPrecipitation)
+        ? ownPrecipitation
+        : receivedPrecipitation,
       // Set minimal METAR with the visibility this inset's weather stage draws fog from
       // Only the visib, skyObscured and obscuration fields are needed
       currentMetar: {

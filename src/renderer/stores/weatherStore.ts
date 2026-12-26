@@ -114,7 +114,7 @@ function windEqual(a: WindState, b: WindState): boolean {
 /**
  * Compare two precipitation states for equality
  */
-function precipitationEqual(a: PrecipitationState, b: PrecipitationState): boolean {
+export function precipitationEqual(a: PrecipitationState, b: PrecipitationState): boolean {
   if (a.active !== b.active) return false
   if (a.hasThunderstorm !== b.hasThunderstorm) return false
   if (a.types.length !== b.types.length) return false
