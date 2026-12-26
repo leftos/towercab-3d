@@ -8,7 +8,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 
 1. **Read the dossier's numbers against each other.** Heights that do not add up, or a plan that does not match the OSM footprint, go back before anything is built.
 
-   Official scenery is measured only on free sources: NAIP aerial photos (public domain), public laser scans and FAA records. Ground photos are for looking, not copying. Esri, Google and Bing imagery is never measured, since their terms do not allow publishing data taken from it.
+   Official scenery is measured only on free sources: NAIP aerial photos (public domain), public laser scans and FAA records. Sizes and colours may be read off ground photos; the picture itself is never used, neither as a texture nor as traced artwork. Esri, Google and Bing imagery is never measured, since their terms do not allow publishing data taken from it.
 2. **Block out** the whole silhouette from the dossier's sizes, with no detail, and render it from the view of a dated photo. The silhouette is right before any detail goes on.
 3. **Detail** from large to small, stopping where the art direction says a distance no longer shows it.
 4. **Materials and night lights.**

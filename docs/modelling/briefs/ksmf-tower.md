@@ -2,7 +2,7 @@
 
 Issue TC3D-628 (Model KSMF: control tower and base building). What this model needs beyond the [look guide](../../scenery-art-direction.md) and the [KSMF dossier](../dossiers/ksmf.md). Read [the modelling guide](../README.md) and the lessons from [KOAK](../koak.md#control-tower) before the first script. Where a number here differs from the dossier, this brief wins.
 
-- **Basis letters** P, L, A, M, F, I are the dossier's. **D** is measured for this brief from the lidar, a solved photo or the running app. **S** is chosen here: no source shows it, it is built as given, and it is judged on the stills.
+- **Basis letters** P, L, N, M, F, I are the dossier's. **D** is measured for this brief from the lidar, a solved photo or the running app. **S** is chosen here: no source shows it, it is built as given, and it is judged on the stills.
 - Where a photo seems to disagree by less than the stated error, build the number. A larger miss is reported with its size, and the number is built meanwhile.
 - **Exteriors only.** No logo, no lettering, no flag, no sign.
 - **The present tower, though a new one is planned** for about 2030. This is the orchestrator's decision of 25 December 2026, after the owner's choice in the same case at KSJC. It is open to the owner.
@@ -130,14 +130,14 @@ Heights are metres above the tower's ground.
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Main roof | u -17.2 to 17.0, v -4.5 to 22.15 | A ridge along u 0: 3.67 m there and 3.45 at u -13 and 13. From v 14.15 it rises toward the front beam, by up to 0.24 m, and outward of u -13 and 13 slightly toward the blocks | D, lidar; the rises chosen |
+| Main roof | u -17.2 to 17.0, v -5.6 to 22.15 | A ridge along u 0: 3.67 m there and 3.45 at u -13 and 13. From v 14.15 it rises toward the front beam, by up to 0.24 m, and outward of u -13 and 13 slightly toward the blocks | D, lidar; the back edge L and N; the rises chosen |
 | Front beam | Face at v 22.8, u -16.1 to 16.1, 0.3 m thick at the top; its ends turn back to the raised blocks at v 19.9 | 2.25 to 4.35 m | L top, M foot |
 | Handrail on the beam | 0.05 m, posts every 2.42 m from u 15.1 | Top 4.7 m | D |
 | Raised blocks | u -17.2 to -15.1 and 14.9 to 17.0, v 8.3 to 19.9 | 5.6 m, a level joint at 4.35 | L, M |
 | Low box beside the shaft | u -1.3 to 0.7, v 3.6 to 7.5 | 5.6 m | L |
 | Plant | u -14.7 to -12.2, v 1.7 to 5.1 | 5.25 m | L |
 | Lower plant | u -11.4 to -9.0, v 1.8 to 4.9 | 4.85 m | L |
-| Small box on the south corner | u -17.0 to -15.4, v -4.9 to -3.6 | 4.0 m | L, A |
+| Small box on the south corner, wholly on the roof | u -17.15 to -15.25, v -5.4 to -3.5; its west side is -17.23 in the lidar, built just inside the wall | 4.0 m | L |
 
 - **The shaft comes through the roof.** Cut the roof along the shaft's outline and end it 0.03 m inside the shaft's wall.
 - **The beam's inner face leans,** from 0.3 m behind its front at the top to 0.65 m at the roof. So the roof begins 0.65 m behind the front. The roof also rises toward the beam, in two steps, which turns its edge away from the viewer, so that the app's anti-aliasing draws fewer dashes through the beam (look guide, section 5).
@@ -192,8 +192,8 @@ One closed shape in `bank_earth`, round three sides of the base building. Height
 | 8 | 0.9 | 3.3 | 3.4 | - | - | - | - | - | - | - | - | - | 3.4 | 3.4 | 3.1 | 1.5 |
 | 4 | 2.2 | 3.2 | 3.4 | - | - | - | - | - | - | - | - | - | 3.4 | 3.4 | 1.5 | 0 |
 | 0 | 2.2 | 3.3 | 3.4 | - | - | - | - | - | - | - | - | - | 3.4 | 1.5 | 0 | 0 |
-| -4 | 2.0 | 3.3 | 3.4 | - | - | - | - | - | - | - | - | - | 1.5 | 0 | 0 | 0 |
-| -8 | 0.1 | 2.0 | 3.1 | 3.4 | 3.4 | 3.4 | 3.4 | 3.4 | 3.4 | 3.4 | 3.4 | 1.5 | 0 | 0 | 0 | 0 |
+| -4 | 2.0 | 3.3 | 3.4 | - | - | - | - | - | - | - | - | - | 2.4 | 0 | 0 | 0 |
+| -8 | 0.1 | 2.0 | 3.1 | 3.4 | 3.4 | 3.4 | 3.4 | 3.4 | 3.4 | 3.4 | 3.4 | 2.4 | 0 | 0 | 0 | 0 |
 | -12 | 0 | 0.1 | 2.0 | 2.9 | 3.1 | 3.2 | 3.3 | 3.3 | 3.4 | 3.3 | 1.5 | 0 | 0 | 0 | 0 | 0 |
 | -16 | 0 | 0 | 0.1 | 1.7 | 2.5 | 2.7 | 2.9 | 3.0 | 3.1 | 1.5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | -20 | 0 | 0 | 0 | 0.2 | 1.8 | 2.1 | 2.4 | 2.6 | 1.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -203,6 +203,7 @@ One closed shape in `bank_earth`, round three sides of the base building. Height
 - **Toe, where it meets the ground:** u, v (-23.5, 17.5), (-29, 12), (-31.5, 4.6), (-31.8, -3), (-27.1, -9.5), (-18.2, -18.2), (-14, -22.1), (-10, -29), then along the flyover v = u - 27 to (38, 11), and back by (34.2, 18.5) to (22.5, 19.18) (L). In front of the side door it is cut back to the stairs' foot, so that the door is not buried (chosen).
 - **Against the walls** it stands at 3.35 m, 0.1 m under the roof's edge, and goes 0.03 m into the wall. At the raised blocks it follows the stairs.
 - **At the flyover it slopes to the ground over 5 m** (S). In truth it runs level into the flyover's wall, 19 m from the axis at bearing 90. The app draws no flyover, so a level bank would end there in a cliff.
+- **At the building's east corner the flyover is only 3.1 m off.** There the toe goes 0.4 m out past the line v = u - 27, from u 14 to 25, and the bank stands at 2.4 m at (16, -8) and (20, -4), so that the slope stays under 45 degrees (S). The lidar has 3.4 to 4.4 m at both.
 - Smooth shading over the slopes, lit as if they sloped half as much: each normal lies halfway between the slope's own and upright. At most 600 triangles. No bushes, fences, lamp posts, kerb or paving.
 - **This is the one ground piece the look guide's section 8 does not foresee.** It is raised earth with a lidar source, not a plate: nothing of it lies flat on the ground outside the toe.
 
@@ -300,17 +301,18 @@ Eleven, all opaque, single-sided, metallic 0.
 | Steel | `#433D3E` | L* 19, C* 11 | L* 10 to 28, C* 13 at most |
 | Cab glass | `#29363B` in shade | The sky decides | L* 5 to 25 |
 | Bank | App's own picture beside it: `#8F8481`, L* 56, and `#9E918A`, L* 61 | L* 56, C* 5 | Within 6 L* of the picture beside the toe at noon, 10 in low sun |
-| Base roof | White | L* 65 to 70 | Never over 80 |
+| Base roof | White in NAIP | L* 65 to 70 | Never over 80 |
 
 - **Shaft and bands are over C* 8 by source:** two photos from two dates and cameras show a warm beige and a faded brick red. The two photos disagree on how red the bands are, and the paint sits between them.
 - **Judge colour in the app only,** and change only the base that misses.
-- The bank's file colour is far paler than real earth, because it must match the satellite picture as the app shows it, not the soil.
+- **The bank's colour is chosen to sit beside the drawn ground. It is not a measurement.** NAIP reads the bare soil as about `#978167`. Built so, the bank stands at L* 42 to 43 beside ground at 63 to 69, with a hard seam all along its foot.
+- The base roof and the cab roof are read in NAIP (dossier, "Materials and colours").
 
 ## Images
 
 - **Five:** a shaft tile, colour and relief, 512 px, that wraps both ways; one trim sheet, colour and glow, 1024 px; an earth tile, colour, 512 px.
 - **Shaft tile:** one half of a side by one course of 2.6 m, a level joint at its foot, the upright joint at one edge, faint level board marks in the relief. Rows are cut at the real joint heights. The course below 7.8 m is stretched to the skirt, so that no joint nobody has seen is drawn there.
-- **Earth tile:** 8 m, soft mottling in two sizes with amplitudes 0.18 and 0.13, a standard deviation of 2.3 to 2.6 L* on the screen, like the soil in the satellite picture. No single mark can be picked out at 300 m.
+- **Earth tile:** 8 m, soft mottling in two sizes with amplitudes 0.18 and 0.13, a standard deviation of 2.3 to 2.6 L* on the screen, like the soil in the satellite picture the app draws. NAIP has 3.2 on bare soil. No single mark can be picked out at 300 m.
 - **Streaks:** faint upright ones under the tops of beam and blocks, 5 L* at most, on the sheet. The photo's are far stronger; the look guide's limit on weathering wins.
 - Contact darkening as in the guide's section 8 on walls that meet the ground. **None on the bank, and none where a wall meets the bank's top** but a fade of 0.85 over 0.5 m. Glass and lamps take none. Tangents wherever there is a normal map.
 
@@ -363,7 +365,7 @@ Each stage is judged on its stills before the next begins.
 | **3 to 6. From the cab** | Eye 0, 0, 40.22; bearings 27.5, 117.5, 207.5 and 297.5; 10 degrees down, 60 wide | "View from inside the cab" |
 | **7. 300 m by day** | Bearing 215, 300 m, 5 m high, aimed at 20 m, 15 degrees wide | The tower as seen from the open side |
 | **8. Night** | Still 7's camera at night, and bearing 290, 1 km, 40 m high, 10 degrees wide | Two red lamps, dark cab, one lit bay |
-| 9. Plan | Straight down, 80 m wide | Aerial of 28 February 2022: base outline, stairs, toe of the bank |
+| 9. Plan | Straight down, 80 m wide | The NAIP photos and the lidar's outline: base outline, stairs, toe of the bank |
 | 10. Across the field | 3 km on bearings 215 and 305, 10 m high, as a silhouette | Slim post, wider head, whips |
 | 11. The bank | Bearing 170, 60 m, 12 m high, aimed at 0, -8, 2 m, 60 degrees wide | Earth up to the roof, soft slopes, no cliff |
 | **12. The card picture** | Bearing 290, 105 m, 25 m high, aimed at 21 m, 50 degrees wide, sun in the south-west; **640 by 360**, WebP, at most 150 KB | Whole tower, front and bank in one picture. Taken again when Terminal B stands |

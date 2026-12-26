@@ -15,13 +15,13 @@ Sacramento International as it stands: the control tower with its base building 
 
 ## How to read the numbers
 
-- **P** is published, **L** is measured in the USGS lidar, **A** is measured on an aerial, **M** is measured in a photo whose camera was solved, **F** is estimated from a photo, **I** is inferred. Anything whose present state no source shows is marked UNCONFIRMED.
+- **P** is published, **L** is measured in the USGS lidar, **N** is read in a NAIP aerial photo, **A** is measured on another aerial (Terminal B and the garage only), **M** is measured in a photo whose camera was solved, **F** is estimated from a photo, **I** is inferred. Anything whose present state no source shows is marked UNCONFIRMED.
 - **Lidar**: [USGS 3DEP CA_NoCAL_Wildfires_B5a_2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_CA_NoCAL_Wildfires_B5a_2018/ept.json). The name says 2018, but the points here were flown on **10 February 2019**, by their own time stamps. It holds about 4 returns a square metre and is the only public survey found for the airport.
 - **The garage is newer than the lidar.** Every garage height is M, tied to the lidar through its neighbours.
 - **The laser hardly saw the tower's walls**: about 200 returns on the shaft, and none on the cab glass.
 - **Elevations** are in the lidar's own datum, NAVD88 by 3DEP practice.
-- **Aerials**: [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer). At level 19 it is **24 January 2026**, 0.31 m pixels, and shows the garage half built. At levels 20 and 21 it is the county's own survey of **28 February 2022**, 0.076 m pixels. Both lie within about 1 m of the lidar on the ground.
-- **Tall things lean in both aerials.** In January 2026 a point 10 m up is drawn 3.7 m too far north and 1.6 m too far east. In 2022 the cab is drawn about 9 m south of its foot. Never read a position off a roof.
+- **Aerial photos of the tower and its base building**: the federal NAIP program, public domain, 0.6 m pixels, [26 June 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/38121/m_3812120_nw_10_060_20240626.tif) and [21 June 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/38121/m_3812120_nw_10_060_20220621.tif). Both lie within 0.5 m of the lidar on the ground.
+- **Tall things lean in both.** In 2024 a point is drawn 0.46 m too far north for each metre of its height, in 2022 0.28 m too far west. Never read a position off a roof without taking that out.
 - **OSM** ids, tags and geometry were read on 25 December 2026.
 
 ### How the photos were measured
@@ -104,15 +104,19 @@ The three garage photos carry their date in the file name only. Their cameras we
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Main roof | u -17.2 to 17.0, v -4.5 to 22.65 | a flat ridge: 3.67 m along u 0, 3.45 m from u 13 outward on both sides | L |
+| Main roof | u -17.2 to 17.0, v -5.6 to 22.65 | a flat ridge: 3.67 m along u 0, 3.45 m from u 13 outward on both sides | L, N |
 | Concrete roof beam along the front | u -16.1 to 16.1, front at v 22.8; its ends turn back to the raised blocks | from 2.25 (M) to **4.35 m** (L, and 4.2 to 4.4 M) | L, M |
 | Handrail on that beam | the same, posts every 2.4 m | 4.7 m | M |
 | Raised concrete blocks at both ends of the front | u -17.2 to -15.1 and 14.9 to 17.0, v 8.3 to 19.9 | 5.6 m | L |
 | Recess under the beam, with glass between four concrete piers | back wall 1.4 to 2.4 m behind the beam's front; piers at u 6.85, 0.6, -5.7 and -12.0 | 2.3 m | M |
 | Low box beside the shaft | u -1.3 to 0.7, v 3.6 to 7.5 | 5.6 m | L |
 | Plant on the roof | u -15 to -9, v 2 to 6 | 5.2 m | L |
+| Small box on the south corner of the roof | u -17.2 to -15.25, v -5.4 to -3.5 | 4.0 m | L |
 
-- The shaft stands in the south-east part of the roof, 4.5 m from its edge.
+- The shaft stands in the south-east part of the roof, 5.6 m from its edge.
+- **The roof's back edge shows in the laser's brightness, not in its heights.** The earth behind it is only 0.1 m higher. The white roof ends at v -5.4 to -5.7 by brightness, and at -5.6 and -5.95 in the two NAIP photos, which lean different ways.
+- **The other three sides are good to about 0.4 m.** The tolerance is 1 percent, 0.34 m along u and 0.28 m along v. The sources lie on both sides of the west and east figures: the lidar has the edges at -16.8 to -16.9 and 16.6, NAIP at -17.3 and at 17.1 to 17.3.
+- At the front NAIP has the white's edge at 22.25 and 22.6. The laser's outermost returns on the beam itself reach 22.8 to 22.9, and they win.
 - **The bank**: level with the roof at 3.4 to 3.6 m out to about 15 m from the axis on the east and 24 m on the west. To the south and south-east it falls gently from 12 m out, to 2.9 m at 18 m and 2 m at 24 m. It meets the car parks 26 m off in the south and 32 m off in the south-west.
 - On the east it runs level into the wall of the flyover, which follows the line v = u - 27: 19 m off at bearing 90 and 27 m at bearing 46. A height table is in the [brief](../briefs/ksmf-tower.md).
 - Outside stairs climb the bank beside both raised blocks (F).
@@ -148,9 +152,19 @@ Photo P-4 is close to neutral: sunlit white paint in it reads `#E8E9DB`, a littl
 | Glass | `#29363B`, `#37474F` | `#3A576C`, `#12273E` | dark, slightly green `#24302F` |
 | Catwalk and rail | `#2F353E` | `#433D3E` | dark rusty brown `#3E3634` |
 | Base building walls | | `#C1B59C` sun, dark streaks | the shaft's beige, stained |
-| Base roof | near white (2022 aerial) | | off-white |
+| Base roof | | | white `#EBEBE8`, from NAIP |
+| Cab roof and rim | rim in low sun `#E1D0C9`, the roof itself unseen | | `#BDB4A9`, from NAIP |
+| Earth bank | `#7B5A3A` where red, `#5E5542` where dull | | see below |
 
 - The paint of the red bands is worn and blotchy. In low sun they are the brightest thing on the tower.
+
+**Colours read in NAIP.** Its colours are not calibrated, so each photo is scaled by the concrete tops of the raised blocks (`#A99E8D`) and the car park's asphalt (`#565352`, read beside the sunlit shaft in the FAA figure), with the deepest shadow as black. Good to about 6 L\* and 4 in a\* and b\*.
+
+| Part | 2024 | 2022 | Taken |
+|---|---|---|---|
+| Base roof | at the photo's white limit, so at least L\* 78 | L\* 88 to 94, near the limit too, neutral | `#EBEBE8`, L\* 93 |
+| Cab roof with rim | L\* 72 to 74, b\* 8 to 11 | L\* 74 to 77, b\* 10 to 11 | `#BDB4A9`, L\* 74, b\* 7 |
+| Bare soil of the bank | L\* 53 to 58, b\* 15 to 20 | L\* 52 to 59, b\* 15 to 18 | read as `#978167`, but not built: see the [brief](../briefs/ksmf-tower.md) |
 
 ### At night
 
@@ -163,6 +177,11 @@ Photo P-4 is close to neutral: sunlit white paint in it reads `#E8E9DB`, a littl
 3. From inside, only the rail is near: its top is 1.0 m below the sill and 1.5 m outside it, so it hardly shows.
 
 ## Terminal B
+
+Figures marked A come from Esri's pictures and are measured again on a free source before the building is modelled.
+
+- **Those pictures**: at level 19 **24 January 2026**, 0.31 m pixels, with the garage half built; at levels 20 and 21 the county's own survey of **28 February 2022**, 0.076 m pixels. Both lie within about 1 m of the lidar on the ground.
+- **Tall things lean in them.** In January 2026 a point 10 m up is drawn 3.7 m too far north and 1.6 m too far east.
 
 ### Present state
 
@@ -485,7 +504,8 @@ Links only. The photos are under their owners' rights and are not committed.
 | Link | Shows | Date |
 |---|---|---|
 | [USGS lidar CA_NoCAL_Wildfires_B5a_2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_CA_NoCAL_Wildfires_B5a_2018/ept.json) | tower, base building, Terminal B, old lift tower | 10 February 2019 |
-| [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) | plan of everything | 24 January 2026 and 28 February 2022 |
+| NAIP aerial photos of [2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/38121/m_3812120_nw_10_060_20240626.tif) and [2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/38121/m_3812120_nw_10_060_20220621.tif) | base building's outline, colours of roofs and soil | 26 June 2024 and 21 June 2022 |
+| [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) | plan of Terminal B and the garage only, to be measured again | 24 January 2026 and 28 February 2022 |
 | [Photo P-4](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-4.jpg) | **newest view and best outline of the tower** | 23 October 2026, by file name |
 | [Photo P-74](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-74.jpg) | **garage from above**, lift towers, east ramp | 23 October 2026, by file name |
 | [Photo P-1](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-1.jpg) | garage south face, west ramp, toll canopy, office | 23 October 2026, by file name |

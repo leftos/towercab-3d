@@ -99,7 +99,7 @@ WHIP, WHIP_FOOT, WHIP_FOOT_DECK = 0.06, 42.90, 42.68  # brief; inside the rim's 
 LAMPS, LAMP_Z, LAMP_SIZE, LAMP_POST, LAMP_FOOT = ((5.0, -1.6), (-5.0, -1.6)), 44.0, 0.5, 0.08, 42.86  # brief; the foot is chosen
 
 # ---------------------------------------------------------------- base building
-WEST, EAST, BACK = -17.2, 17.0, -4.5  # L
+WEST, EAST, BACK = -17.2, 17.0, -5.6  # L; the back edge is where the roof's white ends, by the laser's brightness and in NAIP
 FRONT, FRONT_HALF, BEAM_THICK, ROOF_IN = 22.8, 16.1, 0.3, 0.65  # L; L; brief: at its top, and where the roof begins
 SOFFIT, SOFFIT_IN, BEAM_TOP = 2.25, 2.30, 4.35  # M; S; L
 ROOF_RIDGE, ROOF_EDGE, ROOF_FALL = 3.67, 3.45, 13.0  # D, L: height at u 0, and from there outward
@@ -114,7 +114,7 @@ BOXES = (  # u, v, foot (chosen, in the roof), top (L)
     ((-1.3, 0.7), (3.6, 7.5), 3.2, 5.6),
     ((-14.7, -12.2), (1.7, 5.1), 3.2, 5.25),
     ((-11.4, -9.0), (1.8, 4.9), 3.2, 4.85),
-    ((-17.0, -15.4), (-4.9, -3.6), 3.2 if BANK else -2.4, 4.0),  # it stands out past the wall: on the bank, or on the ground without one
+    ((-17.15, -15.25), (-5.4, -3.5), 3.2, 4.0),  # its west side is u -17.23 in the lidar, past the wall; built just inside the wall (chosen)
 )
 PIT = 2.4  # how deep the roof is open under a box, in heights (chosen)
 HANDRAIL, HANDRAIL_TOP, HANDRAIL_IN = 0.05, 4.7, 0.15  # D; how far behind the beam's face it stands (chosen)
@@ -140,22 +140,22 @@ TABLE = {  # v: heights from the lidar without the bushes (brief); None is the b
     8: (0.9, 3.3, 3.4, *[None] * 9, 3.4, 3.4, 3.1, 1.5),
     4: (2.2, 3.2, 3.4, *[None] * 9, 3.4, 3.4, 1.5, 0),
     0: (2.2, 3.3, 3.4, *[None] * 9, 3.4, 1.5, 0, 0),
-    -4: (2.0, 3.3, 3.4, *[None] * 9, 1.5, 0, 0, 0),
-    -8: (0.1, 2.0, 3.1, *[3.4] * 8, 1.5, 0, 0, 0, 0),
+    -4: (2.0, 3.3, 3.4, *[None] * 9, 2.4, 0, 0, 0),
+    -8: (0.1, 2.0, 3.1, *[3.4] * 8, 2.4, 0, 0, 0, 0),
     -12: (0, 0.1, 2.0, 2.9, 3.1, 3.2, 3.3, 3.3, 3.4, 3.3, 1.5, 0, 0, 0, 0, 0),
     -16: (0, 0, 0.1, 1.7, 2.5, 2.7, 2.9, 3.0, 3.1, 1.5, 0, 0, 0, 0, 0, 0),
     -20: (0, 0, 0, 0.2, 1.8, 2.1, 2.4, 2.6, 1.2, 0, 0, 0, 0, 0, 0, 0),
     -24: (0, 0, 0, 0, 0.2, 1.5, 1.7, 0.8, 0, 0, 0, 0, 0, 0, 0, 0),
     -28: (0, 0, 0, 0, 0, 0.3, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 }
-# Beside the building's south corner the toe is only 3.9 m from the wall, and at (-16, -20) it passes 0.2 m from the point. Moved so far,
-# the slopes there stay under 45 degrees (chosen).
-MOVED = {(16, -8): 1.68, (20, -4): 1.68, (-16, -20): 0.1}
+# At (-16, -20) the toe passes 0.2 m from the point. Moved so far, the slope there stays under 45 degrees (chosen).
+MOVED = {(-16, -20): 0.1}
 # Where it meets the ground, from the west stairs round the south to the east ones (L). In front of the side door it is cut back to the
-# stairs' foot, so that the door is not buried (chosen; the brief's line would run on to 17, 19.5).
+# stairs' foot, so that the door is not buried (chosen; the brief's line would run on to 17, 19.5). The building's east corner stands 3.1 m
+# from the flyover. There the toe goes 0.4 m out past the flyover's line, so that the slope stays under 45 degrees (chosen).
 TOE = (
     (-23.5, 17.5), (-29, 12), (-31.5, 4.6), (-31.8, -3), (-27.1, -9.5), (-18.2, -18.2), (-14, -22.1), (-10, -29), (-2, -29),
-    (38, 11), (34.2, 18.5), (22.5, 19.18),
+    (14, -13), (17.28, -10.28), (22.28, -5.28), (25, -2), (38, 11), (34.2, 18.5), (22.5, 19.18),
 )  # fmt: skip
 TOE_ROUND = 0.3  # how much the rounding takes off a corner of the toe (chosen)
 AT_WALL, BELOW, BELOW_SLOPE = 3.35, -0.5, 0.7  # brief; brief; metres down for each metre out (chosen, the banks' own is 0.4 to 0.8)
@@ -169,13 +169,13 @@ PAINTS = {
     "cab": ("cab_glass", "#151B1B", 0.10, 2),  # at the foot; CAB_HEAD at the head
     "glass": ("base_glass", "#33383A", 0.60, 1),
     "steel": ("steel_brown", "#635753", 0.85, 1),  # brief: #665852, which the app drew up to L* 29 in sun (chosen)
-    "matt": ("matt_top", "#EBEBE8", 0.90, 1),  # the base roof (brief: #D3D4D2, too dark in the app; chosen); CAB_TONE shades it for the cab's
+    "matt": ("matt_top", "#EBEBE8", 0.90, 1),  # the base roof, from NAIP: neutral, L* 88 at least in 2022; CAB_TONE shades it for the cab's
     "pale": ("pale_box", "#B9BDBF", 0.85, 1),
     "dark": ("dark_gap", "#3A3C3E", 0.90, 1),
-    "earth": ("bank_earth", "#DDD3C8", 0.95, 1),  # brief: #BFB7AF, too dark beside the satellite picture on every side (chosen)
+    "earth": ("bank_earth", "#DDD3C8", 0.95, 1),  # chosen to sit beside the drawn ground, not measured: NAIP reads #978167, a hard seam in the app
     "lamp": ("obstruction_light", "#C4756F", 0.50, 1),
 }
-CAB_HEAD, BAND_JOINT, CAB_ROOF = "#283432", "#5F453F", "#BDB4A9"  # brief
+CAB_HEAD, BAND_JOINT, CAB_ROOF = "#283432", "#5F453F", "#BDB4A9"  # brief; the cab roof from NAIP, L* 72 to 77
 CAB_TONE = textures.to_linear(textures.rgb(CAB_ROOF)) / textures.to_linear(textures.rgb(PAINTS["matt"][1]))
 RED_LIGHT = (1.0, 0.05, 0.02)  # brief; linear, as the next two
 CAB_LIGHT, ENTRY_LIGHT = ((0.044, 0.041, 0.038), (0.030, 0.028, 0.026)), (0.40, 0.336, 0.256)  # at the foot and at the head; brief
@@ -528,7 +528,7 @@ FRONT_PATH = ((FRONT_HALF, NOTCH_FRONT), (FRONT_HALF, FRONT), (-FRONT_HALF, FRON
 FAR_BAND, NEAR_BAND = ROOF_BANDS[0][0], ROOF_BANDS[1][0]
 BACK_PATH = (
     (NOTCH_W, NOTCH_FRONT), (NOTCH_W, FAR_BAND), (NOTCH_W, NOTCH_BACK), (WEST, NOTCH_BACK), (WEST, BACK),
-    (BOXES[3][0][0] + INTO, BACK), (BOXES[3][0][1] - INTO, BACK), (-ROOF_FALL, BACK), (0.0, BACK), (ROOF_FALL, BACK),
+    (-ROOF_FALL, BACK), (0.0, BACK), (ROOF_FALL, BACK),
     (EAST, BACK), (EAST, NOTCH_BACK), (NOTCH_E, NOTCH_BACK), (NOTCH_E, FAR_BAND), (NOTCH_E, NOTCH_FRONT),
 )  # fmt: skip
 
@@ -635,17 +635,16 @@ def build_roof_deck(solid):
     hole = five((0, SHAFT[0][1] - INTO))  # its corners look to 64, 352, 280, 208 and 136
     ridge = (0.0, SHAFT[0][1] - INTO)
     boxes = beside_shaft, plant, lower_plant, on_corner = [under_box(n) for n in range(4)]
-    on_corner[:2] = [(u, BACK) for u, _ in on_corner[:2]]
     fold, end = ROOF_FALL, FAR_BAND
     # Two boxes stand across a fold: each of the two lengths beside it goes round its own half of the box.
     lengths = [[(fold, BACK), (EAST, BACK), (EAST, NOTCH_BACK), (NOTCH_E, NOTCH_BACK), (NOTCH_E, end), (fold, end)]]
     lengths.append([(-fold, end), (NOTCH_W, end), (NOTCH_W, NOTCH_BACK), (WEST, NOTCH_BACK), (WEST, BACK)])
-    lengths[-1] += [*(on_corner[n] for n in (0, 3, 2, 1)), (-fold, BACK), *half_round(plant, -fold, -1)]
+    lengths[-1] += [(-fold, BACK), *half_round(plant, -fold, -1)]
     lengths.append([(0.0, BACK), (fold, BACK), (fold, end), (0.0, end), *half_round(beside_shaft, 0.0, 1), ridge, hole[1], hole[0], hole[4]])
     lengths.append([(-fold, BACK), (0.0, BACK), hole[4], hole[3], hole[2], ridge, *half_round(beside_shaft, 0.0, -1), (0.0, end), (-fold, end)])
     lengths[-1] += half_round(plant, -fold, 1)
-    for outline in lengths:
-        solid.flat(outline, roof_at, "matt", [lower_plant] if outline is lengths[-1] else ())
+    for outline, holes in zip(lengths, ((), [on_corner], (), [lower_plant])):
+        solid.flat(outline, roof_at, "matt", holes)
     build_roof_front(solid)
     for loop, cut in zip(boxes, (0.0, -fold, None, None)):  # a steep pit under each, with no level face to show through its walls
         (west, south), _, (east, north), _ = loop
@@ -762,9 +761,7 @@ def bank_plan():
     """The bank's corners: its toe, the same line at its lowest slope, its line inside the walls, and the points between."""
     (_, east), (west, inner) = STAIRS
     toe = [(IN_W, STAIR_TOE), (inner, STAIR_TOE), *rounded([(west, STAIR_TOE), *TOE, (east, STAIR_TOE)]), (IN_E, STAIR_TOE)]
-    (box_w, box_e), (box_s, _), *_ = BOXES[3]  # the bank ends inside the walls of the box on the corner too
-    corner_box = [(box_e - INTO, IN_BACK), (box_e - INTO, box_s + INTO), (box_w + INTO, box_s + INTO), (box_w + INTO, IN_BACK)]
-    wall = [(IN_E, STAIR_BEND[0]), (IN_E, STAIR_HEAD), (IN_E, 2.5), (IN_E, IN_BACK), (8.5, IN_BACK), (0, IN_BACK), (-8.5, IN_BACK), *corner_box]
+    wall = [(IN_E, STAIR_BEND[0]), (IN_E, STAIR_HEAD), (IN_E, 2.5), (IN_E, IN_BACK), (8.5, IN_BACK), (0, IN_BACK), (-8.5, IN_BACK)]
     wall += [(IN_W, IN_BACK), (IN_W, 2.5), (IN_W, STAIR_HEAD), (IN_W, STAIR_BEND[0])]
     heights = {(u, v): z for v, row in TABLE.items() for u, z in zip(TABLE_U, row) if z and not (abs(u) == 20 and v > 8)} | MOVED
     folds = []  # beside the blocks the bank follows the stairs: these lines stay edges of it
@@ -1192,7 +1189,7 @@ def measure_bank(report, model):
     worst = max(off, key=off.get)
     report.at_most(f"bank, farthest from the height table, at {worst}", off[worst], 0.25)
     walls = [(u, BACK - 0.01) for u in np.arange(-15, 17, 0.5)] + [
-        (side, v) for side in (WEST - 0.01, EAST + 0.01) for v in np.arange(-4.4, STAIR_HEAD, 0.5)
+        (side, v) for side in (WEST - 0.01, EAST + 0.01) for v in np.arange(BACK + 0.1, STAIR_HEAD, 0.5)
     ]
     along = [height(*place) for place in walls]
     report.near("bank at the walls, lowest", min(along), AT_WALL, 0.05)

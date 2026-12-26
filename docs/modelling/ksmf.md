@@ -6,7 +6,7 @@ The tower is complete and installed, and has been seen in the app by day, in low
 
 ## Control tower
 
-Built by `scripts/scenery/ksmf/tower.py`: about 4,900 triangles, 0.8 MB, 11 materials, 5 images. The base building and the earth bank round it are part of it.
+Built by `scripts/scenery/ksmf/tower.py`: about 5,000 triangles, 0.8 MB, 11 materials, 5 images. The base building and the earth bank round it are part of it.
 
 ### Measuring the real tower
 
@@ -16,6 +16,10 @@ Built by `scripts/scenery/ksmf/tower.py`: about 4,900 triangles, 0.8 MB, 11 mate
 - **The bar in the middle of each side is pale outside.** That photo shows it at L\* 32 to 38 in shade, beside glass at 21, and at 62 to 69 in sun, beside glass at 29. So its outer face has a strip 0.09 m wide in the pale lines' colour between two edges of steel. The corner bars stay dark.
 - **The walkway's rail leans outward** by about 0.2 m at its top in the same photo. It is built upright.
 - **The app's ground is where the brief has it.** It lies at 7.01 m at the axis with terrain flattening on and at 6.79 m with it off, level within 0.07 m at all six points of the bank's rule. The eye is 40.22 and 40.44 m up.
+- **The plan fits NAIP and the lidar.** The back edge is within 0.2 m of every reading of the laser; NAIP has it at -5.6 and -5.95. The west and east edges lie between the two sources, 0.3 to 0.4 m from the lidar's and 0.1 to 0.3 m from NAIP's. The front stands on the laser's outermost returns.
+- **The toe fits the kerb.** On the west and south-west it runs along the inner edge of the pale kerb in both NAIP photos, within about 1 m. The stairs cannot be checked: in both photos shadow or lean hides their edges.
+- **Look for an edge in the laser's brightness when the heights do not show it.** The earth behind the roof is only 0.1 m higher than the roof, and that step is easily misplaced by a metre. White roofing against soil is a clear step in brightness, 60 to 49 thousand. Two NAIP photos that lean different ways then settle it.
+- **NAIP's whites are cut off.** The base roof is within a few steps of the brightest pixel in both years, so its lightness is a lower limit. Concrete, soil and the cab roof lie well below that.
 
 ### Building it
 
@@ -69,5 +73,5 @@ Measure the ground at the six points in the brief before each new release of the
 - **From inside, the bars' feet reach about 1.5 degrees past the deck's inner edge,** more than 42 degrees under the horizon, where the ground shows through the undrawn shaft.
 - **At night the shaft's courses differ slightly in hue,** olive beside brown: so dark a colour has only a few steps on the screen.
 - **The bank's sides differ under the blue sky colour.** There the south side stands 5 L\* over the soil at its toe and 9 over the darker soil farther off.
-- **The base roof is one plain tone,** where the aerial shows grey repair strips and stains.
+- **The base roof is one plain tone,** where NAIP shows grey repair strips and stains.
 - **Bushes, stair rails and lamp posts are left out,** as the brief has it, so the bank looks barer than the real one.
