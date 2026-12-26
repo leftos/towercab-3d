@@ -15,12 +15,12 @@ Sacramento International as it stands: the control tower with its base building 
 
 ## How to read the numbers
 
-- **P** is published, **L** is measured in the USGS lidar, **N** is read in a NAIP aerial photo, **A** is measured on another aerial (Terminal B and the garage only), **M** is measured in a photo whose camera was solved, **F** is estimated from a photo, **I** is inferred. Anything whose present state no source shows is marked UNCONFIRMED.
+- **P** is published, **L** is measured in the USGS lidar, **N** is read in a NAIP aerial photo, **A** is measured on another aerial (the garage only), **M** is measured in a photo whose camera was solved, **F** is estimated from a photo, **I** is inferred. Anything whose present state no source shows is marked UNCONFIRMED.
 - **Lidar**: [USGS 3DEP CA_NoCAL_Wildfires_B5a_2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_CA_NoCAL_Wildfires_B5a_2018/ept.json). The name says 2018, but the points here were flown on **10 February 2019**, by their own time stamps. It holds about 4 returns a square metre and is the only public survey found for the airport.
 - **The garage is newer than the lidar.** Every garage height is M, tied to the lidar through its neighbours.
 - **The laser hardly saw the tower's walls**: about 200 returns on the shaft, and none on the cab glass.
 - **Elevations** are in the lidar's own datum, NAVD88 by 3DEP practice.
-- **Aerial photos of the tower and its base building**: the federal NAIP program, public domain, 0.6 m pixels, [26 June 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/38121/m_3812120_nw_10_060_20240626.tif) and [21 June 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/38121/m_3812120_nw_10_060_20220621.tif). Both lie within 0.5 m of the lidar on the ground.
+- **Aerial photos of the tower, its base building and Terminal B**: the federal NAIP program, public domain, 0.6 m pixels, [26 June 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/38121/m_3812120_nw_10_060_20240626.tif) and [21 June 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/38121/m_3812120_nw_10_060_20220621.tif). Both lie within 0.5 m of the lidar on the ground.
 - **Tall things lean in both.** In 2024 a point is drawn 0.46 m too far north for each metre of its height, in 2022 0.28 m too far west. Never read a position off a roof without taking that out.
 - **OSM** ids, tags and geometry were read on 25 December 2026.
 
@@ -28,11 +28,11 @@ Sacramento International as it stands: the control tower with its base building 
 
 | Photo | Used for | Misfit |
 |---|---|---|
-| [P-4, garage corner and tower from the south-west, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-4.jpg) | cab levels, shaft, whips, garage | 1.5 pixels, about 0.1 m at the tower |
-| [P-74, garage from the south-south-east, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-74.jpg) | lift towers, east wall, ramp | 5 pixels, 0.2 to 0.5 m |
+| [P-4, garage corner and tower from the south-west, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-4.jpg) | cab levels, shaft, whips, garage; Terminal B's front, east half | 1.5 pixels, about 0.1 m at the tower |
+| [P-74, garage from the south-south-east, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-74.jpg) | lift towers, east wall, ramp; Terminal B's west side | 5 pixels, 0.2 to 0.5 m |
 | [P-1, garage south face, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-1.jpg) | south face, west ramp | 2 pixels, about 0.1 m |
 | Tower from the north car park, figure 1-2 of the [FAA assessment](https://www.faa.gov/sites/faa.gov/files/SMF_Draft_ATCT_Supplemental_EA_03April2026_508.pdf), published April 2026 | second check of the cab, vents, base front | 1.5 pixels, about 0.05 m |
-| [Terminal B at dusk](https://populous.com/uploads/2025/07/SMF_Populous_Fentress.jpg), undated, before the garage was built | glass front, louvres, night look | 2 pixels along the roof edges, more at their inner ends |
+| [Terminal B at dusk](https://populous.com/uploads/2025/07/SMF_Populous_Fentress.jpg), undated, before the garage was built | glass front, louvres, night look | 2 pixels along the roof edges, more at their inner ends. The east half reads up to 1.5 m too far out |
 
 The three garage photos carry their date in the file name only. Their cameras were solved together, with one focal length. The cameras are under "Silhouette check".
 
@@ -178,21 +178,18 @@ Photo P-4 is close to neutral: sunlit white paint in it reads `#E8E9DB`, a littl
 
 ## Terminal B
 
-Figures marked A come from Esri's pictures and are measured again on a free source before the building is modelled.
-
-- **Those pictures**: at level 19 **24 January 2026**, 0.31 m pixels, with the garage half built; at levels 20 and 21 the county's own survey of **28 February 2022**, 0.076 m pixels. Both lie within about 1 m of the lidar on the ground.
-- **Tall things lean in them.** In January 2026 a point 10 m up is drawn 3.7 m too far north and 1.6 m too far east.
+Every figure here comes from the lidar, NAIP or a ground photo. Roof, walls and kerbs were measured again on them, and nothing rests on Esri's pictures any more. The [brief](../briefs/ksmf-terminal-b.md) has the full tables.
 
 ### Present state
 
-- The roof of the January 2026 aerial is the roof of the 2019 lidar and the 2022 aerial. Its south-west and south-east ends show in the photos of 23 October 2026, unchanged.
-- **New since the lidar**: the pedestrian walkway now meets the building's north side, west of the station. That joint belongs to part 2.
+- The roof is the same in the lidar of 2019 and in NAIP of 2022 and 2024. Its south-east end, the front's louvres, the west side's louvres and the west canopies show in the photos of 23 October 2026, unchanged.
+- **New since the lidar**: the pedestrian walkway now meets the building's north side, west of the station. Neither NAIP photo has it, so its place is still to be measured on a free source. That joint belongs to part 2.
 - Opened in October 2011 (search extract). Corgan with Fentress ([Building Design + Construction](https://www.bdcnetwork.com/home/news/55161184/long-span-steel-roof-framing-provides-airport-with-open-spaces-evokes-natural-wonders)).
 
 ### Local frame
 
 - **u** runs across the building at bearing **90.7**, from the Garage 2 side to the Garage 1 side, and **v** along 0.7, away from the tower. Zero is the middle of the glass spine. Zero height is the south plaza, **8.25 m** elevation.
-- The arched halls mirror each other about u 0 within 0.2 m.
+- The arched halls mirror each other about u 0 within 0.2 m. From the tower's cab the origin is 138 m off, the edge of the front roof 82 m and the foot of the glass 97 m.
 - Origin: **38.691749, -121.591464**, 133 m from the tower at bearing 342. `rotation` is 90.7.
 - Ground: the streets on both sides lie 0.4 m lower than the plaza.
 
@@ -215,9 +212,11 @@ All L. Each arch is a true circle arc over the width of one wing; every strip fi
 | Low | u 52.6, height 19.35 | u 23.9, height **23.9** | u 10 to 11, height 22.9 | 93.8 m |
 
 - The numbers are for the east wing. The west wing is the same with u negative.
-- The high strips overhang the low ones on both sides by up to 2.4 m. The step between them, 2.7 m, holds a strip of windows (F).
-- **Glass spine**: u -9.35 to 9.3, v -39.8 to 39.4. Its top is an arc of radius 43.8 m: 27.15 m at the edges and **28.25 m** in the middle. Nothing else on the building is higher.
-- The roof's edge band is about 1.05 m deep (M). The sun roof beyond the glass is an open grid on ribs, and its inner ends beside the spine are cut on a slant.
+- The high strips overhang the low ones on both sides. The step between them, 2.7 m, holds an edge band 1.1 m deep and a strip of windows 1.6 m high, with a post every 3.08 m (M). The laser saw the low roofs for 0.5 to 0.8 m under the overhang; how far back the windows stand is not known.
+- **Outside |u| 49** every strip lies 0.1 m lower than its arc, along a dark line that both NAIP photos show.
+- **Glass spine**: u -9.35 to 9.3, v -39.8 to 40.1. Its top is an arc of radius 43.8 m: 27.15 m at the edges and **28.25 m** in the middle. Nothing else on the building is higher.
+- **The spine's grid**: bars every 1.54 m across and 1.45 m along, every second one along stronger (N, both years).
+- **The sun roof's edge band is 1.2 m deep** (M, two photos: 1.1 to 1.33), and its rim stands 0.4 m over the panels inside (L). Inside, it is a fine grating on ribs: 17 of 100 laser points went through. Its inner ends are straight at |u| 6.0 (L). All eaves slope in under their tip, by about 1.5 m (M).
 
 ### Glass front
 
@@ -225,16 +224,17 @@ From the solved dusk photo (M) and the lidar.
 
 | Part | Value |
 |---|---|
-| Glass plane | v -40.5 |
-| West front | u -46.1 to -6.1 at the foot; the outer edge leans out to -48.0 at 18.5 m |
-| East front | the mirror image, u about 6 to 8 at the spine and 46.4 outside |
-| Upright posts | every 3.08 m |
-| Solid grey band, the edge of the departures floor | 4.6 to 6.6 m |
-| Louvres on the wings | 11 level blades, 0.92 m apart, from 8.7 to 17.7 m, from u 44.6 inward to about 7.5 |
-| Louvres on the spine | 19 blades, 1.07 m apart, from 7.6 to 26.7 m, u -4.5 to 4.7 |
+| Glass plane | v **-39.6** (L); the louvres stand in front of it, out to -40.57 |
+| West front | u -46.2 to -5.65; the outer edge is upright to 6.7 m, then leans out by 9.5 degrees to -48.4 at 19.8 m |
+| East front | the mirror image |
+| Round columns beside the spine | u -5.65 and 5.65, 0.6 m across |
+| Upright posts | every 3.08 m, \|u\| 7.7 to 44.7; both photos agree within 0.1 m |
+| Solid grey band, the edge of the departures floor | 4.8 to 6.7 m |
+| Louvres on the wings | 11 slanted blades, 0.92 m apart, lower edges at 9.2 to 18.4 m, each 0.62 m high, \|u\| 7.7 to 44.7 (L, M) |
+| Louvres on the spine | **22** blades, **0.92 m** apart, lower edges at 7.4 to 26.7 m, u -4.6 to 4.6 (L, M) |
 
 - The corner strip outside the louvres, 1.5 m wide at the foot, is bare glass.
-- The east and west walls lean outward with that edge, about 6 degrees.
+- The west wall leans outward with that edge and carries the same louvres above the canopies, lower edges at 12.0 to 18.4 m (L, M). The east wall shows in no photo.
 
 ### Behind the arches
 
@@ -242,12 +242,17 @@ All L.
 
 | Part | Plan, u and v | Height |
 |---|---|---|
-| Low link roof, glazed in the middle | u -43 to 47, v 40 to 48 | 18.85 m |
+| Low link roof, with a low hump in the middle | \|u\| to **45.1**, v 40 to 48.3 | 18.85 m, hump 19.1 m |
+| Ledges beside it | \|u\| 45.1 to 47.8, v 41.5 to 47.8 | 10.5 m |
 | Flat-roofed block, walls | u -51.1 to 51.1, v 49 to 66 | |
-| Its roof deck | | 23.5 m |
+| Its roof deck, with a raised shelf along the edges | | 23.5 m, shelf 24.1 m |
+| Lines of bars in its north wall: glass, by the look of them (I) | \|u\| 14.5 to 50, v 66 | 6.7, 8.0, 9.8, 11.7, 14.4 and 16.2 m |
+| Window band under the rim, west and east | | 19.2 to 22.9 m |
 | Its raised rim, a thin frame standing out past the walls | u -53.1 to 53.1, v 46.9 to 67.2 | **25.55 m** |
-| Dish and plant on that roof | u -12 to -9, v 58 to 62 | up to 27 m |
-| Train station | u -14.1 to 14.1, v 66 to 102.6 | 23.1 m |
+| Dish on that roof | u -15 to -11.5, v 56.5 to 60 | up to 27.4 m |
+| Train station, roof; its walls at \|u\| 13.1 | u -14.1 to 14.1, v 66 to 102.6 | 23.1 m |
+| Glass in its east wall (N 2022) | v 76.4 to 101 | 13.8 to 19.9 m |
+| Dock roofs in the north-east | u 13.2 to 51.2, v 66 to 77.1 | 5.05 and 4.75 m |
 
 ### Kerbs and canopies
 
@@ -255,13 +260,14 @@ All L; both sides alike.
 
 | Part | Plan | Height |
 |---|---|---|
-| Departures road deck | from the building out to u 72 | 6.4 m, its wall 7.4 m |
-| Upper canopies, V-shaped with a valley | u 47.3 to 59.0, valley at 52.3 to 53.2, v -55.5 to 59.6 with a gap at the footbridges | tips 11.7 to 11.85, valley 10.9 m |
-| Lower canopies over the outer kerb | u 71.7 to 78.6, v -38.4 to 57 | 5.5 m outside, 4.95 m inside |
-| Footbridges to the garages | v 31.4 to 37.7, west to u -99, east to u 124 | roof 17.55 m, floor 13.3 m |
+| Departures road deck, wide part | from the building out to u 72.4, v -65.0 to 74.5 | road 6.47 m inside to 6.25 outside, footway 6.7 m, walls 7.4 to 7.5 m |
+| Upper canopies, V-shaped with a valley | u 47.3 to 59.0, valley at 52.8, v -55.6 to **48.0** with a gap at the footbridges, v 31 to 37.8 | tips 11.8 to 11.85, valley 10.9 m |
+| Lower canopies over the outer kerb | u 72.4 to 78.6, v -38.4 to 55.6 | 5.55 m outside, 5.0 m inside |
+| Footbridges to the garages | v 31.35 to 37.7, west to u -99, east to u 117 | roof 17.6 m at the terminal, 17.2 m at the east end, floor 13.3 m |
+| Stair tower at the east bridge's end | u 118.1 to 125.8, v 25.6 to 47.1 | 20.1 m |
 
 - The road deck falls south of v -60: 5.7 m at v -105.
-- **Decide with the art director** whether the model brings the departures deck. The canopies stand on it, and OSM has it only as a road.
+- **The model brings the departures deck** over v -65 to 74.5. The canopies stand on it, and OSM has it only as a road.
 
 ### Published figures
 
@@ -283,12 +289,14 @@ All L; both sides alike.
 
 | Part | Measured | What it is |
 |---|---|---|
-| Arched roofs, from above | `#E2E0DE`, 28 February 2022 | pale metal with fine seams running north to south |
-| Flat roofs | `#FCFCF8`, 2022 | white |
-| Spine from above | `#566C6C`, 2022 | green-grey glass in a pale grid |
-| Roof edge in sun | `#E9E7D7`, 23 October 2026 | white-painted metal |
+| Arched roofs, from above | NAIP 2024: neutral, 0.80 of the white flat roof beside them; 2022: 0.4 to 0.6 of it, bluish | pale satin metal, build with `#C3C5C6`; its seams are not resolved |
+| Flat roofs | near NAIP's white limit in both years | white, `#EBEBE8` as on the tower's base roof |
+| Spine from above | NAIP 2024, not calibrated: `#7F918E`, grid and sky included | green-grey glass in a pale grid |
+| Roof edge in sun | `#E7E3D7`, 23 October 2026 | white-painted metal |
+| Louvres in sun | `#B5B0A2` and `#B7B4A4`, 23 October 2026 | pale warm grey metal |
+| Front glass by day | `#768585`, 23 October 2026 | grey-green, sky and hall in it |
 | Under the overhang | `#3B4048`, 23 October 2026 | in shade |
-| Departures deck | `#C0C0BC`, 2022 | concrete |
+| Departures deck, wall in sun | `#C2BDB2`, 23 October 2026 | concrete |
 
 ### At night
 
@@ -301,9 +309,9 @@ From the dusk photo. It has a strong violet cast: its sky reads `#DBD8F6` and th
 
 ### What a controller would notice
 
-1. It fills the view to the north, from 80 to 235 m off, and **the controller looks down on it**. The spine's top is 11 m below the eye.
+1. It fills the view to the north, from 75 to 233 m off, and **the controller looks down on it**. The spine's top is 11 m below the eye.
 2. The rows of white arches with dark gaps between them, and the dark glass spine down the middle, matter more than the glass front.
-3. The slatted roof edge on the near side, 9 to 11 degrees below the horizon, hides the upper part of the glass.
+3. The slatted roof edge on the near side, 9 to 14 degrees below the horizon, hides the glass above about 21 m. All the louvres show.
 4. The big red rabbit in the hall, "Leap", and the other works inside are art. Leave them out.
 
 ## Parking Garage 2
@@ -465,7 +473,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 
 - **Tower**: P-4 for the outline, since the whole shaft and cab stand against the sky. The lowest few metres are behind a tree. The FAA figure then checks the cab from below and from the other side.
 - **Garage**: P-74 and P-1 together. P-4 shows the south-east corner and the east ramp too.
-- **Terminal B**: the dusk photo for the front. For the roof lay the plan over the 2022 aerial.
+- **Terminal B**: the dusk photo for the west half of the front, P-4 for the east half by day and P-74 for the west side. For the roof lay the plan over the NAIP photos.
 
 ## Where sources disagree
 
@@ -487,9 +495,8 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Tower: number, place and flash of the red lamps | two steady red lamps on opposite corners of the roof rim |
 | Tower: the wall between catwalk and lower red band | concrete coloured, half width 3.2 m, one door |
 | Tower: south and east sides of the shaft | plain, with the same joints and no vents |
-| Terminal B: east and west walls behind the canopies | glass with the same posts, no louvres |
-| Terminal B: north side of the flat-roofed block | plain white panels; leave the walkway joint to part 2 |
-| Terminal B: colours of the front in daylight | white metal and grey-green glass as on the garage's towers |
+| Terminal B: east wall behind the canopies | the mirror image of the west one, louvres included |
+| Terminal B: north side of the flat-roofed block | glass from 6.7 to 17.2 m, white panel above; leave the walkway joint to part 2 |
 | Garage: west, north-west and north walls, seen in no photo | open white frame on the west and north-west, panels on the north |
 | Garage: depth of the lift towers, and the third one's lower part | 13 m, all three alike |
 | Garage: roof as finished, with signs, solar panels or cars | empty deck |
@@ -504,8 +511,8 @@ Links only. The photos are under their owners' rights and are not committed.
 | Link | Shows | Date |
 |---|---|---|
 | [USGS lidar CA_NoCAL_Wildfires_B5a_2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_CA_NoCAL_Wildfires_B5a_2018/ept.json) | tower, base building, Terminal B, old lift tower | 10 February 2019 |
-| NAIP aerial photos of [2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/38121/m_3812120_nw_10_060_20240626.tif) and [2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/38121/m_3812120_nw_10_060_20220621.tif) | base building's outline, colours of roofs and soil | 26 June 2024 and 21 June 2022 |
-| [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) | plan of Terminal B and the garage only, to be measured again | 24 January 2026 and 28 February 2022 |
+| NAIP aerial photos of [2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/38121/m_3812120_nw_10_060_20240626.tif) and [2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/38121/m_3812120_nw_10_060_20220621.tif) | base building's outline, Terminal B, colours of roofs and soil | 26 June 2024 and 21 June 2022 |
+| [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) | plan of the garage only, to be measured again | 24 January 2026 and 28 February 2022 |
 | [Photo P-4](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-4.jpg) | **newest view and best outline of the tower** | 23 October 2026, by file name |
 | [Photo P-74](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-74.jpg) | **garage from above**, lift towers, east ramp | 23 October 2026, by file name |
 | [Photo P-1](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-1.jpg) | garage south face, west ramp, toll canopy, office | 23 October 2026, by file name |
