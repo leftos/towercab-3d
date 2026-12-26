@@ -825,7 +825,7 @@ The terrain flattening system:
 
 Terrain flattening data is available for airports worldwide:
 - **Runways**: Elevation data from OurAirports database
-- **Taxiways/Aprons**: Polygon data from X-Plane apt.dat files
+- **Taxiways/Aprons**: Polygon data from the X-Plane Scenery Gateway airports shipped with X-Plane 12
 
 ### Settings
 

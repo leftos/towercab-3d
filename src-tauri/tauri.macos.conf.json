@@ -7,6 +7,7 @@
       "resources/airports.json",
       "resources/runways.csv",
       "resources/airport-surfaces.json.gz",
+      "resources/airport-surfaces-LICENSE-GPL-2.0.txt",
       "resources/aerodromes.json.gz",
       "resources/tower-positions/**/*",
       "mods/**/*",

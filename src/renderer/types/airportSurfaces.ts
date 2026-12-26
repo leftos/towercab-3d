@@ -89,8 +89,12 @@ export interface AirportSurfacesMeta {
   airport_count: number
   /** Total number of pavement polygons */
   total_pavements: number
-  /** License information */
+  /** SPDX identifier of the data's licence ("GPL-2.0"); the full text ships beside the data file */
   license: string
+  /** Where the data comes from, the header line of the apt.dat it was built from, and its licence */
+  notice: string
+  /** Dated statement of how the data was changed from that apt.dat */
+  modified: string
 }
 
 /**
