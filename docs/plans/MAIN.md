@@ -26,8 +26,6 @@
     - [ ] TC3D-567 Install and remove official scenery from the running app · release vNext
       - [ ] TC3D-586 Add the scenery public key and try the download end to end · release vNext
     - [ ] TC3D-553 Offer official scenery in the app: cards, banner and splash · release vNext
-    - [/] TC3D-605 Give each airport's scenery its own version and release · release vNext
-      - [ ] TC3D-609 Scenery versions, part 3: the app and the dev tools read versions · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
@@ -68,7 +66,7 @@
 - [ ] TC3D-335 Replace the cloud value noise and one-sample lighting with Perlin-Worley noise and multi-scattering · release vNext
 - [ ] TC3D-337 Draw rain droplets on the tower cab glass · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
-- [ ] TC3D-604 Try rain splashes on wet ground and let the owner decide · release vNext
+- [/] TC3D-604 Try rain splashes on wet ground and let the owner decide · release vNext
 
 ## OSM buildings
 
@@ -141,6 +139,7 @@
 - [ ] TC3D-496 Mark an MSFS aircraft folder for re-reading whenever any read in it fails · release vNext+1
 - [ ] TC3D-514 Convert MSFS models for remote browsers when no cache folder is set · release vNext+1
 - [ ] TC3D-594 Scan a model source once when it is switched on, not twice · release vNext+1
+- [ ] TC3D-617 Show newly converted aircraft models after Clear Cache · release vNext+1
 
 ## Aircraft motion model
 
@@ -224,11 +223,10 @@
 - [ ] TC3D-561 Give the tile cache menu an entry for the Low level's 200 tiles · release vNext+1
 - [ ] TC3D-565 Export and import the shared label and traffic settings, not the page's stale copies · release vNext+1
 - [ ] TC3D-568 Settings drawer: replace the Settings modal · release vNext
-  - [ ] TC3D-92 Expose settings to agents through window.__tc3d.settings · release vNext
   - [ ] TC3D-93 Build the settings export tree from the registry and delete the old Settings tabs · release vNext
   - [ ] TC3D-94 Document the settings drawer · release vNext
   - [ ] TC3D-569 Merge feat/settings-drawer to main (#278) · release vNext
-  - [ ] TC3D-611 Settings drawer: section links, change dots on the rail, and the waiting-for-restart button · release vNext
+  - [/] TC3D-611 Settings drawer: section links, change dots on the rail, and the waiting-for-restart button · release vNext
 - [ ] TC3D-589 Show that an update check is running and what it found · release vNext+1
 - [ ] TC3D-590 Say that weather interpolation works only without a selected airport · release vNext+1
 
@@ -311,6 +309,7 @@
 - [ ] TC3D-536 Raise the Rust toolchain to 1.101.0
 - [ ] TC3D-537 Route the dev app and vNAS builds to the builder
 - [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
+- [ ] TC3D-618 Try the headless shell in place of Edge for stills and playwright-headless
 
 ## Dependency updates
 
@@ -374,15 +373,11 @@
 - [ ] TC3D-593 Flatten the runway at once when flattening is turned on · release vNext+1
 - [ ] TC3D-597 Draw aircraft outlines again when Aircraft Outlines is on · release vNext+1
 - [ ] TC3D-598 Smooth the rough edges of the Aircraft Models settings: brightness, cache count, small arrows · release vNext+1
-- [ ] TC3D-602 Handle a refused Google Maps key: tell the user, keep it out of the log, stop piling up layers · release vNext
 - [ ] TC3D-603 Keep the ground dark at night when an imagery colour slider moves · release vNext+1
 
 ## No project
 
 - [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext+1
-- [ ] TC3D-612 Skip hidden pooled aircraft models when updating a frame · ships when ready
-- [ ] TC3D-613 Stop the aircraft panel re-rendering on every heading change · ships when ready
-- [ ] TC3D-614 Stop drawing a returning aircraft as another type after a pan · ships when ready
 - [ ] TC3D-615 Send model details to an inset opened later, so its aircraft are not all B738s · release vNext+1
 - [ ] TC3D-616 Merge the pieces of the built-in aircraft models to cut draw commands · release vNext+1
 
@@ -401,7 +396,7 @@
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
 - [rendering-opportunities-design.md](rendering-opportunities-design.md) — TC3D-16, TC3D-56, TC3D-57, TC3D-58, TC3D-59
-- [settings-drawer.md](settings-drawer.md) — TC3D-92, TC3D-93, TC3D-94, TC3D-568, Settings drawer
+- [settings-drawer.md](settings-drawer.md) — TC3D-93, TC3D-94, TC3D-568, Settings drawer
 - [single-engine-assessment.md](single-engine-assessment.md) — Babylon to Cesium migration
 - [terrain-flattening-review.md](terrain-flattening-review.md) — TC3D-200, TC3D-207, TC3D-593
 - [terrain-smoothing-greenfield.md](terrain-smoothing-greenfield.md) — TC3D-210
