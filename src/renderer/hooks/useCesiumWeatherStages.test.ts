@@ -163,6 +163,50 @@ const airport = vi.hoisted(() => ({
 }))
 vi.mock('@/stores/airportStore', () => ({ useAirportStore: { getState: () => airport } }))
 
+const cloudNoise = vi.hoisted(() => {
+  type Arrive = (noise: object | null) => void
+  const fake = {
+    /** What the load gives, or 'pending' to leave it open until `arrive` */
+    loaded: {} as object | null | 'pending',
+    waiting: [] as Arrive[],
+    /** Loads asked for */
+    loads: 0,
+    /** Whether the graphics card takes no 3D texture */
+    textureless: false,
+    made: [] as { shape: object; detail: object; destroyed: boolean }[],
+    arrive(noise: object | null) {
+      for (const waiter of fake.waiting.splice(0)) waiter(noise)
+    },
+    reset() {
+      fake.loaded = {}
+      fake.waiting.length = 0
+      fake.made.length = 0
+      fake.loads = 0
+      fake.textureless = false
+    },
+  }
+  return fake
+})
+vi.mock('@/utils/cloudNoiseTexture', () => ({
+  loadCloudNoise: () => ({
+    // biome-ignore lint/suspicious/noThenProperty: a promise that is already there, so one render settles the clouds
+    then(arrive: (noise: object | null) => void) {
+      cloudNoise.loads++
+      if (cloudNoise.loaded === 'pending') cloudNoise.waiting.push(arrive)
+      else arrive(cloudNoise.loaded)
+    },
+  }),
+  createCloudNoiseTextures: () => {
+    if (cloudNoise.textureless) return null
+    const textures = { shape: { name: 'shape' }, detail: { name: 'detail' }, destroyed: false }
+    cloudNoise.made.push(textures)
+    return textures
+  },
+  destroyCloudNoiseTextures: (_viewer: unknown, textures: { destroyed: boolean }) => {
+    textures.destroyed = true
+  },
+}))
+
 const cesiumFakes = vi.hoisted(() => ({
   created: [] as Array<{ name: string; textureScale?: number; uniforms?: Record<string, () => unknown> }>,
   sampleTerrainMostDetailed: vi.fn(async () => [{ height: 0 }]),
@@ -199,7 +243,7 @@ vi.mock('cesium', async (importOriginal) => {
 })
 
 import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS, WEATHER_STAGE_GROUND_BLEND_MS, WET_GROUND_LOOK } from '@/constants'
-import { WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, WET_GROUND_SPLASHES } from '@/constants/weather'
 import {
   splashCellOffset,
   useCesiumWeatherStages,
@@ -319,6 +363,7 @@ function writeMetar(icaoId: string, hasThunderstorm: boolean): void {
 beforeEach(() => {
   hookState.unmount()
   hookState.reset()
+  cloudNoise.reset()
   cesiumFakes.created.length = 0
   options = OPTIONS
   Object.assign(settings.weather, {
@@ -341,6 +386,7 @@ beforeEach(() => {
 
 describe('useCesiumWeatherStages', () => {
   it('gives the main view the cloud pass resolution of its quality preset', async () => {
+    cloudNoise.loaded = 'pending'
     const viewer = fakeViewer()
     await renderSettled(viewer)
     expect(cloudTextures()).toEqual([0.5])
@@ -348,6 +394,245 @@ describe('useCesiumWeatherStages', () => {
     settings.weather.stageQuality = 'low'
     await renderSettled(viewer)
     expect(cloudTextures()).toEqual([0.5, 0.25])
+  })
+})
+
+describe('useCesiumWeatherStages cloud noise', () => {
+  const cloudPass = () => cesiumFakes.created.findLast((created) => created.textureScale !== undefined)
+  const uniform = (name: string) => cloudPass()?.uniforms?.[name]?.()
+  const composite = () =>
+    cesiumFakes.created.findLast((created) => created.name === WEATHER_STAGE_NAME) as { enabled: boolean } | undefined
+
+  beforeEach(() => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+  })
+
+  it('gives the cloud pass both noise cubes', async () => {
+    await renderSettled(fakeViewer())
+    expect(uniform('u_layerCount')).toBe(1)
+    expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
+    expect(uniform('u_detailNoise')).toBe(cloudNoise.made[0].detail)
+  })
+
+  it('draws no clouds until the noise is there, while the fog goes on', async () => {
+    cloudNoise.loaded = 'pending'
+    writeMetar('KOAK', false)
+    weather.currentMetar = { icaoId: 'KOAK', visib: 2 }
+    const viewer = fakeViewer()
+    expect(await renderSettled(viewer)).toBe(true)
+    expect(composite()?.enabled).toBe(true)
+    expect(cloudPass()?.uniforms).not.toHaveProperty('u_shapeNoise')
+    expect(uniform('u_layerCount')).toBe(0)
+
+    cloudNoise.arrive({})
+    await renderSettled(viewer)
+    expect(uniform('u_layerCount')).toBe(1)
+    expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
+  })
+
+  it('draws no clouds when the noise cannot be had, while the fog goes on', async () => {
+    cloudNoise.loaded = null
+    weather.currentMetar = { icaoId: 'KOAK', visib: 2 }
+    expect(await renderSettled(fakeViewer())).toBe(true)
+    expect(composite()?.enabled).toBe(true)
+    expect(uniform('u_layerCount')).toBe(0)
+    expect(cloudNoise.made).toHaveLength(0)
+  })
+
+  it('leaves the stage off when clouds without noise are all there is to draw', async () => {
+    cloudNoise.loaded = null
+    await renderSettled(fakeViewer())
+    expect(composite()?.enabled).toBe(false)
+  })
+
+  it('keeps the textures when the stage is added again to stay last or rebuilt for another preset', async () => {
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    const shape = uniform('u_shapeNoise')
+    const first = composite()
+    viewer.scene.postProcessStages.add({ name: 'added later' })
+    viewer.scene.preRender.raiseEvent()
+    await renderSettled(viewer)
+    expect(composite()).not.toBe(first)
+    settings.weather.stageQuality = 'low'
+    await renderSettled(viewer)
+    expect(cloudPass()?.textureScale).toBe(0.25)
+    expect(uniform('u_shapeNoise')).toBe(shape)
+    expect(cloudNoise.made).toHaveLength(1)
+    expect(cloudNoise.made[0].destroyed).toBe(false)
+  })
+
+  it('tears the edges at High and Medium, not at Low', async () => {
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    expect(uniform('u_erosion')).toBe(CLOUD_NOISE.erosion)
+    settings.weather.stageQuality = 'medium'
+    await renderSettled(viewer)
+    expect(uniform('u_erosion')).toBe(CLOUD_NOISE.erosion)
+    settings.weather.stageQuality = 'low'
+    await renderSettled(viewer)
+    expect(uniform('u_erosion')).toBe(0)
+  })
+
+  it('frees the textures with the view, and makes none for a view gone before the noise came', async () => {
+    await renderSettled(fakeViewer())
+    hookState.unmount()
+    expect(cloudNoise.made.map((textures) => textures.destroyed)).toEqual([true])
+
+    hookState.reset()
+    cloudNoise.reset()
+    cloudNoise.loaded = 'pending'
+    await renderSettled(fakeViewer())
+    hookState.unmount()
+    cloudNoise.arrive({})
+    expect(cloudNoise.made).toHaveLength(0)
+  })
+
+  it('gives a viewer swapped in its own cloud pass and frees the old textures', async () => {
+    cloudNoise.loaded = 'pending'
+    const first = fakeViewer()
+    await renderSettled(first)
+    cloudNoise.arrive({})
+    await renderSettled(first)
+    expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
+
+    const second = fakeViewer()
+    renderOnce(second)
+    // The second load resolves before React renders the cleared noise, as the window's kept load does.
+    cloudNoise.arrive({})
+    await renderSettled(second)
+    expect(cloudNoise.made[0].destroyed).toBe(true)
+    expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[1].shape)
+  })
+
+  describe('after a failed load', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      cloudNoise.loaded = null
+      return () => vi.useRealTimers()
+    })
+
+    it('draws the clouds once a later load succeeds, without a reload', async () => {
+      const viewer = fakeViewer()
+      await renderSettled(viewer)
+      expect(uniform('u_layerCount')).toBe(0)
+      cloudNoise.loaded = {}
+      await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS)
+      await renderSettled(viewer)
+      expect(cloudNoise.loads).toBe(2)
+      expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
+    })
+
+    it('asks no more once the view is gone', async () => {
+      await renderSettled(fakeViewer())
+      hookState.unmount()
+      await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS * 2)
+      expect(cloudNoise.loads).toBe(1)
+    })
+
+    it('does not retry when the graphics card takes no 3D texture', async () => {
+      cloudNoise.loaded = {}
+      cloudNoise.textureless = true
+      await renderSettled(fakeViewer())
+      await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS * 2)
+      expect(cloudNoise.loads).toBe(1)
+    })
+
+    it('makes no textures for a viewer destroyed while a retry is fetching', async () => {
+      const viewer = fakeViewer()
+      await renderSettled(viewer)
+      cloudNoise.loaded = 'pending'
+      await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS)
+      expect(cloudNoise.loads).toBe(2)
+      viewer.isDestroyed = () => true
+      cloudNoise.arrive({})
+      expect(cloudNoise.made).toHaveLength(0)
+    })
+  })
+})
+
+describe('useCesiumWeatherStages noise place', () => {
+  const START = { lat: 47, lon: -122 }
+  /** Just over the distance at which a followed aircraft takes the anchor with it */
+  const STEP_M = 5010
+  const M_PER_DEG_LAT = 111195
+
+  const cloudPass = () => cesiumFakes.created.findLast((created) => created.textureScale !== undefined)
+  const uniform = <T>(name: string): T => {
+    const read = cloudPass()?.uniforms?.[name]
+    if (!read) throw new Error(`the cloud pass has no ${name}`)
+    return read() as T
+  }
+
+  /** The frame on the ground at a position, and the noise place its uniforms give a point of it */
+  function frameAt(lat: number, lon: number) {
+    const toFixed = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(lon, lat, 0))
+    const fromFixed = Cesium.Matrix4.inverseTransformation(toFixed, new Cesium.Matrix4())
+    const east = Cesium.Cartesian3.clone(uniform<Cesium.Cartesian3>('u_noiseEast'))
+    const north = Cesium.Cartesian3.clone(uniform<Cesium.Cartesian3>('u_noiseNorth'))
+    const at = Cesium.Cartesian2.clone(uniform<Cesium.Cartesian2>('u_noisePlace'))
+    const place = (p: Cesium.Cartesian3) => ({
+      x: Cesium.Cartesian3.dot(east, p) + at.x,
+      y: Cesium.Cartesian3.dot(north, p) + at.y,
+    })
+    return {
+      place,
+      toEcef: (p: Cesium.Cartesian3) => Cesium.Matrix4.multiplyByPoint(toFixed, p, new Cesium.Cartesian3()),
+      placeOfEcef: (x: Cesium.Cartesian3) =>
+        place(Cesium.Matrix4.multiplyByPoint(fromFixed, x, new Cesium.Cartesian3())),
+    }
+  }
+
+  async function follow(viewer: FakeViewer, lat: number, lon: number): Promise<void> {
+    options = {
+      ...OPTIONS,
+      airportIcao: '',
+      followedCallsign: 'TEST1',
+      interpolatedAircraft: new Map([['TEST1', { interpolatedLatitude: lat, interpolatedLongitude: lon }]]) as never,
+    }
+    await renderSettled(viewer)
+  }
+
+  const POINTS = [
+    new Cesium.Cartesian3(0, 0, 0),
+    new Cesium.Cartesian3(7000, 7000, 3000),
+    new Cesium.Cartesian3(-10000, 0, 1500),
+    new Cesium.Cartesian3(0, -10000, 3000),
+  ]
+
+  beforeEach(() => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+  })
+
+  it('is the position in the frame at the origin of the noise', async () => {
+    await follow(fakeViewer(), START.lat, START.lon)
+    const origin = frameAt(START.lat, START.lon)
+    for (const p of POINTS) {
+      expect(origin.place(p).x).toBeCloseTo(p.x, 6)
+      expect(origin.place(p).y).toBeCloseTo(p.y, 6)
+    }
+  })
+
+  it.each([
+    ['east', 1, 0],
+    ['north', 0, 1],
+    ['north-east', Math.SQRT1_2, Math.SQRT1_2],
+  ])('keeps every point of the sky at its place through re-anchors to the %s', async (_way, eastShare, northShare) => {
+    const viewer = fakeViewer()
+    await follow(viewer, START.lat, START.lon)
+    let previous = frameAt(START.lat, START.lon)
+    for (let step = 1; step <= 9; step++) {
+      const lat = START.lat + (northShare * step * STEP_M) / M_PER_DEG_LAT
+      const lon = START.lon + (eastShare * step * STEP_M) / (M_PER_DEG_LAT * Math.cos(Cesium.Math.toRadians(lat)))
+      await follow(viewer, lat, lon)
+      const next = frameAt(lat, lon)
+      for (const p of POINTS) {
+        const point = next.toEcef(p)
+        const [was, is] = [previous.placeOfEcef(point), next.placeOfEcef(point)]
+        expect(Math.hypot(is.x - was.x, is.y - was.y)).toBeLessThan(0.01)
+      }
+      previous = next
+    }
   })
 })
 

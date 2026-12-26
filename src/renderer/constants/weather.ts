@@ -281,6 +281,57 @@ export const WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO = 0.15
 /** Quiet time after an inset's or the main viewport's drawn size changes before the inset's share is measured again, in ms */
 export const WEATHER_STAGE_INSET_RESIZE_SETTLE_MS = 300
 
+/**
+ * How the clouds are shaped from the two noise cubes (`utils/cloudNoise.ts`). `low`, `high` and `edgeGain` are
+ * set so that each cover code covers the share of the sky it stands for; a change of any value here, or of the
+ * noise, calls for measuring those shares again.
+ */
+export const CLOUD_NOISE = {
+  /** Size in the sky of the shape cube, meters: its largest masses are a quarter of it */
+  shapeTileM: { acrossM: 10000, upM: 5000 },
+  /**
+   * How far up the cube the lookup climbs per meter east and north, so that neighbouring repeats are cut through it at
+   * different heights and look different
+   */
+  shapeSlant: { east: 0.21, north: 0.095 },
+  /** Size of the second, larger lookup that keeps far repeats from looking alike, meters */
+  wideTileM: 31000,
+  /** How far that lookup moves the noise, as a share of its whole range */
+  wideShare: 0.5,
+  /** Size of the detail cube, meters, and of its second, finer lookup */
+  detailTileM: { acrossM: 900, upM: 700 },
+  fineTileM: { acrossM: 230, upM: 180 },
+  /** Strength of the finer lookup against the first */
+  fineShare: 0.5,
+  /** How much more the detail takes away than it adds, as a share of its strength */
+  detailBias: 0.15,
+  /** Noise at which a cloud is thinnest and at which it is full */
+  low: -0.1,
+  high: 1.12,
+  /** How steeply a cloud thickens in from its edge */
+  edgeGain: 4,
+  /** Strength of the torn edges, which Low leaves out */
+  erosion: 2,
+  /**
+   * Shares of a slab's height over which what the detail adds fades out: from its base up to `foot`, and from `top` up
+   * to its top
+   */
+  detailRim: { foot: 0.12, top: 0.85 },
+  /** Distance from which the detail fades out and at which it is gone, meters */
+  detailFadeM: 16000,
+  detailEndM: 50000,
+  /** Distance up to which the detail is read at its sharpest, meters */
+  detailSharpM: 20000,
+  /** The same for the finer lookup */
+  fineFadeM: 3000,
+  fineEndM: 8000,
+  /** Distance up to which the shape is read at its sharpest, meters; twice as far it is read half as fine */
+  shapeSharpM: 40000,
+} as const
+
+/** How long after a failed load of the cloud noise a view asks for it again, ms */
+export const CLOUD_NOISE_RETRY_MS = 30000
+
 /** Cloud slab thickness in meters by METAR cover code */
 export const CLOUD_THICKNESS_BY_TYPE_M: Readonly<Record<string, number>> = {
   FEW: 250,
@@ -360,9 +411,10 @@ export const WEATHER_STAGE_AIRPORT_REANCHOR_DISTANCE_M = 100
 
 /**
  * Distance in meters between the anchor and the cloud noise origin past which
- * the origin moves to the anchor: one deliberate noise pop per this distance,
- * keeping the horizontal drift from rotated re-anchor axes under about 40 m per
- * WEATHER_STAGE_REANCHOR_DISTANCE_M step before it
+ * the origin moves to the anchor: one deliberate noise pop per this distance.
+ * Before it, the clouds stay put through a re-anchor, while the puddles, offset
+ * in the frame's rotated axes, drift by under about 40 m per
+ * WEATHER_STAGE_REANCHOR_DISTANCE_M step
  */
 export const WEATHER_STAGE_NOISE_ORIGIN_RESET_M = 50000
 

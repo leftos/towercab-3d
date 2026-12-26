@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE, WEATHER_STAGE_PRESETS } from '@/constants'
-import { WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
 import stageHookSource from '@/hooks/useCesiumWeatherStages.ts?raw'
-import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
+import {
+  CLOUD_STAGE_FS,
+  CLOUD_STAGE_MAX_STEPS,
+  NO_CLOUDS_FS,
+  WEATHER_COMPOSITE_FS,
+} from '@/hooks/weather/cloudStage.glsl'
 import { deckEdgeElevationDeg, EARTH_RADIUS_M, horizonDipDeg } from '@/utils/cloudDeckGeometry'
 
 /** Source of the GLSL function whose signature starts with `signature`, up to its closing brace. */
@@ -80,10 +85,13 @@ describe('cloud deck shader', () => {
     expect(CLOUD_STAGE_FS).not.toContain('u_time * 0.004')
     expect(CLOUD_STAGE_FS).not.toContain('u_time * 0.002')
     expect(glslFunction(CLOUD_STAGE_FS, 'float cloudDensity(')).toContain(
-      'vec3 world = vec3(p.xy + g_drift, z) + u_noiseOffset;',
+      'vec3 world = vec3(noisePlace(p) + g_drift, z);',
     )
     expect(glslFunction(CLOUD_STAGE_FS, 'vec3 flashLight(')).toContain(
-      'float lumps = fbm(vec3(p.xy + g_drift + u_noiseOffset.xy, 0.0) / 1300.0 + 7.0);',
+      'float lumps = fbm(vec3(noisePlace(p) + g_drift, 0.0) / 1300.0 + 7.0);',
+    )
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec2 noisePlace(')).toContain(
+      'return vec2(dot(u_noiseEast, p), dot(u_noiseNorth, p)) + u_noisePlace;',
     )
     const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
     expect(main).toContain('g_drift = layerDrift(i);')
@@ -100,6 +108,43 @@ describe('cloud deck shader', () => {
     const lightsWithShade = (source: string) => /mix\([^;]*,\s*shade\)/.test(glslFunction(source, 'vec3 cloudLight('))
     expect(lightsWithShade(CLOUD_STAGE_FS)).toBe(true)
     expect(lightsWithShade(CLOUD_STAGE_FS.replace(', shade)', ', 0.0)'))).toBe(false)
+  })
+})
+
+describe('cloud noise in the shader', () => {
+  const density = glslFunction(CLOUD_STAGE_FS, 'float cloudDensity(')
+  const billow = glslFunction(CLOUD_STAGE_FS, 'float billowNoise(')
+  const detail = glslFunction(CLOUD_STAGE_FS, 'float edgeDetail(')
+
+  it('shapes the clouds from the noise cubes alone, read at a chosen level', () => {
+    expect(density).toContain('billowNoise(world, lod)')
+    expect(density).toContain('edgeDetail(world, hf, dist)')
+    for (const source of [density, billow, detail]) expect(source).not.toMatch(/fbm|valueNoise|hash13|texture\(/)
+    expect(billow.match(/textureLod\(u_shapeNoise,/g)).toHaveLength(2)
+    expect(detail.match(/textureLod\(u_detailNoise,/g)).toHaveLength(2)
+  })
+
+  it('reads the detail only near an edge, near the camera and where the preset asks for it', () => {
+    expect(density).toMatch(/if \(u_erosion > 0\.0 && atEdge && dist < [\d.]+\) \{\s*d \+= edgeDetail\(/)
+    expect(CLOUD_STAGE_FS.match(/edgeDetail\(/g)).toHaveLength(2)
+  })
+
+  it('fades what the detail adds out at both faces of the slab, and keeps what it takes away', () => {
+    expect(CLOUD_NOISE.detailRim).toEqual({ foot: 0.12, top: 0.85 })
+    expect(detail).toContain('float rim = smoothstep(0.0, 0.12, hf) * (1.0 - smoothstep(0.85, 1.0, hf));')
+    expect(detail).toContain('return min(e, e * rim);')
+  })
+
+  it('leaves the flash lumps and the puddles on value noise', () => {
+    expect(glslFunction(CLOUD_STAGE_FS, 'float fbm(')).toContain('valueNoise(p)')
+    expect(CLOUD_STAGE_FS.match(/fbm\(/g)).toHaveLength(2)
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'float puddles(')).toContain('valueNoise(')
+    expect(WEATHER_COMPOSITE_FS).not.toContain('sampler3D')
+  })
+
+  it('has a cloud pass without clouds that needs no noise', () => {
+    expect(NO_CLOUDS_FS).toContain('out_FragColor = vec4(0.0);')
+    expect(NO_CLOUDS_FS).not.toContain('uniform')
   })
 })
 

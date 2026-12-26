@@ -22,6 +22,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Fog is now as thick as the reported visibility says: things farther away than that are practically gone, where before you saw well past it.
 - A weather report that gives a vertical visibility (VV) now hides the sky in fog, instead of letting it show through overhead.
 - The interpolated weather line now marks thunderclouds and towering clouds, as in SCT045CB.
+- Clouds now billow with ragged edges (smooth at Low **Weather Quality**), and drawing them slows the app far less.
 - Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.

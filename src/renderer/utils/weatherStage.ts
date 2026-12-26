@@ -800,11 +800,12 @@ export interface NoiseOriginAnchor {
 }
 
 /**
- * Whether the noise origin moves to the anchor. Each re-anchor rotates the
- * frame's axes, so the horizontal noise offset drifts by an error that grows
- * with the distance from the noise origin; moving the origin once the anchor
- * is WEATHER_STAGE_NOISE_ORIGIN_RESET_M away trades that drift for one
- * deliberate pop. An anchor key change (airport switch) always moves it.
+ * Whether the noise origin moves to the anchor. The clouds are looked up in the
+ * origin's own axes and stay put through a re-anchor. The puddles are offset in
+ * the frame's axes, which each re-anchor rotates, so they drift by an error that
+ * grows with the distance from the noise origin. The origin moves once the anchor
+ * is WEATHER_STAGE_NOISE_ORIGIN_RESET_M away, with one deliberate pop. An anchor
+ * key change (airport switch) always moves it.
  *
  * @param origin - The current noise origin, or null before the first
  * @param anchor - The anchor the new frame is built for
@@ -847,10 +848,9 @@ export interface EnuVector {
 }
 
 /**
- * Noise offset of a frame: its origin's horizontal position from the noise
- * origin. The vertical part of that chord is the earth's curvature drop
- * (about d² / 2R), which grows with each re-anchor and would pop the noise,
- * so the noise is fixed to the deck vertically and to the world horizontally.
+ * Offset of a frame's puddles and splashes: its origin's horizontal position
+ * from the noise origin. The vertical part of that chord is the earth's
+ * curvature drop (about d² / 2R), which they, lying on the ground, do not use.
  *
  * @param fromNoiseOrigin - Frame origin minus noise origin, in the frame's axes
  * @returns The offset with its vertical component dropped

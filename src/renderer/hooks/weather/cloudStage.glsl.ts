@@ -1,5 +1,5 @@
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
-import { WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
 
 /**
  * GLSL for the cloud and fog post-process stages drawn by `useCesiumWeatherStages`.
@@ -12,6 +12,7 @@ import { WET_GROUND_SPLASHES } from '@/constants/weather'
  * in the composite, only while `u_flash` is above 0. Rain darkens the ground and
  * gives it a sheen in the composite, only while `u_wetness` is above 0, and
  * splashes on it near the terrain the camera looks at, only while `u_splashRate` is above 0 too.
+ * The clouds are shaped from two cubes of noise (`utils/cloudNoise.ts`) that repeat through the sky.
  * Cloud layers sit on a datum that falls away with the earth's curvature (`deckZ`),
  * mirrored on the CPU in `utils/cloudDeckGeometry.ts`.
  *
@@ -117,7 +118,7 @@ float fogTransmittance(vec3 ro, vec3 rd, float d) {
 }
 `
 
-/** Value noise, 0 to 1, shared by the clouds and the puddles */
+/** Value noise, 0 to 1, shared by the light of a flash in the clouds and the puddles */
 const NOISE = /* glsl */ `float hash13(vec3 p3) {
   p3 = fract(p3 * 0.1031);
   p3 += dot(p3, p3.zyx + 31.32);
@@ -143,8 +144,19 @@ float valueNoise(vec3 x) {
   return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
 }`
 
+/** The most the detail can add to a density and take from it, as shares of `u_erosion` */
+const DETAIL_MOST = 0.5 * (1 + CLOUD_NOISE.fineShare) - CLOUD_NOISE.detailBias
+const DETAIL_LEAST = 0.5 * (1 + CLOUD_NOISE.fineShare) + CLOUD_NOISE.detailBias
+
 /** Most raymarch steps the cloud pass takes per layer; the `u_steps` uniform is clamped to it. */
 export const CLOUD_STAGE_MAX_STEPS = 256
+
+/** The cloud pass while there is no noise to shape clouds from: a clear sky */
+export const NO_CLOUDS_FS = /* glsl */ `
+void main() {
+  out_FragColor = vec4(0.0);
+}
+`
 
 export const CLOUD_STAGE_FS = /* glsl */ `
 ${COMMON}
@@ -159,12 +171,20 @@ uniform float u_steps;
 uniform float u_densityScale;
 uniform float u_radius;
 uniform float u_time;
-// Horizontal position of this frame's origin from a fixed noise origin, in this frame's axes,
-// so the noise field stays put horizontally when the anchor moves; vertically it follows the deck.
-uniform vec3 u_noiseOffset;
+// From this frame to the noise field, fixed in the world at the noise origin: its east and north are these axes of
+// this frame, taken from the place of this frame's origin. It stays put horizontally when the anchor moves; vertically
+// it follows the deck.
+uniform vec3 u_noiseEast;
+uniform vec3 u_noiseNorth;
+uniform vec2 u_noisePlace;
 // Per layer slot (x..w = layer 0..3): the noise field's offset with the wind, in meters east and north.
 uniform vec4 u_layerDriftX;
 uniform vec4 u_layerDriftY;
+// Noise that repeats on every axis, its values spread evenly over 0 to 1.
+uniform sampler3D u_shapeNoise;
+uniform sampler3D u_detailNoise;
+// How strongly the detail tears the clouds' edges; 0 leaves them smooth and reads no detail.
+uniform float u_erosion;
 
 const int MAX_STEPS = ${CLOUD_STAGE_MAX_STEPS};
 const float EARTH_R = 6371000.0;
@@ -190,6 +210,39 @@ float deckZ(vec3 p) {
   return p.z + dot(p.xy, p.xy) / (2.0 * EARTH_R);
 }
 
+// Where a point of this frame lies in the noise field, east and north.
+vec2 noisePlace(vec3 p) {
+  return vec2(dot(u_noiseEast, p), dot(u_noiseNorth, p)) + u_noisePlace;
+}
+
+// Billowing noise at a point of the noise field. The slant cuts each repeat of the cube at another height, and the same
+// cube looked up far larger and turned lifts some regions and lowers others, so that no two repeats look alike.
+float billowNoise(vec3 world, float lod) {
+  float climb = dot(world.xy, vec2(${glslFloat(CLOUD_NOISE.shapeSlant.east)}, ${glslFloat(CLOUD_NOISE.shapeSlant.north)}));
+  vec3 slanted = vec3(world.xy, world.z + climb);
+  float near = textureLod(u_shapeNoise, slanted / vec3(${tileSize(CLOUD_NOISE.shapeTileM)}), lod).r;
+  vec2 turned = vec2(0.8 * world.x - 0.6 * world.y, 0.6 * world.x + 0.8 * world.y);
+  float wide = textureLod(u_shapeNoise, vec3(turned, world.z) / ${glslFloat(CLOUD_NOISE.wideTileM)}, 0.0).r;
+  return near + (wide - 0.5) * ${glslFloat(CLOUD_NOISE.wideShare)};
+}
+
+// What the fine noise adds to or takes from a density near the cloud's edge: hollows and wisps at the base, small
+// billows at the top. Afar, where a pixel is wider than its grains, it fades out, the finer lookup first.
+float edgeDetail(vec3 world, float hf, float dist) {
+  float lod = max(log2(dist / ${glslFloat(CLOUD_NOISE.detailSharpM)}), 0.0);
+  float detail = textureLod(u_detailNoise, world / vec3(${tileSize(CLOUD_NOISE.detailTileM)}), lod).r - 0.5;
+  if (dist < ${glslFloat(CLOUD_NOISE.fineEndM)}) {
+    float fine = textureLod(u_detailNoise, world / vec3(${tileSize(CLOUD_NOISE.fineTileM)}), 0.0).r - 0.5;
+    float fineFade = 1.0 - smoothstep(${glslFloat(CLOUD_NOISE.fineFadeM)}, ${glslFloat(CLOUD_NOISE.fineEndM)}, dist);
+    detail += ${glslFloat(CLOUD_NOISE.fineShare)} * fineFade * fine;
+  }
+  float fade = 1.0 - smoothstep(${glslFloat(CLOUD_NOISE.detailFadeM)}, ${glslFloat(CLOUD_NOISE.detailEndM)}, dist);
+  float e = u_erosion * fade * (detail * mix(-1.0, 1.0, smoothstep(0.1, 0.5, hf)) - ${glslFloat(CLOUD_NOISE.detailBias)});
+  // What is added would end in a level cut face where the slab does, so it fades out there; what is taken away stays.
+  float rim = smoothstep(0.0, ${glslFloat(CLOUD_NOISE.detailRim.foot)}, hf) * (1.0 - smoothstep(${glslFloat(CLOUD_NOISE.detailRim.top)}, 1.0, hf));
+  return min(e, e * rim);
+}
+
 // Layer: x = base (m above the curved datum), y = thickness (m), z = coverage (0..1), w = active.
 float cloudDensity(vec3 p, vec4 layer) {
   float z = deckZ(p);
@@ -202,14 +255,19 @@ float cloudDensity(vec3 p, vec4 layer) {
     return 0.0;
   }
   float shape = smoothstep(0.0, 0.12, hf) * (1.0 - smoothstep(0.5, 1.0, hf));
-  vec3 world = vec3(p.xy + g_drift, z) + u_noiseOffset;
-  vec3 q = vec3(world.xy / 1800.0, world.z / 600.0);
-  // fbm of value noise clusters around 0.5; stretch it so the coverage threshold
-  // leaves roughly the reported fraction of sky covered.
-  float n = clamp((fbm(q) - 0.3) / 0.4, 0.0, 1.0);
+  vec3 world = vec3(noisePlace(p) + g_drift, z);
+  float dist = distance(p, u_camPosEnu);
+  float lod = max(log2(dist / ${glslFloat(CLOUD_NOISE.shapeSharpM)}), 0.0);
+  // Stretched so that the coverage threshold leaves the share of sky covered that each cover code stands for.
+  float n = clamp((billowNoise(world, lod) - ${glslFloat(CLOUD_NOISE.low)}) / ${glslFloat(CLOUD_NOISE.high - CLOUD_NOISE.low)}, 0.0, 1.0);
   float overcastBoost = layer.z >= 0.95 ? 0.45 : 0.0;
-  float d = clamp((n * shape + layer.z - 1.0) * 3.0 + overcastBoost * shape, 0.0, 1.0);
-  return d * edge;
+  float d = (n * shape + layer.z - 1.0) * ${glslFloat(CLOUD_NOISE.edgeGain)} + overcastBoost * shape;
+  // Only near an edge can the detail change anything: elsewhere it cannot lift the density above 0 or bring it below 1.
+  bool atEdge = d > -${glslFloat(DETAIL_MOST)} * u_erosion && d < 1.0 + ${glslFloat(DETAIL_LEAST)} * u_erosion;
+  if (u_erosion > 0.0 && atEdge && dist < ${glslFloat(CLOUD_NOISE.detailEndM)}) {
+    d += edgeDetail(world, hf, dist);
+  }
+  return clamp(d, 0.0, 1.0) * edge;
 }
 
 // Light of a flash inside the deck: a hot core and a wide glow, broken up by the cloud between.
@@ -221,7 +279,7 @@ vec3 flashLight(vec3 p, vec4 layer) {
     return vec3(0.0);
   }
   float between = cloudDensity(p + toFlash / max(d, 1.0) * min(d, 260.0), layer);
-  float lumps = fbm(vec3(p.xy + g_drift + u_noiseOffset.xy, 0.0) / 1300.0 + 7.0);
+  float lumps = fbm(vec3(noisePlace(p) + g_drift, 0.0) / 1300.0 + 7.0);
   float broken = mix(1.0, 0.3, between) * (0.35 + 1.3 * smoothstep(0.3, 0.7, lumps));
   return u_flash * glow * broken * mix(1.0, 0.55, daylight()) * vec3(0.80, 0.87, 1.0);
 }
@@ -393,6 +451,11 @@ function glslFloat(value: number): string {
   return Number.isInteger(value) ? value.toFixed(1) : String(value)
 }
 
+/** A noise cube's size in the sky as the arguments of a GLSL vec3 */
+function tileSize({ acrossM, upM }: { acrossM: number; upM: number }): string {
+  return `${glslFloat(acrossM)}, ${glslFloat(acrossM)}, ${glslFloat(upM)}`
+}
+
 /**
  * Light a cell's splashes add on average over its area and over time, as a share of the sky's, if every chance
  * splashes: what far rings turn into. The ring's profile has the area of a band as wide as its soft edge, and
@@ -485,7 +548,8 @@ uniform vec4 u_wetLook;
 uniform vec4 u_cab;
 // Camera minus tower viewpoint, east-north-up, meters.
 uniform vec3 u_camFromTower;
-// As in the cloud pass; only its horizontal part is used, to fix the puddles in the world.
+// Horizontal position of this frame's origin from a fixed noise origin, in this frame's axes, to fix the puddles in
+// the world; only its horizontal part is used.
 uniform vec3 u_noiseOffset;
 // Rain rate that splashes, millimetres an hour (0 for no splashes), and the splash clock, wrapped, in seconds.
 uniform float u_splashRate;
