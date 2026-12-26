@@ -1,8 +1,13 @@
 {
   "view3d": {
     "lat": 32.692325,
-    "lon": -103.21457777777778,
-    "aglHeight": 17.7,
-    "heading": 215.2
+    "lon": -103.214577,
+    "aglHeight": 9.5,
+    "heading": 215.2,
+    "viewOrigin": {
+      "lat": 32.692325,
+      "lon": -103.21457777777778,
+      "aglHeight": 17.7
+    }
   }
 }

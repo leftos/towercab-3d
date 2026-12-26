@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { resolveCameraPoint, type TowerView } from '@/utils/towerHeight'
 import { AIRPORT_FLYTO_DURATION, CAMERA_MIN_AGL, GLOBE_FLYTO_DURATION, GLOBE_VIEW_HEIGHT } from '../constants/camera'
 import { useAirportStore } from '../stores/airportStore'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -14,7 +15,6 @@ import {
   feetToMeters,
 } from '../utils/cameraGeometry'
 import { lerp, lerpAngle } from '../utils/geoMath'
-import { getTowerPosition } from '../utils/towerHeight'
 import { useCameraInput } from './useCameraInput'
 
 interface CameraControls {
@@ -232,18 +232,16 @@ export function useCesiumCamera(
       return
     }
 
-    // Get tower position
-    const towerPos = getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
-    if (!towerPos) {
-      stopFollowingStore(false)
-      return
-    }
+    const from = resolveCameraPoint(
+      { airport: currentAirport, towerHeight, position: customTowerPosition },
+      { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ },
+    )
 
     // Calculate heading and pitch from tower to aircraft
     const lookAt = calculateTowerLookAt(
-      towerPos.latitude,
-      towerPos.longitude,
-      towerPos.height,
+      from.latitude,
+      from.longitude,
+      from.height,
       aircraft.latitude,
       aircraft.longitude,
       feetToMeters(aircraft.altitude),
@@ -257,6 +255,9 @@ export function useCesiumCamera(
     interpolatedAircraft,
     towerHeight,
     customTowerPosition,
+    positionOffsetX,
+    positionOffsetY,
+    positionOffsetZ,
     stopFollowingStore,
     stopFollowingWithViewStore,
   ])
@@ -268,11 +269,11 @@ export function useCesiumCamera(
     isInputEnabled,
   })
 
-  // Get tower position (3D) and custom 2D center position
+  // What the camera's offsets count from (3D) and custom 2D center position
   const custom2dPosition = useAirportStore((state) => state.custom2dPosition)
-  const getTowerPos = useCallback(() => {
+  const tower = useMemo((): TowerView | null => {
     if (!currentAirport) return null
-    return getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
+    return { airport: currentAirport, towerHeight, position: customTowerPosition }
   }, [currentAirport, towerHeight, customTowerPosition])
 
   /**
@@ -572,13 +573,12 @@ export function useCesiumCamera(
           const airportState = useAirportStore.getState()
           if (!airportState.currentAirport) return
 
-          const towerPos = getTowerPosition(
-            airportState.currentAirport,
-            airportState.towerHeight,
-            airportState.customTowerPosition ?? undefined,
-          )
-          const offsetPos = applyPositionOffsets(
-            { latitude: towerPos.latitude, longitude: towerPos.longitude, height: towerPos.height },
+          const offsetPos = resolveCameraPoint(
+            {
+              airport: airportState.currentAirport,
+              towerHeight: airportState.towerHeight,
+              position: airportState.customTowerPosition,
+            },
             { x: state.positionOffsetX, y: state.positionOffsetY, z: state.positionOffsetZ },
           )
 
@@ -643,7 +643,6 @@ export function useCesiumCamera(
     // Skip if this effect run was triggered by our own internal updates
     if (internalUpdateRef.current) return
 
-    const towerPos = getTowerPos()
     const currentIcao = currentAirport?.icao ?? null
 
     // Detect airport switch
@@ -714,13 +713,14 @@ export function useCesiumCamera(
     }
 
     // For all other modes, we need a tower position
-    if (!towerPos) return
+    if (!tower) return
 
-    // Apply position offsets
-    const offsetPos = applyPositionOffsets(
-      { latitude: towerPos.latitude, longitude: towerPos.longitude, height: towerPos.height },
-      { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ },
-    )
+    // Apply position offsets; a topdown view has no height offset
+    const offsetPos = resolveCameraPoint(tower, {
+      x: positionOffsetX,
+      y: positionOffsetY,
+      z: viewMode === 'topdown' ? 0 : positionOffsetZ,
+    })
 
     // Animate smoothly when restoring camera after unfollowing
     if (isEndingFollow && viewMode === '3d') {
@@ -987,7 +987,7 @@ export function useCesiumCamera(
     }
   }, [
     viewer,
-    getTowerPos,
+    tower,
     viewMode,
     heading,
     pitch,

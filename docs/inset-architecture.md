@@ -73,7 +73,7 @@ Main App                    SharedWorker                 Inset
 - `settings-update`: Graphics, camera, aircraft settings
 - `weather-update`: Fog density, visibility, sky obscuration, obscuration kind, cloud layers, wind, precipitation (`useInsetStoreSync` puts it in the inset's weather store, so its clouds drift with it and its rain and snow are drawn, fewer drops in a smaller inset)
 - `imagery-update`: Imagery provider settings
-- `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour) and tower height
+- `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour) and tower height (`insetTowerHeight`: the view origin's where the tower position has one)
 - `register-inset`: Inset registers with viewportId
 - `observations-update`: Raw aircraft observations with their metadata
 - `aircraft-removals`: Aircraft that have left

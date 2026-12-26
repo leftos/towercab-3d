@@ -18,6 +18,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
 | Camera behaviour | `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
+| Move a bundled tower position | `scripts/shipping/data-generation/measured_tower_eyes.csv` → `scripts/shipping/data-generation/scrape-tower-positions.py --measured-only` → `services/ModService.ts` → `utils/towerHeight.ts` → `utils/cameraGeometry.ts` | "Tower Point and Saved Offsets" below |
 | Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts` | |
 | Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
 | Change the weather fog's colour | `hooks/weather/cloudStage.glsl.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `hooks/useCesiumPrecipitation.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below |
@@ -411,6 +412,14 @@ Camera State Structure:
 }
 ```
 
+### Tower Point and Saved Offsets
+
+A tower position (`view3d` in a tower position file, or a tower mod's camera position) is the point the tower's eye stands at. The bundled files take it from `scripts/shipping/data-generation/measured_tower_eyes.csv` where the airport has a row there, and from the FAA Digital Obstacle File elsewhere. A measured file also holds `view3d.viewOrigin`, the point that saved position offsets count from.
+
+`resolveCameraPoint` (`utils/towerHeight.ts`) places the main view's camera: an untouched view (no offset on any axis) stands at the tower position, and a moved or saved one counts its offsets from the view origin (`offsetBase`, `utils/cameraGeometry.ts`), so correcting a tower position leaves it where it was. Without a view origin both count from the tower position. The first move of an untouched view starts from where it stands (`moveOffset`), so nothing jumps.
+
+A topdown view ignores the height offset, and one centred on a 2D position or on a followed aircraft does not count from the tower (`towerOfOffsets`, `stores/viewportStore.ts`). Insets stand over the airport's centre at the view origin's height where there is one (`insetTowerHeight`).
+
 ### Bookmark System
 
 ```
@@ -677,6 +686,7 @@ globalSettingsStore (shared across devices)
 airportStore
 ├─ currentAirport: Airport | null
 ├─ towerHeight: number
+├─ customTowerPosition: View3dPosition | null (see "Tower Point and Saved Offsets")
 └─ Used by:
      ├─ CesiumViewer (terrain offset calculation; time zone and longitude for useBuildingLitHour)
      ├─ useCesiumCamera (tower position)

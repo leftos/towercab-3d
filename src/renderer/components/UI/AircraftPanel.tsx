@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { formatAltitude, formatGroundspeed, formatHeading, resolveCameraPoint } from '@/utils/towerHeight'
 import { selectViewportCameraState } from '../../hooks/useActiveViewportCamera'
 import { useAircraftFiltering } from '../../hooks/useAircraftFiltering'
 import { useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
@@ -11,7 +12,6 @@ import { useRunwayStore } from '../../stores/runwayStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useViewportStore } from '../../stores/viewportStore'
 import { useVnasStore } from '../../stores/vnasStore'
-import { applyPositionOffsets } from '../../utils/cameraGeometry'
 import { calculateBearing, calculateDistanceNM } from '../../utils/geoMath'
 import {
   calculateSmartSort,
@@ -22,7 +22,6 @@ import {
   type PriorityTier,
   type SmartSortContext,
 } from '../../utils/smartSort'
-import { formatAltitude, formatGroundspeed, formatHeading, getTowerPosition } from '../../utils/towerHeight'
 import './AircraftPanel.css'
 
 type SortOption = 'smart' | 'distance' | 'cameraDistance' | 'callsign' | 'altitude' | 'speed'
@@ -215,9 +214,8 @@ function AircraftPanel() {
     let cameraLon = referencePoint.lon
     let cameraAltMeters = referencePoint.elevationMeters + towerHeight
     if (currentAirport) {
-      const towerPos = getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
-      const cameraPos = applyPositionOffsets(
-        { latitude: towerPos.latitude, longitude: towerPos.longitude, height: towerPos.height },
+      const cameraPos = resolveCameraPoint(
+        { airport: currentAirport, towerHeight, position: customTowerPosition },
         { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ },
       )
       cameraLat = cameraPos.latitude

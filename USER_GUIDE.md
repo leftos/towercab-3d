@@ -1087,7 +1087,9 @@ Add custom control tower models for specific airports. Mods match by ICAO airpor
 
 ### Bundled Tower Positions
 
-TowerCab 3D includes accurate tower positions for **US airports** based on FAA obstruction data. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
+TowerCab 3D includes accurate tower positions for **US airports**, based on FAA obstruction data and, at the towers that public laser scans show clearly, on measurements of the cab itself. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
+
+Where a bundled position is corrected, a view you have not moved stands at the new position, while bookmarks and saved views that were moved from the tower stay where they were. Inset windows keep their height.
 
 ### Custom Tower Positions
 

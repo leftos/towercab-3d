@@ -16,6 +16,7 @@
  */
 
 import { serializedWeather } from '@/utils/serializedWeather'
+import { insetTowerHeight } from '@/utils/towerHeight'
 import { registerBroadcastCallbacks } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
@@ -261,7 +262,11 @@ class SettingsSharedWorkerService {
     const unsubAirport = useAirportStore.subscribe((state, prevState) => {
       if (!this.hasInsets()) return
 
-      if (state.currentAirport !== prevState.currentAirport || state.towerHeight !== prevState.towerHeight) {
+      if (
+        state.currentAirport !== prevState.currentAirport ||
+        state.towerHeight !== prevState.towerHeight ||
+        state.customTowerPosition?.viewOrigin?.height !== prevState.customTowerPosition?.viewOrigin?.height
+      ) {
         this.postMessage({
           type: 'airport-update',
           payload: this.serializeAirport(),
@@ -346,7 +351,7 @@ class SettingsSharedWorkerService {
       latitude: airport.lat,
       longitude: airport.lon,
       elevation: airport.elevation ?? 0,
-      towerHeight: airportState.towerHeight,
+      towerHeight: insetTowerHeight(airportState.towerHeight, airportState.customTowerPosition),
       tz: airport.tz ?? '',
     }
   }

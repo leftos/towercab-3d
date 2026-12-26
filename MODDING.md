@@ -311,7 +311,7 @@ The updated `modelPosition` and `cameraPosition` are saved directly to your mani
 
 ## Custom Tower Positions
 
-TowerCab 3D includes bundled tower positions for **US airports** based on FAA obstruction data. These provide accurate tower cab locations and heights, with default headings pointing toward the primary runway approach.
+TowerCab 3D includes bundled tower positions for **US airports** based on FAA obstruction data and, at the towers that public laser scans show clearly, on measurements of the cab itself. These provide accurate tower cab locations and heights, with default headings pointing toward the primary runway approach.
 
 You can override or supplement these bundled positions by creating custom JSON files. This is useful for:
 - Correcting inaccurate bundled positions
@@ -365,6 +365,9 @@ Both `view3d` and `view2d` are optional. If only one is provided, the other uses
 | `lon` | number | Yes | Longitude of the tower cab position (double precision) |
 | `height` | number | Yes | Height above ground level in meters |
 | `heading` | number | No | Default camera heading in degrees (0=north). Defaults to 0 |
+| `viewOrigin` | object | No | `lat`, `lon` and `aglHeight` (all required, in meters for the height) of the point that moved or saved views count their offsets from. Without it they count from the position itself |
+
+Bundled files have `viewOrigin` where the position was corrected by measurement, so that saved views keep their place. Saving from the app does not write it to your own file.
 
 ### 2D View Fields (`view2d`)
 
@@ -468,7 +471,7 @@ No Git knowledge required! The app handles everything for you.
 **Tip**: Type "never" to disable this prompt permanently. You can re-enable it in Settings later.
 
 **Manual contribution**: If you prefer, you can also:
-1. Copy your `mods/tower-positions/{ICAO}.json` file
+1. Copy your `mods/tower-positions/{ICAO}.json` file. If the bundled file for that airport has `view3d.viewOrigin`, add it to your copy: your file replaces the bundled one
 2. Go to the [GitHub repository](https://github.com/leftos/towercab-3d)
 3. Navigate to `contributions/tower-positions/`
 4. Click "Add file" → "Upload files"

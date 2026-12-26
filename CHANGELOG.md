@@ -21,6 +21,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - In rain the ground turns dark and wet, with puddles, reflections and splashes near the camera; it dries within 10 minutes after the rain.
 - **Weather quality** now also sets how much rain and snow is drawn: Medium draws 75% and Low 45% of what High draws.
 - The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
+- The tower camera now stands at the real cab height at 292 US airports, mostly about 10 m lower; views you moved or saved stay as they were.
 - Fog is now as thick as the reported visibility says: things farther away than that are practically gone, where before you saw well past it.
 - A weather report that gives a vertical visibility (VV) now hides the sky in fog, instead of letting it show through overhead.
 - The interpolated weather line now marks thunderclouds and towering clouds, as in SCT045CB.

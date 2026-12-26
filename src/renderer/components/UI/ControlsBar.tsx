@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ViewOrigin } from '@/types/mod'
 import { fieldElevationFt } from '@/utils/fieldElevation'
 import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
 import { modService } from '../../services/ModService'
@@ -25,6 +26,20 @@ import SettingsModal from './SettingsModal'
 import './ControlsBar.css'
 
 type BarMode = 'controls' | 'replay'
+
+/**
+ * What the dialog offers for everybody. Its file keeps the view origin, which the user's own file
+ * leaves out, because the offered file replaces the bundled one.
+ */
+function contribution<T extends { view3d?: object }>(
+  data: { icao: string; viewLabel: string; fileContent: T },
+  origin: ViewOrigin | undefined,
+): ContributeDialogData {
+  const { view3d } = data.fileContent
+  if (!view3d || !origin) return data as ContributeDialogData
+  const viewOrigin = { lat: origin.lat, lon: origin.lon, aglHeight: origin.height }
+  return { ...data, fileContent: { ...data.fileContent, view3d: { ...view3d, viewOrigin } } }
+}
 
 function ControlsBar() {
   const [showSettings, setShowSettings] = useState(false)
@@ -292,15 +307,14 @@ function ControlsBar() {
           view2d?: { lat: number; lon: number; altitude: number; heading?: number }
         } = {}
 
+        const offset = { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ }
+
         if (isTopdown) {
           // Save 2D topdown position
           const shareablePos = calculateShareable2dPosition(
-            currentAirport.lat,
-            currentAirport.lon,
+            { airport: currentAirport, view2d: existing2d ?? null, view3d: existing3d ?? null },
+            offset,
             topdownAltitude,
-            existing2d ?? null,
-            positionOffsetX,
-            positionOffsetY,
             heading,
           )
 
@@ -326,13 +340,8 @@ function ControlsBar() {
         } else {
           // Save 3D position
           const shareablePos = calculateShareable3dPosition(
-            currentAirport.lat,
-            currentAirport.lon,
-            towerHeight,
-            existing3d ?? null,
-            positionOffsetX,
-            positionOffsetY,
-            positionOffsetZ,
+            existing3d ?? { lat: currentAirport.lat, lon: currentAirport.lon, height: towerHeight },
+            offset,
             heading,
           )
 
@@ -363,7 +372,7 @@ function ControlsBar() {
 
         // Offer to contribute to GitHub (if setting is enabled)
         if (askToContributePositions) {
-          setContributeDialogData({ icao, viewLabel, fileContent })
+          setContributeDialogData(contribution({ icao, viewLabel, fileContent }, existing3d?.viewOrigin))
         }
       } catch (error) {
         console.error('[TowerPositions] Failed to save shareable position:', error)
