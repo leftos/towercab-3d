@@ -56,7 +56,12 @@ import {
   MIN_OBSERVATION_INTERVAL,
   PRUNE_INTERVAL,
   RAISED_REST_SPAN_MS,
+  REPEAT_DELIVERY_MAX_MS,
+  SAMPLES_END_MAX_GAIN_KTS,
+  SAMPLES_END_MAX_SPEED_KTS,
+  SAMPLES_END_MIN_STEP_LEAD_KTS,
   SOURCE_DISPLAY_DELAYS,
+  SPEED_GAP_MS,
   STOPPED_SPEED_KTS,
   VATSIM_MOVING_MIN_SPEED_KTS,
   VNAS_CADENCE_MS,
@@ -72,6 +77,7 @@ import {
   restingHeightFor,
   restingHeightSourceFor,
 } from '@/utils/aircraft/restingHeight'
+import { type EndSpeeds, speedAtSamplesEnd, travelPastSamplesEnd } from '@/utils/aircraft/samplesEnd'
 import { knotsToMps, mpsToKnots } from '@/utils/coordinates'
 import type {
   AircraftDataSource,
@@ -356,16 +362,17 @@ function isHeadingReliable(obs: AircraftObservation): boolean {
 }
 
 /**
- * Extrapolate position from an observation using groundspeed and track
+ * Extrapolate position from an observation along its track at the given speed
  */
 function extrapolatePosition(
   obs: AircraftObservation,
+  speedKts: number,
   extrapolationTimeMs: number,
 ): { latitude: number; longitude: number; altitude: number } {
   const seconds = extrapolationTimeMs / 1000
   const minutes = seconds / 60
   const track = obs.groundTrack ?? obs.heading
-  const speedMps = knotsToMps(obs.groundspeed)
+  const speedMps = knotsToMps(speedKts)
   const distance = speedMps * seconds
 
   // Simple flat-earth approximation (accurate for short extrapolations)
@@ -605,21 +612,18 @@ export function isStoppedVnasSample(
  * before it or its speed over the stop window.
  *
  * Two slow steps catch a stop that vNAS goes quiet right after; the window catches a creep whose single steps vNAS
- * repeats. The last step keeps a roll whose window still lags from reading as stopped. Samples are picked by time, not
- * by their place in the timeline, so a packet received out of order does not decide it.
+ * repeats. The last step keeps a roll whose window still lags from reading as stopped. A step is measured only between
+ * samples at least REPEAT_DELIVERY_MAX_MS apart, so copies of one sample delivered together never count as still steps.
+ * Samples are picked by time, not by their place in the timeline, so a packet received out of order does not decide it.
  *
  * Every speed is measured, never taken from the reported groundspeed: a sample with no vNAS sample in the
  * VNAS_STOP_WINDOW_MS before it is not stopped. The window sample is older than the previous one, so the two slow
  * measurements always cover two different spans.
  */
 function hasStopped(observations: AircraftObservation[], sample: AircraftObservation): boolean {
-  const previous = newestVnasSampleIn(observations, sample.observedAt - VNAS_STOP_WINDOW_MS, sample.observedAt - 1)
+  const previous = vnasSampleOneStepBefore(observations, sample)
   if (!previous || stepSpeedKts(previous, sample) >= STOPPED_SPEED_KTS) return false
-  const beforePrevious = newestVnasSampleIn(
-    observations,
-    previous.observedAt - VNAS_STOP_WINDOW_MS,
-    previous.observedAt - 1,
-  )
+  const beforePrevious = vnasSampleOneStepBefore(observations, previous)
   if (beforePrevious && stepSpeedKts(beforePrevious, previous) < STOPPED_SPEED_KTS) return true
   const windowStart = newestVnasSampleIn(
     observations,
@@ -828,6 +832,118 @@ function newestVnasSampleIn(observations: AircraftObservation[], from: number, t
     if (inRange && (!newest || obs.observedAt > newest.observedAt)) newest = obs
   }
   return newest
+}
+
+/**
+ * The newest vNAS sample at least REPEAT_DELIVERY_MAX_MS older than `sample`, so never a copy delivered with it, and
+ * within VNAS_STOP_WINDOW_MS of it.
+ */
+function vnasSampleOneStepBefore(
+  observations: AircraftObservation[],
+  sample: AircraftObservation,
+): AircraftObservation | null {
+  const to = sample.observedAt - REPEAT_DELIVERY_MAX_MS
+  return newestVnasSampleIn(observations, sample.observedAt - VNAS_STOP_WINDOW_MS, to)
+}
+
+/** How an aircraft is drawn past the sample it is extrapolated from. */
+interface ForwardMotion {
+  /** Speed (kt) and time (ms) whose product is the distance past the sample */
+  speedKts: number
+  travelMs: number
+  /** Speed (kt) at this instant */
+  drawnSpeedKts: number
+  /** Whether it stands because its samples ended, so it reports no track and no vertical rate */
+  stands: boolean
+}
+
+/** The speeds a vNAS aircraft's samples end with at `before`, its steps measured (`vnasSampleOneStepBefore`). */
+function endSpeedsAt(observations: AircraftObservation[], before: AircraftObservation): EndSpeeds {
+  const previous = vnasSampleOneStepBefore(observations, before)
+  const beforePrevious = previous && vnasSampleOneStepBefore(observations, previous)
+  return {
+    chordKts: before.groundspeed,
+    lastKts: previous && stepSpeedKts(previous, before),
+    prevKts: previous && beforePrevious && stepSpeedKts(beforePrevious, previous),
+  }
+}
+
+/**
+ * The speed (kt) a vNAS aircraft had before its last VNAS_STOP_WINDOW_MS: the stored speed of the newest vNAS sample one
+ * to two windows before `before`. It is 0 when vNAS was silent instead, since the aircraft then stood: no sample is in
+ * that window but an older one exists, or the one there is the first after SPEED_GAP_MS or more, whose stored speed is a
+ * seed. That silence is measured from a sample at least REPEAT_DELIVERY_MAX_MS older, since a copy of the first sample
+ * after it carries the same seed. Null with no vNAS sample that old at all.
+ */
+function earlierSpeedKts(observations: AircraftObservation[], before: AircraftObservation): number | null {
+  const windowEnd = before.observedAt - VNAS_STOP_WINDOW_MS
+  const earlier = newestVnasSampleIn(observations, Number.NEGATIVE_INFINITY, windowEnd)
+  if (!earlier) return null
+  if (earlier.observedAt < windowEnd - VNAS_STOP_WINDOW_MS) return 0
+  const preceding = newestVnasSampleIn(
+    observations,
+    Number.NEGATIVE_INFINITY,
+    earlier.observedAt - REPEAT_DELIVERY_MAX_MS,
+  )
+  const followsSilence = preceding !== null && earlier.observedAt - preceding.observedAt >= SPEED_GAP_MS
+  return followsSilence ? 0 : earlier.groundspeed
+}
+
+/**
+ * Whether an aircraft is on a takeoff roll: it gained SAMPLES_END_MAX_GAIN_KTS or more on its earlier speed and is still
+ * gaining, its last step faster than its stored speed by more than SAMPLES_END_MIN_STEP_LEAD_KTS.
+ */
+function isOnTakeoffRoll({ chordKts, lastKts }: EndSpeeds, earlierKts: number): boolean {
+  if (lastKts === null || lastKts - chordKts <= SAMPLES_END_MIN_STEP_LEAD_KTS) return false
+  return chordKts - earlierKts >= SAMPLES_END_MAX_GAIN_KTS
+}
+
+/**
+ * The speed (kt) a taxiing vNAS aircraft carries into the silence after `before`, which is taken as it stopping. Null for
+ * any other aircraft: not a vNAS sample at resting height (`rest`), at SAMPLES_END_MAX_SPEED_KTS or over, on a takeoff
+ * roll, or with no earlier speed to tell a roll by.
+ */
+function taxiSpeedAtSamplesEnd(
+  observations: AircraftObservation[],
+  before: AircraftObservation,
+  rest: number | null,
+): number | null {
+  if (before.source !== 'vnas' || !isAtRestingHeight(before, rest)) return null
+  const speeds = endSpeedsAt(observations, before)
+  const speedKts = speedAtSamplesEnd(speeds)
+  if (speedKts >= SAMPLES_END_MAX_SPEED_KTS) return null
+  const earlierKts = earlierSpeedKts(observations, before)
+  return earlierKts === null || isOnTakeoffRoll(speeds, earlierKts) ? null : speedKts
+}
+
+/**
+ * How an aircraft is drawn `elapsedMs` of display time past `before`, the sample it is extrapolated from. A taxiing vNAS
+ * aircraft (`taxiSpeedAtSamplesEnd`) slows and stands (`travelPastSamplesEnd`); any other moves on at its stored speed
+ * for up to MAX_EXTRAPOLATION_TIME.
+ */
+function motionPastSample(
+  observations: AircraftObservation[],
+  before: AircraftObservation,
+  rest: number | null,
+  elapsedMs: number,
+): ForwardMotion {
+  const taxiKts = taxiSpeedAtSamplesEnd(observations, before, rest)
+  if (taxiKts === null) {
+    const travelMs = Math.min(elapsedMs, MAX_EXTRAPOLATION_TIME)
+    return { speedKts: before.groundspeed, travelMs, drawnSpeedKts: before.groundspeed, stands: false }
+  }
+  const travel = travelPastSamplesEnd(taxiKts, elapsedMs)
+  return { speedKts: taxiKts, ...travel, stands: travel.drawnSpeedKts === 0 }
+}
+
+/** The speed, track and vertical rate an extrapolated aircraft reports: none of them once it stands. */
+function ratesPastSample(
+  motion: ForwardMotion,
+  groundTrack: number | null,
+  verticalRate: number | null,
+): { groundspeed: number; groundTrack: number | null; verticalRate: number | null } {
+  if (motion.stands) return { groundspeed: 0, groundTrack: null, verticalRate: 0 }
+  return { groundspeed: motion.drawnSpeedKts, groundTrack, verticalRate }
 }
 
 /** Offer a stored observation to its aircraft's resting height and to that of the type it is filed under. */
@@ -2372,10 +2488,9 @@ function interpolateTimeline(
     verticalRate = 0
   } else if (before) {
     // EXTRAPOLATION FORWARD: displayTime is after all observations
-    const extrapolationTime = displayTime - before.observedAt
-    const clampedExtrapolation = Math.min(extrapolationTime, MAX_EXTRAPOLATION_TIME)
-
-    const extrapolated = extrapolatePosition(before, clampedExtrapolation)
+    const rest = restingHeightFor(callsign, metadata.aircraftType)
+    const motion = motionPastSample(observations, before, rest, displayTime - before.observedAt)
+    const extrapolated = extrapolatePosition(before, motion.speedKts, motion.travelMs)
     // The frame a drop hold expires on starts its release from where the hold drew the aircraft, never in one frame
     const times = { now, displayTime, anchorObservedAt: oldestObs.observedAt }
     const running = easesHoldRelease(liveState, now, lastRenderedPos) && reconciliation?.holdGap ? reconciliation : null
@@ -2384,7 +2499,6 @@ function interpolateTimeline(
     latitude = (closing ?? extrapolated).latitude
     longitude = (closing ?? extrapolated).longitude
     altitude = (closing ?? extrapolated).altitude
-    groundspeed = before.groundspeed
     groundTrack = before.groundTrack
 
     // FALLBACK: Calculate groundTrack from position change if not provided (e.g., VATSIM)
@@ -2434,6 +2548,7 @@ function interpolateTimeline(
     } else {
       verticalRate = null
     }
+    ;({ groundspeed, groundTrack, verticalRate } = ratesPastSample(motion, groundTrack, verticalRate))
     isExtrapolating = true
   } else if (after) {
     // HELD: displayTime is before all observations (a new aircraft, until display time reaches its first report).

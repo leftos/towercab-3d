@@ -1,5 +1,5 @@
 import { create, type StoreApi } from 'zustand'
-import { SOURCE_DISPLAY_DELAYS } from '../constants/aircraft-timeline'
+import { REPEAT_DELIVERY_MAX_MS, SOURCE_DISPLAY_DELAYS, SPEED_GAP_MS } from '@/constants/aircraft-timeline'
 import { geoidService } from '../services/GeoidService'
 import type { AircraftMetadata, AircraftObservation } from '../types/aircraft-timeline'
 import type { AircraftState } from '../types/vatsim'
@@ -82,17 +82,8 @@ function vnasGroundFields(
 /** Window a sample's speed is measured over (ms): the distance from the sample at or just before this long earlier. */
 const SPEED_SPAN_MS = 3000
 
-/**
- * Deliveries this soon after the newest sample at its exact position, or at an older sample's exact position,
- * repeat a sample already recorded (overlapping field subscriptions deliver a sample several times, sometimes late).
- */
-const REPEAT_DELIVERY_MAX_MS = 900
-
 /** A sample at the newest sample's exact position whose speed is under this (kt) is still: a stop reads 0. */
 const STILL_SPEED_MAX_KTS = 10
-
-/** A gap this long (ms) between samples restarts the record. */
-const SPEED_GAP_MS = 5000
 
 /** A speed over this (kt) is noise or a teleport, so the previous groundspeed stays. */
 const SPEED_MAX_KTS = 600

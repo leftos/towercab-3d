@@ -245,6 +245,45 @@ export const RESTING_HEIGHT_EASE_MS = 250
 export const VNAS_STOP_WINDOW_MS = 3000 // 3 seconds
 
 /**
+ * vNAS deliveries this soon (ms) after the newest sample at its exact position, or at an older sample's exact position,
+ * repeat a sample already received (overlapping subscriptions deliver a sample several times, sometimes late).
+ */
+export const REPEAT_DELIVERY_MAX_MS = 900
+
+/**
+ * A gap this long (ms) between vNAS samples restarts the groundspeed measurement: the sample after it is stored with a
+ * seeded speed, not a measured one
+ */
+export const SPEED_GAP_MS = 5000
+
+/** A vNAS aircraft drawn on at or over this (kt) is not taxiing: the highest taxi speed in the Boeing 737 FCTM */
+export const SAMPLES_END_MAX_SPEED_KTS = 30
+
+/**
+ * A vNAS aircraft that gained this much speed (kt) over VNAS_STOP_WINDOW_MS (3 s) is on a takeoff roll, not taxiing,
+ * while its last step is still faster than its stored speed
+ */
+export const SAMPLES_END_MAX_GAIN_KTS = 4
+
+/**
+ * A last step counts as faster than the stored speed only by more than this (kt): vnasStore and the timeline measure the
+ * same two points with constants 1.000004 apart, so equal speeds never compare as equal
+ */
+export const SAMPLES_END_MIN_STEP_LEAD_KTS = 0.01
+
+/** A taxiing aircraft whose samples end moves on this long (ms): covers every recorded dropout in which it carried on */
+export const SAMPLES_END_GRACE_MS = 1000
+
+/** After the grace a taxiing aircraft slows to a stand over this long (ms): an estimate, 2.6 m/s^2 from 15 kt */
+export const SAMPLES_END_RAMP_MS = 3000
+
+/**
+ * A last step slower than the one before by more than this (kt) is a repeated position delivered late, not braking:
+ * the largest real drop recorded is 7.1 kt
+ */
+export const SAMPLES_END_MAX_STEP_DROP_KTS = 10
+
+/**
  * An interval between two samples of one source up to this long (ms) counts toward the display-delay statistics
  * whether or not the aircraft moved across it.
  *
