@@ -61,8 +61,8 @@
       "user": "b7e1581f0b353737"
     },
     "force-conditions-dev-panel": {
-      "repo": "62226c056b747873",
-      "user": "4f9e2c47ecd2377f"
+      "repo": "48dc4e15c9173f7c",
+      "user": "65aeac35762379fe"
     },
     "friction-log-per-session": {
       "repo": "c10f49a784f0c7df",
@@ -117,8 +117,8 @@
       "user": "ac1efb7959c65ea8"
     },
     "one-coordinate-space": {
-      "repo": "0d0a4ec29788213d",
-      "user": "55d55375dbbace2e"
+      "repo": "fbaf8a2ac1ef3dd9",
+      "user": "f753b5b3cec1f606"
     },
     "one-env-switch": {
       "declined": "compiled out of release builds; the dev flag is its only gate",
@@ -149,8 +149,8 @@
       "user": "cf2273232c8a49b5"
     },
     "profile-each-window-apart": {
-      "repo": "cd9143ee9a849f08",
-      "user": "29750b41d017890d"
+      "repo": "131526c72c33d7c9",
+      "user": "04d8fdbdef08dd20"
     },
     "queue-file-answers": {
       "repo": "3976938ee147da8f",
@@ -191,6 +191,10 @@
     "refuse-before-pressing": {
       "declined": "no server of its own; Playwright MCP does its own actionability checks",
       "user": "69a17533a2b8e658"
+    },
+    "repeat-clear-and-reload": {
+      "repo": "a82429c440109784",
+      "user": "ba596fe7165da8e6"
     },
     "run-server-from-copy": {
       "declined": "no server of its own; drives through third-party Playwright MCP",
@@ -257,9 +261,9 @@
       "user": "c375cca2a2c76a41"
     },
     "what-capture-misses": {
-      "repo": "e66d4f379ea420ff",
-      "user": "37693b40186cf09d"
+      "repo": "c9a63b0b5da2b37b",
+      "user": "4aeb3fcb654c5506"
     }
   },
-  "user_revision": 31
+  "user_revision": 32
 }
