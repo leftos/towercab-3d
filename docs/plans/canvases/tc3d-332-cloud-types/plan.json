@@ -584,6 +584,171 @@
         }
       },
       "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(performance.now())"
+    },
+    {
+      "name": "cb-far",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 77,
+        "pitch": 7
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "FEW",
+            "altitudeFt": 3000,
+            "convective": "CB"
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 45 }); __tc3d.lightning.setClock(performance.now())"
+    },
+    {
+      "name": "cb-sct",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 120,
+        "pitch": 14
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "SCT",
+            "altitudeFt": 3000,
+            "convective": "CB"
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(performance.now())"
+    },
+    {
+      "name": "cb-cut-off",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 120,
+        "pitch": 10
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "FEW",
+            "altitudeFt": 2500,
+            "convective": "CB"
+          },
+          {
+            "type": "BKN",
+            "altitudeFt": 11000,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(performance.now())"
+    },
+    {
+      "name": "cb-flash",
+      "airport": "KSFO",
+      "hour": 22,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 253,
+        "pitch": 18
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "SCT",
+            "altitudeFt": 3000,
+            "convective": "CB"
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "(async () => { __tc3d.camera.set({ fov: 60 }); const { lightning, stores } = __tc3d; const wait = (ms) => new Promise((done) => setTimeout(done, ms)); const { weather } = stores; let clock = performance.now(); for (let i = 0; i < 60 && !lightning.state().stormActive; i++) { weather.setState({ precipitation: { ...weather.getState().precipitation, hasThunderstorm: true } }); clock += 1500; lightning.setClock(clock); await wait(250) } lightning.trigger(253); await wait(1000) })()"
     }
   ]
 }

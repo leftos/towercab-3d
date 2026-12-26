@@ -1,6 +1,6 @@
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
-import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
-import { CLOUD_CELL_MAP_CELLS } from '@/utils/cloudNoise'
+import { CLOUD_NOISE, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_CELL_MAP_CELLS, STORM_MAP_REACH } from '@/utils/cloudNoise'
 
 /**
  * GLSL for the cloud and fog post-process stages drawn by `useCesiumWeatherStages`.
@@ -16,7 +16,8 @@ import { CLOUD_CELL_MAP_CELLS } from '@/utils/cloudNoise'
  * The clouds are shaped from two cubes of noise (`utils/cloudNoise.ts`) that repeat through the sky. A layer is
  * either a sheet, one field of noise under a threshold, or clouds that stand apart, each on a place of the cell map
  * with a flat base and an outline of its own; `utils/cloudForm.ts` picks which and gives the numbers.
- * Layers whose slabs overlap are marched together, sample by sample in the order of distance.
+ * Cumulonimbus are storms of a map of their own, each a body of turrets under an anvil.
+ * Layers whose slabs overlap take turns along the ray, in the order of distance.
  * Cloud layers sit on a datum that falls away with the earth's curvature (`deckZ`),
  * mirrored on the CPU in `utils/cloudDeckGeometry.ts`.
  *
@@ -122,14 +123,15 @@ float fogTransmittance(vec3 ro, vec3 rd, float d) {
 }
 `
 
-/** Value noise, 0 to 1, shared by the light of a flash in the clouds and the puddles */
-const NOISE = /* glsl */ `float hash13(vec3 p3) {
+/** A hash of a place, 0 to 1: the grain of the march, and what value noise is made of */
+const HASH = /* glsl */ `float hash13(vec3 p3) {
   p3 = fract(p3 * 0.1031);
   p3 += dot(p3, p3.zyx + 31.32);
   return fract((p3.x + p3.y) * p3.z);
-}
+}`
 
-float valueNoise(vec3 x) {
+/** Value noise, 0 to 1, for the puddles */
+const VALUE_NOISE = /* glsl */ `float valueNoise(vec3 x) {
   vec3 i = floor(x);
   vec3 f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
@@ -170,17 +172,16 @@ uniform vec4 u_layer2;
 uniform vec4 u_layer3;
 // Per layer (x..w = layer 0..3): 1 when a higher BKN or OVC layer shades it from direct sun.
 uniform vec4 u_layerShade;
-// Per layer (x..w = layer 0..3): the lowest of the layers whose slabs overlap its own, directly or through others; itself
-// when none does.
-uniform vec4 u_layerGroup;
 // Per layer (a column each): distance between its clouds in meters (0 for a sheet), size of the billows, how steeply it
 // thickens, how much darker its underside is.
 uniform mat4 u_formShape;
-// Per layer: share of the cell map filled (for a sheet, the density it holds on top of its noise), how far the billows push the
-// surface, how upright the sides are, how much narrower the body is than the top.
+// Per layer: share of the cell map filled (for a sheet, the density it holds on top of its noise; for cumulonimbus, how
+// far down the strengths of the storm map storms show), how far the billows push the surface, how upright the sides are,
+// how much narrower the body is than the top.
 uniform mat4 u_formCells;
-// Per layer (x..w = layer 0..3): how much lower than the others the lowest clouds end.
+// Per layer (x..w = layer 0..3): how much lower than the others the lowest clouds end, and 1 for cumulonimbus.
 uniform vec4 u_formUneven;
+uniform vec4 u_formStorm;
 uniform float u_layerCount;
 uniform float u_steps;
 uniform float u_densityScale;
@@ -200,6 +201,8 @@ uniform sampler3D u_shapeNoise;
 uniform sampler3D u_detailNoise;
 // Where clouds that stand apart are: 1 minus the root of the share claimed more strongly, and how tall each is.
 uniform sampler2D u_cellMap;
+// The same for cumulonimbus: how near the middle of the storm is, and how strong the storm is.
+uniform sampler2D u_stormMap;
 // How strongly the detail tears the clouds' edges; 0 leaves them smooth and reads no detail.
 uniform float u_erosion;
 
@@ -210,16 +213,30 @@ vec2 g_drift = vec2(0.0);
 vec4 g_shape = vec4(0.0);
 vec4 g_cells = vec4(0.0);
 float g_uneven = 0.0;
+bool g_storm = false;
 
-${NOISE}
+${HASH}
 
+// Four octaves of value noise, 0 to 1, for the light of a flash. All corners of all octaves go through one loop whose end
+// the shader compiler cannot see. Unrolled they would need the most registers of the whole pass at once, and so make the
+// GPU work on fewer pixels at a time, flash or not.
 float fbm(vec3 p) {
+  int corners = 32 * int(min(u_steps, 1.0));
   float sum = 0.0;
   float amplitude = 0.5;
-  for (int i = 0; i < 4; i++) {
-    sum += amplitude * valueNoise(p);
-    p = p * 2.03 + vec3(17.1, 9.7, 3.3);
-    amplitude *= 0.5;
+  for (int n = 0; n < MAX_STEPS; n++) {
+    if (n >= corners) {
+      break;
+    }
+    vec3 corner = vec3(n & 1, (n >> 1) & 1, (n >> 2) & 1);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec3 weight = mix(1.0 - f, f, corner);
+    sum += amplitude * weight.x * weight.y * weight.z * hash13(floor(p) + corner);
+    if ((n & 7) == 7) {
+      p = p * 2.03 + vec3(17.1, 9.7, 3.3);
+      amplitude *= 0.5;
+    }
   }
   return sum / 0.9375;
 }
@@ -284,16 +301,59 @@ float sheetDensity(vec3 world, float hf, float dist, float coverage) {
   return tornDensity((n * shape + coverage - 1.0) * gain + g_cells.x * shape, world, hf, dist);
 }
 
+// The depth of a point in the anvil of a storm, before the billows, and the share of its density left there. out2 is
+// the square of the way from the storm's middle to the anvil's rim, h the height as a share of the storm's own, and
+// ragged noise that runs the rim in and out.
+vec2 anvilDepth(float out2, float h, float ragged) {
+  out2 *= 1.0 + ${glslFloat(CLOUD_STORM.anvilRagged)} * (ragged - 0.5);
+  float level = h - ${glslFloat(CLOUD_STORM.anvilMiddle)};
+  // Its top is flat, and its underside rises towards the rim, steeply where it leaves the body.
+  float over = 1.0 - min(out2, 1.0);
+  float down = ${glslFloat(CLOUD_STORM.anvilDown)} + ${glslFloat(CLOUD_STORM.anvilFlare)} * over * over * over * over;
+  level /= level > 0.0 ? ${glslFloat(CLOUD_STORM.anvilUp)} : down;
+  float veil = mix(1.0, ${glslFloat(CLOUD_STORM.veilLeast)}, smoothstep(${glslFloat(CLOUD_STORM.veilFrom)}, 1.0, out2));
+  return vec2(${glslFloat(CLOUD_STORM.anvilFirm)} * (1.0 - out2 - level * level), veil);
+}
+
+// The same for a storm: a body of turrets that end the lower the farther out they stand, and its anvil on top.
+vec2 stormDepth(vec3 world, float hf, float dist) {
+  float lod = max(log2(dist / (40.0 * g_shape.x)), 0.0);
+  float lean = g_cells.w * ${glslFloat(CLOUD_STORM.lean)} * hf * hf * hf;
+  vec2 cell = textureLod(u_stormMap, (world.xy / g_shape.x - vec2(lean, 0.0)) / ${glslFloat(CLOUD_CELL_MAP_CELLS)}, lod).rg;
+  float strength = cell.y + g_cells.x - 1.0;
+  float away = (1.0 - cell.x) * ${glslFloat(STORM_MAP_REACH)};
+  float out2 = away * away / max(strength, ${glslFloat(CLOUD_STORM.leastStrength)});
+  // No bulge reaches farther out than this.
+  if (strength <= ${glslFloat(CLOUD_STORM.leastStrength)} || out2 > 2.5) {
+    return vec2(-10.0, 1.0);
+  }
+  float h = hf / (1.0 - g_uneven * (1.0 - smoothstep(0.0, ${glslFloat(CLOUD_STORM.fullStrength)}, strength)));
+  vec3 turretTile = vec3(vec2(${glslFloat(CLOUD_STORM.turretTileM)}), ${glslFloat(CLOUD_STORM.turretUpM)});
+  float turret = textureLod(u_shapeNoise, world / turretTile, 2.0).r;
+  float push = 1.0 - ${glslFloat(CLOUD_STORM.turretPush)} * (turret - 0.5);
+  float body2 = out2 * (1.0 + ${glslFloat(CLOUD_STORM.taper)} * h) / (1.0 - g_cells.w) * push;
+  float lowRoof = ${glslFloat(CLOUD_STORM.turretLow)} + ${glslFloat(CLOUD_STORM.turretSpan)} * turret;
+  float roof = mix(1.0, lowRoof, smoothstep(0.05, 0.7, body2));
+  vec2 body = vec2(1.0 - body2 - pow(h / roof, g_cells.z), 1.0);
+  if (g_cells.w <= 0.0) {
+    return body;
+  }
+  vec2 anvil = anvilDepth(out2, h, turret);
+  return anvil.x > body.x ? anvil : body;
+}
+
 // How deep a point lies in a cloud that stands apart, before the billows: 1 at the middle of its base, 0 on its
-// surface. The first term falls evenly with the area of the cloud from its middle out, the second with the height.
-float cellDepth(vec3 world, float hf, float dist) {
+// surface; and the share of its density left there. The first term falls evenly with the area of the cloud from its
+// middle out, the second with the height.
+vec2 cellDepth(vec3 world, float hf, float dist) {
+  if (g_storm) {
+    return stormDepth(world, hf, dist);
+  }
   float lod = max(log2(dist / (40.0 * g_shape.x)), 0.0);
   vec2 cell = textureLod(u_cellMap, world.xy / (${glslFloat(CLOUD_CELL_MAP_CELLS)} * g_shape.x), lod).rg;
   float out2 = (1.0 - cell.x) * (1.0 - cell.x);
-  // The body narrows upwards to where it spreads out into its top.
-  float share = g_cells.x * (1.0 - g_cells.w * (1.0 - smoothstep(0.62, 0.86, hf)) * (0.7 + 0.5 * min(hf, 0.6)));
   float top = 1.0 - g_uneven * (1.0 - cell.y);
-  return 1.0 - out2 / share - pow(hf / top, g_cells.z);
+  return vec2(1.0 - out2 / g_cells.x - pow(hf / top, g_cells.z), 1.0);
 }
 
 // That depth with the billows in it: what the density is made from.
@@ -304,11 +364,12 @@ float billowedDepth(float depth, vec3 world, float dist) {
 }
 
 float cellDensity(vec3 world, float hf, float dist) {
-  float depth = cellDepth(world, hf, dist);
-  if (depth < -0.5 * g_cells.y - ${glslFloat(DETAIL_MOST)} * u_erosion / g_shape.z) {
+  vec2 cell = cellDepth(world, hf, dist);
+  if (cell.x < -0.5 * g_cells.y - ${glslFloat(DETAIL_MOST)} * u_erosion / g_shape.z) {
     return 0.0;
   }
-  return tornDensity(billowedDepth(depth, world, dist) * g_shape.z, world, hf, dist) * smoothstep(0.0, 0.03, hf);
+  float d = tornDensity(billowedDepth(cell.x, world, dist) * g_shape.z, world, hf, dist);
+  return d * smoothstep(0.0, 0.03, hf) * cell.y;
 }
 
 // Share of the layer's density left at the rim of the deck.
@@ -334,7 +395,7 @@ bool nearCell(vec3 p, vec4 layer) {
   float z = deckZ(p);
   float hf = clamp((z - layer.x) / layer.y, 0.0, 1.0);
   vec3 world = vec3(noisePlace(p) + g_drift, z);
-  return cellDepth(world, hf, distance(p, u_camPosEnu)) > -0.5 * g_cells.y - ${glslFloat(DETAIL_MOST)} * u_erosion / g_shape.z;
+  return cellDepth(world, hf, distance(p, u_camPosEnu)).x > -0.5 * g_cells.y - ${glslFloat(DETAIL_MOST)} * u_erosion / g_shape.z;
 }
 
 // How much a cloud that stands apart keeps the sun from a point beside this one, 0 to 1. Its density would do so all or
@@ -347,7 +408,7 @@ float cellShade(vec3 p, vec4 layer) {
   }
   vec3 world = vec3(noisePlace(p) + g_drift, z);
   float dist = distance(p, u_camPosEnu);
-  return smoothstep(-0.25, 0.6, billowedDepth(cellDepth(world, max(hf, 0.0), dist), world, dist));
+  return smoothstep(-0.25, 0.6, billowedDepth(cellDepth(world, max(hf, 0.0), dist).x, world, dist));
 }
 
 // Light of a flash inside the deck: a hot core and a wide glow, broken up by the cloud between.
@@ -380,9 +441,6 @@ vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
   vec3 dark = FOG_GREY * (1.0 - g_shape.w * (1.0 - smoothstep(0.0, 0.7, hf)));
   vec3 bright = mix(vec3(1.0, 0.98, 0.95), FOG_GREY, shade);
   vec3 lit = mix(dark, bright, clamp(0.35 * hf + 0.65 * lightT, 0.0, 1.0)) * (0.08 + 0.92 * daylight());
-  if (u_flash > 0.0) {
-    lit += flashLight(p, layer);
-  }
   return lit;
 }
 
@@ -400,13 +458,6 @@ float layerShade(int i) {
   return u_layerShade.w;
 }
 
-int layerGroup(int i) {
-  if (i == 0) return int(u_layerGroup.x);
-  if (i == 1) return int(u_layerGroup.y);
-  if (i == 2) return int(u_layerGroup.z);
-  return int(u_layerGroup.w);
-}
-
 vec2 layerDrift(int i) {
   if (i == 0) return vec2(u_layerDriftX.x, u_layerDriftY.x);
   if (i == 1) return vec2(u_layerDriftX.y, u_layerDriftY.y);
@@ -420,6 +471,7 @@ void takeForm(int i) {
   g_shape = u_formShape[i];
   g_cells = u_formCells[i];
   g_uneven = u_formUneven[i];
+  g_storm = u_formStorm[i] > 0.0;
 }
 
 // Exit distance of the ray from the cylinder of radius u_radius around the airport.
@@ -499,20 +551,29 @@ void gather(inout Gathered got, vec3 p, vec4 layer, float shade, vec3 sun, float
   float alpha = 1.0 - exp(-density * u_densityScale * dt);
   float contribution = got.transmittance * alpha;
   got.color += contribution * cloudLight(p, layer, shade, sun);
+  if (u_flash > 0.0) {
+    got.color += contribution * flashLight(p, layer);
+  }
   got.weightedT += contribution * t;
   got.weightSum += contribution;
   got.transmittance *= 1.0 - alpha;
 }
 
-void marchSheet(vec3 ro, vec3 rd, vec2 stretch, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
+// Marches a sheet from one distance to at least another, in the even steps its whole stretch is crossed in, and returns
+// where the next step starts.
+float marchSheet(vec3 ro, vec3 rd, vec2 stretch, vec2 part, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
   float dt = (stretch.y - stretch.x) / u_steps;
+  float step = floor((part.x - stretch.x) / dt + 0.5);
   for (int i = 0; i < MAX_STEPS; i++) {
-    if (float(i) >= u_steps || got.transmittance < 0.01) {
+    float from = stretch.x + dt * step;
+    if (step >= u_steps || from >= part.y || got.transmittance < 0.01) {
       break;
     }
-    float t = stretch.x + dt * (float(i) + jitter);
+    float t = from + dt * jitter;
     gather(got, ro + rd * t, layer, shade, sun, t, dt);
+    step += 1.0;
   }
+  return step >= u_steps ? stretch.y : stretch.x + dt * step;
 }
 
 const int CELL_FINE_STEPS = 4;
@@ -521,25 +582,25 @@ const float CELL_STEP_M = 4000.0;
 // Share of the preset's steps taken before the finer ones.
 const float CELL_STEP_SHARE = 0.75;
 
-// Factor from one of those steps to the next.
-float cellGrowth(vec2 stretch) {
-  return pow((stretch.y + CELL_STEP_M) / (stretch.x + CELL_STEP_M), 1.0 / (CELL_STEP_SHARE * u_steps));
-}
-
-// Clouds that stand apart leave most of the way clear, so it is crossed in steps that only ask whether one is near, and
-// each step with one near at either end is taken again in finer ones.
-void marchCells(vec3 ro, vec3 rd, vec2 stretch, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
-  float growth = cellGrowth(stretch);
-  float from = stretch.x;
-  float next = (from + CELL_STEP_M) * pow(growth, jitter);
+// The same for clouds that stand apart. They leave most of the way clear, so it is crossed in steps that only ask
+// whether one is near, and each step with one near at either end is taken again in finer ones.
+float marchCells(vec3 ro, vec3 rd, vec2 stretch, vec2 part, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
+  float growth = pow((stretch.y + CELL_STEP_M) / (stretch.x + CELL_STEP_M), 1.0 / (CELL_STEP_SHARE * u_steps));
+  float from = part.x;
+  float next = (from + CELL_STEP_M) * (from > stretch.x ? growth : pow(growth, jitter));
   bool nearFrom = nearCell(ro + rd * from, layer);
   for (int i = 0; i < MAX_STEPS; i++) {
     if (from >= stretch.y || got.transmittance < 0.01) {
       break;
     }
-    float to = min(next - CELL_STEP_M, stretch.y);
+    // A stretch that barely grazes the slab would have steps too short to come any farther.
+    float to = min(max(next - CELL_STEP_M, from + 1.0), stretch.y);
     bool nearTo = nearCell(ro + rd * to, layer);
     if (nearFrom || nearTo) {
+      // Past the end of its part only a clear way is crossed, which no other layer needs to wait for.
+      if (from >= part.y) {
+        break;
+      }
       float dt = (to - from) / float(CELL_FINE_STEPS);
       for (int k = 0; k < CELL_FINE_STEPS; k++) {
         float t = from + dt * (float(k) + jitter);
@@ -550,133 +611,47 @@ void marchCells(vec3 ro, vec3 rd, vec2 stretch, vec4 layer, float shade, float j
     nearFrom = nearTo;
     next *= growth;
   }
+  return from;
 }
 
-// Marches the ray through one layer.
-void marchLayer(vec3 ro, vec3 rd, float tScene, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
-  vec2 stretch = layerStretch(ro, rd, tScene, layer);
-  if (stretch.y <= stretch.x) {
-    return;
-  }
-  if (g_shape.x > 0.0) {
-    marchCells(ro, rd, stretch, layer, shade, jitter, sun, got);
-  } else {
-    marchSheet(ro, rd, stretch, layer, shade, jitter, sun, got);
-  }
+// The least of the distances the marches through the layers have come to.
+float least(vec4 at) {
+  return min(min(at.x, at.y), min(at.z, at.w));
 }
 
-// How far the march through one of several overlapping layers has come.
-struct March {
-  // Distance of its next sample, or of its next step while no samples are left; at to it has ended.
-  float t;
-  float to;
-  // Samples left before the next step, and their length.
-  int left;
-  float dt;
-  // Where the next step starts and, plus CELL_STEP_M, ends; its growth, and whether a cloud is near its start.
-  float from;
-  float next;
-  float growth;
-  bool near;
-};
+// Turns the layers can take on a ray: each is one step at least.
+const int MAX_TURNS = 4 * MAX_STEPS;
 
-// The march through the layer whose form is taken, in the steps it takes alone.
-March startMarch(vec3 ro, vec3 rd, float tScene, vec4 layer, float jitter) {
-  vec2 stretch = layerStretch(ro, rd, tScene, layer);
-  March m = March(stretch.x, stretch.y, 0, 0.0, stretch.x, 0.0, 0.0, false);
-  if (stretch.y <= stretch.x) {
-    return m;
-  }
-  if (g_shape.x > 0.0) {
-    m.growth = cellGrowth(stretch);
-    m.next = (stretch.x + CELL_STEP_M) * pow(m.growth, jitter);
-    m.near = nearCell(ro + rd * stretch.x, layer);
-  } else {
-    m.dt = (stretch.y - stretch.x) / u_steps;
-    m.t = stretch.x + m.dt * jitter;
-    m.left = int(u_steps);
-    m.from = stretch.y;
-  }
-  return m;
-}
-
-// Crosses a step with no cloud near it, or sets out on the finer samples of one with a cloud.
-void nextCellStep(inout March m, vec3 ro, vec3 rd, vec4 layer, float jitter) {
-  float to = min(m.next - CELL_STEP_M, m.to);
-  bool nearTo = nearCell(ro + rd * to, layer);
-  if (m.near || nearTo) {
-    m.dt = (to - m.from) / float(CELL_FINE_STEPS);
-    m.t = m.from + m.dt * jitter;
-    m.left = CELL_FINE_STEPS;
-  } else {
-    m.t = to;
-  }
-  m.from = to;
-  m.near = nearTo;
-  m.next *= m.growth;
-}
-
-// Slot of the march whose next sample is the nearest, or -1 once all have ended.
-int nearestMarch(March marches[4]) {
-  int nearest = -1;
+// Marches the ray through all layers in the order of distance: always on through the layer whose march has come least
+// far, until it has passed the next one. Layers whose slabs do not overlap are so marched whole, one after the other;
+// those that do take turns, a step or a few at a time.
+void marchLayers(vec3 ro, vec3 rd, float tScene, float jitter, vec3 sun, inout Gathered got) {
+  // Per layer how far its march has come, SKY_DISTANCE once it has ended.
+  vec4 at = vec4(SKY_DISTANCE);
+  int count = int(u_layerCount);
   for (int j = 0; j < 4; j++) {
-    if (marches[j].t < marches[j].to && (nearest < 0 || marches[j].t < marches[nearest].t)) {
-      nearest = j;
+    if (j < count) {
+      vec2 stretch = layerStretch(ro, rd, tScene, layerAt(j));
+      at = mix(at, vec4(stretch.y > stretch.x ? stretch.x : SKY_DISTANCE), equal(ivec4(0, 1, 2, 3), ivec4(j)));
     }
   }
-  return nearest;
-}
-
-const int GROUP_STEPS = 4 * (CELL_FINE_STEPS + 1) * MAX_STEPS;
-
-// Marches the ray through all layers of a group at once, sample by sample in the order of distance.
-void marchGroup(int group, int count, vec3 ro, vec3 rd, float tScene, float jitter, vec3 sun, inout Gathered got) {
-  March marches[4];
-  for (int j = 0; j < 4; j++) {
-    marches[j] = March(0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, false);
-    if (j < count && layerGroup(j) == group) {
-      takeForm(j);
-      marches[j] = startMarch(ro, rd, tScene, layerAt(j), jitter);
-    }
-  }
-  for (int n = 0; n < GROUP_STEPS; n++) {
-    int j = nearestMarch(marches);
-    if (j < 0 || got.transmittance < 0.01) {
+  for (int n = 0; n < MAX_TURNS; n++) {
+    float here = least(at);
+    if (here >= SKY_DISTANCE || got.transmittance < 0.01) {
       break;
     }
+    int j = at.x == here ? 0 : at.y == here ? 1 : at.z == here ? 2 : 3;
+    bvec4 own = equal(ivec4(0, 1, 2, 3), ivec4(j));
+    float others = least(mix(at, vec4(SKY_DISTANCE), own));
     takeForm(j);
     vec4 layer = layerAt(j);
-    March m = marches[j];
-    if (m.left == 0) {
-      nextCellStep(m, ro, rd, layer, jitter);
-    } else {
-      gather(got, ro + rd * m.t, layer, layerShade(j), sun, m.t, m.dt);
-      m.left--;
-      m.t = m.left == 0 ? m.from : m.t + m.dt;
-    }
-    marches[j] = m;
+    vec2 stretch = layerStretch(ro, rd, tScene, layer);
+    // On by one step at least where another layer has come as far.
+    vec2 part = vec2(here, min(max(others, here + 1.0), stretch.y));
+    float came = g_shape.x > 0.0 ? marchCells(ro, rd, stretch, part, layer, layerShade(j), jitter, sun, got)
+                                 : marchSheet(ro, rd, stretch, part, layer, layerShade(j), jitter, sun, got);
+    at = mix(at, vec4(came >= stretch.y ? SKY_DISTANCE : came), own);
   }
-}
-
-// Whether no other layer overlaps layer i.
-bool standsAlone(int i, int count) {
-  return layerGroup(i) == i && (i + 1 >= count || layerGroup(i + 1) != i);
-}
-
-// Whether layer i is the first of its group that main comes to: the highest at or below the camera, else the lowest.
-bool leadsGroup(int i, int below) {
-  return i < below ? i + 1 == below || layerGroup(i + 1) != layerGroup(i) : layerGroup(i) == i;
-}
-
-// Number of the first count layers whose base is at or below the camera's height on the curved datum.
-int layersBelow(float camZ, int count) {
-  int below = 0;
-  for (int j = 0; j < 4; j++) {
-    if (j < count && layerAt(j).x <= camZ) {
-      below++;
-    }
-  }
-  return below;
 }
 
 void main() {
@@ -688,23 +663,7 @@ void main() {
   float jitter = hash13(vec3(gl_FragCoord.xy, fract(u_time) * 97.0));
 
   Gathered got = Gathered(1.0, vec3(0.0), 0.0, 0.0);
-  int count = int(u_layerCount);
-  int below = layersBelow(deckZ(ro), count);
-  // Layers arrive sorted by base, lowest first. A ray meets the layers under the camera from the
-  // highest down and the ones over it from the lowest up, whatever its slope: on the curved deck a
-  // ray that starts downward still rises into the layers above it. Layers that overlap are met together.
-  for (int k = 0; k < 4; k++) {
-    if (k >= count) {
-      break;
-    }
-    int i = k < below ? below - 1 - k : k;
-    if (standsAlone(i, count)) {
-      takeForm(i);
-      marchLayer(ro, rd, tScene, layerAt(i), layerShade(i), jitter, sun, got);
-    } else if (leadsGroup(i, below)) {
-      marchGroup(layerGroup(i), count, ro, rd, tScene, jitter, sun, got);
-    }
-  }
+  marchLayers(ro, rd, tScene, jitter, sun, got);
 
   float alpha = 1.0 - got.transmittance;
   vec3 color = got.color;
@@ -829,7 +788,9 @@ uniform vec2 u_splashOffset;
 // The terrain height where the view line meets the ground, in the frame's axes, meters, and 1 when it is known, else 0.
 uniform vec2 u_splashGround;
 
-${NOISE}
+${HASH}
+
+${VALUE_NOISE}
 
 ${SPLASHES}
 

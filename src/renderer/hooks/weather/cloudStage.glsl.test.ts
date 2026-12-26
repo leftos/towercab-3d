@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE, WEATHER_STAGE_PRESETS } from '@/constants'
-import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_NOISE, CLOUD_STORM, WET_GROUND_SPLASHES } from '@/constants/weather'
 import stageHookSource from '@/hooks/useCesiumWeatherStages.ts?raw'
 import {
   CLOUD_STAGE_FS,
@@ -36,7 +36,7 @@ describe('cloud deck shader', () => {
     expect(CLOUD_STAGE_FS).toContain('float deckZ(vec3 p)')
     expect(CLOUD_STAGE_FS).toContain('vec2 belowLevel(vec3 ro, vec3 rd, float h)')
     expect(glslFunction(CLOUD_STAGE_FS, 'vec2 layerStretch(')).toContain('belowLevel(')
-    expect(glslFunction(CLOUD_STAGE_FS, 'void marchLayer(')).toContain('layerStretch(')
+    expect(glslFunction(CLOUD_STAGE_FS, 'void marchLayers(')).toContain('layerStretch(')
     expect(glslFunction(CLOUD_STAGE_FS, 'float cloudDensity(')).toContain('deckZ(p)')
     expect(glslNumber(CLOUD_STAGE_FS, /const float EARTH_R = ([\d.]+);/)).toBe(EARTH_RADIUS_M)
   })
@@ -44,14 +44,6 @@ describe('cloud deck shader', () => {
   it('drops the datum by the parabola d^2 / 2R and lights the slab by its curved height', () => {
     expect(glslFunction(CLOUD_STAGE_FS, 'float deckZ(')).toContain('return p.z + dot(p.xy, p.xy) / (2.0 * EARTH_R);')
     expect(glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')).toContain('(deckZ(p) - layer.x) / layer.y')
-  })
-
-  it('orders the layers by their base against the camera, not by the ray slope', () => {
-    const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
-    expect(main).toContain('int below = layersBelow(deckZ(ro), count);')
-    expect(main).toContain('int i = k < below ? below - 1 - k : k;')
-    expect(main).not.toContain('rd.z >= 0.0 ? k')
-    expect(glslFunction(CLOUD_STAGE_FS, 'int layersBelow(')).toContain('layerAt(j).x <= camZ')
   })
 
   it('allows 256 march steps, enough for the configured step count, and clamps u_steps to the same bound', () => {
@@ -97,12 +89,6 @@ describe('cloud deck shader', () => {
     expect(glslFunction(CLOUD_STAGE_FS, 'void takeForm(')).toContain('g_drift = layerDrift(i);')
   })
 
-  it('marches each layer with the sun shade its layer data gives it', () => {
-    const passesShade = (source: string) => glslFunction(source, 'void main(').includes('layerAt(i), layerShade(i),')
-    expect(passesShade(CLOUD_STAGE_FS)).toBe(true)
-    expect(passesShade(CLOUD_STAGE_FS.replace('layerShade(i)', '0.0'))).toBe(false)
-  })
-
   it('lights a shaded layer from its shade, not from full sun', () => {
     const lightsWithShade = (source: string) => /mix\([^;]*,\s*shade\)/.test(glslFunction(source, 'vec3 cloudLight('))
     expect(lightsWithShade(CLOUD_STAGE_FS)).toBe(true)
@@ -121,7 +107,7 @@ describe('cloud noise in the shader', () => {
 
   it('shapes the clouds from the noise cubes alone, read at a chosen level', () => {
     expect(sheet).toContain('billowNoise(world / g_shape.y, lod)')
-    expect(cell).toContain('billowedDepth(depth, world, dist)')
+    expect(cell).toContain('billowedDepth(cell.x, world, dist)')
     expect(billowed).toContain('textureLod(u_shapeNoise,')
     expect(torn).toContain('edgeDetail(world, hf, dist)')
     for (const source of [density, sheet, cell, billowed, torn, billow, detail])
@@ -137,16 +123,20 @@ describe('cloud noise in the shader', () => {
 
   it('draws a layer with a distance between clouds as clouds apart, and any other as a sheet', () => {
     expect(density).toContain('g_shape.x > 0.0 ? cellDensity(world, hf, dist) : sheetDensity(world, hf, dist, layer.z)')
-    expect(glslFunction(CLOUD_STAGE_FS, 'void marchLayer(')).toMatch(
-      /if \(g_shape\.x > 0\.0\) \{\s*marchCells\([^}]*\} else \{\s*marchSheet\(/,
+    expect(glslFunction(CLOUD_STAGE_FS, 'void marchLayers(')).toMatch(
+      /g_shape\.x > 0\.0\s*\? marchCells\([^;]*: marchSheet\(/,
     )
   })
 
-  it('takes the form of each layer before it marches it', () => {
+  it('takes every number of a form', () => {
     const takeForm = glslFunction(CLOUD_STAGE_FS, 'void takeForm(')
-    for (const form of ['g_shape = u_formShape[i];', 'g_cells = u_formCells[i];', 'g_uneven = u_formUneven[i];'])
+    for (const form of [
+      'g_shape = u_formShape[i];',
+      'g_cells = u_formCells[i];',
+      'g_uneven = u_formUneven[i];',
+      'g_storm = u_formStorm[i] > 0.0;',
+    ])
       expect(takeForm).toContain(form)
-    expect(glslFunction(CLOUD_STAGE_FS, 'void main(')).toMatch(/takeForm\(i\);\s*marchLayer\(/)
   })
 
   it('fades what the detail adds out at both faces of the slab, and keeps what it takes away', () => {
@@ -155,8 +145,11 @@ describe('cloud noise in the shader', () => {
     expect(detail).toContain('return min(e, e * rim);')
   })
 
-  it('leaves the flash lumps and the puddles on value noise', () => {
-    expect(glslFunction(CLOUD_STAGE_FS, 'float fbm(')).toContain('valueNoise(p)')
+  it('leaves the flash lumps and the puddles on value noise, the lumps in a loop that is not unrolled', () => {
+    const lumps = glslFunction(CLOUD_STAGE_FS, 'float fbm(')
+    expect(lumps).toContain('hash13(floor(p) + corner)')
+    expect(lumps).toContain('int corners = 32 * int(min(u_steps, 1.0));')
+    expect(lumps).toMatch(/if \(n >= corners\) \{\s*break;/)
     expect(CLOUD_STAGE_FS.match(/fbm\(/g)).toHaveLength(2)
     expect(glslFunction(WEATHER_COMPOSITE_FS, 'float puddles(')).toContain('valueNoise(')
     expect(WEATHER_COMPOSITE_FS).not.toContain('sampler3D')
@@ -168,43 +161,54 @@ describe('cloud noise in the shader', () => {
   })
 })
 
-describe('overlapping layers in the shader', () => {
-  const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
-  const group = glslFunction(CLOUD_STAGE_FS, 'void marchGroup(')
+describe('layers in the order of distance', () => {
+  const layers = glslFunction(CLOUD_STAGE_FS, 'void marchLayers(')
 
-  it('marches a layer that overlaps no other alone, and those that do once, together', () => {
-    expect(main).toMatch(
-      /if \(standsAlone\(i, count\)\) \{[^}]*marchLayer\([^}]*\} else if \(leadsGroup\(i, below\)\) \{[^}]*marchGroup\(/,
-    )
-    expect(glslFunction(CLOUD_STAGE_FS, 'bool standsAlone(')).toContain(
-      'return layerGroup(i) == i && (i + 1 >= count || layerGroup(i + 1) != i);',
-    )
-    expect(glslFunction(CLOUD_STAGE_FS, 'bool leadsGroup(')).toContain(
-      'return i < below ? i + 1 == below || layerGroup(i + 1) != layerGroup(i) : layerGroup(i) == i;',
+  it('goes on through the layer whose march has come least far, up to where the next one is', () => {
+    expect(layers).toContain('float here = least(at);')
+    expect(layers).toContain('float others = least(mix(at, vec4(SKY_DISTANCE), own));')
+    expect(layers).toContain('vec2 part = vec2(here, min(max(others, here + 1.0), stretch.y));')
+    expect(layers).toContain('if (here >= SKY_DISTANCE || got.transmittance < 0.01) {')
+  })
+
+  it('takes the form of a layer before it marches it, with its own shade', () => {
+    expect(layers).toMatch(/takeForm\(j\);[\s\S]*marchCells\([^;]*layerShade\(j\)[^;]*marchSheet\([^;]*layerShade\(j\)/)
+  })
+
+  it('takes the steps of a part where they lie in the whole stretch', () => {
+    const cells = glslFunction(CLOUD_STAGE_FS, 'float marchCells(')
+    expect(cells).toContain('(from > stretch.x ? growth : pow(growth, jitter))')
+    expect(cells).toMatch(/if \(nearFrom \|\| nearTo\) \{[^}]*if \(from >= part\.y\) \{\s*break;/)
+    expect(glslFunction(CLOUD_STAGE_FS, 'float marchSheet(')).toContain(
+      'float step = floor((part.x - stretch.x) / dt + 0.5);',
     )
   })
 
-  it('takes the samples of all of them in the order of distance', () => {
-    const nearest = glslFunction(CLOUD_STAGE_FS, 'int nearestMarch(')
-    expect(nearest).toContain(
-      'if (marches[j].t < marches[j].to && (nearest < 0 || marches[j].t < marches[nearest].t)) {',
+  it('holds one place that gathers light a kind of layer, since every further one slows the whole pass', () => {
+    expect(CLOUD_STAGE_FS.match(/gather\(got, /g)).toHaveLength(2)
+  })
+
+  it('comes on by at least a meter a step, so that a ray that grazes a slab ends', () => {
+    expect(glslFunction(CLOUD_STAGE_FS, 'float marchCells(')).toContain(
+      'float to = min(max(next - CELL_STEP_M, from + 1.0), stretch.y);',
     )
-    expect(group).toContain('int j = nearestMarch(marches);')
-    expect(group).toContain('if (j < 0 || got.transmittance < 0.01) {')
+  })
+})
+
+describe('cumulonimbus in the shader', () => {
+  const storm = glslFunction(CLOUD_STAGE_FS, 'vec2 stormDepth(')
+
+  it('measures the anvil in the height of its own storm, so that the lowest one has it too', () => {
+    expect(storm).toMatch(/float h = hf \/ \(1\.0 - g_uneven \*/)
+    expect(storm).toContain('anvilDepth(out2, h, turret)')
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec2 anvilDepth(')).toContain(`float level = h - ${CLOUD_STORM.anvilMiddle};`)
   })
 
-  it('takes each sample with the form, drift and shade of its own layer', () => {
-    expect(group.match(/takeForm\(j\);/g)).toHaveLength(2)
-    expect(group.lastIndexOf('takeForm(j);')).toBeLessThan(group.indexOf('gather('))
-    expect(group).toContain('gather(got, ro + rd * m.t, layer, layerShade(j), sun, m.t, m.dt);')
-  })
-
-  it('steps through each of them as it would alone', () => {
-    const start = glslFunction(CLOUD_STAGE_FS, 'March startMarch(')
-    expect(start).toContain('cellGrowth(stretch)')
-    expect(glslFunction(CLOUD_STAGE_FS, 'void marchCells(')).toContain('cellGrowth(stretch)')
-    expect(start).toContain('(stretch.y - stretch.x) / u_steps')
-    expect(glslFunction(CLOUD_STAGE_FS, 'void nextCellStep(')).toMatch(/if \(m\.near \|\| nearTo\) \{/)
+  it('leaves the other forms on the cell map', () => {
+    const cell = glslFunction(CLOUD_STAGE_FS, 'vec2 cellDepth(')
+    expect(cell).toMatch(/if \(g_storm\) \{\s*return stormDepth\(world, hf, dist\);\s*\}/)
+    expect(cell).toContain('u_cellMap')
+    expect(storm).not.toContain('u_cellMap')
   })
 })
 
@@ -212,8 +216,8 @@ describe('lightning shader', () => {
   const composite = glslFunction(WEATHER_COMPOSITE_FS, 'void main(')
 
   it('runs no flash code while no flash is lit', () => {
-    expect(glslFunction(CLOUD_STAGE_FS, 'vec3 cloudLight(')).toMatch(
-      /if \(u_flash > 0\.0\) \{\s*lit \+= flashLight\(p, layer\);\s*\}/,
+    expect(glslFunction(CLOUD_STAGE_FS, 'void gather(')).toMatch(
+      /if \(u_flash > 0\.0\) \{\s*got\.color \+= contribution \* flashLight\(p, layer\);\s*\}/,
     )
     expect(CLOUD_STAGE_FS.match(/flashLight\(/g)).toHaveLength(2)
     expect(WEATHER_COMPOSITE_FS.match(/surfaceFlash\(/g)).toHaveLength(2)

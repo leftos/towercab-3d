@@ -422,15 +422,13 @@ export interface CloudCellLook {
   readonly lumps: number
   /** Its outline from the side: 2 is a dome, more a column with a flatter top */
   readonly column: number
-  /** Share by which its body is narrower than its spread-out top; 0 for none */
-  readonly anvil: number
   /** How much lower than the slab the lowest clouds end, as a share of it */
   readonly uneven: number
   /** How much darker than other undersides its underside is, as a share */
   readonly gloom: number
-  /** Factor on `CLOUD_CELL_FILL` short of a full sky, so that the billows and the anvil leave the share as it should be */
+  /** Factor on `CLOUD_CELL_FILL` short of a full sky, so that the billows leave the share as it should be */
   readonly fill: number
-  /** The same for clouds that a layer above cuts off, which have neither anvil nor rounded top */
+  /** The same for clouds that a layer above cuts off, which have no rounded top */
   readonly cutFill: number
 }
 
@@ -441,14 +439,13 @@ export const CLOUD_SHEETS: Readonly<Record<'stratus' | 'stratocumulus', CloudShe
 }
 
 /** The look of the forms that are clouds standing apart */
-export const CLOUD_CELLS: Readonly<Record<'cumulus' | 'toweringCumulus' | 'cumulonimbus', CloudCellLook>> = {
+export const CLOUD_CELLS: Readonly<Record<'cumulus' | 'toweringCumulus', CloudCellLook>> = {
   cumulus: {
     billow: 0.3,
     cellM: 2600,
     gain: 5,
     lumps: 0.9,
     column: 2,
-    anvil: 0,
     uneven: 0.4,
     gloom: 0.08,
     fill: 1,
@@ -460,24 +457,86 @@ export const CLOUD_CELLS: Readonly<Record<'cumulus' | 'toweringCumulus' | 'cumul
     gain: 8,
     lumps: 0.8,
     column: 3,
-    anvil: 0,
     uneven: 0.4,
     gloom: 0.2,
     fill: 0.79,
     cutFill: 0.83,
   },
-  cumulonimbus: {
-    billow: 1.3,
-    cellM: 16000,
-    gain: 12,
-    lumps: 0.75,
-    column: 6,
-    anvil: 0.55,
-    uneven: 0.25,
-    gloom: 0.35,
-    fill: 1.3,
-    cutFill: 0.86,
-  },
+}
+
+/** The look of cumulonimbus, each a storm of the storm map (`cloudStormMap`) */
+export const CLOUD_STORM = {
+  /** Mean distance from one storm to the next, meters, and between those a layer above cuts off, which have no anvil to hold apart */
+  cellM: 16000,
+  cutCellM: 10000,
+  /** How steeply it thickens in from its surface */
+  gain: 12,
+  /** How much darker than other undersides its underside is, as a share */
+  gloom: 0.35,
+  /** Size of the bulges on its sides against `CLOUD_NOISE.shapeTileM`, whole and cut off, and how far they push the surface in and out */
+  billow: 0.9,
+  cutBillow: 0.55,
+  lumps: 1.15,
+  /** Outline of each turret from the side: more is a flatter top */
+  column: 5,
+  /** Share of the anvil's area by which the body under it is smaller */
+  anvil: 0.64,
+  /** How much lower than the strongest storms the weakest end, as a share of the slab, and how strong one of full height is */
+  uneven: 0.7,
+  fullStrength: 0.12,
+  /** How strong the weakest storm drawn is: a weaker one would be a speck under a disc */
+  leastStrength: 0.02,
+  /** How much stronger than the weakest a cover shows a storm has to be for lightning to flash in it: tall enough to hide the flash */
+  flashStrength: 0.06,
+  /** How much narrower its body is at the top than at the base, as a share of its area */
+  taper: 0.9,
+  /** Size in the sky of the noise that gives each turret its height, meters */
+  turretTileM: 9000,
+  /** The same upwards: smaller, a turret bulges sooner on its way up; larger, it is a pillar */
+  turretUpM: 14000,
+  /** Lowest top of a turret at the body's edge, as a share of the storm's height, and how much higher the highest there is */
+  turretLow: 0.12,
+  turretSpan: 0.8,
+  /** How much farther out the tall turrets stand than the low ones, as a share of the body's area */
+  turretPush: 0.4,
+  /** Height of the anvil's middle and how far it reaches up and down from there, as shares of the storm's height */
+  anvilMiddle: 0.92,
+  anvilUp: 0.06,
+  anvilDown: 0.07,
+  /** How much deeper it reaches down over the body, where it flares out of it, as a share of the storm's height */
+  anvilFlare: 0.3,
+  /** How far its rim runs in and out, as a share of its area */
+  anvilRagged: 0.5,
+  /** How much firmer than the sides the anvil is against the bulges, which would tear so thin a sheet */
+  anvilFirm: 6,
+  /** Share of the way out from the middle where the anvil starts to thin into a veil, and the share of its density at the rim */
+  veilFrom: 0.2,
+  veilLeast: 0.003,
+  /** How far the wind up high carries the top to the east, as a share of cellM */
+  lean: 0.2,
+} as const
+
+/**
+ * How far down the strengths of the storm map a cover shows storms, and so how large each is, by coverage: `open` for
+ * storms with an anvil, `cut` for those a layer above cuts off. Past 1 even the weakest place holds cloud.
+ */
+export const CLOUD_STORM_FILL: Readonly<
+  Record<'open' | 'cut', readonly (readonly [coverage: number, fill: number])[]>
+> = {
+  open: [
+    [0, 0],
+    [0.1875, 0.226],
+    [0.4375, 0.474],
+    [0.6875, 0.737],
+    [1, 4],
+  ],
+  cut: [
+    [0, 0],
+    [0.1875, 0.203],
+    [0.4375, 0.428],
+    [0.6875, 0.675],
+    [1, 4],
+  ],
 }
 
 /**

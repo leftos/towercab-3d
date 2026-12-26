@@ -18,14 +18,17 @@ Pairs in `img/`, `<view>-before.webp` (main) and `<view>-after.webp`, same camer
 | `cb-level-bkn` | FEW030CB BKN030 | the same with both bases at one height |
 | `above-cb-through-bkn` | SCT030CB BKN035 from 12,000 m | cumulonimbus over the deck it rises through |
 | `cb-open` | FEW030CB | cumulonimbus with its anvil |
+| `cb-far` | FEW030CB, a storm some 46 km away | cumulonimbus, whole in the picture |
+| `cb-sct` | SCT030CB | cumulonimbus |
+| `cb-cut-off` | FEW025CB BKN110 | cumulonimbus cut off by the layer above |
 | `above-sct` | SCT030 from 3,500 m | cumulus |
 | `above-cb` | SCT030CB from 12,000 m | cumulonimbus |
 | `cb-dusk` | FEW030CB at 16:18 | cumulonimbus |
 | `inset-cb` | FEW030CB, main view and an inset | cumulonimbus |
 
-The last three views have `<view>-in-turn.webp` in place of a picture before: the same tree with overlapping layers drawn one after the other, as they were at first. Without wind and with the clock held, two pictures of one view still differ by the grain of the march.
+`cb-far`, `cb-sct`, `cb-cut-off`, `cb-through-bkn`, `cb-level-bkn` and `above-cb-through-bkn` have no picture before. Without wind and with the clock held, two pictures of one view still differ by the grain of the march.
 
-`cb-flash-after.webp` is a flash of lightning inside the cumulonimbus at night; it has no picture before.
+`cb-flash-after.webp` is a flash of lightning inside a cumulonimbus at night (SCT030CB); it has no picture before.
 
 ## The rule
 
@@ -40,25 +43,32 @@ The last three views have `<view>-in-turn.webp` in place of a picture before: th
 
 The top of cumulus stays under the next layer's base, but cumulus keeps at least 250 m. A cumulonimbus ends under the lowest layer that leaves it at least 2,000 m, a towering cumulus under the lowest that leaves it 1,000 m; they rise through nearer layers, and are not shaded by them. Only the four layers drawn count.
 
-Layers whose slabs overlap are drawn together: a ray gathers from all of them in the order of distance. Between two stations, a merged layer is a CB or TCU when the stations that report it hold at least half of its weight.
+A cumulonimbus is a storm of a map of its own, `src/renderer/public/cloud-noise/storms-512.bin`: a body of turrets that end the lower the farther out they stand, and a flat anvil on top that leans east and thins into a veil at its rim. The anvil is measured in the height of its own storm, so the weak, low storms have one too. The map tells a point how far it is from the middle of its storm and how strong that storm is; the cell map of the other clouds does not tell how large a cloud is, and weak clouds would get an anvil with no body under it. One that a layer above cuts off has no anvil, and stands closer to the next. Under an overcast the bodies close into a full base.
+
+A ray gathers from all layers in the order of distance: it goes on through the layer whose march has come least far, until that has passed the next one. Layers that do not overlap are marched one after the other. Between two stations, a merged layer is a CB or TCU when the stations that report it hold at least half of its weight.
 
 A layer hardly past a limit of the table (0.04 of cover or 150 ft) keeps the type it was last drawn as, until the clouds are switched off, the airport changes or the debug panel takes or releases the weather. An inset does not learn of the debug panel.
 
 ## Cost
 
-GPU time per frame of the clouds at 1920x1080, RTX 4090, in milliseconds, both trees measured with `cost.json` on the same browser. "After" is a tree that still drew overlapping layers one after the other, so `storm-four` and `cb-under-bkn`, whose layers overlap, stand to be measured again, and `cb-through-decks` (FEW030CB BKN030 OVC100, at most 1.6 ms at High) for the first time:
+GPU time per frame of the clouds at 1920x1080, RTX 4090, in milliseconds, measured with `cost.json` on one browser. "First" is `71544399`, the first build of the cloud types, before layers were drawn in the order of distance and before the storms; "now" is the tree with both.
 
-| View | High before | High after | Medium before | Medium after |
-|---|---|---|---|---|
-| `tcu-four`, the worst | 1.08 | 1.48 | 0.59 | 0.76 |
-| `storm-four` | 0.93 | 1.17 | 0.51 | 0.66 |
-| `four-layers` | 0.93 | 1.19 | 0.51 | 0.69 |
-| `above-sct` | 0.58 | 1.03 | 0.38 | 0.61 |
-| `sct-cumulus` | 0.48 | 0.92 | 0.34 | 0.55 |
-| `cb-under-bkn` | 0.74 | 0.72 | 0.45 | 0.46 |
-| `sct-tcu` | 0.54 | 0.67 | 0.36 | 0.45 |
-| `above-cb` | 0.70 | 0.55 | 0.42 | 0.42 |
-| `cb-open` | 0.51 | 0.49 | 0.34 | 0.41 |
+| View | High first | High now | Medium first | Medium now | Low first | Low now |
+|---|---|---|---|---|---|---|
+| `tcu-four` | 1.25 | 1.34 | 0.78 | 0.82 | 0.44 | 0.45 |
+| `cb-through-decks` | 0.81 | 1.25 | 0.50 | 0.61 | 0.36 | 0.39 |
+| `four-layers` | 0.95 | 1.02 | 0.44 | 0.48 | 0.40 | 0.41 |
+| `storm-four` | 0.94 | 1.02 | 0.42 | 0.45 | 0.40 | 0.41 |
+| `above-sct` | 0.79 | 0.86 | 0.37 | 0.39 | 0.38 | 0.39 |
+| `sct-cumulus` | 0.67 | 0.73 | 0.31 | 0.34 | 0.36 | 0.37 |
+| `cb-under-bkn` | 0.47 | 0.56 | 0.21 | 0.22 | 0.34 | 0.41 |
+| `sct-tcu` | 0.44 | 0.48 | 0.22 | 0.24 | 0.35 | 0.35 |
+| `above-cb` | 0.31 | 0.42 | 0.18 | 0.22 | 0.33 | 0.37 |
+| `cb-open` | 0.25 | 0.27 | 0.16 | 0.13 | 0.34 | 0.38 |
+
+Two runs of the first build around the run of the new one differ by 0.02 at most. A run can be in a state in which every High and Medium figure is 0.25 higher, for part of its views or for all: `tcu-four` at High was 1.50 there for the first build. Compare figures of one state only, by a run of the old tree before and after that of the new.
+
+What a sample needs at once decides the price of the whole pass: a second place in the shader that gathers light, or noise whose loop the compiler unrolls, made every view a third dearer, also those that never ran it. `fbm` in `cloudStage.glsl.ts` is written as it is for that reason.
 
 ## Share of the sky
 
@@ -70,25 +80,25 @@ Percent of the picture more than half covered, looking straight down from 40 km.
 | FEW | cumulus | 9.4 | 9.5 | 9.5 |
 | FEW | flat patches | 8.9 | 8.4 | 9.3 |
 | FEW | towering cumulus | 10.5 | 10.6 | 9.4 |
-| FEW | cumulonimbus | 10.6 | 10.8 | 11.3 |
+| FEW | cumulonimbus | 9.7 | 9.1 | 8.9 |
 | SCT | baseline | 39.3 | 39.8 | 38.6 |
 | SCT | cumulus | 39.3 | 39.2 | 39.5 |
 | SCT | flat patches | 39.4 | 39.2 | 40.5 |
 | SCT | towering cumulus | 39.3 | 38.9 | 39.2 |
-| SCT | cumulonimbus | 40.1 | 39.7 | 39.7 |
+| SCT | cumulonimbus | 38.8 | 39.6 | 39.5 |
 | BKN | baseline | 73.4 | 75.0 | 74.4 |
 | BKN | stratus | 73.0 | 73.2 | 73.9 |
 | BKN | stratocumulus | 74.1 | 74.4 | 75.1 |
 | BKN | towering cumulus | 73.1 | 72.8 | 73.3 |
-| BKN | cumulonimbus | 71.8 | 72.1 | 73.4 |
-| FEW | cumulonimbus cut off by a layer above | 10.1 | 10.0 | 9.2 |
-| SCT | cumulonimbus cut off | 40.0 | 40.6 | 41.1 |
-| BKN | cumulonimbus cut off | 76.5 | 76.3 | 76.1 |
+| BKN | cumulonimbus | 74.3 | 74.6 | 74.6 |
+| FEW | cumulonimbus cut off by a layer above | 10.6 | 9.6 | 10.2 |
+| SCT | cumulonimbus cut off | 40.8 | 40.8 | 39.9 |
+| BKN | cumulonimbus cut off | 73.4 | 73.1 | 72.9 |
 | SCT | towering cumulus cut off | 40.0 | 40.0 | 41.9 |
 | BKN | towering cumulus cut off | 75.1 | 73.9 | 76.1 |
 | OVC | baseline | 100.0 | 100.0 | 100.0 |
 | OVC | stratus, stratocumulus, towering cumulus | 100.0 | 100.0 | 100.0 |
-| OVC | cumulonimbus | 99.9 | 99.9 | 99.9 |
+| OVC | cumulonimbus | 100.0 | 100.0 | 100.0 |
 
 The rows cut off were measured under a FEW layer, whose own share is taken out by assuming the two overlap at random.
 
@@ -116,4 +126,6 @@ Cost, on the PC whose cost is asked; `TC3D_TREE` names another tree to serve:
 pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/cost.log --timeout 600 --slot critical --alone --local --reason "GPU cost of the clouds, on/off blocks" -- node docs/plans/canvases/tc3d-332-cloud-types/drive.mjs cost .tmp/cost.json high,medium
 ```
 
-After a change of `CLOUD_CELLS`, `CLOUD_SHEETS` or `CLOUD_CELL_FILL` in `src/renderer/constants/weather.ts`, or of the cell map, measure the shares again.
+After a change of `CLOUD_CELLS`, `CLOUD_SHEETS`, `CLOUD_CELL_FILL`, `CLOUD_STORM` or `CLOUD_STORM_FILL` in `src/renderer/constants/weather.ts`, or of the cell map or the storm map, measure the shares again.
+
+The storm map comes from `cloudStormMap` in `src/renderer/utils/cloudNoise.ts`; after a change there write it, and the other noise files with it, with `node scripts/dev/cloudNoise.ts`. `tests/cloudNoise.test.ts` fails while the files and the module disagree.

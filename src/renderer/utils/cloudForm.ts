@@ -14,6 +14,8 @@ import {
   CLOUD_LAYER_APART_M,
   CLOUD_NOISE,
   CLOUD_SHEETS,
+  CLOUD_STORM,
+  CLOUD_STORM_FILL,
   CLOUD_THICKNESS_M,
   type CloudCellLook,
   type CloudForm,
@@ -38,9 +40,15 @@ export interface CloudLayerUniform {
 }
 
 type CellForm = keyof typeof CLOUD_CELLS
+type ApartForm = CellForm | 'cumulonimbus'
 
 function isCellForm(form: CloudForm): form is CellForm {
   return form in CLOUD_CELLS
+}
+
+/** Whether a form is clouds that stand apart */
+function isApart(form: CloudForm): form is ApartForm {
+  return form === 'cumulonimbus' || isCellForm(form)
 }
 
 function isBroken(type: string): boolean {
@@ -75,7 +83,7 @@ function heldLayer(layer: CloudLayer, held: CloudForm | null): CloudLayer {
 }
 
 /** Height that the layers above leave to clouds of a form, or Infinity where none cuts them off */
-function roomUnder(baseM: number, form: CellForm, basesM: readonly number[]): number {
+function roomUnder(baseM: number, form: ApartForm, basesM: readonly number[]): number {
   const rooms = basesM
     .filter((aboveM) => aboveM - baseM >= CLOUD_LAYER_APART_M)
     .map((aboveM) => (aboveM - baseM) * CLOUD_CAP_SHARE)
@@ -104,7 +112,7 @@ export function cloudFormOf(
   const drawnLike = heldLayer(layer, held)
   const form = formOf(drawnLike)
   const thicknessM = CLOUD_THICKNESS_M[form][drawnLike.type] ?? CLOUD_THICKNESS_M[form].other
-  if (!isCellForm(form)) return { form, thicknessM, capped: false }
+  if (!isApart(form)) return { form, thicknessM, capped: false }
   const roomM = roomUnder(layer.altitude, form, basesM)
   return roomM < thicknessM ? { form, thicknessM: roomM, capped: true } : { form, thicknessM, capped: false }
 }
@@ -116,14 +124,19 @@ export function cloudFormOf(
  * @param factor - Their form's `fill` or `cutFill`, which applies to every point short of a full sky
  */
 export function cloudFill(coverage: number, factor: number): number {
+  return fillAt(
+    CLOUD_CELL_FILL.map(([from, fill]) => [from, from < 1 ? fill * factor : fill]),
+    coverage,
+  )
+}
+
+/** The value of a table at a coverage, straight between its points */
+function fillAt(table: readonly (readonly [coverage: number, fill: number])[], coverage: number): number {
   const at = Math.max(
-    CLOUD_CELL_FILL.findIndex(([from]) => from >= Math.min(coverage, 1)),
+    table.findIndex(([from]) => from >= Math.min(coverage, 1)),
     1,
   )
-  const [[c0, f0], [c1, f1]] = [at - 1, at].map((point) => {
-    const [from, fill] = CLOUD_CELL_FILL[point]
-    return [from, from < 1 ? fill * factor : fill]
-  })
+  const [[c0, f0], [c1, f1]] = [table[at - 1], table[at]]
   return f0 + ((f1 - f0) * (coverage - c0)) / (c1 - c0)
 }
 
@@ -140,22 +153,37 @@ export interface CloudFormUniforms {
   column: number
   anvil: number
   uneven: number
+  /** 1 for storms of the storm map, 0 for any other form */
+  storm: number
 }
 
 function cellUniforms(look: CloudCellLook, layer: CloudLayerUniform): CloudFormUniforms {
   const { cellM, billow, gain, gloom, lumps, column } = look
-  // Clouds that a layer above cuts off all reach it, and have no room for an anvil.
-  const { anvil, uneven } = layer.capped && layer.form !== 'cumulus' ? { anvil: 0, uneven: 0 } : look
+  // Towers that a layer above cuts off all reach it.
+  const uneven = layer.capped && layer.form !== 'cumulus' ? 0 : look.uneven
   const fill = cloudFill(layer.coverage, layer.capped ? look.cutFill : look.fill)
-  return { cellM, billow, gain, gloom, lumps, column, anvil, uneven, fill }
+  return { cellM, billow, gain, gloom, lumps, column, anvil: 0, uneven, fill, storm: 0 }
+}
+
+function stormUniforms({ capped, coverage }: CloudLayerUniform): CloudFormUniforms {
+  const { gain, gloom, lumps, column } = CLOUD_STORM
+  const [cellM, billow] = capped
+    ? [CLOUD_STORM.cutCellM, CLOUD_STORM.cutBillow]
+    : [CLOUD_STORM.cellM, CLOUD_STORM.billow]
+  const fill = fillAt(CLOUD_STORM_FILL[capped ? 'cut' : 'open'], coverage)
+  // Under a full sky the bodies grow together below the anvils, so that the base is as full as reported.
+  const apart = Math.min(1, (1 - Math.min(coverage, 1)) / (1 - CLOUD_STORM_FILL.open[3][0]))
+  const { anvil, uneven } = capped ? { anvil: 0, uneven: 0 } : CLOUD_STORM
+  return { cellM, billow, gain, gloom, lumps, column, anvil: anvil * apart, uneven: uneven * apart, fill, storm: 1 }
 }
 
 /** The numbers the shader shapes a layer with. */
 export function cloudFormUniforms(layer: CloudLayerUniform): CloudFormUniforms {
   const { form, coverage } = layer
+  if (form === 'cumulonimbus') return stormUniforms(layer)
   if (isCellForm(form)) return cellUniforms(CLOUD_CELLS[form], layer)
   const { billow, overcastGain, overcastFloor, brokenFloor } = CLOUD_SHEETS[form as keyof typeof CLOUD_SHEETS]
   const overcast = coverage >= CLOUD_NOISE.overcastCoverage
   const [gain, fill] = overcast ? [overcastGain, overcastFloor] : [CLOUD_NOISE.edgeGain, brokenFloor]
-  return { cellM: 0, billow, gain, gloom: 0, fill, lumps: 0, column: 1, anvil: 0, uneven: 0 }
+  return { cellM: 0, billow, gain, gloom: 0, fill, lumps: 0, column: 1, anvil: 0, uneven: 0, storm: 0 }
 }

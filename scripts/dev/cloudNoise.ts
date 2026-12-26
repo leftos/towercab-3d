@@ -8,7 +8,7 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 // @ts-expect-error Node runs this script directly and needs the explicit .ts extension
-import { CLOUD_NOISE_FILES, cloudCellMap, cloudDetailNoise, cloudShapeNoise } from '../../src/renderer/utils/cloudNoise.ts'
+import { CLOUD_NOISE_FILES, cloudCellMap, cloudDetailNoise, cloudShapeNoise, cloudStormMap } from '../../src/renderer/utils/cloudNoise.ts'
 
 const PUBLIC_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'renderer', 'public')
 
@@ -18,6 +18,7 @@ export function cloudNoiseFiles(): { path: string; bytes: Uint8Array }[] {
     { path: join(PUBLIC_DIR, CLOUD_NOISE_FILES.shape), bytes: cloudShapeNoise() },
     { path: join(PUBLIC_DIR, CLOUD_NOISE_FILES.detail), bytes: cloudDetailNoise() },
     { path: join(PUBLIC_DIR, CLOUD_NOISE_FILES.cells), bytes: cloudCellMap() },
+    { path: join(PUBLIC_DIR, CLOUD_NOISE_FILES.storms), bytes: cloudStormMap() },
   ]
 }
 

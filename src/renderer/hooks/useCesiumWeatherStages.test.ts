@@ -173,7 +173,7 @@ const cloudNoise = vi.hoisted(() => {
     loads: 0,
     /** Whether the graphics card takes no 3D texture */
     textureless: false,
-    made: [] as { shape: object; detail: object; cells: object; destroyed: boolean }[],
+    made: [] as { shape: object; detail: object; cells: object; storms: object; destroyed: boolean }[],
     arrive(noise: object | null) {
       for (const waiter of fake.waiting.splice(0)) waiter(noise)
     },
@@ -202,6 +202,7 @@ vi.mock('@/utils/cloudNoiseTexture', () => ({
       shape: { name: 'shape' },
       detail: { name: 'detail' },
       cells: { name: 'cells' },
+      storms: { name: 'storms' },
       destroyed: false,
     }
     cloudNoise.made.push(textures)
@@ -257,7 +258,7 @@ import {
 } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
-import { cloudCellsWithin } from '@/utils/cloudNoise'
+import { stormsWithin } from '@/utils/cloudNoise'
 import { drawnFog } from '@/utils/drawnFog'
 import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
@@ -431,14 +432,14 @@ describe('useCesiumWeatherStages cloud noise', () => {
     expect([cells[3], cells[7]]).toEqual([0, 0])
   })
 
-  it('tells the cloud pass which layers overlap', async () => {
+  it('tells the cloud pass which layer is cumulonimbus', async () => {
     weather.cloudLayers = [
       { altitude: 300, coverage: 0.4375, type: 'SCT', convective: null },
       { altitude: 1200, coverage: 0.1875, type: 'FEW', convective: 'CB' },
-      { altitude: 1300, coverage: 0.6875, type: 'BKN', convective: null },
+      { altitude: 1300, coverage: 0.1875, type: 'FEW', convective: 'TCU' },
     ]
     await renderSettled(fakeViewer())
-    expect(uniform('u_layerGroup')).toEqual(new Cesium.Cartesian4(0, 1, 1, 3))
+    expect(uniform('u_formStorm')).toEqual(new Cesium.Cartesian4(0, 1, 0, 0))
   })
 
   describe('held forms', () => {
@@ -502,6 +503,7 @@ describe('useCesiumWeatherStages cloud noise', () => {
     expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
     expect(uniform('u_detailNoise')).toBe(cloudNoise.made[0].detail)
     expect(uniform('u_cellMap')).toBe(cloudNoise.made[0].cells)
+    expect(uniform('u_stormMap')).toBe(cloudNoise.made[0].storms)
   })
 
   it('draws no clouds until the noise is there, while the fog goes on', async () => {
@@ -899,8 +901,8 @@ describe('useCesiumWeatherStages lightning', () => {
   it('moves the flash into the middle of a cumulonimbus near its bearing', async () => {
     writeMetar('KOAK', true)
     weather.cloudLayers = [{ altitude: 900, coverage: 0.4375, type: 'SCT', convective: 'CB' }]
-    // A map on which every cloud fills its place.
-    cloudNoise.loaded = { cells: new Uint8Array(512 ** 2 * 2).fill(255) }
+    // A map on which every point is the middle of the strongest storm.
+    cloudNoise.loaded = { storms: new Uint8Array(512 ** 2 * 2).fill(255) }
     const viewer = fakeViewer()
     await renderSettled(viewer)
     frame(viewer)
@@ -912,7 +914,7 @@ describe('useCesiumWeatherStages lightning', () => {
     const { x, y, z } = flashPos()
     const place = uniform('u_noisePlace') as Cesium.Cartesian2
     const at = { x: (x + place.x) / 16000, y: (y + place.y) / 16000 }
-    expect(cloudCellsWithin(new Uint8Array(512 ** 2 * 2).fill(255), at, 1, 0.001)).toHaveLength(1)
+    expect(stormsWithin(new Uint8Array(512 ** 2 * 2).fill(255), at, 0.5, 0.001)).toHaveLength(1)
     expect(Math.abs(Cesium.Math.toDegrees(Math.atan2(x, y)) - 180)).toBeLessThan(30)
     expect(Math.hypot(x, y)).toBeLessThan(20000)
     expect(z).toBeCloseTo(900 + 0.45 * 8000, 6)
@@ -921,8 +923,8 @@ describe('useCesiumWeatherStages lightning', () => {
   it('leaves the flash where it was meant when no cumulonimbus is near its bearing', async () => {
     writeMetar('KOAK', true)
     weather.cloudLayers = [{ altitude: 900, coverage: 0.4375, type: 'SCT', convective: 'CB' }]
-    // A map without a cloud.
-    cloudNoise.loaded = { cells: new Uint8Array(512 ** 2 * 2) }
+    // A map without a storm.
+    cloudNoise.loaded = { storms: new Uint8Array(512 ** 2 * 2) }
     const viewer = fakeViewer()
     await renderSettled(viewer)
     frame(viewer)

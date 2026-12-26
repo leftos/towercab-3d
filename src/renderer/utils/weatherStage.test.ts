@@ -31,7 +31,6 @@ import {
   groundShiftStart,
   horizontalNoiseOffset,
   insetStageQuality,
-  layerGroups,
   layerSunShade,
   NO_FOG_EASE,
   NO_FORM_MEMORY,
@@ -340,23 +339,6 @@ describe('stageClouds caps', () => {
     ]
     expect(stageClouds(layers, []).drawn[3]).toMatchObject({ thickness: 8000, capped: false })
     expect(stageClouds(layers.slice(1), []).drawn[2].capped).toBe(gapM === 4000)
-  })
-})
-
-describe('layerGroups', () => {
-  const slab = (base: number, thickness: number) => ({
-    ...{ base, thickness, coverage: 0.5, form: 'stratocumulus' as const, capped: false },
-  })
-  it.each([
-    ['none', [slab(300, 300), slab(600, 400), slab(2000, 400)], [0, 1, 2]],
-    ['a pair', [slab(300, 200), slab(700, 500), slab(1100, 300)], [0, 1, 1]],
-    ['a chain of three, whose ends do not meet', [slab(300, 400), slab(600, 500), slab(1000, 400)], [0, 0, 0]],
-    ['a tall one through two that do not meet', [slab(300, 8000), slab(600, 300), slab(3000, 300)], [0, 0, 0]],
-    ['two separate pairs', [slab(300, 400), slab(600, 300), slab(2000, 400), slab(2300, 300)], [0, 0, 2, 2]],
-    ['the same base', [slab(300, 8000), slab(300, 450)], [0, 0]],
-    ['no layers', [], []],
-  ])('groups %s', (_case, layers, groups) => {
-    expect(layerGroups(layers)).toEqual(groups)
   })
 })
 

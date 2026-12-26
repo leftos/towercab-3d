@@ -1,11 +1,12 @@
 /**
  * The noise the clouds are shaped from: two cubes of bytes that repeat without a seam on all three axes, and a
- * map that does so on two. The shape cube is Perlin noise swollen by Worley noise, which gives round billows; the
- * detail cube is Worley noise alone, which frays their edges; the map places clouds that stand apart.
+ * two maps that do so on two. The shape cube is Perlin noise swollen by Worley noise, which gives round billows; the
+ * detail cube is Worley noise alone, which frays their edges; the cell map places clouds that stand apart, and the
+ * storm map cumulonimbus.
  *
  * Pure and deterministic: only arithmetic and square roots that every engine rounds alike, so
  * `scripts/dev/cloudNoise.ts` writes the same files on every machine. The app loads those files and calls
- * only `noiseMips`, `cellMapMips` and `cloudCellsWithin`.
+ * only `noiseMips`, `cellMapMips` and `stormsWithin`.
  */
 
 /** Cells along a side of the shape cube */
@@ -14,15 +15,19 @@ export const CLOUD_SHAPE_SIZE = 128
 /** Cells along a side of the detail cube */
 export const CLOUD_DETAIL_SIZE = 32
 
-/** Texels along a side of the cell map */
+/** Texels along a side of the cell map and of the storm map */
 export const CLOUD_CELL_MAP_SIZE = 512
 
-/** Clouds along a side of the cell map */
+/** Clouds along a side of the cell map and of the storm map */
 export const CLOUD_CELL_MAP_CELLS = 32
+
+/** Distance from a storm's middle, against its size, at which the first byte of the storm map is 0 */
+export const STORM_MAP_REACH = 1.6
 
 /** The files the noise is kept in, under the app's public folder */
 export const CLOUD_NOISE_FILES = {
   cells: 'cloud-noise/cells-512.bin',
+  storms: 'cloud-noise/storms-512.bin',
   shape: 'cloud-noise/shape-128.bin',
   detail: 'cloud-noise/detail-32.bin',
 } as const
@@ -273,6 +278,54 @@ export function cloudCellMap(): Uint8Array {
   return out
 }
 
+/** The middle of a lattice cell's storm, how wide it is and how strong, 0 to 1: a thin cover shows only the strongest */
+function stormAt(ix: number, iy: number): { x: number; y: number; radius: number; peak: number } {
+  const hash = cellHash(ix, iy, 0)
+  const radius = 0.95 + (0.3 * ((hash >>> 20) & 1023)) / 1024
+  return { ...cellMiddle(ix, iy), radius, peak: (cellHash(ix, iy, 1) & 1023) / 1023 }
+}
+
+/** How far a point is from the middle of the storm that claims it, against its size, and how strong that storm is */
+function stormClaim(x: number, y: number): { away: number; peak: number } {
+  const near: { claim: number; peak: number }[] = []
+  for (let iy = Math.floor(y) - 2; iy <= Math.floor(y) + 2; iy++) {
+    for (let ix = Math.floor(x) - 2; ix <= Math.floor(x) + 2; ix++) {
+      const storm = stormAt(ix, iy)
+      const claim = storm.peak - ((x - storm.x) ** 2 + (y - storm.y) ** 2) / storm.radius ** 2
+      near.push({ claim, peak: storm.peak })
+    }
+  }
+  const claim = near.reduce((most, storm) => Math.max(most, storm.claim), -Infinity)
+  let [weights, sum] = [0, 0]
+  for (const storm of near) {
+    // Neighbours that claim a point about as strongly share it, so that no seam runs between them.
+    const weight = 1 / (0.02 + (claim - storm.claim) ** 2) ** 3
+    weights += weight
+    sum += weight * storm.peak
+  }
+  const peak = sum / weights
+  return { away: Math.sqrt(Math.max(0, peak - claim)), peak }
+}
+
+/**
+ * The storm map: `CLOUD_CELL_MAP_SIZE` texels a side, two bytes each, x fastest. The first byte falls evenly with the
+ * distance from the middle of the storm that claims the point, from 255 there to 0 at STORM_MAP_REACH times its size.
+ * The second is how strong that storm is: from it a point knows how large the whole storm is, which the cell map
+ * does not tell, and so where its body ends and where its anvil does.
+ */
+export function cloudStormMap(): Uint8Array {
+  const out = new Uint8Array(CLOUD_CELL_MAP_SIZE ** 2 * 2)
+  const scale = CLOUD_CELL_MAP_CELLS / CLOUD_CELL_MAP_SIZE
+  for (let at = 0; at < out.length / 2; at++) {
+    const x = ((at % CLOUD_CELL_MAP_SIZE) + 0.5) * scale
+    const y = (Math.floor(at / CLOUD_CELL_MAP_SIZE) + 0.5) * scale
+    const { away, peak } = stormClaim(x, y)
+    out[at * 2] = Math.round(255 * Math.max(0, 1 - away / STORM_MAP_REACH))
+    out[at * 2 + 1] = Math.round(255 * peak)
+  }
+  return out
+}
+
 /** The next smaller cube, each cell the mean of the eight it covers */
 function halved(cells: Uint8Array, size: number): Uint8Array {
   const half = size / 2
@@ -334,26 +387,28 @@ function texelAt(cells: number): number {
 }
 
 /**
- * The middles of the clouds near a place that stand where clouds fill a share of the sky.
+ * The middles of the storms near a place that stand where a cover shows them.
  *
- * @param map - The cell map
+ * @param map - The storm map
  * @param at - Where to look from, in cells; any distance from the map's corner, since it repeats
- * @param share - Share of the sky the clouds fill, 0..1
+ * @param weakest - How strong the weakest storm to find is, 0..1
  * @param reach - How far to look, in cells
  * @returns Their places in cells
  */
-export function cloudCellsWithin(
+export function stormsWithin(
   map: Uint8Array,
   at: { x: number; y: number },
-  share: number,
+  weakest: number,
   reach: number,
 ): { x: number; y: number }[] {
   const found: { x: number; y: number }[] = []
   for (let iy = Math.floor(at.y - reach); iy <= Math.floor(at.y + reach); iy++) {
     for (let ix = Math.floor(at.x - reach); ix <= Math.floor(at.x + reach); ix++) {
       const { x, y } = cellMiddle(ix, iy)
-      const outside = 1 - map[(texelAt(y) * CLOUD_CELL_MAP_SIZE + texelAt(x)) * 2] / 255
-      if (outside * outside < share && Math.hypot(x - at.x, y - at.y) <= reach) found.push({ x, y })
+      const texel = (texelAt(y) * CLOUD_CELL_MAP_SIZE + texelAt(x)) * 2
+      // A stronger storm beside it can claim a weak one's middle, which is then not where the first byte is near 255.
+      const own = map[texel] / 255 > 1 - 0.15 / STORM_MAP_REACH
+      if (own && map[texel + 1] / 255 > weakest && Math.hypot(x - at.x, y - at.y) <= reach) found.push({ x, y })
     }
   }
   return found

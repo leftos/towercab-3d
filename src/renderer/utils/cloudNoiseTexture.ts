@@ -20,18 +20,20 @@ export interface NoiseTexture {
   destroy(): void
 }
 
-/** The bytes of both cubes and of the cell map, x fastest */
+/** The bytes of both cubes, the cell map and the storm map, x fastest */
 export interface CloudNoise {
   readonly shape: Uint8Array
   readonly detail: Uint8Array
   readonly cells: Uint8Array
+  readonly storms: Uint8Array
 }
 
-/** Both cubes and the cell map on one viewer's graphics context */
+/** Both cubes and both maps on one viewer's graphics context */
 export interface CloudNoiseTextures {
   readonly shape: NoiseTexture
   readonly detail: NoiseTexture
   readonly cells: NoiseTexture
+  readonly storms: NoiseTexture
 }
 
 interface CesiumPrivate {
@@ -66,13 +68,14 @@ async function loadFile(file: string, length: number): Promise<Uint8Array> {
 
 async function loadAll(): Promise<CloudNoise | null> {
   try {
-    const [shape, detail, cells] = await Promise.all([
+    const [shape, detail, cells, storms] = await Promise.all([
       loadFile(CLOUD_NOISE_FILES.shape, CLOUD_SHAPE_SIZE ** 3),
       loadFile(CLOUD_NOISE_FILES.detail, CLOUD_DETAIL_SIZE ** 3),
       loadFile(CLOUD_NOISE_FILES.cells, CLOUD_CELL_MAP_SIZE ** 2 * 2),
+      loadFile(CLOUD_NOISE_FILES.storms, CLOUD_CELL_MAP_SIZE ** 2 * 2),
     ])
     if (loadFailed) console.log('[CloudNoise] The cloud noise is here after a retry')
-    return { shape, detail, cells }
+    return { shape, detail, cells, storms }
   } catch (error) {
     loadFailed = true
     logFailure(error)
@@ -158,6 +161,7 @@ export function createCloudNoiseTextures(viewer: Cesium.Viewer, noise: CloudNois
       shape: keep(createCube(context, noise.shape, CLOUD_SHAPE_SIZE)),
       detail: keep(createCube(context, noise.detail, CLOUD_DETAIL_SIZE)),
       cells: keep(createCellMap(context, noise.cells)),
+      storms: keep(createCellMap(context, noise.storms)),
     }
   } catch (error) {
     for (const texture of made) texture.destroy()
@@ -172,4 +176,5 @@ export function destroyCloudNoiseTextures(viewer: Cesium.Viewer, textures: Cloud
   textures.shape.destroy()
   textures.detail.destroy()
   textures.cells.destroy()
+  textures.storms.destroy()
 }

@@ -88,29 +88,12 @@ export function layerSunShade(layers: readonly CloudLayerUniform[]): number[] {
   )
 }
 
-/**
- * Which cloud layers overlap in height, so that the shader draws them together.
- *
- * @param layers - Cloud layers, lowest first (`buildCloudLayerUniforms`)
- * @returns Per layer, the slot of the lowest layer its slab overlaps, directly or through others; its own when none
- */
-export function layerGroups(layers: readonly CloudLayerUniform[]): number[] {
-  let [first, topM] = [0, -Infinity]
-  return layers.map(({ base, thickness }, slot) => {
-    if (base >= topM) first = slot
-    topM = Math.max(topM, base + thickness)
-    return first
-  })
-}
-
 /** Cloud layers staged for the shader: the drawn layers and their sun shade */
 export interface StagedClouds {
   /** The lowest WEATHER_STAGE_MAX_LAYERS layers the cloud pass draws */
   drawn: CloudLayerUniform[]
   /** Per drawn layer, 1 when shaded and 0 when lit, judged from every reported layer (`layerSunShade`) */
   shade: number[]
-  /** Per drawn layer, the lowest one it overlaps with (`layerGroups`) */
-  groups: number[]
   /** The form every reported layer has now, to hold at the next staging */
   forms: HeldForm[]
   /** A drawn layer is broken or overcast */
@@ -136,7 +119,6 @@ export function stageClouds(layers: readonly CloudLayer[], held: readonly HeldFo
   return {
     drawn,
     shade: layerSunShade(all).slice(0, WEATHER_STAGE_MAX_LAYERS),
-    groups: layerGroups(drawn),
     forms: all.map(({ base, form }) => ({ base, form })),
     overcast: drawnLayers.some((layer) => layer.type === 'BKN' || layer.type === 'OVC'),
   }

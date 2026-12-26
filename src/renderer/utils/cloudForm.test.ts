@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CloudForm } from '@/constants/weather'
+import { CLOUD_STORM, type CloudForm, LIGHTNING_CLOUD_HEIGHT_FRACTION } from '@/constants/weather'
 import type { CloudLayer, Convective } from '@/types'
 import { cloudFill, cloudFormOf, cloudFormUniforms } from '@/utils/cloudForm'
 
@@ -145,7 +145,45 @@ describe('cloudFormUniforms', () => {
     expect(open.anvil).toBeGreaterThan(0)
     expect(open.uneven).toBeGreaterThan(0)
     expect(cut).toMatchObject({ anvil: 0, uneven: 0 })
-    // Without the narrow waist and the rounded top it would cover more of the sky than reported.
+    // Without the anvil a storm of one strength is smaller, but its body as wide as the anvil was.
     expect(cut.fill).toBeLessThan(open.fill)
+  })
+
+  it.each([
+    ['FEW', 0.1875],
+    ['SCT', 0.4375],
+    ['BKN', 0.6875],
+  ])(
+    'gives every storm of a %s layer, the lowest too, an anvil over a body of less than half its area',
+    (_type, coverage) => {
+      const { anvil, uneven } = cloudFormUniforms({
+        base: 900,
+        thickness: 8000,
+        coverage,
+        form: 'cumulonimbus',
+        capped: false,
+      })
+      const { anvilMiddle, anvilUp, anvilDown, taper } = CLOUD_STORM
+      // Heights as shares of the storm's own, which is what the lowest storm is lower by.
+      expect(uneven).toBeLessThan(1)
+      expect(anvilMiddle + anvilUp).toBeLessThanOrEqual(1)
+      expect(anvilUp + anvilDown).toBeLessThan(0.2)
+      const bodyArea = (height: number) => (1 - anvil) / (1 + taper * height)
+      expect(bodyArea(0)).toBeLessThan(0.5)
+      expect(bodyArea(anvilMiddle - anvilDown)).toBeLessThan(0.25)
+    },
+  )
+
+  it('keeps a flash under the top of the lowest storm it may start in', () => {
+    const { uneven, fullStrength, flashStrength } = CLOUD_STORM
+    const grown = flashStrength / fullStrength
+    const top = 1 - uneven * (1 - grown * grown * (3 - 2 * grown))
+    expect(top).toBeGreaterThan(LIGHTNING_CLOUD_HEIGHT_FRACTION * 1.2)
+  })
+
+  it('closes a full sky of cumulonimbus down to its base', () => {
+    const full = cloudFormUniforms({ base: 900, thickness: 8000, coverage: 1, form: 'cumulonimbus', capped: false })
+    expect(full).toMatchObject({ anvil: 0, uneven: 0 })
+    expect(full.fill).toBeGreaterThan(2)
   })
 })
