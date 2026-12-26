@@ -49,7 +49,9 @@ The browser never holds the Cesium ion token (a placeholder plus a dev-server fo
 
 Recipe: start `pnpm run vite:headless` in the background (stop it when done), check `http://localhost:5174/api/dev-health`, then navigate to `http://localhost:5174/`. Headless Edge gets a real GPU with no extra flags.
 
-The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab.viewer.dev\global-settings.json`) and the mods in the main checkout's `src-tauri/target/debug/mods` (found through git, so a worktree reads the same mods). It serves official scenery from the `scenery/` of the tree it runs in, as `mods/.official/{ICAO}/1`. `TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and `TC3D_SCENERY_DIR` replace the three defaults. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
+The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab.viewer.dev\global-settings.json`) and the mods in the main checkout's `src-tauri/target/debug/mods` (found through git, so a worktree reads the same mods). It serves official scenery from the `scenery/` of the tree it runs in, as `mods/.official/{ICAO}/{version}`, the version in the airport's `manifest.json`.
+
+`TC3D_SETTINGS_FILE`, `TC3D_MODS_DIR` and `TC3D_SCENERY_DIR` replace the three defaults. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing, sceneryRoot: found|missing }`, and the start-up log prints `mods root: found|missing; scenery root: found|missing`, never the paths.
 
@@ -369,7 +371,7 @@ The dev build reads mods from `src-tauri/target/debug/mods`; a tower model comes
 
 The mod repo nests the mod one level down (`KOAK/`), while the app wants `<folder>\towers\KOAK\{manifest.json, model.glb}`: lay it out that way and, for a headless run, point `TC3D_MODS_DIR` at `<folder>`.
 
-Official scenery is not in the mods folder: the headless dev server serves the tree's `scenery/` itself, and the desktop dev app shows it only once published or after `node scripts/scenery/dev-store.ts put {ICAO}` (`remove {ICAO}` before installing a published release).
+Official scenery is not in the mods folder: the headless dev server serves the tree's `scenery/` under the version in each airport's `manifest.json`, and the desktop dev app shows it only once published or after `node scripts/scenery/dev-store.ts put {ICAO}` (as version 0.0.0; installing the listed version replaces the dev copy).
 
 A tower-cab check also needs 3D buildings on, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it; for a shaft that is a building part these are the parent building's, so take the centroid from its vertices.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.

@@ -127,21 +127,27 @@ impl Signer {
     }
 }
 
+/// The version `1.{n}.0`.
+fn minor(n: u16) -> SceneryVersion {
+    format!("1.{n}.0").parse().expect("version")
+}
+
 /// An airport as published: its files with their contents.
 #[derive(Clone)]
 struct Published {
     code: &'static str,
-    release: u32,
+    version: SceneryVersion,
     format: u32,
     files: Vec<(&'static str, Vec<u8>)>,
 }
 
-fn published(code: &'static str, release: u32) -> Published {
-    let content = |name: &str| format!("{code} {release} {name}").into_bytes();
+/// An airport published as version `1.{n}.0`.
+fn published(code: &'static str, n: u16) -> Published {
+    let content = |name: &str| format!("{code} {n} {name}").into_bytes();
     let names = ["manifest.json", "tower.glb", "gates.glb"];
     Published {
         code,
-        release,
+        version: minor(n),
         format: 1,
         files: names.map(|name| (name, content(name))).to_vec(),
     }
@@ -149,8 +155,8 @@ fn published(code: &'static str, release: u32) -> Published {
 
 impl Published {
     fn url(&self, name: &str) -> String {
-        let (release, code) = (self.release, self.code);
-        format!("https://github.com/leftos/towercab-3d-scenery/releases/download/r{release}/{code}-{name}")
+        let (code, version) = (self.code, self.version);
+        format!("https://github.com/leftos/towercab-3d-scenery/releases/download/{code}-v{version}/{name}")
     }
 
     fn content(&self, name: &str) -> Vec<u8> {
@@ -178,7 +184,7 @@ impl Published {
         serde_json::json!({
             "code": self.code,
             "name": format!("Name of {}", self.code),
-            "release": self.release,
+            "version": self.version.to_string(),
             "format": self.format,
             "files": files,
         })
@@ -276,9 +282,46 @@ impl Fixture {
 fn addresses_are_those_of_the_scenery_releases() {
     assert_eq!(list_url(), LIST_URL);
     assert_eq!(
-        file_url(9, "KSFO", "tower.glb"),
-        "https://github.com/leftos/towercab-3d-scenery/releases/download/r9/KSFO-tower.glb"
+        file_url("KSFO", minor(1), "tower.glb"),
+        "https://github.com/leftos/towercab-3d-scenery/releases/download/KSFO-v1.1.0/tower.glb"
     );
+}
+
+#[derive(serde::Deserialize)]
+struct VersionCases {
+    allowed: Vec<String>,
+    refused: Vec<String>,
+    /// Lowest first.
+    ordered: Vec<String>,
+}
+
+/// The table is the one the publisher's tests read too.
+#[test]
+fn versions_are_read_and_ordered_as_the_publisher_does() {
+    let cases: VersionCases =
+        serde_json::from_str(include_str!("fixtures/versions.json")).expect("cases");
+    assert!(!cases.allowed.is_empty() && !cases.refused.is_empty() && cases.ordered.len() > 1);
+    let parse = |text: &String| text.parse::<SceneryVersion>();
+    for text in &cases.allowed {
+        let version = parse(text).expect(text);
+        assert_eq!(version.to_string(), *text);
+        let json = serde_json::to_value(version).expect("serialise");
+        assert_eq!(json, serde_json::json!(text));
+        assert_eq!(serde_json::from_value(json).ok(), Some(version));
+    }
+    for text in &cases.refused {
+        assert!(parse(text).is_err(), "{text:?}");
+        let read = serde_json::from_value::<SceneryVersion>(serde_json::json!(text));
+        assert!(read.is_err(), "{text:?} in JSON");
+    }
+    let ordered: Vec<_> = cases
+        .ordered
+        .iter()
+        .map(|text| parse(text).expect(text))
+        .collect();
+    for pair in ordered.windows(2) {
+        assert!(pair[0] < pair[1], "{} is not below {}", pair[0], pair[1]);
+    }
 }
 
 #[tokio::test]
@@ -512,15 +555,54 @@ fn a_signed_list_with_a_bad_airport_is_refused_whole() {
             "{code:?}"
         );
     }
-    for release in [0, 13] {
-        let refused = parse_changed(|list| list["airports"][0]["release"] = release.into());
-        assert!(refused.unwrap_err().contains("release"), "{release}");
+    for version in ["", "9", "1.9", "1.9.0.0", "v1.9.0", "01.9.0", "1.9.0-beta"] {
+        let refused = parse_changed(|list| list["airports"][0]["version"] = version.into());
+        assert!(
+            refused.unwrap_err().contains("not a version"),
+            "{version:?}"
+        );
     }
     let twice = parse_changed(|list| {
         let airport = list["airports"][0].clone();
         list["airports"].as_array_mut().unwrap().push(airport);
     });
     assert!(twice.unwrap_err().contains("listed twice"));
+}
+
+#[test]
+fn a_list_with_the_dev_copys_version_is_refused() {
+    let refused = parse_changed(|list| list["airports"][0]["version"] = "0.0.0".into());
+    assert!(refused.unwrap_err().contains("never published"));
+}
+
+#[test]
+fn a_list_without_a_version_is_refused() {
+    let refused = parse_changed(|list| {
+        let airport = list["airports"][0].as_object_mut().unwrap();
+        airport.remove("version");
+    });
+    assert!(refused.unwrap_err().contains("missing field `version`"));
+}
+
+#[tokio::test]
+async fn a_malformed_version_refuses_the_whole_list_and_the_saved_one_stays() {
+    let fixture = Fixture::new("list-bad-version");
+    let (listed, other) = (published("KSFO", 9), published("KOAK", 8));
+    let saved = fixture.list(12, &[listed.clone(), other.clone()]).await;
+    let mut json = list_json(13, &[published("KSFO", 10), other]);
+    json["airports"][1]["version"] = "1.8".into();
+    let malformed = fixture.signer.sign(&json.to_string());
+    assert_eq!(
+        fixture.refresh_with(malformed).await,
+        Err(SceneryError::Untrusted)
+    );
+    assert_eq!(fixture.saved_list(), Some(saved));
+    let status = fixture.status().await.airports;
+    assert_eq!(status[1].listed_version, Some(minor(9)));
+    assert_eq!(fixture.install("KSFO").await, Ok(()));
+    fixture.assert_whole(&listed);
+    assert_eq!(fixture.remove("KSFO").await, Ok(()));
+    assert_eq!(fixture.installed("KSFO"), None);
 }
 
 fn parse_code(code: &str) -> Result<SceneryList, String> {
@@ -695,10 +777,10 @@ fn a_list_at_the_limits_is_accepted() {
             "{code}"
         );
     }
-    for release in [1, 12] {
+    for version in ["0.0.1", "13.0.0", "9999.9999.9999"] {
         assert!(
-            parse_changed(|list| list["airports"][0]["release"] = release.into()).is_ok(),
-            "{release}"
+            parse_changed(|list| list["airports"][0]["version"] = version.into()).is_ok(),
+            "{version}"
         );
     }
     for size in [1, 100 * 1024 * 1024] {
@@ -802,7 +884,7 @@ impl Fixture {
     }
 
     fn version(&self, airport: &Published) -> PathBuf {
-        self.airport(airport.code).join(airport.release.to_string())
+        self.airport(airport.code).join(airport.version.to_string())
     }
 
     async fn install(&self, code: &str) -> Result<(), SceneryError> {
@@ -822,8 +904,8 @@ impl Fixture {
         of_airport.next().map(|(_, installed)| installed)
     }
 
-    fn installed_release(&self, code: &str) -> Option<u32> {
-        self.installed(code).map(|installed| installed.release)
+    fn installed_version(&self, code: &str) -> Option<SceneryVersion> {
+        self.installed(code).map(|installed| installed.version)
     }
 
     /// Asserts that the folder of a version holds exactly its published files.
@@ -938,16 +1020,16 @@ async fn install_into_an_empty_store() {
     assert_eq!(fixture.install("KSFO").await, Ok(()));
     fixture.assert_whole(&airport);
     let installed = InstalledScenery {
-        release: 9,
+        version: minor(9),
         folder: fixture.version(&airport),
     };
     assert_eq!(fixture.installed("KSFO"), Some(installed));
 }
 
-/// Writes a complete hand-placed version in folder `release` of `code`, with the dev store script's
+/// Writes a complete hand-placed version in folder `version` of `code`, with the dev store script's
 /// marker beside the manifest.
-fn place_dev_store_version(fixture: &Fixture, code: &str, release: &str) -> PathBuf {
-    let folder = fixture.airport(code).join(release);
+fn place_dev_store_version(fixture: &Fixture, code: &str, version: &str) -> PathBuf {
+    let folder = fixture.airport(code).join(version);
     std::fs::create_dir_all(&folder).expect("version folder");
     let manifest = format!(
         r#"{{"type":"scenery","airport":"{code}","models":[{{"id":"tower","modelFile":"tower.glb"}}]}}"#
@@ -964,11 +1046,11 @@ fn place_dev_store_version(fixture: &Fixture, code: &str, release: &str) -> Path
 #[tokio::test]
 async fn dev_store_version_with_its_marker_is_read_as_installed() {
     let fixture = Fixture::new("dev-store-marker");
-    let folder = place_dev_store_version(&fixture, "KSFO", "1");
+    let folder = place_dev_store_version(&fixture, "KSFO", "0.0.0");
     assert_eq!(
         fixture.installed("KSFO"),
         Some(InstalledScenery {
-            release: 1,
+            version: SceneryVersion::DEV_COPY,
             folder,
         })
     );
@@ -994,7 +1076,7 @@ async fn install_of_an_update_leaves_the_older_version() {
     fixture.install("KSFO").await.unwrap();
     fixture.list(13, slice::from_ref(&newer)).await;
     assert_eq!(fixture.install("KSFO").await, Ok(()));
-    assert_eq!(fixture.installed_release("KSFO"), Some(10));
+    assert_eq!(fixture.installed_version("KSFO"), Some(minor(10)));
     fixture.assert_whole(&newer);
     fixture.assert_whole(&older);
 }
@@ -1015,7 +1097,7 @@ async fn update_with_a_bad_second_file(
     spoil(&fixture, &newer);
     assert_eq!(fixture.install("KSFO").await, Err(expected));
     assert!(!fixture.version(&newer).exists(), "the new folder is left");
-    assert_eq!(fixture.installed_release("KSFO"), Some(9));
+    assert_eq!(fixture.installed_version("KSFO"), Some(minor(9)));
     fixture.assert_whole(&older);
     assert!(
         !fixture
@@ -1096,7 +1178,7 @@ async fn install_clears_what_an_interrupted_one_left() {
     for name in ["tower.glb", "stale.glb", "manifest.json.part", "old/a.glb"] {
         fs::write(folder.join(name), "stale").unwrap();
     }
-    assert_eq!(fixture.installed_release("KSFO"), None);
+    assert_eq!(fixture.installed_version("KSFO"), None);
     assert_eq!(fixture.install("KSFO").await, Ok(()));
     fixture.assert_whole(&airport);
 }
@@ -1105,7 +1187,7 @@ async fn install_clears_what_an_interrupted_one_left() {
 async fn install_keeps_a_version_newer_than_the_list() {
     let fixture = Fixture::new("install-newer");
     fixture.list(12, &[published("KSFO", 9)]).await;
-    let folder = fixture.airport("KSFO").join("11");
+    let folder = fixture.airport("KSFO").join("1.11.0");
     fs::create_dir_all(&folder).unwrap();
     fs::write(folder.join("manifest.json"), "{}").unwrap();
     let before = tree(&fixture.root());
@@ -1113,7 +1195,68 @@ async fn install_keeps_a_version_newer_than_the_list() {
     assert_eq!(fixture.install("KSFO").await, Ok(()));
     assert_eq!(fixture.source.fetched(), Vec::<String>::new());
     assert_eq!(tree(&fixture.root()), before);
-    assert_eq!(fixture.installed_release("KSFO"), Some(11));
+    assert_eq!(fixture.installed_version("KSFO"), Some(minor(11)));
+}
+
+#[tokio::test]
+async fn a_lower_listed_version_is_no_update_and_fetches_nothing() {
+    let fixture = Fixture::new("install-lower");
+    fixture.list(12, &[published("KSFO", 9)]).await;
+    let installed = fixture.place("KSFO", 10, true);
+    let before = tree(&fixture.root());
+    fixture.clear_fetched();
+    let status = fixture.status().await.airports;
+    assert_eq!(
+        (status[0].installed_version, status[0].listed_version),
+        (Some(minor(10)), Some(minor(9)))
+    );
+    assert!(!status[0].update_available);
+    assert_eq!(fixture.install("KSFO").await, Ok(()));
+    assert_eq!(fixture.source.fetched(), Vec::<String>::new());
+    assert_eq!(tree(&fixture.root()), before);
+    assert_eq!(
+        fixture.installed("KSFO").map(|found| found.folder),
+        Some(installed)
+    );
+}
+
+#[tokio::test]
+async fn after_a_removal_the_listed_version_can_be_installed() {
+    for installed in [9, 10] {
+        let fixture = Fixture::new("install-after-remove");
+        let listed = published("KSFO", 9);
+        fixture.list(12, slice::from_ref(&listed)).await;
+        fixture.place("KSFO", installed, true);
+        assert_eq!(fixture.remove("KSFO").await, Ok(()));
+        assert_eq!(fixture.install("KSFO").await, Ok(()));
+        assert_eq!(fixture.installed_version("KSFO"), Some(minor(9)));
+        fixture.assert_whole(&listed);
+    }
+}
+
+#[tokio::test]
+async fn a_dev_copy_is_offered_the_listed_version() {
+    let fixture = Fixture::new("dev-copy-update");
+    let listed = published("KSFO", 9);
+    fixture.list(12, slice::from_ref(&listed)).await;
+    let copy = place_dev_store_version(&fixture, "KSFO", "0.0.0");
+    let status = fixture.status().await.airports;
+    assert_eq!(status[0].installed_version, Some(SceneryVersion::DEV_COPY));
+    assert!(status[0].update_available);
+    assert_eq!(fixture.install("KSFO").await, Ok(()));
+    assert_eq!(fixture.installed_version("KSFO"), Some(minor(9)));
+    assert!(copy.exists(), "the copy went before the sweep");
+    sweep(&fixture.root());
+    assert!(!copy.exists());
+    fixture.assert_whole(&listed);
+}
+
+#[tokio::test]
+async fn a_dev_copy_can_be_removed() {
+    let fixture = Fixture::new("dev-copy-remove");
+    place_dev_store_version(&fixture, "KSFO", "0.0.0");
+    assert_eq!(fixture.store.remove("KSFO").await, Ok(true));
+    assert!(!fixture.airport("KSFO").exists());
 }
 
 #[tokio::test]
@@ -1189,7 +1332,7 @@ async fn a_newer_format_with_other_file_entries_leaves_the_list_usable() {
         );
         let status = fixture.status().await.airports;
         assert_eq!(status[0].listed_size, Some(current.size()));
-        assert_eq!(status[1].listed_release, Some(9));
+        assert_eq!(status[1].listed_version, Some(minor(9)));
         assert_eq!(status[1].listed_size, None, "a size nobody read");
     }
 }
@@ -1205,8 +1348,9 @@ fn what_the_app_needs_of_a_newer_format_stays_strict() {
         assert!(refused.contains(reason), "{refused}");
     };
     refuse("code", "ksfo".into(), "not an airport code");
-    refuse("release", 13.into(), "release");
-    refuse("release", "9".into(), "invalid type");
+    refuse("version", "1.9".into(), "not a version");
+    refuse("version", "0.0.0".into(), "never published");
+    refuse("version", 9.into(), "invalid type");
     refuse("name", 5.into(), "invalid type");
     refuse("format", 0.into(), "format 0");
     let strict = parse_changed(|list| list["airports"][0]["files"] = serde_json::json!(["x"]));
@@ -1214,7 +1358,7 @@ fn what_the_app_needs_of_a_newer_format_stays_strict() {
 }
 
 #[tokio::test]
-async fn a_newer_format_of_the_installed_release_is_refused() {
+async fn a_newer_format_of_the_installed_version_is_refused() {
     let fixture = Fixture::new("install-newer-equal");
     let mut newer = published("KSFO", 9);
     newer.format = 2;
@@ -1235,10 +1379,21 @@ async fn a_newer_format_is_no_update() {
     fixture.place("KSFO", 8, true);
     let status = fixture.status().await.airports;
     assert_eq!(
-        (status[0].installed_release, status[0].listed_release),
-        (Some(8), Some(9))
+        (status[0].installed_version, status[0].listed_version),
+        (Some(minor(8)), Some(minor(9)))
     );
     assert!(status[0].needs_newer_app && !status[0].update_available);
+}
+
+#[tokio::test]
+async fn an_airport_of_a_newer_format_can_be_removed() {
+    let fixture = Fixture::new("remove-newer-format");
+    let mut newer = published("KSFO", 9);
+    newer.format = 2;
+    fixture.list(12, slice::from_ref(&newer)).await;
+    fixture.place("KSFO", 8, true);
+    assert_eq!(fixture.remove("KSFO").await, Ok(()));
+    assert!(!fixture.airport("KSFO").exists());
 }
 
 #[tokio::test]
@@ -1257,7 +1412,7 @@ async fn a_version_is_installed_only_once_its_manifest_is_checked() {
     let (reached, go_on) = fixture.park(&airport, "manifest.json");
     let mut install = fixture.spawn_install("KSFO");
     until_parked(&mut install, reached).await;
-    assert_eq!(fixture.installed_release("KSFO"), None);
+    assert_eq!(fixture.installed_version("KSFO"), None);
     let folder = fixture.version(&airport);
     for name in ["tower.glb", "gates.glb"] {
         assert_eq!(
@@ -1282,7 +1437,7 @@ async fn a_damaged_manifest_is_never_installed() {
         vec![Step::Bytes(vec![b'x'; size])],
     );
     assert_eq!(fixture.install("KSFO").await, Err(SceneryError::Damaged));
-    assert_eq!(fixture.installed_release("KSFO"), None);
+    assert_eq!(fixture.installed_version("KSFO"), None);
     assert!(!fixture.version(&airport).exists());
 }
 
@@ -1330,7 +1485,7 @@ fn a_waiting_install_goes_by_the_list_saved_when_its_turn_comes() {
         go_on.send(()).expect("first install waits");
         assert_eq!(first_install.await.expect("first task"), Ok(()));
         assert_eq!(second_install.await.expect("second task"), Ok(()));
-        assert_eq!(fixture.installed_release("KOAK"), Some(13));
+        assert_eq!(fixture.installed_version("KOAK"), Some(minor(13)));
     });
 }
 
@@ -1344,7 +1499,7 @@ async fn an_install_after_a_dropped_one_starts_afresh() {
     until_parked(&mut dropped, reached).await;
     dropped.abort();
     assert!(dropped.await.expect_err("aborted").is_cancelled());
-    assert_eq!(fixture.installed_release("KSFO"), None);
+    assert_eq!(fixture.installed_version("KSFO"), None);
     fixture.offer(&airport);
     assert_eq!(fixture.install("KSFO").await, Ok(()));
     fixture.assert_whole(&airport);
@@ -1404,7 +1559,7 @@ fn cancel_while_bytes_trickle_leaves_nothing() {
             until_parked(&mut install, reached).await;
             assert_cancelled(install, &cancel).await;
             assert!(!fixture.version(&airport).exists(), "{name}");
-            assert_eq!(fixture.installed_release("KSFO"), None);
+            assert_eq!(fixture.installed_version("KSFO"), None);
         }
     });
 }
@@ -1455,7 +1610,7 @@ fn cancel_keeps_the_version_that_was_installed() {
         until_parked(&mut install, reached).await;
         assert_cancelled(install, &cancel).await;
         assert!(!fixture.version(&newer).exists());
-        assert_eq!(fixture.installed_release("KSFO"), Some(9));
+        assert_eq!(fixture.installed_version("KSFO"), Some(minor(9)));
         fixture.assert_whole(&older);
     });
 }
@@ -1530,22 +1685,24 @@ async fn an_installed_airport_is_found_without_list_or_network() {
     let status = store.status(None).await.expect("status").airports;
     assert_eq!(status.len(), 1);
     assert_eq!(
-        (status[0].name.as_str(), status[0].installed_release),
-        ("KSFO", Some(9))
+        (status[0].name.as_str(), status[0].installed_version),
+        ("KSFO", Some(minor(9)))
     );
     assert_eq!(fixture.source.fetched(), Vec::<String>::new());
 }
 
 #[tokio::test]
-async fn only_airport_codes_and_plain_numbers_are_looked_up() {
+async fn only_airport_codes_and_versions_are_looked_up() {
     let fixture = Fixture::new("installed-names");
     for folder in [
-        "files/KSFO/+9",
-        "files/KSFO/09",
-        "files/KSFO/0",
-        "files/KSFO/4294967296",
+        "files/KSFO/+1.9.0",
+        "files/KSFO/1.09.0",
+        "files/KSFO/9",
+        "files/KSFO/1.9",
+        "files/KSFO/1.9.0.0",
+        "files/KSFO/10000.0.0",
         "files/KSFO/x",
-        "KSFO/9",
+        "KSFO/1.9.0",
     ] {
         let folder = fixture.root().join(folder);
         fs::create_dir_all(&folder).unwrap();
@@ -1553,10 +1710,11 @@ async fn only_airport_codes_and_plain_numbers_are_looked_up() {
     }
     assert_eq!(fixture.installed("KSFO"), None);
     assert_eq!(fixture.installed("../KSFO"), None);
-    let highest = fixture.airport("KSFO").join("4294967295");
+    let highest = fixture.airport("KSFO").join("9999.9999.9999");
     fs::create_dir_all(&highest).unwrap();
     fs::write(highest.join("manifest.json"), "{}").unwrap();
-    assert_eq!(fixture.installed_release("KSFO"), Some(u32::MAX));
+    let highest = "9999.9999.9999".parse().expect("version");
+    assert_eq!(fixture.installed_version("KSFO"), Some(highest));
 }
 
 #[tokio::test]
@@ -1567,12 +1725,12 @@ async fn status_joins_the_list_and_the_disk() {
         .list(12, &[update.clone(), current.clone(), published("KSJC", 1)])
         .await;
     fixture.install("KOAK").await.unwrap();
-    for folder in ["KSFO/9", "KLAX/4"] {
+    for folder in ["KSFO/1.9.0", "KLAX/1.4.0"] {
         let folder = fixture.airport(folder);
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("manifest.json"), "{}").unwrap();
     }
-    fs::create_dir_all(fixture.airport("KSEA/3")).unwrap();
+    fs::create_dir_all(fixture.airport("KSEA/1.3.0")).unwrap();
     fs::create_dir_all(fixture.airport("notes")).unwrap();
 
     let status = fixture.status().await.airports;
@@ -1582,17 +1740,29 @@ async fn status_joins_the_list_and_the_disk() {
             (
                 row.code.as_str(),
                 row.name.as_str(),
-                row.installed_release,
-                row.listed_release,
+                row.installed_version,
+                row.listed_version,
                 row.update_available,
             )
         })
         .collect();
     let expected = [
-        ("KLAX", "KLAX", Some(4), None, false),
-        ("KOAK", "Name of KOAK", Some(8), Some(8), false),
-        ("KSFO", "Name of KSFO", Some(9), Some(10), true),
-        ("KSJC", "Name of KSJC", None, Some(1), false),
+        ("KLAX", "KLAX", Some(minor(4)), None, false),
+        (
+            "KOAK",
+            "Name of KOAK",
+            Some(minor(8)),
+            Some(minor(8)),
+            false,
+        ),
+        (
+            "KSFO",
+            "Name of KSFO",
+            Some(minor(9)),
+            Some(minor(10)),
+            true,
+        ),
+        ("KSJC", "Name of KSJC", None, Some(minor(1)), false),
     ];
     assert_eq!(rows, expected);
     assert_eq!(status[0].listed_size, None);
@@ -1686,9 +1856,9 @@ fn link_folder(link: &Path, target: &Path) {
 }
 
 impl Fixture {
-    /// Puts a version on disk by hand; without a manifest it is an interrupted one.
-    fn place(&self, code: &str, release: u32, complete: bool) -> PathBuf {
-        let folder = self.airport(code).join(release.to_string());
+    /// Puts version `1.{n}.0` on disk by hand; without a manifest it is an interrupted one.
+    fn place(&self, code: &str, n: u16, complete: bool) -> PathBuf {
+        let folder = self.airport(code).join(minor(n).to_string());
         fs::create_dir_all(folder.join("sub")).unwrap();
         fs::write(folder.join("tower.glb"), "model").unwrap();
         fs::write(folder.join("sub").join("held.glb"), "model").unwrap();
@@ -1718,7 +1888,7 @@ async fn remove_leaves_a_folder_that_cannot_be_deleted_to_the_sweep() {
     let newer = fixture.place("KSFO", 10, true);
     let held = Undeletable::new(&older.join("sub").join("held.glb"));
     assert_eq!(fixture.remove("KSFO").await, Ok(()));
-    assert_eq!(fixture.installed_release("KSFO"), None);
+    assert_eq!(fixture.installed_version("KSFO"), None);
     assert!(older.exists() && !newer.exists());
     drop(held);
     sweep(&fixture.root());
@@ -1736,14 +1906,14 @@ async fn remove_stops_at_a_manifest_that_cannot_be_deleted() {
     assert!(!oldest.join("manifest.json").exists());
     assert!(middle.join("manifest.json").exists());
     assert!(newest.join("manifest.json").exists() && newest.join("tower.glb").exists());
-    assert_eq!(fixture.installed_release("KSFO"), Some(10));
+    assert_eq!(fixture.installed_version("KSFO"), Some(minor(10)));
 }
 
 #[tokio::test]
 async fn remove_of_what_is_not_there_is_fine() {
     let fixture = Fixture::new("remove-none");
     assert_eq!(fixture.remove("KSFO").await, Ok(()));
-    let outside = fixture.root().join("9");
+    let outside = fixture.root().join("1.9.0");
     fs::create_dir_all(&outside).unwrap();
     fs::write(outside.join("manifest.json"), "{}").unwrap();
     fs::create_dir_all(fixture.root().join("files")).unwrap();
@@ -1837,7 +2007,7 @@ async fn sweep_goes_on_after_a_folder_that_cannot_be_deleted() {
     sweep(&fixture.root());
     assert!(held_folder.exists());
     assert!(!next.exists() && !after.exists());
-    assert_eq!(fixture.installed_release("KOAK"), Some(8));
+    assert_eq!(fixture.installed_version("KOAK"), Some(minor(8)));
 }
 
 #[tokio::test]
@@ -1852,20 +2022,42 @@ async fn sweep_leaves_names_that_are_not_the_stores() {
     let fixture = Fixture::new("sweep-names");
     for folder in [
         "files/notes",
-        "files/KSFOX/1",
-        "files/KSFO/+1",
-        "files/KSFO/01",
-        "files/KSFO/4294967296",
-        "other/1",
+        "files/KSFOX/1.1.0",
+        "files/KSFO/+1.1.0",
+        "files/KSFO/1.01.0",
+        "files/KSFO/10000.0.0",
+        "other/1.1.0",
     ] {
         fs::create_dir_all(fixture.root().join(folder)).unwrap();
     }
     fs::write(fixture.root().join("files").join("KSJC"), "a file").unwrap();
-    fs::write(fixture.airport("KSFO").join("5"), "a file").unwrap();
+    fs::write(fixture.airport("KSFO").join("1.5.0"), "a file").unwrap();
     let before = tree(&fixture.root());
     sweep(&fixture.root());
     assert_eq!(fixture.remove("KSFO").await, Ok(()));
     assert_eq!(tree(&fixture.root()), before);
+}
+
+/// Each folder looks complete, and only its name is not exactly a version's text.
+#[tokio::test]
+async fn folders_not_named_as_a_version_are_ignored_and_left_alone() {
+    let fixture = Fixture::new("sweep-near-versions");
+    let listed = published("KSFO", 1);
+    fixture.list(12, slice::from_ref(&listed)).await;
+    for name in ["1", "1.0", "v1.0.0", "01.0.0"] {
+        place_dev_store_version(&fixture, "KSFO", name);
+    }
+    let before = tree(&fixture.airport("KSFO"));
+    assert_eq!(fixture.installed("KSFO"), None);
+    let status = fixture.status().await.airports;
+    assert_eq!(status[0].installed_version, None);
+    assert!(!status[0].update_available);
+    sweep(&fixture.root());
+    assert_eq!(tree(&fixture.airport("KSFO")), before);
+    assert_eq!(fixture.install("KSFO").await, Ok(()));
+    fixture.assert_whole(&listed);
+    assert_eq!(fixture.store.remove("KSFO").await, Ok(true));
+    assert_eq!(tree(&fixture.airport("KSFO")), before);
 }
 
 /// Runs every operation on KSFO, one part of whose path is a link to a folder outside that
@@ -1884,7 +2076,7 @@ async fn assert_link_left_alone(fixture: &Fixture, link: &Path, behind_link: &st
 
     assert_eq!(fixture.installed("KSFO"), None);
     let status = fixture.status().await.airports;
-    assert_eq!(status[0].installed_release, None);
+    assert_eq!(status[0].installed_version, None);
     assert_eq!(fixture.install("KSFO").await, Err(SceneryError::Disk));
     assert_eq!(fixture.remove("KSFO").await, Ok(()));
     sweep(&fixture.root());
@@ -1898,19 +2090,19 @@ async fn assert_link_left_alone(fixture: &Fixture, link: &Path, behind_link: &st
 #[tokio::test]
 async fn a_linked_version_folder_is_left_alone() {
     let fixture = Fixture::new("link-version");
-    assert_link_left_alone(&fixture, &fixture.airport("KSFO").join("9"), "").await;
+    assert_link_left_alone(&fixture, &fixture.airport("KSFO").join("1.9.0"), "").await;
 }
 
 #[tokio::test]
 async fn a_linked_airport_folder_is_left_alone() {
     let fixture = Fixture::new("link-airport");
-    assert_link_left_alone(&fixture, &fixture.airport("KSFO"), "9").await;
+    assert_link_left_alone(&fixture, &fixture.airport("KSFO"), "1.9.0").await;
 }
 
 #[tokio::test]
 async fn a_linked_files_folder_is_left_alone() {
     let fixture = Fixture::new("link-files");
-    assert_link_left_alone(&fixture, &fixture.root().join("files"), "KSFO/9").await;
+    assert_link_left_alone(&fixture, &fixture.root().join("files"), "KSFO/1.9.0").await;
 }
 
 #[tokio::test]
@@ -1919,8 +2111,8 @@ async fn deleting_a_version_does_not_follow_a_link_inside_it() {
     let outside = fixture.dir.0.join("outside");
     fs::create_dir_all(&outside).unwrap();
     fs::write(outside.join("precious.glb"), "model").unwrap();
-    for release in [9, 10] {
-        link_folder(&fixture.place("KSFO", release, true).join("link"), &outside);
+    for n in [9, 10] {
+        link_folder(&fixture.place("KSFO", n, true).join("link"), &outside);
     }
     sweep(&fixture.root());
     assert_eq!(fixture.remove("KSFO").await, Ok(()));
@@ -1937,9 +2129,10 @@ fn installed_all_lists_the_highest_complete_version() {
     let highest = fixture.place("KSFO", 10, true);
     fixture.place("KSFO", 11, false);
     let other = fixture.place("KOAK", 8, true);
-    let installed = |code: &str, release, folder| {
+    let installed = |code: &str, n, folder| {
         let code = code.to_string();
-        (code, InstalledScenery { release, folder })
+        let version = minor(n);
+        (code, InstalledScenery { version, folder })
     };
     assert_eq!(
         installed_all(&fixture.root()).expect("store is read"),
@@ -2014,7 +2207,7 @@ async fn status_tells_an_unreadable_store() {
     let status = fixture.status().await;
     assert_eq!(status.store, ReadState::Unreadable);
     assert_eq!(status.airports.len(), 1);
-    assert_eq!(status.airports[0].installed_release, Some(9));
+    assert_eq!(status.airports[0].installed_version, Some(minor(9)));
     drop(locked);
     let locked = Unlistable::new(&fixture.root().join("files"));
     assert_eq!(fixture.status().await.store, ReadState::Unreadable);
@@ -2065,7 +2258,7 @@ fn installed_all_leaves_out_an_unreadable_airport_alone() {
 fn unfinished_version_is_neither_found_nor_served() {
     let fixture = Fixture::new("unfinished");
     fixture.place("KSFO", 9, false);
-    let path = "KSFO/9/tower.glb";
+    let path = "KSFO/1.9.0/tower.glb";
     assert_eq!(installed_all(&fixture.root()).expect("store is read"), []);
     assert_eq!(
         served_file(&fixture.root(), path).expect("store is read"),
@@ -2235,14 +2428,17 @@ async fn without_a_key_refresh_and_install_are_not_available_and_status_works() 
 
     let overview = commands.status().await.expect("status");
     assert_eq!(overview.status.airports.len(), 1);
-    assert_eq!(overview.status.airports[0].installed_release, Some(9));
+    assert_eq!(
+        overview.status.airports[0].installed_version,
+        Some(minor(9))
+    );
     assert_eq!(
         (overview.status.store, overview.status.list),
         (ReadState::Ok, ReadState::None)
     );
     commands.cancel("KSFO");
     assert_eq!(recorder.remove(&commands, "KSFO").await, Ok(()));
-    assert_eq!(fixture.installed_release("KSFO"), None);
+    assert_eq!(fixture.installed_version("KSFO"), None);
 }
 
 #[tokio::test]
@@ -2593,8 +2789,8 @@ fn status_names_a_running_download() {
             serde_json::json!({
                 "code": airport.code,
                 "name": format!("Name of {}", airport.code),
-                "installedRelease": null,
-                "listedRelease": airport.release,
+                "installedVersion": null,
+                "listedVersion": airport.version.to_string(),
                 "listedSize": airport.size(),
                 "updateAvailable": false,
                 "needsNewerApp": false,
@@ -2696,7 +2892,10 @@ fn the_published_fixture_list_is_read_by_the_app() {
         const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         let mut bytes = Vec::new();
         let (mut buffer, mut bits) = (0u32, 0u8);
-        for byte in text.bytes().filter(|b| !b.is_ascii_whitespace() && *b != b'=') {
+        for byte in text
+            .bytes()
+            .filter(|b| !b.is_ascii_whitespace() && *b != b'=')
+        {
             let value = ALPHABET.iter().position(|c| *c == byte).expect("base64") as u32;
             buffer = (buffer << 6) | value;
             bits += 6;
@@ -2716,10 +2915,13 @@ fn the_published_fixture_list_is_read_by_the_app() {
     let airports: Vec<_> = list
         .airports
         .iter()
-        .map(|airport| (airport.code.as_str(), airport.release, airport.format))
+        .map(|airport| {
+            let version = airport.version.to_string();
+            (airport.code.as_str(), version, airport.format)
+        })
         .collect();
     assert_eq!(
         airports,
-        [("KDEN", 1, 1), ("KLAX", 1, 1), ("KOAK", 1, 1), ("KSFO", 1, 1)]
+        ["KDEN", "KLAX", "KOAK", "KSFO"].map(|code| (code, "1.0.0".to_string(), 1))
     );
 }

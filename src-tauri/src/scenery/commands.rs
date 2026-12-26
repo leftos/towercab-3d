@@ -20,7 +20,7 @@ use crate::scenery::{
 /// be trusted, so refresh and install answer `NotAvailable`.
 const PUBLIC_KEY: Option<&str> = None;
 
-/// Tells that the installed release of an airport is another one than before: `{code}`.
+/// Tells that the installed version of an airport is another one than before: `{code}`.
 const CHANGED_EVENT: &str = "scenery-changed";
 /// Tells how far a download is: `{code, progress, doneBytes, totalBytes}`.
 const PROGRESS_EVENT: &str = "scenery-progress";

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const AIRPORT_CODE = /^[A-Z0-9]{3,4}$/
-const RELEASE = '1'
+const VERSION = '0.0.0'
 const MARKER = 'placed-by-dev-store.txt'
 const MANIFEST = 'manifest.json'
 
@@ -104,7 +104,7 @@ function isPlaced(folder: string, files: StoreFiles): boolean {
   }
 }
 
-function releaseFolders(root: string, code: string, files: StoreFiles): string[] {
+function versionFolders(root: string, code: string, files: StoreFiles): string[] {
   const airport = join(root, 'files', code)
   if (!files.existsSync(airport)) return []
   try {
@@ -120,21 +120,21 @@ function releaseFolders(root: string, code: string, files: StoreFiles): string[]
 }
 
 function refuseUnmarked(root: string, code: string, files: StoreFiles): void {
-  for (const name of releaseFolders(root, code, files)) {
+  for (const name of versionFolders(root, code, files)) {
     if (!isPlaced(join(root, 'files', code, name), files)) {
-      throw new Error(`release ${name} of ${code} was installed by the app, not placed by this script; refusing to touch it`)
+      throw new Error(`version ${name} of ${code} was installed by the app, not placed by this script; refusing to touch it`)
     }
   }
 }
 
 function checkRemove(root: string, sourceRoot: string, code: string, files: StoreFiles): void {
   sceneryFolder(sourceRoot, code, files)
-  const target = join(root, 'files', code, RELEASE)
+  const target = join(root, 'files', code, VERSION)
   if (!isPlaced(target, files)) {
     throw new Error(
       files.existsSync(target)
-        ? `release ${RELEASE} of ${code} was installed by the app, not placed by this script; remove it in the app`
-        : `no release ${RELEASE} of ${code} in the dev store`,
+        ? `version ${VERSION} of ${code} was installed by the app, not placed by this script; remove it in the app`
+        : `no version ${VERSION} of ${code} in the dev store`,
     )
   }
 }
@@ -152,8 +152,8 @@ function deleteEntry(path: string, name: string, files: StoreFiles): void {
   }
 }
 
-/** Empties a marked release folder: manifest first, everything else, the marker last, then the folder. */
-function clearReleaseFolder(folder: string, files: StoreFiles): void {
+/** Empties a marked version folder: manifest first, everything else, the marker last, then the folder. */
+function clearVersionFolder(folder: string, files: StoreFiles): void {
   if (!files.existsSync(folder)) return
   const names = files.readdirSync(folder, { withFileTypes: true }).map((entry) => entry.name)
   if (names.includes(MANIFEST)) deleteEntry(join(folder, MANIFEST), MANIFEST, files)
@@ -175,12 +175,12 @@ function copyFile(from: string, to: string, name: string, files: StoreFiles): vo
   }
 }
 
-/** Puts `code` into release 1 of the dev store, replacing a folder this script placed there. */
+/** Puts `code` into version 0.0.0 of the dev store, replacing a folder this script placed there. */
 export function putAirport(root: string, sourceRoot: string, code: string, files: StoreFiles): void {
   const source = checkedSource(sourceRoot, code, files)
   refuseUnmarked(root, code, files)
-  const target = join(root, 'files', code, RELEASE)
-  clearReleaseFolder(target, files)
+  const target = join(root, 'files', code, VERSION)
+  clearVersionFolder(target, files)
   files.mkdirSync(target, { recursive: true })
   files.writeFileSync(join(target, MARKER), markerLine(code))
   const names = files
@@ -193,10 +193,10 @@ export function putAirport(root: string, sourceRoot: string, code: string, files
   copyFile(join(source, MANIFEST), join(target, MANIFEST), MANIFEST, files)
 }
 
-/** Removes release 1 of `code` from the dev store when this script placed it there. */
+/** Removes version 0.0.0 of `code` from the dev store when this script placed it there. */
 export function removeAirport(root: string, sourceRoot: string, code: string, files: StoreFiles): void {
   checkRemove(root, sourceRoot, code, files)
-  clearReleaseFolder(join(root, 'files', code, RELEASE), files)
+  clearVersionFolder(join(root, 'files', code, VERSION), files)
 }
 
 function validate(root: string, sourceRoot: string, command: Command, code: string, files: StoreFiles): void {
@@ -210,13 +210,13 @@ function validate(root: string, sourceRoot: string, command: Command, code: stri
 
 function putDone(list: string): string {
   return (
-    `installed ${list} into the dev store as release ${RELEASE}; reload the app's window to see it; ` +
-    'take it out with remove before you install a published release, since the app takes release 1 for already installed'
+    `installed ${list} into the dev store as version ${VERSION}; reload the app's window to see it; ` +
+    'installing the listed version replaces the copy'
   )
 }
 
 function removeDone(list: string): string {
-  return `removed release ${RELEASE} of ${list} from the dev store; reload the app's window to see it`
+  return `removed version ${VERSION} of ${list} from the dev store; reload the app's window to see it`
 }
 
 type Command = 'put' | 'remove'

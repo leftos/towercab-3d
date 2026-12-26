@@ -27,7 +27,7 @@ import { osmBuildingKeys, parseSceneryManifest } from '../utils/sceneryManifest'
 import { convertToAssetUrlSync, type DiscoveredMod, joinPath, modApi } from '../utils/tauriApi'
 import { customVMRService } from './CustomVMRService'
 
-/** What to do about official scenery with an error; downloading it over an equal release would change nothing */
+/** What to do about official scenery with an error; downloading it over an equal version would change nothing */
 const OFFICIAL_SCENERY_FIX = 'Remove it and download it again.'
 
 /** The airport of official scenery, from the host's id for it (`mods/.official/ksfo`); null for any other mod */
@@ -161,7 +161,7 @@ export interface ModError {
   /** What the user can do about it, or null when the error does not tell */
   fix: string | null
   type: DiscoveredMod['modType']
-  /** The airport of official scenery that could not be read, which names it in place of its release's folder */
+  /** The airport of official scenery that could not be read, which names it in place of its version's folder */
   airport?: string
 }
 

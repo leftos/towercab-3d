@@ -30,6 +30,8 @@ const STORED_SETTINGS = {
   vnasTokens: 'SECRET-vnas',
 }
 
+const SCENERY_VERSION = '1.2.0'
+
 interface Fixture {
   dir: string
   settingsFile: string
@@ -80,7 +82,7 @@ function makeFixture(): Fixture {
   for (const [code, glb] of official) {
     const folder = join(sceneryRoot, code)
     mkdirSync(folder, { recursive: true })
-    const manifest = { type: 'scenery', airport: code, models: [{ id: 'tower', modelFile: 'tower.glb', role: 'tower' }] }
+    const manifest = { type: 'scenery', airport: code, version: SCENERY_VERSION, models: [{ id: 'tower', modelFile: 'tower.glb', role: 'tower' }] }
     writeFileSync(join(folder, 'manifest.json'), JSON.stringify(manifest))
     writeFileSync(join(folder, 'tower.glb'), glb)
   }
@@ -534,7 +536,7 @@ describe('devApi', () => {
       { id: 'mods/towers/koak', path: 'mods/towers/KOAK', modType: 'tower', isGitRepo: false, repoName: null, official: false },
       {
         id: 'mods/.official/koak',
-        path: 'mods/.official/KOAK/1',
+        path: `mods/.official/KOAK/${SCENERY_VERSION}`,
         modType: 'scenery',
         isGitRepo: false,
         repoName: null,
@@ -542,7 +544,7 @@ describe('devApi', () => {
       },
       {
         id: 'mods/.official/ksfo',
-        path: 'mods/.official/KSFO/1',
+        path: `mods/.official/KSFO/${SCENERY_VERSION}`,
         modType: 'scenery',
         isGitRepo: false,
         repoName: null,
@@ -582,7 +584,7 @@ describe('devApi', () => {
     expect(discovered.filter((mod) => mod.official)).toEqual([
       {
         id: 'mods/.official/koak',
-        path: 'mods/.official/KOAK/1',
+        path: `mods/.official/KOAK/${SCENERY_VERSION}`,
         modType: 'scenery',
         isGitRepo: false,
         repoName: null,
@@ -590,7 +592,7 @@ describe('devApi', () => {
       },
       {
         id: 'mods/.official/ksfo',
-        path: 'mods/.official/KSFO/1',
+        path: `mods/.official/KSFO/${SCENERY_VERSION}`,
         modType: 'scenery',
         isGitRepo: false,
         repoName: null,
@@ -599,20 +601,21 @@ describe('devApi', () => {
     ])
     expect(discovered.slice(0, 2).map((mod) => mod.id)).toEqual(['mods/tc3d-mod-ksfo/tower/ksfo', 'mods/towers/koak'])
 
-    const manifest = await send(port, '/api/mods/file/.official/KSFO/1/manifest.json')
+    const manifest = await send(port, `/api/mods/file/.official/KSFO/${SCENERY_VERSION}/manifest.json`)
     expect(manifest.status).toBe(200)
     expect(manifest.headers['content-type']).toMatch(/application\/json/)
     expect(manifest.headers['cache-control']).toBe('no-store')
     expect(JSON.parse(manifest.body)).toEqual({
       type: 'scenery',
       airport: 'KSFO',
+      version: SCENERY_VERSION,
       models: [{ id: 'tower', modelFile: 'tower.glb', role: 'tower' }],
     })
-    const glb = await send(port, '/api/mods/file/.official/KSFO/1/tower.glb')
+    const glb = await send(port, `/api/mods/file/.official/KSFO/${SCENERY_VERSION}/tower.glb`)
     expect(glb.status).toBe(200)
     expect(glb.headers['content-type']).toBe('model/gltf-binary')
     expect(glb.body).toBe('ksfo-official-glb')
-    expect((await send(port, '/api/mods/file/.official/KOAK/1/tower.glb')).body).toBe('koak-official-glb')
+    expect((await send(port, `/api/mods/file/.official/KOAK/${SCENERY_VERSION}/tower.glb`)).body).toBe('koak-official-glb')
 
     const health = await send(port, '/api/dev-health')
     expect(JSON.parse(health.body)).toEqual({
@@ -624,41 +627,102 @@ describe('devApi', () => {
     expect(`${manifest.body}${glb.body}${health.body}${allLoggedText(logger)}`).not.toMatch(/tc3d-devapi-/)
   })
 
+  it('servesOfficialSceneryOnlyAtItsManifestsVersion', async () => {
+    const version = '2.4.0'
+    writeFileSync(
+      join(fixture.sceneryRoot, 'KOAK', 'manifest.json'),
+      JSON.stringify({
+        type: 'scenery',
+        airport: 'KOAK',
+        version,
+        models: [{ id: 'tower', modelFile: 'tower.glb', role: 'tower' }],
+      }),
+    )
+    const port = await listen(options())
+    const discovered = JSON.parse((await send(port, '/api/mods/discover')).body) as { id: string; path: string }[]
+    expect(discovered.filter((mod) => mod.id.startsWith('mods/.official/')).map((mod) => mod.path)).toEqual([
+      `mods/.official/KOAK/${version}`,
+      `mods/.official/KSFO/${SCENERY_VERSION}`,
+    ])
+    const served = await send(port, `/api/mods/file/.official/KOAK/${version}/tower.glb`)
+    expect({ status: served.status, body: served.body }).toEqual({ status: 200, body: 'koak-official-glb' })
+    for (const refusedVersion of ['1', SCENERY_VERSION, '2.4.1']) {
+      const path = `/api/mods/file/.official/KOAK/${refusedVersion}/tower.glb`
+      const reply = await send(port, path)
+      expect({ path, status: reply.status }).toEqual({ path, status: 403 })
+      expect(reply.body).not.toMatch(/koak-official-glb/)
+    }
+  })
+
+  it('leavesOutAndRefusesOfficialSceneryWithoutAnAllowedVersion', async () => {
+    const manifests: Record<string, Record<string, unknown>> = {
+      KSEA: { type: 'scenery', airport: 'KSEA', models: [{ id: 'tower', modelFile: 'tower.glb', role: 'tower' }] },
+      KPDX: {
+        type: 'scenery',
+        airport: 'KPDX',
+        version: '3',
+        models: [{ id: 'tower', modelFile: 'tower.glb', role: 'tower' }],
+      },
+    }
+    for (const [code, manifest] of Object.entries(manifests)) {
+      const folder = join(fixture.sceneryRoot, code)
+      mkdirSync(folder, { recursive: true })
+      writeFileSync(join(folder, 'manifest.json'), JSON.stringify(manifest))
+      writeFileSync(join(folder, 'tower.glb'), `${code}-glb`)
+    }
+    const logger = silentLogger()
+    const port = await listen(options({ logger }))
+    const discovered = JSON.parse((await send(port, '/api/mods/discover')).body) as { id: string }[]
+    for (const code of Object.keys(manifests)) {
+      expect(discovered.some((mod) => mod.id === `mods/.official/${code.toLowerCase()}`)).toBe(false)
+      for (const version of ['1', SCENERY_VERSION, '3']) {
+        const path = `/api/mods/file/.official/${code}/${version}/tower.glb`
+        const reply = await send(port, path)
+        expect({ path, status: reply.status }).toEqual({ path, status: 403 })
+        expect(reply.body).not.toMatch(new RegExp(`${code}-glb`))
+      }
+      expect(allLoggedText(logger)).toContain(`skipping scenery folder ${code}: its manifest has no allowed version`)
+    }
+  })
+
   it('listsAndServesOnlyUserModsWithoutSceneryRoot', async () => {
     const port = await listen(options({ sceneryRoot: null }))
     const discovered = JSON.parse((await send(port, '/api/mods/discover')).body) as { id: string; official: boolean }[]
     expect(discovered.map((mod) => mod.id)).toEqual(['mods/tc3d-mod-ksfo/tower/ksfo', 'mods/towers/koak'])
     expect(discovered.every((mod) => mod.official === false)).toBe(true)
-    expect((await send(port, '/api/mods/file/.official/KSFO/1/manifest.json')).status).toBe(404)
+    expect((await send(port, `/api/mods/file/.official/KSFO/${SCENERY_VERSION}/manifest.json`)).status).toBe(404)
     expect(JSON.parse((await send(port, '/api/dev-health')).body).sceneryRoot).toBe('missing')
   })
 
   it('refusesEveryOfficialSpellingButTheExactOne', async () => {
     const port = await listen(options())
+    const v = SCENERY_VERSION
     const refused = [
-      '/api/mods/file/.official/KSFO/1/notes.txt',
-      '/api/mods/file/.official/KSFO/1/notes.json',
-      '/api/mods/file/.official/KSFO/1/manifest.json.bak',
+      `/api/mods/file/.official/KSFO/${v}/notes.txt`,
+      `/api/mods/file/.official/KSFO/${v}/notes.json`,
+      `/api/mods/file/.official/KSFO/${v}/manifest.json.bak`,
+      '/api/mods/file/.official/KSFO/1/manifest.json',
+      '/api/mods/file/.official/KSFO/1.0.0/manifest.json',
       '/api/mods/file/.official/KSFO/2/manifest.json',
       '/api/mods/file/.official/KSFO/0/manifest.json',
       '/api/mods/file/.official/KSFO/01/manifest.json',
-      '/api/mods/file/.official/ksfo/1/manifest.json',
-      '/api/mods/file/.official/KSFO/1/tower.GLB',
-      '/api/mods/file/.official%2FKSFO%2F1%2Fmanifest.json',
-      '/api/mods/file/.official%2fKSFO%2f1%2ftower.glb',
-      '/api/mods/file/.official/KSFO%2F1%2Fmanifest.json',
-      '/api/mods/file/.official/KSFO/1/manifest%2Ejson',
-      '/api/mods/file/.official/KSFO/1/%2e%2e/manifest.json',
-      '/api/mods/file/.official/KSFO/1/..%2F..%2F..%2Ftowers%2FKOAK%2Fmanifest.json',
-      '/api/mods/file/.official/KSFO/1/../../towers/KOAK/model.glb',
-      '/api/mods/file/.official/KSFO/1/tower.glb/extra',
-      '/api/mods/file/.official/KSFO/1',
+      `/api/mods/file/.official/ksfo/${v}/manifest.json`,
+      `/api/mods/file/.official/KSFO/${v}/tower.GLB`,
+      `/api/mods/file/.official%2FKSFO%2F${v}%2Fmanifest.json`,
+      `/api/mods/file/.official%2fKSFO%2f${v}%2ftower.glb`,
+      `/api/mods/file/.official/KSFO%2F${v}%2Fmanifest.json`,
+      `/api/mods/file/.official/KSFO/${v}/manifest%2Ejson`,
+      `/api/mods/file/.official/KSFO/${v}/%2e%2e/manifest.json`,
+      `/api/mods/file/.official/KSFO/${v}/..%2F..%2F..%2Ftowers%2FKOAK%2Fmanifest.json`,
+      `/api/mods/file/.official/KSFO/${v}/../../towers/KOAK/model.glb`,
+      `/api/mods/file/.official/KSFO/${v}/tower.glb/extra`,
+      `/api/mods/file/.official/KSFO/${v}`,
       '/api/mods/file/.official/KSFO',
       '/api/mods/file/.official',
       '/api/mods/file/.official/',
-      '/api/mods/file/.official//KSFO/1/manifest.json',
-      '/api/mods/file/.Official/KSFO/1/manifest.json',
-      '/api/mods/file/.official/KSFO/1/manifest.json%00',
+      `/api/mods/file/.official//KSFO/${v}/manifest.json`,
+      `/api/mods/file/.Official/KSFO/${v}/manifest.json`,
+      `/api/mods/file/.official/KSFO/${v}/manifest.json%00`,
     ]
     for (const path of refused) {
       const reply = await send(port, path)
@@ -671,13 +735,13 @@ describe('devApi', () => {
     const logger = silentLogger()
     const port = await listen(options({ logger }))
     const missing = [
-      '/api/mods/file/.official/KJFK/1/manifest.json',
-      '/api/mods/file/.official/KJFK/1/tower.glb',
-      '/api/mods/file/.official/KDEN/1/manifest.json',
-      '/api/mods/file/.official/KDEN/1/tower.glb',
-      '/api/mods/file/.official/KLAX/1/manifest.json',
-      '/api/mods/file/.official/KLAX/1/tower.glb',
-      '/api/mods/file/.official/KSFO/1/missing.glb',
+      `/api/mods/file/.official/KJFK/${SCENERY_VERSION}/manifest.json`,
+      `/api/mods/file/.official/KJFK/${SCENERY_VERSION}/tower.glb`,
+      `/api/mods/file/.official/KDEN/${SCENERY_VERSION}/manifest.json`,
+      `/api/mods/file/.official/KDEN/${SCENERY_VERSION}/tower.glb`,
+      `/api/mods/file/.official/KLAX/${SCENERY_VERSION}/manifest.json`,
+      `/api/mods/file/.official/KLAX/${SCENERY_VERSION}/tower.glb`,
+      `/api/mods/file/.official/KSFO/${SCENERY_VERSION}/missing.glb`,
     ]
     for (const path of missing) {
       const reply = await send(port, path)
@@ -743,15 +807,17 @@ describe('devApi', () => {
 
   it('answers404ForAnOfficialFileItCannotRead', async () => {
     const root = fixture.sceneryRoot
+    const manifestPath = `/api/mods/file/.official/KSFO/${SCENERY_VERSION}/manifest.json`
+    const towerPath = `/api/mods/file/.official/KSFO/${SCENERY_VERSION}/tower.glb`
     const cases = [
-      { name: 'root', method: 'lstatSync' as const, target: root, path: '/api/mods/file/.official/KSFO/1/manifest.json' },
-      { name: 'airport', method: 'lstatSync' as const, target: join(root, 'KSFO'), path: '/api/mods/file/.official/KSFO/1/tower.glb' },
-      { name: 'file', method: 'lstatSync' as const, target: join(root, 'KSFO', 'tower.glb'), path: '/api/mods/file/.official/KSFO/1/tower.glb' },
+      { name: 'root', method: 'lstatSync' as const, target: root, path: manifestPath },
+      { name: 'airport', method: 'lstatSync' as const, target: join(root, 'KSFO'), path: towerPath },
+      { name: 'file', method: 'lstatSync' as const, target: join(root, 'KSFO', 'tower.glb'), path: towerPath },
       {
         name: 'manifest',
         method: 'readFileSync' as const,
         target: join(root, 'KSFO', 'manifest.json'),
-        path: '/api/mods/file/.official/KSFO/1/manifest.json',
+        path: manifestPath,
       },
     ]
     const port = await listen(options())
@@ -780,7 +846,7 @@ describe('devApi', () => {
         ids: ['mods/tc3d-mod-ksfo/tower/ksfo', 'mods/towers/koak'],
       })
       for (const file of ['manifest.json', 'tower.glb']) {
-        const reply = await send(port, `/api/mods/file/.official/KSFO/1/${file}`)
+        const reply = await send(port, `/api/mods/file/.official/KSFO/${SCENERY_VERSION}/${file}`)
         expect({ sceneryRoot, file, status: reply.status }).toEqual({ sceneryRoot, file, status: 404 })
         expect(reply.body).not.toMatch(/ksfo-official-glb|tc3d-devapi-/)
       }

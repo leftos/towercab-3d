@@ -6,6 +6,7 @@ import type { Duplex } from 'node:stream'
 import { pipeline } from 'node:stream'
 import { createGunzip } from 'node:zlib'
 import type { Plugin } from 'vite'
+import { parseSceneryVersion } from '../scenery/publish/version.ts'
 import {
   devModsRoot,
   devSceneryRoot,
@@ -206,31 +207,37 @@ export function createDevApiHandler(options: DevApiOptions): DevApiHandler {
 
   /**
    * Serves an official scenery file named by the request path under `/api/mods/file/`: only the
-   * exact spelling `.official/{ICAO}/1/{manifest.json or model.glb}` is served, from the scenery
-   * root; any other spelling is refused and nothing is looked up in the mods folder.
+   * exact spelling `.official/{ICAO}/{version}/{manifest.json or model.glb}` is served, from the
+   * scenery root, with `version` exactly the version the airport's manifest names; any other
+   * spelling is refused and nothing is looked up in the mods folder.
    */
   function serveOfficialFile(res: ServerResponse, encodedPath: string): void {
     const parts = encodedPath.split('/')
-    const [folder, code, release, name] = parts
+    const [folder, code, version, name] = parts
     if (
       parts.length !== 4 ||
       folder !== '.official' ||
-      release !== '1' ||
       code === undefined ||
+      version === undefined ||
       name === undefined ||
       !isAirportCode(code) ||
+      parseSceneryVersion(version) === null ||
       !isSceneryFileName(name)
     ) {
       sendJson(res, 403, { error: 'Access denied' })
       return
     }
-    const path = officialSceneryFile(options.sceneryRoot, code, name)
-    if (!path) {
+    const found = officialSceneryFile(options.sceneryRoot, code, version, name)
+    if (found.kind === 'refused') {
+      sendJson(res, 403, { error: 'Access denied' })
+      return
+    }
+    if (found.kind === 'missing') {
       sendJson(res, 404, { error: 'File not found' })
       return
     }
     const extension = name.slice(name.lastIndexOf('.')).toLowerCase()
-    streamFile(res, path, MOD_FILE_TYPES[extension], logger, false)
+    streamFile(res, found.path, MOD_FILE_TYPES[extension], logger, false)
   }
 
   function serveModFile(res: ServerResponse, subfolder: string, encodedPath: string): void {

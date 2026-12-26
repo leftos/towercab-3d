@@ -18,12 +18,12 @@ use crate::scenery::{installed_all, store_root, InstalledScenery, OFFICIAL_FOLDE
 #[serde(rename_all = "camelCase")]
 pub struct DiscoveredMod {
     /// How settings name the mod (`disabledMods`): `mods_path` lowercased, for official scenery
-    /// without the release, so that an update keeps it
+    /// without the version, so that an update keeps it
     pub id: String,
     /// Absolute path to the directory containing manifest.json
     pub path: String,
     /// `mods/` and the folder's path under the mods root, `/`-separated with its case kept, or
-    /// `mods/.official/{ICAO}/{release}`; the path a remote client is sent in place of `path`
+    /// `mods/.official/{ICAO}/{version}`; the path a remote client is sent in place of `path`
     #[serde(skip)]
     pub mods_path: String,
     /// Detected mod type: "aircraft", "tower" or "scenery"
@@ -427,7 +427,7 @@ fn official_mod(code: &str, scenery: &InstalledScenery) -> Result<DiscoveredMod,
     Ok(DiscoveredMod {
         id: format!("mods/{}/{}", OFFICIAL_FOLDER, code.to_lowercase()),
         path: normalize_path_string(&scenery.folder),
-        mods_path: format!("mods/{}/{}/{}", OFFICIAL_FOLDER, code, scenery.release),
+        mods_path: format!("mods/{}/{}/{}", OFFICIAL_FOLDER, code, scenery.version),
         mod_type: "scenery".to_string(),
         is_git_repo: false,
         repo_name: None,
@@ -851,14 +851,14 @@ mod tests {
     const KOAK_MANIFEST: &str = r#"{"type":"scenery","airport":"KOAK"}"#;
 
     #[test]
-    fn official_id_has_no_release_and_path_has_it() {
+    fn official_id_has_no_version_and_path_has_it() {
         let dir = TempDir::new("mods-official-id");
         let (mods, store) = (dir.0.join("no-mods"), dir.0.join("store"));
-        for release in [3, 4] {
-            let folder = place_manifest(&store, &format!("files/KSFO/{release}"), KSFO_MANIFEST);
+        for version in ["1.9.0", "1.10.0"] {
+            let folder = place_manifest(&store, &format!("files/KSFO/{version}"), KSFO_MANIFEST);
             let found = discover_mods_in(&mods, &store).expect("mods are discovered");
             assert_eq!(ids(&found), ["mods/.official/ksfo"]);
-            assert_eq!(found[0].mods_path, format!("mods/.official/KSFO/{release}"));
+            assert_eq!(found[0].mods_path, format!("mods/.official/KSFO/{version}"));
             assert_eq!(found[0].path, normalize_path_string(&folder));
             assert_eq!(found[0].mod_type, "scenery");
             assert!(!found[0].is_git_repo && found[0].repo_name.is_none());
@@ -869,16 +869,16 @@ mod tests {
     fn official_manifest_for_another_airport_is_no_mod() {
         let dir = TempDir::new("mods-official-other");
         let (mods, store) = (dir.0.join("mods"), dir.0.join("store"));
-        place_manifest(&store, "files/KSFO/3", KSFO_MANIFEST);
-        place_manifest(&store, "files/KLAX/3", KOAK_MANIFEST);
+        place_manifest(&store, "files/KSFO/1.3.0", KSFO_MANIFEST);
+        place_manifest(&store, "files/KLAX/1.3.0", KOAK_MANIFEST);
         place_manifest(
             &store,
-            "files/KDEN/3",
+            "files/KDEN/1.3.0",
             r#"{"type":"tower","airport":"KDEN"}"#,
         );
-        place_manifest(&store, "files/KSJC/3", r#"{"airport":"KSJC"}"#);
-        place_manifest(&store, "files/KSEA/3", r#"{"type":"scenery"}"#);
-        place_manifest(&store, "files/KBOS/3", "not json");
+        place_manifest(&store, "files/KSJC/1.3.0", r#"{"airport":"KSJC"}"#);
+        place_manifest(&store, "files/KSEA/1.3.0", r#"{"type":"scenery"}"#);
+        place_manifest(&store, "files/KBOS/1.3.0", "not json");
         let found = discover_mods_in(&mods, &store).expect("mods are discovered");
         assert_eq!(ids(&found), ["mods/.official/ksfo"]);
     }
@@ -899,7 +899,7 @@ mod tests {
         let dir = TempDir::new("mods-official-mark");
         let (mods, store) = (dir.0.join("mods"), dir.0.join("store"));
         place_manifest(&mods, "tc3d-scenery/koak", KOAK_MANIFEST);
-        place_manifest(&store, "files/KSFO/3", KSFO_MANIFEST);
+        place_manifest(&store, "files/KSFO/1.3.0", KSFO_MANIFEST);
         let found = discover_mods_in(&mods, &store).expect("mods are discovered");
         let marks: Vec<_> = found
             .iter()
@@ -921,7 +921,7 @@ mod tests {
     fn official_folder_in_mods_is_not_discovered() {
         let dir = TempDir::new("mods-official-folder");
         let (mods, store) = (dir.0.join("mods"), dir.0.join("no-store"));
-        place_manifest(&mods, ".official/KSFO/3", KSFO_MANIFEST);
+        place_manifest(&mods, ".official/KSFO/1.3.0", KSFO_MANIFEST);
         place_manifest(&mods, "own/koak", KOAK_MANIFEST);
         let found = discover_mods_in(&mods, &store).expect("mods are discovered");
         assert_eq!(ids(&found), ["mods/own/koak"]);

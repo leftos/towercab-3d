@@ -54,7 +54,8 @@ const NEW_LIST_COMMAND = 'node scripts/scenery/publish.ts publish --again'
 const CHECK_COMMAND = 'node scripts/scenery/publish.ts check'
 const LATEST_LIST_URL = `${SCENERY_RELEASES_URL}/latest/download/${LIST_FILE}`
 const LATEST_PAUSE_MS = 5000
-const LATEST_WAIT_MS = 60_000
+const LATEST_WAIT_MS = 300_000
+const LATEST_WAIT_LINE = "waiting for GitHub's latest address; this can take a few minutes"
 const PUBLIC_KEY_PATTERN = /const\s+PUBLIC_KEY\s*:\s*Option\s*<\s*&str\s*>\s*=\s*(None|Some\s*\(\s*"([^"]*)"\s*\))\s*;/
 
 export interface PublishContext {
@@ -228,7 +229,10 @@ async function readLatest(
   }
 }
 
-/** Reads the latest address until it gives that list or a newer one, or the time to wait is over. */
+/**
+ * Reads the latest address until it gives that list or a newer one, or the time to wait is over,
+ * saying once that the wait may take a few minutes when the first answer is not the list.
+ */
 async function waitForLatest(
   context: PublishContext,
   release: number,
@@ -236,6 +240,7 @@ async function waitForLatest(
   keyLine: string,
 ): Promise<LatestAnswer> {
   let answer = await readLatest(context, release, expected, keyLine)
+  if (answer.kind === 'wrong') context.out(LATEST_WAIT_LINE)
   for (let waited = 0; waited < LATEST_WAIT_MS; waited += LATEST_PAUSE_MS) {
     if (answer.kind !== 'wrong') return answer
     await context.pause(LATEST_PAUSE_MS)

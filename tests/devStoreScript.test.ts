@@ -9,6 +9,7 @@ const REPO = resolve(__dirname, '..')
 const SCRIPT = join(REPO, 'scripts', 'scenery', 'dev-store.ts')
 const MARKER = 'placed-by-dev-store.txt'
 const THROWAWAY = 'KZZZ'
+const VERSION = '0.0.0'
 
 let store: string
 let source: string
@@ -34,8 +35,8 @@ function run(args: string[], env: Record<string, string | undefined> = {}) {
   })
 }
 
-function release(code: string, number: string): string {
-  return join(store, 'files', code, number)
+function versionFolder(code: string, version: string): string {
+  return join(store, 'files', code, version)
 }
 
 function sourceFiles(code: string): string[] {
@@ -85,17 +86,16 @@ describe('devStoreScript', () => {
     expect(scenerySourceRoot({ TC3D_SCENERY_DIR: ` ${source} ` })).toBe(resolve(source))
   })
 
-  it('putsSceneryIntoReleaseOneWithMarker', () => {
+  it('putsSceneryIntoTheDevVersionWithMarker', () => {
     const result = run(['put', 'KSFO'])
     expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' })
     expect(result.stdout).toContain("reload the app's window to see it")
-    expect(result.stdout).toContain('release 1')
-    expect(result.stdout).toContain('remove')
-    expect(result.stdout).toContain('published release')
+    expect(result.stdout).toContain(`version ${VERSION}`)
+    expect(result.stdout).toContain('installing the listed version replaces the copy')
 
     const sourceFolder = join(source, 'KSFO')
     const files = sourceFiles('KSFO')
-    const target = release('KSFO', '1')
+    const target = versionFolder('KSFO', VERSION)
     expect(readdirSync(target).sort()).toEqual([...files, MARKER].sort())
     for (const name of files) expect(readFileSync(join(target, name))).toEqual(readFileSync(join(sourceFolder, name)))
     expect(readFileSync(join(target, 'tower.glb'), 'utf8')).toBe('ksfo-tower-from-temp')
@@ -104,7 +104,7 @@ describe('devStoreScript', () => {
     expect(marker).toContain('scripts/scenery/dev-store.ts')
     expect(marker).toContain('KSFO')
     expect(marker).toMatch(/remove/i)
-    expect(existsSync(release('KSFO', '0'))).toBe(false)
+    expect(existsSync(versionFolder('KSFO', '1'))).toBe(false)
     expect(existsSync(join(REPO, 'scenery', THROWAWAY))).toBe(false)
   })
 
@@ -126,7 +126,7 @@ describe('devStoreScript', () => {
       },
     }
     putAirport(store, source, 'KSFO', recording)
-    expect(events[0]).toBe('mkdir:1')
+    expect(events[0]).toBe(`mkdir:${VERSION}`)
     expect(events[1]).toBe(`write:${MARKER}`)
     const copies = events.filter((event) => event.startsWith('copy:'))
     expect(copies.at(-1)).toBe('copy:manifest.json')
@@ -136,7 +136,7 @@ describe('devStoreScript', () => {
   it('anInterruptedPutLeavesAMarkedFolderThatPutAndRemoveAccept', () => {
     for (const code of ['ENOENT', 'EACCES']) {
       expect(() => putAirport(store, source, 'KSFO', failingSecondModel(code))).toThrow(/second model could not be read/)
-      const target = release('KSFO', '1')
+      const target = versionFolder('KSFO', VERSION)
       expect(existsSync(join(target, MARKER))).toBe(true)
       expect(existsSync(join(target, 'manifest.json'))).toBe(false)
       expect(readdirSync(target).filter((name) => name.endsWith('.glb'))).toHaveLength(1)
@@ -147,7 +147,7 @@ describe('devStoreScript', () => {
     }
 
     expect(() => putAirport(store, source, 'KSFO', failingSecondModel('ENOENT'))).toThrow(/second model could not be read/)
-    const target = release('KSFO', '1')
+    const target = versionFolder('KSFO', VERSION)
     expect(existsSync(join(target, MARKER))).toBe(true)
     expect(existsSync(join(target, 'manifest.json'))).toBe(false)
     const removed = run(['remove', 'KSFO'])
@@ -156,7 +156,7 @@ describe('devStoreScript', () => {
   })
 
   it('emptiesOrRemovesAMarkedFolderInDeletionOrder', () => {
-    const target = release('KSFO', '1')
+    const target = versionFolder('KSFO', VERSION)
     mkdirSync(target, { recursive: true })
     writeFileSync(join(target, MARKER), 'marker')
     writeFileSync(join(target, 'manifest.json'), '{}')
@@ -176,12 +176,12 @@ describe('devStoreScript', () => {
     }
     removeAirport(store, source, 'KSFO', recording)
     expect(calls[0]).toBe('unlink:manifest.json')
-    expect(calls.slice(-2)).toEqual([`unlink:${MARKER}`, 'rmdir:1'])
+    expect(calls.slice(-2)).toEqual([`unlink:${MARKER}`, `rmdir:${VERSION}`])
     expect(calls.slice(1, -2).sort()).toEqual(['unlink:a.glb', 'unlink:z.glb'])
     expect(existsSync(target)).toBe(false)
 
     putAirport(store, source, 'KOAK', NODE_FILES)
-    const koak = release('KOAK', '1')
+    const koak = versionFolder('KOAK', VERSION)
     writeFileSync(join(koak, 'stale.glb'), 'stale')
     const putCalls: string[] = []
     const recordingPut: StoreFiles = {
@@ -197,12 +197,12 @@ describe('devStoreScript', () => {
     }
     putAirport(store, source, 'KOAK', recordingPut)
     expect(putCalls[0]).toBe('unlink:manifest.json')
-    expect(putCalls.slice(-2)).toEqual([`unlink:${MARKER}`, 'rmdir:1'])
+    expect(putCalls.slice(-2)).toEqual([`unlink:${MARKER}`, `rmdir:${VERSION}`])
     expect(putCalls.slice(1, -2).sort()).toEqual(['unlink:stale.glb', 'unlink:tower.glb'])
   })
 
   it('aDeletionFailureNamesTheFileAndLeavesTheMarker', () => {
-    const target = release('KSFO', '1')
+    const target = versionFolder('KSFO', VERSION)
     mkdirSync(target, { recursive: true })
     writeFileSync(join(target, MARKER), 'marker')
     writeFileSync(join(target, 'manifest.json'), '{}')
@@ -219,7 +219,7 @@ describe('devStoreScript', () => {
     expect(existsSync(target)).toBe(true)
 
     putAirport(store, source, 'KOAK', NODE_FILES)
-    const koak = release('KOAK', '1')
+    const koak = versionFolder('KOAK', VERSION)
     writeFileSync(join(koak, 'locked.glb'), 'locked')
     expect(() => putAirport(store, source, 'KOAK', failing)).toThrow(/locked\.glb/)
     expect(existsSync(join(koak, MARKER))).toBe(true)
@@ -228,65 +228,81 @@ describe('devStoreScript', () => {
 
   it('putAgainOverMarkedFolderEmptiesAndReplacesIt', () => {
     expect(run(['put', 'KSFO']).status).toBe(0)
-    writeFileSync(join(release('KSFO', '1'), 'stale.glb'), 'stale')
-    mkdirSync(release('KSFO', '2'), { recursive: true })
-    writeFileSync(join(release('KSFO', '2'), MARKER), 'placed by scripts/scenery/dev-store.ts; remove it\n')
-    writeFileSync(join(release('KSFO', '2'), 'keep.glb'), 'keep')
+    writeFileSync(join(versionFolder('KSFO', VERSION), 'stale.glb'), 'stale')
+    mkdirSync(versionFolder('KSFO', '2'), { recursive: true })
+    writeFileSync(join(versionFolder('KSFO', '2'), MARKER), 'placed by scripts/scenery/dev-store.ts; remove it\n')
+    writeFileSync(join(versionFolder('KSFO', '2'), 'keep.glb'), 'keep')
 
     const again = run(['put', 'KSFO'])
     expect({ status: again.status, stderr: again.stderr }).toEqual({ status: 0, stderr: '' })
-    expect(readdirSync(release('KSFO', '1')).sort()).toEqual([...sourceFiles('KSFO'), MARKER].sort())
-    expect(existsSync(join(release('KSFO', '1'), 'stale.glb'))).toBe(false)
-    expect(readdirSync(release('KSFO', '2')).sort()).toEqual([MARKER, 'keep.glb'].sort())
-    expect(readFileSync(join(release('KSFO', '2'), 'keep.glb'), 'utf8')).toBe('keep')
+    expect(readdirSync(versionFolder('KSFO', VERSION)).sort()).toEqual([...sourceFiles('KSFO'), MARKER].sort())
+    expect(existsSync(join(versionFolder('KSFO', VERSION), 'stale.glb'))).toBe(false)
+    expect(readdirSync(versionFolder('KSFO', '2')).sort()).toEqual([MARKER, 'keep.glb'].sort())
+    expect(readFileSync(join(versionFolder('KSFO', '2'), 'keep.glb'), 'utf8')).toBe('keep')
   })
 
-  it('putRefusesOverAnUnmarkedReleaseOne', () => {
-    mkdirSync(release('KSFO', '1'), { recursive: true })
-    writeFileSync(join(release('KSFO', '1'), 'app.glb'), 'installed by the app')
+  it('putRefusesOverAnUnmarkedDevVersion', () => {
+    mkdirSync(versionFolder('KSFO', VERSION), { recursive: true })
+    writeFileSync(join(versionFolder('KSFO', VERSION), 'app.glb'), 'installed by the app')
 
     const refused = run(['put', 'KSFO'])
     expect({ status: refused.status, stdout: refused.stdout }).toEqual({ status: 1, stdout: '' })
     expect(refused.stderr).toMatch(/installed by the app/i)
-    expect(readdirSync(release('KSFO', '1'))).toEqual(['app.glb'])
-    expect(readFileSync(join(release('KSFO', '1'), 'app.glb'), 'utf8')).toBe('installed by the app')
+    expect(refused.stderr).toContain(`version ${VERSION} of KSFO`)
+    expect(readdirSync(versionFolder('KSFO', VERSION))).toEqual(['app.glb'])
+    expect(readFileSync(join(versionFolder('KSFO', VERSION), 'app.glb'), 'utf8')).toBe('installed by the app')
   })
 
-  it('putRefusesOverAnUnmarkedReleaseTwo', () => {
-    mkdirSync(release('KSFO', '2'), { recursive: true })
-    writeFileSync(join(release('KSFO', '2'), 'app.glb'), 'installed by the app')
+  it('putRefusesOverAnUnmarkedPublishedVersion', () => {
+    mkdirSync(versionFolder('KSFO', '2'), { recursive: true })
+    writeFileSync(join(versionFolder('KSFO', '2'), 'app.glb'), 'installed by the app')
 
     const refused = run(['put', 'KSFO'])
     expect({ status: refused.status, stdout: refused.stdout }).toEqual({ status: 1, stdout: '' })
-    expect(refused.stderr).toMatch(/release 2/)
+    expect(refused.stderr).toMatch(/version 2/)
     expect(refused.stderr).toMatch(/installed by the app/i)
-    expect(existsSync(release('KSFO', '1'))).toBe(false)
-    expect(readdirSync(release('KSFO', '2'))).toEqual(['app.glb'])
+    expect(existsSync(versionFolder('KSFO', VERSION))).toBe(false)
+    expect(readdirSync(versionFolder('KSFO', '2'))).toEqual(['app.glb'])
   })
 
-  it('removeRefusesAnUnmarkedReleaseOneAndDeletesNothing', () => {
-    mkdirSync(release('KSFO', '1'), { recursive: true })
-    writeFileSync(join(release('KSFO', '1'), 'app.glb'), 'installed by the app')
+  it('removeRefusesAnUnmarkedDevVersionAndDeletesNothing', () => {
+    mkdirSync(versionFolder('KSFO', VERSION), { recursive: true })
+    writeFileSync(join(versionFolder('KSFO', VERSION), 'app.glb'), 'installed by the app')
 
     const refused = run(['remove', 'KSFO'])
     expect({ status: refused.status, stdout: refused.stdout }).toEqual({ status: 1, stdout: '' })
     expect(refused.stderr).toMatch(/installed by the app/i)
-    expect(readdirSync(release('KSFO', '1'))).toEqual(['app.glb'])
-    expect(readFileSync(join(release('KSFO', '1'), 'app.glb'), 'utf8')).toBe('installed by the app')
+    expect(readdirSync(versionFolder('KSFO', VERSION))).toEqual(['app.glb'])
+    expect(readFileSync(join(versionFolder('KSFO', VERSION), 'app.glb'), 'utf8')).toBe('installed by the app')
   })
 
-  it('removesReleaseOneOnlyAndLeavesOtherReleasesAlone', () => {
+  it('removesDevVersionOnlyAndLeavesOtherVersionsAlone', () => {
     expect(run(['put', 'KSFO', 'KOAK']).status).toBe(0)
-    mkdirSync(release('KSFO', '2'), { recursive: true })
-    writeFileSync(join(release('KSFO', '2'), 'keep.glb'), 'keep')
+    mkdirSync(versionFolder('KSFO', '2'), { recursive: true })
+    writeFileSync(join(versionFolder('KSFO', '2'), 'keep.glb'), 'keep')
 
     const removed = run(['remove', 'KSFO', 'KOAK'])
     expect({ status: removed.status, stderr: removed.stderr }).toEqual({ status: 0, stderr: '' })
     expect(removed.stdout).toContain("reload the app's window to see it")
-    expect(existsSync(release('KSFO', '1'))).toBe(false)
+    expect(existsSync(versionFolder('KSFO', VERSION))).toBe(false)
     expect(readdirSync(join(store, 'files', 'KOAK'))).toEqual([])
-    expect(readdirSync(release('KSFO', '2'))).toEqual(['keep.glb'])
-    expect(readFileSync(join(release('KSFO', '2'), 'keep.glb'), 'utf8')).toBe('keep')
+    expect(readdirSync(versionFolder('KSFO', '2'))).toEqual(['keep.glb'])
+    expect(readFileSync(join(versionFolder('KSFO', '2'), 'keep.glb'), 'utf8')).toBe('keep')
+  })
+
+  it('putThenRemoveLeavesNothing', () => {
+    expect(run(['put', 'KSFO']).status).toBe(0)
+    const folder = versionFolder('KSFO', VERSION)
+    expect(readdirSync(folder)).toContain('tower.glb')
+
+    const removed = run(['remove', 'KSFO'])
+    expect({ status: removed.status, stderr: removed.stderr }).toEqual({ status: 0, stderr: '' })
+    expect(existsSync(folder)).toBe(false)
+    expect(readdirSync(join(store, 'files', 'KSFO'))).toEqual([])
+
+    const again = run(['remove', 'KSFO'])
+    expect({ status: again.status, stdout: again.stdout }).toEqual({ status: 1, stdout: '' })
+    expect(again.stderr).toContain(`no version ${VERSION} of KSFO in the dev store`)
   })
 
   it('refusesAFolderWithoutAManifest', () => {

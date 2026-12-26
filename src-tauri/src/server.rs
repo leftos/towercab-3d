@@ -816,7 +816,7 @@ struct ModInfo {
 
 /// A discovered mod as a remote client sees it: `path` is `mods/` and the folder's path under
 /// the mods root (`/`-separated, case kept), and `id` is that lowercased. For `official` scenery
-/// `path` is `mods/.official/{ICAO}/{release}`, and `id` leaves out the release. The dev server's
+/// `path` is `mods/.official/{ICAO}/{version}`, and `id` leaves out the version. The dev server's
 /// `scripts/dev/mods.ts` sends the same shape without `official`, for the mods folder alone.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -894,7 +894,7 @@ fn official_path(path: &str) -> Option<&str> {
     first.eq_ignore_ascii_case(OFFICIAL_FOLDER).then_some(rest)
 }
 
-/// Resolves a file of official scenery, `path` being `{ICAO}/{release}/{file}`.
+/// Resolves a file of official scenery, `path` being `{ICAO}/{version}/{file}`.
 fn official_file_path(store_root: &FsPath, path: &str) -> Result<PathBuf, (StatusCode, String)> {
     let served = served_file(store_root, path).map_err(|e| {
         remote_error(
@@ -3556,7 +3556,7 @@ mod tests {
         fs::write(file, text).expect("write file");
     }
 
-    /// A mods folder and a store, both holding KSFO release 3 as complete official scenery.
+    /// A mods folder and a store, both holding KSFO version 1.3.0 as complete official scenery.
     struct OfficialFixture {
         dir: TempDir,
     }
@@ -3565,8 +3565,8 @@ mod tests {
         fn new(name: &str) -> Self {
             let dir = TempDir::new(name);
             for name in ["manifest.json", "tower.glb"] {
-                write_under(&dir.0, &format!("mods/.official/KSFO/3/{name}"), "mods");
-                write_under(&dir.0, &format!("store/files/KSFO/3/{name}"), "store");
+                write_under(&dir.0, &format!("mods/.official/KSFO/1.3.0/{name}"), "mods");
+                write_under(&dir.0, &format!("store/files/KSFO/1.3.0/{name}"), "store");
             }
             Self { dir }
         }
@@ -3605,36 +3605,36 @@ mod tests {
         for file in [
             "list.txt",
             "files/list.txt",
-            "files/KSFO/3/list.txt",
-            "files/KSFO/3/manifest.json.part",
-            "files/KSFO/3/gates.glb.part",
-            "files/KSFO/4/tower.glb",
+            "files/KSFO/1.3.0/list.txt",
+            "files/KSFO/1.3.0/manifest.json.part",
+            "files/KSFO/1.3.0/gates.glb.part",
+            "files/KSFO/1.4.0/tower.glb",
         ] {
             fixture.write_in_store(file);
         }
-        fixture.assert_served_from_store(".official/KSFO/3/manifest.json");
+        fixture.assert_served_from_store(".official/KSFO/1.3.0/manifest.json");
         for denied in [
             ".official/list.txt",
             ".official/../list.txt",
-            ".official/KSFO/3/list.txt",
-            ".official/KSFO/3/manifest.json.part",
-            ".official/KSFO/3/gates.glb.part",
+            ".official/KSFO/1.3.0/list.txt",
+            ".official/KSFO/1.3.0/manifest.json.part",
+            ".official/KSFO/1.3.0/gates.glb.part",
         ] {
             fixture.assert_denied(denied);
         }
-        fixture.assert_not_found(".official/KSFO/4/tower.glb");
+        fixture.assert_not_found(".official/KSFO/1.4.0/tower.glb");
     }
 
     #[test]
     fn official_route_refuses_other_forms() {
         let fixture = OfficialFixture::new("official-forms");
-        fixture.write_in_store("files/KSFO/3/sub/tower.glb");
-        fixture.write_in_store("files/KSFO/01/manifest.json");
-        fixture.write_in_store("files/KSFO/01/tower.glb");
+        fixture.write_in_store("files/KSFO/1.3.0/sub/tower.glb");
+        fixture.write_in_store("files/KSFO/01.3.0/manifest.json");
+        fixture.write_in_store("files/KSFO/01.3.0/tower.glb");
         for served in [
-            ".official/KSFO/3/tower.glb",
-            "/.official/KSFO/3/tower.glb",
-            ".OFFICIAL/KSFO/3/tower.glb",
+            ".official/KSFO/1.3.0/tower.glb",
+            "/.official/KSFO/1.3.0/tower.glb",
+            ".OFFICIAL/KSFO/1.3.0/tower.glb",
         ] {
             fixture.assert_served_from_store(served);
         }
@@ -3642,29 +3642,32 @@ mod tests {
             ".official",
             ".official/",
             ".official/KSFO",
-            ".official/KSFO/3",
-            ".official/KSFO/3/",
-            ".official/KSFO/3/sub",
-            ".official/KSFO/3/sub/tower.glb",
-            ".official//KSFO/3/tower.glb",
-            ".official/ksfo/3/tower.glb",
+            ".official/KSFO/1.3.0",
+            ".official/KSFO/1.3.0/",
+            ".official/KSFO/1.3.0/sub",
+            ".official/KSFO/1.3.0/sub/tower.glb",
+            ".official//KSFO/1.3.0/tower.glb",
+            ".official/ksfo/1.3.0/tower.glb",
             ".official/KSFO/0/tower.glb",
-            ".official/KSFO/01/tower.glb",
+            ".official/KSFO/3/tower.glb",
+            ".official/KSFO/1.3/tower.glb",
+            ".official/KSFO/v1.3.0/tower.glb",
+            ".official/KSFO/01.3.0/tower.glb",
             ".official/KSFO/x/tower.glb",
-            ".official/KSFO/3/Tower.glb",
-            ".official/KSFO/3/..",
-            ".official/KSFO/../KSFO/3/tower.glb",
-            ".official/KSFO/3/sub\\tower.glb",
-            ".official/KSFO/3%2Ftower.glb",
-            ".official/KSFO/3/sub%2Ftower.glb",
-            ".official\\KSFO\\3\\tower.glb",
+            ".official/KSFO/1.3.0/Tower.glb",
+            ".official/KSFO/1.3.0/..",
+            ".official/KSFO/../KSFO/1.3.0/tower.glb",
+            ".official/KSFO/1.3.0/sub\\tower.glb",
+            ".official/KSFO/1.3.0%2Ftower.glb",
+            ".official/KSFO/1.3.0/sub%2Ftower.glb",
+            ".official\\KSFO\\1.3.0\\tower.glb",
         ] {
             fixture.assert_denied(denied);
         }
         for missing in [
-            ".official/KSFO/3/gates.glb",
-            ".official/KSFO/5/tower.glb",
-            ".official/KLAX/3/tower.glb",
+            ".official/KSFO/1.3.0/gates.glb",
+            ".official/KSFO/1.5.0/tower.glb",
+            ".official/KLAX/1.3.0/tower.glb",
         ] {
             fixture.assert_not_found(missing);
         }
@@ -3673,31 +3676,31 @@ mod tests {
     #[test]
     fn a_model_name_too_long_for_the_disk_is_not_found() {
         let fixture = OfficialFixture::new("official-long-name");
-        fixture.assert_served_from_store(".official/KSFO/3/tower.glb");
-        fixture.assert_not_found(&format!(".official/KSFO/3/{}.glb", "a".repeat(300)));
+        fixture.assert_served_from_store(".official/KSFO/1.3.0/tower.glb");
+        fixture.assert_not_found(&format!(".official/KSFO/1.3.0/{}.glb", "a".repeat(300)));
     }
 
     #[test]
     fn official_folder_in_mods_is_not_served() {
         let fixture = OfficialFixture::new("official-in-mods");
         for file in [
-            ".official/KSFO/9/manifest.json",
-            ".official/KSFO/9/tower.glb",
-            ".officialx/KSFO/9/tower.glb",
-            "x/.official/KSFO/9/tower.glb",
+            ".official/KSFO/1.9.0/manifest.json",
+            ".official/KSFO/1.9.0/tower.glb",
+            ".officialx/KSFO/1.9.0/tower.glb",
+            "x/.official/KSFO/1.9.0/tower.glb",
         ] {
             write_under(&fixture.dir.0, &format!("mods/{file}"), "mods");
         }
         for path in [".official", ".Official", ".OFFICIAL"] {
-            fixture.assert_not_found(&format!("{path}/KSFO/9/tower.glb"));
+            fixture.assert_not_found(&format!("{path}/KSFO/1.9.0/tower.glb"));
         }
         for path in [".officialx", "x/.official"] {
-            let served = fixture.get(&format!("{path}/KSFO/9/tower.glb"));
+            let served = fixture.get(&format!("{path}/KSFO/1.9.0/tower.glb"));
             assert_eq!(served.as_deref(), Ok("mods"), "{path:?}");
         }
         // Windows drops trailing dots and spaces from a name, so these name the same folder there.
         for path in [".official.", ".official "] {
-            let refused = fixture.get(&format!("{path}/KSFO/9/tower.glb"));
+            let refused = fixture.get(&format!("{path}/KSFO/1.9.0/tower.glb"));
             assert!(refused.is_err(), "{path:?} is served from the mods folder");
         }
     }
@@ -3705,10 +3708,10 @@ mod tests {
     #[test]
     fn an_older_complete_version_is_still_served() {
         let fixture = OfficialFixture::new("official-older");
-        fixture.write_in_store("files/KSFO/4/manifest.json");
-        fixture.write_in_store("files/KSFO/4/tower.glb");
-        for release in [3, 4] {
-            fixture.assert_served_from_store(&format!(".official/KSFO/{release}/tower.glb"));
+        fixture.write_in_store("files/KSFO/1.4.0/manifest.json");
+        fixture.write_in_store("files/KSFO/1.4.0/tower.glb");
+        for version in ["1.3.0", "1.4.0"] {
+            fixture.assert_served_from_store(&format!(".official/KSFO/{version}/tower.glb"));
         }
     }
 
@@ -3720,16 +3723,16 @@ mod tests {
         for file in [
             "manifest.json",
             "tower.glb",
-            "3/manifest.json",
-            "3/tower.glb",
+            "1.3.0/manifest.json",
+            "1.3.0/tower.glb",
         ] {
             write_under(&outside, file, "outside");
         }
         let files = fixture.dir.0.join("store").join("files");
         for link in [
             files.join("KOAK"),
-            files.join("KSFO").join("4"),
-            files.join("KSFO").join("3").join("gates.glb"),
+            files.join("KSFO").join("1.4.0"),
+            files.join("KSFO").join("1.3.0").join("gates.glb"),
         ] {
             let status = std::process::Command::new("cmd")
                 .args(["/C", "mklink", "/J"])
@@ -3739,8 +3742,8 @@ mod tests {
                 .expect("run mklink");
             assert!(status.success(), "mklink /J failed: {}", status);
         }
-        fixture.assert_served_from_store(".official/KSFO/3/tower.glb");
-        for path in ["KOAK/3/tower.glb", "KSFO/4/tower.glb", "KSFO/3/gates.glb"] {
+        fixture.assert_served_from_store(".official/KSFO/1.3.0/tower.glb");
+        for path in ["KOAK/1.3.0/tower.glb", "KSFO/1.4.0/tower.glb", "KSFO/1.3.0/gates.glb"] {
             fixture.assert_not_found(&format!(".official/{path}"));
         }
     }

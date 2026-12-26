@@ -85,7 +85,7 @@ interface ModInfo {
 export interface DiscoveredMod {
   /**
    * `mods/` and the folder's path under the mods root, `/`-separated and lowercased: how `disabledMods` names the
-   * mod. For official scenery `mods/.official/` and the airport's code, without the release
+   * mod. For official scenery `mods/.official/` and the airport's code, without the version
    */
   id: string
   /**

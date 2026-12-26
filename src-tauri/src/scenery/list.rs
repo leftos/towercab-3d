@@ -14,6 +14,7 @@ use serde_json::value::RawValue;
 use crate::scenery::fetch::{fetch_error, list_url, ScenerySource};
 use crate::scenery::{
     create_new_file, disk_error, remove_file_if_there, Held, Publisher, SceneryError, SceneryStore,
+    SceneryVersion,
 };
 
 /// The file that makes a version whole, in the list and on disk.
@@ -40,7 +41,7 @@ pub(super) struct SceneryList {
 pub(super) struct ListedAirport {
     pub(super) code: String,
     pub(super) name: String,
-    pub(super) release: u32,
+    pub(super) version: SceneryVersion,
     /// What it takes to draw the files.
     pub(super) format: u32,
     /// None when the format is above `DRAWN_FORMAT`: what the list says of them is not read.
@@ -52,7 +53,7 @@ pub(super) struct ListedAirport {
 struct PublishedAirport {
     code: String,
     name: String,
-    release: u32,
+    version: SceneryVersion,
     format: u32,
     files: Option<Box<RawValue>>,
 }
@@ -66,7 +67,7 @@ impl TryFrom<PublishedAirport> for ListedAirport {
         let mut airport = Self {
             code: published.code,
             name: published.name,
-            release: published.release,
+            version: published.version,
             format: published.format,
             files: Vec::new(),
         };
@@ -99,10 +100,10 @@ impl SceneryList {
             if !codes.insert(code) {
                 return Err(format!("{code} is listed twice"));
             }
-            if !(1..=self.release).contains(&airport.release) {
+            if airport.version == SceneryVersion::DEV_COPY {
                 return Err(format!(
-                    "{code} has release {}, the list {}",
-                    airport.release, self.release
+                    "{code} has version {}, which is never published",
+                    airport.version
                 ));
             }
             airport

@@ -1,12 +1,12 @@
 //! Official airport scenery: the signed list, the downloads and the folder they are stored in.
 //!
-//! Scenery is published as releases of its own, apart from the app's. The host reads a signed list
+//! Scenery is published as GitHub releases of its own, apart from the app's. The host reads a signed list
 //! of airports, downloads an airport's files when asked, and keeps a file only when its size and
 //! SHA-256 match the list. Nothing here updates by itself.
 //!
 //! Under the store's root:
 //! - `list.txt`: the last accepted list, whole, with its signature
-//! - `files/{ICAO}/{release}/`: one version of an airport, installed once it holds `manifest.json`
+//! - `files/{ICAO}/{version}/`: one version of an airport, installed once it holds `manifest.json`
 
 pub mod commands;
 mod fetch;
@@ -14,6 +14,7 @@ mod list;
 mod store;
 #[cfg(test)]
 mod tests;
+mod version;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -33,8 +34,9 @@ pub use store::{
     installed_all, served_file, sweep, AirportStatus, InstallProgress, InstalledScenery, ReadState,
     SceneryStatus, ServedFile,
 };
+pub use version::SceneryVersion;
 
-/// The folder name official scenery has among the mods: `mods/.official/{ICAO}/{release}`. It
+/// The folder name official scenery has among the mods: `mods/.official/{ICAO}/{version}`. It
 /// always means the store, also when the user's mods folder holds a folder of that name.
 pub const OFFICIAL_FOLDER: &str = ".official";
 

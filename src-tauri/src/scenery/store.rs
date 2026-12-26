@@ -17,7 +17,7 @@ use crate::scenery::list::{
 };
 use crate::scenery::{
     blocking, create_new_file, disk_error, is_missing_entry, remove_file_if_there, Cancel, Held,
-    Publisher, SceneryError, SceneryStore,
+    Publisher, SceneryError, SceneryStore, SceneryVersion,
 };
 
 const FILES_FOLDER: &str = "files";
@@ -26,8 +26,7 @@ const MANIFEST_PART: &str = "manifest.json.part";
 /// An installed version of an airport.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstalledScenery {
-    /// The airport's own release.
-    pub release: u32,
+    pub version: SceneryVersion,
     /// The folder that holds its `manifest.json` and models.
     pub folder: PathBuf,
 }
@@ -63,20 +62,20 @@ pub struct AirportStatus {
     pub code: String,
     /// The listed name, or the code when the airport is not listed.
     pub name: String,
-    pub installed_release: Option<u32>,
-    pub listed_release: Option<u32>,
+    pub installed_version: Option<SceneryVersion>,
+    pub listed_version: Option<SceneryVersion>,
     /// Bytes of all listed files; none when the airport is not listed, or its files are of a format
     /// this app cannot read.
     pub listed_size: Option<u64>,
     pub update_available: bool,
-    /// The listed release cannot be drawn, and so not installed, by this app.
+    /// The listed version cannot be drawn, and so not installed, by this app.
     pub needs_newer_app: bool,
 }
 
 /// What a request for a file of the store comes to.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ServedFile {
-    /// The path does not have the form `{ICAO}/{release}/{file}`.
+    /// The path does not have the form `{ICAO}/{version}/{file}`.
     Malformed,
     /// The version is not complete, or the file is not in it.
     Missing,
@@ -97,8 +96,8 @@ pub struct InstallProgress {
 
 /// A version folder on disk.
 #[derive(Debug)]
-struct Version {
-    release: u32,
+struct VersionFolder {
+    version: SceneryVersion,
     folder: PathBuf,
     /// It holds a `manifest.json`, so all its files were checked.
     complete: bool,
@@ -152,12 +151,6 @@ fn names_in(folder: &Path) -> io::Result<Vec<String>> {
     Ok(names)
 }
 
-/// The release a version folder's name stands for: a plain number from 1.
-fn version_number(name: &str) -> Option<u32> {
-    let number: u32 = name.parse().ok()?;
-    (number > 0 && number.to_string() == name).then_some(number)
-}
-
 /// The folder of an airport, when it is there and no part of the way to it is a link.
 fn airport_folder(root: &Path, code: &str) -> io::Result<Option<PathBuf>> {
     let files = root.join(FILES_FOLDER);
@@ -168,37 +161,38 @@ fn airport_folder(root: &Path, code: &str) -> io::Result<Option<PathBuf>> {
     Ok(is_own_folder(&folder)?.then_some(folder))
 }
 
-/// The version folders of an airport, lowest release first.
-fn versions(root: &Path, code: &str) -> io::Result<Vec<Version>> {
+/// The version folders of an airport, lowest version first. A folder whose name is not exactly a
+/// version is not the store's, and is left out.
+fn versions(root: &Path, code: &str) -> io::Result<Vec<VersionFolder>> {
     let Some(airport) = airport_folder(root, code)? else {
         return Ok(Vec::new());
     };
     let mut versions = Vec::new();
     for name in names_in(&airport)? {
-        let Some(release) = version_number(&name) else {
+        let Ok(version) = name.parse::<SceneryVersion>() else {
             continue;
         };
         let folder = airport.join(name);
         if is_own_folder(&folder)? {
             let complete = is_own_file(&folder.join(MANIFEST))?;
-            versions.push(Version {
-                release,
+            versions.push(VersionFolder {
+                version,
                 folder,
                 complete,
             });
         }
     }
-    versions.sort_by_key(|version| version.release);
+    versions.sort_by_key(|found| found.version);
     Ok(versions)
 }
 
 fn installed_version(root: &Path, code: &str) -> io::Result<Option<InstalledScenery>> {
     let newest = versions(root, code)?
         .into_iter()
-        .rfind(|version| version.complete);
-    Ok(newest.map(|version| InstalledScenery {
-        release: version.release,
-        folder: version.folder,
+        .rfind(|found| found.complete);
+    Ok(newest.map(|found| InstalledScenery {
+        version: found.version,
+        folder: found.folder,
     }))
 }
 
@@ -239,22 +233,23 @@ pub fn installed_all(root: &Path) -> io::Result<Vec<(String, InstalledScenery)>>
         .collect())
 }
 
-/// Finds the file a request names as `{ICAO}/{release}/{file}`, in any complete version.
+/// Finds the file a request names as `{ICAO}/{version}/{file}`, in any complete version.
 ///
 /// Only a manifest or a model has a name that is accepted. A link on the way to the file, or in
 /// its place, counts as missing.
 pub fn served_file(root: &Path, path: &str) -> io::Result<ServedFile> {
     let parts: Vec<&str> = path.split('/').collect();
-    let &[code, release, name] = parts.as_slice() else {
+    let &[code, version, name] = parts.as_slice() else {
         return Ok(ServedFile::Malformed);
     };
-    if !is_airport_code(code) || version_number(release).is_none() || !is_scenery_file_name(name) {
+    let is_version = version.parse::<SceneryVersion>().is_ok();
+    if !is_airport_code(code) || !is_version || !is_scenery_file_name(name) {
         return Ok(ServedFile::Malformed);
     }
     let Some(airport) = airport_folder(root, code)? else {
         return Ok(ServedFile::Missing);
     };
-    let folder = airport.join(release);
+    let folder = airport.join(version);
     let is_there = is_own_folder(&folder)?
         && is_own_file(&folder.join(MANIFEST))?
         && is_own_file(&folder.join(name))?;
@@ -338,19 +333,19 @@ fn airport_status(
     listed: Option<ListedAirport>,
     installed: Option<InstalledScenery>,
 ) -> Option<AirportStatus> {
-    let installed_release = installed.map(|installed| installed.release);
-    let listed_release = listed.as_ref().map(|airport| airport.release);
-    if installed_release.is_none() && listed_release.is_none() {
+    let installed_version = installed.map(|installed| installed.version);
+    let listed_version = listed.as_ref().map(|airport| airport.version);
+    if installed_version.is_none() && listed_version.is_none() {
         return None;
     }
     let needs_newer_app = listed.as_ref().is_some_and(ListedAirport::needs_newer_app);
     let readable = listed.as_ref().filter(|_| !needs_newer_app);
     Some(AirportStatus {
-        installed_release,
-        listed_release,
+        installed_version,
+        listed_version,
         listed_size: readable.map(ListedAirport::total_bytes),
         update_available: !needs_newer_app
-            && installed_release.is_some_and(|installed| listed_release > Some(installed)),
+            && installed_version.is_some_and(|installed| listed_version > Some(installed)),
         needs_newer_app,
         name: listed.map_or_else(|| code.clone(), |airport| airport.name),
         code,
@@ -385,7 +380,7 @@ fn ensure_own_folder(folder: &Path) -> io::Result<()> {
 fn prepare_version_folder(root: &Path, airport: &ListedAirport) -> Result<PathBuf, SceneryError> {
     let files = root.join(FILES_FOLDER);
     let airport_folder = files.join(&airport.code);
-    let folder = airport_folder.join(airport.release.to_string());
+    let folder = airport_folder.join(airport.version.to_string());
     let prepare = || -> io::Result<()> {
         fs::create_dir_all(root)?;
         ensure_own_folder(&files)?;
@@ -505,7 +500,7 @@ impl<S: ScenerySource> Install<'_, S> {
         file: &ListedFile,
         on_bytes: &mut (dyn FnMut(u64) + Send),
     ) -> Result<(), SceneryError> {
-        let url = file_url(self.airport.release, &self.airport.code, &file.name);
+        let url = file_url(&self.airport.code, self.airport.version, &file.name);
         let name = if file.name == MANIFEST {
             MANIFEST_PART
         } else {
@@ -548,7 +543,7 @@ fn plan_install(
         return Err(SceneryError::NeedsNewerApp);
     }
     let installed = read_installed(root, code)?;
-    if installed.is_some_and(|installed| installed.release >= airport.release) {
+    if installed.is_some_and(|installed| installed.version >= airport.version) {
         return Ok(None);
     }
     let folder = prepare_version_folder(root, &airport)?;
@@ -599,7 +594,7 @@ impl SceneryStore {
         };
         let result = install.run(&mut progress).await;
         match result {
-            Ok(()) => tracing::info!("[Scenery] Installed {code} release {}", airport.release),
+            Ok(()) => tracing::info!("[Scenery] Installed {code} version {}", airport.version),
             Err(_) => {
                 let discard = move || {
                     fs::remove_dir_all(&folder).map_err(|e| disk_error("delete", &folder, &e))
@@ -660,7 +655,7 @@ fn remove_airport(root: &Path, code: &str) -> Result<bool, SceneryError> {
 }
 
 /// Deletes a version, its manifest first, so that half a version never counts as installed.
-fn delete_version(version: &Version) -> io::Result<()> {
+fn delete_version(version: &VersionFolder) -> io::Result<()> {
     if version.complete {
         fs::remove_file(version.folder.join(MANIFEST))?;
     }
@@ -671,14 +666,14 @@ fn sweep_airport(root: &Path, code: &str) -> io::Result<()> {
     let versions = versions(root, code)?;
     let kept = versions
         .iter()
-        .rfind(|version| version.complete)
-        .map(|version| version.release);
-    for version in &versions {
-        if Some(version.release) == kept {
-            let part = version.folder.join(MANIFEST_PART);
+        .rfind(|found| found.complete)
+        .map(|found| found.version);
+    for found in &versions {
+        if Some(found.version) == kept {
+            let part = found.folder.join(MANIFEST_PART);
             log_leftover(&part, remove_file_if_there(&part));
         } else {
-            log_leftover(&version.folder, delete_version(version));
+            log_leftover(&found.folder, delete_version(found));
         }
     }
     remove_airport_folder_if_empty(root, code)

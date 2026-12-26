@@ -5,7 +5,7 @@ use std::time::Duration;
 use futures_util::stream::{self, BoxStream};
 use futures_util::{StreamExt, TryStreamExt};
 
-use crate::scenery::SceneryError;
+use crate::scenery::{SceneryError, SceneryVersion};
 
 const RELEASES_URL: &str = "https://github.com/leftos/towercab-3d-scenery/releases";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -36,8 +36,14 @@ pub(super) fn list_url() -> String {
     format!("{RELEASES_URL}/latest/download/scenery-1.txt")
 }
 
-pub(super) fn file_url(release: u32, code: &str, name: &str) -> String {
-    format!("{RELEASES_URL}/download/r{release}/{code}-{name}")
+/// The tag of the GitHub release that holds the files of one version of an airport.
+fn airport_tag(code: &str, version: SceneryVersion) -> String {
+    format!("{code}-v{version}")
+}
+
+pub(super) fn file_url(code: &str, version: SceneryVersion, name: &str) -> String {
+    let tag = airport_tag(code, version);
+    format!("{RELEASES_URL}/download/{tag}/{name}")
 }
 
 /// Fetches over HTTPS only, following redirects: GitHub hands release files to another host.

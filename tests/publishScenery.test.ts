@@ -2019,6 +2019,7 @@ describe('finishingAStoppedPublication', () => {
 
 describe('theLatestAddress', () => {
   const AGAIN_COMMAND = 'node scripts/scenery/publish.ts publish --again'
+  const WAITING_LINE = "waiting for GitHub's latest address; this can take a few minutes"
 
   function previous(release = 11): SceneryList {
     return { release, airports: [listedBefore('KSFO', 'San Francisco')] }
@@ -2067,7 +2068,7 @@ describe('theLatestAddress', () => {
       const fake = fakeAfter(previous(), { mutateDownload: atLatest(answer) })
       const { context, error, pauses } = contextFor(fake)
       expect(await runCommand(['publish', '--yes'], context)).toBe(1)
-      expect(pauses).toEqual(Array(12).fill(5000))
+      expect(pauses).toEqual(Array(60).fill(5000))
       expect(error.at(-1)).toBe(
         'publish: list 12 is public and correct, but the latest address still answers something else: ' +
           `${what}; check it again with: ${CHECK_COMMAND}`,
@@ -2105,7 +2106,7 @@ describe('theLatestAddress', () => {
         fakeAfter(previous(12), { mutateDownload: atLatest(answer) }),
       )
       expect(await runCommand(['check'], context)).toBe(1)
-      expect(pauses).toEqual(Array(12).fill(5000))
+      expect(pauses).toEqual(Array(60).fill(5000))
       expect(out).toContain('KSFO San Francisco 1.0.0 -> 1.1.0 (2 files)')
       expect(error).toContain(
         `warning: list 12 is public, but the latest address still answers something else: ${what}; ` +
@@ -2129,6 +2130,22 @@ describe('theLatestAddress', () => {
     expect(pauses).toEqual([5000])
   })
 
+  it('printsTheWaitingLineOnceAndOnlyWhenTheFirstAnswerIsWrong', async () => {
+    const older = signedListBytes(previous(11))
+    const wrong = contextFor(fakeAfter(previous(), { mutateDownload: atLatest(() => older) }))
+    expect(await runCommand(['check'], wrong.context)).toBe(1)
+    expect(wrong.out.filter((line) => line === WAITING_LINE)).toEqual([WAITING_LINE])
+
+    const late = contextFor(fakeAfter(previous(), { lateReads: 2 }))
+    expect(await runCommand(['publish', '--yes'], late.context)).toBe(0)
+    expect(late.out.filter((line) => line === WAITING_LINE)).toEqual([WAITING_LINE])
+    expect(late.pauses).toEqual([5000, 5000])
+
+    const right = contextFor(fakeAfter(previous(12)))
+    expect(await runCommand(['check'], right.context)).toBe(0)
+    expect(right.out).not.toContain(WAITING_LINE)
+  })
+
   it('isReportedByCheckAlsoWhenNothingChanged', async () => {
     const list: SceneryList = { release: 12, airports: checkScenery(sceneryRoot, CITIES).map(listedAsScanned) }
     const older = { ...list, release: 11 }
@@ -2139,7 +2156,7 @@ describe('theLatestAddress', () => {
     })
     const { context, out, error } = contextFor(fake)
     expect(await runCommand(['check'], context)).toBe(1)
-    expect(out).toEqual(['nothing to publish'])
+    expect(out).toEqual([WAITING_LINE, 'nothing to publish'])
     expect(error.at(-1)).toContain('still answers something else: list 11')
   })
 })

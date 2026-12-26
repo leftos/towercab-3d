@@ -40,12 +40,13 @@ export interface SceneryAirport {
   code: string
   /** The listed name, or the code when the airport is not listed */
   name: string
-  installedRelease: number | null
-  listedRelease: number | null
+  /** Three numbers, such as `1.10.0`: compare them only as numbers */
+  installedVersion: string | null
+  listedVersion: string | null
   /** Bytes of all listed files */
   listedSize: number | null
   updateAvailable: boolean
-  /** This app cannot draw the listed release, and refuses to install it */
+  /** This app cannot draw the listed version, and refuses to install it */
   needsNewerApp: boolean
 }
 
@@ -146,7 +147,7 @@ async function listenToProgress(code: string, onProgress?: (progress: SceneryPro
 }
 
 /**
- * Installs an airport's scenery, or updates it to the listed release
+ * Installs an airport's scenery, or updates it to the listed version
  *
  * Fails as `cancelled` when `cancelSceneryInstall` or `removeScenery` is called for the airport
  * before the scenery is installed, also when the host does not know of the install yet.

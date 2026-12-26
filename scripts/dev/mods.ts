@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { type Dirent, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
+import { parseSceneryVersion } from '../scenery/publish/version.ts'
 
 /** A mod folder as `GET /api/mods/discover` lists it (the shape of mods.rs `DiscoveredMod`). */
 export interface DiscoveredMod {
@@ -18,7 +19,6 @@ export interface DiscoveredMod {
 type Json = Record<string, unknown>
 
 const OFFICIAL_FOLDER = '.official'
-const OFFICIAL_RELEASE = '1'
 /** The device names the desktop app's list refuses in an airport code or a model name, on every platform. */
 const DOS_DEVICE_NAME = /^(?:con|prn|aux|nul|(?:com|lpt)[0-9])$/i
 
@@ -79,36 +79,47 @@ function isSceneryManifest(manifest: unknown, code: string): boolean {
   return isObject(manifest) && manifest.type === 'scenery' && manifest.airport === code
 }
 
-/** How the `manifest.json` of official scenery for `code` in `dir` looks. */
-function manifestState(dir: string, code: string): EntryState {
+type ManifestLook =
+  | { state: 'own'; version: string | null }
+  | { state: 'missing' }
+  | { state: 'unreadable' }
+
+/** How the `manifest.json` of official scenery for `code` in `dir` looks, and its allowed version when it has one. */
+function manifestState(dir: string, code: string): ManifestLook {
   const path = join(dir, 'manifest.json')
   const state = entryState(path, 'file')
-  if (state !== 'own') return state
+  if (state !== 'own') return { state }
   let text: string
   try {
     text = readFileSync(path, 'utf8')
   } catch (error) {
-    return isMissingEntry(error) ? 'missing' : 'unreadable'
+    return { state: isMissingEntry(error) ? 'missing' : 'unreadable' }
   }
+  let parsed: unknown
   try {
-    return isSceneryManifest(JSON.parse(text) as unknown, code) ? 'own' : 'missing'
+    parsed = JSON.parse(text)
   } catch {
     // A manifest that does not parse is not scenery; the desktop app skips such a folder too.
-    return 'missing'
+    return { state: 'missing' }
   }
+  if (!isSceneryManifest(parsed, code)) return { state: 'missing' }
+  const version = (parsed as Json).version
+  if (typeof version !== 'string' || parseSceneryVersion(version) === null) return { state: 'own', version: null }
+  return { state: 'own', version }
 }
 
-/** Why `name` in `sceneryRoot` is not an official scenery folder, or null when it is one. */
-function officialScenerySkip(sceneryRoot: string, name: string): string | null {
-  if (!isAirportCode(name)) return 'not an airport code'
+/** The version `name` in `sceneryRoot` gives, or why it is not a usable official scenery folder. */
+function officialSceneryFolder(sceneryRoot: string, name: string): { version: string } | { reason: string } {
+  if (!isAirportCode(name)) return { reason: 'not an airport code' }
   const dir = join(sceneryRoot, name)
   const folder = entryState(dir, 'folder')
-  if (folder === 'missing') return 'not a folder of its own'
-  if (folder === 'unreadable') return 'it could not be read'
+  if (folder === 'missing') return { reason: 'not a folder of its own' }
+  if (folder === 'unreadable') return { reason: 'it could not be read' }
   const manifest = manifestState(dir, name)
-  if (manifest === 'unreadable') return 'it could not be read'
-  if (manifest === 'missing') return 'its manifest is not scenery for this airport'
-  return null
+  if (manifest.state === 'unreadable') return { reason: 'it could not be read' }
+  if (manifest.state === 'missing') return { reason: 'its manifest is not scenery for this airport' }
+  if (manifest.version === null) return { reason: 'its manifest has no allowed version' }
+  return { version: manifest.version }
 }
 
 /** The scenery root as named, with how it looks without following a link in its place. */
@@ -146,14 +157,14 @@ export function discoverOfficialScenery(sceneryRoot: string | null, warn: (messa
   if (!names) return skipSceneryRoot(warn)
   const found: DiscoveredMod[] = []
   for (const name of names) {
-    const reason = officialScenerySkip(root.path, name)
-    if (reason) {
-      warn(`[dev-api] skipping scenery folder ${name}: ${reason}`)
+    const folder = officialSceneryFolder(root.path, name)
+    if ('reason' in folder) {
+      warn(`[dev-api] skipping scenery folder ${name}: ${folder.reason}`)
       continue
     }
     found.push({
       id: `mods/${OFFICIAL_FOLDER}/${name.toLowerCase()}`,
-      path: `mods/${OFFICIAL_FOLDER}/${name}/${OFFICIAL_RELEASE}`,
+      path: `mods/${OFFICIAL_FOLDER}/${name}/${folder.version}`,
       modType: 'scenery',
       isGitRepo: false,
       repoName: null,
@@ -163,21 +174,34 @@ export function discoverOfficialScenery(sceneryRoot: string | null, warn: (messa
   return found
 }
 
+/** Where a file request for official scenery leads. */
+export type OfficialSceneryLookup = { kind: 'file'; path: string } | { kind: 'refused' } | { kind: 'missing' }
+
 /**
- * The file `code`/`file` of the official scenery root, when that folder is a plain folder of
- * scenery for `code` and the file is a plain file of it; links anywhere and unreadable entries
- * count as missing.
+ * The file `code`/`file` of the official scenery root under `version`, which must be exactly the
+ * version the airport's manifest names. A folder that is not plain scenery for `code`, a link
+ * anywhere, or an unreadable entry is `missing`; a request for another version, or for a manifest
+ * without an allowed version, is `refused`.
  */
-export function officialSceneryFile(sceneryRoot: string | null, code: string, file: string): string | null {
-  if (!isAirportCode(code) || !isSceneryFileName(file)) return null
+export function officialSceneryFile(
+  sceneryRoot: string | null,
+  code: string,
+  version: string,
+  file: string,
+): OfficialSceneryLookup {
+  if (!isAirportCode(code) || !isSceneryFileName(file) || parseSceneryVersion(version) === null) {
+    return { kind: 'refused' }
+  }
   const root = plainRoot(sceneryRoot)
-  if (!root || root.state !== 'own') return null
+  if (!root || root.state !== 'own') return { kind: 'missing' }
   const airport = join(root.path, code)
-  if (entryState(airport, 'folder') !== 'own') return null
-  if (manifestState(airport, code) !== 'own') return null
+  if (entryState(airport, 'folder') !== 'own') return { kind: 'missing' }
+  const manifest = manifestState(airport, code)
+  if (manifest.state !== 'own') return { kind: 'missing' }
+  if (manifest.version !== version) return { kind: 'refused' }
   const path = join(airport, file)
-  if (entryState(path, 'file') !== 'own') return null
-  return path
+  if (entryState(path, 'file') !== 'own') return { kind: 'missing' }
+  return { kind: 'file', path }
 }
 
 /** Where an entry leads through links and junctions, when that is inside `realRoot`; else null. */

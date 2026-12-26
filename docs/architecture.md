@@ -330,14 +330,18 @@ Remote Mode (Browser):
 
 `SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh and an install take a `Publisher`. Nothing updates by itself.
 
-**The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release` and its `airports`, each with a `code`, `name`, its own `release` and `files` (`name`, `size`, `sha256`). The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
+**The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release`, a counter of publications, and its `airports`, each with a `code`, `name`, `version` and `files` (`name`, `size`, `sha256`). The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
+
+An airport's `version` is three numbers of up to four digits without leading zeros (`SceneryVersion` in `version.rs`), compared as numbers. A file is downloaded from `https://github.com/leftos/towercab-3d-scenery/releases/download/{ICAO}-v{version}/{file}`, with no prefix on the file's name.
+
+`0.0.0` is the dev copy, which `scripts/scenery/dev-store.ts` puts in the store by hand: it is valid on disk, refused in a list and older than every listed version.
 
 An airport's `format` says what it takes to draw its files, and this app draws format 1 (`DRAWN_FORMAT`). One with a higher format stays in the list, reported as `needsNewerApp`, and an install of it is refused; its `files` are not read at all, so a newer layout does not cost the app the rest of the list.
 
 A fetch of the list that is not complete after `LIST_TIMEOUT` (30 s) is given up as `unavailable`. A fetched list is refused whole, and the saved one stays, when:
 - it is larger than `MAX_LIST_BYTES`, or its signature is missing, legacy, made with another key or does not match the bytes;
 - its JSON does not parse, or its release is lower than the saved list's (at an equal release the saved list is kept);
-- an airport code is not three or four capitals or digits, or is listed twice, an airport's release is zero or above the list's, or its format is zero;
+- an airport code is not three or four capitals or digits, or is listed twice, an airport's version is missing, malformed or `0.0.0`, or its format is zero;
 - the files of an airport in a format the app draws are not exactly one `manifest.json` and at least one `.glb` named in lower-case letters, digits and hyphens, or a name is listed twice;
 - a code or a read file's model name is a Windows device name, its size is zero or above `MAX_FILE_BYTES`, or its checksum is not lower-case hex SHA-256.
 
@@ -345,10 +349,10 @@ A fetch of the list that is not complete after `LIST_TIMEOUT` (30 s) is given up
 
 ```
 list.txt                  the last accepted list, whole, with its signature
-files/{ICAO}/{release}/   one version of an airport
+files/{ICAO}/{version}/   one version of an airport
 ```
 
-The installed version of an airport is the highest release folder that holds a `manifest.json`, so finding it needs no network and no list. An install fetches the manifest last, as `manifest.json.part`, and renames it once every file has its listed size and SHA-256 and is flushed to disk. A failed install deletes its folder, and an older installed version stays.
+The installed version of an airport is the highest version folder that holds a `manifest.json`, so finding it needs no network and no list. A folder whose name is not exactly a version is ignored and left alone. An install fetches the manifest last, as `manifest.json.part`, and renames it once every file has its listed size and SHA-256 and is flushed to disk. A failed install deletes its folder, and an older installed version stays.
 
 Removing an airport deletes its manifests, oldest first, then its folders. The sweep keeps each airport's installed version and deletes other versions, empty airport folders and temporary files. A link or junction in place of a store folder is neither followed nor deleted.
 
@@ -356,7 +360,7 @@ Removing an airport deletes its manifests, oldest first, then its folders. The s
 
 **Cancel:** a cancel is heard while an install waits for its turn and downloads, until just before the manifest is renamed; after that the version is installed. A cancelled install deletes its folder. Removing an airport cancels that airport's install first.
 
-**Status** needs the disk alone. It holds every airport that is listed or installed (`code`, `name`, `installedRelease`, `listedRelease`, `listedSize`, `updateAvailable`, `needsNewerApp`), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`. Without a key the saved list counts as none.
+**Status** needs the disk alone. It holds every airport that is listed or installed (`code`, `name`, `installedVersion`, `listedVersion`, `listedSize`, `updateAvailable`, `needsNewerApp`), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`. Without a key the saved list counts as none. An update is offered, and an install downloads, only when the listed version is higher than the installed one.
 
 **Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel` and `scenery_remove`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`. The build has no public key yet (`PUBLIC_KEY` is `None`), so refresh and install answer `notAvailable`.
 

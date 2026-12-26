@@ -1,14 +1,14 @@
 untrusted comment: signature from tauri secret key
-RURV6z8LrSn02DqXjpYhD6d1zmABWs++bGjxXYMEcOLo8s8Q/pFKVj5iSqOc4l9S/l2vv+JFpUnGtzvSpQfBgFI1e6vB33YwOgg=
-trusted comment: timestamp:1798232152	file:scenery-1.json
-Sxb4k7Q7B3CMrS/QWgJWIacdGitERaOZwt+QPqbr8tn+5w7tgsdBY64MFQIYsfE0CNwcC6OSS8eOR++QwL4yAg==
+RURXh1EtC5dkkzDVPiAY3v/tUYgICDBuBRHuMnj7gYkjUrUunRFXDgRvhOnnHFcvz9dnsswavOMNecJ1hOZr8Q8XrxQqbwOsSgk=
+trusted comment: timestamp:1798246226	file:scenery-1.json
+1WCylp11gFCeDaY+p+YbgKpsa/L+QYpD6rI4K20bhsXMz8oq8jVTguVy6pVG9yD/9NWMPSCkwkLUg49qnvl1Cg==
 {
   "release": 1,
   "airports": [
     {
       "code": "KDEN",
       "name": "Denver",
-      "release": 1,
+      "version": "1.0.0",
       "format": 1,
       "files": [
         {
@@ -36,7 +36,7 @@ Sxb4k7Q7B3CMrS/QWgJWIacdGitERaOZwt+QPqbr8tn+5w7tgsdBY64MFQIYsfE0CNwcC6OSS8eOR++Q
     {
       "code": "KLAX",
       "name": "Los Angeles",
-      "release": 1,
+      "version": "1.0.0",
       "format": 1,
       "files": [
         {
@@ -59,7 +59,7 @@ Sxb4k7Q7B3CMrS/QWgJWIacdGitERaOZwt+QPqbr8tn+5w7tgsdBY64MFQIYsfE0CNwcC6OSS8eOR++Q
     {
       "code": "KOAK",
       "name": "Oakland",
-      "release": 1,
+      "version": "1.0.0",
       "format": 1,
       "files": [
         {
@@ -82,7 +82,7 @@ Sxb4k7Q7B3CMrS/QWgJWIacdGitERaOZwt+QPqbr8tn+5w7tgsdBY64MFQIYsfE0CNwcC6OSS8eOR++Q
     {
       "code": "KSFO",
       "name": "San Francisco",
-      "release": 1,
+      "version": "1.0.0",
       "format": 1,
       "files": [
         {

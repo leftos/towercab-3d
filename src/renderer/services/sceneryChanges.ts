@@ -4,7 +4,7 @@ import { useAirportStore } from '@/stores/airportStore'
 import { isTauri } from '@/utils/tauriApi'
 import { modService } from './ModService'
 
-/** What the host sends after an airport's installed release changed, with `{"code":"KSFO"}` */
+/** What the host sends after an airport's installed version changed, with `{"code":"KSFO"}` */
 const SCENERY_CHANGED_EVENT = 'scenery-changed'
 
 /** The type of the host's notice over the presence socket */

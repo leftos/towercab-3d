@@ -62,7 +62,7 @@ If a public release it has to compare cannot be downloaded, nothing is published
 
 `publish` releases each changed airport first, one at a time, and the list last. Each release is uploaded as a draft, its file names and sizes are compared with what was meant, and only then is it made public. The script then downloads each file from its public address and compares it byte for byte.
 
-For the list it also waits for the `latest` address to give it. It ends with `published list {N}: ... airport(s) published, ... file(s) uploaded`.
+For the list it also waits for the `latest` address to give it, for up to five minutes; when the first answer is not that list, it prints `waiting for GitHub's latest address; this can take a few minutes`. It ends with `published list {N}: ... airport(s) published, ... file(s) uploaded`.
 
 ## When it fails
 
