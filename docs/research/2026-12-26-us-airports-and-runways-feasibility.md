@@ -28,8 +28,8 @@ The evaluation asked for by TC3D-636, of two proposals: TC3D-634 (Build all 534 
 
 | Question | Found |
 |---|---|
-| Runway heights in the data | 1,742 runways at 1,497 airports with pavement data have no end height in the bundled file, closed ones included. The file the app downloads and uses has 6,598 open ones at 6,027 airports. An empty height is drawn as sea level |
-| Pavement extractor | Confirmed on the real file: it drops each airport's last paved area (KSAC and KRHV lose nearly all, KSFO 0.2%, KORD 0.5%) and turns taxi lines into holes |
+| Runway heights in the data | 1,742 runways at 1,497 airports with pavement data have no end height in the bundled file, closed ones included. The file the app downloads and uses has 6,598 open ones at 6,027 airports. An empty height is drawn as sea level: 20 airports with a tower are hit, KORD, KHLN, KMGE and KDPG among them. For a true height: FAA records, then the USGS elevation model (0.04 m median error), then Copernicus (about 1 m), then the field elevation |
+| Pavement extractor | It loses exactly one paved area at practically every airport (597 of 600 sampled), and airports with a single area vanish: about 5,700, five tower fields among them (KHQZ, KPOC, KPOU, KRHV, KSAC). The claim that taxi lines became holes does not hold today; it would come true if only the lost area were fixed, so both halves land together |
 | One height for ground, wheels and insets | KORD 09C/27C: from 204 m apart to 1.1 cm. YMML 16/34: from 26 m to 1.9 cm. With the greenfield surface of TC3D-210, insets sharing the main view's surface |
 | The tower camera | Does not join by itself: its height comes from the field elevation. KORD's stays 4.4 m too high over the new ground |
 | True height | The settled design keeps Cesium's level: KORD ends up about 2 m off the 2022 US survey. True height everywhere is a data project of its own |
