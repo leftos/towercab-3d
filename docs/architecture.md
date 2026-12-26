@@ -39,6 +39,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `components/UI/settings/SearchField.tsx` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
 | Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `pageRules.ts` → `CategoryPage.tsx` → `SettingRow.tsx` → `SettingTags.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
 | Settings search, the Changed filter, or where a result leads | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerView.ts` → `settingSearch.ts` → `ResultsPage.tsx` → `changedFilter.ts` → `changedHooks.ts` → `pageRules.ts` → `drawerHooks.ts` (`useDrawerPlace`) → `MarkedText.tsx` → `settingSearch.test.ts`, `drawerView.test.ts`, `changedFilter.test.ts`, `ResultsPage.test.ts` | "Settings drawer search and filter" below |
+| A setting that needs a restart, or how the app restarts | `components/UI/settings/restartWait.ts` → `components/UI/settings/changedHooks.ts` (`useWaitingIds`) → `components/UI/SettingsDrawer.tsx` and `settings/SettingRow.tsx` (the buttons) → `services/UpdateService.ts` → `stores/realTrafficStore.ts` (`signOut`) → `stores/globalSettingsStore.ts` (`msfsUpdatesSaved`) → `src-tauri/src/lib.rs` (`restart_app`, `wait_for_previous_app`, `joined_webview2_args`) → `components/UI/settings/restartWait.test.ts` | "Settings waiting for a restart" below |
 | Migrate a settings category into the drawer | [plans/settings-drawer.md](plans/settings-drawer.md) → the old `components/UI/Settings*Tab.tsx` → `components/UI/settings/registry/<category>.ts` → `registry/index.ts` → `registry/pages.ts` → `components/UI/settings/CategoryPage.tsx` → `components/UI/SettingsDrawer.tsx` → `components/UI/settings/DrawerRail.tsx` → `components/UI/settings/panels/` → `stores/uiFeedbackStore.ts` (a panel or row asking the shell) → `src-tauri/src/settings.rs` (`FIELD_CLASSES`, at the repo root) → `registry/<category>.test.ts`, `registry/index.test.ts`, `components/UI/settings/DrawerRail.test.ts` | "Settings registry and rows" below |
 | Remove a per-device setting | `types/settings.ts` → `stores/settingsStore.ts` (the clamp, `migrateOldSettings`, `importSettings`, `MIGRATIONS` and the persist `version`) → `components/UI/settings/registry/` → `services/SettingsTreeBuilder.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
@@ -356,6 +357,8 @@ Remote Mode (Browser):
 
 `SettingsDrawer.tsx`, mounted by `ControlsBar`, is docked at the right edge: an icon rail (`settings/DrawerRail.tsx`, whose `DRAWER_CATEGORIES` lists the categories) beside a search field (`settings/SearchField.tsx`), the "Show advanced" switch and "Changed" button (`settings/DrawerOptions.tsx`), and the body: the current category's page, search results or the changed settings.
 
+The rail puts a dot on a category that holds a changed setting (`changedCategories` in `settings/changedFilter.ts`; Mods and About never have one). The header holds the restart button while a setting waits for a restart.
+
 `settings/drawerRules.ts` holds the pure width and Escape rules, `settings/drawerHooks.ts` the focus, Escape, shortcut and resize handling.
 
 - **Input:** the drawer is not on the modal stack. `useDrawerFocus` keeps `uiFeedbackStore.isSettingsFocused` true while a control in it has the focus, and `isInputBlocked()` includes it; the replay keys and the `.` command check it directly.
@@ -365,7 +368,7 @@ Remote Mode (Browser):
 - **Opening:** `settingsOpenRequested` makes `ControlsBar` open the drawer, and `useDrawerShortcut` focuses the rail (the search field while results or the changed settings are shown) and acknowledges.
 - **Import and export:** the General page asks with `uiFeedbackStore.requestSettingsTransfer`; `ControlsBar` opens the import or export modal, acknowledges, and reports an import's outcome through `showSettingsTransferMessage`, which the page shows as a line.
 - **Keyboard shortcuts:** the Camera & Input page asks with `uiFeedbackStore.requestOpenCheatsheet`; `App.tsx` opens `KeyboardCheatsheet` and acknowledges, and the sheet gives the focus back when it closes.
-- **Restart notice:** a row whose setting has `restart: true` asks with `uiFeedbackStore.requestRestartNotice` when the user changes or resets it; `SettingsDrawer` shows the Restart Required dialog, which outlives a closed drawer, and calls `acknowledgeRestartNotice`. Reset section asks once for all the settings it resets (`resetChanged`).
+- **Restart:** a change to a `restart: true` setting raises no dialog; see "Settings waiting for a restart" below.
 - **Replay and diagnostic files:** `useReplayFileImport` (`settings/panels/useReplayFileImport.ts`) opens them for the Storage & Replay and Developer panels. Why a file could not be used goes to `uiFeedbackStore.fileImportMessages`, which the panel shows as a line, even if it was closed while the file was read.
 - **Width:** stored per device as `ui.settingsDrawerWidth` (`settingsStore`) and clamped when drawn. While the drawer is open beside the scene, the `--drawer-w` token holds the drawn width, and a `settings-drawer-width` window event follows each change for code that reads the token. A drawer that fills the window hides the panels, tools and tips it would cover (`SettingsDrawer.css`).
 
@@ -389,6 +392,8 @@ The `axes` control draws the Invert X and Invert Y switches of one `AxisInvertSe
 
 `pageContent` (`pageRules.ts`) decides what a page shows. While `ui.showAdvancedSettings` (per device, off by default) is off, settings marked `advanced` are left out and counted by the "Show {n} advanced settings here" button at the page's end. A changed one stays shown, and `useKeptIds` (`changedHooks.ts`) keeps its row in view after a reset.
 
+A page that shows more than two sections starts with a link to each (`SectionLinks` in `CategoryPage.tsx`); `goToSection` scrolls the section to the top of the page and focuses its title. Search results and the Changed view have no such links.
+
 `SettingTags.tsx` holds the tags. A section title names the scope of most of its rows (`sectionScope`): All devices, This device, or in a remote browser Set on the host PC. A row of the other scope carries its own tag. Advanced rows carry Expert, and `restart` rows Needs restart.
 
 #### Settings drawer search and filter
@@ -400,6 +405,24 @@ The `axes` control draws the Invert X and Invert Y switches of one `AxisInvertSe
 The link leads to the group's first item on its page, which `useDrawerPlace` scrolls to, focuses and highlights; an advanced item turns "Show advanced" on. The Changed view gives each group a Reset section button (`changedFilter.ts`), which skips settings only the host PC may change, and keeps a reset row until the view is left.
 
 A slider with a `format` function writes its value with it, as Local Time does (`formatTimeHour`). `SegmentedControl` can mark one option `unavailable`, with its reason, as Graphics Quality does for Custom. `ActiveRendererPanel` (`settings/panels/`) shows the renderer that `performanceMonitor` reports, under Graphics Backend.
+
+#### Settings waiting for a restart
+
+`settings/restartWait.ts` lists the `restart: true` settings that differ from the value the running app started with, so a setting put back to that value stops waiting. While any waits, the drawer header has a "… waits for a restart. Restart now" button and each waiting row a line with "Restart now". Nothing waits in a remote browser or an inset frame.
+
+The start values are taken when the module loads, the shared ones once `globalSettingsStore` has initialized. They are kept in session storage, so a reload of the page does not move them; a secret's start value is kept in memory only.
+
+`restartNow` runs these steps, and a press while it runs joins it:
+
+1. Sign RealTraffic out (`realTrafficStore.signOut`, waiting at most 3 s), then wait at most 10 s for running model-settings saves (`msfsUpdatesSaved`). Both repeat while a sign-out found a session, since the user can connect again during the wait. A late sign-out clears only the session it names (`RealTrafficService`).
+2. Flush the pending camera and inset sync (`flushPendingGlobalSync`) and write the shared settings.
+3. Call the host command `restart_app` (`restartApp` in `UpdateService.ts`, which the update notification uses too).
+
+A save that does not finish, a failed write or a failed restart shows "Could not restart the app". RealTraffic is then signed in again in the background, only if it was signed out here, is still the chosen source and is still disconnected.
+
+On the host (`src-tauri/src/lib.rs`), `restart_app` calls `request_restart`, not `restart`, so that `RunEvent::Exit` runs and the window-state plugin saves the window's place and size. On Windows it first sets `TC3D_PREVIOUS_APP_PID`.
+
+The new app reads and removes that variable and waits up to 10 s for the old process to end before it sets up WebView2, which refuses to create a window while the old app runs. It drops an inherited `--use-angle` flag (`joined_webview2_args`), so the Graphics Backend setting decides.
 
 ## Camera State Flow
 
@@ -1354,7 +1377,7 @@ src/renderer/
 │   ├─ AircraftDimensionsService.ts (aircraft size data for scaling)
 │   ├─ ModService.ts (custom model loading)
 │   ├─ RunwayService.ts (runway data for flight phase)
-│   └─ UpdateService.ts (app update checking)
+│   └─ UpdateService.ts (app update checking and the app restart)
 │
 ├─ utils/
 │   ├─ enuTransforms.ts (coordinate conversions)

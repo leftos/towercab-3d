@@ -1,7 +1,8 @@
-import { X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Power, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { CategoryPage } from '@/components/UI/settings/CategoryPage'
-import { useChangedIds } from '@/components/UI/settings/changedHooks'
+import { changedCategories } from '@/components/UI/settings/changedFilter'
+import { useChangedIds, useWaitingIds } from '@/components/UI/settings/changedHooks'
 import { DrawerOptions } from '@/components/UI/settings/DrawerOptions'
 import { DRAWER_CATEGORIES, type DrawerCategoryId, DrawerRail } from '@/components/UI/settings/DrawerRail'
 import {
@@ -17,10 +18,10 @@ import { bodyKind, CLOSED_VIEW, openedPlace, toggledChanged, typedQuery } from '
 import { settingsOf } from '@/components/UI/settings/pageRules'
 import { ChangedPage, type OpenPlace, SearchPage } from '@/components/UI/settings/ResultsPage'
 import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
+import { restartNow, restartText } from '@/components/UI/settings/restartWait'
 import { SearchField } from '@/components/UI/settings/SearchField'
 import { catalog, isExpert } from '@/components/UI/settings/settingSearch'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import { isRemoteMode } from '@/utils/remoteMode'
 import SettingsAboutTab from './SettingsAboutTab'
 import SettingsModsTab from './SettingsModsTab'
@@ -61,7 +62,8 @@ function useDrawerView(onSelect: (id: DrawerCategoryId) => void) {
   const updateUISettings = useSettingsStore((state) => state.updateUISettings)
   const entries = useMemo(() => catalog(isRemoteMode()), [])
   const defs = useMemo(() => settingsOf([{ title: 'All', items: entries.map(({ item }) => item) }]), [entries])
-  const changedCount = useChangedIds(defs).length
+  const changed = useChangedIds(defs)
+  const categoriesChanged = useMemo(() => changedCategories(entries, changed), [entries, changed])
   const openPlace: OpenPlace = (category, item) => {
     if (isExpert(item)) updateUISettings({ showAdvancedSettings: true })
     onSelect(category)
@@ -71,7 +73,8 @@ function useDrawerView(onSelect: (id: DrawerCategoryId) => void) {
     view,
     kind: bodyKind(view),
     entries,
-    changedCount,
+    changedCount: changed.length,
+    categoriesChanged,
     openPlace,
     openCategory: (id: DrawerCategoryId) => {
       onSelect(id)
@@ -94,6 +97,18 @@ function DrawerBody({ category, drawer, onClose }: DrawerBodyProps) {
       <h2 className="drawer-page-title">{DRAWER_CATEGORIES.find((c) => c.id === category)?.name}</h2>
       <DrawerPage category={category} onClose={onClose} />
     </>
+  )
+}
+
+/** Restarts the app; shown only while a changed setting waits for that */
+function RestartButton() {
+  const count = useWaitingIds().length
+  if (count === 0) return null
+  return (
+    <button type="button" className="drawer-wait" onClick={restartNow}>
+      <Power aria-hidden="true" size={15} />
+      <span>{restartText(count)}</span>
+    </button>
   )
 }
 
@@ -132,10 +147,15 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
           {...gripHandlers}
         />
       )}
-      <DrawerRail current={drawer.kind === 'page' ? category : null} onSelect={drawer.openCategory} />
+      <DrawerRail
+        current={drawer.kind === 'page' ? category : null}
+        changed={drawer.categoriesChanged}
+        onSelect={drawer.openCategory}
+      />
       <div className="settings-drawer-main">
         <header className="settings-drawer-header">
           <strong>Settings</strong>
+          <RestartButton />
           <button
             type="button"
             className="settings-drawer-close"
@@ -160,62 +180,10 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
   )
 }
 
-function RestartDialog({ onClose }: { onClose: () => void }) {
-  const pushModal = useUIFeedbackStore((state) => state.pushModal)
-  const popModal = useUIFeedbackStore((state) => state.popModal)
-
-  useEffect(() => {
-    pushModal()
-    return () => popModal()
-  }, [pushModal, popModal])
-
-  // Consumed, so that the press which closes the dialog does not also reach the camera
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopImmediatePropagation()
-      onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [onClose])
-
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop
-    <div className="modal-overlay" role="presentation" onClick={onClose}>
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops click propagation to overlay */}
-      <div className="restart-dialog" role="dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Restart Required</h3>
-        <p>This change will take effect the next time you start the app.</p>
-        <div className="modal-buttons">
-          <button type="button" className="modal-button accent" onClick={onClose}>
-            OK
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/** The settings, docked to the right edge beside a scene that stays live, and the restart notice they raise */
+/** The settings, docked to the right edge beside a scene that stays live */
 function SettingsDrawer({ isOpen, ...page }: SettingsDrawerProps) {
   const [category, setCategory] = useState<DrawerCategoryId>('connections')
-  const [showRestartDialog, setShowRestartDialog] = useState(false)
-  const restartNoticeRequested = useUIFeedbackStore((state) => state.restartNoticeRequested)
-  const acknowledgeRestartNotice = useUIFeedbackStore((state) => state.acknowledgeRestartNotice)
-
-  useEffect(() => {
-    if (!restartNoticeRequested) return
-    setShowRestartDialog(true)
-    acknowledgeRestartNotice()
-  }, [restartNoticeRequested, acknowledgeRestartNotice])
-
-  return (
-    <>
-      {isOpen && <DrawerPanel {...page} category={category} onSelect={setCategory} />}
-      {showRestartDialog && <RestartDialog onClose={() => setShowRestartDialog(false)} />}
-    </>
-  )
+  return isOpen && <DrawerPanel {...page} category={category} onSelect={setCategory} />
 }
 
 export default SettingsDrawer

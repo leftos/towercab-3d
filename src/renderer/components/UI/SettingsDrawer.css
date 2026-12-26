@@ -104,6 +104,7 @@
 }
 
 .settings-rail button {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -133,6 +134,17 @@
   font-size: 11.5px;
 }
 
+/* The category holds a changed setting */
+.settings-rail-dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-warn);
+}
+
 /* Header and page */
 
 .settings-drawer-main {
@@ -153,6 +165,34 @@
 .settings-drawer-header strong {
   font-size: 16px;
   font-weight: 600;
+}
+
+/* Its text wraps in a narrow drawer, so that the close button keeps its place */
+.drawer-wait {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+  margin-left: auto;
+  padding: 3px 11px;
+  background: color-mix(in srgb, var(--accent-warn) 35%, var(--bg-app));
+  border: 1px solid color-mix(in srgb, var(--accent-warn) 70%, var(--bg-app));
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--accent-warn) 40%, var(--text-primary));
+  text-align: left;
+  cursor: pointer;
+}
+
+.drawer-wait:hover {
+  background: color-mix(in srgb, var(--accent-warn) 45%, var(--bg-app));
+}
+
+.drawer-wait svg {
+  flex: none;
 }
 
 .settings-drawer-close {
@@ -197,6 +237,30 @@
   font-weight: 600;
 }
 
+/* The links to a page's sections */
+.drawer-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-bottom: 6px;
+}
+
+.drawer-section-link {
+  min-height: 26px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+}
+
+.drawer-section-link:hover {
+  text-decoration: underline;
+}
+
 .settings-drawer-body {
   padding-top: 0;
   /* A row reached with the keyboard stops below the tallest title, one of two lines beside its tag */
@@ -228,6 +292,11 @@
   font-size: 13.5px;
   font-weight: 650;
   color: color-mix(in srgb, var(--accent) 40%, var(--text-primary));
+}
+
+/* Drawn inside the title, which stands at the edge of the page */
+.drawer-section-title:focus-visible {
+  outline-offset: -2px;
 }
 
 /* The row a search result led to; the class goes after as long as the animation takes */
@@ -277,12 +346,6 @@
   max-width: 100%;
 }
 
-.restart-dialog .modal-button.accent {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-  color: var(--accent);
-}
-
 /* On a touch screen everything pressed is at least 44 px tall, and the rail shows its names */
 @media (pointer: coarse) {
   .settings-drawer-grip {
@@ -308,9 +371,17 @@
     display: block;
   }
 
+  .drawer-wait {
+    min-height: 44px;
+  }
+
   .settings-drawer-close {
     width: 44px;
     height: 44px;
+  }
+
+  .drawer-section-link {
+    min-height: 44px;
   }
 
   .settings-drawer-body {

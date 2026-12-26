@@ -54,10 +54,11 @@ function settingById(id: string): SettingDef {
 }
 
 const stateOf = (def: SettingDef) => settingRowState(def, rowValuesReader(def)())
-const rowOf = (def: SettingDef) =>
+const rowOf = (def: SettingDef, waiting = false) =>
   createElement(SettingRowView, {
     def,
     state: shownRowState(def, stateOf(def), false),
+    waiting,
     showScope: false,
     hostNoteId: null,
     query: '',
@@ -163,65 +164,24 @@ describe('a slider with its own format', () => {
   })
 })
 
-describe('the restart notice', () => {
-  const msaaSetting = (restart: boolean) =>
-    deviceSetting({
-      id: 'test.restart',
-      label: 'Restart',
-      restart,
-      get: (settings) => settings.graphics.msaaSamples,
-      set: (store, msaaSamples) => store.updateGraphicsSettings({ msaaSamples }),
-      control: {
-        kind: 'select',
-        options: [
-          { value: 4, label: '4x' },
-          { value: 8, label: '8x' },
-        ],
-      },
-    })
-  const RESTART = msaaSetting(true)
-  const pick = (def: SettingDef, value: string) => fieldsOf(def)[0].props.onChange?.({ target: { value } })
-  const asked = () => useUIFeedbackStore.getState().restartNoticeRequested
+describe('the line of a setting that waits for a restart', () => {
+  const BACKEND = settingById('scene.quality.backend')
+  const NOTE_ID = 'setting-scene.quality.backend-waiting'
+  const waitingRow = (waiting: boolean) => renderToStaticMarkup(rowOf(BACKEND, waiting))
+  const describedBy = (markup: string) => markup.match(/<select[^>]*aria-describedby="([^"]*)"/)?.[1].split(' ')
 
-  /** The calls the action makes for the notice */
-  function requestsDuring(action: () => void): number {
-    const request = vi.spyOn(useUIFeedbackStore.getState(), 'requestRestartNotice')
-    action()
-    return request.mock.calls.length
-  }
-
-  beforeEach(() => {
-    useUIFeedbackStore.getState().acknowledgeRestartNotice()
+  it('says so under the row, with a button, and describes the control', () => {
+    const markup = waitingRow(true)
+    expect(markup).toContain(`<span id="${NOTE_ID}">Takes effect after a restart.</span>`)
+    expect(markup).toMatch(/<button type="button" class="drawer-link">Restart now<\/button>/)
+    expect(describedBy(markup)).toContain(NOTE_ID)
   })
 
-  it('is asked for once when the user picks another value', () => {
-    expect(requestsDuring(() => pick(RESTART, '8'))).toBe(1)
-    expect(useSettingsStore.getState().graphics.msaaSamples).toBe(8)
-    expect(asked()).toBe(true)
-  })
-
-  it('is asked for once when the user resets the setting', () => {
-    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 8 })
-    expect(requestsDuring(() => pressReset(RESTART))).toBe(1)
-    expect(useSettingsStore.getState().graphics.msaaSamples).toBe(4)
-    expect(asked()).toBe(true)
-  })
-
-  it('is not asked for when the value stays the same', () => {
-    expect(requestsDuring(() => pick(RESTART, '4'))).toBe(0)
-    expect(asked()).toBe(false)
-  })
-
-  it('is not asked for when something else changes the setting', () => {
-    html(RESTART)
-    useSettingsStore.getState().updateGraphicsSettings({ msaaSamples: 8 })
-    html(RESTART)
-    expect(asked()).toBe(false)
-  })
-
-  it('is not asked for by a setting that works at once', () => {
-    expect(requestsDuring(() => pick(msaaSetting(false), '8'))).toBe(0)
-    expect(asked()).toBe(false)
+  it('is missing, with its id, while nothing waits', () => {
+    const markup = waitingRow(false)
+    expect(markup).not.toContain('Takes effect after a restart.')
+    expect(markup).not.toContain('Restart now')
+    expect(describedBy(markup)).not.toContain(NOTE_ID)
   })
 })
 

@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { keptIds } from '@/components/UI/settings/pageRules'
 import type { SettingDef } from '@/components/UI/settings/registry/types'
+import { restartWait } from '@/components/UI/settings/restartWait'
 import { changedIdsReader, subscribeToSettings } from '@/components/UI/settings/settingAccess'
 
 /**
@@ -12,6 +13,11 @@ import { changedIdsReader, subscribeToSettings } from '@/components/UI/settings/
 export function useChangedIds(defs: readonly SettingDef[]): readonly string[] {
   const read = useMemo(() => changedIdsReader(defs), [defs])
   return useSyncExternalStore(subscribeToSettings, read, read)
+}
+
+/** The ids of the settings that wait for a restart of the app; the same array until one of them changes */
+export function useWaitingIds(): readonly string[] {
+  return useSyncExternalStore(subscribeToSettings, restartWait.waitingIds, restartWait.waitingIds)
 }
 
 /**

@@ -16,7 +16,7 @@ Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. 
 - About 120 settings. Registry pages do not collapse; the sections of the old tab pages are `CollapsibleSection`s, collapsed by default, and the open state is lost when the tab changes.
 - The old tabs share only one component, `CollapsibleSection`; they do not use the registry rows. Every row in them, slider, toggle and select is hand-written JSX over `ControlsBar.css` classes. Labels, ranges, units, hints and store paths live in the JSX.
 - Search covers every setting and panel of the registry pages, "Changed" lists the changed settings with a reset per section, "Show advanced" hides expert rows, and rows and section titles carry scope, Expert and restart tags.
-- Section links within a page, change dots on the rail and a button for settings waiting for a restart are open (TC3D-611).
+- A page with more than two sections links to each, the rail has a dot on a category with a changed setting, and settings waiting for a restart (`settings/restartWait.ts`) get a Restart now button.
 - The scene beside the drawer stays live for every category.
 - In remote mode, registry pages show shared rows read-only and leave out `tauriOnly` items.
 - The drawer is off the modal stack: camera shortcuts are blocked only while the focus is in it (`isSettingsFocused`).
@@ -70,7 +70,7 @@ A `SettingSection` is a `title` and its `items` in order, each a `SettingDef` or
 
 ### Shell
 
-`SettingsDrawer.tsx` holds: rail, search field, advanced switch, the category page with sticky section headers. The open request stays the `settingsOpenRequested` pair on `uiFeedbackStore`. Keyboard: an `isSettingsFocused` flag (set on focus-in, cleared on focus-out within the drawer) joins `isInputBlocked()` in place of the modal-stack entry. The restart dialog for the graphics backend moves into the shell; MSAA applies live and needs none.
+`SettingsDrawer.tsx` holds: rail, search field, advanced switch, the category page with sticky section headers. The open request stays the `settingsOpenRequested` pair on `uiFeedbackStore`. Keyboard: an `isSettingsFocused` flag (set on focus-in, cleared on focus-out within the drawer) joins `isInputBlocked()` in place of the modal-stack entry. A change to the graphics backend shows a Restart now button in the header and under its row, with no dialog; MSAA applies live and needs none.
 
 ### Information architecture
 

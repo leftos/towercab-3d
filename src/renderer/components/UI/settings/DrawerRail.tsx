@@ -42,11 +42,13 @@ export const DRAWER_CATEGORIES: readonly DrawerCategory[] = [
 interface DrawerRailProps {
   /** The category whose page is shown; null while search results or the changed settings are */
   current: DrawerCategoryId | null
+  /** The categories that hold a changed setting */
+  changed: ReadonlySet<DrawerCategoryId>
   onSelect: (id: DrawerCategoryId) => void
 }
 
-/** The column of icons that switches the drawer's category */
-export function DrawerRail({ current, onSelect }: DrawerRailProps) {
+/** The column of icons that switches the drawer's category, with a dot on those that hold a changed setting */
+export function DrawerRail({ current, changed, onSelect }: DrawerRailProps) {
   return (
     <nav className="settings-rail" aria-label="Settings categories">
       {DRAWER_CATEGORIES.map(({ id, name, shortName, icon: Icon }) => (
@@ -54,12 +56,13 @@ export function DrawerRail({ current, onSelect }: DrawerRailProps) {
           key={id}
           type="button"
           title={name}
-          aria-label={name}
+          aria-label={changed.has(id) ? `${name}, changed settings` : name}
           aria-current={id === current ? 'page' : undefined}
           onClick={() => onSelect(id)}
         >
           <Icon aria-hidden="true" size={21} strokeWidth={1.7} />
           <span>{shortName}</span>
+          {changed.has(id) && <i className="settings-rail-dot" />}
         </button>
       ))}
     </nav>

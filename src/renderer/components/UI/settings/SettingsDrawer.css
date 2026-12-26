@@ -104,6 +104,10 @@
   font-weight: 600;
 }
 
+.drawer-waiting {
+  color: color-mix(in srgb, var(--accent-warn) 60%, var(--text-primary));
+}
+
 .drawer-notice {
   color: var(--accent-warn);
 }
@@ -707,6 +711,7 @@
   }
 
   .drawer-reset,
+  .drawer-waiting .drawer-link,
   .drawer-more,
   .drawer-option,
   .drawer-crumb {

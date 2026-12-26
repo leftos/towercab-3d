@@ -716,11 +716,11 @@ class RealTrafficService {
       try {
         await invoke<void>('realtraffic_deauth', { guid })
         console.log('[RealTraffic] Deauthenticated successfully')
-        this.clearSession()
+        this.clearOwnedSession(guid)
         return true
       } catch (error) {
         console.warn('[RealTraffic] Deauth failed:', error)
-        this.clearSession() // Clear local state anyway
+        this.clearOwnedSession(guid) // Clear local state anyway
         return false
       }
     }
@@ -735,17 +735,27 @@ class RealTrafficService {
 
       if (response.ok) {
         console.log('[RealTraffic] Deauthenticated successfully')
-        this.clearSession()
+        this.clearOwnedSession(guid)
         return true
       } else {
         console.warn('[RealTraffic] Deauth failed:', response.status)
-        this.clearSession()
+        this.clearOwnedSession(guid)
         return false
       }
     } catch (error) {
       console.warn('[RealTraffic] Deauth failed:', error)
-      this.clearSession()
+      this.clearOwnedSession(guid)
       return false
+    }
+  }
+
+  /**
+   * Clear the session only while it is still the one `guid` names, so a late sign-out
+   * cannot erase a newer session
+   */
+  private clearOwnedSession(guid: string): void {
+    if (this.sessionGuid === guid) {
+      this.clearSession()
     }
   }
 

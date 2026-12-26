@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetChanged, resettable } from '@/components/UI/settings/changedFilter'
+import { changedCategories, resetChanged, resettable } from '@/components/UI/settings/changedFilter'
 import { SETTINGS } from '@/components/UI/settings/registry'
 import type { SettingDef } from '@/components/UI/settings/registry/types'
+import { changedIdsReader } from '@/components/UI/settings/settingAccess'
+import { catalog } from '@/components/UI/settings/settingSearch'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
 
 const settingById = (id: string): SettingDef => {
@@ -30,7 +31,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  useUIFeedbackStore.getState().acknowledgeRestartNotice()
   vi.restoreAllMocks()
 })
 
@@ -51,15 +51,13 @@ describe('the reset of a section in the changed settings', () => {
     expect(useSettingsStore.getState().graphics.shadowDarkness).toBe(0.6)
   })
 
-  it('leaves shared settings alone in a remote browser, and asks for no restart for them', () => {
-    const request = vi.spyOn(useUIFeedbackStore.getState(), 'requestRestartNotice')
+  it('leaves shared settings alone in a remote browser', () => {
     const before = hdr()
     changeAll()
     expect(idsOf(resettable([HDR, BACKEND], true))).toEqual([HDR.id])
     resetChanged([HDR, BACKEND], true)
     expect(hdr()).toBe(before)
     expect(backend()).toBe('gl')
-    expect(request).not.toHaveBeenCalled()
   })
 
   it('puts back a changed setting that another one disables', () => {
@@ -76,18 +74,25 @@ describe('the reset of a section in the changed settings', () => {
     resetChanged([HUE, SATURATION], false)
     expect(useGlobalSettingsStore.getState().imagery).toEqual(DEFAULT_GLOBAL_SETTINGS.imagery)
   })
+})
 
-  it('asks for the restart notice once, however many settings need a restart', () => {
-    const request = vi.spyOn(useUIFeedbackStore.getState(), 'requestRestartNotice')
-    changeAll()
-    resetChanged([{ ...HDR, restart: true }, BACKEND], false)
-    expect(request).toHaveBeenCalledTimes(1)
+describe('the categories with changed settings', () => {
+  const entries = catalog(false)
+  const changedNow = () => changedCategories(entries, changedIdsReader(SETTINGS)())
+
+  it('are none while everything is at its default', () => {
+    expect([...changedNow()]).toEqual([])
   })
 
-  it('asks for no restart notice when what needs one is not changed', () => {
-    const request = vi.spyOn(useUIFeedbackStore.getState(), 'requestRestartNotice')
+  it('are only those that hold a changed setting, never Mods or About', () => {
     useSettingsStore.getState().updateGraphicsSettings({ enableHdr: !hdr() })
-    resetChanged([HDR, BACKEND], false)
-    expect(request).not.toHaveBeenCalled()
+    expect([...changedNow()]).toEqual(['scene'])
+    const { imagery } = useGlobalSettingsStore.getState()
+    useGlobalSettingsStore.setState({
+      imagery: { ...imagery, cesiumAdjustments: { ...imagery.cesiumAdjustments, hueShift: 45 } },
+    })
+    expect([...changedNow()].sort()).toEqual(['connections', 'scene'])
+    const all = changedCategories(entries, idsOf(SETTINGS))
+    expect([...all].filter((id: string) => id === 'mods' || id === 'about')).toEqual([])
   })
 })

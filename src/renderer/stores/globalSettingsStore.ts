@@ -409,6 +409,55 @@ async function saveSettings(settings: GlobalSettings): Promise<void> {
   }
 }
 
+interface MsfsUpdateResult {
+  previousMsfsModels: MSFSModelSettings
+  newMsfsModels: MSFSModelSettings
+}
+
+/** The model-setting saves still running, each removed once its part through the save ends */
+const msfsUpdateSaves = new Set<Promise<MsfsUpdateResult>>()
+
+/**
+ * Resolves once no model-setting save is running, whether each saved or failed; one that starts
+ * during the wait counts too
+ */
+export async function msfsUpdatesSaved(): Promise<void> {
+  while (msfsUpdateSaves.size > 0) await Promise.allSettled([...msfsUpdateSaves])
+}
+
+/** Applies a model-setting change to the store and saves it, giving the models before and after */
+async function saveMsfsUpdate(updates: Partial<MSFSModelSettings>): Promise<MsfsUpdateResult> {
+  const choice = cacheChoiceOf(updates)
+  const before = useGlobalSettingsStore.getState()
+  const scannedVmrFiles = await scanVmrFilesForUpdate(updates, before.msfsModels.cacheDirectory)
+  const state = useGlobalSettingsStore.getState()
+  const plan = settledMsfsUpdate(updates, choice, scannedVmrFiles)
+  const newMsfsModels: MSFSModelSettings = {
+    ...state.msfsModels,
+    ...plan.updates,
+    // Validate texture scale
+    textureScale: (updates.textureScale && ['full', '2k', '1k', '512'].includes(updates.textureScale)
+      ? updates.textureScale
+      : state.msfsModels.textureScale) as FSLTLTextureScale,
+    // Validate priority array
+    priority: updates.priority
+      ? updates.priority.filter((s): s is MSFSModelSource => s === 'fsltl' || s === 'aig')
+      : state.msfsModels.priority,
+    // Validate cache limit (null for unlimited, or 500-20480 MB)
+    cacheLimitMB:
+      updates.cacheLimitMB === null
+        ? null
+        : updates.cacheLimitMB !== undefined
+          ? Math.max(MSFS_CACHE_LIMIT.MIN_MB, Math.min(MSFS_CACHE_LIMIT.MAX_MB, updates.cacheLimitMB))
+          : state.msfsModels.cacheLimitMB,
+    // Ensure vmrFiles is always an array
+    vmrFiles: plan.scannedVmrFiles ?? plan.updates.vmrFiles ?? state.msfsModels.vmrFiles,
+  }
+  useGlobalSettingsStore.setState({ msfsModels: newMsfsModels })
+  await saveSettings(useGlobalSettingsStore.getState().getSettings())
+  return { previousMsfsModels: state.msfsModels, newMsfsModels }
+}
+
 /** Fill in the defaults for every setting the stored ones lack, nested objects included */
 function mergeWithDefaults(settings: GlobalSettings): GlobalSettings {
   return {
@@ -736,34 +785,15 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
   },
 
   updateMsfsModels: async (updates: Partial<MSFSModelSettings>) => {
-    const choice = cacheChoiceOf(updates)
-    const before = get()
-    const scannedVmrFiles = await scanVmrFilesForUpdate(updates, before.msfsModels.cacheDirectory)
-    const state = get()
-    const plan = settledMsfsUpdate(updates, choice, scannedVmrFiles)
-    const newMsfsModels: MSFSModelSettings = {
-      ...state.msfsModels,
-      ...plan.updates,
-      // Validate texture scale
-      textureScale: (updates.textureScale && ['full', '2k', '1k', '512'].includes(updates.textureScale)
-        ? updates.textureScale
-        : state.msfsModels.textureScale) as FSLTLTextureScale,
-      // Validate priority array
-      priority: updates.priority
-        ? updates.priority.filter((s): s is MSFSModelSource => s === 'fsltl' || s === 'aig')
-        : state.msfsModels.priority,
-      // Validate cache limit (null for unlimited, or 500-20480 MB)
-      cacheLimitMB:
-        updates.cacheLimitMB === null
-          ? null
-          : updates.cacheLimitMB !== undefined
-            ? Math.max(MSFS_CACHE_LIMIT.MIN_MB, Math.min(MSFS_CACHE_LIMIT.MAX_MB, updates.cacheLimitMB))
-            : state.msfsModels.cacheLimitMB,
-      // Ensure vmrFiles is always an array
-      vmrFiles: plan.scannedVmrFiles ?? plan.updates.vmrFiles ?? state.msfsModels.vmrFiles,
+    const saving = saveMsfsUpdate(updates)
+    msfsUpdateSaves.add(saving)
+    let saved: MsfsUpdateResult
+    try {
+      saved = await saving
+    } finally {
+      msfsUpdateSaves.delete(saving)
     }
-    set({ msfsModels: newMsfsModels })
-    await saveSettings(get().getSettings())
+    const { previousMsfsModels, newMsfsModels } = saved
 
     // Invalidate aircraft model cache when MSFS settings change
     // This ensures aircraft are re-matched with the new settings
@@ -774,7 +804,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
     const { MSFSModelConversionService } = await import('@/services/MSFSModelConversionService')
     const { useIndexingStore } = await import('@/stores/indexingStore')
 
-    if (updates.enableFsltl === true && state.msfsModels.enableFsltl === false) {
+    if (updates.enableFsltl === true && previousMsfsModels.enableFsltl === false) {
       // FSLTL being enabled - index it if not already indexed
       console.log('[GlobalSettings] FSLTL enabled, indexing on-demand')
       const indexingStore = useIndexingStore.getState()
@@ -797,7 +827,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
         })
     }
 
-    if (updates.enableAig === true && state.msfsModels.enableAig === false) {
+    if (updates.enableAig === true && previousMsfsModels.enableAig === false) {
       // AIG being enabled - index it if not already indexed
       console.log('[GlobalSettings] AIG enabled, indexing on-demand')
       const indexingStore = useIndexingStore.getState()
@@ -823,7 +853,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>()((set, get) =
     // Dispatch event so useAircraftModels hook can clear model pool URLs
     window.dispatchEvent(
       new CustomEvent('msfs-settings-changed', {
-        detail: { newMsfsModels, previousMsfsModels: state.msfsModels },
+        detail: { newMsfsModels, previousMsfsModels },
       }),
     )
   },

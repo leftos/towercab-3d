@@ -1,8 +1,10 @@
 import { RotateCcw } from 'lucide-react'
 import { memo, type Ref, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useWaitingIds } from '@/components/UI/settings/changedHooks'
 import { MarkedText } from '@/components/UI/settings/MarkedText'
 import { isReadOnly } from '@/components/UI/settings/pageRules'
 import type { SettingDef } from '@/components/UI/settings/registry/types'
+import { restartNow } from '@/components/UI/settings/restartWait'
 import {
   AxesControl,
   PairControl,
@@ -22,7 +24,6 @@ import {
   settingRowState,
   subscribeToSettings,
 } from '@/components/UI/settings/settingAccess'
-import { useUIFeedbackStore } from '@/stores/uiFeedbackStore'
 import type { AxisInvertSettings } from '@/types/settings'
 import { isRemoteMode } from '@/utils/remoteMode'
 import '@/components/UI/settings/SettingsDrawer.css'
@@ -88,28 +89,6 @@ export function shownRowState(def: SettingDef, state: SettingRowState, remote: b
   return { ...state, blockedReason: null, readOnly: true }
 }
 
-/** The row's state, asking for the restart notice when the user changes a setting that needs a restart */
-function withRestartNotice(def: SettingDef, state: ShownRowState): ShownRowState {
-  if (!def.restart) return state
-  const { requestRestartNotice } = useUIFeedbackStore.getState()
-  const asking = (part: SettingPartState): SettingPartState => ({
-    ...part,
-    onChange: (value) => {
-      part.onChange(value)
-      if (!Object.is(value, part.value)) requestRestartNotice()
-    },
-  })
-  return {
-    ...state,
-    main: asking(state.main),
-    inset: state.inset && asking(state.inset),
-    onReset: () => {
-      state.onReset()
-      if (state.changed) requestRestartNotice()
-    },
-  }
-}
-
 interface RowProps {
   def: SettingDef
   state: ShownRowState
@@ -134,10 +113,16 @@ function RowControl({ def, state, describedBy }: RowProps & { describedBy?: stri
   )
 }
 
-/** Why the setting does nothing at the moment, and the reset button while it is changed */
-function RowFoot({ def, state, reasonId }: RowProps & { reasonId?: string }) {
+interface RowFootProps extends RowProps {
+  reasonId?: string
+  /** The id of the text that the setting waits for a restart; left out while it does not */
+  waitingId?: string
+}
+
+/** Why the setting does nothing at the moment, the reset button while it is changed, and that it waits for a restart */
+function RowFoot({ def, state, reasonId, waitingId }: RowFootProps) {
   const { blockedReason, changed, resetTo, readOnly, onReset } = state
-  if (!blockedReason && !changed) return null
+  if (!blockedReason && !changed && !waitingId) return null
   return (
     <div className="drawer-foot">
       {blockedReason && <span id={reasonId}>{blockedReason}</span>}
@@ -152,6 +137,14 @@ function RowFoot({ def, state, reasonId }: RowProps & { reasonId?: string }) {
           <RotateCcw size={13} aria-hidden="true" />
           Reset to <b>{resetTo}</b>
         </button>
+      )}
+      {waitingId && (
+        <span className="drawer-waiting">
+          <span id={waitingId}>Takes effect after a restart.</span>{' '}
+          <button type="button" className="drawer-link" onClick={restartNow}>
+            Restart now
+          </button>
+        </span>
       )}
     </div>
   )
@@ -182,24 +175,26 @@ interface RowPlace {
   showScope: boolean
   /** The id of the text above the row that says the host PC sets it; null when there is none */
   hostNoteId: string | null
+  /** Whether the setting was changed since the app started and needs a restart to take effect */
+  waiting: boolean
 }
 
 /** The ids of the texts that describe a row's control; an id is left out when the row has no such text */
-function rowTextIds(def: SettingDef, state: ShownRowState, { showScope, hostNoteId }: RowPlace) {
+function rowTextIds(def: SettingDef, state: ShownRowState, { showScope, hostNoteId, waiting }: RowPlace) {
   const id = settingFieldId(def, 'main')
   const scope = `${id}-scope`
   const restart = `${id}-restart`
   const hint = def.hint ? `${id}-hint` : undefined
   const reason = state.blockedReason ? `${id}-reason` : undefined
+  const waitingId = waiting ? `${id}-waiting` : undefined
   const scopeSaidBy = showScope ? scope : state.readOnly && hostNoteId
-  const describedBy = [def.restart && restart, scopeSaidBy, hint, reason].filter(Boolean).join(' ') || undefined
-  return { scope, restart, hint, reason, describedBy }
+  const said = [def.restart && restart, scopeSaidBy, hint, reason, waitingId]
+  return { scope, restart, hint, reason, waitingId, describedBy: said.filter(Boolean).join(' ') || undefined }
 }
 
 type SettingRowViewProps = RowProps & RowPlace & { query: string; rowRef: Ref<HTMLDivElement> }
 
-export function SettingRowView({ def, state: shown, query, rowRef, ...place }: SettingRowViewProps) {
-  const state = withRestartNotice(def, shown)
+export function SettingRowView({ def, state, query, rowRef, ...place }: SettingRowViewProps) {
   const ids = rowTextIds(def, state, place)
   return (
     <div ref={rowRef} tabIndex={-1} className={rowClass(state)} data-setting={def.id}>
@@ -217,7 +212,7 @@ export function SettingRowView({ def, state: shown, query, rowRef, ...place }: S
           <MarkedText text={def.hint} query={query} />
         </p>
       )}
-      <RowFoot def={def} state={state} reasonId={ids.reason} />
+      <RowFoot def={def} state={state} reasonId={ids.reason} waitingId={ids.waitingId} />
     </div>
   )
 }
@@ -236,6 +231,7 @@ export const SettingRow = memo(function SettingRow({ def, showScope, query }: Se
   const readValues = useMemo(() => rowValuesReader(def), [def])
   const values = useSyncExternalStore(subscribeToSettings, readValues, readValues)
   const state = shownRowState(def, settingRowState(def, values), isRemoteMode())
+  const waiting = useWaitingIds().includes(def.id)
   const rowRef = useRef<HTMLDivElement>(null)
   // A new object for every reset, so that the effect runs once the reset value is drawn
   const [resetFocus, setResetFocus] = useState<{ selector: string | null } | null>(null)
@@ -252,6 +248,7 @@ export const SettingRow = memo(function SettingRow({ def, showScope, query }: Se
       state={{ ...state, onReset }}
       showScope={showScope}
       hostNoteId={hostNoteId}
+      waiting={waiting}
       query={query}
       rowRef={rowRef}
     />

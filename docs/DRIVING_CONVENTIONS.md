@@ -98,6 +98,16 @@ Under a red build, the startup errors a missing or stale build causes are sympto
 A restart is not covered yet: the documented route stops the app and runs `pnpm run dev` again, so a red build leaves no app running at all. The rule is build first, then stop, then launch, so a red build leaves the old app running and its errors are read while it still runs.
 Source: `needsRebuild()` and the frontend and converter build steps in scripts/shipping/build/dev-wrapper.js; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; another project's decision record and changelog fixes. Seen: 0 here (seeded from godot-mcp).
 
+### Test a real restart on a debug exe that carries the page
+<!-- rule: restart-needs-bundled-page scope: project -->
+
+A restart cannot be tested in a dev run: its page server ends with the app, so the restarted app has no page to load. Build a debug exe with the page inside it, routed to the gate builder: `pnpm exec tauri build --debug --no-bundle --config src-tauri/tauri.dev.conf.json --config src-tauri/tauri.agent.conf.json`.
+
+`window.__tc3d` is missing in such an exe, since its frontend is a production build, so drive it through the page itself over CDP. Launch it with the debugging port in `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and `TC3D_AGENT_RUN=1`, which the restarted app inherits. The restarted app is a new process, so the process id recorded at launch no longer names it.
+
+Every start of the exe registers the `tc3d:` links to it, so the links open that build until another one starts and registers them.
+Source: `restart_app`, `window_state_plugin` and the `register_all` call in src-tauri/src/lib.rs; the `import.meta.env.DEV` gate in src/renderer/hooks/useAgentHarness.ts; `build` in src-tauri/tauri.conf.json. Seen: measured.
+
 ### Start the app quiet and out of the user's way, set at window creation
 <!-- rule: quiet-by-default -->
 
@@ -428,7 +438,7 @@ Source: the effect and its cleanup in `useAgentHarness` (src/renderer/hooks/useA
 ### Merge inherited browser arguments in the native host instead of overwriting them
 <!-- rule: merge-inherited-webview-args -->
 
-The Tauri host set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` for its own GPU flags and discarded whatever the launching shell had set, so `--remote-debugging-port` never reached WebView2 and CDP attach was impossible. The host now appends the inherited value to its own flags. Any app that sets its webview's browser arguments must preserve the caller's.
+The Tauri host set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` for its own GPU flags and discarded whatever the launching shell had set, so `--remote-debugging-port` never reached WebView2 and CDP attach was impossible. The host now appends the inherited value to its own flags, less any inherited copy of those flags and any inherited `--use-angle`, which an earlier start of the app may have left there. Any app that sets its webview's browser arguments must preserve the caller's.
 Source: `set_webview2_args` in src-tauri/src/lib.rs (its comment on keeping flags from the launching environment); commit 0275468. Seen: once, blocked the first CDP attach.
 
 ### Expose one typed window global, declared on Window

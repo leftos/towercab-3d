@@ -2,6 +2,7 @@
 // Uses Tauri's updater plugin with GitHub Releases
 // Note: Updates are only available in Tauri (desktop) mode, not in browser mode
 
+import { invoke } from '@tauri-apps/api/core'
 import type { Update } from '@tauri-apps/plugin-updater'
 import { useUpdateStore } from '@/stores/updateStore'
 import { isTauri } from '@/utils/tauriApi'
@@ -112,24 +113,26 @@ export async function downloadAndInstallUpdate(): Promise<void> {
 }
 
 /**
- * Restart the app to apply the update
- * Note: Only works in Tauri (desktop) mode
+ * Restart the app, to apply an update or a setting that takes effect only at the start
+ * @throws When not in Tauri (desktop) mode, or when the host cannot restart it
  */
 export async function restartApp(): Promise<void> {
   if (!isTauri()) {
-    console.warn('[Update] Cannot restart app in browser mode')
-    return
+    throw new Error('Cannot restart the app in browser mode')
   }
+  console.log('[Update] Restarting app...')
+  await invoke<void>('restart_app')
+}
 
-  const store = useUpdateStore.getState()
-
+/**
+ * Restart the app to apply an update, showing a failed restart in the update notification
+ */
+export async function restartToUpdate(): Promise<void> {
   try {
-    console.log('[Update] Restarting app...')
-    const { relaunch } = await import('@tauri-apps/plugin-process')
-    await relaunch()
+    await restartApp()
   } catch (error) {
     console.error('[Update] Failed to restart app:', error)
-    store.setError(error instanceof Error ? error.message : 'Failed to restart app')
+    useUpdateStore.getState().setError(error instanceof Error ? error.message : 'Failed to restart app')
   }
 }
 

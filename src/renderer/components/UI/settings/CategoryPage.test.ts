@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CategoryPage, CategoryPageView } from '@/components/UI/settings/CategoryPage'
+import { CategoryPage, CategoryPageView, goToSection } from '@/components/UI/settings/CategoryPage'
 import { deviceSetting, sharedSetting } from '@/components/UI/settings/registry/defineSetting'
 import type { PanelItem, SectionItem, SettingSection } from '@/components/UI/settings/registry/types'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -179,5 +179,52 @@ describe('the advanced settings of a page', () => {
     const markup = page([expert('b')])
     expect(shown(markup)).toEqual(['Section', 'b'])
     expect(buttonOf(markup)).toBeUndefined()
+  })
+})
+
+describe('the links to the sections', () => {
+  const section = (title: string, advanced = false): SettingSection => ({
+    title,
+    items: [{ ...toggle(`test.${title}`), advanced }],
+  })
+  const three = [section('One'), section('Two'), section('Three')]
+  const page = (sections: readonly SettingSection[], showAdvanced = false) =>
+    renderToStaticMarkup(createElement(CategoryPageView, { sections, showAdvanced }))
+  const linksOf = (markup: string) => {
+    const nav = markup.match(/<nav[^>]*aria-label="Sections"[^>]*>(.*?)<\/nav>/)?.[1]
+    return nav === undefined
+      ? null
+      : [...nav.matchAll(/<button type="button" class="drawer-section-link">([^<]*)<\/button>/g)].map(
+          ([, name]) => name,
+        )
+  }
+
+  it('name each section, above the first one, when there are more than two', () => {
+    const markup = page(three)
+    expect(linksOf(markup)).toEqual(['One', 'Two', 'Three'])
+    expect(markup.indexOf('<nav')).toBeLessThan(markup.indexOf('<section'))
+  })
+
+  it('are missing on a page of two sections', () => {
+    expect(linksOf(page(three.slice(1)))).toBeNull()
+  })
+
+  it('leave out a section that "Show advanced" hides, which does not count either', () => {
+    const four = [...three, section('Expert', true)]
+    expect(linksOf(page(four))).toEqual(['One', 'Two', 'Three'])
+    expect(linksOf(page(four, true))).toEqual(['One', 'Two', 'Three', 'Expert'])
+    expect(linksOf(page(four.slice(1)))).toBeNull()
+  })
+
+  it('lead to titles that take the focus only from a script', () => {
+    expect(page(three).match(/<h3 id="[^"]+" tabindex="-1"/g)).toHaveLength(3)
+  })
+
+  it('scroll the section to the top, then focus its title without a second scroll', () => {
+    const body = { scrollTop: 100, getBoundingClientRect: () => ({ top: 50 }) }
+    const place = { parentElement: body, getBoundingClientRect: () => ({ top: 250 }) }
+    const focus = vi.fn(() => expect(body.scrollTop).toBe(300))
+    goToSection({ closest: () => place, focus } as unknown as HTMLElement)
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
   })
 })

@@ -56,7 +56,7 @@ export interface SettingRowState {
 }
 
 /** Whether two values of one setting are the same; the two flags of an axes value are compared one by one */
-function sameValue(a: SettingValue, b: SettingValue): boolean {
+export function sameValue(a: SettingValue, b: SettingValue): boolean {
   if (typeof a !== 'object' || typeof b !== 'object') return Object.is(a, b)
   return a.invertX === b.invertX && a.invertY === b.invertY
 }
@@ -140,7 +140,7 @@ export function referenceSettings(level: QualityLevel): AllSettings {
 }
 
 /** Whether the setting is a token or key, whose default is no value at all */
-function isSecret({ control }: SettingDef): boolean {
+export function isSecret({ control }: SettingDef): boolean {
   return control.kind === 'text' && control.secret === true
 }
 

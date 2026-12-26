@@ -820,12 +820,16 @@ Access these settings in **Settings > Scene > Terrain**.
 
 Click the gear icon in the bottom-right corner to open or close the settings. They are a drawer at the right edge of the window, and the scene beside it stays live.
 
-The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. On General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
+The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. A dot on a category's icon means it holds a changed setting. On General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
+- **Section links:** on a page with more than two sections, links under the page's name jump to each one.
 - **Search:** type in **Search settings** to search every setting and panel on every category except Mods and About. Each word typed has to match; case and accents do not matter. Results can be changed where they are, and are grouped under a **Category / Section** link that opens that page and highlights the first row of the group. Expert matches are listed last.
 - **Show advanced:** off by default and kept per device. While it is off, a page leaves out its expert settings, and **Show {n} advanced settings here** at its end turns the switch on. A changed expert setting is always shown, and opening an expert search result turns the switch on.
 - **Changed:** **Changed {n}** counts and shows every setting that differs from its default (or from the chosen Graphics Quality level), with **Reset section** for each group. Press it again, or pick a category, to go back.
 - **Tags:** **All devices** (changing it changes it everywhere), **This device**, **Set on the host PC** (in a remote browser, where shared settings are read-only), **Expert** and **Needs restart**. A section title names whose settings it holds, and a row that differs has its own tag.
+- **Restart:** after you change a setting marked **Needs restart** (only Graphics Backend), the drawer's header shows **1 change waits for a restart. Restart now**, and the row says **Takes effect after a restart.** with its own **Restart now**. Set it back to the value the app started with and it stops waiting.
+
+  **Restart now** saves your settings, signs out of RealTraffic if connected, and restarts the app. If that fails, "Could not restart the app" is shown.
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column, or the search field while search results or the changed settings are shown. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
@@ -959,7 +963,7 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 |---------|-------------|---------|
 | **Max Framerate** | Limit rendering framerate | 60 |
 | **MSAA Samples** | Anti-aliasing quality | 4x (iPad 2x, phone 1x) |
-| **Graphics Backend** | GPU API of the desktop app; a change takes effect after a restart, which a notice asks for. A remote browser shows it read-only, marked "Set on the host PC" | Direct3D 11 |
+| **Graphics Backend** | GPU API of the desktop app; a change takes effect after a restart, which **Restart now** does. A remote browser shows it read-only, marked "Set on the host PC" | Direct3D 11 |
 | **Terrain Quality** | Level of terrain detail, picked from a list | High (iPad Medium, phone Low) |
 | **Flatten Airport Runways** | Flatten runways/taxiways for smooth ground movement | On |
 | **Runway Edge Blend Distance** | Transition zone at surface edges | 50m |

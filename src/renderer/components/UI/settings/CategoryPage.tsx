@@ -20,13 +20,48 @@ export function PanelPlace({ item }: { item: PanelItem }) {
   )
 }
 
-function PageSection({ title, items, scope, remote }: ShownSection & { remote: boolean }) {
-  const titleId = useId()
+/** A section the page shows now, with the id of its title */
+interface PlacedSection extends ShownSection {
+  titleId: string
+}
+
+/**
+ * Scrolls a section to the top of the page, where its title then stands, and moves the focus to that title.
+ *
+ * @param title - The section's title
+ */
+export function goToSection(title: HTMLElement): void {
+  const section = title.closest('section')
+  const page = section?.parentElement
+  // The title itself sticks to the top, so its section is measured
+  if (section && page) page.scrollTop += section.getBoundingClientRect().top - page.getBoundingClientRect().top
+  title.focus({ preventScroll: true })
+}
+
+/** A link to each section of a page that shows more than two */
+function SectionLinks({ sections }: { sections: readonly PlacedSection[] }) {
+  if (sections.length <= 2) return null
+  const go = (titleId: string) => {
+    const title = document.getElementById(titleId)
+    if (title) goToSection(title)
+  }
+  return (
+    <nav className="drawer-sections" aria-label="Sections">
+      {sections.map(({ title, titleId }) => (
+        <button key={title} type="button" className="drawer-section-link" onClick={() => go(titleId)}>
+          {title}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+function PageSection({ title, titleId, items, scope, remote }: PlacedSection & { remote: boolean }) {
   const noteId = `${titleId}-scope`
   const readOnly = remote && scope === 'shared'
   return (
     <section className="drawer-section" aria-labelledby={titleId}>
-      <h3 id={titleId} className="drawer-section-title">
+      <h3 id={titleId} tabIndex={-1} className="drawer-section-title">
         {title}
         {scope && <ScopeTag id={noteId} scope={scope} readOnly={readOnly} />}
       </h3>
@@ -67,7 +102,8 @@ interface CategoryPageProps {
 }
 
 /**
- * A drawer page built from the registry: its sections, each with a title that stays in view above its rows.
+ * A drawer page built from the registry: links to its sections when there are more than two, and the sections,
+ * each with a title that stays in view above its rows.
  * A section with nothing to show is left out. While "Show advanced" is off, so are the advanced settings that
  * are not changed, and a button at the end counts and shows them.
  */
@@ -81,9 +117,12 @@ export function CategoryPageView({ sections, showAdvanced }: CategoryPageProps &
   const defs = useMemo(() => settingsOf(sections), [sections])
   const kept = useKeptIds(useChangedIds(defs), showAdvanced)
   const page = pageContent(sections, { remote, showAdvanced, changed: new Set(kept) })
+  const pageId = useId()
+  const placed = page.sections.map((section, i) => ({ ...section, titleId: `${pageId}-${i}` }))
   return (
     <>
-      {page.sections.map((section) => (
+      <SectionLinks sections={placed} />
+      {placed.map((section) => (
         <PageSection key={section.title} {...section} remote={remote} />
       ))}
       {page.hidden.length > 0 && <ShowAdvancedButton hidden={page.hidden} />}

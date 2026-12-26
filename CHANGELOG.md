@@ -13,6 +13,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Changed
 - Settings is now a drawer at the right edge that you can resize: the view beside it stays live, and camera keys keep working.
 - Settings has new General, Connections, Traffic & Labels, Aircraft Models, Scene (once Graphics), Weather, Camera & Input and Storage & Replay pages, where each setting you change gets a button that puts it back.
+- In Settings, a dot marks each page you changed, links jump to its sections, and **Restart now** saves your changes and restarts the app.
 - Expert settings stay out of the way until you turn on **Show advanced**, and tags show what applies to all devices or needs a restart.
 - The Cesium token, Google Maps key and RealTraffic license key now show as dots until you press **Show**.
 - The app runs much smoother with insets open, because aircraft too far away to be drawn no longer take up time.

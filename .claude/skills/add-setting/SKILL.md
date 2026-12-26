@@ -63,7 +63,7 @@ After editing, `pnpm run typecheck` (TS) and `cargo check` in `src-tauri/` (Rust
 ### Registry flags
 
 - `advanced: true`: an expert setting, tagged Expert and left off its page while "Show advanced" is off, unless it is changed. Search still finds it.
-- `restart: true`: applies only after a restart; the row is tagged Needs restart, and changing or resetting it asks with the restart notice.
+- `restart: true`: applies only after a restart; the row is tagged Needs restart, and while it differs from the value the app started with, the drawer header and the row offer Restart now (`settings/restartWait.ts`).
 - `scope` comes from the helper (`deviceSetting` is `device`, `sharedSetting` is `shared`): it decides the All devices or This device tag, and a shared row is read-only in a remote browser.
 - `unlabelled: true` (a `PanelItem`): for a panel that shows its label nowhere, or not always as a heading, so search results write it above the panel.
 

@@ -179,7 +179,6 @@ beforeEach(() => {
   useSettingsStore.getState().resetToDefaults()
   useGlobalSettingsStore.setState({ ...structuredClone(DEFAULT_GLOBAL_SETTINGS), initialized: true })
   useUIFeedbackStore.getState().clearFeedback()
-  useUIFeedbackStore.getState().acknowledgeRestartNotice()
 })
 
 afterEach(() => {
@@ -803,16 +802,6 @@ describe('a failed save', () => {
     pairFailure.main = false
     pairFailure.inset = false
     await expect(api.reset('test.failingPair')).resolves.toMatchObject({ id: 'test.failingPair', changed: false })
-  })
-})
-
-describe('the restart notice', () => {
-  it('is not raised by set or reset', async () => {
-    const api = open()
-    const entry = await api.set('scene.quality.backend', 'gl')
-    expect(entry.value).toBe('gl')
-    await api.reset('scene.quality.backend')
-    expect(useUIFeedbackStore.getState().restartNoticeRequested).toBe(false)
   })
 })
 
