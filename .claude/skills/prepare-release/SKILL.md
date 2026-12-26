@@ -171,7 +171,11 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
    ```
 
    The **Installing on macOS** footer is mandatory on every release (the build is unsigned); include it verbatim. Apply the body via `gh release edit vX.X.X-alpha --notes-file <path>` (write to a temp file under `.tmp/` to avoid quoting issues).
-4. **Mark the release published if it's still a draft.** The workflow creates `draft: true`; it may already be undrafted by an upload step. Check with `gh release view vX.X.X-alpha --json isDraft`. If still draft, `gh release edit vX.X.X-alpha --draft=false`.
+4. **Publish the release.** `release.yml` leaves it a draft, so users are offered the update only from this step on: `gh release edit vX.X.X-alpha --draft=false --latest`, then check that `gh release view vX.X.X-alpha --json isDraft` says false.
+
+   Publishing also posts the notes' `## Highlights` and the release link to the TowerCab 3D Discord (`.github/workflows/discord-release.yml`), so the notes must be final before this step, and nobody dispatches that workflow as well. Check that its run is green (`gh run list --workflow=discord-release.yml --limit=1`).
+
+   A red run posted nothing, or says what Discord answered: fix the cause, then run it by hand with `gh workflow run discord-release.yml -f tag=vX.X.X-alpha`. Add `-f dry_run=true` to only print the message in the run's log.
 5. **Complete the Linear release — no confirmation.** This runs without asking once the release is published, from the repo root:
 
    ```
@@ -192,6 +196,5 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
 
 ## Notes
 
-- Use Windows-absolute paths with backslashes for `Edit`/`Write` (e.g. `X:\dev\towercab-3d\package.json`). Forward slashes or relative paths cause "File has been unexpectedly modified" errors.
 - Never `git push --force` to `main`. If something needs to be undone, talk to the user first.
 - The `src-tauri/Cargo.lock` modification you may see in pre-flight is normal — it's commonly modified by the local cargo patch redirect for the private vNAS crate. The signed build will refresh it; commit it as part of the release.
