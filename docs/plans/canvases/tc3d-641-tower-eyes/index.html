@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tower camera heights, before and after</title>
+<style>
+:root { color-scheme: light dark; --line: #ccc; --soft: #666; }
+@media (prefers-color-scheme: dark) { :root { --line: #444; --soft: #aaa; } }
+body { font: 15px/1.5 system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid var(--line); }
+.num td:nth-child(n+3), .num th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+th button { font: inherit; font-weight: 600; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: inherit; }
+th[aria-sort=ascending] button::after { content: " \2191"; }
+th[aria-sort=descending] button::after { content: " \2193"; }
+.note, figcaption { color: var(--soft); }
+.plots { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+figure { margin: 0; }
+img { width: 100%; height: auto; }
+</style>
+<h1>Tower camera heights, before and after</h1>
+<p>At 292 US airports the tower camera now stands at eye level in the cab, as measured in laser scans; before, it stood a median 10.8 m higher, because the old height was the FAA obstacle height, antennas included, and was added to the field elevation instead of the tower's own ground.</p>
+<h2>Changed towers</h2>
+<p class="note">All values in metres. Heights are above the field elevation, so a tower standing lower than the field can have a small or negative height. Click a heading to sort.</p>
+<div class="wrap"><table class="num" id="changed">
+<thead><tr><th scope="col"><button type="button">ICAO</button></th><th scope="col"><button type="button">Name</button></th><th scope="col"><button type="button">Before</button></th><th scope="col"><button type="button">After</button></th><th scope="col" aria-sort="descending"><button type="button">Change</button></th><th scope="col"><button type="button">Moved</button></th><th scope="col"><button type="button">Tower ground against field</button></th></tr></thead>
+<tbody>
+<tr><td>KBIL</td><td>Billings Logan International Airport</td><td data-v="40.2">40.2</td><td data-v="7.9">7.9</td><td data-v="-32.3">-32.3</td><td data-v="3.2">3.2</td><td data-v="-22.7">-22.7</td></tr>
+<tr><td>KAPA</td><td>Centennial Airport</td><td data-v="53.3">53.3</td><td data-v="21.4">21.4</td><td data-v="-31.9">-31.9</td><td data-v="2.9">2.9</td><td data-v="-20.9">-20.9</td></tr>
+<tr><td>KBUR</td><td>Hollywood Burbank/Bob Hope Airport</td><td data-v="33.8">33.8</td><td data-v="5.9">5.9</td><td data-v="-27.9">-27.9</td><td data-v="0.8">0.8</td><td data-v="-19.6">-19.6</td></tr>
+<tr><td>KLBE</td><td>Arnold Palmer Regional Airport</td><td data-v="25.3">25.3</td><td data-v="-1.9">-1.9</td><td data-v="-27.2">-27.2</td><td data-v="6.1">6.1</td><td data-v="-18.1">-18.1</td></tr>
+<tr><td>KSBD</td><td>San Bernardino International Airport</td><td data-v="44.2">44.2</td><td data-v="18.1">18.1</td><td data-v="-26.1">-26.1</td><td data-v="2.8">2.8</td><td data-v="-19.2">-19.2</td></tr>
+<tr><td>KSCH</td><td>Schenectady County Airport</td><td data-v="18.9">18.9</td><td data-v="-4.4">-4.4</td><td data-v="-23.3">-23.3</td><td data-v="5.7">5.7</td><td data-v="-15.2">-15.2</td></tr>
+<tr><td>KMGE</td><td>Dobbins Air Reserve Base</td><td data-v="34.7">34.7</td><td data-v="11.6">11.6</td><td data-v="-23.1">-23.1</td><td data-v="12.7">12.7</td><td data-v="-17.1">-17.1</td></tr>
+<tr><td>KMRY</td><td>Monterey Regional Airport</td><td data-v="28.0">28.0</td><td data-v="5.0">5.0</td><td data-v="-23.0">-23.0</td><td data-v="1.1">1.1</td><td data-v="-12.4">-12.4</td></tr>
+<tr><td>KTUL</td><td>Tulsa International Airport</td><td data-v="54.6">54.6</td><td data-v="31.9">31.9</td><td data-v="-22.7">-22.7</td><td data-v="9.2">9.2</td><td data-v="-13.3">-13.3</td></tr>
+<tr><td>KFHU</td><td>Sierra Vista Municipal Airport / Libby Army Air Field</td><td data-v="28.7">28.7</td><td data-v="6.1">6.1</td><td data-v="-22.6">-22.6</td><td data-v="5.0">5.0</td><td data-v="-11.6">-11.6</td></tr>
+<tr><td>KYKM</td><td>Yakima Air Terminal McAllister Field</td><td data-v="32.3">32.3</td><td data-v="9.7">9.7</td><td data-v="-22.6">-22.6</td><td data-v="0.7">0.7</td><td data-v="-11.2">-11.2</td></tr>
+<tr><td>KATW</td><td>Appleton International Airport</td><td data-v="29.9">29.9</td><td data-v="7.4">7.4</td><td data-v="-22.5">-22.5</td><td data-v="5.1">5.1</td><td data-v="-16.3">-16.3</td></tr>
+<tr><td>KHPN</td><td>Westchester County Airport</td><td data-v="38.4">38.4</td><td data-v="16.8">16.8</td><td data-v="-21.6">-21.6</td><td data-v="3.3">3.3</td><td data-v="-12.5">-12.5</td></tr>
+<tr><td>KTUS</td><td>Tucson International Airport</td><td data-v="76.8">76.8</td><td data-v="55.4">55.4</td><td data-v="-21.4">-21.4</td><td data-v="0.3">0.3</td><td data-v="-14.6">-14.6</td></tr>
+<tr><td>KLNK</td><td>Lincoln Airport</td><td data-v="31.4">31.4</td><td data-v="10.5">10.5</td><td data-v="-20.9">-20.9</td><td data-v="1.1">1.1</td><td data-v="-13.4">-13.4</td></tr>
+<tr><td>KBGM</td><td>Greater Binghamton/Edwin A Link field</td><td data-v="26.2">26.2</td><td data-v="5.9">5.9</td><td data-v="-20.3">-20.3</td><td data-v="1.1">1.1</td><td data-v="-11.0">-11.0</td></tr>
+<tr><td>KPRC</td><td>Prescott Regional Airport - Ernest A. Love Field</td><td data-v="24.1">24.1</td><td data-v="4.1">4.1</td><td data-v="-20.0">-20.0</td><td data-v="0.3">0.3</td><td data-v="-12.8">-12.8</td></tr>
+<tr><td>KFTW</td><td>Fort Worth Meacham International Airport</td><td data-v="25.3">25.3</td><td data-v="6.0">6.0</td><td data-v="-19.3">-19.3</td><td data-v="1.5">1.5</td><td data-v="-13.5">-13.5</td></tr>
+<tr><td>KAFW</td><td>Perot Field/Fort Worth Alliance Airport</td><td data-v="45.7">45.7</td><td data-v="26.7">26.7</td><td data-v="-19.0">-19.0</td><td data-v="1.0">1.0</td><td data-v="-11.7">-11.7</td></tr>
+<tr><td>KSDL</td><td>Scottsdale Airport</td><td data-v="32.0">32.0</td><td data-v="13.2">13.2</td><td data-v="-18.8">-18.8</td><td data-v="5.4">5.4</td><td data-v="-13.1">-13.1</td></tr>
+<tr><td>KFTK</td><td>Godman Army Air Field</td><td data-v="31.1">31.1</td><td data-v="12.4">12.4</td><td data-v="-18.7">-18.7</td><td data-v="2.3">2.3</td><td data-v="-7.2">-7.2</td></tr>
+<tr><td>KCPR</td><td>Casper-Natrona County International Airport</td><td data-v="23.2">23.2</td><td data-v="4.5">4.5</td><td data-v="-18.7">-18.7</td><td data-v="1.5">1.5</td><td data-v="-7.9">-7.9</td></tr>
+<tr><td>KVNY</td><td>Van Nuys Airport</td><td data-v="29.0">29.0</td><td data-v="10.3">10.3</td><td data-v="-18.7">-18.7</td><td data-v="2.7">2.7</td><td data-v="-9.1">-9.1</td></tr>
+<tr><td>KBHM</td><td>Birmingham-Shuttlesworth International Airport</td><td data-v="63.4">63.4</td><td data-v="44.8">44.8</td><td data-v="-18.6">-18.6</td><td data-v="0.2">0.2</td><td data-v="-12.9">-12.9</td></tr>
+<tr><td>KGNV</td><td>Gainesville Regional Airport</td><td data-v="22.9">22.9</td><td data-v="4.3">4.3</td><td data-v="-18.6">-18.6</td><td data-v="0.2">0.2</td><td data-v="-7.5">-7.5</td></tr>
+<tr><td>KPWM</td><td>Portland International Jetport</td><td data-v="32.3">32.3</td><td data-v="13.7">13.7</td><td data-v="-18.6">-18.6</td><td data-v="1.8">1.8</td><td data-v="-5.8">-5.8</td></tr>
+<tr><td>KLGB</td><td>Long Beach International Airport</td><td data-v="49.4">49.4</td><td data-v="30.9">30.9</td><td data-v="-18.5">-18.5</td><td data-v="0.8">0.8</td><td data-v="-7.8">-7.8</td></tr>
+<tr><td>KOJC</td><td>Johnson County Executive Airport</td><td data-v="26.8">26.8</td><td data-v="8.4">8.4</td><td data-v="-18.4">-18.4</td><td data-v="4.2">4.2</td><td data-v="-9.7">-9.7</td></tr>
+<tr><td>KIND</td><td>Indianapolis International Airport</td><td data-v="106.1">106.1</td><td data-v="87.7">87.7</td><td data-v="-18.4">-18.4</td><td data-v="0.3">0.3</td><td data-v="-12.3">-12.3</td></tr>
+<tr><td>KJAC</td><td>Jackson Hole Airport</td><td data-v="25.6">25.6</td><td data-v="7.7">7.7</td><td data-v="-17.9">-17.9</td><td data-v="0.9">0.9</td><td data-v="-7.8">-7.8</td></tr>
+<tr><td>KGSP</td><td>Greenville-Spartanburg International Airport</td><td data-v="37.5">37.5</td><td data-v="19.6">19.6</td><td data-v="-17.9">-17.9</td><td data-v="11.6">11.6</td><td data-v="-8.9">-8.9</td></tr>
+<tr><td>KTBN</td><td>Waynesville-St. Robert Regional Airport-Forney Field</td><td data-v="33.8">33.8</td><td data-v="16.4">16.4</td><td data-v="-17.4">-17.4</td><td data-v="2.2">2.2</td><td data-v="-3.8">-3.8</td></tr>
+<tr><td>KSAW</td><td>Marquette Sawyer Regional Airport</td><td data-v="36.0">36.0</td><td data-v="18.7">18.7</td><td data-v="-17.3">-17.3</td><td data-v="5.5">5.5</td><td data-v="-9.2">-9.2</td></tr>
+<tr><td>KMSN</td><td>Dane County Regional Truax Field</td><td data-v="33.8">33.8</td><td data-v="16.5">16.5</td><td data-v="-17.3">-17.3</td><td data-v="7.4">7.4</td><td data-v="-9.1">-9.1</td></tr>
+<tr><td>KTWF</td><td>Joslin Field Magic Valley Regional Airport</td><td data-v="32.9">32.9</td><td data-v="15.6">15.6</td><td data-v="-17.3">-17.3</td><td data-v="2.4">2.4</td><td data-v="-8.3">-8.3</td></tr>
+<tr><td>KRME</td><td>Griffiss International Airport</td><td data-v="38.1">38.1</td><td data-v="21.0">21.0</td><td data-v="-17.1">-17.1</td><td data-v="2.0">2.0</td><td data-v="-9.8">-9.8</td></tr>
+<tr><td>KAVL</td><td>Asheville Regional Airport</td><td data-v="25.3">25.3</td><td data-v="8.4">8.4</td><td data-v="-16.9">-16.9</td><td data-v="6.2">6.2</td><td data-v="-5.8">-5.8</td></tr>
+<tr><td>KTYR</td><td>Tyler Pounds Regional Airport</td><td data-v="27.4">27.4</td><td data-v="10.5">10.5</td><td data-v="-16.9">-16.9</td><td data-v="0.8">0.8</td><td data-v="-4.9">-4.9</td></tr>
+<tr><td>KSAV</td><td>Savannah Hilton Head International Airport</td><td data-v="59.7">59.7</td><td data-v="42.9">42.9</td><td data-v="-16.8">-16.8</td><td data-v="3.0">3.0</td><td data-v="-9.1">-9.1</td></tr>
+<tr><td>KDHN</td><td>Dothan Regional Airport</td><td data-v="34.4">34.4</td><td data-v="17.6">17.6</td><td data-v="-16.8">-16.8</td><td data-v="1.5">1.5</td><td data-v="-6.3">-6.3</td></tr>
+<tr><td>KLBB</td><td>Lubbock Preston Smith International Airport</td><td data-v="37.8">37.8</td><td data-v="21.0">21.0</td><td data-v="-16.8">-16.8</td><td data-v="3.7">3.7</td><td data-v="-7.8">-7.8</td></tr>
+<tr><td>KHLR</td><td>Hood Army Air Field</td><td data-v="25.6">25.6</td><td data-v="9.0">9.0</td><td data-v="-16.6">-16.6</td><td data-v="2.6">2.6</td><td data-v="-8.0">-8.0</td></tr>
+<tr><td>KORD</td><td>Chicago O&#x27;Hare International Airport</td><td data-v="61.3">61.3</td><td data-v="45.3">45.3</td><td data-v="-16.0">-16.0</td><td data-v="7.8">7.8</td><td data-v="-7.1">-7.1</td></tr>
+<tr><td>KVGT</td><td>North Las Vegas Airport</td><td data-v="26.2">26.2</td><td data-v="10.3">10.3</td><td data-v="-15.9">-15.9</td><td data-v="3.9">3.9</td><td data-v="-11.7">-11.7</td></tr>
+<tr><td>KSEE</td><td>Gillespie Field</td><td data-v="30.8">30.8</td><td data-v="15.2">15.2</td><td data-v="-15.6">-15.6</td><td data-v="0.7">0.7</td><td data-v="-5.3">-5.3</td></tr>
+<tr><td>KSJT</td><td>San Angelo Regional Mathis Field</td><td data-v="30.8">30.8</td><td data-v="15.4">15.4</td><td data-v="-15.4">-15.4</td><td data-v="1.0">1.0</td><td data-v="-4.6">-4.6</td></tr>
+<tr><td>KSMX</td><td>Santa Maria Public Airport Captain G Allan Hancock Field</td><td data-v="25.0">25.0</td><td data-v="9.7">9.7</td><td data-v="-15.3">-15.3</td><td data-v="3.4">3.4</td><td data-v="-5.0">-5.0</td></tr>
+<tr><td>KAPC</td><td>Napa County Airport</td><td data-v="26.2">26.2</td><td data-v="11.0">11.0</td><td data-v="-15.2">-15.2</td><td data-v="0.8">0.8</td><td data-v="-4.9">-4.9</td></tr>
+<tr><td>KAEG</td><td>Double Eagle II Airport</td><td data-v="32.3">32.3</td><td data-v="17.1">17.1</td><td data-v="-15.2">-15.2</td><td data-v="4.7">4.7</td><td data-v="-6.2">-6.2</td></tr>
+<tr><td>KNYL</td><td>Yuma International Airport / Marine Corps Air Station Yuma</td><td data-v="49.4">49.4</td><td data-v="34.3">34.3</td><td data-v="-15.1">-15.1</td><td data-v="0.4">0.4</td><td data-v="-7.2">-7.2</td></tr>
+<tr><td>KEND</td><td>Vance Air Force Base</td><td data-v="39.6">39.6</td><td data-v="24.6">24.6</td><td data-v="-15.0">-15.0</td><td data-v="6.8">6.8</td><td data-v="-6.3">-6.3</td></tr>
+<tr><td>KPSM</td><td>Portsmouth International Airport at Pease</td><td data-v="45.1">45.1</td><td data-v="30.3">30.3</td><td data-v="-14.8">-14.8</td><td data-v="5.2">5.2</td><td data-v="-3.4">-3.4</td></tr>
+<tr><td>KDLH</td><td>Duluth International Airport</td><td data-v="22.9">22.9</td><td data-v="8.1">8.1</td><td data-v="-14.8">-14.8</td><td data-v="10.7">10.7</td><td data-v="-4.4">-4.4</td></tr>
+<tr><td>KEVV</td><td>Evansville Regional Airport</td><td data-v="30.5">30.5</td><td data-v="15.9">15.9</td><td data-v="-14.6">-14.6</td><td data-v="2.5">2.5</td><td data-v="-6.2">-6.2</td></tr>
+<tr><td>KNQX</td><td>Naval Air Station Key West/Boca Chica Field</td><td data-v="38.4">38.4</td><td data-v="23.8">23.8</td><td data-v="-14.6">-14.6</td><td data-v="4.0">4.0</td><td data-v="-1.0">-1.0</td></tr>
+<tr><td>KFRG</td><td>Republic Airport</td><td data-v="40.2">40.2</td><td data-v="25.7">25.7</td><td data-v="-14.5">-14.5</td><td data-v="4.5">4.5</td><td data-v="-4.4">-4.4</td></tr>
+<tr><td>KSBN</td><td>South Bend International Airport</td><td data-v="32.6">32.6</td><td data-v="18.1">18.1</td><td data-v="-14.5">-14.5</td><td data-v="4.2">4.2</td><td data-v="-7.3">-7.3</td></tr>
+<tr><td>KSVN</td><td>Hunter Army Air Field</td><td data-v="35.1">35.1</td><td data-v="20.6">20.6</td><td data-v="-14.5">-14.5</td><td data-v="6.5">6.5</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KLVK</td><td>Livermore Municipal Airport</td><td data-v="22.9">22.9</td><td data-v="8.4">8.4</td><td data-v="-14.5">-14.5</td><td data-v="1.2">1.2</td><td data-v="-3.6">-3.6</td></tr>
+<tr><td>KBVI</td><td>Beaver County Airport</td><td data-v="16.8">16.8</td><td data-v="2.4">2.4</td><td data-v="-14.4">-14.4</td><td data-v="3.5">3.5</td><td data-v="-7.7">-7.7</td></tr>
+<tr><td>KMLB</td><td>Melbourne Orlando International Airport</td><td data-v="30.5">30.5</td><td data-v="16.2">16.2</td><td data-v="-14.3">-14.3</td><td data-v="1.0">1.0</td><td data-v="-1.5">-1.5</td></tr>
+<tr><td>KXNA</td><td>Northwest Arkansas National Airport</td><td data-v="23.5">23.5</td><td data-v="9.2">9.2</td><td data-v="-14.3">-14.3</td><td data-v="3.6">3.6</td><td data-v="-5.6">-5.6</td></tr>
+<tr><td>KMKL</td><td>McKellar-Sipes Regional Airport</td><td data-v="30.5">30.5</td><td data-v="16.4">16.4</td><td data-v="-14.1">-14.1</td><td data-v="1.8">1.8</td><td data-v="-7.5">-7.5</td></tr>
+<tr><td>KHSV</td><td>Huntsville International Airport</td><td data-v="74.4">74.4</td><td data-v="60.4">60.4</td><td data-v="-14.0">-14.0</td><td data-v="1.3">1.3</td><td data-v="-6.3">-6.3</td></tr>
+<tr><td>KMAF</td><td>Midland International Air and Space Port</td><td data-v="35.7">35.7</td><td data-v="21.7">21.7</td><td data-v="-14.0">-14.0</td><td data-v="1.7">1.7</td><td data-v="-3.5">-3.5</td></tr>
+<tr><td>KBVY</td><td>Beverly Regional Airport</td><td data-v="24.4">24.4</td><td data-v="10.4">10.4</td><td data-v="-14.0">-14.0</td><td data-v="3.5">3.5</td><td data-v="-4.4">-4.4</td></tr>
+<tr><td>KACT</td><td>Waco Regional Airport</td><td data-v="27.1">27.1</td><td data-v="13.2">13.2</td><td data-v="-13.9">-13.9</td><td data-v="4.4">4.4</td><td data-v="-5.1">-5.1</td></tr>
+<tr><td>KPVD</td><td>Rhode Island T. F. Green International Airport</td><td data-v="32.9">32.9</td><td data-v="19.0">19.0</td><td data-v="-13.9">-13.9</td><td data-v="2.5">2.5</td><td data-v="-7.4">-7.4</td></tr>
+<tr><td>KESF</td><td>Esler Army Airfield / Esler Regional Airport</td><td data-v="22.6">22.6</td><td data-v="8.8">8.8</td><td data-v="-13.8">-13.8</td><td data-v="5.8">5.8</td><td data-v="-5.9">-5.9</td></tr>
+<tr><td>KPTK</td><td>Oakland County International Airport</td><td data-v="30.8">30.8</td><td data-v="17.1">17.1</td><td data-v="-13.7">-13.7</td><td data-v="0.4">0.4</td><td data-v="-3.3">-3.3</td></tr>
+<tr><td>KGGG</td><td>East Texas Regional Airport</td><td data-v="30.8">30.8</td><td data-v="17.2">17.2</td><td data-v="-13.6">-13.6</td><td data-v="5.1">5.1</td><td data-v="-3.2">-3.2</td></tr>
+<tr><td>KHWD</td><td>Hayward Executive Airport</td><td data-v="25.0">25.0</td><td data-v="11.5">11.5</td><td data-v="-13.5">-13.5</td><td data-v="0.6">0.6</td><td data-v="-5.8">-5.8</td></tr>
+<tr><td>KBTL</td><td>Battle Creek Executive Airport at Kellogg Field</td><td data-v="39.0">39.0</td><td data-v="25.6">25.6</td><td data-v="-13.4">-13.4</td><td data-v="0.7">0.7</td><td data-v="-8.1">-8.1</td></tr>
+<tr><td>KOXR</td><td>Oxnard Airport</td><td data-v="24.7">24.7</td><td data-v="11.3">11.3</td><td data-v="-13.4">-13.4</td><td data-v="3.5">3.5</td><td data-v="-3.2">-3.2</td></tr>
+<tr><td>KPHF</td><td>Newport News Williamsburg International Airport</td><td data-v="23.2">23.2</td><td data-v="9.8">9.8</td><td data-v="-13.4">-13.4</td><td data-v="3.4">3.4</td><td data-v="-1.9">-1.9</td></tr>
+<tr><td>KRVS</td><td>Tulsa Riverside Airport</td><td data-v="25.6">25.6</td><td data-v="12.3">12.3</td><td data-v="-13.3">-13.3</td><td data-v="2.4">2.4</td><td data-v="-4.5">-4.5</td></tr>
+<tr><td>KMWA</td><td>Veterans Airport of Southern Illinois</td><td data-v="26.8">26.8</td><td data-v="13.6">13.6</td><td data-v="-13.2">-13.2</td><td data-v="2.4">2.4</td><td data-v="-4.6">-4.6</td></tr>
+<tr><td>KSNS</td><td>Salinas Municipal Airport</td><td data-v="27.1">27.1</td><td data-v="13.9">13.9</td><td data-v="-13.2">-13.2</td><td data-v="1.2">1.2</td><td data-v="-3.2">-3.2</td></tr>
+<tr><td>KWJF</td><td>General William J Fox Airfield</td><td data-v="24.4">24.4</td><td data-v="11.2">11.2</td><td data-v="-13.2">-13.2</td><td data-v="3.9">3.9</td><td data-v="-3.3">-3.3</td></tr>
+<tr><td>KSSF</td><td>Stinson Municipal Airport</td><td data-v="21.6">21.6</td><td data-v="8.5">8.5</td><td data-v="-13.1">-13.1</td><td data-v="6.5">6.5</td><td data-v="-2.9">-2.9</td></tr>
+<tr><td>KPWK</td><td>Chicago Executive Airport</td><td data-v="40.5">40.5</td><td data-v="27.5">27.5</td><td data-v="-13.0">-13.0</td><td data-v="1.8">1.8</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KRSW</td><td>Southwest Florida International Airport</td><td data-v="42.4">42.4</td><td data-v="29.4">29.4</td><td data-v="-13.0">-13.0</td><td data-v="1.5">1.5</td><td data-v="-0.9">-0.9</td></tr>
+<tr><td>KSTJ</td><td>Rosecrans Memorial Airport</td><td data-v="25.0">25.0</td><td data-v="12.0">12.0</td><td data-v="-13.0">-13.0</td><td data-v="10.6">10.6</td><td data-v="-4.4">-4.4</td></tr>
+<tr><td>KTLH</td><td>Tallahassee International Airport</td><td data-v="40.5">40.5</td><td data-v="27.5">27.5</td><td data-v="-13.0">-13.0</td><td data-v="2.0">2.0</td><td data-v="-2.8">-2.8</td></tr>
+<tr><td>KWRB</td><td>Robins Air Force Base</td><td data-v="30.5">30.5</td><td data-v="17.5">17.5</td><td data-v="-13.0">-13.0</td><td data-v="13.4">13.4</td><td data-v="-5.9">-5.9</td></tr>
+<tr><td>KDAL</td><td>Dallas Love Field</td><td data-v="50.6">50.6</td><td data-v="37.7">37.7</td><td data-v="-12.9">-12.9</td><td data-v="2.4">2.4</td><td data-v="-3.1">-3.1</td></tr>
+<tr><td>KFYV</td><td>Drake Field</td><td data-v="32.0">32.0</td><td data-v="19.2">19.2</td><td data-v="-12.8">-12.8</td><td data-v="2.8">2.8</td><td data-v="-4.8">-4.8</td></tr>
+<tr><td>KLWB</td><td>Greenbrier Valley Airport</td><td data-v="21.3">21.3</td><td data-v="8.5">8.5</td><td data-v="-12.8">-12.8</td><td data-v="0.7">0.7</td><td data-v="-6.2">-6.2</td></tr>
+<tr><td>KHUT</td><td>Hutchinson Municipal Airport</td><td data-v="15.8">15.8</td><td data-v="3.1">3.1</td><td data-v="-12.7">-12.7</td><td data-v="5.0">5.0</td><td data-v="-6.7">-6.7</td></tr>
+<tr><td>KRAL</td><td>Riverside Municipal Airport</td><td data-v="24.7">24.7</td><td data-v="12.1">12.1</td><td data-v="-12.6">-12.6</td><td data-v="0.6">0.6</td><td data-v="-4.0">-4.0</td></tr>
+<tr><td>KMKG</td><td>Muskegon County Airport</td><td data-v="30.2">30.2</td><td data-v="17.7">17.7</td><td data-v="-12.5">-12.5</td><td data-v="4.0">4.0</td><td data-v="-1.6">-1.6</td></tr>
+<tr><td>KSFB</td><td>Orlando Sanford International Airport</td><td data-v="36.0">36.0</td><td data-v="23.5">23.5</td><td data-v="-12.5">-12.5</td><td data-v="1.0">1.0</td><td data-v="-2.4">-2.4</td></tr>
+<tr><td>KBUF</td><td>Buffalo Niagara International Airport</td><td data-v="52.7">52.7</td><td data-v="40.3">40.3</td><td data-v="-12.4">-12.4</td><td data-v="1.8">1.8</td><td data-v="-4.8">-4.8</td></tr>
+<tr><td>KDAB</td><td>Daytona Beach International Airport</td><td data-v="36.3">36.3</td><td data-v="23.9">23.9</td><td data-v="-12.4">-12.4</td><td data-v="2.0">2.0</td><td data-v="-1.5">-1.5</td></tr>
+<tr><td>KCSG</td><td>Columbus Airport</td><td data-v="35.7">35.7</td><td data-v="23.4">23.4</td><td data-v="-12.3">-12.3</td><td data-v="2.2">2.2</td><td data-v="-3.0">-3.0</td></tr>
+<tr><td>KMLI</td><td>Quad City International Airport</td><td data-v="32.6">32.6</td><td data-v="20.4">20.4</td><td data-v="-12.2">-12.2</td><td data-v="2.8">2.8</td><td data-v="-3.4">-3.4</td></tr>
+<tr><td>KRDD</td><td>Redding Municipal Airport</td><td data-v="33.2">33.2</td><td data-v="21.0">21.0</td><td data-v="-12.2">-12.2</td><td data-v="2.0">2.0</td><td data-v="-2.7">-2.7</td></tr>
+<tr><td>KSFO</td><td>San Francisco International Airport</td><td data-v="74.7">74.7</td><td data-v="62.5">62.5</td><td data-v="-12.2">-12.2</td><td data-v="12.4">12.4</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KBAF</td><td>Westfield-Barnes Regional Airport</td><td data-v="27.4">27.4</td><td data-v="15.2">15.2</td><td data-v="-12.2">-12.2</td><td data-v="0.7">0.7</td><td data-v="-2.8">-2.8</td></tr>
+<tr><td>KCHD</td><td>Chandler Municipal Airport</td><td data-v="31.4">31.4</td><td data-v="19.2">19.2</td><td data-v="-12.2">-12.2</td><td data-v="1.9">1.9</td><td data-v="-3.3">-3.3</td></tr>
+<tr><td>KMOD</td><td>Modesto City Co-Harry Sham Field</td><td data-v="29.0">29.0</td><td data-v="16.8">16.8</td><td data-v="-12.2">-12.2</td><td data-v="2.0">2.0</td><td data-v="0.3">+0.3</td></tr>
+<tr><td>KSCK</td><td>Stockton Metropolitan Airport</td><td data-v="30.8">30.8</td><td data-v="18.6">18.6</td><td data-v="-12.2">-12.2</td><td data-v="5.6">5.6</td><td data-v="-2.3">-2.3</td></tr>
+<tr><td>KTOL</td><td>Eugene F. Kranz Toledo Express Airport</td><td data-v="24.7">24.7</td><td data-v="12.5">12.5</td><td data-v="-12.2">-12.2</td><td data-v="7.8">7.8</td><td data-v="-2.4">-2.4</td></tr>
+<tr><td>KJAX</td><td>Jacksonville International Airport</td><td data-v="50.0">50.0</td><td data-v="37.9">37.9</td><td data-v="-12.1">-12.1</td><td data-v="1.1">1.1</td><td data-v="-1.6">-1.6</td></tr>
+<tr><td>KORL</td><td>Orlando Executive Airport</td><td data-v="36.0">36.0</td><td data-v="23.9">23.9</td><td data-v="-12.1">-12.1</td><td data-v="14.1">14.1</td><td data-v="-0.9">-0.9</td></tr>
+<tr><td>KFRI</td><td>Marshall Army Air Field</td><td data-v="30.5">30.5</td><td data-v="18.5">18.5</td><td data-v="-12.0">-12.0</td><td data-v="3.7">3.7</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KSTS</td><td>Charles M. Schulz Sonoma County Airport</td><td data-v="26.8">26.8</td><td data-v="14.8">14.8</td><td data-v="-12.0">-12.0</td><td data-v="1.0">1.0</td><td data-v="-4.1">-4.1</td></tr>
+<tr><td>KABY</td><td>Southwest Georgia Regional Airport</td><td data-v="21.9">21.9</td><td data-v="9.9">9.9</td><td data-v="-12.0">-12.0</td><td data-v="3.4">3.4</td><td data-v="-1.9">-1.9</td></tr>
+<tr><td>KPIH</td><td>Pocatello Regional Airport</td><td data-v="34.1">34.1</td><td data-v="22.2">22.2</td><td data-v="-11.9">-11.9</td><td data-v="2.9">2.9</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KFAF</td><td>Felker Army Air Field</td><td data-v="34.4">34.4</td><td data-v="22.5">22.5</td><td data-v="-11.9">-11.9</td><td data-v="2.9">2.9</td><td data-v="-1.7">-1.7</td></tr>
+<tr><td>KFFZ</td><td>Falcon Field</td><td data-v="25.9">25.9</td><td data-v="14.0">14.0</td><td data-v="-11.9">-11.9</td><td data-v="2.7">2.7</td><td data-v="-4.0">-4.0</td></tr>
+<tr><td>KSJC</td><td>Mineta San Jose International Airport</td><td data-v="33.2">33.2</td><td data-v="21.4">21.4</td><td data-v="-11.8">-11.8</td><td data-v="2.2">2.2</td><td data-v="-4.4">-4.4</td></tr>
+<tr><td>KFMH</td><td>Cape Cod Coast Guard Air Station</td><td data-v="28.7">28.7</td><td data-v="16.9">16.9</td><td data-v="-11.8">-11.8</td><td data-v="3.7">3.7</td><td data-v="-6.2">-6.2</td></tr>
+<tr><td>KAMA</td><td>Rick Husband Amarillo International Airport</td><td data-v="38.4">38.4</td><td data-v="26.6">26.6</td><td data-v="-11.8">-11.8</td><td data-v="4.7">4.7</td><td data-v="-3.2">-3.2</td></tr>
+<tr><td>KLFT</td><td>Lafayette Regional Airport</td><td data-v="31.4">31.4</td><td data-v="19.6">19.6</td><td data-v="-11.8">-11.8</td><td data-v="1.7">1.7</td><td data-v="-1.7">-1.7</td></tr>
+<tr><td>PHMK</td><td>Molokai Airport</td><td data-v="23.8">23.8</td><td data-v="12.1">12.1</td><td data-v="-11.7">-11.7</td><td data-v="3.4">3.4</td><td data-v="-3.3">-3.3</td></tr>
+<tr><td>KBGR</td><td>Bangor International Airport</td><td data-v="44.5">44.5</td><td data-v="32.9">32.9</td><td data-v="-11.6">-11.6</td><td data-v="1.5">1.5</td><td data-v="-2.6">-2.6</td></tr>
+<tr><td>KILG</td><td>Wilmington Airport</td><td data-v="45.4">45.4</td><td data-v="33.8">33.8</td><td data-v="-11.6">-11.6</td><td data-v="2.5">2.5</td><td data-v="-1.8">-1.8</td></tr>
+<tr><td>KWRI</td><td>Mc Guire Air Force Base</td><td data-v="34.1">34.1</td><td data-v="22.5">22.5</td><td data-v="-11.6">-11.6</td><td data-v="8.8">8.8</td><td data-v="-5.0">-5.0</td></tr>
+<tr><td>KALB</td><td>Albany International Airport</td><td data-v="39.3">39.3</td><td data-v="27.7">27.7</td><td data-v="-11.6">-11.6</td><td data-v="2.3">2.3</td><td data-v="-2.9">-2.9</td></tr>
+<tr><td>KMIB</td><td>Minot Air Force Base</td><td data-v="39.3">39.3</td><td data-v="27.7">27.7</td><td data-v="-11.6">-11.6</td><td data-v="7.5">7.5</td><td data-v="-5.2">-5.2</td></tr>
+<tr><td>KROW</td><td>Roswell Air Center Airport</td><td data-v="39.3">39.3</td><td data-v="27.7">27.7</td><td data-v="-11.6">-11.6</td><td data-v="4.2">4.2</td><td data-v="-4.3">-4.3</td></tr>
+<tr><td>KPOE</td><td>Polk Army Air Field</td><td data-v="30.2">30.2</td><td data-v="18.7">18.7</td><td data-v="-11.5">-11.5</td><td data-v="0.3">0.3</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KPOU</td><td>Dutchess County Airport</td><td data-v="19.5">19.5</td><td data-v="8.0">8.0</td><td data-v="-11.5">-11.5</td><td data-v="5.0">5.0</td><td data-v="-3.9">-3.9</td></tr>
+<tr><td>KMHK</td><td>Manhattan Regional Airport</td><td data-v="21.0">21.0</td><td data-v="9.6">9.6</td><td data-v="-11.4">-11.4</td><td data-v="1.6">1.6</td><td data-v="-3.8">-3.8</td></tr>
+<tr><td>KCAE</td><td>Columbia Metropolitan Airport</td><td data-v="38.1">38.1</td><td data-v="26.8">26.8</td><td data-v="-11.3">-11.3</td><td data-v="0.7">0.7</td><td data-v="-2.7">-2.7</td></tr>
+<tr><td>KCMI</td><td>University of Illinois Willard Airport</td><td data-v="24.7">24.7</td><td data-v="13.4">13.4</td><td data-v="-11.3">-11.3</td><td data-v="1.3">1.3</td><td data-v="-1.9">-1.9</td></tr>
+<tr><td>KINT</td><td>Smith Reynolds Airport</td><td data-v="23.2">23.2</td><td data-v="11.9">11.9</td><td data-v="-11.3">-11.3</td><td data-v="0.4">0.4</td><td data-v="-1.3">-1.3</td></tr>
+<tr><td>KMVY</td><td>Martha&#x27;s Vineyard Airport</td><td data-v="22.3">22.3</td><td data-v="11.1">11.1</td><td data-v="-11.2">-11.2</td><td data-v="3.5">3.5</td><td data-v="-3.7">-3.7</td></tr>
+<tr><td>KHEF</td><td>Washington Manassas Harry P. Davis Field</td><td data-v="25.0">25.0</td><td data-v="13.8">13.8</td><td data-v="-11.2">-11.2</td><td data-v="3.3">3.3</td><td data-v="-3.7">-3.7</td></tr>
+<tr><td>KCNO</td><td>Chino Airport</td><td data-v="33.8">33.8</td><td data-v="22.7">22.7</td><td data-v="-11.1">-11.1</td><td data-v="5.4">5.4</td><td data-v="-4.2">-4.2</td></tr>
+<tr><td>KCRQ</td><td>McClellan-Palomar Airport</td><td data-v="24.1">24.1</td><td data-v="13.1">13.1</td><td data-v="-11.0">-11.0</td><td data-v="3.3">3.3</td><td data-v="-1.7">-1.7</td></tr>
+<tr><td>KAZO</td><td>Kalamazoo/Battle Creek International Airport</td><td data-v="48.8">48.8</td><td data-v="37.8">37.8</td><td data-v="-11.0">-11.0</td><td data-v="1.0">1.0</td><td data-v="-6.0">-6.0</td></tr>
+<tr><td>KSEM</td><td>Craig Field</td><td data-v="32.3">32.3</td><td data-v="21.3">21.3</td><td data-v="-11.0">-11.0</td><td data-v="4.8">4.8</td><td data-v="-1.5">-1.5</td></tr>
+<tr><td>KIPL</td><td>Imperial County Airport</td><td data-v="21.6">21.6</td><td data-v="10.7">10.7</td><td data-v="-10.9">-10.9</td><td data-v="2.5">2.5</td><td data-v="-0.7">-0.7</td></tr>
+<tr><td>KASH</td><td>Nashua Airport / Boire Field</td><td data-v="19.8">19.8</td><td data-v="8.9">8.9</td><td data-v="-10.9">-10.9</td><td data-v="3.1">3.1</td><td data-v="-2.9">-2.9</td></tr>
+<tr><td>KCLL</td><td>Easterwood Field</td><td data-v="23.8">23.8</td><td data-v="12.9">12.9</td><td data-v="-10.9">-10.9</td><td data-v="2.4">2.4</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KRHV</td><td>Reid-Hillview Airport of Santa Clara County</td><td data-v="18.3">18.3</td><td data-v="7.4">7.4</td><td data-v="-10.9">-10.9</td><td data-v="0.9">0.9</td><td data-v="-2.5">-2.5</td></tr>
+<tr><td>KGKY</td><td>Arlington Municipal Airport</td><td data-v="34.4">34.4</td><td data-v="23.5">23.5</td><td data-v="-10.9">-10.9</td><td data-v="2.5">2.5</td><td data-v="-6.9">-6.9</td></tr>
+<tr><td>KSBP</td><td>San Luis County Regional Airport</td><td data-v="21.9">21.9</td><td data-v="11.0">11.0</td><td data-v="-10.9">-10.9</td><td data-v="4.8">4.8</td><td data-v="-5.1">-5.1</td></tr>
+<tr><td>KDPA</td><td>Dupage Airport</td><td data-v="44.2">44.2</td><td data-v="33.4">33.4</td><td data-v="-10.8">-10.8</td><td data-v="4.4">4.4</td><td data-v="0.1">+0.1</td></tr>
+<tr><td>KEWB</td><td>New Bedford Regional Airport</td><td data-v="16.5">16.5</td><td data-v="5.7">5.7</td><td data-v="-10.8">-10.8</td><td data-v="0.2">0.2</td><td data-v="-4.7">-4.7</td></tr>
+<tr><td>KLCH</td><td>Lake Charles Regional Airport</td><td data-v="25.6">25.6</td><td data-v="14.8">14.8</td><td data-v="-10.8">-10.8</td><td data-v="0.3">0.3</td><td data-v="-1.1">-1.1</td></tr>
+<tr><td>KLSE</td><td>La Crosse Regional Airport</td><td data-v="22.3">22.3</td><td data-v="11.5">11.5</td><td data-v="-10.8">-10.8</td><td data-v="5.0">5.0</td><td data-v="-0.5">-0.5</td></tr>
+<tr><td>KPWA</td><td>Wiley Post Airport</td><td data-v="19.5">19.5</td><td data-v="8.7">8.7</td><td data-v="-10.8">-10.8</td><td data-v="7.9">7.9</td><td data-v="-3.8">-3.8</td></tr>
+<tr><td>KRNT</td><td>Renton Municipal Airport</td><td data-v="22.3">22.3</td><td data-v="11.5">11.5</td><td data-v="-10.8">-10.8</td><td data-v="3.0">3.0</td><td data-v="-2.1">-2.1</td></tr>
+<tr><td>KSMO</td><td>Santa Monica Municipal Airport</td><td data-v="23.8">23.8</td><td data-v="13.0">13.0</td><td data-v="-10.8">-10.8</td><td data-v="3.0">3.0</td><td data-v="-2.7">-2.7</td></tr>
+<tr><td>KOLM</td><td>Olympia Regional Airport</td><td data-v="27.1">27.1</td><td data-v="16.4">16.4</td><td data-v="-10.7">-10.7</td><td data-v="1.9">1.9</td><td data-v="-4.3">-4.3</td></tr>
+<tr><td>KGLH</td><td>Mid Delta Regional Airport</td><td data-v="28.0">28.0</td><td data-v="17.3">17.3</td><td data-v="-10.7">-10.7</td><td data-v="1.5">1.5</td><td data-v="-0.8">-0.8</td></tr>
+<tr><td>KPBF</td><td>Pine Bluff Regional Airport, Grider Field</td><td data-v="21.0">21.0</td><td data-v="10.4">10.4</td><td data-v="-10.6">-10.6</td><td data-v="1.7">1.7</td><td data-v="-1.2">-1.2</td></tr>
+<tr><td>KHUF</td><td>Terre Haute Regional Airport, Hulman Field</td><td data-v="18.9">18.9</td><td data-v="8.3">8.3</td><td data-v="-10.6">-10.6</td><td data-v="0.4">0.4</td><td data-v="-3.6">-3.6</td></tr>
+<tr><td>KOQU</td><td>Quonset State Airport</td><td data-v="24.4">24.4</td><td data-v="13.8">13.8</td><td data-v="-10.6">-10.6</td><td data-v="3.3">3.3</td><td data-v="-2.3">-2.3</td></tr>
+<tr><td>KILM</td><td>Wilmington International Airport</td><td data-v="31.7">31.7</td><td data-v="21.2">21.2</td><td data-v="-10.5">-10.5</td><td data-v="5.7">5.7</td><td data-v="-2.5">-2.5</td></tr>
+<tr><td>KTEB</td><td>Teterboro Airport</td><td data-v="31.1">31.1</td><td data-v="20.6">20.6</td><td data-v="-10.5">-10.5</td><td data-v="1.5">1.5</td><td data-v="-0.7">-0.7</td></tr>
+<tr><td>KVCT</td><td>Victoria Regional Airport</td><td data-v="26.2">26.2</td><td data-v="15.7">15.7</td><td data-v="-10.5">-10.5</td><td data-v="1.8">1.8</td><td data-v="-4.2">-4.2</td></tr>
+<tr><td>KMMU</td><td>Morristown Municipal Airport</td><td data-v="21.9">21.9</td><td data-v="11.4">11.4</td><td data-v="-10.5">-10.5</td><td data-v="5.1">5.1</td><td data-v="-2.5">-2.5</td></tr>
+<tr><td>KBYH</td><td>Arkansas International Airport</td><td data-v="33.2">33.2</td><td data-v="22.8">22.8</td><td data-v="-10.4">-10.4</td><td data-v="0.2">0.2</td><td data-v="-0.6">-0.6</td></tr>
+<tr><td>KECP</td><td>Northwest Florida Beaches International Airport</td><td data-v="48.5">48.5</td><td data-v="38.1">38.1</td><td data-v="-10.4">-10.4</td><td data-v="0.2">0.2</td><td data-v="-3.1">-3.1</td></tr>
+<tr><td>KBXM</td><td>Brunswick Executive Airport</td><td data-v="37.5">37.5</td><td data-v="27.2">27.2</td><td data-v="-10.3">-10.3</td><td data-v="3.8">3.8</td><td data-v="-0.8">-0.8</td></tr>
+<tr><td>KLMT</td><td>Crater Lake-Klamath Regional Airport</td><td data-v="28.3">28.3</td><td data-v="18.0">18.0</td><td data-v="-10.3">-10.3</td><td data-v="3.9">3.9</td><td data-v="-2.1">-2.1</td></tr>
+<tr><td>KBFI</td><td>King County International Airport - Boeing Field</td><td data-v="29.9">29.9</td><td data-v="19.6">19.6</td><td data-v="-10.3">-10.3</td><td data-v="3.7">3.7</td><td data-v="-1.1">-1.1</td></tr>
+<tr><td>KAHN</td><td>Athens Ben Epps Airport</td><td data-v="21.9">21.9</td><td data-v="11.7">11.7</td><td data-v="-10.2">-10.2</td><td data-v="4.3">4.3</td><td data-v="-2.8">-2.8</td></tr>
+<tr><td>KLUK</td><td>Cincinnati Municipal Airport Lunken Field</td><td data-v="23.5">23.5</td><td data-v="13.3">13.3</td><td data-v="-10.2">-10.2</td><td data-v="10.6">10.6</td><td data-v="-2.4">-2.4</td></tr>
+<tr><td>KLAF</td><td>Purdue University Airport</td><td data-v="25.6">25.6</td><td data-v="15.6">15.6</td><td data-v="-10.0">-10.0</td><td data-v="0.9">0.9</td><td data-v="-2.2">-2.2</td></tr>
+<tr><td>KAGC</td><td>Allegheny County Airport</td><td data-v="22.3">22.3</td><td data-v="12.3">12.3</td><td data-v="-10.0">-10.0</td><td data-v="0.6">0.6</td><td data-v="-1.2">-1.2</td></tr>
+<tr><td>KBTV</td><td>Patrick Leahy Burlington International Airport</td><td data-v="33.5">33.5</td><td data-v="23.5">23.5</td><td data-v="-10.0">-10.0</td><td data-v="2.6">2.6</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KHFD</td><td>Hartford Brainard Airport</td><td data-v="19.8">19.8</td><td data-v="9.8">9.8</td><td data-v="-10.0">-10.0</td><td data-v="3.6">3.6</td><td data-v="-1.7">-1.7</td></tr>
+<tr><td>KHIO</td><td>Portland Hillsboro Airport</td><td data-v="24.7">24.7</td><td data-v="14.7">14.7</td><td data-v="-10.0">-10.0</td><td data-v="2.8">2.8</td><td data-v="-1.5">-1.5</td></tr>
+<tr><td>KIXD</td><td>New Century AirCenter Airport</td><td data-v="23.5">23.5</td><td data-v="13.5">13.5</td><td data-v="-10.0">-10.0</td><td data-v="11.7">11.7</td><td data-v="-6.2">-6.2</td></tr>
+<tr><td>KPDT</td><td>Eastern Oregon Regional Airport at Pendleton</td><td data-v="19.8">19.8</td><td data-v="9.8">9.8</td><td data-v="-10.0">-10.0</td><td data-v="3.5">3.5</td><td data-v="-0.7">-0.7</td></tr>
+<tr><td>KSGF</td><td>Springfield Branson National Airport</td><td data-v="30.5">30.5</td><td data-v="20.5">20.5</td><td data-v="-10.0">-10.0</td><td data-v="4.2">4.2</td><td data-v="-3.6">-3.6</td></tr>
+<tr><td>KTTD</td><td>Portland Troutdale Airport</td><td data-v="22.3">22.3</td><td data-v="12.3">12.3</td><td data-v="-10.0">-10.0</td><td data-v="0.1">0.1</td><td data-v="-2.2">-2.2</td></tr>
+<tr><td>KDBQ</td><td>Dubuque Regional Airport</td><td data-v="18.9">18.9</td><td data-v="8.9">8.9</td><td data-v="-10.0">-10.0</td><td data-v="2.9">2.9</td><td data-v="-2.7">-2.7</td></tr>
+<tr><td>KJAN</td><td>Jackson-Medgar Wiley Evers International Airport</td><td data-v="39.3">39.3</td><td data-v="29.3">29.3</td><td data-v="-10.0">-10.0</td><td data-v="0.7">0.7</td><td data-v="-4.2">-4.2</td></tr>
+<tr><td>KMYF</td><td>Montgomery-Gibbs Executive Airport</td><td data-v="25.0">25.0</td><td data-v="15.1">15.1</td><td data-v="-9.9">-9.9</td><td data-v="2.8">2.8</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KISO</td><td>Kinston Regional Jetport At Stallings Field</td><td data-v="25.9">25.9</td><td data-v="16.0">16.0</td><td data-v="-9.9">-9.9</td><td data-v="4.7">4.7</td><td data-v="-1.7">-1.7</td></tr>
+<tr><td>KLEX</td><td>Blue Grass Airport</td><td data-v="30.5">30.5</td><td data-v="20.6">20.6</td><td data-v="-9.9">-9.9</td><td data-v="2.9">2.9</td><td data-v="0.5">+0.5</td></tr>
+<tr><td>KGUR</td><td>Camp Guernsey Airport</td><td data-v="16.8">16.8</td><td data-v="7.0">7.0</td><td data-v="-9.8">-9.8</td><td data-v="3.3">3.3</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KHXD</td><td>Hilton Head Airport</td><td data-v="24.1">24.1</td><td data-v="14.3">14.3</td><td data-v="-9.8">-9.8</td><td data-v="6.5">6.5</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KLOU</td><td>Bowman Field</td><td data-v="22.9">22.9</td><td data-v="13.1">13.1</td><td data-v="-9.8">-9.8</td><td data-v="12.0">12.0</td><td data-v="-2.7">-2.7</td></tr>
+<tr><td>KBFL</td><td>Meadows Field</td><td data-v="25.9">25.9</td><td data-v="16.1">16.1</td><td data-v="-9.8">-9.8</td><td data-v="1.8">1.8</td><td data-v="-4.2">-4.2</td></tr>
+<tr><td>KSPI</td><td>Abraham Lincoln Capital Airport</td><td data-v="32.9">32.9</td><td data-v="23.1">23.1</td><td data-v="-9.8">-9.8</td><td data-v="0.4">0.4</td><td data-v="-2.6">-2.6</td></tr>
+<tr><td>KTCL</td><td>Tuscaloosa National Airport</td><td data-v="22.3">22.3</td><td data-v="12.6">12.6</td><td data-v="-9.7">-9.7</td><td data-v="4.0">4.0</td><td data-v="-2.2">-2.2</td></tr>
+<tr><td>KDTN</td><td>Shreveport Downtown Airport</td><td data-v="22.9">22.9</td><td data-v="13.2">13.2</td><td data-v="-9.7">-9.7</td><td data-v="2.5">2.5</td><td data-v="-1.9">-1.9</td></tr>
+<tr><td>KLRD</td><td>Laredo International Airport</td><td data-v="30.8">30.8</td><td data-v="21.1">21.1</td><td data-v="-9.7">-9.7</td><td data-v="4.4">4.4</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KPOC</td><td>Brackett Field</td><td data-v="20.7">20.7</td><td data-v="11.0">11.0</td><td data-v="-9.7">-9.7</td><td data-v="3.0">3.0</td><td data-v="-4.9">-4.9</td></tr>
+<tr><td>KABE</td><td>Lehigh Valley International Airport</td><td data-v="46.3">46.3</td><td data-v="36.6">36.6</td><td data-v="-9.7">-9.7</td><td data-v="0.2">0.2</td><td data-v="-3.3">-3.3</td></tr>
+<tr><td>KFPR</td><td>Treasure Coast International Airport</td><td data-v="37.8">37.8</td><td data-v="28.1">28.1</td><td data-v="-9.7">-9.7</td><td data-v="1.9">1.9</td><td data-v="-0.5">-0.5</td></tr>
+<tr><td>KGRR</td><td>Gerald R. Ford International Airport</td><td data-v="46.0">46.0</td><td data-v="36.4">36.4</td><td data-v="-9.6">-9.6</td><td data-v="0.1">0.1</td><td data-v="0.2">+0.2</td></tr>
+<tr><td>KNEW</td><td>Lakefront Airport</td><td data-v="34.7">34.7</td><td data-v="25.1">25.1</td><td data-v="-9.6">-9.6</td><td data-v="0.8">0.8</td><td data-v="-1.3">-1.3</td></tr>
+<tr><td>KALN</td><td>St Louis Regional Airport</td><td data-v="24.7">24.7</td><td data-v="15.1">15.1</td><td data-v="-9.6">-9.6</td><td data-v="2.2">2.2</td><td data-v="-0.8">-0.8</td></tr>
+<tr><td>KUES</td><td>Waukesha County Airport</td><td data-v="20.4">20.4</td><td data-v="10.8">10.8</td><td data-v="-9.6">-9.6</td><td data-v="3.4">3.4</td><td data-v="-2.8">-2.8</td></tr>
+<tr><td>KFLG</td><td>Flagstaff Pulliam Airport</td><td data-v="19.8">19.8</td><td data-v="10.3">10.3</td><td data-v="-9.5">-9.5</td><td data-v="1.1">1.1</td><td data-v="-4.2">-4.2</td></tr>
+<tr><td>KICT</td><td>Wichita Dwight D. Eisenhower National Airport</td><td data-v="36.9">36.9</td><td data-v="27.4">27.4</td><td data-v="-9.5">-9.5</td><td data-v="14.9">14.9</td><td data-v="-2.9">-2.9</td></tr>
+<tr><td>KMBS</td><td>MBS International Airport</td><td data-v="23.8">23.8</td><td data-v="14.3">14.3</td><td data-v="-9.5">-9.5</td><td data-v="5.4">5.4</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KMDH</td><td>Southern Illinois Airport</td><td data-v="28.3">28.3</td><td data-v="18.8">18.8</td><td data-v="-9.5">-9.5</td><td data-v="0.7">0.7</td><td data-v="-1.3">-1.3</td></tr>
+<tr><td>KORF</td><td>Norfolk International Airport</td><td data-v="43.6">43.6</td><td data-v="34.1">34.1</td><td data-v="-9.5">-9.5</td><td data-v="1.1">1.1</td><td data-v="-1.1">-1.1</td></tr>
+<tr><td>KMFE</td><td>McAllen Miller International Airport</td><td data-v="22.9">22.9</td><td data-v="13.4">13.4</td><td data-v="-9.5">-9.5</td><td data-v="10.3">10.3</td><td data-v="-2.5">-2.5</td></tr>
+<tr><td>KCRP</td><td>Corpus Christi International Airport</td><td data-v="42.4">42.4</td><td data-v="33.0">33.0</td><td data-v="-9.4">-9.4</td><td data-v="1.0">1.0</td><td data-v="0.0">+0.0</td></tr>
+<tr><td>KMHR</td><td>Sacramento Mather Airport</td><td data-v="35.4">35.4</td><td data-v="26.0">26.0</td><td data-v="-9.4">-9.4</td><td data-v="3.0">3.0</td><td data-v="-2.9">-2.9</td></tr>
+<tr><td>KAPN</td><td>Alpena County Regional Airport</td><td data-v="26.5">26.5</td><td data-v="17.2">17.2</td><td data-v="-9.3">-9.3</td><td data-v="0.2">0.2</td><td data-v="-0.2">-0.2</td></tr>
+<tr><td>KMWH</td><td>Grant County International Airport</td><td data-v="38.1">38.1</td><td data-v="28.9">28.9</td><td data-v="-9.2">-9.2</td><td data-v="1.0">1.0</td><td data-v="-2.9">-2.9</td></tr>
+<tr><td>KRNO</td><td>Reno Tahoe International Airport</td><td data-v="24.7">24.7</td><td data-v="15.5">15.5</td><td data-v="-9.2">-9.2</td><td data-v="0.5">0.5</td><td data-v="-3.5">-3.5</td></tr>
+<tr><td>KSFF</td><td>Felts Field</td><td data-v="26.2">26.2</td><td data-v="17.0">17.0</td><td data-v="-9.2">-9.2</td><td data-v="2.2">2.2</td><td data-v="0.0">+0.0</td></tr>
+<tr><td>KAPF</td><td>Naples Municipal Airport</td><td data-v="30.5">30.5</td><td data-v="21.4">21.4</td><td data-v="-9.1">-9.1</td><td data-v="0.7">0.7</td><td data-v="-1.0">-1.0</td></tr>
+<tr><td>KBMG</td><td>Monroe County Airport</td><td data-v="20.4">20.4</td><td data-v="11.3">11.3</td><td data-v="-9.1">-9.1</td><td data-v="11.0">11.0</td><td data-v="-0.5">-0.5</td></tr>
+<tr><td>KLWS</td><td>Lewiston Nez Perce County Airport</td><td data-v="28.7">28.7</td><td data-v="19.6">19.6</td><td data-v="-9.1">-9.1</td><td data-v="0.8">0.8</td><td data-v="-1.6">-1.6</td></tr>
+<tr><td>KHWO</td><td>North Perry Airport</td><td data-v="22.6">22.6</td><td data-v="13.6">13.6</td><td data-v="-9.0">-9.0</td><td data-v="3.5">3.5</td><td data-v="-0.5">-0.5</td></tr>
+<tr><td>KASG</td><td>Springdale Municipal Airport</td><td data-v="27.1">27.1</td><td data-v="18.1">18.1</td><td data-v="-9.0">-9.0</td><td data-v="0.1">0.1</td><td data-v="-1.8">-1.8</td></tr>
+<tr><td>KBAK</td><td>Columbus Municipal Airport</td><td data-v="23.5">23.5</td><td data-v="14.5">14.5</td><td data-v="-9.0">-9.0</td><td data-v="5.6">5.6</td><td data-v="-1.9">-1.9</td></tr>
+<tr><td>KMOB</td><td>Mobile Regional Airport</td><td data-v="39.9">39.9</td><td data-v="30.9">30.9</td><td data-v="-9.0">-9.0</td><td data-v="7.7">7.7</td><td data-v="-1.3">-1.3</td></tr>
+<tr><td>KSTC</td><td>Saint Cloud Regional Airport</td><td data-v="26.8">26.8</td><td data-v="17.8">17.8</td><td data-v="-9.0">-9.0</td><td data-v="2.0">2.0</td><td data-v="-3.5">-3.5</td></tr>
+<tr><td>KMYV</td><td>Yuba County Airport</td><td data-v="22.9">22.9</td><td data-v="13.9">13.9</td><td data-v="-9.0">-9.0</td><td data-v="3.7">3.7</td><td data-v="-0.7">-0.7</td></tr>
+<tr><td>KFAR</td><td>Hector International Airport</td><td data-v="32.3">32.3</td><td data-v="23.3">23.3</td><td data-v="-9.0">-9.0</td><td data-v="6.8">6.8</td><td data-v="-0.9">-0.9</td></tr>
+<tr><td>KGON</td><td>Groton New London Airport</td><td data-v="20.1">20.1</td><td data-v="11.2">11.2</td><td data-v="-8.9">-8.9</td><td data-v="3.3">3.3</td><td data-v="-0.4">-0.4</td></tr>
+<tr><td>KCPS</td><td>St Louis Downtown Airport</td><td data-v="19.8">19.8</td><td data-v="10.9">10.9</td><td data-v="-8.9">-8.9</td><td data-v="8.3">8.3</td><td data-v="-1.0">-1.0</td></tr>
+<tr><td>KBRO</td><td>Brownsville South Padre Island International Airport</td><td data-v="32.9">32.9</td><td data-v="24.0">24.0</td><td data-v="-8.9">-8.9</td><td data-v="2.0">2.0</td><td data-v="-1.6">-1.6</td></tr>
+<tr><td>KDEC</td><td>Decatur Airport</td><td data-v="23.2">23.2</td><td data-v="14.3">14.3</td><td data-v="-8.9">-8.9</td><td data-v="2.8">2.8</td><td data-v="-1.3">-1.3</td></tr>
+<tr><td>KSUS</td><td>Spirit of St Louis Airport</td><td data-v="36.9">36.9</td><td data-v="28.0">28.0</td><td data-v="-8.9">-8.9</td><td data-v="2.2">2.2</td><td data-v="-0.3">-0.3</td></tr>
+<tr><td>KSQL</td><td>San Carlos Airport</td><td data-v="18.6">18.6</td><td data-v="9.8">9.8</td><td data-v="-8.8">-8.8</td><td data-v="0.9">0.9</td><td data-v="0.1">+0.1</td></tr>
+<tr><td>KYIP</td><td>Willow Run Airport</td><td data-v="29.3">29.3</td><td data-v="20.5">20.5</td><td data-v="-8.8">-8.8</td><td data-v="1.9">1.9</td><td data-v="-3.2">-3.2</td></tr>
+<tr><td>KALO</td><td>Waterloo Regional Airport</td><td data-v="31.7">31.7</td><td data-v="23.0">23.0</td><td data-v="-8.7">-8.7</td><td data-v="4.3">4.3</td><td data-v="-1.5">-1.5</td></tr>
+<tr><td>KMOT</td><td>Minot International Airport</td><td data-v="21.9">21.9</td><td data-v="13.2">13.2</td><td data-v="-8.7">-8.7</td><td data-v="4.1">4.1</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KVLD</td><td>Valdosta Regional Airport</td><td data-v="17.4">17.4</td><td data-v="8.7">8.7</td><td data-v="-8.7">-8.7</td><td data-v="3.4">3.4</td><td data-v="-1.5">-1.5</td></tr>
+<tr><td>KTIW</td><td>Tacoma Narrows Airport</td><td data-v="19.8">19.8</td><td data-v="11.2">11.2</td><td data-v="-8.6">-8.6</td><td data-v="4.1">4.1</td><td data-v="-0.7">-0.7</td></tr>
+<tr><td>KHHR</td><td>Jack Northrop Field Hawthorne Municipal Airport</td><td data-v="22.9">22.9</td><td data-v="14.3">14.3</td><td data-v="-8.6">-8.6</td><td data-v="0.9">0.9</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KOZR</td><td>Cairns AAF (Fort Rucker) Air Field</td><td data-v="37.2">37.2</td><td data-v="28.7">28.7</td><td data-v="-8.5">-8.5</td><td data-v="3.3">3.3</td><td data-v="-0.7">-0.7</td></tr>
+<tr><td>KMRB</td><td>Eastern WV Regional Airport/Shepherd Field</td><td data-v="39.6">39.6</td><td data-v="31.1">31.1</td><td data-v="-8.5">-8.5</td><td data-v="5.4">5.4</td><td data-v="-5.6">-5.6</td></tr>
+<tr><td>KTIX</td><td>Space Coast Regional Airport</td><td data-v="20.7">20.7</td><td data-v="12.2">12.2</td><td data-v="-8.5">-8.5</td><td data-v="5.3">5.3</td><td data-v="-0.4">-0.4</td></tr>
+<tr><td>KFUL</td><td>Fullerton Municipal Airport</td><td data-v="20.1">20.1</td><td data-v="11.9">11.9</td><td data-v="-8.2">-8.2</td><td data-v="1.3">1.3</td><td data-v="-1.6">-1.6</td></tr>
+<tr><td>KOWD</td><td>Norwood Memorial Airport</td><td data-v="24.1">24.1</td><td data-v="15.9">15.9</td><td data-v="-8.2">-8.2</td><td data-v="3.9">3.9</td><td data-v="2.1">+2.1</td></tr>
+<tr><td>KFNT</td><td>Bishop International Airport</td><td data-v="30.8">30.8</td><td data-v="22.6">22.6</td><td data-v="-8.2">-8.2</td><td data-v="6.1">6.1</td><td data-v="-0.6">-0.6</td></tr>
+<tr><td>KHOB</td><td>Lea County Regional Airport</td><td data-v="17.7">17.7</td><td data-v="9.5">9.5</td><td data-v="-8.2">-8.2</td><td data-v="0.1">0.1</td><td data-v="-3.1">-3.1</td></tr>
+<tr><td>KSBY</td><td>Salisbury Ocean City Wicomico Regional Airport</td><td data-v="21.0">21.0</td><td data-v="12.9">12.9</td><td data-v="-8.1">-8.1</td><td data-v="3.4">3.4</td><td data-v="-0.9">-0.9</td></tr>
+<tr><td>KLIT</td><td>Bill &amp; Hillary Clinton National Airport/Adams Field</td><td data-v="31.7">31.7</td><td data-v="23.6">23.6</td><td data-v="-8.1">-8.1</td><td data-v="1.1">1.1</td><td data-v="-1.8">-1.8</td></tr>
+<tr><td>KCGI</td><td>Cape Girardeau Regional Airport</td><td data-v="18.0">18.0</td><td data-v="10.0">10.0</td><td data-v="-8.0">-8.0</td><td data-v="4.0">4.0</td><td data-v="-1.8">-1.8</td></tr>
+<tr><td>KOSH</td><td>Wittman Regional Airport</td><td data-v="43.0">43.0</td><td data-v="35.0">35.0</td><td data-v="-8.0">-8.0</td><td data-v="2.8">2.8</td><td data-v="-2.2">-2.2</td></tr>
+<tr><td>KSRQ</td><td>Sarasota Bradenton International Airport</td><td data-v="40.8">40.8</td><td data-v="32.8">32.8</td><td data-v="-8.0">-8.0</td><td data-v="0.2">0.2</td><td data-v="-2.7">-2.7</td></tr>
+<tr><td>KEYW</td><td>Key West International Airport</td><td data-v="22.9">22.9</td><td data-v="15.0">15.0</td><td data-v="-7.9">-7.9</td><td data-v="1.4">1.4</td><td data-v="-0.2">-0.2</td></tr>
+<tr><td>KSHV</td><td>Shreveport Regional Airport</td><td data-v="25.0">25.0</td><td data-v="17.1">17.1</td><td data-v="-7.9">-7.9</td><td data-v="11.7">11.7</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KDXR</td><td>Danbury Municipal Airport</td><td data-v="18.3">18.3</td><td data-v="10.5">10.5</td><td data-v="-7.8">-7.8</td><td data-v="5.1">5.1</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KJLN</td><td>Joplin Regional Airport</td><td data-v="25.0">25.0</td><td data-v="17.2">17.2</td><td data-v="-7.8">-7.8</td><td data-v="4.6">4.6</td><td data-v="-2.2">-2.2</td></tr>
+<tr><td>KJVL</td><td>Southern Wisconsin Regional Airport</td><td data-v="22.6">22.6</td><td data-v="14.8">14.8</td><td data-v="-7.8">-7.8</td><td data-v="5.4">5.4</td><td data-v="-1.2">-1.2</td></tr>
+<tr><td>KGYY</td><td>Gary/Chicago International Airport</td><td data-v="21.9">21.9</td><td data-v="14.1">14.1</td><td data-v="-7.8">-7.8</td><td data-v="0.7">0.7</td><td data-v="-1.0">-1.0</td></tr>
+<tr><td>KGPT</td><td>Gulfport Biloxi International Airport</td><td data-v="44.5">44.5</td><td data-v="36.7">36.7</td><td data-v="-7.8">-7.8</td><td data-v="0.4">0.4</td><td data-v="-0.5">-0.5</td></tr>
+<tr><td>KMLU</td><td>Monroe Regional Airport</td><td data-v="39.6">39.6</td><td data-v="31.9">31.9</td><td data-v="-7.7">-7.7</td><td data-v="3.6">3.6</td><td data-v="-0.5">-0.5</td></tr>
+<tr><td>KMIC</td><td>Crystal Airport</td><td data-v="20.7">20.7</td><td data-v="13.0">13.0</td><td data-v="-7.7">-7.7</td><td data-v="0.4">0.4</td><td data-v="-0.1">-0.1</td></tr>
+<tr><td>KCOU</td><td>Columbia Regional Airport</td><td data-v="20.4">20.4</td><td data-v="12.8">12.8</td><td data-v="-7.6">-7.6</td><td data-v="2.6">2.6</td><td data-v="1.0">+1.0</td></tr>
+<tr><td>KLHW</td><td>MidCoast Regional Airport at Wright Army Airfield</td><td data-v="36.9">36.9</td><td data-v="29.3">29.3</td><td data-v="-7.6">-7.6</td><td data-v="3.9">3.9</td><td data-v="-0.2">-0.2</td></tr>
+<tr><td>KSMF</td><td>Sacramento International Airport</td><td data-v="46.3">46.3</td><td data-v="38.7">38.7</td><td data-v="-7.6">-7.6</td><td data-v="0.8">0.8</td><td data-v="-1.1">-1.1</td></tr>
+<tr><td>KGFK</td><td>Grand Forks International Airport</td><td data-v="34.7">34.7</td><td data-v="27.2">27.2</td><td data-v="-7.5">-7.5</td><td data-v="0.3">0.3</td><td data-v="-1.3">-1.3</td></tr>
+<tr><td>KOAK</td><td>Oakland San Francisco Bay Airport</td><td data-v="75.9">75.9</td><td data-v="68.4">68.4</td><td data-v="-7.5">-7.5</td><td data-v="5.7">5.7</td><td data-v="-0.1">-0.1</td></tr>
+<tr><td>KSBA</td><td>Santa Barbara Municipal Airport</td><td data-v="43.9">43.9</td><td data-v="36.5">36.5</td><td data-v="-7.4">-7.4</td><td data-v="4.6">4.6</td><td data-v="-0.3">-0.3</td></tr>
+<tr><td>KEVB</td><td>New Smyrna Beach Municipal Airport</td><td data-v="24.4">24.4</td><td data-v="17.1">17.1</td><td data-v="-7.3">-7.3</td><td data-v="0.7">0.7</td><td data-v="-0.5">-0.5</td></tr>
+<tr><td>KOKC</td><td>OKC Will Rogers World Airport</td><td data-v="44.5">44.5</td><td data-v="37.2">37.2</td><td data-v="-7.3">-7.3</td><td data-v="1.9">1.9</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KSGJ</td><td>Northeast Florida Regional Airport</td><td data-v="30.2">30.2</td><td data-v="23.0">23.0</td><td data-v="-7.2">-7.2</td><td data-v="3.2">3.2</td><td data-v="-0.6">-0.6</td></tr>
+<tr><td>KGEG</td><td>Spokane International Airport</td><td data-v="82.6">82.6</td><td data-v="75.4">75.4</td><td data-v="-7.2">-7.2</td><td data-v="4.8">4.8</td><td data-v="1.0">+1.0</td></tr>
+<tr><td>KBED</td><td>Laurence G Hanscom Field</td><td data-v="36.6">36.6</td><td data-v="29.7">29.7</td><td data-v="-6.9">-6.9</td><td data-v="4.0">4.0</td><td data-v="-2.1">-2.1</td></tr>
+<tr><td>KCIC</td><td>Chico Regional Airport</td><td data-v="21.9">21.9</td><td data-v="15.0">15.0</td><td data-v="-6.9">-6.9</td><td data-v="1.4">1.4</td><td data-v="0.4">+0.4</td></tr>
+<tr><td>KENW</td><td>Kenosha Regional Airport</td><td data-v="31.7">31.7</td><td data-v="24.8">24.8</td><td data-v="-6.9">-6.9</td><td data-v="1.0">1.0</td><td data-v="-2.6">-2.6</td></tr>
+<tr><td>KPIE</td><td>St. Petersburg Clearwater International Airport</td><td data-v="47.9">47.9</td><td data-v="41.0">41.0</td><td data-v="-6.9">-6.9</td><td data-v="0.5">0.5</td><td data-v="0.9">+0.9</td></tr>
+<tr><td>TJPS</td><td>Mercedita International Airport</td><td data-v="23.2">23.2</td><td data-v="16.3">16.3</td><td data-v="-6.9">-6.9</td><td data-v="1.9">1.9</td><td data-v="1.2">+1.2</td></tr>
+<tr><td>KSUX</td><td>Sioux Gateway Airport / Brigadier General Bud Day Field</td><td data-v="37.5">37.5</td><td data-v="30.7">30.7</td><td data-v="-6.8">-6.8</td><td data-v="0.9">0.9</td><td data-v="-1.5">-1.5</td></tr>
+<tr><td>KBMI</td><td>Central Illinois Regional Airport at Bloomington-Normal</td><td data-v="30.2">30.2</td><td data-v="23.5">23.5</td><td data-v="-6.7">-6.7</td><td data-v="0.1">0.1</td><td data-v="0.6">+0.6</td></tr>
+<tr><td>KHQZ</td><td>Mesquite Metro Airport</td><td data-v="27.4">27.4</td><td data-v="20.8">20.8</td><td data-v="-6.6">-6.6</td><td data-v="6.9">6.9</td><td data-v="-1.1">-1.1</td></tr>
+<tr><td>KFSI</td><td>Henry Post Army Air Field</td><td data-v="21.9">21.9</td><td data-v="15.4">15.4</td><td data-v="-6.5">-6.5</td><td data-v="1.0">1.0</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KGCK</td><td>Garden City Regional Airport</td><td data-v="18.6">18.6</td><td data-v="12.3">12.3</td><td data-v="-6.3">-6.3</td><td data-v="4.5">4.5</td><td data-v="-2.6">-2.6</td></tr>
+<tr><td>KLOL</td><td>Derby Field</td><td data-v="12.8">12.8</td><td data-v="6.5">6.5</td><td data-v="-6.3">-6.3</td><td data-v="1.3">1.3</td><td data-v="-0.1">-0.1</td></tr>
+<tr><td>KCDW</td><td>Essex County Airport</td><td data-v="25.0">25.0</td><td data-v="18.8">18.8</td><td data-v="-6.2">-6.2</td><td data-v="3.3">3.3</td><td data-v="1.1">+1.1</td></tr>
+<tr><td>KVQQ</td><td>Cecil Airport</td><td data-v="18.3">18.3</td><td data-v="12.2">12.2</td><td data-v="-6.1">-6.1</td><td data-v="0.6">0.6</td><td data-v="-2.8">-2.8</td></tr>
+<tr><td>KHUM</td><td>Houma Terrebonne Airport</td><td data-v="20.7">20.7</td><td data-v="14.7">14.7</td><td data-v="-6.0">-6.0</td><td data-v="2.5">2.5</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>PHTO</td><td>Hilo International Airport</td><td data-v="36.9">36.9</td><td data-v="31.0">31.0</td><td data-v="-5.9">-5.9</td><td data-v="4.7">4.7</td><td data-v="2.1">+2.1</td></tr>
+<tr><td>KCMH</td><td>John Glenn Columbus International Airport</td><td data-v="65.5">65.5</td><td data-v="59.8">59.8</td><td data-v="-5.7">-5.7</td><td data-v="0.1">0.1</td><td data-v="-2.0">-2.0</td></tr>
+<tr><td>KGLS</td><td>Scholes International At Galveston Airport</td><td data-v="28.3">28.3</td><td data-v="22.6">22.6</td><td data-v="-5.7">-5.7</td><td data-v="0.2">0.2</td><td data-v="-0.6">-0.6</td></tr>
+<tr><td>KCID</td><td>The Eastern Iowa Airport</td><td data-v="29.0">29.0</td><td data-v="23.4">23.4</td><td data-v="-5.6">-5.6</td><td data-v="4.7">4.7</td><td data-v="-0.9">-0.9</td></tr>
+<tr><td>KTTS</td><td>Space Florida Launch and Landing Facility</td><td data-v="29.0">29.0</td><td data-v="23.5">23.5</td><td data-v="-5.5">-5.5</td><td data-v="0.4">0.4</td><td data-v="-0.3">-0.3</td></tr>
+<tr><td>PAJN</td><td>Juneau International Airport</td><td data-v="26.8">26.8</td><td data-v="21.3">21.3</td><td data-v="-5.5">-5.5</td><td data-v="0.5">0.5</td><td data-v="2.0">+2.0</td></tr>
+<tr><td>KMGM</td><td>Montgomery Regional (Dannelly Field) Airport</td><td data-v="42.1">42.1</td><td data-v="36.8">36.8</td><td data-v="-5.3">-5.3</td><td data-v="7.5">7.5</td><td data-v="1.3">+1.3</td></tr>
+<tr><td>KLWM</td><td>Lawrence Municipal Airport</td><td data-v="23.2">23.2</td><td data-v="17.9">17.9</td><td data-v="-5.3">-5.3</td><td data-v="3.2">3.2</td><td data-v="3.1">+3.1</td></tr>
+<tr><td>KMEI</td><td>Key Field / Meridian Regional Airport</td><td data-v="18.9">18.9</td><td data-v="13.8">13.8</td><td data-v="-5.1">-5.1</td><td data-v="0.1">0.1</td><td data-v="-2.2">-2.2</td></tr>
+<tr><td>KSLI</td><td>Los Alamitos Army Air Field</td><td data-v="21.9">21.9</td><td data-v="16.8">16.8</td><td data-v="-5.1">-5.1</td><td data-v="7.8">7.8</td><td data-v="-2.3">-2.3</td></tr>
+<tr><td>KTVL</td><td>Lake Tahoe Airport</td><td data-v="20.7">20.7</td><td data-v="25.6">25.6</td><td data-v="4.9">+4.9</td><td data-v="0.1">0.1</td><td data-v="11.7">+11.7</td></tr>
+<tr><td>KONT</td><td>Ontario International Airport</td><td data-v="23.8">23.8</td><td data-v="19.0">19.0</td><td data-v="-4.8">-4.8</td><td data-v="0.8">0.8</td><td data-v="0.0">+0.0</td></tr>
+<tr><td>KNUQ</td><td>Moffett Federal Airfield</td><td data-v="18.0">18.0</td><td data-v="13.5">13.5</td><td data-v="-4.5">-4.5</td><td data-v="0.5">0.5</td><td data-v="-1.4">-1.4</td></tr>
+<tr><td>KFLO</td><td>Florence Regional Airport</td><td data-v="24.4">24.4</td><td data-v="20.3">20.3</td><td data-v="-4.1">-4.1</td><td data-v="9.9">9.9</td><td data-v="-0.9">-0.9</td></tr>
+<tr><td>KHGR</td><td>Hagerstown Regional Richard A Henson Field</td><td data-v="18.9">18.9</td><td data-v="14.9">14.9</td><td data-v="-4.0">-4.0</td><td data-v="4.0">4.0</td><td data-v="2.3">+2.3</td></tr>
+<tr><td>KWAL</td><td>Wallops Flight Facility Airport</td><td data-v="18.3">18.3</td><td data-v="14.5">14.5</td><td data-v="-3.8">-3.8</td><td data-v="0.2">0.2</td><td data-v="-0.8">-0.8</td></tr>
+<tr><td>KCGF</td><td>Cuyahoga County Airport</td><td data-v="22.3">22.3</td><td data-v="18.9">18.9</td><td data-v="-3.4">-3.4</td><td data-v="4.6">4.6</td><td data-v="3.7">+3.7</td></tr>
+<tr><td>KTOA</td><td>Zamperini Field</td><td data-v="21.0">21.0</td><td data-v="17.6">17.6</td><td data-v="-3.4">-3.4</td><td data-v="0.8">0.8</td><td data-v="2.8">+2.8</td></tr>
+<tr><td>KABI</td><td>Abilene Regional Airport</td><td data-v="40.8">40.8</td><td data-v="37.7">37.7</td><td data-v="-3.1">-3.1</td><td data-v="0.9">0.9</td><td data-v="1.2">+1.2</td></tr>
+<tr><td>KCWA</td><td>Central Wisconsin Airport</td><td data-v="21.0">21.0</td><td data-v="19.2">19.2</td><td data-v="-1.8">-1.8</td><td data-v="1.8">1.8</td><td data-v="2.2">+2.2</td></tr>
+<tr><td>KGCN</td><td>Grand Canyon National Park Airport</td><td data-v="37.5">37.5</td><td data-v="38.1">38.1</td><td data-v="0.6">+0.6</td><td data-v="0.3">0.3</td><td data-v="7.0">+7.0</td></tr>
+</tbody></table></div>
+<h2>Side views</h2>
+<p class="note">The ten largest changes, then 5 more airports. Heights in the plots are above the tower's own ground, those in the captions above the field elevation. Red is the cab roof, orange the new eye height, black the old shipped height, blue the FAA height.</p>
+<div class="plots">
+<figure><img src="KBIL.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KBIL"><figcaption>KBIL Billings Logan International Airport: 40.2 m to 7.9 m</figcaption></figure>
+<figure><img src="KAPA.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KAPA"><figcaption>KAPA Centennial Airport: 53.3 m to 21.4 m</figcaption></figure>
+<figure><img src="KBUR.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KBUR"><figcaption>KBUR Hollywood Burbank/Bob Hope Airport: 33.8 m to 5.9 m</figcaption></figure>
+<figure><img src="KLBE.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KLBE"><figcaption>KLBE Arnold Palmer Regional Airport: 25.3 m to -1.9 m</figcaption></figure>
+<figure><img src="KSBD.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KSBD"><figcaption>KSBD San Bernardino International Airport: 44.2 m to 18.1 m</figcaption></figure>
+<figure><img src="KSCH.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KSCH"><figcaption>KSCH Schenectady County Airport: 18.9 m to -4.4 m</figcaption></figure>
+<figure><img src="KMGE.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KMGE"><figcaption>KMGE Dobbins Air Reserve Base: 34.7 m to 11.6 m</figcaption></figure>
+<figure><img src="KMRY.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KMRY"><figcaption>KMRY Monterey Regional Airport: 28.0 m to 5.0 m</figcaption></figure>
+<figure><img src="KTUL.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KTUL"><figcaption>KTUL Tulsa International Airport: 54.6 m to 31.9 m</figcaption></figure>
+<figure><img src="KFHU.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KFHU"><figcaption>KFHU Sierra Vista Municipal Airport / Libby Army Air Field: 28.7 m to 6.1 m</figcaption></figure>
+<figure><img src="KBVI.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KBVI"><figcaption>KBVI Beaver County Airport: 16.8 m to 2.4 m</figcaption></figure>
+<figure><img src="KSFO.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KSFO"><figcaption>KSFO San Francisco International Airport: 74.7 m to 62.5 m</figcaption></figure>
+<figure><img src="KOAK.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KOAK"><figcaption>KOAK Oakland San Francisco Bay Airport: 75.9 m to 68.4 m</figcaption></figure>
+<figure><img src="KSJC.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KSJC"><figcaption>KSJC Mineta San Jose International Airport: 33.2 m to 21.4 m</figcaption></figure>
+<figure><img src="KSMF.webp" width="644" height="644" loading="lazy" alt="Side view of the scan at KSMF"><figcaption>KSMF Sacramento International Airport: 46.3 m to 38.7 m</figcaption></figure>
+</div>
+<h2>Towers left as they are</h2>
+<div class="wrap"><table>
+<thead><tr><th scope="col">ICAO</th><th scope="col">Name</th><th scope="col">Why</th></tr></thead>
+<tbody>
+<tr><th colspan="3" scope="rowgroup">Left out after looking (2)</th></tr>
+<tr><td>KADW</td><td>Joint Base Andrews</td><td>The line sits on a dome about 5 m wide above the cab roof, not on the roof.</td></tr>
+<tr><td>KTXK</td><td>Texarkana Regional Airport (Webb Field)</td><td>The line sits about 5 m too low, on the walkway below the cab; the roof itself has only a few points.</td></tr>
+<tr><th colspan="3" scope="rowgroup">Not clear in the scan (242)</th></tr>
+<tr><td>CYYC</td><td>Calgary International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>CYYZ</td><td>Lester B. Pearson International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KABQ</td><td>Albuquerque International Sunport</td><td>Too few points; the flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KACK</td><td>Nantucket Memorial Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KADM</td><td>Ardmore Municipal Airport</td><td>Too few points</td></tr>
+<tr><td>KADS</td><td>Addison Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KAEX</td><td>Alexandria International Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; a second flat surface close under the roof</td></tr>
+<tr><td>KAID</td><td>Anderson Municipal Darlington Field</td><td>The flat surface is too small for a cab roof</td></tr>
+<tr><td>KALW</td><td>Walla Walla Regional Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KAPG</td><td>Phillips Army Air Field</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KAPH</td><td>Mary Walker LZ Airport</td><td>The flat surface is too small for a cab roof; the roof is under 9 m; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KARA</td><td>Acadiana Regional Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KASE</td><td>Aspen-Pitkin Co/Sardy Field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KATL</td><td>Hartsfield Jackson Atlanta International Airport</td><td>The roof found is over 15 m from the listed tower; the flat surface is too wide for a cab roof; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KAUS</td><td>Austin Bergstrom International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KAVP</td><td>Wilkes Barre Scranton International Airport</td><td>No scan data</td></tr>
+<tr><td>KBDL</td><td>Bradley International Airport</td><td>Too few points; the flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KBDR</td><td>Igor I Sikorsky Memorial Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KBEC</td><td>Beech Factory Airport</td><td>The flat surface is too small for a cab roof</td></tr>
+<tr><td>KBEH</td><td>Southwest Michigan Regional Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; a second flat surface close under the roof; the roof is under 9 m</td></tr>
+<tr><td>KBFM</td><td>Mobile Downtown Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KBIF</td><td>Biggs Army Air Field (Fort Bliss)</td><td>No tower found in the scan</td></tr>
+<tr><td>KBIS</td><td>Bismarck Municipal Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KBJC</td><td>Rocky Mountain Metropolitan Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; a second flat surface close under the roof</td></tr>
+<tr><td>KBKL</td><td>Burke Lakefront Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KBLI</td><td>Bellingham International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KBNA</td><td>Nashville International Airport</td><td>The flat surface is too small for a cab roof</td></tr>
+<tr><td>KBOI</td><td>Boise Air Terminal/Gowen field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KBOS</td><td>Boston Logan International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KBPG</td><td>Big Spring Mc Mahon-Wrinkle Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KBPT</td><td>Jack Brooks Regional Airport</td><td>Too few points</td></tr>
+<tr><td>KBWI</td><td>Baltimore/Washington International Thurgood Marshal Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KCAK</td><td>Akron Canton Regional Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KCHA</td><td>Chattanooga Metropolitan Airport (Lovell Field)</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KCHO</td><td>Charlottesville Albemarle Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KCHS</td><td>Charleston International Airport</td><td>The flat surface is too small for a cab roof</td></tr>
+<tr><td>KCKB</td><td>North Central West Virginia Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KCLE</td><td>Cleveland Hopkins International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KCLT</td><td>Charlotte Douglas International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KCMY</td><td>Sparta Fort McCoy Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KCNW</td><td>TSTC Waco Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KCOS</td><td>Colorado Springs Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KCRE</td><td>Grand Strand Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KCRW</td><td>Yeager Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KCSM</td><td>Clinton Sherman Airport</td><td>Too few points; the flat surface is too small for a cab roof; the roof is over 12 m below the FAA height; the roof is under 9 m</td></tr>
+<tr><td>KCVG</td><td>Cincinnati Northern Kentucky International Airport</td><td>The flat surface is too small for a cab roof; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KCWF</td><td>Chennault International Airport</td><td>The roof found is over 15 m from the listed tower; the roof is above the FAA height</td></tr>
+<tr><td>KCYS</td><td>Cheyenne Regional Jerry Olson Field</td><td>The flat surface is too small for a cab roof</td></tr>
+<tr><td>KDAA</td><td>Davison Army Air Field</td><td>The roof found is over 15 m from the listed tower; the flat surface is too wide for a cab roof; the roof is over 12 m below the FAA height; a second flat surface close under the roof</td></tr>
+<tr><td>KDAY</td><td>James M. Cox Dayton International Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KDCA</td><td>Ronald Reagan Washington National Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; a second flat surface close under the roof</td></tr>
+<tr><td>KDEN</td><td>Denver International Airport</td><td>The flat surface is too small for a cab roof. A height worked out by hand exists and is not applied here</td></tr>
+<tr><td>KDET</td><td>Coleman A. Young Municipal Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KDFW</td><td>Dallas Fort Worth International Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KDLF</td><td>Laughlin Air Force Base</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; a second flat surface close under the roof</td></tr>
+<tr><td>KDNV</td><td>Vermilion Regional Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KDPG</td><td>Michael AAF (Dugway Proving Ground) Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KDSM</td><td>Des Moines International Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KDTW</td><td>Detroit Metropolitan Wayne County Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KDVT</td><td>Phoenix Deer Valley Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; a second flat surface close under the roof; the roof is under 9 m</td></tr>
+<tr><td>KDWH</td><td>David Wayne Hooks Memorial Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KECG</td><td>Elizabeth City Regional Airport &amp; Coast Guard Air Station</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KEKM</td><td>Elkhart Municipal Airport</td><td>The roof found is over 15 m from the listed tower; the roof is above the FAA height</td></tr>
+<tr><td>KELD</td><td>South Arkansas Regional Airport at Goodwin Field</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KELM</td><td>Elmira Corning Regional Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KELP</td><td>El Paso International Airport</td><td>Too few points</td></tr>
+<tr><td>KEOD</td><td>Sabre Army Heliport (Fort Campbell)</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KERI</td><td>Erie International Tom Ridge Field</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KEUG</td><td>Mahlon Sweet Field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KEWR</td><td>Newark Liberty International Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KFAT</td><td>Fresno Yosemite International Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KFAY</td><td>Fayetteville Regional Grannis Field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KFBG</td><td>Simmons Army Air Field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KFCM</td><td>Flying Cloud Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KFCS</td><td>Butts AAF (Fort Carson) Air Field</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; the roof is under 9 m</td></tr>
+<tr><td>KFLL</td><td>Fort Lauderdale Hollywood International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KFMN</td><td>Four Corners Regional Airport</td><td>No scan data</td></tr>
+<tr><td>KFMY</td><td>Page Field</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KFOE</td><td>Topeka Regional Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KFSD</td><td>Sioux Falls Regional Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KFSM</td><td>Fort Smith Regional Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KFTY</td><td>Fulton County Airport Brown Field</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KFWA</td><td>Fort Wayne International Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KFXE</td><td>Fort Lauderdale Executive Airport</td><td>The roof found is over 15 m from the listed tower; a second flat surface close under the roof</td></tr>
+<tr><td>KGCC</td><td>Northeast Wyoming Regional Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KGJT</td><td>Grand Junction Regional Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KGMU</td><td>Greenville Downtown Airport</td><td>The roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KGOV</td><td>Grayling Army Air Field</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; the roof is under 9 m</td></tr>
+<tr><td>KGRB</td><td>Austin Straubel International Airport</td><td>Too few points</td></tr>
+<tr><td>KGRF</td><td>Gray Army Air Field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KGRK</td><td>Robert Gray  Army Air Field Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KGSB</td><td>Seymour Johnson Air Force Base</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KGSO</td><td>Piedmont Triad International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KGTB</td><td>Wheeler Sack Army Air Field</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KGTF</td><td>Great Falls International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KGTR</td><td>Golden Triangle Regional Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KGVT</td><td>Majors Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KGWO</td><td>Greenwood–Leflore Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KH34</td><td>Huntsville Municipal Airport</td><td>The roof is under 9 m; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KHFF</td><td>Mackall Army Air Field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KHKS</td><td>Hawkins Field</td><td>Too few points</td></tr>
+<tr><td>KHLG</td><td>Wheeling Ohio County Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KHLN</td><td>Helena Regional Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KHOP</td><td>Campbell Army Airfield (Fort Campbell)</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KHOT</td><td>Memorial Field Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KHOU</td><td>William P. Hobby Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KHTS</td><td>Tri-State Airport / Milton J. Ferguson Field</td><td>A second flat surface close under the roof; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KHUA</td><td>Redstone Army Air Field</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KHVN</td><td>Tweed New Haven Airport</td><td>Too few points; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KHYA</td><td>Cape Cod Gateway Airport</td><td>The roof found is over 15 m from the listed tower; the roof is above the FAA height</td></tr>
+<tr><td>KIAB</td><td>McConnell Air Force Base</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KIAD</td><td>Washington Dulles International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KIAG</td><td>Niagara Falls International Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KIAH</td><td>George Bush Intercontinental Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KIDA</td><td>Idaho Falls Regional Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KIPT</td><td>Williamsport Regional Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KISM</td><td>Kissimmee Gateway Airport</td><td>The roof found is over 15 m from the listed tower; the flat surface is too wide for a cab roof; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KISP</td><td>Long Island MacArthur Airport</td><td>The roof found is over 15 m from the listed tower; the roof is above the FAA height</td></tr>
+<tr><td>KJEF</td><td>Jefferson City Memorial Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KJFK</td><td>John F. Kennedy International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KJST</td><td>John Murtha Johnstown Cambria County Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KJXN</td><td>Jackson County Airport/Reynolds Field</td><td>Too few points</td></tr>
+<tr><td>KLAN</td><td>Capital Region International Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KLAS</td><td>Harry Reid International Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KLAW</td><td>Lawton Fort Sill Regional Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KLAX</td><td>Los Angeles International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof. A height worked out by hand exists and is not applied here</td></tr>
+<tr><td>KLCK</td><td>Rickenbacker International Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; a second flat surface close under the roof</td></tr>
+<tr><td>KLEB</td><td>Lebanon Municipal Airport</td><td>Too few points</td></tr>
+<tr><td>KLGA</td><td>LaGuardia Airport</td><td>The roof is over 12 m below the FAA height</td></tr>
+<tr><td>KLGF</td><td>Laguna Army Airfield</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KLNS</td><td>Lancaster Airport</td><td>The roof found is over 15 m from the listed tower; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KLSF</td><td>Lawson Army Air Field (Fort Benning)</td><td>No scan data</td></tr>
+<tr><td>KLTS</td><td>Altus Air Force Base</td><td>Too few points</td></tr>
+<tr><td>KLYH</td><td>Lynchburg Regional Airport - Preston Glenn Field</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; the roof is under 9 m</td></tr>
+<tr><td>KMCI</td><td>Kansas City International Airport</td><td>The roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof; the roof is over 12 m below the FAA height; a second flat surface close under the roof; the roof is under 9 m</td></tr>
+<tr><td>KMCO</td><td>Orlando International Airport</td><td>The flat surface is too small for a cab roof; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KMDT</td><td>Harrisburg International Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KMDW</td><td>Chicago Midway International Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KMEM</td><td>Frederick W. Smith International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KMFD</td><td>Mansfield Lahm Regional Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KMFR</td><td>Rogue Valley International Medford Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KMGW</td><td>Morgantown Municipal Airport Walter L. (Bill) Hart Field</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KMHT</td><td>Manchester-Boston Regional Airport</td><td>The roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof; the roof is over 12 m below the FAA height; a second flat surface close under the roof</td></tr>
+<tr><td>KMIA</td><td>Miami International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KMIE</td><td>Delaware County Johnson Field</td><td>No tower found in the scan</td></tr>
+<tr><td>KMKC</td><td>Charles B. Wheeler Downtown Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KMKE</td><td>General Mitchell International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KMSP</td><td>Minneapolis–Saint Paul International Airport / Wold–Chamberlain Field</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KMSY</td><td>Louis Armstrong New Orleans International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KMTN</td><td>Martin State Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KMUI</td><td>Muir Army Air Field (Fort Indiantown Gap) Airport</td><td>The roof is above the FAA height</td></tr>
+<tr><td>KMYR</td><td>Myrtle Beach International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KNBG</td><td>New Orleans NAS JRB/Alvin Callender Field</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KNCA</td><td>MCAS New River / McCutcheon Field</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KNRB</td><td>Naval Station Mayport / Admiral David L McDonald Field</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KNTD</td><td>Point Mugu Naval Air Station (Naval Base Ventura Co)</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KOGD</td><td>Ogden Hinckley Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KOMA</td><td>Eppley Airfield</td><td>The roof found is over 15 m from the listed tower; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KOPF</td><td>Miami-Opa Locka Executive Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KORH</td><td>Worcester Regional Airport</td><td>The flat surface is too wide for a cab roof; the roof is over 12 m below the FAA height; the roof is under 9 m</td></tr>
+<tr><td>KOSU</td><td>The Ohio State University Airport - Don Scott Field</td><td>The roof found is over 15 m from the listed tower; a second flat surface close under the roof</td></tr>
+<tr><td>KOTH</td><td>Southwest Oregon Regional Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KOUN</td><td>University of Oklahoma Westheimer Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KOWB</td><td>Owensboro Daviess County Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KOXC</td><td>Waterbury Oxford Airport</td><td>The roof is above the FAA height; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KPAE</td><td>Snohomish County (Paine Field) Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KPAH</td><td>Barkley Regional Airport</td><td>Too few points; the flat surface is too small for a cab roof</td></tr>
+<tr><td>KPAM</td><td>Tyndall Air Force Base</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KPBI</td><td>President Donald J. Trump International Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; the roof is under 9 m</td></tr>
+<tr><td>KPDK</td><td>DeKalb Peachtree Airport</td><td>Too few points; the roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KPDX</td><td>Portland International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KPFN</td><td>Panama City-Bay Co International Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KPHL</td><td>Philadelphia International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KPHX</td><td>Phoenix Sky Harbor International Airport</td><td>The flat surface is too wide for a cab roof</td></tr>
+<tr><td>KPIT</td><td>Pittsburgh International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KPKB</td><td>Mid Ohio Valley Regional Airport</td><td>The roof found is over 15 m from the listed tower; a second flat surface close under the roof</td></tr>
+<tr><td>KPNS</td><td>Pensacola International Airport</td><td>Too few points; the roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof; the roof is over 12 m below the FAA height; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KPSC</td><td>Tri Cities Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KPSP</td><td>Palm Springs International Airport</td><td>No scan data</td></tr>
+<tr><td>KPVU</td><td>Provo Municipal Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KRAP</td><td>Rapid City Regional Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KRBD</td><td>Dallas Executive Airport</td><td>The roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KRDG</td><td>Reading Regional Airport (Carl A Spaatz Field)</td><td>The roof is over 12 m below the FAA height; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KRDM</td><td>Roberts Field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KRDU</td><td>Raleigh Durham International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KRFD</td><td>Chicago Rockford International Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KRIC</td><td>Richmond International Airport</td><td>The flat surface is too wide for a cab roof; the roof is over 12 m below the FAA height; a second flat surface close under the roof; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KRNM</td><td>Ramona Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KROA</td><td>Roanoke–Blacksburg Regional Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KROC</td><td>Frederick Douglass Greater Rochester International Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KRYM</td><td>Ray S Miller Army Air Field</td><td>The roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KRYN</td><td>Ryan Field</td><td>The roof is above the FAA height</td></tr>
+<tr><td>KSAC</td><td>Sacramento Executive Airport</td><td>The roof is over 12 m below the FAA height; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KSAN</td><td>San Diego International Airport</td><td>No scan data</td></tr>
+<tr><td>KSAT</td><td>San Antonio International Airport</td><td>The flat surface is too small for a cab roof</td></tr>
+<tr><td>KSDF</td><td>Louisville Muhammad Ali International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KSEA</td><td>Seattle–Tacoma International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KSGH</td><td>Springfield-Beckley Municipal Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; a second flat surface close under the roof; the roof is under 9 m</td></tr>
+<tr><td>KSLC</td><td>Salt Lake City International Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KSLE</td><td>McNary Field</td><td>Not in the laser scan study</td></tr>
+<tr><td>KSLN</td><td>Salina Municipal Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KSNA</td><td>John Wayne Orange County International Airport</td><td>Too few points</td></tr>
+<tr><td>KSPS</td><td>Wichita Falls Municipal Airport / Sheppard Air Force Base</td><td>No tower found in the scan</td></tr>
+<tr><td>KSTL</td><td>St. Louis Lambert International Airport</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>KSTP</td><td>Saint Paul Downtown Holman Field</td><td>The roof is above the FAA height</td></tr>
+<tr><td>KSUN</td><td>Friedman Memorial Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KSWF</td><td>New York Stewart International Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height</td></tr>
+<tr><td>KSYR</td><td>Syracuse Hancock International Airport</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KTMB</td><td>Miami Executive Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>KTOI</td><td>Troy Municipal Airport at N Kenneth Campbell Field</td><td>The flat surface is too small for a cab roof</td></tr>
+<tr><td>KTOP</td><td>Philip Billard Municipal Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>KTPA</td><td>Tampa International Airport</td><td>Too few points; the roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof</td></tr>
+<tr><td>KTRI</td><td>Tri-Cities Regional TN/VA Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KTTN</td><td>Trenton Mercer Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KTVC</td><td>Cherry Capital Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>KTYS</td><td>McGhee Tyson Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>KTZR</td><td>Bolton Field</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KVCV</td><td>Southern California Logistics Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>KVRB</td><td>Vero Beach Regional Airport</td><td>The roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof; the roof is over 12 m below the FAA height; a second flat surface close under the roof; the roof is under 9 m</td></tr>
+<tr><td>KYNG</td><td>Youngstown Warren Regional Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>PABE</td><td>Bethel Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>PABI</td><td>Allen Army Airfield</td><td>Not in the laser scan study</td></tr>
+<tr><td>PADQ</td><td>Kodiak Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>PAEN</td><td>Kenai Municipal Airport</td><td>Too few points</td></tr>
+<tr><td>PAFA</td><td>Fairbanks International Airport</td><td>No tower found in the scan</td></tr>
+<tr><td>PAFR</td><td>Bryant Army Airfield</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>PAGA</td><td>Edward G. Pitka Sr Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>PAKN</td><td>King Salmon Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>PAKT</td><td>Ketchikan International Airport</td><td>No scan data</td></tr>
+<tr><td>PAMR</td><td>Merrill Field</td><td>No tower found in the scan</td></tr>
+<tr><td>PANC</td><td>Ted Stevens Anchorage International Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>PHHI</td><td>Wheeler Army Airfield</td><td>The roof is above the FAA height</td></tr>
+<tr><td>PHKO</td><td>Ellison Onizuka Kona International Airport at Keāhole</td><td>The roof found is over 15 m from the listed tower; the roof is over 12 m below the FAA height; the roof is under 9 m; the ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>PHLI</td><td>Lihue Airport</td><td>Not in the laser scan study</td></tr>
+<tr><td>PHNL</td><td>Daniel K. Inouye International Airport</td><td>The flat surface is too small for a cab roof</td></tr>
+<tr><td>PHNP</td><td>Ford Island Naval Auxiliary Landing Field</td><td>The flat surface is too small for a cab roof; a second flat surface close under the roof</td></tr>
+<tr><td>PHOG</td><td>Kahului International Airport</td><td>The ground differs over 3 m from the FAA&#x27;s</td></tr>
+<tr><td>PHSF</td><td>Bradshaw Army Airfield</td><td>The roof found is over 15 m from the listed tower; a second flat surface close under the roof</td></tr>
+<tr><td>TISX</td><td>Henry E. Rohlsen Airport</td><td>The roof found is over 15 m from the listed tower; the flat surface is too small for a cab roof</td></tr>
+<tr><td>TJIG</td><td>Fernando Luis Ribas Dominicci Airport</td><td>The roof found is over 15 m from the listed tower</td></tr>
+<tr><td>TJMZ</td><td>Eugenio Maria De Hostos Airport</td><td>A second flat surface close under the roof</td></tr>
+<tr><td>TJSJ</td><td>Luis Munoz Marin International Airport</td><td>The roof is over 12 m below the FAA height; a second flat surface close under the roof</td></tr>
+</tbody></table></div>
+<script>
+const table = document.getElementById('changed')
+const heads = [...table.querySelectorAll('th')]
+const key = (row, i) => row.cells[i].dataset.v === undefined ? row.cells[i].textContent : Number(row.cells[i].dataset.v)
+heads.forEach((th, i) => th.firstChild.addEventListener('click', () => {
+  const up = th.getAttribute('aria-sort') === 'descending' || (i < 2 && !th.hasAttribute('aria-sort'))
+  const size = (row) => i === 4 ? Math.abs(key(row, i)) : key(row, i)
+  const rows = [...table.tBodies[0].rows].sort((a, b) => {
+    const x = size(a), y = size(b)
+    return (x < y ? -1 : x > y ? 1 : 0) * (up ? 1 : -1)
+  })
+  heads.forEach((h) => h.removeAttribute('aria-sort'))
+  th.setAttribute('aria-sort', up ? 'ascending' : 'descending')
+  table.tBodies[0].append(...rows)
+}))
+</script>
+</html>

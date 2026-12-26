@@ -68,7 +68,10 @@ import { useInsetStoreSync } from '@/hooks/useInsetStoreSync'
 import { useAirportStore } from '@/stores/airportStore'
 import { useWeatherStore } from '@/stores/weatherStore'
 import type { PrecipitationState } from '@/types'
-import type { SerializedWeather } from '@/types/shared-worker'
+import type { View3dPosition } from '@/types/mod'
+import type { SerializedAirport, SerializedWeather } from '@/types/shared-worker'
+import { applyPositionOffsets, type GeoPosition, type PositionOffset } from '@/utils/cameraGeometry'
+import { getTowerPosition, resolveCameraPoint } from '@/utils/towerHeight'
 
 await import('@/stores/vnasStore')
 const { settingsSharedWorkerService } = await import('@/services/SettingsSharedWorkerService')
@@ -106,13 +109,14 @@ const SERIALIZED_AIRPORT = {
   longitude: -122.375,
   elevation: 4,
   towerHeight: 67,
+  towerOriginHeight: null,
   tz: 'America/Los_Angeles',
 }
 
 afterEach(() => {
   hookState.unmount()
   hookState.reset()
-  useAirportStore.setState({ currentAirport: null })
+  useAirportStore.setState({ currentAirport: null, customTowerPosition: null })
   useWeatherStore.setState({
     wind: { direction: 0, speed: 0, gustSpeed: null, isVariable: false },
     precipitation: DRY_PRECIPITATION,
@@ -312,5 +316,61 @@ describe('useInsetStoreSync', () => {
     ])
     useViewportStore.setState({ viewports: [main] })
     useWeatherStore.setState({ cloudLayers: [] })
+  })
+})
+
+describe('the tower an inset gets from the main window', () => {
+  const EYE = { lat: 45.803738, lon: -108.539728, height: 7.9 }
+  const ORIGIN = { lat: 45.803755555555554, lon: -108.5397611111111, height: 40.2 }
+  const AIRPORT = {
+    icao: 'KBIL',
+    iata: '',
+    name: 'KBIL',
+    city: '',
+    state: '',
+    country: '',
+    lat: 45.8077,
+    lon: -108.5429,
+    elevation: 3581,
+    tz: '',
+  }
+
+  /** The service's private serializer, so the test needs no SharedWorker */
+  const mainWindow = settingsSharedWorkerService as unknown as { serializeAirport(): SerializedAirport | null }
+
+  /** Sends the main window's airport through the message and gives the inset's camera point back */
+  function insetPoint(customTowerPosition: View3dPosition, offset: PositionOffset): GeoPosition {
+    useAirportStore.setState({ currentAirport: AIRPORT, towerHeight: customTowerPosition.height, customTowerPosition })
+    const airport = mainWindow.serializeAirport()
+    useAirportStore.setState({ currentAirport: null, towerHeight: 35, customTowerPosition: null })
+
+    hookState.begin()
+    // biome-ignore lint/correctness/useHookAtTopLevel: driven by the minimal renderer above, one render per call
+    useInsetStoreSync({ settings: null, weather: null, cesiumToken: null, imagery: null, airport })
+    hookState.runEffects()
+
+    const { currentAirport, towerHeight, customTowerPosition: position } = useAirportStore.getState()
+    if (!currentAirport) throw new Error('the inset got no airport')
+    return resolveCameraPoint({ airport: currentAirport, towerHeight, position }, offset)
+  }
+
+  it('puts an untouched inset over the centre of the airport at the corrected height', () => {
+    const point = insetPoint({ ...EYE, viewOrigin: ORIGIN }, { x: 0, y: 0, z: 0 })
+
+    expect(point).toEqual(getTowerPosition(AIRPORT, EYE.height))
+  })
+
+  it('puts a saved inset where it was saved', () => {
+    const saved = { x: 12, y: -7, z: -3 }
+    const point = insetPoint({ ...EYE, viewOrigin: ORIGIN }, saved)
+
+    expect(point).toEqual(applyPositionOffsets(getTowerPosition(AIRPORT, ORIGIN.height), saved))
+  })
+
+  it('gives an inset no tower point at an airport without a view origin', () => {
+    const saved = { x: 12, y: -7, z: -3 }
+
+    expect(insetPoint(EYE, saved)).toEqual(applyPositionOffsets(getTowerPosition(AIRPORT, EYE.height), saved))
+    expect(useAirportStore.getState().customTowerPosition).toBeNull()
   })
 })

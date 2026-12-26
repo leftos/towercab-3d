@@ -1,5 +1,13 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, subscribeWithSelector } from 'zustand/middleware'
+import type { PositionOffset } from '@/utils/cameraGeometry'
+import {
+  insetTowerPosition,
+  moveOffset,
+  moveTopdownOffset,
+  resolveCameraPoint,
+  type TowerView,
+} from '@/utils/towerHeight'
 import {
   FOLLOW_ZOOM_DEFAULT,
   FOLLOW_ZOOM_MAX,
@@ -34,9 +42,7 @@ import type {
 } from '../types'
 import { DEFAULT_GLOBAL_VIEWPORT_SETTINGS } from '../types'
 import { calculateBearing, haversineDistanceNm } from '../utils/aircraft/geoMath'
-import { applyPositionOffsets } from '../utils/cameraGeometry'
 import { isInsetContext, pageStorage } from '../utils/tauriApi'
-import { getTowerPosition } from '../utils/towerHeight'
 import { updateUrlParams } from '../utils/urlParams'
 import { useAirportStore } from './airportStore'
 import { type DatablockPosition, useDatablockPositionStore } from './datablockPositionStore'
@@ -56,6 +62,7 @@ import {
   type GlobalOrbitSettings,
   generateId,
   getNextInsetPosition,
+  MAIN_VIEWPORT_ID,
   normalizeLoadedViewports,
   scheduleAutoSave,
   updateViewportCameraState,
@@ -65,6 +72,39 @@ import { migrateToGlobalSettings } from './viewport/viewportMigrations'
 
 // Re-export types for consumers
 export type { AirportViewportConfig, GlobalOrbitSettings, ViewModeDefaults }
+
+// =============================================================================
+// Moving the camera
+// =============================================================================
+
+/** The tower a viewport's offsets count from, or null when they count from another centre */
+function towerOfOffsets(viewportId: string, camera: ViewportCameraState): TowerView | null {
+  const { currentAirport, towerHeight, customTowerPosition, custom2dPosition } = useAirportStore.getState()
+  if (!currentAirport) return null
+
+  if (viewportId !== MAIN_VIEWPORT_ID) {
+    const originHeight = customTowerPosition?.viewOrigin?.height ?? null
+    const position = insetTowerPosition(currentAirport, towerHeight, originHeight)
+    return { airport: currentAirport, towerHeight, position }
+  }
+
+  const has2dCentre = custom2dPosition?.lat !== undefined && custom2dPosition.lon !== undefined
+  const centresOnAircraft = camera.followingCallsign !== null && camera.followMode === 'tower'
+  if (camera.viewMode === 'topdown' && (has2dCentre || centresOnAircraft)) return null
+  return { airport: currentAirport, towerHeight, position: customTowerPosition }
+}
+
+/** The position offsets of a viewport after a move in meters east, north and up */
+function moveCamera(
+  viewportId: string,
+  camera: ViewportCameraState,
+  move: PositionOffset,
+): Pick<ViewportCameraState, 'positionOffsetX' | 'positionOffsetY' | 'positionOffsetZ'> {
+  const offset = { x: camera.positionOffsetX, y: camera.positionOffsetY, z: camera.positionOffsetZ }
+  const applyMove = camera.viewMode === 'topdown' ? moveTopdownOffset : moveOffset
+  const moved = applyMove(towerOfOffsets(viewportId, camera), offset, move)
+  return { positionOffsetX: moved.x, positionOffsetY: moved.y, positionOffsetZ: moved.z }
+}
 
 // =============================================================================
 // ViewportStore Interface
@@ -664,10 +704,8 @@ export const useViewportStore = create<ViewportStore>()(
             set({
               viewports: updateViewportCameraState(viewports, activeViewportId, (state) => {
                 const headingRad = (state.heading * Math.PI) / 180
-                return {
-                  positionOffsetX: state.positionOffsetX + Math.sin(headingRad) * distance,
-                  positionOffsetY: state.positionOffsetY + Math.cos(headingRad) * distance,
-                }
+                const move = { x: Math.sin(headingRad) * distance, y: Math.cos(headingRad) * distance, z: 0 }
+                return moveCamera(activeViewportId, state, move)
               }),
             })
           },
@@ -677,10 +715,8 @@ export const useViewportStore = create<ViewportStore>()(
             set({
               viewports: updateViewportCameraState(viewports, activeViewportId, (state) => {
                 const headingRad = (state.heading * Math.PI) / 180
-                return {
-                  positionOffsetX: state.positionOffsetX + Math.cos(headingRad) * distance,
-                  positionOffsetY: state.positionOffsetY - Math.sin(headingRad) * distance,
-                }
+                const move = { x: Math.cos(headingRad) * distance, y: -Math.sin(headingRad) * distance, z: 0 }
+                return moveCamera(activeViewportId, state, move)
               }),
             })
           },
@@ -688,9 +724,9 @@ export const useViewportStore = create<ViewportStore>()(
           moveUp: (distance) => {
             const { activeViewportId, viewports } = get()
             set({
-              viewports: updateViewportCameraState(viewports, activeViewportId, (state) => ({
-                positionOffsetZ: state.positionOffsetZ + distance,
-              })),
+              viewports: updateViewportCameraState(viewports, activeViewportId, (state) =>
+                moveCamera(activeViewportId, state, { x: 0, y: 0, z: distance }),
+              ),
             })
           },
 
@@ -749,9 +785,6 @@ export const useViewportStore = create<ViewportStore>()(
             const { currentAirport, towerHeight, customTowerPosition } = useAirportStore.getState()
             if (!currentAirport) return
 
-            const towerPos = getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
-            if (!towerPos) return
-
             // Get the active viewport's position offsets to calculate actual camera position
             const { activeViewportId, viewports } = get()
             const activeViewport = viewports.find((v) => v.id === activeViewportId)
@@ -760,8 +793,8 @@ export const useViewportStore = create<ViewportStore>()(
             const positionOffsetZ = activeViewport?.cameraState?.positionOffsetZ ?? 0
 
             // Apply position offsets to get actual camera position
-            const cameraPos = applyPositionOffsets(
-              { latitude: towerPos.latitude, longitude: towerPos.longitude, height: towerPos.height },
+            const cameraPos = resolveCameraPoint(
+              { airport: currentAirport, towerHeight, position: customTowerPosition },
               { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ },
             )
 

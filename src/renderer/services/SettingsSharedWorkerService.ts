@@ -261,7 +261,11 @@ class SettingsSharedWorkerService {
     const unsubAirport = useAirportStore.subscribe((state, prevState) => {
       if (!this.hasInsets()) return
 
-      if (state.currentAirport !== prevState.currentAirport || state.towerHeight !== prevState.towerHeight) {
+      if (
+        state.currentAirport !== prevState.currentAirport ||
+        state.towerHeight !== prevState.towerHeight ||
+        state.customTowerPosition?.viewOrigin?.height !== prevState.customTowerPosition?.viewOrigin?.height
+      ) {
         this.postMessage({
           type: 'airport-update',
           payload: this.serializeAirport(),
@@ -347,6 +351,7 @@ class SettingsSharedWorkerService {
       longitude: airport.lon,
       elevation: airport.elevation ?? 0,
       towerHeight: airportState.towerHeight,
+      towerOriginHeight: airportState.customTowerPosition?.viewOrigin?.height ?? null,
       tz: airport.tz ?? '',
     }
   }

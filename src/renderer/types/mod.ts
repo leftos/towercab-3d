@@ -99,6 +99,16 @@ export interface View3dPosition {
   lon: number // longitude of camera position (double precision)
   height: number // height above ground level in meters
   heading?: number // default camera heading in degrees (0=north, 90=east), defaults to 0
+  viewOrigin?: ViewOrigin // where non-zero offsets count from; absent when that is the position itself
+}
+
+/**
+ * The point that the position offsets of a moved or saved view count from
+ */
+export interface ViewOrigin {
+  lat: number
+  lon: number
+  height: number // height above ground level in meters
 }
 
 /**
@@ -110,6 +120,7 @@ export interface RawView3dPosition {
   height?: number // new field name
   aglHeight?: number // deprecated, for backward compatibility
   heading?: number
+  viewOrigin?: { lat?: number; lon?: number; aglHeight?: number }
 }
 
 /**

@@ -1,5 +1,14 @@
 // Tower height estimation utilities
 
+import type { View3dPosition } from '@/types/mod'
+import {
+  applyPositionOffsets,
+  type GeoPosition,
+  isUntouched,
+  offsetBase,
+  offsetsBetween,
+  type PositionOffset,
+} from '@/utils/cameraGeometry'
 import { geoidService } from '../services/GeoidService'
 import type { Airport } from '../types/airport'
 import { classifyAirport, KNOWN_TOWER_HEIGHTS } from '../types/airport'
@@ -104,6 +113,68 @@ export function getTowerPosition(
     longitude,
     height: ellipsoidalHeight,
   }
+}
+
+/** What a view's camera point is counted from */
+export interface TowerView {
+  airport: Airport
+  towerHeight: number // meters above ground, used without a position
+  position: View3dPosition | null // null stands at the airport's centre
+}
+
+/**
+ * Where a view's camera stands.
+ *
+ * An untouched view stands at the tower position. Any other view counts its offsets from the
+ * position's view origin, so that it keeps its place when the tower position is corrected.
+ */
+export function resolveCameraPoint(tower: TowerView, offset: PositionOffset): GeoPosition {
+  const base = tower.position ? offsetBase(tower.position, offset) : undefined
+  return applyPositionOffsets(getTowerPosition(tower.airport, tower.towerHeight, base), offset)
+}
+
+/** The offsets, counted from the view origin, at which a view stands at the tower position itself */
+function eyeOffset({ airport, towerHeight, position }: TowerView): PositionOffset {
+  if (!position?.viewOrigin) return { x: 0, y: 0, z: 0 }
+  const origin = getTowerPosition(airport, towerHeight, position.viewOrigin)
+  return offsetsBetween(origin, getTowerPosition(airport, towerHeight, position))
+}
+
+/**
+ * The offsets of a view after a move in meters east, north and up. An untouched view starts from
+ * the tower position, so nothing jumps.
+ *
+ * @param tower - What the offsets count from, or null when that is not a tower
+ */
+export function moveOffset(tower: TowerView | null, offset: PositionOffset, move: PositionOffset): PositionOffset {
+  if (isUntouched(move)) return offset
+  const start = tower && isUntouched(offset) ? eyeOffset(tower) : offset
+  return { x: start.x + move.x, y: start.y + move.y, z: start.z + move.z }
+}
+
+/** `moveOffset` for a topdown view, whose centre ignores the height offset */
+export function moveTopdownOffset(
+  tower: TowerView | null,
+  offset: PositionOffset,
+  move: PositionOffset,
+): PositionOffset {
+  const centre = moveOffset(tower, { ...offset, z: 0 }, { ...move, z: 0 })
+  return { x: centre.x, y: centre.y, z: offset.z + move.z }
+}
+
+/**
+ * An inset's tower position: the airport's centre, with offsets counted from the view origin's height
+ *
+ * @param originHeight - Height of the tower's view origin in meters above ground, or null for none
+ */
+export function insetTowerPosition(
+  airport: Pick<Airport, 'lat' | 'lon'>,
+  towerHeight: number,
+  originHeight: number | null,
+): View3dPosition | null {
+  if (originHeight === null) return null
+  const { lat, lon } = airport
+  return { lat, lon, height: towerHeight, viewOrigin: { lat, lon, height: originHeight } }
 }
 
 /**

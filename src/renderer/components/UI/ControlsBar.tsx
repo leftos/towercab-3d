@@ -290,15 +290,14 @@ function ControlsBar() {
           view2d?: { lat: number; lon: number; altitude: number; heading?: number }
         } = {}
 
+        const offset = { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ }
+
         if (isTopdown) {
           // Save 2D topdown position
           const shareablePos = calculateShareable2dPosition(
-            currentAirport.lat,
-            currentAirport.lon,
+            { airport: currentAirport, view2d: existing2d ?? null, view3d: existing3d ?? null },
+            offset,
             topdownAltitude,
-            existing2d ?? null,
-            positionOffsetX,
-            positionOffsetY,
             heading,
           )
 
@@ -324,13 +323,8 @@ function ControlsBar() {
         } else {
           // Save 3D position
           const shareablePos = calculateShareable3dPosition(
-            currentAirport.lat,
-            currentAirport.lon,
-            towerHeight,
-            existing3d ?? null,
-            positionOffsetX,
-            positionOffsetY,
-            positionOffsetZ,
+            existing3d ?? { lat: currentAirport.lat, lon: currentAirport.lon, height: towerHeight },
+            offset,
             heading,
           )
 

@@ -209,6 +209,7 @@ export interface SerializedAirport {
   longitude: number
   elevation: number // meters
   towerHeight: number // meters above ground
+  towerOriginHeight: number | null // meters above ground that non-zero offsets count from, null for towerHeight
   tz: string // IANA time zone for the airport's local hour
 }
 

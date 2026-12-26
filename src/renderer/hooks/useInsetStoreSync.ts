@@ -18,6 +18,7 @@
 import { useEffect, useRef } from 'react'
 import { precipitationEqual, useWeatherStore } from '@/stores/weatherStore'
 import type { PrecipitationState } from '@/types'
+import { insetTowerPosition } from '@/utils/towerHeight'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -176,6 +177,8 @@ export function useInsetStoreSync({ settings, weather, cesiumToken, imagery, air
     useAirportStore.setState({
       currentAirport: airportData,
       towerHeight: airport.towerHeight,
+      // The SharedWorker can replay an airport cached by an older build, whose payload has no origin height
+      customTowerPosition: insetTowerPosition(airportData, airport.towerHeight, airport.towerOriginHeight ?? null),
     })
   }, [airport])
 
