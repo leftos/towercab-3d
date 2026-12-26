@@ -3,7 +3,8 @@ import CollapsibleSection from '@/components/UI/settings/CollapsibleSection'
 import type { ModSwitches } from '@/hooks/useModSwitches'
 import { customVMRService } from '@/services/CustomVMRService'
 import type { ModLoadingResult, TowerModInfo } from '@/services/ModService'
-import { modRepoNames } from '@/utils/modsScreen'
+import { modRepoNames, ownScenery } from '@/utils/modsScreen'
+import { isRemoteMode } from '@/utils/remoteMode'
 import { isTauri } from '@/utils/tauriApi'
 import { AircraftModItem, SceneryModItem, TowerModItem } from './ModItems'
 import ModReposSection from './ModReposSection'
@@ -17,15 +18,20 @@ interface YourModsPageProps {
   onPosition: (tower: TowerModInfo) => void
 }
 
-/** The Your mods page: everything found in the mods folder, with a switch for each mod */
+/** The Your mods page: everything found in the mods folder, with a switch for each mod; a remote browser also lists official scenery here */
 function YourModsPage({ result, switches, onPosition }: YourModsPageProps) {
   const repoCount = modRepoNames(result).length
+  const isRemote = isRemoteMode()
 
   return (
     <>
       <h3 className="mods-page-title">Your mods</h3>
-      <ModSection title="Scenery" emptyText="No scenery installed" defaultExpanded>
-        {result.scenery.map((scenery) => (
+      <ModSection
+        title="Scenery"
+        emptyText={isRemote ? 'No scenery installed' : 'No scenery of your own installed'}
+        defaultExpanded
+      >
+        {ownScenery(result, isRemote).map((scenery) => (
           <SceneryModItem key={scenery.id} scenery={scenery} switches={switches} />
         ))}
       </ModSection>

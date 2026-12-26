@@ -386,7 +386,7 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 
 ### Precedence
 
-- Your own scenery mod replaces official scenery (listed with an **Official** badge) for its airport as a whole; the two are not merged. A scenery mod in the mods folder counts as your own
+- Your own scenery mod replaces official scenery for its airport as a whole; the two are not merged. A scenery mod in the mods folder counts as your own
 - An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
 - Of two scenery mods of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
 - Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)
@@ -751,9 +751,9 @@ For best results, convert SketchUp models to GLB:
 
 ### The Mods and Scenery Screen
 
-Click **Mods and Scenery** in the controls bar or the replay bar. **Your mods** shows the installed mods and their status:
+Click **Mods and Scenery** in the controls bar or the replay bar. In the desktop app, official scenery is on the **Official scenery** page, and **Your mods** shows the other installed mods and their status:
 
-- **Scenery**: Lists all scenery mods with their ICAO code, name, author, version and model count; official scenery carries an **Official** badge
+- **Scenery**: Lists scenery mods with their ICAO code, name, author, version and model count; a remote browser lists official scenery here too, with an **Official** badge
 - **Tower Models**: Lists all tower mods with their ICAO code, name, author, and position source
 - **Aircraft Models**: Lists all aircraft mods with their aircraft types
 - **VMR Files**: Shows loaded VMR files and rule counts
@@ -762,7 +762,7 @@ The screen's **Errors** page, with a count in the menu, lists mods that failed t
 
 ### Enabling/Disabling Mods
 
-You can disable individual mods on the Mods and Scenery screen. Official scenery has no checkbox and cannot be disabled. To disable another mod:
+You can disable individual mods on the Mods and Scenery screen. Official scenery cannot be disabled; the desktop app can remove it on the **Official scenery** page. To disable another mod:
 
 1. Open **Mods and Scenery** > **Your mods**
 2. Uncheck the checkbox next to any mod you want to disable

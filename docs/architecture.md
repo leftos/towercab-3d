@@ -36,6 +36,8 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Drawing scenery models, hiding the buildings they replace, their day and night light, scenery in insets | `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` → `tests/sceneryOnDemand.test.ts` | "Hook Call Order" below, step 4d; [inset-architecture.md](inset-architecture.md) |
 | Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Hook Call Order" below, step 4d |
 | Official scenery on the host (signed list, downloads, install, cancel, remove, sweep, status, the window's commands) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `commands.rs` → `tests.rs`, all in that folder; then `services/SceneryService.ts` → `services/SceneryService.test.ts` | "Official Scenery Store" below |
+| Offer or show official scenery in the UI | `services/SceneryService.ts` → `stores/sceneryStore.ts` → `utils/sceneryCards.ts` → `utils/modsScreen.ts` → `hooks/useSceneryPictures.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/` → `tests/sceneryStore.test.ts`, `tests/sceneryCards.test.ts`, `tests/sceneryFocus.test.ts`, `tests/modsScreen.test.ts`, `tests/useSceneryPictures.test.ts` | "Official Scenery Store" below |
+| Publish official scenery | `scripts/scenery/publish.ts` → `scripts/scenery/publish/` → `src-tauri/src/scenery/list.rs` → `tests/publishScenery.test.ts` | [scenery-publishing.md](scenery-publishing.md) |
 | Move or add official scenery files, or see them in dev | `scenery/{ICAO}/` → `scripts/scenery/{airport}/` with `scripts/scenery/common/manifest.py` → `scripts/scenery/dev-store.ts` → `scripts/dev/mods.ts` → `scripts/dev/devApi.ts` → `src-tauri/src/mods.rs` → `src-tauri/src/scenery/store.rs` | [agents/modeller.md](agents/modeller.md) |
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/MSFSModelSettingsPanel.tsx` | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
 | Which glTF a livery's model comes from (attachments, LOD choice, aircraft.cfg parsing, borrowed models) | `src-tauri/src/msfs.rs` (`parse_aircraft_cfg_str` → `find_gltf_in_model_dir`, `is_attachment_gltf` → `AircraftFolder::own_model_gltf` → `ModelRegistry` → `IndexContext::resolve`) | [msfs-model-conversion.md](msfs-model-conversion.md), "Livery Texture Folder Order" |
@@ -370,7 +372,7 @@ Remote Mode (Browser):
 
 ### Official Scenery Store
 
-`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases; [scenery-publishing.md](scenery-publishing.md) says how to publish one. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. No screen uses those commands yet.
+`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases; [scenery-publishing.md](scenery-publishing.md) says how to publish one. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. The desktop window's Official scenery page uses those commands.
 
 `SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh, an install and a card take a `Publisher`. Nothing updates by itself.
 
@@ -423,9 +425,17 @@ An update is offered, and an install downloads, only when the listed version is 
 
 `PUBLIC_KEY` holds the key the lists are signed with; a build without one answers `notAvailable` to refresh, install and card.
 
-**Events:** `scenery-changed` (`{code}`) is sent only when an install renamed a manifest or a removal deleted one. `scenery-progress` (`{code, progress, doneBytes, totalBytes}`) is sent every 5 percent of a download and at its end. Whenever `scenery-changed` is sent, browsers on the network are told too, over the presence socket (`docs/remote-access-architecture.md`, "Presence Tracking").
+**Events:** `scenery-changed` (`{code}`) is sent only when an install renamed a manifest or a removal deleted one. `scenery-progress` (`{code, progress, doneBytes, totalBytes}`) is sent every 5 percent of a download and at its end.
+
+`scenery-download-ended` (`{code, error}`) is sent once for every install the host took on, after it has let go of it and before any `scenery-changed` of it. `error` is null when the listed version or a newer one is installed; a download that fails after its cancel ends as `cancelled`. A refused second install sends none.
+
+Whenever `scenery-changed` is sent, browsers on the network are told too, over the presence socket (`docs/remote-access-architecture.md`, "Presence Tracking").
 
 The commands are the desktop window's alone: no HTTP route runs them. The page calls them through `services/SceneryService.ts`, which also cancels an install the host does not know of yet, and in a remote browser fails every call as `notAvailable`.
+
+**In the page:** `stores/sceneryStore.ts` owns the calls, so closing the screen changes no download. The app starts it and fetches the list at each start, and the Official scenery page fetches it again when the screen opens. The page is `components/UI/mods/OfficialSceneryPage.tsx`, its card and page states and its focus rule are in `utils/sceneryCards.ts`, and `hooks/useSceneryPictures.ts` gets the pictures.
+
+A status answer that an ended or changed install overtook is dropped and read again. An install this page asked for ends by its own call; any other, such as one found at the host after a reload, ends by `scenery-download-ended`.
 
 ## Camera State Flow
 
@@ -893,6 +903,12 @@ uiFeedbackStore
      ├─ CommandInput (does not open over Mods and Scenery)
      └─ Various components (show feedback)
 
+sceneryStore (desktop only, not persisted; see "Official Scenery Store")
+├─ airports, jobs, failures, removals, refreshState
+└─ Used by:
+     ├─ OfficialSceneryPage (cards and their actions)
+     └─ ModsButton and ModsModal (number of updates)
+
 replayStore
 ├─ snapshots: VatsimSnapshot[] (circular buffer, 15s intervals)
 ├─ playbackMode: 'live' | 'replay' | 'imported'
@@ -1188,6 +1204,7 @@ App.tsx (root)
 │       └─ Map data credits (utils/mapCredits.ts; the main view's own strip is Cesium's credit display, styled in CesiumViewer.css)
 │
 ├─ ModsModal (Mods and Scenery screen: menu and page)
+│   ├─ mods/OfficialSceneryPage (desktop only; a mods/SceneryCard per airport)
 │   ├─ mods/YourModsPage (switches, Reposition, git repositories)
 │   └─ mods/ModErrorsPage
 │
@@ -1228,6 +1245,7 @@ ControlsBar.tsx (main orchestrator)
          │    └─ Speed selector and LIVE button
          │
          ├─ ModsModal.tsx (Mods and Scenery screen)
+         │    ├─ mods/OfficialSceneryPage.tsx (mods/SceneryCard.tsx; desktop only)
          │    ├─ mods/YourModsPage.tsx (mods/ModItems.tsx, mods/ModReposSection.tsx)
          │    └─ mods/ModErrorsPage.tsx
          │
@@ -1465,6 +1483,7 @@ src/renderer/
 │   ├─ realTrafficStore.ts (RealTraffic connection state)
 │   ├─ replayStore.ts
 │   ├─ runwayStore.ts
+│   ├─ sceneryStore.ts (official scenery: airports, installs, removals; desktop only, not persisted)
 │   ├─ settingsStore.ts (local per-browser settings)
 │   ├─ uiFeedbackStore.ts
 │   ├─ updateStore.ts

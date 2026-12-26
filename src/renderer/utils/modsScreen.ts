@@ -1,7 +1,7 @@
 import type { ModError, ModLoadingResult } from '@/services/ModService'
 
 /** The pages of the Mods and Scenery screen */
-export type ModsPageId = 'mods' | 'errors'
+export type ModsPageId = 'official' | 'mods' | 'errors'
 
 /** One line of the screen's menu; a count of 0 is not shown */
 export interface ModsMenuItem {
@@ -29,13 +29,30 @@ const ERROR_KINDS: Record<ModError['type'], string> = {
 /**
  * The menu of the screen, top to bottom
  * @param result - What the mods loaded to, or null while they load
+ * @param updateCount - How many airports of official scenery have an update, or null in a remote browser, which has
+ * no page for them
  */
-export function modsMenuItems(result: ModLoadingResult | null): ModsMenuItem[] {
+export function modsMenuItems(result: ModLoadingResult | null, updateCount: number | null): ModsMenuItem[] {
   const errorCount = result ? result.errors.length + (result.loadFailure === null ? 0 : 1) : 0
-  return [
+  const items: ModsMenuItem[] = [
     { id: 'mods', label: 'Your mods', count: 0 },
     { id: 'errors', label: 'Errors', count: errorCount },
   ]
+  return updateCount === null ? items : [{ id: 'official', label: 'Official scenery', count: updateCount }, ...items]
+}
+
+/** The name of the button that opens the screen, with the number of updates of official scenery */
+export function modsButtonLabel(updateCount: number): string {
+  if (updateCount === 0) return 'Mods and Scenery'
+  return `Mods and Scenery, ${updateCount} ${updateCount === 1 ? 'update' : 'updates'} available`
+}
+
+/**
+ * The scenery the Your mods page lists
+ * @param isRemote - Whether this is a remote browser, where official scenery has no page of its own
+ */
+export function ownScenery(result: ModLoadingResult, isRemote: boolean): ModLoadingResult['scenery'] {
+  return isRemote ? result.scenery : result.scenery.filter(({ official }) => !official)
 }
 
 /**

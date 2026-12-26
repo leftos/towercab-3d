@@ -1,15 +1,21 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import ModsModal from '@/components/UI/ModsModal'
 import ModErrorsPage from '@/components/UI/mods/ModErrorsPage'
 import { SceneryModItem } from '@/components/UI/mods/ModItems'
+import ModsButton from '@/components/UI/mods/ModsButton'
+import { OfficialSceneryView } from '@/components/UI/mods/OfficialSceneryPage'
 import type { ModError, ModLoadingResult } from '@/services/ModService'
+import type { SceneryAirport } from '@/services/SceneryService'
+import { type SceneryData, useSceneryStore } from '@/stores/sceneryStore'
 import {
   applyPendingSwitches,
   backdropClose,
   modErrorEntries,
   modRepoNames,
   modsMenuItems,
+  ownScenery,
   pageAfterKey,
 } from '@/utils/modsScreen'
 
@@ -45,28 +51,47 @@ function scenery(path: string, name: string, repoName: string | null = null): Mo
   }
 }
 
+/** The number of updates in a remote browser, which has no page for official scenery */
+const REMOTE = null
+
 describe('the menu of the Mods and Scenery screen', () => {
   it('counts every error, and nothing while the mods load', () => {
     const second = { ...BROKEN, error: 'another problem of the same mod' }
-    expect(modsMenuItems(result({ errors: [BROKEN, second] }))).toEqual([
+    expect(modsMenuItems(result({ errors: [BROKEN, second] }), REMOTE)).toEqual([
       { id: 'mods', label: 'Your mods', count: 0 },
       { id: 'errors', label: 'Errors', count: 2 },
     ])
-    expect(modsMenuItems(result()).map(({ count }) => count)).toEqual([0, 0])
-    expect(modsMenuItems(null).map(({ count }) => count)).toEqual([0, 0])
+    expect(modsMenuItems(result(), REMOTE).map(({ count }) => count)).toEqual([0, 0])
+    expect(modsMenuItems(null, REMOTE).map(({ count }) => count)).toEqual([0, 0])
+  })
+
+  it('starts with official scenery and its updates on the desktop', () => {
+    expect(modsMenuItems(result({ errors: [BROKEN] }), 2)).toEqual([
+      { id: 'official', label: 'Official scenery', count: 2 },
+      { id: 'mods', label: 'Your mods', count: 0 },
+      { id: 'errors', label: 'Errors', count: 1 },
+    ])
+    expect(modsMenuItems(null, 0).map(({ count }) => count)).toEqual([0, 0, 0])
   })
 
   it('counts a failure of the whole load beside the errors of the mods', () => {
-    const items = modsMenuItems(result({ errors: [BROKEN], loadFailure: 'no answer' }))
+    const items = modsMenuItems(result({ errors: [BROKEN], loadFailure: 'no answer' }), REMOTE)
     expect(items.find(({ id }) => id === 'errors')?.count).toBe(2)
   })
 
   it('moves with Up and Down around both ends, and leaves other keys alone', () => {
-    const items = modsMenuItems(null)
+    const items = modsMenuItems(null, REMOTE)
     expect(pageAfterKey(items, 'mods', 'ArrowDown')).toBe('errors')
     expect(pageAfterKey(items, 'errors', 'ArrowDown')).toBe('mods')
     expect(pageAfterKey(items, 'mods', 'ArrowUp')).toBe('errors')
     expect(pageAfterKey(items, 'mods', 'Enter')).toBeNull()
+  })
+
+  it('moves through three pages on the desktop', () => {
+    const items = modsMenuItems(null, 0)
+    expect(pageAfterKey(items, 'official', 'ArrowDown')).toBe('mods')
+    expect(pageAfterKey(items, 'errors', 'ArrowDown')).toBe('official')
+    expect(pageAfterKey(items, 'official', 'ArrowUp')).toBe('errors')
   })
 })
 
@@ -136,6 +161,158 @@ describe('the row of a scenery mod', () => {
     expect(row(false)).not.toContain('Official')
     expect(row(true)).not.toContain('type="checkbox"')
     expect(row(true)).toContain('Official')
+  })
+})
+
+describe('the scenery of Your mods', () => {
+  it("leaves official scenery to its own page on the desktop, and keeps it in a remote browser's list", () => {
+    const own = scenery('mods/scenery/ksfo', 'Mine')
+    const official = { ...scenery('store/KSFO/1', 'San Francisco'), official: true }
+    const loaded = result({ scenery: [official, own] })
+    expect(ownScenery(loaded, false)).toEqual([own])
+    expect(ownScenery(loaded, true)).toEqual([official, own])
+  })
+})
+
+function airport(code: string, more: Partial<SceneryAirport> = {}): SceneryAirport {
+  return {
+    code,
+    name: `Name of ${code}`,
+    installedVersion: null,
+    listedVersion: '1.0.0',
+    listedSize: 1048576,
+    updateAvailable: false,
+    needsNewerApp: false,
+    hasCard: true,
+    ...more,
+  }
+}
+
+const outdated = (code: string) =>
+  airport(code, { installedVersion: '1.0.0', listedVersion: '1.1.0', updateAvailable: true })
+
+function officialPage(airports: SceneryAirport[], more: Partial<SceneryData> = {}, pictures = {}): string {
+  const data = {
+    ...useSceneryStore.getInitialState(),
+    airports,
+    list: 'ok' as const,
+    refreshState: { phase: 'idle' as const },
+    hasAnswer: true,
+    ...more,
+  }
+  const actions = { act: () => {}, installAll: () => {}, refresh: () => {}, dropPicture: () => {} }
+  return renderToStaticMarkup(createElement(OfficialSceneryView, { data, pictures, actions }))
+}
+
+describe('the Official scenery page', () => {
+  it('shows the state of each card: its tag, line, bar and buttons', () => {
+    const page = officialPage([airport('KDEN'), airport('KLAX'), outdated('KOAK'), airport('KSFO'), airport('KSJC')], {
+      jobs: {
+        KLAX: { own: true, hasEnded: false, cancelling: true, settled: false, doneBytes: 524288, totalBytes: 1048576 },
+        KSJC: { own: true, hasEnded: false, cancelling: false, settled: false, doneBytes: 0, totalBytes: null },
+      },
+      failures: { KSFO: { kind: 'damaged', message: 'A file is damaged' } },
+    })
+    const cards = page.split('data-code="').slice(1)
+    const [denver, losAngeles, oakland, sanFrancisco, sanJose] = cards
+    expect(cards.map((card) => card.slice(0, 4))).toEqual(['KDEN', 'KLAX', 'KOAK', 'KSFO', 'KSJC'])
+    expect(denver).toContain('aria-label="KDEN Name of KDEN, 1.0 MB, not installed"')
+    for (const text of ['1.0 MB · ', 'Not installed', '>Download<']) expect(denver).toContain(text)
+    expect(denver).not.toContain('role="progressbar"')
+    for (const text of ['0.5 of 1.0 MB', 'aria-valuenow="50"', 'aria-disabled="true"']) expect(losAngeles).toContain(text)
+    for (const text of ['Update available', 'Version 1.0.0 to 1.1.0', '>Update<', '>Remove<']) {
+      expect(oakland).toContain(text)
+    }
+    for (const text of ['Download failed', 'A file is damaged', '>Try again<']) expect(sanFrancisco).toContain(text)
+    for (const text of ['Waiting for its turn', 'aria-valuenow="0"', '>Cancel<']) expect(sanJose).toContain(text)
+  })
+
+  it('shows a picture, or a placeholder without one and for an airport whose list entry has none', () => {
+    const rows = [airport('KDEN'), airport('KSFO'), airport('KSJC', { hasCard: false })]
+    const page = officialPage(rows, {}, { KSFO: 'asset://ksfo.webp', KSJC: 'asset://ksjc.webp' })
+    expect(page.match(/<img[^>]*>/g)).toEqual([expect.stringContaining('src="asset://ksfo.webp"')])
+    expect(page).toContain('>Picture of Name of KDEN<')
+    expect(page).toContain('>Picture of Name of KSJC<')
+  })
+
+  it('says what it is, and offers to download all or says that everything is installed', () => {
+    const fresh = officialPage([airport('KSFO')])
+    expect(fresh).toContain(
+      'Official TowerCab 3D scenery for these airports. An update is installed only when you press Update.',
+    )
+    expect(fresh).toContain('Download all (1.0 MB)')
+    const complete = officialPage([airport('KSFO', { installedVersion: '1.0.0' })])
+    expect(complete).toContain('Everything is installed')
+    expect(complete).not.toContain('Download all')
+  })
+
+  it('shows six empty cards while the list is fetched', () => {
+    const page = officialPage([], { hasAnswer: false })
+    expect(page).toContain('Fetching the list of airports…')
+    expect(page.match(/scenery-skeleton/g)).toHaveLength(6)
+    expect(page).not.toContain('No official scenery')
+  })
+
+  it('says that nothing is published, or that the list could not be fetched', () => {
+    expect(officialPage([])).toContain('No official scenery is published yet')
+    const failed = { refreshState: { phase: 'failed', error: { kind: 'unavailable', message: 'x' } } } as const
+    const without = officialPage([], failed)
+    for (const text of ['The list of airports could not be fetched', '>Try again<']) expect(without).toContain(text)
+    expect(without).not.toContain('scenery-note')
+    const withCards = officialPage([airport('KSFO')], failed)
+    for (const text of ['scenery-note', '>Try again<', 'data-code="KSFO"']) expect(withCards).toContain(text)
+  })
+
+  it('notes installed scenery that could not be read, without a button', () => {
+    const page = officialPage([airport('KSFO')], { store: 'unreadable' })
+    expect(page).toContain('Some installed scenery could not be read.')
+    expect(page).not.toContain('Try again')
+  })
+})
+
+describe('the button that opens the screen, and the screen', () => {
+  const button = (updates: number) => {
+    useSceneryStore.setState({ airports: ['KLAX', 'KOAK', 'KSFO'].slice(0, updates).map(outdated) })
+    return renderToStaticMarkup(createElement(ModsButton))
+  }
+  const screen = () => renderToStaticMarkup(createElement(ModsModal, { onClose: () => {} }))
+
+  beforeEach(() => vi.stubGlobal('window', { __TAURI_INTERNALS__: {} }))
+  afterEach(() => {
+    useSceneryStore.setState(useSceneryStore.getInitialState(), true)
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    [0, 'Mods and Scenery'],
+    [1, 'Mods and Scenery, 1 update available'],
+    [2, 'Mods and Scenery, 2 updates available'],
+  ])('shows %i updates', (updates, label) => {
+    const markup = button(updates)
+    expect(markup).toContain(`title="${label}"`)
+    expect(markup).toContain(`aria-label="${label}"`)
+    expect(markup.includes('mods-button-count')).toBe(updates > 0)
+    if (updates > 0) expect(markup).toContain(`>${updates}</span>`)
+  })
+
+  it('opens on official scenery', () => {
+    const markup = screen()
+    expect(markup.match(/role="tab"[^>]*id="[^"]*"/g)?.map((tab) => tab.match(/mods-tab-\w+/)?.[0])).toEqual([
+      'mods-tab-official',
+      'mods-tab-mods',
+      'mods-tab-errors',
+    ])
+    expect(markup).toMatch(/id="mods-tab-official"[^>]*aria-selected="true"/)
+    expect(markup).toContain('Fetching the list of airports…')
+  })
+
+  it('shows none of it in a remote browser', () => {
+    vi.stubGlobal('window', {})
+    const markup = button(2)
+    expect(markup).toContain('title="Mods and Scenery"')
+    expect(markup).not.toContain('mods-button-count')
+    expect(screen()).not.toContain('fficial')
+    expect(screen()).toMatch(/id="mods-tab-mods"[^>]*aria-selected="true"/)
   })
 })
 

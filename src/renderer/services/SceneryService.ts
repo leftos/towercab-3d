@@ -78,9 +78,46 @@ export interface SceneryProgress {
   totalBytes: number
 }
 
+/** How an install ended: without an error when the listed version or a newer one is installed */
+export interface SceneryDownloadEnd {
+  code: string
+  error: { kind: SceneryErrorKind; message: string } | null
+}
+
+export interface SceneryChange {
+  code: string
+}
+
+/** What to do on each event of the host */
+export interface SceneryHandlers {
+  /** Every few percent and at the end of a download */
+  onProgress: (progress: SceneryProgress) => void
+  /** Once for every install the host took on, after the host has let go of it */
+  onEnded: (end: SceneryDownloadEnd) => void
+  /** An airport's installed version is another one than before, or gone */
+  onChanged: (change: SceneryChange) => void
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
 /** The form in which the host sends an error */
 function isHostError(error: unknown): error is { kind: SceneryErrorKind; message: string } {
-  return typeof error === 'object' && error !== null && 'kind' in error && 'message' in error
+  return isRecord(error) && typeof error.kind === 'string' && typeof error.message === 'string'
+}
+
+function isChange(payload: unknown): payload is SceneryChange {
+  return isRecord(payload) && typeof payload.code === 'string'
+}
+
+function isDownloadEnd(payload: unknown): payload is SceneryDownloadEnd {
+  return isRecord(payload) && isChange(payload) && (payload.error === null || isHostError(payload.error))
+}
+
+function isProgress(payload: unknown): payload is SceneryProgress {
+  if (!isRecord(payload) || !isChange(payload)) return false
+  return [payload.progress, payload.doneBytes, payload.totalBytes].every(Number.isFinite)
 }
 
 function requireHost(): void {
@@ -139,13 +176,44 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   })
 }
 
-/** Passes on an airport's progress until the function it gives is called */
-async function listenToProgress(code: string, onProgress?: (progress: SceneryProgress) => void): Promise<() => void> {
-  if (!onProgress) return () => {}
-  const { listen } = await import('@tauri-apps/api/event')
-  return listen<SceneryProgress>('scenery-progress', ({ payload }) => {
-    if (payload.code === code) onProgress(payload)
+type Listen = typeof import('@tauri-apps/api/event')['listen']
+
+/** Passes on the payloads of one event that have the expected shape */
+function listenTo<T>(
+  listen: Listen,
+  event: string,
+  isExpected: (payload: unknown) => payload is T,
+  handle: (payload: T) => void,
+): Promise<() => void> {
+  return listen<unknown>(event, ({ payload }) => {
+    if (isExpected(payload)) handle(payload)
+    else console.error(`[SceneryService] Ignoring a ${event} event with an unexpected payload:`, payload)
   })
+}
+
+/**
+ * Listens to what the host tells about the scenery of every airport
+ *
+ * Resolves once all listeners stand. When one cannot be registered, none is left and the call fails.
+ * @returns A function that removes the listeners
+ */
+export async function listenToScenery(handlers: SceneryHandlers): Promise<() => void> {
+  requireHost()
+  const { listen } = await import('@tauri-apps/api/event')
+  const listeners = await Promise.allSettled([
+    listenTo(listen, 'scenery-progress', isProgress, handlers.onProgress),
+    listenTo(listen, 'scenery-download-ended', isDownloadEnd, handlers.onEnded),
+    listenTo(listen, 'scenery-changed', isChange, handlers.onChanged),
+  ])
+  const stop = () => {
+    for (const listener of listeners) if (listener.status === 'fulfilled') listener.value()
+  }
+  const refused = listeners.find((listener) => listener.status === 'rejected')
+  if (refused) {
+    stop()
+    throw refused.reason
+  }
+  return stop
 }
 
 /**
@@ -154,28 +222,22 @@ async function listenToProgress(code: string, onProgress?: (progress: SceneryPro
  * Fails as `cancelled` when `cancelSceneryInstall` or `removeScenery` is called for the airport
  * before the scenery is installed, also when the host does not know of the install yet.
  * @param code Airport code, such as KSFO
- * @param onProgress Called every few percent and at the end of the download
  */
-export async function installScenery(code: string, onProgress?: (progress: SceneryProgress) => void): Promise<void> {
+export async function installScenery(code: string): Promise<void> {
   requireHost()
   if (starting.has(code)) {
     throw new SceneryError('alreadyDownloading', "This airport's scenery is already downloading")
   }
   const start = new AbortController()
   starting.set(code, start)
-  const listening = listenToProgress(code, onProgress)
   try {
-    const [{ invoke }] = await untilAborted(Promise.all([loadHost(), listening]), start.signal)
+    const { invoke } = await untilAborted(loadHost(), start.signal)
     start.signal.throwIfAborted()
     // From here to the call nothing else runs, so a cancel finds the install here or at the host
     starting.delete(code)
     await send<void>(invoke, 'scenery_install', { code })
   } finally {
     if (starting.get(code) === start) starting.delete(code)
-    listening.then(
-      (unlisten) => unlisten(),
-      (error) => console.warn('[SceneryService] No progress listener to remove:', error),
-    )
   }
 }
 

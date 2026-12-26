@@ -1,24 +1,28 @@
-import { type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useModalRegistration } from '@/hooks/useModalRegistration'
 import { useModSwitches } from '@/hooks/useModSwitches'
 import { useTowerPositioningStart } from '@/hooks/useTowerPositioningStart'
 import { type ModLoadingResult, modService } from '@/services/ModService'
+import { useSceneryStore } from '@/stores/sceneryStore'
 import { backdropClose, type ModsMenuItem, type ModsPageId, modsMenuItems, pageAfterKey } from '@/utils/modsScreen'
 import { isRemoteMode } from '@/utils/remoteMode'
 import ModErrorsPage from './mods/ModErrorsPage'
+import OfficialSceneryPage from './mods/OfficialSceneryPage'
 import YourModsPage from './mods/YourModsPage'
 import './ControlsBar.css'
 import './ModsModal.css'
 
 /** What the mods loaded to, or null while they load: the screen can open before they have */
 function useModLoadingResult(): ModLoadingResult | null {
-  useSyncExternalStore(modService.subscribe, modService.getRegistryVersion)
+  useSyncExternalStore(modService.subscribe, modService.getRegistryVersion, modService.getRegistryVersion)
   return modService.isLoaded() ? modService.getModLoadingResult() : null
 }
 
 /** The Mods and Scenery screen; mounted only while it is open */
 function ModsModal({ onClose }: { onClose: () => void }) {
-  const [page, setPage] = useState<ModsPageId>('mods')
+  const isRemote = isRemoteMode()
+  const [page, setPage] = useState<ModsPageId>(isRemote ? 'mods' : 'official')
+  const updateCount = useSceneryStore((state) => state.updateCount())
   const result = useModLoadingResult()
   const switches = useModSwitches()
   const startPositioning = useTowerPositioningStart(onClose)
@@ -46,32 +50,40 @@ function ModsModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="mods-body">
-          <ModsMenu items={modsMenuItems(result)} page={page} onSelect={setPage} />
-          {/* Both pages stay mounted, so a page keeps its open sections and a running update */}
-          <div
-            className="settings-content mods-page"
-            role="tabpanel"
-            id="mods-page-mods"
-            aria-labelledby="mods-tab-mods"
-            hidden={page !== 'mods'}
-          >
+          <ModsMenu items={modsMenuItems(result, isRemote ? null : updateCount)} page={page} onSelect={setPage} />
+          {/* Every page stays mounted, so it keeps its open sections and a running update */}
+          {!isRemote && (
+            <ModsPage id="official" page={page}>
+              <OfficialSceneryPage />
+            </ModsPage>
+          )}
+          <ModsPage id="mods" page={page}>
             {result ? (
               <YourModsPage result={result} switches={switches} onPosition={startPositioning} />
             ) : (
               <ModsLoading />
             )}
-          </div>
-          <div
-            className="settings-content mods-page"
-            role="tabpanel"
-            id="mods-page-errors"
-            aria-labelledby="mods-tab-errors"
-            hidden={page !== 'errors'}
-          >
-            {result ? <ModErrorsPage result={result} isRemote={isRemoteMode()} /> : <ModsLoading />}
-          </div>
+          </ModsPage>
+          <ModsPage id="errors" page={page}>
+            {result ? <ModErrorsPage result={result} isRemote={isRemote} /> : <ModsLoading />}
+          </ModsPage>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** One page of the screen, which its menu item shows */
+function ModsPage({ id, page, children }: { id: ModsPageId; page: ModsPageId; children: ReactNode }) {
+  return (
+    <div
+      className="settings-content mods-page"
+      role="tabpanel"
+      id={`mods-page-${id}`}
+      aria-labelledby={`mods-tab-${id}`}
+      hidden={page !== id}
+    >
+      {children}
     </div>
   )
 }
@@ -123,10 +135,19 @@ function ModsMenu({ items, page, onSelect }: ModsMenuProps) {
           onKeyDown={handleKeyDown}
         >
           {label}
-          {count > 0 && <span className="mods-menu-count">{count}</span>}
+          {count > 0 && <ModsMenuCount id={id} count={count} />}
         </button>
       ))}
     </div>
+  )
+}
+
+function ModsMenuCount({ id, count }: Pick<ModsMenuItem, 'id' | 'count'>) {
+  if (id !== 'official') return <span className="mods-menu-count">{count}</span>
+  return (
+    <span className="mods-menu-count updates" title="Updates available">
+      {count}
+    </span>
   )
 }
 

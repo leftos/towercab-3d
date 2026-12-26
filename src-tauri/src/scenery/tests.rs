@@ -2579,6 +2579,16 @@ impl Recorder {
             .collect()
     }
 
+    /// Everything announced so far but progress, by name and payload.
+    fn outcomes(&self) -> Vec<(String, serde_json::Value)> {
+        let emitted = self.emitted.lock().unwrap();
+        emitted
+            .iter()
+            .filter(|event| event.name != "scenery-progress")
+            .map(|event| (event.name.clone(), event.payload.clone()))
+            .collect()
+    }
+
     fn spawn_install(&self, commands: &Arc<Commands>, code: &'static str) -> Task {
         let (recorder, commands) = (self.clone(), commands.clone());
         tokio::spawn(async move {
@@ -3063,6 +3073,174 @@ fn status_names_a_running_download() {
         let overview = serde_json::to_value(overview).unwrap();
         assert_eq!(overview["downloads"], serde_json::json!([]));
     });
+}
+
+fn ended(code: &str, error: Option<SceneryError>) -> (String, serde_json::Value) {
+    let payload = serde_json::json!({ "code": code, "error": error });
+    ("scenery-download-ended".to_string(), payload)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_download_ends_once_with_its_error_and_is_gone_from_the_status() {
+    let fixture = Fixture::new("commands-ended-failed");
+    let airport = published("KSFO", 9);
+    fixture.list(12, slice::from_ref(&airport)).await;
+    fixture
+        .source
+        .answer(airport.url("gates.glb"), vec![Step::Fail]);
+    let commands = fixture.commands();
+    let seen = SyncMutex::new(Vec::new());
+    let emit = |name: &str, payload| {
+        if name == "scenery-progress" {
+            return;
+        }
+        let status = commands.status();
+        let status =
+            tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(status));
+        let downloads = status.expect("status").downloads.len();
+        seen.lock()
+            .unwrap()
+            .push((name.to_string(), payload, downloads));
+    };
+    assert_eq!(
+        commands.install("KSFO", &emit).await,
+        Err(SceneryError::Unavailable)
+    );
+    let error = serde_json::json!({
+        "kind": "unavailable",
+        "message": "The scenery server could not be reached or did not answer correctly",
+    });
+    let payload = serde_json::json!({ "code": "KSFO", "error": error });
+    assert_eq!(
+        seen.into_inner().unwrap(),
+        [("scenery-download-ended".to_string(), payload, 0)]
+    );
+}
+
+#[test]
+fn a_cancelled_download_ends_once_as_cancelled_queued_or_running() {
+    run_in_turn(async {
+        let fixture = Fixture::new("commands-ended-cancelled");
+        let (first, second) = (published("KSFO", 9), published("KOAK", 8));
+        fixture.list(12, &[first.clone(), second]).await;
+        let (commands, recorder) = (fixture.commands(), fixture.recorder(&first));
+        let (reached, _go_on) = fixture.trickle(&first, "tower.glb");
+        let mut running = recorder.spawn_install(&commands, "KSFO");
+        until_parked(&mut running, reached).await;
+        let queued = recorder.spawn_install(&commands, "KOAK");
+        settle().await;
+        assert_eq!(recorder.outcomes(), []);
+
+        let cancelled = Some(SceneryError::Cancelled);
+        commands.cancel("KOAK");
+        assert_eq!(
+            queued.await.expect("queued task"),
+            Err(SceneryError::Cancelled)
+        );
+        assert_eq!(recorder.outcomes(), [ended("KOAK", cancelled)]);
+        commands.cancel("KSFO");
+        assert_eq!(
+            running.await.expect("running task"),
+            Err(SceneryError::Cancelled)
+        );
+        assert_eq!(
+            recorder.outcomes(),
+            [ended("KOAK", cancelled), ended("KSFO", cancelled)]
+        );
+    });
+}
+
+#[tokio::test]
+async fn an_install_ends_without_error_before_its_change_also_with_nothing_to_do() {
+    let fixture = Fixture::new("commands-ended-installed");
+    let airport = published("KSFO", 9);
+    fixture.list(12, slice::from_ref(&airport)).await;
+    let (commands, recorder) = (fixture.commands(), fixture.recorder(&airport));
+    let changed = (
+        "scenery-changed".to_string(),
+        serde_json::json!({ "code": "KSFO" }),
+    );
+
+    assert_eq!(recorder.install(&commands, "KSFO").await, Ok(()));
+    assert_eq!(recorder.outcomes(), [ended("KSFO", None), changed.clone()]);
+    assert_eq!(recorder.install(&commands, "KSFO").await, Ok(()));
+    assert_eq!(
+        recorder.outcomes(),
+        [ended("KSFO", None), changed, ended("KSFO", None)]
+    );
+}
+
+#[test]
+fn a_waiting_install_of_an_airport_the_list_dropped_ends_as_not_listed() {
+    run_in_turn(async {
+        let fixture = Fixture::new("commands-ended-dropped");
+        let (first, second) = (published("KSFO", 9), published("KOAK", 8));
+        fixture.list(12, &[first.clone(), second]).await;
+        let (commands, recorder) = (fixture.commands(), fixture.recorder(&first));
+        let (reached, go_on) = fixture.park(&first, "tower.glb");
+        let mut running = recorder.spawn_install(&commands, "KSFO");
+        until_parked(&mut running, reached).await;
+        let queued = recorder.spawn_install(&commands, "KOAK");
+        settle().await;
+        fixture.list(13, slice::from_ref(&first)).await;
+        go_on.send(()).expect("the first install waits");
+        assert_eq!(running.await.expect("running task"), Ok(()));
+        assert_eq!(
+            queued.await.expect("queued task"),
+            Err(SceneryError::NotListed)
+        );
+        assert_eq!(
+            recorder.outcomes().last(),
+            Some(&ended("KOAK", Some(SceneryError::NotListed)))
+        );
+    });
+}
+
+#[test]
+fn a_refused_second_install_ends_nothing() {
+    run_in_turn(async {
+        let fixture = Fixture::new("commands-ended-second");
+        let airport = published("KSFO", 9);
+        fixture.list(12, slice::from_ref(&airport)).await;
+        let (commands, recorder) = (fixture.commands(), fixture.recorder(&airport));
+        let (reached, _go_on) = fixture.park(&airport, "gates.glb");
+        let mut first = recorder.spawn_install(&commands, "KSFO");
+        until_parked(&mut first, reached).await;
+        assert_eq!(
+            recorder.install(&commands, "KSFO").await,
+            Err(SceneryError::AlreadyDownloading)
+        );
+        assert_eq!(recorder.outcomes(), []);
+        commands.cancel("KSFO");
+        assert_eq!(
+            first.await.expect("first task"),
+            Err(SceneryError::Cancelled)
+        );
+        assert_eq!(
+            recorder.outcomes(),
+            [ended("KSFO", Some(SceneryError::Cancelled))]
+        );
+    });
+}
+
+#[tokio::test]
+async fn a_download_that_fails_after_its_cancel_ends_as_cancelled() {
+    let fixture = Fixture::new("commands-ended-cancel-fails");
+    let airport = published("KSFO", 9);
+    fixture.list(12, slice::from_ref(&airport)).await;
+    let (commands, recorder) = (fixture.commands(), fixture.recorder(&airport));
+    // Both in one look at the body, so the failure is what the download hears.
+    let late = commands.clone();
+    let steps = vec![Step::Do(Box::new(move || late.cancel("KSFO"))), Step::Fail];
+    fixture.source.answer(airport.url("gates.glb"), steps);
+    assert_eq!(
+        recorder.install(&commands, "KSFO").await,
+        Err(SceneryError::Cancelled)
+    );
+    assert_eq!(
+        recorder.outcomes(),
+        [ended("KSFO", Some(SceneryError::Cancelled))]
+    );
 }
 
 // ----- GitHub -----

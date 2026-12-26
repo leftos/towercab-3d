@@ -75,8 +75,35 @@
   text-align: center;
 }
 
+.mods-menu-count.updates {
+  background: rgba(79, 195, 247, 0.2);
+  color: var(--accent);
+}
+
+/* The button that opens the screen, with the number of updates at its corner */
+.mods-button {
+  position: relative;
+}
+
+/* Opaque under its tint, since it hangs over the edge of the button */
+.mods-button-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  padding: 1px 4px;
+  border-radius: 8px;
+  background: linear-gradient(rgba(79, 195, 247, 0.2), rgba(79, 195, 247, 0.2)), var(--bg-app);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+}
+
 .mods-page {
   flex: 1;
+  scroll-padding: 28px;
   min-width: 0;
 }
 
@@ -124,7 +151,7 @@
   margin: 0;
 }
 
-.mods-modal .collapsible-toggle:focus-visible {
+.mods-modal .settings-section.collapsible .collapsible-header .collapsible-toggle:focus-visible {
   border-radius: 2px;
   outline: 2px solid var(--accent);
   outline-offset: 3px;

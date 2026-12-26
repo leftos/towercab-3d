@@ -1,0 +1,183 @@
+/* The Official scenery page of the Mods and Scenery screen */
+.scenery-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+
+.scenery-header .mods-page-title {
+  margin: 0;
+}
+
+.scenery-complete {
+  color: var(--accent-ok);
+  font-size: 13px;
+}
+
+.scenery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.mod-item.scenery-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.scenery-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.scenery-picture {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  background: var(--white-a08);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.scenery-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scenery-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--accent-ok);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.scenery-card[data-state="updateAvailable"] .scenery-tag {
+  color: var(--accent);
+}
+
+.scenery-card[data-state="failed"] .scenery-tag,
+.scenery-card[data-state="failed"] .scenery-status {
+  color: #ff8a80;
+}
+
+.scenery-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 10px 12px 12px;
+}
+
+.scenery-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.scenery-code {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.scenery-line {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.scenery-progress {
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.scenery-progress.active {
+  background: var(--white-a15);
+}
+
+.scenery-progress-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Keeps its height without a button, so that a card never changes size */
+.scenery-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 37px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.scenery-buttons .position-button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+}
+
+.scenery-buttons .position-button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.scenery-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent-warn);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 179, 0, 0.08);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.scenery-note div {
+  flex: 1 1 300px;
+}
+
+.scenery-note b {
+  display: block;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.scenery-skeleton b {
+  display: block;
+  width: 65%;
+  height: 12px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--white-a08);
+}
+
+.scenery-skeleton b + b {
+  width: 40%;
+}
+
+.scenery-retry {
+  margin-top: 12px;
+}

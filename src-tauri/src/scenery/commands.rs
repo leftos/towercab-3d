@@ -24,6 +24,9 @@ const PUBLIC_KEY: Option<&str> = Some("RWQhwkNo5IlFos00qH3RZ9MQt4eeAKSq/NFESoCxn
 const CHANGED_EVENT: &str = "scenery-changed";
 /// Tells how far a download is: `{code, progress, doneBytes, totalBytes}`.
 const PROGRESS_EVENT: &str = "scenery-progress";
+/// Tells how a registered install ended, once for each and before any `scenery-changed` of it:
+/// `{code, error}`, where the error is null when the listed version or a newer one is installed.
+const ENDED_EVENT: &str = "scenery-download-ended";
 /// The least the percentage grows from one progress event to the next.
 const PROGRESS_STEP: u64 = 5;
 
@@ -89,7 +92,8 @@ impl Jobs {
         }
     }
 
-    /// The installs that queue or run. A cancelled one is about to end, and no event follows it.
+    /// The installs that queue or run. A cancelled one is left out: it is about to end, and its
+    /// ended event tells how.
     fn downloads(&self) -> Vec<SceneryDownload> {
         let jobs = self.lock();
         let wanted = jobs.iter().filter(|(_, job)| !job.cancel.is_cancelled());
@@ -213,10 +217,18 @@ impl<S: ScenerySource> SceneryCommands<S> {
         let install = self
             .store
             .install(publisher, code, &job.cancel, on_progress);
-        let is_changed = install.await?;
+        let result = match install.await {
+            // Nothing was installed, so the user's cancel is the outcome.
+            Err(_) if job.cancel.is_cancelled() => Err(SceneryError::Cancelled),
+            result => result,
+        };
         // A page that asks for the status on the event must not find the install still under way.
         drop(job);
-        if is_changed {
+        emit(
+            ENDED_EVENT,
+            json!({ "code": code, "error": result.as_ref().err() }),
+        );
+        if result? {
             self.emit_change(code, emit);
         }
         Ok(())

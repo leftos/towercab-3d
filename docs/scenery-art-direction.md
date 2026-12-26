@@ -1,6 +1,6 @@
 # Custom scenery: look guide
 
-How a hand-made airport building looks in TowerCab 3D: its materials, its glass, what is modelled and what is painted, its lights at night, and how it meets the ground. It is for anyone building a scenery model, inside this project or not, and for the reviewer who judges it.
+How a modelled airport building looks in TowerCab 3D: its materials, its glass, what is modelled and what is painted, its lights at night, and how it meets the ground. It is for anyone building a scenery model, inside this project or not, and for the reviewer who judges it.
 
 Status: **proposed**. The owner approves the look on the KSFO models; until then every number here is a target to build to, and a still that looks wrong while meeting its number is a reason to change the number.
 

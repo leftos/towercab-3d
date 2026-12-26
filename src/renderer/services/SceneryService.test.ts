@@ -3,13 +3,13 @@ import {
   cancelSceneryInstall,
   getSceneryStatus,
   installScenery,
+  listenToScenery,
   refreshSceneryList,
   removeScenery,
-  type SceneryProgress,
   sceneryCard,
 } from './SceneryService'
 
-type Listener = (event: { payload: SceneryProgress }) => void
+type Listener = (event: { payload: unknown }) => void
 
 const host = vi.hoisted(() => ({
   isTauri: true,
@@ -25,8 +25,8 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: host.listen }))
 /** The listeners that stand, by event */
 const listeners = new Map<string, Listener>()
 
-function emitProgress(code: string, progress: number) {
-  listeners.get('scenery-progress')?.({ payload: { code, progress, doneBytes: progress, totalBytes: 100 } })
+function emit(event: string, payload: unknown) {
+  listeners.get(event)?.({ payload })
 }
 
 beforeEach(() => {
@@ -39,98 +39,117 @@ beforeEach(() => {
   })
 })
 
-describe('installScenery', () => {
-  it('listens before it calls the host, and no longer after success', async () => {
-    let listening = false
-    host.invoke.mockImplementation(async () => {
-      listening = listeners.has('scenery-progress')
-    })
-    await installScenery('KSFO', () => {})
-    expect(host.invoke).toHaveBeenCalledExactlyOnceWith('scenery_install', { code: 'KSFO' })
-    expect(listening).toBe(true)
+const EVENTS = ['scenery-progress', 'scenery-download-ended', 'scenery-changed']
+
+function heardEvents() {
+  return { onProgress: vi.fn(), onEnded: vi.fn(), onChanged: vi.fn() }
+}
+
+describe('listenToScenery', () => {
+  const progress = { code: 'KSFO', progress: 20, doneBytes: 20, totalBytes: 100 }
+  const failure = { code: 'KSFO', error: { kind: 'damaged', message: 'A downloaded scenery file is damaged' } }
+
+  it('passes each event on to its own handler, until it is told to stop', async () => {
+    const heard = heardEvents()
+    const stop = await listenToScenery(heard)
+    expect([...listeners.keys()].sort()).toEqual([...EVENTS].sort())
+    emit('scenery-progress', progress)
+    emit('scenery-download-ended', failure)
+    emit('scenery-download-ended', { code: 'KLAX', error: null })
+    emit('scenery-changed', { code: 'KOAK' })
+    expect(heard.onProgress.mock.calls).toEqual([[progress]])
+    expect(heard.onEnded.mock.calls).toEqual([[failure], [{ code: 'KLAX', error: null }]])
+    expect(heard.onChanged.mock.calls).toEqual([[{ code: 'KOAK' }]])
+
+    stop()
     expect(listeners.size).toBe(0)
   })
 
   it.each([
-    { kind: 'damaged', message: 'A downloaded scenery file is damaged' },
-    { kind: 'cancelled', message: 'The download was cancelled' },
-  ])('passes the error $kind on and stops listening', async (error) => {
-    host.invoke.mockRejectedValue(error)
-    await expect(installScenery('KSFO', () => {})).rejects.toMatchObject(error)
-    expect(host.listen).toHaveBeenCalledOnce()
-    expect(listeners.size).toBe(0)
+    ['scenery-progress', null],
+    ['scenery-progress', { code: 'KSFO', progress: 20, doneBytes: 20 }],
+    ['scenery-progress', { ...progress, doneBytes: '20' }],
+    ['scenery-download-ended', { code: 'KSFO' }],
+    ['scenery-download-ended', { code: 'KSFO', error: 'damaged' }],
+    ['scenery-download-ended', { code: 'KSFO', error: { kind: 'damaged' } }],
+    ['scenery-download-ended', { error: null }],
+    ['scenery-changed', 'KSFO'],
+    ['scenery-changed', { code: 7 }],
+  ])('logs and drops a %s event with the payload %j', async (event, payload) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const heard = heardEvents()
+    await listenToScenery(heard)
+    emit(event, payload)
+    expect(logged).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(event), payload)
+    for (const handler of Object.values(heard)) expect(handler).not.toHaveBeenCalled()
+    logged.mockRestore()
   })
 
-  it('passes on the progress of its own airport alone', async () => {
-    const seen: SceneryProgress[] = []
-    host.invoke.mockImplementation(async () => {
-      emitProgress('KLAX', 10)
-      emitProgress('KSFO', 20)
-    })
-    await installScenery('KSFO', (progress) => seen.push(progress))
-    expect(seen).toEqual([{ code: 'KSFO', progress: 20, doneBytes: 20, totalBytes: 100 }])
+  it.each(EVENTS)('leaves no listener behind when %s cannot be listened to', async (refused) => {
+    const stand = host.listen.getMockImplementation()!
+    const failed = new Error('no listener')
+    host.listen.mockImplementation((event, listener) =>
+      event === refused ? Promise.reject(failed) : stand(event, listener),
+    )
+    await expect(listenToScenery(heardEvents())).rejects.toBe(failed)
+    expect(host.listen).toHaveBeenCalledTimes(3)
+    expect(listeners.size).toBe(0)
   })
 })
 
-/** An install whose listener is asked for, but does not stand yet; `register` lets it */
-async function installInTheGap() {
-  let register = () => {}
-  const asked = new Promise<void>((resolve) => {
-    host.listen.mockImplementationOnce((event, listener) => {
-      resolve()
-      return new Promise((stand) => {
-        register = () => {
-          listeners.set(event, listener as Listener)
-          stand(() => listeners.delete(event))
-        }
-      })
-    })
+describe('installScenery', () => {
+  it.each([
+    { kind: 'damaged', message: 'A downloaded scenery file is damaged' },
+    { kind: 'cancelled', message: 'The download was cancelled' },
+  ])('passes the error $kind on', async (error) => {
+    host.invoke.mockRejectedValue(error)
+    await expect(installScenery('KSFO')).rejects.toMatchObject(error)
   })
-  const install = installScenery('KSFO', () => {})
+
+  it('registers no listener of its own', async () => {
+    await installScenery('KSFO')
+    expect(host.invoke).toHaveBeenCalledExactlyOnceWith('scenery_install', { code: 'KSFO' })
+    expect(host.listen).not.toHaveBeenCalled()
+  })
+})
+
+/** An install that was just asked for, so the host does not know of it yet */
+function installInTheGap() {
+  const install = installScenery('KSFO')
   // Each test looks at the outcome later; until then a failure is not unhandled
   install.catch(() => {})
-  await asked
-  return { install, register: () => register() }
+  return install
 }
 
 describe('before the host is called', () => {
-  it('a cancel ends the install at once, and the late listener goes', async () => {
-    const { install, register } = await installInTheGap()
+  it('a cancel ends the install', async () => {
+    const install = installInTheGap()
     await cancelSceneryInstall('KSFO')
-    register()
     await expect(install).rejects.toMatchObject({ kind: 'cancelled', message: 'The download was cancelled' })
-    expect(host.invoke).not.toHaveBeenCalledWith('scenery_install', expect.anything())
-    expect(listeners.size).toBe(0)
+    expect(host.invoke).not.toHaveBeenCalled()
 
     // The next install is a new one
-    await installScenery('KSFO', () => {})
-    expect(host.invoke).toHaveBeenCalledWith('scenery_install', { code: 'KSFO' })
+    await installScenery('KSFO')
+    expect(host.invoke).toHaveBeenCalledExactlyOnceWith('scenery_install', { code: 'KSFO' })
   })
 
-  it('a remove ends the install without its listener, and goes to the host', async () => {
-    const { install, register } = await installInTheGap()
+  it('a remove ends the install, and goes to the host', async () => {
+    const install = installInTheGap()
     await removeScenery('KSFO')
-    const ended = vi.fn()
-    install.then(ended, ended)
-    // As many turns as anything pending could need
-    for (let turn = 0; turn < 20; turn++) await Promise.resolve()
-    expect(ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'cancelled' }))
+    await expect(install).rejects.toMatchObject({ kind: 'cancelled' })
     expect(host.invoke.mock.calls).toEqual([['scenery_remove', { code: 'KSFO' }]])
-    register()
   })
 
   it('a cancel of another airport changes nothing', async () => {
-    const { install, register } = await installInTheGap()
+    const install = installInTheGap()
     await cancelSceneryInstall('KLAX')
-    register()
     await install
-    expect(host.invoke).toHaveBeenLastCalledWith('scenery_install', { code: 'KSFO' })
+    expect(host.invoke).toHaveBeenCalledWith('scenery_install', { code: 'KSFO' })
   })
 
   it('a second install is refused and the first goes on', async () => {
-    const { install, register } = await installInTheGap()
+    const install = installInTheGap()
     await expect(installScenery('KSFO')).rejects.toMatchObject({ kind: 'alreadyDownloading' })
-    register()
     await install
     expect(host.invoke).toHaveBeenCalledExactlyOnceWith('scenery_install', { code: 'KSFO' })
   })
@@ -162,7 +181,7 @@ describe('the calls to the host', () => {
         })
       })
     })
-    const install = installScenery('KSFO', () => {})
+    const install = installScenery('KSFO')
     await called
     await cancelSceneryInstall('KSFO')
     expect(host.invoke).toHaveBeenLastCalledWith('scenery_cancel', code)
@@ -190,7 +209,8 @@ describe('in a remote browser', () => {
   it.each([
     ['status', () => getSceneryStatus()],
     ['refresh', () => refreshSceneryList()],
-    ['install', () => installScenery('KSFO', () => {})],
+    ['install', () => installScenery('KSFO')],
+    ['listen', () => listenToScenery(heardEvents())],
     ['cancel', () => cancelSceneryInstall('KSFO')],
     ['remove', () => removeScenery('KSFO')],
     ['card', () => sceneryCard('KSFO')],

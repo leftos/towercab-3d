@@ -35,7 +35,7 @@ Each airport has a picture for its card in the app's scenery screen, `scenery/{I
 
 The picture must be a WebP file of exactly 640 by 360 pixels and at most 150 KB (153,600 bytes). The script reads the format and the size from the file's header, and refuses an airport whose picture is missing or breaks a rule, saying what is wrong.
 
-Take it from the app: set the camera on the airport's hand-made buildings, take a still, crop it to 16:9, scale it to 640 by 360 and convert it to WebP. How to take a still is in [DRIVING_CONVENTIONS.md](DRIVING_CONVENTIONS.md).
+Take it from the app: set the camera on the airport's scenery buildings, take a still, crop it to 16:9, scale it to 640 by 360 and convert it to WebP. How to take a still is in [DRIVING_CONVENTIONS.md](DRIVING_CONVENTIONS.md).
 
 ## Publish
 

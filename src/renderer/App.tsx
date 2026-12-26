@@ -52,6 +52,7 @@ import { useAirportStore } from './stores/airportStore'
 import { initializeGlobalSettings, useGlobalSettingsStore } from './stores/globalSettingsStore'
 import { useRealTrafficStore } from './stores/realTrafficStore'
 import { useRunwayStore } from './stores/runwayStore'
+import { useSceneryStore } from './stores/sceneryStore'
 import { useSettingsStore } from './stores/settingsStore'
 import { useUIFeedbackStore } from './stores/uiFeedbackStore'
 import { useVatsimStore } from './stores/vatsimStore'
@@ -232,6 +233,11 @@ function App() {
         // Step 2: Load mods (tower positions, custom aircraft, etc.)
         updateProgress(2, 0, 'Loading mods...')
         await loadModsAndFollowScenery()
+        // Fetch the list of official scenery (non-blocking; the store keeps and logs a failure)
+        if (!isRemoteMode()) {
+          void useSceneryStore.getState().start()
+          void useSceneryStore.getState().refresh()
+        }
         updateProgress(2, 100, 'Mods loaded')
 
         // Step 3: Load airport database

@@ -4,7 +4,7 @@ Issue: TC3D-461 (Custom scenery for iconic airports).
 
 ## Context
 
-Every airport's buildings come from OSM extrusions with a facade shader, so the fields controllers know best look generic, and a mod can only be one control tower per airport. For vNext we ship hand-made exterior models for five US airports, and in building them define a `scenery` mod type, a guide, a worked example and a checker so modders can do the same.
+Every airport's buildings come from OSM extrusions with a facade shader, so the fields controllers know best look generic, and a mod can only be one control tower per airport. For vNext we ship exterior models for the US airports listed on TC3D-461, and in building them define a `scenery` mod type, a guide, a worked example and a checker so modders can do the same.
 
 ### Owner decisions (interview, 2026-12-23)
 
@@ -56,7 +56,7 @@ The buildings of the showcase airports are chosen by the owner from a survey, an
 - **When it draws:** in every viewport that draws 3D buildings. With **3D buildings** off, or an inset's buildings off, that viewport shows no scenery. Insets load no mods: the main window sends them the airport's scenery, with its own `tower` model even where a user's tower mod replaces it.
 - **Night lights:** the glTF emissive channel means "lit at night". A small custom shader scales it from the sun elevation, on the facade night curve, so modders need no naming rules. Lamps burn steadily unless a model's optional `flashingLight` names a material that gives light: at night it is lit for the first half of each period, in step by the clock with every lamp of its rate, in the main view and insets. The rate is above 0 and at most 60.
 - **View from inside the tower:** tower meshes are single-sided closed shells, so from the cab you see out through the glass and only the far window frames show. The checker rejects double-sided materials on a `tower` model.
-- **Eye height changes at these five fields.** Bundled heights look like structure tops (KSFO 74.7 m), which would put the camera in or above the modelled roof. Each manifest sets `cameraPosition` to the real cab eye height, checked against sources. Views users saved themselves are untouched.
+- **Eye height changes at the fields listed on TC3D-461.** Bundled heights look like structure tops (KSFO 74.7 m), which would put the camera in or above the modelled roof. Each manifest sets `cameraPosition` to the real cab eye height, checked against sources. Views users saved themselves are untouched.
 - **No airline logos or photo textures.** Photos are reference only.
 
 ### Present-day accuracy (owner, 2026-12-23)
@@ -96,7 +96,7 @@ Linear: one parent, "Custom scenery for iconic airports", in `vNext`, with the i
 
 **6. Modder kit**
 - `MODDING.md`: a Scenery section (format, finding OSM ids, scale, origin and axes, single-sided towers, night lights, budgets, testing, sharing), using KSFO as the walkthrough.
-- `check_scenery.py`: standard-library Python, so it also runs in Blender's own Python. It checks manifest, files, triangles, textures, scale and double-sided towers, and is bundled beside `update-mods.ps1`. Our five airports must pass it.
+- `check_scenery.py`: standard-library Python, so it also runs in Blender's own Python. It checks manifest, files, triangles, textures, scale and double-sided towers, and is bundled beside `update-mods.ps1`. The airports listed on TC3D-461 must pass it.
 - `USER_GUIDE.md`, `docs/architecture.md` (Task Index row), `docs/remote-access-architecture.md`, changelog.
 
 ## Verification
