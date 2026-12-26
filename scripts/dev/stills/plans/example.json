@@ -1,0 +1,46 @@
+{
+  "size": [1920, 1080],
+  "views": [
+    {
+      "name": "clear-day",
+      "airport": "KSFO",
+      "hour": 13,
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": { "cesium": { "show3DBuildings": true } }
+    },
+    {
+      "name": "low-fog",
+      "airport": "KSFO",
+      "hour": 13,
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 0.5
+      },
+      "settings": { "cesium": { "show3DBuildings": true } }
+    },
+    {
+      "name": "plain",
+      "airport": "KSFO",
+      "hour": 13
+    },
+    {
+      "name": "no-buildings",
+      "airport": "KSFO",
+      "hour": 13,
+      "settings": { "cesium": { "show3DBuildings": false } }
+    },
+    {
+      "name": "aircraft-night",
+      "airport": "KSFO",
+      "hour": 22,
+      "testAircraft": { "lat": 37.615466, "lon": -122.380107, "heightM": 38, "heading": 250 }
+    }
+  ]
+}

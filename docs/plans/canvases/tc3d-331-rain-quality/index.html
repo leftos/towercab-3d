@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How much rain and snow should Medium and Low draw?</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #14181d; color: #e6e9ed; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1972px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
+  h2 { font-size: 23px; line-height: 1.3; margin: 56px 0 4px; }
+  h3 { font-size: 17px; margin: 18px 0 6px; }
+  h3 span { font-weight: 400; color: #aab3bd; }
+  p { max-width: 90ch; margin: 0 0 10px; }
+  dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 10px; margin: 20px 0 0; }
+  dt { font-weight: 600; grid-row: 1; }
+  dd { margin: 0; max-width: 56ch; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  figure { margin: 0; }
+  img, video { display: block; width: 100%; height: auto; }
+  img { cursor: zoom-in; }
+  figcaption { padding: 3px 0 0; font-size: 14px; }
+  .notes { margin-top: 56px; border-top: 1px solid #343c46; }
+  .notes h2 { margin-top: 28px; }
+  table { border-collapse: collapse; margin: 8px 0 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: 5px 28px 5px 0; border-bottom: 1px solid #343c46; }
+  th { font-weight: 600; }
+  @media (max-width: 1000px) {
+    .shots, dl { grid-template-columns: 1fr; }
+    dt { grid-row: auto; margin-top: 10px; }
+    table { display: block; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>How much rain and snow should Medium and Low draw?</h1>
+  <p>The weather quality setting now also decides how many raindrops and snowflakes are drawn. High keeps today’s look. The question is how many Medium and Low should keep.</p>
+  <p>The view is San Francisco (KSFO) from the tower, by day, and the camera does not move. Clouds and fog are at High quality in every picture, so only the drops differ. The air is kept clear so that the drops are easy to see; real heavy rain usually comes with worse visibility.</p>
+  <p>Each picture is a cut-out at the size you would see on a 1920 x 1080 screen. Click a still to open the whole view.</p>
+  <dl>
+    <dt>A: 0.6 and 0.3 (as built)</dt>
+    <dd>Medium draws 60% of the drops, Low 30%.</dd>
+    <dt>B: 0.75 and 0.45 (chosen)</dt>
+    <dd>Closest to High. Medium draws 75% of the drops, Low 45%.</dd>
+    <dt>C: 0.5 and 0.2 (fewest drops)</dt>
+    <dd>Medium draws half of the drops, Low 20%.</dd>
+  </dl>
+  <section id="moving">
+    <h2>Moderate rain, moving</h2>
+    <p>Three-second loops, at full speed. They restart with a small jump. A loop does not open larger.</p>
+    <div class="lane" id="moving-a">
+      <h3>A: 0.6 and 0.3 <span>as built</span></h3>
+      <div class="shots">
+        <figure><video src="img/moving-100.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, all drops"></video><figcaption>High: all drops</figcaption></figure>
+        <figure><video src="img/moving-060.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, 60%"></video><figcaption>Medium: 60%</figcaption></figure>
+        <figure><video src="img/moving-030.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, 30%"></video><figcaption>Low: 30%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="moving-b">
+      <h3>B: 0.75 and 0.45 <span>chosen</span></h3>
+      <div class="shots">
+        <figure><video src="img/moving-100.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, all drops"></video><figcaption>High: all drops</figcaption></figure>
+        <figure><video src="img/moving-075.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, 75%"></video><figcaption>Medium: 75%</figcaption></figure>
+        <figure><video src="img/moving-045.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, 45%"></video><figcaption>Low: 45%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="moving-c">
+      <h3>C: 0.5 and 0.2 <span>fewest drops</span></h3>
+      <div class="shots">
+        <figure><video src="img/moving-100.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, all drops"></video><figcaption>High: all drops</figcaption></figure>
+        <figure><video src="img/moving-050.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, 50%"></video><figcaption>Medium: 50%</figcaption></figure>
+        <figure><video src="img/moving-020.webm" width="640" height="360" autoplay loop muted playsinline aria-label="Moderate rain, moving, 20%"></video><figcaption>Low: 20%</figcaption></figure>
+      </div>
+    </div>
+  </section>
+  <section id="heavy">
+    <h2>Heavy rain</h2>
+    <p>Look at Low. With 30% of the drops (A), heavy rain is thinner than moderate rain on High. With 45% (B) it is about as thick as moderate rain on High. With 20% (C) it is between light and moderate rain.</p>
+    <div class="lane" id="heavy-a">
+      <h3>A: 0.6 and 0.3 <span>as built</span></h3>
+      <div class="shots">
+        <figure><img src="img/heavy-100-cut.webp" data-lightbox-src="img/heavy-100.webp" width="640" height="360" alt="Heavy rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/heavy-060-cut.webp" data-lightbox-src="img/heavy-060.webp" width="640" height="360" alt="Heavy rain, 60%"><figcaption>Medium: 60%</figcaption></figure>
+        <figure><img src="img/heavy-030-cut.webp" data-lightbox-src="img/heavy-030.webp" width="640" height="360" alt="Heavy rain, 30%"><figcaption>Low: 30%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="heavy-b">
+      <h3>B: 0.75 and 0.45 <span>chosen</span></h3>
+      <div class="shots">
+        <figure><img src="img/heavy-100-cut.webp" data-lightbox-src="img/heavy-100.webp" width="640" height="360" alt="Heavy rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/heavy-075-cut.webp" data-lightbox-src="img/heavy-075.webp" width="640" height="360" alt="Heavy rain, 75%"><figcaption>Medium: 75%</figcaption></figure>
+        <figure><img src="img/heavy-045-cut.webp" data-lightbox-src="img/heavy-045.webp" width="640" height="360" alt="Heavy rain, 45%"><figcaption>Low: 45%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="heavy-c">
+      <h3>C: 0.5 and 0.2 <span>fewest drops</span></h3>
+      <div class="shots">
+        <figure><img src="img/heavy-100-cut.webp" data-lightbox-src="img/heavy-100.webp" width="640" height="360" alt="Heavy rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/heavy-050-cut.webp" data-lightbox-src="img/heavy-050.webp" width="640" height="360" alt="Heavy rain, 50%"><figcaption>Medium: 50%</figcaption></figure>
+        <figure><img src="img/heavy-020-cut.webp" data-lightbox-src="img/heavy-020.webp" width="640" height="360" alt="Heavy rain, 20%"><figcaption>Low: 20%</figcaption></figure>
+      </div>
+    </div>
+  </section>
+  <section id="moderate">
+    <h2>Moderate rain</h2>
+    <p>On Low, A draws about as much rain as light rain on High. C draws a little less.</p>
+    <div class="lane" id="moderate-a">
+      <h3>A: 0.6 and 0.3 <span>as built</span></h3>
+      <div class="shots">
+        <figure><img src="img/moderate-100-cut.webp" data-lightbox-src="img/moderate-100.webp" width="640" height="360" alt="Moderate rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/moderate-060-cut.webp" data-lightbox-src="img/moderate-060.webp" width="640" height="360" alt="Moderate rain, 60%"><figcaption>Medium: 60%</figcaption></figure>
+        <figure><img src="img/moderate-030-cut.webp" data-lightbox-src="img/moderate-030.webp" width="640" height="360" alt="Moderate rain, 30%"><figcaption>Low: 30%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="moderate-b">
+      <h3>B: 0.75 and 0.45 <span>chosen</span></h3>
+      <div class="shots">
+        <figure><img src="img/moderate-100-cut.webp" data-lightbox-src="img/moderate-100.webp" width="640" height="360" alt="Moderate rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/moderate-075-cut.webp" data-lightbox-src="img/moderate-075.webp" width="640" height="360" alt="Moderate rain, 75%"><figcaption>Medium: 75%</figcaption></figure>
+        <figure><img src="img/moderate-045-cut.webp" data-lightbox-src="img/moderate-045.webp" width="640" height="360" alt="Moderate rain, 45%"><figcaption>Low: 45%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="moderate-c">
+      <h3>C: 0.5 and 0.2 <span>fewest drops</span></h3>
+      <div class="shots">
+        <figure><img src="img/moderate-100-cut.webp" data-lightbox-src="img/moderate-100.webp" width="640" height="360" alt="Moderate rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/moderate-050-cut.webp" data-lightbox-src="img/moderate-050.webp" width="640" height="360" alt="Moderate rain, 50%"><figcaption>Medium: 50%</figcaption></figure>
+        <figure><img src="img/moderate-020-cut.webp" data-lightbox-src="img/moderate-020.webp" width="640" height="360" alt="Moderate rain, 20%"><figcaption>Low: 20%</figcaption></figure>
+      </div>
+    </div>
+  </section>
+  <section id="light">
+    <h2>Light rain</h2>
+    <p>Light rain never disappears, but on Low only a few streaks are left. In A and C it is easy to miss in a still picture.</p>
+    <div class="lane" id="light-a">
+      <h3>A: 0.6 and 0.3 <span>as built</span></h3>
+      <div class="shots">
+        <figure><img src="img/light-100-cut.webp" data-lightbox-src="img/light-100.webp" width="640" height="360" alt="Light rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/light-060-cut.webp" data-lightbox-src="img/light-060.webp" width="640" height="360" alt="Light rain, 60%"><figcaption>Medium: 60%</figcaption></figure>
+        <figure><img src="img/light-030-cut.webp" data-lightbox-src="img/light-030.webp" width="640" height="360" alt="Light rain, 30%"><figcaption>Low: 30%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="light-b">
+      <h3>B: 0.75 and 0.45 <span>chosen</span></h3>
+      <div class="shots">
+        <figure><img src="img/light-100-cut.webp" data-lightbox-src="img/light-100.webp" width="640" height="360" alt="Light rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/light-075-cut.webp" data-lightbox-src="img/light-075.webp" width="640" height="360" alt="Light rain, 75%"><figcaption>Medium: 75%</figcaption></figure>
+        <figure><img src="img/light-045-cut.webp" data-lightbox-src="img/light-045.webp" width="640" height="360" alt="Light rain, 45%"><figcaption>Low: 45%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="light-c">
+      <h3>C: 0.5 and 0.2 <span>fewest drops</span></h3>
+      <div class="shots">
+        <figure><img src="img/light-100-cut.webp" data-lightbox-src="img/light-100.webp" width="640" height="360" alt="Light rain, all drops"><figcaption>High: all drops</figcaption></figure>
+        <figure><img src="img/light-050-cut.webp" data-lightbox-src="img/light-050.webp" width="640" height="360" alt="Light rain, 50%"><figcaption>Medium: 50%</figcaption></figure>
+        <figure><img src="img/light-020-cut.webp" data-lightbox-src="img/light-020.webp" width="640" height="360" alt="Light rain, 20%"><figcaption>Low: 20%</figcaption></figure>
+      </div>
+    </div>
+  </section>
+  <section id="snow">
+    <h2>Heavy snow</h2>
+    <p>Snow holds up better, because each flake is a bright dot. On Low, B still draws about as many flakes as moderate snow on High; A and C draw fewer.</p>
+    <div class="lane" id="snow-a">
+      <h3>A: 0.6 and 0.3 <span>as built</span></h3>
+      <div class="shots">
+        <figure><img src="img/snow-100-cut.webp" data-lightbox-src="img/snow-100.webp" width="640" height="360" alt="Heavy snow, all drops"><figcaption>High: all flakes</figcaption></figure>
+        <figure><img src="img/snow-060-cut.webp" data-lightbox-src="img/snow-060.webp" width="640" height="360" alt="Heavy snow, 60%"><figcaption>Medium: 60%</figcaption></figure>
+        <figure><img src="img/snow-030-cut.webp" data-lightbox-src="img/snow-030.webp" width="640" height="360" alt="Heavy snow, 30%"><figcaption>Low: 30%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="snow-b">
+      <h3>B: 0.75 and 0.45 <span>chosen</span></h3>
+      <div class="shots">
+        <figure><img src="img/snow-100-cut.webp" data-lightbox-src="img/snow-100.webp" width="640" height="360" alt="Heavy snow, all drops"><figcaption>High: all flakes</figcaption></figure>
+        <figure><img src="img/snow-075-cut.webp" data-lightbox-src="img/snow-075.webp" width="640" height="360" alt="Heavy snow, 75%"><figcaption>Medium: 75%</figcaption></figure>
+        <figure><img src="img/snow-045-cut.webp" data-lightbox-src="img/snow-045.webp" width="640" height="360" alt="Heavy snow, 45%"><figcaption>Low: 45%</figcaption></figure>
+      </div>
+    </div>
+    <div class="lane" id="snow-c">
+      <h3>C: 0.5 and 0.2 <span>fewest drops</span></h3>
+      <div class="shots">
+        <figure><img src="img/snow-100-cut.webp" data-lightbox-src="img/snow-100.webp" width="640" height="360" alt="Heavy snow, all drops"><figcaption>High: all flakes</figcaption></figure>
+        <figure><img src="img/snow-050-cut.webp" data-lightbox-src="img/snow-050.webp" width="640" height="360" alt="Heavy snow, 50%"><figcaption>Medium: 50%</figcaption></figure>
+        <figure><img src="img/snow-020-cut.webp" data-lightbox-src="img/snow-020.webp" width="640" height="360" alt="Heavy snow, 20%"><figcaption>Low: 20%</figcaption></figure>
+      </div>
+    </div>
+  </section>
+  <div class="notes">
+    <h2>Chosen: B</h2>
+    <p>With B, heavy rain on Low is still about as thick as moderate rain on High, and light rain is easier to notice. The larger cuts in A and C gave no measurable gain on the computer used here. A slower graphics card may gain from them, and none was tested.</p>
+    <h2>What heavy rain costs</h2>
+    <p>Time the graphics card needs for one picture, in milliseconds. Each row was measured three times, 12 seconds each. The first number is the middle one of the three runs; the range follows.</p>
+    <table>
+      <tr><th>Heavy rain</th><th>Typical picture</th><th>Slow picture (1 in 20 is slower)</th></tr>
+      <tr><td>No rain, before</td><td>2.4 (2.3 to 2.5)</td><td>3.4 (3.2 to 3.4)</td></tr>
+      <tr><td>High: all drops</td><td>2.1 (1.9 to 2.5)</td><td>3.4 (3.1 to 3.4)</td></tr>
+      <tr><td>60% of the drops</td><td>2.1 (2.0 to 2.4)</td><td>3.0 (2.9 to 3.4)</td></tr>
+      <tr><td>30% of the drops</td><td>2.0 (1.7 to 2.5)</td><td>3.3 (3.0 to 3.5)</td></tr>
+      <tr><td>No rain, after</td><td>2.2 (2.2 to 2.5)</td><td>3.2 (3.2 to 3.5)</td></tr>
+    </table>
+    <p>There is no visible difference: the runs with rain are no slower than the runs without it. The computer has an NVIDIA RTX 4090, one of the fastest cards, and other work ran on it at the same time, so only large differences would mean anything.</p>
+  </div>
+</main>
+</body>
+</html>

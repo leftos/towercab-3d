@@ -29,7 +29,9 @@ function makeMetar(icaoId: string, storm: boolean): MetarData {
   return {
     icaoId,
     visib: storm ? 2 : 10,
-    clouds: storm ? [{ cover: 'BKN', base: 1000 }] : [],
+    skyObscured: false,
+    obscuration: null,
+    clouds: storm ? [{ cover: 'BKN', base: 1000, convective: null }] : [],
     fltCat: storm ? 'IFR' : 'VFR',
     obsTime: 0,
     rawOb: storm ? `${icaoId} 121200Z 27010KT 2SM +TSRA BKN010` : `${icaoId} 121200Z 27010KT 10SM SKC`,
@@ -46,6 +48,8 @@ const CLEAR_STATION: DistancedMetar = {
   distanceNM: 5,
   visibility: 10,
   fogDensity: 0,
+  skyObscured: false,
+  obscuration: null,
   cloudLayers: [],
   precipitation: { active: false, types: [], hasThunderstorm: false },
   wind: { direction: 270, speed: 10, gustSpeed: null, isVariable: false },
@@ -133,11 +137,11 @@ describe('weatherStore request ordering', () => {
     const metar: MetarData = {
       ...makeMetar('KMET', false),
       clouds: [
-        { cover: 'FEW', base: 1000 },
-        { cover: 'SCT', base: 2000 },
-        { cover: 'BKN', base: 3000 },
-        { cover: 'OVC', base: 4000 },
-        { cover: 'BKN', base: 5000 },
+        { cover: 'FEW', base: 1000, convective: null },
+        { cover: 'SCT', base: 2000, convective: null },
+        { cover: 'BKN', base: 3000, convective: null },
+        { cover: 'OVC', base: 4000, convective: null },
+        { cover: 'BKN', base: 5000, convective: null },
       ],
     }
     vi.spyOn(metarService, 'fetchMetar').mockResolvedValue(metar)
@@ -317,6 +321,56 @@ describe('weatherStore request ordering', () => {
     await store.fetchInterpolatedWeather(37.82, -122.37)
 
     expect(useWeatherStore.getState().precipitation.hasThunderstorm).toBe(false)
+  })
+
+  it('replaces a stored interpolation that differs only in skyObscured', async () => {
+    const visible = { ...CLEAR_STATION, skyObscured: false }
+    const obscured = { ...CLEAR_STATION, skyObscured: true }
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValueOnce([visible]).mockResolvedValueOnce([obscured])
+    const store = useWeatherStore.getState()
+
+    store.setUseInterpolation(true)
+    await store.fetchInterpolatedWeather(37.62, -122.37)
+    expect(useWeatherStore.getState().interpolatedWeather?.skyObscured).toBe(false)
+
+    await store.fetchInterpolatedWeather(37.82, -122.37)
+    expect(useWeatherStore.getState().interpolatedWeather?.skyObscured).toBe(true)
+  })
+
+  it('replaces a stored interpolation that differs only in obscuration', async () => {
+    const clear: DistancedMetar = { ...CLEAR_STATION, obscuration: null }
+    const hazy: DistancedMetar = { ...CLEAR_STATION, obscuration: 'haze' }
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValueOnce([clear]).mockResolvedValueOnce([hazy])
+    const store = useWeatherStore.getState()
+
+    store.setUseInterpolation(true)
+    await store.fetchInterpolatedWeather(37.62, -122.37)
+    expect(useWeatherStore.getState().interpolatedWeather?.obscuration).toBeNull()
+
+    await store.fetchInterpolatedWeather(37.82, -122.37)
+    expect(useWeatherStore.getState().interpolatedWeather?.obscuration).toBe('haze')
+  })
+
+  it('replaces a stored interpolation that differs only in a layer convective suffix', async () => {
+    const plain: DistancedMetar = {
+      ...CLEAR_STATION,
+      cloudLayers: [{ altitude: 600, coverage: 0.6875, type: 'BKN', convective: null }],
+    }
+    const convective: DistancedMetar = {
+      ...CLEAR_STATION,
+      cloudLayers: [{ altitude: 600, coverage: 0.6875, type: 'BKN', convective: 'CB' }],
+    }
+    vi.spyOn(metarService, 'fetchNearestMetars').mockResolvedValueOnce([plain]).mockResolvedValueOnce([convective])
+    const store = useWeatherStore.getState()
+
+    store.setUseInterpolation(true)
+    await store.fetchInterpolatedWeather(37.62, -122.37)
+    expect(useWeatherStore.getState().interpolatedWeather?.cloudLayers[0]?.convective).toBeNull()
+
+    await store.fetchInterpolatedWeather(37.82, -122.37)
+
+    expect(useWeatherStore.getState().interpolatedWeather?.cloudLayers[0]?.convective).toBe('CB')
+    expect(useWeatherStore.getState().cloudLayers[0]?.convective).toBe('CB')
   })
 
   it('keeps the interpolated weather when a refresh finds no stations', async () => {

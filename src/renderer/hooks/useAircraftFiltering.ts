@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium'
 import { GROUNDSPEED_THRESHOLD_KNOTS } from '@/constants/rendering'
+import { selectViewportCameraState } from '@/hooks/useActiveViewportCamera'
 import { useAircraftFilterStore } from '@/stores/aircraftFilterStore'
 import { useAirportStore } from '@/stores/airportStore'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
@@ -260,23 +261,24 @@ export function useAircraftFiltering(
   const filterAirportTraffic = useAircraftFilterStore((state) => state.filterAirportTraffic)
   const filterWeatherVisibility = useAircraftFilterStore((state) => state.filterWeatherVisibility)
 
-  // Get viewport and airport data
-  const viewports = useViewportStore((state) => state.viewports)
-  const activeViewportId = useViewportStore((state) => state.activeViewportId)
-  const viewportId = options?.viewportId ?? activeViewportId
-  const viewport = viewports.find((v) => v.id === viewportId)
-  const followingCallsign = viewport?.cameraState.followingCallsign ?? null
-  const followMode = viewport?.cameraState.followMode ?? 'tower'
+  // Get viewport and airport data. Each subscription returns a primitive, so camera
+  // writes that leave these values unchanged (heading, pitch, FOV) do not re-render.
+  const followingCallsign = useViewportStore(
+    (state) => selectViewportCameraState(state, options?.viewportId)?.followingCallsign ?? null,
+  )
+  const followMode = useViewportStore(
+    (state) => selectViewportCameraState(state, options?.viewportId)?.followMode ?? 'tower',
+  )
+  const isTopDown = useViewportStore(
+    (state) => selectViewportCameraState(state, options?.viewportId)?.viewMode === 'topdown',
+  )
 
   const currentAirport = useAirportStore((state) => state.currentAirport)
 
   // Get weather data
   const cloudLayers = useWeatherStore((state) => state.cloudLayers)
 
-  // Get top-down mode status for cloud culling logic
-  const isTopDown = viewport?.cameraState.viewMode === 'topdown'
-
-  // Calculate filtered aircraft on every call to use fresh interpolated positions (60Hz)
+  // Calculate filtered aircraft on every call to use fresh interpolated positions
   // This is intentional - no useMemo - to ensure smooth aircraft movement
   // The interpolatedAircraft Map is mutated every frame, so we read from it directly
   // Determine reference point for distance calculations

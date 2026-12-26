@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fog as thick as the reported visibility</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #14181d; color: #e6e9ed; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1680px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
+  h2 { font-size: 22px; margin: 0 0 4px; }
+  h3 { font-size: 15px; font-weight: 600; margin: 16px 0 6px; color: #b3bcc7; }
+  p { max-width: 76ch; margin: 0 0 10px; }
+  section { margin-top: 32px; padding-top: 24px; border-top: 1px solid #343c46; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; padding: 12px 0; background: #14181d; }
+  .bar button { font: inherit; color: inherit; background: #252c35; border: 1px solid #4b5563; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #e6e9ed; color: #14181d; }
+  .frames { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  figure { position: relative; margin: 0; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { position: absolute; left: 10px; top: 10px; padding: 1px 9px; background: #14181dcc; border-radius: 4px; font-size: 14px; }
+  input[type="range"] { display: none; }
+  .slide .frames { display: block; --at: 50%; }
+  .slide .after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--at)); }
+  .slide .after figcaption { left: auto; right: 10px; }
+  .slide .frames::after { content: ""; position: absolute; top: 0; bottom: 28px; left: var(--at); width: 2px; margin-left: -1px; background: #fff; }
+  .slide .after { bottom: 28px; }
+  .slide input[type="range"] { display: block; width: 100%; height: 28px; margin: 0; cursor: ew-resize; accent-color: #e6e9ed; }
+  @media (max-width: 800px) { body:not(.slide) .frames { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fog as thick as the reported visibility</h1>
+  <p>A weather report's visibility is the distance at which only 5 percent of the contrast is left. The fog the app draws today still leaves 37 percent there. After the change it leaves 5 percent, so the scene is thicker at every reported visibility below 10 miles.</p>
+  <p>The red mark stands on the ground at the reported distance, straight ahead of the camera. From the tower's height a little more contrast is left there, about 7 percent, because the fog thins with height.</p>
+  <p>Boston Logan (KBOS), 13:00, no cloud unless stated, fog settings at their defaults.</p>
+  <div class="bar" role="group" aria-label="How to compare">
+    <button type="button" data-mode="side" aria-pressed="true">Side by side</button>
+    <button type="button" data-mode="slide" aria-pressed="false">Slider</button>
+  </div>
+    <section>
+      <h2>¼ statute mile (400 m)</h2>
+      <p>From the tower, the taxiway at the mark all but disappears and the near terminal is faint. From 500 m up, nothing of the field is left.</p>
+      <div class="pair">
+        <h3>From the tower</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v1-0.25-before.webp" width="1596" height="800" alt="Tower view at 0.25 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v1-0.25-after.webp" width="1596" height="800" alt="Tower view at 0.25 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: Tower view at 0.25 SM">
+        </div>
+      </div>
+      <div class="pair">
+        <h3>From 500 m above the field</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v2-0.25-before.webp" width="1596" height="800" alt="High view at 0.25 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v2-0.25-after.webp" width="1596" height="800" alt="High view at 0.25 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: High view at 0.25 SM">
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>½ statute mile (800 m)</h2>
+      <p>The taxiways this side of the mark can still be made out; beyond it the field fades into the grey. Today most of the field shows well past the mark.</p>
+      <div class="pair">
+        <h3>From the tower</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v1-0.5-before.webp" width="1596" height="800" alt="Tower view at 0.5 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v1-0.5-after.webp" width="1596" height="800" alt="Tower view at 0.5 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: Tower view at 0.5 SM">
+        </div>
+      </div>
+      <div class="pair">
+        <h3>From 500 m above the field</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v2-0.5-before.webp" width="1596" height="800" alt="High view at 0.5 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v2-0.5-after.webp" width="1596" height="800" alt="High view at 0.5 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: High view at 0.5 SM">
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>3 statute miles (4.8 km)</h2>
+      <p>The airport stays clear to the far runway end at 2.5 km. The harbour beyond fades, and the blue sky near the horizon turns grey.</p>
+      <div class="pair">
+        <h3>From the tower</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v1-3-before.webp" width="1596" height="800" alt="Tower view at 3 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v1-3-after.webp" width="1596" height="800" alt="Tower view at 3 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: Tower view at 3 SM">
+        </div>
+      </div>
+      <div class="pair">
+        <h3>From 500 m above the field</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v2-3-before.webp" width="1596" height="800" alt="High view at 3 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v2-3-after.webp" width="1596" height="800" alt="High view at 3 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: High view at 3 SM">
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>8 statute miles (12.9 km)</h2>
+      <p>The field looks almost the same. The far shore and the sky just above it are hazier.</p>
+      <div class="pair">
+        <h3>From the tower</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v1-8-before.webp" width="1596" height="800" alt="Tower view at 8 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v1-8-after.webp" width="1596" height="800" alt="Tower view at 8 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: Tower view at 8 SM">
+        </div>
+      </div>
+      <div class="pair">
+        <h3>From 500 m above the field</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v2-8-before.webp" width="1596" height="800" alt="High view at 8 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v2-8-after.webp" width="1596" height="800" alt="High view at 8 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: High view at 8 SM">
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>10 statute miles and more: no fog</h2>
+      <p>The check: no fog is drawn here, so before and after are the same picture.</p>
+      <div class="pair">
+        <h3>From the tower</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v1-10-before.webp" width="1596" height="800" alt="Tower view at 10 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v1-10-after.webp" width="1596" height="800" alt="Tower view at 10 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: Tower view at 10 SM">
+        </div>
+      </div>
+      <div class="pair">
+        <h3>From 500 m above the field</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v2-10-before.webp" width="1596" height="800" alt="High view at 10 SM, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v2-10-after.webp" width="1596" height="800" alt="High view at 10 SM, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: High view at 10 SM">
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>½ statute mile under an overcast at 600 m</h2>
+      <p>The cloud deck cannot be told from the fog in either picture. The ground fades as it does without cloud.</p>
+      <div class="pair">
+        <h3>From the tower</h3>
+        <div class="frames">
+          <figure class="before"><img src="img/v1-0.5-ovc-before.webp" width="1596" height="800" alt="Tower view at 0.5 SM under an overcast, before"><figcaption>Before</figcaption></figure>
+          <figure class="after"><img src="img/v1-0.5-ovc-after.webp" width="1596" height="800" alt="Tower view at 0.5 SM under an overcast, after"><figcaption>After</figcaption></figure>
+          <input type="range" min="0" max="100" value="50" aria-label="Before and after: Tower view at 0.5 SM under an overcast">
+        </div>
+      </div>
+    </section>
+</main>
+<script>
+  const buttons = document.querySelectorAll('.bar button')
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      document.body.classList.toggle('slide', button.dataset.mode === 'slide')
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button))
+    })
+  }
+  for (const range of document.querySelectorAll('input[type="range"]')) {
+    range.addEventListener('input', () => range.parentElement.style.setProperty('--at', range.value + '%'))
+  }
+</script>
+</body>
+</html>

@@ -9,16 +9,15 @@
  * 1. Wraps the viewer's terrain provider with FlatteningTerrainProvider
  * 2. Generates runway polygons from RunwayService data
  * 3. When tiles are requested, vertices inside polygons get flattened
- * 4. Clears tile cache when polygons change to force re-fetch
+ * 4. Drops the globe's tiles when flattening is turned off, to bring back the original terrain
  */
 
 import * as Cesium from 'cesium'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { airportPolygonService } from '../services/AirportPolygonService'
 import { airportSurfacesService } from '../services/AirportSurfacesService'
-import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
-import { getFlatteningTerrainProvider, setFlatteningTileCacheSize } from '../terrain/FlatteningTerrainProvider'
+import { getFlatteningTerrainProvider } from '../terrain/FlatteningTerrainProvider'
 import type { Runway } from '../types/airport'
 import { clearAllTerrainCaches } from '../utils/terrainCache'
 
@@ -62,8 +61,6 @@ export function useTerrainFlattening({
 }: UseTerrainFlatteningOptions): void {
   // Get refreshCamera action to trigger camera recalculation after terrain changes
   const refreshCamera = useViewportStore((state) => state.refreshCamera)
-  // Get tile cache size setting to sync with flattening provider
-  const inMemoryTileCacheSize = useSettingsStore((state) => state.memory.inMemoryTileCacheSize)
 
   // Track if we've wrapped the terrain provider
   const isWrappedRef = useRef(false)
@@ -93,11 +90,6 @@ export function useTerrainFlattening({
         })
     }
   }, [surfacesLoaded])
-
-  // Sync flattening provider's tile cache size with user settings
-  useEffect(() => {
-    setFlatteningTileCacheSize(inMemoryTileCacheSize)
-  }, [inMemoryTileCacheSize])
 
   // Wrap the terrain provider on first use
   const wrapTerrainProvider = useCallback(() => {
@@ -214,10 +206,8 @@ export function useTerrainFlattening({
       `[TerrainFlattening] Set ${config.polygons.length} polygons for ${currentAirportIcao} (${runwayCount} runways, ${pavementCount} pavements)`,
     )
 
-    // Note: We don't clear the terrain cache here. The FlatteningTerrainProvider
-    // already clears its internal processedTileCache when setFlatteningPolygons is called.
-    // New tile requests will be processed with the updated polygons.
-    // Existing cached tiles will refresh naturally as the camera moves.
+    // Note: We don't clear the terrain cache here. New tile requests are flattened
+    // with the updated polygons, and tiles already drawn refresh as the camera moves.
     // Only clear cache when DISABLING flattening (to restore original terrain).
   }, [viewer, currentAirportIcao, runways, enabled, blendDistance, wrapTerrainProvider, refreshCamera, surfacesLoaded])
 

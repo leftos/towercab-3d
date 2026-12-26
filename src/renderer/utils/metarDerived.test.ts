@@ -22,19 +22,25 @@ describe('cloudCoverage', () => {
 
 describe('toCloudLayers', () => {
   it('drops every cover code with zero coverage', () => {
-    const clouds = ['SKC', 'CLR', 'NSC', 'NCD', 'OVX', 'VV', 'FEW'].map((cover) => ({ cover, base: 1000 }))
+    const clouds = ['SKC', 'CLR', 'NSC', 'NCD', 'OVX', 'VV', 'FEW'].map((cover) => ({
+      cover,
+      base: 1000,
+      convective: null,
+    }))
 
-    expect(toCloudLayers(clouds)).toEqual([{ altitude: 1000 * 0.3048, coverage: 0.1875, type: 'FEW' }])
+    expect(toCloudLayers(clouds)).toEqual([
+      { altitude: 1000 * 0.3048, coverage: 0.1875, type: 'FEW', convective: null },
+    ])
   })
 
   it('converts feet to meters, upper-cases the type and keeps the order with no cap', () => {
     const clouds = [
-      { cover: 'bkn', base: 3000 },
-      { cover: 'SCT', base: 1000 },
-      { cover: 'OVC', base: 5000 },
-      { cover: 'FEW', base: 2000 },
-      { cover: 'BKN', base: 4000 },
-      { cover: 'SCT', base: 6000 },
+      { cover: 'bkn', base: 3000, convective: null },
+      { cover: 'SCT', base: 1000, convective: null },
+      { cover: 'OVC', base: 5000, convective: null },
+      { cover: 'FEW', base: 2000, convective: null },
+      { cover: 'BKN', base: 4000, convective: null },
+      { cover: 'SCT', base: 6000, convective: null },
     ]
 
     const layers = toCloudLayers(clouds)
@@ -49,6 +55,16 @@ describe('toCloudLayers', () => {
       6000 * 0.3048,
     ])
     expect(layers.map((l) => l.coverage)).toEqual([0.6875, 0.4375, 1, 0.1875, 0.6875, 0.4375])
+  })
+
+  it("carries each layer's convective suffix", () => {
+    const clouds = [
+      { cover: 'FEW', base: 2000, convective: 'CB' as const },
+      { cover: 'SCT', base: 4500, convective: 'TCU' as const },
+      { cover: 'BKN', base: 8000, convective: null },
+    ]
+
+    expect(toCloudLayers(clouds).map((l) => l.convective)).toEqual(['CB', 'TCU', null])
   })
 })
 
@@ -74,27 +90,122 @@ describe('MetarService cloud cover', () => {
     vi.unstubAllGlobals()
   })
 
-  it('reports a BKN station layer at coverage 0.6875', async () => {
+  function stubCloudStation(station: object): void {
     vi.stubGlobal('window', {})
-    vi.stubGlobal(
-      'fetch',
-      async () =>
-        new Response(
-          JSON.stringify([
-            {
-              icaoId: 'KBKN',
-              lat: 40,
-              lon: -75,
-              visib: 10,
-              clouds: [{ cover: 'BKN', base: 3000 }],
-              rawOb: 'KBKN 121200Z 27010KT 10SM BKN030',
-            },
-          ]),
-        ),
-    )
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify([station])))
+  }
+
+  it('reports a BKN station layer at coverage 0.6875', async () => {
+    stubCloudStation({
+      icaoId: 'KBKN',
+      lat: 40,
+      lon: -75,
+      visib: 10,
+      clouds: [{ cover: 'BKN', base: 3000 }],
+      rawOb: 'KBKN 121200Z 27010KT 10SM BKN030',
+    })
 
     const [station] = await metarService.fetchNearestMetars(40, -75)
 
     expect(station.cloudLayers[0]?.coverage).toBe(0.6875)
+  })
+
+  it("carries the raw report's convective suffix onto the matching cloud layer", async () => {
+    stubCloudStation({
+      icaoId: 'KCBW',
+      lat: 40,
+      lon: -75,
+      visib: 10,
+      clouds: [
+        { cover: 'FEW', base: 2000 },
+        { cover: 'SCT', base: 4500 },
+      ],
+      rawOb: 'KCBW 121200Z 27010KT 10SM FEW020CB SCT045',
+    })
+
+    const metar = await metarService.fetchMetar('KCBW')
+
+    expect(metar?.clouds.map((c) => c.convective)).toEqual(['CB', null])
+  })
+
+  it('uses each raw convective group once, in order, for two equal JSON layers', async () => {
+    stubCloudStation({
+      icaoId: 'KCBE',
+      lat: 40,
+      lon: -75,
+      visib: 10,
+      clouds: [
+        { cover: 'FEW', base: 2000 },
+        { cover: 'FEW', base: 2000 },
+      ],
+      rawOb: 'KCBE 121200Z 27010KT 10SM FEW020CB FEW020CB',
+    })
+
+    const metar = await metarService.fetchMetar('KCBE')
+
+    expect(metar?.clouds.map((c) => c.convective)).toEqual(['CB', 'CB'])
+  })
+
+  it('leaves the second equal JSON layer without a suffix when the report has one group', async () => {
+    stubCloudStation({
+      icaoId: 'KCBS',
+      lat: 40,
+      lon: -75,
+      visib: 10,
+      clouds: [
+        { cover: 'FEW', base: 2000 },
+        { cover: 'FEW', base: 2000 },
+      ],
+      rawOb: 'KCBS 121200Z 27010KT 10SM FEW020CB FEW020',
+    })
+
+    const metar = await metarService.fetchMetar('KCBS')
+
+    expect(metar?.clouds.map((c) => c.convective)).toEqual(['CB', null])
+  })
+})
+
+describe('MetarService obscuration', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubMetar(stations: object[]): void {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(stations)))
+  }
+
+  const station = (icaoId: string, rawOb: string) => ({
+    icaoId,
+    lat: 40,
+    lon: -75,
+    visib: 1,
+    clouds: [],
+    fltCat: 'IFR',
+    rawOb,
+  })
+
+  it('reads obscuration in fetchMetar', async () => {
+    stubMetar([station('KFOG', 'KFOG 121200Z 27010KT 1SM FG VV002 10/10 A2990')])
+
+    const metar = await metarService.fetchMetar('KFOG')
+
+    expect(metar?.obscuration).toBe('fog')
+  })
+
+  it('reads obscuration in fetchNearestMetar', async () => {
+    stubMetar([station('KHAZ', 'KHAZ 121200Z 27010KT 2SM HZ OVC010 10/05 A2990')])
+
+    const metar = await metarService.fetchNearestMetar(41, -76)
+
+    expect(metar?.obscuration).toBe('haze')
+  })
+
+  it('reads obscuration into the DistancedMetar from fetchNearestMetars', async () => {
+    stubMetar([station('KSMK', 'KSMK 121200Z 27010KT 1SM FU OVC010 10/05 A2990')])
+
+    const [result] = await metarService.fetchNearestMetars(40, -75)
+
+    expect(result?.obscuration).toBe('smoke')
   })
 })

@@ -102,6 +102,7 @@ export type {
   Ceiling,
   // Cloud layers
   CloudLayer,
+  Convective,
   // Weather interpolation
   DistancedMetar,
   // Fog the weather stage draws now
@@ -111,6 +112,7 @@ export type {
   FogDensity,
   InterpolatedWeather,
   InterpolationSource,
+  Obscuration,
   Precipitation,
   PrecipitationIntensity,
   PrecipitationState,
@@ -451,6 +453,8 @@ export type {
 export type {
   // Dev-only window.__tc3d handle
   AgentHarness,
+  // Droplets on the tower cab glass drive aids
+  CabGlassHandle,
   // Frame-window samples and their median/p95 summaries
   FrameRowSummary,
   FrameSample,
@@ -468,6 +472,8 @@ export type {
   WeatherStageHandle,
   WeatherStageSetParams,
   WeatherStageTestAircraft,
+  // Wet ground drive aids
+  WetGroundHandle,
 } from './harness'
 
 // ============================================================================

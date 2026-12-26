@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Precipitation } from '@/types'
+import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
+import type { Precipitation, WeatherQualityPreset } from '@/types'
 
 /**
  * Drives `useCesiumPrecipitation` without a DOM or a GPU: react's hooks are replaced by a minimal
@@ -86,6 +87,11 @@ const gpu = vi.hoisted(() => {
     vertexArrays: [] as Resource[],
     programs: [] as Resource[],
     shadersFail: false,
+    Sampler: undefined as unknown,
+    Texture: undefined as unknown,
+    pictures: [] as Resource[],
+    /** What the glass did, in order */
+    glassLog: [] as string[],
   }
   return state
 })
@@ -111,6 +117,12 @@ vi.mock('cesium', async (importOriginal) => ({
   ShaderSource: class {
     constructor(readonly options: object) {}
   },
+  get Sampler() {
+    return gpu.Sampler
+  },
+  get Texture() {
+    return gpu.Texture
+  },
   VertexArray: class extends gpu.Resource {
     constructor(options: Record<string, unknown>) {
       super(options)
@@ -120,7 +132,13 @@ vi.mock('cesium', async (importOriginal) => ({
 }))
 
 const settings = vi.hoisted(() => ({
-  weather: { showWeatherEffects: true, showPrecipitation: true, precipitationIntensity: 1 },
+  weather: {
+    showWeatherEffects: true,
+    showPrecipitation: true,
+    precipitationIntensity: 1,
+    showGlassDroplets: false,
+    stageQuality: 'high' as WeatherQualityPreset,
+  },
 }))
 vi.mock('@/stores/settingsStore', () => ({
   useSettingsStore: Object.assign((selector: (state: typeof settings) => unknown) => selector(settings), {
@@ -131,6 +149,8 @@ vi.mock('@/stores/settingsStore', () => ({
 const weather = vi.hoisted(() => ({
   precipitation: { active: false, types: [] as unknown[], hasThunderstorm: false },
   wind: { direction: 270, speed: 8, gustSpeed: null, isVariable: false },
+  lastFetchTime: 1,
+  isDebugOverriding: false,
 }))
 vi.mock('@/stores/weatherStore', () => ({ useWeatherStore: { getState: () => weather } }))
 
@@ -142,9 +162,13 @@ const airport = vi.hoisted(() => ({
 vi.mock('@/stores/airportStore', () => ({ useAirportStore: { getState: () => airport } }))
 
 const lightning = vi.hoisted(() => ({ strength: 0 }))
-vi.mock('@/hooks/useLightning', () => ({ lightningStrength: () => lightning.strength }))
+vi.mock('@/hooks/useLightning', () => ({
+  lightningStrength: () => lightning.strength,
+  lightningClock: () => performance.now(),
+}))
 
 import { useCesiumPrecipitation } from '@/hooks/useCesiumPrecipitation'
+import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { PRECIPITATION_FS, PRECIPITATION_VS } from '@/hooks/weather/precipitation.glsl'
 import { DROP_BUILD_UP_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
@@ -165,6 +189,11 @@ const SNOW: Precipitation = { type: 'snow', intensity: 'light', code: '-SN' }
 const DEPTH = { name: 'scene depth' }
 const STEP_MS = 250
 
+const KOAK = airport.currentAirport
+/** Another airport at the same place, so that the camera stays in its cab */
+const KSFO = { ...KOAK, icao: 'KSFO' }
+const KSJC = { ...KOAK, icao: 'KSJC' }
+
 const towerPosition = getTowerPosition(airport.currentAirport as never, airport.towerHeight)
 const eyeInCab = Cesium.Cartesian3.fromDegrees(towerPosition.longitude, towerPosition.latitude, towerPosition.height)
 const eyeOutside = Cesium.Cartesian3.fromDegrees(
@@ -181,7 +210,11 @@ let errors: ReturnType<typeof vi.spyOn>
 function createViewer() {
   return {
     isDestroyed: () => viewerDestroyed,
-    camera: { positionWC: eyeInCab, viewMatrix: Cesium.Matrix4.clone(Cesium.Matrix4.IDENTITY) },
+    camera: {
+      positionWC: eyeInCab,
+      viewMatrix: Cesium.Matrix4.clone(Cesium.Matrix4.IDENTITY),
+      frustum: { fovy: Cesium.Math.toRadians(36), aspectRatio: 16 / 9 },
+    },
     scene: {
       primitives: {
         add(primitive: DropPrimitive) {
@@ -210,9 +243,53 @@ function createContext() {
     },
     drawingBufferWidth: 1920,
     drawingBufferHeight: 1080,
+    _gl: { getError: () => glErrors.shift() ?? 0 } as { getError(): number } | undefined,
+    createViewportQuadCommand: vi.fn(createQuadCommand) as typeof createQuadCommand | undefined,
   }
 }
 let context: ReturnType<typeof createContext>
+
+/** Errors WebGL reports, one a call */
+let glErrors: number[]
+let glassPrograms: InstanceType<typeof gpu.Resource>[]
+let glassShaderFails: boolean
+
+interface QuadCommand extends DropCommand {
+  isGlass: true
+  shaderProgram: InstanceType<typeof gpu.Resource>
+  execute(context: unknown, passState: unknown): void
+}
+
+function createQuadCommand(_shader: unknown, overrides: Partial<QuadCommand>): QuadCommand {
+  const program = new (class extends gpu.Resource {
+    get allUniforms(): object {
+      if (glassShaderFails) throw new Error('the glass shader does not compile')
+      return {}
+    }
+  })({})
+  glassPrograms.push(program)
+  return {
+    ...(overrides as QuadCommand),
+    isGlass: true,
+    shaderProgram: program,
+    execute: () => {
+      gpu.glassLog.push('draw')
+    },
+  }
+}
+
+class FakePicture extends gpu.Resource {
+  readonly width = this.options.width
+  readonly height = this.options.height
+  constructor(options: Record<string, unknown>) {
+    super(options)
+    gpu.pictures.push(this)
+  }
+  copyFromFramebuffer(): void {
+    gpu.glassLog.push('copy')
+  }
+  generateMipmap(): void {}
+}
 
 function render(options: { isInset?: boolean; isTopDownView?: boolean } = {}): void {
   hookState.begin()
@@ -250,9 +327,25 @@ beforeEach(() => {
   gpu.vertexArrays.length = 0
   gpu.programs.length = 0
   gpu.shadersFail = false
+  gpu.Sampler = class {}
+  gpu.Texture = FakePicture
+  gpu.pictures.length = 0
+  gpu.glassLog.length = 0
+  glErrors = []
+  glassPrograms = []
+  glassShaderFails = false
   gpu.pass.OVERLAY = 12
-  Object.assign(settings.weather, { showWeatherEffects: true, showPrecipitation: true, precipitationIntensity: 1 })
+  Object.assign(settings.weather, {
+    showWeatherEffects: true,
+    showPrecipitation: true,
+    precipitationIntensity: 1,
+    showGlassDroplets: false,
+    stageQuality: 'high',
+  })
   report(RAIN)
+  weather.lastFetchTime = 1
+  weather.isDebugOverriding = false
+  airport.currentAirport = KOAK
   lightning.strength = 0
   viewerDestroyed = false
   viewer = createViewer()
@@ -276,6 +369,32 @@ describe('useCesiumPrecipitation', () => {
     expect(command.instanceCount).toBe(150_000)
     expect(uniform(command, 'u_depth')).toBe(DEPTH)
     expect(errors).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { stageQuality: 'medium', count: 112_500 },
+    { stageQuality: 'low', count: 67_500 },
+  ] as const)('settles heavy rain at $count drops at $stageQuality quality', ({ stageQuality, count }) => {
+    settings.weather.stageQuality = stageQuality
+    render()
+    expect(run(DROP_BUILD_UP_S + 1)[0].instanceCount).toBe(count)
+  })
+
+  it('thins out over several frames when the weather quality drops from high to low, keeping its vertex array', () => {
+    render()
+    expect(run(DROP_BUILD_UP_S + 1)[0].instanceCount).toBe(150_000)
+    expect(gpu.vertexArrays).toHaveLength(1)
+
+    settings.weather.stageQuality = 'low'
+    const counts: number[] = []
+    for (let i = 0; i < (DROP_THIN_OUT_S * 1000) / STEP_MS; i++) counts.push(frame()[0].instanceCount)
+
+    expect(counts[0]).toBeLessThan(150_000)
+    expect(counts[0]).toBeGreaterThan(67_500)
+    expect(counts.slice(1).every((count, index) => count < counts[index])).toBe(true)
+    expect(counts.at(-1)).toBe(67_500)
+    expect(gpu.vertexArrays).toHaveLength(1)
+    expect(gpu.vertexArrays[0].destroyed).toBe(0)
   })
 
   it('pushes rain and snow as two commands, each with its own count', () => {
@@ -451,6 +570,443 @@ describe('useCesiumPrecipitation', () => {
       '0.435',
       '0.500',
     ])
+  })
+
+  function sunAtSine(sine: number): Cesium.Cartesian3 {
+    const frame = Cesium.Transforms.eastNorthUpToFixedFrame(eyeInCab)
+    const up = Cesium.Matrix4.getColumn(frame, 2, new Cesium.Cartesian4())
+    const east = Cesium.Matrix4.getColumn(frame, 0, new Cesium.Cartesian4())
+    const horizontal = Math.sqrt(1 - sine * sine)
+    return new Cesium.Cartesian3(
+      sine * up.x + horizontal * east.x,
+      sine * up.y + horizontal * east.y,
+      sine * up.z + horizontal * east.z,
+    )
+  }
+
+  it.each([
+    [WEATHER_DAYLIGHT_START_SINE, 0],
+    [(WEATHER_DAYLIGHT_START_SINE + WEATHER_DAYLIGHT_END_SINE) / 2, 0.5],
+    [WEATHER_DAYLIGHT_END_SINE, 1],
+  ])('sets the rain daylight at sun sine %s to %s', (sine, expected) => {
+    render()
+    context.uniformState.sunDirectionWC = sunAtSine(sine)
+    const additive = uniform<number>(run(1)[0], 'u_additive')
+    expect(additive).toBeCloseTo(1 - expected, 12)
+  })
+})
+
+describe('the droplets on the tower cab glass', () => {
+  beforeEach(() => {
+    settings.weather.showGlassDroplets = true
+  })
+
+  const isGlass = (command: DropCommand): command is QuadCommand => 'isGlass' in command
+  const glassOf = (commands: DropCommand[]) => commands.filter(isGlass)
+  const kinds = (commands: DropCommand[]) => commands.map((command) => (isGlass(command) ? 'glass' : 'drops'))
+  const wetness = () => cabGlassHandle(viewer as unknown as Cesium.Viewer).state().weather
+
+  /** Runs the glass's command as Cesium does after `update` */
+  function execute(commands: DropCommand[]): void {
+    for (const command of glassOf(commands)) command.execute(context, {})
+  }
+
+  it('come after the drops, in the overlay pass, over a copy made as they are drawn', () => {
+    report(RAIN, SNOW)
+    render()
+    const commands = run(1)
+    expect(kinds(commands)).toEqual(['drops', 'drops', 'glass'])
+    expect(commands[2].pass).toBe(12)
+    expect(gpu.pictures).toHaveLength(0)
+
+    execute(commands)
+    expect(gpu.glassLog).toEqual(['copy', 'draw'])
+    expect(uniform(commands[2], 'u_picture')).toBe(gpu.pictures[0])
+    expect(errors).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['no precipitation', []],
+    ['snow', [SNOW]],
+  ])('are not built with %s', (_name, types) => {
+    report(...types)
+    render()
+    expect(glassOf(run(10))).toHaveLength(0)
+    expect(context.createViewportQuadCommand).not.toHaveBeenCalled()
+    expect(gpu.pictures).toHaveLength(0)
+  })
+
+  it('leave the rain alone when their shader fails, log it once and are not tried again', () => {
+    glassShaderFails = true
+    render()
+    expect(kinds(run(3))).toEqual(['drops'])
+    expect(errors).toHaveBeenCalledOnce()
+    expect(String(errors.mock.calls[0][0])).toContain('[CabGlass]')
+    expect(context.createViewportQuadCommand).toHaveBeenCalledOnce()
+    expect(glassPrograms.map((program) => program.destroyed)).toEqual([1])
+  })
+
+  it.each([
+    [
+      'Cesium.Texture',
+      () => {
+        gpu.Texture = undefined
+      },
+    ],
+    [
+      'Cesium.Sampler',
+      () => {
+        gpu.Sampler = undefined
+      },
+    ],
+    [
+      'frameState.context.createViewportQuadCommand',
+      () => {
+        context.createViewportQuadCommand = undefined
+      },
+    ],
+    [
+      'frameState.context._gl',
+      () => {
+        context._gl = undefined
+      },
+    ],
+  ])('leave the rain alone without %s, and log it once', (field, remove) => {
+    remove()
+    render()
+    expect(kinds(run(3))).toEqual(['drops'])
+    expect(errors).toHaveBeenCalledOnce()
+    expect(errors.mock.calls[0].map(String).join(' ')).toContain(field)
+  })
+
+  it.each([
+    [
+      'throws',
+      () => {
+        vi.spyOn(FakePicture.prototype, 'copyFromFramebuffer').mockImplementation(() => {
+          throw new Error('no copy')
+        })
+      },
+    ],
+    [
+      'is refused by WebGL',
+      () => {
+        glErrors = [0, 1282]
+      },
+    ],
+  ])('leave the rain alone when the copy %s, and free what they hold', (_name, breakCopy) => {
+    render()
+    const commands = run(1)
+    breakCopy()
+    expect(() => execute(commands)).not.toThrow()
+    expect(gpu.glassLog).not.toContain('draw')
+    expect(kinds(run(3))).toEqual(['drops'])
+    expect(errors).toHaveBeenCalledOnce()
+    expect([...glassPrograms, ...gpu.pictures].map((resource) => resource.destroyed)).toEqual([1, 1])
+  })
+
+  it('do not take an error WebGL had before the copy for their own', () => {
+    render()
+    const commands = run(1)
+    glErrors = [1281]
+    execute(commands)
+    expect(gpu.glassLog).toEqual(['copy', 'draw'])
+    expect(errors).not.toHaveBeenCalled()
+  })
+
+  it('stay for 30 seconds after the rain, past the last drop, and then free what they hold', () => {
+    render()
+    execute(run(10))
+    report()
+    expect(kinds(run(DROP_THIN_OUT_S + 1))).toEqual(['glass'])
+    expect(kinds(run(30 - DROP_THIN_OUT_S - 2))).toEqual(['glass'])
+    expect(run(2)).toHaveLength(0)
+    expect([...glassPrograms, ...gpu.pictures].map((resource) => resource.destroyed)).toEqual([1, 1])
+  })
+
+  it('dry while snow falls after the rain', () => {
+    render()
+    run(10)
+    report(SNOW)
+    expect(kinds(run(28))).toEqual(['drops', 'glass'])
+    expect(kinds(run(3))).toEqual(['drops'])
+  })
+
+  it('are not drawn in an inset', () => {
+    render({ isInset: true })
+    expect(run(10)).toHaveLength(0)
+  })
+
+  it('are hidden in the top-down view while the glass goes on getting wet', () => {
+    render({ isTopDownView: true })
+    expect(run(8)).toHaveLength(0)
+    render()
+    expect(kinds(frame())).toEqual(['drops', 'glass'])
+    expect(wetness()).toBe(1)
+  })
+
+  it('are hidden outside the cab, and come back as wet as the weather made the glass', () => {
+    viewer.camera.positionWC = eyeOutside
+    render()
+    expect(kinds(run(8))).toEqual(['drops'])
+    viewer.camera.positionWC = eyeInCab
+    expect(kinds(frame())).toEqual(['drops', 'glass'])
+    expect(wetness()).toBe(1)
+  })
+
+  it('are not drawn without an airport', () => {
+    const { currentAirport } = airport
+    airport.currentAirport = null
+    render()
+    expect(kinds(run(8))).toEqual(['drops'])
+    airport.currentAirport = currentAirport
+  })
+
+  it('are not drawn when every line of sight is steep', () => {
+    const enu = Cesium.Matrix4.getMatrix3(Cesium.Transforms.eastNorthUpToFixedFrame(eyeInCab), new Cesium.Matrix3())
+    const [east, north, up] = [0, 1, 2].map((i) => Cesium.Matrix3.getColumn(enu, i, new Cesium.Cartesian3()))
+    viewer.camera.viewMatrix = new Cesium.Matrix4(
+      ...[east.x, east.y, east.z, 0],
+      ...[-north.x, -north.y, -north.z, 0],
+      ...[-up.x, -up.y, -up.z, 0],
+      ...[0, 0, 0, 1],
+    )
+    viewer.camera.frustum.fovy = Cesium.Math.toRadians(10)
+    render()
+    expect(kinds(run(8))).toEqual(['drops'])
+  })
+
+  it.each([
+    [
+      'the switch is off',
+      () => {
+        settings.weather.showGlassDroplets = false
+      },
+    ],
+    [
+      'the quality is Low',
+      () => {
+        settings.weather.stageQuality = 'low'
+      },
+    ],
+  ])('go at once when %s, and the rain stays', (_name, turnOff) => {
+    render()
+    execute(run(8))
+    turnOff()
+    expect(kinds(frame())).toEqual(['drops'])
+    expect(wetness()).toBe(0)
+    expect([...glassPrograms, ...gpu.pictures].map((resource) => resource.destroyed)).toEqual([1, 1])
+  })
+
+  it.each(['showWeatherEffects', 'showPrecipitation'] as const)('go at once with %s off', (setting) => {
+    render()
+    execute(run(8))
+    settings.weather[setting] = false
+    render()
+    expect(frame()).toHaveLength(0)
+    expect([...glassPrograms, ...gpu.pictures].map((resource) => resource.destroyed)).toEqual([1, 1])
+  })
+
+  it('are destroyed once with the primitive', () => {
+    render()
+    execute(run(1))
+    const [primitive] = primitives
+    hookState.unmount()
+    primitive.destroy()
+    expect([...glassPrograms, ...gpu.pictures].map((resource) => resource.destroyed)).toEqual([1, 1])
+  })
+
+  it('copy into a new picture only when the canvas changes size', () => {
+    render()
+    execute(run(1))
+    execute(run(1))
+    expect(gpu.pictures).toHaveLength(1)
+
+    context.drawingBufferWidth = 1280
+    execute(run(1))
+    expect(gpu.pictures.map((picture) => picture.destroyed)).toEqual([1, 0])
+    expect(gpu.pictures[1].options).toMatchObject({ width: 1280, height: 1080, pixelFormat: Cesium.PixelFormat.RGB })
+  })
+
+  it('are held by the dev handle, in dry weather too, while the weather goes on', () => {
+    report()
+    render()
+    const handle = cabGlassHandle(viewer as unknown as Cesium.Viewer)
+    frame()
+    expect(handle.state()).toEqual({ drawn: 0, weather: 0, held: null, inCab: true })
+
+    handle.hold(0.4)
+    expect(kinds(frame())).toEqual(['glass'])
+    expect(handle.state()).toEqual({ drawn: 0.4, weather: 0, held: 0.4, inCab: true })
+
+    viewer.camera.positionWC = eyeOutside
+    expect(frame()).toHaveLength(0)
+    expect(handle.state()).toEqual({ drawn: 0, weather: 0, held: 0.4, inCab: false })
+
+    viewer.camera.positionWC = eyeInCab
+    handle.hold(null)
+    expect(frame()).toHaveLength(0)
+  })
+
+  describe('when the airport changes', () => {
+    /** One frame after the viewer is moved to an airport, the weather store last written at a time */
+    function moveTo(to: object | null, fetchTime = weather.lastFetchTime): DropCommand[] {
+      airport.currentAirport = to
+      weather.lastFetchTime = fetchTime
+      return frame()
+    }
+
+    /** Long enough to wet the glass through, the first frame of a run counting no time */
+    const soak = () => run(8 + STEP_MS / 1000)
+
+    /** Glass wet through at KOAK, then dry at KSFO, whose weather has not come */
+    function waitAtKsfo(): void {
+      render()
+      soak()
+      moveTo(KSFO)
+    }
+
+    it('follows the weather at the first step, whatever the store holds', () => {
+      weather.lastFetchTime = 0
+      render()
+      soak()
+      expect(wetness()).toBe(1)
+    })
+
+    it('goes on following it at the same airport, through new weather', () => {
+      render()
+      soak()
+      moveTo(KOAK, 2)
+      expect(wetness()).toBe(1)
+    })
+
+    it('dries at once, resets the pattern and stays dry while the store holds the old weather', () => {
+      render()
+      soak()
+      const lattices = () => uniform<Cesium.Cartesian4[]>(glassOf(frame())[0], 'u_lattices')
+      viewer.camera.frustum.fovy = Cesium.Math.toRadians(12)
+      expect(lattices().some(({ y, z }) => y !== 0 || z !== 0)).toBe(true)
+
+      expect(kinds(moveTo(KSFO))).toEqual(['drops'])
+      expect(wetness()).toBe(0)
+      run(8)
+      expect(wetness()).toBe(0)
+      weather.lastFetchTime = 2
+      expect(lattices().map(({ y, z }) => [y, z])).toEqual(Array(4).fill([0, 0]))
+    })
+
+    it('dries at once and wets to the new rain when the weather comes in the same frame', () => {
+      render()
+      soak()
+      const lattices = () => uniform<Cesium.Cartesian4[]>(glassOf(frame())[0], 'u_lattices')
+      viewer.camera.frustum.fovy = Cesium.Math.toRadians(12)
+      lattices()
+
+      const [command] = glassOf(moveTo(KSFO, 2))
+      expect(wetness()).toBeCloseTo(STEP_MS / 8000, 10)
+      expect(uniform<Cesium.Cartesian4[]>(command, 'u_lattices').map(({ y, z }) => [y, z])).toEqual(
+        Array(4).fill([0, 0]),
+      )
+      run(8)
+      expect(wetness()).toBe(1)
+    })
+
+    it.each([
+      ['unchanged', 1],
+      ['cleared', 0],
+    ])('stays dry while the fetch time is %s', (_name, fetchTime) => {
+      waitAtKsfo()
+      moveTo(KSFO, fetchTime)
+      run(8)
+      expect(wetness()).toBe(0)
+    })
+
+    it('wets over 8 seconds once the new weather comes', () => {
+      waitAtKsfo()
+      moveTo(KSFO, 2)
+      run(4 - STEP_MS / 1000)
+      expect(wetness()).toBeCloseTo(0.5, 10)
+      run(4)
+      expect(wetness()).toBe(1)
+    })
+
+    it('waits for newer weather after a further change', () => {
+      waitAtKsfo()
+      moveTo(KSFO, 0)
+      moveTo(KSFO, 2)
+      moveTo(KSJC)
+      run(8)
+      expect(wetness()).toBe(0)
+      moveTo(KSJC, 3)
+      run(8)
+      expect(wetness()).toBe(1)
+    })
+
+    it('keeps the glass while no airport is selected, and when the same one comes back', () => {
+      render()
+      soak()
+      moveTo(null)
+      expect(wetness()).toBe(1)
+      moveTo(KOAK)
+      expect(wetness()).toBe(1)
+    })
+
+    it('takes another airport after none as a change', () => {
+      render()
+      soak()
+      moveTo(null)
+      moveTo(KSFO)
+      expect(wetness()).toBe(0)
+      run(8)
+      expect(wetness()).toBe(0)
+    })
+
+    it('counts a change made while the droplets are switched off', () => {
+      render()
+      soak()
+      settings.weather.showGlassDroplets = false
+      moveTo(KSFO)
+      settings.weather.showGlassDroplets = true
+      run(8)
+      expect(wetness()).toBe(0)
+    })
+
+    it('wets over 8 seconds when the weather is overridden while it waits', () => {
+      waitAtKsfo()
+      weather.isDebugOverriding = true
+      run(4)
+      expect(wetness()).toBeCloseTo(0.5, 10)
+      run(4)
+      expect(wetness()).toBe(1)
+    })
+
+    it('dries at once and wets to the overridden rain at a change under an override', () => {
+      render()
+      soak()
+      weather.isDebugOverriding = true
+      moveTo(KSFO)
+      expect(wetness()).toBeCloseTo(STEP_MS / 8000, 10)
+      run(8)
+      expect(wetness()).toBe(1)
+    })
+
+    it('does not wait again when an override that ended the wait is lifted', () => {
+      waitAtKsfo()
+      weather.isDebugOverriding = true
+      run(8)
+      weather.isDebugOverriding = false
+      run(8)
+      expect(wetness()).toBe(1)
+    })
+
+    it('leaves the wetness the dev handle holds', () => {
+      render()
+      soak()
+      const handle = cabGlassHandle(viewer as unknown as Cesium.Viewer)
+      handle.hold(0.4)
+      expect(kinds(moveTo(KSFO))).toEqual(['drops', 'glass'])
+      expect(handle.state()).toMatchObject({ drawn: 0.4, weather: 0, held: 0.4 })
+    })
   })
 })
 

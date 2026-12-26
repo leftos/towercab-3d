@@ -12,6 +12,14 @@
 import type * as Cesium from 'cesium'
 
 /**
+ * Convective cloud type suffix a METAR cloud group carries
+ *
+ * - CB: cumulonimbus, such as "FEW020CB"
+ * - TCU: towering cumulus, such as "SCT045TCU"
+ */
+export type Convective = 'CB' | 'TCU'
+
+/**
  * Cloud layer parsed from METAR data
  *
  * METAR cloud reporting format:
@@ -27,7 +35,8 @@ import type * as Cesium from 'cesium'
  * const brokenLayer: CloudLayer = {
  *   altitude: 457.2,    // 1,500 ft converted to meters
  *   coverage: 0.6875,   // BKN = 0.6875 (midpoint of 5-6 oktas)
- *   type: 'BKN'
+ *   type: 'BKN',
+ *   convective: null
  * }
  *
  * @example
@@ -35,7 +44,8 @@ import type * as Cesium from 'cesium'
  * const overcastLayer: CloudLayer = {
  *   altitude: 762,      // 2,500 ft converted to meters
  *   coverage: 1.0,      // OVC = 1.0 (100% coverage)
- *   type: 'OVC'
+ *   type: 'OVC',
+ *   convective: null
  * }
  */
 export interface CloudLayer {
@@ -76,6 +86,14 @@ export interface CloudLayer {
    * Common values: 'FEW', 'SCT', 'BKN', 'OVC', 'SKC', 'CLR', 'NSC', 'NCD'
    */
   type: string
+
+  /**
+   * Convective cloud type suffix the layer's METAR group carries, or null for none
+   *
+   * Read from the report's raw text, since the weather API's cloud layers carry no suffix.
+   * Common values: 'CB' (cumulonimbus), 'TCU' (towering cumulus)
+   */
+  convective: Convective | null
 }
 
 /**
@@ -266,6 +284,9 @@ export interface WindState {
 // WEATHER INTERPOLATION TYPES
 // ============================================================================
 
+/** Kind of obscuration a METAR reports */
+export type Obscuration = 'fog' | 'mist' | 'haze' | 'smoke'
+
 /**
  * METAR data with distance from a reference point (camera position)
  *
@@ -279,8 +300,10 @@ export interface WindState {
  *   lon: -71.0096,
  *   distanceNM: 12.5,
  *   visibility: 6,
+ *   skyObscured: false,
+ *   obscuration: null,
  *   fogDensity: 0.002,
- *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN' }],
+ *   cloudLayers: [{ altitude: 914, coverage: 0.6875, type: 'BKN', convective: null }],
  *   precipitation: { active: false, types: [], hasThunderstorm: false },
  *   wind: { direction: 270, speed: 15, gustSpeed: null, isVariable: false },
  *   rawMetar: 'KBOS 221854Z 27015KT 6SM BKN030 ...',
@@ -298,6 +321,10 @@ export interface DistancedMetar {
   distanceNM: number
   /** Visibility in statute miles */
   visibility: number
+  /** Whether the report has a vertical visibility group (VV) */
+  skyObscured: boolean
+  /** Kind of obscuration the report gives, or null for none */
+  obscuration: Obscuration | null
   /** Computed fog density (0 to ~0.015) */
   fogDensity: number
   /** Parsed cloud layers */
@@ -340,6 +367,8 @@ export interface InterpolationSource {
  * // Blended weather from 3 stations
  * const weather: InterpolatedWeather = {
  *   visibility: 7.2,           // Weighted average
+ *   skyObscured: false,        // From the nearest station
+ *   obscuration: null,         // From the nearest station
  *   fogDensity: 0.0015,        // Weighted average
  *   cloudLayers: [...],        // Merged and weighted
  *   precipitation: {...},      // From nearest station with active precip
@@ -355,6 +384,10 @@ export interface InterpolationSource {
 export interface InterpolatedWeather {
   /** Blended visibility in statute miles */
   visibility: number
+  /** Whether the nearest station reports an obscured sky */
+  skyObscured: boolean
+  /** Obscuration the nearest station reports, or null for none */
+  obscuration: Obscuration | null
   /** Blended fog density (0 to ~0.015) */
   fogDensity: number
   /** Blended cloud layers (altitudes and coverages averaged) */

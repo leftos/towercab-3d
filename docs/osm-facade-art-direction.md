@@ -78,7 +78,7 @@ Every face end gets a solid pier 0.6 m wide (1.0 m on hotels and offices over 4 
 
 ### 2.6 Night
 
-- **Unlit glass** is `#0B0E14` plus the night reflection, never pure black. **Walls** get no direct sun at or below the horizon, and their ambient light dims only when night darkening dims the ground, by the same factor, with no darker floor of their own (`surfaceLight`); add a warm wash at the base of retail, hotel, terminal and fire-station walls (emissive 0.04 times wall colour, fading out by 3 m) for street and entrance light.
+- **Unlit glass** is `#0B0E14` plus the night reflection, never pure black. **Walls** get no direct sun at or below the horizon, and their ambient light dims only when night darkening dims the ground, by the same factor, with no darker floor of their own (`surfaceLight`); add a warm wash at the base of retail, hotel, terminal and fire-station walls (emissive 0.04 times wall colour, fading out by 3 m) for street and entrance light. A part raised off the ground and anything mapped as a bridge gets none, since it has no foot.
 - **Lit windows vary** in three ways. Colour by hash: warm 2700 K linear `(1.0, 0.70, 0.40)` 55%, neutral 3500 K `(1.0, 0.84, 0.64)` 30%, cool 4500 K `(0.82, 0.88, 1.0)` 15% (offices and terminals: 20/40/40). Intensity 0.5 to 1.3 times the class base (base 1.3 linear). A vertical gradient in each pane, 1.0 at the top to 0.65 at the sill, for ceiling light.
 - **Clustering**: a floor or a 4-bay group is first picked lit or dark by the class share, then 80% of the windows in a lit group glow and 8% of those in a dark group do. No salt-and-pepper.
 - **Lit shares** follow local time by building use. One local-hour uniform (`u_localHour`) drives them, linear between the hours below and from 07:00 back to 18:00; the other classes light no windows. The values are `FACADE_LIGHTS` in `utils/facadeShader.ts`.
@@ -119,9 +119,9 @@ Skybridge: a glass band between two white fascia beams of 0.7 m each; hash 2 is 
 
 **HANGAR**. Reads as: a big ribbed shed with one huge door. Ribbed metal walls, 0.3 m pitch, over a 1.0 m concrete wainscot.
 
-Door: the full face width less two 1.5 m piers, from the wall's foot to 0.8 of the wall between its base band and parapet, made of ribbed leaves 4 to 6 m wide, each leaf plus or minus 3% in tone, with a 2 to 4 m header band above it; hash 1 adds a strip of glazing low on each leaf, hash 2 paints the leaves (`#3C5F8C` blue or `#E6E6E2` white) against grey cladding, as GA hangars are.
+Door: the full face width less two 1.5 m piers, from the wall's foot to 0.8 of the wall between its base band and parapet, made of ribbed leaves 4 to 6 m wide, each leaf plus or minus 3% in tone, with a thin dark line along its top; hash 1 adds a strip of glazing low on each leaf, hash 2 paints the leaves (`#3C5F8C` blue or `#E6E6E2` white) against grey cladding, as GA hangars are.
 
-One row of small windows (1.2 by 0.9 m) at 2.5 m on other faces. The door is on the longest wall run only. Night: door glazing lit cool, plus an apron flood wash on the lower 6 m (emissive 0.06 times wall).
+The door is on the longest wall run only; the other faces are plain ribbed cladding without windows. Night: door glazing lit cool, plus an apron flood wash on the lower 6 m (emissive 0.06 times wall).
 
 **HOUSE** (plus static caravans, forced). Reads as: small residential. Stucco in pastel and cream, or lap siding (lines every 0.2 m, Tier A); hash 3 is the caravan look: white siding `#E6E4DE`, a trim stripe 0.1 m at 1.6 m `#7A8088`, a dark skirting 0.6 m `#6D6A63`. Windows 1.2 by 1.2 m in white frames, one per 3.4 m bay, 40% of bays blank. Ground height 2.8 m. Night: warm only, lit by the house shares (2.6), a third curtained, and one porch light (a 0.2 m warm spot at 2.2 m) per face.
 

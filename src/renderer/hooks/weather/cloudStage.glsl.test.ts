@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { WEATHER_STAGE_PRESETS } from '@/constants'
+import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE, WEATHER_STAGE_PRESETS } from '@/constants'
+import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
 import stageHookSource from '@/hooks/useCesiumWeatherStages.ts?raw'
-import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
+import {
+  CLOUD_STAGE_FS,
+  CLOUD_STAGE_MAX_STEPS,
+  NO_CLOUDS_FS,
+  WEATHER_COMPOSITE_FS,
+} from '@/hooks/weather/cloudStage.glsl'
 import { deckEdgeElevationDeg, EARTH_RADIUS_M, horizonDipDeg } from '@/utils/cloudDeckGeometry'
 
 /** Source of the GLSL function whose signature starts with `signature`, up to its closing brace. */
@@ -18,6 +24,14 @@ function glslNumber(source: string, pattern: RegExp): number {
 }
 
 describe('cloud deck shader', () => {
+  it('reads the shared daylight curve edges', () => {
+    expect(WEATHER_DAYLIGHT_START_SINE).toBe(-0.2)
+    expect(WEATHER_DAYLIGHT_END_SINE).toBe(0.1)
+    expect(glslFunction(CLOUD_STAGE_FS, 'float daylight(')).toContain(
+      `smoothstep(${WEATHER_DAYLIGHT_START_SINE}, ${WEATHER_DAYLIGHT_END_SINE}, sunEnu().z)`,
+    )
+  })
+
   it('curves the slab with the earth, using the same radius as the CPU geometry', () => {
     expect(CLOUD_STAGE_FS).toContain('float deckZ(vec3 p)')
     expect(CLOUD_STAGE_FS).toContain('vec2 belowLevel(vec3 ro, vec3 rd, float h)')
@@ -57,8 +71,9 @@ describe('cloud deck shader', () => {
   it.each([
     ['cloud', CLOUD_STAGE_FS],
     ['composite', WEATHER_COMPOSITE_FS],
-  ])('shades the cloud underside and the fog with the same grey in the %s pass', (_pass, source) => {
-    expect(glslFunction(source, 'vec3 fogColor(')).toContain('FOG_GREY *')
+  ])('takes the fog colour from the tint uniform and the ray in the %s pass', (_pass, source) => {
+    expect(glslFunction(source, 'vec3 fogColor(')).toContain('u_fogTint *')
+    expect(glslFunction(source, 'void main(')).toContain('fogColor(rd)')
     expect(source).not.toContain('0.40, 0.43, 0.50')
   })
 
@@ -70,10 +85,13 @@ describe('cloud deck shader', () => {
     expect(CLOUD_STAGE_FS).not.toContain('u_time * 0.004')
     expect(CLOUD_STAGE_FS).not.toContain('u_time * 0.002')
     expect(glslFunction(CLOUD_STAGE_FS, 'float cloudDensity(')).toContain(
-      'vec3 world = vec3(p.xy + g_drift, z) + u_noiseOffset;',
+      'vec3 world = vec3(noisePlace(p) + g_drift, z);',
     )
     expect(glslFunction(CLOUD_STAGE_FS, 'vec3 flashLight(')).toContain(
-      'float lumps = fbm(vec3(p.xy + g_drift + u_noiseOffset.xy, 0.0) / 1300.0 + 7.0);',
+      'float lumps = fbm(vec3(noisePlace(p) + g_drift, 0.0) / 1300.0 + 7.0);',
+    )
+    expect(glslFunction(CLOUD_STAGE_FS, 'vec2 noisePlace(')).toContain(
+      'return vec2(dot(u_noiseEast, p), dot(u_noiseNorth, p)) + u_noisePlace;',
     )
     const main = glslFunction(CLOUD_STAGE_FS, 'void main(')
     expect(main).toContain('g_drift = layerDrift(i);')
@@ -90,6 +108,43 @@ describe('cloud deck shader', () => {
     const lightsWithShade = (source: string) => /mix\([^;]*,\s*shade\)/.test(glslFunction(source, 'vec3 cloudLight('))
     expect(lightsWithShade(CLOUD_STAGE_FS)).toBe(true)
     expect(lightsWithShade(CLOUD_STAGE_FS.replace(', shade)', ', 0.0)'))).toBe(false)
+  })
+})
+
+describe('cloud noise in the shader', () => {
+  const density = glslFunction(CLOUD_STAGE_FS, 'float cloudDensity(')
+  const billow = glslFunction(CLOUD_STAGE_FS, 'float billowNoise(')
+  const detail = glslFunction(CLOUD_STAGE_FS, 'float edgeDetail(')
+
+  it('shapes the clouds from the noise cubes alone, read at a chosen level', () => {
+    expect(density).toContain('billowNoise(world, lod)')
+    expect(density).toContain('edgeDetail(world, hf, dist)')
+    for (const source of [density, billow, detail]) expect(source).not.toMatch(/fbm|valueNoise|hash13|texture\(/)
+    expect(billow.match(/textureLod\(u_shapeNoise,/g)).toHaveLength(2)
+    expect(detail.match(/textureLod\(u_detailNoise,/g)).toHaveLength(2)
+  })
+
+  it('reads the detail only near an edge, near the camera and where the preset asks for it', () => {
+    expect(density).toMatch(/if \(u_erosion > 0\.0 && atEdge && dist < [\d.]+\) \{\s*d \+= edgeDetail\(/)
+    expect(CLOUD_STAGE_FS.match(/edgeDetail\(/g)).toHaveLength(2)
+  })
+
+  it('fades what the detail adds out at both faces of the slab, and keeps what it takes away', () => {
+    expect(CLOUD_NOISE.detailRim).toEqual({ foot: 0.12, top: 0.85 })
+    expect(detail).toContain('float rim = smoothstep(0.0, 0.12, hf) * (1.0 - smoothstep(0.85, 1.0, hf));')
+    expect(detail).toContain('return min(e, e * rim);')
+  })
+
+  it('leaves the flash lumps and the puddles on value noise', () => {
+    expect(glslFunction(CLOUD_STAGE_FS, 'float fbm(')).toContain('valueNoise(p)')
+    expect(CLOUD_STAGE_FS.match(/fbm\(/g)).toHaveLength(2)
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'float puddles(')).toContain('valueNoise(')
+    expect(WEATHER_COMPOSITE_FS).not.toContain('sampler3D')
+  })
+
+  it('has a cloud pass without clouds that needs no noise', () => {
+    expect(NO_CLOUDS_FS).toContain('out_FragColor = vec4(0.0);')
+    expect(NO_CLOUDS_FS).not.toContain('uniform')
   })
 })
 
@@ -115,7 +170,7 @@ describe('lightning shader', () => {
 
   it('lights the ground and the sky before the fog, so it swallows both, and behind the clouds', () => {
     expect(composite).toContain('scene.rgb = mix(scene.rgb, vec3(1.0), skyGlowAt(rd));')
-    const order = ['surfaceFlash(', 'skyGlowAt(', 'mix(fogColor()', '(1.0 - cloud.a)'].map((part) =>
+    const order = ['surfaceFlash(', 'skyGlowAt(', 'mix(fogColor(rd)', '(1.0 - cloud.a)'].map((part) =>
       composite.indexOf(part),
     )
     expect(order.every((index) => index >= 0)).toBe(true)
@@ -127,5 +182,152 @@ describe('lightning shader', () => {
     expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec3 surfaceNormal(')).toMatch(
       /if \(isolated\([^;]*\|\| isolated\([^;]*\) \{\s*return vec3\(0\.0, 0\.0, 1\.0\);/,
     )
+  })
+})
+
+describe('wet ground shader', () => {
+  const composite = glslFunction(WEATHER_COMPOSITE_FS, 'void main(')
+
+  it('runs no wet code while the ground is dry, nor on the cab or the sky', () => {
+    expect(composite).toContain('if (u_wetness > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {')
+    expect(WEATHER_COMPOSITE_FS.match(/wetGround\(/g)).toHaveLength(2)
+  })
+
+  it('wets the ground before the flash and the fog, so both lie over it', () => {
+    const order = ['wetGround(', 'surfaceFlash(', 'mix(fogColor(rd)'].map((part) => composite.indexOf(part))
+    expect(order.every((index) => index >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('rebuilds the normal once for the flash and the wet ground', () => {
+    expect(composite.match(/surfaceNormal\(/g)).toHaveLength(1)
+    expect(WEATHER_COMPOSITE_FS.match(/surfaceNormal\(/g)).toHaveLength(2)
+  })
+
+  it('leaves a pixel without a usable slope dry, although its normal reads up', () => {
+    const normal = glslFunction(WEATHER_COMPOSITE_FS, 'vec3 surfaceNormal(')
+    const [dry, up, known] = ['known = 0.0;', 'return vec3(0.0, 0.0, 1.0);', 'known = unbroken('].map((part) =>
+      normal.indexOf(part),
+    )
+    expect(dry).toBeGreaterThanOrEqual(0)
+    expect(dry).toBeLessThan(up)
+    expect(up).toBeLessThan(known)
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'float wetWeight(')).toContain('u_wetness * known *')
+  })
+
+  it('takes 12 depth steps at most for the mirrored light, and none while it is off', () => {
+    const steps = glslNumber(WEATHER_COMPOSITE_FS, /const int MIRROR_STEPS = (\d+);/)
+    const edgeSteps = glslNumber(WEATHER_COMPOSITE_FS, /const int MIRROR_EDGE_STEPS = (\d+);/)
+    const refines = glslNumber(WEATHER_COMPOSITE_FS, /const int MIRROR_REFINES = (\d+);/)
+    expect(steps + refines + edgeSteps).toBeLessThanOrEqual(12)
+    const blur = glslNumber(WEATHER_COMPOSITE_FS, /const int MIRROR_BLUR = (\d+);/)
+    expect(1 + 2 * blur).toBe(5)
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec3 wetGround(')).toContain('if (u_wetLook.z > 0.0) {')
+  })
+
+  it('refines a mirrored hit only to what the ray meets, never to what it passes behind', () => {
+    const light = glslFunction(WEATHER_COMPOSITE_FS, 'vec4 mirroredLight(')
+    expect(light).toContain('if (middleBehind > 0.0 && middleBehind < thickness) {')
+    expect(light).toMatch(/float met = clamp\([^;]*, stepStart, stepEnd\);/)
+    expect(light.indexOf('float stepStart = from;')).toBeLessThan(light.indexOf('for (int k = 0;'))
+  })
+
+  it('keeps the cab the camera is in dry, but not dark under a flash', () => {
+    const main = glslFunction(WEATHER_COMPOSITE_FS, 'void main(')
+    expect(main).toContain('float wet = insideCab(p) ? 0.0 : wetWeight(n, known, dist);')
+    expect(main).toContain('if (u_flash > 0.0 && dist > 6.0 && dist < SKY_DISTANCE) {')
+  })
+
+  it('takes the slope of a surface from neighbour to neighbour, so that terrain seams draw no dry dots', () => {
+    const normal = glslFunction(WEATHER_COMPOSITE_FS, 'vec3 surfaceNormal(')
+    expect(normal).toContain('bvec2 through = runsOn(vec2(distL, distD), vec2(distR, distU), dist);')
+    expect(normal).toContain('vec3 dx = through.x ? r + l :')
+    expect(normal).toContain('vec3 dy = through.y ? u + d :')
+  })
+
+  it('sizes a pixel on the puddles by the zoom and the picture height', () => {
+    const footprint = glslFunction(WEATHER_COMPOSITE_FS, 'float puddles(').match(/float footprintM = ([^;]+);/)?.[1]
+    expect(footprint).toBe('2.0 * dist / (czm_projection[1][1] * czm_viewport.w * max(down, 0.02))')
+  })
+
+  it('fixes the puddles in the world', () => {
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'float puddles(')).toContain('p.xy + u_noiseOffset.xy')
+  })
+})
+
+describe('rain splash shader', () => {
+  const composite = glslFunction(WEATHER_COMPOSITE_FS, 'void main(')
+  const splashes = () => glslFunction(WEATHER_COMPOSITE_FS, 'vec3 splashLight(')
+
+  it('runs only on wet ground near the ground height while the splash rate is above 0', () => {
+    expect(composite).toMatch(
+      /if \(wet > 0\.0\) \{[^}]*float splash = splashGround\(p\);\s*if \(u_splashRate > 0\.0 && splash > 0\.0\) \{[^}]*splashLight\([^}]*\}\s*\}/,
+    )
+    expect(WEATHER_COMPOSITE_FS.match(/splashLight\(/g)).toHaveLength(2)
+  })
+
+  it('lies on the wet ground, under the flash and the fog', () => {
+    const order = ['wetGround(', 'splashLight(', 'surfaceFlash(', 'mix(fogColor(rd)'].map((part) =>
+      composite.indexOf(part),
+    )
+    expect(order.every((index) => index >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('takes its cells from the wrapped splash offset and the camera-relative ground, never from the screen', () => {
+    expect(splashes()).toContain('vec2 world = (u_splashOffset + rd.xy * dist) / SPLASH_CELL_M;')
+    expect(splashes()).not.toContain('u_noiseOffset')
+    expect(splashes()).not.toContain('p.xy')
+    expect(splashes()).toContain('vec2 cell = mod(floor(world), SPLASH_CELL_WRAP);')
+    expect(glslNumber(WEATHER_COMPOSITE_FS, /const float SPLASH_CELL_WRAP = ([\d.]+);/)).toBe(
+      WET_GROUND_SPLASHES.cellWrap,
+    )
+    expect(WET_GROUND_SPLASHES.cellWrap).toBe(1024)
+    expect(WET_GROUND_SPLASHES.cellWrap * WET_GROUND_SPLASHES.cellM).toBeCloseTo(307.2, 9)
+    expect(splashes()).not.toMatch(/gl_FragCoord|v_textureCoordinates|\buv\b/)
+  })
+
+  it('fades from 15 m and ends at 25 m', () => {
+    expect(glslNumber(WEATHER_COMPOSITE_FS, /const float SPLASH_FADE_M = ([\d.]+);/)).toBe(WET_GROUND_SPLASHES.fadeM)
+    expect(glslNumber(WEATHER_COMPOSITE_FS, /const float SPLASH_END_M = ([\d.]+);/)).toBe(WET_GROUND_SPLASHES.endM)
+    expect(WET_GROUND_SPLASHES.fadeM).toBe(15)
+    expect(WET_GROUND_SPLASHES.endM).toBe(25)
+    expect(splashes()).toContain('if (dist >= SPLASH_END_M) {')
+    expect(splashes()).toContain('1.0 - smoothstep(SPLASH_FADE_M, SPLASH_END_M, dist)')
+  })
+
+  it('draws splashes only near the terrain under the camera', () => {
+    expect(glslNumber(WEATHER_COMPOSITE_FS, /const float SPLASH_GROUND_BAND_M = ([\d.]+);/)).toBe(
+      WET_GROUND_SPLASHES.groundBandM,
+    )
+    expect(glslNumber(WEATHER_COMPOSITE_FS, /const float SPLASH_GROUND_BAND_END_M = ([\d.]+);/)).toBe(
+      WET_GROUND_SPLASHES.groundBandEndM,
+    )
+    expect(WET_GROUND_SPLASHES.groundBandM).toBe(0.75)
+    expect(WET_GROUND_SPLASHES.groundBandEndM).toBe(1.5)
+    expect(WEATHER_COMPOSITE_FS).toContain('uniform vec2 u_splashGround;')
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'float splashGround(')).toContain(
+      'return u_splashGround.y * (1.0 - smoothstep(SPLASH_GROUND_BAND_M, SPLASH_GROUND_BAND_END_M, abs(p.z - u_splashGround.x)));',
+    )
+    expect(composite).toContain('float splash = splashGround(p);')
+    expect(composite).toMatch(/\* splash \* splashLight\(rd, dist, wet\)/)
+  })
+
+  it('draws edges of a pixel or more and turns rings under two pixels into their mean', () => {
+    const footprint = splashes().match(/float footprintM = ([^;]+);/)?.[1]
+    expect(footprint).toBe('2.0 * dist / (czm_projection[1][1] * czm_viewport.w * max(-rd.z, 0.02))')
+    expect(splashes()).toContain('splashShape(r, age, footprintM)')
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'float splashShape(')).toContain('max(SPLASH_SOFT_M, footprintM)')
+    expect(splashes()).toContain('smoothstep(0.5 * SPLASH_RADIUS_M, SPLASH_RADIUS_M, footprintM)')
+  })
+
+  it('keeps a full-grown ring inside its cell', () => {
+    const { cellM, marginM, ringToM, softM } = WET_GROUND_SPLASHES
+    expect(marginM).toBeGreaterThanOrEqual(ringToM + softM)
+    expect(marginM).toBeLessThan(cellM / 2)
+  })
+
+  it('takes its light from the sky and the wetness, so that night stays dark', () => {
+    expect(splashes()).toContain('fogColor(vec3(rd.xy, abs(rd.z))) * wet')
   })
 })

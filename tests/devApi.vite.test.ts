@@ -6,7 +6,14 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build, createLogger, createServer, type InlineConfig, resolveConfig, type ViteDevServer } from 'vite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEV_API_MODE, DEV_API_PLUGIN_NAME, devApiPlugin } from '../scripts/dev/devApi'
+import {
+  DEV_API_MODE,
+  DEV_API_PLUGIN_NAME,
+  devApiOptionsFromEnv,
+  devApiPlugin,
+  type DevApiLogger,
+  type DevApiOptions,
+} from '../scripts/dev/devApi'
 import { ION_PLACEHOLDER } from '../scripts/dev/settingsView'
 
 const REPO = resolve(__dirname, '..')
@@ -36,7 +43,10 @@ afterEach(async () => {
 })
 
 /** A middleware-mode Vite server carrying only the dev API plugin, with Vite's own Host check off. */
-async function startVite(logger = createLogger('silent')): Promise<number> {
+async function startVite(
+  logger = createLogger('silent'),
+  optionsFor?: (viteLogger: DevApiLogger) => DevApiOptions,
+): Promise<number> {
   // The settings file sits beside the served root, never inside it (the plugin refuses that at start).
   const root = join(dir, 'root')
   mkdirSync(root)
@@ -50,15 +60,19 @@ async function startVite(logger = createLogger('silent')): Promise<number> {
     optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, allowedHosts: true, ws: false, fs: { allow: [root] } },
     plugins: [
-      devApiPlugin((viteLogger) => ({
-        settingsFile,
-        modsRoot: null,
-        bundledTowerPositionsDir: join(dir, 'none'),
-        airportSurfacesFile: join(dir, 'none.gz'),
-        aerodromesFile: join(dir, 'none.gz'),
-        fetch: vi.fn<typeof fetch>(),
-        logger: viteLogger,
-      })),
+      devApiPlugin(
+        optionsFor ??
+          ((viteLogger) => ({
+            settingsFile,
+            ionToken: null,
+            modsRoot: null,
+            bundledTowerPositionsDir: join(dir, 'none'),
+            airportSurfacesFile: join(dir, 'none.gz'),
+            aerodromesFile: join(dir, 'none.gz'),
+            fetch: vi.fn<typeof fetch>(),
+            logger: viteLogger,
+          })),
+      ),
     ],
   })
   const server = createHttpServer(vite.middlewares)
@@ -132,6 +146,48 @@ describe('devApi', () => {
     expect(reply.body).not.toMatch(/SECRET-|Unexpected|JSON|tc3d-devapi/)
     for (const spy of sends) expect(spy).not.toHaveBeenCalled()
     expect(JSON.stringify(logged.map((spy) => spy.mock.calls))).not.toMatch(/SECRET-|Unexpected/)
+  })
+
+  it('envIonTokenNeverReachesAReplyOrTheLog', async () => {
+    const logger = createLogger('silent')
+    const logged = [vi.spyOn(logger, 'info'), vi.spyOn(logger, 'warn'), vi.spyOn(logger, 'error'), vi.spyOn(logger, 'warnOnce')]
+    process.env.TC3D_ION_TOKEN = 'SECRET-env'
+    process.env.TC3D_SETTINGS_FILE = join(dir, 'absent', 'global-settings.json')
+    process.env.TC3D_MODS_DIR = dir
+    rmSync(settingsFile)
+    const replies = [
+      new Response('{"type":"TERRAIN"}', { status: 200, headers: { 'content-type': 'application/json' } }),
+      new Response('{"message":"token SECRET-env is invalid"}', { status: 400, headers: { 'content-type': 'application/json' } }),
+    ]
+    const upstream = vi.fn<typeof fetch>(async () => replies.shift() ?? new Response('{}'))
+    const port = await startVite(logger, (viteLogger) => ({ ...devApiOptionsFromEnv(REPO, viteLogger), fetch: upstream }))
+    const sends = [vi.spyOn(vite!.environments.client.hot, 'send'), vi.spyOn(vite!.ws, 'send')]
+    const own = `localhost:${port}`
+    const sameOrigin = { host: own, 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors' }
+
+    const health = await get(port, '/api/dev-health', { host: own })
+    expect(JSON.parse(health.body)).toEqual({ settings: 'missing', ionToken: true, modsRoot: 'found' })
+    const settings = await get(port, '/api/global-settings', sameOrigin)
+    expect(settings.status).toBe(200)
+    expect(JSON.parse(settings.body)).toEqual({ cesiumIonToken: ION_PLACEHOLDER })
+    const forwarded = await get(port, '/api/ion/v1/assets/1/endpoint', sameOrigin)
+    expect(forwarded.status).toBe(200)
+    expect(JSON.parse(forwarded.body)).toEqual({ type: 'TERRAIN' })
+    const [, init] = upstream.mock.calls[0]
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer SECRET-env')
+    const echoed = await get(port, '/api/ion/v1/assets/1/endpoint', sameOrigin)
+    expect(echoed.status).toBe(502)
+
+    const seen = [
+      health.body,
+      settings.body,
+      forwarded.body,
+      echoed.body,
+      JSON.stringify(logged.map((spy) => spy.mock.calls)),
+      JSON.stringify(sends.map((spy) => spy.mock.calls)),
+    ]
+    for (const text of seen) expect(text).not.toContain('SECRET-')
+    for (const spy of sends) expect(spy).not.toHaveBeenCalled()
   })
 
   it('configLoadReadsNoSettings', async () => {

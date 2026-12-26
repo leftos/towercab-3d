@@ -104,6 +104,12 @@ export function lightningStrength(viewer: Cesium.Viewer): number {
   return lightningByViewer.get(viewer)?.strength ?? 0
 }
 
+/** Milliseconds on a viewer's lightning clock, for what else moves with the weather; see `lightningNow` */
+export function lightningClock(viewer: Cesium.Viewer): number {
+  const lightning = lightningByViewer.get(viewer)
+  return lightning ? lightningNow(lightning) : performance.now()
+}
+
 /**
  * The dev harness's handle on a viewer's lightning.
  *

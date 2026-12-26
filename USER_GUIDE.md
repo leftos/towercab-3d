@@ -632,6 +632,8 @@ Each viewport maintains its own:
 ### Performance Considerations
 
 - Insets leave costly features such as shadows off by default, and take terrain detail and tile caching from the main view (both can be lowered for insets: terrain in Settings > Scene, the tile cache in Settings > Storage & Replay)
+- Each inset keeps drawing while its camera is still, up to its frame rate setting, and shows the same time of day as the main view (Real Time or your Fixed Time)
+- With three or more insets, if the main view cannot keep up, the insets take turns drawing, so each may update less often; they all draw every time again once there is room. This needs no setting, and a computer limited by its graphics card may not trigger it
 - A warning appears at 3+ insets, severe warning at 6+
 - Consider closing unused insets to improve frame rate
 
@@ -734,14 +736,20 @@ TowerCab 3D displays real-time weather based on METAR reports.
 **Fog Effects:**
 - Visibility-based fog that limits terrain draw distance
 - Visual fog at the visibility boundary, drawn behind aircraft, buildings and terrain that are closer than the fog (not drawn in top-down view)
-- Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the visibility changes (a new METAR, or a move of the interpolated visibility); the Visibility Scale slider, the fog toggle and the top-down view apply at once
+- Fog fades in as visibility drops from 10 to 8 statute miles, and eases over 6 seconds when the report changes (a new METAR, or a move of the interpolated weather); the Visibility Scale slider, the fog toggle and the top-down view apply at once
+- The fog takes its colour from what the report says is in the air: fog, mist (BR), haze (HZ, and dust or sand: DU, SA, SS, DS) or smoke (FU, and volcanic ash: VA), with the neutral fog grey when it names none. With more than one, smoke wins over haze, haze over fog and fog over mist. Recent, vicinity and low drifting groups (REFG, VCFG, DRSA) do not count. Between stations, the nearest one's report decides
+- With a low sun, the fog glows warm towards it. There is no glow under a broken or overcast cloud layer that is being drawn, or with a vertical visibility; with Show Cloud Layers off the glow shows, and switching clouds applies it at once
+- Fog is as thick as the report says: near the ground, about 5% of the contrast is left at the reported visibility, so things beyond it are practically gone
+- A report with a vertical visibility (`VV002`, or `VV///`) means the sky cannot be seen, and the fog then hides the open sky as well. Shallow or patchy fog (MIFG, BCFG) reported with a good visibility is not drawn
 - Adjustable intensity and visibility scale
 - A METAR reporting 9999, CAVOK or 10SM counts as 10 statute miles, so no fog is drawn
 
 **Cloud Layers:**
 - Clouds positioned at METAR-reported ceiling altitudes, hidden by anything closer to the camera
 - With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
-- Scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
+- Clouds have billowing shapes, with torn edges at [Weather Quality](#weather-settings) High and Medium; at Low the edges are smooth
+- Clouds appear once their noise files have loaded; a failed download is tried again every 30 seconds
+- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
 - Aircraft behind clouds may have hidden datablocks
 - Drift with the reported wind (between stations, the interpolated one), easing to a new wind over about a minute; with no wind they come to a stop, after about 100 seconds. Gusts are left out
 - A layer moves at the reported speed at ground level, rising evenly to twice that at 3,000 m above the ground and higher
@@ -751,7 +759,22 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Drawn for the rain or snow in the METAR; light, moderate and heavy reports differ in how much falls and, for rain, in drop size. Drizzle and hail draw as rain, ice pellets as snow
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
+- [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
 - Not drawn in inset viewports or the top-down view
+
+**Droplets on the Glass:**
+- While the camera is in the tower cab, at any airport, rain (drizzle and hail included) leaves beads and running streaks on the windows, which bend the view and the falling rain behind them. Snow and ice pellets leave none
+- They build up in 8 seconds and dry in 30 seconds after the rain, and fade out when you look steeply up or down. Another airport starts with dry glass
+- Needs Show Precipitation (Rain/Snow) and Droplets on the glass on, and [Weather Quality](#weather-settings) at Medium or High
+- Not drawn in inset viewports or the top-down view
+
+**Wet Ground:**
+- In rain (drizzle and hail included) the ground gets darker, with a sheen of the sky, puddles, and mirrored buildings, aircraft and lit windows. Snow and ice pellets do not wet it
+- Raindrops splash on the wet ground only close to the camera: the splashes fade from 15 m away and end at 25 m, so a camera high above the ground, as in a tall tower cab, shows none. Drizzle and hail make no splashes
+- Heavy rain soaks dry ground in 1 minute, and soaked ground is dry 10 minutes after the rain stops. At an airport where it already rains, the ground is wet at once
+- Reflections show only what is on screen, and the tower cab stays dry
+- Needs Show Precipitation (Rain/Snow) on and [Weather Quality](#weather-settings) at Medium or High
+- Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off
 
 **Lightning:**
 - In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
@@ -885,6 +908,8 @@ The Cesium token, Google Maps key and RealTraffic license key show as dots, with
 
 The credits for the terrain and imagery it unlocks are in the strip at the bottom of the main view and in Settings > About.
 
+**Google Maps imagery** (optional, with your own API key under **Imagery Provider** on this tab): if Google refuses the key or cannot be reached, Bing imagery is shown instead and the main view says so for 8 seconds, once per key. If Bing cannot be loaded either, the imagery already on screen stays and the message says no other imagery is available.
+
 ### Traffic & Labels Tab
 
 | Setting | Description | Default |
@@ -1004,7 +1029,7 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 |---------|-------------|---------|
 | **Enable Weather Effects** | Fetches real weather data for the current airport; the settings below depend on it | On |
 | **Interpolate Weather from Nearby Stations** | Blends the 3 nearest METAR stations by camera position; when more than one is blended, a line lists them with their weights | On |
-| **Weather Quality** | Cloud and fog detail: Low, Medium or High. Lower draws clouds nearer and coarser for a faster frame; smaller inset windows use a lower quality. Graphics Quality on the Scene tab sets it too | High in the desktop app; in a browser, High without touch, Medium on iPads, Low on phones |
+| **Weather Quality** | Cloud, fog, rain and snow detail: Low, Medium or High. Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows use a lower quality. Low also leaves cloud edges smooth, the ground dry in rain and the cab glass clear. Graphics Quality on the Scene tab sets it too | High in the desktop app; in a browser, High without touch, Medium on iPads, Low on phones |
 
 **Clouds**
 
@@ -1025,7 +1050,8 @@ A setting that depends on another stays in view, disabled, with the reason: "Nee
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR | On |
+| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR, and wet ground and droplets on the cab glass in rain | On |
+| **Droplets on the glass** | Raindrops on the tower cab windows while it rains; not at Low Weather Quality, and needs Show Precipitation. Kept per browser | On |
 | **Precipitation Intensity** | Multiplier for the number of drops and flakes (0.5x-2x); needs Show Precipitation | 1x |
 | **Show Lightning (Thunderstorms)** | Lightning flashes during storms | On |
 

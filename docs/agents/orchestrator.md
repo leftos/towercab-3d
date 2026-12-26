@@ -20,7 +20,15 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 - Crate changes, in the crate root through its own `tools/gate.ps1`: `cargo test --release`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, and `cargo doc --no-deps` with no warnings.
 - Scratch tests and scripts (a probe, a mutation run, an oracle script) go under `.tmp/routed/<name>/`, never elsewhere in `.tmp/`: that folder is sent to the builder with each routed run of the worktree and what the run writes there comes back, so they need no `--local` (`pnpm vitest run --config .tmp/routed/<name>/vitest.config.ts`, `node .tmp/routed/<name>/<script>.mjs`).
 
-  Write their paths relative to the file (`import.meta.dirname`), put an old version of a file there instead of reading git history, keep big data out, never put a token there, and delete the folder when it is done with. `pnpm install` and `tauri dev` stay on this PC; app stills do too until they work on the builder (TC3D-556, Take app stills on a gate builder with the Cesium token passed safely).
+  Write their paths relative to the file (`import.meta.dirname`), put an old version of a file there instead of reading git history, keep big data out, never put a token there, and delete the folder when it is done with. `pnpm install` and `tauri dev` stay on this PC. A debug app build (`pnpm exec tauri build --debug --no-bundle …`) is routed like a test run; only the step that starts the app is `--local`.
+
+  The one exception: a scratch script that needs this PC's logins or tools (`gh`, a browser sign-in, a local app) goes under `.tmp/<name>/`, outside `.tmp/routed/`, since the builder has none of them. A read-only `gh` probe of a few seconds runs bare, without the gate.
+
+  Profiling and timing runs stay on this PC, never on a builder: `--slot critical --alone --local` with a `--reason`, 5 to 10 minutes at a time (owner). Build before, in a heavy slot, so the critical slot holds measuring alone, and cut the cases until a run fits.
+
+  A run that draws the globe on the Windows builder (a set of stills) goes through `scripts/dev/gate-with-ion-token.ps1` in place of `tools/gate.ps1 run` (`docs/DRIVING_CONVENTIONS.md`, the headless rule).
+
+  App stills are taken there too: `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>]` (`docs/DRIVING_CONVENTIONS.md`, "Take app stills with the tracked script").
 - A Blender run through `scripts/scenery/blender-job.ps1` carries neither `--desktop hidden` nor `--local`, `--install` included.
 - A commit, whose prek hook runs Biome on staged files: `--log .tmp/commit.log --timeout 300 --slot light -- git commit -F .tmp/msg-<slug>.txt`. A push runs bare (`git push`), never under the gate: its pre-push hooks run their type check and clippy through the gate themselves (clippy with `TC3D_CHECK_BUILD=1`), and a nested gate is refused.
 

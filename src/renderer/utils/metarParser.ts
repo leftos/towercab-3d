@@ -1,7 +1,14 @@
 // Pure parsing of a METAR or SPECI report: present weather and wind from the raw text, visibility from the API's field
 
 import { WEATHER_STAGE_NO_FOG_VISIBILITY_SM } from '@/constants'
-import type { Precipitation, PrecipitationIntensity, PrecipitationType, WindState } from '@/types'
+import type {
+  Convective,
+  Obscuration,
+  Precipitation,
+  PrecipitationIntensity,
+  PrecipitationType,
+  WindState,
+} from '@/types'
 
 /** What the report says is happening at the station now */
 interface PresentWeather {
@@ -27,7 +34,23 @@ const METAR_PRECIP_CODES: Record<string, PrecipitationType> = {
  * mist or fog after them, or one other phenomenon
  */
 const WEATHER_TOKEN =
-  /^(?:(RE)|([-+])?(VC)?)((?:MI|BC|PR|DR|BL|SH|TS|FZ)*)(?:((?:DZ|RA|SN|SG|IC|PL|GR|GS|UP)+)(?:BR|FG)?|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)?$/
+  /^(?:(RE)|([-+])?(VC)?)((?:MI|BC|PR|DR|BL|SH|TS|FZ)*)(?:((?:DZ|RA|SN|SG|IC|PL|GR|GS|UP)+)(BR|FG)?|(BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS))?$/
+
+/** The obscuration a weather token's phenomenon code reports */
+const OBSCURATION_BY_CODE: Readonly<Record<string, Obscuration>> = {
+  FG: 'fog',
+  BR: 'mist',
+  HZ: 'haze',
+  DU: 'haze',
+  SA: 'haze',
+  SS: 'haze',
+  DS: 'haze',
+  FU: 'smoke',
+  VA: 'smoke',
+}
+
+/** Order in which a report naming several kinds of obscuration picks one */
+const OBSCURATION_PRIORITY: readonly Obscuration[] = ['smoke', 'haze', 'fog', 'mist']
 
 /** One whole wind token: direction, speed, optional gust, unit */
 const WIND_TOKEN = /^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/
@@ -35,7 +58,23 @@ const WIND_TOKEN = /^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/
 /** The first of these ends the observation: remarks or a forecast follow */
 const BODY_END = /^(?:RMK|TEMPO|BECMG|NOSIG)$/
 
+/** One whole vertical visibility group: "VV002" or "VV///" when the height is not known */
+const SKY_OBSCURED_TOKEN = /^VV(?:\d{3}|\/\/\/)$/
+
+/** One whole cloud group with a convective suffix: "FEW020CB" or "SCT045TCU" */
+const CONVECTIVE_CLOUD_TOKEN = /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)$/
+
 const MPS_TO_KNOTS = 1.94384
+
+/** A cloud group the raw report gives a convective suffix */
+export interface ConvectiveCloud {
+  /** Cover code the group reports (FEW, SCT, BKN or OVC) */
+  cover: string
+  /** Cloud base in feet above ground level */
+  base: number
+  /** Convective suffix the group carries */
+  convective: Convective
+}
 
 /**
  * The tokens of the observation itself: after the station identifier, before any remarks or forecast.
@@ -98,6 +137,72 @@ export function parsePresentWeather(rawOb: string): PresentWeather {
     precipitation: groups.flatMap((group) => group.precipitation),
     hasThunderstorm: groups.some((group) => group.hasThunderstorm),
   }
+}
+
+/**
+ * Whether a raw METAR reports an obscured sky for the station now
+ *
+ * Reads a vertical visibility group in the observation: "VV002", or "VV///" when
+ * the height is not known. The height is not kept.
+ *
+ * Refuses the station identifier, remarks and trend forecasts.
+ *
+ * @param rawOb Raw METAR string
+ */
+export function parseSkyObscured(rawOb: string): boolean {
+  return bodyTokens(rawOb).some((token) => SKY_OBSCURED_TOKEN.test(token))
+}
+
+/** The convective cloud group one token reports, or null for anything else */
+function convectiveCloudOfToken(token: string): ConvectiveCloud | null {
+  const match = CONVECTIVE_CLOUD_TOKEN.exec(token)
+  if (!match) return null
+  const [, cover, height, suffix] = match
+  return { cover, base: Number(height) * 100, convective: suffix as Convective }
+}
+
+/**
+ * Parse the cloud groups a raw METAR gives a convective suffix (CB or TCU), in report order
+ *
+ * Reads whole cloud groups in the observation such as "FEW020CB" or "SCT045TCU". The base is in feet above
+ * ground level. A group with no height ("FEW///TCU", "//////CB") gives nothing.
+ *
+ * Refuses the station identifier, remarks and trend forecasts.
+ *
+ * @param rawOb Raw METAR string
+ */
+export function parseConvectiveClouds(rawOb: string): ConvectiveCloud[] {
+  return bodyTokens(rawOb)
+    .map(convectiveCloudOfToken)
+    .filter((group): group is ConvectiveCloud => group !== null)
+}
+
+/** The kind of obscuration one weather token reports, ignoring recent weather, vicinity and drifting */
+function obscurationOfToken(token: string): Obscuration | null {
+  const match = WEATHER_TOKEN.exec(token)
+  if (!match) return null
+  const [, recent, , vicinity, descriptors = '', , afterPrecipitation, phenomenon] = match
+  if (recent || vicinity || descriptors.includes('DR')) return null
+  const code = afterPrecipitation ?? phenomenon
+  return code ? (OBSCURATION_BY_CODE[code] ?? null) : null
+}
+
+/**
+ * Parse the kind of obscuration a raw METAR reports for the station now
+ *
+ * Reads the phenomenon groups FG (fog), BR (mist), HZ, DU, SA, SS and DS (haze), and FU and VA (smoke),
+ * including a mist or fog after precipitation ("-RABR", "+SNFG"). Descriptors before a code do not change
+ * its kind (MIFG and FZFG are fog, BLDU is haze). Recent weather ("REFG"), weather in the vicinity
+ * ("VCFG"), drifting ("DRSA") and PO, SQ, FC and PY are not obscuration here. With several, smoke wins
+ * over haze, haze over fog, and fog over mist.
+ *
+ * Refuses the station identifier, remarks and trend forecasts.
+ *
+ * @param rawOb Raw METAR string
+ */
+export function parseObscuration(rawOb: string): Obscuration | null {
+  const kinds = new Set(bodyTokens(rawOb).map(obscurationOfToken))
+  return OBSCURATION_PRIORITY.find((kind) => kinds.has(kind)) ?? null
 }
 
 /**

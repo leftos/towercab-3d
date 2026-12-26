@@ -97,7 +97,8 @@ function cloudLayersEqual(a: CloudLayer[], b: CloudLayer[]): boolean {
     (layer, i) =>
       Math.abs(layer.altitude - b[i].altitude) < 10 &&
       Math.abs(layer.coverage - b[i].coverage) < 0.05 &&
-      layer.type === b[i].type,
+      layer.type === b[i].type &&
+      layer.convective === b[i].convective,
   )
 }
 
@@ -113,7 +114,7 @@ function windEqual(a: WindState, b: WindState): boolean {
 /**
  * Compare two precipitation states for equality
  */
-function precipitationEqual(a: PrecipitationState, b: PrecipitationState): boolean {
+export function precipitationEqual(a: PrecipitationState, b: PrecipitationState): boolean {
   if (a.active !== b.active) return false
   if (a.hasThunderstorm !== b.hasThunderstorm) return false
   if (a.types.length !== b.types.length) return false
@@ -127,6 +128,8 @@ function precipitationEqual(a: PrecipitationState, b: PrecipitationState): boole
 function interpolatedWeatherEqual(a: InterpolatedWeather, b: InterpolatedWeather): boolean {
   return (
     Math.abs(a.visibility - b.visibility) < 0.1 &&
+    a.skyObscured === b.skyObscured &&
+    a.obscuration === b.obscuration &&
     Math.abs(a.fogDensity - b.fogDensity) < 0.0001 &&
     cloudLayersEqual(a.cloudLayers, b.cloudLayers) &&
     windEqual(a.wind, b.wind) &&

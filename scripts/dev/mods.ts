@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { type Dirent, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
+import { withoutIonToken } from './childEnv'
 
 /** A mod folder as `GET /api/mods/discover` lists it (the shape of mods.rs `DiscoveredMod`). */
 export interface DiscoveredMod {
@@ -199,6 +200,7 @@ export function devModsRoot(env: NodeJS.ProcessEnv, repoRoot: string): string | 
       cwd: repoRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
+      env: withoutIonToken(env),
     }).trim()
   } catch {
     // Not a git checkout (or no git): there is no main checkout to take the dev build's mods from.

@@ -399,13 +399,14 @@ Settings are organized into tabs: General, Connections, Traffic & Labels, Aircra
 |---------|-------------|---------|
 | Enable Weather Effects | Real weather for the current airport | On/Off |
 | Interpolate Weather from Nearby Stations | Blend the nearest METAR stations by camera position | On/Off |
-| Weather Quality | Cloud and fog detail | Low/Medium/High |
+| Weather Quality | Cloud, fog, rain and snow detail | Low/Medium/High |
 | Show Cloud Layers | Cloud layers at METAR ceilings | On/Off |
 | Cesium Fog (Distance Fade) | Reduce terrain draw distance with visibility | On/Off |
 | Babylon Fog (Visual Atmosphere) | Visible fog over the scene | On/Off |
 | Fog Intensity | Fog opacity multiplier | 0.5x-2x |
 | Visibility Scale | Fog distance multiplier | 0.5x-2x |
 | Show Precipitation (Rain/Snow) | Rain and snow from the METAR | On/Off |
+| Droplets on the glass | Raindrops on the tower cab windows while it rains | On/Off |
 | Precipitation Intensity | Multiplier for the number of drops and flakes | 0.5x-2x |
 | Show Lightning (Thunderstorms) | Lightning flashes during storms | On/Off |
 

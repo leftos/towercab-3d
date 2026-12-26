@@ -36,6 +36,7 @@ import {
   FACE_PLANE_TOL_M,
   FACE_S_TOL_M,
   FACES_PER_FEATURE_MAX,
+  TOWER_STRIP_MIN_M,
 } from '@/constants'
 import {
   BUILDING_FACES_SAMPLER,
@@ -54,11 +55,14 @@ import {
 } from '@/utils/buildingStyle'
 import {
   BAND_MIN_M,
+  BAY_SEED_ROW,
+  BAY_SEED_SCALE,
   COVER_FOOTPRINT_MIN_M,
   DOOR_OPPOSITE_COS,
   DOOR_OPPOSITE_SHARE,
   type FacadeLight,
   FIT_EPS_M,
+  GROUP_SEED_OFFSET,
   HOUSE_BAYS_MAX,
   HOUSE_BLANK_SHARE,
   LIT_BASE,
@@ -75,6 +79,8 @@ import {
   LIT_KNOT_OFFSETS,
   LIT_NEUTRAL,
   LIT_PICKS,
+  LIT_SEED_OFFSET,
+  LIT_SEED_SCALE,
   LIT_SILL_SHADE,
   LIT_WARM,
   litMeanLinear,
@@ -998,7 +1004,7 @@ vec3 facadeAlbedo(vec3 tone, vec3 jitter) {
 }
 // Mirrors bayPick() and bayPickSeed() in facadeFit.ts.
 float facadeBayPick(float bay, float runId) {
-  return facadeHash12(vec2(facadeHash12(vec2(bay * 1.91, 7.5)), runId));
+  return facadeHash12(vec2(facadeHash12(vec2(bay * ${glslFloat(BAY_SEED_SCALE)}, ${glslFloat(BAY_SEED_ROW)})), runId));
 }
 // Mirrors houseBayBlank() in facadeFit.ts: a bay under the blank share stands blank only where
 // another bay of its wall picks higher, so a wall of two or more bays keeps a window bay.
@@ -1021,7 +1027,7 @@ float facadeWindowLit(vec2 id, float runId, float litPick, float share, float gr
   float rate = max(${glslFloat(LIT_GROUP_RATE)}, share);
   float dark = min(${glslFloat(LIT_DARK_RATE)}, share);
   float groups = (share - dark) / (rate - dark);
-  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + vec2(13.0, 5.0)), runId));
+  float group = facadeHash12(vec2(facadeHash12(vec2(floor(id.x / groupBays), id.y) * ${glslFloat(LIT_GROUP_SCALE)} + ${glslVec2(GROUP_SEED_OFFSET)}), runId));
   return litPick < (group < groups ? rate : dark) ? 1.0 : 0.0;
 }
 // Mirrors litGlow() in facadeFit.ts. light = (warm share, neutral share, curtained share, group bays).
@@ -1362,7 +1368,7 @@ void facadeTowerStrips(FacadeCtx c, float top, inout FacadeDraw d) {
   d.coping = 0.0;
   float pitch = max(c.closed > 0.5 ? 0.25 * c.runLen : c.runLen, 0.01);
   float x = mod(c.along, pitch) - 0.5 * pitch;
-  float strip = step(12.0, c.wallH) * facadeBox(vec2(x, c.y), vec2(-0.3, 2.5), vec2(0.3, top), c.m);
+  float strip = step(${glslFloat(TOWER_STRIP_MIN_M)}, c.wallH) * facadeBox(vec2(x, c.y), vec2(-0.3, 2.5), vec2(0.3, top), c.m);
   d.col = mix(d.col, ${lin('#2A2F33')} * (1.0 - c.F), strip);
   d.emi += strip * c.refl * c.F;
   d.rough = mix(d.rough, ${glslFloat(GLASS_ROUGHNESS)}, strip);
@@ -1482,6 +1488,184 @@ ${GLASS_F0_GLSL}
 ${WASH_GLSL}
 ${FACE_FIT_GLSL}
 ${LOOK_GLSL}
+// The fragment's point, frame and screen-space footprints, measured from the building's base;
+// every derivative is taken here, before any branch.
+struct FacadeSite {
+  vec3 upWC;
+  vec3 normalWC;
+  vec3 upMC;
+  vec3 normalMC;
+  vec3 tangentMC;
+  vec3 local;
+  float s;
+  float h;
+  vec2 metresAa;
+  float ribCoord;
+  float ribAa;
+};
+FacadeSite facadeSite(FragmentInput fsInput, vec3 groundPoint) {
+  vec3 positionMC = fsInput.attributes.positionMC;
+  vec3 upWC = normalize(fsInput.attributes.positionWC);
+  vec3 normalWC = normalize(czm_inverseViewRotation * normalize(fsInput.attributes.normalEC));
+  vec3 upMC = normalize((czm_inverseModel * vec4(upWC, 0.0)).xyz);
+  vec3 normalMC = normalize((czm_inverseModel * vec4(normalWC, 0.0)).xyz);
+
+  // Derivatives are undefined in non-uniform control flow (GLSL ES 3.00 section 8.14.1), so the
+  // cell footprint is taken on every fragment, before the roof test and the far early-out. The
+  // tangent's length guard keeps roofs, where it vanishes, from feeding NaN into a wall's quad.
+  vec3 across = cross(upMC, normalMC);
+  vec3 tangentMC = across / max(length(across), 1e-4);
+  // Position along the wall and height above the building's base, measured from its own base so
+  // the far model origin's tilt across the tile cannot shift them: the face table's frame.
+  vec3 local = positionMC - groundPoint;
+  float s = dot(local, tangentMC);
+  float h = dot(local, upMC);
+  vec2 metresAa = fwidth(vec2(s, h));
+  float ribCoord = s * ${glslFloat(RIBS_PER_M)};
+  float ribAa = max(fwidth(ribCoord), 1e-4);
+  return FacadeSite(upWC, normalWC, upMC, normalMC, tangentMC, local, s, h, metresAa, ribCoord, ribAa);
+}
+// The plain far wall, its tint jitter and lit share, and the colour, roughness and glow the far
+// early-out draws, with the wall values the near path also reads.
+struct FacadeFar {
+  vec3 farColour;
+  float farRoughness;
+  vec3 farEmissive;
+  vec3 wall;
+  float wallRoughness;
+  vec3 tintJitter;
+  float paletteIndex;
+  float litShare;
+  vec2 relief;
+  float panels;
+};
+struct FacadeFarSrc {
+  vec4 grammar;
+  czm_modelMaterial material;
+};
+FacadeFar facadeFar(vec4 building, vec4 top, vec4 ground, float night, FacadeFarSrc src) {
+  float glassy = 1.0 - step(0.5, src.grammar.z);
+  float gappy = step(0.5, src.grammar.z) * (1.0 - step(1.5, src.grammar.z));
+  vec2 relief = facadeRelief(building.x);
+  float panels = relief.y;
+  float cover = facadeCover(building.x);
+  vec3 gap = ${glslVec3(srgbToLinear(GAP_SRGB))};
+  float openingRoughness = mix(${glslFloat(GLASS_ROUGHNESS)}, ${glslFloat(GAP_ROUGHNESS)}, gappy);
+
+  float paletteIndex = clamp(floor(top.y * ${glslFloat(PACK_HASH_STATES)}), 0.0, ${glslFloat(PACK_HASH_STATES - 1)});
+  // Tint jitter per building, a second hash of the lookup's; mirrors tintFactor() in facadeFit.ts.
+  vec2 jitter = (fract(top.yy * ${glslVec2(TINT_JITTER_HASH)}) * 2.0 - 1.0) * step(0.0, ground.w);
+  vec3 tintJitter = (1.0 + ${glslFloat(TINT_JITTER_L)} * jitter.x) * (1.0 + ${glslVec3(TINT_JITTER_B)} * jitter.y);
+  vec3 wall = facadeAlbedo(src.material.diffuse * facadeWallLinear(building.x, paletteIndex), tintJitter);
+  float wallRoughness = src.material.roughness;
+  vec3 litEmissive = facadeLitMean(building.x) * night;
+  float litShare = facadeLitShare(building.x) * glassy;
+
+  vec3 farWall = wall * mix(1.0, ${glslFloat(RIB_SHADE_MEAN)}, panels);
+  vec3 farColour = mix(farWall, mix(u_glassMean, gap, gappy), cover);
+  float farRoughness = mix(wallRoughness, openingRoughness, cover);
+  vec3 farEmissive = litEmissive * cover * litShare;
+  return FacadeFar(farColour, farRoughness, farEmissive, wall, wallRoughness, tintJitter, paletteIndex, litShare,
+    relief, panels);
+}
+// The glass reflects an analytic sky by the reflected ray's elevation, weighted by Schlick Fresnel;
+// the grazing term and sun direction the look also reads come back through the out parameters.
+vec3 facadeSky(FragmentInput fsInput, vec3 upWC, vec3 normalWC, out vec3 sunWC, out float grazing) {
+  vec3 viewEC = normalize(-fsInput.attributes.positionEC);
+  vec3 nEC = normalize(fsInput.attributes.normalEC);
+  grazing = 1.0 - clamp(dot(nEC, viewEC), 0.0, 1.0);
+  float elevation = dot(czm_inverseViewRotation * reflect(-viewEC, nEC), upWC);
+  vec3 sky = mix(${lin('#5C5D58')}, ${lin('#C6D1DB')}, smoothstep(-0.08, 0.0, elevation));
+  sky = mix(sky, ${lin('#7FA2C6')}, smoothstep(0.0, 0.25, elevation));
+  sunWC = normalize(czm_inverseViewRotation * czm_sunDirectionEC);
+  float lowSun = (1.0 - smoothstep(0.0, 0.14, dot(sunWC, upWC))) * max(dot(sunWC, normalWC), 0.0);
+  sky = mix(sky, ${lin('#E3B48C')}, 0.6 * lowSun * (1.0 - smoothstep(0.0, 0.25, abs(elevation))));
+  return sky;
+}
+// The fitted face and fragment frame facadeContext reads.
+struct FacadeNear {
+  vec4 building;
+  vec4 ground;
+  vec4 top;
+  vec4 grammar;
+  float night;
+  vec4 rect;
+  vec3 run;
+  vec2 heights;
+  vec2 size;
+  vec2 id;
+  vec2 f;
+  vec2 pickId;
+  float matched;
+  float inside;
+  float ribShade;
+  float glassPick;
+  float litPick;
+  vec4 lightMix;
+  vec3 sky;
+  vec3 sunWC;
+  float grazing;
+};
+// The near look: everything the looks read, filled from the fitted face and the fragment's frame.
+FacadeCtx facadeContext(FacadeSite site, FacadeFar far, FacadeNear near) {
+  float f0 = facadeGlassF0(near.building.x);
+
+  FacadeCtx look;
+  look.wall = far.wall;
+  look.refl = mix(near.sky, ${lin('#0E1219')}, near.night);
+  look.frame = far.paletteIndex < 0.5 ? ${FRAME_COLOURS_GLSL[0]} : (far.paletteIndex < 1.5 ? ${FRAME_COLOURS_GLSL[1]}
+    : (far.paletteIndex < 2.5 ? ${FRAME_COLOURS_GLSL[2]} : ${FRAME_COLOURS_GLSL[3]}));
+  vec3 glowPicks = vec3(fract(near.glassPick * ${glslFloat(LIT_PICKS[0])}), fract(near.litPick * ${glslFloat(LIT_PICKS[1])}),
+    fract((near.glassPick + near.litPick) * ${glslFloat(LIT_PICKS[2])}));
+  look.glow = facadeLitGlow(glowPicks, near.lightMix, facadeLitLevel(near.building.x));
+  look.tint = vec3(1.0);
+  look.m = max(site.metresAa, vec2(1e-4));
+  look.id = near.id;
+  look.q = near.f * near.size;
+  look.size = near.size;
+  look.lo = near.rect.xy * near.size;
+  look.hi = near.rect.zw * near.size;
+  float wallH = near.heights.y - near.heights.x;
+  look.bands = facadeBands(wallH, facadeRows(wallH, near.grammar, near.building.y));
+  look.rowPitch = facadePitch(wallH, near.grammar, near.building.y);
+  look.jitter = far.tintJitter;
+  look.bays = facadeBays(facadeSpan(near.run), near.grammar);
+  look.bayPick = facadeBayPick(near.id.x, near.run.z);
+  look.runId = near.run.z;
+  look.y = site.h - near.heights.x;
+  look.wallH = wallH;
+  look.inside = near.inside;
+  look.longest = step(abs(near.run.z - near.top.z), 0.5);
+  look.opposite = near.building.x == ${glslFloat(FacadeClass.FIRE_STATION)} ? near.matched * facadeOppositeRun(int(near.top.z + 0.5), site.normalMC, near.run) : 0.0;
+  look.hash = far.paletteIndex;
+  look.seed = floor(near.top.y * 997.0);
+  look.F = f0 + (1.0 - f0) * near.grazing * near.grazing * near.grazing * near.grazing * near.grazing;
+  look.night = near.night;
+  look.tierA = smoothstep(6.0, 10.0, 1.0 / max(look.m.x, look.m.y));
+  look.sunSide = dot((czm_inverseModel * vec4(near.sunWC, 0.0)).xyz, site.tangentMC);
+  look.share = far.litShare;
+  look.lit = facadeWindowLit(near.pickId, near.run.z, near.litPick, far.litShare, near.lightMix.w);
+  look.blinds = 1.0;
+  look.pick = fract(near.glassPick * 13.7);
+  look.glassPick = near.glassPick;
+  look.blindPick = fract(near.glassPick * 23.3);
+  look.ribShade = near.ribShade;
+  look.along = near.run.x;
+  look.runLen = abs(near.run.y);
+  look.closed = near.run.y < 0.0 ? 1.0 : 0.0;
+  look.raised = near.building.x == ${glslFloat(FacadeClass.BRIDGE)} ? 1.0 : step(${glslFloat(RAISED_PART_M)}, near.ground.w);
+  return look;
+}
+// The base band, the coping along the run's top, and grime and contact darkening toward the foot.
+void facadeFoot(FacadeCtx look, inout FacadeDraw draw) {
+  float my = look.m.y;
+  float copeLo = look.wallH - 0.12;
+  draw.col *= mix(1.0, mix(0.78, 1.0, smoothstep(look.bands.x - my, look.bands.x + my, look.y)), draw.base);
+  draw.col *= mix(1.0, 1.0 + 0.12 * facadeBand(look.y, copeLo, look.wallH, my) - 0.28 * facadeBand(look.y, copeLo - 0.08, copeLo, my), draw.coping);
+  draw.col *= mix(1.0, mix(0.84, 1.0, smoothstep(0.0, 1.4, look.y)) * mix(0.7, 1.0, smoothstep(0.15 - my, 0.15 + my, look.y)), draw.grime);
+  // The highlights (sill, cornice, coping, rim) can lift a light wall past 1: cap the albedo again.
+  draw.col = facadeAlbedo(draw.col, vec3(1.0));
+}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec4 building = vec4(0.0);
   // (the building's lowest vertex in model coordinates, metres from its ground to that vertex);
@@ -1505,60 +1689,23 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   float levelStorey = clamp(building.z / max(building.y, 1.0), ${glslFloat(STOREY_MIN_M)}, ${glslFloat(STOREY_MAX_M)});
   float storey = mix(grammar.y, levelStorey, levelsKnown);
 
-  vec3 positionMC = fsInput.attributes.positionMC;
-  vec3 upWC = normalize(fsInput.attributes.positionWC);
-  vec3 normalWC = normalize(czm_inverseViewRotation * normalize(fsInput.attributes.normalEC));
-  vec3 upMC = normalize((czm_inverseModel * vec4(upWC, 0.0)).xyz);
-  vec3 normalMC = normalize((czm_inverseModel * vec4(normalWC, 0.0)).xyz);
-
-  // Derivatives are undefined in non-uniform control flow (GLSL ES 3.00 section 8.14.1), so the
-  // cell footprint is taken on every fragment, before the roof test and the far early-out. The
-  // tangent's length guard keeps roofs, where it vanishes, from feeding NaN into a wall's quad.
-  vec3 across = cross(upMC, normalMC);
-  vec3 tangentMC = across / max(length(across), 1e-4);
-  // Position along the wall and height above the building's base, measured from its own base so
-  // the far model origin's tilt across the tile cannot shift them: the face table's frame.
-  vec3 local = positionMC - ground.xyz;
-  float s = dot(local, tangentMC);
-  float h = dot(local, upMC);
-  vec2 metresAa = fwidth(vec2(s, h));
-  vec2 aa = max(metresAa / vec2(grammar.x, storey), vec2(1e-4));
-  float ribCoord = s * ${glslFloat(RIBS_PER_M)};
-  float ribAa = max(fwidth(ribCoord), 1e-4);
+  FacadeSite site = facadeSite(fsInput, ground.xyz);
+  vec2 aa = max(site.metresAa / vec2(grammar.x, storey), vec2(1e-4));
   float night = facadeNight(fsInput.attributes.positionWC);
   float fadeDetail = 1.0 - smoothstep(u_fadeStart, u_fadeEnd, max(aa.x, aa.y));
   float detail = mix(1.0, fadeDetail, u_fade * (1.0 - night)) * step(0.0, ground.w);
-  float ribDetail = 1.0 - smoothstep(0.25, 0.6, ribAa);
+  float ribDetail = 1.0 - smoothstep(0.25, 0.6, site.ribAa);
 
-  if (dot(normalWC, upWC) > ${glslFloat(FACADE_ROOF_COS)}) {
+  if (dot(site.normalWC, site.upWC) > ${glslFloat(FACADE_ROOF_COS)}) {
     return;
   }
 
-  float glassy = 1.0 - step(0.5, grammar.z);
-  float gappy = step(0.5, grammar.z) * (1.0 - step(1.5, grammar.z));
-  vec2 relief = facadeRelief(building.x);
-  float panels = relief.y;
-  float cover = facadeCover(building.x);
-  vec3 gap = ${glslVec3(srgbToLinear(GAP_SRGB))};
-  float openingRoughness = mix(${glslFloat(GLASS_ROUGHNESS)}, ${glslFloat(GAP_ROUGHNESS)}, gappy);
-
-  float paletteIndex = clamp(floor(top.y * ${glslFloat(PACK_HASH_STATES)}), 0.0, ${glslFloat(PACK_HASH_STATES - 1)});
-  // Tint jitter per building, a second hash of the lookup's; mirrors tintFactor() in facadeFit.ts.
-  vec2 jitter = (fract(top.yy * ${glslVec2(TINT_JITTER_HASH)}) * 2.0 - 1.0) * step(0.0, ground.w);
-  vec3 tintJitter = (1.0 + ${glslFloat(TINT_JITTER_L)} * jitter.x) * (1.0 + ${glslVec3(TINT_JITTER_B)} * jitter.y);
-  vec3 wall = facadeAlbedo(material.diffuse * facadeWallLinear(building.x, paletteIndex), tintJitter);
-  float wallRoughness = material.roughness;
-  vec3 litEmissive = facadeLitMean(building.x) * night;
-  float litShare = facadeLitShare(building.x) * glassy;
-
-  vec3 farWall = wall * mix(1.0, ${glslFloat(RIB_SHADE_MEAN)}, panels);
-  vec3 farColour = mix(farWall, mix(u_glassMean, gap, gappy), cover);
-  float farRoughness = mix(wallRoughness, openingRoughness, cover);
-  vec3 farEmissive = litEmissive * cover * litShare;
+  FacadeFarSrc src = FacadeFarSrc(grammar, material);
+  FacadeFar far = facadeFar(building, top, ground, night, src);
   if (detail <= 0.001) {
-    material.diffuse = farColour;
-    material.roughness = farRoughness;
-    material.emissive += farEmissive;
+    material.diffuse = far.farColour;
+    material.roughness = far.farRoughness;
+    material.emissive += far.farEmissive;
     return;
   }
 
@@ -1566,87 +1713,37 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec4 rect = facadeOpeningRect(building.x);
   vec3 run;
   vec2 heights;
-  float matched = facadeFace(int(top.z + 0.5), int(top.w + 0.5), local, normalMC, upMC, run, heights);
+  float matched = facadeFace(int(top.z + 0.5), int(top.w + 0.5), site.local, site.normalMC, site.upMC, run, heights);
   vec2 cell;
   vec2 size;
-  float inside = facadeFit(matched, run, heights, h, grammar, building.y, cell, size);
-  vec2 fitAa = max(metresAa / max(size, vec2(1e-4)), vec2(1e-4));
+  float inside = facadeFit(matched, run, heights, site.h, grammar, building.y, cell, size);
+  vec2 fitAa = max(site.metresAa / max(size, vec2(1e-4)), vec2(1e-4));
   vec2 id = floor(cell);
   // The window picks never dip below the ground row, so the foot in the base band takes its light.
   vec2 pickId = vec2(id.x, max(id.y, 0.0));
   vec2 f = fract(cell);
-  float slab = 1.0 - 0.12 * relief.x * detail * inside * (1.0 - smoothstep(0.0, 0.06 + fitAa.y, f.y));
-  float seam = mix(1.0, facadeSeam(f.x, fitAa.x), panels * detail * inside);
-  float rib = mix(${glslFloat(RIB_SHADE_LOW)}, ${glslFloat(RIB_SHADE_HIGH)}, facadeRibCrest(ribCoord, ribAa));
+  float slab = 1.0 - 0.12 * far.relief.x * detail * inside * (1.0 - smoothstep(0.0, 0.06 + fitAa.y, f.y));
+  float seam = mix(1.0, facadeSeam(f.x, fitAa.x), far.panels * detail * inside);
+  float rib = mix(${glslFloat(RIB_SHADE_LOW)}, ${glslFloat(RIB_SHADE_HIGH)}, facadeRibCrest(site.ribCoord, site.ribAa));
   float ribShade = mix(${glslFloat(RIB_SHADE_MEAN)}, rib, ribDetail);
-  float shade = slab * seam * mix(1.0, ribShade, panels);
+  float shade = slab * seam * mix(1.0, ribShade, far.panels);
   // The run's identity is hashed in on its own term, so no run's pattern is a shifted copy of
   // another's; mirrors windowHashes() in facadeFit.ts.
   float glassPick = facadeHash12(vec2(facadeHash12(pickId), run.z));
-  float litPick = facadeHash12(vec2(facadeHash12(pickId * 1.37 + vec2(7.0, 3.0)), run.z));
+  float litPick = facadeHash12(vec2(facadeHash12(pickId * ${glslFloat(LIT_SEED_SCALE)} + ${glslVec2(LIT_SEED_OFFSET)}), run.z));
   vec4 lightMix = facadeLitMix(building.x);
 
-  // The glass reflects an analytic sky by the reflected ray's elevation, weighted by Schlick Fresnel.
-  vec3 viewEC = normalize(-fsInput.attributes.positionEC);
-  vec3 nEC = normalize(fsInput.attributes.normalEC);
-  float grazing = 1.0 - clamp(dot(nEC, viewEC), 0.0, 1.0);
-  float elevation = dot(czm_inverseViewRotation * reflect(-viewEC, nEC), upWC);
-  vec3 sky = mix(${lin('#5C5D58')}, ${lin('#C6D1DB')}, smoothstep(-0.08, 0.0, elevation));
-  sky = mix(sky, ${lin('#7FA2C6')}, smoothstep(0.0, 0.25, elevation));
-  vec3 sunWC = normalize(czm_inverseViewRotation * czm_sunDirectionEC);
-  float lowSun = (1.0 - smoothstep(0.0, 0.14, dot(sunWC, upWC))) * max(dot(sunWC, normalWC), 0.0);
-  sky = mix(sky, ${lin('#E3B48C')}, 0.6 * lowSun * (1.0 - smoothstep(0.0, 0.25, abs(elevation))));
-  float f0 = facadeGlassF0(building.x);
-
-  FacadeCtx look;
-  look.wall = wall;
-  look.refl = mix(sky, ${lin('#0E1219')}, night);
-  look.frame = paletteIndex < 0.5 ? ${FRAME_COLOURS_GLSL[0]} : (paletteIndex < 1.5 ? ${FRAME_COLOURS_GLSL[1]}
-    : (paletteIndex < 2.5 ? ${FRAME_COLOURS_GLSL[2]} : ${FRAME_COLOURS_GLSL[3]}));
-  vec3 glowPicks = vec3(fract(glassPick * ${glslFloat(LIT_PICKS[0])}), fract(litPick * ${glslFloat(LIT_PICKS[1])}),
-    fract((glassPick + litPick) * ${glslFloat(LIT_PICKS[2])}));
-  look.glow = facadeLitGlow(glowPicks, lightMix, facadeLitLevel(building.x));
-  look.tint = vec3(1.0);
-  look.m = max(metresAa, vec2(1e-4));
-  look.id = id;
-  look.q = f * size;
-  look.size = size;
-  look.lo = rect.xy * size;
-  look.hi = rect.zw * size;
-  float wallH = heights.y - heights.x;
-  look.bands = facadeBands(wallH, facadeRows(wallH, grammar, building.y));
-  look.rowPitch = facadePitch(wallH, grammar, building.y);
-  look.jitter = tintJitter;
-  look.bays = facadeBays(facadeSpan(run), grammar);
-  look.bayPick = facadeBayPick(id.x, run.z);
-  look.runId = run.z;
-  look.y = h - heights.x;
-  look.wallH = wallH;
-  look.inside = inside;
-  look.longest = step(abs(run.z - top.z), 0.5);
-  look.opposite = building.x == ${glslFloat(FacadeClass.FIRE_STATION)} ? matched * facadeOppositeRun(int(top.z + 0.5), normalMC, run) : 0.0;
-  look.hash = paletteIndex;
-  look.seed = floor(top.y * 997.0);
-  look.F = f0 + (1.0 - f0) * grazing * grazing * grazing * grazing * grazing;
-  look.night = night;
-  look.tierA = smoothstep(6.0, 10.0, 1.0 / max(look.m.x, look.m.y));
-  look.sunSide = dot((czm_inverseModel * vec4(sunWC, 0.0)).xyz, tangentMC);
-  look.share = litShare;
-  look.lit = facadeWindowLit(pickId, run.z, litPick, litShare, lightMix.w);
-  look.blinds = 1.0;
-  look.pick = fract(glassPick * 13.7);
-  look.glassPick = glassPick;
-  look.blindPick = fract(glassPick * 23.3);
-  look.ribShade = ribShade;
-  look.along = run.x;
-  look.runLen = abs(run.y);
-  look.closed = run.y < 0.0 ? 1.0 : 0.0;
-  look.raised = building.x == ${glslFloat(FacadeClass.BRIDGE)} ? 1.0 : step(${glslFloat(RAISED_PART_M)}, ground.w);
+  vec3 sunWC;
+  float grazing;
+  vec3 sky = facadeSky(fsInput, site.upWC, site.normalWC, sunWC, grazing);
+  FacadeNear near = FacadeNear(building, ground, top, grammar, night, rect, run, heights, size, id, f, pickId,
+    matched, inside, ribShade, glassPick, litPick, lightMix, sky, sunWC, grazing);
+  FacadeCtx look = facadeContext(site, far, near);
 
   FacadeDraw draw;
-  draw.col = wall * shade;
+  draw.col = far.wall * shade;
   draw.emi = vec3(0.0);
-  draw.rough = wallRoughness;
+  draw.rough = far.wallRoughness;
   draw.base = matched;
   draw.coping = matched * step(0.2, look.bands.y);
   draw.grime = 1.0;
@@ -1657,23 +1754,17 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   draw.base *= grounded;
   draw.grime *= grounded;
 
-  // The base band, the coping along the run's top, and grime and contact darkening toward the foot.
-  float my = look.m.y;
-  float copeLo = look.wallH - 0.12;
-  draw.col *= mix(1.0, mix(0.78, 1.0, smoothstep(look.bands.x - my, look.bands.x + my, look.y)), draw.base);
-  draw.col *= mix(1.0, 1.0 + 0.12 * facadeBand(look.y, copeLo, look.wallH, my) - 0.28 * facadeBand(look.y, copeLo - 0.08, copeLo, my), draw.coping);
-  draw.col *= mix(1.0, mix(0.84, 1.0, smoothstep(0.0, 1.4, look.y)) * mix(0.7, 1.0, smoothstep(0.15 - my, 0.15 + my, look.y)), draw.grime);
-  // The highlights (sill, cornice, coping, rim) can lift a light wall past 1: cap the albedo again.
-  draw.col = facadeAlbedo(draw.col, vec3(1.0));
+  facadeFoot(look, draw);
 
   vec3 nearColour = draw.col;
   float nearRoughness = draw.rough;
-  // A warm street and entrance wash at the foot of the classes people come and go from.
-  vec3 nearEmissive = draw.emi + facadeWash(building.x) * 0.04 * wall * night * (1.0 - smoothstep(0.0, 3.0, look.y));
+  // A warm street and entrance wash at the foot of the classes people come and go from; a raised
+  // part or a bridge has no foot to light.
+  vec3 nearEmissive = draw.emi + facadeWash(building.x) * (1.0 - look.raised) * 0.04 * far.wall * night * (1.0 - smoothstep(0.0, 3.0, look.y));
 
-  material.diffuse = mix(farColour, nearColour, detail);
-  material.roughness = mix(farRoughness, nearRoughness, detail);
-  material.emissive += mix(farEmissive, nearEmissive, detail);
+  material.diffuse = mix(far.farColour, nearColour, detail);
+  material.roughness = mix(far.farRoughness, nearRoughness, detail);
+  material.emissive += mix(far.farEmissive, nearEmissive, detail);
 }
 `
 

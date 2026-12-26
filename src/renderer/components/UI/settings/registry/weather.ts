@@ -58,7 +58,7 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
       deviceSetting({
         id: 'weather.report.stageQuality',
         label: 'Weather Quality',
-        hint: 'Cloud and fog detail. Lower draws clouds nearer and coarser for a faster frame; smaller insets use a lower quality.',
+        hint: 'Cloud, fog, rain and snow detail. Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller insets use a lower quality. Low also leaves the ground dry in rain.',
         keywords: ['performance', 'slow'],
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.stageQuality,
@@ -142,6 +142,16 @@ export const WEATHER_SECTIONS: readonly SettingSection[] = [
         dependsOn: weatherEffects,
         get: (settings) => settings.weather.showPrecipitation,
         set: (store, showPrecipitation) => store.updateWeatherSettings({ showPrecipitation }),
+        control: { kind: 'toggle' },
+      }),
+      deviceSetting({
+        id: 'weather.precipitation.glassDroplets',
+        label: 'Droplets on the glass',
+        hint: 'Raindrops on the tower cab windows while it rains. Not drawn at Low weather quality.',
+        keywords: ['rain', 'window', 'cab'],
+        dependsOn: needsPrecipitation,
+        get: (settings) => settings.weather.showGlassDroplets,
+        set: (store, showGlassDroplets) => store.updateWeatherSettings({ showGlassDroplets }),
         control: { kind: 'toggle' },
       }),
       deviceSetting({

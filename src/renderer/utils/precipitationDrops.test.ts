@@ -29,10 +29,10 @@ function report(...types: Array<[Precipitation['type'], Precipitation['intensity
   }
 }
 
-const rainCount = (intensity: Precipitation['intensity'], slider = 1) =>
-  dropTargets(report(['rain', intensity]), slider).rain.count
-const snowCount = (intensity: Precipitation['intensity'], slider = 1) =>
-  dropTargets(report(['snow', intensity]), slider).snow.count
+const rainCount = (intensity: Precipitation['intensity'], slider = 1, share = 1) =>
+  dropTargets(report(['rain', intensity]), slider, share).rain.count
+const snowCount = (intensity: Precipitation['intensity'], slider = 1, share = 1) =>
+  dropTargets(report(['snow', intensity]), slider, share).snow.count
 
 describe('dropTargets', () => {
   it.each([
@@ -42,7 +42,7 @@ describe('dropTargets', () => {
   ] as const)('draws $rain drops of $intensity rain and $snow flakes of snow', ({ intensity, rateMmH, rain, snow }) => {
     expect(Math.abs(rainCount(intensity) - rain)).toBeLessThan(100)
     expect(Math.abs(snowCount(intensity) - snow)).toBeLessThan(100)
-    expect(dropTargets(report(['rain', intensity]), 1).rain.rateMmH).toBe(rateMmH)
+    expect(dropTargets(report(['rain', intensity]), 1, 1).rain.rateMmH).toBe(rateMmH)
   })
 
   it.each([
@@ -59,12 +59,47 @@ describe('dropTargets', () => {
   })
 
   it('never asks for more than MAX_DROPS', () => {
-    expect(rainCount('heavy', 2)).toBe(MAX_DROPS)
-    expect(snowCount('heavy', 2)).toBe(MAX_DROPS)
+    expect(rainCount('heavy', 2, 1)).toBe(MAX_DROPS)
+    expect(snowCount('heavy', 2, 1)).toBe(MAX_DROPS)
 
-    const both = dropTargets(report(['rain', 'heavy'], ['snow', 'heavy']), 2)
+    const both = dropTargets(report(['rain', 'heavy'], ['snow', 'heavy']), 2, 1)
     expect(both.rain.count + both.snow.count).toBeCloseTo(MAX_DROPS, 6)
     expect(both.snow.count / both.rain.count).toBeCloseTo(200 / 150, 6)
+  })
+
+  it.each([0.75, 0.45])('draws exactly %s of the share 1 rain and snow counts', (share) => {
+    for (const intensity of ['light', 'moderate', 'heavy'] as const) {
+      for (const slider of [0.5, 1, 2]) {
+        expect(rainCount(intensity, slider, share)).toBeCloseTo(rainCount(intensity, slider, 1) * share, 6)
+        expect(snowCount(intensity, slider, share)).toBeCloseTo(snowCount(intensity, slider, 1) * share, 6)
+      }
+    }
+  })
+
+  it.each([0.75, 0.45])('scales both kinds by %s after the cut at MAX_DROPS', (share) => {
+    const both = report(['rain', 'heavy'], ['snow', 'heavy'])
+    const high = dropTargets(both, 2, 1)
+    const scaled = dropTargets(both, 2, share)
+    expect(high.rain.count + high.snow.count).toBeCloseTo(MAX_DROPS, 6)
+    expect(scaled.rain.count).toBeCloseTo(high.rain.count * share, 6)
+    expect(scaled.snow.count).toBeCloseTo(high.snow.count * share, 6)
+    expect(scaled.rain.count + scaled.snow.count).toBeCloseTo(MAX_DROPS * share, 6)
+  })
+
+  it('draws more heavy than moderate rain and snow at share 0.45', () => {
+    expect(rainCount('heavy', 1, 0.45)).toBeGreaterThan(rainCount('moderate', 1, 0.45))
+    expect(snowCount('heavy', 1, 0.45)).toBeGreaterThan(snowCount('moderate', 1, 0.45))
+  })
+
+  it.each([0.75, 0.45])('leaves rateMmH the same at share %s as at share 1', (share) => {
+    for (const intensity of ['light', 'moderate', 'heavy'] as const) {
+      expect(dropTargets(report(['rain', intensity]), 1, share).rain.rateMmH).toBe(
+        dropTargets(report(['rain', intensity]), 1, 1).rain.rateMmH,
+      )
+      expect(dropTargets(report(['snow', intensity]), 1, share).snow.rateMmH).toBe(
+        dropTargets(report(['snow', intensity]), 1, 1).snow.rateMmH,
+      )
+    }
   })
 
   it.each([
@@ -75,13 +110,13 @@ describe('dropTargets', () => {
     { type: 'snow', kind: 'snow' },
     { type: 'ice', kind: 'snow' },
   ] as const)('draws $type as $kind', ({ type, kind }) => {
-    const targets = dropTargets(report([type, 'heavy']), 1)
+    const targets = dropTargets(report([type, 'heavy']), 1, 1)
     expect(targets.rain.count > 0).toBe(kind === 'rain')
     expect(targets.snow.count > 0).toBe(kind === 'snow')
   })
 
   it('draws rain and snow together, each by its own intensity', () => {
-    const { rain, snow } = dropTargets(report(['rain', 'light'], ['snow', 'moderate']), 1)
+    const { rain, snow } = dropTargets(report(['rain', 'light'], ['snow', 'moderate']), 1, 1)
     expect(rain.count).toBe(rainCount('light'))
     expect(snow.count).toBe(snowCount('moderate'))
   })
@@ -119,19 +154,19 @@ describe('dropTargets', () => {
   ] as Array<{ metar: string; types: Array<[Precipitation['type'], Precipitation['intensity']]> }>)(
     'draws heavy rain for $metar',
     ({ types }) => {
-      const { rain } = dropTargets(report(...types), 1)
+      const { rain } = dropTargets(report(...types), 1, 1)
       expect(rain).toEqual({ count: rainCount('heavy'), rateMmH: 12 })
     },
   )
 
   it('draws the heavier of two kinds of snow, in either order', () => {
     const heavy = snowCount('heavy')
-    expect(dropTargets(report(['snow', 'heavy'], ['ice', 'light']), 1).snow.count).toBe(heavy)
-    expect(dropTargets(report(['ice', 'light'], ['snow', 'heavy']), 1).snow.count).toBe(heavy)
+    expect(dropTargets(report(['snow', 'heavy'], ['ice', 'light']), 1, 1).snow.count).toBe(heavy)
+    expect(dropTargets(report(['ice', 'light'], ['snow', 'heavy']), 1, 1).snow.count).toBe(heavy)
   })
 
   it('asks for nothing while the report is inactive', () => {
-    const { rain, snow } = dropTargets({ ...report(['rain', 'heavy']), active: false }, 1)
+    const { rain, snow } = dropTargets({ ...report(['rain', 'heavy']), active: false }, 1, 1)
     expect([rain.count, snow.count]).toEqual([0, 0])
   })
 })

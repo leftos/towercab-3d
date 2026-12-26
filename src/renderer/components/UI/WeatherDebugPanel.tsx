@@ -73,6 +73,7 @@ export function WeatherDebugPanel() {
         type: l.coverage,
         coverage: cloudCoverage(l.coverage),
         altitude: l.altitudeHundreds * 100 * 0.3048, // Convert hundreds of feet to meters
+        convective: null,
       }))
       .sort((a, b) => a.altitude - b.altitude)
 

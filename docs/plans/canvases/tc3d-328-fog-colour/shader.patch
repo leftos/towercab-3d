@@ -1,0 +1,88 @@
+diff --git a/src/renderer/hooks/useCesiumWeatherStages.ts b/src/renderer/hooks/useCesiumWeatherStages.ts
+index 856253e7..304c33cc 100644
+--- a/src/renderer/hooks/useCesiumWeatherStages.ts
++++ b/src/renderer/hooks/useCesiumWeatherStages.ts
+@@ -243,0 +244,8 @@ function createStage(
++  // TC3D-328 mock: read every frame from window.__tc3dMock; an empty object draws today's fog.
++  const page = window as unknown as { __tc3dMock?: Record<string, number & number[]>; __tc3dCesium?: typeof Cesium }
++  page.__tc3dCesium = Cesium
++  const mock = (): Record<string, number & number[]> => page.__tc3dMock ?? {}
++  const mockTint = new Cesium.Cartesian3()
++  const mockGlowColor = new Cesium.Cartesian3()
++  const mockGlow = new Cesium.Cartesian2()
++  const mockCurve = new Cesium.Cartesian2()
+@@ -244,0 +253,6 @@ function createStage(
++    u_mockLane: () => mock().lane ?? 0,
++    u_mockTint: () => Cesium.Cartesian3.fromArray(mock().tint ?? [0.62, 0.66, 0.7], 0, mockTint),
++    u_mockCurve: () => Cesium.Cartesian2.fromArray(mock().curve ?? [-0.1, 0.25], 0, mockCurve),
++    u_mockGlowColor: () => Cesium.Cartesian3.fromArray(mock().glowColor ?? [1, 0.72, 0.42], 0, mockGlowColor),
++    u_mockGlow: () => Cesium.Cartesian2.fromArray(mock().glow ?? [0, 8], 0, mockGlow),
++    u_mockSkyShare: () => mock().skyShare ?? 0.5,
+diff --git a/src/renderer/hooks/weather/cloudStage.glsl.ts b/src/renderer/hooks/weather/cloudStage.glsl.ts
+index 3b7a3053..4fdb480c 100644
+--- a/src/renderer/hooks/weather/cloudStage.glsl.ts
++++ b/src/renderer/hooks/weather/cloudStage.glsl.ts
+@@ -30,0 +31,7 @@ uniform vec3 u_flashPos;
++// TC3D-328 mock: 0 as today, 1 lane B, 2 lane C; the day colour, the daylight curve, the glow and the sky share.
++uniform float u_mockLane;
++uniform vec3 u_mockTint;
++uniform vec2 u_mockCurve;
++uniform vec3 u_mockGlowColor;
++uniform vec2 u_mockGlow;
++uniform float u_mockSkyShare;
+@@ -58 +65 @@ float daylight() {
+-  return smoothstep(-0.1, 0.25, sunEnu().z);
++  return smoothstep(u_mockCurve.x, u_mockCurve.y, sunEnu().z);
+@@ -64,2 +71,44 @@ const vec3 FOG_GREY = vec3(0.62, 0.66, 0.70);
+-vec3 fogColor() {
+-  return FOG_GREY * (0.08 + 0.92 * daylight());
++float mockLuminance(vec3 c) {
++  return dot(c, vec3(0.2126, 0.7152, 0.0722));
++}
++
++// The sky Cesium draws 1.5 degrees above the horizon in the ray's direction: its scattering with the
++// sky atmosphere's own light intensity (50) and anisotropy (0.9), then its tonemapping, gamma and night alpha.
++vec3 mockHorizonSky(vec3 rd) {
++  const float ELEVATION = radians(1.5);
++  vec2 azimuth = rd.xy / max(length(rd.xy), 1.0e-4);
++  vec3 dir = normalize(transpose(u_ecefToEnu) * vec3(azimuth * cos(ELEVATION), sin(ELEVATION)));
++  float outer = 1.025 * czm_ellipsoidRadii.x;
++  float b = dot(czm_viewerPositionWC, dir);
++  float rayLength = -b + sqrt(max(b * b - dot(czm_viewerPositionWC, czm_viewerPositionWC) + outer * outer, 0.0));
++  float inner = length(czm_viewerPositionWC) - czm_eyeHeight - (czm_ellipsoidRadii.x - czm_ellipsoidRadii.z) / 4.0;
++  vec3 rayleigh;
++  vec3 mie;
++  float opacity;
++  czm_computeScattering(czm_ray(czm_viewerPositionWC, dir), rayLength, czm_sunDirectionWC, inner, rayleigh, mie, opacity);
++  float cosAngle = dot(dir, czm_sunDirectionWC);
++  float cosSq = cosAngle * cosAngle;
++  const float G = 0.9;
++  float rayleighPhase = 3.0 / 50.2654824574 * (1.0 + cosSq);
++  float miePhase = 3.0 / 25.1327412287 * ((1.0 - G * G) * (cosSq + 1.0)) / (pow(1.0 + G * G - 2.0 * cosAngle * G, 1.5) * (2.0 + G * G));
++  vec3 sky = (rayleighPhase * rayleigh + miePhase * mie) * 50.0;
++  sky = czm_inverseGamma(czm_pbrNeutralTonemapping(sky));
++  float nightAlpha = sqrt(clamp(dot(normalize(czm_viewerPositionWC + dir * rayLength), czm_sunDirectionWC), 0.0, 1.0));
++  return clamp(sky, 0.0, 1.0) * mix(clamp(sky.b, 0.0, 1.0), 1.0, nightAlpha);
++}
++
++vec3 fogColor(vec3 rd) {
++  if (u_mockLane < 0.5) {
++    return FOG_GREY * (0.08 + 0.92 * daylight());
++  }
++  vec3 sun = sunEnu();
++  vec3 fog = u_mockTint * (0.08 + 0.92 * daylight());
++  // The glow lies round the sun's direction, only while the sun is low, and never shows after dusk.
++  float low = smoothstep(-0.12, 0.0, sun.z) * (1.0 - smoothstep(0.06, 0.35, sun.z));
++  fog += u_mockGlowColor * u_mockGlow.x * low * pow(max(dot(rd, sun), 0.0), u_mockGlow.y);
++  if (u_mockLane > 1.5) {
++    vec3 mixed = mix(fog, mockHorizonSky(rd), u_mockSkyShare);
++    // Never darker than the colour without the sky.
++    fog = mixed * max(1.0, mockLuminance(fog) / max(mockLuminance(mixed), 1.0e-4));
++  }
++  return min(fog, vec3(1.0));
+@@ -367 +416 @@ void main() {
+-    color = color * fogT + fogColor() * (1.0 - fogT) * alpha;
++    color = color * fogT + fogColor(rd) * (1.0 - fogT) * alpha;
+@@ -459 +508 @@ void main() {
+-  vec3 fogged = mix(fogColor(), scene.rgb, fogT);
++  vec3 fogged = mix(fogColor(rd), scene.rgb, fogT);

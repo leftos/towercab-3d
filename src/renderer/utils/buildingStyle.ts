@@ -488,6 +488,8 @@ function featureContent(feature: Feature): Cesium.Cesium3DTileContent {
 interface TaggedSize {
   /** Tagged levels less the tagged `building:min_level`; 0 when no levels are tagged. */
   readonly storeys: number
+  /** `part#building:min_level` for a part, `building:min_level` for a building; 0 when untagged. */
+  readonly minLevel: number
   /** `part#height` for a part, `height` for a building; NaN when untagged. */
   readonly heightTagM: number
   /** `part#min_height` for a part, `min_height` for a building; 0 when untagged. */
@@ -540,32 +542,56 @@ function isHouseShape(footprint: number, size: TaggedSize): boolean {
 }
 
 /**
- * At most 2 storeys: the tagged storeys, else a tagged height above the tagged base in 3 m
- * storeys, else, with neither tagged, a `cesium#estimatedHeight` of at most 8 m.
+ * Storeys counted from a tagged height: the height above the tagged base in `SHAPE_METRES_PER_LEVEL`
+ * storeys; NaN with no height tagged. A tagged `min_height` already takes the base off.
+ */
+function plainHeightStoreys(size: TaggedSize): number {
+  return Math.round((size.heightTagM - size.minHeightM) / SHAPE_METRES_PER_LEVEL)
+}
+
+/**
+ * Storeys the garage rule counts from a tagged height: `plainHeightStoreys`, less the tagged
+ * `building:min_level` (a negative one counts as 0) when no `min_height` is tagged, since the base
+ * is taken off only once, at least 0; NaN with no height tagged.
+ */
+function heightStoreys(size: TaggedSize): number {
+  const levels = plainHeightStoreys(size)
+  return Math.max(size.minHeightM === 0 ? levels - Math.max(size.minLevel, 0) : levels, 0)
+}
+
+/**
+ * At most 2 storeys: the tagged storeys, else the storeys counted from a tagged height above the
+ * tagged base (`plainHeightStoreys`, with no `building:min_level` taken off), else, with neither
+ * tagged, a `cesium#estimatedHeight` of at most 8 m.
  */
 function isLowAsHouse(size: TaggedSize): boolean {
   if (size.storeys > 0) return size.storeys <= SHAPE_HOUSE_MAX_LEVELS
-  if (!Number.isNaN(size.heightTagM)) {
-    return Math.round((size.heightTagM - size.minHeightM) / SHAPE_METRES_PER_LEVEL) <= SHAPE_HOUSE_MAX_LEVELS
-  }
+  if (!Number.isNaN(size.heightTagM)) return plainHeightStoreys(size) <= SHAPE_HOUSE_MAX_LEVELS
   return size.estimatedHeightM <= SHAPE_HOUSE_MAX_HEIGHT_M
+}
+
+/** Whether the hangar shape rule holds: at least 1,500 m², low enough and standing on the ground. */
+function isHangarShape(footprint: number, size: TaggedSize): boolean {
+  const storeys = Math.max(size.storeys, 0)
+  return (
+    footprint >= SHAPE_HANGAR_MIN_AREA_M2 &&
+    storeys <= SHAPE_HANGAR_MAX_LEVELS &&
+    size.minHeightM <= 0 &&
+    size.minLevel <= 0 &&
+    size.estimatedHeightM <= SHAPE_HANGAR_MAX_HEIGHT_M
+  )
 }
 
 /**
  * The shape rules before the area test. Storeys below 0 count as none tagged. The hangar rule runs
- * first; the garage rule then counts a tagged height above the tagged base in 3 m storeys when no
- * storeys are tagged.
+ * first and only for a building standing on the ground (no tagged `min_height` or
+ * `building:min_level`); the garage rule then counts storeys from a tagged height (`heightStoreys`)
+ * when no storeys are tagged.
  */
 function shapeClass(footprint: number, size: TaggedSize): FacadeClassCode {
+  if (isHangarShape(footprint, size)) return FacadeClass.HANGAR
   const storeys = Math.max(size.storeys, 0)
-  if (
-    footprint >= SHAPE_HANGAR_MIN_AREA_M2 &&
-    storeys <= SHAPE_HANGAR_MAX_LEVELS &&
-    size.estimatedHeightM <= SHAPE_HANGAR_MAX_HEIGHT_M
-  ) {
-    return FacadeClass.HANGAR
-  }
-  const levels = storeys > 0 ? storeys : Math.round((size.heightTagM - size.minHeightM) / SHAPE_METRES_PER_LEVEL)
+  const levels = storeys > 0 ? storeys : heightStoreys(size)
   return footprint >= SHAPE_GARAGE_MIN_AREA_M2 && levels >= SHAPE_GARAGE_MIN_LEVELS && levels <= SHAPE_GARAGE_MAX_LEVELS
     ? FacadeClass.GARAGE
     : FacadeClass.GENERIC
@@ -594,8 +620,9 @@ function storeysAndWall(feature: Feature): TaggedSize & { wallM: number } {
 
   const estimatedHeightM = tagNumber(feature, 'cesium#estimatedHeight')
 
-  const storeys = orZero(levels) - orZero(tagNumber(feature, keys.minLevel))
-  const size = { storeys, heightTagM: height, minHeightM, isPart, estimatedHeightM }
+  const minLevel = orZero(tagNumber(feature, keys.minLevel))
+  const storeys = orZero(levels) - minLevel
+  const size = { storeys, minLevel, heightTagM: height, minHeightM, isPart, estimatedHeightM }
   if (isPart && Number.isNaN(height)) return { ...size, wallM: Number.NaN }
   const taggedHeight = !Number.isNaN(height)
   const topM = taggedHeight ? height : estimatedHeightM

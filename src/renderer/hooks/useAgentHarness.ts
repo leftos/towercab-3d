@@ -4,7 +4,9 @@ import { useEffect } from 'react'
 import { SETTINGS } from '@/components/UI/settings/registry'
 import { createSettingsHandle } from '@/components/UI/settings/settingsHandle'
 import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
+import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
+import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
 import type { AgentHarness, TowerModelHandle } from '@/types'
 import { performanceMonitor } from '@/utils/performanceMonitor'
@@ -17,7 +19,7 @@ import { useWeatherStore } from '../stores/weatherStore'
  *
  * The global exposes the Cesium viewer, the Babylon overlay engine and scene,
  * and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
- * `project`, `readPixels` and `perf` helpers and the `weatherStage`, `lightning` and `towerModel` handles. Agent-driven tests use it to
+ * `project`, `readPixels`, `perf` and `insetTurns` helpers and the `weatherStage`, `lightning`, `wetGround` and `towerModel` handles. Agent-driven tests use it to
  * inspect and drive the running app through the `tauri-app` and `playwright`
  * MCP servers.
  *
@@ -93,6 +95,7 @@ export function useAgentHarness(
           current: performanceMonitor.getMetrics(),
           window: performanceMonitor.getFrameWindow(),
         }),
+        insetTurns: () => window.__insetTurns?.state() ?? null,
         weatherStage: {
           set: ({ camera, testAircraft }) => {
             const state = useWeatherStageStore.getState()
@@ -122,6 +125,12 @@ export function useAgentHarness(
         },
         get lightning() {
           return lightningHandle(viewer)
+        },
+        get wetGround() {
+          return wetGroundHandle(viewer)
+        },
+        get cabGlass() {
+          return cabGlassHandle(viewer)
         },
         get towerModel() {
           return getTowerModel()

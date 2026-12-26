@@ -4,7 +4,7 @@
  * Configuration for METAR weather interpolation and auto-airport switching features.
  */
 
-import type { WeatherQualityPreset } from '@/types'
+import type { Obscuration, WeatherQualityPreset } from '@/types'
 
 // ============================================================================
 // WEATHER INTERPOLATION
@@ -144,15 +144,23 @@ export const LIGHTNING_SKY_GLOW_PEAK = 0.35
 // ============================================================================
 
 /**
- * Knobs of the Cesium cloud and fog post-process stage at one quality preset.
+ * Optical depth of the fog over the reported visibility: the distance at which 5 percent
+ * of the contrast is left (WMO-No. 8, Part I, chapter 9).
+ */
+export const METAR_VISIBILITY_OPTICAL_DEPTH = Math.log(20)
+
+/**
+ * Knobs of the Cesium cloud and fog post-process stage and of the drawn rain and snow at
+ * one quality preset.
  *
  * - `steps`: raymarch steps per cloud layer crossing (shader maximum 256)
  * - `resolutionScale`: cloud pass resolution relative to the canvas (0.25..1); read when
  *   the stage is created, independent of the canvas's own resolution
  * - `densityScale`: cloud extinction per meter at full density
- * - `fogExtinction`: k in the fog transmittance exp(-k * distance / visibility)
+ * - `fogExtinction`: multiplier on `METAR_VISIBILITY_OPTICAL_DEPTH`; 1 is the reported visibility
  * - `fogHeightScale`: height in meters over which fog density falls by 1/e
  * - `radius`: radius in meters around the anchor that cloud layers cover
+ * - `precipitationShare`: the share of the drops and flakes of High that this preset draws
  */
 export interface WeatherStageQuality {
   readonly steps: number
@@ -161,11 +169,14 @@ export interface WeatherStageQuality {
   readonly fogExtinction: number
   readonly fogHeightScale: number
   readonly radius: number
+  readonly precipitationShare: number
 }
 
 /**
  * Knobs of the stage per quality preset. Only the cost knobs (steps, resolutionScale,
- * radius) differ; the look knobs (densityScale, fogExtinction, fogHeightScale) are equal.
+ * radius, precipitationShare) differ; the look knobs (densityScale, fogExtinction,
+ * fogHeightScale) are equal. `precipitationShare` is the share of the drops and flakes of
+ * High that this preset draws, a cost knob like steps, resolutionScale and radius.
  *
  * High: the deck curves down with the earth, so from a tower cab an overcast base at
  * 2,000 ft ends about 0.15 deg above the horizon at 100 km (a flat 40 km deck leaves a
@@ -182,6 +193,7 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogExtinction: 1.0,
     fogHeightScale: 400,
     radius: 40000,
+    precipitationShare: 0.45,
   },
   medium: {
     steps: 72,
@@ -190,6 +202,7 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogExtinction: 1.0,
     fogHeightScale: 400,
     radius: 60000,
+    precipitationShare: 0.75,
   },
   high: {
     steps: 120,
@@ -198,7 +211,88 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogExtinction: 1.0,
     fogHeightScale: 400,
     radius: 100000,
+    precipitationShare: 1,
   },
+}
+
+/** How strongly wet ground shows; each is a strength at full wetness, 0 for none */
+export interface WetGroundLook {
+  /** Share of the ground's brightness that goes */
+  readonly darken: number
+  /** Strength of the sky's sheen, on top of what the viewing angle gives */
+  readonly sheen: number
+  /** Strength of the mirrored light of buildings, aircraft and lamps; 0 runs no search for it */
+  readonly mirror: number
+  /** How much more the puddles shine than the ground between them */
+  readonly puddles: number
+}
+
+/** The look of wet ground */
+export const WET_GROUND_LOOK: WetGroundLook = { darken: 0.35, sheen: 0.6, mirror: 1, puddles: 0.4 }
+
+/**
+ * Splashes of rain on wet ground, at their real size. The sizes and times follow a drop's splash; the
+ * strengths and the rate scale are set by eye.
+ */
+export const WET_GROUND_SPLASHES = {
+  /** Side of a ground cell, which holds one splash at a time, meters */
+  cellM: 0.3,
+  /** Cells after which the splash pattern repeats */
+  cellWrap: 1024,
+  /** Least distance of a splash's middle from its cell's edge, meters */
+  marginM: 0.075,
+  /** Time from one chance of a splash in a cell to the next, seconds */
+  periodS: 0.4,
+  /** Periods after which the splash clock starts again */
+  wrapPeriods: 1024,
+  /** Time a splash lasts, seconds */
+  lifeS: 0.25,
+  /** Radius of the ring as it starts and as it goes, meters */
+  ringFromM: 0.01,
+  ringToM: 0.055,
+  /** Width of the ring's soft edge on either side, meters, where a pixel is smaller */
+  softM: 0.006,
+  /** Share of the sky's light a new ring adds */
+  ringStrength: 0.8,
+  /** Radius of the speck in the middle, meters */
+  speckM: 0.012,
+  /** Share of the sky's light a new speck adds */
+  speckStrength: 0.9,
+  /** Share of the splash's life the speck lasts */
+  speckLife: 0.3,
+  /** Rain rate at which 1 - 1/e of the chances splash, millimetres an hour */
+  rateScaleMmH: 6,
+  /** Distance from which the splashes fade out, meters */
+  fadeM: 15,
+  /** Distance at which the splashes are gone, meters: set by the camera's nearness to the ground */
+  endM: 25,
+  /** Height off the ground up to which splashes are drawn in full, meters */
+  groundBandM: 0.75,
+  /** Height off the ground at which they are gone, meters */
+  groundBandEndM: 1.5,
+} as const
+
+/** How many droplets heavy rain leaves on the tower cab glass; each share is of the places a droplet can be, 0 to 1 */
+export interface CabGlassLook {
+  readonly smallBeads: number
+  readonly mediumBeads: number
+  readonly largeBeads: number
+  /** Share of the streak columns with a running drop */
+  readonly streaks: number
+  /** Width of a streak column, thousandths of a radian */
+  readonly streakColumnMrad: number
+  /** Mean radius of a running drop, thousandths of a radian */
+  readonly streakHeadMrad: number
+}
+
+/** The look of rain on the tower cab glass: about 13 percent of it is under a drop in heavy rain */
+export const CAB_GLASS_LOOK: CabGlassLook = {
+  smallBeads: 0.65,
+  mediumBeads: 0.5,
+  largeBeads: 0.1,
+  streaks: 0.75,
+  streakColumnMrad: 40,
+  streakHeadMrad: 4.5,
 }
 
 /** Inset area, as a fraction of the main viewport's, from which an inset uses the main view's preset */
@@ -207,8 +301,59 @@ export const WEATHER_STAGE_INSET_FULL_AREA_RATIO = 0.5
 /** Inset area fraction from which an inset uses one preset below the main view's; under it, Low */
 export const WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO = 0.15
 
-/** Quiet time after an inset resize before a changed preset rebuilds the stage, in ms */
+/** Quiet time after an inset's or the main viewport's drawn size changes before the inset's share is measured again, in ms */
 export const WEATHER_STAGE_INSET_RESIZE_SETTLE_MS = 300
+
+/**
+ * How the clouds are shaped from the two noise cubes (`utils/cloudNoise.ts`). `low`, `high` and `edgeGain` are
+ * set so that each cover code covers the share of the sky it stands for; a change of any value here, or of the
+ * noise, calls for measuring those shares again.
+ */
+export const CLOUD_NOISE = {
+  /** Size in the sky of the shape cube, meters: its largest masses are a quarter of it */
+  shapeTileM: { acrossM: 10000, upM: 5000 },
+  /**
+   * How far up the cube the lookup climbs per meter east and north, so that neighbouring repeats are cut through it at
+   * different heights and look different
+   */
+  shapeSlant: { east: 0.21, north: 0.095 },
+  /** Size of the second, larger lookup that keeps far repeats from looking alike, meters */
+  wideTileM: 31000,
+  /** How far that lookup moves the noise, as a share of its whole range */
+  wideShare: 0.5,
+  /** Size of the detail cube, meters, and of its second, finer lookup */
+  detailTileM: { acrossM: 900, upM: 700 },
+  fineTileM: { acrossM: 230, upM: 180 },
+  /** Strength of the finer lookup against the first */
+  fineShare: 0.5,
+  /** How much more the detail takes away than it adds, as a share of its strength */
+  detailBias: 0.15,
+  /** Noise at which a cloud is thinnest and at which it is full */
+  low: -0.1,
+  high: 1.12,
+  /** How steeply a cloud thickens in from its edge */
+  edgeGain: 4,
+  /** Strength of the torn edges, which Low leaves out */
+  erosion: 2,
+  /**
+   * Shares of a slab's height over which what the detail adds fades out: from its base up to `foot`, and from `top` up
+   * to its top
+   */
+  detailRim: { foot: 0.12, top: 0.85 },
+  /** Distance from which the detail fades out and at which it is gone, meters */
+  detailFadeM: 16000,
+  detailEndM: 50000,
+  /** Distance up to which the detail is read at its sharpest, meters */
+  detailSharpM: 20000,
+  /** The same for the finer lookup */
+  fineFadeM: 3000,
+  fineEndM: 8000,
+  /** Distance up to which the shape is read at its sharpest, meters; twice as far it is read half as fine */
+  shapeSharpM: 40000,
+} as const
+
+/** How long after a failed load of the cloud noise a view asks for it again, ms */
+export const CLOUD_NOISE_RETRY_MS = 30000
 
 /** Cloud slab thickness in meters by METAR cover code */
 export const CLOUD_THICKNESS_BY_TYPE_M: Readonly<Record<string, number>> = {
@@ -242,6 +387,23 @@ export const CLOUD_CEILING_COVERAGE_THRESHOLD = 5 / 8
  */
 export const WEATHER_STAGE_SUN_SHADE_COVERAGE = CLOUD_CEILING_COVERAGE_THRESHOLD
 
+/** Daylight fog colour by kind of obscuration, RGB 0..1 */
+export const WEATHER_STAGE_FOG_TINTS: Readonly<Record<Obscuration, readonly [number, number, number]>> = {
+  fog: [0.62, 0.66, 0.7],
+  mist: [0.67, 0.7, 0.73],
+  haze: [0.7, 0.66, 0.58],
+  smoke: [0.5, 0.43, 0.36],
+}
+
+/** Strength of the stage fog's low-sun glow unless a drawn cloud layer is broken or overcast or the sky is obscured */
+export const WEATHER_STAGE_FOG_GLOW = 0.15
+
+/** Sine of the sun's elevation where daylight starts */
+export const WEATHER_DAYLIGHT_START_SINE = -0.2
+
+/** Sine of the sun's elevation where daylight is full */
+export const WEATHER_DAYLIGHT_END_SINE = 0.1
+
 /** Visibility (statute miles) at and above which the stage draws no fog */
 export const WEATHER_STAGE_NO_FOG_VISIBILITY_SM = 10
 
@@ -272,9 +434,10 @@ export const WEATHER_STAGE_AIRPORT_REANCHOR_DISTANCE_M = 100
 
 /**
  * Distance in meters between the anchor and the cloud noise origin past which
- * the origin moves to the anchor: one deliberate noise pop per this distance,
- * keeping the horizontal drift from rotated re-anchor axes under about 40 m per
- * WEATHER_STAGE_REANCHOR_DISTANCE_M step before it
+ * the origin moves to the anchor: one deliberate noise pop per this distance.
+ * Before it, the clouds stay put through a re-anchor, while the puddles, offset
+ * in the frame's rotated axes, drift by under about 40 m per
+ * WEATHER_STAGE_REANCHOR_DISTANCE_M step
  */
 export const WEATHER_STAGE_NOISE_ORIGIN_RESET_M = 50000
 

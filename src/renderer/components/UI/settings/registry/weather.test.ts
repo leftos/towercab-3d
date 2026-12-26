@@ -42,7 +42,12 @@ describe('the Weather page', () => {
       ],
       [
         'Rain, snow and storms',
-        ['weather.precipitation.show', 'weather.precipitation.intensity', 'weather.precipitation.lightning'],
+        [
+          'weather.precipitation.show',
+          'weather.precipitation.glassDroplets',
+          'weather.precipitation.intensity',
+          'weather.precipitation.lightning',
+        ],
       ],
       ['Current report', ['weather.currentReport.metar']],
     ])
@@ -68,6 +73,7 @@ describe('the Weather page', () => {
       'weather.fog.intensity',
       'weather.fog.visibilityScale',
       'weather.precipitation.show',
+      'weather.precipitation.glassDroplets',
       'weather.precipitation.intensity',
       'weather.precipitation.lightning',
     ])
@@ -94,6 +100,15 @@ describe('the Weather page', () => {
     ['weather.fog.visibilityScale', { showWeatherEffects: false, showBabylonFog: false }, false, EFFECTS],
     ['weather.precipitation.show', { showWeatherEffects: true }, true, null],
     ['weather.precipitation.show', { showWeatherEffects: false }, false, EFFECTS],
+    ['weather.precipitation.glassDroplets', { showWeatherEffects: true, showPrecipitation: true }, true, null],
+    [
+      'weather.precipitation.glassDroplets',
+      { showWeatherEffects: true, showPrecipitation: false },
+      false,
+      PRECIPITATION,
+    ],
+    ['weather.precipitation.glassDroplets', { showWeatherEffects: false, showPrecipitation: true }, false, EFFECTS],
+    ['weather.precipitation.glassDroplets', { showWeatherEffects: false, showPrecipitation: false }, false, EFFECTS],
     ['weather.precipitation.intensity', { showWeatherEffects: true, showPrecipitation: true }, true, null],
     ['weather.precipitation.intensity', { showWeatherEffects: true, showPrecipitation: false }, false, PRECIPITATION],
     ['weather.precipitation.intensity', { showWeatherEffects: false, showPrecipitation: true }, false, EFFECTS],

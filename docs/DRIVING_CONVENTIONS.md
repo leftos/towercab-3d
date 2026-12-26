@@ -2,6 +2,8 @@
 
 These are the rules for letting an agent drive the running TowerCab 3D app. Agents drive it through third-party `@playwright/mcp` servers declared in `.mcp.json`: `tauri-app` attaches to the desktop app's WebView2 over CDP (port 9222), `playwright` launches Edge against the Vite frontend alone, and `playwright-headless` runs headless Edge against `pnpm run vite:headless`, whose dev server answers `/api/*` itself.
 
+The stills script drives Playwright's headless shell itself, with Edge as its fallback (see app-stills-script).
+
 Inside the page they call the dev-only `window.__tc3d` hook, installed by `src/renderer/hooks/useAgentHarness.ts` and typed by `AgentHarness` in `src/renderer/types/harness.ts`.
 
 This file holds the launch recipes, the standing driving notes and the lessons behind them.
@@ -47,9 +49,11 @@ A check that needs only the rendered scene runs in the `playwright-headless` ser
 
 The browser never holds the Cesium ion token (a placeholder plus a dev-server forwarder), and the agent never reads or prints the token, the Google Maps key or the settings file: no `/api/global-settings` read, no unfiltered network listing; `/api/dev-health` says whether a token is loaded. The recipe, defaults and the full list follow.
 
-Recipe: start `pnpm run vite:headless` in the background (stop it when done), check `http://localhost:5174/api/dev-health`, then navigate to `http://localhost:5174/`. Headless Edge gets a real GPU with no extra flags.
+Recipe: start `pnpm run vite:headless` in the background (stop it when done), check `http://localhost:5174/api/dev-health`, then navigate to `http://localhost:5174/`. Headless Edge gets a real GPU with no extra flags. Playwright's headless shell does not: without the stills script's flags it draws on the Microsoft Basic Render Driver, so `playwright-headless` stays on Edge.
 
 The dev API reads the desktop dev build's settings file (`%APPDATA%\com.towercab.viewer.dev\global-settings.json`) and the mods in the main checkout's `src-tauri/target/debug/mods` (found through git, so a worktree reads the same mods); `TC3D_SETTINGS_FILE` and `TC3D_MODS_DIR` replace them. A settings file inside `server.fs.allow` or the project root makes the server refuse to start, since `/@fs/` would serve it.
+
+On a machine without that file (the Windows gate builder) the token comes from `TC3D_ION_TOKEN`, which wins over the file's. A run that needs it goes through `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout <n> --slot heavy -- <command>`: it reads the token on this PC and forwards it by a bare `--env TC3D_ION_TOKEN`, printing it nowhere. Never write `TC3D_ION_TOKEN=<value>`, and never store the token in a file the run can reach.
 
 `/api/dev-health` answers only `{ settings: found|missing|unreadable, ionToken: boolean, modsRoot: found|missing }`, and the start-up log prints `mods root: found|missing`, never the path.
 
@@ -63,6 +67,28 @@ The full transcript list: never read `/api/global-settings` or the localStorage 
 
 Never list `browser_network_requests` unfiltered, call `browser_network_request` on an ion or `/api/global-settings` entry, or save either into the repository (Vite's `/@fs/` serves it); a console line located at a failed ion URL prints the URL. The Google key is served when Google is the imagery provider, as the desktop server serves it, so the same rules cover it.
 Source: scripts/dev/devApi.ts; .mcp.json; the `vite:headless` script in package.json. Seen: documented.
+
+### Take app stills with the tracked script
+<!-- rule: app-stills-script scope: project -->
+
+Stills of the running app come from `scripts/dev/stills/shoot.ts`, which reads a small JSON plan (`scripts/dev/stills/plans/example.json`; the fields are in `scripts/dev/stills/plan.ts`), starts its own dev server and headless browser and stops them. It runs on the Windows gate builder:
+
+`pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>] [--out <folder>]`
+
+A run on this PC goes through `tools/gate.ps1 run` with `--local` and a `--reason`.
+
+The pictures and `report.json` come back to `.tmp/routed/stills/<plan name>/` unless `--out` names another folder; the selected views' old pictures and the old report are deleted first.
+
+The browser is the newest Playwright headless shell (under `PLAYWRIGHT_BROWSERS_PATH`, else `%LOCALAPPDATA%\ms-playwright`), then the newest Chromium under `PLAYWRIGHT_BROWSERS_PATH`, then Edge. One that does not start is named on stderr and the next is tried.
+
+`TC3D_BROWSER=<exe>` names the only browser to use, with no fallback. The run prints the browser it used, and `report.json` holds it as `browser`. Timings taken on Edge cannot be compared with timings from the shell, so a comparison stays on one browser: set `TC3D_BROWSER` for both runs.
+
+Each view stands alone: settings and weather go back to the start-up state before it, and a `weather` block replaces the real weather whole. The ground is held as wet as the view's rain keeps it, or at the view's `wetness` (0 to 1). The picture waits for tiles, buildings, the test aircraft and the fog, and the camera and the canvas size are checked. A view that fails or never settles, or an uncaught error in the page, makes the run exit 1.
+
+`--cost` reads what a view costs in graphics time. It is a timing run, so it runs on this PC (`--slot critical --alone --local` with a `--reason`) through `tools/gate.ps1 run`, not the token launcher: the script refuses `--cost` on a builder or with `TC3D_ION_TOKEN` set.
+
+The token reaches only the script and its dev server, never the browser, git, a log, the report or a picture. Any other child process that the script or the dev server starts takes its environment from `withoutIonToken` (`scripts/dev/childEnv.ts`).
+Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/childEnv.ts; scripts/dev/gate-with-ion-token.ps1. Seen: documented.
 
 ### Launch in the background with the debug port, start when the hook answers, and stop what you started
 <!-- rule: launch-isolated-lifecycle -->
@@ -178,7 +204,11 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestr
 Finding an object on screen took hand-written `Vector3.Project` math in Wave 1. The hook's `project(lat, lon, heightM)` returns a page CSS-pixel point (Cesium window coordinates offset by the canvas's `getBoundingClientRect()`), which feeds `browser_click` and friends directly, or null when the point cannot be projected.
 
 Return the coordinates the input tool consumes, in the space it consumes them, not engine-local ones. Judge whether something is on screen by that projection and the pixels there, not by an engine's own visibility test: Babylon's `camera.isInFrustum` reported the on-screen tower as not visible during Wave 1, so it was dropped as evidence of visibility.
-Source: `project` in src/renderer/hooks/useAgentHarness.ts; `AgentHarness.project` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a (MAIN.md friction list). Seen: Wave 1 run.
+
+Read a label's place from `labelBounds` in `useDatablockPositionStore`, the boxes drawn on the last frame, in CSS pixels from the Cesium canvas's top-left (add the canvas's `getBoundingClientRect()` for page pixels). `window.__tc3d` does not expose this store: import `/stores/datablockPositionStore.ts` by its source path (see hook-over-scraping for the hot-update caveat), in the inset's own frame for an inset's labels.
+
+An inset filters ground aircraft labels by its own mode, which by default shows crucial phases only. Before checking them, set Settings > Aircraft & Labels > Inset Ground Labels to All Ground Aircraft in the main window.
+Source: `labelBounds` in src/renderer/stores/datablockPositionStore.ts; `publishClickAreas` in src/renderer/hooks/useDatablockLayer.ts; the ground label mode filter in src/renderer/hooks/useCesiumLabels.ts; `project` in src/renderer/hooks/useAgentHarness.ts; `AgentHarness.project` in src/renderer/types/harness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a (MAIN.md friction list). Seen: Wave 1 run.
 
 ### Judge an action by its effect: read the value back
 <!-- rule: check-action-effects -->
@@ -189,6 +219,14 @@ After an input, read the result back before judging it: the store value through 
 
 What a shader is being given is read from the stage itself: each pass of the weather stage (a composite in `viewer.scene.postProcessStages`) holds its uniforms in `_actualUniforms`. A function uniform sits there as the function, so call it, and copy the numbers out, since it may return a reused object.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/agents/orchestrator.md "App checks"; another project's driving friction log over three sessions. Seen: 0 here (seeded from yaat).
+
+### Repeat a clear or reload at least twice in one page load
+<!-- rule: repeat-clear-and-reload -->
+
+A check of an action that clears or reloads something repeats the action at least twice in one page load, since the first press after a fresh load can pass while the second fails.
+
+With flattening on, the first Clear Terrain Cache press drew 73 tiles and the second drew 0: the root tiles were loaded before the state that breaks them existed.
+Source: `createFlatteningTerrainProvider` in src/renderer/terrain/FlatteningTerrainProvider.ts; `clearTerrainCache` in src/renderer/utils/terrainCache.ts; TC3D-591. Seen: 1 here.
 
 ### Wait on a condition after every action, never a sleep, and batch fixed sequences
 <!-- rule: wait-for-conditions -->
@@ -249,6 +287,8 @@ Do not wait for real weather to test weather rendering: the dev-only `WeatherDeb
 
 A value forced with `setState` lasts only until the next METAR refresh writes over it, visibility included: force it again just before the still, and read it back. `stores.weather.getState().setDebugOverriding(true)` keeps refreshes from replacing the cloud layers, precipitation and wind; they still write the METAR and fog density, so visibility is forced again as above.
 
+The fog's colour follows `currentMetar.obscuration` (`'fog'`, `'mist'`, `'haze'`, `'smoke'` or `null`): force it in the same `setState` as `visib`, keeping the rest of `currentMetar`. With weather interpolation on, `interpolatedWeather.obscuration` is read instead. A change eases in, so wait for it to finish before capturing.
+
 A dev-only switch passed at launch turns on dev-only behaviour the normal build hides: `pnpm run dev -- --agent` sets `TC3D_AGENT_RUN=1`, which only debug builds read.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering-opportunities-design.md "Spike first?" under F1. Seen: Wave 1 run.
 
@@ -259,7 +299,7 @@ Anything drawn additively with alpha 0 on the transparent Babylon canvas is miss
 
 Rain and snow are not such an effect: they are part of the Cesium frame, so a page screenshot shows them, and `readPixels` does not. They are drawn only in the main view, not top-down or in insets.
 
-The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including rain, snow, the clouds, fog and lightning of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots, as are the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`).
+The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including rain, snow, the clouds, fog, lightning and wet ground of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots, as are the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`).
 
 A render check that calls `viewer.scene.render()` to read those pixels passes `viewer.clock.currentTime`: with no argument it renders at the wall clock, not the app's fixed clock, so sun and night lighting differ from the screenshot. The plan's standing verification line says "particles and other additive effects need a video or engine.readPixels, not a screenshot".
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `readPixels` in src/renderer/hooks/useAgentHarness.ts; docs/plans/rendering-opportunities-design.md "Spike first?" under E2 and F1; commit 8d672dc (MAIN.md "Verification, every wave"). Seen: Wave 1 run.
@@ -325,8 +365,12 @@ Source: CLAUDE.md@10da63e "Logs"; the usage comment of scripts/shipping/build/de
 
 A CPU profile of the page merges every window: the main view and each inset share one page thread, so a hot function shows once for all of them. Before profiling, wrap each window's `requestAnimationFrame` callback in a function with its own name (`main`, `inset 1`), and the time splits by view.
 
-Time a view aimed at traffic. With four insets at Heathrow the same build ran at 55 to 58 fps facing away from the aircraft and 34 to 37 fps facing them. Compare two builds with the same views, the same traffic and the same number of insets.
-Source: the inset timings in TC3D-498. Seen: 1.
+Time a view aimed at traffic. With four insets at Heathrow the same build ran at 55 to 58 fps facing away from the aircraft and 34 to 37 fps facing them. Compare two builds with the same views, the same traffic and the same number of insets. A check of pooled models needs an aircraft that wants `b738.glb` and enough turns to use every slot, and an inset check says whether the inset was opened before or after the traffic came.
+
+With three or more insets, read `window.__tc3d.insetTurns()` in the main window beside every frame rate: while `on` is true the insets draw by turns, so their rates and the main view's are not those of insets that all draw. It gives `on`, `active` (insets drawing), `fullMs` (the work of a main frame in which all draw, a lower bound on a screen faster than the cap), `mainIntervalMs` and `switches`; it is null in an inset's frame.
+
+`docs/plans/canvases/tc3d-498-measure/measure.mjs` measures the branch with turns against a tree in which every inset always draws; `prepare.mjs` beside it writes the two trees' revisions. Both run from that folder or from a copy under `.tmp/routed/`.
+Source: the inset timings in TC3D-498; `AgentHarness.insetTurns` in src/renderer/types/harness.ts; `InsetTurnsState` in src/renderer/utils/insetTurns.ts. Seen: 1.
 
 ### Build the hook from a real run's friction list
 <!-- rule: friction-log-per-session -->
@@ -339,7 +383,7 @@ Source: commit b39260a ("fold the Wave 1 MCP friction notes (until now only in a
 ### Headless Edge over raw CDP: bring it to front, drop extensions, leave Vite alone
 <!-- rule: headless-edge-quirks scope: project -->
 
-Measured in headless checks driven over raw CDP (or `playwright-headless`):
+Measured on headless Edge in checks driven over raw CDP (or `playwright-headless`); the stills script's headless shell was not measured for them:
 - An agent without the `playwright-headless` tools drives the same pages from Node with the repo's Playwright library.
 - Headless Edge renders at 1 fps until `page.bringToFront()` is called (headless only; a hidden desktop window is the opposite, see hidden-window-keeps-rendering).
 - Launch it with `--disable-extensions`: even a fresh profile loaded extensions and logged about 88,000 "Unchecked runtime.lastError" lines in two minutes.
@@ -351,6 +395,9 @@ Measured in headless checks driven over raw CDP (or `playwright-headless`):
 - A building part's `cesium#latitude` / `cesium#longitude` are its parent building's, so they do not locate the part.
 - To view a building from anywhere, `__tc3d.weatherStage.set({ camera: { lat, lon, heightM, heading, pitch } })` holds the camera there; `set({ camera: null })` releases it.
 - Lightning is in the Cesium frame, so a page screenshot shows a flash. `__tc3d.lightning.setClock(performance.now())` holds the flash and cloud-drift clock; each inset frame has its own, so set it in each separately, with that frame's own `performance.now()`. With a thunderstorm active, `trigger(bearingDeg)` (or `null`) starts a flash that stays at its peak once a frame has run, `state()` reads it back, and `setClock(null)` releases the clock.
+- Wet ground is in the Cesium frame too. Rain forced with `setState` soaks the ground over about a minute, so `__tc3d.wetGround.hold(1)` sets the wetness at once (0 to 1; `null` returns it to the weather's).
+- `__tc3d.wetGround.setLook(look)` replaces the strengths (`null` returns to `WET_GROUND_LOOK`), `setSplashes(false)` turns the rain splashes off (on by default), and `state()` reads back the drawn, weather and held wetness, the look and `splashes`. A `drawn` of 0 under a held value means wet ground is gated off, as at Low weather quality.
+- Droplets on the cab glass: `__tc3d.cabGlass.hold(1)` sets their wetness at once, in dry weather too (0 to 1; `null` returns it to the weather's, which went on meanwhile), and `state()` reads back the drawn, weather and held wetness and `inCab`. A `drawn` of 0 under a held value means they are gated off (Low quality or a switch) or not drawn this frame, as outside the cab.
 - Some tileset features are duplicates with no vertices; pick the one that has geometry.
 - `npm i` in a driver folder fails without a `package.json`; add one first.
 - The sun direction is `viewer.scene.context.uniformState.sunDirectionWC`, not `scene.light.direction`.

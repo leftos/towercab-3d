@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { readAreaShare } from '@/utils/insetAreaShare'
 import { useInsetStoreSync } from '../hooks/useInsetStoreSync'
 import { enableObservationAutoFeed, useSharedWorkerConsumer } from '../hooks/useSharedWorkerConsumer'
 import { useViewportStore } from '../stores/viewportStore'
@@ -29,6 +30,8 @@ enableObservationAutoFeed()
 interface InsetAppProps {
   viewportId: string
   parentOrigin: string
+  /** The inset's share of the main viewport read from the iframe URL, or null when absent or unusable */
+  initialAreaShare: number | null
 }
 
 /**
@@ -53,12 +56,13 @@ interface ParentToInsetMessage {
     | 'settings-override'
     | 'set-activated'
     | 'set-label-clicks-taken'
+    | 'set-area-share'
     | 'request-focus'
   viewportId: string
   payload?: unknown
 }
 
-function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
+function InsetApp({ viewportId, parentOrigin, initialAreaShare }: InsetAppProps) {
   const [error, setError] = useState<string | null>(null)
   const [cesiumReady, setCesiumReady] = useState(false)
   // Track whether this inset is the activated viewport in the parent
@@ -66,6 +70,9 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
   const [isActivatedByParent, setIsActivatedByParent] = useState(false)
   // Clicks on labels belong to the main window's measuring tool or pending label direction
   const [areLabelClicksTaken, setAreLabelClicksTaken] = useState(false)
+  // This inset's area as a fraction of the main viewport's: first from the iframe URL,
+  // then from the parent's set-area-share messages
+  const [insetAreaShare, setInsetAreaShare] = useState<number | null>(initialAreaShare)
 
   // Get settings/weather/token/airport/imagery from SharedWorker
   // Aircraft observations are automatically fed to the timeline store via enableObservationAutoFeed()
@@ -324,6 +331,16 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
           }
           break
 
+        case 'set-area-share': {
+          const share = readAreaShare(payload)
+          if (share === null) {
+            console.warn('[InsetApp] Ignoring a set-area-share message with an unusable areaShare:', payload)
+            break
+          }
+          setInsetAreaShare(share)
+          break
+        }
+
         case 'request-focus':
           // Parent is requesting we focus this iframe (e.g., after a UI action targeted this inset)
           window.focus()
@@ -492,6 +509,7 @@ function InsetApp({ viewportId, parentOrigin }: InsetAppProps) {
         isInset={true}
         isActivated={isActivatedByParent}
         areLabelClicksTaken={areLabelClicksTaken}
+        insetAreaShare={insetAreaShare}
         onViewerReady={handleViewerReady}
       />
       {/* Loading overlay until Cesium is ready */}

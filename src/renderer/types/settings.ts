@@ -168,9 +168,10 @@ export interface QualityValues {
 }
 
 /**
- * Quality preset of the Cesium cloud and fog stage; the knobs of each are in
- * `WEATHER_STAGE_PRESETS`. Lower presets march fewer steps, at a lower cloud
- * pass resolution, over a smaller cloud radius; the look knobs are the same.
+ * Quality preset of the Cesium cloud and fog stage and of the drawn rain and snow; the
+ * knobs of each are in `WEATHER_STAGE_PRESETS`. Lower presets march fewer steps, at a
+ * lower cloud pass resolution, over a smaller cloud radius, and draw fewer drops and
+ * flakes; the look knobs are the same.
  */
 export type WeatherQualityPreset = 'low' | 'medium' | 'high'
 
@@ -840,6 +841,9 @@ export interface WeatherSettings {
    */
   precipitationIntensity: number
 
+  /** Show rain droplets on the tower cab glass, above Low weather quality (default: true) */
+  showGlassDroplets: boolean
+
   /** Show lightning flashes during thunderstorms (default: true) */
   showLightning: boolean
 
@@ -855,9 +859,9 @@ export interface WeatherSettings {
   enableWeatherInterpolation: boolean
 
   /**
-   * Quality preset of the cloud and fog stage in the main view (default: 'high';
-   * the device presets set 'medium' on iPad and 'low' on phones). Insets derive
-   * theirs from it by their size against the main view.
+   * Quality preset of the cloud and fog stage and of the drawn rain and snow in the main
+   * view (default: 'high'; the device presets set 'medium' on iPad and 'low' on phones).
+   * Insets derive theirs from it by their size against the main view.
    */
   stageQuality: WeatherQualityPreset
 }
@@ -2044,6 +2048,7 @@ export const DEFAULT_SETTINGS: Omit<
     visibilityScale: 1.0,
     showPrecipitation: true,
     precipitationIntensity: 1.0,
+    showGlassDroplets: true,
     showLightning: true,
     enableWeatherInterpolation: true,
     stageQuality: 'high',

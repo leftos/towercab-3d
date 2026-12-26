@@ -89,6 +89,11 @@ function boundaryContains(boundary: AerodromeBoundary, lon: number, lat: number)
   return lon >= west && lon <= east && lat >= south && lat <= north && pointInBoundary(boundary, lon, lat)
 }
 
+/** The one-degree cell key of a position in degrees. */
+function cellKey(lon: number, lat: number): number {
+  return (Math.floor(lat) + 90) * 361 + Math.floor(lon) + 180
+}
+
 /**
  * Aerodrome Service
  *
@@ -104,10 +109,10 @@ export class AerodromeService {
   /** Promise that resolves when loading completes */
   private loadPromise: Promise<void> | null = null
 
-  /** Every boundary of `boundariesOf`, for `containsAny` */
-  private boundaries: readonly AerodromeBoundary[] = []
+  /** The boundaries listed under each one-degree cell, for `containsAny` */
+  private cells = new Map<number, AerodromeBoundary[]>()
 
-  /** The data set `boundaries` lists */
+  /** The data set `cells` indexes */
   private boundariesOf: AerodromeData | null = null
 
   /**
@@ -211,50 +216,58 @@ export class AerodromeService {
   }
 
   /**
-   * Whether a position lies inside an airport's aerodrome boundary
+   * The inside test for an airport's loaded boundary
    *
    * @param icao - Airport ICAO code (e.g., "KSFO")
-   * @param lon - Longitude in degrees
-   * @param lat - Latitude in degrees
-   * @returns true when the airport has a boundary and the position is inside it
+   * @returns The inside test when the airport has a loaded boundary; null before the boundaries
+   *   load, after a failed load, or for an airport without one
    */
-  contains(icao: string, lon: number, lat: number): boolean {
+  fenceOf(icao: string): ((lon: number, lat: number) => boolean) | null {
     const boundary = this.data?.airports[icao.toUpperCase()]
-    return boundary !== undefined && boundaryContains(boundary, lon, lat)
+    if (boundary === undefined) return null
+    return (lon, lat) => boundaryContains(boundary, lon, lat)
   }
 
   /**
-   * Whether an airport has a loaded boundary
-   *
-   * @param icao - Airport ICAO code (e.g., "KSFO")
-   * @returns false before the boundaries load, after a failed load, or for an airport without one
-   */
-  hasBoundary(icao: string): boolean {
-    return this.data?.airports[icao.toUpperCase()] !== undefined
-  }
-
-  /**
-   * Whether a position lies inside any loaded aerodrome boundary
+   * Whether a position lies inside any loaded aerodrome boundary. Tests only the boundaries
+   * indexed under the place's one-degree cell; the index is built once per loaded data set.
    *
    * @param lon - Longitude in degrees
    * @param lat - Latitude in degrees
-   * @returns true when some airport's boundary holds the position; false before the boundaries load
+   * @returns true when some airport's boundary holds the position; false before the boundaries
+   *   load, for a position that is not finite, or when no boundary touches the place's cell
    */
   containsAny(lon: number, lat: number): boolean {
-    for (const boundary of this.allBoundaries()) {
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return false
+    const data = this.data
+    if (data === null) return false
+    if (this.boundariesOf !== data) {
+      this.cells = this.buildCells(data)
+      this.boundariesOf = data
+    }
+    const listed = this.cells.get(cellKey(lon, lat))
+    if (listed === undefined) return false
+    for (const boundary of listed) {
       if (boundaryContains(boundary, lon, lat)) return true
     }
     return false
   }
 
-  /** Every loaded boundary, listed once per loaded data set. */
-  private allBoundaries(): readonly AerodromeBoundary[] {
-    if (!this.data) return []
-    if (this.boundariesOf !== this.data) {
-      this.boundaries = Object.values(this.data.airports)
-      this.boundariesOf = this.data
+  /** Every boundary listed under each one-degree cell its bounding box touches. */
+  private buildCells(data: AerodromeData): Map<number, AerodromeBoundary[]> {
+    const cells = new Map<number, AerodromeBoundary[]>()
+    for (const boundary of Object.values(data.airports)) {
+      const [west, south, east, north] = boundingBox(boundary)
+      for (let cellLat = Math.floor(south); cellLat <= Math.floor(north); cellLat++) {
+        for (let cellLon = Math.floor(west); cellLon <= Math.floor(east); cellLon++) {
+          const key = cellKey(cellLon, cellLat)
+          const listed = cells.get(key)
+          if (listed === undefined) cells.set(key, [boundary])
+          else listed.push(boundary)
+        }
+      }
     }
-    return this.boundaries
+    return cells
   }
 }
 

@@ -160,10 +160,10 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [39, migrateWeatherQuality],
   [40, migrateBuildingEffects],
   [42, migrateInsetTerrainAndCache],
-  [43, migrateChosenQualityLevel],
-  [44, dropSettingsModalPosition],
-  [45, dropCameraNearPlane],
-  [46, addShowAdvancedSettings],
+  [44, migrateChosenQualityLevel],
+  [45, dropSettingsModalPosition],
+  [46, dropCameraNearPlane],
+  [47, addShowAdvancedSettings],
 ]
 
 /**
@@ -502,7 +502,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 46,
+      version: 47,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -689,21 +689,21 @@ function migrateInsetTerrainAndCache(state: any): any {
 }
 
 /**
- * v42 → v43: The chosen quality level, which was not stored: the level the values match once
+ * v43 → v44: The chosen quality level, which was not stored: the level the values match once
  * repaired, or this device's default level for a mix of the user's own.
  */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function migrateChosenQualityLevel(state: any): any {
   const shown = matchQualityLevel(repairSettings(state))
   const chosenQualityLevel = shown === 'custom' ? defaultQualityLevel() : shown
-  console.log(`[Settings] Migrating v42 to v43: chosen quality level ${chosenQualityLevel}`)
+  console.log(`[Settings] Migrating v43 to v44: chosen quality level ${chosenQualityLevel}`)
   return { ...state, chosenQualityLevel }
 }
 
-/** v43 → v44: The settings window became a docked drawer, so its stored position goes; the repair step adds the width */
+/** v44 → v45: The settings window became a docked drawer, so its stored position goes; the repair step adds the width */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function dropSettingsModalPosition(state: any): any {
-  console.log('[Settings] Migrating v43 to v44: settings window position removed')
+  console.log('[Settings] Migrating v44 to v45: settings window position removed')
   const { settingsModalPosition: _position, ...ui } = state.ui ?? {}
   return { ...state, ui }
 }
@@ -715,18 +715,18 @@ function withoutCameraNearPlane(oldGraphics: any): any {
   return graphics
 }
 
-/** v44 → v45: The camera near plane is no setting any more, since nothing read it */
+/** v45 → v46: The camera near plane is no setting any more, since nothing read it */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function dropCameraNearPlane(state: any): any {
-  console.log('[Settings] Migrating v44 to v45: camera near plane removed')
+  console.log('[Settings] Migrating v45 to v46: camera near plane removed')
   return { ...state, graphics: withoutCameraNearPlane(state.graphics) }
 }
 
-/** v45 → v46: The settings drawer leaves its advanced settings out until this device asks for them */
+/** v46 → v47: The settings drawer leaves its advanced settings out until this device asks for them */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function addShowAdvancedSettings(state: any): any {
-  console.log('[Settings] Migrating v45 to v46: advanced settings left out of the settings drawer')
-  return { ...state, ui: { ...state.ui, showAdvancedSettings: false } }
+  console.log('[Settings] Migrating v46 to v47: advanced settings left out of the settings drawer')
+  return { ...state, ui: { showAdvancedSettings: false, ...state.ui } }
 }
 
 // ============================================================================
@@ -858,6 +858,7 @@ function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       visibilityScale: oldSettings.visibilityScale ?? DEFAULT_SETTINGS.weather.visibilityScale,
       showPrecipitation: oldSettings.showPrecipitation ?? DEFAULT_SETTINGS.weather.showPrecipitation,
       precipitationIntensity: oldSettings.precipitationIntensity ?? DEFAULT_SETTINGS.weather.precipitationIntensity,
+      showGlassDroplets: DEFAULT_SETTINGS.weather.showGlassDroplets,
       showLightning:
         oldSettings.showLightning ?? oldSettings.weather?.showLightning ?? DEFAULT_SETTINGS.weather.showLightning,
       enableWeatherInterpolation:

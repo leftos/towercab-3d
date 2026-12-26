@@ -163,22 +163,28 @@ function formatInterpolatedMetar(weather: InterpolatedWeather): string {
   return parts.join(' ')
 }
 
+const MAX_REPORTED_LAYERS = 3
+
+/** The layers worth reporting, lowest first: every CB and TCU, then the lowest others up to MAX_REPORTED_LAYERS */
+function significantLayers(layers: CloudLayer[]): CloudLayer[] {
+  const sorted = [...layers].sort((a, b) => a.altitude - b.altitude)
+  const convectiveCount = sorted.filter((layer) => layer.convective !== null).length
+  let othersLeft = Math.max(MAX_REPORTED_LAYERS - convectiveCount, 0)
+  return sorted.filter((layer) => layer.convective !== null || othersLeft-- > 0)
+}
+
 /**
- * Format cloud layers in METAR style (e.g., "SCT025 BKN045 OVC080")
+ * Format cloud layers in METAR style (e.g., "SCT025 BKN045CB OVC080")
  */
-function formatCloudLayers(layers: CloudLayer[]): string {
+export function formatCloudLayers(layers: CloudLayer[]): string {
   if (layers.length === 0) return 'CLR'
 
-  // Sort by altitude and take up to 3 most significant layers
-  const sorted = [...layers].sort((a, b) => a.altitude - b.altitude)
-  const significant = sorted.slice(0, 3)
-
-  return significant
+  return significantLayers(layers)
     .map((layer) => {
       // Convert altitude from meters to hundreds of feet
       const altHundreds = Math.round((layer.altitude * 3.28084) / 100)
       const altStr = altHundreds.toString().padStart(3, '0')
-      return `${layer.type}${altStr}`
+      return `${layer.type}${altStr}${layer.convective ?? ''}`
     })
     .join(' ')
 }
