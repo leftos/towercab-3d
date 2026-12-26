@@ -16,8 +16,8 @@ import { type AxisInvertSettings, DEFAULT_GLOBAL_SETTINGS } from '@/types/settin
 export interface SettingPart {
   control: ControlSpec
   read(settings: AllSettings): SettingValue
-  /** Settles once the value is saved, or its failure reported; it never rejects */
-  write(value: SettingValue): Promise<void>
+  /** Settles once the value is saved, or its failure reported; true when saved; it never rejects */
+  write(value: SettingValue): Promise<boolean>
 }
 
 /** What a row takes from the stores: plain values, so that a row renders only when one of them changes */
@@ -64,13 +64,18 @@ function sameValue(a: SettingValue, b: SettingValue): boolean {
 /**
  * Runs a write; a failure is always logged, and the user is told only when the part still holds
  * the value this write set, so a failure a later write replaced stays quiet.
+ *
+ * @returns Whether the value was saved
  */
-async function save(def: SettingDef, write: () => void | Promise<void>, stillHolds: () => boolean): Promise<void> {
+async function save(def: SettingDef, write: () => void | Promise<void>, stillHolds: () => boolean): Promise<boolean> {
   try {
     await write()
+    return true
   } catch (error) {
-    console.error(`[Settings] Could not save ${def.id}:`, error)
+    if (isSecret(def)) console.error(`[Settings] Could not save secret ${def.id}`)
+    else console.error(`[Settings] Could not save ${def.id}:`, error)
     if (stillHolds()) useUIFeedbackStore.getState().showFeedback(`Could not save ${def.label}`, 'error')
+    return false
   }
 }
 
@@ -162,11 +167,17 @@ export function changedIdsReader(defs: readonly SettingDef[]): () => readonly st
   }
 }
 
-/** Writes the setting's value at the chosen quality level, or its default when no level sets it; a secret is left alone */
-export function resetSetting(def: SettingDef): void {
-  if (isSecret(def)) return
+/**
+ * Writes the setting's value at the chosen quality level, or its default when no level sets it; a secret is left alone.
+ *
+ * @returns Whether every write was saved
+ */
+export async function resetSetting(def: SettingDef): Promise<boolean> {
+  if (isSecret(def)) return true
   const reference = referenceSettings(useSettingsStore.getState().chosenQualityLevel)
-  for (const part of settingParts(def)) void part.write(part.read(reference))
+  const writes = settingParts(def).map((part) => part.write(part.read(reference)))
+  const saved = await Promise.all(writes)
+  return saved.every(Boolean)
 }
 
 /** Why a row is blocked: the registry's fixed text, or the text its function picks for the settings */

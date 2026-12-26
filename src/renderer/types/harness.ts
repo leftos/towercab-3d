@@ -18,6 +18,7 @@ import type { useViewportStore } from '../stores/viewportStore'
 import type { useWeatherStore } from '../stores/weatherStore'
 import type { FollowMode } from './camera'
 import type { PerformanceMetrics } from './performance'
+import type { AxisInvertSettings } from './settings'
 
 /** Median and p95 of one per-frame series, in milliseconds. */
 export interface PercentileStat {
@@ -66,6 +67,34 @@ export interface FrameWindowSummary extends FrameRowSummary {
   gpuBabylonMs: PercentileStat | null
 }
 
+/** Which half of a Main/Insets pair a setting value belongs to */
+export type SettingView = 'main' | 'inset'
+
+/** One registry setting as the agent handle reports it */
+export interface SettingEntry {
+  id: string
+  label: string
+  scope: 'device' | 'shared'
+  /** What the value may be: 'toggle', 'slider', 'select', 'segmented', 'text' or 'axes' */
+  kind: string
+  value: string | number | boolean | AxisInvertSettings | null
+  /** The inset views' value of a Main/Insets pair; null for any other setting */
+  insetValue: string | number | boolean | AxisInvertSettings | null
+  changed: boolean
+  /** Why the setting does nothing at the moment; null when it works */
+  blockedReason: string | null
+  /** A secret: its values are always null here */
+  secret: boolean
+}
+
+/** Dev handle on the settings registry: list, read, validated set and reset */
+export interface SettingsHandle {
+  list(): SettingEntry[]
+  get(id: string): SettingEntry
+  set(id: string, value: unknown, view?: SettingView): Promise<SettingEntry>
+  reset(id: string): Promise<SettingEntry>
+}
+
 /**
  * Dev-only handle on the running app, assigned to `window.__tc3d` in dev builds.
  *
@@ -91,6 +120,9 @@ export interface AgentHarness {
     weather: typeof useWeatherStore
     settings: typeof useSettingsStore
   }
+
+  /** The settings registry: list, read, validated set and reset */
+  settings: SettingsHandle
 
   /** Camera control for the active viewport */
   camera: {

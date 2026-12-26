@@ -6,6 +6,7 @@ import {
   savedField,
   settledField,
   trackPanelLoad,
+  trySave,
   typedField,
 } from '@/components/UI/settings/panels/panelAction'
 
@@ -66,6 +67,27 @@ describe('a text whose save failed', () => {
   })
 })
 
+describe('trySave', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('logs the fixed text and error name only, never a value in the error message', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const value = 'secret-token-in-message'
+    const write = () => Promise.reject(new RangeError(`host rejected value ${value}`))
+    expect(await trySave('the token', write)).toBe('Could not save the token')
+    expect(error.mock.calls).toEqual([['[Settings] Could not save the token: RangeError']])
+    expect(error.mock.calls.flat().some((arg) => containsText(arg, value))).toBe(false)
+  })
+
+  it('names a thrown string unknown error, without its text', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await trySave('the token', () => Promise.reject('secret-string-7890'))).toBe('Could not save the token')
+    expect(error.mock.calls).toEqual([['[Settings] Could not save the token: unknown error']])
+  })
+})
+
 describe('trackPanelLoad', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -83,3 +105,12 @@ describe('trackPanelLoad', () => {
     expect(error).not.toHaveBeenCalled()
   })
 })
+
+function containsText(value: unknown, text: string, seen = new WeakSet<object>()): boolean {
+  if (typeof value === 'string') return value.includes(text)
+  if (typeof value !== 'object' || value === null) return false
+  if (seen.has(value)) return false
+  seen.add(value)
+  if (value instanceof Error && `${value.message}\n${value.stack ?? ''}`.includes(text)) return true
+  return Object.values(value).some((entry) => containsText(entry, text, seen))
+}

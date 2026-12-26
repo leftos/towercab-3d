@@ -67,7 +67,8 @@ export async function trySave(what: string, write: () => Promise<void>): Promise
     await write()
     return null
   } catch (error) {
-    console.error(`[Settings] Could not save ${what}:`, error)
+    const name = error instanceof Error ? error.name : 'unknown error'
+    console.error(`[Settings] Could not save ${what}: ${name}`)
     return `Could not save ${what}`
   }
 }

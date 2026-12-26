@@ -457,6 +457,10 @@ export type {
   FrameTimingSummary,
   FrameWindowSummary,
   PercentileStat,
+  // Settings registry agent handle
+  SettingEntry,
+  SettingsHandle,
+  SettingView,
   // Tower cab model state
   TowerModelHandle,
   // Cloud and fog stage drive aids

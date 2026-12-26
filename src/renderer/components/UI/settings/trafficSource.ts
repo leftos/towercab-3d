@@ -53,19 +53,22 @@ function startVatsim(): void {
 
 /**
  * Saves the source of the traffic and switches to it: the old source stops and its aircraft go,
- * then the new one starts.
+ * then the new one starts. When the source is already in use, only the save runs, so a previous
+ * failed save can be retried.
  *
  * @param store - The store the choice is saved in
- * @param dataSource - The source to use from now on; nothing happens when it is already in use
+ * @param dataSource - The source to use from now on
  * @returns A promise that settles once the choice is saved
  */
 export async function switchTrafficSource(store: SharedStore, dataSource: DataSourceType): Promise<void> {
-  if (dataSource === store.realtraffic.dataSource) return
-  leaveFollowedAircraft()
+  const switching = dataSource !== store.realtraffic.dataSource
+  if (switching) leaveFollowedAircraft()
   const saved = store.updateRealTraffic({ dataSource })
-  useAircraftTimelineStore.getState().clear()
-  if (dataSource === 'realtraffic') startRealTraffic()
-  else startVatsim()
+  if (switching) {
+    useAircraftTimelineStore.getState().clear()
+    if (dataSource === 'realtraffic') startRealTraffic()
+    else startVatsim()
+  }
   await saved
 }
 

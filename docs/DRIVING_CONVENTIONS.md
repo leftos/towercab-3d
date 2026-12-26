@@ -212,6 +212,16 @@ Put live engine objects on the hook instead. (Importing a source module by its d
 That holds only until a hot update. After Vite hot-reloads a module, a store imported by its source path can be a second, empty copy that the app does not use, so reads look blank and writes do nothing: restart the dev server after an edit, or go through `window.__tc3d.stores`.
 Source: commit b39260a (docs/plans/MAIN.md Wave 1 friction list, "Babylon was reachable only by import()…"); `stores` and `camera` in src/renderer/hooks/useAgentHarness.ts; CLAUDE.md@10da63e "E2E testing via Playwright MCP". Seen: Wave 1 run; led to commit 20ccd0b.
 
+### Read and change settings through the registry handle
+<!-- rule: settings-through-handle scope: project -->
+
+To read, change or reset a setting the registry holds, use `window.__tc3d.settings` (`list()`, `get(id)`, `set(id, value, view?)`, `reset(id)`) in place of `stores.settings`: it covers device and shared settings, checks each value against its control, and reports a secret's value as null. Use the stores for what the registry does not list, such as what a custom panel holds.
+
+`set` takes `view` `'inset'` for the inset half of a Main/Insets pair; a slider whose min and step are whole takes whole numbers only. `set` and `reset` throw when a value is refused or cannot be saved. An entry's `blockedReason` says why a set value does nothing at the moment.
+
+An inset frame refuses all four calls, so make them in the main window. A remote browser, which the frontend-only and headless pages count as, refuses to set or reset shared and desktop-only settings.
+Source: `createSettingsHandle` in src/renderer/components/UI/settings/settingsHandle.ts; `SettingsHandle` in src/renderer/types/harness.ts. Seen: documented.
+
 ### Return nothing or a small plain value from an evaluate, never a live engine object
 <!-- rule: evaluate-returns-plain-values -->
 
@@ -398,7 +408,7 @@ Source: the TC3D-373 root-cause note (`.tmp/tc3d-373-371-rootcause.md`, "Lessons
 ### Gate the whole hook behind the bundler's dev flag
 <!-- rule: dev-flag-gates-hook -->
 
-The entire install body sits inside `if (import.meta.env.DEV)`, so Vite drops it from production bundles; there is no runtime setting or query parameter that turns it on in a release. Every extension (`perf()` exists; `settings`, `cinematic` are planned) is specified as "dev-only like the rest".
+The entire install body sits inside `if (import.meta.env.DEV)`, so Vite drops it from production bundles; there is no runtime setting or query parameter that turns it on in a release. Every extension (`perf()` and `settings` exist; `cinematic` is planned) is specified as "dev-only like the rest".
 Source: the `import.meta.env.DEV` block in `useAgentHarness` (src/renderer/hooks/useAgentHarness.ts); the module comment of src/renderer/types/harness.ts; docs/plans/rendering-opportunities-design.md "Summary" (spike S0). Seen: documented.
 
 ### Put every path that activates the window behind one gate, pinned by source tests
@@ -446,7 +456,7 @@ Source: `readPixels` in src/renderer/hooks/useAgentHarness.ts. Seen: documented.
 
 `camera.set` hands its fields to the viewport store's `setHeading`, `setPitch` and `setFov` and returns nothing, and those setters normalise the heading and clamp pitch and FOV to their limits, so a value out of range is changed with no word to the caller; writes through `stores.*.setState` are not read back either.
 
-The rule from another project, where setters given the wrong type changed nothing and logged nothing: the hook converts each value by its declared type, sets it, reads it back, and when the read-back differs puts the old value back and fails with the before and after values. Not met; the planned `settings.set`, validated against the control's range, is the natural first place.
+The rule from another project, where setters given the wrong type changed nothing and logged nothing: the hook converts each value by its declared type, sets it, reads it back, and when the read-back differs puts the old value back and fails with the before and after values. Partly met: `settings.set` checks the value against its control, throws on a refusal or a failed save and returns the entry read back, but restores no old value; `camera.set` and `stores.*.setState` do none of this.
 Source: `camera.set` in src/renderer/hooks/useAgentHarness.ts; `setHeading`, `setPitch` and `setFov` in src/renderer/stores/viewportStore.ts; docs/plans/settings-drawer.md "Agent handle"; another project's decision record. Seen: 0 here (seeded from godot-mcp).
 
 ### Convert page pixels with the canvas's own backing-store ratio, not devicePixelRatio

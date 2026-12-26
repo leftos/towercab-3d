@@ -1,6 +1,8 @@
 import type * as BABYLON from '@babylonjs/core'
 import * as Cesium from 'cesium'
 import { useEffect } from 'react'
+import { SETTINGS } from '@/components/UI/settings/registry'
+import { createSettingsHandle } from '@/components/UI/settings/settingsHandle'
 import { WEATHER_STAGE_NAME } from '@/hooks/useCesiumWeatherStages'
 import { lightningHandle } from '@/hooks/useLightning'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
@@ -45,6 +47,7 @@ export function useAgentHarness(
           weather: useWeatherStore,
           settings: useSettingsStore,
         },
+        settings: createSettingsHandle(SETTINGS),
         camera: {
           get: () => {
             const { heading, pitch, fov, followMode, followingCallsign } = useViewportStore

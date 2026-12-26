@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectRealTraffic, switchTrafficSource } from '@/components/UI/settings/trafficSource'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { useAirportStore } from '@/stores/airportStore'
@@ -7,6 +7,7 @@ import { useRealTrafficStore } from '@/stores/realTrafficStore'
 import { useVatsimStore } from '@/stores/vatsimStore'
 import { useViewportStore } from '@/stores/viewportStore'
 import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
+import { globalSettingsApi } from '@/utils/tauriApi'
 
 const vatsim = { startPolling: vi.fn(), stopPolling: vi.fn(), resetTimestamp: vi.fn(), setReferencePosition: vi.fn() }
 const realTraffic = {
@@ -45,7 +46,11 @@ beforeEach(() => {
   setFollowing(null)
   useAirportStore.setState({ currentAirport: AIRPORT as never, deselectAirport })
   useAircraftTimelineStore.setState({ clear: clearTimeline })
-  useGlobalSettingsStore.setState(structuredClone(DEFAULT_GLOBAL_SETTINGS))
+  useGlobalSettingsStore.setState({ ...structuredClone(DEFAULT_GLOBAL_SETTINGS), initialized: false })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('switching the traffic source', () => {
@@ -114,6 +119,40 @@ describe('switching the traffic source', () => {
     await switchTo('realtraffic')
     expect(stopFollowing).toHaveBeenCalledTimes(stops)
     expect(deselectAirport).toHaveBeenCalledTimes(deselects)
+  })
+})
+
+describe('saving the traffic source', () => {
+  it('saves again when a retry names the source the store already holds, without switching again', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const write = vi.spyOn(globalSettingsApi, 'write')
+    useGlobalSettingsStore.setState({ initialized: true })
+    write.mockRejectedValueOnce(new Error('disk full'))
+    await expect(switchTo('realtraffic')).rejects.toThrow('disk full')
+    expect(source()).toBe('realtraffic')
+    expect(write).toHaveBeenCalledOnce()
+    const clears = clearTimeline.mock.calls.length
+    const stops = vatsim.stopPolling.mock.calls.length
+    write.mockResolvedValueOnce(undefined)
+    await expect(switchTo('realtraffic')).resolves.toBeUndefined()
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(clearTimeline).toHaveBeenCalledTimes(clears)
+    expect(vatsim.stopPolling).toHaveBeenCalledTimes(stops)
+    expect(realTraffic.authenticate).not.toHaveBeenCalled()
+    expect(errors).toHaveBeenCalledWith('[GlobalSettings] Failed to save settings: Error')
+  })
+
+  it('still saves when the source is already in use before the first try', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const write = vi.spyOn(globalSettingsApi, 'write').mockRejectedValueOnce(new Error('disk full'))
+    useGlobalSettingsStore.setState({ initialized: true })
+    await expect(switchTo('vatsim')).rejects.toThrow('disk full')
+    expect(write).toHaveBeenCalledOnce()
+    write.mockResolvedValueOnce(undefined)
+    await switchTo('vatsim')
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(clearTimeline).not.toHaveBeenCalled()
+    expect(vatsim.startPolling).not.toHaveBeenCalled()
   })
 })
 

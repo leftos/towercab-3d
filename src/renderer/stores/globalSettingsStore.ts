@@ -382,6 +382,11 @@ interface GlobalSettingsState extends GlobalSettings {
   refresh: () => Promise<void>
 }
 
+/** An error's name, or unknown error for anything else; a thrown value's text is never used */
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'unknown error'
+}
+
 /**
  * Save settings to disk via Tauri or HTTP API
  * In remote browser mode, saves via HTTP which updates the host settings
@@ -399,7 +404,7 @@ async function saveSettings(settings: GlobalSettings): Promise<void> {
     completeRetryMark(DISPLAY_MIGRATION_KEY)
     completeRetryMark(MSFS_MIGRATION_KEY)
   } catch (error) {
-    console.error('[GlobalSettings] Failed to save settings:', error)
+    console.error(`[GlobalSettings] Failed to save settings: ${errorName(error)}`)
     throw error
   }
 }

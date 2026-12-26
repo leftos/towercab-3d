@@ -1,6 +1,8 @@
 # Settings drawer
 
-Status: steps 1 (registry and row primitives), 2 (the drawer shell), 5 (search and the changed filter, TC3D-90) and 6 (the advanced switch, badges and read-only remote rows, TC3D-91) are done, and in step 4 General (TC3D-81), Connections (TC3D-82), Traffic & Labels (TC3D-83), Aircraft Models (TC3D-84), Scene (TC3D-85), Weather (TC3D-86), Developer (TC3D-89), Camera & Input (TC3D-87) and Storage & Replay (TC3D-88, with the one tile-cache control in Storage) are built from the registry.
+Status: steps 1 (registry and row primitives), 2 (the drawer shell), 5 (search and the changed filter, TC3D-90) and 6 (the advanced switch, badges and read-only remote rows, TC3D-91) and 7 (the agent handle, TC3D-92) are done.
+
+In step 4, General (TC3D-81), Connections (TC3D-82), Traffic & Labels (TC3D-83), Aircraft Models (TC3D-84), Scene (TC3D-85), Weather (TC3D-86), Developer (TC3D-89), Camera & Input (TC3D-87) and Storage & Replay (TC3D-88, with the one tile-cache control in Storage) are built from the registry.
 
 Mods and About still host old tab pages under a temporary rail. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
 
@@ -88,7 +90,12 @@ A `SettingSection` is a `title` and its `items` in order, each a `SettingDef` or
 
 ### Agent handle
 
-`window.__tc3d.settings` in dev builds: `list()` (ids, labels, scope, current values), `get(id)`, `set(id, value)` validated against the control's range or options, `reset(id)`. Type in `types/harness.ts`.
+`window.__tc3d.settings` in dev builds (`settingsHandle.ts`, typed in `types/harness.ts`): `list()`, `get(id)`, `set(id, value, view?)` and `reset(id)` over the registry's settings, reading and writing through `settingAccess.ts`. An entry carries the label, scope, kind, value, inset value, changed state, blocked reason and whether it is a secret.
+
+- `set` validates the value against the control's range or options; a slider whose min and step are whole takes whole numbers only. `view` is `'main'` (the default) or `'inset'`, the inset half of a Main/Insets pair.
+- `set` and `reset` throw when the value is refused or could not be saved.
+- A secret's values are always null, and it has no reset.
+- An inset frame refuses all four calls. A remote browser refuses to set or reset shared and desktop-only settings.
 
 ## Steps
 
@@ -100,7 +107,7 @@ Each step is one issue and one commit on `feat/settings-drawer`.
 4. TC3D-81 to TC3D-89 (all done): one per category (General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer), each moving its rows to the registry and deleting the migrated JSX. Storage & Replay (TC3D-88) removes the duplicate tile-cache control unless TC3D-78 fixed it on `main` first.
 5. TC3D-90 (done): search and the changed-from-default filter.
 6. TC3D-91 (done): the advanced switch, scope and restart badges, remote read-only.
-7. TC3D-92: the agent handle.
+7. TC3D-92 (done): the agent handle.
 8. TC3D-93: `SettingsTreeBuilder` reads the registry; delete the old tabs, `CollapsibleSection` if unused and the dead `ControlsBar.css` classes.
 9. TC3D-94: docs: `docs/architecture.md` Settings section (with TC3D-77), the `add-setting` skill (a new setting is a registry entry), USER_GUIDE, `docs/testing/keyboard-nav.md`, CHANGELOG, glossary entries for registry, drawer and rail.
 
