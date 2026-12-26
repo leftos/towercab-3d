@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
+import { selectViewportCameraState } from '../../hooks/useActiveViewportCamera'
 import { useAircraftFiltering } from '../../hooks/useAircraftFiltering'
 import { useAircraftInterpolation } from '../../hooks/useAircraftInterpolation'
 import { useAircraftPanelDrag } from '../../hooks/useAircraftPanelDrag'
@@ -9,6 +9,7 @@ import { useAircraftFilterStore } from '../../stores/aircraftFilterStore'
 import { useAirportStore } from '../../stores/airportStore'
 import { useRunwayStore } from '../../stores/runwayStore'
 import { useSettingsStore } from '../../stores/settingsStore'
+import { useViewportStore } from '../../stores/viewportStore'
 import { useVnasStore } from '../../stores/vnasStore'
 import { applyPositionOffsets } from '../../utils/cameraGeometry'
 import { calculateBearing, calculateDistanceNM } from '../../utils/geoMath'
@@ -171,18 +172,16 @@ function AircraftPanel() {
   // Tower height for look-at pitch calculation
   const towerHeight = useAirportStore((state) => state.towerHeight)
 
-  // Active viewport camera for follow functionality and look-at
-  const {
-    followingCallsign,
-    followAircraft,
-    stopFollowing,
-    followMode,
-    toggleFollowMode,
-    lookAtPosition,
-    positionOffsetX,
-    positionOffsetY,
-    positionOffsetZ,
-  } = useActiveViewportCamera()
+  // Active viewport camera values for follow functionality and look-at
+  const followingCallsign = useViewportStore((state) => selectViewportCameraState(state)?.followingCallsign ?? null)
+  const followMode = useViewportStore((state) => selectViewportCameraState(state)?.followMode ?? 'tower')
+  const positionOffsetX = useViewportStore((state) => selectViewportCameraState(state)?.positionOffsetX ?? 0)
+  const positionOffsetY = useViewportStore((state) => selectViewportCameraState(state)?.positionOffsetY ?? 0)
+  const positionOffsetZ = useViewportStore((state) => selectViewportCameraState(state)?.positionOffsetZ ?? 0)
+  const followAircraft = useViewportStore((state) => state.followAircraft)
+  const stopFollowing = useViewportStore((state) => state.stopFollowing)
+  const toggleFollowMode = useViewportStore((state) => state.toggleFollowMode)
+  const lookAtPosition = useViewportStore((state) => state.lookAtPosition)
 
   // Custom tower position for bearing calculation
   const customTowerPosition = useAirportStore((state) => state.customTowerPosition)
