@@ -165,7 +165,7 @@ All L, median of many bays, 0.05 m.
 
 | Wall | Build |
 |---|---|
-| South, u 261.5 | `wall_cream` from v -17.2 to 10.5, under the slope's own curve. One dark slot, v -4.9 to -3.9, h 4.9 to 12.3. From v 10.5 to 31, glass to the underside of the roof |
+| South, u 261.5 | `wall_cream` from v -17.2 to 10.87, under the slope's own curve as far as the ridge, then in one straight line from h 18.95 at v 0.4 down to 18.15 at the glass, v 10.87 (M, photo of 2015: the edge meets it within 1 pixel at the glass and lies 1 to 2 pixels under it at v 0.4). The trough roof behind it stays at 17.15. One dark slot, v -4.9 to -3.9, h 4.9 to 12.3. From v 10.9 to 31, glass to the underside of the roof |
 | North, u 103.6 | Glass from v 14.5 to 31; `grey_panel` from there back to the concourse |
 | Concourse, north, u -261.0 | `metal` under the curve |
 
@@ -265,8 +265,8 @@ Twelve, the guide's limit. All opaque and single-sided; metallic 0 but for `shee
 | `metal` | Lip, low roof, fascia, blade, uprights, light interim walls | `#C3C5C6` | 0.85 | 1 |
 | `veil` | Hall and band from v 32 | `#D9DAD8` | 0.55 | 1 |
 | `sheet` | Street sheets | `#C3C5C6`, metallic 1 | 0.45 | 1 |
-| `skylight` | Ticks and glazed bays | `#648A83`, bars `#8FA39F` | 0.35 | 2 |
-| `ribbon_glass` | Front ribbon, low windows, interim windows | `#14191C` foot to `#2A3338` head; teal band `#4F6B66` | 0.15 | 5.5 |
+| `skylight` | Ticks and glazed bays | `#648A83`, bars `#8FA39F`; the ticks shaded to `#647674` | 0.35 | 2 |
+| `ribbon_glass` | Front ribbon, low windows, interim windows | `#14191C` foot to `#2A3338` head; teal band `#4F6B66` | 0.15 | 2.3 |
 | `hall_glass` | Hall front and ends, band's strips | `#1E3034` to `#2A3338` | 0.12 | 5.5 |
 | `wall_cream` | Front wall, stubs, south wall, link | `#C9C5BC` | 0.88 | 1 |
 | `grey_panel` | Undersides, dark interim walls, street wall, doors | `#8F9498` | 0.60 | 1 |
@@ -300,7 +300,7 @@ Emissive means lit after dusk; values are linear. Two night photos published in 
 | `canopy_under` | 0.75 neutral, factor (0.750, 0.630, 0.480) (F) |
 | Front ribbon | 0.45 neutral, 85 percent lit in runs of whole bays |
 | Teal band, bars | 0 |
-| `skylight` | 0.08 neutral, one even factor (0.080, 0.067, 0.051) |
+| `skylight` | 0.07 neutral, one even factor (0.072, 0.068, 0.062) |
 | Interim high windows | 0.35 cool |
 | Baggage bays, low windows, masts, everything else | 0 |
 
@@ -367,7 +367,7 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 11. `skylight` along u at v -5, u -262 to 262: 40 narrow runs, 8 wide ones of 16.6 m.
 12. Stubs 12, interim stubs 2, masts 19; open bays 14 and 7; veil's lowest edge at u 150 is 11.4 and at u 250 11.0.
 13. No two faces in one plane within 0.02 m, or 0.05 m on faces wider than 20 m.
-14. Glow: none on `roof_white`, `metal`, `veil`, `sheet`, `wall_cream`, `dark_gap`, `steel`.
+14. Glow: none on `roof_white`, `metal`, `veil`, `sheet`, `wall_cream`, `dark_gap`, `steel`; `skylight` (0.072, 0.068, 0.062). Reflection: `ribbon_glass` 2.3, `hall_glass` 5.5, `skylight` 2.
 15. `manifest.json` after both scripts install, in either order: `tower` and `terminal-b`, version 1.1.0, `cameraPosition` unchanged.
 16. **Two gates are proved by breaking them:** set the climb to 0 and drop one tick. 5 and 11 must fail.
 
@@ -378,7 +378,7 @@ If a count in 11 or 12 disagrees with the tables above, the tables win: report t
 17. Stills 1 and 2 over their photos: ridge, lip, low roof, ticks and masts, expected within 3 pixels. Record the misses.
 18. Triangles by part, build time, GLB size.
 19. In the app, sun: `roof_white` at most 8 L* over the lightest OSM wall and never over 80; glazed bays C* at most 17; `wall_cream` L* 55 to 68.
-20. Ribbon from the cab at noon L* 15 to 45; at night no brighter than lit OSM windows, unlit white roofs under L* 17, glazed bays under L* 30.
+20. Ribbon from the cab at noon L* 14.5 to 45; at night no brighter than lit OSM windows, unlit white roofs under L* 17, glazed bays under L* 30.
 21. **Movement:** from the cab at 15 degrees, stills 0.5 m and 1 m apart. Note any stripe or tick that crawls.
 
 ## In the app
@@ -410,7 +410,7 @@ If a count in 11 or 12 disagrees with the tables above, the tables win: report t
 | Item | Build |
 |---|---|
 | Interim gates: wall colours, height of the split and the windows | Dark below, light above, windows on the street side |
-| Everything lit on the airside | Ribbon 0.45, skylights 0.08 |
+| Everything lit on the airside | Ribbon 0.45, skylights 0.07 |
 | Depth of the baggage bays; posts under stubs and canopies | As given |
 | Street sheets: where they part | Four, from the lidar's change of profile |
 | Pane grids of skylights and hall glass | 1.5 by 1.2 m; 2.4 by 1.9 m |

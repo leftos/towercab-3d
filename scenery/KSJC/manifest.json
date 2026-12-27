@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSJC",
   "author": "TowerCab 3D",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "airport": "KSJC",
   "models": [
     {
@@ -23,6 +23,20 @@
         "way/758476471",
         "way/758476473",
         "way/758476474"
+      ]
+    },
+    {
+      "id": "terminal-b",
+      "modelFile": "terminal-b.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.365727,
+        "lon": -121.925976,
+        "height": 0,
+        "rotation": 138.85
+      },
+      "replaces": [
+        "way/95002414"
       ]
     }
   ],

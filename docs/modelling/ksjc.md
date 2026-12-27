@@ -1,8 +1,8 @@
 # KSJC: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the [brief](briefs/ksjc-tower.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md) and of [Terminal B](briefs/ksjc-terminal-b.md); what holds for every model is in [the guide](README.md).
 
-The tower is complete and installed, and has been seen in the app by day, in low sun and at night. It is the present tower: it is replaced when the new one opens.
+Both models are complete and installed, and have been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
 
 ## Control tower
 
@@ -52,7 +52,7 @@ Built by `scripts/scenery/ksjc/tower.py`: 3,200 triangles, 0.3 MB, 12 materials,
 
 ### The card picture
 
-`scenery/KSJC/card.webp` is a still of the app: 125 m from the shaft on bearing 160, 36 m up, aimed at 17 m, field of view 40 degrees, 13:00, no clouds. It is scaled from 1920 by 1080 and saved as lossy WebP at quality 85.
+`scenery/KSJC/card.webp` is a still of the app with the tower at the right and Terminal B behind it: from u 120, v -1010, 48 m up in Terminal B's frame, aimed at u 190, v -400, 18 m, field of view 40 degrees, 13:00, no clouds. It is scaled from 1920 by 1080 and saved as lossy WebP at quality 85.
 
 ### Still open
 
@@ -63,3 +63,54 @@ Built by `scripts/scenery/ksjc/tower.py`: 3,200 triangles, 0.3 MB, 12 materials,
 - **The soffit of the recess rises 5 cm behind the foot of the band,** and its floor lies close behind the yard's wall and a thin pier. Both are named in `LEVELS_LEFT`. No line was seen there.
 - **With terrain flattening off, ground shows under the walkway's inner edge** from 27 degrees below the horizon, through the undrawn shaft. At the default pitch it takes the lowest part of the picture.
 - **The roof of the base building is one plain tone,** where the aerial shows rows of paler and darker sheets along its edges and its valley.
+
+## Terminal B
+
+Built by `scripts/scenery/ksjc/terminal_b.py`: 30,100 triangles, 1.2 MB, 12 materials, 5 images. Hall, concourse, link and interim gates are one model; `INTERIM_GATES` drops the last. The sizes are in the [brief](briefs/ksjc-terminal-b.md).
+
+### Measuring the real terminal
+
+- **Both solved photos fit.** Ridge, lip, gap, low roof, stubs and louvres lie within about 3 pixels of the photos of 2015 and 2025, read by eye with the still's edges laid over them. The mast at u 76 stands about 4 pixels off in the later one.
+- **The 2015 photo disagrees with itself at the north end.** North of the glazed bays its ticks stand up to about 10 pixels right of the model, while masts and stubs beside them fit. The 2025 photo, which looks straight at them, puts the ticks where the model has them. The aerial's figures are built.
+- **The south wall runs on behind the ridge and falls a little.** Built with the trough's dip it stood about 10 pixels under the 2015 photo; level at h 18.95 it stood 4 pixels too high at the glass. Falling to 18.15 there it meets the photo within 1 pixel at the glass, and lies 1 to 2 pixels under it at the ridge.
+- **The end of the hall's overhang reaches about 7 pixels too far south** at its lower tip in the same photo, some 1.3 m.
+
+### Building it
+
+- **Work in the survey's own frame and turn it once.** Every shape is made in u, v and h, as the brief gives them. `climbed` then moves the origin and adds the site's climb to points and normals. Setting the climb to 0 fails the ridge's gate, so it cannot be lost unseen.
+- **Give each point of a section its own list of cuts.** `sweep` runs a section along u; the slope's points share a fine list, the trough a coarse one, and a zipper joins them. No crack opened over 930 m.
+- **Let hidden backs stand upright or slope.** The front wall's lid falls to the back and the low roof's underside dives inside the slope. A level lid gave hundreds of level faces close behind the end walls.
+- **End a veil's rows at the same height beside its foot.** Rows spread evenly down to the skirt on one column and to the edge on the next sheared the leg and showed as a crease. The last row now takes the difference.
+- **Let a roof dive inside the wall it ends in.** With the south wall raised, the trough's level roof ended 0.1 m behind its face and failed the gate for hidden levels. Its last 0.65 m now falls 1.2 m inside the wall.
+- **Turn the veil's thickness level before its cut edge.** Measured square to the skin, the inner edge hung 0.18 m under the brief's line.
+
+### Seen in the app
+
+- **A hidden top under a white roof takes the roof's paint.** The dark top of the band's glass, 0.6 m under the crown, drew two dashes of 45 pixels on it from 75 m off. Painted `roof_white` it is not seen.
+- **The roof's white had to come down.** `#E8E6E2` measured L\* 74 in sun, 11 over the lightest map wall. `#DDDBD7` measures 71, which is 7.5 over it.
+- **Teal and wall did as worked out** at noon: the glazed bays L\* 43 and C\* 12, the wall L\* 62.
+- **The ticks are greyer than the bays.** The photos show them at C\* 5. Shaded to `#647674` in vertex colour they measure L\* 38 and C\* 7 to 8; in the bays' own paint they stood at C\* 12.
+- **An even glow of low light must be nearly grey.** The skylights' (0.080, 0.067, 0.051) came out khaki at night, C\* 8. (0.072, 0.068, 0.062) measures C\* 4 at the same L\* 26.
+- **Low sun turns strongly reflecting glass white.** With a reflection of 5.5 the ribbon mirrored the sky at L\* 79 to 87 in the north and 49 in the south. With 2.3, as built, it measures 53 to 59 and 30. At noon it then falls from L\* 28 to 14.9, 0.1 under the brief's lower limit.
+- **Ribs finer than two pixels draw false stripes.** At 850 m those of the interim walls lie 1.9 pixels apart. At a depth factor of 0.025 in `draw_panels` they swing 5 to 6 L\*, at 0.010 2.3 to 2.8 from the cab, and at 0.009, as built, 2.1 to 2.4 there and 1.6 to 1.8 at 300 m.
+- **The night limits hold with night darkening on only.** White roofs measure L\* 17 with it and 38 without, glazed bays 26 and 32.
+- **A white line on the ground runs along the front wall.** It is in the satellite picture and lies outside the low roof's edge. A dark strip under the overhang did not cover it and read as a plinth, so it was taken out.
+- **Match a map outline by its coordinates, never by eye in a slanted view.** The slabs that line up with the entrance canopies from the street are way/366017866 to 366017868, the bus shelters on the traffic island 20 m beyond them. They stay.
+- **Read the ground before trusting a load.** The origin read 14.07 m in all loads with terrain flattening on but one, taken 4 s after the start and before the tiles were there, and 13.56 m with it off.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Glass sheet, colour and light | `ribbon_glass`, `hall_glass` | Lit ribbon, dark ribbon, one row of the hall's panes, the band's strip, the high windows, plain glass |
+| Skylight tile | `skylight` | Four by four panes |
+| Panel tile | `metal`, `grey_panel`, `veil`, `sheet` | Four by eight panels in greys, which each material's colour multiplies |
+| Relief | `metal`, `grey_panel` | Ribs in the upper half, flat in the lower |
+
+### Still open
+
+- **The ribbon stops over each stub,** where a cream piece 0.4 m high fills the space between the stub's roof and the low roof.
+- **At night no window of the interim gates is seen from the field,** since the brief has them on the street side. How the airside is really lit is not known.
+- **The parts named in `LEVELS_LEFT`** are roofs and rims that run on inside a neighbour. No line was seen at any of them.
+- **An upright line one pixel wide stands by the band's north edge** in `move-05` only, the still from beside the cab with the camera moved 0.5 m. The stills at 0 and 1 m do not show it. The cause is not known.
+- **A faint level dash, about 15 pixels long, lies on the band's crown** in `move-0`, `move-05` and `move-1`, the zoomed stills from the cab and from 0.5 and 1 m beside it. The cause is not known.
