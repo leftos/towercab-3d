@@ -1,8 +1,8 @@
 # KSJC: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md) and of [Terminal B](briefs/ksjc-terminal-b.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md), of [Terminal B](briefs/ksjc-terminal-b.md) and of the [hangar row](briefs/ksjc-signature-hangars.md); what holds for every model is in [the guide](README.md).
 
-Both models are complete and installed, and have been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
+All three models are complete and installed, and have been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
 
 ## Control tower
 
@@ -114,3 +114,55 @@ Built by `scripts/scenery/ksjc/terminal_b.py`: 30,100 triangles, 1.2 MB, 12 mate
 - **The parts named in `LEVELS_LEFT`** are roofs and rims that run on inside a neighbour. No line was seen at any of them.
 - **An upright line one pixel wide stands by the band's north edge** in `move-05` only, the still from beside the cab with the camera moved 0.5 m. The stills at 0 and 1 m do not show it. The cause is not known.
 - **A faint level dash, about 15 pixels long, lies on the band's crown** in `move-0`, `move-05` and `move-1`, the zoomed stills from the cab and from 0.5 and 1 m beside it. The cause is not known.
+
+## Signature hangar row
+
+Built by `scripts/scenery/ksjc/signature_hangars.py`: 13,600 triangles, 0.61 MB, 11 materials, 3 images. Eight hangars under four roofs, the low offices on the street side and the executive terminal are one model. The sizes are in the [brief](briefs/ksjc-signature-hangars.md).
+
+### Measuring the real row
+
+- **The model fits the lidar.** Half the returns lie within 0.03 m of the roofs of hangars 1 to 7, 0.08 m of the door leaves and 0.08 m of the walls. Hangar 8's roof lies 0.14 m under its returns, as the brief says; the number is built.
+- **Turn lidar into metres on the ellipsoid, not on the sphere.** Web Mercator divided by the cosine of the latitude is 0.3% too long to the north and 0.1% too short to the east. On this slanting row that looked like walls 0.5 m out of place at both ends, in opposite directions, while every roof fitted. A miss that grows evenly along a building is the frame, not the building.
+
+### Building it
+
+- **Draw low roofs as terraces.** `Terrace` takes a grid seen from above and a height for each cell; upright faces grow wherever two heights differ. Rims, plant pens and roof units then rise out of the roof in one closed shape, with no roof left hidden under them.
+- **Let the lines of such a grid bend.** A line may be a function of v. An office's roof then ends exactly along the curved end of the screen that stands on it.
+- **Take every upright line's points from all cells round it.** Two faces that meet on a line then always share their points, and no crack opens.
+- **Fold a bent cell from its lowest corner.** Split the other way, the corner between two leaning rims became a level triangle at the height of the rim.
+- **Hollow out what lies under a skin.** An office's roof under its screen falls away from its edges, and the screen's own foot dives in its middle. A level roof there lay 0.1 to 0.4 m behind the skin.
+- **End a post or a vent in a tip inside what carries it.** `column` closes either end with a cone, so no level face is hidden.
+- **Build the floor of a recess into the building's closed shape.** `floor` fills each door from the leaves to 0.35 m before the wall, and its front face is the skirt there. The leaves then start on it, which also saved about 1,500 triangles of leaf below it.
+- **Give the jamb's line a point at the floor's height.** Where the floor lies at none of the ground's shading rows, the pier's edge otherwise runs past that corner and the shape opens.
+- **What stays is named in `LEVELS_LEFT`:** roofs under vents, the last metre of the canopy, and three short edges behind the tips of the screens.
+- **The arch of the screens is the brief's table smoothed by at most 0.10 m.** As read, its slope rises and falls again between v -91.8 and -90.2, which showed as two dents.
+
+### Seen in the app
+
+- **The ground meets the climb.** With terrain flattening on the origin reads 13.33 m, and the apron at v -38 lies within 0.19 m of the model's zero from hangar 7 to hangar 8. With it off the origin reads 14.56 m and the apron at hangar 8 lies 0.2 m under the zero; the skirt covers it. The height stays 0.
+- **Weaken a relief for the zoomed view.** At the brief's strength of 0.25 the ribs swung by up to 9 L\* from the cab at a 15 degree field of view. At 0.08 they swing by 2.7 at most there and 0.4 at 300 m. At 60 degrees they were flat at either strength.
+- **A dark line thinner than a pixel breaks into dashes; a wider, paler one holds.** The roof's line, 0.12 m of `dark_gap`, and the line between the middle leaves, 0.08 m of it, both broke up. Built 0.40 m wide at 0.80 of the roof's paint and 0.16 m at 0.60 of the leaves', they stay whole from the cab.
+- **The paints come out 1 to 3 L\* under the brief's range where the sun stands 45 degrees or more off the wall:** band 66, leaves 68, end walls 56 to 63. Roofs measure 68 to 71, the front round the doors 43, the street wall 48. Leaves stand 6 L\* over the lightest OSM wall that faces the same way.
+- **At night the walls hold with night darkening on:** band, leaves and roofs L\* 12 to 16, end walls 12 with C\* 4, the front round the doors 5. The terminal's glass measures 54 to 56, Terminal B's ribbon 55 to 61.
+- **Read the drawn ground where the part stands, not on the apron before it.** At the doors it lies up to 0.26 m over the zero, and at hangar 7 it climbs from 0.14 m at the near jamb to 0.39 to 0.42 m at the far one. Hangar 7's floor therefore lies at 0.50 m, falling to 0.45; at the others' 0.30 its far half was buried and the white strip still showed. `viewer.scene.globe.getHeight` in a still's `prepare` step reads it.
+- **With flattening off hangar 7's floor shows a front face of about 0.7 m.** It measures L\* 16 beside asphalt of 17 and reads as a dark door foot.
+- **A floor in the shade of a recess is not shaded in the app,** since a building throws no shadow on itself. `roof_white` at vertex tone 0.18 measured L\* 33 to 36 in June sun, and 0.10 measures 25 to 30. At noon it stays under the leaves.
+- **Under a reflection of 1, glass stops mirroring the sky at a slant.** With 2 the leaf windows measured L\* 47 to 58 at noon on leaves of 43 to 45. A value of 1 was not tried; at 0.35, which goes out as `specularFactor`, they stay at least 6 under their leaves from the cab. They do not crawl.
+- **A gate on reflection multiplies `specularFactor` by `specularColorFactor`.** Under 1 the exporter writes the first, over 1 the second.
+- **To light the north-east fronts, move the app's clock to June.** In December the sun never reaches them squarely. The stills' `prepare` step can take days off `viewer.clock.currentTime.dayNumber`; the sun follows.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Ribs, relief | `band_white`, `end_pale`, `wall_grey` | Sixteen upright ribs; the walls read it turned by a quarter |
+| Terminal glass, colour and light | `hall_glass` | Six panes with bars, dark at the sill |
+
+### Still open
+
+- **A thin white line is left on the ground before the piers between the doors and along hangar 8's end wall.** It is the edge of the real roof in the satellite picture, which the floors cover before the doors only.
+- **The satellite picture also shows the closed canopy on the ground under the model's,** and a thin white strip along the street walls.
+- **At 1 km, zoomed to 15 degrees, two leaf steps still show as broken lines,** 6 L\* off the leaves where black steps stood 9 off. They are seen almost edge-on and fill one of the four anti-aliasing samples, so a paler step makes the line fainter but never whole.
+- **At noon the leaf steps are paler than the leaves.** The sun then reaches their side and not the front, and the app draws no shadow of the door on itself: L\* 51 beside leaves of 40 from the cab. In June morning sun they are darker, 45 beside 68, as in the photos. Tone 0.38 measured 44 at noon and 38 in June; black, 13 and 11.
+- **Nothing shows how the row is lit at night,** and no ground photo shows hangar 8. Both are built as the brief has them.
+- **The street side is plain:** its windows are one dark band without bars, and the curved screens are closed skins where the real ones are slatted.

@@ -348,6 +348,8 @@ The January 2025 photo is overcast and close to neutral: the white roof reads `#
 
 Heights are above each hangar's own ground. All L; published figures in the next table.
 
+The [brief](../briefs/ksjc-signature-hangars.md) measured these again and wins: roof edges 14.25 and 12.65 m (hangar 7: 26.05 and 23.63), openings 68.5 m wide in leaves of 8.56 m, and hangar 8's roof to u 440.6.
+
 | Part | Hangars 1 to 6 and 8 | Hangar 7 |
 |---|---|---|
 | Roof | 154.3 x 38.7 m a pair, 77.2 x 38.4 m for hangar 8 | 102.5 x 59.7 m |

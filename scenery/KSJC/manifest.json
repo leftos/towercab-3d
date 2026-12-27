@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSJC",
   "author": "TowerCab 3D",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "airport": "KSJC",
   "models": [
     {
@@ -23,6 +23,26 @@
         "way/758476471",
         "way/758476473",
         "way/758476474"
+      ]
+    },
+    {
+      "id": "signature-hangars",
+      "modelFile": "signature-hangars.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.362245,
+        "lon": -121.935747,
+        "height": 0,
+        "rotation": 139.05
+      },
+      "replaces": [
+        "way/564793910",
+        "way/564793911",
+        "way/564793912",
+        "way/564793913",
+        "way/953636595",
+        "way/564793914",
+        "way/564795107"
       ]
     },
     {
