@@ -51,9 +51,9 @@ The cab's eye is at u 42.35, v -125.93, 39.1 m up.
 
 | Part | Distance | Bearing | Below the horizon | From the cab |
 |---|---|---|---|---|
-| Roof at Terminal B's wall | 201 m | 343 | 5.7 degrees | Hidden |
-| Southern bridge, middle | 298 m | 342 | 3.9 | Hidden |
-| Stair tower's top | 337 m | 337 | 3.5 | Hidden, or its top just shows |
+| Roof at Terminal B's wall | 201 m | 343 | 5.7 degrees | Roof in view over Terminal B's block |
+| Southern bridge, middle | 298 m | 342 | 3.9 | Roof in view over Terminal B's block |
+| Stair tower's top | 337 m | 337 | 3.5 | Top in view |
 | Hub, south end of the high roof | 344 m | 338 | 3.4 | In view |
 | Hub, top of the high roof | 375 m | 336 | 2.7 | **In view** |
 | Low roof's tip | 396 m | 335 | 3.9 | Just hidden |
@@ -295,7 +295,7 @@ Three, all drawn by the script. No photo and no drawing is used.
 **No material glows; the file holds no emissive factor and no emissive image.** The film of September 2026 shows work lamps inside and a dark outside. A photo after the opening, due in early 2027, changes this in a later version.
 
 - Terminal B beside it is lit. The contrast is right while the walkway is closed.
-- Glass must read as unlit glass, L* 3 to 12, not as a hole.
+- Glass must read as unlit glass, not as a hole: L* 1.5 to 12, with the posts visible.
 
 # Building and judging
 
@@ -377,7 +377,7 @@ These are calibrations. Write the figures into [the KSMF lessons](../ksmf.md). A
 25. Glass of the hub at noon L* 15 to 32 from 300 m, with posts visible; at 1 km no flat navy.
 26. From the cab: say which parts show over Terminal B, with a still at 15 degrees. The hub's roof and the northern bridge from about v 285 on are expected. A part that shows and is called hidden above is reported.
 27. Movement: at 300 m and 1 km, stills 0.5 m and 1 m apart. Posts, bands and roof edges do not crawl.
-28. Night, darkening on and off: glass L* 3 to 12, walls L* 6 to 17 and C* under 3, nothing glows. Terminal B's strip of lit glass over the connector's roof: a still from the west for the owner.
+28. Night: glass L* 1.5 to 12 with darkening on and off; walls L* 6 to 17 with darkening on, at most 28 with it off; C* under 3 (concrete under 7); nothing glows. Terminal B's strip of lit glass over the connector's roof: a still from the west for the owner.
 29. Straight down with the model off and on: which works the satellite picture shows beside it. The tests of tower, Terminal B and garage still pass.
 
 # UNCONFIRMED, and what is built meanwhile

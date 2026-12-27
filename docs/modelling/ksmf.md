@@ -59,10 +59,6 @@ Built by `scripts/scenery/ksmf/tower.py`: about 5,000 triangles, 0.8 MB, 11 mate
 | Earth tile, colour | `bank_earth` alone | Soft mottling, 8 m |
 | None | `steel_brown`, `matt_top`, `pale_box`, `obstruction_light` | One colour each; `matt_top` has its two tones in vertex colour |
 
-### The card picture
-
-`scenery/KSMF/card.webp` is a still of the app: 105 m from the shaft on bearing 290, 25 m up, aimed at 20 m, field of view 57 degrees, 14:30, no clouds. At the brief's 50 degrees the front's foot was cut off. It is scaled from 1920 by 1080 and saved as lossy WebP at quality 85.
-
 ### Should the terrain gain a bank
 
 Measure the ground at the six points in the brief before each new release of the terrain. If the bank's points stand over 0.3 m higher than the car parks, set `BANK = False` at the top of the script and follow the brief's rule. Never ship both.
@@ -153,13 +149,62 @@ Built by `scripts/scenery/ksmf/garage_2.py`: about 43,000 triangles, 2.2 MB, 12 
 | Deck | `deck` alone | One bay by 58.1 m, one step of the column rows, with stall lines. Ramps and bays read one plain spot |
 | Glass, colour and light | `lift_glass` alone | Four panes each way. The bridge takes one row of panes for each of its three heights |
 
-### The card picture
-
-`scenery/KSMF/card.webp` is a still of the app at 14:30, no clouds: in this model's frame the eye is at 148, -234 and 75 m up, aimed at 93, 56, 8, field of view 60 degrees. It is scaled from 1920 by 1080 to 640 by 360 and saved as lossy WebP at quality 85.
-
 ### Still open
 
 - **The tan base turns brown at night and under the warm sky colour,** since the tone curve takes most from its blue.
 - **The narrow bay beside the old lift tower, the west wall and the cut corner are assumptions,** as the brief says. A newer aerial photo settles them.
 - **Rails break into short pieces at 300 m and beyond,** where a bar of 0.06 m is a third of a pixel.
 - **The ramps' undersides glow evenly at night,** with no lamps to be seen in them. That is accepted, since no source shows the lamps.
+
+## Walkway to Concourse B
+
+Built by `scripts/scenery/ksmf/walkway.py`: about 9,800 triangles, 0.5 MB, 8 materials, 3 images. The sizes are in its [brief](briefs/ksmf-walkway.md). It shows the walkway closed and unlit, as it stood in October 2026.
+
+### Measuring the real walkway
+
+- **The brief's sizes fit the solved photo of April 2026.** The tall glass's top corner, the stair tower's right edge and the last post in view fall within about 3 pixels of the places the brief gives for them.
+- **The app's ground is 0.11 m higher at the hub than at Terminal B:** 7.18 m beside 7.07, with terrain flattening on. The manifest's `height` is -0.11, and the two origins then lie within 0.01 m of each other.
+- **With flattening off the joint misses by almost a metre.** The ground is 8.31 m at the hub and 7.25 at Terminal B, so the walkway stands 0.95 m too high there.
+- **OSM's Concourse B is one flat block,** 7.0 m high over the walkway's zero in the hall and in the low west part alike. No level face of the connector lies within 0.7 m of its roof, and nothing flickers there.
+- **The cab sees more of it than the brief worked out.** The roof of the southern bridge and the stair tower's top show over Terminal B's block, not only the hub's roof and the northern bridge.
+- **The satellite picture is older than the works.** It shows baggage carts and a field where the hub stands, and nothing of the building site.
+
+### Building it
+
+- **Two helpers make both bridges, the halls and the towers.** `Belt` draws walls round a path in columns and rows, each cell set back by a depth of its own. `Crown` closes it with a rim and a deck, with or without a rim on each side.
+- **Cut only the glass at the posts.** The bands above and below stay in one piece, and the ledge between them is a fan of triangles. That halves the triangles of a long bridge.
+- **An overhang that ends at a flush wall slides along that wall.** Mitred like any other corner it would flare out past the end. Where the next wall steps outward, as at the hall, the overhang covers the first part of that wall.
+- **Fill an outline by cutting off its best-shaped corner, again and again.** The lines at 45 degrees have points in the middle of their sides, and this makes no slivers of them.
+- **Do not turn a fan's triangles by where they face.** Where a wall is set back at a corner, the outline runs backwards for a few centimetres as seen from the middle. Turned one by one, those triangles leave open edges. Keep the order of the outline instead.
+- **Let a post's foot fall inward.** A level foot sunk into the wall below lies hidden close behind it, once for every post.
+- **A post beside a flush panel stands 0.022 m behind its face,** and the panel begins at the post's far side. Otherwise the two share a plane.
+- **A ray that meets nothing is a gap, not a pass.** The test of the joint with Terminal B first took a miss for a great height. Moving the wall to open the slot showed it: the test still passed. It now counts the rays that fall through.
+
+### Seen in the app
+
+- **The colours came out as the brief has them.** At noon the hub's roof measures L\* 58 to 62, the bridges' roofs 72 and the hub's glass 23 to 30. The panels stand 6 to 8 L\* under Terminal B's white, in sun and in shade, at C\* 3 or less.
+- **Posts, bands and roof edges hold still** when the camera moves 0.5 and 1 m, at 300 m and at 1 km.
+- **Unlit glass falls under the look guide's range with night darkening on,** L\* 1.7 to 1.9 beside a floor of 3. With darkening off it is 3.1. The base is already the lightest the guide allows, and the pale posts keep it from reading as a hole.
+- **The guide's range for unlit walls holds with night darkening on.** The panels measure 11 with it on and 26 with it off, where Terminal B's white measures 31.
+- **A view with terrain flattening off spoils the next one.** Terminal B's origin still stood at 7.25 m in the view after it. Take such a view last, or in a plan of its own.
+- **What a view's `prepare` step does to the scene stays for the views after it.** A model hidden for one still was missing from the next two.
+- **A stills run that fails sends no pictures back,** and one view that does not settle is enough. They still lie in the builder's work folder, where a small run that copies them into `.tmp/routed/` brings them home.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Glass, colour | `wall_glass` | Four panes by two rows of 1.485 m, up to 3 L\* apart, a level bar at the foot of each row. The bridges take the part of a row between two bars |
+| Panel tile, colour | `panel` | 6.10 by 3.05 m, joints every 1.525 m. Wraps both ways |
+| Roof seams, relief | `hub_roof` | 1.6 m, a seam every 0.40 m along the hub |
+
+### The card picture
+
+`scenery/KSMF/card.webp` is a still of the app from the north-west. In Terminal B's metres the eye is at u -300, v 330, 120 m up, aimed at -3, 62, 5, with a field of view of 60 degrees, at 12:30 without clouds. All four models are in it. It is scaled from 1920 by 1080 to 640 by 360 and saved as lossy WebP at quality 85.
+
+### Still open
+
+- **No photo shows the outside of the northern bridge and the concourse connector.** They have the southern bridge's bands, one storey lower. The columns under both, and the eastern row under the terminal connector, are estimates too.
+- **The two open stairs to the ground are left out,** since no source shows either of them standing.
+- **A photo after the opening will change the night,** and perhaps a colour or a stair.
+- **A strip of Terminal B's lit glass shows over the connector's roof** at night, from the west only.

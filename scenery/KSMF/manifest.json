@@ -51,6 +51,18 @@
         "way/133659980",
         "way/1342362528"
       ]
+    },
+    {
+      "id": "walkway",
+      "modelFile": "walkway.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.693727,
+        "lon": -121.592774,
+        "height": -0.11,
+        "rotation": 90.7
+      },
+      "replaces": []
     }
   ],
   "cameraPosition": {
