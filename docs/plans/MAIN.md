@@ -14,7 +14,6 @@
   - [ ] TC3D-472 Merge feat/custom-scenery to main (#277) · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
   - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
-    - [/] TC3D-577 Model KOAK: Oakland Maintenance Center hangar · release vNext
     - [ ] TC3D-578 Model KOAK: Terminal 1 · release vNext
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
@@ -35,6 +34,8 @@
 - [ ] TC3D-631 KOAK's cab window bars end in mid-air · release vNext+1
 - [ ] TC3D-653 Model the ramps of KSMF's raised departures road · release vNext+1
 - [ ] TC3D-656 Model the ramps of KSFO's raised departures road · release vNext+1
+- [ ] TC3D-668 Make KOAK's run-up enclosure rebuild with the colours it has now
+- [ ] TC3D-673 Add KMRY's newer north-east hangars and fire station
 
 ## Babylon to Cesium migration
 
@@ -96,7 +97,7 @@
 
 ### Lifecycle merge (#261) (3/3 done)
 
-### Hardening (4/12 done)
+### Hardening (5/12 done)
 - [ ] TC3D-239 Notice a closed hub socket while the vNAS crate waits for a session
 - [ ] TC3D-240 Make the host's vNAS unit tests start on this machine
 - [ ] TC3D-245 Put hang guards on the vNAS crate's hub test awaits
@@ -104,7 +105,6 @@
 - [ ] TC3D-22 Crate connect(): the UDP forwarder exits on RecvError::Lagged
 - [ ] TC3D-67 vNAS lifecycle: close the races left after TC3D-47
 - [ ] TC3D-68 vNAS: stray rejections, a stale error, a lost disconnect during sign-in, and startup connecting to Live
-- [ ] TC3D-313 Tie each vNAS subscribe to the session its caller saw · release vNext
 
 ### Dual-source and reconnect (1/5 done)
 - [ ] TC3D-19 vNAS dual-source and reconnect: the crate's Testing Checklist
@@ -113,10 +113,10 @@
 - [ ] TC3D-42 Remote browsers keep stale vNAS data after a vNAS session ends
 
 ### No milestone
-- [ ] TC3D-364 Harden the vNAS lag re-sync and connect paths on the host · release vNext
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
 - [ ] TC3D-664 Send the session's airports to remote browsers when the vNAS session changes · release vNext+1
 - [ ] TC3D-667 Check the state of the sign-in callback before redeeming its code · release vNext
+- [ ] TC3D-670 Stop the RealTraffic feed too in a YAAT or Sweatbox session · release vNext+1
 
 ## MSFS model converter
 
@@ -178,11 +178,9 @@
 - [ ] TC3D-379 Keep a hovering helicopter out of lane B contact entry · release vNext
 - [ ] TC3D-391 Tidy the contact hold's stillness limits after TC3D-371 · release vNext
 - [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext
-- [/] TC3D-408 Draw a moving aircraft left with one sample after a vNAS drop · release vNext
 - [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext
 - [ ] TC3D-426 Parked-bracket ramp follow-ups: late receipt, heading and height on late capture, ramp vertical rate · release vNext
 - [ ] TC3D-452 Draw a helicopter hovering under 5 kt at its reported height · release vNext
-- [/] TC3D-455 Move an aircraft leaving vNAS coverage to its next VATSIM report without a jump · release vNext
 - [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height · release vNext
 - [ ] TC3D-458 Stop vNAS departures slowing onto the runway from reading Roll Out · release vNext
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
@@ -263,7 +261,6 @@
 
 ## Tooling and CI
 
-- [ ] TC3D-24 macOS signing and runtime checks · release vNext
 - [ ] TC3D-27 cargo fmt the host crate, then check it in CI and prek
 - [ ] TC3D-134 Run Rust tests with cargo-nextest
 - [ ] TC3D-64 Lint and type-check the tests/ folder
@@ -299,6 +296,8 @@
 - [ ] TC3D-555 Make the updater refuse an older version offered as new · release vNext+1
 - [ ] TC3D-646 Make the terrain debugging scripts read missing runway heights as the app does
 - [ ] TC3D-655 Let Biome check tests/, which biome.json leaves out
+- [ ] TC3D-669 Keep the updater key out of the build steps of a signed Mac build · release vNext+1
+- [ ] TC3D-671 Try the signed Mac app on a Mac: sign-in link, tray, updater, remote browser, conversion · release vNext
 
 ## Dependency updates
 
@@ -370,6 +369,7 @@
 - [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
 - [ ] TC3D-660 Review the app's own words for the habits of LLM prose
+- [ ] TC3D-672 Stop the ground turning noisy yellow just before sunset with night darkening on
 
 ## Design files
 
@@ -378,7 +378,7 @@
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, TC3D-334, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, TC3D-108, Cinematic camera
-- [macos-release.md](macos-release.md) — TC3D-24
+- [macos-release.md](macos-release.md) — TC3D-671
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
