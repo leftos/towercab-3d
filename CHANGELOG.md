@@ -35,6 +35,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Clouds now billow with ragged edges (smooth at Low **Weather Quality**), and drawing them slows the app far less.
 - Clouds now take the shape the report calls for: flat low decks, separate fair-weather clouds, tall towering ones, and thunderclouds with an anvil.
 - Clouds now take the light of the hour: cream under a low sun, orange at sunset, with thin edges that glow toward the sun.
+- Clouds no longer shimmer, and at High **Weather quality** their edges follow buildings, hills and aircraft exactly.
 - Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
@@ -58,8 +59,13 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Live VATSIM aircraft no longer show up among the simulated ones in a YAAT or Sweatbox session.
 - vNAS updates for your airport no longer stay missing after the CRC or YAAT session changes.
 - When only the airport's vNAS updates fail to start, the app no longer says the sign-in failed.
+- A departure slowing onto the runway no longer reads **Roll Out** in the Nearby Aircraft list with vNAS or RealTraffic; it reads **Lined Up**, then **Rolling**.
+- An aircraft still on the runway no longer reads **Climbing** or **Go Around** in the Nearby Aircraft list.
+- An old or foreign sign-in link no longer breaks a vNAS sign-in in progress; the app says so and keeps waiting for the right one.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
+- Closing or reloading the page on another device now frees its place in the queue for converting aircraft models.
+- Aircraft models converted by an older version of the app are now converted again when another device asks for them.
 - Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.
 - Picking a different airport after a restart no longer resets the last airport's saved view and insets.
 - Bookmarks and default views are now always kept after a restart, also when you change nothing else.

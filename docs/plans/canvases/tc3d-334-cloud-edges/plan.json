@@ -1,0 +1,1341 @@
+{
+  "size": [
+    1920,
+    1080
+  ],
+  "views": [
+    {
+      "name": "edge-tower",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000000)",
+      "waitMs": 12000
+    },
+    {
+      "name": "hills-ovc",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 345,
+        "pitch": 2
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "OVC",
+            "altitudeFt": 300,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000000)",
+      "waitMs": 12000
+    },
+    {
+      "name": "aircraft-cloud",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6185,
+        "lon": -122.3745,
+        "heightM": 20,
+        "heading": 255,
+        "pitch": 6
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "testAircraft": {
+        "lat": 37.6172,
+        "lon": -122.3795,
+        "heightM": 75,
+        "heading": 250
+      },
+      "prepare": "__tc3d.camera.set({ fov: 25 }); __tc3d.lightning.setClock(1000000)",
+      "waitMs": 12000
+    },
+    {
+      "name": "grazing-bkn",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 110,
+        "pitch": 4
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000000)",
+      "waitMs": 12000
+    },
+    {
+      "name": "edge-tower-medium",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "medium",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000000)",
+      "waitMs": 12000
+    },
+    {
+      "name": "no-clouds",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 345,
+        "pitch": 2
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 3
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000000)",
+      "waitMs": 12000
+    },
+    {
+      "name": "still-00",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000000)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-01",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000017)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-02",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000034)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-03",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000051)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-04",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000068)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-05",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000085)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-06",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000102)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-07",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000119)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-08",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000136)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-09",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000153)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-10",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000170)",
+      "waitMs": 0
+    },
+    {
+      "name": "still-11",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000187)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-00",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 240,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000000)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-01",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 241,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000017)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-02",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 242,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000034)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-03",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 243,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000051)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-04",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 244,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000068)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-05",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 245,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000085)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-06",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 246,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000102)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-07",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 247,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000119)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-08",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 248,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000136)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-09",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 249,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000153)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-10",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 250,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000170)",
+      "waitMs": 0
+    },
+    {
+      "name": "pan-11",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.6172,
+        "lon": -122.38,
+        "heightM": 8,
+        "heading": 251,
+        "pitch": 12
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000187)",
+      "waitMs": 0
+    },
+    {
+      "name": "cab-bars",
+      "airport": "KSFO",
+      "hour": 13,
+      "camera": {
+        "lat": 37.61578,
+        "lon": -122.38383,
+        "heightM": 46.5,
+        "heading": 300,
+        "pitch": 6
+      },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          {
+            "type": "BKN",
+            "altitudeFt": 2500,
+            "convective": null
+          }
+        ],
+        "wind": {
+          "direction": 0,
+          "speed": 0,
+          "gustSpeed": null
+        },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": {
+          "show3DBuildings": true,
+          "terrainQuality": 3,
+          "buildingQuality": "low"
+        },
+        "weather": {
+          "stageQuality": "high",
+          "showClouds": true,
+          "showWeatherEffects": true,
+          "showBabylonFog": true
+        }
+      },
+      "prepare": "__tc3d.camera.set({ fov: 60 }); __tc3d.lightning.setClock(1000000)\nconst js = await (await fetch('/hooks/useCesiumWeatherStages.ts')).text()\nconst C = await import(js.match(/from \"([^\"]*cesium[^\"]*)\"/)[1])\nconst v = __tc3d.viewer\nconst cam = v.camera\nconst o = C.Ellipsoid.WGS84.cartesianToCartographic(cam.positionWC)\nconst frame = C.Transforms.eastNorthUpToFixedFrame(cam.positionWC)\nconst box = (bearing, dist, up, size) => {\n  const b = C.Math.toRadians(bearing)\n  v.entities.add({\n    position: C.Matrix4.multiplyByPoint(frame, new C.Cartesian3(Math.sin(b) * dist, Math.cos(b) * dist, up), new C.Cartesian3()),\n    orientation: C.Transforms.headingPitchRollQuaternion(cam.positionWC, new C.HeadingPitchRoll(b, 0, 0)),\n    box: { dimensions: new C.Cartesian3(...size), material: C.Color.fromBytes(60, 64, 68) },\n  })\n}\nbox(278, 3, 0, [0.1, 0.1, 6])\nbox(300, 3, 1.1, [8, 0.06, 0.06])\nbox(308, 3, 0, [0.03, 0.03, 6])\nbox(322, 3, 0, [0.1, 0.1, 6])\nbox(290, 300, 30, [0.3, 0.3, 90])\nbox(314, 300, 30, [0.6, 0.6, 90])\n",
+      "waitMs": 12000
+    }
+  ]
+}

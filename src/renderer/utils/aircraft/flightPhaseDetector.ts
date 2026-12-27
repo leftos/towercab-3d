@@ -5,7 +5,26 @@
  * Identifies 14 distinct phases from short final to stopped taxi.
  */
 
-import { LEVEL_TOUCHDOWN_MAX_AGL_FT, ROLL_MIN_SPEED_KTS, STOPPED_SPEED_KTS, TOUCHDOWN_AGL_FT } from '@/constants'
+import {
+  CLIMBING_THRESHOLD_FPM,
+  DESCENDING_THRESHOLD_FPM,
+  GO_AROUND_CLIMB_FPM,
+  GO_AROUND_DISTANCE_NM,
+  GROUND_ALTITUDE_AGL_FT,
+  HOLDING_SHORT_DISTANCE_FT,
+  LEVEL_TOUCHDOWN_MAX_AGL_FT,
+  LONG_FINAL_NM,
+  METERS_TO_FEET,
+  MIN_RUNWAY_LENGTH_FT,
+  PATTERN_ALTITUDE_FT,
+  PATTERN_DISTANCE_NM,
+  ROLL_MIN_SPEED_KTS,
+  RUNWAY_ALIGNMENT_DEG,
+  RUNWAY_WIDTH_BUFFER_FT,
+  SHORT_FINAL_NM,
+  STOPPED_SPEED_KTS,
+  TOUCHDOWN_AGL_FT,
+} from '@/constants/flightPhase'
 import { isPushingBack } from '@/utils/aircraft/pushback'
 import { fieldElevationFt } from '@/utils/fieldElevation'
 import { geoidService } from '../../services/GeoidService'
@@ -14,42 +33,24 @@ import type { Runway } from '../../types/airport'
 import type { InterpolatedAircraftState } from '../../types/vatsim'
 import { calculateBearing, haversineDistanceFt, haversineDistanceNm, headingDifference } from './geoMath'
 import { cleanupStabilizationStates, clearStabilizationStates, phaseClock, stabilizePhase } from './phaseStabilization'
+import type { RunwaySurface } from './runwayStay'
 import type { FlightPhase, PhaseDetectionResult, RunwayProximity, SmartSortContext } from './types'
-
-/** Meters to feet conversion factor */
-const METERS_TO_FEET = 3.28084
 
 // ============================================================================
 // CONSTANTS
 // ============================================================================
 
-// Thresholds
-const SHORT_FINAL_NM = 2
-const LONG_FINAL_NM = 6
-const PATTERN_ALTITUDE_FT = 2000 // Typical patterns are 1000-1500ft AGL, use 2000 for margin
-const PATTERN_DISTANCE_NM = 5
-// Ground altitude threshold: 100ft AGL accounts for GPS inaccuracy while avoiding
-// false positives from low pattern work. Note: AGL is calculated from airport
-// elevation, not actual terrain - may be inaccurate for sloped terrain.
-const GROUND_ALTITUDE_AGL_FT = 100
-const RUNWAY_ALIGNMENT_DEG = 25 // Generous for wind correction/crab angle
-const HOLDING_SHORT_DISTANCE_FT = 500
-const RUNWAY_WIDTH_BUFFER_FT = 150
-// Descent rate threshold - typical approach is 500-700fpm, landing flare is 100-200fpm
-// Use -200fpm to avoid false positives from level flight altitude corrections (±50fpm)
-const DESCENDING_THRESHOLD_FPM = -200
-const CLIMBING_THRESHOLD_FPM = 200
-// Go-around detection: must be climbing aggressively near runway
-const GO_AROUND_CLIMB_FPM = 500
-const GO_AROUND_DISTANCE_NM = 3
-const GO_AROUND_HISTORY_MS = 30000 // Look back 30 seconds for approach phase
+// How far back the go-around detection looks for an approach phase
+const GO_AROUND_HISTORY_MS = 30000
 // Finals require the aircraft at or below a 3 deg glidepath to the threshold plus 1000 ft, measured
 // above the threshold's elevation: aligned and inbound alone labels an airliner cruising overhead
 // as being on final.
 const FINAL_APPROACH_GLIDEPATH_DEG = 3
 const FINAL_APPROACH_ALTITUDE_MARGIN_FT = 1000
-// Minimum runway length before warning (feet) - below this, data quality is suspect
-const MIN_RUNWAY_LENGTH_FT = 500
+// Acceleration (knots per second) beyond which the raw detector reads a roll as accelerating or slowing
+const ROLL_ACCEL_THRESHOLD = 0.5
+// Ground speed under which an aircraft low over the field, off the runway, is on the ground
+const GROUND_MAX_SPEED_KTS = 40
 
 // ============================================================================
 // PHASE HISTORY TRACKING (for go-around detection)
@@ -104,16 +105,22 @@ function wasRecentlyOnApproach(callsign: string, displayTime: number): boolean {
 }
 
 /**
- * Whether an aircraft over the runway after an approach is still in the air. It has touched down once its source's
- * ground contact says so when the source reports a height above ground (vNAS), or once its ground flag is set when
- * the source carries one (RealTraffic).
+ * Whether an aircraft is on the ground: its source's ground contact says so when the source reports a height above
+ * ground (vNAS), its ground flag when the source carries one (RealTraffic), else its height above the field (VATSIM).
  */
+function isTouchedDown(aircraft: InterpolatedAircraftState, aglFt: number): boolean {
+  return reportedContact(aircraft) ?? hasTouchedDownByHeight(aircraft, aglFt)
+}
+
+/** What the source itself says of ground contact, or null for one that says nothing (VATSIM) */
+function reportedContact(aircraft: InterpolatedAircraftState): boolean | null {
+  if (aircraft.heightAboveGround != null) return aircraft.inContact === true
+  return aircraft.isOnGround ?? null
+}
+
+/** Whether an aircraft over the runway after an approach is still in the air */
 function isFloatingAfterApproach(aircraft: InterpolatedAircraftState, aglFt: number): boolean {
-  let touchedDown: boolean
-  if (aircraft.heightAboveGround != null) touchedDown = aircraft.inContact === true
-  else if (aircraft.isOnGround != null) touchedDown = aircraft.isOnGround
-  else touchedDown = hasTouchedDownByHeight(aircraft, aglFt)
-  return !touchedDown && wasRecentlyOnApproach(aircraft.callsign, aircraft.displayTime)
+  return !isTouchedDown(aircraft, aglFt) && wasRecentlyOnApproach(aircraft.callsign, aircraft.displayTime)
 }
 
 /**
@@ -134,7 +141,7 @@ function isClimbingAfterApproach(aircraft: InterpolatedAircraftState, aglFt: num
 }
 
 /** Short final, for an aircraft still in the air over the runway after an approach */
-function shortFinalOverRunway(nearestRwy: RunwayProximity | null): RawPhaseDetectionResult {
+function shortFinalOverRunway(nearestRwy: RunwayProximity | null): DetectedPhase {
   return {
     phase: 'short_final',
     runway: nearestRwy?.endIdent || null,
@@ -154,11 +161,21 @@ export function cleanupPhaseHistory(activeCallsigns: Set<string>): void {
   }
 }
 
-/**
- * Clear all phase history (call when switching airports to prevent memory leaks)
- */
-export function clearPhaseHistory(): void {
+/** The airport the kept phases were detected at, null when none is */
+let phaseAirport: string | null = null
+
+/** Drop every kept phase and the airport they were detected at (call when the airport is deselected). */
+export function resetPhases(): void {
+  phaseAirport = null
   phaseHistory.clear()
+  clearStabilizationStates()
+}
+
+/** Drop every kept phase when an airport is not the one they were detected at: its runways gave them their meaning. */
+export function dropPhasesOfOtherAirport(icao: string): void {
+  if (phaseAirport === icao) return
+  resetPhases()
+  phaseAirport = icao
 }
 
 // ============================================================================
@@ -300,16 +317,12 @@ function calculateLateralOffset(
  * Find a runway the aircraft is aligned with (by heading or track for approaches).
  * For parallel runways, uses lateral offset to pick the correct one.
  * Returns the best-matching runway threshold based on alignment and lateral offset.
- *
- * @param useTrack - If true, uses aircraft track (direction of movement) instead of heading.
- *                   This is better for approach detection in crosswind conditions.
  */
 function findAlignedRunway(
   aircraftLat: number,
   aircraftLon: number,
   aircraftHeadingOrTrack: number,
   runways: Runway[],
-  _useTrack: boolean = false, // For documentation: true = using track, false = using heading
 ): RunwayProximity | null {
   if (runways.length === 0) return null
 
@@ -513,11 +526,14 @@ function findNearestRunwayThreshold(
 // RAW DETECTION FUNCTION (internal)
 // ============================================================================
 
-/**
- * Extended result from raw detection, includes runway proximity for stabilization
- */
-interface RawPhaseDetectionResult extends PhaseDetectionResult {
+/** A raw phase with the runway it was judged against */
+interface DetectedPhase extends PhaseDetectionResult {
   nearestRunway: RunwayProximity | null
+}
+
+/** What raw detection hands the stabilization; `runwaySurface` is null for an aircraft not on a runway */
+interface RawPhaseDetectionResult extends DetectedPhase {
+  runwaySurface: RunwaySurface | null
 }
 
 /**
@@ -546,11 +562,49 @@ function isBelowFinalApproachCeiling(
   return altitudeFt - thresholdFt <= glidepathFt + FINAL_APPROACH_ALTITUDE_MARGIN_FT
 }
 
-/**
- * Detect the flight phase of an aircraft (raw, without stabilization).
- * This is the internal detection logic - use detectFlightPhase for stable results.
- */
-function detectRawFlightPhase(aircraft: InterpolatedAircraftState, context: SmartSortContext): RawPhaseDetectionResult {
+/** An aircraft's proximity to the nearest runway and what its flight plan says, read once per detection */
+interface RawDetectionInputs {
+  aircraft: InterpolatedAircraftState
+  context: SmartSortContext
+  lat: number
+  lon: number
+  altitudeFt: number
+  aglFt: number
+  speedKts: number
+  heading: number
+  /** Direction of movement */
+  track: number
+  verticalRateFpm: number
+  distFromAirportNm: number
+  nearestRwy: RunwayProximity | null
+  departureIcao: string
+  arrivalIcao: string
+  isArrivingHere: boolean
+  isDepartingHere: boolean
+}
+
+/** What only an airborne aircraft is judged by */
+interface AirborneInputs {
+  isDescending: boolean
+  isClimbing: boolean
+  alignedByTrack: RunwayProximity | null
+  alignedByHeading: RunwayProximity | null
+}
+
+/** The flight plan's ICAO codes, uppercased, and whether either end is this airport */
+function readFlightPlan(aircraft: InterpolatedAircraftState, context: SmartSortContext) {
+  const arrivalIcao = aircraft.arrival?.toUpperCase() || ''
+  const departureIcao = aircraft.departure?.toUpperCase() || ''
+  const currentIcao = context.icao.toUpperCase()
+  return {
+    arrivalIcao,
+    departureIcao,
+    isArrivingHere: arrivalIcao === currentIcao,
+    isDepartingHere: departureIcao === currentIcao,
+  }
+}
+
+function readDetectionInputs(aircraft: InterpolatedAircraftState, context: SmartSortContext): RawDetectionInputs {
   const lat = aircraft.interpolatedLatitude
   const lon = aircraft.interpolatedLongitude
 
@@ -559,285 +613,229 @@ function detectRawFlightPhase(aircraft: InterpolatedAircraftState, context: Smar
   // At locations like KSFO (geoid height ≈ -32m), this can be a 100+ ft difference!
   const altitudeMslMeters = geoidService.ellipsoidalToMsl(lat, lon, aircraft.interpolatedAltitude)
   const altitudeFt = altitudeMslMeters * METERS_TO_FEET
-  const aglFt = altitudeFt - context.airportElevationFt
 
-  const speedKts = aircraft.interpolatedGroundspeed
-  const heading = aircraft.interpolatedHeading
-  const track = aircraft.track // Direction of movement
-  const verticalRateFpm = aircraft.verticalRate * METERS_TO_FEET // m/min to ft/min
-
-  const distFromAirportNm = haversineDistanceNm(lat, lon, context.airportLat, context.airportLon)
-
-  // Find nearest runway
-  const nearestRwy = findNearestRunwayThreshold(lat, lon, heading, context.runways)
-  const runwayIdent = nearestRwy?.endIdent || null
-  const runwayDistanceNm = nearestRwy?.distanceNm || null
-
-  // Check flight plan to determine if arriving or departing
-  // Normalize ICAO codes for comparison (uppercase, handle null)
-  const arrivalIcao = aircraft.arrival?.toUpperCase() || ''
-  const departureIcao = aircraft.departure?.toUpperCase() || ''
-  const currentIcao = context.icao.toUpperCase()
-  const isArrivingHere = arrivalIcao === currentIcao
-  const isDepartingHere = departureIcao === currentIcao
-
-  // Check if on a runway surface (checked BEFORE speed-based ground check)
-  // Optimization: check nearest runway first before iterating all runways
-  const onRunwaySurface =
-    nearestRwy &&
-    (isOnRunway(lat, lon, nearestRwy.runway) ||
-      context.runways.some((r) => r !== nearestRwy.runway && isOnRunway(lat, lon, r)))
-
-  // === RUNWAY SURFACE PHASES ===
-  // Check this FIRST regardless of speed - aircraft on takeoff roll can exceed 80+ kts
-  // before liftoff, but they're still on the runway and need proper phase detection
-  if (onRunwaySurface && aglFt < GROUND_ALTITUDE_AGL_FT && !isClimbingAfterApproach(aircraft, aglFt)) {
-    if (isFloatingAfterApproach(aircraft, aglFt)) return shortFinalOverRunway(nearestRwy)
-    // Must be aligned with runway for departure/landing roll, otherwise crossing
-    const isAlignedWithRwy = nearestRwy?.isAligned ?? false
-
-    if (!isAlignedWithRwy) {
-      // Crossing the runway (not aligned with runway heading)
-      return { phase: 'active_taxi', runway: null, runwayDistance: null, nearestRunway: nearestRwy }
-    }
-
-    if (speedKts < ROLL_MIN_SPEED_KTS) {
-      return { phase: 'lined_up', runway: runwayIdent, runwayDistance: runwayDistanceNm, nearestRunway: nearestRwy }
-    }
-
-    // Moving on runway - use acceleration to determine departure vs landing roll
-    // Positive acceleration = accelerating = takeoff roll
-    // Negative acceleration = decelerating = landing roll
-    const accel = aircraft.acceleration // knots per second
-    const ACCEL_THRESHOLD = 0.5 // Minimum acceleration to be considered significant
-
-    if (accel > ACCEL_THRESHOLD) {
-      // Accelerating on runway - check if this is a go-around (balked landing)
-      // If aircraft was recently on approach, this is a rejected landing, not a departure
-      if (wasRecentlyOnApproach(aircraft.callsign, aircraft.displayTime)) {
-        return { phase: 'go_around', runway: runwayIdent, runwayDistance: runwayDistanceNm, nearestRunway: nearestRwy }
-      }
-      // Normal departure roll
-      return {
-        phase: 'departure_roll',
-        runway: runwayIdent,
-        runwayDistance: runwayDistanceNm,
-        nearestRunway: nearestRwy,
-      }
-    } else if (accel < -ACCEL_THRESHOLD) {
-      // Decelerating = landing roll
-      return { phase: 'landing_roll', runway: runwayIdent, runwayDistance: runwayDistanceNm, nearestRunway: nearestRwy }
-    } else {
-      // Acceleration near zero - use speed + flight plan as fallback
-      // High speed (>60 kts) on runway is almost certainly a roll, not stopped
-      if (speedKts > 60) {
-        // At high speed, use flight plan to determine direction
-        if (isArrivingHere) {
-          return {
-            phase: 'landing_roll',
-            runway: runwayIdent,
-            runwayDistance: runwayDistanceNm,
-            nearestRunway: nearestRwy,
-          }
-        } else {
-          return {
-            phase: 'departure_roll',
-            runway: runwayIdent,
-            runwayDistance: runwayDistanceNm,
-            nearestRunway: nearestRwy,
-          }
-        }
-      }
-      // Lower speed with neutral acceleration - use flight plan
-      if (isArrivingHere) {
-        return {
-          phase: 'landing_roll',
-          runway: runwayIdent,
-          runwayDistance: runwayDistanceNm,
-          nearestRunway: nearestRwy,
-        }
-      } else if (isDepartingHere) {
-        return {
-          phase: 'departure_roll',
-          runway: runwayIdent,
-          runwayDistance: runwayDistanceNm,
-          nearestRunway: nearestRwy,
-        }
-      } else {
-        // No clear signal - default to departure (lined up for takeoff)
-        return {
-          phase: 'departure_roll',
-          runway: runwayIdent,
-          runwayDistance: runwayDistanceNm,
-          nearestRunway: nearestRwy,
-        }
-      }
-    }
+  return {
+    aircraft,
+    context,
+    lat,
+    lon,
+    altitudeFt,
+    aglFt: altitudeFt - context.airportElevationFt,
+    speedKts: aircraft.interpolatedGroundspeed,
+    heading: aircraft.interpolatedHeading,
+    track: aircraft.track,
+    verticalRateFpm: aircraft.verticalRate * METERS_TO_FEET, // m/min to ft/min
+    distFromAirportNm: haversineDistanceNm(lat, lon, context.airportLat, context.airportLon),
+    nearestRwy: findNearestRunwayThreshold(lat, lon, aircraft.interpolatedHeading, context.runways),
+    ...readFlightPlan(aircraft, context),
   }
+}
 
-  // === OTHER GROUND PHASES (not on runway) ===
-  // Use speed < 40 kts as ground indicator for non-runway operations
-  // Aircraft rarely taxi faster than 30-40 kts; runway ops handled above
-  const isOnGround = aglFt < GROUND_ALTITUDE_AGL_FT && speedKts < 40
-
-  if (isOnGround) {
-    // Near runway threshold but not on it
-    if (nearestRwy && nearestRwy.distanceFt < HOLDING_SHORT_DISTANCE_FT && speedKts < STOPPED_SPEED_KTS) {
-      return {
-        phase: 'holding_short',
-        runway: runwayIdent,
-        runwayDistance: runwayDistanceNm,
-        nearestRunway: nearestRwy,
-      }
-    }
-
-    // Pushback: moving slowly with the track more than 90° from the heading
-    if (isPushingBack(speedKts, heading, track)) {
-      return { phase: 'pushback', runway: null, runwayDistance: null, nearestRunway: nearestRwy }
-    }
-
-    // If moving at all, it's taxi - stopped is the last resort
-    if (speedKts > STOPPED_SPEED_KTS) {
-      return { phase: 'active_taxi', runway: null, runwayDistance: null, nearestRunway: nearestRwy }
-    }
-
-    // Truly stationary - stopped is the fallback when nothing else matches
-    return { phase: 'stopped_taxi', runway: null, runwayDistance: null, nearestRunway: nearestRwy }
+/** A result naming the nearest runway and the distance to it */
+function atNearestRunway(inputs: RawDetectionInputs, phase: FlightPhase): DetectedPhase {
+  return {
+    phase,
+    runway: inputs.nearestRwy?.endIdent || null,
+    runwayDistance: inputs.nearestRwy?.distanceNm || null,
+    nearestRunway: inputs.nearestRwy,
   }
+}
 
-  // === AIRBORNE PHASES ===
-  // Key insight: alignment with runway is the primary discriminator between
-  // approach/departure and pattern work. Aircraft in the pattern fly crosswind,
-  // downwind (opposite heading), and base (perpendicular) - NOT aligned with runway.
+/** A result naming no runway */
+function withoutRunway(inputs: RawDetectionInputs, phase: FlightPhase): DetectedPhase {
+  return { phase, runway: null, runwayDistance: null, nearestRunway: inputs.nearestRwy }
+}
 
-  const isDescending = verticalRateFpm < DESCENDING_THRESHOLD_FPM
-  const isClimbing = verticalRateFpm > CLIMBING_THRESHOLD_FPM
+/** A result naming the runway end the aircraft is judged against, which may not be the nearest one */
+function atRunwayEnd(inputs: RawDetectionInputs, phase: FlightPhase, end: RunwayProximity): DetectedPhase {
+  return { phase, runway: end.endIdent, runwayDistance: end.distanceNm, nearestRunway: inputs.nearestRwy }
+}
 
-  // For approach detection, use TRACK (direction of movement) instead of heading
-  // This handles crosswind approaches where aircraft crab into the wind
-  // The track shows actual ground path toward the runway
-  const alignedRunwayByTrack = findAlignedRunway(lat, lon, track, context.runways, true)
-  // For departure detection, use heading (aircraft points in departure direction)
-  const alignedRunwayByHeading = findAlignedRunway(lat, lon, heading, context.runways, false)
+/** Whether the aircraft is over a runway surface, checking the nearest runway before the others */
+function isOverRunwaySurface({ lat, lon, nearestRwy, context }: RawDetectionInputs): boolean {
+  if (!nearestRwy) return false
+  return (
+    isOnRunway(lat, lon, nearestRwy.runway) ||
+    context.runways.some((r) => r !== nearestRwy.runway && isOnRunway(lat, lon, r))
+  )
+}
 
-  // Go-around detection: climbing aggressively near runway, low altitude.
-  // Checked before the finals below, because a climbing aircraft over the runway is going around,
-  // not on short final. KEY: must have been recently observed on approach (short_final or
-  // long_final), which prevents false positives from normal departures.
-  if (verticalRateFpm > GO_AROUND_CLIMB_FPM && aglFt < PATTERN_ALTITUDE_FT) {
-    const goAroundRunway = alignedRunwayByTrack || nearestRwy
-    if (goAroundRunway && goAroundRunway.distanceNm < GO_AROUND_DISTANCE_NM) {
-      // Only flag as go-around if we recently saw this aircraft on approach
-      if (wasRecentlyOnApproach(aircraft.callsign, aircraft.displayTime)) {
-        return {
-          phase: 'go_around',
-          runway: goAroundRunway.endIdent,
-          runwayDistance: goAroundRunway.distanceNm,
-          nearestRunway: nearestRwy,
-        }
-      }
-    }
+/** Whether the runway surface phases apply: over a runway, low, and not climbing away from an approach */
+function isRunwaySurfaceFrame(inputs: RawDetectionInputs): boolean {
+  return (
+    isOverRunwaySurface(inputs) &&
+    inputs.aglFt < GROUND_ALTITUDE_AGL_FT &&
+    !isClimbingAfterApproach(inputs.aircraft, inputs.aglFt)
+  )
+}
+
+/**
+ * The roll an aligned aircraft moving on the runway is in. Acceleration decides; near zero, an aircraft arriving here
+ * is landing and any other is departing.
+ */
+function detectRollPhase({ aircraft, isArrivingHere }: RawDetectionInputs): FlightPhase {
+  const accel = aircraft.acceleration // knots per second
+  if (accel > ROLL_ACCEL_THRESHOLD) return 'departure_roll'
+  if (accel < -ROLL_ACCEL_THRESHOLD) return 'landing_roll'
+  return isArrivingHere ? 'landing_roll' : 'departure_roll'
+}
+
+function detectRunwaySurfacePhase(inputs: RawDetectionInputs): DetectedPhase {
+  // Must be aligned with runway for departure/landing roll, otherwise crossing
+  if (!(inputs.nearestRwy?.isAligned ?? false)) return withoutRunway(inputs, 'active_taxi')
+  if (inputs.speedKts < ROLL_MIN_SPEED_KTS) return atNearestRunway(inputs, 'lined_up')
+  return atNearestRunway(inputs, detectRollPhase(inputs))
+}
+
+/** Stopped near a runway threshold but not on the runway */
+function isHoldingShort({ nearestRwy, speedKts }: RawDetectionInputs): boolean {
+  return nearestRwy !== null && nearestRwy.distanceFt < HOLDING_SHORT_DISTANCE_FT && speedKts < STOPPED_SPEED_KTS
+}
+
+/** The phase of an aircraft on the ground off the runway */
+function detectGroundPhase(inputs: RawDetectionInputs): DetectedPhase {
+  if (isHoldingShort(inputs)) return atNearestRunway(inputs, 'holding_short')
+  // Pushback: moving slowly with the track more than 90° from the heading
+  if (isPushingBack(inputs.speedKts, inputs.heading, inputs.track)) return withoutRunway(inputs, 'pushback')
+  // If moving at all, it's taxi - stopped is the fallback when nothing else matches
+  return withoutRunway(inputs, inputs.speedKts > STOPPED_SPEED_KTS ? 'active_taxi' : 'stopped_taxi')
+}
+
+function readAirborneInputs({
+  lat,
+  lon,
+  heading,
+  track,
+  verticalRateFpm,
+  context,
+}: RawDetectionInputs): AirborneInputs {
+  return {
+    isDescending: verticalRateFpm < DESCENDING_THRESHOLD_FPM,
+    isClimbing: verticalRateFpm > CLIMBING_THRESHOLD_FPM,
+    // Approaches align by TRACK: a crosswind approach crabs, and the track shows the ground path toward the runway
+    alignedByTrack: findAlignedRunway(lat, lon, track, context.runways),
+    // Departures align by heading: the aircraft points in the departure direction
+    alignedByHeading: findAlignedRunway(lat, lon, heading, context.runways),
   }
+}
 
-  // Check if aircraft is on approach to any runway: aligned by track, inbound, and no higher than
-  // the glidepath to the threshold it is pointing at.
-  const onGlidepath =
-    alignedRunwayByTrack !== null && isBelowFinalApproachCeiling(altitudeFt, alignedRunwayByTrack, context)
-
-  if (alignedRunwayByTrack?.isInbound && onGlidepath) {
-    if (alignedRunwayByTrack.distanceNm < SHORT_FINAL_NM) {
-      // Within 2nm and aligned = definitely short final
-      return {
-        phase: 'short_final',
-        runway: alignedRunwayByTrack.endIdent,
-        runwayDistance: alignedRunwayByTrack.distanceNm,
-        nearestRunway: nearestRwy,
-      }
-    } else if (alignedRunwayByTrack.distanceNm < LONG_FINAL_NM) {
-      // Within 6nm, aligned, inbound = on approach (accept any non-climbing)
-      if (!isClimbing) {
-        return {
-          phase: 'long_final',
-          runway: alignedRunwayByTrack.endIdent,
-          runwayDistance: alignedRunwayByTrack.distanceNm,
-          nearestRunway: nearestRwy,
-        }
-      }
-    }
+/**
+ * Climbing aggressively near a runway, low, after an approach (short_final or long_final), which keeps a normal
+ * departure from reading as a go-around.
+ */
+function detectGoAround(inputs: RawDetectionInputs, air: AirborneInputs): DetectedPhase | null {
+  if (reportedContact(inputs.aircraft)) return null
+  if (!(inputs.verticalRateFpm > GO_AROUND_CLIMB_FPM && inputs.aglFt < PATTERN_ALTITUDE_FT)) return null
+  const end = air.alignedByTrack || inputs.nearestRwy
+  const { callsign, displayTime } = inputs.aircraft
+  if (end && end.distanceNm < GO_AROUND_DISTANCE_NM && wasRecentlyOnApproach(callsign, displayTime)) {
+    return atRunwayEnd(inputs, 'go_around', end)
   }
+  return null
+}
 
-  // Check if aircraft is departing (climbing + aligned with a runway heading away)
-  if (isClimbing && distFromAirportNm < 10) {
-    if (alignedRunwayByHeading && !alignedRunwayByHeading.isInbound) {
-      // Climbing and aligned with runway heading = departing that runway
-      return {
-        phase: 'departing_climb',
-        runway: alignedRunwayByHeading.endIdent,
-        runwayDistance: alignedRunwayByHeading.distanceNm,
-        nearestRunway: nearestRwy,
-      }
-    } else {
-      // Climbing but not aligned (turned out) - don't show runway
-      return { phase: 'departing_climb', runway: null, runwayDistance: null, nearestRunway: nearestRwy }
-    }
-  }
+/** On approach: aligned by track, inbound, and no higher than the glidepath to the threshold it points at */
+function detectFinal(inputs: RawDetectionInputs, air: AirborneInputs): DetectedPhase | null {
+  const end = air.alignedByTrack
+  if (!end?.isInbound || !isBelowFinalApproachCeiling(inputs.altitudeFt, end, inputs.context)) return null
+  if (end.distanceNm < SHORT_FINAL_NM) return atRunwayEnd(inputs, 'short_final', end)
+  // Between short and long final distance, accept any non-climbing aircraft
+  if (end.distanceNm < LONG_FINAL_NM && !air.isClimbing) return atRunwayEnd(inputs, 'long_final', end)
+  return null
+}
 
-  // Check for base-to-final turn (close to runway, heading toward it, descending, no higher than
-  // the glidepath). This should be treated as approach, not pattern.
-  if (
-    nearestRwy &&
-    nearestRwy.distanceNm < 2 &&
-    nearestRwy.isInbound &&
-    isDescending &&
-    isBelowFinalApproachCeiling(altitudeFt, nearestRwy, context)
-  ) {
-    // Close, heading toward runway, descending = on approach even if not perfectly aligned
-    return {
-      phase: 'long_final',
-      runway: nearestRwy.endIdent,
-      runwayDistance: nearestRwy.distanceNm,
-      nearestRunway: nearestRwy,
-    }
-  }
+/** Climbing near the airport: names the runway only while still aligned with it, heading away */
+function detectDepartingClimb(inputs: RawDetectionInputs, air: AirborneInputs): DetectedPhase | null {
+  if (!(air.isClimbing && inputs.distFromAirportNm < 10)) return null
+  // A height alone does not hold a climbing aircraft down here: off the runway the ground may lie below the field
+  if (reportedContact(inputs.aircraft)) return null
+  const end = air.alignedByHeading
+  if (end && !end.isInbound) return atRunwayEnd(inputs, 'departing_climb', end)
+  return withoutRunway(inputs, 'departing_climb')
+}
 
-  // Pattern work: within pattern airspace, low altitude, NOT on approach
-  // Must be: not heading toward any runway AND not climbing
-  // AND flight plan suggests local/pattern work:
-  //   - Same departure and arrival airport (touch-and-go training)
-  //   - No flight plan at all
-  //   - Departure from here with no arrival filed
-  //   - Neither departure nor arrival filed
-  if (distFromAirportNm < PATTERN_DISTANCE_NM && aglFt < PATTERN_ALTITUDE_FT && !isClimbing) {
-    // Check if flight plan suggests pattern work
-    const isSameDepArr = departureIcao !== '' && departureIcao === arrivalIcao
-    const hasNoFlightPlan = departureIcao === '' && arrivalIcao === ''
-    const isDepartingHereNoArrival = isDepartingHere && arrivalIcao === ''
-    const couldBePatternWork = isSameDepArr || hasNoFlightPlan || isDepartingHereNoArrival
+/** A base-to-final turn: close, heading toward the runway and descending is approach even if not yet aligned */
+function detectBaseToFinal(inputs: RawDetectionInputs, air: AirborneInputs): DetectedPhase | null {
+  const end = inputs.nearestRwy
+  if (!end || !air.isDescending) return null
+  if (!(end.distanceNm < 2 && end.isInbound)) return null
+  if (!isBelowFinalApproachCeiling(inputs.altitudeFt, end, inputs.context)) return null
+  return atRunwayEnd(inputs, 'long_final', end)
+}
 
-    if (couldBePatternWork) {
-      // Check if heading toward any runway threshold (even if not aligned)
-      const isApproachingAnyRunway = context.runways.some((rwy) => {
-        // Check both ends
-        const inboundToLow = isInboundToThreshold(lat, lon, heading, rwy.lowEnd.lat, rwy.lowEnd.lon)
-        const inboundToHigh = isInboundToThreshold(lat, lon, heading, rwy.highEnd.lat, rwy.highEnd.lon)
-        return inboundToLow || inboundToHigh
-      })
+/**
+ * Whether the flight plan suggests local or pattern work: the same departure and arrival airport (touch-and-go
+ * training), no flight plan, or a departure from here with no arrival filed.
+ */
+function couldBePatternWork({ departureIcao, arrivalIcao, isDepartingHere }: RawDetectionInputs): boolean {
+  const isSameDepArr = departureIcao !== '' && departureIcao === arrivalIcao
+  const hasNoFlightPlan = departureIcao === '' && arrivalIcao === ''
+  const isDepartingHereNoArrival = isDepartingHere && arrivalIcao === ''
+  return isSameDepArr || hasNoFlightPlan || isDepartingHereNoArrival
+}
 
-      if (!isApproachingAnyRunway) {
-        // Not heading toward any runway = pattern work
-        return { phase: 'pattern', runway: null, runwayDistance: null, nearestRunway: nearestRwy }
-      }
-    }
-  }
+/** Whether the aircraft heads toward either end of any runway, aligned or not */
+function isHeadingTowardAnyRunway({ lat, lon, heading, context }: RawDetectionInputs): boolean {
+  return context.runways.some(
+    (rwy) =>
+      isInboundToThreshold(lat, lon, heading, rwy.lowEnd.lat, rwy.lowEnd.lon) ||
+      isInboundToThreshold(lat, lon, heading, rwy.highEnd.lat, rwy.highEnd.lon),
+  )
+}
 
-  // Distant arrival (inbound to airport but not yet on approach)
+/** Pattern work: near the airport, low, not climbing, and not heading toward any runway */
+function detectPattern(inputs: RawDetectionInputs, air: AirborneInputs): DetectedPhase | null {
+  const inPatternAirspace = inputs.distFromAirportNm < PATTERN_DISTANCE_NM && inputs.aglFt < PATTERN_ALTITUDE_FT
+  if (!inPatternAirspace || air.isClimbing) return null
+  if (!couldBePatternWork(inputs) || isHeadingTowardAnyRunway(inputs)) return null
+  return withoutRunway(inputs, 'pattern')
+}
+
+/** Inbound to the airport but not yet on approach */
+function detectDistantArrival(inputs: RawDetectionInputs, air: AirborneInputs): DetectedPhase | null {
+  const { lat, lon, heading, context } = inputs
   const bearingToAirport = calculateBearing(lat, lon, context.airportLat, context.airportLon)
   const isHeadingToAirport = Math.abs(headingDifference(heading, bearingToAirport)) < 45
-  if (isHeadingToAirport && (isDescending || isArrivingHere)) {
-    return { phase: 'distant_arrival', runway: null, runwayDistance: null, nearestRunway: nearestRwy }
-  }
+  if (isHeadingToAirport && (air.isDescending || inputs.isArrivingHere)) return withoutRunway(inputs, 'distant_arrival')
+  return null
+}
 
-  return { phase: 'unknown', runway: null, runwayDistance: null, nearestRunway: nearestRwy }
+/**
+ * The phase of an airborne aircraft. Alignment with a runway separates approach and departure from pattern work: an
+ * aircraft in the pattern flies crosswind, downwind and base, none of them aligned. The go-around test comes before
+ * the finals, because a climbing aircraft over the runway is going around, not on short final.
+ */
+function detectAirbornePhase(inputs: RawDetectionInputs): DetectedPhase {
+  const air = readAirborneInputs(inputs)
+  return (
+    detectGoAround(inputs, air) ??
+    detectFinal(inputs, air) ??
+    detectDepartingClimb(inputs, air) ??
+    detectBaseToFinal(inputs, air) ??
+    detectPattern(inputs, air) ??
+    detectDistantArrival(inputs, air) ??
+    withoutRunway(inputs, 'unknown')
+  )
+}
+
+/**
+ * Detect the flight phase of an aircraft (raw, without stabilization).
+ * This is the internal detection logic - use detectFlightPhase for stable results.
+ */
+function detectRawFlightPhase(aircraft: InterpolatedAircraftState, context: SmartSortContext): RawPhaseDetectionResult {
+  const inputs = readDetectionInputs(aircraft, context)
+  // Runway surface phases come FIRST regardless of speed - a takeoff roll can exceed 80+ kts before liftoff
+  if (isRunwaySurfaceFrame(inputs)) {
+    if (isFloatingAfterApproach(aircraft, inputs.aglFt)) {
+      return { ...shortFinalOverRunway(inputs.nearestRwy), runwaySurface: null }
+    }
+    const aligned = inputs.nearestRwy?.isAligned ?? false
+    const runwaySurface = { aligned, onGround: isTouchedDown(aircraft, inputs.aglFt) }
+    return { ...detectRunwaySurfacePhase(inputs), runwaySurface }
+  }
+  // Off the runway, a speed under 40 kts is the ground indicator: aircraft rarely taxi faster
+  const isOnGround = inputs.aglFt < GROUND_ALTITUDE_AGL_FT && inputs.speedKts < GROUND_MAX_SPEED_KTS
+  return { ...(isOnGround ? detectGroundPhase(inputs) : detectAirbornePhase(inputs)), runwaySurface: null }
 }
 
 // ============================================================================
@@ -852,12 +850,12 @@ function detectRawFlightPhase(aircraft: InterpolatedAircraftState, context: Smar
  * - Applies dwell times to prevent rapid oscillation
  * - Uses hysteresis on thresholds
  * - Computes acceleration from a window of observations (more stable)
- * - Uses multi-signal classification for roll phases
- * - Verifies go-around with trajectory analysis
+ * - Labels the runway from the aircraft's stay there, or from multi-signal classification for a VATSIM feed
+ * - Requires a sustained approach before a go-around
  *
  * @param aircraft Current interpolated aircraft state
  * @param context Smart sort context (airport info, runways)
- * @param shown The aircraft's shown observations for trajectory analysis (`getShownObservations`; optional)
+ * @param shown The aircraft's shown observations its speed is measured over (`getShownObservations`; optional)
  * @returns Stabilized phase detection result
  */
 export function detectFlightPhase(
@@ -865,9 +863,9 @@ export function detectFlightPhase(
   context: SmartSortContext,
   shown?: AircraftObservation[],
 ): PhaseDetectionResult {
-  // A replay scrubbed back drops the aircraft's phase state; its history goes with it, before detection reads it
-  const { now, scrubbedBack } = phaseClock(aircraft.callsign, aircraft.displayTime)
-  if (scrubbedBack) phaseHistory.delete(aircraft.callsign)
+  // A replay sought back or on drops the aircraft's phase state; its history goes with it, before detection reads it
+  const { now, isRestarted } = phaseClock(aircraft.callsign, aircraft.displayTime)
+  if (isRestarted) phaseHistory.delete(aircraft.callsign)
 
   // Get raw detection (instantaneous, may oscillate)
   const raw = detectRawFlightPhase(aircraft, context)
@@ -888,4 +886,4 @@ export function detectFlightPhase(
 /**
  * Re-export cleanup functions for use by consumers
  */
-export { cleanupStabilizationStates, clearStabilizationStates }
+export { cleanupStabilizationStates }

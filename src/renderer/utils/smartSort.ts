@@ -19,16 +19,16 @@ import type { InterpolatedAircraftState } from '../types/vatsim'
 import {
   cleanupPhaseHistory,
   cleanupStabilizationStates,
-  clearStabilizationStates,
   detectFlightPhase,
+  dropPhasesOfOtherAirport,
 } from './aircraft/flightPhaseDetector'
 import { haversineDistanceNm } from './aircraft/geoMath'
 import type { FlightPhase, PriorityTier, SmartSortContext, SmartSortResult } from './aircraft/types'
 
-export { cleanupPhaseHistory, clearPhaseHistory } from './aircraft/flightPhaseDetector'
+export { cleanupPhaseHistory } from './aircraft/flightPhaseDetector'
 // Re-export types for backwards compatibility
 export type { FlightPhase, PriorityTier, SmartSortContext, SmartSortResult }
-export { cleanupStabilizationStates, clearStabilizationStates }
+export { cleanupStabilizationStates }
 
 // ============================================================================
 // CONSTANTS
@@ -99,7 +99,7 @@ function getTierFromScore(score: number): PriorityTier {
 // ============================================================================
 
 /**
- * Calculate smart sort results for a list of aircraft
+ * Calculate smart sort results for a list of aircraft. On another airport every aircraft is first seen again.
  *
  * @param aircraft - List of interpolated aircraft states
  * @param context - Airport context with runway data
@@ -111,7 +111,9 @@ export function calculateSmartSort(
 ): SmartSortResult[] {
   const results: SmartSortResult[] = []
 
-  // Get timeline store for trajectory analysis
+  dropPhasesOfOtherAirport(context.icao)
+
+  // The timeline store holds the observations a change of speed is measured over
   const timelineStore = useAircraftTimelineStore.getState()
 
   // Build set of active callsigns for cleanup
@@ -122,7 +124,7 @@ export function calculateSmartSort(
   cleanupStabilizationStates(activeCallsigns)
 
   for (const ac of aircraft) {
-    // The observations the aircraft is drawn from, for trajectory-based phase detection
+    // The observations the aircraft is drawn from, for its change of speed
     const shown = timelineStore.getShownObservations(ac.callsign)
 
     // Detect phase with stabilization (includes phase history recording)

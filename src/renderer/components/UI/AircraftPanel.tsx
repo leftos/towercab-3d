@@ -15,7 +15,6 @@ import { useVnasStore } from '../../stores/vnasStore'
 import { calculateBearing, calculateDistanceNM } from '../../utils/geoMath'
 import {
   calculateSmartSort,
-  clearPhaseHistory,
   type FlightPhase,
   getPhaseLabel,
   getTierClass,
@@ -159,14 +158,6 @@ function AircraftPanel() {
     const interval = setInterval(() => setRefreshTick((t) => t + 1), 1000)
     return () => clearInterval(interval)
   }, [])
-
-  // Clear phase history when airport changes to prevent memory leaks.
-  // The phase history is a module-level Map in flightPhaseDetector.ts that grows unbounded
-  // as aircraft come and go; without this clear, switching airports leaks the prior airport's history.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentAirport?.icao is the trigger for the side-effect, not read by the body
-  useEffect(() => {
-    clearPhaseHistory()
-  }, [currentAirport?.icao])
 
   // Tower height for look-at pitch calculation
   const towerHeight = useAirportStore((state) => state.towerHeight)

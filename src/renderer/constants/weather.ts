@@ -167,6 +167,8 @@ export const METAR_VISIBILITY_OPTICAL_DEPTH = Math.log(20)
  * - `fogHeightScale`: height in meters over which fog density falls by 1/e
  * - `radius`: radius in meters around the anchor that cloud layers cover
  * - `precipitationShare`: the share of the drops and flakes of High that this preset draws
+ * - `depthAwareUpsample`: whether the clouds' edges are held to the scene's when the cloud pass is
+ *   scaled up to the canvas; without it the scaling is bilinear
  */
 export interface WeatherStageQuality {
   readonly steps: number
@@ -176,11 +178,12 @@ export interface WeatherStageQuality {
   readonly fogHeightScale: number
   readonly radius: number
   readonly precipitationShare: number
+  readonly depthAwareUpsample: boolean
 }
 
 /**
  * Knobs of the stage per quality preset. Only the cost knobs (steps, resolutionScale,
- * radius, precipitationShare) differ; the look knobs (densityScale, fogExtinction,
+ * radius, precipitationShare, depthAwareUpsample) differ; the look knobs (densityScale, fogExtinction,
  * fogHeightScale) are equal. `precipitationShare` is the share of the drops and flakes of
  * High that this preset draws, a cost knob like steps, resolutionScale and radius.
  *
@@ -200,6 +203,7 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogHeightScale: 400,
     radius: 40000,
     precipitationShare: 0.45,
+    depthAwareUpsample: false,
   },
   medium: {
     steps: 72,
@@ -209,6 +213,7 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogHeightScale: 400,
     radius: 60000,
     precipitationShare: 0.75,
+    depthAwareUpsample: false,
   },
   high: {
     steps: 120,
@@ -218,6 +223,7 @@ export const WEATHER_STAGE_PRESETS: Readonly<Record<WeatherQualityPreset, Weathe
     fogHeightScale: 400,
     radius: 100000,
     precipitationShare: 1,
+    depthAwareUpsample: true,
   },
 }
 

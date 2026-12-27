@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { resetPhases } from '@/utils/aircraft/flightPhaseDetector'
 import { requestRemoteAirportChange } from '../hooks/useRemoteObservations'
 import { modService } from '../services/ModService'
 import type { Airport } from '../types/airport'
@@ -203,6 +204,8 @@ export const useAirportStore = create<AirportStore>()((set, get) => ({
       customHeading: null,
       isAirportSelectorOpen: true, // Reopen the airport selector
     })
+    // The phases detected here mean nothing at the next airport, nor here after a while
+    resetPhases()
     // Clear current airport in viewport store too
     useViewportStore.getState().setCurrentAirport(null)
     // Clear URL params in remote browser mode
