@@ -111,10 +111,10 @@ All are flush cells. Places are good to 0.15 m. The east face was seen in no pho
 | Flat slot, box, south | u -1.95 to -0.70 | 46.3 to 46.9 m | D |
 | Slot, box, south-west corner face | 0.50 wide, in its middle | 46.3 to 47.3 m | D |
 | Faint plate over it | 0.65 wide, in its middle | 48.7 to 49.35 m | D |
-| Plate, box, north | u -2.50 to -0.80, with a dark slot u -2.05 to -1.25 | 46.4 to 46.95 m | D |
+| Plate, box, north | u -2.50 to -0.80, with a dark slot u -2.175 to -1.125 | 46.4 to 46.95 m | D |
 | Small plate, box, north | u -1.70 to -0.85 | 48.0 to 48.45 m | D |
 | Plate, box, west | v 3.15 to 4.50 | 46.8 to 47.5 m | D |
-| Plate, box, west | v 0.80 to 2.65, with a dark slot v 1.3 to 2.1 | 46.5 to 47.05 m | D, slot F |
+| Plate, box, west | v 0.80 to 2.65, with a dark slot v 1.11 to 2.29 | 46.5 to 47.05 m | D |
 | Louvre, shaft, south | u 2.40 to 3.60 | 24.0 to 25.1 m | D |
 | Louvre, shaft, south | u 0.85 to 1.95 | 12.4 to 13.45 m | D |
 | Door, shaft, south, over the link's roof | u -0.70 to 0.30 | From the roof to 8.2 m | D |
@@ -160,15 +160,16 @@ Walls run down to -3.0 m.
 - **Link and main block are one closed shape.** The link runs 0.03 m into the shaft. The shaft goes on down inside it.
 - The dossier had the corner's north wall at v -8.4 and the corridor's at -10.9.
 
-**Walls, from the top:** smooth tan parapet to 5.75 m, a flush dark band from 5.75 to 5.45 m, ribbed panels below it (D).
+**Walls, from the top:** smooth tan parapet to 5.75 m, a flush dark brown band from 5.75 to 5.45 m, the tan paint at 0.20 (D, December 2026), ribbed panels below it (D).
 
 | Openings | Build | Basis |
 |---|---|---|
-| Main block, south | Eight windows 1.05 m wide, 0.95 to 2.80 m, starting at u 13.0, 16.7, 19.65, 23.0, 25.9, 28.8, 31.6 and 34.5 | D |
-| Link, south | Three windows of the same size, starting at u 0.4, 2.5 and 4.65 | D |
-| Every window | Flush cell: dark glass 0.60 m wide in a pale frame, a dark line 0.05 m wide round it | D |
+| Main block, south | Eight windows 1.25 m wide, 0.95 to 2.80 m, starting at u 12.9, 16.6, 19.55, 22.9, 25.8, 28.7, 31.5 and 34.4 | D |
+| Link, south | Three windows of the same size, starting at u 0.3, 2.4 and 4.55 | D |
+| Every window | Flush cell: dark glass 0.85 m wide and 1.40 m high in a pale frame, a dark line 0.05 m wide round it | D |
 | Doors under the awnings | Flush cells in `brown_band` at 0.7, 2.0 m wide on the north and the west, 1.1 m elsewhere, to 2.25 m, straight down into the skirt | S: awnings L, no photo shows the doors |
-| West, north and east walls otherwise | Plain | S |
+| Main block, north | Roll-up door u 32.95 to 34.95, to 3.10 m, down into the skirt; louvres u 31.45 to 32.30 and 25.50 to 26.20, 2.55 to 3.45 m; all `dark_gap` | D |
+| West and east walls, and the north wall otherwise | Plain | S |
 
 **Awnings,** closed slabs 0.15 m thick. The gabled ones have their ridge square to the wall.
 
@@ -178,7 +179,7 @@ Walls run down to -3.0 m.
 | Main, east | v 1.0 to 3.9, -5.2 to -2.3, -12.8 to -10.0, -29.6 to -26.8 | u 38.65 | 3.3, 3.65 m | L |
 | Link, south | u -2.45 to 0.5 | v -15.4 | 3.3, 3.65 m | L |
 | Corridor, north | v -10.5 to -8.7 on the main block's west wall | u 8.0 | One slope: 4.0 m at the wall, 3.3 outside | L |
-| **Main entrance, west** | v -26.4 to -21.2 | u 6.4 | 3.5, 4.25 m; two posts 0.20 m square at u 6.7, v -25.9 and -21.7 | L, posts F |
+| **Main entrance, west** | v -26.4 to -21.2 | u 6.4 | 3.5, 4.25 m; two posts 0.20 m square at u 7.95, v -25.9 and -21.7 | L, posts M |
 
 - Awnings are red-brown, as the one on the link is in the photo; the entrance is grey (N, F).
 
@@ -186,14 +187,14 @@ Walls run down to -3.0 m.
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Dark screen, four walls 0.10 m thick | u 11.4 to 31.85, v -12.3 to -0.8, outside | Roof to **8.75 m** | D |
+| Dark screen, four walls 0.10 m thick | u 11.4 to 31.85, v -12.3 to -0.8, outside | From 7.0 m to **8.75 m**, clear of the roof, open on the north side from u 20.4 to 23.6 | D |
 | Platform in it | 0.6 m inside the screen, closed down into the roof | 7.35 m | D |
 | Unit | u 12.5 to 18.9, v -5.4 to -2.8 | 8.75 m | D |
 | Unit | u 12.5 to 18.9, v -11.0 to -8.3 | 8.75 m | D |
 | Unit | u 24.8 to 30.4, v -10.6 to -7.8 | 8.95 m | D |
 | Two low units | u 20.4 to 24.75, v -4.5 to -3.0 and -7.3 to -5.9 | 8.15 m | D |
-| Pale box in the north screen | u 20.55 to 21.95, v -1.65 to -0.3 | 9.85 m | D |
-| Eight rods 0.06 m thick, on the screen | u 14.1, 18.7, 23.5 and 30.3, at v -12.0 and -1.2 | 9.8 m | D |
+| White ball 1.4 m across, in the opening of the north screen | Centre u 21.2, v -1.0, 9.20 m, on a post 0.10 m thick (post S) | Top 9.90 m | L, D |
+| Eight rods 0.06 m thick, on the screen | u 14.1, 18.7, 23.5 and 30.3, at v -12.25, inside the south screen, and -1.2 | 9.8 m | D |
 | Roof box | u 16.7 to 18.3, v -0.1 to 2.1 | 7.25 m | D |
 | Roof hatch | u 31.5 to 33.1, v -20.6 to -18.2 | 6.95 m | D |
 
@@ -291,15 +292,15 @@ Twelve, all opaque, single-sided, metallic 0.
 
 | Material | Used on | Base colour | Roughness | Reflection |
 |---|---|---|---|---|
-| `tan_panel` | Shaft, box, parapet's inner face, base parapets, plates and louvres by vertex colour | `#C0B49C` | 0.85 | 1 |
+| `tan_panel` | Shaft, box, base parapets; plates, louvres and the band on the base by vertex colour | `#C0B49C` | 0.85 | 1 |
 | `base_ribbed` | Base walls under the dark band | `#AFA28C` | 0.80 | 1 |
 | `brown_band` | Three brown bands, awnings, doors | `#8C6A5E` | 0.80 | 1 |
-| `white_trim` | Roof rim, coping, window frames of the base | `#D3D4D2` | 0.75 | 1 |
+| `white_trim` | Roof rim, coping, window frames of the base, the ball | `#D3D4D2` | 0.75 | 1 |
 | `cab_glass` | Cab panes only | `#14191C` at the foot to `#2A3338` at the head | 0.10 | 2 |
 | `base_glass` | Glass of the base windows | `#2B3138` | 0.20 | 2 |
 | `bar_dark` | Window bars | `#55585A` | 0.85 | 1 |
-| `matt_top` | Level tops, by vertex colour | Cab roof, main and link roof `#EBEBE8`; shelf `#D3D4D2`; walkway `#C9C8C3`; units and entrance `#B9BDBF`; platform `#7F858A` | 0.90 | 1 |
-| `dark_gap` | Ceiling, slots, line under the roof rim, band on the base, screen | `#3A3C3E` | 0.90 | 1 |
+| `matt_top` | Level tops, by vertex colour | Cab roof, main and link roof `#EBEBE8`; shelf `#D3D4D2`; walkway `#C9C8C3`; units and entrance `#B9BDBF`; platform `#7F858A`; parapet's inner face `#C0B9AC` | 0.90 | 1 |
+| `dark_gap` | Ceiling, slots, line under the roof rim, screen, roll-up door and louvres of the base | `#3A3C3E` | 0.90 | 1 |
 | `steel` | Whips, posts, rods, fittings | `#7F858A` | 0.85 | 1 |
 | `beacon_light` | The beacon's lens, nothing else | `#C3C5C6` | 0.50 | 1 |
 | `obstruction_light` | The two red lamps, nothing else | `#C4756F` | 0.50 | 1 |
@@ -375,7 +376,7 @@ Each stage is judged on its stills before the next begins.
 | **1 to 4. From the cab** | Eye 0, 0, 54.9; bearings 284, 344, 44 and 164; 10 degrees down, 60 wide. Day, dusk and night | "View from inside the cab" |
 | **5. The builder's photo** | Solved: eye -61.48, -251.09, 53.98; yaw 76.771, pitch -4.661, roll -0.524; focal 1617.5 px on 1200 by 767; crop 540, 180, 940, 660, drawn three times as large. Sun on bearing 110, 40 up | Photo of about 2010. **The main view:** outline, bands, cab, base building |
 | 6. The live camera | Solved: eye -1407.59, 2563.71, 103.05; yaw -62.371, pitch -1.753, roll 0; focal 30382 px on 1920 by 1080; crop 240, 20, 480, 560, drawn four times as large. Overcast | Frame of 26 December 2026, 11:21. Its caption hides the left half of the cab |
-| **7. 300 m by day** | Bearing 262, 300 m, 5 m high, aimed at 32 m, 20 degrees wide; and from bearing 340 | The tower from the taxiway, and its shaded side |
+| **7. 300 m by day** | Bearing 262, 300 m, 5 m high, 22 degrees wide, aimed at 33 m; and from bearing 340, 30 m high, since a hangar stands in the way | The tower from the taxiway, and its shaded side |
 | **8. Dusk and night** | Bearing 262, 300 m, and bearing 331, 1 km, 40 m high, 10 degrees wide | Dark cab, two red lamps, the beacon on and off, the slot |
 | **9. Close up** | Bearing 215, 60 m, 1.7 m high, aimed at 18 m, 60 wide; and the head from bearing 215, 45 m, 60 m high, aimed at 52 m, 35 wide | Joints, windows, awnings; bands, shelf, bars |
 | 10. Plan | Straight down, 80 m wide, centre u 16, v -14 | The base tables, NAIP of 2024 |
@@ -408,7 +409,7 @@ A failed gate stops the installation. On the GLB read back from disk, beside `me
 14. Rays 21 to 88 degrees up, every 2 degrees round: every one meets the ceiling.
 15. Whips: four, tips 63.6 to 64.0 m, each foot inside the rim's wedge.
 16. Red lamps: two, 0.5 m across, centres 59.85 m, 1.5 m apart. Beacon's lens: one, on the axis, 59.2 to 59.7 m.
-17. Base: parapet 7.4 m; walls at u 36.95, v -33.45 and v 4.90; link's walls at u -2.3 and v -13.7; roof 6.45 m at u 22.5, v -22. Screen 8.75 m. Eleven windows, ten awnings.
+17. Base: parapet 7.4 m; walls at u 36.95, v -33.45 and v 4.90; link's walls at u -2.3 and v -13.7; roof 6.45 m at u 22.5, v -22. Screen 8.75 m, its foot 7.0 m, open from u 20.4 to 23.6; ball's top 9.90 m. Eleven windows, ten awnings; roll-up door and two louvres on the north wall.
 18. No two faces of different shapes in one plane within 0.02 m.
 19. Glow: the table of "Night" within 5 percent; bars, base windows and doors 0. `obstruction_light` and `beacon_light` are the only materials that give light by factor.
 20. Solved views: these corners fall within 2 pixels. Still 5: box foot 592.9, 313.3 and 654.4, 312.1; rim 575.4, 220.4 and 652.1, 219.3; main block 746.1, 576.9 and 914.9, 567.2. Still 6: box foot 274.0, 219.4 and 437.4, 218.8; parapet 443.9, 125.3; roof rim 421.0, 68.0.
@@ -428,7 +429,7 @@ Order: stills 1 to 4; the tower at 40 m, 300 m, 1 km and 3 km on bearing 262; st
 25. No gap and no floating edge at the foot, all the way round, flattening on and off.
 26. Neither OSM outline of the tower shows, nor way/1053384799. The shed and the shelters stand.
 27. Parapet, coping, roof rim and base parapet at 300 m and 1 km, from 5 and from 40 m up, two stills 0.5 m apart: no lines or dashes. Whips and rods are exempt.
-28. By day nothing glows. At night both red lamps are seen at 1 km from four sides, and the beacon goes on and off twice within 5 s.
+28. By day nothing glows. At night both red lamps are seen at 1 km from four sides, and the beacon goes on four times in 10 s, 2.5 s apart within 0.1 s, lit for half of each period. It is timed from its lamp's light in the running app, not from stills.
 
 **Calibration, measured once and recorded in `docs/modelling/krno.md`.** One outside its range changes that paint or number once, is measured again, and is then recorded as it stands:
 
@@ -451,6 +452,6 @@ Order: stills 1 to 4; the tower at 40 m, 300 m, 1 km and 3 km on bearing 262; st
 | Doors and walls under the awnings | One door each |
 | Lights of the base building | None |
 | Beacon's shape | Eight-sided lens on a post |
-| Colour of the walkway and of the parapet's inner face | Pale grey and tan |
+| Colour of the walkway and of the parapet's inner face | Pale grey and a greyed tan, so that it stays under C* 7 at night |
 
 Nothing here stops the build. A later photo changes a colour, a lamp, a window or a door, not the outline.

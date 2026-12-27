@@ -1,0 +1,39 @@
+{
+  "type": "scenery",
+  "name": "KRNO",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KRNO",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 39.499343,
+        "lon": -119.762855,
+        "height": 0,
+        "rotation": 89.0
+      },
+      "flashingLight": {
+        "material": "beacon_light",
+        "flashesPerMinute": 24
+      },
+      "replaces": [
+        "way/887026091",
+        "way/887026092"
+      ]
+    }
+  ],
+  "removes": [
+    "way/1053384799"
+  ],
+  "cameraPosition": {
+    "lat": 39.499343,
+    "lon": -119.762855,
+    "height": 51.8,
+    "heightAboveGround": 54.9,
+    "heading": 284
+  }
+}

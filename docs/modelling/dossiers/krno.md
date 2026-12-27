@@ -5,7 +5,7 @@ Reno-Tahoe International as it stands in December 2026: the control tower (2010)
 ## Read this first
 
 - **The cab floor is at 175 ft, not 195.** 195 ft is the height of the whole tower. The airport's master plan calls it the cab floor, and the survey repeats that. The laser scans show the roof rim at 59.0 m, which is 194 ft.
-- **The tower stands 3.9 m below the field elevation**, and the terminal 1.8 m below it. The manifest's camera height is about **50.9 m**, not 54.9.
+- **The tower stands 3.9 m below the field elevation**, and the terminal 1.8 m below it. The manifest's camera height is **51.8 m** over the field elevation, worked out from the ground the app draws ([brief](../briefs/krno-tower.md#eye-height-and-manifest)).
 - **The Grand Sierra tower is not a plain slab.** It is a cross: a long slab, 172 m, with two short wings, a raised core and three roof levels. White concrete piers stand between narrow strips of bronze glass.
 - **OSM draws the hotel tower 15 m too far west**, traced from its leaning roof.
 - **The terminal has a grey, glazed three-storey block facing the runways.** Ten large windows, 7 m wide each. It is what the controller sees of the terminal.
@@ -34,7 +34,7 @@ Reno-Tahoe International as it stands in December 2026: the control tower (2010)
 |---|---|---|
 | Live camera, 26 December 2026, 08:51 (both concourses) and 12:41 (their roots) | camera's own place, walls of C, north side of B | 1 to 2 pixels, 0.2 m, in the first; up to 10 pixels, 0.3 m, in the second |
 | Live camera, 26 December 2026, 08:36 and 09:15 | windows of C | heights read 0.7 m high, corrected on the roof edge; places along the wall within 0.5 m |
-| Live camera, 26 December 2026, 11:21 (tower) | levels of the shaft and cab | 1 to 5 pixels, up to 0.4 m across, heights 0.1 m |
+| Live camera, 26 December 2026, 11:21 (tower) | levels of the shaft and cab; the base's north side. The solved camera is 6 px left and 7.6 px low there: correct on the block's north-west corner | 1 to 5 pixels, up to 0.4 m across, heights 0.1 m |
 | [Tower from the air](https://blcbuilders.com/wp-content/uploads/2023/10/airtrafic.jpg), by its builder, undated, new planting: about 2010 | cab glass, whips, south face, base windows | 1 to 5 pixels; heights read 0.35 m high, corrected |
 | [Landing film, 8 September 2026](https://www.youtube.com/watch?v=KPo_3YFmkRw), at 621 s and 596 s | terminal's east front; hotel's east side | 1 pixel at the terminal, 0.2 m; 1 to 5 pixels at the hotel, about 0.5 m |
 | [Airport photo, October 2026](https://www.renoairport.com/wp-content/uploads/2026/10/MoreRNO-Concourse-A-Overall-10.26.jpg) | south wall of B, the low south block | 2 to 5 pixels, about 0.3 m |
@@ -73,22 +73,22 @@ Every level is a square with cut corners. "Half width" is from the axis to the m
 | **Cab floor** | **53.3 m** (175 ft) | | | P |
 | Walkway deck round the cab | **52.55 m** | from 5.6 to 6.5 | | L |
 | Rim of the box, top of the middle brown band | **53.45 m** | **6.75** | 1.4 | L, M |
-| Middle brown band, foot | 50.7 m | 6.3 | 1.3 | M |
-| Tan box | 44.3 to 50.7 m | 6.25 | 1.3 | L, M |
-| Lower brown band, flaring outward | 41.2 to 44.3 m | 4.95 to 6.25 | | M |
-| **Shaft**, straight to the ground | 0 to 41.2 m | **4.95** | 1.2 | L, M |
+| Middle brown band, foot | 50.8 m | 6.3 | 1.3 | M |
+| Tan box | 44.45 to 50.8 m | 6.25 | 1.3 | L, M |
+| Lower brown band, flaring outward | 41.4 to 44.45 m | 4.95 to 6.25 | | M |
+| **Shaft**, straight to the ground | 0 to 41.4 m | **4.95** | 1.2 | L, M |
 
 - From bottom to top: tan shaft, brown flare, tan box, brown flare, walkway hidden behind the rim, white shelf, dark glass, brown flare, thin dark line, white rim.
 - The glass leans out by about 13 degrees, and the band above goes on in the same slope.
-- **The cab has eight sides**, four long and four short. Three panes to a long side, with dark posts: on the south side at u -4.4, -2.3, 0.4 and 2.9 (M, within 0.4).
-- The shaft has fine level joints about every 6 to 7 m: at 36.2, 30.4, 23.4 and 17.2 m on the south side (M, 0.5 m). One upright joint runs down near the middle.
+- **The cab has eight sides**, four long and four short. Two panes to a long side and one to a short one, with dark posts: the outermost post first read on the south side is the next corner (D, brief).
+- The shaft has fine level joints about every 6 to 7 m: at 36.7, 30.5, 23.9, 17.9 and 11.9 m on the south side (D, brief, 0.4 m). One upright joint runs down near the middle.
 
 ### Openings and fittings
 
 | Part | Where | Basis |
 |---|---|---|
-| North side of the box: a flat dark slot | u -2.3 to -0.5, 46.2 to 46.75 m, with a small plate over it at 48 m | M |
-| West side of the box: a square plate and a dark slot | v 0.4 to 4.2, 46.2 to 47.4 m | M |
+| North side of the box: a flat dark slot | u -2.3 to -0.5, 46.2 to 46.75 m, with a small plate over it at 48 m. The slot itself is 1.05 m wide, u -2.2 to -1.1 (D, December 2026) | M |
+| West side of the box: a square plate and a dark slot | v 0.4 to 4.2, 46.2 to 47.4 m. The slot is 1.18 m wide, v 1.1 to 2.3 (D, December 2026) | M |
 | South side of the box: a tall slot, a flat slot | u -3.75 to -3.3 and -1.85 to -0.6, 46.4 to 47.4 m | M |
 | South side of the box: a large louvre | u 1.7 to 3.5, 48.1 to 49.8 m | M |
 | South-west corner of the box: two small slots | one over the other, about 47 and 49.5 m | F |
@@ -123,7 +123,7 @@ Every level is a square with cut corners. "Half width" is from the axis to the m
 **Use 54.9 m above the tower's ground, 1396.6 m elevation.** The floor is published, so it is good to about 0.3 m.
 
 - It is the floor and the 1.52 m the FAA uses for siting (the source is in the [KDEN dossier](kden.md)). The eye is 0.6 m above the sill and 1.5 m below the glass head.
-- **For the manifest: 50.9 m**, if the app draws the real ground. The app adds that to its own field elevation, taken here as the surveyed 4414.9 ft or 1345.7 m ([AirNav](https://www.airnav.com/airport/KRNO)).
+- **For the manifest: `height` 51.8 m and `heightAboveGround` 54.9 m** (brief), since the app draws the ground 0.83 m higher than it is; 50.9 m would hold if it drew the real ground. The app adds that to its own field elevation, taken here as the surveyed 4414.9 ft or 1345.7 m ([AirNav](https://www.airnav.com/airport/KRNO)).
 - **The ground the app draws at the tower has not been measured.** Measure it, with terrain flattening on and off, before the value is set.
 - Put the eye on the shaft's axis.
 
@@ -133,16 +133,18 @@ Every level is a square with cut corners. "Half width" is from the axis to the m
 |---|---|---|---|
 | Main block | u 10.9 to 36.9, v -33.45 to 4.85 | parapet **7.4 m** | L |
 | Its white roof | inside the parapet | 5.95 at the west and east edges, 6.4 m along the middle | L |
-| Dark screen round the plant | u 11.5 to 32, v -12.3 to -0.7 | 7.3 m, open at the top | L |
+| Dark screen round the plant | u 11.5 to 32, v -12.3 to -0.7 | 7.0 to 8.75 m, clear of the roof and open at the top; open on the north side, u 20.4 to 23.6. The 7.3 m first given is the platform inside it | D |
+| White ball in that opening | u 21.2, v -1.0, 1.4 m across | top 9.9 m | L, M |
 | Plant inside it | four units, the largest 6 by 2.5 m | 8.7 to 9.1 m | L |
 | Link, west part | u -2.3 to 0.8, from the shaft to v -13.7 | roof 6.2, parapet 7.4 m | L |
-| Link, corner | u 0.8 to 3.9, v -13.7 to -8.4 | the same | L |
-| Link, corridor | u 3.9 to 10.9, v -13.7 to -10.9 | roof 6.0, parapet 7.4 m | L |
+| Link, corner | u 0.8 to 3.9, v -13.7 to -7.75 | the same | L |
+| Link, corridor | u 3.9 to 10.9, v -13.7 to -10.5 | roof 6.0, parapet 7.4 m | L |
 | Entrance canopy on the west wall | u 7.2 to 11, v -26.4 to -21 | about 4 m | L |
-| Eight windows on the south wall | 1.0 m wide, 1.05 to 2.8 m; starting at u 13.2, 17.0, 19.9, 23.2, 26.0, 29.0, 31.8 and 34.7 | | M |
+| North wall | roll-up door u 33.0 to 35.0; louvres u 31.45 to 32.3 and 25.5 to 26.5 | door to 3.1 m; louvres 2.55 to 3.45 m | M |
+| Eight windows on the south wall | glass 0.85 m wide and 1.40 m high in a frame about 1.25 m wide; frames start at u 12.9, 16.6, 19.55, 22.9, 25.8, 28.7, 31.5 and 34.4 | 0.95 to 2.8 m | M |
 | Three windows on the link's south wall | the same size | | F |
 
-- The walls have a thin dark band about 1.3 m under the top, and ribbed panels below it (F).
+- The walls have a thin dark brown band about 1.3 m under the top, `#3E362A` in December 2026 (M), and ribbed panels below it (F).
 
 ### Position
 
@@ -554,7 +556,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 
 | Open point | Build meanwhile |
 |---|---|
-| Tower: ground the app draws, and so the manifest's camera height | 50.9 m |
+| Tower: ground the app draws, and so the manifest's camera height | measured for the brief: 1342.61 m with terrain flattening on, so 51.8 m |
 | Tower: west side below the box, and the east side | plain, with the south side's joints |
 | Tower: panes on the short sides of the cab | one pane each |
 | Terminal: east block at night | dark glass with a weak warm glow, as its last proven state is not known |
