@@ -37,7 +37,7 @@ import { usePresenceWebSocket } from './hooks/usePresenceWebSocket'
 import { useRemoteObservations } from './hooks/useRemoteObservations'
 import { useRemoteVnasSubscription } from './hooks/useRemoteVnasSubscription'
 import { useTabletDockBehavior } from './hooks/useTabletDockBehavior'
-import { useVnasEvents } from './hooks/useVnasEvents'
+import { startVatsimFeed, useVnasEvents } from './hooks/useVnasEvents'
 import { useVnasSubscription } from './hooks/useVnasSubscription'
 import { aircraftDimensionsService } from './services/AircraftDimensionsService'
 import { airportService } from './services/AirportService'
@@ -54,7 +54,6 @@ import { useRealTrafficStore } from './stores/realTrafficStore'
 import { useRunwayStore } from './stores/runwayStore'
 import { useSettingsStore } from './stores/settingsStore'
 import { useUIFeedbackStore } from './stores/uiFeedbackStore'
-import { useVatsimStore } from './stores/vatsimStore'
 import { flushPendingGlobalSync } from './stores/viewport'
 import { useViewportStore } from './stores/viewportStore'
 import { useVnasStore } from './stores/vnasStore'
@@ -87,7 +86,6 @@ function App() {
   // Drives auto-collapse of the aircraft panel into its edge-dock strip on
   // tablet-width viewports. Mounted once at the App root.
   useTabletDockBehavior()
-  const startPolling = useVatsimStore((state) => state.startPolling)
   const loadAirports = useAirportStore((state) => state.loadAirports)
   const currentAirport = useAirportStore((state) => state.currentAirport)
   // Cesium token comes from global settings (shared across browsers)
@@ -292,7 +290,7 @@ function App() {
           } else {
             // VATSIM data source
             updateProgress(6, 0, 'Connecting to VATSIM...')
-            startPolling()
+            startVatsimFeed()
             updateProgress(6, 100, 'Connected to VATSIM')
           }
         }
@@ -328,7 +326,7 @@ function App() {
         })
       }
     }
-  }, [startPolling, loadAirports, updateProgress])
+  }, [loadAirports, updateProgress])
 
   // Auto-select airport from URL params in remote browser mode (e.g., /?airport=KJFK&bookmark=3)
   const selectAirport = useAirportStore((state) => state.selectAirport)

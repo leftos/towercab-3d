@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { startVatsimFeed } from '../../hooks/useVnasEvents'
 import { useAircraftTimelineStore } from '../../stores/aircraftTimelineStore'
 import { useAirportStore } from '../../stores/airportStore'
 import { useGlobalSettingsStore } from '../../stores/globalSettingsStore'
@@ -279,7 +280,7 @@ function SettingsConfigurationTab({
           if (airport) {
             vatsimStore.setReferencePosition(airport.lat, airport.lon)
           }
-          vatsimStore.startPolling()
+          startVatsimFeed()
         }
       }
     },

@@ -89,14 +89,18 @@ describe('vnasStore.subscribeToFacility', () => {
             available: true,
             lastSessionEnd: null,
             sessionKind: 'crc',
+            sessionSerial: 4,
           }
+        case 'vnas_get_session_airports':
+          return []
         default:
           return null
       }
     })
 
-    // A CRC session has just been joined: subscribes reach the hub
+    // A CRC session has just been joined and followed: subscribes reach the hub
     useVnasStore.setState({
+      followPending: false,
       status: {
         state: 'subscribing',
         environment: 'live',
@@ -105,6 +109,7 @@ describe('vnasStore.subscribeToFacility', () => {
         available: true,
         lastSessionEnd: null,
         sessionKind: 'crc',
+        sessionSerial: 4,
       },
     })
   })
@@ -115,6 +120,17 @@ describe('vnasStore.subscribeToFacility', () => {
     await Promise.all([subscribeToFacility('KOAK'), subscribeToFacility('KOAK'), subscribeToFacility('KOAK')])
 
     expect(subscribeCalls()).toHaveLength(1)
+  })
+
+  it('sends the serial of the last state event, even when a newer one follows the call', async () => {
+    await useVnasStore.getState().followSessionState({ state: 'subscribing', sessionSerial: 6 })
+    useVnasStore.getState().clearFollowPending()
+
+    const subscribing = useVnasStore.getState().subscribeToFacility('KOAK')
+    const next = useVnasStore.getState().followSessionState({ state: 'subscribing', sessionSerial: 7 })
+    await Promise.all([subscribing, next])
+
+    expect(subscribeCalls().map(([, args]) => args)).toEqual([{ facilityId: 'OAK', sessionSerial: 6 }])
   })
 
   it('sends no hub subscribe once the facility is subscribed', async () => {

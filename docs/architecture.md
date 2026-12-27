@@ -832,9 +832,14 @@ realTrafficStore
      └─ ControlsBar (connection status)
 
 vnasStore
-├─ sessionState: 'disconnected' | 'connecting' | 'connected' | 'waiting'
-├─ sessionId: string | null
-├─ lastUpdate: timestamp
+├─ status: the host's `VnasStatus`; `state` and `sessionSerial` (which joined session it describes, null with none) come from `vnas-state-changed`, or from the status read of a page that missed it
+├─ hostSessionKnown: whether a state event or a status read has told this page the host's session
+├─ followPending: a joined session's follow has not started, so only the follow subscribes
+├─ environmentReadFor: the serial of the last session whose own status read gave the store its environment
+├─ lastUpdateTime: timestamp
+├─ VATSIM feed: decided by the environment read for the joined session (`environmentReadFor`), whichever status read brings it. Outside Live it is stopped or its start held back; in Live it is started again when a session was why it was off
+│  Until that read has come it stays as it was; a disconnect starts it. App start-up and the settings' data source switch start it through `startVatsimFeed()` in `useVnasEvents.ts`
+├─ A failed first airport subscribe after a sign-in shows "Subscription failed: ..." and keeps the session
 ├─ subscribeToFacility(icao): the only subscribe (additive, no replace variant). Concurrent callers for one facility share one in-flight promise (`inFlightSubscribes`), so airport load, session restore and the auto-subscribe effect send one hub subscribe
 ├─ handleSessionEnded(): clears the in-flight map, the per-aircraft maps, the facility lists and the session's vNAS timeline observations
 └─ Used by:
@@ -843,17 +848,21 @@ vnasStore
      └─ TopBar (connection status)
 
 vNAS backend (src-tauri/src/vnas.rs, `vnas` feature)
-├─ Subscribe claims: `try_begin_subscribe` hands out a token per facility, `finish_subscribe` releases only the claim that still owns it, so a subscribe from an ended session cannot clear a newer one's claim
+├─ Subscribe claims: `StatusCell::claim_subscribe` grants a facility only for the held session the caller names by serial, with a token per claim; `finish_subscribe`, `fail_subscribe` and `release_claim` act only while that claim still owns the facility, so a subscribe from an ended session cannot clear a newer one's claim
+│  `vnas_subscribe_facility` takes the `sessionSerial` the page held when it asked; a stale or missing one returns without error and without a hub call, and the joined session's follow subscribes
 ├─ One event forwarder per `vnas_connect`, started before the connect so no event is missed; a reconnect aborts and awaits the previous forwarder before the new receiver subscribes, so no event is emitted twice. The forwarder owns every status write after a successful connect.
-│  Each connect fences older writers: `begin_connect` checks the active-session guard, writes `Connecting` and bumps a connect epoch under the status lock, and that connect's later writes and its forwarder's carry the epoch (`if_epoch`), so a losing concurrent connect or a forwarder outliving a disconnect writes nothing (a disconnect's reset bumps the epoch too).
-│  When the receiver lags, the forwarder applies the events it still holds, then re-syncs once inline from the crate's current `state()` and `joined_session()` (`resync_action`): the session token decides same session or new, a new one is a dropping change that stores the crate's session, the same session never moves backwards (only `Connected` not yet reached is written), and a crate forced-end reason is shown once.
+│  Each connect fences older writers: `begin_connect` checks the active-session guard, writes `Connecting` and bumps a connect epoch under the status lock, and that connect's later writes and its forwarder's carry the epoch (`if_epoch`), so a losing concurrent connect or a forwarder outliving a disconnect writes nothing (a disconnect's reset bumps the epoch too). A connect that starts or fails ends a session still held first.
+│  When the receiver lags, the forwarder applies the events it still holds, then re-syncs once from the crate's `state()` and `joined_session()` (`resync_action`): a session the host does not hold is joined as `Subscribing`, the same one never moves backwards (only `Connected` not yet reached is written), and a crate forced-end reason is shown once.
+│  With no crate session, `Subscribing` or `Connected` is a torn read and writes nothing, since that session's end is still queued; any other state ends the held session
 │  A bare `SessionStateChanged(Subscribing)` (a join announces itself with `SessionJoined`) logs a warning. A failed connect before the install writes `Disconnected` with its error from the connect's own result
-├─ The joined session's airports are cached in the host, so remote browsers may subscribe only to them: every session change clears the remote allowed list, and a session's airports are cached only while its token is the host's joined session
-├─ Status is written by read-modify-write under one lock (`update_status`); a `Disconnected`, `WaitingForSession` or `Subscribing` state (the hub drops a connection's subscriptions when its session changes) drops every subscription, in-flight claim and the stored session token and kind that `subscribe_towercab` names.
-│  The join step (`VnasEvent::SessionJoined`) stores the token and kind with `Subscribing`, so a subscribe uses the stored token with no Data API lookup (`joined_session_token` reads `joined_session()` only when none is stored). A CRC join subscribes at once and its airports are filled in later from the Data API (`remember_session`, `sessionFacilities` in `vnasStore`); a room join awaits them, since its airports need no lookup
-├─ `VnasStatus.lastSessionEnd` (`{ reason, forcible }`) records a server-ended session: a non-forcible end (a YAAT room closing) clears when the next session is joined, a forcible one (a kick) at the next connect, and a kick's reason is also shown as the status error. A subscribe that fails with a stale session (token forgotten) or with no connection (a kick tore it down) is ignored, so it never overwrites that reason (`settle_subscribe_failure`)
-├─ On a session change the host emits `vnas-state-changed` first, then the cleared `vnas-subscriptions-changed` list (`session_change_events`), so the frontend has dropped the old session's airports and holds its subscribes (`canSubscribe`, until the joined session is followed) before the cleared list re-runs the subscribe effects.
-│  A `vnas_get_status` snapshot never overwrites the frontend's state, except when the frontend is still `disconnected` and the host reports a live session (a webview reload): it adopts the host's state and resubscribes the airport in view
+├─ The joined session's airports are cached in the host, so remote browsers may subscribe only to them: every session change clears the list, airports are stored only while their token is the host's joined session, and a remote subscribe is checked against the list and claimed under one lock (`claim_remote_subscribe`)
+├─ Status, session, serial and claims share one lock (`StatusCell`); a `Disconnected`, `WaitingForSession` or `Subscribing` state (the hub drops a connection's subscriptions when its session changes) drops every subscription, in-flight claim and the stored session token and kind that `subscribe_towercab` names.
+│  `announce` writes the remote caches and emits the events while the writer still holds that lock, so events leave in write order
+│  The join step (`VnasEvent::SessionJoined`) stores the token and kind with `Subscribing`, and a subscribe names the token its claim read, with no lookup. A CRC join subscribes at once and its airports are filled in later from the Data API (`remember_session`, `sessionFacilities` in `vnasStore`); a room join awaits them, since its airports need no lookup
+├─ `VnasStatus.lastSessionEnd` (`{ reason, forcible }`) records a server-ended session: a non-forcible end (a YAAT room closing) clears when the next session is joined, a forcible one (a kick) at the next connect, and a kick's reason is also shown as the status error. A subscribe that fails with a stale session or with no connection (a kick tore it down) is ignored, so it never overwrites that reason (`settle_subscribe_failure`)
+├─ On a session change the host emits `vnas-state-changed` (`{ state, sessionSerial }`) first, then the cleared `vnas-subscriptions-changed` list (`session_change_events`), so the frontend has dropped the old session's airports and holds its subscribes (`canSubscribe`, until the joined session is followed) before the cleared list re-runs the subscribe effects.
+│  A `vnas_get_status` snapshot does not write `state` or `sessionSerial`, and writes session fields only when its serial is the store's (`available` always; `environment` too, but a read of another session never replaces the held session's own)
+│  The exception (`adoptHostSession`): a `disconnected` page that has not heard of the host's session (a webview reload), or a state no event announces, adopts both, and the caller resubscribes the airport in view
 └─ Session end (server `HandleSessionEnded` or user disconnect) reaches the frontend as the disconnected state, or as waitingForSession when the connection stays (a YAAT room ending), or as subscribing when a room switch joins the next session at once; the crate has already torn the session down (see the crate's docs/ARCHITECTURE.md "Session teardown")
 
 aircraftTimelineStore

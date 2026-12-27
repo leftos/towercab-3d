@@ -47,6 +47,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 - An aircraft that leaves vNAS coverage now eases onto its next VATSIM position over a few seconds instead of jumping there.
 - Aircraft whose VATSIM updates come late now ease onto the new position instead of jumping to it.
 - A moving aircraft no longer vanishes for up to 15 seconds when the vNAS connection drops.
+- Live VATSIM aircraft no longer show up among the simulated ones in a YAAT or Sweatbox session.
+- vNAS updates for your airport no longer stay missing after the CRC or YAAT session changes.
+- When only the airport's vNAS updates fail to start, the app no longer says the sign-in failed.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
 - Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.

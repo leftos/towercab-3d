@@ -13,27 +13,25 @@ import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
 import { useUIFeedbackStore } from '../stores/uiFeedbackStore'
 import { useVatsimStore } from '../stores/vatsimStore'
-import { useVnasStore } from '../stores/vnasStore'
-import type { VnasAircraft, VnasStatus } from '../types/vnas'
+import { isInSession, sessionEnvironment, useVnasStore } from '../stores/vnasStore'
+import type { VnasAircraft, VnasEnvironment, VnasStateChange } from '../types/vnas'
 import { isRemoteMode } from '../utils/remoteMode'
 import { decideRoomAirport } from '../utils/roomAirport'
 import { getRoomAirportNotice } from '../utils/vnasStatusText'
-
-type SessionState = VnasStatus['state']
 
 /** How long the toast saying a room's airport has no tower view stays up */
 const ROOM_AIRPORT_NOTICE_TOAST_MS = 5000
 
 /**
- * Follow the session joined at `serial` (after the store has read its kind and airports):
+ * Follow the session `serial` names (after the store has read its kind and airports):
  * a YAAT room takes the view to its airport, or keeps the current one with a notice when
  * that airport has no tower view. Then subscribe the airport in view, since the hub dropped
  * the old session's subscriptions. Runs once per join, and not at all once a newer join or
  * a disconnect has replaced it; a `connected` from the same session does not stop it.
  */
-async function followJoinedSession(serial: number): Promise<void> {
+async function followJoinedSession(serial: number | null): Promise<void> {
   const vnas = useVnasStore.getState()
-  if (vnas.joinSerial !== serial || !vnas.followPending) {
+  if (vnas.status.sessionSerial !== serial || !vnas.followPending) {
     return
   }
   vnas.clearFollowPending()
@@ -67,26 +65,68 @@ async function followJoinedSession(serial: number): Promise<void> {
   }
 }
 
-/**
- * Stop the VATSIM feed while connected to a non-Live environment, so data from different
- * environments never blends, and restart it on disconnect when VATSIM is the data source.
- */
-function applyDataFeedPolicy(state: SessionState): void {
-  const vnasEnv = useVnasStore.getState().status.environment
-  if (state === 'connected' && vnasEnv !== 'live') {
-    console.log(`[vNAS] Connected to ${vnasEnv} — stopping VATSIM data feed polling`)
-    useVatsimStore.getState().stopPolling()
-  }
+/** Whether the feed is off only because of a session: `applySessionFeed` stopped it, or `startVatsimFeed` skipped it */
+let feedHeld = false
 
-  // followSessionState drops an ended session's aircraft, facility lists and vNAS
-  // observations at disconnected, waitingForSession and subscribing. Only a disconnect
-  // leaves the environment, so only it restarts VATSIM polling, if that's the active data source.
-  if (state === 'disconnected') {
-    const dataSource = useGlobalSettingsStore.getState().realtraffic.dataSource
-    if (dataSource !== 'realtraffic') {
-      console.log('[vNAS] Disconnected — resuming VATSIM data feed polling')
-      useVatsimStore.getState().startPolling()
+/** Whether VATSIM is the data source, so its feed may run at all */
+function isVatsimSource(): boolean {
+  return useGlobalSettingsStore.getState().realtraffic.dataSource === 'vatsim'
+}
+
+/**
+ * Start the VATSIM feed, unless the page is in a session that is outside Live, whose traffic it
+ * would blend with, or whose environment has not been read yet: stopping the feed later does not
+ * discard a fetch already under way. A start held back is made up for once a session turns out to
+ * be Live (`applySessionFeed`) or vNAS disconnects. Every start of the feed goes through here.
+ */
+export function startVatsimFeed(): void {
+  const store = useVnasStore.getState()
+  feedHeld = isInSession(store.status) && sessionEnvironment(store) !== 'live'
+  if (feedHeld) {
+    console.log('[vNAS] In a session outside Live, or not read yet — holding back VATSIM data feed polling')
+    return
+  }
+  useVatsimStore.getState().startPolling()
+}
+
+/**
+ * Set the VATSIM feed by the environment read for the session the page is in: stopped outside
+ * Live, and in Live started again when a session is why it is off. A feed that is off for
+ * another reason (the app's start-up has not reached it, RealTraffic is the source) stays off.
+ */
+function applySessionFeed(environment: VnasEnvironment): void {
+  if (environment === 'live') {
+    if (feedHeld && isVatsimSource()) {
+      console.log('[vNAS] In a Live session — resuming VATSIM data feed polling')
+      startVatsimFeed()
     }
+    return
+  }
+  const { isPolling, stopPolling } = useVatsimStore.getState()
+  if (isPolling) {
+    console.log(`[vNAS] In a ${environment} session — stopping VATSIM data feed polling`)
+    feedHeld = true
+    stopPolling()
+  }
+}
+
+// The read that brings a session's environment can be any status read (the join's, a connect's, a
+// subscribe's), so the feed follows the store rather than one caller. A state event alone brings none.
+useVnasStore.subscribe((store, previous) => {
+  const environment = sessionEnvironment(store)
+  if (environment !== null && environment !== sessionEnvironment(previous)) {
+    applySessionFeed(environment)
+  }
+})
+
+/**
+ * Start the VATSIM feed after a disconnect, when VATSIM is the data source. Only a disconnect
+ * leaves the environment: a session that ends to waiting leaves the feed as it is.
+ */
+function resumeFeedAfterDisconnect(): void {
+  if (isVatsimSource()) {
+    console.log('[vNAS] Disconnected — resuming VATSIM data feed polling')
+    startVatsimFeed()
   }
 }
 
@@ -112,25 +152,27 @@ async function askForMissingAirports(): Promise<void> {
 }
 
 /**
- * Handle one `vnas-state-changed` event: apply the state, tell remote browsers, set the
- * VATSIM feed for it, and follow a joined session.
+ * Handle one `vnas-state-changed` event: apply the state, tell remote browsers, resume the
+ * VATSIM feed after a disconnect, and follow a joined session.
  */
-export async function handleSessionStateEvent(state: SessionState): Promise<void> {
+export async function handleSessionStateEvent(change: VnasStateChange): Promise<void> {
+  const { state, sessionSerial } = change
   console.log('[vNAS] State changed:', state)
-  // Applies the state now, a join's serial included; the status re-read that goes with it
+  // Applies the state and its session's serial now; the status re-read that goes with it
   // (how the last session ended, the joined session's kind) is awaited below
-  const following = useVnasStore.getState().followSessionState(state)
-  const serial = useVnasStore.getState().joinSerial
+  const following = useVnasStore.getState().followSessionState(change)
 
   // Broadcast vNAS state to remote browsers
   const { invoke } = await import('@tauri-apps/api/core')
   invoke('broadcast_vnas_state', { state }).catch(() => {})
 
-  applyDataFeedPolicy(state)
+  if (state === 'disconnected') {
+    resumeFeedAfterDisconnect()
+  }
 
   await following
   if (state === 'subscribing') {
-    await followJoinedSession(serial)
+    await followJoinedSession(sessionSerial)
   }
   if (state === 'subscribing' || state === 'connected') {
     await logSessionInfo()
@@ -204,7 +246,7 @@ export function useVnasEvents(): void {
         const { listen } = await import('@tauri-apps/api/event')
 
         // Listen for state changes
-        unlistenState = await listen<SessionState>('vnas-state-changed', (event) =>
+        unlistenState = await listen<VnasStateChange>('vnas-state-changed', (event) =>
           handleSessionStateEvent(event.payload),
         )
 
