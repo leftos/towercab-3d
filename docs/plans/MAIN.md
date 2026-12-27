@@ -17,19 +17,37 @@
     - [ ] TC3D-578 Model KOAK: Terminal 1 · release vNext
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-663 Model KSJC: Terminal B with its concourse · release vNext
-  - [ ] TC3D-544 Model KSMF scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-647 Model KSMF: walkway from Terminal B to Concourse B · release vNext
-    - [ ] TC3D-649 Model KSMF: Parking Garage 2 · release vNext
+    - [ ] TC3D-685 Model KSJC: Terminal A · release vNext
+    - [ ] TC3D-686 Model KSJC: Signature hangar row · release vNext
+    - [ ] TC3D-687 Model KSJC: rental-car garage · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
+    - [ ] TC3D-690 Model KRNO: control tower · release vNext
+    - [ ] TC3D-691 Model KRNO: main terminal · release vNext
+    - [ ] TC3D-692 Model KRNO: Concourses B and C · release vNext
+    - [ ] TC3D-693 Model KRNO: Grand Sierra hotel tower · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
+    - [ ] TC3D-675 Model KMRY: old terminal · release vNext
+    - [ ] TC3D-676 Model KMRY: new terminal as a closed shell · release vNext
+    - [ ] TC3D-677 Model KMRY: Del Monte Aviation terminal and hangar · release vNext
+    - [ ] TC3D-678 Model KMRY: four north-side hangars · release vNext
   - [ ] TC3D-547 Model KSTS scenery: control tower and key buildings · release vNext
+    - [ ] TC3D-680 Model KSTS: terminal · release vNext
+    - [ ] TC3D-681 Model KSTS: Butler Hangar · release vNext
+    - [ ] TC3D-682 Model KSTS: Vine Jet hangar beside the terminal · release vNext
   - [ ] TC3D-548 Model KAPC scenery: control tower and key buildings · release vNext
+    - [ ] TC3D-694 Model KAPC: control tower · release vNext
+    - [ ] TC3D-695 Model KAPC: Skyservice terminal and hangar · release vNext
+    - [ ] TC3D-696 Model KAPC: Atlantic Aviation terminal and hangar · release vNext
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
+    - [ ] TC3D-697 Model KSFO: Harvey Milk Terminal 1 with Boarding Area B · release vNext
+    - [ ] TC3D-698 Model KSFO: Superbay hangar · release vNext
+    - [ ] TC3D-699 Model KSFO: Terminal 2 with Boarding Area D · release vNext
+    - [ ] TC3D-700 Model KSFO: Boarding Areas G and A · release vNext
+    - [ ] TC3D-701 Model KSFO: Grand Hyatt hotel · release vNext
+    - [ ] TC3D-702 Model KSFO: United maintenance hangars · release vNext
   - [ ] TC3D-592 Lighten the red tower lamps at KSFO, KLAX and KDEN by day · release vNext+1
 - [ ] TC3D-480 List a scenery model that only an inset fails to load in the Mods tab · release vNext+1
 - [ ] TC3D-533 Scenery checker: shared tangents, unchecked references and slow material lists · release vNext+1
-- [ ] TC3D-554 Stand the default camera on the scenery tower's own ground · release vNext+1
 - [ ] TC3D-595 Remove the faint lines on KOAK's base building seen from 1 km · release vNext+1
 - [ ] TC3D-631 KOAK's cab window bars end in mid-air · release vNext+1
 - [ ] TC3D-653 Model the ramps of KSMF's raised departures road · release vNext+1
@@ -66,9 +84,9 @@
 
 ### No milestone
 - [ ] TC3D-606 Tint the sheen on wet ground with the clearing sky, not the fog grey · release vNext+1
-- [ ] TC3D-334 Upscale the cloud pass temporally with a depth-aware upsample · release vNext
 - [ ] TC3D-497 Draw blowing and drifting snow low over the ground (BLSN, DRSN) · release vNext+1
 - [ ] TC3D-659 Give an inset the main view's cloud drift when it opens · release vNext+1
+- [ ] TC3D-688 Remove the still speckle in low clouds at High weather quality · release vNext+1
 
 ## OSM buildings
 
@@ -115,8 +133,8 @@
 ### No milestone
 - [ ] TC3D-365 Crate connect: close two failed-connect state windows
 - [ ] TC3D-664 Send the session's airports to remote browsers when the vNAS session changes · release vNext+1
-- [ ] TC3D-667 Check the state of the sign-in callback before redeeming its code · release vNext
 - [ ] TC3D-670 Stop the RealTraffic feed too in a YAAT or Sweatbox session · release vNext+1
+- [ ] TC3D-705 Keep a failed or replaced vNAS sign-in from ending the newer one · release vNext+1
 
 ## MSFS model converter
 
@@ -133,18 +151,15 @@
 - [ ] TC3D-267 Add fixture tests to the converter's Rust and TypeScript layers
 
 ### No milestone
-- [ ] TC3D-315 Harden the conversion owner: bounded kill, orphaned remote jobs, case-insensitive dedupe · release vNext
 - [ ] TC3D-496 Mark an MSFS aircraft folder for re-reading whenever any read in it fails · release vNext+1
 - [ ] TC3D-514 Convert MSFS models for remote browsers when no cache folder is set · release vNext+1
 - [ ] TC3D-594 Scan a model source once when it is switched on, not twice · release vNext+1
 - [ ] TC3D-617 Show newly converted aircraft models after Clear Cache · release vNext+1
+- [ ] TC3D-684 End the whole converter process tree on macOS and Linux
 
 ## Aircraft motion model
 
-### feat/aircraft-motion merge (#264) (19/33 done)
-- [ ] TC3D-304 Test the phase-state drop on a scrub back and size the RealTraffic regression tolerance · release vNext
-- [ ] TC3D-299 Bound when the departure Rolling label ends in the motion suite · release vNext
-- [ ] TC3D-298 Split stabilizePhase and detectRawFlightPhase and drop their dead state · release vNext
+### feat/aircraft-motion merge (#264) (22/33 done)
 - [ ] TC3D-296 Read VATSIM touchdown within 1.5 s of the true touchdown · release vNext
 - [ ] TC3D-285 Spin VATSIM wheels backwards on pushback
 - [ ] TC3D-284 Stop scanning every observation per frame for the newest height sample
@@ -173,7 +188,6 @@
 - [ ] TC3D-340 Split runInterpolationFrame into per-stage functions · release vNext
 - [ ] TC3D-342 Learn resting height only from aircraft in contact, capped per callsign · release vNext
 - [ ] TC3D-362 Ease the drawn height correctly when display time goes back mid-transition · release vNext
-- [ ] TC3D-374 Verify four unverified review findings on feat/aircraft-motion · release vNext
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
 - [ ] TC3D-379 Keep a hovering helicopter out of lane B contact entry · release vNext
 - [ ] TC3D-391 Tidy the contact hold's stillness limits after TC3D-371 · release vNext
@@ -181,8 +195,7 @@
 - [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext
 - [ ] TC3D-426 Parked-bracket ramp follow-ups: late receipt, heading and height on late capture, ramp vertical rate · release vNext
 - [ ] TC3D-452 Draw a helicopter hovering under 5 kt at its reported height · release vNext
-- [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height · release vNext
-- [ ] TC3D-458 Stop vNAS departures slowing onto the runway from reading Roll Out · release vNext
+- [ ] TC3D-457 Tell a slow light aircraft in strong wind from one taxiing at a wrong height
 - [ ] TC3D-523 Set the traffic range back to the tower after following a far aircraft · release vNext+1
 - [ ] TC3D-524 Lower a followed aircraft's gear by the ground under it, not the selected airport's elevation · release vNext+1
 - [ ] TC3D-588 Drawn aircraft stand still for one frame at each new report · release vNext+1
@@ -191,6 +204,10 @@
 - [ ] TC3D-661 Ease an aircraft's position when it goes from extrapolation, or a wait, into a bracket
 - [ ] TC3D-665 Ease an aircraft into vNAS coverage instead of jumping it to its first sample · release vNext+1
 - [ ] TC3D-666 Hold the drawn heading, not the sample's, when vNAS drops · release vNext+1
+- [ ] TC3D-683 Size the RealTraffic phase tolerance from a recorded session
+- [ ] TC3D-703 Start afresh when a replay is imported over an open one · release vNext+1
+- [ ] TC3D-704 Split the last long functions of the flight phase detector · release vNext+1
+- [ ] TC3D-707 Label an aircraft by the runway it is on, not the nearest threshold's · release vNext+1
 
 ## Remote server hardening
 
@@ -284,11 +301,8 @@
   - [ ] TC3D-121 Read back every __tc3d write and fail on a changed value
   - [ ] TC3D-443 Refuse a second agent driving the same running app
 - [ ] TC3D-312 Run independent prek hooks in parallel with priority groups (both repos)
-- [ ] TC3D-317 Expose the interpolated aircraft on window.__tc3d · release vNext
-- [ ] TC3D-366 Count module re-evaluation after vi.resetModules in the test CPU budget · release vNext
 - [ ] TC3D-400 Keep the vNAS repo token out of the runner's global git config in CI
 - [ ] TC3D-402 Make the dev API proxy test prove its 403 came from the dev server
-- [ ] TC3D-420 Run the crate's tests with cargo-nextest and a test-release profile · release vNext
 - [ ] TC3D-462 Route vNAS builds and checks: paired worktrees, a loud vNAS skip, no --local
 - [ ] TC3D-502 Route the app's debug cargo builds to the builder instead of --local · release vNext+1
 - [ ] TC3D-536 Raise the Rust toolchain to 1.101.0
@@ -301,7 +315,6 @@
 
 ## Dependency updates
 
-- [ ] TC3D-442 Move to TypeScript 7 (PR #273) · release vNext
 - [ ] TC3D-570 Review and land the open Dependabot pull requests
 
 ## Design track
@@ -321,7 +334,7 @@
 - [ ] TC3D-159 Design VR on Cesium through WebXR
 - [ ] TC3D-185 Design night and dusk lighting that follows natural light across the whole scene · release vNext+2
 - [ ] TC3D-210 Replace the terrain flattening with the greenfield airfield surface · release vNext+1
-- [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext
+- [ ] TC3D-363 Draw a pushback tug hitched to an aircraft that is pushing back · release vNext+1
 
 ## Cleanup singles
 
@@ -370,18 +383,21 @@
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
 - [ ] TC3D-660 Review the app's own words for the habits of LLM prose
 - [ ] TC3D-672 Stop the ground turning noisy yellow just before sunset with night darkening on
+- [ ] TC3D-706 Move KRNO's built-in tower position to the tower in use · release vNext+1
+- [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext+1
 
 ## Design files
 
 - [aircraft-motion-review.md](aircraft-motion-review.md) — TC3D-52, TC3D-53, TC3D-181, Aircraft motion model
 - [aircraft-orientation-yaat-data.md](aircraft-orientation-yaat-data.md) — TC3D-52
-- [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, TC3D-334, Babylon to Cesium migration
+- [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, TC3D-108, Cinematic camera
 - [macos-release.md](macos-release.md) — TC3D-671
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
 - [osm-buildings.md](osm-buildings.md) — TC3D-168, TC3D-169, TC3D-170, TC3D-171, TC3D-172, TC3D-174, OSM buildings
+- [pushback-tug.md](pushback-tug.md) — TC3D-363
 - [releases.md](releases.md) — Babylon to Cesium migration
 - [remote-server-security.md](remote-server-security.md) — TC3D-175, TC3D-176
 - [rendering-engine-audit.md](rendering-engine-audit.md) — TC3D-12, TC3D-13, Documentation
