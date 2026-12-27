@@ -75,7 +75,7 @@ Source: scripts/dev/devApi.ts; .mcp.json; the `vite:headless` script in package.
 
 Stills of the running app come from `scripts/dev/stills/shoot.ts`, which reads a small JSON plan (`scripts/dev/stills/plans/example.json`; the fields are in `scripts/dev/stills/plan.ts`), starts its own dev server and headless browser and stops them. It runs on the Windows gate builder:
 
-`pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>] [--out <folder>]`
+`pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- pnpm exec node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>] [--out <folder>]`
 
 A run on this PC goes through `tools/gate.ps1 run` with `--local` and a `--reason`.
 
@@ -109,7 +109,7 @@ Every build is served with its own Vite and this repo's dev API, so each tree ne
 
 On the Windows gate builder, take each build by itself. Make a worktree of its tag, copy `scripts/dev` of this repo to `<tag tree>/.tmp/routed/stills-tool/dev`, and run from this repo, with the paths after `--` read from the tag tree:
 
-`pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --cd <tag tree> --log <log> --timeout 1200 --slot heavy --os windows -- node .tmp/routed/stills-tool/dev/stills/compare.ts .tmp/routed/stills-tool/dev/stills/plans/release.json --builds <label>=.,<label>=.,<label>=. --take <label>`
+`pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --cd <tag tree> --log <log> --timeout 1200 --slot heavy --os windows -- pnpm exec node .tmp/routed/stills-tool/dev/stills/compare.ts .tmp/routed/stills-tool/dev/stills/plans/release.json --builds <label>=.,<label>=.,<label>=. --take <label>`
 
 Give every run the same plan file and the same list of labels. Copy each run's output folder from its tag tree to `<folder>/<label>/`, then join them on this PC with `node scripts/dev/stills/compare.ts --join <folder>`, which writes `<view>.png` and one merged `report.json` into `<folder>`. Reports of another plan, date or list of builds are refused.
 

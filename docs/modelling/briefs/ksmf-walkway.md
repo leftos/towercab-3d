@@ -322,7 +322,7 @@ Three, all drawn by the script. No photo and no drawing is used.
 
 ## Stills
 
-**Solved** cameras go into `views.photo`: eye in u, v and height, yaw anticlockwise from +X. The photos lie in `X:/dev/towercab-3d.wt/tc3d-647/.tmp/dossier/`; P-74 in `X:/dev/towercab-3d.wt/tc3d-544/.tmp/dossier/ph/p74/`. A missing one is fetched again from its link in the dossier.
+**Solved** cameras go into `views.photo`: eye in u, v and height, yaw anticlockwise from +X. The photos lie in `X:/dev/towercab-3d.wt/tc3d-647/.tmp/dossier/`; P-74 in `X:/dev/towercab-3d.wt/_kept/ksmf-544-dossier/ph/p74/`. A missing one is fetched again from its link in the dossier.
 
 | Still | Camera | Compare with |
 |---|---|---|

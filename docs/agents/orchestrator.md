@@ -31,7 +31,7 @@ Each runs as `pwsh -NoProfile -File tools/gate.ps1 run --log <log> --timeout <n>
 
   A run that draws the globe on the Windows builder (a set of stills) goes through `scripts/dev/gate-with-ion-token.ps1` in place of `tools/gate.ps1 run` (`docs/DRIVING_CONVENTIONS.md`, the headless rule).
 
-  App stills are taken there too: `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>]` (`docs/DRIVING_CONVENTIONS.md`, "Take app stills with the tracked script").
+  App stills are taken there too: `pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --log <log> --timeout 1200 --slot heavy -- pnpm exec node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>]` (`docs/DRIVING_CONVENTIONS.md`, "Take app stills with the tracked script"). It starts with `pnpm exec`, since the builder installs the packages only before a command whose first word is a package runner.
 - A Blender run through `scripts/scenery/blender-job.ps1` carries neither `--desktop hidden` nor `--local`, `--install` included.
 - A commit, whose prek hook runs Biome on staged files: `--log .tmp/commit.log --timeout 300 --slot light -- git commit -F .tmp/msg-<slug>.txt`. A push runs bare (`git push`), never under the gate: its pre-push hooks run their type check and clippy through the gate themselves (clippy with `TC3D_CHECK_BUILD=1`), and a nested gate is refused.
 
