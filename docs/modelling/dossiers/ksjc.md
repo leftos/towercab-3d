@@ -642,7 +642,7 @@ All L, 14 April 2020, good to 0.2 m. The same in NAIP of 29 May 2024.
 
 - **Terminal side**: straight at V 85.9 from U 84 to 384.
 - **North nose**: round. Through U 84, V 86; 76, 90; 73.1, 99.5; 76, 111; 79, 116.5; 85, 120.6.
-- **River side**, V by U:
+- **River side**, V by U. **Across the mouth of the notch, U 163 to 197.5, the mesh stands free and ends at 37.3**, with no band and no rim (L):
 
 | U | 91 | 109 | 127 | 145 | 163 | 199 | 220 | 240 | 260 | 280 | 300 | 320 | 340 | 360 | 380 | 402 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -659,13 +659,15 @@ All L, 14 April 2020, good to 0.2 m. The same in NAIP of 29 May 2024.
 |---|---|---|
 | Rim, all round | **41.35**, 27.6 m above the pavement | L |
 | Roof deck | 40.4 to 40.6 | L |
-| Parapets of the levels, south end, tops | 19.1, 22.9, 26.6, 30.2, 33.8, 37.6 | L |
+| Parapets of the levels, south end, tops | 19.05, 22.8, 26.5, 30.2, 33.9, 37.6 | L |
+| Openings over them, south end | 1.8 m high, so each concrete band is 1.9 m high | L, M |
 | Floor beams, south end, top | 18.4, 22.1, 25.8, 29.5, 33.2, 36.9 | L |
 | Storey height | **3.71 m** | L; P 12 ft 2 in, the same |
 | Screens, top edge | 37.3 | L |
 | Screens, foot | 18.7 | L, M |
 | Concrete beam under the screens, foot | about 17.4 | M |
-| Mesh, foot rail and head rail of the dotted part | 18.3 and 37.3 | L |
+| Mesh, foot and head rail of the dotted part | 18.65 and 37.3 | L |
+| Ledge along the mesh's foot, sloping | 18.65 at the mesh, 18.2 at 1.25 m out | L |
 | Plant boxes on the roof | 45.8 to 46.0 | L |
 
 - **No published height was found.** Levels are given as seven and eight; the lidar has seven decks with the ground, and the roof, which carries no cars.
@@ -681,12 +683,13 @@ All L, 14 April 2020, good to 0.2 m. The same in NAIP of 29 May 2024.
 | V | 95 to 155 | 95 to 168 | 110 to 175 | 121.5 to 179 | 121.5 to 179 | 105 to 179 | 95 to 174 | 150 to 167 |
 
 - **Two plant boxes**, U 277.6 to 290.2 and 291.6 to 304.8, V 96.2 to 100.8, top 45.8 with a rim at 46.0. Pale grey louvred screens (F). They are the highest thing on the building.
+- **Panel antennas**, white, in three groups on the rim: on the nose, near U 280 and near U 312, up to 3 m over it (M, film of March 2026). The lidar has none of them.
 - Smaller: a box at U 158.6 to 163.8, V 134 to 140, top 44.5; a unit at U 254, V 96, 43.1; one at U 272.5, V 108.5, 42.7. A row of small vents along V 91.5, 0.3 to 1.2 m high, every 9 to 11 m.
 - North of U 187 the roof is otherwise bare.
 
 ### Terminal side: eight curved screens
 
-This is the side the tower sees. Behind the screens stands a flat wall of **fine grey metal mesh** at V 85.9, up to the rim, in panels 3.65 m wide (M, October 2025), open to the dark decks in the gaps.
+This is the side the tower sees. A flat **fine grey metal mesh** at V 85.9, in panels 3.66 m wide (M), runs over all the screens from 37.3 to the rim and fills the gaps between them. **Behind the screens there is none**: the bare decks show past both edges of each screen, and in a strip of about 1.2 m beside the next one (L, M).
 
 | Screen | U | Foot |
 |---|---|---|
@@ -696,16 +699,16 @@ This is the side the tower sees. Behind the screens stands a flat wall of **fine
 | 4 | 216.5 to 247.5 | 18.7 |
 | 5 | 253 to 284.5 | 18.7 |
 | 6 | 289.5 to 322 | 18.7, over the main entrance |
-| 7 | 327.5 to 358.5 | 16.6 at U 330 to 341, else 18.7 |
+| 7 | 327.5 to 358.5 | 18.7. The level surface at 16.6, U 330 to 342.5, V 82 to 85, is a low flat canopy (L) |
 | 8 | 364 to 384.5 | 18.7 |
 
 - **Shape in section** (L): bowed toward the road. V 84.3 at the foot, **83.8 at elevation 25 to 30**, 84.1 at 33, 84.5 at 36, 85.0 at the top edge, 37.3. The deepest gap to the mesh is 2.1 m.
-- **Level ribs** all the way up, about 0.3 m apart (M).
+- **Level ribs** all the way up, 0.30 m apart (M).
 - **Each screen is two sheets**, an upper one over a lower one that sits a little deeper. The upper one's lower edge is a white rail in a long flat arc. The upper sheet looks paler.
 - **The arcs make one long wave along the front.** Elevation of the rail: 14.6 at U 100, 20.9 at 120 (L); 26.6 at 141.5, 27.9 at 147, 32.2 at 179.5, about 32.7 at 185 to 211, 32.4 at 216.5, 28.2 at 247.5 (M).
-- South of that it falls to about 18.7 at U 281, stays under the foot along screen 6, is lowest at U 330 to 341 (16.6), and rises again (L, less sure). On screen 8 it climbs from the north edge to the south, about 22 to 26 (F, film at 40 s).
-- **White curved edge tubes** close each screen's south side, with white braces back to the concrete in the 5 to 5.5 m gaps. In the gaps the concrete floors and rails show, one a storey (F, October 2025).
-- **Ground floor**: open and dark, round and square concrete columns about 18 m apart, a pale beam above. Flat white canopies at the two entrances: U 184 to 211, top 18.8 and U 298 to 322, V 70 to 84, top 17.9 to 18.9 (L).
+- South of that it falls from 26.9 at U 253 to 18.7 at U 281.5 (L, M). Screen 6 has no rail. On screen 7 it rises from 18.7 at U 328.5 to 26.7 at 358.5, on screen 8 from 28.0 at 364 to 31.1 at 384.4 (L, M; film of March 2026 at 28 and 44 s).
+- **White curved edge tubes** close both sides of each screen, with white zigzag braces back to the concrete, two a storey. In the gaps the concrete floors and rails show, one a storey (F, October 2025).
+- **Ground floor**: open and dark, round and square concrete columns about 18 m apart, a pale beam above. Flat white canopies at the two entrances, V 82.9 to 86, top 18.85: U 184 to 211 and U 290 to 322 (L).
 - White letters stand on both canopies. They are signs: leave them off.
 
 ### River side: the plain dotted mesh
@@ -714,8 +717,8 @@ What the artwork is made of, so that a plain screen can take its place:
 
 | Property | Value | Basis |
 |---|---|---|
-| Run | from U 92 on the terminal side round the nose and along the whole river side to U 402, 380 m | L; P 1,250 ft, 381 m |
-| Dotted height | 18.3 to 37.3, 19 m | L; P 62 ft, 18.9 m |
+| Run | from U 86.5 on the terminal side (M) round the nose and along the whole river side to U 402, 378 m | L; P 1,250 ft, 381 m |
+| Dotted height | 18.65 to 37.3, 18.65 m | L; P 62 ft, 18.9 m |
 | Plain mesh band above | 37.3 to 41.35 | L |
 | Panels | 107 for the whole run, so about **3.55 m wide**, one panel high | P count; I size |
 | Outer layer | chain-link fence, 2 in, 51 mm diamonds | P |
@@ -729,18 +732,18 @@ Sources: the [artist's page](https://christianmoeller.com/Hands-1), the [nationa
 - **Set them on a regular diagonal grid, the same everywhere.** No cluster, gradient or outline: any change of density begins to draw a picture.
 - **Overall tone**, March 2026, in open shade under a blue sky: the whole dotted field averages `#5E6B81`, the bare mesh above it `#405664`, a dot `#A3C1D2` or lighter. The field is thus about 9 L\* lighter than the bare mesh.
 - **Build** one tile that wraps both ways: ground `#4A4F54`, dots `#E4E5E3`. At 300 m a dot is about a quarter of a pixel, so the far tone is what counts: about `#6A6E72` (F). The relief is under 0.01 m, so colour only.
-- Panel joints: fine upright lines, 3.55 m apart. A thin rail at 18.3 and one at 37.3.
-- Below 18.3 the ground floor is set back 1 to 2 m, dark, partly behind a green hedge, with a car exit near U 170 (F, drive).
+- Panel joints: fine upright lines, 3.55 m apart. A thin rail at 37.3. Two open slits, U 197.5 to 198.1 and 290.75 to 291.2 (L).
+- Below the ledge a **dark brown wall** stands in line with the mesh, partly behind a green hedge (L, F, drive). Openings at U 109 to 119.5 and U 142.5 to 160, the car entrance (L, F).
 
 ### South end and round ramps
 
-- **South end**: bare concrete. Seven open levels in four bays, beams about 1 m deep with a cable rail to 0.7 m above, and three small white rooms hung in the second bay from the river, on the upper levels (F, March 2026). The mesh ends at the corner in a clean upright edge.
-- **Two round ramps**, light concrete drums with an open well: outside radius 13.6 m, inside 5.7 m (L).
+- **South end**: bare concrete. Seven open levels in three bays, bands 1.9 m deep and openings 1.8 m high, and small white rooms in the middle bay, V 158 to 161, one on each level seen, five in all (M, F, drive). The mesh ends at the corner in a clean upright edge.
+- **Two round ramps**, light concrete drums with an open well: outside radius 13.9 m, inside 5.7 m (L).
 
 | Ramp | Centre | Top, rising to the link | Link |
 |---|---|---|---|
-| In the notch | U 184, V 146.2 | 33.0 to 37.2 | to the main block at U 198 |
-| South end | U 399, V 126 | 33.7 to 37.8 | to the main block at V 141 |
+| In the notch | U 184.2, V 146.3 | deck 33.1 to 36.8, parapet 1.25 m over it | to the main block at U 198 |
+| South end | U 399.1, V 125.8 | deck 33.0 to 36.7, parapet 1.25 m over it | to the main block at V 141 |
 
 - Their walls are plain bands with long openings, one a storey. Stair blocks beside them: U 194 to 198, V 113 to 122 and U 384 to 388.5, V 106 to 114, tops about 35, corners to 37.8.
 
@@ -774,13 +777,13 @@ The October 2025 photo is in sun, slightly blue: concrete reads `#C5C6C8`, the w
 
 From the [night film of May 2025](https://www.youtube.com/watch?v=Lp67Ag3VSes), seconds 142 to 158, seen from the airfield.
 
-- **The gaps between the screens glow violet-blue**, floor by floor, from the foot to the top. At least six of the seven are lit. This rests on one film of one night; the colour may change.
+- **The gaps between the screens glow violet-blue**, floor by floor, from the foot to the top. At least six of the seven are lit. The [dusk film](https://www.youtube.com/watch?v=j_pMzvOY3X0) put online in April 2021 shows the same colour in three gaps, from 400 s on. The colour may change.
 - The screens themselves are washed pale and warm, evenly.
 - A row of small warm white lamps runs along the roof edge.
 - **The south end is the brightest part**: seven levels of open deck, warm white, with bright lamps.
 - **River side**: small lamps in the decks shine through the mesh, a dozen or so to a stretch of 50 m ([photo of December 2010](https://commons.wikimedia.org/wiki/File:Hands,_San_Jose,_California_2010.jpg)). The mesh itself is not floodlit in it. Nothing newer shows that side after dark.
 - **Red obstruction lights are real here.** One stands on the terminal-side rim at U 202, a red lens on a short white post: seen by day in October 2025 and lit in May 2025. Two small fittings on the plant boxes at U 284 and 298 (day, December 2025) fit two red lights in the night film.
-- Two more red lights show near the south corner, U 371 and 384 (M, about 5 m). All burn in every frame looked at; whether they flash is UNCONFIRMED. The FAA obstacle file has no entry for the garage.
+- Two more red lights show near the south corner, U 371 and 384 on the front's plane (M, about 5 m). They fit the posts the lidar has on two corners, U 384, V 86 and U 402, V 173, tops 42.4 to 42.6. All burn in every frame looked at; whether they flash is UNCONFIRMED. The FAA obstacle file has no entry for the garage.
 
 ### What a controller would notice
 
@@ -853,7 +856,7 @@ The Commission's project list of August 2026 has no Terminal B extension in it.
 | Terminal A's pier, height in OSM | 20.82 (OSM); 19.7 to 20.15 (lidar) | lidar |
 | Street works before Terminal A, end | October 2027 (council paper); autumn 2028 (Commission slides) | autumn 2028, the later source |
 | Garage, number of levels | seven (city, press); eight (engineer) | seven decks and an unused roof, counted in the lidar |
-| Garage, mesh length | 1,200 ft, 366 m (city); 1,250 ft, 381 m (artist) | 380 m, lidar |
+| Garage, mesh length | 1,200 ft, 366 m (city); 1,250 ft, 381 m (artist) | 378 m, lidar |
 | Garage, number of dots | 360,000 (press, 2009); 400,000 (artist) | 400,000 |
 | Garage, solar panels | 4,660 and 4,680 | not needed: rows from the lidar |
 
@@ -880,8 +883,7 @@ The Commission's project list of August 2026 has no Terminal B extension in it.
 | Terminal A: lamps on the building, red lights | none; warm glass bands, pier walls floodlit |
 | Terminal A: roofs after the roofing works of 2024 and 2025 | white as in NAIP 2024 |
 | Whether the app draws Terminal A's neighbours, whose outlines have parts | look before the brief is written |
-| Garage: arcs of screens 5 to 8 | a long wave, low at U 281 and 335, 26 at the south end |
-| Garage: number, place and flash of the red lights | steady, at U 202, 371 and 384 on the rim and on both plant boxes |
+| Garage: whether the red lights flash | steady; one at U 202, two on the south corners, two on the plant boxes |
 | Garage: the violet light's hours and whether its colour changes | violet-blue in all seven gaps |
 | Garage: river side at night since 2010 | small warm lamps behind the mesh, no floodlight |
 | Garage: ramps' openings | one long opening a storey |
