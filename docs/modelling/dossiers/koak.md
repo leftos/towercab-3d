@@ -1,6 +1,8 @@
 # KOAK modelling dossier
 
-Oakland as it stands: the control tower with its base building and solar car shelters (dedicated 22 November 2013), the ground run-up enclosure (2002) and the Oakland Maintenance Center hangar (1973). Issues TC3D-576 (Model KOAK: control tower and ground run-up enclosure) and TC3D-577 (Model KOAK: Oakland Maintenance Center hangar).
+Oakland as it stands: the control tower with its base building and solar car shelters (dedicated 22 November 2013), the ground run-up enclosure (2002), the Oakland Maintenance Center hangar (1973), Terminal 1 (1962), and on the North Field the twin vaulted hangars, the Aviation Museum's hangar and its Short Solent flying boat.
+
+Issues TC3D-576 (Model KOAK: control tower and ground run-up enclosure), TC3D-577 (Model KOAK: Oakland Maintenance Center hangar), TC3D-578 (Model KOAK: Terminal 1) and TC3D-579 (Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat).
 
 ## Read this first
 
@@ -9,6 +11,10 @@ Oakland as it stands: the control tower with its base building and solar car she
 - **The hangar's trusses do not fan out.** Eleven parallel truss planes, in four groups, run straight across the roof from door side to door side.
 - **The hangar is to be demolished and not replaced.** The airport's environmental report of October 2024 says so. It still stood on 24 March 2026.
 - **The Commons aerial labelled March 2026 is from March 2025.**
+- **Terminal 1's vaults fan out from one centre.** There are 27, each 2.175 degrees wide, high at the kerb and low in the middle. The tower sees their back.
+- **The ticketing hall is to be demolished, but not soon.** The plan of 2024 says 2030, and work had not started in November 2026.
+- **The twin hangars are true twins** in their vaults, within 0.05 m. Their low annexes and door colours differ.
+- **The Solent is almost hidden from the cab** by the sheds in front of it.
 
 ## How to read the numbers
 
@@ -21,6 +27,13 @@ Oakland as it stands: the control tower with its base building and solar car she
 - **Aerial**: [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer), **24 March 2026**, 0.34 m pixels, stated accuracy 8.5 m. Zoomed in to its closest level it is an older image, of 7 March 2025.
 - **OSM** ids, tags and geometry were read from the OSM API on 24 December 2026.
 
+### Sources of the Terminal 1 and North Field chapters
+
+- **No number in these chapters comes from Esri imagery.** Plan and heights are from the same lidar, flown over both areas on 14 August 2019, with 33 returns a square metre.
+- **NAIP**, the free aerial photo of the US farm service, 0.6 m pixels: [20 May 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/37122/m_3712223_nw_10_060_20240520.tif) and [18 May 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/37122/m_3712223_nw_10_060_20220518.tif). White roofs are burnt out in 2024, so roof colours are read in 2022.
+- **Sentinel-2**, 10 m pixels, scene S2B_10SEG_20261214: used only to see that each building still stands. Contains modified Copernicus Sentinel data 2026.
+- **OSM** was read again from the OSM API on 26 December 2026.
+
 ### How the photos were measured
 
 | Photo | Used for | Misfit |
@@ -28,6 +41,11 @@ Oakland as it stands: the control tower with its base building and solar car she
 | [Tower from the east-south-east, 25 October 2021](https://commons.wikimedia.org/wiki/File:Oakland_Interrnational_Airport_in_California,_Oct_2021.jpg) | flare, cab, whole tower outline | 0.6 pixel, 0.15 m |
 | [Whole airport from the west, 22 August 2022](https://commons.wikimedia.org/wiki/File:Oakland-International-Airport-Aerial.jpg) | all three subjects at once | 1.4 pixels, 1.7 m |
 | Hangar from the north-west, 5 February 2018, photograph 6 in [Appendix H](https://www.iflyoak.com/wp-content/uploads/2024/10/Appendix-H_Cultural-Resouces-Inventory-and-Evaluation.pdf) (PDF page 107) | gables, trusses, doors | 1.4 pixels, about 0.4 m |
+| Terminal 1 from runway 30, 11 August 2026, [film](https://www.youtube.com/watch?v=8WWYWP9Dcg8), 515 s in | concourse end, main block | 3.1 pixels, about 0.6 m |
+| Terminal 1's vaults from the main block, October 2022, photograph 4 in the [cultural report](https://ceqanet.lci.ca.gov/2021050164) | back of the hall | 1.4 pixels |
+| Terminal 1's kerb from the north, October 2022, photograph 1 in the same report | front of the hall | 2.5 pixels, about 0.2 m |
+| [Hangar 8 from the south-east](https://www.airforcebase.net/trips/wander/Oakland_NAS_CA_20171008_14.jpg), 8 October 2017 | doors of the twin hangars | 3.1 pixels, about 0.2 m |
+| Museum and Solent from the south, 15 March 2026, [film](https://www.youtube.com/watch?v=uwgElOkyo2Q), 20 s in | Solent, west gable | 4.4 pixels, about 0.1 m |
 
 The cameras are under "Silhouette check".
 
@@ -337,6 +355,320 @@ way/23631695 (building=hangar, no height) covers the hangar **and the office blo
 - Its edges lie within 1.2 m of the lidar, except the north-east door side, which is drawn 3.5 m short.
 - The north-west annex and the sheds beyond it are not in it. The model must bring the annex.
 
+## Terminal 1
+
+### Present state
+
+- **It stands.** A Sentinel-2 picture of 14 December 2026 shows every part of the outline, and [a passenger's film of 11 August 2026](https://www.youtube.com/watch?v=8WWYWP9Dcg8) shows the concourse and the main block from the runway. The roofs match the lidar of 2019 and the NAIP photo of 20 May 2024.
+- Four parts, by the Port's numbers: the curved **ticketing hall** (M101, 1962) with its row of thin concrete vaults, the square **main block** (M102) with a wing to the north-west, and the **concourse** (M103), which got its upper floor in the 1980s.
+- The old control tower on the main block is gone (2013). Pictures before that, and many after, still show it or its scaffold.
+- **The ticketing hall is to be demolished**; the main block and the concourse are to be modernised and kept. See "Planned works and demolition".
+
+### Local frame
+
+- **u** runs along the main block and the concourse at bearing **36.8**, toward the kerb, and **v** along 306.8, toward the cargo area. Zero is the middle of the main block. Zero height is **2.40 m** elevation, about the apron.
+- Origin: **37.712280, -122.214484**, 1,032 m from the tower at bearing 140.7. `rotation` is 36.8.
+- Ground: apron -0.1 m, kerb road 0.9 to 1.1 m, the yard north-east of the wing 0.7 to 1.9 m.
+- **The hall has its own centre**: u 228.3, v -61.9 (37.713594, -122.212371). Its front, back and vaults are all arcs and rays about that point. R is the distance from it, and T the compass bearing from it.
+
+### Ticketing hall
+
+**27 equal vaults, side by side like slices of a ring.** Each is 2.175 degrees wide, from T 216.55 to 275.28, so it is 5.40 m wide at the kerb and 6.83 m at the back (L, regular within 0.05 degrees). The hollow side faces the kerb, north-east.
+
+Every vault runs along its ray from R 142.2, over the kerb, to R 180, over the back wall. It sags in the middle and rises to both ends, more at the kerb (L, middle of three vaults, within 0.1 m):
+
+| R | 142.2 | 145 | 148 | 152 | 156 | 160 | 162.5 | 165 | 168 | 172 | 176 | 179.5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Crown | **7.95** | 7.6 | 7.2 | 6.65 | 6.1 | 5.6 | 5.3 | 5.25 | 5.45 | 5.75 | 6.0 | 6.3 |
+| Valley | 6.5 | 6.2 | 5.5 | 5.4 | 5.1 | 4.95 | 4.9 | 4.9 | 4.85 | 4.9 | 4.9 | 5.7 |
+
+- **Cross-section**: a smooth arch, round at the crown and meeting its neighbour in a sharp valley. At R 143 the heights are 6.65, 7.05, 7.5, 7.8 and 7.9 m at 0.02, 0.1, 0.2, 0.35 and 0.5 of the width (L).
+- The last 3 m at the back flatten a little: the valleys climb by 0.8 m to the edge.
+- The shell's free edge is thin. 0.15 m would do (F).
+- **Steel canopy along the kerb**, R 139.1 to 142, T 216.5 to 275.4: 6.85 m high at the road, falling to 6.2 m at the shell (L). It is a flat corrugated deck on pale steel beams. It hides the feet of the arches from the road, and only the crowns show over it.
+- **Flat strip behind**, R 180.5 to 189.6, T 237.5 to 275.2: roof 5.0 to 5.15 m (L). It roofs the baggage yard. Its south-west side is open and very dark, with carts inside.
+- **Front**: concrete columns with forked arms under the shell, then a dark glass wall with white rails, set back in the shade. How far back is not known; the laser saw only the canopy.
+- **North-west end**: a low block, u 124 to 142, v 90 to 113, 3 to 4.4 m high, and a shelf 4.2 to 5.25 m high along the hall's end wall (L).
+
+### End vault and joining blocks
+
+| Part | Plan, u and v | Height | Basis |
+|---|---|---|---|
+| End vault, one large wave across v | u 52.2 to 81.6, v -94.8 to -69.9 | eaves 7.1 m, crown **9.25 m** at v -83 | L |
+| Its shape | v -96, -92, -90, -88, -86, -84, -80, -78, -76, -74, -72 | 7.1, 7.45, 8.0, 8.65, 9.1, 9.25, 8.95, 8.4, 7.75, 7.35, 7.15 m | L |
+| Low roof between hall and end vault | u 52 to 81.5, v -69.5 to -62 | 4.5 m | L |
+| Square block behind the hall | corners 35.8, 8.6; 44.1, 28.2; 57.6, 22.3; 53, -2 | 6.6 m, between 6.1 and 7.1 | L, corners from OSM |
+| Bridge from hall to main block | u 36 to 57, v -13 to 0 | 8.5 m, box 10.1 m at u 42 to 50 | L |
+| Low roof under that bridge | u 38.6 to 56, v -24 to -13 | 4.3 m | L |
+
+### Main block and north-west wing
+
+| Part | Plan, u and v | Height | Basis |
+|---|---|---|---|
+| Main block roof, over deep eaves | u -35.9 to 35.9, v -35.9 to 35.4 | **11.8 to 12.05 m**, flat | L |
+| Plant house on it | u 14.5 to 27, v 7.5 to 14.6 | 16.0 m | L |
+| Large ducts | a loop u -16 to 14, v 0 to 13; a second u 6 to 30.7, v 4 to 12 | 14.2 and 16.0 m | L |
+| Pipe run across the roof | u -34 to 36, v -1.5 to 0.5 | 13.0 m | L |
+| Raised strip at the concourse end | u -38.5 to -36, v -19 to 3 | 12.7 m | L |
+| North-west wing, main roof | u -30.4 to 18.2, v 35.5 to 87, then u -20.3 to 18.2 to v 117.3 | 7.7 m along u -15, 7.15 m at the west edge, 6.6 m at the north end | L |
+| Upstand at its north end | v 117.3 | 8.5 m | L |
+| Upper block on the wing | u 1.6 to 18.2, v 42.6 to 86 | 9.75 m | L |
+| Two plant boxes on that | u 6.2 to 9.6, v 48.7 to 59 and 70 to 80 | 12.6 and 11.6 m | L |
+| Sunshade along the wing's west and north sides | 1.2 m out | 5.2 to 6 m | L |
+
+- The eaves of the main block reach well out over its walls, with a pale fascia about 0.8 m deep and a dark underside (F). Its walls stand about 3 m further in; the laser did not see them.
+- The wing is clad in dark blue-green glass and panel, under a white roof ([FAA film](https://www.youtube.com/watch?v=cj-ifgjw68w)).
+
+### Concourse
+
+A long two-storey building with a low gabled roof, bent twice. The ridge runs along the middle.
+
+| Part | Plan, u and v | Height | Basis |
+|---|---|---|---|
+| Neck, ridge climbing toward the main block | u -58 to -38.5, v -18.5 to 3.4 | ridge 8.8 rising to 10.4 m | L |
+| First straight, ridge at v -5.5 | u -104 to -58, v -19.3 to 8.2 | ridge **9.4**, eaves 8.3 m | L |
+| Slanted middle, turned 30 degrees | from -107.7, -18.6 and -101, 8.4 to -156, 9.9 and -150.5, 37.2 | the same | L |
+| Outer straight, ridge at v 22.9 | u -261.7 to -156, v 9.9 to 36.6 | ridge **9.45**, eaves 8.3 m | L |
+| Bay on the north side | u -248 to -227.5, out to v 40.6 | 6.6 to 8.3 m | L |
+| Bay on the south side | u -241.4 to -214, out to v 7 | 8.0 m | L |
+| Bay on the slanted part | u -130 to -112, 3 m out on the north side | 8.0 m | L, OSM |
+| Narrow plant boxes across the ridge | u -239 to -235; -165.5 to -162.3; -149 to -143, turned 30 degrees; -63 to -60.2, each about 8 to 9 m long | 11.15, 10.9, 10.45 and 10.45 m | L |
+
+- **The outer end is a gable**: plain pale wall above, a band of dark glass leaning outward at the foot, about 4.3 to 6.4 m high (M, within 0.5 m), and a pale lower storey.
+- The same glass band runs along most of both sides, under a narrow sloped shade that stands 1 m out at 6.6 m (L).
+- The boarding bridges are not to be built. Where one meets the wall, leave plain wall.
+
+### Materials and colours
+
+| Part | Measured | Build with (F) |
+|---|---|---|
+| Vaults from above | `#DDDBD2` (NAIP 2024, overexposed), `#BCBFC4` (2022), `#BCBCB7` (October 2022, sun) | worn pale grey `#C4C3BD`, darker in the valleys |
+| Kerb canopy, steel | `#7E726C` in shade | pale warm grey |
+| Hall columns | `#969798` | concrete `#B5B1A8` |
+| Main block, wing and concourse roofs | `#D1D4DA` to `#D7D8DF` (2022), burnt out in 2024 | white, `#E4E5E3` |
+| Concourse walls in sun | `#CACABD`, `#D1CFC2` (August 2026) | warm off-white `#CFCCC0` |
+| Main block walls | `#DCDBD1` (August 2026) | the same, a little lighter |
+| Wing walls | `#5F696A` (FAA film, tinted) | dark blue-green glass `#1E3034` |
+| Square block's roof | `#D2D0CF` (2022) | pale tan |
+
+- The hall is **greyer than every roof round it**. That difference shows in each picture from the air.
+
+### At night
+
+- Rows of long white lamps hang under the vaults, inside and over the pavement (photograph 6 of the [cultural report](https://ceqanet.lci.ca.gov/2021050164), and a photo inside of 7 November 2022). A soft white glow in the glass under the canopy is supported.
+- No dated night view from outside was found. Lit concourse windows are inferred.
+- **Red lamps**: none proved. The obstacle file has only the old tower's record (06-001878, 155 ft), which is out of date.
+
+### What a controller would notice
+
+1. Everything is below the horizon, by 3.1 to 4.3 degrees. Nothing stands in the way.
+2. **The hall's back, not its front.** The tower lies at bearing 317 from it, so its back shows at a slant, with the north-west end: a grey fan of ripples, 8 m high at most, to the left of the wing.
+3. The white wing with its dark glass end is nearest, 920 m off, then the white square of the main block with its ducts.
+4. The concourse runs away to the right, 230 m long, seen from its north side, with the slanted glass band.
+5. **Not seen**: the kerb canopy's front, the glass entrance and the south side of the concourse.
+
+### OpenStreetMap
+
+| Id | Tags | Covers | What to do |
+|---|---|---|---|
+| way/23476550 | building=transportation, aeroway=terminal | hall, end vault, joining blocks, main block, wing **and** concourse | **hide**; the model must bring all of them |
+| way/96845282 | building=transportation | the link to Terminal 2 along the main block's south side, roof 10.4 m in the lidar | keep; end the model against it |
+| way/687314201, way/307358539 | building=roof | the long arched canopies over the kerb roads | keep |
+| way/23476593 | building=transportation | Terminal 2 | keep |
+
+- Against the lidar the outline is up to 1.5 m too large at the main block and wing, and within 1 m elsewhere.
+- The jet_bridge ways are lines, not buildings.
+- **No model that exists already is touched.** The hangar is more than 300 m away, and the tower and the run-up enclosure are further.
+- Two trailers with a covered walk stand beside the ramp at u 28 to 66, v 30 to 82, 5.4 m high. OSM has neither. They may be left out.
+
+## North Field: twin vaulted hangars
+
+### Present state
+
+- **Both stand** on the Sentinel-2 picture of 14 December 2026. Best views: the NAIP photo of 20 May 2024, the [FAA film](https://www.youtube.com/watch?v=cj-ifgjw68w) published on 26 August 2021 and [ground photos of 8 October 2017](https://www.airforcebase.net/trips/wander/wander.html).
+- The western one, way/244726085, carries the number 8. They stand on the former naval air station, beside its Hangar 9. Their date was not found.
+- No plan to demolish or rebuild either was found. The terminal project does not reach them.
+
+### Local frame
+
+- **u** runs at bearing **56.8**, from the runway side to Earhart Road, and **v** along 326.8. Zero is the middle of the vaulted roof. Zero height is **0.95 m** elevation; the ground lies within 0.2 m of it.
+
+| Hangar | Origin | From the tower |
+|---|---|---|
+| **A**, way/244726085 | 37.735336, -122.216666 | 1,820 m at 14.7 |
+| **B**, way/244726086 | 37.734112, -122.215657 | 1,715 m at 18.7 |
+
+- `rotation` is 56.8 for both. **The vaults of the two agree within 0.05 m**, so one model serves twice. Only the low annexes differ.
+
+### Roof
+
+The roof is a mirror image of itself about u 0 and v 0 (L).
+
+| Part | Plan, u and v | Height |
+|---|---|---|
+| Four large vaults, arched across u | u 5 to 45 and -45 to -5, v 14.3 to 34.3 and mirrored | springing 10.05 m, crown **15.3 m** at u 25 |
+| Two smaller vaults between them | u 15.5 to 34.2 and mirrored, v -14.3 to 14.3 | springing 9.95 m, crown 12.25 m |
+| Middle roof, a very low gable | u -15.5 to 15.5 between the vaults, u -5 to 5 out to both fronts | 9.7 m at u 0, 9.4 at u 4, 8.6 at u 14 |
+| Flat strip along each front, over the doors | u -50 to 50, v 34.3 to 35.6 and mirrored | 10.4 m |
+
+- Each arch is a part of a circle: radius 40.7 m for the large ones, 20.2 m for the small ones.
+- Large vaults end in upright arched gables on the front and, 3 m higher than the small vaults, on the inside.
+
+### Annexes
+
+| Hangar | Part | Plan, u and v | Height |
+|---|---|---|---|
+| Both | Lean-to on both sides of the large vaults | 5 m wide, u 45 to 50 and mirrored | 4.95 m at the wall, 4.45 m outside |
+| Both | Low roof by the small vault, road side | u 34.2 to 41, v -14 to 14 | 5.5 falling to 5.0 m |
+| A | Runway side, whole length | u -50 to -34.2, v -14.3 to 14.3 | folded roof, 3.9 to 4.7 m, ridges at v 6 and -7 |
+| B | Runway side, taller box | u -45 to -34.2, v -6 to 14 | 7.7 falling to 6.7 m |
+| B | Runway side, low part | u -50 to -34.2, v -14 to -5 | about 4 to 4.5 m |
+
+- All L. The lean-to is broken by open yards: on A, road side, at v 14 to 19 and -4 to 3.5; on B, road side, from v -9.5 to 19, and runway side, from v 14 to 19.
+
+### Doors and walls
+
+Both long fronts have doors, on v 35.6 and on v -35.6. Measured on the south-east front of A, in the photo of 8 October 2017 (M, within 0.2 m):
+
+- Two openings, one under each large vault: u -44.7 to about -7.5, and 3 to 44. White wall fills the middle and the ends.
+- Doors reach from the ground to 9.9 m, with a dark red band above them up to the flat strip.
+- Sliding leaves, about 5 m wide, eight to an opening (F): joints at u -40.1, -35.5, -30.7 and 8.2, 13.3, 18.2, 23.3.
+- One long narrow louvre in each arch, 6.3 by 1.2 m, about 12.7 m up.
+- **The north-west front** has the same arches and leaves, all in one pale colour, with a row of small floodlights along the door head (F).
+- Walls are ribbed metal sheet, upright ribs. The lean-tos have small dark windows, two or three to a bay.
+
+### Materials and colours
+
+| Part | Measured | Build with (F) |
+|---|---|---|
+| Roofs | `#D2D4D9` (2022), burnt out in 2024 | white; B's vault at the east corner has rust spots |
+| Walls and arches in sun | `#FAFAFA`, burnt out (2017); `#D5C6A7` (FAA film, warm) | white `#E4E5E3` |
+| Red doors in sun | `#A33A43` (2017) | dark red `#8E2F38` |
+| Edges of roofs and arches | dark red by eye | the same red, 0.3 m wide |
+
+- **Which doors are red**, south-east front, FAA film: on A the runway-side opening is red and the other pale grey; on B both are red. A model used twice shows one of the two.
+- The large number on each corner is a sign. Leave it out.
+
+### At night
+
+No night view was found. The floodlights over the north-west doors exist; whether they are lit is UNCONFIRMED. The obstacle file has no entry for either hangar.
+
+### What a controller would notice
+
+1. Two white groups of humps beyond the parallel runways, side by side, 1.7 and 1.9 degrees below the horizon.
+2. The south corner points at the tower. The runway side, with the long backs of the vaults, and the south-east doors show about equally.
+3. The dark red doors are the only strong colour there.
+4. Nothing hides them. In the lidar the lines of sight reach the ground at their feet.
+5. **Not seen**: the north-west doors and the road side.
+
+### OpenStreetMap
+
+**Hide** way/244726085 and way/244726086. Each covers its hangar and nothing else, but both outlines stop 5 m short on the road side, at u 45, without the lean-to there. B's is also 2 m short on the runway side. No model that exists already is near.
+
+## North Field: Aviation Museum hangar and Solent
+
+### Present state
+
+- **Both stand.** The roof is on the Sentinel-2 picture of 14 December 2026. [A film of 15 March 2026](https://www.youtube.com/watch?v=uwgElOkyo2Q) shows hangar and aircraft from close by.
+- **The Solent has not moved since 2019.** The lidar's position fits the March 2026 film within 0.1 m.
+- The other aircraft do move: between 2019 and 2024 several changed place. The museum was asking for donations [in January 2026](https://www.youtube.com/watch?v=yL-lvs6kx4M). No closure or demolition plan was found.
+
+### Local frame
+
+- **u** runs along the hangar at bearing **69.9**, toward the road, and **v** along 339.9. Zero height is **2.60 m** elevation.
+- Origin: **37.733177, -122.212173**, 1,746 m from the tower at bearing 29.4. It is the middle of the outline, not of the roof.
+
+### Hangar, Building 621
+
+Built in 1939 or 1940 as a school hangar. All L.
+
+| Part | Plan, u and v | Height |
+|---|---|---|
+| Western half | u -46.5 to 0.5, v -4.5 to 26.6 | see below |
+| Eastern half, cut off on the south | u 0.5 to 39.5, v 1.2 to 26.6 | the same curve |
+| Raised roof light on the ridge | u -39.9 to -5.5, v 8.8 to 13.4 | low gable, 9.45 m |
+| Dormer over the south door | u 10.5 to 29, v 1 to 4.8 | 7.3 m, nearly flat |
+| Flat-roofed east end | u 39.6 to 48.5, v -5 to 26.7 | 4.3 m, edge 4.6 |
+
+The main roof is a **bow with swept-out skirts**: round over the middle, then nearly straight and flatter to both eaves.
+
+| v | -4.5 | -0.5 | 1.5 | 3.5 | 5.5 | 7.5 | 10.8 | 13.5 | 15.5 | 17.5 | 19.5 | 21.5 | 23.5 | 26.5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Height | 3.3 | 4.4 | 4.85 | 5.85 | 6.6 | 7.1 | **7.45** | 7.25 | 6.9 | 6.2 | 5.35 | 4.7 | 4.15 | 3.4 |
+
+- **West gable**: plain ribbed metal in pale grey, following that curve, with a dark thin edge. One round flue stands over the roof near v 8 (F).
+- **South wall of the western half**: a row of dark small-paned windows, one group of three wide and the rest double, sill 1 m and head just under the eave (F).
+- The roof light has a band of small panes on each side (F). The south door is seen in no usable photo.
+- The yellow name board on the west gable is a sign. Leave it out.
+
+### Short Solent flying boat
+
+A four-engined, high-winged flying boat, standing on its beaching wheels. Its nose points along bearing **203.4**, toward the tower.
+
+- **Position**: middle of its length at 37.732955, -122.212493, u -34.9, v -13.4 in the hangar's frame. Axis from nose, u -43.8, v -23.3, to tail.
+- Published, Solent 3: length **26.72 m**, span **34.38 m**, height 10.45 m ([Aviastar](https://www.aviastar.org/air/england/short_solent.php), [Wikipedia](https://en.wikipedia.org/wiki/Short_Solent)). The lidar gives 34.5 m of span.
+
+Distances run back from the nose, heights are above the ground (L unless marked):
+
+| Part | Along the hull | Height or size |
+|---|---|---|
+| Nose tip | 0 | 3.1 m |
+| Cockpit roof | 4 to 6 | 5.4 to 5.7 m |
+| Hull top | 7 to 20 | 5.8 falling to 5.4 m |
+| Hull bottom | 3 to 7 | 1.6 falling to 1.3 m |
+| Wing, at the hull | 6.5 to 13 | top 5.4 m |
+| Wing, 12 m out | 9 to 12.5 | top 5.5 m |
+| Wing tips, rounded | about 9.5 to 11.5 | 5.3 m |
+| Engines, 4.1 and 8.1 m from the axis | front at 6 | top 6.1 m, propeller hub 5.4 m (M) |
+| Tailplane, 6.2 m to each side | 22 to 25.5 | 5.0 m |
+| Fin, with a long curved foot | foot from 19, tip at 24.8 | tip **11.0 m** |
+
+- **Hull**: deep and narrow, about 3 m wide (F), with a sharp keel and a step under the wing. Its top is round.
+- Propellers have four blades, about 3.9 m across (F). One slim float hangs under each wing about 12 m out (F).
+- The windscreen is a row of dark panes round the cockpit. Two rows of small dark windows run along each side (F).
+- **Colours** (15 March 2026, sun and light shade): hull and wings white, `#C1D1E1` in open shade; hull bottom blue, `#2C5275`; engine fronts black; blade tips red, white and blue.
+- Leave out the airline's name, the arrow and the registration.
+- The keel stands about 1.3 m off the ground. Pale struts with black tyres under the wing roots are enough (F).
+
+### Materials and colours
+
+| Part | Measured | Build with (F) |
+|---|---|---|
+| Hangar roof | `#D9DAD4` (2024), `#B8BEC5` (2022) | grey metal, `#B9BDBF` |
+| East end's roof | `#CFD2D7` (2022) | white |
+| West gable | `#C8C8C8` (March 2026) | pale grey |
+
+### At night
+
+No night view was found. Leave it dark.
+
+### What a controller would notice
+
+1. **Little.** Sheds at 1,645 to 1,700 m stand in front of it. In the lidar the lines of sight pass 6 to 7 m over the ground at the Solent.
+2. Of the Solent only the upper 5 m of the fin and the western wing are above that line. Hull and engines are hidden.
+3. Of the hangar the west gable shows almost whole, and the top 2 m of the roof with the roof light. The east end is hidden.
+4. The Solent stands nose-on to the tower. It is worth its triangles from the air and in aircraft view, not from the cab.
+
+### OpenStreetMap
+
+- way/96757032 (building=yes) covers the hangar only, within about 1 m. **Hide it.**
+- way/1293222528 is the museum's ground, not a building. It stays.
+- **The Solent is not mapped**, so there is nothing to hide. Nor are the other aircraft, which the scenery then lacks.
+
+## Planned works and demolition
+
+| What | When | Source |
+|---|---|---|
+| Ticketing hall of Terminal 1 (M101), component D-3 | "after construction of replacement facilities"; stage 6, **2030**, in the plan of 2024 | [Final EIR](https://www.iflyoak.com/wp-content/uploads/2024/10/241017_FEIR_OAK-Terminal-Development.pdf), chapter 2 |
+| Modernisation of Terminals 1 and 2 | stage 5, 2028 to 2030, in the same plan | the same |
+| New terminal north of Terminal 1 | no start announced; the federal review comes first | [airport guide](https://www.sanfranciscoairports.net/oakland/airport-guide), checked 14 November 2026 |
+| Restrooms in both terminals, indoors | to spring 2027 | [committee minutes](https://www.iflyoak.com/wp-content/uploads/2026/09/Draft-Minutes_5.18.26.pdf), 18 May 2026 |
+| **Oakland Maintenance Center hangar** | bids for clearing hazardous material received on **18 May 2026**; demolition "multi-year" | the same minutes |
+| Twin hangars, museum, Solent | nothing found | |
+
+- The years 2028 to 2030 are the plan's own and have probably slipped, since nothing had started by November 2026.
+- The maintenance hangar still stood on 14 December 2026 (Sentinel-2).
+
 ## Silhouette check
 
 Longitude and latitude, height above sea level, focal length and image size in pixels, picture centre as the optical centre. "Lean" is how far an upright line tips to the right in the picture.
@@ -346,9 +678,17 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | **Tower**: [25 October 2021](https://commons.wikimedia.org/wiki/File:Oakland_Interrnational_Airport_in_California,_Oct_2021.jpg) | 37.71573, -122.21014 | 13 m | bearing 291.5, 2.4 down | 4589, 2048 x 1536 | 2.4 |
 | **Hangar**: photograph 6, [Appendix H](https://www.iflyoak.com/wp-content/uploads/2024/10/Appendix-H_Cultural-Resouces-Inventory-and-Evaluation.pdf), 5 February 2018 | 37.71837, -122.21147 | 4.7 m | bearing 104.9, 13.0 up | 564, 706 x 472 | 0.5 |
 | **Enclosure, and all three**: [22 August 2022](https://commons.wikimedia.org/wiki/File:Oakland-International-Airport-Aerial.jpg), 3840-pixel copy | 37.7172, -122.2657 | 1,248 m | bearing 94.9, 14.2 down | 3310, 3840 x 2560 | 1.5 |
+| **Terminal 1, airfield side**: [film of 11 August 2026](https://www.youtube.com/watch?v=8WWYWP9Dcg8), 515 s in | 37.703203, -122.216834 | 6.7 m | bearing 22.8, 1.3 up | 4681, 3840 x 2160 | 0.1 |
+| **Terminal 1, back of the vaults**: photograph 4, [cultural report](https://ceqanet.lci.ca.gov/2021050164), October 2022 | 37.712622, -122.214694 | 13.3 m | bearing 24.4, 4.0 down | 565, 794 x 595 | -0.3 |
+| **Terminal 1, kerb**: photograph 1, the same report | 37.713909, -122.213689 | 4.3 m | bearing 230.7, 6.0 up | 552, 794 x 595 | -0.8 |
+| **Twin hangars, A**: [8 October 2017](https://www.airforcebase.net/trips/wander/Oakland_NAS_CA_20171008_14.jpg) | 37.734464, -122.214813 | 3.0 m | bearing 301.7, 4.1 down | 1571, 1200 x 800 | -0.3 |
+| **Museum and Solent**: [film of 15 March 2026](https://www.youtube.com/watch?v=uwgElOkyo2Q), 20 s in | 37.732735, -122.212660 | 4.5 m | bearing 20.1, 1.4 up | 1552, 1920 x 1080 | -3.9 |
 
 - **Tower**: the focal length comes from the photo's own data (79 mm equivalent) and the height was assumed, so distance is not known on its own. It does not affect the outline. The lowest 15 m of the tower are hidden behind the cargo building.
 - **Hangar**: use this photo for the trusses. Lidar lines laid over it follow the top chords, posts and diagonals of the nearest three planes.
+- **Terminal 1**: the August 2026 film for the concourse and the main block, photograph 4 for the vaults. In the kerb photo the north end of the hall fits 10 pixels less well than the crowns, so trust it for the row of crowns only.
+- **Twin hangars**: the picture was cut, so its centre is not the true one, and the far back vaults fall about 12 pixels off. Use it for the south-east front. No recent ground photo was found; the FAA film of 2021 shows the pair from the south-west, too small to solve.
+- **Solent**: the film shows nose, propellers, one wing tip, the fin and the hangar's west gable at once.
 - **Enclosure**: one pixel is 1.2 m, so this checks shape and position, not detail. For plan, lay the model over the aerial of 24 March 2026.
 
 ## Where sources disagree
@@ -362,6 +702,10 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Trusses fan out from a core | the brief; the lidar shows parallel planes | lidar |
 | Date of the hangar | 1973 (Appendix H); 1972 (National Academies, search extract) | 1973, and it changes nothing |
 | Date of the [Commons aerial](https://commons.wikimedia.org/wiki/File:Aerial_view_of_KOAK_airport_on_Bay_Farm_Island.jpg) | text says 12 March 2026; camera data say 12 March 2025, and it was uploaded on 13 March 2025 | 2025 |
+| Date of the museum hangar | 1939 (museum), 1940 (Wikipedia), about 1941 (Port, 2001) | 1939, and it changes nothing |
+| Height of the Solent | 10.45 m published, 11.0 m to the fin tip in the lidar | lidar, since it stands on wheels |
+| Old tower on Terminal 1 | the obstacle file still lists it; the lidar and all recent views lack it | gone |
+| When the ticketing hall goes | 2030 in the plan of 2024; no start by November 2026 | open; build it |
 
 ## The owner's tower mod
 
@@ -384,7 +728,18 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Hangar: south-west doors in detail | mirror the north-east ones; the photo of 5 February 2018 fits the mirror image at two of the joints |
 | Hangar: obstruction lights | none |
 | Hangar: demolition date | build it, and check a newer aerial first |
-| The terrain height the app draws at all three | compare with the ground elevations above |
+| Terminal 1: how far the hall's glass front stands back under the shell | columns at R 146, glass at R 152 |
+| Terminal 1: walls of the main block under the eaves | 3 m in, pale, with one band of dark glass |
+| Terminal 1: window pattern of the wing | blue-green glass from 1 m to the roof edge, uprights every 3 m |
+| Terminal 1: south side of the concourse, seen in no close photo | mirror the north side |
+| Terminal 1: night look from outside | white glow under the kerb canopy and in the concourse's glass band |
+| Twin hangars: B's doors and the north-west fronts up close | as A's south-east front |
+| Twin hangars: door colours after 2021 | as in the FAA film |
+| Twin hangars: lamps at night | dark |
+| Museum: south door, north wall and east end | dark sliding door under the dormer; plain ribbed wall |
+| Solent: width of the hull, floats and window rows | 3 m; as in the film |
+| Newest close view of the twin hangars is the NAIP photo of May 2024 | build them; check the next NAIP photo |
+| The terrain height the app draws at every building | compare with the ground elevations above |
 
 - Pages that refused a direct fetch: the National Academies chapter (no figure here rests on it but the 1972 date) and the Recovery Act record, whose 218 ft 9 in was read only as a search extract. The lidar's sill supports that figure.
 - The Devcon page was read as a text copy. The Commons originals of the 2022 and 2025 aerials were rate-limited, so the 3840-pixel copies were used.
@@ -416,3 +771,16 @@ Links only. The photos are under their own licences and are not committed.
 | [Recovery Act award record](https://projects.propublica.org/recovery/item/20120630/90091) | cab height 218 ft 9 in | 1 October 2012 |
 | [FAA fact sheet](https://www.iflyoak.com/press_release/oakland-tower-goes-green-fact-sheet/) | 236 ft, solar roofs | October 2010 |
 | [FAA dedication release](https://web.archive.org/web/20201029232931/https:/www.faa.gov/news/press_releases/news_story.cfm?newsId=15455) | opening date | 22 November 2013 |
+| [NAIP, 20 May 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/37122/m_3712223_nw_10_060_20240520.tif) and [18 May 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/37122/m_3712223_nw_10_060_20220518.tif) | Terminal 1 and North Field from above, roof colours | 2024 and 2022 |
+| Copernicus Sentinel-2, scene S2B_10SEG_20261214 | **newest view**: all buildings still stand | 14 December 2026 |
+| [Passenger's film, take-off from runway 30](https://www.youtube.com/watch?v=8WWYWP9Dcg8) | **Terminal 1 from the airfield** | 11 August 2026 |
+| [FAA, From the Flight Deck: Oakland](https://www.youtube.com/watch?v=cj-ifgjw68w) | Terminal 1 from the air at 245 s, twin hangars from the taxiway at 14 and 172 s; some views in it are drawn by Google Earth | published 26 August 2021 |
+| [Cultural resources report](https://ceqanet.lci.ca.gov/2021050164) | **Terminal 1 up close**, history, parts M101 to M103 | survey of October 2022 |
+| [Drive along the kerb](https://www.youtube.com/watch?v=O9b444D3LxU) | front of the ticketing hall, 338 to 368 s in | published 26 February 2017 |
+| [Committee minutes](https://www.iflyoak.com/wp-content/uploads/2026/09/Draft-Minutes_5.18.26.pdf) | maintenance hangar bids, works in the terminals | 18 May 2026 |
+| [Oakland airport guide](https://www.sanfranciscoairports.net/oakland/airport-guide) | no construction start (search extract) | 14 November 2026 |
+| [Scott Murdock's page](https://www.airforcebase.net/trips/wander/wander.html) | **twin hangars from the ground**, three photos | 8 October 2017 |
+| [Museum open day film](https://www.youtube.com/watch?v=uwgElOkyo2Q) | **Solent and museum hangar** | 15 March 2026 |
+| [Museum history](https://www.oaklandaviationmuseum.org/oam-mission-and-history) | hangar built 1939 (search extract) | |
+| [Port agenda](https://www.portofoakland.com/wp-content/uploads/pdfs/2001_agenda.pdf) | museum hangar "circa 1941" (search extract) | 9 January 2001 |
+| [Aviastar](https://www.aviastar.org/air/england/short_solent.php) and [Wikipedia](https://en.wikipedia.org/wiki/Short_Solent) | Solent's published size (search extracts) | |
