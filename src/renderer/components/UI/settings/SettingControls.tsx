@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useState } from 'react'
+import { ActionButton } from '@/components/UI/settings/ActionButton'
 import type {
   AxesSpec,
   ChoiceSpec,
@@ -201,7 +202,7 @@ export function TextControlView(props: TextControlViewProps) {
       className="drawer-text"
       onSubmit={(event) => {
         event.preventDefault()
-        if (draft !== value) onChange(draft)
+        if (!disabled && draft !== value) onChange(draft)
       }}
     >
       {spec.secret ? (
@@ -228,14 +229,9 @@ export function TextControlView(props: TextControlViewProps) {
           onChange={(event) => onDraft(event.target.value)}
         />
       )}
-      <button
-        type="submit"
-        aria-label={`Save ${label}`}
-        aria-disabled={disabled || draft === value ? true : undefined}
-        disabled={disabled}
-      >
+      <ActionButton type="submit" className={null} label={`Save ${label}`} unavailable={disabled || draft === value}>
         Save
-      </button>
+      </ActionButton>
     </form>
   )
 }

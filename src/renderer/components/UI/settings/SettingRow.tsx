@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react'
 import { memo, type Ref, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { ActionButton } from '@/components/UI/settings/ActionButton'
 import { useWaitingIds } from '@/components/UI/settings/changedHooks'
 import { MarkedText } from '@/components/UI/settings/MarkedText'
 import { isReadOnly } from '@/components/UI/settings/pageRules'
@@ -127,16 +128,15 @@ function RowFoot({ def, state, reasonId, waitingId }: RowFootProps) {
     <div className="drawer-foot">
       {blockedReason && <span id={reasonId}>{blockedReason}</span>}
       {changed && (
-        <button
-          type="button"
+        <ActionButton
           className="drawer-reset"
-          aria-label={`Reset ${def.label} to ${resetTo}`}
-          disabled={readOnly}
+          label={`Reset ${def.label} to ${resetTo}`}
+          unavailable={readOnly}
           onClick={onReset}
         >
           <RotateCcw size={13} aria-hidden="true" />
           Reset to <b>{resetTo}</b>
-        </button>
+        </ActionButton>
       )}
       {waitingId && (
         <span className="drawer-waiting">

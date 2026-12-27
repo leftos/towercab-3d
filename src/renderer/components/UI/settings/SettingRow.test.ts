@@ -323,8 +323,30 @@ describe('the Save button of a text field', () => {
     expect(button).not.toContain('disabled')
   })
 
-  it('is disabled when the row is blocked', () => {
-    expect(saveButton(htmlOf(true, 'new'))).toContain('disabled=""')
+  it('stays focusable and aria-disabled when the row is blocked', () => {
+    const button = saveButton(htmlOf(true, 'new'))
+    expect(button).toContain('aria-disabled="true"')
+    expect(button).not.toContain('disabled=""')
+  })
+
+  it.each([
+    { name: 'saves nothing while the row is blocked', disabled: true, saves: 0 },
+    { name: 'saves the draft while the row is free', disabled: false, saves: 1 },
+  ])('$name', ({ disabled, saves }) => {
+    const onSave = vi.fn()
+    const view = createElement(TextControlView, {
+      id: 'x',
+      label: 'Server',
+      disabled,
+      spec: { kind: 'text' },
+      value: 'old',
+      draft: 'new',
+      onChange: onSave,
+      onDraft: vi.fn(),
+    })
+    // A click, Enter and Space on the button, and Enter in the field, all submit the form
+    elementsOf(view)[0].props.onSubmit?.({ preventDefault: vi.fn() })
+    expect(onSave).toHaveBeenCalledTimes(saves)
   })
 })
 
@@ -485,7 +507,30 @@ describe('a changed row in a remote browser and on the desktop', () => {
     expect(shownReasons).toEqual(reason === null ? [] : [reason])
     expect(/<input[^>]*disabled=""/.test(markup)).toBe(reason !== null)
     expect(markup).toContain('class="drawer-reset"')
-    expect(/<button[^>]*disabled=""/.test(markup)).toBe(reason === HOST)
+    expect(/<button[^>]*aria-disabled="true"/.test(markup)).toBe(reason === HOST)
+    expect(markup).not.toMatch(/<button[^>]*disabled=""/)
+  })
+
+  it.each([
+    { name: 'resets nothing while the row is read-only', remote: true, after: false },
+    { name: 'resets the value while the row is free', remote: false, after: true },
+  ])('$name', async ({ remote, after }) => {
+    const def = sharedToggle()
+    await settingParts(def)[0].write(false)
+    const state = shownRowState(def, stateOf(def), remote)
+    const row = createElement(SettingRowView, {
+      def,
+      state,
+      waiting: false,
+      showScope: false,
+      hostNoteId: null,
+      query: '',
+      rowRef: null,
+    })
+    elementsOf(row)
+      .find((element) => element.props.className === 'drawer-reset')
+      ?.props.onClick?.({})
+    expect(useGlobalSettingsStore.getState().display.showAirborneTraffic).toBe(after)
   })
 })
 

@@ -89,12 +89,13 @@
   cursor: pointer;
 }
 
-.drawer-reset:disabled {
+.drawer-reset:disabled,
+.drawer-reset[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.drawer-reset:hover:not(:disabled) {
+.drawer-reset:hover:not(:disabled):not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--accent-warn) 25%, transparent);
 }
 .drawer-reset b {
@@ -660,7 +661,8 @@
   color: var(--text-secondary);
 }
 
-.drawer-control :disabled {
+.drawer-control :disabled,
+.drawer-row.blocked .drawer-text button[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
