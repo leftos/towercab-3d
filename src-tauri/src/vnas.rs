@@ -1711,30 +1711,47 @@ mod real_impl {
         Ok(())
     }
 
-    /// Handle OAuth callback from deep link (tc3d://oauth/callback?code=...).
-    /// This is called when the app receives the OAuth redirect.
+    /// The value of the query parameter `name` of a callback link.
+    fn query_value(url: &url::Url, name: &str) -> Option<String> {
+        url.query_pairs()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.to_string())
+    }
+
+    /// Complete the pending sign-in with the code of the callback link `url`, whose state is
+    /// `link_state`. Returns `Ok(false)`, with nothing changed, when the link belongs to
+    /// another sign-in.
+    async fn redeem_callback(
+        state: &VnasState,
+        service: &VnasService,
+        url: &url::Url,
+        link_state: Option<&str>,
+    ) -> Result<bool, String> {
+        let code = query_value(url, "code").ok_or("No authorization code in callback URL")?;
+        match service.complete_oauth_with_code(&code, link_state).await {
+            Ok(()) => Ok(true),
+            Err(VnasError::OAuthStateMismatch) => Ok(false),
+            Err(e) => {
+                state.set_error(Some(e.to_string()));
+                state.update_state(SessionState::Disconnected);
+                Err(format!("OAuth failed: {}", e))
+            }
+        }
+    }
+
+    /// Handle OAuth callback from deep link (tc3d://oauth/callback?code=...&state=...).
+    /// This is called when the app receives the OAuth redirect. Returns `false` for a link
+    /// that does not belong to the sign-in in progress, which stays pending.
     #[tauri::command]
     pub async fn vnas_handle_oauth_callback(
         app: AppHandle,
         state: State<'_, VnasState>,
         callback_url: String,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         tracing::info!(
             "vNAS OAuth callback received: {}",
             url_without_query(&callback_url)
         );
-
-        // Deduplication: Check if we've already processed this callback URL.
-        // With single-instance as the first plugin, duplicates should be rare,
-        // but we keep this as a safety net.
-        {
-            let mut last_callback = state.last_oauth_callback.write();
-            if last_callback.as_ref() == Some(&callback_url) {
-                tracing::debug!("Ignoring duplicate OAuth callback");
-                return Ok(());
-            }
-            *last_callback = Some(callback_url.clone());
-        }
 
         // Guard: Only process callback if we're in authenticating state.
         let current_state = state.status().state;
@@ -1743,18 +1760,11 @@ mod real_impl {
                 "OAuth callback skipped - not in authenticating state (current: {:?})",
                 current_state
             );
-            return Ok(());
+            return Ok(true);
         }
 
-        // Parse the callback URL to extract the authorization code
         let url =
             url::Url::parse(&callback_url).map_err(|e| format!("Invalid callback URL: {}", e))?;
-
-        let code = url
-            .query_pairs()
-            .find(|(key, _)| key == "code")
-            .map(|(_, value)| value.to_string())
-            .ok_or("No authorization code in callback URL")?;
 
         // Get service reference
         let service = state
@@ -1762,12 +1772,30 @@ mod real_impl {
             .await
             .ok_or("OAuth not started - call vnas_start_auth first")?;
 
-        // Complete OAuth with the authorization code from the deep link
-        service.complete_oauth_with_code(&code).await.map_err(|e| {
-            state.set_error(Some(e.to_string()));
-            state.update_state(SessionState::Disconnected);
-            format!("OAuth failed: {}", e)
-        })?;
+        // Looked at before the duplicate check and the code: a link of another sign-in
+        // neither fails this one nor counts as its last link.
+        let link_state = query_value(&url, "state");
+        let checked = service.check_oauth_state(link_state.as_deref()).await;
+        if matches!(checked, Err(VnasError::OAuthStateMismatch)) {
+            tracing::warn!("vNAS OAuth callback refused: not of the sign-in in progress");
+            return Ok(false);
+        }
+
+        // Deduplication: Check if we've already processed this callback URL.
+        // With single-instance as the first plugin, duplicates should be rare,
+        // but we keep this as a safety net.
+        {
+            let mut last_callback = state.last_oauth_callback.write();
+            if last_callback.as_ref() == Some(&callback_url) {
+                tracing::debug!("Ignoring duplicate OAuth callback");
+                return Ok(true);
+            }
+            *last_callback = Some(callback_url);
+        }
+
+        if !redeem_callback(&state, &service, &url, link_state.as_deref()).await? {
+            return Ok(false);
+        }
 
         tracing::info!("vNAS OAuth completed via deep link");
 
@@ -1781,7 +1809,7 @@ mod real_impl {
         // Note: We don't set state to Connecting here - that's connect()'s job.
         // The state remains Authenticating until connect() is explicitly called.
         // This ensures the connect() guard doesn't skip the actual connection.
-        Ok(())
+        Ok(true)
     }
 
     /// Connect to vNAS after successful authentication.
@@ -2598,7 +2626,7 @@ mod stub_impl {
         _app: AppHandle,
         _state: State<'_, VnasState>,
         _callback_url: String,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         Err(UNAVAILABLE_MSG.to_string())
     }
 

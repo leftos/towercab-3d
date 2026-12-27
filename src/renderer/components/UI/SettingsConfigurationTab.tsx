@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { urlWithoutQuery } from '@/utils/redactUrl'
 import { startVatsimFeed } from '../../hooks/useVnasEvents'
 import { useAircraftTimelineStore } from '../../stores/aircraftTimelineStore'
 import { useAirportStore } from '../../stores/airportStore'
@@ -182,7 +183,7 @@ function SettingsConfigurationTab({
       setVnasIsAuthenticating(true)
       setVnasCallbackUrl('')
       const authUrl = await vnasStartAuth(vnasSelectedEnv)
-      console.log('[vNAS] Opening auth URL in browser:', authUrl)
+      console.log('[vNAS] Opening auth URL in browser:', urlWithoutQuery(authUrl))
 
       // Open auth URL in system browser using Tauri shell plugin
       const { open } = await import('@tauri-apps/plugin-shell')

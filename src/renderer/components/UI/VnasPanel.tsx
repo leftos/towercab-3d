@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAirportStore } from '@/stores/airportStore'
 import { useVnasStore } from '@/stores/vnasStore'
 import type { VnasEnvironment } from '@/types/vnas'
+import { urlWithoutQuery } from '@/utils/redactUrl'
 import { VnasEnvironmentSelect } from './VnasEnvironmentSelect'
 import './VnasPanel.css'
 
@@ -50,7 +51,7 @@ export function VnasPanel() {
       setIsAuthenticating(true)
       setCallbackUrl('')
       const authUrl = await startAuth(selectedEnv)
-      console.log('[vNAS] Opening auth URL in browser:', authUrl)
+      console.log('[vNAS] Opening auth URL in browser:', urlWithoutQuery(authUrl))
 
       // Open auth URL in system browser using Tauri shell plugin
       const { open } = await import('@tauri-apps/plugin-shell')

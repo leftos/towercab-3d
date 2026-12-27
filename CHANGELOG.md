@@ -53,6 +53,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - When only the airport's vNAS updates fail to start, the app no longer says the sign-in failed.
 - A departure slowing onto the runway no longer reads **Roll Out** in the Nearby Aircraft list with vNAS or RealTraffic; it reads **Lined Up**, then **Rolling**.
 - An aircraft still on the runway no longer reads **Climbing** or **Go Around** in the Nearby Aircraft list.
+- An old or foreign sign-in link no longer breaks a vNAS sign-in in progress; the app says so and keeps waiting for the right one.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
 - Closing or reloading the page on another device now frees its place in the queue for converting aircraft models.

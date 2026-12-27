@@ -12,8 +12,11 @@ import { useSettingsStore } from './settingsStore'
 /** Feet to meters conversion factor */
 const FEET_TO_METERS = 0.3048
 
-/** Last processed OAuth callback URL (for frontend-side deduplication) */
-let lastProcessedOAuthCallback: string | null = null
+/**
+ * The callback links of this sign-in that are in the host's hands or were handled, so that a
+ * duplicate is skipped. A link the host refuses is taken out again, and only that one.
+ */
+const processedOAuthCallbacks = new Set<string>()
 
 /** A vNAS position sample for groundspeed: when it was observed and where. */
 interface SpeedSample {
@@ -482,6 +485,10 @@ export function sessionEnvironment(store: EnvironmentSource): VnasEnvironment | 
   return isInSession(store.status) && isEnvironmentRead(store) ? store.status.environment : null
 }
 
+/** The error for a callback link the host refused, since it belongs to another sign-in */
+const FOREIGN_SIGN_IN_LINK =
+  'That sign-in link does not belong to the sign-in in progress. Finish the sign-in in the newest browser tab.'
+
 /**
  * The status after a failed sign-in: `disconnected` with `error`, except that a live session
  * the store holds stays, since only the host's state events end one.
@@ -675,7 +682,7 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
     }
 
     // Reset frontend deduplication for new auth flow
-    lastProcessedOAuthCallback = null
+    processedOAuthCallbacks.clear()
 
     // Clear any previous error when starting a new auth flow
     set((state) => ({
@@ -698,8 +705,9 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
   },
 
   /**
-   * Handle OAuth callback from deep link (tc3d://oauth/callback?code=...).
-   * This is called when the app receives the OAuth redirect from the browser.
+   * Handle OAuth callback from deep link (tc3d://oauth/callback?code=...&state=...).
+   * This is called when the app receives the OAuth redirect from the browser. Throws for a
+   * link of another sign-in, and the sign-in in progress stays pending.
    */
   handleOAuthCallback: async (callbackUrl: string) => {
     if (isRemoteMode()) {
@@ -709,11 +717,11 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
 
     // Frontend-side deduplication (complements backend deduplication)
     // This catches duplicates from React Strict Mode double-effect or duplicate events
-    if (lastProcessedOAuthCallback === callbackUrl) {
+    if (processedOAuthCallbacks.has(callbackUrl)) {
       console.log('[vNAS] Ignoring duplicate OAuth callback (frontend dedup)')
       return
     }
-    lastProcessedOAuthCallback = callbackUrl
+    processedOAuthCallbacks.add(callbackUrl)
 
     console.log('[vNAS] Handling OAuth callback:', urlWithoutQuery(callbackUrl))
 
@@ -725,18 +733,27 @@ export const useVnasStore = create<VnasStore>((set, get) => ({
       },
     }))
 
+    let refused: boolean
     try {
       const { invoke } = await import('@tauri-apps/api/core')
-      await invoke('vnas_handle_oauth_callback', { callbackUrl })
+      refused = (await invoke<boolean>('vnas_handle_oauth_callback', { callbackUrl })) === false
 
-      // After successful OAuth, automatically connect
-      console.log('[vNAS] OAuth callback handled, connecting...')
-      await get().connect()
+      if (!refused) {
+        // After successful OAuth, automatically connect
+        console.log('[vNAS] OAuth callback handled, connecting...')
+        await get().connect()
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       console.error('[vNAS] OAuth callback failed:', message)
       set((state) => ({ status: failedSignIn(state.status, `OAuth callback failed: ${message}`) }))
       throw error
+    }
+    if (refused) {
+      processedOAuthCallbacks.delete(callbackUrl)
+      console.warn('[vNAS] OAuth callback refused: not of the sign-in in progress')
+      set((state) => ({ status: { ...state.status, error: FOREIGN_SIGN_IN_LINK } }))
+      throw new Error(FOREIGN_SIGN_IN_LINK)
     }
     await subscribeAirportInView(get)
   },

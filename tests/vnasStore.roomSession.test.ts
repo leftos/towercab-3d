@@ -447,6 +447,118 @@ describe('vnasStore.followSessionState', () => {
     })
   })
 
+  describe('a callback link of another sign-in', () => {
+    const REFUSED =
+      'That sign-in link does not belong to the sign-in in progress. Finish the sign-in in the newest browser tab.'
+    const authenticating: VnasStatus = {
+      ...ROOM_STATUS,
+      state: 'authenticating',
+      subscribedFacilities: [],
+      sessionKind: null,
+      sessionSerial: null,
+    }
+
+    function connectCalls(): number {
+      return invokeMock.mock.calls.filter(([command]) => command === 'vnas_connect').length
+    }
+
+    beforeEach(() => {
+      useVnasStore.setState({ status: authenticating })
+      invokeMock.mockImplementation(async (command: string, args?: { callbackUrl?: string }) => {
+        if (command === 'vnas_handle_oauth_callback') {
+          return args?.callbackUrl?.endsWith('state=right') === true
+        }
+        return command === 'vnas_get_status' ? hostStatus : null
+      })
+    })
+
+    it('is refused and leaves the sign-in pending', async () => {
+      const callback = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p1&state=wrong')
+      await expect(callback).rejects.toThrow(REFUSED)
+
+      expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: REFUSED })
+      expect(connectCalls()).toBe(0)
+    })
+
+    /** How often the host was handed `callbackUrl` */
+    function handledCalls(callbackUrl: string): number {
+      return invokeMock.mock.calls.filter(
+        ([command, args]) => command === 'vnas_handle_oauth_callback' && args?.callbackUrl === callbackUrl
+      ).length
+    }
+
+    it('is refused again when it comes again', async () => {
+      const junk = 'tc3d://oauth/callback?code=twice&state=wrong'
+
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+
+      expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: REFUSED })
+      expect(connectCalls()).toBe(0)
+    })
+
+    it('does not let a right link still in flight through again', async () => {
+      const right = 'tc3d://oauth/callback?code=flight&state=right'
+      let answerRight: (accepted: boolean) => void = () => {}
+      const rightAnswer = new Promise<boolean>((resolve) => {
+        answerRight = resolve
+      })
+      invokeMock.mockImplementation(async (command: string, args?: { callbackUrl?: string }) => {
+        if (command === 'vnas_handle_oauth_callback') {
+          return args?.callbackUrl === right ? rightAnswer : false
+        }
+        return command === 'vnas_get_status' ? hostStatus : null
+      })
+
+      const first = useVnasStore.getState().handleOAuthCallback(right)
+      const junk = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=flight&state=wrong')
+      await expect(junk).rejects.toThrow(REFUSED)
+      const again = useVnasStore.getState().handleOAuthCallback(right)
+      answerRight(true)
+      await Promise.all([first, again])
+
+      expect(handledCalls(right)).toBe(1)
+      expect(connectCalls()).toBe(1)
+    })
+
+    it('leaves two right links at once to one connect', async () => {
+      const right = 'tc3d://oauth/callback?code=atonce&state=right'
+
+      await Promise.all([
+        useVnasStore.getState().handleOAuthCallback(right),
+        useVnasStore.getState().handleOAuthCallback(right),
+      ])
+
+      expect(handledCalls(right)).toBe(1)
+      expect(connectCalls()).toBe(1)
+    })
+
+    it('leaves no link remembered once a new sign-in starts', async () => {
+      const right = 'tc3d://oauth/callback?code=restart&state=right'
+      const junk = 'tc3d://oauth/callback?code=restart&state=wrong'
+      await useVnasStore.getState().handleOAuthCallback(right)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+
+      await useVnasStore.getState().startAuth('live')
+
+      await useVnasStore.getState().handleOAuthCallback(right)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+      expect(handledCalls(right)).toBe(2)
+      expect(handledCalls(junk)).toBe(2)
+    })
+
+    it('does not stop the right link after it from connecting', async () => {
+      const refused = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p2&state=wrong')
+      await expect(refused).rejects.toThrow(REFUSED)
+
+      await useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p2&state=right')
+
+      // The connected state itself comes with the host's event, not from the connect
+      expect(connectCalls()).toBe(1)
+      expect(useVnasStore.getState().status.error).toBeNull()
+    })
+  })
+
   it('does not go back to a session whose read lands after the disconnect', async () => {
     const read = heldFirstStatusRead(ROOM_STATUS)
     const reading = useVnasStore.getState().getStatus()

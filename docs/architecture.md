@@ -845,6 +845,7 @@ vnasStore
 ├─ VATSIM feed: decided by the environment read for the joined session (`environmentReadFor`), whichever status read brings it. Outside Live it is stopped or its start held back; in Live it is started again when a session was why it was off
 │  Until that read has come it stays as it was; a disconnect starts it. App start-up and the settings' data source switch start it through `startVatsimFeed()` in `useVnasEvents.ts`
 ├─ A failed first airport subscribe after a sign-in shows "Subscription failed: ..." and keeps the session
+├─ A sign-in link whose `state` is not the pending sign-in's is refused (`vnas_handle_oauth_callback` answers false): the page stays on authenticating with an error, and the right link after it still signs in
 ├─ subscribeToFacility(icao): the only subscribe (additive, no replace variant). Concurrent callers for one facility share one in-flight promise (`inFlightSubscribes`), so airport load, session restore and the auto-subscribe effect send one hub subscribe
 ├─ handleSessionEnded(): clears the in-flight map, the per-aircraft maps, the facility lists and the session's vNAS timeline observations
 └─ Used by:
