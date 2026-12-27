@@ -11,6 +11,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - New **Building Detail** setting under Settings → Graphics; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed
+- The Mac app is now signed and notarized by Apple, so it opens like any other app, without the Terminal command.
 - Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and glow softly toward a low sun.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
 - With three or more insets open, they now take turns drawing when the main view cannot keep up, which keeps the main view smoother.

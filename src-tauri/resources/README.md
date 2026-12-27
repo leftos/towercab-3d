@@ -1,29 +1,20 @@
 # FSLTL Converter Resource
 
-The `fsltl_converter.exe` file should be placed in this directory before building the Tauri app.
+The converter should be in this directory before building the Tauri app: `fsltl_converter.exe` on Windows, `fsltl_converter` for the Mac build.
 
 ## Building the Converter
 
 From the project root:
 
 ```bash
-# Install dependencies
-pip install pyinstaller pillow numpy
-
-# Build the executable
-cd scripts
-pyinstaller fsltl_converter.spec
-
-# Copy to resources
-cp dist/fsltl_converter.exe ../src-tauri/resources/
+# Builds the executable and copies it here (needs Python 3.12, or uv to fetch it)
+pnpm run build:converter
 ```
 
 ## Requirements
 
-- Python 3.10+
-- PyInstaller
-- Pillow (PIL) with DDS support
-- NumPy
+- Python 3.12, or `uv` to fetch it
+- PyInstaller, Pillow and NumPy are installed by the build into its own virtual environment
 
 ## Notes
 
