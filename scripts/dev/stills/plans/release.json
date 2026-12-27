@@ -1,0 +1,173 @@
+{
+  "date": "2026-06-21T20:00:00Z",
+  "views": [
+    {
+      "name": "terminal-day",
+      "airport": "KSFO",
+      "hour": 14,
+      "camera": { "lat": 37.6185, "lon": -122.3745, "heightM": 20, "heading": 255, "pitch": -4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 12000,
+      "caption": "KSFO terminals by day, clear sky. Same place, time and settings in every build, 3D buildings on."
+    },
+    {
+      "name": "terminal-sunset",
+      "airport": "KSFO",
+      "hour": 19,
+      "camera": { "lat": 37.6185, "lon": -122.3745, "heightM": 20, "heading": 255, "pitch": -4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 12000,
+      "caption": "KSFO terminals near sunset, clear sky. Same place, time and settings in every build, 3D buildings on."
+    },
+    {
+      "name": "terminal-night",
+      "airport": "KSFO",
+      "hour": 23,
+      "camera": { "lat": 37.6185, "lon": -122.3745, "heightM": 20, "heading": 255, "pitch": -4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true },
+        "graphics": { "enableNightDarkening": true, "nightDarkeningIntensity": 0.7 },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 20000,
+      "caption": "KSFO terminals at night, clear sky. Same place, time and settings in every build, 3D buildings and night darkening on."
+    },
+    {
+      "name": "terminal-clouds",
+      "airport": "KSFO",
+      "hour": 14,
+      "camera": { "lat": 37.6185, "lon": -122.3745, "heightM": 20, "heading": 255, "pitch": -4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [
+          { "type": "BKN", "altitudeFt": 4000, "convective": null }
+        ],
+        "wind": { "direction": 280, "speed": 10, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 20000,
+      "caption": "KSFO terminals under broken clouds at 4,000 ft. Same place, time and settings in every build, 3D buildings on. Each build draws its own cloud shapes."
+    },
+    {
+      "name": "terminal-rain",
+      "airport": "KSFO",
+      "hour": 14,
+      "camera": { "lat": 37.6185, "lon": -122.3745, "heightM": 20, "heading": 255, "pitch": -4 },
+      "weather": {
+        "precipitation": { "type": "rain", "intensity": "moderate" },
+        "clouds": [
+          { "type": "OVC", "altitudeFt": 2000, "convective": null }
+        ],
+        "wind": { "direction": 280, "speed": 12, "gustSpeed": null },
+        "visibilitySM": 4
+      },
+      "settings": {
+        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 25000,
+      "caption": "KSFO terminals in moderate rain, overcast at 2,000 ft, 4 SM. Same place, time and settings in every build, 3D buildings on. Each build draws its own clouds and raindrops."
+    },
+    {
+      "name": "terminal-fog",
+      "airport": "KSFO",
+      "hour": 14,
+      "camera": { "lat": 37.6185, "lon": -122.3745, "heightM": 20, "heading": 255, "pitch": -4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 2
+      },
+      "settings": {
+        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 20000,
+      "caption": "KSFO terminals in fog, 2 SM. Same place, time and settings in every build, 3D buildings on."
+    },
+    {
+      "name": "scenery-kden",
+      "airport": "KDEN",
+      "hour": 14,
+      "camera": { "lat": 39.846, "lon": -104.6677, "heightM": 1680, "heading": 317, "pitch": -4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 20000,
+      "caption": "KDEN terminal and tower by day, 3D buildings on. The official scenery shows only in a build that has it.",
+      "scenery": true,
+      "note": "The scenery is what the served app lists for the airport; nothing is copied. A build whose served app lists no official scenery for KDEN is drawn without it, and report.json says so."
+    },
+    {
+      "name": "inset-day",
+      "airport": "KSFO",
+      "hour": 14,
+      "camera": { "lat": 37.6185, "lon": -122.3745, "heightM": 20, "heading": 255, "pitch": -4 },
+      "weather": {
+        "precipitation": null,
+        "clouds": [],
+        "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
+        "visibilitySM": 10
+      },
+      "settings": {
+        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "graphics": {
+          "insetGraphics": {
+            "enabled": true,
+            "buildings": true,
+            "shadows": false,
+            "silhouettes": false,
+            "msaa": "low",
+            "terrain": "match",
+            "cache": "match",
+            "preloadTiles": false,
+            "maxFramerate": "match"
+          }
+        },
+        "weather": { "stageQuality": "high" }
+      },
+      "waitMs": 25000,
+      "caption": "KSFO by day with one inset. Same place, time and settings in every build, 3D buildings on.",
+      "inset": {
+        "camera": { "lat": 37.61578, "lon": -122.38383, "heightM": 46, "heading": 100, "pitch": -6 },
+        "layout": { "x": 0.68, "y": 0.03, "width": 0.3, "height": 0.34 }
+      }
+    }
+  ]
+}

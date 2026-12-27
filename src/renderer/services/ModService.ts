@@ -15,6 +15,7 @@ import type {
   TowerModManifest,
   View2dPosition,
   View3dPosition,
+  ViewOrigin,
 } from '../types/mod'
 import {
   convertLegacyToNewFormat,
@@ -150,6 +151,17 @@ function resolveScenery(manifest: SceneryModManifest, modInfo: DiscoveredMod): L
     removesKeys: osmBuildingKeys(manifest.removes),
     replacedByTowerMod: [],
   }
+}
+
+/** The view origin of a position file's view3d, or undefined when it has none that can be used */
+function parseViewOrigin(icao: string, raw: RawView3dPosition['viewOrigin']): ViewOrigin | undefined {
+  if (raw === undefined) return undefined
+  const { lat, lon, aglHeight } = raw ?? {}
+  if (typeof lat === 'number' && typeof lon === 'number' && typeof aglHeight === 'number') {
+    return { lat, lon, height: aglHeight }
+  }
+  console.warn(`Invalid viewOrigin for ${icao}: missing required fields (lat, lon, aglHeight); saved views may shift`)
+  return undefined
 }
 
 /**
@@ -765,6 +777,8 @@ class ModService {
                 height: height,
                 heading: v3d.heading,
               }
+              const viewOrigin = parseViewOrigin(icao, v3d.viewOrigin)
+              if (viewOrigin) position.view3d.viewOrigin = viewOrigin
             } else {
               console.warn(`Invalid view3d for ${icao}: missing required fields (lat, lon, height)`)
             }

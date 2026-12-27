@@ -1,20 +1,16 @@
-name: Release (macOS)
+name: Release (macOS, unsigned fallback)
 
-# Separate from release.yml (Windows) on purpose: macOS notarization is
-# asynchronous and can take hours, so it must never gate the Windows release.
-# This workflow builds the Apple Silicon dmg and uploads it to the same GitHub
-# release (matched by tag), whenever it finishes — even long after the Windows
-# build has published. It also accepts a manual run against an existing tag
-# (workflow_dispatch), e.g. to (re)build or notarize macOS for a past release.
+# Not part of a release: the Mac app is built, signed and notarized on the
+# owner's Mac by scripts/shipping/build/macos/pack-macos.ps1 and uploaded by
+# scripts/shipping/release/upload-macos.ts. This workflow builds an UNSIGNED dmg
+# for an existing tag, by hand only. It overwrites the Mac entries of that
+# release's latest.json, so never run it on a release that has the signed files.
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing release tag to build the macOS dmg for (e.g. v0.2.0-alpha)'
+        description: 'Existing release tag to build an unsigned macOS dmg for (e.g. v0.2.0-alpha)'
         required: true
         type: string
 
@@ -28,8 +24,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          # On a tag push this is the tag; on manual dispatch, the chosen tag.
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
+          ref: ${{ github.event.inputs.tag }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v5
@@ -122,7 +117,7 @@ jobs:
         id: resolve-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          TAG: ${{ github.event.inputs.tag }}
         run: |
           for attempt in $(seq 1 30); do
             id=$(gh api "repos/${{ github.repository }}/releases" \

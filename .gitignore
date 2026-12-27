@@ -69,6 +69,7 @@ src-tauri/resources/fsltl_converter
 
 # Tauri signed build script
 build-signed.ps1
+build-signed-macos.ps1
 
 # Local planning docs (not for public repo)
 docs/private/

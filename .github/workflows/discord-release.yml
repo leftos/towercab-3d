@@ -1,0 +1,74 @@
+name: Discord Release Announcement
+
+# Posts a release's highlights and its link to the announcements channel of the TowerCab 3D Discord when the release
+# is published. Run it by hand to post one tag again, or with "dry_run" to only print the message.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to announce (e.g. v0.3.1-alpha)"
+        required: true
+        type: string
+      dry_run:
+        description: "Print the message without posting it"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Build the message
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$REPO" --json body --jq .body | tr -d '\r' > "$RUNNER_TEMP/body.md"
+
+          # The bullets between "## Highlights" and the next heading or "---", without blank lines around them.
+          highlights=$(awk '
+            $0 == "## Highlights" { p = 1; next }
+            /^## / || /^---$/ { p = 0 }
+            p && (NF || seen) { seen = 1; print }
+          ' "$RUNNER_TEMP/body.md")
+          if [ -z "$highlights" ]; then
+            echo "::error::The notes of $TAG have no \"## Highlights\" section, so there is nothing to announce."
+            exit 1
+          fi
+
+          url="https://github.com/$REPO/releases/tag/$TAG"
+          printf '## TowerCab 3D %s is out\n\n%s\n\nDownload and full changelog: %s\n' \
+            "$TAG" "$highlights" "$url" > "$RUNNER_TEMP/message.txt"
+
+          # Discord refuses a message over 2,000 characters.
+          length=$(jq -Rs length "$RUNNER_TEMP/message.txt")
+          echo "Message, $length characters:"
+          cat "$RUNNER_TEMP/message.txt"
+          if [ "$length" -gt 2000 ]; then
+            echo "::error::The message has $length characters, over Discord's 2,000. Shorten the highlights and run this again."
+            exit 1
+          fi
+
+      - name: Post it
+        if: ${{ !inputs.dry_run }}
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_ANNOUNCEMENTS_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::error::The secret DISCORD_ANNOUNCEMENTS_WEBHOOK_URL is not set."
+            exit 1
+          fi
+          # Flag 4 leaves out the link's preview, which would repeat the notes. No mention in the notes pings anyone.
+          jq -n --rawfile content "$RUNNER_TEMP/message.txt" '{$content, flags: 4, allowed_mentions: {parse: []}}' |
+            curl --fail-with-body --silent --show-error --header 'Content-Type: application/json' --data-binary @- "$WEBHOOK_URL"
+          echo "Posted."

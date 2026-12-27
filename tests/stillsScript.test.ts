@@ -3,22 +3,24 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { groundRainRate, steadyWetness } from '../src/renderer/utils/groundWetness'
 import {
+  chooseBrowser,
+  parseDevToolsActivePort,
+  probeDevToolsActivePort,
+  scrub,
+  startInOrder,
+  whenSpawned,
+} from '../scripts/dev/stills/browser'
+import {
   buildStillsMetar,
   cameraOutcome,
-  chooseBrowser,
   costRefusal,
   parseCli,
-  parseDevToolsActivePort,
   parseReadyPort,
-  probeDevToolsActivePort,
   runExitCode,
-  scrub,
   selectViews,
   staleOutputFiles,
-  startInOrder,
   validatePlan,
   wetnessToHold,
-  whenSpawned,
   withoutIonToken,
 } from '../scripts/dev/stills/shoot'
 

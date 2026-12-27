@@ -82,6 +82,9 @@ const CONTACT_BEFORE_TOUCHDOWN_S = 1.5
 // (measured 0.47 s, DEP1 VATSIM, whose 15 s chord reaches 15 kt early; 0.43 s, ARR1 vNAS).
 const ROLL_LABEL_LAG_MAX_S = 3
 const ROLL_LABEL_LEAD_MAX_S = 1.5
+// The departure roll ends at the climb label: 100 ft of climb, the 2 s departing climb dwell and the 1 s phase tick
+// after the truth initial climb (measured 6.57 s worst, vNAS; 5.92 s VATSIM).
+const ROLL_END_LAG_MAX_S = 9
 // VATSIM reads the touchdown from the interpolated 15 s chord crossing the touchdown height (measured 3.79 s before
 // the truth touchdown); the old 100 ft gate showed the landing roll 9-10 s early.
 const VATSIM_ROLLOUT_LEAD_MAX_S = 5
@@ -599,6 +602,17 @@ describe('findings the review measured that are still bugs today', () => {
           flight.events.initial_climb,
         )
       }
+      const changes = res.phases.get('DEP1') ?? []
+      const next = changes[changes.findLastIndex((p) => p.phase === 'departure_roll') + 1]
+      expect(next?.phase, `${label}: phase after the last departure roll`).toBe('departing_climb')
+      const lagS = (next?.tLocal ?? Number.POSITIVE_INFINITY) - flight.events.initial_climb
+      expect(
+        lagS,
+        `${label}: departure roll ends ${lagS.toFixed(2)} s after the initial climb, before the lift-off`,
+      ).toBeGreaterThanOrEqual(0)
+      expect(lagS, `${label}: departure roll ends ${lagS.toFixed(2)} s after the initial climb`).toBeLessThanOrEqual(
+        ROLL_END_LAG_MAX_S,
+      )
     }
   })
 

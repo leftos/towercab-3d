@@ -6,8 +6,7 @@
  */
 
 import {
-  CLOUD_THICKNESS_BY_TYPE_M,
-  CLOUD_THICKNESS_DEFAULT_M,
+  FEET_TO_METERS,
   STATUTE_MILES_TO_METERS,
   WEATHER_STAGE_AIRPORT_REANCHOR_DISTANCE_M,
   WEATHER_STAGE_FOG_EASE_MS,
@@ -26,56 +25,88 @@ import {
   WEATHER_STAGE_SUN_SHADE_COVERAGE,
   type WeatherStageQuality,
 } from '@/constants'
-import { METAR_VISIBILITY_OPTICAL_DEPTH } from '@/constants/weather'
-import type { CloudLayer, Obscuration, ViewMode, WeatherQualityPreset } from '@/types'
+import {
+  CLOUD_LAYER_APART_M,
+  CLOUD_LAYER_MOVED_FT,
+  type CloudForm,
+  METAR_VISIBILITY_OPTICAL_DEPTH,
+} from '@/constants/weather'
+import type { CloudLayer, Convective, Obscuration, ViewMode, WeatherQualityPreset } from '@/types'
 import { haversineDistanceNm } from '@/utils/aircraft/geoMath'
+import { type CloudLayerUniform, CONVECTIVE_FORMS, cloudFormOf, type HeldForm, isStormForm } from '@/utils/cloudForm'
 import { nmToMeters } from '@/utils/coordinates'
 
-/** One cloud slab as the shader's vec4(base, thickness, coverage, active) wants it */
-export interface CloudLayerUniform {
-  /** Cloud base in meters above the anchor's ground */
-  base: number
-  /** Slab thickness in meters */
-  thickness: number
-  /** Sky fraction covered, 0..1 */
-  coverage: number
+/** Whether a held form is one a layer with this suffix can have been drawn as */
+function isOfKind(form: CloudForm, convective: Convective | null): boolean {
+  if (convective) return CONVECTIVE_FORMS[convective] === form
+  return !isStormForm(form)
+}
+
+/**
+ * The held entry of each layer, or null: each goes to one layer of its kind (CB, TCU or neither), the nearest
+ * less than CLOUD_LAYER_MOVED_FT away
+ */
+function matchHeldForms(layers: readonly CloudLayer[], held: readonly HeldForm[]): (HeldForm | null)[] {
+  const pairs = layers
+    .flatMap(({ altitude, convective }, at) =>
+      held.map(({ base, form }, from) => ({
+        at,
+        from,
+        apartM: Math.abs(altitude - base),
+        ofKind: isOfKind(form, convective),
+      })),
+    )
+    .filter(({ ofKind }) => ofKind)
+    .filter(({ apartM }) => apartM < CLOUD_LAYER_MOVED_FT * FEET_TO_METERS)
+    .sort((a, b) => a.apartM - b.apartM)
+  const forms: (HeldForm | null)[] = layers.map(() => null)
+  const taken = new Set<number>()
+  for (const { at, from } of pairs) {
+    if (forms[at] !== null || taken.has(from)) continue
+    forms[at] = held[from]
+    taken.add(from)
+  }
+  return forms
 }
 
 /**
  * Cloud layers for the stage: clear layers dropped, lowest first, each with the
- * slab thickness of its cover code.
+ * form and slab thickness its cover, height and convective suffix call for (`cloudFormOf`).
+ * Only the lowest WEATHER_STAGE_MAX_LAYERS, which are drawn, cut off the clouds under them.
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
- * @param thicknessByType - Slab thickness in meters by METAR cover code
+ * @param held - What the layers were last drawn as; empty to go by the report alone
  * @returns Every layer, lowest first
  */
-export function buildCloudLayerUniforms(
-  layers: readonly CloudLayer[],
-  thicknessByType: Readonly<Record<string, number>>,
-): CloudLayerUniform[] {
-  return layers
-    .filter((layer) => layer.coverage > 0)
-    .sort((a, b) => a.altitude - b.altitude)
-    .map((layer) => ({
-      base: layer.altitude,
-      thickness: thicknessByType[layer.type] ?? CLOUD_THICKNESS_DEFAULT_M,
-      coverage: layer.coverage,
-    }))
+export function buildCloudLayerUniforms(layers: readonly CloudLayer[], held: readonly HeldForm[]): CloudLayerUniform[] {
+  const cloudy = layers.filter((layer) => layer.coverage > 0).sort((a, b) => a.altitude - b.altitude)
+  const basesM = cloudy.slice(0, WEATHER_STAGE_MAX_LAYERS).map((layer) => layer.altitude)
+  const heldForms = matchHeldForms(cloudy, held)
+  return cloudy.map((layer, at) => {
+    const { form, thicknessM, capped } = cloudFormOf(layer, basesM, heldForms[at])
+    return { base: layer.altitude, thickness: thicknessM, coverage: layer.coverage, form, capped }
+  })
 }
 
 /**
- * Whether each cloud layer is shaded from direct sun by a higher layer of BKN or
- * more (WEATHER_STAGE_SUN_SHADE_COVERAGE): a shaded layer's top is lit no
- * brighter than its underside, so its tops seen through gaps in it do not shine.
+ * Whether each cloud layer is shaded from direct sun by a layer of BKN or
+ * more (WEATHER_STAGE_SUN_SHADE_COVERAGE) above it: a shaded layer's top is lit
+ * no brighter than its underside, so its tops seen through gaps in the higher one
+ * do not shine. Above a cumulonimbus or towering cumulus means a base at or above
+ * the middle of its slab, so one that rises through a deck stays lit; above any
+ * other form means a base at least CLOUD_LAYER_APART_M higher.
  *
  * @param layers - Cloud layers, lowest first (`buildCloudLayerUniforms`); pass every
  *   layer, not just the drawn ones, so a layer above the cloud pass still shades them
  * @returns Per layer, 1 when shaded and 0 when lit, in the same order
  */
 export function layerSunShade(layers: readonly CloudLayerUniform[]): number[] {
-  return layers.map((layer) =>
-    layers.some((above) => above.base > layer.base && above.coverage >= WEATHER_STAGE_SUN_SHADE_COVERAGE) ? 1 : 0,
-  )
+  return layers.map(({ base, thickness, form }) => {
+    const risesThrough = isStormForm(form)
+    const isAbove = (aboveM: number) =>
+      risesThrough ? aboveM >= base + thickness / 2 : aboveM - base >= CLOUD_LAYER_APART_M
+    return layers.some((above) => isAbove(above.base) && above.coverage >= WEATHER_STAGE_SUN_SHADE_COVERAGE) ? 1 : 0
+  })
 }
 
 /** Cloud layers staged for the shader: the drawn layers and their sun shade */
@@ -84,6 +115,8 @@ export interface StagedClouds {
   drawn: CloudLayerUniform[]
   /** Per drawn layer, 1 when shaded and 0 when lit, judged from every reported layer (`layerSunShade`) */
   shade: number[]
+  /** What every reported layer is drawn as now, to hold at the next staging */
+  forms: HeldForm[]
   /** A drawn layer is broken or overcast */
   overcast: boolean
 }
@@ -94,14 +127,11 @@ export interface StagedClouds {
  * lowest WEATHER_STAGE_MAX_LAYERS are returned, for the cloud pass to draw.
  *
  * @param layers - Weather store cloud layers (altitude in meters AGL)
- * @param thicknessByType - Slab thickness in meters by METAR cover code
- * @returns The drawn layers, their sun shade and whether any drawn layer is BKN or OVC
+ * @param held - The `forms` of the last staging; empty to go by the report alone
+ * @returns The drawn layers, their sun shade and overlaps, and whether any drawn layer is BKN or OVC
  */
-export function stageClouds(
-  layers: readonly CloudLayer[],
-  thicknessByType: Readonly<Record<string, number>>,
-): StagedClouds {
-  const all = buildCloudLayerUniforms(layers, thicknessByType)
+export function stageClouds(layers: readonly CloudLayer[], held: readonly HeldForm[]): StagedClouds {
+  const all = buildCloudLayerUniforms(layers, held)
   const drawn = all.slice(0, WEATHER_STAGE_MAX_LAYERS)
   const drawnLayers = layers
     .filter((layer) => layer.coverage > 0)
@@ -110,8 +140,60 @@ export function stageClouds(
   return {
     drawn,
     shade: layerSunShade(all).slice(0, WEATHER_STAGE_MAX_LAYERS),
+    forms: all.map(({ base, form, thickness, capped }) => ({ base, form, thickness, capped })),
     overcast: drawnLayers.some((layer) => layer.type === 'BKN' || layer.type === 'OVC'),
   }
+}
+
+/** Where cloud layers come from; held forms do not outlive a change of it */
+interface CloudSource {
+  airportIcao: string | null
+  /** Whether the debug panel holds the weather */
+  overridden: boolean
+}
+
+/** What a view remembers between stagings to hold the forms of its layers */
+export interface FormMemory extends CloudSource {
+  forms: readonly HeldForm[]
+  /** The layers last staged */
+  cloudLayers: readonly CloudLayer[]
+  /** The source changed and these are still the layers of the one before it */
+  outdated: boolean
+}
+
+/** The memory of a view that has staged nothing */
+export const NO_FORM_MEMORY: FormMemory = {
+  airportIcao: null,
+  overridden: false,
+  forms: [],
+  cloudLayers: [],
+  outdated: false,
+}
+
+function sameLayers(a: readonly CloudLayer[], b: readonly CloudLayer[]): boolean {
+  const key = (layers: readonly CloudLayer[]) =>
+    layers.map(({ altitude, coverage, type, convective }) => [altitude, coverage, type, convective].join()).join(';')
+  return key(a) === key(b)
+}
+
+/**
+ * Stages a view's clouds, holding the form of each layer that is hardly past a limit between two forms, and how a
+ * layer above cuts it off (`cloudFormOf`). The held forms are dropped with the clouds off and when the airport or the debug override
+ * changes; layers left over from before such a change are not remembered either.
+ *
+ * @param memory - What the last call returned, or NO_FORM_MEMORY
+ * @param input - The weather store's layers, where they come from and whether the clouds are drawn
+ */
+export function stageHeldClouds(
+  memory: FormMemory,
+  input: CloudSource & { cloudLayers: readonly CloudLayer[]; cloudsOn: boolean },
+): { staged: StagedClouds; memory: FormMemory } {
+  const { airportIcao, overridden, cloudLayers, cloudsOn } = input
+  const moved = airportIcao !== memory.airportIcao || overridden !== memory.overridden
+  const outdated = (moved || memory.outdated) && sameLayers(cloudLayers, memory.cloudLayers)
+  const staged = stageClouds(cloudsOn ? cloudLayers : [], moved ? [] : memory.forms)
+  const forms = outdated ? [] : staged.forms
+  return { staged, memory: { airportIcao, overridden, forms, cloudLayers, outdated } }
 }
 
 /**
@@ -208,7 +290,7 @@ export function stageFogGlow(input: {
   skyObscured: boolean
 }): number {
   if (input.skyObscured) return 0
-  const staged = stageClouds(input.cloudsOn ? input.cloudLayers : [], CLOUD_THICKNESS_BY_TYPE_M)
+  const staged = stageClouds(input.cloudsOn ? input.cloudLayers : [], [])
   return staged.overcast ? 0 : WEATHER_STAGE_FOG_GLOW
 }
 
@@ -654,8 +736,9 @@ export interface WeatherStageGates {
  * `showBabylonFog` the fog, under the `showWeatherEffects` master switch; the
  * top-down view draws none, and without the logarithmic depth buffer the
  * stage hides itself. A thunderstorm brings the stage in for its flashes even
- * with clouds and fog off, unless `showLightning` is off; insets draw none. Wet
- * ground brings it in likewise, under `showPrecipitation` and above Low quality.
+ * with clouds and fog off, unless `showLightning` is off; an inset draws the main
+ * window's flashes. Wet ground brings it in likewise, under `showPrecipitation`,
+ * above Low quality and never in an inset.
  *
  * @param input - Settings, view mode and depth buffer state
  * @returns What the stage draws
@@ -677,7 +760,7 @@ function wetGroundWanted(input: WeatherStageGateInput): boolean {
 }
 
 function flashesWanted(input: WeatherStageGateInput): boolean {
-  return input.showLightning && input.stormActive && !input.isInset
+  return input.showLightning && input.stormActive
 }
 
 /**
@@ -800,11 +883,12 @@ export interface NoiseOriginAnchor {
 }
 
 /**
- * Whether the noise origin moves to the anchor. Each re-anchor rotates the
- * frame's axes, so the horizontal noise offset drifts by an error that grows
- * with the distance from the noise origin; moving the origin once the anchor
- * is WEATHER_STAGE_NOISE_ORIGIN_RESET_M away trades that drift for one
- * deliberate pop. An anchor key change (airport switch) always moves it.
+ * Whether the noise origin moves to the anchor. The clouds are looked up in the
+ * origin's own axes and stay put through a re-anchor. The puddles are offset in
+ * the frame's axes, which each re-anchor rotates, so they drift by an error that
+ * grows with the distance from the noise origin. The origin moves once the anchor
+ * is WEATHER_STAGE_NOISE_ORIGIN_RESET_M away, with one deliberate pop. An anchor
+ * key change (airport switch) always moves it.
  *
  * @param origin - The current noise origin, or null before the first
  * @param anchor - The anchor the new frame is built for
@@ -847,10 +931,9 @@ export interface EnuVector {
 }
 
 /**
- * Noise offset of a frame: its origin's horizontal position from the noise
- * origin. The vertical part of that chord is the earth's curvature drop
- * (about d² / 2R), which grows with each re-anchor and would pop the noise,
- * so the noise is fixed to the deck vertically and to the world horizontally.
+ * Offset of a frame's puddles and splashes: its origin's horizontal position
+ * from the noise origin. The vertical part of that chord is the earth's
+ * curvature drop (about d² / 2R), which they, lying on the ground, do not use.
  *
  * @param fromNoiseOrigin - Frame origin minus noise origin, in the frame's axes
  * @returns The offset with its vertical component dropped

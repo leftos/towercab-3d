@@ -1,5 +1,6 @@
 // Camera geometry utilities for orbit and tower mode calculations
 
+import type { View3dPosition, ViewOrigin } from '@/types/mod'
 import { FOV_MAX, FOV_MIN } from '../constants/camera'
 import { calculateBearing } from './geoMath'
 
@@ -69,6 +70,28 @@ export function applyPositionOffsets(base: GeoPosition, offset: PositionOffset):
     longitude: base.longitude + metersToDegreesLon(offset.x, base.latitude),
     height: base.height + offset.z,
   }
+}
+
+/** The offsets that applyPositionOffsets needs to get from the base to the point */
+export function offsetsBetween(base: GeoPosition, point: GeoPosition): PositionOffset {
+  return {
+    x: degreesLonToMeters(point.longitude - base.longitude, base.latitude),
+    y: degreesLatToMeters(point.latitude - base.latitude),
+    z: point.height - base.height,
+  }
+}
+
+/** Whether a view stands where its tower puts it: no offset on any axis */
+export function isUntouched(offset: PositionOffset): boolean {
+  return offset.x === 0 && offset.y === 0 && offset.z === 0
+}
+
+/**
+ * The point a view's offsets count from: the tower position itself for an untouched view, its view
+ * origin (when it has one) for a moved or saved one.
+ */
+export function offsetBase(position: View3dPosition, offset: PositionOffset): ViewOrigin {
+  return isUntouched(offset) ? position : (position.viewOrigin ?? position)
 }
 
 export interface OrbitCameraResult {
@@ -256,46 +279,36 @@ export interface Shareable2dPosition {
  * Computes absolute lat/lon by applying WASD offsets to the base position.
  * Uses double-precision for sub-meter accuracy.
  *
- * @param airportLat - Airport center latitude (fallback if no existing position)
- * @param airportLon - Airport center longitude (fallback if no existing position)
- * @param towerHeight - Tower cab height above ground in meters (fallback)
- * @param existingPosition - Existing 3D position if defined (from tower-positions file)
- * @param positionOffsetX - WASD offset X (east positive) in meters
- * @param positionOffsetY - WASD offset Y (north positive) in meters
- * @param positionOffsetZ - WASD offset Z (up positive) in meters
+ * @param base - The tower position the view is counted from, with its view origin if it has one
+ * @param offset - Position offsets of the view in meters
  * @param heading - Camera heading in degrees
  */
 export function calculateShareable3dPosition(
-  airportLat: number,
-  airportLon: number,
-  towerHeight: number,
-  existingPosition: {
-    lat: number
-    lon: number
-    height: number
-  } | null,
-  positionOffsetX: number,
-  positionOffsetY: number,
-  positionOffsetZ: number,
+  base: View3dPosition,
+  offset: PositionOffset,
   heading: number,
 ): Shareable3dPosition {
-  // Use existing position as base if available, otherwise airport center
-  const baseLat = existingPosition?.lat ?? airportLat
-  const baseLon = existingPosition?.lon ?? airportLon
-  const baseHeight = existingPosition?.height ?? towerHeight
-
-  // Convert meter offsets to degrees and add to base position
-  // positionOffsetY is north/south (positive = north)
-  // positionOffsetX is east/west (positive = east)
-  const latOffsetDegrees = positionOffsetY / METERS_PER_DEGREE_LAT
-  const lonOffsetDegrees = positionOffsetX / (METERS_PER_DEGREE_LAT * Math.cos((baseLat * Math.PI) / 180))
-
+  const { lat, lon, height } = offsetBase(base, offset)
+  const point = applyPositionOffsets({ latitude: lat, longitude: lon, height }, offset)
   return {
-    lat: baseLat + latOffsetDegrees,
-    lon: baseLon + lonOffsetDegrees,
-    height: baseHeight + positionOffsetZ,
+    lat: point.latitude,
+    lon: point.longitude,
+    height: point.height,
     heading: ((heading % 360) + 360) % 360, // Normalize to 0-360
   }
+}
+
+/** What a shared topdown view is counted from */
+export interface TopdownBase {
+  airport: { lat: number; lon: number }
+  view2d: { lat?: number; lon?: number } | null
+  view3d: View3dPosition | null
+}
+
+/** The 2D position's centre, else the corrected tower the view is centred on, else the airport's centre */
+function topdownCentre({ airport, view2d, view3d }: TopdownBase, offset: PositionOffset): { lat: number; lon: number } {
+  const fallback = view3d?.viewOrigin ? offsetBase(view3d, { ...offset, z: 0 }) : airport
+  return { lat: view2d?.lat ?? fallback.lat, lon: view2d?.lon ?? fallback.lon }
 }
 
 /**
@@ -303,39 +316,22 @@ export function calculateShareable3dPosition(
  *
  * Computes absolute lat/lon by applying WASD offsets to the base position.
  *
- * @param airportLat - Airport center latitude (base position)
- * @param airportLon - Airport center longitude (base position)
+ * @param base - What the view is counted from
+ * @param offset - Position offsets of the view in meters; the height offset is ignored
  * @param topdownAltitude - Current topdown altitude in meters
- * @param existingPosition - Existing 2D position if defined (from tower-positions file)
- * @param positionOffsetX - WASD offset X (east positive) in meters
- * @param positionOffsetY - WASD offset Y (north positive) in meters
  * @param heading - View rotation heading in degrees
  */
 export function calculateShareable2dPosition(
-  airportLat: number,
-  airportLon: number,
+  base: TopdownBase,
+  offset: PositionOffset,
   topdownAltitude: number,
-  existingPosition: {
-    lat?: number
-    lon?: number
-    altitude: number
-    heading?: number
-  } | null,
-  positionOffsetX: number,
-  positionOffsetY: number,
   heading: number,
 ): Shareable2dPosition {
-  // Use existing position as base if available, otherwise airport center
-  const baseLat = existingPosition?.lat ?? airportLat
-  const baseLon = existingPosition?.lon ?? airportLon
-
-  // Convert meter offsets to degrees and add to base position
-  const latOffsetDegrees = positionOffsetY / METERS_PER_DEGREE_LAT
-  const lonOffsetDegrees = positionOffsetX / (METERS_PER_DEGREE_LAT * Math.cos((baseLat * Math.PI) / 180))
-
+  const { lat, lon } = topdownCentre(base, offset)
+  const point = applyPositionOffsets({ latitude: lat, longitude: lon, height: 0 }, offset)
   return {
-    lat: baseLat + latOffsetDegrees,
-    lon: baseLon + lonOffsetDegrees,
+    lat: point.latitude,
+    lon: point.longitude,
     altitude: topdownAltitude,
     heading: ((heading % 360) + 360) % 360, // Normalize to 0-360
   }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CAMERA_MIN_AGL } from '@/constants/camera'
 import { useCesiumCamera } from '@/hooks/useCesiumCamera'
 import type { InterpolatedAircraftState } from '@/types/vatsim'
+import type { PositionOffset } from '@/utils/cameraGeometry'
 import { hookRenderer } from './setup/hookRenderer'
 
 vi.mock('react', async () => {
@@ -24,7 +25,10 @@ vi.mock('react', async () => {
 vi.mock('@/hooks/useCameraInput', () => ({ useCameraInput: () => {} }))
 
 const TOWER = vi.hoisted(() => ({ latitude: 37.615878, longitude: -122.383762, height: 33.66 }))
-vi.mock('@/utils/towerHeight', () => ({ getTowerPosition: () => TOWER }))
+vi.mock('@/utils/towerHeight', async () => {
+  const { applyPositionOffsets } = await import('@/utils/cameraGeometry')
+  return { resolveCameraPoint: (_tower: unknown, offset: PositionOffset) => applyPositionOffsets(TOWER, offset) }
+})
 
 /** Store hooks over plain state: a selector call, getState and setState. */
 const stores = vi.hoisted(() => {

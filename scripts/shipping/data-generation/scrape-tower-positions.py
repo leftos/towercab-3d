@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """
 Generate tower positions by combining:
-- FAA DOF (tower locations + AGL heights)
+- measured_tower_eyes.csv (eye position and height above field elevation, measured in laser scans;
+  wins over the DOF, whose heights include antennas; its origin columns become view3d.viewOrigin,
+  the point that saved views count their offsets from)
+- FAA DOF (tower locations + AGL heights) for every other airport
 - OurAirports (runway data for heading estimation)
 - mwgg/Airports (ICAO code mapping)
 - vNAS Data API (2D view defaults: center position and zoom range)
 
 Usage:
     python scripts/shipping/data-generation/scrape-tower-positions.py [--dof-path PATH]
+    python scripts/shipping/data-generation/scrape-tower-positions.py --measured-only
 
 Requires:
     pip install requests
@@ -17,8 +21,10 @@ import argparse
 import csv
 import json
 import math
+import re
 from io import StringIO
 from pathlib import Path
+from typing import NamedTuple
 
 try:
     import requests
@@ -28,6 +34,7 @@ except ImportError:
 
 # Configuration
 DEFAULT_DOF_PATH = Path("X:/Downloads/DOF_251026/DOF.DAT")
+MEASURED_EYES_PATH = Path(__file__).parent / "measured_tower_eyes.csv"
 AIRPORTS_URL = "https://raw.githubusercontent.com/mwgg/Airports/master/airports.json"
 RUNWAYS_URL = "https://davidmegginson.github.io/ourairports-data/runways.csv"
 VNAS_ARTCCS_URL = "https://data-api.vnas.vatsim.net/api/artccs"
@@ -269,7 +276,166 @@ def estimate_heading_from_runways(
     return None
 
 
-def main():
+class MeasuredEye(NamedTuple):
+    """A measured cab eye and the point its airport's saved views count their offsets from, each as view3d fields."""
+
+    eye: dict[str, float]
+    origin: dict[str, float]
+
+
+class Sources(NamedTuple):
+    """What a tower position is built from, each keyed by airport."""
+
+    runways: dict[str, list]
+    vnas_towers: dict[str, dict]
+    eyes: dict[str, MeasuredEye]
+
+
+def load_measured_eyes(path: Path) -> dict[str, MeasuredEye]:
+    """Load the measured cab eyes and their view origins, keyed by ICAO."""
+    eyes: dict[str, MeasuredEye] = {}
+    with open(path, encoding='utf-8', newline='') as f:
+        for row in csv.DictReader(f):
+            icao = row['icao']
+            if icao in eyes:
+                raise ValueError(f"{path}: {icao} has more than one row")
+            eyes[icao] = MeasuredEye(
+                eye={"lat": float(row['lat']), "lon": float(row['lon']), "aglHeight": float(row['agl_height'])},
+                origin={
+                    "lat": float(row['origin_lat']),
+                    "lon": float(row['origin_lon']),
+                    "aglHeight": float(row['origin_agl'])
+                }
+            )
+    return eyes
+
+
+def replace_eye(text: str, measured: MeasuredEye) -> str:
+    """Put the eye and its view origin into a position file's view3d, leaving every other character as it is."""
+    block = re.search(r'"view3d"\s*:\s*\{(?:[^{}]|\{[^{}]*\})*\}', text)
+    if not block:
+        raise ValueError("no view3d object")
+    view3d = re.sub(r',\s*"viewOrigin"\s*:\s*\{[^{}]*\}', '', block.group())
+    for key, value in measured.eye.items():
+        view3d, count = re.subn(rf'("{key}"\s*:\s*)[^,\s}}]+', rf'\g<1>{json.dumps(value)}', view3d)
+        if count != 1:
+            raise ValueError(f"view3d has {count} {key} fields instead of one")
+    fields = view3d[:-1].rstrip()
+    before_brace = view3d[len(fields):]
+    origin = json.dumps(measured.origin, indent=2).replace('\n', '\n    ')
+    return f'{text[:block.start()]}{fields},\n    "viewOrigin": {origin}{before_brace}{text[block.end():]}'
+
+
+def apply_measured_eyes(output_dir: Path, eyes: dict[str, MeasuredEye]) -> None:
+    """Write the measured eyes and their view origins into the position files that exist."""
+    updated = 0
+    for icao, eye in sorted(eyes.items()):
+        path = output_dir / f"{icao}.json"
+        if not path.exists():
+            print(f"  Warning: {icao} is in the measured table but {path} does not exist; not created")
+            continue
+        try:
+            text = replace_eye(path.read_bytes().decode('utf-8'), eye)
+        except ValueError as e:
+            raise ValueError(f"{path}: {e}") from e
+        path.write_bytes(text.encode('utf-8'))
+        updated += 1
+    print(f"  Measured eyes written: {updated} of {len(eyes)}")
+
+
+def group_towers_by_airport(dof_towers: list[dict], airport_list: list[dict]) -> dict[str, list[tuple[dict, float]]]:
+    """Group the DOF towers by their nearest airport, each with its distance to the airport reference point."""
+    towers_by_airport: dict[str, list[tuple[dict, float]]] = {}
+    no_airport_count = 0
+
+    for dof in dof_towers:
+        airport, dist = find_nearest(dof['lat'], dof['lon'], airport_list, AIRPORT_MATCH_RADIUS)
+        if not airport:
+            no_airport_count += 1
+            continue
+        towers_by_airport.setdefault(airport['icao'], []).append((dof, dist))
+
+    print(f"  Matched {len(towers_by_airport)} airports")
+    print(f"  {no_airport_count} towers had no airport within {AIRPORT_MATCH_RADIUS}m")
+
+    multi_candidate = sum(1 for towers in towers_by_airport.values() if len(towers) > 1)
+    print(f"  {multi_candidate} airports have multiple CTRL TWR candidates")
+    return towers_by_airport
+
+
+def pick_tower(icao: str, candidates: list[tuple[dict, float]], verbose: bool) -> dict:
+    """Pick the tower closest to the airport reference point."""
+    candidates.sort(key=lambda x: x[1])
+    best_tower = candidates[0][0]
+
+    if verbose and len(candidates) > 1:
+        print(f"\n  {icao}: {len(candidates)} candidates")
+        for tower, dist in candidates:
+            marker = " <-- selected" if tower is best_tower else ""
+            print(f"    {int(tower['agl_m']/0.3048):3d}ft at {dist:.0f}m{marker}")
+    return best_tower
+
+
+def build_position(icao: str, tower: dict, sources: Sources, stats: dict[str, int]) -> dict:
+    """Build an airport's position file: the measured eye where there is one, else the obstacle file's tower."""
+    lat, lon = tower['lat'], tower['lon']
+
+    # Calculate heading by pointing at approach end of longest runway
+    heading = estimate_heading_from_runways(lat, lon, sources.runways.get(icao, []))
+    if heading is not None:
+        stats['runway_heading'] += 1
+    else:
+        heading = 0  # Final fallback
+
+    measured = sources.eyes.get(icao)
+    if measured:
+        stats['measured'] += 1
+        view3d = {**measured.eye, "heading": round(heading, 1), "viewOrigin": measured.origin}
+    else:
+        view3d = {"lat": lat, "lon": lon, "aglHeight": round(tower['agl_m'], 1), "heading": round(heading, 1)}
+    position = {"view3d": view3d}
+
+    # Add view2d from vNAS data if available
+    # vNAS uses airport IDs without K prefix (e.g., "OAK" not "KOAK")
+    vnas_id = icao[1:] if icao.startswith('K') and len(icao) == 4 else icao
+    if vnas_id in sources.vnas_towers:
+        vnas = sources.vnas_towers[vnas_id]
+        position["view2d"] = {
+            "lat": vnas['lat'],
+            "lon": vnas['lon'],
+            "vNasRange": vnas['vNasRange'],
+            "heading": vnas.get('heading', 0)
+        }
+        stats['vnas_view2d'] += 1
+    return position
+
+
+def write_positions(towers_by_airport: dict[str, list[tuple[dict, float]]], sources: Sources, args: argparse.Namespace) -> None:
+    """Write one position file per airport, skipping existing ones unless forced."""
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    stats = {'written': 0, 'skipped': 0, 'runway_heading': 0, 'vnas_view2d': 0, 'measured': 0}
+
+    for icao, candidates in sorted(towers_by_airport.items()):
+        path = args.output_dir / f"{icao}.json"
+        if path.exists() and not args.force:
+            stats['skipped'] += 1
+            continue
+        tower = pick_tower(icao, candidates, args.verbose)
+        path.write_text(json.dumps(build_position(icao, tower, sources, stats), indent=2), encoding='utf-8', newline='\n')
+        stats['written'] += 1
+
+    for icao in sorted(sources.eyes.keys() - towers_by_airport.keys()):
+        print(f"  Warning: {icao} is in the measured table but no DOF tower matched it; not written")
+
+    print("\nResults:")
+    print(f"  Written: {stats['written']}")
+    print(f"  Skipped (existing): {stats['skipped']}")
+    print(f"  Measured eye (3D): {stats['measured']}")
+    print(f"  Runway-based heading (3D): {stats['runway_heading']}")
+    print(f"  vNAS view2d data: {stats['vnas_view2d']}")
+
+
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate tower positions from FAA DOF and OurAirports data"
     )
@@ -291,11 +457,26 @@ def main():
         help="Overwrite existing tower position files"
     )
     parser.add_argument(
+        '--measured-only',
+        action='store_true',
+        help=f"Only write the eyes of {MEASURED_EYES_PATH.name} into the existing files; downloads nothing"
+    )
+    parser.add_argument(
         '--verbose',
         action='store_true',
         help="Show candidate towers considered for each airport"
     )
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+
+    eyes = load_measured_eyes(MEASURED_EYES_PATH)
+    print(f"Measured eyes: {len(eyes)} airports")
+    if args.measured_only:
+        apply_measured_eyes(args.output_dir, eyes)
+        return
 
     print("Loading data sources...")
 
@@ -304,10 +485,9 @@ def main():
     print(f"  DOF: {len(dof_towers)} control towers")
 
     # Load airports
-    airports = load_airports()
     airport_list = [
         {'icao': k, 'lat': v['lat'], 'lon': v['lon']}
-        for k, v in airports.items()
+        for k, v in load_airports().items()
     ]
     print(f"  Airports: {len(airport_list)}")
 
@@ -319,102 +499,11 @@ def main():
     vnas_towers = load_vnas_tower_data()
     print(f"  vNAS: {len(vnas_towers)} tower configurations")
 
-    # First pass: Group all DOF towers by their nearest airport
     print("\nGrouping towers by airport...")
-    towers_by_airport: dict[str, list[tuple[dict, float]]] = {}
-    no_airport_count = 0
+    towers_by_airport = group_towers_by_airport(dof_towers, airport_list)
 
-    for dof in dof_towers:
-        # Find nearest airport to get ICAO code
-        airport, dist = find_nearest(
-            dof['lat'], dof['lon'],
-            airport_list,
-            AIRPORT_MATCH_RADIUS
-        )
-        if not airport:
-            no_airport_count += 1
-            continue
-
-        icao = airport['icao']
-        apt_lat, apt_lon = airport['lat'], airport['lon']
-        # Calculate distance from tower to airport reference point
-        dist_to_apt = haversine(dof['lat'], dof['lon'], apt_lat, apt_lon)
-        towers_by_airport.setdefault(icao, []).append((dof, dist_to_apt))
-
-    print(f"  Matched {len(towers_by_airport)} airports")
-    print(f"  {no_airport_count} towers had no airport within {AIRPORT_MATCH_RADIUS}m")
-
-    # Count airports with multiple candidates
-    multi_candidate = sum(1 for towers in towers_by_airport.values() if len(towers) > 1)
-    print(f"  {multi_candidate} airports have multiple CTRL TWR candidates")
-
-    # Second pass: For each airport, pick the closest tower and write it
     print("\nWriting tower positions...")
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-
-    stats = {
-        'written': 0,
-        'skipped': 0,
-        'runway_heading': 0,
-        'vnas_view2d': 0,
-    }
-
-    for icao, candidates in sorted(towers_by_airport.items()):
-        path = args.output_dir / f"{icao}.json"
-
-        if path.exists() and not args.force:
-            stats['skipped'] += 1
-            continue
-
-        # Pick the tower closest to the airport reference point
-        candidates.sort(key=lambda x: x[1])  # Sort by distance
-        best_tower, best_dist = candidates[0]
-
-        if args.verbose and len(candidates) > 1:
-            print(f"\n  {icao}: {len(candidates)} candidates")
-            for tower, dist in candidates:
-                marker = " <-- selected" if tower is best_tower else ""
-                print(f"    {int(tower['agl_m']/0.3048):3d}ft at {dist:.0f}m{marker}")
-
-        lat, lon = best_tower['lat'], best_tower['lon']
-
-        # Calculate heading by pointing at approach end of longest runway
-        heading = estimate_heading_from_runways(lat, lon, runways.get(icao, []))
-        if heading is not None:
-            stats['runway_heading'] += 1
-        else:
-            heading = 0  # Final fallback
-
-        position = {
-            "view3d": {
-                "lat": lat,
-                "lon": lon,
-                "aglHeight": round(best_tower['agl_m'], 1),
-                "heading": round(heading, 1)
-            }
-        }
-
-        # Add view2d from vNAS data if available
-        # vNAS uses airport IDs without K prefix (e.g., "OAK" not "KOAK")
-        vnas_id = icao[1:] if icao.startswith('K') and len(icao) == 4 else icao
-        if vnas_id in vnas_towers:
-            vnas = vnas_towers[vnas_id]
-            position["view2d"] = {
-                "lat": vnas['lat'],
-                "lon": vnas['lon'],
-                "vNasRange": vnas['vNasRange'],
-                "heading": vnas.get('heading', 0)
-            }
-            stats['vnas_view2d'] += 1
-
-        path.write_text(json.dumps(position, indent=2))
-        stats['written'] += 1
-
-    print("\nResults:")
-    print(f"  Written: {stats['written']}")
-    print(f"  Skipped (existing): {stats['skipped']}")
-    print(f"  Runway-based heading (3D): {stats['runway_heading']}")
-    print(f"  vNAS view2d data: {stats['vnas_view2d']}")
+    write_positions(towers_by_airport, Sources(runways, vnas_towers, eyes), args)
 
 
 if __name__ == "__main__":

@@ -402,6 +402,26 @@ describe('weather quality validation to version 41', () => {
   })
 })
 
+describe('settings migration to version 43 droplets on the glass', () => {
+  /** A settings state as version 42 persisted it: no `weather.showGlassDroplets` */
+  function v42State(): Record<string, unknown> {
+    const { showGlassDroplets: _dropped, ...weather } = DEFAULT_SETTINGS.weather
+    return { ...structuredClone(DEFAULT_SETTINGS), weather: { ...weather, showPrecipitation: false } }
+  }
+
+  it('turns the droplets on for a version 42 install and leaves its other weather settings alone', () => {
+    stubDevice(DESKTOP)
+    expect(useSettingsStore.persist.getOptions().version).toBe(44)
+    expect(migrate(v42State(), 42).weather).toEqual({ ...DEFAULT_SETTINGS.weather, showPrecipitation: false })
+    expect(DEFAULT_SETTINGS.weather.showGlassDroplets).toBe(true)
+  })
+
+  it('turns them on for a version 1 flat state', () => {
+    stubDevice(DESKTOP)
+    expect(migrate({ cesiumIonToken: '', terrainQuality: 2 }, 1).weather.showGlassDroplets).toBe(true)
+  })
+})
+
 describe('settings migration to version 42 inset terrain and cache', () => {
   type StoredInset = Partial<typeof DEFAULT_SETTINGS.graphics.insetGraphics>
 

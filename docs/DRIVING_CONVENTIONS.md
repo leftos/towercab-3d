@@ -92,6 +92,32 @@ Each view stands alone: settings and weather go back to the start-up state befor
 The token reaches only the script and its dev server, never the browser, git, a log, the report or a picture. Any other child process that the script or the dev server starts takes its environment from `withoutIonToken` (`scripts/dev/childEnv.ts`).
 Source: scripts/dev/stills/shoot.ts; scripts/dev/stills/plan.ts; scripts/dev/childEnv.ts; scripts/dev/gate-with-ion-token.ps1. Seen: documented.
 
+### Compare builds with the compare script
+<!-- rule: compare-builds-script scope: project -->
+
+`scripts/dev/stills/compare.ts` takes the same views in several builds and joins them into one picture per view, the builds side by side with each build's label above its part and the view's caption below. The release views are in `scripts/dev/stills/plans/release.json`.
+
+`node scripts/dev/stills/compare.ts <plan.json> --builds <label>=<tree>,... [--take <label>] [--only <view>,...] [--out <folder>]`
+
+`--builds` names each build and the tree it is served from, in the order the parts stand; a release's labels are its versions. `--take` takes one build of that list, `--only` takes some views and `--out` names the output folder. Without `--take` every listed build is taken and joined.
+
+A view's `since` names the first build in `--builds` that has it, and earlier builds do not take it. A `since` that names no listed build refuses the plan.
+
+The output folder is `.tmp/routed/release-stills/`, or `.tmp/routed/release-stills/<label>/` with `--take`, unless `--out` names another. It holds `<view>--<label>.png` per picture, `report.json` and, once joined, `<view>.png`. A run first removes the old report and the selected views' old pictures; a full run also removes each build's `<label>/report.json`.
+
+Every build is served with its own Vite and this repo's dev API, so each tree needs `pnpm install`. Live traffic and weather are blocked, the page's date comes from the plan, and a build's dev server with no Cesium ion token stops that build.
+
+On the Windows gate builder, take each build by itself. Make a worktree of its tag, copy `scripts/dev` of this repo to `<tag tree>/.tmp/routed/stills-tool/dev`, and run from this repo, with the paths after `--` read from the tag tree:
+
+`pwsh -NoProfile -File scripts/dev/gate-with-ion-token.ps1 --cd <tag tree> --log <log> --timeout 1200 --slot heavy --os windows -- node .tmp/routed/stills-tool/dev/stills/compare.ts .tmp/routed/stills-tool/dev/stills/plans/release.json --builds <label>=.,<label>=.,<label>=. --take <label>`
+
+Give every run the same plan file and the same list of labels. Copy each run's output folder from its tag tree to `<folder>/<label>/`, then join them on this PC with `node scripts/dev/stills/compare.ts --join <folder>`, which writes `<view>.png` and one merged `report.json` into `<folder>`. Reports of another plan, date or list of builds are refused.
+
+The run and `--join` exit 1 when any picture has a problem (not taken, not settled, or the page not holding what the plan asks for) or an uncaught error of the page; `report.json` lists them per picture as `problems` and `thrown`.
+
+A part of a view that a build does not have (a setting, a store, an airport's official scenery) is drawn without, listed as `missing` in `report.json`, and does not fail the run.
+Source: scripts/dev/stills/compare.ts; scripts/dev/stills/serveTag.ts; scripts/dev/stills/plans/release.json. Seen: documented.
+
 ### Launch in the background with the debug port, start when the hook answers, and stop what you started
 <!-- rule: launch-isolated-lifecycle -->
 
@@ -265,7 +291,7 @@ Source: TC3D-384 repro (`.playwright-mcp/ft-init.js`, logs `ft-KHWD.log`, `ft-KO
 ### Force rare conditions through a dev-only control, and know what it replaces
 <!-- rule: force-conditions-dev-panel -->
 
-Do not wait for real weather to test weather rendering: the dev-only `WeatherDebugPanel` forces rain, snow and cloud coverage, and `stores.weather.setState` does the same from `browser_evaluate`. Rain and snow build up over a few seconds, so wait before capturing them. Its Apply replaces all weather, clouds included, so a run that applies rain over an existing overcast loses the clouds.
+Do not wait for real weather to test weather rendering: the dev-only `WeatherDebugPanel` forces rain, snow and cloud layers (cover, base and CB or TCU), and `stores.weather.setState` does the same from `browser_evaluate`. Rain and snow build up over a few seconds, so wait before capturing them. Its Apply replaces all weather, clouds included, so a run that applies rain over an existing overcast loses the clouds.
 
 A value forced with `setState` lasts only until the next METAR refresh writes over it, visibility included: force it again just before the still, and read it back. `stores.weather.getState().setDebugOverriding(true)` keeps refreshes from replacing the cloud layers, precipitation and wind; they still write the METAR and fog density, so visibility is forced again as above.
 
@@ -279,7 +305,7 @@ Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; docs/plans/rendering
 
 Anything drawn additively with alpha 0 on the transparent Babylon canvas is missed by CDP screenshots and canvas `drawImage`. Verify such effects with the hook's `readPixels(x, y, w, h)` on the Babylon canvas (RGBA, bottom-left row order) or a video, never a still screenshot.
 
-Rain and snow are not such an effect: they are part of the Cesium frame, so a page screenshot shows them, and `readPixels` does not. They are drawn only in the main view, not top-down or in insets.
+Rain and snow are not such an effect: they are part of the Cesium frame, so a page screenshot shows them, and `readPixels` does not. They are drawn in the main view and in insets (fewer in a smaller inset), not top-down.
 
 The converse also holds: `readPixels` covers only the Babylon canvas, so Cesium pixels, including rain, snow, the clouds, fog, lightning and wet ground of the Cesium weather stage (drawn only in a view with a logarithmic depth buffer), are still judged from page screenshots, as are the datablocks and leader lines on their own 2D canvas (`.datablock-canvas`).
 
@@ -329,7 +355,7 @@ A CDP attach reaches only the page. Say so explicitly for each native surface: t
 
 Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet). A refused surface that still has a working route names that route beside the refusal.
 
-The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log: `window.__tc3d` does not expose the interpolated aircraft.
+The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log.
 
 A surface the page's accessibility tree cannot see into (the Cesium and Babylon canvases) is read with a screenshot or `window.__tc3d.readPixels` and acted on by clicking at the point `window.__tc3d.project` returns.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
@@ -376,9 +402,12 @@ Measured on headless Edge in checks driven over raw CDP (or `playwright-headless
 - Building types and the sun follow the selected airport, so take a before and after pair of buildings with the airport they belong to selected.
 - A building part's `cesium#latitude` / `cesium#longitude` are its parent building's, so they do not locate the part.
 - To view a building from anywhere, `__tc3d.weatherStage.set({ camera: { lat, lon, heightM, heading, pitch } })` holds the camera there; `set({ camera: null })` releases it.
-- Lightning is in the Cesium frame, so a page screenshot shows a flash. `__tc3d.lightning.setClock(performance.now())` holds the flash and cloud-drift clock; each inset frame has its own, so set it in each separately, with that frame's own `performance.now()`. With a thunderstorm active, `trigger(bearingDeg)` (or `null`) starts a flash that stays at its peak once a frame has run, `state()` reads it back, and `setClock(null)` releases the clock.
+- Lightning is in the Cesium frame, so a page screenshot shows a flash. In the main window, `__tc3d.lightning.setClock(performance.now())` holds the flash and cloud-drift clock. With a thunderstorm active, `trigger(bearingDeg)` (or `null`) starts a flash that stays at its peak once a frame has run, `state()` reads it back (with a cumulonimbus drawn, the flash may have moved into a storm near that bearing), and `setClock(null)` releases the clock.
+- Insets draw the main window's flashes, so trigger and hold them in the main window, which works with it top-down too (its own `state().strength` is then 0). In an inset frame `trigger` throws, `state()` gives the main storm and the strength the inset draws (bearing and next time `null`), and `setClock` holds only that frame's cloud drift.
 - Wet ground is in the Cesium frame too. Rain forced with `setState` soaks the ground over about a minute, so `__tc3d.wetGround.hold(1)` sets the wetness at once (0 to 1; `null` returns it to the weather's).
 - `__tc3d.wetGround.setLook(look)` replaces the strengths (`null` returns to `WET_GROUND_LOOK`), `setSplashes(false)` turns the rain splashes off (on by default), and `state()` reads back the drawn, weather and held wetness, the look and `splashes`. A `drawn` of 0 under a held value means wet ground is gated off, as at Low weather quality.
+- Droplets on the cab glass: `__tc3d.cabGlass.hold(1)` sets their wetness at once, in dry weather too (0 to 1; `null` returns it to the weather's, which went on meanwhile), and `state()` reads back the drawn, weather and held wetness and `inCab`. A `drawn` of 0 under a held value means they are gated off (Low quality or a switch) or not drawn this frame, as outside the cab.
+- `__tc3d.aircraft.list()` and `.get(callsign)` give the aircraft as drawn on the last frame: position, drawn and reported height, height above ground, ground contact, speed, heading and the instant shown. `phase` comes from the aircraft list's sort, which runs every second even while the list is hidden; it is null for an aircraft the list's filters leave out (label distance, traffic type, weather, search, airport, display limit) and while no airport is selected. Each inset's frame has its own.
 - Some tileset features are duplicates with no vertices; pick the one that has geometry.
 - `npm i` in a driver folder fails without a `package.json`; add one first.
 - The sun direction is `viewer.scene.context.uniformState.sunDirectionWC`, not `scene.light.direction`.

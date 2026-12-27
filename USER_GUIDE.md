@@ -420,6 +420,8 @@ When using VATSIM with CRC (vNAS), the **vNAS** tab shows airports in your curre
 
 Aircraft at vNAS-enabled airports show a green indicator in the aircraft panel when receiving live updates.
 
+An aircraft that leaves vNAS coverage eases onto its next VATSIM report instead of jumping to it, unless the report is too far off to close; then it is drawn at the report at once.
+
 #### YAAT training servers
 
 TowerCab can also join your CRC session on a [YAAT](https://github.com/leftos/yaat) training server. Pick the server in the vNAS **Environment** list before connecting:
@@ -746,7 +748,14 @@ TowerCab 3D displays real-time weather based on METAR reports.
 **Cloud Layers:**
 - Clouds positioned at METAR-reported ceiling altitudes, hidden by anything closer to the camera
 - With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
-- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
+- Clouds have billowing shapes, with torn edges at [Weather Quality](#weather-settings) High and Medium; at Low the edges are smooth
+- Clouds appear once their noise files have loaded; a failed download is tried again every 30 seconds
+- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer with a BKN or OVC layer above it gets no direct sun on top, with no bright streaks along the horizon. A CB or TCU counts a layer as above it only when that layer's base is at least halfway up the cloud, so one that rises through a deck stays sunlit
+- Clouds take the light of the hour: the sunlit side turns cream with a low sun and orange at sunset, the shadow side takes a sky colour (the haze's under heavy cover or in low visibility), and thin edges toward the sun glow
+- The type of cloud follows the report. CB is drawn as tall storm clouds with flat anvils, TCU as towering cumulus. Otherwise BKN and OVC are stratus below 2,000 ft above the ground and stratocumulus from there; FEW and SCT are cumulus below 6,500 ft and flat patches from there
+- A layer above can cut off the clouds under it, and a cut-off CB has no anvil. CB and TCU rise through a layer that is close above their base
+- A layer hovering at one of these limits keeps its type instead of changing back and forth
+- With weather interpolation, CB or TCU is drawn when the stations reporting it carry at least half the weight at that height, and the other stations' cloud there is drawn as a layer of its own
 - Aircraft behind clouds may have hidden datablocks
 - Drift with the reported wind (between stations, the interpolated one), easing to a new wind over about a minute; with no wind they come to a stop, after about 100 seconds. Gusts are left out
 - A layer moves at the reported speed at ground level, rising evenly to twice that at 3,000 m above the ground and higher
@@ -757,6 +766,13 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
 - [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
+- Inset viewports draw them too, fewer the smaller they are: on top of what Weather Quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter
+- Not drawn in the top-down view
+
+**Droplets on the Glass:**
+- While the camera is in the tower cab, at any airport, rain (drizzle and hail included) leaves beads and running streaks on the windows, which bend the view and the falling rain behind them. Snow and ice pellets leave none
+- They build up in 8 seconds and dry in 30 seconds after the rain, and fade out when you look steeply up or down. Another airport starts with dry glass
+- Needs Show Precipitation (Rain/Snow) and Droplets on the glass on, and [Weather Quality](#weather-settings) at Medium or High
 - Not drawn in inset viewports or the top-down view
 
 **Wet Ground:**
@@ -769,9 +785,11 @@ TowerCab 3D displays real-time weather based on METAR reports.
 
 **Lightning:**
 - In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
+- With CB clouds drawn, a flash strikes inside one of them when a large enough one stands 2 to 20 km away, within 30 degrees of the flash's direction
 - With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
 - After switching airports, flashes wait for the new airport's weather; after a camera jump they wait for the next weather update, at most 5 minutes
-- Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off
+- Inset viewports flash at the same moment as the main view, on their clouds, rain and snow too, and keep flashing while the main view is top-down
+- Not drawn in a top-down view or with the Logarithmic Depth Buffer graphics setting off. With Enable Lightning or weather effects off, nothing flashes in any view
 
 ### Weather-Based Visibility
 
@@ -791,8 +809,9 @@ When weather effects are enabled:
 | Fog Intensity | How thick weather fog looks (0.5x-2x) |
 | Visibility Scale | Multiplier for fog distance (2x = see twice as far as METAR) |
 | Enable Clouds | Toggle cloud layer display on/off |
-| Weather Quality | Cloud, fog, rain and snow detail (Low, Medium, High). Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows automatically use a lower quality. Low also leaves the ground dry in rain. |
-| Show Precipitation (Rain/Snow) | Toggle rain, snow and wet ground on/off |
+| Weather Quality | Cloud, fog, rain and snow detail (Low, Medium, High). Lower draws clouds nearer and coarser and fewer drops and flakes for a faster frame; smaller inset windows automatically use a lower quality. Low also leaves cloud edges smooth, the ground dry in rain and the cab glass clear. |
+| Show Precipitation (Rain/Snow) | Toggle rain, snow, wet ground and droplets on the glass on/off |
+| Droplets on the glass | Raindrops on the tower cab windows while it rains (under Show Precipitation; on by default, kept per browser) |
 | Precipitation Intensity | Multiplier for the number of drops and flakes (0.5x-2x) |
 
 ### Automatic Weather Updates
@@ -818,8 +837,8 @@ The terrain flattening system:
 ### Coverage
 
 Terrain flattening data is available for airports worldwide:
-- **Runways**: Elevation data from OurAirports database
-- **Taxiways/Aprons**: Polygon data from X-Plane apt.dat files
+- **Runways**: Positions and elevations from the OurAirports database. A runway end it gives no elevation takes one from a table shipped with the app (FAA, USGS and Copernicus data), in the desktop app and remote browsers alike. Failing both, it takes the other end's, then the airport's field elevation. A runway with none of these is not flattened
+- **Taxiways/Aprons**: Polygon data from the X-Plane Scenery Gateway airports shipped with X-Plane 12
 
 ### Settings
 
@@ -936,7 +955,8 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 | **Visibility Scale** | Fog distance multiplier | 1x |
 | **Enable Clouds** | Cloud layers at METAR ceilings | On |
 | **Weather Quality** | Cloud, fog, rain and snow detail: Low, Medium or High | High in the desktop app; in a browser, High without touch, Medium on iPads and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads |
-| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR, and wet ground in rain | On |
+| **Show Precipitation (Rain/Snow)** | Rain and snow from the METAR, and wet ground and droplets on the cab glass in rain | On |
+| **Droplets on the glass** | Raindrops on the tower cab windows while it rains; not at Low Weather Quality | On |
 | **Precipitation Intensity** | Multiplier for the number of drops and flakes | 1x |
 | **Enable Lightning** | Lightning flashes during storms | On |
 
@@ -1001,7 +1021,9 @@ How many windows are lit follows the airport's local time (the slider's hour whi
 
 The last tab (the tab bar wraps to a second row at desktop width). It shows the app version, on the desktop and in remote browsers alike.
 
-Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, any source credits that come with the building-type data (plain text), and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
+Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, the Copernicus DEM notice for runway heights, the X-Plane (GNU GPL) line for taxiways and aprons, and any source credits that come with the building-type data (plain text).
+
+After those comes every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 
 The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
 
@@ -1125,7 +1147,9 @@ If you make scenery, a checker for your mod folder comes with the app: see [Maki
 
 ### Bundled Tower Positions
 
-TowerCab 3D includes accurate tower positions for **US airports** based on FAA obstruction data. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
+TowerCab 3D includes accurate tower positions for **US airports**, based on FAA obstruction data and, at the towers that public laser scans show clearly, on measurements of the cab itself. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
+
+Where a bundled position is corrected, a view you have not moved stands at the new position, while bookmarks and saved views that were moved from the tower stay where they were. Inset windows keep their height.
 
 ### Custom Tower Positions
 

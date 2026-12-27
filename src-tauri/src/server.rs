@@ -2085,27 +2085,18 @@ async fn handle_client_request(state: &Arc<ServerState>, request: ClientRequest)
                     return;
                 }
             };
-            // Check if facility is within allowed session facilities
-            let allowed = crate::vnas::get_session_facilities_sync();
-            if allowed.contains(&facility_id) {
-                // Subscribe to the facility
-                tracing::info!(
-                    "[Observations WS] Remote client requesting subscription to {}",
-                    facility_id
-                );
-                if let Err(e) =
-                    crate::vnas::subscribe_facility_internal(app_handle, &facility_id).await
-                {
-                    tracing::warn!(
-                        "[Observations WS] Failed to subscribe to {}: {}",
-                        facility_id,
-                        e
-                    );
-                }
-            } else {
+            tracing::info!(
+                "[Observations WS] Remote client requesting subscription to {}",
+                facility_id
+            );
+            // The host checks the facility against the held session's list as it claims it
+            if let Err(e) =
+                crate::vnas::subscribe_facility_internal(app_handle, &facility_id).await
+            {
                 tracing::warn!(
-                    "[Observations WS] Subscription denied for {} - not in session facilities",
-                    facility_id
+                    "[Observations WS] Failed to subscribe to {}: {}",
+                    facility_id,
+                    e
                 );
             }
         }

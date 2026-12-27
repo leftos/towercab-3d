@@ -2,7 +2,8 @@
 /**
  * vNAS sends nothing for an aircraft that stands still. When its last sample is under 2 kt the silence is parking:
  * the aircraft is held where that sample put it, with no extrapolation, and the silent interval stays out of the
- * display delay. A moving aircraft that goes quiet, and every VATSIM aircraft, still extrapolate as before. A silent
+ * display delay. A moving aircraft that goes quiet, and every VATSIM aircraft, still extrapolate; a taxiing vNAS one slows
+ * to a stand (`samplesEnd.test.ts`). A silent
  * aircraft VATSIM still lists with reports too old to store outlives the 30 s timeout: while listed when parked, up to
  * 60 s when moving.
  */
@@ -177,7 +178,11 @@ it('control: a vNAS aircraft whose last sample is 15 kt still extrapolates throu
   expect(past.length, 'frames displayed past the last sample').toBeGreaterThan(60)
   expect(past.filter((f) => !f.result.isExtrapolating).length, 'frames past the last sample not extrapolating').toBe(0)
   for (const f of past) {
-    const expected = eastOf(last) + 15 * KTS * ((f.result.displayTime - last.observedAt) / 1000)
+    // Straight on for 1 s, then slowing to a stand over the next 3 s
+    const elapsedS = (f.result.displayTime - last.observedAt) / 1000
+    const slowingS = Math.min(Math.max(elapsedS - 1, 0), 3)
+    const travelS = Math.min(elapsedS, 1) + slowingS - slowingS ** 2 / 6
+    const expected = eastOf(last) + 15 * KTS * travelS
     expect(Math.abs(eastOf(f.result) - expected)).toBeLessThanOrEqual(EXTRAPOLATION_TOLERANCE_M)
   }
 })

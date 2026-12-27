@@ -816,6 +816,7 @@ function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       visibilityScale: oldSettings.visibilityScale ?? DEFAULT_SETTINGS.weather.visibilityScale,
       showPrecipitation: oldSettings.showPrecipitation ?? DEFAULT_SETTINGS.weather.showPrecipitation,
       precipitationIntensity: oldSettings.precipitationIntensity ?? DEFAULT_SETTINGS.weather.precipitationIntensity,
+      showGlassDroplets: DEFAULT_SETTINGS.weather.showGlassDroplets,
       showLightning:
         oldSettings.showLightning ?? oldSettings.weather?.showLightning ?? DEFAULT_SETTINGS.weather.showLightning,
       enableWeatherInterpolation:

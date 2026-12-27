@@ -73,9 +73,9 @@ Main App                    SharedWorker                 Inset
 **Message Types:**
 - `cesium-token`: Cesium Ion access token
 - `settings-update`: Graphics, camera, aircraft settings
-- `weather-update`: Fog density, visibility, sky obscuration, obscuration kind, cloud layers, wind, precipitation (`useInsetStoreSync` puts it in the inset's weather store, so its clouds drift with it; nothing draws precipitation in an inset yet)
+- `weather-update`: Fog density, visibility, sky obscuration, obscuration kind, cloud layers, wind, precipitation (`useInsetStoreSync` puts it in the inset's weather store, so its clouds drift with it and its rain and snow are drawn, fewer drops in a smaller inset)
 - `imagery-update`: Imagery provider settings
-- `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour), tower height and scenery
+- `airport-update`: Current airport ICAO, name, position, elevation, time zone (the building lights follow its local hour), tower height (`insetTowerHeight`: the view origin's where the tower position has one) and scenery
 - `register-inset`: Inset registers with viewportId
 - `observations-update`: Raw aircraft observations with their metadata
 - `aircraft-removals`: Aircraft that have left
@@ -137,6 +137,12 @@ All windows share one page thread. While the main view cannot keep up with three
 Turns start when, for a while, the main view's frames are late and the work of drawing every inset does not fit the frame interval. All draw again once it has fitted with room to spare for a while, or too few insets are left. A wait that proves too short is doubled. The thresholds and waits are the `INSET_TURNS_*` constants in `constants/rendering.ts`.
 
 The load counts each window's drawing and one run of each window's interpolation loop (`utils/interpolationWork.ts`) per main frame, so it is a lower bound on a screen faster than the frame rate cap. It is page thread time only: a device whose graphics card is the limit is not recognised.
+
+### Lightning
+
+An inset has no thunderstorm of its own, and lightning does not go over the SharedWorker. The main window decides the storm and starts the flashes, in a top-down view too, and publishes them as `window.__mainLightning` (`publishLightning` in `hooks/useLightning.ts`).
+
+Each inset reads it through `window.parent` in `preRender` (`readMainLightning`), so it flashes with the main view, with the strength timed on the main window's clock. Without a main window to read, or where the inset's own view draws no flashes (top-down, no logarithmic depth buffer), it stays dark. With lightning or weather effects off, no flash is made at all.
 
 ## Airport Scenery
 

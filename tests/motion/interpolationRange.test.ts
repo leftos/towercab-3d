@@ -156,7 +156,7 @@ const UNSETTLED: Partial<DynamicDelayState> = {
   extrapolationBumpMs: 200,
   lastAnchorOffsetMs: -900,
   lastDisplayTime: T0 - 17_000,
-  lastDrawnPosition: { latitude: 37, longitude: -122, altitude: 3000 },
+  lastDrawnPosition: { latitude: 37, longitude: -122, altitude: 3000, heading: 90 },
   dropHold: { point: report({ nm: 60, s: 0, source: 'vnas' }), since: T0 },
 }
 

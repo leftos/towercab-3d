@@ -1073,7 +1073,6 @@ pub fn run() {
             vnas::vnas_start_auth,
             vnas::vnas_yaat_local_sign_in,
             vnas::vnas_probe_yaat_local,
-            vnas::vnas_complete_auth,
             vnas::vnas_handle_oauth_callback,
             vnas::vnas_connect,
             vnas::vnas_subscribe_facility,
@@ -1082,7 +1081,6 @@ pub fn run() {
             vnas::vnas_disconnect,
             vnas::vnas_is_connected,
             vnas::vnas_is_authenticated,
-            vnas::vnas_get_session_facilities,
             vnas::vnas_get_session_artcc,
             vnas::vnas_get_session_airports,
             // Logging

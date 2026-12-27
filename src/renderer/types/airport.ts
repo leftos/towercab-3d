@@ -19,8 +19,8 @@ export interface RunwayEnd {
   lon: number
   /** True heading in degrees (0-360) */
   headingTrue: number
-  /** Elevation in feet MSL */
-  elevationFt: number
+  /** Elevation in feet MSL; null when unknown, 0 is a height at sea level */
+  elevationFt: number | null
   /** Displaced threshold distance in feet (0 if none) */
   displacedThresholdFt: number
 }

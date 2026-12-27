@@ -7,6 +7,7 @@
 
 import { LEVEL_TOUCHDOWN_MAX_AGL_FT, ROLL_MIN_SPEED_KTS, STOPPED_SPEED_KTS, TOUCHDOWN_AGL_FT } from '@/constants'
 import { isPushingBack } from '@/utils/aircraft/pushback'
+import { fieldElevationFt } from '@/utils/fieldElevation'
 import { geoidService } from '../../services/GeoidService'
 import type { AircraftObservation } from '../../types/aircraft-timeline'
 import type { Runway } from '../../types/airport'
@@ -76,6 +77,11 @@ export function recordPhase(callsign: string, phase: FlightPhase, now: number): 
   const pruned = history.filter((entry) => entry.timestamp > cutoff)
 
   phaseHistory.set(callsign, pruned)
+}
+
+/** The newest phase recorded for an aircraft, or null when none is. Reads only, running no detection. */
+export function lastRecordedPhase(callsign: string): FlightPhase | null {
+  return phaseHistory.get(callsign)?.at(-1)?.phase ?? null
 }
 
 /**
@@ -516,13 +522,12 @@ interface RawPhaseDetectionResult extends PhaseDetectionResult {
 
 /**
  * Elevation of the threshold a runway proximity match names, in feet MSL, or null when unknown.
- * RunwayService parses a blank end elevation as 0 and most bundled runways carry none, so 0 means
- * missing: fall back to the field elevation, as AirportPolygonService does.
+ * An end without a height takes the field elevation.
  */
 function thresholdElevationFt(proximity: RunwayProximity, context: SmartSortContext): number | null {
   const end = proximity.runway.lowEnd.ident === proximity.endIdent ? proximity.runway.lowEnd : proximity.runway.highEnd
-  if (end.elevationFt !== 0) return end.elevationFt
-  return context.airportElevationFt !== 0 ? context.airportElevationFt : null
+  if (end.elevationFt !== null) return end.elevationFt
+  return fieldElevationFt({ elevation: context.airportElevationFt })
 }
 
 /**

@@ -271,7 +271,8 @@ async function main() {
   // Generate all flattening polygons using actual shipping code
   // This now includes both runways AND pavement polygons automatically
   const blendDistance = 50
-  const config = airportPolygonService.generateRunwayPolygons('YMML', YMML_RUNWAYS, blendDistance)
+  const fieldElevationFt = surfacesData?.airports['YMML']?.e ?? null
+  const config = airportPolygonService.generateRunwayPolygons('YMML', YMML_RUNWAYS, fieldElevationFt, blendDistance)
   const allPolygons = config.polygons
 
   // Separate for reporting

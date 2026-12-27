@@ -1,4 +1,4 @@
-import { KNOTS_TO_MS } from '@/constants'
+import { KNOTS_TO_MS, WEATHER_STAGE_INSET_FULL_AREA_RATIO, WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO } from '@/constants'
 import type { PrecipitationIntensity, PrecipitationState, PrecipitationType, WindState } from '@/types'
 import type { RandomSource } from '@/utils/lightning'
 
@@ -116,6 +116,19 @@ export function dropTargets(precipitation: PrecipitationState, slider: number, s
   rain.count *= share
   snow.count *= share
   return { rain, snow }
+}
+
+/**
+ * The share of the drops an inset viewport draws, by the same area steps as its cloud quality:
+ * all of them from WEATHER_STAGE_INSET_FULL_AREA_RATIO of the main viewport's area, a half from
+ * WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO, and a quarter below that.
+ *
+ * @param areaShare - The inset's area as a fraction of the main viewport's; null until known
+ * @returns 1, 0.5 or 0.25; 1 when the share is null or not positive
+ */
+export function insetDropShare(areaShare: number | null): number {
+  if (areaShare === null || !(areaShare > 0) || areaShare >= WEATHER_STAGE_INSET_FULL_AREA_RATIO) return 1
+  return areaShare >= WEATHER_STAGE_INSET_STEP_DOWN_AREA_RATIO ? 0.5 : 0.25
 }
 
 /**

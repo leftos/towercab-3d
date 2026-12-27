@@ -16,6 +16,8 @@
 
 import * as Cesium from 'cesium'
 import { useEffect, useRef, useState } from 'react'
+import { useAirportStore } from '@/stores/airportStore'
+import { fieldElevationFt } from '@/utils/fieldElevation'
 import { airportPolygonService } from '../services/AirportPolygonService'
 import { airportSurfacesService } from '../services/AirportSurfacesService'
 import { useViewportStore } from '../stores/viewportStore'
@@ -57,6 +59,8 @@ interface FlattenedGround {
 /** What the ground of the current airport is made from */
 interface GroundInputs extends Omit<UseTerrainFlatteningOptions, 'viewer'> {
   surfacesLoaded: boolean
+  /** Height for runways whose ends have none */
+  airportElevationFt: ReturnType<typeof fieldElevationFt>
 }
 
 interface GroundChange {
@@ -145,10 +149,16 @@ function widenByBlendStrip(bounds: Cesium.Rectangle): Cesium.Rectangle {
   )
 }
 
-function buildGround(ground: FlattenedGround, icao: string, { runways, blendDistance }: GroundInputs): GroundChange {
+function buildGround(ground: FlattenedGround, icao: string, inputs: GroundInputs): GroundChange {
+  const { runways, airportElevationFt, blendDistance } = inputs
   const { provider, viewer } = ground
   const hadPolygons = ground.lastBuild?.hasPolygons ?? false
-  const { polygons, bounds } = airportPolygonService.generateRunwayPolygons(icao, runways, blendDistance)
+  const { polygons, bounds } = airportPolygonService.generateRunwayPolygons(
+    icao,
+    runways,
+    airportElevationFt,
+    blendDistance,
+  )
   const hasPolygons = polygons.length > 0
   ground.lastBuild = { icao, runways, surfacesLoaded: airportSurfacesService.isLoaded(), hasPolygons }
 
@@ -206,6 +216,7 @@ export function useTerrainFlattening({
 }: UseTerrainFlatteningOptions): void {
   // Get refreshCamera action to trigger camera recalculation after terrain changes
   const refreshCamera = useViewportStore((state) => state.refreshCamera)
+  const airportElevationFt = useAirportStore((state) => fieldElevationFt(state.currentAirport))
   const surfacesLoaded = useSurfacesLoaded()
   const provider = useFlatteningProvider(viewer)
   const groundRef = useRef<FlattenedGround | null>(null)
@@ -227,9 +238,26 @@ export function useTerrainFlattening({
     const ground = groundRef.current
     if (!ground || !viewer || !provider || viewer.isDestroyed()) return
 
-    const change = updateGround(ground, { currentAirportIcao, runways, enabled, blendDistance, surfacesLoaded })
+    const change = updateGround(ground, {
+      currentAirportIcao,
+      runways,
+      airportElevationFt,
+      enabled,
+      blendDistance,
+      surfacesLoaded,
+    })
     if (change) settleGround(ground, change, refreshCamera)
-  }, [viewer, provider, currentAirportIcao, runways, enabled, blendDistance, refreshCamera, surfacesLoaded])
+  }, [
+    viewer,
+    provider,
+    currentAirportIcao,
+    runways,
+    airportElevationFt,
+    enabled,
+    blendDistance,
+    refreshCamera,
+    surfacesLoaded,
+  ])
 }
 
 export default useTerrainFlattening

@@ -6,7 +6,8 @@ This script parses the X-Plane apt.dat file and extracts pavement polygon data
 for use in terrain flattening. It's designed to be run as part of the build
 process and will skip extraction if the apt.dat file hasn't changed.
 
-Output: src-tauri/resources/airport-surfaces.json.gz (gzip compressed)
+Output: src-tauri/resources/airport-surfaces.json.gz (gzip compressed), and beside it
+airport-surfaces-LICENSE-GPL-2.0.txt, the licence text of the scenery pack apt.dat is in.
 
 Usage:
     python scripts/shipping/data-generation/extract-airport-surfaces.py [--force] [--apt-dat PATH]
@@ -23,10 +24,20 @@ import sys
 import time
 from pathlib import Path
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Iterator, Optional
 
 # Coordinate precision (6 decimals = ~10cm accuracy, sufficient for our needs)
 COORD_PRECISION = 6
+
+# apt.dat row codes
+AIRPORT_ROWS = (1, 16, 17)
+PAVEMENT_ROW = 110
+NODE_ROWS = range(111, 117)
+CLOSING_ROWS = (113, 114)
+END_ROW = 99
+
+# A ring with fewer points encloses no area
+MIN_RING_POINTS = 3
 
 # =============================================================================
 # Configuration
@@ -35,6 +46,8 @@ COORD_PRECISION = 6
 SCRIPT_DIR = Path(__file__).parent
 PROJECT_ROOT = SCRIPT_DIR.parent.parent.parent  # scripts/shipping/data-generation -> project root
 OUTPUT_FILE = PROJECT_ROOT / "src-tauri" / "resources" / "airport-surfaces.json.gz"
+LICENSE_FILE_NAME = "airport-surfaces-LICENSE-GPL-2.0.txt"
+LICENSE_FILE = OUTPUT_FILE.with_name(LICENSE_FILE_NAME)
 MEMO_FILE = PROJECT_ROOT / "src-tauri" / "resources" / ".airport-surfaces-memo.json"
 
 # Common apt.dat locations
@@ -102,27 +115,145 @@ def find_apt_dat() -> Optional[Path]:
             return path
     return None
 
-def parse_apt_dat(apt_dat_path: Path) -> dict[str, AirportSurfaces]:
+def read_license(apt_dat_path: Path) -> bytes:
     """
-    Parse apt.dat and extract pavement polygons for all airports.
+    Return the licence text of apt.dat's scenery pack (COPYING) with LF line ends.
 
-    Row codes we care about:
-    - 1, 16, 17: Airport header (land, seaplane, heliport)
-    - 110: Pavement (taxiway/apron) header
-    - 111: Node (plain)
-    - 112: Node with Bezier control point
-    - 113: Node (close loop)
-    - 114: Node with Bezier (close loop)
-    - 115: Node (end) - terminates a hole
-    - 116: Node with Bezier (end)
+    README and COPYING sit in the folder above apt.dat's own. Exits with an error when either is
+    missing or does not say that the pack is under the GPL, version 2.
     """
-    airports = {}
-    current_airport: Optional[AirportSurfaces] = None
-    current_pavement: Optional[PavementPolygon] = None
-    current_vertices: list = []
-    current_holes: list = []
-    in_hole = False
+    pack = apt_dat_path.parent.parent
+    _read_pack_file(pack / "README", [b"GPL 2.0"])
+    return _read_pack_file(pack / "COPYING", [b"GNU GENERAL PUBLIC LICENSE", b"Version 2"])
 
+def _read_pack_file(path: Path, required: list[bytes]) -> bytes:
+    if not path.is_file():
+        sys.exit(f"ERROR: {path} is missing, so the licence of the airport data is unknown. Use the apt.dat inside its scenery pack.")
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    for text in required:
+        if text not in data:
+            sys.exit(f'ERROR: {path} does not say "{text.decode()}", so the licence of the airport data is not the GPL 2.0 expected.')
+    return data
+
+def read_notice(apt_dat_path: Path) -> str:
+    """
+    Return the notice the output carries: where the data comes from, apt.dat's header line and the licence.
+
+    Exits with an error when apt.dat's second line, its header, is empty.
+    """
+    with open(apt_dat_path, 'r', encoding='latin-1') as f:
+        f.readline()
+        header = f.readline().strip()
+    if not header:
+        sys.exit(f"ERROR: {apt_dat_path} has no header in its second line, so the notice cannot name the data it was built from.")
+    return (
+        "Airport data of the X-Plane Scenery Gateway (http://gateway.x-plane.com/), as shipped with X-Plane 12; "
+        f"file header: {header}. Licensed under the GNU General Public License, version 2; "
+        f"the full text is in {LICENSE_FILE_NAME}."
+    )
+
+class AptDatParser:
+    """
+    Collect airports and their pavements from apt.dat rows fed one at a time.
+
+    A pavement is its 110 row and the node rows (111-116) that follow it without a break: any other
+    row ends it, so the nodes of taxi lines, boundaries and other linear features belong to nothing.
+    Row 113 or 114 closes a ring. The first ring is the outline, the later ones are holes.
+    """
+
+    def __init__(self):
+        self.airports: dict[str, AirportSurfaces] = {}
+        self.unparsable_rows = 0
+        self.first_unparsable_line = 0
+        self._airport: Optional[AirportSurfaces] = None
+        self._surface: Optional[str] = None
+        self._rings: list = []
+        self._ring: list = []
+
+    def feed(self, line_no: int, parts: list[str]):
+        """Take one row, already split into fields."""
+        try:
+            row_code = int(parts[0])
+        except ValueError:
+            return  # not a record: the file's first line is the letter I or A
+
+        if row_code in NODE_ROWS:
+            if self._surface is not None:
+                self._add_node(line_no, row_code, parts)
+            return
+
+        self._end_pavement()
+        if row_code in AIRPORT_ROWS:
+            self._start_airport(line_no, parts)
+        elif row_code == PAVEMENT_ROW and self._airport:
+            self._start_pavement(line_no, parts)
+        elif row_code == END_ROW:
+            self._end_airport()
+
+    def finish(self):
+        """End whatever is still open: a file need not close with row 99."""
+        self._end_pavement()
+        self._end_airport()
+
+    def _count_unparsable(self, line_no: int):
+        self.unparsable_rows += 1
+        self.first_unparsable_line = self.first_unparsable_line or line_no
+
+    def _whole_number(self, line_no: int, text: str) -> int:
+        """Read an integer field; an unreadable one is counted and read as 0."""
+        try:
+            return int(text)
+        except ValueError:
+            self._count_unparsable(line_no)
+            return 0
+
+    def _start_airport(self, line_no: int, parts: list[str]):
+        # Format: 1 elevation deprecated deprecated icao name...
+        self._end_airport()
+        if len(parts) < 5:
+            self._count_unparsable(line_no)
+            return
+        self._airport = AirportSurfaces(icao=parts[4], name=' '.join(parts[5:]), elevation_ft=self._whole_number(line_no, parts[1]))
+
+    def _end_airport(self):
+        if self._airport and self._airport.pavements:
+            self.airports[self._airport.icao] = self._airport
+        self._airport = None
+
+    def _start_pavement(self, line_no: int, parts: list[str]):
+        # Format: 110 surface_code smoothness texture_heading description
+        surface = categorize_surface(self._whole_number(line_no, parts[1] if len(parts) > 1 else ''))
+        if surface != 'transparent':
+            self._surface = surface
+            self._rings = []
+            self._ring = []
+
+    def _add_node(self, line_no: int, row_code: int, parts: list[str]):
+        # Format: 111 lat lon [bezier_lat bezier_lon] [line_code...]
+        try:
+            self._ring.append([float(parts[2]), float(parts[1])])
+        except (ValueError, IndexError):
+            self._count_unparsable(line_no)
+        # A closing row ends its ring even when its point is unreadable, so a hole never joins the outline.
+        if row_code in CLOSING_ROWS:
+            self._close_ring()
+
+    def _close_ring(self):
+        self._rings.append(self._ring)
+        self._ring = []
+
+    def _end_pavement(self):
+        if self._surface is None:
+            return
+        self._close_ring()
+        outline, *holes = self._rings
+        if len(outline) >= MIN_RING_POINTS:
+            holes = [h for h in holes if len(h) >= MIN_RING_POINTS]
+            self._airport.pavements.append(PavementPolygon(surface=self._surface, vertices=outline, holes=holes))
+        self._surface = None
+
+def read_lines_with_progress(apt_dat_path: Path) -> Iterator[tuple[int, str]]:
+    """Yield (line number, line) for every line, printing progress every 10%."""
     file_size = apt_dat_path.stat().st_size
     bytes_read = 0
     last_progress = 0
@@ -130,135 +261,44 @@ def parse_apt_dat(apt_dat_path: Path) -> dict[str, AirportSurfaces]:
     print(f"Parsing {apt_dat_path}")
     print(f"File size: {file_size / 1024 / 1024:.1f} MB")
 
-    start_time = time.time()
-
     with open(apt_dat_path, 'r', encoding='latin-1') as f:
-        for line in f:
+        for line_no, line in enumerate(f, start=1):
             bytes_read += len(line)
-
-            # Progress indicator every 10%
             progress = int(bytes_read / file_size * 100)
             if progress >= last_progress + 10:
                 last_progress = progress
                 print(f"  {progress}% complete...")
+            yield line_no, line
 
-            line = line.strip()
-            if not line:
-                continue
+def parse_apt_dat(apt_dat_path: Path) -> dict[str, AirportSurfaces]:
+    """
+    Parse apt.dat and extract pavement polygons for all airports.
 
-            parts = line.split()
-            if not parts:
-                continue
+    Row codes we care about:
+    - 1, 16, 17: Airport header (land, seaplane, heliport)
+    - 110: Pavement (taxiway/apron) header
+    - 111, 112: Node, plain or with a Bezier control point
+    - 113, 114: The same, closing a ring
+    - 115, 116: The same, ending a line
+    - 99: End of file
 
-            try:
-                row_code = int(parts[0])
-            except ValueError:
-                continue
+    Curved edges are kept as straight lines. The count of rows that could not be parsed is printed.
+    """
+    start_time = time.time()
+    parser = AptDatParser()
 
-            # Airport header
-            if row_code in (1, 16, 17):
-                # Save previous airport if it has pavements
-                if current_airport and current_airport.pavements:
-                    airports[current_airport.icao] = current_airport
+    for line_no, line in read_lines_with_progress(apt_dat_path):
+        parts = line.split()
+        if parts:
+            parser.feed(line_no, parts)
+    parser.finish()
 
-                # Start new airport
-                if len(parts) >= 5:
-                    current_airport = AirportSurfaces(
-                        icao=parts[4],
-                        name=' '.join(parts[5:]) if len(parts) > 5 else '',
-                        elevation_ft=int(parts[1]) if parts[1].lstrip('-').isdigit() else 0,
-                    )
-                else:
-                    current_airport = None
-
-                current_pavement = None
-                current_vertices = []
-                current_holes = []
-                in_hole = False
-
-            # Pavement header (row 110)
-            elif row_code == 110 and current_airport:
-                # Save previous pavement if exists
-                if current_pavement and current_vertices:
-                    current_pavement.vertices = current_vertices
-                    current_pavement.holes = current_holes
-                    current_airport.pavements.append(current_pavement)
-
-                # Start new pavement
-                # Format: 110 surface_code smoothness edge_lighting
-                surface_code = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
-                surface_type = categorize_surface(surface_code)
-
-                # Skip transparent surfaces
-                if surface_type == 'transparent':
-                    current_pavement = None
-                else:
-                    current_pavement = PavementPolygon(surface=surface_type, vertices=[], holes=[])
-
-                current_vertices = []
-                current_holes = []
-                in_hole = False
-
-            # Pavement boundary nodes (111-116)
-            elif row_code in (111, 112, 113, 114, 115, 116) and current_pavement:
-                # Format: 111 lat lon [bezier_lat bezier_lon] [line_code...]
-                if len(parts) >= 3:
-                    try:
-                        lat = float(parts[1])
-                        lon = float(parts[2])
-
-                        if in_hole:
-                            if current_holes:
-                                current_holes[-1].append([lon, lat])
-                        else:
-                            current_vertices.append([lon, lat])
-
-                        # 113/114 = close loop and start hole (or end pavement)
-                        if row_code in (113, 114):
-                            if not in_hole:
-                                # First boundary complete, start collecting holes
-                                in_hole = True
-                                current_holes.append([])
-                            else:
-                                # Hole complete, start another
-                                current_holes.append([])
-
-                        # 115/116 = end (terminates current ring)
-                        elif row_code in (115, 116):
-                            if in_hole and current_holes and not current_holes[-1]:
-                                # Empty hole started, remove it
-                                current_holes.pop()
-                    except (ValueError, IndexError):
-                        pass
-
-            # End of airport data (row 99 or new airport)
-            elif row_code == 99:
-                # Save current pavement
-                if current_pavement and current_vertices:
-                    current_pavement.vertices = current_vertices
-                    current_pavement.holes = [h for h in current_holes if h]  # Remove empty holes
-                    current_airport.pavements.append(current_pavement)
-
-                # Save airport
-                if current_airport and current_airport.pavements:
-                    airports[current_airport.icao] = current_airport
-
-                current_airport = None
-                current_pavement = None
-
-    # Don't forget last airport
-    if current_pavement and current_vertices:
-        current_pavement.vertices = current_vertices
-        current_pavement.holes = [h for h in current_holes if h]
-        current_airport.pavements.append(current_pavement)
-
-    if current_airport and current_airport.pavements:
-        airports[current_airport.icao] = current_airport
-
+    if parser.unparsable_rows:
+        print(f"WARNING: Could not parse {parser.unparsable_rows} row(s); the first is at line {parser.first_unparsable_line}")
     elapsed = time.time() - start_time
-    print(f"Parsed {len(airports)} airports with pavement data in {elapsed:.1f}s")
+    print(f"Parsed {len(parser.airports)} airports with pavement data in {elapsed:.1f}s")
 
-    return airports
+    return parser.airports
 
 # =============================================================================
 # Output generation
@@ -268,15 +308,21 @@ def round_coords(vertices: list) -> list:
     """Round coordinate precision to save space"""
     return [[round(lon, COORD_PRECISION), round(lat, COORD_PRECISION)] for lon, lat in vertices]
 
-def generate_output(airports: dict[str, AirportSurfaces]) -> dict:
-    """Generate the output JSON structure"""
+def generate_output(airports: dict[str, AirportSurfaces], notice: str) -> dict:
+    """Generate the output JSON structure; notice says where the data comes from (see read_notice)."""
+    now = time.gmtime()
     output = {
         "_meta": {
             "version": 1,
-            "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", now),
             "source": "X-Plane apt.dat",
             "airport_count": len(airports),
-            "license": "GNU GPL - X-Plane airport data is free to redistribute with copyright notice intact"
+            "license": "GPL-2.0",
+            "notice": notice,
+            "modified": (
+                f"Changed by TowerCab 3D on {time.strftime('%Y-%m-%d', now)}: only pavement outlines and holes are kept, "
+                "curves are drawn as straight lines, coordinates are rounded."
+            )
         },
         "airports": {}
     }
@@ -295,10 +341,8 @@ def generate_output(airports: dict[str, AirportSurfaces]) -> dict:
                 "v": rounded_vertices
             }
 
-            # Only include holes if they have actual vertices
-            valid_holes = [round_coords(h) for h in p.holes if h and len(h) >= 3]
-            if valid_holes:
-                pavement_data["h"] = valid_holes
+            if p.holes:
+                pavement_data["h"] = [round_coords(h) for h in p.holes]
 
             pavements.append(pavement_data)
 
@@ -353,9 +397,10 @@ def needs_extraction(apt_dat_path: Path, force: bool = False) -> bool:
         print("Force flag set, will re-extract")
         return True
 
-    if not OUTPUT_FILE.exists():
-        print(f"Output file {OUTPUT_FILE} doesn't exist, will extract")
-        return True
+    for output_file in (OUTPUT_FILE, LICENSE_FILE):
+        if not output_file.exists():
+            print(f"Output file {output_file} doesn't exist, will extract")
+            return True
 
     memo = load_memo()
     if not memo:
@@ -407,6 +452,9 @@ def main():
         print(f"Existing output: {OUTPUT_FILE}")
         return
 
+    license_text = read_license(apt_dat_path)
+    notice = read_notice(apt_dat_path)
+
     # Parse apt.dat
     airports = parse_apt_dat(apt_dat_path)
 
@@ -415,7 +463,7 @@ def main():
         sys.exit(1)
 
     # Generate output
-    output = generate_output(airports)
+    output = generate_output(airports, notice)
 
     # Write gzip compressed output
     print(f"\nWriting output to {OUTPUT_FILE}")
@@ -426,6 +474,9 @@ def main():
 
     with gzip.open(OUTPUT_FILE, 'wb', compresslevel=9) as f:
         f.write(json_bytes)
+
+    LICENSE_FILE.write_bytes(license_text)
+    print(f"Licence text: {LICENSE_FILE}")
 
     output_size = OUTPUT_FILE.stat().st_size
     compression_ratio = uncompressed_size / output_size

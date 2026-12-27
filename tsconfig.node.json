@@ -19,6 +19,7 @@
     "scripts/scenery/publish.ts",
     "scripts/scenery/publish/**/*.ts",
     "tests/publishScenery.test.ts",
+    "src/renderer/utils/cloudNoise.ts",
     "src/renderer/utils/sceneryManifest.ts",
     "src/renderer/types/mod.ts"
   ]

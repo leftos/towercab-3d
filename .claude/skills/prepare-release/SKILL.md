@@ -17,6 +17,8 @@ Run these checks before touching anything. If any fail, stop and surface the iss
 2. **Signing key present** — `Test-Path x:\dev\.tauri\towercab-3d.key`. The signed build script (`build-signed.ps1`) reads this file. If missing, warn the user; they can either generate one (`npx tauri signer generate -w x:\dev\.tauri\towercab-3d.key`) or skip the signed-build step (Step 7.4) and let CI handle signing.
 3. **vNAS source preference** — ask: build with vNAS (private repo, default) or `-NoVnas` (public). This is only relevant for the local pre-flight build; CI builds use whatever the workflow configures.
 
+4. **Mac signing** — `Test-Path ./build-signed-macos.ps1` in the main checkout (untracked, like `build-signed.ps1`), and the private crate's checkout `../towercab-3d-vnas` clean and equal to its `origin/main` after a fetch: the Mac build takes the crate from there. A release goes public only with its signed Mac files, so say at once when the script, the crate or the Mac builder is missing.
+
 ## Step 1: Read current version
 
 Read these files and confirm they all match (release-blocking if they don't):
@@ -83,7 +85,7 @@ If the current heading is `## [Unreleased]`, replace it entirely with the new ve
 
 Once the user approves, execute these steps in order. Stop on any failure.
 
-First, in PowerShell, set `$env:TC3D_VNAS_SOURCE='main'`: a release checks and ships GitHub main, so every vNAS step below (`pnpm run check`, the signed build) patches in the private crate's GitHub `main` instead of the sibling checkout `../towercab-3d-vnas`. The gated commands below also pass it with `--env TC3D_VNAS_SOURCE=main`, and run `--local`, since fetching the private crate from GitHub may not work on a gate builder. Unset it with `$env:TC3D_VNAS_SOURCE=$null` after 7.5, or when you stop on a failure.
+First, in PowerShell, set `$env:TC3D_VNAS_SOURCE='main'`: a release checks and ships GitHub main, so every vNAS step below (`pnpm run check`, the signed build) patches in the private crate's GitHub `main` instead of the sibling checkout `../towercab-3d-vnas`. The gated commands below also pass it with `--env TC3D_VNAS_SOURCE=main`, and run `--local`, since fetching the private crate from GitHub may not work on a gate builder. Unset it with `$env:TC3D_VNAS_SOURCE=$null` after 7.6, or when you stop on a failure.
 
 ### 7.1 Bump version in the version files
 
@@ -117,7 +119,15 @@ If the build fails, stop and read the failure lines in `.tmp/release-build.log`.
 
 If the user opted to skip this step in Step 0, skip ahead.
 
-### 7.5 Commit, tag, push
+### 7.5 Build the signed Mac app
+
+Run `pwsh -NoProfile -File ./build-signed-macos.ps1 -AllowDirtyApp` bare from the main checkout: it starts its own gate run on the Mac builder, pinned there, and waits for Apple's notarization, so give it an hour. `-AllowDirtyApp` is needed here because the version files are changed and not yet committed; nothing else may be. It refuses a private crate that is not at its `origin/main`.
+
+It ends with three files in `.tmp/macos-release/`, named with the new version: the `.dmg`, the `.app.tar.gz` and its `.sig`. They are uploaded in Step 8. The script has checked the signature, the notarization, the converter inside the app and the updater key; a failure names which. Stop on one: nothing has been committed yet. [docs/macos-code-signing.md](../../../docs/macos-code-signing.md) says what each means.
+
+A change to any file after this build means building again, so that the Mac app holds what the tag holds.
+
+### 7.6 Commit, tag, push
 
 Stage **only** the files this release touched — do not `git add -A`:
 
@@ -144,7 +154,16 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
 
 1. **Wait for the workflow to finish.** Poll `gh run list --workflow=release.yml --limit=1` until the run completes. The Windows installer build typically takes 10–20 minutes. If it crosses 25 minutes without finishing, surface the run URL (`gh run view <id> --web`) so the user can investigate, and stop.
 2. **If the run failed**, surface the failed step and the run URL. Do not retry automatically — release failures usually indicate something the user needs to look at.
-3. **If the run succeeded**, build the release body locally:
+3. **If the run succeeded**, put the Mac files on the draft: `node scripts/shipping/release/upload-macos.ts --tag vX.X.X-alpha --dry-run` first, read what it prints, then the same without `--dry-run`. It uploads the three files of Step 7.5, adds the Mac entries to `latest.json` beside the Windows ones, and reads both back. It refuses a published release and one whose Windows build has not finished.
+4. **Take the comparison pictures.** Every release shows its major visual changes beside the release before it and beside `v0.2.0-alpha`.
+
+   - Views: the fixed views of `scripts/dev/stills/plans/release.json`, plus one view added to it for each new visual feature in the version's CHANGELOG section, each with a `caption`.
+   - Builds: `v0.2.0-alpha`, the previous release and this one, in that order, each labelled with its version. Every view is taken in all three, so a new feature shows beside its absence. A view with a `since` is left out of the builds before that label, which must be one of the three.
+   - Take and join them as `docs/DRIVING_CONVENTIONS.md`, "Compare builds with the compare script", says.
+   - Look at every joined `<view>.png` and read `report.json` for `problems`, `thrown` and `missing`. Retake a wrong picture before going on.
+   - Upload the joined pictures to the draft: `gh release upload vX.X.X-alpha <folder>/<view>.png ...`.
+
+5. **Build the release body** locally:
 
    ```
    ## Highlights
@@ -155,24 +174,36 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
 
    ---
 
+   ## What it looks like
+
+   ![[caption of view 1]](https://github.com/leftos/towercab-3d/releases/download/vX.X.X-alpha/[view 1].png)
+
+   [caption of view 1]
+
+   [... each view the same way]
+
+   [one line crediting CesiumJS and the imagery providers]
+
+   ---
+
    ## Changelog
 
    [full unreleased-section body verbatim, preserving sub-headings]
 
-   ---
-
-   ### Installing on macOS (Apple Silicon)
-
-   This build isn't notarized by Apple yet, so on first launch macOS reports it as **"damaged and can't be opened."** It isn't damaged — this is how macOS treats unsigned apps downloaded from the internet. To open it, drag TowerCab 3D to Applications, then run this in Terminal and launch the app normally:
-
-   ```
-   xattr -dr com.apple.quarantine "/Applications/TowerCab 3D.app"
-   ```
    ```
 
-   The **Installing on macOS** footer is mandatory on every release (the build is unsigned); include it verbatim. Apply the body via `gh release edit vX.X.X-alpha --notes-file <path>` (write to a temp file under `.tmp/` to avoid quoting issues).
-4. **Mark the release published if it's still a draft.** The workflow creates `draft: true`; it may already be undrafted by an upload step. Check with `gh release view vX.X.X-alpha --json isDraft`. If still draft, `gh release edit vX.X.X-alpha --draft=false`.
-5. **Complete the Linear release — no confirmation.** This runs without asking once the release is published, from the repo root:
+   Apply the body via `gh release edit vX.X.X-alpha --notes-file <path>` (write to a temp file under `.tmp/` to avoid quoting issues). The Mac app is notarized, so the notes carry no macOS install warning.
+
+   Uploaded pictures show inline in published notes. Their address may not work while the release is a draft, so a picture missing there is no fault: look again after publishing. One still missing then becomes a link, `[caption](<asset URL>)`, with the URL from `gh release view vX.X.X-alpha --json assets`.
+
+6. **Publish the release**, only once `gh release view vX.X.X-alpha --json assets` lists the Windows setup with its `.sig`, the Mac `.dmg`, `.app.tar.gz` and `.app.tar.gz.sig`, and `latest.json`: a release stays a draft until both platforms are on it. First show the owner the joined pictures, unless they have already seen these, and after publishing check again that each shows or links in the published notes.
+
+   `release.yml` leaves it a draft, so users are offered the update only from this step on: `gh release edit vX.X.X-alpha --draft=false --latest`, then check that `gh release view vX.X.X-alpha --json isDraft` says false.
+
+   Publishing also posts the notes' `## Highlights` and the release link to the TowerCab 3D Discord (`.github/workflows/discord-release.yml`), so the notes must be final before this step, and nobody dispatches that workflow as well. Check that its run is green (`gh run list --workflow=discord-release.yml --limit=1`).
+
+   A red run posted nothing, or says what Discord answered: fix the cause, then run it by hand with `gh workflow run discord-release.yml -f tag=vX.X.X-alpha`. Add `-f dry_run=true` to only print the message in the run's log.
+7. **Complete the Linear release — no confirmation.** This runs without asking once the release is published, from the repo root:
 
    ```
    uv run --project ~/.claude/tools/linear python -m linear release complete towercab-3d --version vX.X.X-alpha --sha $(git rev-parse vX.X.X-alpha^{commit}) --repo-root .
@@ -187,11 +218,11 @@ The workflow creates a **draft** release with auto-generated notes (PR-title-der
 - **Pre-flight fails (Step 0):** Stop, report, don't proceed. No state mutated yet.
 - **Checks fail (Step 7.3):** Stop. Auto-fix what you can; surface the rest. Nothing has been committed yet.
 - **Signed build fails (Step 7.4):** Stop. Nothing has been committed yet. The version-file edits and CHANGELOG promotion are still on disk — the user can inspect, fix, and re-run from Step 7.3.
+- **Mac build fails (Step 7.5):** Stop. Nothing has been committed yet. A refusal by Apple prints its log; a 403 from `notarytool` usually means an agreement the user has to accept at Apple. The release waits for the Mac build; publishing without it is the user's decision.
 - **Tag push succeeds but CI fails:** The git tag is now on the remote. Do not delete it without user approval — re-tagging after a fix is the cleaner path. Surface the failure and let the user decide.
 - **Tag already exists locally or remote:** Likely the previous attempt half-shipped. Inspect `git tag` and `git ls-remote --tags origin` to see where the inconsistency is, then ask the user how to proceed (delete and re-tag, or bump version).
 
 ## Notes
 
-- Use Windows-absolute paths with backslashes for `Edit`/`Write` (e.g. `X:\dev\towercab-3d\package.json`). Forward slashes or relative paths cause "File has been unexpectedly modified" errors.
 - Never `git push --force` to `main`. If something needs to be undone, talk to the user first.
 - The `src-tauri/Cargo.lock` modification you may see in pre-flight is normal — it's commonly modified by the local cargo patch redirect for the private vNAS crate. The signed build will refresh it; commit it as part of the release.

@@ -453,11 +453,15 @@ export type {
 export type {
   // Dev-only window.__tc3d handle
   AgentHarness,
+  // Droplets on the tower cab glass drive aids
+  CabGlassHandle,
   // Frame-window samples and their median/p95 summaries
   FrameRowSummary,
   FrameSample,
   FrameTimingSummary,
   FrameWindowSummary,
+  // The drawn aircraft
+  HarnessAircraft,
   PercentileStat,
   // Tower cab model state
   TowerModelHandle,

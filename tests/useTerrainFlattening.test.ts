@@ -24,10 +24,14 @@ vi.mock('react', async () => {
 
 const stores = vi.hoisted(() => ({
   viewport: { refreshCamera: vi.fn() },
+  airport: { currentAirport: null },
   settings: { memory: { inMemoryTileCacheSize: 500 } },
 }))
 vi.mock('@/stores/viewportStore', () => ({
   useViewportStore: (selector: (state: typeof stores.viewport) => unknown) => selector(stores.viewport),
+}))
+vi.mock('@/stores/airportStore', () => ({
+  useAirportStore: (selector: (state: typeof stores.airport) => unknown) => selector(stores.airport),
 }))
 vi.mock('@/stores/settingsStore', () => ({
   useSettingsStore: (selector: (state: typeof stores.settings) => unknown) => selector(stores.settings),

@@ -130,7 +130,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 Download the latest build for your platform from [GitHub Releases](https://github.com/leftos/towercab-3d/releases):
 
 - **Windows:** Run the `.exe` installer, follow the prompts, then launch TowerCab 3D from the Start Menu or desktop shortcut.
-- **macOS (Apple Silicon):** Open the `.dmg` and drag TowerCab 3D to Applications. The app isn't notarized by Apple yet, so on first launch macOS reports it as **"damaged and can't be opened."** It isn't damaged — this is how macOS treats unsigned apps downloaded from the internet. To open it, run this in Terminal, then launch the app normally:
+- **macOS (Apple Silicon):** Open the `.dmg` and drag TowerCab 3D to Applications. Releases up to v0.3.1-alpha aren't notarized; if macOS calls one **"damaged"**, run this in Terminal:
   ```bash
   xattr -dr com.apple.quarantine "/Applications/TowerCab 3D.app"
   ```
@@ -259,7 +259,7 @@ The installer is created in `src-tauri/target/release/bundle/` — the same inst
 ```bash
 pnpm tauri build --target aarch64-apple-darwin
 ```
-The dmg is created in `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/`. Builds are unsigned (see the macOS first-launch note under [Quick Start](#option-a-download-recommended)).
+The dmg is created in `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/`. This build is unsigned; released builds are signed and notarized ([macOS code signing](docs/macos-code-signing.md)).
 
 ## Project Structure
 
@@ -372,6 +372,7 @@ Settings are organized into tabs: Configuration, Aircraft & Labels, Graphics & W
 | Visibility Scale | Fog distance multiplier | 0.5x-2x |
 | Enable Clouds | Cloud layers at METAR ceilings | On/Off |
 | Show Precipitation (Rain/Snow) | Rain and snow from the METAR | On/Off |
+| Droplets on the glass | Raindrops on the tower cab windows while it rains | On/Off |
 | Precipitation Intensity | Multiplier for the number of drops and flakes | 0.5x-2x |
 | Enable Lightning | Lightning flashes during storms | On/Off |
 

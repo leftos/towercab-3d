@@ -98,6 +98,7 @@ function SettingsGraphicsWeatherTab() {
   const visibilityScale = useSettingsStore((state) => state.weather.visibilityScale)
   const showPrecipitation = useSettingsStore((state) => state.weather.showPrecipitation ?? true)
   const precipitationIntensity = useSettingsStore((state) => state.weather.precipitationIntensity ?? 1.0)
+  const showGlassDroplets = useSettingsStore((state) => state.weather.showGlassDroplets)
   const showLightning = useSettingsStore((state) => state.weather.showLightning ?? true)
   const enableWeatherInterpolation = useSettingsStore((state) => state.weather.enableWeatherInterpolation ?? true)
   const updateWeatherSettings = useSettingsStore((state) => state.updateWeatherSettings)
@@ -972,6 +973,21 @@ function SettingsGraphicsWeatherTab() {
                 />
                 Show Precipitation (Rain/Snow)
               </label>
+            </div>
+
+            <div className="setting-item">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={showGlassDroplets}
+                  onChange={(e) => updateWeatherSettings({ showGlassDroplets: e.target.checked })}
+                  disabled={!showPrecipitation}
+                />
+                Droplets on the glass
+              </label>
+              <p className="setting-hint">
+                Raindrops on the tower cab windows while it rains. Not drawn at Low weather quality.
+              </p>
             </div>
 
             <div className="setting-item">

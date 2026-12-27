@@ -1,5 +1,5 @@
 import * as Cesium from 'cesium'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WeatherStagesOptions } from '@/hooks/useCesiumWeatherStages'
 import type { PrecipitationState } from '@/types'
 
@@ -163,6 +163,56 @@ const airport = vi.hoisted(() => ({
 }))
 vi.mock('@/stores/airportStore', () => ({ useAirportStore: { getState: () => airport } }))
 
+const cloudNoise = vi.hoisted(() => {
+  type Arrive = (noise: object | null) => void
+  const fake = {
+    /** What the load gives, or 'pending' to leave it open until `arrive` */
+    loaded: {} as object | null | 'pending',
+    waiting: [] as Arrive[],
+    /** Loads asked for */
+    loads: 0,
+    /** Whether the graphics card takes no 3D texture */
+    textureless: false,
+    made: [] as { shape: object; detail: object; cells: object; storms: object; destroyed: boolean }[],
+    arrive(noise: object | null) {
+      for (const waiter of fake.waiting.splice(0)) waiter(noise)
+    },
+    reset() {
+      fake.loaded = {}
+      fake.waiting.length = 0
+      fake.made.length = 0
+      fake.loads = 0
+      fake.textureless = false
+    },
+  }
+  return fake
+})
+vi.mock('@/utils/cloudNoiseTexture', () => ({
+  loadCloudNoise: () => ({
+    // biome-ignore lint/suspicious/noThenProperty: a promise that is already there, so one render settles the clouds
+    then(arrive: (noise: object | null) => void) {
+      cloudNoise.loads++
+      if (cloudNoise.loaded === 'pending') cloudNoise.waiting.push(arrive)
+      else arrive(cloudNoise.loaded)
+    },
+  }),
+  createCloudNoiseTextures: () => {
+    if (cloudNoise.textureless) return null
+    const textures = {
+      shape: { name: 'shape' },
+      detail: { name: 'detail' },
+      cells: { name: 'cells' },
+      storms: { name: 'storms' },
+      destroyed: false,
+    }
+    cloudNoise.made.push(textures)
+    return textures
+  },
+  destroyCloudNoiseTextures: (_viewer: unknown, textures: { destroyed: boolean }) => {
+    textures.destroyed = true
+  },
+}))
+
 const cesiumFakes = vi.hoisted(() => ({
   created: [] as Array<{ name: string; textureScale?: number; uniforms?: Record<string, () => unknown> }>,
   sampleTerrainMostDetailed: vi.fn(async () => [{ height: 0 }]),
@@ -199,7 +249,7 @@ vi.mock('cesium', async (importOriginal) => {
 })
 
 import { KNOTS_TO_MS, STATUTE_MILES_TO_METERS, WEATHER_STAGE_GROUND_BLEND_MS, WET_GROUND_LOOK } from '@/constants'
-import { WET_GROUND_SPLASHES } from '@/constants/weather'
+import { CLOUD_NOISE, CLOUD_NOISE_RETRY_MS, WET_GROUND_SPLASHES } from '@/constants/weather'
 import {
   splashCellOffset,
   useCesiumWeatherStages,
@@ -207,7 +257,8 @@ import {
   WEATHER_STAGE_NAME,
 } from '@/hooks/useCesiumWeatherStages'
 import { wetGroundHandle } from '@/hooks/useGroundWetness'
-import { lightningHandle } from '@/hooks/useLightning'
+import { lightningHandle, lightningStrength, type MainLightning } from '@/hooks/useLightning'
+import { stormsWithin } from '@/utils/cloudNoise'
 import { drawnFog } from '@/utils/drawnFog'
 import { DROP_BUILD_UP_S, DROP_FRAME_MAX_S, DROP_THIN_OUT_S } from '@/utils/precipitationDrops'
 import { getTowerPosition } from '@/utils/towerHeight'
@@ -247,6 +298,7 @@ function fakeViewer() {
       frustum: { fovy: Math.PI / 4, aspectRatio: 1.5 },
     },
     scene: {
+      context: { uniformState: { sunDirectionWC: new Cesium.Cartesian3(0, 0, 1) } },
       postProcessStages: stages,
       preRender: new Cesium.Event(),
       terrainProviderChanged: new Cesium.Event(),
@@ -316,13 +368,28 @@ function writeMetar(icaoId: string, hasThunderstorm: boolean): void {
   weather.precipitation = { hasThunderstorm }
 }
 
+/** The main window as the top window it is: its own parent */
+function stubMainWindow(): void {
+  const main: { parent?: object } = {}
+  main.parent = main
+  vi.stubGlobal('window', main)
+}
+
+afterEach(() => {
+  hookState.unmount()
+  vi.unstubAllGlobals()
+})
+
 beforeEach(() => {
   hookState.unmount()
+  stubMainWindow()
   hookState.reset()
+  cloudNoise.reset()
   cesiumFakes.created.length = 0
   options = OPTIONS
   Object.assign(settings.weather, {
     stageQuality: 'high',
+    showWeatherEffects: true,
     showClouds: true,
     showBabylonFog: true,
     showLightning: true,
@@ -341,6 +408,7 @@ beforeEach(() => {
 
 describe('useCesiumWeatherStages', () => {
   it('gives the main view the cloud pass resolution of its quality preset', async () => {
+    cloudNoise.loaded = 'pending'
     const viewer = fakeViewer()
     await renderSettled(viewer)
     expect(cloudTextures()).toEqual([0.5])
@@ -348,6 +416,380 @@ describe('useCesiumWeatherStages', () => {
     settings.weather.stageQuality = 'low'
     await renderSettled(viewer)
     expect(cloudTextures()).toEqual([0.5, 0.25])
+  })
+})
+
+describe('useCesiumWeatherStages cloud noise', () => {
+  const cloudPass = () => cesiumFakes.created.findLast((created) => created.textureScale !== undefined)
+  const uniform = (name: string) => cloudPass()?.uniforms?.[name]?.()
+  const composite = () =>
+    cesiumFakes.created.findLast((created) => created.name === WEATHER_STAGE_NAME) as { enabled: boolean } | undefined
+
+  beforeEach(() => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+  })
+
+  it('gives each layer slot the form its cloud type is drawn with', async () => {
+    weather.cloudLayers = [
+      { altitude: 900, coverage: 0.1875, type: 'FEW', convective: 'CB' },
+      { altitude: 3900, coverage: 0.6875, type: 'BKN', convective: null },
+    ]
+    await renderSettled(fakeViewer())
+    const layers = [uniform('u_layer0'), uniform('u_layer1')] as Cesium.Cartesian4[]
+    expect(layers[0].y).toBeCloseTo(0.95 * 3000, 6)
+    expect(layers[1].y).toBe(450)
+    const shape = uniform('u_formShape') as Cesium.Matrix4
+    const cells = uniform('u_formCells') as Cesium.Matrix4
+    // A matrix holds a layer a column: the first column is slot 0's.
+    expect(shape[0]).toBeGreaterThan(0)
+    expect(shape[4]).toBe(0)
+    expect(cells[0]).toBeGreaterThan(0)
+    expect([cells[3], cells[7]]).toEqual([0, 0])
+  })
+
+  it('tells the cloud pass which layer is cumulonimbus', async () => {
+    weather.cloudLayers = [
+      { altitude: 300, coverage: 0.4375, type: 'SCT', convective: null },
+      { altitude: 1200, coverage: 0.1875, type: 'FEW', convective: 'CB' },
+      { altitude: 1300, coverage: 0.1875, type: 'FEW', convective: 'TCU' },
+    ]
+    await renderSettled(fakeViewer())
+    expect(uniform('u_formStorm')).toEqual(new Cesium.Cartesian4(0, 1, 0, 0))
+  })
+
+  describe('held forms', () => {
+    const covered = (coverage: number) => [
+      { altitude: 900, coverage, type: coverage >= 0.625 ? 'BKN' : 'SCT', convective: null },
+    ]
+    /** Whether the first layer is drawn as clouds that stand apart (cumulus) */
+    const apart = () => (uniform('u_formShape') as Cesium.Matrix4)[0] > 0
+
+    async function heldCumulus(): Promise<FakeViewer> {
+      const viewer = fakeViewer()
+      weather.cloudLayers = covered(0.62)
+      await renderSettled(viewer)
+      weather.cloudLayers = covered(0.63)
+      settle(viewer)
+      expect(apart()).toBe(true)
+      return viewer
+    }
+
+    it.each([false, true])('holds a form just past its limit (inset: %s)', async (isInset) => {
+      options = { ...OPTIONS, isInset, insetAreaShare: isInset ? 0.6 : null }
+      const viewer = await heldCumulus()
+      weather.cloudLayers = covered(0.67)
+      settle(viewer)
+      expect(apart()).toBe(false)
+    })
+
+    it.each([
+      [
+        'the debug override is set',
+        () => {
+          weather.isDebugOverriding = true
+        },
+      ],
+      [
+        'the airport changes',
+        () => {
+          options = { ...options, airportIcao: 'KSFO' }
+        },
+      ],
+    ])('drops it when %s', async (_case, change) => {
+      const viewer = await heldCumulus()
+      change()
+      settle(viewer)
+      expect(apart()).toBe(false)
+    })
+
+    it('drops it when the clouds are switched off', async () => {
+      const viewer = await heldCumulus()
+      settings.weather.showClouds = false
+      settle(viewer)
+      settings.weather.showClouds = true
+      settle(viewer)
+      expect(apart()).toBe(false)
+    })
+  })
+
+  it('gives the cloud pass the noise cubes and the cell map', async () => {
+    await renderSettled(fakeViewer())
+    expect(uniform('u_layerCount')).toBe(1)
+    expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
+    expect(uniform('u_detailNoise')).toBe(cloudNoise.made[0].detail)
+    expect(uniform('u_cellMap')).toBe(cloudNoise.made[0].cells)
+    expect(uniform('u_stormMap')).toBe(cloudNoise.made[0].storms)
+  })
+
+  it('draws no clouds until the noise is there, while the fog goes on', async () => {
+    cloudNoise.loaded = 'pending'
+    writeMetar('KOAK', false)
+    weather.currentMetar = { icaoId: 'KOAK', visib: 2 }
+    const viewer = fakeViewer()
+    expect(await renderSettled(viewer)).toBe(true)
+    expect(composite()?.enabled).toBe(true)
+    expect(cloudPass()?.uniforms).not.toHaveProperty('u_shapeNoise')
+    expect(uniform('u_layerCount')).toBe(0)
+
+    cloudNoise.arrive({})
+    await renderSettled(viewer)
+    expect(uniform('u_layerCount')).toBe(1)
+    expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
+  })
+
+  it('draws no clouds when the noise cannot be had, while the fog goes on', async () => {
+    cloudNoise.loaded = null
+    weather.currentMetar = { icaoId: 'KOAK', visib: 2 }
+    expect(await renderSettled(fakeViewer())).toBe(true)
+    expect(composite()?.enabled).toBe(true)
+    expect(uniform('u_layerCount')).toBe(0)
+    expect(cloudNoise.made).toHaveLength(0)
+  })
+
+  it('leaves the stage off when clouds without noise are all there is to draw', async () => {
+    cloudNoise.loaded = null
+    await renderSettled(fakeViewer())
+    expect(composite()?.enabled).toBe(false)
+  })
+
+  it('keeps the textures when the stage is added again to stay last or rebuilt for another preset', async () => {
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    const shape = uniform('u_shapeNoise')
+    const first = composite()
+    viewer.scene.postProcessStages.add({ name: 'added later' })
+    viewer.scene.preRender.raiseEvent()
+    await renderSettled(viewer)
+    expect(composite()).not.toBe(first)
+    settings.weather.stageQuality = 'low'
+    await renderSettled(viewer)
+    expect(cloudPass()?.textureScale).toBe(0.25)
+    expect(uniform('u_shapeNoise')).toBe(shape)
+    expect(cloudNoise.made).toHaveLength(1)
+    expect(cloudNoise.made[0].destroyed).toBe(false)
+  })
+
+  it('tears the edges at High and Medium, not at Low', async () => {
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    expect(uniform('u_erosion')).toBe(CLOUD_NOISE.erosion)
+    settings.weather.stageQuality = 'medium'
+    await renderSettled(viewer)
+    expect(uniform('u_erosion')).toBe(CLOUD_NOISE.erosion)
+    settings.weather.stageQuality = 'low'
+    await renderSettled(viewer)
+    expect(uniform('u_erosion')).toBe(0)
+  })
+
+  it('frees the textures with the view, and makes none for a view gone before the noise came', async () => {
+    await renderSettled(fakeViewer())
+    hookState.unmount()
+    expect(cloudNoise.made.map((textures) => textures.destroyed)).toEqual([true])
+
+    hookState.reset()
+    cloudNoise.reset()
+    cloudNoise.loaded = 'pending'
+    await renderSettled(fakeViewer())
+    hookState.unmount()
+    cloudNoise.arrive({})
+    expect(cloudNoise.made).toHaveLength(0)
+  })
+
+  it('gives a viewer swapped in its own cloud pass and frees the old textures', async () => {
+    cloudNoise.loaded = 'pending'
+    const first = fakeViewer()
+    await renderSettled(first)
+    cloudNoise.arrive({})
+    await renderSettled(first)
+    expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
+
+    const second = fakeViewer()
+    renderOnce(second)
+    // The second load resolves before React renders the cleared noise, as the window's kept load does.
+    cloudNoise.arrive({})
+    await renderSettled(second)
+    expect(cloudNoise.made[0].destroyed).toBe(true)
+    expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[1].shape)
+  })
+
+  describe('after a failed load', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      cloudNoise.loaded = null
+      return () => vi.useRealTimers()
+    })
+
+    it('draws the clouds once a later load succeeds, without a reload', async () => {
+      const viewer = fakeViewer()
+      await renderSettled(viewer)
+      expect(uniform('u_layerCount')).toBe(0)
+      cloudNoise.loaded = {}
+      await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS)
+      await renderSettled(viewer)
+      expect(cloudNoise.loads).toBe(2)
+      expect(uniform('u_shapeNoise')).toBe(cloudNoise.made[0].shape)
+    })
+
+    it('asks no more once the view is gone', async () => {
+      await renderSettled(fakeViewer())
+      hookState.unmount()
+      await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS * 2)
+      expect(cloudNoise.loads).toBe(1)
+    })
+
+    it('does not retry when the graphics card takes no 3D texture', async () => {
+      cloudNoise.loaded = {}
+      cloudNoise.textureless = true
+      await renderSettled(fakeViewer())
+      await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS * 2)
+      expect(cloudNoise.loads).toBe(1)
+    })
+
+    it('makes no textures for a viewer destroyed while a retry is fetching', async () => {
+      const viewer = fakeViewer()
+      await renderSettled(viewer)
+      cloudNoise.loaded = 'pending'
+      await vi.advanceTimersByTimeAsync(CLOUD_NOISE_RETRY_MS)
+      expect(cloudNoise.loads).toBe(2)
+      viewer.isDestroyed = () => true
+      cloudNoise.arrive({})
+      expect(cloudNoise.made).toHaveLength(0)
+    })
+  })
+})
+
+describe('useCesiumWeatherStages cloud light', () => {
+  /** Puts the sun this many degrees above the horizon of the airport, in the west. */
+  function setSun(viewer: FakeViewer, elevationDeg: number): void {
+    const elevation = Cesium.Math.toRadians(elevationDeg)
+    const place = Cesium.Cartesian3.fromDegrees(OPTIONS.refLon ?? 0, OPTIONS.refLat ?? 0)
+    const toFixed = Cesium.Transforms.eastNorthUpToFixedFrame(place)
+    const enu = new Cesium.Cartesian3(-Math.cos(elevation), 0, Math.sin(elevation))
+    Cesium.Matrix4.multiplyByPointAsVector(toFixed, enu, viewer.scene.context.uniformState.sunDirectionWC)
+  }
+
+  function expectLight(sun: readonly number[], sky: readonly number[]): void {
+    const pass = cesiumFakes.created.findLast((created) => created.textureScale !== undefined)
+    // Both are read before either is checked, as a draw does.
+    const drawn = [pass?.uniforms?.u_sunColor?.(), pass?.uniforms?.u_skyColor?.()] as (Cesium.Cartesian3 | undefined)[]
+    for (const [i, expected] of [sun, sky].entries()) {
+      expect(drawn[i]?.x).toBeCloseTo(expected[0], 6)
+      expect(drawn[i]?.y).toBeCloseTo(expected[1], 6)
+      expect(drawn[i]?.z).toBeCloseTo(expected[2], 6)
+    }
+  }
+
+  beforeEach(() => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+  })
+
+  it.each([
+    ['at noon', 60, [1.0, 0.98, 0.95], [0.58, 0.65, 0.73]],
+    ['at a low sun', 2, [1.07, 0.88, 0.68], [0.595, 0.635, 0.7]],
+    ['at night', -30, [1.0, 0.98, 0.95], [0.62, 0.66, 0.7]],
+  ])('gives the cloud pass the colours of the sun and the sky %s', async (_when, elevationDeg, sun, sky) => {
+    const viewer = fakeViewer()
+    setSun(viewer, elevationDeg)
+    await renderSettled(viewer)
+    expectLight(sun, sky)
+  })
+
+  it('follows the sun after the stage is added again to stay last', async () => {
+    const viewer = fakeViewer()
+    setSun(viewer, 60)
+    await renderSettled(viewer)
+    const passes = cloudTextures().length
+    viewer.scene.postProcessStages.add({ name: 'added later' })
+    viewer.scene.preRender.raiseEvent()
+    await renderSettled(viewer)
+    expect(cloudTextures().length).toBeGreaterThan(passes)
+    setSun(viewer, 2)
+    expectLight([1.07, 0.88, 0.68], [0.595, 0.635, 0.7])
+  })
+})
+
+describe('useCesiumWeatherStages noise place', () => {
+  const START = { lat: 47, lon: -122 }
+  /** Just over the distance at which a followed aircraft takes the anchor with it */
+  const STEP_M = 5010
+  const M_PER_DEG_LAT = 111195
+
+  const cloudPass = () => cesiumFakes.created.findLast((created) => created.textureScale !== undefined)
+  const uniform = <T>(name: string): T => {
+    const read = cloudPass()?.uniforms?.[name]
+    if (!read) throw new Error(`the cloud pass has no ${name}`)
+    return read() as T
+  }
+
+  /** The frame on the ground at a position, and the noise place its uniforms give a point of it */
+  function frameAt(lat: number, lon: number) {
+    const toFixed = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(lon, lat, 0))
+    const fromFixed = Cesium.Matrix4.inverseTransformation(toFixed, new Cesium.Matrix4())
+    const east = Cesium.Cartesian3.clone(uniform<Cesium.Cartesian3>('u_noiseEast'))
+    const north = Cesium.Cartesian3.clone(uniform<Cesium.Cartesian3>('u_noiseNorth'))
+    const at = Cesium.Cartesian2.clone(uniform<Cesium.Cartesian2>('u_noisePlace'))
+    const place = (p: Cesium.Cartesian3) => ({
+      x: Cesium.Cartesian3.dot(east, p) + at.x,
+      y: Cesium.Cartesian3.dot(north, p) + at.y,
+    })
+    return {
+      place,
+      toEcef: (p: Cesium.Cartesian3) => Cesium.Matrix4.multiplyByPoint(toFixed, p, new Cesium.Cartesian3()),
+      placeOfEcef: (x: Cesium.Cartesian3) =>
+        place(Cesium.Matrix4.multiplyByPoint(fromFixed, x, new Cesium.Cartesian3())),
+    }
+  }
+
+  async function follow(viewer: FakeViewer, lat: number, lon: number): Promise<void> {
+    options = {
+      ...OPTIONS,
+      airportIcao: '',
+      followedCallsign: 'TEST1',
+      interpolatedAircraft: new Map([['TEST1', { interpolatedLatitude: lat, interpolatedLongitude: lon }]]) as never,
+    }
+    await renderSettled(viewer)
+  }
+
+  const POINTS = [
+    new Cesium.Cartesian3(0, 0, 0),
+    new Cesium.Cartesian3(7000, 7000, 3000),
+    new Cesium.Cartesian3(-10000, 0, 1500),
+    new Cesium.Cartesian3(0, -10000, 3000),
+  ]
+
+  beforeEach(() => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+  })
+
+  it('is the position in the frame at the origin of the noise', async () => {
+    await follow(fakeViewer(), START.lat, START.lon)
+    const origin = frameAt(START.lat, START.lon)
+    for (const p of POINTS) {
+      expect(origin.place(p).x).toBeCloseTo(p.x, 6)
+      expect(origin.place(p).y).toBeCloseTo(p.y, 6)
+    }
+  })
+
+  it.each([
+    ['east', 1, 0],
+    ['north', 0, 1],
+    ['north-east', Math.SQRT1_2, Math.SQRT1_2],
+  ])('keeps every point of the sky at its place through re-anchors to the %s', async (_way, eastShare, northShare) => {
+    const viewer = fakeViewer()
+    await follow(viewer, START.lat, START.lon)
+    let previous = frameAt(START.lat, START.lon)
+    for (let step = 1; step <= 9; step++) {
+      const lat = START.lat + (northShare * step * STEP_M) / M_PER_DEG_LAT
+      const lon = START.lon + (eastShare * step * STEP_M) / (M_PER_DEG_LAT * Math.cos(Cesium.Math.toRadians(lat)))
+      await follow(viewer, lat, lon)
+      const next = frameAt(lat, lon)
+      for (const p of POINTS) {
+        const point = next.toEcef(p)
+        const [was, is] = [previous.placeOfEcef(point), next.placeOfEcef(point)]
+        expect(Math.hypot(is.x - was.x, is.y - was.y)).toBeLessThan(0.01)
+      }
+      previous = next
+    }
   })
 })
 
@@ -519,6 +961,44 @@ describe('useCesiumWeatherStages lightning', () => {
     frame(viewer)
     expect(uniform('u_skyGlowPeak')).toBe(0)
     expect(flashPos().z).toBeCloseTo(1000 + 0.45 * 450, 6)
+  })
+
+  it('moves the flash into the middle of a cumulonimbus near its bearing', async () => {
+    writeMetar('KOAK', true)
+    weather.cloudLayers = [{ altitude: 900, coverage: 0.4375, type: 'SCT', convective: 'CB' }]
+    // A map on which every point is the middle of the strongest storm.
+    cloudNoise.loaded = { storms: new Uint8Array(512 ** 2 * 2).fill(255) }
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    frame(viewer, 1100)
+    frame(viewer, 16)
+    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(180)
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBeGreaterThan(0)
+    const { x, y, z } = flashPos()
+    const place = uniform('u_noisePlace') as Cesium.Cartesian2
+    const at = { x: (x + place.x) / 16000, y: (y + place.y) / 16000 }
+    expect(stormsWithin(new Uint8Array(512 ** 2 * 2).fill(255), at, 0.5, 0.001)).toHaveLength(1)
+    expect(Math.abs(Cesium.Math.toDegrees(Math.atan2(x, y)) - 180)).toBeLessThan(30)
+    expect(Math.hypot(x, y)).toBeLessThan(20000)
+    expect(z).toBeCloseTo(900 + 0.45 * 8000, 6)
+  })
+
+  it('leaves the flash where it was meant when no cumulonimbus is near its bearing', async () => {
+    writeMetar('KOAK', true)
+    weather.cloudLayers = [{ altitude: 900, coverage: 0.4375, type: 'SCT', convective: 'CB' }]
+    // A map without a storm.
+    cloudNoise.loaded = { storms: new Uint8Array(512 ** 2 * 2) }
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    frame(viewer, 1100)
+    frame(viewer, 16)
+    lightningHandle(viewer as unknown as Cesium.Viewer).trigger(90)
+    frame(viewer, 16)
+    const { x, y } = flashPos()
+    expect(Cesium.Math.toDegrees(Math.atan2(x, y))).toBeCloseTo(90, 1)
   })
 
   it('keeps the flash among the four drawn layers under an overcast fifth', async () => {
@@ -760,6 +1240,130 @@ describe('useCesiumWeatherStages lightning', () => {
     const viewer = await litViewer()
     hookState.unmount()
     expect(viewer.scene.preRender.numberOfListeners).toBe(0)
+  })
+  /**
+   * Opens an inset under `parent`. A main viewer rendered before stays as it was:
+   * its hook is dropped without cleanup, so what it published stays readable.
+   */
+  async function openInset(parent: object = window): Promise<FakeViewer> {
+    hookState.reset()
+    options = { ...OPTIONS, isInset: true }
+    vi.stubGlobal('window', { parent })
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    frame(viewer)
+    await renderSettled(viewer)
+    frame(viewer, 16)
+    return viewer
+  }
+
+  /** A main window that publishes whatever `published` holds when read */
+  function publisher(change: Partial<MainLightning> = {}) {
+    const position = Cesium.Cartesian3.fromDegrees(-122.19, 37.7213, 9)
+    const published: MainLightning = { stormActive: true, strength: 1, position, ...change }
+    return { published, main: { __mainLightning: () => published } }
+  }
+
+  const published = () => {
+    const read = window.__mainLightning
+    if (!read) throw new Error('nothing is published')
+    return read()
+  }
+
+  it('keeps no storm of its own in an inset, whatever its weather store reports', async () => {
+    writeMetar('KOAK', true)
+    const viewer = await openInset({})
+    expect(watch(viewer, 400)).toEqual(CALM)
+  })
+
+  it('publishes a flash that fades on the main clock though the main view draws no more frames', async () => {
+    await litViewer()
+    expect(published()).toMatchObject({ stormActive: true, strength: 1 })
+    nowMs += 110
+    expect(published().strength).toBeGreaterThan(0)
+    expect(published().strength).toBeLessThan(1)
+    nowMs += 2000
+    expect(published().strength).toBe(0)
+  })
+
+  it('goes dark and leaves the storm in an inset when the main storm ends mid-flash', async () => {
+    const storm = publisher({ strength: 0.6 })
+    const viewer = await openInset(storm.main)
+    expect(uniform('u_flash')).toBe(0.6)
+    expect(lightning(viewer).stormActive).toBe(true)
+
+    Object.assign(storm.published, { stormActive: false, strength: 0 })
+    frame(viewer, 16)
+    expect(uniform('u_flash')).toBe(0)
+    expect(lightning(viewer).stormActive).toBe(false)
+  })
+
+  it('lights neither clouds nor drops in an inset with lightning off', async () => {
+    settings.weather.showLightning = false
+    const viewer = await openInset(publisher().main)
+    expect(lightning(viewer).stormActive).toBe(true)
+    expect(uniform('u_flash')).toBe(0)
+    expect(lightningStrength(viewer as unknown as Cesium.Viewer)).toBe(0)
+  })
+
+  it('draws on without flashes when the main window publishes no storm', async () => {
+    const viewer = await openInset({})
+    frame(viewer, 16)
+    expect(lightning(viewer)).toMatchObject({ stormActive: false, strength: 0 })
+    expect(uniform('u_flash')).toBe(0)
+  })
+
+  it("keeps the flash's place in an inset while its own camera moves", async () => {
+    await litViewer()
+    const inMain = flashPos()
+    const viewer = await openInset()
+    expect(weatherStage(viewer)?.enabled).toBe(true)
+    const before = flashPos()
+    expect(before.x).toBeCloseTo(inMain.x, 6)
+    expect(before.y).toBeCloseTo(inMain.y, 6)
+
+    viewer.camera.positionWC = Cesium.Cartesian3.fromDegrees(-122.21, 37.73, 200)
+    viewer.camera.heading = 2
+    frame(viewer, 50)
+    expect(uniform('u_flash')).toBeGreaterThan(0)
+    expect(Cesium.Cartesian3.distance(flashPos(), before)).toBeLessThan(0.001)
+  })
+
+  it("drifts an inset's clouds on its own clock while the main clock is held", async () => {
+    weather.cloudLayers = [{ altitude: 1000, coverage: 0.6875, type: 'BKN' }]
+    weather.wind = { direction: 270, speed: 25, gustSpeed: null, isVariable: false }
+    const main = await litViewer()
+    lightningHandle(main as unknown as Cesium.Viewer).setClock(nowMs)
+    settings.weather.showClouds = true
+    const viewer = await openInset()
+    const drifted = () => (uniform('u_layerDriftX') as Cesium.Cartesian4).x
+    const before = drifted()
+    frame(viewer, 30000)
+    expect(Math.abs(drifted() - before)).toBeGreaterThan(1)
+  })
+
+  it('makes flashes for insets while the main view is top-down, and stays dark itself', async () => {
+    options = { ...OPTIONS, viewMode: 'topdown' }
+    const viewer = await litViewer()
+    expect(published().strength).toBe(1)
+    expect(lightningStrength(viewer as unknown as Cesium.Viewer)).toBe(0)
+  })
+
+  it.each([
+    ['lightning', { showLightning: false }],
+    ['weather effects', { showWeatherEffects: false }],
+  ])('makes no flash at all with %s off', async (_setting, change) => {
+    Object.assign(settings.weather, change)
+    writeMetar('KOAK', true)
+    const viewer = fakeViewer()
+    await renderSettled(viewer)
+    let brightest = 0
+    for (let i = 0; i < 300; i++) {
+      frame(viewer, 100)
+      brightest = Math.max(brightest, published().strength)
+    }
+    expect(published().stormActive).toBe(true)
+    expect(brightest).toBe(0)
   })
 })
 

@@ -12,6 +12,52 @@ import { RUNWAYS_DB_URL } from '../constants/api'
 import type { RawRunwayCSV, Runway, RunwayEnd } from '../types/airport'
 import { loadDataWithFallback } from '../utils/dataLoader'
 
+/** Where the table of heights for the ends the runway file leaves empty is served, relative to the page. */
+const ELEVATIONS_PATH = './runway-elevations.json'
+
+/** Timeout for fetching the table in milliseconds */
+const ELEVATIONS_TIMEOUT = 30000
+
+/** Heights in feet MSL by airport ident and runway end ident. */
+type ElevationTable = Record<string, Record<string, number>>
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** The table's heights by airport; throws when the body does not have the table's shape. */
+function parseElevationTable(body: unknown): ElevationTable {
+  const airports = isRecord(body) ? body.airports : undefined
+  if (!isRecord(airports)) throw new Error('malformed table: no airports record')
+  for (const [icao, ends] of Object.entries(airports)) {
+    if (!isRecord(ends) || !Object.values(ends).every((height) => Number.isFinite(height))) {
+      throw new Error(`malformed table: ${icao} is not a record of heights`)
+    }
+  }
+  return airports as ElevationTable
+}
+
+/** Fetches the table of heights; a table that cannot be read is logged as an error and null. */
+async function loadElevationTable(): Promise<ElevationTable | null> {
+  try {
+    const response = await fetch(ELEVATIONS_PATH, { signal: AbortSignal.timeout(ELEVATIONS_TIMEOUT) })
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+    return parseElevationTable(await response.json())
+  } catch (error) {
+    console.error(
+      '[RunwayService] Could not read runway-elevations.json; runway ends without a height in the runway file stay unknown:',
+      error,
+    )
+    return null
+  }
+}
+
+/** The height in a runway file cell, or null when the cell holds none. */
+function parseElevation(elevation: string): number | null {
+  const height = parseFloat(elevation)
+  return Number.isFinite(height) ? height : null
+}
+
 class RunwayService {
   /** Index of runways by airport ICAO code */
   private runwaysByAirport: Map<string, Runway[]> = new Map()
@@ -44,8 +90,12 @@ class RunwayService {
     try {
       console.log('[RunwayService] Loading runway database...')
       // Try to fetch fresh data, fall back to bundled runways.csv
-      const csvText = await loadDataWithFallback(RUNWAYS_DB_URL, 'runways.csv')
+      const [csvText, elevations] = await Promise.all([
+        loadDataWithFallback(RUNWAYS_DB_URL, 'runways.csv'),
+        loadElevationTable(),
+      ])
       const runwayCount = this.parseCSV(csvText).length
+      if (elevations) this.fillMissingElevations(elevations)
 
       console.log(`[RunwayService] Parsed ${runwayCount} runways`)
       this.loaded = true
@@ -55,6 +105,17 @@ class RunwayService {
       throw error
     } finally {
       this.loading = false
+    }
+  }
+
+  /** Gives each runway end without a height the table's height; a written height stays. */
+  private fillMissingElevations(elevations: ElevationTable): void {
+    for (const [icao, runways] of this.runwaysByAirport) {
+      const heights = elevations[icao]
+      if (!heights) continue
+      for (const end of runways.flatMap((runway) => [runway.lowEnd, runway.highEnd])) {
+        end.elevationFt ??= heights[end.ident] ?? null
+      }
     }
   }
 
@@ -242,7 +303,7 @@ class RunwayService {
       lat: parsedLat,
       lon: parsedLon,
       headingTrue: parsedHeading,
-      elevationFt: parseFloat(elevation) || 0,
+      elevationFt: parseElevation(elevation),
       displacedThresholdFt: parseFloat(displacedThreshold) || 0,
     }
   }
