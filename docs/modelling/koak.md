@@ -1,8 +1,8 @@
 # KOAK: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/koak.md), the sizes in the [brief](briefs/koak-tower-and-run-up-enclosure.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/koak.md), the sizes in the briefs for [tower and enclosure](briefs/koak-tower-and-run-up-enclosure.md) and for the [hangar](briefs/koak-maintenance-hangar.md); what holds for every model is in [the guide](README.md).
 
-Both models are complete and installed, and have been seen in the app with the corrections its first look asked for: the camera's height, no hidden level faces, a dark floor under the enclosure's north-east cap, single lamps in a paler red.
+All three models are complete and installed, and have been seen in the app. Tower and enclosure have the corrections their first look asked for: the camera's height, no hidden level faces, a dark floor under the enclosure's north-east cap, single lamps in a paler red.
 
 ## Control tower
 
@@ -119,3 +119,45 @@ Built by `scripts/scenery/koak/run_up_enclosure.py`.
 
 - **The rails stand 0.1 m farther out than in the lidar.** The brief puts them on the outer face of the legs; the returns lie level with the middle of the legs.
 - **On the part that falls to the open end, the dark underside looks too deep in `12_photo`.** That camera looks up under it and sees its whole width, 2.3 m; the photo shows a dashed band of about 1.3 m there. The brief's shape is built.
+
+## Oakland Maintenance Center hangar
+
+Built by `scripts/scenery/koak/maintenance_hangar.py`.
+
+### Measuring the real hangar
+
+- **The model fits the lidar.** Half the returns lie within 0.02 m of the wings' roofs, 0.03 m of the middle roof, 0.01 m of core deck, office and annex roofs, 0.03 m of the north-east doors and 0.04 m of the top chords. The south-west doors have no returns: they mirror the others.
+- **The upper part of the gables does not.** Its returns lie about 0.28 m outside the wall as built. The numbers are in the [dossier](dossiers/koak.md); the difference is accepted.
+- **Take a wall's returns apart by height before trusting one median.** All gables together missed by 0.09 m, which looked like noise. Split at the dark line, the lower wall fitted within 0.07 m on three of four gables, and the upper one missed by the same 0.28 to 0.31 m on all four.
+- **A corner in a photo may be the edge nearest to the camera.** The office's recess missed its check points by 10.6 and 7.6 pixels when its back wall was projected. With the front edge of the roof, at v -89.05, the misses are 3.1 and 0.7: the photo looks up, and the front edge covers the one behind.
+- **The truss shows over the office in still 05, but not in its photo.** The likely cause is that one solved camera, since the truss fits the photo of the eastern corner.
+
+### Building it
+
+- **Give a repeated relief a count that halves evenly with its image, and begin each repeat at mid-height.** The corrugation has sixteen ribs in 512 pixels. Shrunk for a far view until a rib is two pixels wide, it averages to flat, and the gables show no false stripes from the cab in low sun.
+
+  Twelve ribs do not halve evenly: at 16 pixels they turn into four waves 0.9 m apart, which stood up to 10 L\* from trough to crest from the cab.
+- **Let whatever ends inside another shape go on down below the ground.** The core's level foot stood at 5.0 m, from 7 m behind the gable on. From an eye at that height it drew a hairline 600 pixels long through the wall. `hidden_levels` only looks 0.6 m behind a wall and passed it. Core, middle roof, plant and hoods now end 4 to 5 m under the ground, 2.5 cm or more apart.
+- **Make a rail's uprights 2 cm thicker than the rail on every side.** With both 8 cm thick, or 1 cm apart, sides and tops of rail and upright lay almost in one plane, and the flicker check found every joint. A rail then ends 2 mm inside its upright.
+- **Stand a thin level bar on its edge when it runs through boxes.** The lamps' bars had level faces hidden in every box. Turned by 45 degrees they have none, and one bar serves all four boxes.
+- **Cut the hidden foot of an upright parallel to what it stands in.** At the foot of a flight that is the flight's own slope; on a landing a fall of a third is enough.
+- **End a top chord under the ridge, not beyond it.** Past the ridge its top falls almost as the roof does, and the two lie within 2 cm of each other over about half a metre.
+- **Cut a strut's foot by the surface it really stands in.** The first plane's core struts stand in the leaning inner side of the north parapet, not on the deck. A foot cut by the deck left a level face 0.39 m behind the north wall.
+- **A check's ray can hit a neighbour.** The shed at the south-western gable stands before the skirt band at u -40; that ray runs at u -60.
+- **What stays is named in `LEVELS_LEFT`:** the ends of ties inside chords, in the same paint, and the roofs under the plant and ducts that stand on them. Those roofs run on outside the boxes, so nothing of another colour can come through.
+
+### Seen in the app
+
+- **The ground meets the model.** With flattening on it lies within 0.03 m of the origin at every point measured. With it off the northern corner is 0.55 m lower than the origin and the southern one 0.72 m; the skirt covers both, so the height stays 0.
+- **The paints come out as worked out in the brief.** In sun: gables L\* 70, piers 69, doors 65, roofs 60 to 65, skirt 50 with C\* 7, canopy C\* 18. The gables are 7 L\* over the lightest OSM wall that faces the same way.
+- **The skirt is the bluest thing at night,** C\* 6 where the brief expected under 3. The tone curve strengthens a dark tint. Walls and roofs are at L\* 13 to 16 with night darkening on, and 31 to 36 with it off.
+- **The trusses keep their tone.** Moved by 0.5 and 1 m, the truss field changes by less than 0.1 L\* at 300 m and at 1 km. No bar breaks up at 300 m. Enlarged three times, single pale pixels show along the shaded sides of the chords, and on thin struts at 1 km.
+- **Trusses in line with the viewer read as one bar.** Straight from the apron the planes stand behind one another; the tangle of bars shows from the cab, which looks at them on the slant.
+- **Frame time did not change measurably:** 5.76 ms of graphics time with the model and 5.79 without it, in one view at 300 m on the builder.
+
+### Still open
+
+- **Corrugation makes faint arcs in low sun** from about 100 m, where a rib is about three pixels wide. The rib count does not cure them. They stand 2.4 L\* from trough to crest at the relief's strength of 0.25, and 3.6 at 0.40.
+- **A faint line one pixel high shows under the edge of the core's north wall** from 1 km and 40 m up, zoomed to 15 degrees. It lies 6.5 L\* off the wall, in two stretches 4 m long, and is likely the front edge of the deck. The cab does not see it.
+- **The doors' upright joints fade unevenly** across the field, so a few of the equal joints show and others do not.
+- **The satellite picture shows a pale strip on the ground** along the foot of the north-west gables and the south-west doors, likely the edge of the real roof. No plate covers it, as the brief asks.

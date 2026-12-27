@@ -247,7 +247,7 @@ No building is mapped, so there is nothing to hide. way/1086397785 (aeroway=apro
 
 ### Present state
 
-- It stands on the aerial of 24 March 2026, trusses, billboards and ducts included. The Port calls it building M110, and also the George P. Miller Aircraft Maintenance Hangar.
+- It stands on the aerial of 24 March 2026. The NAIP photo of 20 May 2024, a free source, shows roof, trusses and ducts as the lidar has them. The Port calls it building M110, and also the George P. Miller Aircraft Maintenance Hangar.
 - **It is to go.** The [Final EIR](https://www.iflyoak.com/wp-content/uploads/2024/10/241017_FEIR_OAK-Terminal-Development.pdf) of October 2024, section 2.6.1, says it "would be demolished and would not be replaced". The Port approved the project on [21 November 2024](https://ceqanet.lci.ca.gov/2021050164/3). No date for the demolition was found.
 - It is empty: "currently not leased or occupied" in [Appendix J](https://www.iflyoak.com/wp-content/uploads/2024/03/Appendix-J_Phase-I-ESA_v4_Part1.pdf) of 2023. Paint is peeling and metal rusting on the lower walls.
 
@@ -269,7 +269,7 @@ One cross-section runs the whole 133.2 m from v -66.6 to 66.6 (L):
 - Straight lines join those points. From the ridge it falls gently outward to the doors and more steeply inward to the core.
 - **Middle roof**: between v 13.3 and 40.9 the inner slope stops at 26.95 m and a flat roof bridges the core from side to side.
 - **Core roof** elsewhere, between u -17.7 and 17.0: flat at 16.3 m. It carries plant up to 24 m high, most of it at v -66 to -55 and -5 to 12.
-- **Two long duct boxes** lie just outside the ridges at u -62.9 and 61, v -28.6 to 31, tops at 30.3 and 31.0 m. A fat bent duct leaves each at about v 2 and reaches the core at about v -10. All are plainly visible from above.
+- **Two long duct boxes** lie just outside the ridges: u 60.2 to 61.5, v -30.6 to 30.6, and u -63.7 to -62.3, v -30.6 to 34.6. Both stand 1.4 m over the roof. A fat bent duct leaves the eastern one at v 0 and the western one at v 2, and both reach the core at v -9.65. All are plainly visible from above.
 
 ### The trusses
 
@@ -280,7 +280,7 @@ One cross-section runs the whole 133.2 m from v -66.6 to 66.6 (L):
 - **Posts** at u -18.3 and 18.3 rise from the roof's lower edge to the top chord.
 - **Two diagonals in each plane** run from the middle of the top chord, u 0 at 34.2 m, down to the core's edges at u -17.3 and 17.3, about 17.2 m. From the side the trusses show a large upturned V.
 - **Lesser members**: ties from plane to plane at u 0, 9.2, 18.3, 27.4, 36.4 and 45.4 on both sides, a zigzag of diagonals between one pair of planes in each group, and inclined struts near u 37 (L).
-- **Thickness**: chords 0.65 m, posts about 0.4 m (L, so up to 0.1 m too thick).
+- **Thickness**: chords 0.60 m, posts 0.35 m (L, the laser's spot included). In the photo of 5 February 2018 chords read as 0.35 m and diagonals as 0.45 m (M).
 - The survey form in Appendix H calls the system a "Baltimore truss".
 - **Masts** 36.3 to 36.6 m high stand at u -46.3 and 46.3, v -60.1, 3.8 and 59.3 (L).
 
@@ -290,15 +290,17 @@ One cross-section runs the whole 133.2 m from v -66.6 to 66.6 (L):
 |---|---|---|
 | Gable walls | v -66.6 and 66.6, following the roof line | L |
 | North-east doors | u 77 to 78.2, v -66.4 to 66.4 | L |
-| Six leaves, each 22 m wide | joints at v -44.3, -22.3, -0.3, 21.7 and 43.7 | L; the joint at -0.3 is I |
+| Six leaves, each 22 m wide | joints at v -44.3, -22.35, -0.3, 21.8 and 43.55 | L; the joint at -0.3 is I |
 | Leaves are staggered | outer pair at u 76.9, next pair 77.6, middle pair 78.2 | L |
 | South-west doors | the same, mirrored | M shows the same joints; otherwise I |
 | Office block, four storeys | u -18.7 to 18.5, v -89.0 to -66.6, roof **20.4 m** | L |
-| Recess in the office front | u -7.3 to 7.1, 1.1 m deep | L |
+| Recess in the office front | u -7.75 to 7.75, 1.2 m deep | L |
 | North-west annex | u -18.6 to 18.5, v 59.8 to 81.4, 7.5 m high | L |
 
 - The doors run up under the sloping drip edge to about 24 m (M). A pale band covers the lowest 3 m or so of each leaf (F).
-- The gables carry a dark diagonal line about 2.5 m below the inner slope, two outside stairs on the north-west side and a blue-grey skirt about 3 m high (F).
+- Each gable carries one straight dark line, from 17.7 m at the core to 25.0 m at the doors (L, M). It is not parallel to the roof. The wall above it stands 0.17 m further in, at v ±66.40, and is built so.
+- **Not built: the laser puts that upper wall further out.** Its returns above the line lie at |v| 66.68 to 66.71 (medians over the four gables, 162 to 324 returns each), against 66.40 built. The lower wall fits: 66.55 to 66.63 against 66.57. So the upper sheet seems to lap about 0.1 m over the lower one. The photos fit either reading. A later rebuild should take the laser's number, and turn the ledge over with it.
+- The north-west gables have two outside stairs, and a blue-grey skirt 3.1 m high (L, M).
 - The office front has four bays between plain pale piers, with four rows of small windows over grey-green panels (P, F).
 - **Published size**: about 304,000 sq ft of floor, P Final EIR and Appendix J. The hangar and the office block cover about 21,800 sq m of ground, 235,000 sq ft, so the figure counts several floors.
 
@@ -379,7 +381,7 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Tower: joints of the shaft panels | faint level joints every 8.55 m, from 10.0 to 52.75 m; the returns once read as fittings at 18.5 and 35.6 m are two of them |
 | Tower: true paint colours, since the best photo is tinted | the greys above |
 | Enclosure: lamps lit or not; panel joint spacing | dark; a faint grid |
-| Hangar: south-west doors in detail | mirror the north-east ones |
+| Hangar: south-west doors in detail | mirror the north-east ones; the photo of 5 February 2018 fits the mirror image at two of the joints |
 | Hangar: obstruction lights | none |
 | Hangar: demolition date | build it, and check a newer aerial first |
 | The terrain height the app draws at all three | compare with the ground elevations above |

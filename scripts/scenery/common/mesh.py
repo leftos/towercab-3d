@@ -5,6 +5,8 @@ corners are welded together and it can be tested for holes, then join the solids
 into one object: every material on every object costs the app a separate draw.
 """
 
+from itertools import pairwise
+
 import bpy
 import numpy as np
 from mathutils.geometry import delaunay_2d_cdt
@@ -310,6 +312,77 @@ def tube(name, path, radius, material, sides=8, across=(0, 1, 0)):
             solid.face(corner, material, None, [turns[k][i], turns[k][j], turns[k + 1][j], turns[k + 1][i]])
     solid.face(rings[-1], material)
     solid.face(rings[0][::-1], material)
+    return solid
+
+
+def upright(x, y, z=0.0):
+    return np.array([x, y, z])
+
+
+def carry(name, path, sections, material, *, spots, rounded=None, uv=None):
+    """A closed shape: a section carried along a line seen from above, mitred at its bends and cut square at its ends.
+
+    path holds x and y. sections holds one loop for each of its points: distance to the left of the line, and height,
+    anticlockwise as seen by someone looking back along the line. material is one name, or one for each edge of the loop.
+    rounded gives the smooth outward direction, left and up, of each loop point, or None where the edges are sharp.
+    uv(left, m, p) is the place in the texture of point p, the loop's number m, beside a stretch whose left is given.
+    spots gives the two ends a plain spot of the texture for each material that has one.
+    """
+    solid, path = Solid(name), [np.asarray(p, float) for p in path]
+    ways = [normalised(b - a) for a, b in pairwise(path)]
+    lefts = [np.array([-w[1], w[0]]) for w in ways]
+    rings = []
+    for k, (p, loop) in enumerate(zip(path, sections, strict=True)):
+        before, after = lefts[max(k - 1, 0)], lefts[min(k, len(lefts) - 1)]
+        left = (before + after) / (1 + before @ after)
+        rings.append([upright(*(p + s * left), z) for s, z in loop])
+    count = len(sections[0])
+    materials = [material] * count if isinstance(material, str) else material
+
+    def smooth(k, i, j):
+        if not (rounded and rounded[i] and rounded[j]):
+            return None
+        turned = []
+        for m in (i, j):
+            climb = (sections[k + 1][m][1] - sections[k][m][1]) / np.linalg.norm(path[k + 1] - path[k])
+            side, up = rounded[m]
+            turned.append(normalised(upright(*(side * lefts[k] - climb * up * ways[k]), up)))
+        return [turned[0], turned[1], turned[1], turned[0]]
+
+    for k, (one, two) in enumerate(pairwise(rings)):
+        for i in range(count):
+            j = (i + 1) % count
+            corner = [one[i], one[j], two[j], two[i]]
+            spread = [uv(lefts[k], m, p) for m, p in zip((i, j, j, i), corner)] if uv else None
+            solid.face(corner, materials[i], spread, smooth(k, i, j), [ground_shade(p[2]) for p in corner])
+    spot = spots.get(materials[0], (0.5, 0.5))
+    close(solid, rings[0][::-1], materials[0], spot)
+    close(solid, rings[-1], materials[0], spot)
+    return solid
+
+
+def close(solid, ring, material, spot):
+    """Fills an end between the two halves of its loop, so that the rows of a wall meet the rows of its sides."""
+    n = len(ring)
+    for i in range(n // 2 - 1 + n % 2):
+        corner = [ring[i], ring[i + 1], ring[n - 2 - i], ring[n - 1 - i]]
+        solid.face(corner, material, [spot] * 4, None, [ground_shade(p[2]) for p in corner])
+
+
+def chain(name, rings, material, tone=1.0):
+    """A closed bar through loops of points, each face turned away from the middle of the loops it joins. tone multiplies its colour."""
+    solid, rings = Solid(name), [[np.asarray(p, float) for p in ring] for ring in rings]
+
+    def face(corner, body):
+        solid.face(corner, material, None, None, [tone * ground_shade(p[2]) for p in corner], sum(corner) / len(corner) - body)
+
+    for one, two in pairwise(rings):
+        body = (sum(one) + sum(two)) / (2 * len(one))
+        for i in range(len(one)):
+            j = (i + 1) % len(one)
+            face([one[i], one[j], two[j], two[i]], body)
+    face(rings[0], sum(rings[1]) / len(rings[1]))
+    face(rings[-1], sum(rings[-2]) / len(rings[-2]))
     return solid
 
 

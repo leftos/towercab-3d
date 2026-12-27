@@ -42,7 +42,7 @@ sys.path.insert(0, str(REPO / "scripts" / "scenery"))
 sys.dont_write_bytecode = True  # leave no cache folders in the repo
 
 from common import glb, manifest, measure, textures, views
-from common.mesh import GROUND_ROWS, Solid, extrude, ground_shade, normalised, to_object
+from common.mesh import GROUND_ROWS, Solid, carry, chain, extrude, ground_shade, normalised, to_object, upright
 
 # ---------------------------------------------------------------- where it stands
 AXIS = 310.1  # bearing of +X (dossier, L)
@@ -130,78 +130,8 @@ RIB_WIDE, RIB_HIGH = 0.05, 0.010  # chosen
 WAVE, WAVES, WAVE_HIGH = 0.15, 6, 0.007  # the corrugation's step (S), how many the strip holds, and half its height (chosen)
 TILE_SPOT = (0.25, 0.25)  # the middle of a panel, for faces that need no joint
 SPOTS = {name: (0.5, sum(rows) / 2 / SHEET_TALL) for name, rows in STRIPS.items()}
+END_SPOTS = {"cap": SPOTS["cap"], "panel": TILE_SPOT}  # for the ends of carried sections
 rng = np.random.default_rng(576)
-
-
-# ================================================================ a section carried along a line
-def upright(x, y, z=0.0):
-    return np.array([x, y, z])
-
-
-def carry(name, path, sections, material, *, rounded=None, uv=None):
-    """A closed shape: a section carried along a line seen from above, mitred at its bends and cut square at its ends.
-
-    path holds x and y. sections holds one loop for each of its points: distance to the left of the line, and height,
-    anticlockwise as seen by someone looking back along the line. material is one name, or one for each edge of the loop.
-    rounded gives the smooth outward direction, left and up, of each loop point, or None where the edges are sharp.
-    uv(left, m, p) is the place in the texture of point p, the loop's number m, beside a stretch whose left is given.
-    """
-    solid, path = Solid(name), [np.asarray(p, float) for p in path]
-    ways = [normalised(b - a) for a, b in pairwise(path)]
-    lefts = [np.array([-w[1], w[0]]) for w in ways]
-    rings = []
-    for k, (p, loop) in enumerate(zip(path, sections, strict=True)):
-        before, after = lefts[max(k - 1, 0)], lefts[min(k, len(lefts) - 1)]
-        left = (before + after) / (1 + before @ after)
-        rings.append([upright(*(p + s * left), z) for s, z in loop])
-    count = len(sections[0])
-    materials = [material] * count if isinstance(material, str) else material
-
-    def smooth(k, i, j):
-        if not (rounded and rounded[i] and rounded[j]):
-            return None
-        turned = []
-        for m in (i, j):
-            climb = (sections[k + 1][m][1] - sections[k][m][1]) / np.linalg.norm(path[k + 1] - path[k])
-            side, up = rounded[m]
-            turned.append(normalised(upright(*(side * lefts[k] - climb * up * ways[k]), up)))
-        return [turned[0], turned[1], turned[1], turned[0]]
-
-    for k, (one, two) in enumerate(pairwise(rings)):
-        for i in range(count):
-            j = (i + 1) % count
-            corner = [one[i], one[j], two[j], two[i]]
-            spread = [uv(lefts[k], m, p) for m, p in zip((i, j, j, i), corner)] if uv else None
-            solid.face(corner, materials[i], spread, smooth(k, i, j), [ground_shade(p[2]) for p in corner])
-    close(solid, rings[0][::-1], materials[0])
-    close(solid, rings[-1], materials[0])
-    return solid
-
-
-def close(solid, ring, material):
-    """Fills an end between the two halves of its loop, so that the rows of a wall meet the rows of its sides."""
-    n = len(ring)
-    spot = {"cap": SPOTS["cap"], "panel": TILE_SPOT}.get(material, (0.5, 0.5))
-    for i in range(n // 2 - 1 + n % 2):
-        corner = [ring[i], ring[i + 1], ring[n - 2 - i], ring[n - 1 - i]]
-        solid.face(corner, material, [spot] * 4, None, [ground_shade(p[2]) for p in corner])
-
-
-def chain(name, rings, material):
-    """A closed bar through loops of points, each face turned away from the middle of the loops it joins."""
-    solid, rings = Solid(name), [[np.asarray(p, float) for p in ring] for ring in rings]
-
-    def face(corner, body):
-        solid.face(corner, material, None, None, [ground_shade(p[2]) for p in corner], sum(corner) / len(corner) - body)
-
-    for one, two in pairwise(rings):
-        body = (sum(one) + sum(two)) / (2 * len(one))
-        for i in range(len(one)):
-            j = (i + 1) % len(one)
-            face([one[i], one[j], two[j], two[i]], body)
-    face(rings[0], sum(rings[1]) / len(rings[1]))
-    face(rings[-1], sum(rings[-2]) / len(rings[-2]))
-    return solid
 
 
 # ================================================================ places along the walls
@@ -473,7 +403,7 @@ def build_caps():
         return panels_at(p, left).number(p) / SHEET_PANELS, low + 0.02 + (high - low - 0.04) * across
 
     other = [(u, -v) for u, v in path[::-1]]
-    return [carry("cap", line, [section(spring(u)) for u, _ in line], materials, rounded=rounded, uv=uv) for line in (path, other)]
+    return [carry("cap", line, [section(spring(u)) for u, _ in line], materials, spots=END_SPOTS, rounded=rounded, uv=uv) for line in (path, other)]
 
 
 def sheet_profile():
@@ -643,7 +573,7 @@ def along_side(side, first, last):
 
 
 def carried(name, path, section, material):
-    return carry(name, path, [section] * len(path), material)
+    return carry(name, path, [section] * len(path), material, spots=END_SPOTS)
 
 
 def rail_end(z):
@@ -750,7 +680,7 @@ def build_sheets():
     foot_v, head_v = 0.06, 0.06 + float(np.linalg.norm(head - foot)) / TILE_HIGH  # clear of the tile's level joints
     uv = lambda left, m, p: (panels_at(p, left).number(p) / 2, (foot_v, head_v, head_v, foot_v)[m])
     paths = [along_side(side, SHEET_U[1], SHEET_U[0]) for side in (1, -1)]
-    return [carry("sloping sheet", path, [section] * len(path), "panel", uv=uv) for path in paths]
+    return [carry("sloping sheet", path, [section] * len(path), "panel", spots=END_SPOTS, uv=uv) for path in paths]
 
 
 def build_arms():
