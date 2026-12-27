@@ -67,6 +67,13 @@ float sceneDistance(vec2 uv) {
   return min(length(eye.xyz / eye.w), SKY_DISTANCE);
 }
 
+// The place of the one full-resolution depth pixel that the cloud texel centred on uv stands for. At half resolution the
+// centre lies on the corner of four pixels; the offset picks one of them, and lies clear of the rounding at every scale.
+vec2 cloudDepthUv(vec2 uv) {
+  vec2 size = vec2(textureSize(depthTexture, 0));
+  return (floor(uv * size + 0.29) + 0.5) / size;
+}
+
 vec3 viewRayEnu(vec2 uv) {
   vec4 p = czm_inverseProjection * vec4(uv * 2.0 - 1.0, 0.0, 1.0);
   vec3 dirEye = normalize(p.xyz / p.w);
@@ -200,7 +207,6 @@ uniform float u_layerCount;
 uniform float u_steps;
 uniform float u_densityScale;
 uniform float u_radius;
-uniform float u_time;
 // From this frame to the noise field, fixed in the world at the noise origin: its east and north are these axes of
 // this frame, taken from the place of this frame's origin. It stays put horizontally when the anchor moves; vertically
 // it follows the deck.
@@ -738,9 +744,9 @@ void main() {
   vec2 uv = v_textureCoordinates;
   vec3 ro = u_camPosEnu;
   vec3 rd = viewRayEnu(uv);
-  float tScene = sceneDistance(uv);
+  float tScene = sceneDistance(cloudDepthUv(uv));
   vec3 sun = sunEnu();
-  float jitter = hash13(vec3(gl_FragCoord.xy, fract(u_time) * 97.0));
+  float jitter = hash13(vec3(gl_FragCoord.xy, 0.0));
 
   takeSunAngle(rd, sun);
   Gathered got = Gathered(1.0, vec3(0.0), 0.0, 0.0);
@@ -849,6 +855,8 @@ vec3 splashLight(vec3 rd, float dist, float wet) {
 export const WEATHER_COMPOSITE_FS = /* glsl */ `
 ${COMMON}
 uniform sampler2D cloudTexture;
+// 1 to hold the clouds' edges to the scene's, 0 for a plain bilinear upsample.
+uniform float u_depthAwareUpsample;
 // Peak of the glow a flash adds to open sky, 0 under a broken or overcast layer.
 uniform float u_skyGlowPeak;
 // Wet ground: 0 (dry) to 1 (soaked), and its look: x darkening, y sky sheen, z mirrored light, w puddles.
@@ -874,6 +882,61 @@ ${HASH}
 ${VALUE_NOISE}
 
 ${SPLASHES}
+
+// How far a cloud texel's scene distance may be from the pixel's, as a share of the larger: in full up to LIKE_FULL,
+// not at all from LIKE_NONE.
+const float LIKE_FULL = 0.05;
+const float LIKE_NONE = 0.1;
+
+// The weights of four cloud texels, given their places, by how alike their scene distances and the pixel's are. Sky is
+// like sky alone. Without a texel alike, the nearest in distance.
+vec4 depthAwareWeights(vec4 weights, vec4 us, vec4 vs, float dist) {
+  vec4 dists = vec4(
+    sceneDistance(cloudDepthUv(vec2(us.x, vs.x))),
+    sceneDistance(cloudDepthUv(vec2(us.y, vs.y))),
+    sceneDistance(cloudDepthUv(vec2(us.z, vs.z))),
+    sceneDistance(cloudDepthUv(vec2(us.w, vs.w)))
+  );
+  vec4 gaps = abs(dists - dist) / max(dists, vec4(dist));
+  gaps += abs(step(SKY_DISTANCE, dists) - step(SKY_DISTANCE, dist));
+  if (all(lessThanEqual(gaps, vec4(LIKE_FULL)))) {
+    return weights;
+  }
+  vec4 alike = weights * (1.0 - smoothstep(LIKE_FULL, LIKE_NONE, gaps));
+  float total = dot(alike, vec4(1.0));
+  if (total < 1.0e-4) {
+    alike = vec4(lessThanEqual(gaps, vec4(min(min(gaps.x, gaps.y), min(gaps.z, gaps.w)))));
+    total = dot(alike, vec4(1.0));
+  }
+  return alike / total;
+}
+
+// The clouds at a pixel, from the four cloud texels round it. Their colour is premultiplied, so it is weighted with the
+// alpha.
+vec4 upsampledCloud(vec2 uv, float dist) {
+  ivec2 size = textureSize(cloudTexture, 0);
+  vec2 at = uv * vec2(size) - 0.5;
+  vec2 f = fract(at);
+  ivec2 low = clamp(ivec2(floor(at)), ivec2(0), size - 1);
+  ivec2 high = clamp(ivec2(floor(at)) + 1, ivec2(0), size - 1);
+  mat4 clouds = mat4(
+    texelFetch(cloudTexture, low, 0),
+    texelFetch(cloudTexture, ivec2(high.x, low.y), 0),
+    texelFetch(cloudTexture, ivec2(low.x, high.y), 0),
+    texelFetch(cloudTexture, high, 0)
+  );
+  // Nothing to weigh in a clear part of the sky, nor while there are no clouds.
+  if (clouds == mat4(0.0)) {
+    return vec4(0.0);
+  }
+  vec4 weights = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+  if (u_depthAwareUpsample > 0.5) {
+    vec2 from = (vec2(low) + 0.5) / vec2(size);
+    vec2 to = (vec2(high) + 0.5) / vec2(size);
+    weights = depthAwareWeights(weights, vec4(from.x, to.x, from.x, to.x), vec4(from.y, from.y, to.y, to.y), dist);
+  }
+  return clouds * weights;
+}
 
 // Soft glow low in the sky, gone 20 degrees either side of the flash and 20 degrees up.
 float skyGlowAt(vec3 rd) {
@@ -1098,8 +1161,8 @@ bool insideCab(vec3 p) {
 void main() {
   vec2 uv = v_textureCoordinates;
   vec4 scene = texture(colorTexture, uv);
-  vec4 cloud = texture(cloudTexture, uv);
   float dist = sceneDistance(uv);
+  vec4 cloud = upsampledCloud(uv, dist);
   vec3 rd = viewRayEnu(uv);
   // Nothing nearer than 6 m is wet or lit, so the tower cab stays as it is.
   vec3 p = vec3(0.0);

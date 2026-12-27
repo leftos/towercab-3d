@@ -480,3 +480,25 @@ describe('rain splash shader', () => {
     expect(splashes()).toContain('fogColor(vec3(rd.xy, abs(rd.z))) * wet')
   })
 })
+
+describe('cloud upsample', () => {
+  const cloudMain = () => glslFunction(CLOUD_STAGE_FS, 'void main(')
+
+  it("keeps the march's jitter still from frame to frame", () => {
+    expect(CLOUD_STAGE_FS).not.toContain('u_time')
+    expect(cloudMain()).toMatch(/float jitter = [^;]*gl_FragCoord\.xy/)
+  })
+
+  it("reads the clouds by texel, never through the texture's own sampling", () => {
+    expect(WEATHER_COMPOSITE_FS).not.toMatch(/texture\(\s*cloudTexture/)
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec4 upsampledCloud(')).toContain('texelFetch(cloudTexture')
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'void main(')).toContain('upsampledCloud(uv, dist)')
+  })
+
+  it("reads a small texel's depth the same way in both passes", () => {
+    expect(cloudMain()).toContain('sceneDistance(cloudDepthUv(')
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec4 depthAwareWeights(')).toContain('sceneDistance(cloudDepthUv(')
+    const lookup = glslFunction(CLOUD_STAGE_FS, 'vec2 cloudDepthUv(')
+    expect(glslFunction(WEATHER_COMPOSITE_FS, 'vec2 cloudDepthUv(')).toBe(lookup)
+  })
+})

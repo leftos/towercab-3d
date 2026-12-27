@@ -433,7 +433,10 @@ function splashGroundUniform(viewer: Cesium.Viewer, wetGround: WetGround, frame:
 }
 
 /** The composite pass's own uniforms: the clouds, the glow of a flash on the sky, and the wet ground */
-function compositeUniforms(viewer: Cesium.Viewer, { inputs, wetGround, lightning, frame: frameRef }: StageRefs) {
+function compositeUniforms(
+  viewer: Cesium.Viewer,
+  { inputs, wetGround, lightning, frame: frameRef, quality }: StageRefs,
+) {
   const scratchLook = new Cesium.Cartesian4()
   const cabAxes = new DropAxes()
   const camFromTower = new Cesium.Cartesian3()
@@ -441,6 +444,7 @@ function compositeUniforms(viewer: Cesium.Viewer, { inputs, wetGround, lightning
   const updateCab = () => placeCab(cabAxes, viewer.camera.positionWC, camFromTower, cab)
   return {
     cloudTexture: CLOUD_PASS_NAME,
+    u_depthAwareUpsample: () => (quality.current.depthAwareUpsample ? 1 : 0),
     u_skyGlowPeak: () => inputs.current.skyGlowPeak,
     u_wetness: () => drawnWetness(wetGround),
     u_wetLook: () => {
@@ -520,13 +524,11 @@ function cloudLightUniforms(viewer: Cesium.Viewer, frame: () => EnuFrame) {
  *
  * The cloud pass resolution is fixed here; the other knobs are read live from `refs.quality`.
  *
- * @param startMs - Time the march jitter counts from; kept for the viewer's lifetime so the jitter does not snap back
  * @param resolutionScale - Cloud pass resolution relative to the canvas, the preset's `resolutionScale`
  */
 function createStage(
   viewer: Cesium.Viewer,
   refs: StageRefs,
-  startMs: number,
   resolutionScale: number,
 ): Cesium.PostProcessStageComposite {
   const { frame: frameRef, inputs: inputsRef, fog: fogRef, quality: qualityRef, lightning } = refs
@@ -584,7 +586,6 @@ function createStage(
       u_steps: () => Cesium.Math.clamp(Math.round(qualityRef.current.steps), 4, CLOUD_STAGE_MAX_STEPS),
       u_densityScale: () => qualityRef.current.densityScale,
       u_radius: () => qualityRef.current.radius,
-      u_time: () => (lightningNow(lightning) - startMs) / 1000,
       u_noiseEast: () => frame().noiseEast,
       u_noiseNorth: () => frame().noiseNorth,
       u_noisePlace: () => frame().noisePlace,
@@ -822,8 +823,7 @@ function useCloudNoise(viewer: Cesium.Viewer | null, refs: StageRefs): CloudNois
  * added a few frames after the viewer) would draw over the clouds and fog.
  * Removing destroys a stage, so a fresh one is added at the end. A new cloud
  * pass resolution rebuilds the stage, since Cesium reads it at creation, and so
- * does the arrival of the cloud noise, which brings the cloud shader. The march jitter's start time is held for the viewer's lifetime, so neither
- * re-creation nor the stage going off and on snaps its phase.
+ * does the arrival of the cloud noise, which brings the cloud shader.
  */
 function useWeatherStageComposite(
   viewer: Cesium.Viewer | null,
@@ -832,21 +832,13 @@ function useWeatherStageComposite(
   resolutionScale: number,
   noise: CloudNoiseTextures | null,
 ): void {
-  const startMsRef = useRef<{ viewer: Cesium.Viewer; startMs: number } | null>(null)
-
   // noise re-runs the effect whenever refs.noise holds other textures for the cloud pass to be built with.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above
   useEffect(() => {
     if (!viewer || viewer.isDestroyed() || !stageOn) return
-    if (startMsRef.current?.viewer !== viewer) {
-      startMsRef.current = { viewer, startMs: performance.now() }
-    }
-    const { startMs } = startMsRef.current
     const stages = viewer.scene.postProcessStages
     const addStage = () => {
-      refs.stage.current = stages.add(
-        createStage(viewer, refs, startMs, resolutionScale),
-      ) as Cesium.PostProcessStageComposite
+      refs.stage.current = stages.add(createStage(viewer, refs, resolutionScale)) as Cesium.PostProcessStageComposite
       syncStageEnabled(refs)
     }
     addStage()

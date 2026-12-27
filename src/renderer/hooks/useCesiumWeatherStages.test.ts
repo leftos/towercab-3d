@@ -419,6 +419,25 @@ describe('useCesiumWeatherStages', () => {
   })
 })
 
+describe('useCesiumWeatherStages cloud upsample', () => {
+  const depthAware = () =>
+    cesiumFakes.created.findLast((created) => created.uniforms && 'cloudTexture' in created.uniforms)?.uniforms
+
+  it('holds the clouds to the scene at High alone, following the preset live', async () => {
+    const viewer = fakeViewer()
+    const read: unknown[] = []
+    await renderSettled(viewer)
+    const first = depthAware()?.u_depthAwareUpsample
+    read.push(first?.())
+    for (const preset of ['medium', 'low', 'high'] as const) {
+      settings.weather.stageQuality = preset
+      await renderSettled(viewer)
+      read.push(first?.())
+    }
+    expect(read).toEqual([1, 0, 0, 1])
+  })
+})
+
 describe('useCesiumWeatherStages cloud noise', () => {
   const cloudPass = () => cesiumFakes.created.findLast((created) => created.textureScale !== undefined)
   const uniform = (name: string) => cloudPass()?.uniforms?.[name]?.()
