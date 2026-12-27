@@ -542,7 +542,7 @@ Source: `AgentHarness` and the `declare global` `Window.__tc3d` in src/renderer/
 <!-- rule: design-names-hook-surface -->
 
 New feature designs name the `window.__tc3d` calls that will let an agent verify them (`settings.list/get/set/reset` validated against the control's range, `cinematic.start/stop/state`, `camera.follow`; `perf()` is the model for a measurement call), with the type going into `types/harness.ts`; the hook grows with the features instead of after them.
-Source: docs/plans/settings-drawer.md "Agent handle"; docs/plans/cinematic-camera.md "Director runtime"; docs/plans/on-plane-cameras.md "Insets and the agent handle"; docs/plans/rendering-opportunities-design.md "Summary"; TC3D-92 and TC3D-55 in docs/plans/MAIN.md. Seen: four designs.
+Source: docs/plans/archive/settings-drawer.md "Agent handle"; docs/plans/cinematic-camera.md "Director runtime"; docs/plans/on-plane-cameras.md "Insets and the agent handle"; docs/plans/rendering-opportunities-design.md "Summary"; TC3D-92 and TC3D-55 in docs/plans/MAIN.md. Seen: four designs.
 
 ### Fail loudly when the hook's target is not ready
 <!-- rule: hook-throws-when-unready -->
@@ -556,7 +556,7 @@ Source: `readPixels` in src/renderer/hooks/useAgentHarness.ts. Seen: documented.
 `camera.set` hands its fields to the viewport store's `setHeading`, `setPitch` and `setFov` and returns nothing, and those setters normalise the heading and clamp pitch and FOV to their limits, so a value out of range is changed with no word to the caller; writes through `stores.*.setState` are not read back either.
 
 The rule from another project, where setters given the wrong type changed nothing and logged nothing: the hook converts each value by its declared type, sets it, reads it back, and when the read-back differs puts the old value back and fails with the before and after values. Partly met: `settings.set` checks the value against its control, throws on a refusal or a failed save and returns the entry read back, but restores no old value; `camera.set` and `stores.*.setState` do none of this.
-Source: `camera.set` in src/renderer/hooks/useAgentHarness.ts; `setHeading`, `setPitch` and `setFov` in src/renderer/stores/viewportStore.ts; docs/plans/settings-drawer.md "Agent handle"; another project's decision record. Seen: 0 here (seeded from godot-mcp).
+Source: `camera.set` in src/renderer/hooks/useAgentHarness.ts; `setHeading`, `setPitch` and `setFov` in src/renderer/stores/viewportStore.ts; docs/plans/archive/settings-drawer.md "Agent handle"; another project's decision record. Seen: 0 here (seeded from godot-mcp).
 
 ### Convert page pixels with the canvas's own backing-store ratio, not devicePixelRatio
 <!-- rule: backing-store-ratio -->

@@ -1,10 +1,6 @@
 # Settings drawer
 
-Status: steps 1 (registry and row primitives), 2 (the drawer shell), 5 (search and the changed filter, TC3D-90) and 6 (the advanced switch, badges and read-only remote rows, TC3D-91) and 7 (the agent handle, TC3D-92) are done.
-
-In step 4, General (TC3D-81), Connections (TC3D-82), Traffic & Labels (TC3D-83), Aircraft Models (TC3D-84), Scene (TC3D-85), Weather (TC3D-86), Developer (TC3D-89), Camera & Input (TC3D-87) and Storage & Replay (TC3D-88, with the one tile-cache control in Storage) are built from the registry.
-
-In step 8 (TC3D-93) the export and import trees are built from the registry and About is a registry page, and no old tab is left. Its look is lane A of the working mock in [canvases/settings-drawer/index.html](canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands.
+Status: built. Every step below is done. The drawer's look is lane A of the working mock in [canvases/settings-drawer/index.html](../canvases/settings-drawer/index.html), where the owner chose it over one big sheet, tags on the scene and typed commands. The current design is in [architecture.md](../../architecture.md).
 
 Linear project `Settings drawer`, on the feature branch `feat/settings-drawer`. The tabbed Settings modal becomes a resizable drawer on the right edge, built from a settings registry and shared row components. Mods has its own screen.
 
@@ -108,8 +104,8 @@ Each step is one issue and one commit on `feat/settings-drawer`.
 5. TC3D-90 (done): search and the changed-from-default filter.
 6. TC3D-91 (done): the advanced switch, scope and restart badges, remote read-only.
 7. TC3D-92 (done): the agent handle.
-8. TC3D-93: `SettingsTreeBuilder` reads the registry; delete the old tabs and the dead `ControlsBar.css` classes. `CollapsibleSection` stays, since the Mods and Scenery screen and the About page use it.
-9. TC3D-94: docs: `docs/architecture.md` Settings section (with TC3D-77), the `add-setting` skill (a new setting is a registry entry), USER_GUIDE, `docs/testing/keyboard-nav.md`, CHANGELOG, glossary entries for registry, drawer and rail.
+8. TC3D-93 (done): `SettingsTreeBuilder` reads the registry; delete the old tabs and the dead `ControlsBar.css` classes. `CollapsibleSection` stays, since the Mods and Scenery screen and the About page use it.
+9. TC3D-94 (done): docs: `docs/architecture.md` Settings section (with TC3D-77), the `add-setting` skill (a new setting is a registry entry), USER_GUIDE, `docs/testing/keyboard-nav.md`, CHANGELOG, glossary entries for registry, drawer and rail.
 
 ## Risks
 

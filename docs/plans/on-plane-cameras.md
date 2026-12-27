@@ -35,7 +35,7 @@ Status: design agreed, not started. Linear project `On-plane cameras`, queued af
 
 - `FollowMode` gains `'onboard'`. `ViewportCameraState` gains `onboardView: 'cockpit' | 'wing' | 'chase' | 'belly'` and `onboardLookHeading` / `onboardLookPitch`, the free-look offsets in degrees, relative to the view's default look.
 - `viewportStore` actions beside `setFollowMode` (:865): `setOnboardView(view)`, `cycleCameraView(direction)` over the six-step list in the decisions table, and `setOnboardLook(heading, pitch)`. `cycleCameraView` resets the look offsets.
-- The two settings are per-device `Settings.camera` fields, added as registry entries in the Camera & Input category (`settings-drawer.md`).
+- The two settings are per-device `Settings.camera` fields, added as registry entries in the Camera & Input category (`archive/settings-drawer.md`).
 
 ### The airframe frame
 

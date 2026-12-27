@@ -67,9 +67,8 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Add or change a row of the Settings drawer | `components/UI/settings/registry/types.ts` → `registry/defineSetting.ts` → `registry/index.ts` (and the category file beside it) → `components/UI/settings/settingAccess.ts` → `settingFormat.ts` → `pageRules.ts` → `CategoryPage.tsx` → `SettingRow.tsx` → `SettingTags.tsx` → `SettingControls.tsx` → `SettingsDrawer.css` → `registry/index.test.ts`, `SettingRow.test.ts` | "Settings registry and rows" below |
 | Settings search, the Changed filter, or where a result leads | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerView.ts` → `settingSearch.ts` → `ResultsPage.tsx` → `changedFilter.ts` → `changedHooks.ts` → `pageRules.ts` → `drawerHooks.ts` (`useDrawerPlace`) → `MarkedText.tsx` → `settingSearch.test.ts`, `drawerView.test.ts`, `changedFilter.test.ts`, `ResultsPage.test.ts` | "Settings drawer search and filter" below |
 | A setting that needs a restart, or how the app restarts | `components/UI/settings/restartWait.ts` → `components/UI/settings/changedHooks.ts` (`useWaitingIds`) → `components/UI/SettingsDrawer.tsx` and `settings/SettingRow.tsx` (the buttons) → `services/UpdateService.ts` → `stores/realTrafficStore.ts` (`signOut`) → `stores/globalSettingsStore.ts` (`msfsUpdatesSaved`) → `src-tauri/src/lib.rs` (`restart_app`, `wait_for_previous_app`, `joined_webview2_args`) → `components/UI/settings/restartWait.test.ts` | "Settings waiting for a restart" below |
-| Migrate a settings category into the drawer | [plans/settings-drawer.md](plans/settings-drawer.md) → the old `components/UI/Settings*Tab.tsx` → `components/UI/settings/registry/<category>.ts` → `registry/index.ts` → `registry/pages.ts` → `components/UI/settings/CategoryPage.tsx` → `components/UI/SettingsDrawer.tsx` → `components/UI/settings/DrawerRail.tsx` → `components/UI/settings/panels/` → `stores/uiFeedbackStore.ts` (a panel or row asking the shell) → `src-tauri/src/settings.rs` (`FIELD_CLASSES`, at the repo root) → `registry/<category>.test.ts`, `registry/index.test.ts`, `components/UI/settings/DrawerRail.test.ts` | "Settings registry and rows" below |
 | Remove a per-device setting | `types/settings.ts` → `stores/settingsStore.ts` (the clamp, `migrateOldSettings`, `importSettings`, `MIGRATIONS` and the persist `version`) → `components/UI/settings/registry/` → `services/unregisteredSettings.ts` → `services/flatFileKeys.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
-| Change what a settings export or import holds | `components/UI/settings/registry/` (`fileKeys`, `registry/fileKeys.test.ts`) → `services/unregisteredSettings.ts` → `services/settingsFileLeaves.ts` → `services/SettingsTreeBuilder.ts` → `services/ExportImportService.ts` → `services/settingsFileContents.ts` → `services/settingsImport.ts` → `services/airportParts.ts` → `services/airportChecks.ts` → `components/UI/ExportWizardModal.tsx` → `components/UI/ImportModal.tsx` → `tests/exportImportService.test.ts` | "Settings Persistence Flow" below |
+| Change what settings export or import writes | `components/UI/settings/registry/` (`fileKeys`, `registry/fileKeys.test.ts`) → `services/unregisteredSettings.ts` → `services/settingsFileLeaves.ts` → `services/SettingsTreeBuilder.ts` → `services/ExportImportService.ts` → `stores/settingsStore.ts` (`importSettings`, the Electron settings) → `services/settingsFileContents.ts` → `services/settingsImport.ts` → `services/airportParts.ts` → `services/airportChecks.ts` → `components/UI/ExportWizardModal.tsx` → `components/UI/ImportModal.tsx` → `tests/exportImportService.test.ts` | "Settings Persistence Flow" below |
 | Model axes and orientation (which way a model's glTF front and sides face) | `utils/modelOrientation.ts` → `utils/modelOrientation.test.ts` → `MODDING.md` | The axis convention paragraph below this table |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
 | Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/insetRenderLoop.ts` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/settings/registry/scene.ts` | "Multi-Viewport Architecture", "Hook Call Order" below |
@@ -366,7 +365,7 @@ Another airport's ground is dry until its weather comes, and leaving an airport 
 ```
 User changes setting in SettingsDrawer
     ↓
-settingsStore.updateSetting()
+settingsStore updaters (updateGraphicsSettings, updateUISettings, ...)
     ↓ [Zustand persist middleware]
 localStorage.setItem('settings-store', ...)
     ↓ [on page reload]
@@ -405,15 +404,19 @@ A new or reset install takes `defaultSettingsPreset` (desktop in the desktop app
 
 **Migrations:** `MIGRATIONS` in `settingsStore.ts` is the ordered table of named migration functions; a stored state older than an entry's version runs it, and `repairSettings` runs last, filling missing fields from the defaults and replacing a `weather.stageQuality` that is no preset with `defaultWeatherQuality`. `importSettings`, which brings in the Electron version's settings (`MigrationService`), does the same for an imported weather quality.
 
-**Settings files:** `ExportImportService` writes a version 3 file holding only what was ticked: device settings in `localSettings`, shared ones in `globalSettings`, per-airport data in `airports`. `settingsFileContents.ts` reads versions 1 to 3 into the current stores' paths.
+**Settings files:** `ExportImportService` writes a version 3 file holding only what was ticked: device settings in `localSettings`, shared ones in `globalSettings`, per-airport data in `airports`. The version stays 3 because the registry decides only which paths are written, not the layout, so version 3 files already saved keep importing. `settingsFileContents.ts` reads versions 1 to 3 into the current stores' paths.
 
-The export and import trees come from `settingsGroups` (`settingsFileLeaves.ts`): each drawer category's sections, from the registry's `fileKeys`, then the values with no row (`unregisteredSettings.ts`). Settings marked `'machine'`, keys and tokens are in no file.
+The export and import trees come from `settingsGroups` (`settingsFileLeaves.ts`): each drawer category's sections, from the registry's `fileKeys`, then the values with no row (`unregisteredSettings.ts`). A file holds the ticked settings shared with remote browsers as well as the device's own, so a backup carries what the user set.
+
+Settings marked `'machine'` (the rendering backend, the YAAT Local server URL, the server settings) are in no file, because they fit one PC's hardware and network. Keys and tokens are in no file either, so that a file can be passed on.
+
+An import never writes `server.allowNonLocalClients`: a file must not be able to open the server to devices outside the local network.
 
 `importTickedSettings` (`settingsImport.ts`) writes only the ticked values the file holds, each checked first; an invalid one is left out and counted, and a shared one that cannot be saved is put back. The traffic source stays as it is when the file asks for RealTraffic and there is no license key.
 
 `airportParts.ts` imports the ticked parts of every airport in the file, each checked by `airportChecks.ts`. Nothing is imported until the shared settings have loaded.
 
-A reset and an import both keep `ui.sceneryBannerDismissed` and `ui.sceneryAnnounced` (`keepingSceneryAnswers`).
+The scenery answers, `ui.sceneryBannerDismissed` and `ui.sceneryAnnounced`, stay on the device: no file holds them, and a reset and an import both keep them (`keepingSceneryAnswers`), since they record what this device's user was asked.
 
 **When the settings file cannot be read at start:** `initializeGlobalSettings` resolves only after a good read, so nothing after the first loading step runs. Until then `saveSettings` writes nothing, no migration runs, and `LoadingScreen` shows `SettingsFailureCard`: Retry, and for a damaged file on the desktop "Start over with defaults".
 
@@ -473,7 +476,7 @@ The rail puts a dot on a category that holds a changed setting (`changedCategori
 
 #### Settings registry and rows
 
-The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer).
+The rows of the Settings drawer ([plans/archive/settings-drawer.md](plans/archive/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer).
 
 About is a registry page (`registry/about.ts`, `settings/panels/AboutPanel.tsx`). A new setting goes into its category's registry file.
 
@@ -483,11 +486,13 @@ A panel marked `tauriOnly` is left out in a remote browser, as is a section with
 
 A panel's action button that can become unavailable, by its own press included, is `settings/ActionButton.tsx`, which stays focusable (`aria-disabled`) so the focus stays in the drawer. The MSFS model panels and the imagery provider run their actions through `runPanelAction` (`settings/panels/panelAction.ts`), so an error shows in the panel whose action failed.
 
-The Connections panels save through `trySave` (same file), which shows "Could not save ..." and leaves the value due for another try. A token or key is a `SecretSaveRow` or the license panel around `SecretInput`: dots with Show and Hide, no reset, never counted as changed. `settings/trafficSource.ts` switches the traffic with the data source, and `settings/remoteServer.ts` starts and stops the server and syncs the tray.
+The Connections panels save through `trySave` (same file), which shows "Could not save ..." and leaves the value due for another try.
+
+A token or key is a panel, never a registry entry, so it stays out of settings files, reset and the Changed view; `registry/fileKeys.test.ts` ("names no key or token") pins that no entry writes one. The panel is a `SecretSaveRow` or the license panel around `SecretInput`: dots with Show and Hide, no reset, never counted as changed. `settings/trafficSource.ts` switches the traffic with the data source, and `settings/remoteServer.ts` starts and stops the server and syncs the tray.
 
 An entry is made by `deviceSetting` (`settingsStore`, with an optional Main/Insets `pair` from `deviceInsetValue`) or `sharedSetting` (`globalSettingsStore`), with `get` written before `set` so that the compiler checks the setter and the control against the value's type.
 
-Each entry names its `fileKeys`: the dotted paths under which a settings file holds it (a Main/Insets pair names the main view's first), or `'machine'` for a setting of one machine. `registry/fileKeys.test.ts` checks them against what the entry writes.
+Each entry names its `fileKeys`: the dotted paths under which a settings file holds it (a Main/Insets pair names the main view's first), or `'machine'` for a setting of one machine. The field is required, so that no new setting is left out of settings files by omission. `registry/fileKeys.test.ts` checks the paths against what the entry writes.
 
 `SettingRow` draws one entry with the controls of `SettingControls.tsx`; `settingAccess.ts` reads and writes it, and reports a failed save. A row counts as changed against `referenceSettings`: the values at `chosenQualityLevel` (`settingsAtLevel`) for a device setting, `DEFAULT_GLOBAL_SETTINGS` for a shared one. Reset writes that value.
 
@@ -1224,7 +1229,7 @@ It holds the ion logo, ion's on-screen notices, "© OpenStreetMap contributors" 
 
 `creditContainerFor` in `utils/mapCredits.ts` gives an inset (and `ModelPreviewModal.tsx`) a detached div, so only the main view shows a strip. The strip is styled in `CesiumViewer.css`; `openMapCreditLink` (wired in `CesiumViewer.tsx`) sends its links through `shellApi.openExternal` and stops the click there, since the shell plugin's own click listener on the page body would open the link a second time, and `guardCreditLightbox` keeps the lightbox's Escape from reaching the camera.
 
-The About page reads the same display through `setMapCreditSource`.
+The About page reads the same display through `readCesiumCreditHtml`; the main viewer registers it with `setMapCreditSource`.
 
 Any other new-window request from the page (a middle-click, `window.open`) reaches `handle_new_window` in `src-tauri/src/lib.rs`: web and mail links go to the system browser, every other scheme is refused, and no second app window opens. `build_configured_windows` builds the main window in `.setup` with that handler, so the config's windows carry `create = false` at run time.
 
@@ -1415,7 +1420,7 @@ App.tsx (root)
 │   │   ├─ Timeline scrubber
 │   │   └─ Speed selector
 │   ├─ Mods and Scenery button (mods/ModsButton, in both modes; opens ModsModal)
-│   ├─ Settings button (opens SettingsDrawer)
+│   ├─ Settings button (opens and closes SettingsDrawer, in both modes)
 │   └─ Measure button
 │
 ├─ SettingsDrawer (docked drawer: icon rail and one category page)
@@ -1423,6 +1428,8 @@ App.tsx (root)
 │   ├─ SearchField and DrawerOptions (Show advanced, Changed)
 │   ├─ SearchPage or ChangedPage (ResultsPage.tsx, in place of the page)
 │   └─ CategoryPage (the pages in registry/pages.ts: sections from settings/registry/)
+│
+├─ ExportWizardModal and ImportModal (opened from the General page; ControlsBar mounts them)
 │
 │   The About page (registry/about.ts) is a CategoryPage holding panels/AboutPanel.tsx:
 │       ├─ App version
@@ -1482,12 +1489,12 @@ ControlsBar.tsx (main orchestrator)
          │
          ├─ SettingsDrawer.tsx (category container)
          │    ├─ Docked drawer with an icon rail
-         │    └─ Renders the current category's page
+         │    └─ Renders the current category's page; About is settings/panels/AboutPanel.tsx
+         │         ├─ App version
+         │         └─ Map data credits: Cesium ion logo, © OpenStreetMap contributors, the building-type ODbL line, the lines from building-types/index.json (BuildingTypeService.loadAttribution), then the credits Cesium collected
+         │              for the terrain and imagery in use when the page opened (read once through utils/mapCredits.ts; the main viewer registers its CreditDisplay with setMapCreditSource in useCesiumViewer.ts)
          │
-         ├─ settings/panels/AboutPanel.tsx (the About page)
-         │    ├─ App version
-         │    └─ Map data credits: Cesium ion logo, © OpenStreetMap contributors, the building-type ODbL line, the lines from building-types/index.json (BuildingTypeService.loadAttribution), then the credits Cesium collected
-         │         for the terrain and imagery in use when the page opened (read once through utils/mapCredits.ts; the main viewer registers its CreditDisplay with setMapCreditSource in useCesiumViewer.ts)
+         ├─ ExportWizardModal.tsx and ImportModal.tsx (opened from the General page)
          │
          └─ ContributeDialog.tsx
               └─ GitHub contribution prompt for tower positions
@@ -1499,7 +1506,7 @@ ControlsBar.tsx (main orchestrator)
 **Key Changes:**
 - FOV slider removed from controls bar (users use mouse wheel)
 - Heading display no longer shows degree symbol (aviation convention)
-- Settings organized into logical tabs matching user mental models
+- Settings are in a drawer, one page per category
 
 **Benefits:**
 - A much smaller main file
@@ -1654,6 +1661,7 @@ src/renderer/
 │   │   ├─ SettingsDrawer.tsx (docked settings drawer)
 │   │   ├─ ModsModal.tsx (Mods and Scenery screen)
 │   │   ├─ mods/ (its button, pages and mod cards)
+│   │   ├─ ExportWizardModal.tsx, ImportModal.tsx (settings files)
 │   │   ├─ ContributeDialog.tsx
 │   │   ├─ settings/
 │   │   │   ├─ CategoryPage.tsx (pages built from registry/)
@@ -1705,6 +1713,7 @@ src/renderer/
 │   ├─ AircraftDimensionsService.ts (aircraft size data for scaling)
 │   ├─ ModService.ts (custom model loading)
 │   ├─ RunwayService.ts (runway data for flight phase)
+│   ├─ ExportImportService.ts, SettingsTreeBuilder.ts, settingsFile*.ts (settings files)
 │   └─ UpdateService.ts (app update checking and the app restart)
 │
 ├─ utils/

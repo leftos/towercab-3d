@@ -319,7 +319,7 @@ This downloads the latest FAA Excel file and converts it to `src/renderer/public
 
 ## Settings Reference
 
-Settings are organized into tabs: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Mods, Developer, and About.
+Settings are a drawer at the right edge of the window, with these categories: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay, Developer, and About. Mods are on the Mods and Scenery screen.
 
 ### General Tab
 | Setting | Description | Range/Options |
