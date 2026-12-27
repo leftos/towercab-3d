@@ -4,12 +4,19 @@ import json
 import shutil
 
 ORDER = ("type", "name", "author", "version", "airport", "models", "removes", "cameraPosition")
+ROLES = ("tower", "cab")  # the models with a role come first, in this order
 
 
 def numbers(version):
     """A version's three numbers, which compare in the order of the releases."""
     major, minor, patch = version.split(".")
     return int(major), int(minor), int(patch)
+
+
+def _place(model):
+    """Where a model stands in the manifest: the tower, the cab, then the rest by id."""
+    role = model.get("role")
+    return ROLES.index(role) if role in ROLES else len(ROLES), model["id"]
 
 
 def install(folder, airport, glb, entry, **settings):
@@ -27,7 +34,7 @@ def install(folder, airport, glb, entry, **settings):
         settings["version"] = max(whole["version"], settings["version"], key=numbers)
     whole = {"type": "scenery", "name": airport, "author": "TowerCab 3D", "version": "1.0.0", "airport": airport, "models": []} | whole
     models = [m for m in whole["models"] if m["id"] != entry["id"]] + [entry]
-    whole["models"] = sorted(models, key=lambda m: ("role" not in m, m["id"]))  # the tower first, then by name
+    whole["models"] = sorted(models, key=_place)
     whole |= settings
     ordered = {key: whole[key] for key in sorted(whole, key=lambda k: ORDER.index(k) if k in ORDER else len(ORDER))}
     if glb.resolve() != (folder / entry["modelFile"]).resolve():

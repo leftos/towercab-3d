@@ -43,5 +43,19 @@ class InstalledVersion(unittest.TestCase):
         self.assertEqual(self.installed("1.1.1"), "1.1.1")
 
 
+class ModelOrder(unittest.TestCase):
+    def test_the_tower_comes_first_then_the_cab_then_the_rest_by_id(self):
+        entries = [ENTRY | {"id": "annex"}, ENTRY | {"id": "room", "role": "cab"}, ENTRY | {"id": "spire", "role": "tower"}]
+        for order in (entries, entries[::-1]):
+            with self.subTest([entry["id"] for entry in order]), tempfile.TemporaryDirectory() as temp:
+                folder = Path(temp) / "KJFK"
+                glb = Path(temp) / "made.glb"
+                glb.write_bytes(b"glTF")
+                for entry in order:
+                    manifest.install(folder, "KJFK", glb, entry)
+                models = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["models"]
+                self.assertEqual([model["id"] for model in models], ["spire", "room", "annex"])
+
+
 if __name__ == "__main__":
     unittest.main()

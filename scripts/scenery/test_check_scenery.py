@@ -814,6 +814,23 @@ class ModelGeometry(CheckerCase):
         _, result = self.check(builder.to_glb(), sub="bytes")
         self.assertIn('  WARNING Model "tower": 5.1 MB, over the 5 MB budget', result.stdout.splitlines())
 
+    def test_cab_file_budget_is_10_mb(self):
+        cases = [
+            ("cab-under", "cab", 7000000, None),
+            ("cab-over", "cab", 10100000, "10.1 MB, over the 10 MB budget"),
+            ("plain-over", None, 7000000, "7.0 MB, over the 5 MB budget"),
+        ]
+        for name, role, size, message in cases:
+            with self.subTest(name):
+                builder = simple_builder()
+                builder.add_view(b"\x00" * size)
+                updates = {"role": role} if role else None
+                _, result = self.check(builder.to_glb(), model_updates=updates, sub=name)
+                warnings = [line for line in result.stdout.splitlines() if line.startswith("  WARNING")]
+                expected = [f'  WARNING Model "tower": {message}'] if message else []
+                self.assertEqual(warnings, expected)
+                self.assertEqual(result.returncode, 0)
+
     def test_size_limits_use_the_largest_dimension(self):
         small = simple_glb(min_pos=(0, 0, 0), max_pos=(1, 1, 1))
         folder, result = self.check(small, sub="small")
@@ -1340,6 +1357,14 @@ class ModelMaterials(CheckerCase):
             self.assertLines(result, folder, lines, 1)
         folder, result = self.check(glb, sub="other")
         self.assertLines(result, folder, [model_line("tower", 10, 30, 20, 1, size_bytes=len(glb)), "  OK"], 0)
+
+    def test_cab_may_be_double_sided_and_see_through(self):
+        cases = [("double", {"doubleSided": True}), ("blend", {"alphaMode": "BLEND"})]
+        for name, fields in cases:
+            with self.subTest(name):
+                glb = simple_glb(name="glass", material_fields=fields)
+                folder, result = self.check(glb, model_updates={"role": "cab"}, sub=name)
+                self.assertLines(result, folder, [model_line("tower", 10, 30, 20, 1, size_bytes=len(glb)), "  OK"], 0)
 
     def test_unused_tower_material_is_ignored(self):
         builder = GlbBuilder()

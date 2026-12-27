@@ -128,7 +128,7 @@ AIRPORT_RULE = (lambda value: isinstance(value, str) and AIRPORT.fullmatch(value
 OBJECT = (lambda value: isinstance(value, dict), "an object")
 LIST = (lambda value: isinstance(value, list), "a list")
 MODELS = (lambda value: isinstance(value, list) and len(value) > 0, "a non-empty list")
-ROLE = (lambda value: isinstance(value, str) and value == "tower", '"tower"')
+ROLE = (lambda value: isinstance(value, str) and value in ("tower", "cab"), '"tower" or "cab"')
 MODEL_FILE = (_is_model_file, "a .glb or .gltf file inside the mod folder")
 BUILDING_ID = (
     lambda value: isinstance(value, str) and OSM_ID.fullmatch(value) is not None,
@@ -433,6 +433,7 @@ def ascii_text(text):
 MAX_TRIANGLES_TOWER = 60000
 MAX_TRIANGLES_OTHER = 150000
 MAX_MODEL_BYTES = 5000000
+MAX_CAB_BYTES = 10000000
 MAX_IMAGE_SIDE = 2048
 MAX_MESH_PARTS = 100000
 MAX_PRINTED_MESSAGES = 50
@@ -1557,8 +1558,9 @@ def check_model(folder, model, findings):
     loaded = load_model(folder, path, relative, findings)
     if loaded is None:
         return
-    if loaded.total_bytes > MAX_MODEL_BYTES:
-        findings.warning(f"{loaded.total_bytes / 1e6:.1f} MB, over the 5 MB budget")
+    budget = MAX_CAB_BYTES if model.get("role") == "cab" else MAX_MODEL_BYTES
+    if loaded.total_bytes > budget:
+        findings.warning(f"{loaded.total_bytes / 1e6:.1f} MB, over the {budget // 1000000} MB budget")
     check_images(loaded, findings)
     for name in unknown_required_extensions(loaded.tree):
         findings.error(f"requires the extension {name}, which the app cannot draw")

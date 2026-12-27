@@ -101,7 +101,7 @@ export interface SceneryFlashingLight {
  */
 export interface SceneryModelEntry {
   id: string // unique within the mod
-  role?: 'tower' // the airport's control tower; a tower mod for the airport stands in for it
+  role?: 'tower' | 'cab' // "tower" is the airport's control tower; "cab" the room inside it, seen from the controller's eye
   modelFile: string // relative path to model file (.glb or .gltf)
   scale: number // scale factor for the model (default 1)
   position: Required<TowerModelPosition> // height and rotation default to 0

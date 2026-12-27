@@ -73,6 +73,15 @@ describe('parseSceneryManifest', () => {
     expect(parsed.ok && parsed.manifest.removes).toEqual(['way/550704745'])
   })
 
+  it('reads a cab beside a tower, or alone', () => {
+    const tower = model({ role: 'tower' })
+    const cab = model({ id: 'cab', role: 'cab' })
+    for (const models of [[tower, cab], [cab]]) {
+      const parsed = parseSceneryManifest(manifest({ models }))
+      expect(parsed.ok && parsed.manifest.models.map((entry) => entry.role)).toEqual(models.map((entry) => entry.role))
+    }
+  })
+
   it("reads a model's flashing light", () => {
     for (const flashesPerMinute of [30, 60]) {
       const flashingLight = { material: 'obstruction_light', flashesPerMinute }
@@ -141,7 +150,7 @@ describe('parseSceneryManifest', () => {
 
   it.each([
     [{ id: undefined }, 'id: missing, must be text'],
-    [{ role: 'gate' }, 'role: "gate" is not "tower"'],
+    [{ role: 'gate' }, 'role: "gate" is not "tower" or "cab"'],
     [{ scale: 0 }, 'scale: 0 is not a number above 0'],
     [{ scale: Number.POSITIVE_INFINITY }, 'scale: Infinity is not a number above 0'],
     [{ scale: '1' }, 'scale: "1" is not a number above 0'],

@@ -509,6 +509,92 @@
     ]
   },
   {
+    "name": "valid cab beside a tower",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "tower"
+        },
+        {
+          "id": "c",
+          "modelFile": "c.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "cab"
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "valid cab alone",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "c",
+          "modelFile": "c.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "cab"
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "two cabs",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "c",
+          "modelFile": "c.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "cab"
+        },
+        {
+          "id": "d",
+          "modelFile": "d.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          },
+          "role": "cab"
+        }
+      ]
+    },
+    "errors": [
+      "models[1].role: \"cab\" is already used by models[0]"
+    ]
+  },
+  {
     "name": "role gate",
     "manifest": {
       "type": "scenery",
@@ -529,7 +615,7 @@
       ]
     },
     "errors": [
-      "models[0].role: \"gate\" is not \"tower\""
+      "models[0].role: \"gate\" is not \"tower\" or \"cab\""
     ]
   },
   {
@@ -553,7 +639,7 @@
       ]
     },
     "errors": [
-      "models[0].role: 1 is not \"tower\""
+      "models[0].role: 1 is not \"tower\" or \"cab\""
     ]
   },
   {
@@ -1844,7 +1930,7 @@
       ]
     },
     "errors": [
-      "models[0].role: 1 is not \"tower\"",
+      "models[0].role: 1 is not \"tower\" or \"cab\"",
       "models[0].flashingLight: 1 is not an object",
       "models[0].id: missing, must be text",
       "models[0].modelFile: 1 is not a .glb or .gltf file inside the mod folder",

@@ -47,7 +47,10 @@ const MODELS: Rule<unknown[]> = {
   test: (value): value is unknown[] => Array.isArray(value) && value.length > 0,
   expected: 'a non-empty list',
 }
-const ROLE: Rule<'tower'> = { test: (value) => value === 'tower', expected: '"tower"' }
+const ROLE: Rule<'tower' | 'cab'> = {
+  test: (value) => value === 'tower' || value === 'cab',
+  expected: '"tower" or "cab"',
+}
 const MODEL_FILE: Rule<string> = { test: isModelFile, expected: 'a .glb or .gltf file inside the mod folder' }
 const BUILDING_ID: Rule<string> = {
   test: (value): value is string => typeof value === 'string' && OSM_ID.test(value),

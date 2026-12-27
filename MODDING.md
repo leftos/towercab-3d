@@ -351,7 +351,7 @@ The OSM ids above are placeholders.
 | `airport` | string | Yes | One airport code, 3 or 4 letters or digits |
 | `models` | object[] | Yes | At least one model |
 | `models[].id` | string | Yes | Unique within the mod |
-| `models[].role` | string | No | `"tower"` marks the control tower; at most one model |
+| `models[].role` | string | No | `"tower"` marks the control tower, `"cab"` the room inside it; at most one model of each |
 | `models[].modelFile` | string | Yes | `.glb` or `.gltf` file inside the mod folder: a relative path with `/` separators and no `..` |
 | `models[].scale` | number | No | Above 0 (default 1) |
 | `models[].position` | object | Yes | `lat` and `lon` (required), `height` in meters above terrain and `rotation` in degrees, turned as a tower mod's [`modelPosition`](#model-position-configuration) (both default 0) |
@@ -443,8 +443,11 @@ For scenery, the checker warns above these budgets:
 |------|--------|
 | Triangles, `"tower"` model | 60,000 |
 | Triangles, any other model | 150,000 |
-| Size of each model's files together | 5 MB |
+| Size of each model's files together, the `"cab"` model aside | 5 MB |
+| Size of the `"cab"` model's files together | 10 MB |
 | Width and height of each texture | 2048 px |
+
+A `"cab"` has the triangle budget of any other model and a larger file budget.
 
 #### 7. Add a flashing lamp (optional)
 
