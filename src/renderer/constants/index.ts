@@ -309,6 +309,8 @@ export {
   // Weather particle pre-warming
   PARTICLE_PREWARM_JUMP_THRESHOLD,
   SCENERY_DAY_BOUNCE,
+  // Flashing lamps of scenery models
+  SCENERY_LAMP_LIT_SHARE,
   // Night reflections of scenery models
   SCENERY_NIGHT_REFLECTION,
   // Night sky light of scenery models

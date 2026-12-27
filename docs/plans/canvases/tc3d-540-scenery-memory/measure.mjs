@@ -18,7 +18,8 @@ function findRoot(folder) {
   return findRoot(parent)
 }
 const ROOT = findRoot(HERE)
-const { chooseBrowser, parseReadyPort, scrub, withoutIonToken } = await import(pathToFileURL(join(ROOT, 'scripts/dev/stills/shoot.ts')).href)
+const { chooseBrowser, scrub } = await import(pathToFileURL(join(ROOT, 'scripts/dev/stills/browser.ts')).href)
+const { parseReadyPort, withoutIonToken } = await import(pathToFileURL(join(ROOT, 'scripts/dev/stills/shoot.ts')).href)
 // Outside .tmp/routed, so the copies stay on the machine that made them.
 const WORK = join(ROOT, '.tmp', 'scenery-memory-work')
 const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i < 0 ? fallback : process.argv[i + 1] }

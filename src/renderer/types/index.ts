@@ -463,6 +463,8 @@ export type {
   // The drawn aircraft
   HarnessAircraft,
   PercentileStat,
+  // Scenery models state
+  SceneryHandle,
   // Tower cab model state
   TowerModelHandle,
   // Cloud and fog stage drive aids
