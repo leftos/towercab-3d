@@ -192,7 +192,7 @@ When the 4 s window holds fewer than two observations, the acceleration is measu
 
 Measured before the fix: transitions are clean (5-9 changes per flight), but every label lags the delayed display by at least one dwell and the 1 Hz tick. The window functions use `Date.now()` against `observedAt` (`phaseStabilization.ts:127-132,165-167`): with VATSIM's 15 s cadence the 4 s acceleration window holds at most one sample, so the windowed acceleration always has confidence 0 and roll classification rests on speed and flight plan alone. In replay the windows and dwell times run on wall time. Use the data-source time and a window of at least two samples.
 
-**7.7 Code quality.** `flightPhaseDetector.ts:24-46` redeclares constants that `constants/flightPhase.ts` exports; `SPEED_HYSTERESIS`, `ALTITUDE_HYSTERESIS`, `VERTICAL_RATE_HYSTERESIS`, `DISTANCE_HYSTERESIS_FT`, `TAXI_MAX_SPEED_KTS`, `SUSTAINED_APPROACH_THRESHOLD_MS` and `DISTANCE_HYSTERESIS.goAround` are unused (the file header promises hysteresis it does not apply), and `state.accelState` is computed and never read (`phaseStabilization.ts:492`). The returned runway comes from the raw result even when the stabilized phase differs (`flightPhaseDetector.ts:800-804`). Phases are only computed while the panel is mounted, so a reopened panel starts from stale state.
+**7.7 Code quality.** Done: the detector imports its constants from `constants/flightPhase.ts`, and the constants and state nothing read are gone. Still open: the returned runway comes from the raw result even when the stabilized phase differs (`flightPhaseDetector.ts:800-804`). Phases are only computed while the panel is mounted, so a reopened panel starts from stale state.
 
 ## What newer data and models make possible
 

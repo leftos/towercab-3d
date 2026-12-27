@@ -79,9 +79,6 @@ export const TOUCHDOWN_AGL_FT = 10
  */
 export const LEVEL_TOUCHDOWN_MAX_AGL_FT = 50
 
-/** Maximum ground speed for taxi operations */
-export const TAXI_MAX_SPEED_KTS = 40
-
 // ============================================================================
 // ALIGNMENT THRESHOLDS (degrees)
 // ============================================================================
@@ -124,61 +121,20 @@ export const GO_AROUND_CLIMB_FPM = 500
 // "enter" = threshold to enter the state, "exit" = threshold to leave it.
 // ============================================================================
 
-export interface HysteresisThreshold {
-  enter: number
-  exit: number
-}
-
 /** Distance hysteresis for approach phases (nautical miles) */
 export const DISTANCE_HYSTERESIS = {
   /** Short final: enter at 2.0nm, stay until 2.4nm */
   shortFinal: { enter: 2.0, exit: 2.4 },
   /** Long final: enter at 6.0nm, stay until 6.5nm */
   longFinal: { enter: 6.0, exit: 6.5 },
-  /** Go-around proximity: enter at 3.0nm, stay until 4.0nm */
-  goAround: { enter: 3.0, exit: 4.0 },
 } as const
 
-/** Distance hysteresis for ground operations (feet) */
-export const DISTANCE_HYSTERESIS_FT = {
-  /** Holding short: enter at 500ft, stay until 700ft */
-  holdingShort: { enter: 500, exit: 700 },
-} as const
-
-/** Speed hysteresis (knots) */
-export const SPEED_HYSTERESIS = {
-  /** Stopped: enter below 2kts, stay stopped until above 5kts */
-  stopped: { enter: 2, exit: 5 },
-  /** Ground operations: enter below 40kts, stay ground until above 55kts */
-  groundOps: { enter: 40, exit: 55 },
-  /** Pushback: enter below 8kts, stay pushback until above 12kts */
-  pushback: { enter: 8, exit: 12 },
-} as const
-
-/** Altitude hysteresis (feet AGL) */
-export const ALTITUDE_HYSTERESIS = {
-  /** Ground level: enter below 100ft, stay ground until above 150ft */
-  ground: { enter: 100, exit: 150 },
-  /** Pattern altitude: enter below 2000ft, stay pattern until above 2500ft */
-  pattern: { enter: 2000, exit: 2500 },
-} as const
-
-/** Vertical rate hysteresis (feet per minute) */
-export const VERTICAL_RATE_HYSTERESIS = {
-  /** Descending: enter below -200fpm, stay descending until above -100fpm */
-  descending: { enter: -200, exit: -100 },
-  /** Climbing: enter above 200fpm, stay climbing until below 100fpm */
-  climbing: { enter: 200, exit: 100 },
-  /** Go-around climb: enter above 500fpm, stay go-around until below 300fpm */
-  goAroundClimb: { enter: 500, exit: 300 },
-} as const
-
-/** Acceleration hysteresis (knots per second) */
+/** Acceleration hysteresis (knots per second): a measured acceleration scores a roll beyond these */
 export const ACCELERATION_HYSTERESIS = {
-  /** Accelerating: enter above 0.8 kts/s, stay accelerating until below 0.3 kts/s */
-  accelerating: { enter: 0.8, exit: 0.3 },
-  /** Decelerating: enter below -0.8 kts/s, stay decelerating until above -0.3 kts/s */
-  decelerating: { enter: -0.8, exit: -0.3 },
+  /** Accelerating above 0.3 kts/s */
+  accelerating: { exit: 0.3 },
+  /** Decelerating below -0.3 kts/s */
+  decelerating: { exit: -0.3 },
 } as const
 
 // ============================================================================

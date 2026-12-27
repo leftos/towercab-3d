@@ -57,12 +57,10 @@ interface PhaseStabilizationState {
   lastDisplayTime: number
 
   // Hysteresis tracking
-  accelState: 'accelerating' | 'decelerating' | 'neutral'
   distanceState: 'short' | 'long' | 'beyond' // For final approach hysteresis
 
   // Roll phase tracking
   rollPhaseEntrySpeed: number
-  rollPhaseEntryTime: number // Track when we entered roll phase
   lastPhaseBeforeRoll: FlightPhase | null
 
   // Approach tracking for go-around
@@ -86,10 +84,8 @@ function getOrCreateState(callsign: string, initialPhase: FlightPhase, now: numb
       candidateStartTime: now,
       phaseEntryTime: now,
       lastDisplayTime: now,
-      accelState: 'neutral',
       distanceState: 'beyond',
       rollPhaseEntrySpeed: 0,
-      rollPhaseEntryTime: 0,
       lastPhaseBeforeRoll: null,
       approachStartTime: null,
       approachLastSeenTime: null,
@@ -428,33 +424,6 @@ function classifyRollPhase(
 // ============================================================================
 
 /**
- * Apply hysteresis to acceleration state.
- */
-function updateAccelState(
-  currentState: 'accelerating' | 'decelerating' | 'neutral',
-  acceleration: number,
-): 'accelerating' | 'decelerating' | 'neutral' {
-  const { accelerating, decelerating } = ACCELERATION_HYSTERESIS
-
-  if (currentState === 'accelerating') {
-    // Stay accelerating until below exit threshold
-    if (acceleration < accelerating.exit) return 'neutral'
-    return 'accelerating'
-  }
-
-  if (currentState === 'decelerating') {
-    // Stay decelerating until above exit threshold
-    if (acceleration > decelerating.exit) return 'neutral'
-    return 'decelerating'
-  }
-
-  // Neutral - check entry thresholds
-  if (acceleration > accelerating.enter) return 'accelerating'
-  if (acceleration < decelerating.enter) return 'decelerating'
-  return 'neutral'
-}
-
-/**
  * Apply hysteresis to distance state for final approach phases.
  * Prevents oscillation between short_final and long_final at the 2nm boundary.
  */
@@ -520,6 +489,10 @@ function updateApproachTracking(state: PhaseStabilizationState, rawPhase: Flight
   }
 }
 
+function isRollPhase(phase: FlightPhase): boolean {
+  return phase === 'departure_roll' || phase === 'landing_roll'
+}
+
 /**
  * Track roll phase entry for speed comparison.
  */
@@ -528,16 +501,9 @@ function updateRollTracking(
   currentPhase: FlightPhase,
   newPhase: FlightPhase,
   speed: number,
-  now: number,
 ): void {
-  const isEnteringRoll =
-    (newPhase === 'departure_roll' || newPhase === 'landing_roll') &&
-    currentPhase !== 'departure_roll' &&
-    currentPhase !== 'landing_roll'
-
-  if (isEnteringRoll) {
+  if (isRollPhase(newPhase) && !isRollPhase(currentPhase)) {
     state.rollPhaseEntrySpeed = speed
-    state.rollPhaseEntryTime = now
     state.lastPhaseBeforeRoll = currentPhase
   }
 }
@@ -552,6 +518,74 @@ function holdLandingRoll(confirmedPhase: FlightPhase, rawPhase: FlightPhase, gro
   if (rawPhase === 'lined_up') return 'landing_roll'
   const isTaxiPhase = rawPhase === 'active_taxi' || rawPhase === 'stopped_taxi' || rawPhase === 'holding_short'
   return isTaxiPhase && groundspeedKts > LANDING_ROLL_MIN_EXIT_SPEED_KTS ? 'landing_roll' : rawPhase
+}
+
+// ============================================================================
+// STAGES OF ONE STABILIZATION
+// ============================================================================
+
+/** What one frame hands the roll classification and the go-around check */
+interface StabilizationFrame {
+  aircraft: InterpolatedAircraftState
+  context: SmartSortContext
+  shown: AircraftObservation[] | undefined
+  nearestRunway: RunwayProximity | null
+}
+
+/**
+ * The phase a raw roll phase stands for after multi-signal classification: the classifier's answer when it has one,
+ * else the confirmed roll phase, else the raw answer. Any other raw phase is returned as it is.
+ */
+function resolveRollPhase(
+  rawPhase: FlightPhase,
+  frame: StabilizationFrame,
+  state: PhaseStabilizationState,
+): FlightPhase {
+  if (!isRollPhase(rawPhase)) return rawPhase
+  const rollClass = classifyRollPhase(frame.aircraft, frame.shown, state, frame.context)
+  if (rollClass !== 'ambiguous') return rollClass
+  return isRollPhase(state.confirmedPhase) ? state.confirmedPhase : rawPhase
+}
+
+/**
+ * Apply distance hysteresis to the final approach phases: a final reads short_final or long_final as the hysteresis
+ * says, and beyond both keeps the phase it has (handled by dwell times).
+ */
+function applyFinalDistance(phase: FlightPhase, distanceState: PhaseStabilizationState['distanceState']): FlightPhase {
+  if (phase !== 'short_final' && phase !== 'long_final') return phase
+  if (distanceState === 'short') return 'short_final'
+  return distanceState === 'long' ? 'long_final' : phase
+}
+
+/** A go-around the trajectory does not bear out may be a normal departure */
+function resolveGoAround(phase: FlightPhase, frame: StabilizationFrame, state: PhaseStabilizationState): FlightPhase {
+  if (phase !== 'go_around') return phase
+  if (isValidGoAround(frame.aircraft, frame.shown, frame.nearestRunway, state, frame.context)) return phase
+  const isDeparting = state.confirmedPhase === 'departure_roll' || state.confirmedPhase === 'departing_climb'
+  return isDeparting ? state.confirmedPhase : 'departing_climb'
+}
+
+/** Whether the confirmed phase is sticky and was entered too recently to be left */
+function isHeldSticky(state: PhaseStabilizationState, now: number): boolean {
+  const stickyExitTime = STICKY_PHASE_EXIT_TIMES[state.confirmedPhase]
+  return !!stickyExitTime && now - state.phaseEntryTime < stickyExitTime
+}
+
+/**
+ * The state machine: a phase that stays the candidate for its dwell time is confirmed, unless a sticky confirmed phase
+ * still holds. Returns the confirmed phase.
+ */
+function applyDwell(state: PhaseStabilizationState, phase: FlightPhase, now: number): FlightPhase {
+  if (phase !== state.candidatePhase) {
+    state.candidatePhase = phase
+    state.candidateStartTime = now
+  } else if (now - state.candidateStartTime >= PHASE_DWELL_TIMES[phase]) {
+    if (phase !== state.confirmedPhase && !isHeldSticky(state, now)) {
+      state.confirmedPhase = phase
+      state.phaseEntryTime = now
+    }
+  }
+  return state.confirmedPhase
 }
 
 // ============================================================================
@@ -591,92 +625,17 @@ export function stabilizePhase(
   // Update approach tracking for go-around detection
   updateApproachTracking(state, rawPhase, now)
 
-  // Update acceleration state with hysteresis
-  const { acceleration } = computeWindowedAcceleration(shown, now)
-  state.accelState = updateAccelState(state.accelState, acceleration)
-
   // Update distance state with hysteresis (for final approach phases)
-  const distanceNm = rawResult.runwayDistance
-  state.distanceState = updateDistanceState(state.distanceState, distanceNm)
+  state.distanceState = updateDistanceState(state.distanceState, rawResult.runwayDistance)
 
-  // Handle roll phase with multi-signal classification
-  let effectiveRawPhase = rawPhase
-  if (rawPhase === 'departure_roll' || rawPhase === 'landing_roll') {
-    const rollClass = classifyRollPhase(aircraft, shown, state, context)
-    if (rollClass !== 'ambiguous') {
-      effectiveRawPhase = rollClass
-    } else {
-      // Ambiguous - keep current confirmed phase if it's a roll phase
-      if (state.confirmedPhase === 'departure_roll' || state.confirmedPhase === 'landing_roll') {
-        effectiveRawPhase = state.confirmedPhase
-      }
-    }
-  }
-
-  // Apply distance hysteresis to final approach phases
-  // If raw says short_final but hysteresis says 'long', use long_final
-  // If raw says long_final but hysteresis says 'short', use short_final
-  if (rawPhase === 'short_final' || rawPhase === 'long_final') {
-    if (state.distanceState === 'short') {
-      effectiveRawPhase = 'short_final'
-    } else if (state.distanceState === 'long') {
-      effectiveRawPhase = 'long_final'
-    }
-    // If beyond, keep raw phase (will be handled by dwell times)
-  }
-
-  // Enhanced go-around detection using trajectory
-  if (effectiveRawPhase === 'go_around') {
-    if (!isValidGoAround(aircraft, shown, nearestRunway, state, context)) {
-      // Not a valid go-around - might be a normal departure
-      if (state.confirmedPhase === 'departure_roll' || state.confirmedPhase === 'departing_climb') {
-        effectiveRawPhase = state.confirmedPhase
-      } else {
-        effectiveRawPhase = 'departing_climb'
-      }
-    }
-  }
-
-  effectiveRawPhase = holdLandingRoll(state.confirmedPhase, effectiveRawPhase, aircraft.interpolatedGroundspeed)
+  const frame = { aircraft, context, shown, nearestRunway }
+  const rolled = resolveRollPhase(rawPhase, frame, state)
+  const distanced = applyFinalDistance(rolled, state.distanceState)
+  const checked = resolveGoAround(distanced, frame, state)
+  const held = holdLandingRoll(state.confirmedPhase, checked, aircraft.interpolatedGroundspeed)
 
   // Track roll entry before updating phase
-  updateRollTracking(state, state.confirmedPhase, effectiveRawPhase, aircraft.interpolatedGroundspeed, now)
+  updateRollTracking(state, state.confirmedPhase, held, aircraft.interpolatedGroundspeed)
 
-  // State machine: check if candidate phase should become confirmed
-  if (effectiveRawPhase === state.candidatePhase) {
-    // Same candidate - check if dwell time has elapsed
-    const dwellTime = PHASE_DWELL_TIMES[effectiveRawPhase]
-    const elapsed = now - state.candidateStartTime
-
-    if (elapsed >= dwellTime) {
-      // Check sticky phase exit time if leaving a sticky phase
-      const stickyExitTime = STICKY_PHASE_EXIT_TIMES[state.confirmedPhase]
-      if (stickyExitTime && effectiveRawPhase !== state.confirmedPhase) {
-        const timeInCurrentPhase = now - state.phaseEntryTime
-        if (timeInCurrentPhase < stickyExitTime) {
-          // Not enough time in sticky phase - don't transition yet
-          return state.confirmedPhase
-        }
-      }
-
-      // Transition to new phase
-      if (effectiveRawPhase !== state.confirmedPhase) {
-        state.confirmedPhase = effectiveRawPhase
-        state.phaseEntryTime = now
-      }
-    }
-  } else {
-    // New candidate - reset timer
-    state.candidatePhase = effectiveRawPhase
-    state.candidateStartTime = now
-  }
-
-  return state.confirmedPhase
-}
-
-/**
- * Get current stabilization state for debugging.
- */
-export function getStabilizationState(callsign: string): PhaseStabilizationState | undefined {
-  return stabilizationStates.get(callsign)
+  return applyDwell(state, held, now)
 }
