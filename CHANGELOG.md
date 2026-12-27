@@ -55,6 +55,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A taxiing vNAS aircraft whose updates stop now slows to a stand within a few metres instead of sliding on for up to 30 seconds.
 - An aircraft that leaves vNAS coverage now eases onto its next VATSIM position over a few seconds instead of jumping there.
 - Aircraft whose VATSIM updates come late now ease onto the new position instead of jumping to it.
+- A helicopter hovering or creeping below 5 knots is now drawn at its reported height instead of on the ground.
 - A moving aircraft no longer vanishes for up to 15 seconds when the vNAS connection drops.
 - Live VATSIM aircraft no longer show up among the simulated ones in a YAAT or Sweatbox session.
 - vNAS updates for your airport no longer stay missing after the CRC or YAAT session changes.

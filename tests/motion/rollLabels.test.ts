@@ -265,7 +265,12 @@ function fly(
         tl.useAircraftTimelineStore.getState().dropSourceObservations('vnas', [drop.callsign])
       }
       setPlayback(startAt, endAt, clock.replayMs(elapsedMs))
-      const terrain = new Map([...map.keys()].map((cs) => [cs, { height: groundEllip, slopeDegrees: 0 }]))
+      const terrain = new Map(
+        [...map].map(([cs, { interpolatedLatitude: latitude, interpolatedLongitude: longitude }]) => [
+          cs,
+          { height: groundEllip, slopeDegrees: 0, latitude, longitude, paired: null },
+        ]),
+      )
       interp.setInterpolationTerrainData(terrain, GROUND_MSL)
       const cb = rafCallback as ((t: number) => void) | null
       if (!cb) throw new Error('interpolation loop did not re-arm requestAnimationFrame')

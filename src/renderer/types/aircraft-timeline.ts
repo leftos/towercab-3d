@@ -47,7 +47,7 @@ export interface AircraftObservation {
    * Height above the ground under it, in metres, raw as the source reports it (vNAS: the simulator's AGL of the
    * aircraft's reference point, so an aircraft at rest reads its resting height, which varies by type and simulator).
    * Absent for VATSIM and RealTraffic; replay carries what was recorded. Slow vNAS samples from -3 to 16 ft (25 ft for
-   * a very tall type, `VERY_TALL_TYPES`) of a type that is not a rotorcraft teach the aircraft's own resting height and
+   * a very tall type, `VERY_TALL_TYPES`) of a type that is not a hovering type teach the aircraft's own resting height and
    * its type's. The parked test and the flare use the height over the aircraft's own, else its type's
    * (`heightOverRest`), and the raw height while it has neither. Ground contact and the drawn height use its own, else
    * its type's once two consecutive samples of its own sit within 1 ft of it; until then lane B decides contact.
@@ -336,9 +336,23 @@ export interface TimelineInterpolationResult {
   /**
    * Height above ground in metres at the displayed instant: lerped between two samples that carry it, the last
    * sample's while extrapolating or held. Null for sources without it, and once the samples carrying it are older
-   * than `VNAS_PREFERENCE_THRESHOLD_MS`.
+   * than `VNAS_PREFERENCE_THRESHOLD_MS`, except for a hovering type in a still hover, whose last height goes on.
    */
   heightAboveGround: number | null
+
+  /**
+   * The ground's height in the source's own world at the displayed instant (m, ellipsoidal): the reported altitude less
+   * the height above ground, from the samples and never from the drawn altitude, which an ease can hold off. Null for a
+   * type that does not hover and while no sample carries a height.
+   */
+  sourceGroundHeight: number | null
+
+  /**
+   * Whether `sourceGroundHeight` is the ground where the aircraft is drawn, not one held from the newest sample past it
+   * or from the first one on the way there, nor one between two samples while the aircraft is drawn over 10 m from its
+   * place between them, as on the way back from a dropout. A terrain sample is only compared with it later when it was.
+   */
+  sourceGroundIsCurrent: boolean
 
   /**
    * The run of height samples contact is entered on while the aircraft has no resting height: the shortest run of the

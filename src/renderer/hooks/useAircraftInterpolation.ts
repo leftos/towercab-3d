@@ -18,7 +18,6 @@ import {
   FLARE_START_ALTITUDE_METERS,
   GROUND_AIRCRAFT_TERRAIN_OFFSET,
   HEIGHT_TRANSITION_LERP_FACTOR,
-  isRotorcraftType,
   LANDING_BLEND_DESCENT_RATE,
   LANDING_BLEND_END_AGL,
   LANDING_BLEND_START_AGL,
@@ -37,6 +36,23 @@ import {
   TYPE_REST_CONFIRM_MAX_OFFSET_METERS,
   TYPE_REST_CONFIRM_MAX_STEP_METERS,
 } from '@/constants'
+import { newestHeightSample, silenceAround, useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
+import type {
+  AircraftObservation,
+  DrawRange,
+  HeightPair,
+  SettleRun,
+  TimelineInterpolationResult,
+} from '@/types/aircraft-timeline'
+import {
+  type HoverBounds,
+  type HoverContact,
+  type HoverMemory,
+  hoverContactAt,
+  hoverContactInSilence,
+  hoverHeightShare,
+  hoverMemoryAt,
+} from '@/utils/aircraft/hoverContact'
 import {
   endsRaisedRest,
   entersRaisedRest,
@@ -53,18 +69,20 @@ import {
   clearRaisedRest,
   clearRaisedRests,
   heightOverRest,
+  isHoveringType,
+  isRestingTypeChange,
   raisedRestFor,
   restingHeightSourceFor,
   setRaisedRest,
   typeKey,
 } from '@/utils/aircraft/restingHeight'
+import { TERRAIN_RESAMPLE_DISTANCE_METERS } from '@/utils/aircraft/terrainSampling'
+import { nmToMeters } from '@/utils/coordinates'
 import { noteInterpolationWork } from '@/utils/interpolationWork'
 import { geoidService } from '../services/GeoidService'
-import { useAircraftTimelineStore } from '../stores/aircraftTimelineStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useVatsimStore } from '../stores/vatsimStore'
 import { useViewportStore } from '../stores/viewportStore'
-import type { DrawRange, HeightPair, SettleRun, TimelineInterpolationResult } from '../types/aircraft-timeline'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import { angleDifference, calculateDistanceNM, calculateFlarePitch } from '../utils/geoMath'
 import { performanceMonitor } from '../utils/performanceMonitor'
@@ -193,6 +211,20 @@ interface RestOffsetState extends RestOffset {
   progress: number
   /** Frame time (ms) of the last frame, which the ease runs on */
   lastFrameTime: number
+  /** What a hovering type's offset was worked out from on the last frame (`hoverRestOffset`); null for the others */
+  hover: HoverDrawing | null
+}
+
+/** What a hovering type's drawn height is worked out from */
+interface HoverDrawing {
+  /** The resting height taken off (m) */
+  rest: number
+  /** The height above ground drawn (m) */
+  height: number
+  /** The sampled terrain under the aircraft, smoothed (m, ellipsoidal), or null without a sample */
+  ground: number | null
+  /** Whether display time was at or past the newest sample with a height (`HoverState`) */
+  pastSamples: boolean
 }
 
 /** Per aircraft, what is taken off its drawn reported height */
@@ -215,8 +247,27 @@ interface ContactHoldState {
   lastAnchorOffset: number
 }
 
-/** Per aircraft whose type is not a rotorcraft's, its contact hold */
+/** Per aircraft whose type does not hover, its contact hold */
 const sharedContactHoldStateRef = { current: new Map<string, ContactHoldState>() }
+
+/**
+ * What is known of an aircraft of a hovering type. It is dropped when the aircraft is removed, when its type stops
+ * hovering, and when other traffic is drawn (`noteOtherTraffic`); a null height, a seek and a change to another
+ * hovering type keep it.
+ */
+interface HoverState extends LastFrameTimes {
+  /** Which samples are its own, set on a change of type only (`trackHoverType`) */
+  bounds: HoverBounds
+  /** The samples read so far, a cache of what reading them again would give; null before the first */
+  memory: HoverMemory | null
+  /** What the memory and the silence since its newest sample said on the last frame with a height */
+  contact: HoverContact | null
+  /** Whether that frame's display time was at or past the newest sample with a height */
+  pastSamples: boolean
+}
+
+/** Per aircraft of a hovering type, what is known of it */
+const sharedHoverStateRef = { current: new Map<string, HoverState>() }
 
 /** Feed one frame's height to the descent memory. */
 function feedDescentMemory(state: LaneBState, height: number): void {
@@ -643,9 +694,11 @@ function confirmedRestingHeight(callsign: string, aircraftType: string | null): 
  * from its height starts as `startsInContact` says.
  *
  * An aircraft that leaves contact on a bracket whose earlier sample is stopped is held in contact until its height has
- * stayed over the exit height for CONTACT_HOLD_MS (`stillHeld`), unless its type is a rotorcraft's. A null height
+ * stayed over the exit height for CONTACT_HOLD_MS (`stillHeld`). A null height
  * ends contact and the hold but keeps whether the aircraft was in contact and the raised rest; a seek, a playback mode
  * change and removal clear the hold, and all but a seek forward the raised rest.
+ *
+ * A type that hovers takes none of these: its samples decide (`hoverContact`).
  *
  * Exported for tests.
  *
@@ -655,13 +708,16 @@ function confirmedRestingHeight(callsign: string, aircraftType: string | null): 
 export function updateContact(callsign: string, frame: ContactFrame): boolean | null {
   const hold = contactHoldFor(callsign, frame)
   const height = frame.heightAboveGround
+  trackHoverType(callsign, frame)
   if (height === null) {
     sharedContactStateRef.current.delete(callsign)
     sharedLaneBStateRef.current.delete(callsign)
     sharedTypeRestConfirmedRef.current.delete(callsign)
     if (hold !== null) hold.heldSince = null
+    keepHoverState(callsign, frame)
     return null
   }
+  if (isHoveringType(frame.aircraftType)) return hoverContact(callsign, height, frame)
   const rest = contactRestFor(callsign, frame)
   const wasInContact = sharedContactStateRef.current.get(callsign) ?? startsInContact(callsign, hold, frame)
   const inContact = decidedContact(hold, { callsign, height, rest, wasInContact, frame })
@@ -674,13 +730,133 @@ export function updateContact(callsign: string, frame: ContactFrame): boolean | 
   return inContact
 }
 
-/** An aircraft's contact hold; null for a rotorcraft, which is never held. */
+/** An aircraft's contact hold; null for a type that hovers, which is never held. */
 function contactHoldFor(callsign: string, frame: ContactFrame): ContactHoldState | null {
-  if (isRotorcraftType(frame.aircraftType)) {
+  if (isHoveringType(frame.aircraftType)) {
     sharedContactHoldStateRef.current.delete(callsign)
     return null
   }
   return contactHoldAt(callsign, frame)
+}
+
+/** Through a null height, keep a hovering type's memory at this frame's time, so the gap is no seek. */
+function keepHoverState(callsign: string, frame: ContactFrame): void {
+  const state = sharedHoverStateRef.current.get(callsign)
+  if (state === undefined) return
+  state.lastTime = frame.displayTime
+  state.lastAnchorOffset = frame.displayAnchorOffsetMs
+}
+
+/** Draw an aircraft of a hovering type as at first sight on this frame, with no ease from where it was drawn. */
+function restartHoverDrawing(callsign: string): void {
+  sharedTerrainStateRef.current.delete(callsign)
+  sharedRestOffsetStateRef.current.delete(callsign)
+}
+
+/** Bounds that leave out no sample and take every resting height as the type's own */
+const UNBOUNDED: HoverBounds = { samplesFrom: Number.NEGATIVE_INFINITY, typeFrom: Number.NEGATIVE_INFINITY }
+
+/** The observations an aircraft is shown from, none while it has no timeline. */
+function shownObservations(callsign: string): AircraftObservation[] {
+  return useAircraftTimelineStore.getState().getShownObservations(callsign) ?? []
+}
+
+/** Observed time (ms) of the newest sample with a height, or -Infinity without one. */
+function newestHeightAt(shown: AircraftObservation[]): number {
+  return newestHeightSample(shown)?.observedAt ?? Number.NEGATIVE_INFINITY
+}
+
+/**
+ * Keep the hover state to the aircraft's type, on every frame, with or without a height. One that does not hover has
+ * none. On a change from another named type the newest sample with a height bounds what belongs to which: after one that
+ * does not hover the aircraft starts afresh from that sample, the one it stands on when it is silent; after another
+ * hovering one it goes on, and only its resting height may be replaced. Other traffic's last type tells nothing.
+ */
+function trackHoverType(callsign: string, frame: ContactFrame): void {
+  if (!isHoveringType(frame.aircraftType)) {
+    sharedHoverStateRef.current.delete(callsign)
+    return
+  }
+  const drawnType = sharedOtherTrafficRef.current ? null : sharedInterpolatedStates.get(callsign)?.aircraftType
+  if (!isRestingTypeChange(drawnType, frame.aircraftType)) return
+  const newestAt = newestHeightAt(shownObservations(callsign))
+  if (isHoveringType(drawnType)) {
+    const state = sharedHoverStateRef.current.get(callsign)
+    if (state !== undefined) state.bounds = { ...state.bounds, typeFrom: newestAt }
+    return
+  }
+  sharedHoverStateRef.current.set(callsign, {
+    bounds: { samplesFrom: newestAt, typeFrom: newestAt },
+    memory: null,
+    contact: null,
+    pastSamples: false,
+    lastTime: frame.displayTime,
+    lastAnchorOffset: frame.displayAnchorOffsetMs,
+  })
+}
+
+/**
+ * A hovering type's bounds at this frame. Setting the PC clock back drops the samples stamped after it, so a bound later
+ * than every sample held moves back to the newest one. Until the clock is past it again no sample would count, or any
+ * resting height could be replaced.
+ */
+function heldBounds({ samplesFrom, typeFrom }: HoverBounds, newestAt: number): HoverBounds {
+  if (newestAt === Number.NEGATIVE_INFINITY) return { samplesFrom, typeFrom }
+  return { samplesFrom: Math.min(samplesFrom, newestAt), typeFrom: Math.min(typeFrom, newestAt) }
+}
+
+/**
+ * Whether a hovering type's memory still stands at this frame. One that has read past the display time does not, so
+ * the samples up to it are read again, unless display time stepped back a little and the first sample read is no longer
+ * held, since reading again would then forget the resting height.
+ */
+function hoverMemoryStands(state: HoverState, frame: ContactFrame, shown: AircraftObservation[]): boolean {
+  if (state.memory === null) return false
+  const { firstAt, lastAt } = state.memory
+  if (frame.displayTime >= lastAt) return true
+  if (isSeek(state, frame)) return false
+  return !shown.some((o) => o.heightAboveGround !== undefined && o.observedAt <= firstAt)
+}
+
+/** A hovering type's state at this frame; its memory and contact are null while none of its samples carries a height. */
+function hoverStateAt(callsign: string, frame: ContactFrame, previous: HoverState | undefined): HoverState {
+  const { displayTime, displayAnchorOffsetMs: lastAnchorOffset, aircraftType } = frame
+  const shown = shownObservations(callsign)
+  const newestAt = newestHeightAt(shown)
+  const bounds = heldBounds(previous?.bounds ?? UNBOUNDED, newestAt)
+  const stands = previous !== undefined && hoverMemoryStands(previous, frame, shown)
+  const silenceAt = (index: number) => silenceAround(shown, index, callsign, aircraftType)
+  const memory = hoverMemoryAt(stands ? previous.memory : null, shown, displayTime, bounds, silenceAt)
+  const contact = memory && hoverContactInSilence(memory.contact, displayTime, bounds.typeFrom)
+  return { bounds, memory, contact, pastSamples: displayTime >= newestAt, lastTime: displayTime, lastAnchorOffset }
+}
+
+/**
+ * Whether a hovering type is in contact at a drawn height. Before the first of its samples that sample's own answer
+ * stands, since the height drawn there is still the one its last type reported.
+ */
+function isInHoverContact({ memory, contact }: HoverState, height: number, displayTime: number): boolean {
+  if (memory === null || contact === null) return false
+  return displayTime < memory.firstAt ? contact.inContact : hoverContactAt(contact, height)
+}
+
+/**
+ * Contact of a type that hovers, from the samples it is shown from up to the display time (`hoverMemoryAt`) and the
+ * silence since (`hoverContactInSilence`). A seek (`isSeek`) or other traffic draws it as at first sight. It
+ * ends what the other types' rules remember of the aircraft.
+ */
+function hoverContact(callsign: string, height: number, frame: ContactFrame): boolean {
+  const previous = sharedHoverStateRef.current.get(callsign)
+  const seeks = previous !== undefined && isSeek(previous, frame)
+  if (seeks || sharedOtherTrafficRef.current) restartHoverDrawing(callsign)
+  const state = hoverStateAt(callsign, frame, previous)
+  sharedHoverStateRef.current.set(callsign, state)
+  sharedLaneBStateRef.current.delete(callsign)
+  sharedTypeRestConfirmedRef.current.delete(callsign)
+  clearRaisedRest(callsign)
+  const inContact = isInHoverContact(state, height, frame.displayTime)
+  sharedContactStateRef.current.set(callsign, inContact)
+  return inContact
 }
 
 /** A copy of an aircraft's lane B memory, or undefined while it has none. */
@@ -775,7 +951,13 @@ function drawnRestOffset(callsign: string, entry: InterpolatedAircraftState, now
   const next = restOffsetTarget(callsign, entry)
   const state = sharedRestOffsetStateRef.current.get(callsign)
   if (!state) {
-    sharedRestOffsetStateRef.current.set(callsign, { ...next, residual: 0, progress: 1, lastFrameTime: now })
+    sharedRestOffsetStateRef.current.set(callsign, {
+      ...next,
+      residual: 0,
+      progress: 1,
+      lastFrameTime: now,
+      hover: null,
+    })
     return takenOff(next, next.share)
   }
   state.progress = Math.min(1, state.progress + Math.max(0, now - state.lastFrameTime) / RESTING_HEIGHT_EASE_MS)
@@ -791,7 +973,144 @@ function drawnRestOffset(callsign: string, entry: InterpolatedAircraftState, now
     state.raised = next.raised
   }
   state.share = next.share
+  state.hover = null
   return taken + state.residual * (1 - state.progress)
+}
+
+/**
+ * What a hovering type's offset is worked out from this frame: the resting height its samples gave (0 before), the height
+ * above ground drawn, and the sampled terrain, smoothed as the terrain clamp smooths it.
+ */
+function hoverDrawingAt(
+  callsign: string,
+  last: HoverDrawing | null,
+  height: number,
+  sampledTerrain: number | undefined,
+): HoverDrawing {
+  const state = sharedHoverStateRef.current.get(callsign)
+  const rest = state?.contact?.rest ?? 0
+  const pastSamples = state?.pastSamples ?? false
+  if (sampledTerrain === undefined) return { rest, height, pastSamples, ground: null }
+  // Past the samples the terrain moves by whole samples and is eased to (`isOtherHoverDrawing`), not smoothed
+  const isSmoothed = last !== null && !last.pastSamples && !pastSamples
+  const from = (isSmoothed ? last.ground : null) ?? sampledTerrain
+  return { rest, height, pastSamples, ground: from + (sampledTerrain - from) * TERRAIN_SMOOTHING_LERP_FACTOR }
+}
+
+/** Past the samples, a drawn height that moves more than this in a frame (5 ft) is a step: an estimate */
+const HOVER_HEIGHT_STEP_METERS = 5 * 0.3048
+
+/**
+ * Whether a hovering type's offset moves by a step: another resting height, a terrain sample come or gone, or display
+ * time past the newest sample with a height on one frame and not on the other. Past it the terrain is the newest sample's
+ * as it is (`terrainSampleFor`), so each one that differs is a step too, and so is a drawn height that moves more than
+ * HOVER_HEIGHT_STEP_METERS, as when VATSIM's altitude is first read.
+ */
+function isOtherHoverDrawing(a: HoverDrawing | null, b: HoverDrawing): boolean {
+  if (a === null || a.rest !== b.rest) return true
+  return (
+    a.pastSamples !== b.pastSamples ||
+    (b.pastSamples && (a.ground !== b.ground || Math.abs(b.height - a.height) > HOVER_HEIGHT_STEP_METERS)) ||
+    (a.ground === null) !== (b.ground === null)
+  )
+}
+
+/**
+ * How far below its reported altitude a hovering type is drawn out of contact (m), so that low down it sits at its
+ * height above ground less its resting height over the drawn terrain, however far off the reported altitude is. That
+ * fades to the reported altitude with the height (`hoverHeightShare`). Without a terrain sample the resting height is
+ * taken off in its place. A step (`isOtherHoverDrawing`) eases over DROP_CONTACT_EASE_MS of frame time.
+ */
+function hoverRestOffset(
+  callsign: string,
+  entry: InterpolatedAircraftState,
+  now: number,
+  sampledTerrain: number | undefined,
+): number {
+  const state = sharedRestOffsetStateRef.current.get(callsign)
+  const height = entry.heightAboveGround ?? 0
+  const hover = hoverDrawingAt(callsign, state?.hover ?? null, height, sampledTerrain)
+  const drawnHeight =
+    hover.ground === null ? entry.interpolatedAltitude - hover.rest : hover.ground + height - hover.rest
+  const rest = (entry.interpolatedAltitude - drawnHeight) * hoverHeightShare(height)
+  const next = { rest, fades: false, share: 1, lastFrameTime: now, hover }
+  if (!state) {
+    sharedRestOffsetStateRef.current.set(callsign, { ...next, residual: 0, progress: 1 })
+    return rest
+  }
+  let { residual } = state
+  let progress = Math.min(1, state.progress + Math.max(0, now - state.lastFrameTime) / DROP_CONTACT_EASE_MS)
+  if (isOtherHoverDrawing(state.hover, hover)) {
+    residual = takenOff(state, state.share) + residual * (1 - progress) - rest
+    progress = 0
+  }
+  sharedRestOffsetStateRef.current.set(callsign, { ...next, residual, progress })
+  return rest + residual * (1 - progress)
+}
+
+/** What is taken off an aircraft's reported altitude out of contact (m): `hoverRestOffset` or `drawnRestOffset`. */
+function reportedOffset(
+  callsign: string,
+  entry: InterpolatedAircraftState,
+  now: number,
+  sampledTerrain: number | undefined,
+): number {
+  return entry.heightAboveGround !== null && isHoveringType(entry.aircraftType)
+    ? hoverRestOffset(callsign, entry, now, sampledTerrain)
+    : drawnRestOffset(callsign, entry, now)
+}
+
+/** Whether an aircraft is drawn within the distance its terrain is not sampled again over of a place. */
+function isNearTerrainOf(entry: InterpolatedAircraftState, place: { latitude: number; longitude: number }): boolean {
+  const { interpolatedLatitude, interpolatedLongitude } = entry
+  const movedNM = calculateDistanceNM(place.latitude, place.longitude, interpolatedLatitude, interpolatedLongitude)
+  return nmToMeters(movedNM) <= TERRAIN_RESAMPLE_DISTANCE_METERS
+}
+
+/** The terrain sample a hovering type in the air takes among its samples: see `terrainSampleFor`. */
+function pairedSampleFor(
+  entry: InterpolatedAircraftState,
+  sample: TerrainData,
+  sourceGroundHeight: number,
+): TerrainData | undefined {
+  const { paired } = sample
+  if (paired === null) return isNearTerrainOf(entry, sample) ? sample : undefined
+  if (!entry.sourceGroundIsCurrent) return sample
+  if (isNearTerrainOf(entry, paired)) return { ...sample, height: paired.height }
+  return { ...sample, height: paired.height + sourceGroundHeight - paired.sourceGroundHeight }
+}
+
+/**
+ * The terrain an aircraft is drawn over, or undefined without a sample. A hovering type out of contact is drawn at its
+ * height over it, so it takes its newest paired sample, moved along to where the aircraft is now by what the ground under
+ * it rose in the source's own world: a late sample then hides no hill. Near where that was taken it stands as it is: the
+ * source's ground jitters by about half a foot (0.46 ft at the 90th percentile, measured on standing fixed-wing
+ * aircraft). With no paired sample, one taken elsewhere may lie under a hill, so only one from here is used.
+ *
+ * Past the newest sample with a height the source's ground stands still while the aircraft is drawn moving on, so there
+ * it takes its newest terrain sample, paired or not, as it is. With a paired one it does so too while it is drawn away
+ * from where the source reads the ground (`sourceGroundIsCurrent`), as on its way back from a dropout.
+ */
+function terrainSampleFor(entry: InterpolatedAircraftState): TerrainData | undefined {
+  const sample = sharedGroundAircraftTerrainRef.current.get(entry.callsign)
+  if (sample === undefined || entry.heightAboveGround === null || entry.inContact === true) return sample
+  if (entry.sourceGroundHeight === null) return sample
+  if (sharedHoverStateRef.current.get(entry.callsign)?.pastSamples) return sample
+  return pairedSampleFor(entry, sample, entry.sourceGroundHeight)
+}
+
+/** Whether an aircraft is first drawn on the terrain with no ease onto it: a hovering type in contact. */
+function startsClamped(entry: InterpolatedAircraftState): boolean {
+  return entry.inContact === true && isHoveringType(entry.aircraftType)
+}
+
+/**
+ * Whether an aircraft is on the ground because it is under 5 kt: any but one of a hovering type whose height above
+ * ground says it is out of contact.
+ */
+function isSlowOnGround(entry: InterpolatedAircraftState): boolean {
+  if (entry.interpolatedGroundspeed >= 5) return false
+  return entry.heightAboveGround === null || entry.inContact === true || !isHoveringType(entry.aircraftType)
 }
 
 /**
@@ -812,6 +1131,20 @@ const sharedTimelineLastFrameTimeRef = { current: 0 }
 
 /** Track playback mode to detect mode changes */
 const sharedLastPlaybackModeRef = { current: 'live' as string }
+
+/** Whether the playback mode changed or timelines were loaded before this frame, so the last one drew other traffic */
+const sharedOtherTrafficRef = { current: false }
+
+/** The timeline store's count of loads on the last frame */
+const sharedLastLoadsRef = { current: 0 }
+
+/** Note whether this frame draws other traffic than the last one; nothing known of hovering aircraft holds then. */
+function noteOtherTraffic(modeChanged: boolean): void {
+  const { loads } = useAircraftTimelineStore.getState()
+  sharedOtherTrafficRef.current = modeChanged || loads !== sharedLastLoadsRef.current
+  sharedLastLoadsRef.current = loads
+  if (sharedOtherTrafficRef.current) sharedHoverStateRef.current.clear()
+}
 
 // Store subscribers for triggering re-renders
 const subscribers = new Set<() => void>()
@@ -1072,6 +1405,8 @@ function timelineToInterpolatedState(
     isOnGround: timeline.onGround,
     reportedAirborne: timeline.reportedAirborne,
     heightAboveGround: timeline.heightAboveGround,
+    sourceGroundHeight: timeline.sourceGroundHeight,
+    sourceGroundIsCurrent: timeline.sourceGroundIsCurrent,
     inContact,
     // Written by the terrain pass each frame
     groundBlendWeight: 0,
@@ -1148,6 +1483,8 @@ function runInterpolationFrame() {
   // ============================================================================
   const currentMode = source.playbackMode
   const previousMode = sharedLastPlaybackModeRef.current
+
+  noteOtherTraffic(currentMode !== previousMode)
 
   if (currentMode !== previousMode) {
     sharedLastPlaybackModeRef.current = currentMode
@@ -1259,6 +1596,8 @@ function runInterpolationFrame() {
       existing.isOnGround = interpolated.isOnGround
       existing.reportedAirborne = interpolated.reportedAirborne
       existing.heightAboveGround = interpolated.heightAboveGround
+      existing.sourceGroundHeight = interpolated.sourceGroundHeight
+      existing.sourceGroundIsCurrent = interpolated.sourceGroundIsCurrent
       existing.inContact = interpolated.inContact
       existing.groundBlendWeight = interpolated.groundBlendWeight
       existing.groundBlendDescending = interpolated.groundBlendDescending
@@ -1283,14 +1622,13 @@ function runInterpolationFrame() {
     // Aircraft altitude is already in ellipsoidal coordinates (converted in vatsimStore/RealTrafficService)
     const reportedEllipsoidHeight = entry.interpolatedAltitude
     const groundElevationMetersMsl = sharedGroundElevationMetersRef.current
-    const groundAircraftTerrain = sharedGroundAircraftTerrainRef.current
 
     // Get or create consolidated terrain state for this aircraft
     let terrainState = sharedTerrainStateRef.current.get(callsign)
     if (!terrainState) {
       terrainState = {
         smoothedTerrainHeight: 0,
-        prevClampState: false,
+        prevClampState: startsClamped(entry),
         transition: null,
         prevCorrectedHeight: entry.interpolatedAltitude,
       }
@@ -1298,13 +1636,14 @@ function runInterpolationFrame() {
     }
 
     // Get terrain data - sampledTerrainHeight is in ellipsoidal coordinates (from Cesium)
-    const terrainDataForAircraft = groundAircraftTerrain.get(callsign)
+    const terrainDataForAircraft = terrainSampleFor(entry)
     const sampledTerrainHeight = terrainDataForAircraft?.height
     const terrainSlopeDegrees = terrainDataForAircraft?.slopeDegrees ?? 0
 
     // A source with a height above ground reports a reference point its resting height above the wheels:
     // out of contact the aircraft is drawn that much lower, so its wheels sit at their true height
-    const restOffset = drawnRestOffset(callsign, entry, now)
+    // (a hovering type at its height over the sampled terrain)
+    const restOffset = reportedOffset(callsign, entry, now, sampledTerrainHeight)
     const drawnReportedHeight = reportedEllipsoidHeight - restOffset
 
     // Calculate altitude above ground level (AGL) for ground detection
@@ -1364,10 +1703,9 @@ function runInterpolationFrame() {
     // Determine ground blend weight (0 = fully airborne/reported, 1 = fully on terrain)
     let groundBlendWeight: number
     let groundBlendDescending = false
-    const isLowSpeed = entry.interpolatedGroundspeed < 5
 
-    if (isLowSpeed) {
-      // Very low speed = definitely on ground, full terrain clamping
+    if (isSlowOnGround(entry)) {
+      // Very low speed = on the ground, full terrain clamping
       groundBlendWeight = 1.0
     } else if (entry.heightAboveGround !== null) {
       // The source reports its height above ground: on the sampled terrain in contact, at the reported height
@@ -1650,6 +1988,7 @@ function runInterpolationFrame() {
       sharedTypeRestConfirmedRef.current.delete(callsign)
       sharedRestOffsetStateRef.current.delete(callsign)
       sharedContactHoldStateRef.current.delete(callsign)
+      sharedHoverStateRef.current.delete(callsign)
       clearRaisedRest(callsign)
     }
   }

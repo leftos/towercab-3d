@@ -239,7 +239,8 @@ async function run(scenario: Scenario): Promise<Run> {
     app.useVatsimStore.setState({ referencePosition: reference })
     // biome-ignore lint/correctness/useHookAtTopLevel: this is the interpolation singleton, driven outside React
     const map = app.hook.useAircraftInterpolation()
-    const terrain = scenario.noTerrain ? [] : [[CALLSIGN, { height: TERRAIN_M, slopeDegrees: 0 }] as const]
+    const sample = { height: TERRAIN_M, slopeDegrees: 0, latitude: LAT, longitude: LON, paired: null }
+    const terrain = scenario.noTerrain ? [] : [[CALLSIGN, sample] as const]
     app.hook.setInterpolationTerrainData(new Map(terrain), 0)
     const { samples } = scenario
     const endMs = samples[samples.length - 1].t * 1000

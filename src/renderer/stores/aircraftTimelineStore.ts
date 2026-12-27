@@ -69,6 +69,7 @@ import {
   VNAS_STOP_WINDOW_MS,
 } from '@/constants'
 import { haversineDistanceFt } from '@/utils/aircraft/geoMath'
+import { HOVER_MAX_REST_METERS, isLevelStep, type SilenceAround } from '@/utils/aircraft/hoverContact'
 import {
   closedGap,
   type DrawnPose,
@@ -89,6 +90,7 @@ import {
 } from '@/utils/aircraft/reportEase'
 import {
   forgetCallsign,
+  isHoveringType,
   isRestingTypeChange,
   namesType,
   recordRestingSample,
@@ -96,6 +98,7 @@ import {
   restingHeightSourceFor,
 } from '@/utils/aircraft/restingHeight'
 import { type EndSpeeds, speedAtSamplesEnd, travelPastSamplesEnd } from '@/utils/aircraft/samplesEnd'
+import { TERRAIN_RESAMPLE_DISTANCE_METERS } from '@/utils/aircraft/terrainSampling'
 import { knotsToMps, mpsToKnots } from '@/utils/coordinates'
 import type {
   AircraftDataSource,
@@ -242,6 +245,9 @@ interface AircraftTimelineStore {
   startPruneTimer: () => void
   stopPruneTimer: () => void
   clear: () => void
+
+  /** How many times timelines were loaded in place of what was there (`loadImportedTimelines`, `loadReplaySnapshots`) */
+  loads: number
 
   // Getters - called by rendering
   getInterpolatedState: (callsign: string, now: number) => TimelineInterpolationResult | null
@@ -473,13 +479,15 @@ interface CadenceIntervals {
  * @param observations - Array of observations (oldest first), the list the aircraft is drawn from
  *                       (`filterObservationsForSource`)
  * @param maxIntervals - Number of consecutive pairs, newest last, to look at
- * @param newestStopped - Whether the list's newest sample is a stopped vNAS sample (`isNewestStopped`)
+ * @param newestStopped - Whether the list's newest sample is a stopped vNAS sample (`isNewestStill`)
+ * @param hovers - Whether the aircraft's type is one that hovers (`isHoveringType`)
  * @returns The intervals, and whether every one was a stopped aircraft's still interval
  */
 function calculateObservationIntervals(
   observations: AircraftObservation[],
   maxIntervals: number,
   newestStopped: boolean,
+  hovers: boolean,
 ): CadenceIntervals {
   const intervals: number[] = []
   let stillCount = 0
@@ -490,7 +498,8 @@ function calculateObservationIntervals(
     const next = observations[i + 1]
     const interval = next.receivedAt - previous.receivedAt
     if (interval <= 0) continue
-    if (newestStopped && interval <= VNAS_PREFERENCE_THRESHOLD_MS && isStillVnasInterval(previous, next)) {
+    const isStill = newestStopped && interval <= VNAS_PREFERENCE_THRESHOLD_MS
+    if (isStill && isStillVnasInterval(previous, next, hovers)) {
       intervals.push(VNAS_CADENCE_MS)
       stillCount++
     } else if (carriesCadence(previous, next, interval)) {
@@ -501,13 +510,36 @@ function calculateObservationIntervals(
   return { intervals, allStill: stillCount > 0 && stillCount === intervals.length }
 }
 
-/** Whether two consecutive observations are vNAS samples the aircraft stood still across (under STOPPED_SPEED_KTS). */
-function isStillVnasInterval(previous: AircraftObservation, next: AircraftObservation): boolean {
-  return previous.source === 'vnas' && next.source === 'vnas' && stepSpeedKts(previous, next) < STOPPED_SPEED_KTS
+/**
+ * Whether two consecutive observations are vNAS samples the aircraft stood still across: under STOPPED_SPEED_KTS and,
+ * for a type that hovers, with its height still too, since one climbing straight up is moving.
+ */
+function isStillVnasInterval(previous: AircraftObservation, next: AircraftObservation, hovers: boolean): boolean {
+  if (previous.source !== 'vnas' || next.source !== 'vnas') return false
+  return stepSpeedKts(previous, next) < STOPPED_SPEED_KTS && (!hovers || isHeightStill(previous, next))
+}
+
+/** Whether the height above ground held from one sample to the next (`isLevelStep`), or one of them carries none. */
+function isHeightStill(previous: AircraftObservation, next: AircraftObservation): boolean {
+  if (previous.heightAboveGround === undefined || next.heightAboveGround === undefined) return true
+  return isLevelStep(previous.heightAboveGround, next.heightAboveGround)
 }
 
 /**
- * Whether the newest observation of a list is a stopped vNAS sample for the display-delay and prune rules: it is one
+ * Whether the newest observation is a stopped vNAS sample for the display delay: `isNewestStopped`, and for a type that
+ * hovers its height did not move over the last step either.
+ */
+function isNewestStill(observations: AircraftObservation[], callsign: string, aircraftType: string | null): boolean {
+  if (!isNewestStopped(observations, callsign, aircraftType)) return false
+  if (!isHoveringType(aircraftType)) return true
+  const newest = observations[observations.length - 1]
+  const previous = vnasSampleOneStepBefore(observations, newest)
+  return previous === null || isHeightStill(previous, newest)
+}
+
+/**
+ * Whether the newest observation of a list is a stopped vNAS sample for the prune rules, and for the display delay's
+ * (`isNewestStill`): it is one
  * (`isStoppedVnasSample`), or it is on the ground and its trailing still run spans at least VNAS_STOP_WINDOW_MS. The
  * stop test looks back only VNAS_STOP_WINDOW_MS, so it misses a parked aircraft whose samples come further apart; the
  * run crosses still gaps of any length. Exported for tests.
@@ -520,36 +552,39 @@ export function isNewestStopped(
   const newest = observations[observations.length - 1]
   if (newest?.source !== 'vnas') return false
   if (isStoppedVnasSample(observations, observations.length - 1, callsign, aircraftType)) return true
-  const onGround = isAtRestingHeight(newest, restingHeightFor(callsign, aircraftType))
-  return onGround && stillRunSpanMs(observations, newest) >= VNAS_STOP_WINDOW_MS
+  const onGround = isAtRestingHeight(newest, restingHeightFor(callsign, aircraftType), aircraftType)
+  return onGround && stillRunSpanMs(observations, newest, isHoveringType(aircraftType)) >= VNAS_STOP_WINDOW_MS
 }
 
 /**
  * How long a list's trailing still run (`stillRunStartAt`) spans up to its newest sample (ms). A run back to the oldest
  * sample is measured from the list's first vNAS sample, so a lone sample spans 0.
  */
-function stillRunSpanMs(observations: AircraftObservation[], newest: AircraftObservation): number {
+function stillRunSpanMs(observations: AircraftObservation[], newest: AircraftObservation, hovers: boolean): number {
   const firstVnas = observations.find((obs) => obs.source === 'vnas') ?? newest
-  return newest.observedAt - Math.max(stillRunStartAt(observations), firstVnas.observedAt)
+  return newest.observedAt - Math.max(stillRunStartAt(observations, hovers), firstVnas.observedAt)
 }
 
 /**
  * Whether a sample's height over the aircraft's resting height (`rest`; the raw height while it has none) is at or
- * below the contact exit height. Never for a sample without a height.
+ * below the contact exit height. Never for a sample without a height. A type that hovers has no resting height, and vNAS
+ * is silent for it while nothing changes, on the ground or in a still hover: a raw height of HOVER_MAX_REST_METERS or
+ * less.
  */
-function isAtRestingHeight(sample: AircraftObservation, rest: number | null): boolean {
+function isAtRestingHeight(sample: AircraftObservation, rest: number | null, aircraftType: string | null): boolean {
   const height = sample.heightAboveGround
+  if (isHoveringType(aircraftType)) return height !== undefined && height <= HOVER_MAX_REST_METERS
   return height !== undefined && height - (rest ?? 0) <= CONTACT_EXIT_HEIGHT_METERS
 }
 
 /**
- * Per sample, its still run's start (`stillRunStartAt`) and the observed time of the sample before it in the list that
- * start was found in. A value holds no observation: each sample keeping the one before it alive would keep every pruned
- * sample of a parked run. Exported for tests.
+ * Per sample, its still run's start (`stillRunStartAt`), the observed time of the sample before it in the list that
+ * start was found in, and whether it was found for a type that hovers. A value holds no observation: each sample
+ * keeping the one before it alive would keep every pruned sample of a parked run. Exported for tests.
  */
 export const stillRunStartCache = new WeakMap<
   AircraftObservation,
-  { previousObservedAt: number | null; startAt: number }
+  { previousObservedAt: number | null; hovers: boolean; startAt: number }
 >()
 
 /**
@@ -557,20 +592,20 @@ export const stillRunStartCache = new WeakMap<
  * sample, going back from the newest sample over still vNAS steps (`isStillVnasInterval`). Display time before it
  * still shows the aircraft moving, so the stopped delay rules wait for display time to reach it. A run back to the
  * list's oldest sample starts at -Infinity, since before that sample the aircraft is drawn held there, at rest. Found
- * once per sample and the sample before it in the list. Exported for tests.
+ * once per sample, the sample before it in the list, and whether the type hovers. Exported for tests.
  */
-export function stillRunStartAt(observations: AircraftObservation[]): number {
+export function stillRunStartAt(observations: AircraftObservation[], hovers: boolean): number {
   const walked: number[] = []
   let startAt = Number.NEGATIVE_INFINITY
   for (let i = observations.length - 1; i >= 0; i--) {
     const previous = i > 0 ? observations[i - 1] : null
     const cached = stillRunStartCache.get(observations[i])
-    if (cached !== undefined && cached.previousObservedAt === (previous?.observedAt ?? null)) {
+    if (cached?.hovers === hovers && cached.previousObservedAt === (previous?.observedAt ?? null)) {
       startAt = cached.startAt
       break
     }
     walked.push(i)
-    if (previous !== null && !isStillVnasInterval(previous, observations[i])) {
+    if (previous !== null && !isStillVnasInterval(previous, observations[i], hovers)) {
       startAt = observations[i].observedAt
       break
     }
@@ -578,6 +613,7 @@ export function stillRunStartAt(observations: AircraftObservation[]): number {
   for (const i of walked) {
     stillRunStartCache.set(observations[i], {
       previousObservedAt: i > 0 ? observations[i - 1].observedAt : null,
+      hovers,
       startAt,
     })
   }
@@ -600,9 +636,13 @@ function carriesCadence(previous: AircraftObservation, next: AircraftObservation
 
 /**
  * Whether each sample marks a stop, decided once per sample: only the samples before it decide it. A decision made
- * with one resting height (or none) is made again once the aircraft's resting height is another.
+ * with one resting height (or none) is made again once the aircraft's resting height is another, or its type becomes or
+ * stops being one that hovers.
  */
-const stoppedSampleCache = new WeakMap<AircraftObservation, { stopped: boolean; rest: number | null }>()
+const stoppedSampleCache = new WeakMap<
+  AircraftObservation,
+  { stopped: boolean; rest: number | null; hovers: boolean }
+>()
 
 /**
  * Whether the sample at `index` is a vNAS sample of an aircraft standing on the ground, so the silence after it is
@@ -618,10 +658,12 @@ export function isStoppedVnasSample(
 ): boolean {
   const sample = observations[index]
   const rest = restingHeightFor(callsign, aircraftType)
+  const hovers = isHoveringType(aircraftType)
   const cached = stoppedSampleCache.get(sample)
-  if (cached !== undefined && cached.rest === rest) return cached.stopped
-  const stopped = sample.source === 'vnas' && isAtRestingHeight(sample, rest) && hasStopped(observations, sample)
-  stoppedSampleCache.set(sample, { stopped, rest })
+  if (cached !== undefined && cached.rest === rest && cached.hovers === hovers) return cached.stopped
+  const stopped =
+    sample.source === 'vnas' && isAtRestingHeight(sample, rest, aircraftType) && hasStopped(observations, sample)
+  stoppedSampleCache.set(sample, { stopped, rest, hovers })
   return stopped
 }
 
@@ -927,13 +969,49 @@ function taxiSpeedAtSamplesEnd(
   observations: AircraftObservation[],
   before: AircraftObservation,
   rest: number | null,
+  aircraftType: string | null,
 ): number | null {
-  if (before.source !== 'vnas' || !isAtRestingHeight(before, rest)) return null
+  if (before.source !== 'vnas' || !isAtRestingHeight(before, rest, aircraftType)) return null
   const speeds = endSpeedsAt(observations, before)
   const speedKts = speedAtSamplesEnd(speeds)
   if (speedKts >= SAMPLES_END_MAX_SPEED_KTS) return null
   const earlierKts = earlierSpeedKts(observations, before)
   return earlierKts === null || isOnTakeoffRoll(speeds, earlierKts) ? null : speedKts
+}
+
+/**
+ * What the vNAS sample at `index` says about the silence around it, for the contact of a type that hovers. The aircraft
+ * stands after a stopped sample, and after one the taxi rule brings it to a stand from; vNAS sends each second while
+ * anything moves, so it stood at most about a second later. It moved when it lies further from the sample before it than
+ * the taxi rule expects it to roll out (`isBeyondRollOut`).
+ */
+export function silenceAround(
+  observations: AircraftObservation[],
+  index: number,
+  callsign: string,
+  aircraftType: string | null,
+): SilenceAround {
+  const sample = observations[index]
+  const rest = restingHeightFor(callsign, aircraftType)
+  const previous = newestVnasSampleIn(observations, Number.NEGATIVE_INFINITY, sample.observedAt - 1)
+  const taxiKts = previous && taxiSpeedAtSamplesEnd(observations, previous, rest, aircraftType)
+  return {
+    stands:
+      isStoppedVnasSample(observations, index, callsign, aircraftType) ||
+      taxiSpeedAtSamplesEnd(observations, sample, rest, aircraftType) !== null,
+    moved: previous !== null && isBeyondRollOut(previous, sample, taxiKts),
+  }
+}
+
+/**
+ * Whether a vNAS sample lies further from the one before it than the aircraft rolls out from there, at the speed the
+ * taxi rule gives it (`taxiSpeedAtSamplesEnd`; null for no roll-out), plus STOPPED_SPEED_KTS over the time between them.
+ */
+function isBeyondRollOut(previous: AircraftObservation, sample: AircraftObservation, taxiKts: number | null): boolean {
+  const elapsedMs = sample.observedAt - previous.observedAt
+  const rollOutMeters =
+    taxiKts === null ? 0 : (knotsToMps(taxiKts) * travelPastSamplesEnd(taxiKts, elapsedMs).travelMs) / 1000
+  return stepMeters(previous, sample) >= rollOutMeters + (knotsToMps(STOPPED_SPEED_KTS) * elapsedMs) / 1000
 }
 
 /**
@@ -945,9 +1023,10 @@ function motionPastSample(
   observations: AircraftObservation[],
   before: AircraftObservation,
   rest: number | null,
+  aircraftType: string | null,
   elapsedMs: number,
 ): ForwardMotion {
-  const taxiKts = taxiSpeedAtSamplesEnd(observations, before, rest)
+  const taxiKts = taxiSpeedAtSamplesEnd(observations, before, rest, aircraftType)
   if (taxiKts === null) {
     const travelMs = Math.min(elapsedMs, MAX_EXTRAPOLATION_TIME)
     return { speedKts: before.groundspeed, travelMs, drawnSpeedKts: before.groundspeed, stands: false, waits: false }
@@ -1146,11 +1225,74 @@ function survivesPrune(timeline: AircraftTimeline, now: number): boolean {
 }
 
 /** The newest observation that carries a height above ground, or null when none does. */
-function newestHeightSample(observations: AircraftObservation[]): AircraftObservation | null {
+export function newestHeightSample(observations: AircraftObservation[]): AircraftObservation | null {
   for (let i = observations.length - 1; i >= 0; i--) {
     if (observations[i].heightAboveGround !== undefined) return observations[i]
   }
   return null
+}
+
+/** The samples a frame is drawn from, and the fraction drawn between them */
+interface DrawnBracket {
+  /** The bracket's earlier sample, or the sample held or extrapolated from; null before the first drawn sample */
+  before: AircraftObservation | null
+  /** The bracket's later sample, or null without a bracket; before the first drawn sample, the sample read */
+  after: AircraftObservation | null
+  /** The bracket fraction drawn (`bracketFraction`), read only with a bracket */
+  t: number
+}
+
+/**
+ * A report this far (m) from a silent hovering type's last sample shows that the aircraft left it: an estimate, beyond a
+ * hover's drift and the rounding of VATSIM's positions
+ */
+const SILENT_HOVER_MAX_DRIFT_METERS = 50
+
+/**
+ * A report whose altitude is over this far (25 ft) from a silent hovering type's last sample's shows that it climbed or
+ * descended since. Over the largest step in the reported altitude of a parked aircraft in a recorded session (18.4 ft)
+ */
+const SILENT_HOVER_CLIMB_MIN_METERS = 25 * FEET_TO_METERS
+
+/**
+ * The farthest (m) from its bracket's own position an aircraft is drawn over the ground the source reads there: an
+ * estimate, over the frame a new bracket starts behind (2 m at 80 kt and 20 fps)
+ */
+const SOURCE_GROUND_MAX_OFFSET_METERS = 10
+
+/** Whether a report shows an aircraft moving, or elsewhere than a silent hovering type's last sample. */
+function hasLeftHover(sample: AircraftObservation, report: AircraftObservation): boolean {
+  if (report.groundspeed >= VATSIM_MOVING_MIN_SPEED_KTS) return true
+  return stepMeters(sample, report) >= SILENT_HOVER_MAX_DRIFT_METERS
+}
+
+/**
+ * The height above ground (m) of a silent hovering type at a sample or report drawn: its last sample's, and what the
+ * altitude moved since when that is over SILENT_HOVER_CLIMB_MIN_METERS.
+ */
+function silentHeightAt(sample: AircraftObservation, height: number, drawn: AircraftObservation): number {
+  const climbed = drawn.altitude - sample.altitude
+  return Math.abs(climbed) > SILENT_HOVER_CLIMB_MIN_METERS ? height + climbed : height
+}
+
+/**
+ * The height a hovering type is drawn at through the silence after its newest sample with one: that sample's, moved by
+ * what the reports drawn show it climbed or descended (`silentHeightAt`); null once a report since, up to the newest one
+ * drawn, shows that it left (`hasLeftHover`).
+ */
+function silentHoverHeight(
+  observations: AircraftObservation[],
+  sample: AircraftObservation,
+  { before, after, t }: DrawnBracket & { before: AircraftObservation },
+): number | null {
+  const height = sample.heightAboveGround
+  if (height === undefined) return null
+  const newestDrawn = after ?? before
+  const reportsSince = observations.slice(observations.lastIndexOf(sample) + 1)
+  const hasLeft = reportsSince.some((o) => o.observedAt <= newestDrawn.observedAt && hasLeftHover(sample, o))
+  if (hasLeft) return null
+  const from = silentHeightAt(sample, height, before)
+  return after === null ? from : lerp(from, silentHeightAt(sample, height, after), t)
 }
 
 /**
@@ -1159,30 +1301,70 @@ function newestHeightSample(observations: AircraftObservation[]): AircraftObserv
  * Lerped between two bracketing samples that both carry it; while extrapolating or held, the nearest sample's.
  * Null when a bracketing sample lacks it, and once the newest sample carrying it was received
  * `VNAS_PREFERENCE_THRESHOLD_MS` or more ago, so an aircraft fallen back to VATSIM is treated as a source
- * without height.
+ * without height. A type that hovers keeps a height in both cases once display time has reached the newest sample with
+ * one, until a report shows that it left (`silentHoverHeight`).
  *
  * Args:
  *   observations: The drawn list.
- *   before: The bracket's earlier sample, or the sample held or extrapolated from; null before the first drawn sample.
- *   after: The bracket's later sample, or null without a bracket; before the first drawn sample, the sample read.
- *   t: The bracket fraction drawn (`bracketFraction`), read only with a bracket.
+ *   bracket: The samples the frame is drawn from.
  *   now: The frame's time (ms).
+ *   hovers: Whether the aircraft's type is one that hovers (`isHoveringType`).
  */
 function heightAboveGroundAt(
   observations: AircraftObservation[],
-  before: AircraftObservation | null,
-  after: AircraftObservation | null,
-  t: number,
+  { before, after, t }: DrawnBracket,
   now: number,
+  hovers: boolean,
 ): number | null {
-  const newestWithHeight = newestHeightSample(observations)
-  if (!newestWithHeight || now - newestWithHeight.receivedAt >= VNAS_PREFERENCE_THRESHOLD_MS) return null
+  const newest = newestHeightSample(observations)
+  if (!newest) return null
+  const isRecent = now - newest.receivedAt < VNAS_PREFERENCE_THRESHOLD_MS
+  const height = isRecent ? bracketHeight({ before, after, t }) : null
+  if (height !== null || !hovers || !before || before.observedAt < newest.observedAt) return height
+  return silentHoverHeight(observations, newest, { before, after, t })
+}
 
+/** The height above ground a bracket is drawn at, or its one sample's; null when a sample of it carries none. */
+function bracketHeight({ before, after, t }: DrawnBracket): number | null {
   if (before && after) {
     if (before.heightAboveGround === undefined || after.heightAboveGround === undefined) return null
     return lerp(before.heightAboveGround, after.heightAboveGround, t)
   }
   return (before ?? after)?.heightAboveGround ?? null
+}
+
+/**
+ * Whether `sourceGroundHeightAt` reads the ground where the aircraft is drawn: near the place the bracket gives, between
+ * two samples that carry a height, or held at its first sample. Past the newest sample, on the way to the first one, or
+ * while the aircraft is still drawn on its way back from a dropout, it is another place's.
+ */
+function isSourceGroundCurrent(
+  { before, after, t }: DrawnBracket,
+  drawn: { latitude: number; longitude: number },
+): boolean {
+  if (after?.heightAboveGround === undefined) return false
+  if (before !== null && before.heightAboveGround === undefined) return false
+  const from = before ?? after
+  const latitude = lerp(from.latitude, after.latitude, t)
+  const longitude = lerp(from.longitude, after.longitude, t)
+  const meters = haversineDistanceFt(drawn.latitude, drawn.longitude, latitude, longitude) * FEET_TO_METERS
+  return meters <= (before === null ? TERRAIN_RESAMPLE_DISTANCE_METERS : SOURCE_GROUND_MAX_OFFSET_METERS)
+}
+
+/** The ground's height in the source's own world at a sample (m, ellipsoidal), or null when it carries no height. */
+function sampleSourceGround(sample: AircraftObservation | null): number | null {
+  return sample?.heightAboveGround === undefined ? null : sample.altitude - sample.heightAboveGround
+}
+
+/**
+ * The ground's height in the source's own world at the displayed instant (m, ellipsoidal): between two samples that
+ * carry a height, else at the one of them that does, else at the newest such sample held; null without one.
+ */
+function sourceGroundHeightAt(observations: AircraftObservation[], { before, after, t }: DrawnBracket): number | null {
+  const from = sampleSourceGround(before)
+  const to = sampleSourceGround(after)
+  if (from !== null && to !== null) return lerp(from, to, t)
+  return from ?? to ?? sampleSourceGround(newestHeightSample(observations))
 }
 
 /**
@@ -1398,13 +1580,15 @@ function updateDynamicDelayState(
 ): DynamicDelayState {
   // Filter observations to prefer vNAS when active (same logic as interpolation)
   const filteredObs = filterObservationsForSource(observations, now)
-  const newestStopped = isNewestStopped(filteredObs, aircraft.callsign, aircraft.aircraftType)
+  const hovers = isHoveringType(aircraft.aircraftType)
+  const newestStopped = isNewestStill(filteredObs, aircraft.callsign, aircraft.aircraftType)
 
   // Calculate intervals from filtered observations
   const { intervals, allStill } = calculateObservationIntervals(
     filteredObs,
     DYNAMIC_DELAY_INTERVAL_WINDOW,
     newestStopped,
+    hovers,
   )
 
   // Calculate target delay
@@ -1431,7 +1615,7 @@ function updateDynamicDelayState(
   const anchor = filteredObs[0]
   const anchorOffsetMs = existingState.lastAnchorOffsetMs ?? anchor.observedAt - anchor.receivedAt
   const displayTime = now + anchorOffsetMs - existingState.currentDelayMs
-  const snaps = allStill && displayTime >= stillRunStartAt(filteredObs)
+  const snaps = allStill && displayTime >= stillRunStartAt(filteredObs, hovers)
   return {
     currentDelayMs: snaps ? Math.min(existingState.currentDelayMs, targetDelayMs) : existingState.currentDelayMs,
     targetDelayMs,
@@ -1958,7 +2142,8 @@ function motionFromReport(report: AircraftObservation, frame: ReportFrame): Forw
   }
   const { callsign, metadata } = frame.timeline
   const rest = restingHeightFor(callsign, metadata.aircraftType)
-  return motionPastSample(frame.observations, report, rest, frame.displayTime - report.observedAt)
+  const elapsedMs = frame.displayTime - report.observedAt
+  return motionPastSample(frame.observations, report, rest, metadata.aircraftType, elapsedMs)
 }
 
 /** Where and with what heading the last live frame drew the aircraft, when this one follows it; else undefined. */
@@ -2991,6 +3176,8 @@ function interpolateTimeline(
     }
   }
 
+  const hovers = isHoveringType(metadata.aircraftType)
+
   // Update dynamic delay state if enabled.
   // This applies smooth transitions and handles extrapolation bumps.
   // The updated state is returned so the caller can persist it for next frame.
@@ -2998,7 +3185,8 @@ function interpolateTimeline(
   if (dynamicDelay) {
     // The stopped rate waits until display time reaches where the aircraft came to rest
     const newestStopped =
-      isNewestStopped(observations, callsign, metadata.aircraftType) && displayTime >= stillRunStartAt(observations)
+      isNewestStill(observations, callsign, metadata.aircraftType) &&
+      displayTime >= stillRunStartAt(observations, hovers)
     newDynamicDelay = delayAfterFrame(dynamicDelay, liveState, {
       now,
       isExtrapolating,
@@ -3009,7 +3197,7 @@ function interpolateTimeline(
     })
   }
 
-  const heightAboveGround = heightAboveGroundAt(observations, before, after, t, now)
+  const heightAboveGround = heightAboveGroundAt(observations, { before, after, t }, now, hovers)
   // The run and the last two heights read samples up to the bracket's `after`, never beyond; while extrapolating or
   // held, up to `before`. Only an aircraft without a resting height of its own reads them: lane B reads the run, and
   // the pair confirms a resting height learned only from its type
@@ -3033,6 +3221,8 @@ function interpolateTimeline(
       onGround: drawingGroundFlag(groundFlagSource, heightAboveGround),
       reportedAirborne: heightAboveGround === null && reportedAirborneOf(observations, groundFlagSource),
       heightAboveGround,
+      sourceGroundHeight: hovers ? sourceGroundHeightAt(observations, { before, after, t }) : null,
+      sourceGroundIsCurrent: hovers && isSourceGroundCurrent({ before, after, t }, { latitude, longitude }),
       settleRun,
       lastTwoHeights,
       raisedRestInput,
@@ -3069,6 +3259,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
   dynamicDelays: new Map(),
   reconciliationStates: new Map(),
   pruneTimer: null,
+  loads: 0,
 
   /**
    * Add a single observation for an aircraft
@@ -3726,6 +3917,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
   loadReplaySnapshots: (snapshots) => {
     // Clear existing data
     get().clear()
+    set({ loads: get().loads + 1 })
 
     if (snapshots.length === 0) return
 
@@ -3799,6 +3991,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
   loadImportedTimelines: (serialized) => {
     get().clear()
+    set({ loads: get().loads + 1 })
 
     if (serialized.length === 0) return
 

@@ -1,6 +1,13 @@
 import * as Cesium from 'cesium'
 import { useEffect, useRef, useState } from 'react'
-import { GROUNDSPEED_THRESHOLD_KNOTS, LOW_ALTITUDE_AGL_THRESHOLD_M } from '../constants/rendering'
+import {
+  isTerrainSampled,
+  type PairedTerrain,
+  pairableSourceGround,
+  pairedTerrainAfter,
+  TERRAIN_RESAMPLE_DISTANCE_METERS,
+  TERRAIN_SAMPLE_INTERVAL_MS,
+} from '@/utils/aircraft/terrainSampling'
 import { geoidService } from '../services/GeoidService'
 import { getHeightAndSlopeFromPolygons } from '../terrain/FlatteningTerrainProvider'
 import type { InterpolatedAircraftState } from '../types/vatsim'
@@ -11,16 +18,21 @@ export interface TerrainData {
   height: number
   /** Terrain slope angle in degrees (positive = uphill in direction of travel) */
   slopeDegrees: number
+  /** Where it was sampled (degrees) */
+  latitude: number
+  longitude: number
+  /**
+   * The newest sample asked for while the source's ground under the aircraft was known, this one or an earlier one; null
+   * before one, and always for a type that does not hover
+   */
+  paired: PairedTerrain | null
 }
 
 /** Distance in meters to sample ahead/behind for slope calculation */
 const SLOPE_SAMPLE_DISTANCE_M = 15
 
-/** Minimum distance in meters an aircraft must move before re-sampling terrain */
-const MIN_MOVEMENT_FOR_RESAMPLE_M = 2
-
 /** Last sampled positions for each aircraft (to avoid redundant sampling) */
-const lastSampledPositions = new Map<string, { lat: number; lon: number; heading: number }>()
+const lastSampledPositions = new Map<string, { lat: number; lon: number; heading: number; isPaired: boolean }>()
 
 /**
  * Calculate approximate distance in meters between two lat/lon points
@@ -35,16 +47,26 @@ function approxDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: nu
   return R * Math.sqrt(dLat * dLat + x * x)
 }
 
+/** An aircraft's height over the airport's elevation (m), both ellipsoidal: its drawn altitude is */
+function heightOverAirport(aircraft: InterpolatedAircraftState, groundElevationMeters: number): number {
+  const { interpolatedLatitude, interpolatedLongitude, interpolatedAltitude } = aircraft
+  return (
+    interpolatedAltitude -
+    geoidService.mslToEllipsoidal(interpolatedLatitude, interpolatedLongitude, groundElevationMeters)
+  )
+}
+
 /**
- * Check if aircraft has moved enough to warrant re-sampling terrain
+ * Check if aircraft has moved enough to warrant re-sampling terrain, or its last sample could be paired only now
  */
-function needsResample(callsign: string, lat: number, lon: number, heading: number): boolean {
+function needsResample(callsign: string, lat: number, lon: number, heading: number, canPair: boolean): boolean {
   const last = lastSampledPositions.get(callsign)
   if (!last) return true // Never sampled, needs sample
+  if (canPair && !last.isPaired) return true
 
   // Check if position changed significantly
   const distance = approxDistanceMeters(last.lat, last.lon, lat, lon)
-  if (distance >= MIN_MOVEMENT_FOR_RESAMPLE_M) return true
+  if (distance >= TERRAIN_RESAMPLE_DISTANCE_METERS) return true
 
   // Check if heading changed significantly (affects slope sample points)
   const headingDiff = Math.abs(heading - last.heading)
@@ -94,6 +116,7 @@ export function useGroundAircraftTerrain(
         lat: number
         lon: number
         heading: number
+        sourceGroundHeight: number | null
       }> = []
 
       // Updates to apply from polygon cache hits
@@ -104,27 +127,18 @@ export function useGroundAircraftTerrain(
         heading: number
         height: number
         slopeDegrees: number
+        sourceGroundHeight: number | null
       }> = []
 
       // Collect aircraft that need terrain data:
       // 1. Ground aircraft (groundspeed < 40kts) - definitely on the ground
-      // 2. Low altitude aircraft (< 300m AGL) - likely landing/departing
+      // 2. Low altitude aircraft (< 300m AGL) - likely landing/departing, and hovering types low over any ground
       // 3. Only re-sample if aircraft has moved significantly
       for (const aircraft of interpolatedAircraft.values()) {
         if (samplingInProgressRef.current.has(aircraft.callsign)) continue
 
-        const isOnGround = aircraft.interpolatedGroundspeed < GROUNDSPEED_THRESHOLD_KNOTS
-        // Convert MSL ground elevation to ellipsoidal for accurate AGL calculation
-        // (aircraft.interpolatedAltitude is in ellipsoidal coordinates)
-        const groundElevationEllipsoidal = geoidService.mslToEllipsoidal(
-          aircraft.interpolatedLatitude,
-          aircraft.interpolatedLongitude,
-          groundElevationMeters,
-        )
-        const altitudeAgl = aircraft.interpolatedAltitude - groundElevationEllipsoidal
-        const isLowAltitude = altitudeAgl < LOW_ALTITUDE_AGL_THRESHOLD_M
-
-        if (isOnGround || isLowAltitude) {
+        if (isTerrainSampled(aircraft, heightOverAirport(aircraft, groundElevationMeters))) {
+          const sourceGroundHeight = pairableSourceGround(aircraft)
           // Skip if aircraft hasn't moved enough since last sample
           if (
             !needsResample(
@@ -132,6 +146,7 @@ export function useGroundAircraftTerrain(
               aircraft.interpolatedLatitude,
               aircraft.interpolatedLongitude,
               aircraft.interpolatedHeading,
+              sourceGroundHeight !== null,
             )
           ) {
             continue
@@ -155,6 +170,7 @@ export function useGroundAircraftTerrain(
               heading: aircraft.interpolatedHeading,
               height: cachedData.height,
               slopeDegrees: cachedData.slopeDegrees,
+              sourceGroundHeight,
             })
           } else {
             // Cache miss - needs actual terrain sampling (aircraft in non-flattened area)
@@ -163,6 +179,7 @@ export function useGroundAircraftTerrain(
               lat: aircraft.interpolatedLatitude,
               lon: aircraft.interpolatedLongitude,
               heading: aircraft.interpolatedHeading,
+              sourceGroundHeight,
             })
           }
         }
@@ -176,12 +193,21 @@ export function useGroundAircraftTerrain(
             updated.set(hit.callsign, {
               height: hit.height,
               slopeDegrees: hit.slopeDegrees,
+              latitude: hit.lat,
+              longitude: hit.lon,
+              paired: pairedTerrainAfter(updated.get(hit.callsign)?.paired, {
+                height: hit.height,
+                latitude: hit.lat,
+                longitude: hit.lon,
+                sourceGroundHeight: hit.sourceGroundHeight,
+              }),
             })
             // Update last sampled position
             lastSampledPositions.set(hit.callsign, {
               lat: hit.lat,
               lon: hit.lon,
               heading: hit.heading,
+              isPaired: hit.sourceGroundHeight !== null,
             })
           }
           return updated
@@ -275,18 +301,26 @@ export function useGroundAircraftTerrain(
               const slopeRadians = Math.atan2(heightDiff, horizontalDist)
               const slopeDegrees = Cesium.Math.toDegrees(slopeRadians)
 
-              updated.set(mapping.callsign, {
-                height: centerHeight,
-                slopeDegrees,
-              })
-
-              // Update last sampled position on successful sample
+              // Update the terrain and the last sampled position on successful sample
               const aircraft = needsTerrainSampling.find((a) => a.callsign === mapping.callsign)
               if (aircraft) {
+                updated.set(mapping.callsign, {
+                  height: centerHeight,
+                  slopeDegrees,
+                  latitude: aircraft.lat,
+                  longitude: aircraft.lon,
+                  paired: pairedTerrainAfter(updated.get(mapping.callsign)?.paired, {
+                    height: centerHeight,
+                    latitude: aircraft.lat,
+                    longitude: aircraft.lon,
+                    sourceGroundHeight: aircraft.sourceGroundHeight,
+                  }),
+                })
                 lastSampledPositions.set(mapping.callsign, {
                   lat: aircraft.lat,
                   lon: aircraft.lon,
                   heading: aircraft.heading,
+                  isPaired: aircraft.sourceGroundHeight !== null,
                 })
               }
 
@@ -303,7 +337,7 @@ export function useGroundAircraftTerrain(
             samplingInProgressRef.current.delete(a.callsign)
           }
         })
-    }, 333) // 3x per second - balanced for responsiveness vs terrain provider load
+    }, TERRAIN_SAMPLE_INTERVAL_MS) // 3x per second - balanced for responsiveness vs terrain provider load
 
     return () => clearInterval(intervalId)
   }, [viewer, terrainProvider, interpolatedAircraft, groundElevationMeters])
@@ -324,18 +358,7 @@ export function useGroundAircraftTerrain(
           continue
         }
 
-        const isOnGround = aircraft.interpolatedGroundspeed < GROUNDSPEED_THRESHOLD_KNOTS
-        // Convert MSL ground elevation to ellipsoidal for accurate AGL calculation
-        const groundElevationEllipsoidal = geoidService.mslToEllipsoidal(
-          aircraft.interpolatedLatitude,
-          aircraft.interpolatedLongitude,
-          groundElevationMeters,
-        )
-        const altitudeAgl = aircraft.interpolatedAltitude - groundElevationEllipsoidal
-        const isLowAltitude = altitudeAgl < LOW_ALTITUDE_AGL_THRESHOLD_M
-
-        // Only remove terrain data if aircraft is both fast AND high altitude
-        if (!isOnGround && !isLowAltitude) {
+        if (!isTerrainSampled(aircraft, heightOverAirport(aircraft, groundElevationMeters))) {
           updated.delete(callsign)
           lastSampledPositions.delete(callsign)
           changed = true
