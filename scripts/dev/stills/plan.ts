@@ -530,7 +530,7 @@ export function parseCli(argv: readonly string[]): { options: CliOptions } | { e
     else errors.push(`unexpected argument: ${arg}`)
   }
   if (planPath === undefined) {
-    errors.push('usage: node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>] [--out <folder>] [--cost]')
+    errors.push('usage: pnpm exec node scripts/dev/stills/shoot.ts <plan.json> [--only <view>,<view>] [--out <folder>] [--cost]')
   }
   if (errors.length > 0 || planPath === undefined) return { errors }
   return { options: { planPath, ...(only ? { only } : {}), ...(out ? { out } : {}), cost } }
