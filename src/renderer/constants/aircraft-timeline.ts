@@ -405,6 +405,39 @@ export const DISPLAY_TIME_MIN_RATE = 0.5
  */
 export const DROP_HOLD_RELEASE_MS = 15000
 
+/** The gap to a new report closes at this share of flight speed: an estimate that reads as drift, not as a jump */
+export const REPORT_EASE_SPEED_SHARE = 0.25
+
+/** The gap to a new report closes over at least this long (ms): an estimate that keeps a small correction unseen */
+export const REPORT_EASE_MIN_MS = 3000
+
+/** The gap to a new report closes over at most this long (ms): an estimate, one VATSIM cadence */
+export const REPORT_EASE_MAX_MS = 15_000
+
+/** A gap longer than this much flight (ms) is not closed, the aircraft is redrawn: an estimate no recorded case reaches */
+export const REPORT_REDRAW_GAP_MS = 15_000
+
+/** The same for the part of a gap behind the aircraft, which would slow it too far: an estimate no recorded case reaches */
+export const REPORT_REDRAW_BEHIND_MS = 7500
+
+/** Slowest speed (m/s) a gap is measured against, so one closes for a standing aircraft too: an estimate, a brisk taxi */
+export const REPORT_EASE_MIN_SPEED_MPS = 10
+
+/** Over the groundspeed (kt), the turn (degrees a second) a heading closes at: a coordinated turn at 30 degrees of bank */
+export const REPORT_EASE_TURN_DEG_KT_PER_S = 630
+
+/** Slowest limit (degrees a second) on the turn a heading closes at, for a fast report: a standard-rate turn */
+export const REPORT_EASE_SLOWEST_TURN_LIMIT_DEG_PER_S = 3
+
+/** Fastest limit (degrees a second) on the turn a heading closes at, for a slow report: an estimate, a taxiing turn */
+export const REPORT_EASE_FASTEST_TURN_LIMIT_DEG_PER_S = 12
+
+/** Fastest climb or descent (m/s) while the height closes on a new report's: 4,000 ft/min, an estimate, a brisk climb */
+export const REPORT_EASE_MAX_CLIMB_MPS = (4000 * 0.3048) / 60
+
+/** A height gap over this (m) is not closed, the aircraft is redrawn: 3,000 ft, an estimate, 45 s at the fastest climb */
+export const REPORT_REDRAW_HEIGHT_M = 3000 * 0.3048
+
 /**
  * Amount added to the delay target when extrapolation is detected (ms).
  * The delay rises toward the raised target at DYNAMIC_DELAY_MAX_INCREASE_RATE, so at 500 ms per second the

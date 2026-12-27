@@ -416,6 +416,8 @@ When using VATSIM with CRC (vNAS), the **vNAS** tab shows airports in your curre
 
 Aircraft at vNAS-enabled airports show a green indicator in the aircraft panel when receiving live updates.
 
+An aircraft that leaves vNAS coverage eases onto its next VATSIM report instead of jumping to it, unless the report is too far off to close; then it is drawn at the report at once.
+
 #### YAAT training servers
 
 TowerCab can also join your CRC session on a [YAAT](https://github.com/leftos/yaat) training server. Pick the server in the vNAS **Environment** list before connecting:

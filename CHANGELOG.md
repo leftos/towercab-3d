@@ -43,6 +43,9 @@ All notable changes to TowerCab 3D will be documented in this file.
 - A leader line length with a half in it no longer stops every shared setting from being saved.
 - Aircraft no longer freeze when the PC clock is set back while vNAS updates are coming in.
 - A taxiing vNAS aircraft whose updates stop now slows to a stand within a few metres instead of sliding on for up to 30 seconds.
+- An aircraft that leaves vNAS coverage now eases onto its next VATSIM position over a few seconds instead of jumping there.
+- Aircraft whose VATSIM updates come late now ease onto the new position instead of jumping to it.
+- A moving aircraft no longer vanishes for up to 15 seconds when the vNAS connection drops.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
 - Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.

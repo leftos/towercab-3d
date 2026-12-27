@@ -1207,7 +1207,9 @@ function runInterpolationFrame() {
     // their VATSIM position is valid as-is. The reported speed decides, not the held groundspeed of 0, so an
     // aircraft first seen moving is not drawn held and then hidden when display time passes its first report. An
     // aircraft a vNAS drop holds is drawn at the hold's point, the only sample in its drawn list until a newer arrives.
-    if (timeline.observationCount < 2 && timeline.reportedGroundspeed >= STOPPED_SPEED_KTS && !timeline.heldAtDrop) {
+    // One the previous frame drew stays drawn with the single report a vNAS drop leaves it: the store eases it there.
+    const isLoneMovingReport = timeline.observationCount < 2 && timeline.reportedGroundspeed >= STOPPED_SPEED_KTS
+    if (isLoneMovingReport && !timeline.heldAtDrop && !statesMap.has(callsign)) {
       continue
     }
 

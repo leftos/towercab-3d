@@ -199,11 +199,12 @@ export interface DynamicDelayState {
    */
   lastDisplayTime?: number
   /**
-   * Where the last live frame drew the aircraft: a drop's hold point and the ease toward it start here, never at a
+   * Where, and with what heading (degrees), the last live frame drew the aircraft: a new report's ease, a drop's hold
+   * point and the ease toward it start here, never at a
    * position a buffer-replay frame drew. Live only, absent until a live frame sets it; a frame outside live playback
    * leaves it untouched. Never written to an export.
    */
-  lastDrawnPosition?: { latitude: number; longitude: number; altitude: number }
+  lastDrawnPosition?: { latitude: number; longitude: number; altitude: number; heading: number }
 }
 
 /**
