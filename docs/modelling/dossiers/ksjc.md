@@ -1,6 +1,6 @@
 # KSJC modelling dossier
 
-San Jose Mineta as it stands, part 1: the control tower with its base building (1994), Terminal B with its concourse (2010) and the interim gates (2017 and 2019), and the Signature hangar row (2016, with a later eighth hangar). Issue TC3D-543 (Model KSJC scenery: control tower and key buildings). Terminal A and the rental-car garage are part 2.
+San Jose Mineta as it stands: the control tower with its base building (1994), Terminal B with its concourse (2010) and the interim gates (2017 and 2019), the Signature hangar row (2016, with a later eighth hangar), Terminal A (1990, rebuilt in 2010) and the rental-car garage (2010). Issues TC3D-543 (Model KSJC scenery: control tower and key buildings), TC3D-685 (Model KSJC: Terminal A) and TC3D-687 (Model KSJC: rental-car garage).
 
 ## Read this first
 
@@ -12,6 +12,11 @@ San Jose Mineta as it stands, part 1: the control tower with its base building (
 - **There are eight Signature hangars, in five blocks, and the nearest stands 130 m from the cab.** The published count of seven leaves out the last one, which the lidar caught unfinished in April 2020.
 - **Terminal B's roof and ground both climb to the south-east**, by 0.3 %: about 1.4 m over the main building.
 - The 2020 Commons photo titled "San Jose International Airport Terminal B, June 3, 2020" shows another airport, with signs in Spanish. Do not use it.
+- **Nothing decided replaces or demolishes Terminal A.** The city's plan of May 2026 keeps it, and money goes into its upkeep. The street in front of it is a building site until 2028.
+- **Hiding Terminal A's outline is not enough**: the bridge to the car park and the two canopy edges are buildings of their own.
+- **The rental-car garage reaches the horizon.** Its rim is level with the cab's eye, and its top shows over Terminal B along 18 degrees.
+- **The artwork "Hands" on the garage's river side is not modelled.** A plain, evenly dotted mesh takes its place; the cab never sees that side.
+- **The garage's two round ramps are missing from OSM.** The model brings them.
 
 ## How to read the numbers
 
@@ -433,6 +438,355 @@ No night photo was found, and the obstacle file has no entry for any hangar. UNC
 
 **Hide all seven.** All are drawn 1.5 to 3 m too far to the north-west against the lidar, and none has a height. The open half of the canopy and hangar 8's offices are not in any of them.
 
+## Terminal A
+
+Issue TC3D-685 (Model KSJC: Terminal A). Opened in 1990, rebuilt and extended in 2009 and 2010. Gates 1 to 8 are in the northern pier, 9 to 14 in the main building, 15 and 16 in the international building.
+
+### Present state
+
+- **It stands, in the form the lidar has.** The newest airside view is a [film from a departing aircraft, 14 December 2025](https://www.youtube.com/watch?v=giqxkGjzjQk), seconds 45 to 54. The newest street view is a [walk of March 2026](https://www.youtube.com/watch?v=rdvvwXz2fjU), seconds 40 to 130.
+- NAIP photos, public domain, 0.6 m pixels, of [29 May 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/37121/m_3712141_ne_10_060_20240529.tif) and [19 May 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/37121/m_3712141_ne_10_060_20220519.tif) show every roof where the lidar has it. **N** below means read in NAIP. No Esri imagery was used for this chapter or the next.
+- The street in front has been a building site since spring 2026: see "Planned works and demolition". It changes islands and shelters, not the building (P).
+- **"A three-gate Terminal A ground load facility", opened in March 2026, is San Antonio's**, not this airport's. A search for news of Terminal A finds it.
+
+### Local frame
+
+- **The axes are Terminal B's**: u to bearing **138.85**, v to bearing 48.85, toward the street, and the same v 0. Only the zero of u moves: Terminal A's u is Terminal B's U plus 523. The international building ends at u 230, which is U -293.
+- u 0 is the middle of the main building, which is symmetrical about it. The point u 0, v 0 is **37.369512, -121.929521**, 1,109 m from the tower at bearing 9.8.
+- For a model origin near the middle of the footprint use u -98, v -8: **37.370130, -121.930317**. `rotation` 138.85.
+- **Zero height**: the apron before the main building, **11.7 m** elevation. All heights here are elevations.
+- **Ground** (L): apron 11.15 at u -280, 11.3 at -150, 11.7 at 0, 12.1 at 90, 12.6 at 180. Street 10.9 to 11.0 before the main building, 11.7 at u 150.
+
+### Main building, plan and roofs
+
+All L, good to 0.1 m in height and 0.3 m in plan.
+
+| Part | u | v | Roof elevation |
+|---|---|---|---|
+| Front hall over the gates | -43.5 to 43.5 at the front, widening on 45 degree cuts to about ±60 at v -20 | -37.4 to -17.5 | 22.05 to 22.5, highest at the front edge |
+| Main hall | ±82 at the front corners, cut at 45 degrees to ±95.3 | -17.5 to -4.8 | 21.8 to 22.2 |
+| End blocks | ±76.5 to ±95.3 | -9 to 7.7 | 21.9 to 22.3 |
+| **Middle block, top tier** | ±47 | -4.8 to 1.8, then a triangle to a point at u 0, v 24 | **24.9 to 25.05** |
+| Step beside the top tier | ±47 to ±51.4 | -4.8 to 1.8 | 23.6 |
+| Second tier | a strip about 5 m deep along the triangle | point at v 29 | 23.5 |
+| Third tier | the same | point at v 33.6 | 22.1 |
+| Fourth tier, over the street entrance | ±31 | to v 23.8, then in to the bridge | 20.7 |
+| Sunk strips | ±51.6 to ±76.5 | -3.8 to 1.7 | 20.7 |
+| **Kerb canopy**, both sides | ±83, its inner edge running along the triangle | 1.8 to 25.5 | 16.8 to 17.0 |
+| Open stairs down to the street | ±83 to ±95 | 7.7 to 18 | falling from 16.5 to 12.6 |
+| **Bridge to the garage** | ±4.3 | 35 to 49 | 20.7 |
+
+- **The triangle's sides run at 45 degrees.** The top tier's outline is ±36 at v 4, ±34 at v 6, then steps in to ±12 at v 11 and narrows to the point. The other tiers run parallel to it.
+- Along each long side of the triangle lies a sloping glass strip, in two steps at 19.3 and 17.9, down to the canopy.
+- The canopy's two halves differ in nothing but the bridge between them. Its slab is thick: the front edge shows about 1.5 m of pale panel (F).
+- The bridge is a storey high. Its underside is not in the lidar; OSM has 4.2 m of clearance, which fits the street film.
+
+**Roof plant** (L): on the front hall, two walkway-linked groups near u -23 and 21, v -32 to -12. Their large units are 12 x 4 m, top 25.3, at u -23.5 to -11.5, v -26 to -22 and u 10 to 22, v -28.5 to -24.5. Frames beside them end at 24 to 24.7. On the canopy, two units each side near u ±69 and ±56, v 6, top 18.8.
+
+### Northern pier
+
+| Part | u | v | Roof elevation |
+|---|---|---|---|
+| Whole pier | -290.7 to -125.2 | front at -40.9 | 19.7 at the edges, 20.15 along a ridge at v -26 |
+| North head | -290.7 to -252.5 | back to -13.4 | the same |
+| Waist | -252.5 to -169 | back to -26.8 | 19.8 to 20.2 |
+| South head | -169 to -125.2 | back to -13.4 | the same |
+| Door box, north end | -294.5 to -290.7 | -27.4 to -22.5 | 21 |
+| Front box | -264 to -259.5 | -45.3 to -40.9 | 19.8 |
+| Slanting link to the main building | from -125, v -34 to -26.8, to -95, v -10 to -5 | 7.3 m wide, at 45 degrees | 20.0 to 20.2 |
+
+- **Low plant screens** stand on the roof, tops 21.6 to 22.0, that is 1.8 m high (L). Their boxes: u -278 to -259, v -37 to -17; u -248 to -241 and -223 to -192, v -35.5 to -27.5; u -168.5 to -162, v -37 to -27.5; u -156.5 to -137.5, v -34.5 to -15.5.
+- The units inside end level with the screens or a little higher, about 22.0.
+
+### Airside front
+
+This is the side the tower sees, from the front and a little to the right. M values come from the film frames at 49.6 s and 51.6 s, good to about 0.5 m in height and 1 m along u; L where marked.
+
+**Main building, front hall**, u -60 to 60:
+
+| Band | Elevation | Look |
+|---|---|---|
+| Roof lip and fascia | 22.1 (L) to 20.5 | plain pale metal, no joints seen |
+| Upper glass | 20.4 to 18.6 | **green, opaque-looking**, the brightest band of colour on the building |
+| Lower glass | 18.6 to 16.4 | nearly black, some panes green |
+| Sill band | 16.3 to 14.8 | mid grey metal; it stands out about 1 m beyond the roof edge (L) |
+| Undercroft | 14.8 to the ground | open, black, with columns and parked equipment |
+
+- **Above and behind it** the middle block's wall, 22.2 to 24.9: light tan from u -40 to 38, dark red-brown for the 8 m on either side.
+- The airport's own [tenant criteria](https://www.flysanjose.com/sites/default/files/tenant_guidelines/SJC%20Tenant%20Improvement%20Design%20Criteria_2019%200415_with_Exhibits.pdf) say the glass wall "is slanted outward". By how much is UNCONFIRMED.
+
+**Main building, sides**, u ±60 to ±82, wall at v -17.7: dark ribbon windows with level pale lines from 21.8 to about 16.8, then a dark red band to about 14, then open or dark (M).
+
+**Pier and link**: plain off-white wall from 19.7 down, cut by two bands of black glass.
+
+| Opening | u | Elevation |
+|---|---|---|
+| Upper band, long run | -186 to -150.5, and -147.5 to -144 | 14.9 to 17.4 |
+| Upper band, single window | -197 to -191.5 | 14.9 to 17.3 |
+| Upper band, south corner | -132.5 to -125.2, going on round the link to -100 | 14.7 to 17.3 |
+| Ground band | -180 to -150 and -142 to -133 | 11.9 to 13.4 |
+| Door | -131 to -129 | to 13.5 |
+
+- Under the link it is open, on pale piers about 4 m apart. The wall between u -100 and the main building is blank.
+- North of u -200 the same scheme goes on, two more upper windows at least (F, film at 53 s). Their places are UNCONFIRMED.
+- Jet bridges leave the front at u -277, -232, -187, -149, -84, -61, -29, 30, 61 and 84 (L, near ends). They are not built.
+
+### Street side
+
+The cab sees none of it. From the [walk of 2024](https://www.youtube.com/watch?v=ZCg540IwePk), its first 30 s and second 360, and the walk of March 2026.
+
+- Walls of the triangle, its tiers and the bridge: **dull red-brown panels in level bands about 1.2 m high**, with pale metal lines and narrow dark glass strips between them. Each tier steps back, so the whole reads as stacked slabs.
+- The bridge has the same bands and one long dark window in the middle.
+- Under the canopy: round columns clad in stainless steel, near-white soffit, dark shopfront glass. Canopy edge pale grey panels, shaded blue in the films.
+- At u 83 to 95 a wide open stair climbs from the street, beside a white panelled block.
+
+### OpenStreetMap
+
+| Id | Tags | Covers |
+|---|---|---|
+| way/157607670 | building=yes, layer=2, name Terminal A, no height | pier, link, main building and the third and fourth tiers; within 1 m of the lidar. It leaves out the stairs and the canopy's outer 4 m |
+| parts inside it | way/1065764145, 1065764147 to 1065764164, 1065913031, 1065913032, 1091758231 | roof levels, most within 0.4 m of the lidar. way/1065764159, the pier, has 20.82 for a real 19.9 |
+| **way/1065764165** | building=yes, name SkyBridge, 20.53, min_height 4.2 | the bridge, u -16 to 15, v 23 to 53: **a building of its own**, over the road, reaching to the garage |
+| way/1065764146 | building=roof, height 4 | canopy edge, u -83 to -25, v 21 to 25 |
+| way/1091758232 | building=roof, height 4 | canopy edge, u 25 to 82, v 21 to 25 |
+
+- **Hide** way/157607670, way/1065764165, way/1065764146 and way/1091758232. Hiding the first takes its parts with it, and nothing beside the building.
+- **The model must bring the bridge as far as v 53**, or a gap opens between terminal and garage. The bridge's end lies under the garage part way/1091758210 (v 48 to 53, 24.84).
+- **Keep** way/25356322, the car park across the street, with its 18 building parts. It has the bridge's landing at u ±12, v 48 to 73.
+- **Keep or hide together with it**: way/95002423, the international building. It touches this one at u 88 to 95, v -11 to -5, and Terminal B's model at u 230.
+- **Keep** way/95002422, the plant block at u 207 to 240, v 2.5 to 21. It touches nothing of this model.
+- **The app may not draw the outlines that have building parts**, by the look guide's section 8. Three of these are such. Look from straight above with the models off before relying on any of them.
+
+### The international building beside it
+
+Way/95002423, gates 15 and 16, joins Terminal A to Terminal B. If it is modelled too, these are its roofs (L):
+
+| Part | u | v | Roof elevation |
+|---|---|---|---|
+| Main block, north | 103.8 to 190 | -6.8 to 10 | 25.4 to 26.0, street parapet 26.7 |
+| Main block, south | 146.2 to 230.5 | -17.4 to -3 | 25.5 to 26.1 |
+| Rooftop rooms | 107 to 119.8 and 174 to 187 | -4.7 to 9 | 26.8, their inner parts 27.8 |
+| Corridor to Terminal A | 89 to 146 | -11.4 to -6.8 | 21.2 to 21.7 |
+| Bulging street front | 119 to 190 | 10 to 18 | 21.2 |
+| Street canopy | 152 to 187 | to 21.6 | 16.6 |
+| Low apron boxes | 104 to 146, and to 170 | to -18 and -25 | 16.5 |
+| Two gate stubs | 171 to 175 and 226 to 230 | to -30 | 20.2 |
+| Link to Terminal B | 230.5 to 262 | -17 to -3 | 22.4 to 22.7 |
+
+- Airside: off-white panels with one black window strip near u 129 to 146, elevation 20.6 to 22, and one at 16.2 to 17.4 along the corridor. From u 146 on a large blue-grey glass wall, 15.5 to 22.8 (M, film at 49.6 s).
+- Street side: pale green glass from 16.6 up, off-white panels above it (F, March 2026).
+
+### The car park behind it
+
+Way/25356322 stays, but it is the terminal's backdrop from the cab. L: two wings at u ±55 to ±164, v 53.6 to 94, roof 26 to 28; a lower middle deck at 21.0 to 21.3; a core at u ±11.7, v 63 to 73, top 29.1. Six stair towers rise to 31.7 to 32, the two at u ±55, v 72 to 33.8.
+
+- The [FAA obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP) lists the southern one as 06-028178, "tower", 78 ft above ground and 116 ft above sea level, 35.4 m. The lidar's highest return there is 35.5 m. Its lighting code is U, unknown.
+- Red-brown parapet bands with white posts between dark openings (F, film). After dark the open decks glow warm ([drive of early 2024](https://www.youtube.com/watch?v=pLvJXMMwwO4)).
+
+### Materials and colours
+
+The December 2025 film looks through haze: its sky reads `#8E9499`, so walls come out far too dark. Use it for contrast between parts. NAIP is not calibrated.
+
+| Part | Measured | Build with (F) |
+|---|---|---|
+| Main roof | at the white limit in NAIP 2024, `#C3C4C7` in 2022 | white `#EBEBE8` |
+| Pier roof | `#DDD8C6` in NAIP 2024, `#A6A6A2` in 2022: clearly darker than the main roof | pale warm grey `#C9C5BC` |
+| International building, roof | `#C5BFAE` in NAIP 2024 | warm grey `#B5B1A8` |
+| Front fascia | `#625F5D` in the film | `#D0D0CC` |
+| Pier and link wall | `#616564` in the film | off-white `#D9DAD8` |
+| Upper glass, front hall | `#445555` in the film, bluish green | green glass, tint from the street glass `#9DDAD9` of March 2026, much darker |
+| Lower glass | `#363940` in the film | neutral dark glass `#2B3138` |
+| Middle block, tan wall | `#5F5C5C` in the film | light tan `#B8AD9C` |
+| Red-brown bands | `#664652` in shade, 2024 walk, blue cast | dull red-brown `#7E544F`, the one colour over the neutral limit |
+| Canopy columns | mirror-like steel | stainless row |
+
+### At night
+
+- [Film of a night landing, May 2025](https://www.youtube.com/watch?v=Lp67Ag3VSes), from 168 s: the pier's white walls are **floodlit by the apron masts**, evenly and bright, neutral to slightly warm. The glass bands are lit warm behind them.
+- The international building's glass wall shows a warm orange-white glow with bright level strips. The front hall's glass is dimmer than either.
+- An older film, [April 2021](https://www.youtube.com/watch?v=j_pMzvOY3X0), shows the upper pier windows dusk-lit with a yellow light and the undercroft with a few yellow lamps.
+- Red lights stand over the building in the May 2025 film. The lidar has eighteen masts round the pier and the front, tops 30.8 to 32.1, and the lights may be theirs. **No lamp on the terminal itself is proven.**
+
+### What a controller would notice
+
+1. The airside front from bearing 358 to 13.5, 1,040 to 1,285 m off, seen a little from the right. All of it lies below the horizon: the roof by 0.8 to 1.0 degree, the apron by 1.5.
+2. A **long low building in three pieces**: the off-white pier with black window bands on the left, the green and black glass front in the middle, the pale international building on the right.
+3. The brilliant white roof of the main building against the duller pier roof.
+4. The tan and red-brown wall behind it, then the red-brown car park with its stair towers, 0.3 degree under the horizon.
+5. The triangle of roof tiers is seen almost edge-on: the top tier hides the others.
+
+## Rental-car garage
+
+Issue TC3D-687 (Model KSJC: rental-car garage). Opened in 2010 across the road from Terminal B. The airport calls it ConRAC or Hourly Lot 3.
+
+### Present state
+
+- **It stands unchanged.** Newest dated views: the [film of 14 December 2025](https://www.youtube.com/watch?v=giqxkGjzjQk) at 40 s, from the airfield; the [walk of March 2026](https://www.youtube.com/watch?v=rdvvwXz2fjU), its first 25 s, from the river side; a [walk to the counters](https://www.youtube.com/watch?v=Hn_Hzo3M7QI), put online in March 2026. A [drive past it](https://www.youtube.com/watch?v=GrA98JpP0PQ) was put online in September 2026; its day is not given.
+- Best photo of the screens: [Commons, 7 October 2025](https://commons.wikimedia.org/wiki/File:Screen_walls_at_the_SJC_parking_garage.jpg).
+- **The river side carries "Hands", a copyrighted artwork. It is not modelled**: a plain dotted mesh takes its place, given below. No picture of it goes into the repository.
+
+### Local frame
+
+- **Terminal B's frame as it is**: U to bearing **138.85**, V to 48.85, zero at 37.365964, -121.925636. All edges of the building fit it within 0.1 degree.
+- Middle of the building, for a model origin: U 228, V 130, **37.365188, -121.922838**, 993 m from the tower at bearing 51.9. `rotation` 138.85.
+- **Zero height**: the pavement on the terminal side, **13.7 m** elevation. Heights are elevations.
+- **Ground** (L): 13.8 at U 100, 13.6 at 200, 13.8 at 300, 14.0 at 380 on the terminal side; 14.0 to 14.3 on the river side, 14.9 at the east corner.
+
+### Plan
+
+All L, 14 April 2020, good to 0.2 m. The same in NAIP of 29 May 2024.
+
+- **Terminal side**: straight at V 85.9 from U 84 to 384.
+- **North nose**: round. Through U 84, V 86; 76, 90; 73.1, 99.5; 76, 111; 79, 116.5; 85, 120.6.
+- **River side**, V by U:
+
+| U | 91 | 109 | 127 | 145 | 163 | 199 | 220 | 240 | 260 | 280 | 300 | 320 | 340 | 360 | 380 | 402 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| V | 123.3 | 130.7 | 138.2 | 145.7 | 153.0 | 167.8 | 175.1 | 180.7 | 184.2 | 186.7 | **187.5** | 186.7 | 184.3 | 180.8 | 177.1 | 172.9 |
+
+- It is dead straight from U 91 to 199, then a long flat curve.
+- **South end**: from V 85.9 to 141 at U 384, out to U 402.3, on to V 172.9.
+- **Notch on the river side**: from U 163, V 153 to 174.5, 121 and 174.8, 109; along V 109 to U 198.3; back out to V 167. A round ramp stands in it. **The mesh runs on across its mouth**, in front of the ramp.
+- The part north of U 187 is the service block, the rest the car decks. A joint in the roof marks the line. Another runs across at U 291.
+
+### Heights
+
+| Part | Elevation | Basis |
+|---|---|---|
+| Rim, all round | **41.35**, 27.6 m above the pavement | L |
+| Roof deck | 40.4 to 40.6 | L |
+| Parapets of the levels, south end, tops | 19.1, 22.9, 26.6, 30.2, 33.8, 37.6 | L |
+| Floor beams, south end, top | 18.4, 22.1, 25.8, 29.5, 33.2, 36.9 | L |
+| Storey height | **3.71 m** | L; P 12 ft 2 in, the same |
+| Screens, top edge | 37.3 | L |
+| Screens, foot | 18.7 | L, M |
+| Concrete beam under the screens, foot | about 17.4 | M |
+| Mesh, foot rail and head rail of the dotted part | 18.3 and 37.3 | L |
+| Plant boxes on the roof | 45.8 to 46.0 | L |
+
+- **No published height was found.** Levels are given as seven and eight; the lidar has seven decks with the ground, and the roof, which carries no cars.
+- Structure: precast concrete, bays of 36 x 60 ft, 11.0 x 18.3 m (P, [Watry](https://watrydesign.com/project/mineta-san-jose-international-airport-conrac-parking-structure)).
+
+### Roof
+
+- White and flat, falling less than 0.2 m.
+- **Solar array**, dark, two fields with a 3 m lane between them at U 289.5 to 292.5. Rows run along V, **1.50 m apart**, tops at about 41.0. The U strips below give each field's V range (L, N):
+
+| U | 207 to 217 | 217 to 238 | 238 to 258 | 258 to 289 | 292 to 312 | 312 to 333 | 333 to 375 | 375 to 391.5 |
+|---|---|---|---|---|---|---|---|---|
+| V | 95 to 155 | 95 to 168 | 110 to 175 | 121.5 to 179 | 121.5 to 179 | 105 to 179 | 95 to 174 | 150 to 167 |
+
+- **Two plant boxes**, U 277.6 to 290.2 and 291.6 to 304.8, V 96.2 to 100.8, top 45.8 with a rim at 46.0. Pale grey louvred screens (F). They are the highest thing on the building.
+- Smaller: a box at U 158.6 to 163.8, V 134 to 140, top 44.5; a unit at U 254, V 96, 43.1; one at U 272.5, V 108.5, 42.7. A row of small vents along V 91.5, 0.3 to 1.2 m high, every 9 to 11 m.
+- North of U 187 the roof is otherwise bare.
+
+### Terminal side: eight curved screens
+
+This is the side the tower sees. Behind the screens stands a flat wall of **fine grey metal mesh** at V 85.9, up to the rim, in panels 3.65 m wide (M, October 2025), open to the dark decks in the gaps.
+
+| Screen | U | Foot |
+|---|---|---|
+| 1 | 92 to 141.5 | its outer sheet comes down to 14.6 at U 100 |
+| 2 | 147 to 179.5 | 18.7 |
+| 3 | 185 to 211 | 18.7, on the "Parking" canopy |
+| 4 | 216.5 to 247.5 | 18.7 |
+| 5 | 253 to 284.5 | 18.7 |
+| 6 | 289.5 to 322 | 18.7, over the main entrance |
+| 7 | 327.5 to 358.5 | 16.6 at U 330 to 341, else 18.7 |
+| 8 | 364 to 384.5 | 18.7 |
+
+- **Shape in section** (L): bowed toward the road. V 84.3 at the foot, **83.8 at elevation 25 to 30**, 84.1 at 33, 84.5 at 36, 85.0 at the top edge, 37.3. The deepest gap to the mesh is 2.1 m.
+- **Level ribs** all the way up, about 0.3 m apart (M).
+- **Each screen is two sheets**, an upper one over a lower one that sits a little deeper. The upper one's lower edge is a white rail in a long flat arc. The upper sheet looks paler.
+- **The arcs make one long wave along the front.** Elevation of the rail: 14.6 at U 100, 20.9 at 120 (L); 26.6 at 141.5, 27.9 at 147, 32.2 at 179.5, about 32.7 at 185 to 211, 32.4 at 216.5, 28.2 at 247.5 (M).
+- South of that it falls to about 18.7 at U 281, stays under the foot along screen 6, is lowest at U 330 to 341 (16.6), and rises again (L, less sure). On screen 8 it climbs from the north edge to the south, about 22 to 26 (F, film at 40 s).
+- **White curved edge tubes** close each screen's south side, with white braces back to the concrete in the 5 to 5.5 m gaps. In the gaps the concrete floors and rails show, one a storey (F, October 2025).
+- **Ground floor**: open and dark, round and square concrete columns about 18 m apart, a pale beam above. Flat white canopies at the two entrances: U 184 to 211, top 18.8 and U 298 to 322, V 70 to 84, top 17.9 to 18.9 (L).
+- White letters stand on both canopies. They are signs: leave them off.
+
+### River side: the plain dotted mesh
+
+What the artwork is made of, so that a plain screen can take its place:
+
+| Property | Value | Basis |
+|---|---|---|
+| Run | from U 92 on the terminal side round the nose and along the whole river side to U 402, 380 m | L; P 1,250 ft, 381 m |
+| Dotted height | 18.3 to 37.3, 19 m | L; P 62 ft, 18.9 m |
+| Plain mesh band above | 37.3 to 41.35 | L |
+| Panels | 107 for the whole run, so about **3.55 m wide**, one panel high | P count; I size |
+| Outer layer | chain-link fence, 2 in, 51 mm diamonds | P |
+| Dots | round, flat, white plastic, **2 in, 51 mm** across, snapped into the diamonds | P |
+| Number | 360,000 or 400,000 | P, two sources |
+| Inner layer | a finer mesh, dark grey, close behind | P, F |
+
+Sources: the [artist's page](https://christianmoeller.com/Hands-1), the [national arts register](https://www.americansforthearts.org/by-program/networks-and-councils/public-art-network/public-art-year-in-review-database/hands) and [Stark Insider](https://www.starkinsider.com/2009/07/hands-deserve-hand.html) for the panel count.
+
+- **Even spacing for the plain version**: 400,000 dots over 380 x 19 m are 55 a square metre, one every **0.135 m** each way. They cover 11 percent of the surface (I, worked out).
+- **Set them on a regular diagonal grid, the same everywhere.** No cluster, gradient or outline: any change of density begins to draw a picture.
+- **Overall tone**, March 2026, in open shade under a blue sky: the whole dotted field averages `#5E6B81`, the bare mesh above it `#405664`, a dot `#A3C1D2` or lighter. The field is thus about 9 L\* lighter than the bare mesh.
+- **Build** one tile that wraps both ways: ground `#4A4F54`, dots `#E4E5E3`. At 300 m a dot is about a quarter of a pixel, so the far tone is what counts: about `#6A6E72` (F). The relief is under 0.01 m, so colour only.
+- Panel joints: fine upright lines, 3.55 m apart. A thin rail at 18.3 and one at 37.3.
+- Below 18.3 the ground floor is set back 1 to 2 m, dark, partly behind a green hedge, with a car exit near U 170 (F, drive).
+
+### South end and round ramps
+
+- **South end**: bare concrete. Seven open levels in four bays, beams about 1 m deep with a cable rail to 0.7 m above, and three small white rooms hung in the second bay from the river, on the upper levels (F, March 2026). The mesh ends at the corner in a clean upright edge.
+- **Two round ramps**, light concrete drums with an open well: outside radius 13.6 m, inside 5.7 m (L).
+
+| Ramp | Centre | Top, rising to the link | Link |
+|---|---|---|---|
+| In the notch | U 184, V 146.2 | 33.0 to 37.2 | to the main block at U 198 |
+| South end | U 399, V 126 | 33.7 to 37.8 | to the main block at V 141 |
+
+- Their walls are plain bands with long openings, one a storey. Stair blocks beside them: U 194 to 198, V 113 to 122 and U 384 to 388.5, V 106 to 114, tops about 35, corners to 37.8.
+
+### OpenStreetMap
+
+| Id | Tags | Covers | Residual against the lidar |
+|---|---|---|---|
+| way/189013556 | amenity=parking, building=yes, multi-storey, no height or levels | the whole block with the notch, **without both round ramps** | within 1.5 m; its terminal side follows the screens |
+
+- **Hide** it. It has no building parts, and nothing beside the garage goes with it.
+- **The ramps are in no outline**, so today they are missing from the app. The model brings them: the southern one stands outside the outline.
+- **Terminal B's model is not touched.** Its street canopies end at V 39.5, 44 m away. The bus shelters in the road between, way/366017864 to way/366017868, V 58 to 64, are separate roofs and stay.
+- Neither way/95002423 nor way/95002422 is near.
+
+### Materials and colours
+
+The October 2025 photo is in sun, slightly blue: concrete reads `#C5C6C8`, the white tubes are burnt out.
+
+| Part | Measured, 7 October 2025 | Build with (F) |
+|---|---|---|
+| Screens, upper sheet | `#ADB7C3` | light silver grey `#B9BDBF`, matt metallic paint |
+| Screens, lower sheet, in glancing light | `#868A91` | `#8F9498` |
+| Fine mesh, terminal side | `#828B94` in sun | mid grey `#7F858A`, opaque |
+| Gaps, seen from the airfield | `#5F666A` against `#848988` for the screens, December 2025 | dark-gap row `#3A3C3E`, with pale floor edges |
+| Tubes, braces, canopies | white | `#E4E5E3` |
+| Concrete | `#C5C6C8` | smooth precast `#C9C5BC` |
+| Roof | at the white limit in NAIP 2024 | `#EBEBE8` |
+| Solar array | `#C8C7C0` in NAIP 2024, mixed with the white between rows | dark blue-grey rows `#2E363C` |
+
+### At night
+
+From the [night film of May 2025](https://www.youtube.com/watch?v=Lp67Ag3VSes), seconds 142 to 158, seen from the airfield.
+
+- **The gaps between the screens glow violet-blue**, floor by floor, from the foot to the top. At least six of the seven are lit. This rests on one film of one night; the colour may change.
+- The screens themselves are washed pale and warm, evenly.
+- A row of small warm white lamps runs along the roof edge.
+- **The south end is the brightest part**: seven levels of open deck, warm white, with bright lamps.
+- **River side**: small lamps in the decks shine through the mesh, a dozen or so to a stretch of 50 m ([photo of December 2010](https://commons.wikimedia.org/wiki/File:Hands,_San_Jose,_California_2010.jpg)). The mesh itself is not floodlit in it. Nothing newer shows that side after dark.
+- **Red obstruction lights are real here.** One stands on the terminal-side rim at U 202, a red lens on a short white post: seen by day in October 2025 and lit in May 2025. Two small fittings on the plant boxes at U 284 and 298 (day, December 2025) fit two red lights in the night film.
+- Two more red lights show near the south corner, U 371 and 384 (M, about 5 m). All burn in every frame looked at; whether they flash is UNCONFIRMED. The FAA obstacle file has no entry for the garage.
+
+### What a controller would notice
+
+1. **The top 6 to 8 m of it, along the horizon behind Terminal B**, from bearing 43 to 61, 950 to 1,060 m off. Its rim is level with the eye, within 0.1 degree. The plant boxes stand 0.3 degree above.
+2. Terminal B's hall hides everything below elevation 33, and below 35.4 behind the raised band (I, worked out from the roof table). South of U 285 the view is open down to the interim gates' roof.
+3. The rhythm of eight pale screens and seven dark gaps.
+4. The open concrete decks and the round ramp at the right-hand end.
+5. **Never the river side.** The dotted mesh shows only from a camera flown round, at the nose and from the river.
+6. At night the violet gaps, the only strong colour on that side of the field.
+
 ## Silhouette check
 
 Longitude and latitude, elevation, focal length and image size in pixels. "Lean" is how far an upright line tips to the right. The optical centre is the picture's centre unless given.
@@ -443,11 +797,19 @@ Longitude and latitude, elevation, focal length and image size in pixels. "Lean"
 | **Tower, second view**: [assessment](https://www.flysanjose.com/sites/default/files/jwilson/SJC_ATCT_Final_EA_120225.pdf.pdf), Figure 1-2 | 37.359867, -121.932604 | 16.5 m | bearing 108.3, 7.7 up | 1738, 1184 x 942 | 1.5 |
 | **Terminal B**: [19 January 2025](https://commons.wikimedia.org/wiki/File:SJC_Terminal_B_(January_2025).jpg) | 37.364834, -121.928956 | 47.3 m | bearing 53.0, 4.5 down | 1032, 1352 x 1013 | 0.6 |
 | **Hangar 2**: [Nucor](https://www.nucorbuildingsystems.com/project-gallery/signature-flight-hangar/), first photo | 37.360985, -121.935396 | 16.1 m | bearing 89.4, 0.5 up | 581, 1000 x 550, optical centre 447, 402 | 1.6 |
+| **Terminal A, main building**: [film of 14 December 2025](https://www.youtube.com/watch?v=giqxkGjzjQk), frame at 49.6 s | 37.367532, -121.932273 | 33.8 m | bearing 49.5, 6.3 up | 1854, 1920 x 1080 | -10.6 |
+| **Terminal A, pier**: the same film, frame at 51.6 s | 37.368933, -121.933485 | 53.6 m | bearing 51.0, 7.0 up | 1858, 1920 x 1080 | -12.2 |
+| **Garage, screens**: [Commons, 7 October 2025](https://commons.wikimedia.org/wiki/File:Screen_walls_at_the_SJC_parking_garage.jpg) | 37.364395, -121.922991 | 16.8 m | bearing 338.9, 8.0 up | 5429, 2636 x 3428, optical centre 1297, 2142 | 1.1 |
+| **Garage from the airfield**: the film, frame at 40.4 s | 37.362045, -121.926262 | 28.2 m | bearing 47.7, 3.3 up | 1858, 1920 x 1080 | -2.0 |
 
 - **Tower**: use the 2024 photo. The solved spot lies 6 m from the position stored in the photo. The lowest 6 to 8 m are hidden by trees and a shed.
 - **Terminal B**: the position stored in the photo is 1.3 km out, so the camera rests on the lidar and on taxiway marks from the aerial. One pixel is about 0.3 m. Use it for the airside bands and the roof wave between U -260 and 130.
 - **Hangar 2**: the picture was straightened after it was taken, hence the shifted optical centre. It shows the street side, which the cab never sees. For the apron side, lay the model over the lidar figures above.
-- For all plans, lay the model over the aerial of 28 November 2024.
+- **Terminal A, main building**: solved on eleven lidar corners, misfit 4.5 pixels, about 1 m at the front; ten of them fit within 7 pixels. Use it for the front hall between u -60 and 100, the wall above it and the car park's stair towers. The film is taken through a window from a fast aircraft, so straight lines bend by a few pixels.
+- **Terminal A, pier**: weaker. The focal length was fixed to that of the other frames, and one of eight corners did not fit. The rest have a median misfit of 4 pixels. Use it for the window bands between u -195 and -100, not for sizes.
+- **Garage, screens**: misfit 5 pixels, a few centimetres. The picture was cropped, hence the shifted optical centre. Best check of the screens' curve, arcs and gaps between U 141 and 250.
+- **Garage from the airfield**: misfit 2 pixels, about 0.5 m. It is nearly the cab's own view, over Terminal B: check the rim, the plant boxes, the gaps and the south end. The camera's distance and height are loose, since a shorter focal length fits as well: 1138 from 37.363048, -121.924956 at 34.6 m.
+- For the tower, Terminal B and the hangars, lay the model over the aerial of 28 November 2024. For Terminal A and the garage, lay it over NAIP of 29 May 2024.
 
 ## Planned works and demolition
 
@@ -460,6 +822,14 @@ Longitude and latitude, elevation, focal length and image size in pixels. "Lean"
 | **Interim gates demolished step by step** and Terminal B extended by 16 gates | was planned for 2023 to 2028; no start found | [South Concourse assessment](https://www.flysanjose.com/sites/default/files/jwilson/SJC_Terminal_B_South_Concourse_Final_EA_Main_Doc_April2023.pdf), April 2023 |
 | The extension in the city's plan | "part complete", with only the interim gates built | [council document](https://sanjose.legistar.com/View.ashx?GUID=934FEEAA-F16B-493B-A455-9EC0BD00EBA6&ID=15428129&M=F), May 2026 |
 | Taxiway V, next part, on the apron side of tower and hangars | from late 2026 | Commission slides |
+| **Terminal A: no replacement and no demolition decided.** The plan amended in May 2026 keeps both terminals and adds gates at Terminal B's south end only | no date | [plan summary](https://www.flysanjose.com/sites/default/files/users/user143716/2026_Master_Plan_Executive_Summary_Final.pdf), [financial report 2026](https://www.flysanjose.com/sites/default/files/financial/Airport%20ACFR%202026_1.pdf) |
+| Expansion put off, upkeep of the terminals first | five-year programme from 2026 on; 172 million dollars over ten years for all terminals and the utility plant | [condition report](https://legistar.granicus.com/sanjose/attachments/317f84bf-6fb1-4ada-9d09-1a71d22cd6c5.pdf) and [slides](https://legistar.granicus.com/sanjose/attachments/8e24ccfa-4e83-4520-a5b1-0acc65e2470a.pdf), December 2025 |
+| Gate 1 of Terminal A, on the pier's back, moved to the Terminal B extension | only if that is built | [South Concourse assessment](https://www.flysanjose.com/sites/default/files/jwilson/SJC_Terminal_B_South_Concourse_Final_EA_Main_Doc_April2023.pdf), April 2023 |
+| **Street islands, shelters and crossings before Terminal A rebuilt** | began in spring 2026, to be done in autumn 2028 | [Commission slides](https://www.flysanjose.com/sites/default/files/commission/2026-08-10%20Airport%20Commission%20Slides.pdf), August 2026; the council paper of October 2025 said October 2027 |
+| Driverless link from the main station to Terminal B, with a possible branch to Terminal A | before the council on 15 December 2026; its decision was not found | [Commission slides](https://www.flysanjose.com/sites/default/files/commission/2026-11-09%20Airport%20Commission%20Slides.pdf), November 2026 |
+| **Garage: the solar array replaced and a second one laid north of U 187** | tender from autumn 2026, building from late summer 2027; not yet contracted | the same |
+| Garage: accessibility works | tender in December 2026 | Commission slides, August 2026 |
+| Public car park of up to 5,000 spaces south of the garage | "future", no date | plan summary |
 
 The Commission's project list of August 2026 has no Terminal B extension in it.
 
@@ -475,6 +845,13 @@ The Commission's project list of August 2026 has no Terminal B extension in it.
 | Length of hangar 8 | 69.5 m (lidar, unfinished); 77 m (aerial) | aerial |
 | Interim gates | "31 to 36" in older notes; eight gates, 29 to 36 (assessment) | eight: two of 2017, six of 2019 |
 | Old second tower | listed in the obstacle file; absent in lidar and aerial | absent |
+| Terminal A, new gates of March 2026 | a "ground load facility" in one person's profile text; it describes San Antonio | nothing new here |
+| Terminal A's pier, height in OSM | 20.82 (OSM); 19.7 to 20.15 (lidar) | lidar |
+| Street works before Terminal A, end | October 2027 (council paper); autumn 2028 (Commission slides) | autumn 2028, the later source |
+| Garage, number of levels | seven (city, press); eight (engineer) | seven decks and an unused roof, counted in the lidar |
+| Garage, mesh length | 1,200 ft, 366 m (city); 1,250 ft, 381 m (artist) | 380 m, lidar |
+| Garage, number of dots | 360,000 (press, 2009); 400,000 (artist) | 400,000 |
+| Garage, solar panels | 4,660 and 4,680 | not needed: rows from the lidar |
 
 ## UNCONFIRMED
 
@@ -492,6 +869,18 @@ The Commission's project list of August 2026 has no Terminal B extension in it.
 | Hangar 8: door, screen and band heights | as hangar 1 |
 | Hangars: lamps | a few over the doors |
 | The terrain height the app draws at all three | compare with the ground elevations above |
+| Terminal A: how far the front glass leans out | sill 1 m in front of the roof edge as measured; glass upright |
+| Terminal A: windows of the pier north of u -200, and its back and north walls | repeat the measured bands; back wall plain with a few windows |
+| Terminal A: pane widths of the front glass | mullions every 1.5 m, as on Terminal B |
+| Terminal A: true colours in clear light | the build column |
+| Terminal A: lamps on the building, red lights | none; warm glass bands, pier walls floodlit |
+| Terminal A: roofs after the roofing works of 2024 and 2025 | white as in NAIP 2024 |
+| Whether the app draws Terminal A's neighbours, whose outlines have parts | look before the brief is written |
+| Garage: arcs of screens 5 to 8 | a long wave, low at U 281 and 335, 26 at the south end |
+| Garage: number, place and flash of the red lights | steady, at U 202, 371 and 384 on the rim and on both plant boxes |
+| Garage: the violet light's hours and whether its colour changes | violet-blue in all seven gaps |
+| Garage: river side at night since 2010 | small warm lamps behind the mesh, no floodlight |
+| Garage: ramps' openings | one long opening a storey |
 
 - The Weitz page refused a direct fetch and was read only as a search extract. No figure here rests on it but the completion date.
 - The assessment's photo taken from the tower (Figure 1-3) is no check on the eye height. Its best fit is a camera about 19.5 m above the ground, at the top window of the shaft's west strip, not in the cab. The fit is poor, 6 pixels.
@@ -524,3 +913,18 @@ Links only. The photos are under their own licences and are not committed.
 | [FAA obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP) | official record | tower tip, lighting code | read 25 December 2026 |
 | [AirNav KSJC](https://www.airnav.com/airport/KSJC) | database | field elevation | 25 December 2026 |
 | [Weitz](https://www.weitz.com/projects/signature-flight-san-jose/) | company page | completion of the hangars | February 2016 |
+| [NAIP 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/37121/m_3712141_ne_10_060_20240529.tif) and [NAIP 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/37121/m_3712141_ne_10_060_20220519.tif) | aerial, public domain | roofs of Terminal A, its car park and the garage | 29 May 2024 and 19 May 2022 |
+| [Departure film](https://www.youtube.com/watch?v=giqxkGjzjQk) | film | **newest airside view** of Terminal A and of the garage over Terminal B | 14 December 2025, by its title |
+| [Walk between the terminals](https://www.youtube.com/watch?v=rdvvwXz2fjU) | film | **newest street view**: international building, bridge, mesh side, south end of the garage | March 2026 |
+| [Walk through the airport](https://www.youtube.com/watch?v=ZCg540IwePk) | film | Terminal A's canopy, brick bands and bridge | put online 25 October 2024 |
+| [Garage screens, Commons](https://commons.wikimedia.org/wiki/File:Screen_walls_at_the_SJC_parking_garage.jpg) | photo | **screens, ribs, mesh, a red lamp** | 7 October 2025 |
+| [Walk to the rental counters](https://www.youtube.com/watch?v=Hn_Hzo3M7QI) | film | garage front from the road | put online 29 March 2026 |
+| [Drive to the airport](https://www.youtube.com/watch?v=GrA98JpP0PQ) | film | garage from the river side, south end | put online 15 September 2026 |
+| [Night landing](https://www.youtube.com/watch?v=Lp67Ag3VSes) | film | **garage and Terminal A after dark** | May 2025, by its title |
+| [Pushback at Terminal A](https://www.youtube.com/watch?v=j_pMzvOY3X0) | film | pier and link from the apron at dusk | put online 15 April 2021 |
+| [International building at dusk, Commons](https://commons.wikimedia.org/wiki/File:San_Jose_International_Airport_1_2023-02-11.jpeg) | photo | its street side, lit | 26 December 2022 |
+| [Watry](https://watrydesign.com/project/mineta-san-jose-international-airport-conrac-parking-structure) and [Ascent, spring 2011](http://clarkpacific.com/wp-content/uploads/2016/10/SanJoseAirportArticle.pdf) | company page and article | garage: grid, storey height, levels | 2010, 2011 |
+| [Artist's page](https://christianmoeller.com/Hands-1) | page | size and dots of the mesh | 2009 |
+| [Condition report](https://legistar.granicus.com/sanjose/attachments/317f84bf-6fb1-4ada-9d09-1a71d22cd6c5.pdf) | official document | areas and age of the terminals, planned upkeep | November 2025 |
+| [Master plan summary](https://www.flysanjose.com/sites/default/files/users/user143716/2026_Master_Plan_Executive_Summary_Final.pdf) | official document | what is planned for terminals and car parks | May 2026 |
+| [Commission slides](https://www.flysanjose.com/sites/default/files/commission/2026-11-09%20Airport%20Commission%20Slides.pdf) | official document | solar plans, station link | 9 November 2026 |
