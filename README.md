@@ -289,7 +289,7 @@ towercab-3d/
 |------------|---------|
 | **Tauri 2** | Desktop application framework (Rust backend, WebView2 frontend) |
 | **React 19** | UI framework |
-| **TypeScript 5** | Type-safe development |
+| **TypeScript 7** | Type-safe development |
 | **CesiumJS 1.136** | 3D globe rendering |
 | **Babylon.js 8** | Overlay scene, which draws nothing |
 | **Zustand 5** | State management |
