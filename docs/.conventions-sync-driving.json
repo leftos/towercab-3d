@@ -25,11 +25,11 @@
       "user": "4db7422a30f223f1"
     },
     "design-names-hook-surface": {
-      "repo": "b60e6f01ab99202e",
+      "repo": "a81117e069fdc0e0",
       "user": "b59f296c1d742674"
     },
     "dev-flag-gates-hook": {
-      "repo": "4ca9bc6cc3dacb03",
+      "repo": "a3849d25cfb61774",
       "user": "b96675d8e49a867d"
     },
     "discovery-file-per-pid": {
@@ -101,8 +101,8 @@
       "user": "f53fc4b0607cab57"
     },
     "merge-inherited-webview-args": {
-      "repo": "3a09f6166c3bedb0",
-      "user": "f5d059f2475ecb67"
+      "repo": "c1a2ec57bcf5402c",
+      "user": "a0fd3fffc68cad59"
     },
     "name-out-of-reach-ui": {
       "repo": "6e47d8f3ce86ad17",
@@ -171,6 +171,10 @@
     "record-and-replay": {
       "repo": "2da117254ecbab44",
       "user": "12d9eb759d0c9de8"
+    },
+    "record-page-with-screencast": {
+      "repo": "bbc993b0be7df027",
+      "user": "1576b41af2dbb9df"
     },
     "record-steady-never-minimize": {
       "repo": "5356eba64269a322",
@@ -245,7 +249,7 @@
       "user": "2b70cf6da14d0f0f"
     },
     "verify-writes-read-back": {
-      "repo": "9a086188b45f857a",
+      "repo": "f2da54e56da80a9a",
       "user": "9775496f794e1b4d"
     },
     "wait-after-heavy-transition": {
@@ -265,5 +269,5 @@
       "user": "4aeb3fcb654c5506"
     }
   },
-  "user_revision": 33
+  "user_revision": 34
 }
