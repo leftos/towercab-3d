@@ -517,7 +517,7 @@ This is the side the tower sees, from the front and a little to the right. M val
 - **Above it** the screen round the roof plant, light tan, 22.2 to 25.1. Its edge crosses in two frames at u 36.7, v -21.8, on the corner of the frame in the lidar; the dusk film of 2021 shows sky through it. The middle block's wall behind it is dark red-brown.
 - The airport's own [tenant criteria](https://www.flysanjose.com/sites/default/files/tenant_guidelines/SJC%20Tenant%20Improvement%20Design%20Criteria_2019%200415_with_Exhibits.pdf) say the glass wall "is slanted outward". Measured (L): the lower glass leans out 1.4 m from 16.3 up to 18.85, and the upper glass leans back from there, by about 1.1 m for each metre up.
 
-**Main building, sides**, u ±60 to ±82, wall at v -17.7: dark ribbon windows with level pale lines from 21.8 to about 16.8, then a dark red band to about 14, then open or dark (M).
+**Main building, sides**, u ±60 to ±82, wall at v -17.7: dark ribbon windows with level pale lines from 21.8 to about 16.8, then a dark red band to about 14, then open or dark (M). A pale upright, u 59.2 to 61.3, joins the front hall's side from the lip to about 15.5 (M).
 
 **Pier and link**: plain off-white wall from 19.7 down, cut by two bands of black glass.
 
@@ -531,7 +531,7 @@ This is the side the tower sees, from the front and a little to the right. M val
 
 - Under the link it is open, on pale piers about 4 m apart. The wall between u -100 and the main building is blank.
 - North of u -200 the same scheme goes on, two more upper windows at least (F, film at 53 s). Their places are UNCONFIRMED.
-- **Four fixed walkways** stand still and are built: from (61, -18) to (78.5, -35.5), (84, -16.5) to (109.5, -29), (-61, -18) to (-61, -38) and (-84, -16) to (-100, -35), tops 19.05 falling to 18.5 (L). So is the corridor at the pier's north end, u -309 to -291, v -43 to -38, top 16.9 to 17.6.
+- **Four fixed walkways** stand still and are built: from (61, -18) to (78.5, -35.5), (84, -16.5) to (109.5, -29), (-61, -18) to (-61, -38) and (-84, -16) to (-100, -35), tops 19.05 falling to 18.5 (L). The one east of the front hall stands on a pale round post about 6.5 m before its outer end (M, 1.5 m). So is the corridor at the pier's north end, u -309 to -291, v -43 to -38, top 16.9 to 17.6.
 - **Camera of the frame at 48.2 s**, solved from nine points of the lidar, 2.3 pixels: u 146.8, v -313.2, elevation 25.9, bearing 46.7, 6.5 up, focal length 1816 on 1920 x 1080, lean -7.5.
 - Jet bridges leave the front at u -277, -232, -187, -149, -84, -61, -29, 30, 61 and 84 (L, near ends). They are not built.
 
@@ -539,7 +539,7 @@ This is the side the tower sees, from the front and a little to the right. M val
 
 The cab sees none of it. From the [walk of 2024](https://www.youtube.com/watch?v=ZCg540IwePk), its first 30 s and second 360, and the walk of March 2026.
 
-- Walls of the triangle, its tiers and the bridge: **dull red-brown panels in level bands about 1.2 m high**, with pale metal lines and narrow dark glass strips between them. Each tier steps back, so the whole reads as stacked slabs. The tiers' edges, 25.0, 23.55, 22.1 and 20.65, lie 1.45 m apart: a panel and a dark strip each (L).
+- Walls of the triangle, its tiers and the bridge: **dull red-brown panels in level bands about 1.2 m high**, with pale metal lines and narrow dark glass strips between them. A cream line runs along the top edge of every tier too (F, walk of 2024 at 360 s). Each tier steps back, so the whole reads as stacked slabs. The tiers' edges, 25.0, 23.55, 22.1 and 20.65, lie 1.45 m apart: a panel and a dark strip each (L).
 - The bridge has the same bands and one long dark window in the middle.
 - Under the canopy: round columns clad in stainless steel, near-white soffit, dark shopfront glass. Canopy edge pale grey panels, shaded blue in the films.
 - At u 83 to 95 a wide open stair climbs from the street, beside a white panelled block.

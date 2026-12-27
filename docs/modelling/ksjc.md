@@ -1,8 +1,8 @@
 # KSJC: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md), of [Terminal B](briefs/ksjc-terminal-b.md) and of the [hangar row](briefs/ksjc-signature-hangars.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md), of [Terminal B](briefs/ksjc-terminal-b.md), of the [hangar row](briefs/ksjc-signature-hangars.md) and of [Terminal A](briefs/ksjc-terminal-a.md); what holds for every model is in [the guide](README.md).
 
-All three models are complete and installed, and have been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
+Tower, Terminal B and hangar row are complete and installed, and have been seen in the app by day, in low sun and at night. Terminal A is complete and installed, and has been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
 
 ## Control tower
 
@@ -166,3 +166,73 @@ Built by `scripts/scenery/ksjc/signature_hangars.py`: 13,600 triangles, 0.61 MB,
 - **At noon the leaf steps are paler than the leaves.** The sun then reaches their side and not the front, and the app draws no shadow of the door on itself: L\* 51 beside leaves of 40 from the cab. In June morning sun they are darker, 45 beside 68, as in the photos. Tone 0.38 measured 44 at noon and 38 in June; black, 13 and 11.
 - **Nothing shows how the row is lit at night,** and no ground photo shows hangar 8. Both are built as the brief has them.
 - **The street side is plain:** its windows are one dark band without bars, and the curved screens are closed skins where the real ones are slatted.
+
+## Terminal A
+
+Built by `scripts/scenery/ksjc/terminal_a.py`: 17,700 triangles, 0.9 MB, 12 materials, 6 images. Pier, link, main building with tiers and bridge, and the international arrivals building are one model. The sizes are in the [brief](briefs/ksjc-terminal-a.md), and so is what is built differently.
+
+### Measuring the real terminal
+
+- **The outline fits all three frames of the film.** Laid over the picture, fascia, sill's foot, glass wall, corridor and upper windows, the pier's bands and the link's window and underside lie within 1 pixel of the strongest edge beside them, by the median along each. The frame at 49.6 s fits between u -45 and 45 only, as its camera's note says.
+- **Two edges give no clear reading there:** the main hall's rim west of the front hall, 4 pixels, and the link's roof, 7. Several edges run side by side at both, and the readings spread over 9 pixels.
+- **A strong edge just behind another one reads as a miss.** The tan screen's top and the northern hall's rim stood 4 pixels too low by that test. The white roof edge of the top tier shows 4 pixels above the screen from there, and the street parapet above the rim. Work out what stands behind an edge before moving it.
+- **The plan fits NAIP of 2022** to a pixel of 0.3 m all round, plant, screens and walkways with it.
+- **The two steps beside the tiers are not glass.** In NAIP 2022 their tops read `#B8B9BA` beside a roof of `#C3C4C6`, and in 2024 both are at the white limit. The walk of 2024 shows red courses on their sides. They are built with `roof_white` tops and red walls, against the brief's `dark_glass`.
+- **A thing that begins at a corner may begin behind it.** The film's camera saw the upright from u 60; the hall's corner hid the rest.
+- **The skylights interlock.** In NAIP 2022 each triangle is 4.0 m wide at its base and 2.65 m from the next, the outer two pointing to the street and the middle one to the apron. The brief's 2.8 m side by side left them small and apart.
+
+### Building it
+
+- **Draw a wall as one flat face and let the lines cut it.** `wall` hands the wall's outline, its windows and the slanting ground lines to one triangulation. Windows then need no rows or columns of their own, and the darkening at the foot may climb with the ground.
+- **Give both walls of a corner the same heights.** `block` collects every window edge that touches a corner and passes it to the wall round the corner. A fold in a roof is passed to the walls in the same way, by `crossings`.
+- **Let units, screens and rooms rise out of the roof as one shape with it.** `Boxes`, `Screen` and `Raised` leave a hole in the deck where they stand, so no roof is hidden under them.
+- **Cant the deck behind a thin screen.** A level deck 0.15 m behind a panel is a hidden level face. `Screen` raises it 0.12 m at the panel and lets it fall to the deck at 0.65 m.
+- **Build a floor's or a ceiling's neighbour into the same shape.** The undercroft's back wall belongs to the hall over it, the shopfront to the canopy, and the set-back ground floor to the fourth tier. As shapes of their own their tops would hide the ceiling 0 to 0.6 m behind a wall.
+- **Keep free edges free of extra corners.** Where a row of lines cuts the front hall's section, three corners on one straight edge of its ceiling left slivers and open edges. `join` now runs from the cut line to an edge with its bends only.
+- **Shapes that end against one wall side by side need laps of their own.** With one lap for all, their hidden ends share a plane and the gate for flicker reports them. The same goes for the feet of posts and floors, which is why there are two depths of skirt.
+- **Make a picture of level lines coarse along the wall.** The app picks a picture's size by the direction in which it is squeezed most, so the lines of the red course washed out on every wall seen at a slant. At 128 instead of 512 pixels over 6 m, the line along the fourth tier's slanting face stands 14 L\* over its panel in `s7.png`, where it stood 7.
+- **Hang a course from the wall's real top, falling edges included.** The street steps' tops fall 0.05 m outward. A line of 0.07 m hung from their highest point was cut to 0.02 m at the outer end and broke into dashes. Limit the elevation to the course's top, so that the line follows the edge.
+- **Ask whether each shape touches another.** The gate for pieces that touch nothing found a corridor pier that stood wholly inside the main hall.
+- **Write a gate's numbers out.** Gates that read the script's own constants passed with the skirt a metre short. They now hold the brief's figures.
+- **A run that fails sends no still back from a builder.** `--trial` ends well with failed measures, for looking while shaping.
+
+- **A sunk window's sill is a hidden level face where a box stands before it.** `Cell.risen` lets the back of the sill climb inside each gate stub. As a level ledge it drew a line 12 pixels long on the stub's side.
+- **Stop a coloured cell 5 mm under the top of a wall.** A cell that reaches the top puts its corners on the edge the roof shares, and the shape opens.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Glass sheet, colour and light | `dark_glass`, `green_glass` | Nine kinds of glass, four bays of each side by side. Where a strip has a dark bay, it is the fourth |
+| Red course | `red_panel` | One course of 1.45 m, two panels long, with a pale line at the top of the panel, so that every tier ends in one; it wraps both ways |
+| Panel tile | `wall_cream`, `metal`, `grey_panel` | Four by four panels in greys. The first is pure white, for surfaces without joints |
+| Trim sheet, colour and light | `pier_wall`, `tan_screen`; the light alone `canopy_under` | Floodlit wall, ribs, posts and rails, lit soffit, dark spot for the steel posts |
+
+- **Each bay is a face of its own,** which picks one of its strip's four bays. Lit runs then come from the script, not from the picture.
+- **A `Look` says where its faces lie on the picture,** from the distance along the wall and the elevation. The course rule is then one line of code for every tier.
+
+### Seen in the app
+
+- **The ground agrees with the brief.** With terrain flattening on the origin reads 13.13 m and Terminal B's 14.07 m; with it off 12.58 and 13.57. The other points lie within 0.01 m. The height stays 0.
+- **Turn the app's heights into elevations with its own geoid,** -31.975 m here (`egm96-universal`). A constant taken from an old camera plan made every reading 0.35 m too low, since that plan had lifted its cameras with the model.
+- **Read the ground close to the camera.** With flattening off, points 300 m and more away read up to 0.3 m off until finer terrain is loaded.
+- **Look for map roofs with the model switched off.** The street canopy of the international building is a building of its own on the map, way/758474944. It hid inside the model's canopy, and came out blue above it with flattening off.
+- **A deck has to fall faster than the cab looks down on it.** Falls of 0.10 m over 6 to 8 m drew rows of dashes on the fascia in low sun. At 0.09 m over 4 m two dashes a few pixels long are left at a field of view of 15 degrees.
+- **The faces named in `LEVELS_LEFT` draw no line** on the walls before them. They are the undersides of link, corridor and stubs over their posts. They were looked at level, at a field of view of 15 degrees.
+- **A 0.1 m rim in the wall's red drew a red line across the white roof.** Over the front hall's deck it is white.
+- **The paints came out as worked out.** At noon: fascia L\* 54, sill 43, red 43 with C\* 10, tan 43, pier wall 62, pier roof 60, white roofs 67 to 68.
+- **At the joint both terminals measure the same,** L\* 63.9 in sun, 33.0 in shade and 11.8 at night.
+- **Glass that leans out reads darkest.** The front hall's lower pane measures L\* 12 to 13 at noon, even with a paler foot; the brief allows it.
+- **Seen along the wall, glass turns white unless its `specularFactor` is low.** The colour of the reflection does not help: the app raises every pane to 0.85 at a grazing view. A factor of 0.3 with a colour of 7.667 keeps 2.3 head-on. The front hall's north-west cut fell from L\* 58 to 34 from the cab at noon and from 52 to 38 in low sun, the pier's back window from 65 to 33, the far end of the street bulge from 51 to 36. Glass seen squarely moved by 2 at most.
+- **Floodlit walls measure L\* 29 at the top and 26 at the foot** with night darkening on, where a light of 0.07 at the foot gave 20. The glass wall measures 69, its weaker bays 57, lit map windows up to 88.
+- **At 3 km on bearing 229 the brief's eye, e 22, lies under the drawn terrain.** From e 60 hangar 8 hides the pier's south end and part of the front hall. From e 90 the three pieces can be told apart.
+- **Nothing crawls.** In stills 0.5 and 1 m apart from the cab at 15 degrees the stripes and bars stay whole, judged by eye.
+- **Dusk is short in the app.** At 16.9 hours in late December the ground is speckled yellow, and at 17.05 the sky is black.
+
+### Still open
+
+- **A white line runs along the foot of the front hall.** It is the roof's edge in the satellite picture, outside the sill.
+- **The bridge's white roof lies on the street** in the satellite picture, under the bridge.
+- **The bays under the red walls are low:** 0.9 m from their floor to the brief's head at 13.60. In the frame at 48.2 s parked vehicles hide how far down the dark goes.
+- **The street canopy's posts** stand where the brief has them; the walk of March 2026 shows one at the southern end and brackets along the wall.
+- **The pier's back and north walls are plain,** since no source shows them.

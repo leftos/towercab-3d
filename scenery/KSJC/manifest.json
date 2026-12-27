@@ -46,6 +46,25 @@
       ]
     },
     {
+      "id": "terminal-a",
+      "modelFile": "terminal-a.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.3677999,
+        "lon": -121.9285454,
+        "height": 0,
+        "rotation": 138.85
+      },
+      "replaces": [
+        "way/157607670",
+        "way/1065764165",
+        "way/1065764146",
+        "way/1091758232",
+        "way/95002423",
+        "way/758474944"
+      ]
+    },
+    {
       "id": "terminal-b",
       "modelFile": "terminal-b.glb",
       "scale": 1,
