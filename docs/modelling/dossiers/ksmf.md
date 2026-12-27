@@ -1,8 +1,8 @@
-# KSMF modelling dossier, part 1
+# KSMF modelling dossier
 
 Sacramento International as it stands: the control tower with its base building (1967), Terminal B (2011) and Parking Garage 2 (opened November 2026). Issue TC3D-544 (Model KSMF scenery: control tower and key buildings).
 
-**Part 2, not covered here:** the pedestrian walkway from Terminal B to Concourse B. The owner chose it together with the garage. It stands, but was not open when this was written.
+The pedestrian walkway from Terminal B to Concourse B has its own chapter. It stands, but was not open when this was written.
 
 ## Read this first
 
@@ -12,6 +12,7 @@ Sacramento International as it stands: the control tower with its base building 
 - **Terminal B's roof is not two arches.** Each wing is a row of strips, alternately high and low by 2.7 m, on both sides of a glass spine. A flat-roofed block and the train station stand behind them.
 - **OSM draws the garage 43 m too short.** The whole south block, with the panel wall the tower sees, is missing from the outline.
 - **The garage has three glass lift towers on the side facing Terminal B**, with sloping roofs above the top deck. The survey names none of them.
+- **The walkway to Concourse B is mostly hidden from the cab.** Terminal B's roofs cover the connector and the southern bridge. The hub's curved roof and the northern bridge's far half show.
 
 ## How to read the numbers
 
@@ -22,7 +23,8 @@ Sacramento International as it stands: the control tower with its base building 
 - **Elevations** are in the lidar's own datum, NAVD88 by 3DEP practice.
 - **Aerial photos of the tower, its base building and Terminal B**: the federal NAIP program, public domain, 0.6 m pixels, [26 June 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/38121/m_3812120_nw_10_060_20240626.tif) and [21 June 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/38121/m_3812120_nw_10_060_20220621.tif). Both lie within 0.5 m of the lidar on the ground.
 - **Tall things lean in both.** In 2024 a point is drawn 0.46 m too far north for each metre of its height, in 2022 0.28 m too far west. Never read a position off a roof without taking that out.
-- **OSM** ids, tags and geometry were read on 25 December 2026.
+- **OSM** ids, tags and geometry were read on 25 December 2026, for the walkway on 26 December.
+- **For the walkway P also covers sizes read off the county's scaled construction drawings.** They show the design; where a photo of 2025 or 2026 shows the same part, the part is marked P, M.
 
 ### How the photos were measured
 
@@ -33,6 +35,9 @@ Sacramento International as it stands: the control tower with its base building 
 | [P-1, garage south face, 23 October 2026](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-1.jpg) | south face, west ramp | 2 pixels, about 0.1 m |
 | Tower from the north car park, figure 1-2 of the [FAA assessment](https://www.faa.gov/sites/faa.gov/files/SMF_Draft_ATCT_Supplemental_EA_03April2026_508.pdf), published April 2026 | second check of the cab, vents, base front | 1.5 pixels, about 0.05 m |
 | [Terminal B at dusk](https://populous.com/uploads/2025/07/SMF_Populous_Fentress.jpg), undated, before the garage was built | glass front, louvres, night look | 2 pixels along the roof edges, more at their inner ends. The east half reads up to 1.5 m too far out |
+| [Airport time-lapse](https://www.youtube.com/watch?v=L3j9kMLV0bc), last frames, by 16 April 2026 | walkway: hub, stair tower, southern bridge, piers | 1 pixel, heights within 0.25 m |
+| [Hub and southern bridge from the south](https://www.onsiteobserver.com/construction-continues-at-sacramento-international-airport-as-major-projects-advance/), January 2026 | walkway piers | 2 to 3 pixels, about 1 m along the bridge |
+| [Hub from the people mover](https://commons.wikimedia.org/wiki/File:TerminalB_Ped_Walkway.jpg), 15 October 2025 | height of the hub's lift tower | poor, 0.7 m |
 
 The three garage photos carry their date in the file name only. Their cameras were solved together, with one focal length. The cameras are under "Silhouette check".
 
@@ -183,7 +188,7 @@ Every figure here comes from the lidar, NAIP or a ground photo. Roof, walls and 
 ### Present state
 
 - The roof is the same in the lidar of 2019 and in NAIP of 2022 and 2024. Its south-east end, the front's louvres, the west side's louvres and the west canopies show in the photos of 23 October 2026, unchanged.
-- **New since the lidar**: the pedestrian walkway now meets the building's north side, west of the station. Neither NAIP photo has it, so its place is still to be measured on a free source. That joint belongs to part 2.
+- **New since the lidar**: the pedestrian walkway now meets the building's north side, west of the station. Neither NAIP photo has it. Its place and the joint are in [its own chapter](#walkway-to-concourse-b).
 - Opened in October 2011 (search extract). Corgan with Fentress ([Building Design + Construction](https://www.bdcnetwork.com/home/news/55161184/long-span-steel-roof-framing-provides-airport-with-open-spaces-evokes-natural-wonders)).
 
 ### Local frame
@@ -447,6 +452,180 @@ In P-74 white paint in shade reads `#B3B8BB`, close to neutral.
 3. The east spiral ramp at the near left corner, seen from above into its open eye.
 4. The south face is seen at a slant only. Its pattern matters little from the cab.
 
+## Walkway to Concourse B
+
+Two enclosed bridges that meet in a tall glass hub: from the third floor of Terminal B, down one floor inside the hub, to the second floor of Concourse B. The people-mover track runs beside it on the east.
+
+### Present state
+
+- **Standing, closed outside, not open.** It was 85 % complete in late October 2026, and opening has moved to early 2027 ([Sacramento Bee](https://www.sacbee.com/news/local/transportation/article317739105.html), [airport](https://flysmf.gov/smforward)). The steel was topped out in July 2025.
+- **Newest view: photo P-74, 23 October 2026.** At its upper edge it shows the hub's roof and south-west side and the southern bridge, with their panels on. Next are a [news film](https://www.youtube.com/watch?v=YF9CKaRF5p0) published on 24 September 2026, at night, and the last frames of the airport's [time-lapse](https://www.youtube.com/watch?v=L3j9kMLV0bc), which ends on 16 April 2026.
+- **The plan comes from the county's drawings.** Sheets A-010 and A-110 (issued for construction, 4 December 2024) and four finish plans (30 September 2024) by DWL Architects were attached to [county bid 41016](https://bidscopeai.com/opportunities/e684936f-9057-4ff9-b11b-47dab861222a). They are used for sizes only, and never copied into the repo.
+- **It was built as drawn.** 49 window posts of the hub and the southern bridge lie about 1 pixel from the drawn ones in the time-lapse's April 2026 frame, 3 at most. Sentinel-2 of 11 November 2026 has the same shape in the same place, within one 10 m pixel.
+- The renderings of 2023 are out of date: they show windows in groups with wide solid piers. The real bands of glass run through.
+- NAIP has no flight of California after 2024 in [the public store](https://naipeuwest.blob.core.windows.net/naip?restype=container&comp=list&prefix=v002/ca/2026/) (read 26 December 2026), and no newer laser survey was found.
+
+### Local frame
+
+- **u, v and heights are Terminal B's**: bearing 90.7 and 0.7, zero height the south plaza at 8.25 m elevation.
+- The hub and the southern bridge stand at 45 degrees to it. They have their own axes: **s** runs along them at bearing **135.7**, toward Terminal B, and **t** across at bearing 45.7, toward the people mover.
+- Zero of s and t is the middle of the hub's tall north glass: u -116.7, v 218.1, or **38.693727, -121.592774**. To change: u = -116.7 + 0.7071 (s + t), v = 218.1 + 0.7071 (t - s).
+- The drawing was laid on the lidar with eight walls of Terminal B and Concourse B and both edges of the people-mover track. Most fit within 0.2 m, the worst within 0.55 m. It is turned by 0.02 degrees.
+
+### Plan line
+
+All P, read off the scaled drawings. Outer faces of the walls, good to about 0.3 m.
+
+| Part | Where | Width |
+|---|---|---|
+| Terminal connector | u -25.1 to -13.4, v 66 to the bend; it runs along the station's west wall up to v 101.5 | 11.7 m |
+| Bend at Terminal B, 45 degrees | corners at u -25.1, v 117.4 and u -13.4, v 125.5 | |
+| Southern bridge | s 38 to the bend, about s 137; t -7.2 to 7.2 | **14.4 m** |
+| Hub | s -16 to 38, t -10 to 10 | **20.0 m** |
+| Bend at the hub, 45 degrees | corners at u -137.2, v 229 and u -126.2, v 238.5 | |
+| Northern bridge | u -137.2 to -126.2, v from the bend to 340 | **11.0 m** |
+| Concourse connector | u -137.2 to -125.2, v 340 to 372; it fills the corner between the concourse's hall and its low west part | 12.0 m |
+
+- Along its middle line it is about 353 m long. The published 1,100 ft are 335 m.
+- The roof bands stand about 0.6 m outside the glass on both sides of the bridges (P).
+
+### Heights
+
+| Level | Published | Above the plaza | In the photos |
+|---|---|---|---|
+| Top of the southern bridge | 90 ft | 19.18 m | 18.9 to 19.05 m |
+| Floor of the southern bridge | 72 ft | 13.70 m | foot of the glass 13.55 m |
+| Top of the northern bridge | 61 ft | 10.34 m | not seen |
+| Floor of the hub and the northern bridge | 43 ft | 4.86 m | foot of the hub's glass 4.35 m |
+| Floor at Concourse B | 41 ft 6 in | 4.40 m | not seen |
+
+- The feet are elevations printed on the art drawings of [bids 41015](https://govtribe.com/file/government-file/sd-05-smf-pedestrian-walkway-hub-flight-paths-bird-mounting-locations-dot-pdf) and 41016.
+- **Build 0.2 m under the converted figures**: 18.95, 13.5, 10.15, 4.65 and 4.2 m. The photos read lower, and the lidar has Terminal B's own decks about 0.3 m under the same drawings. Good to 0.25 m.
+- P-74 agrees with 18.95 m within about 0.2 m, once its camera is corrected on the roofs of Concourse B.
+
+### Southern bridge and terminal connector
+
+| Part, from the top | Height | Basis |
+|---|---|---|
+| Solid band round the roof | 17.2 to 18.95 m | M |
+| Dark set-back strip | 16.55 to 17.2 m | M |
+| Continuous glass | 13.55 to 16.55 m | M |
+| Solid band under the glass | 11.6 to 13.55 m | M |
+| Concrete girders and pier heads below it | down to about 9.6 m | M, within 0.3 m |
+
+- **Window posts** stand 1.22, 1.83, 2.44 or 3.05 m apart, in no simple rhythm. South-west side, s: 48.3, 50.8, 53.8, 55.1, 58.1, 59.3, 62.3, 64.8, 66.0, 68.4, 71.6, 72.7, 75.8, 77.0, 79.4, 80.6, 83.0, 86.1, 87.3, 90.4, 92.8, 94.0, 96.5, 97.7, 100.1, 101.3, 104.4 (P, M). The north-east side has them at the same places (P).
+- Beyond s 104 the drawing goes on in the same way: 105.8, 108.6, 111.1, 112.3, 114.7, 115.9, 118.1, 119.6, 122.7, 123.9, 126.9, 129.3, 130.6, 133.0, 134.2.
+- **It crosses no taxi lane.** Under it lie the arrivals road, two other roads and the departures loop. The solid band is 11.2 to 12 m above the ground, and about 5 m above the deck of the departures loop, which passes under the bridge near the bend at 6.4 m (L).
+
+### Hub
+
+| Part | Plan | Height | Basis |
+|---|---|---|---|
+| Ground floor, solid wall | s -16 to 38, t -10 to 10 | ground to 4.35 m | P, M |
+| Low north part, glass | s -16 to 0 | 4.35 m to the roof | P, M |
+| Low roof, one curve | s **-18.2** to 0.6, t -11.5 to 11.5 | see below | P, M |
+| Tall glass, south-west side | s 0 to 24 | 4.35 m to the roof; cross-bar at 13.26 m | P, M |
+| Beside it: glass above, solid below | s 24 to 38 | solid to 13.3 m | M |
+| High roof, an S-curve | s **-3.7** to 38, t about -11.5 to 11.5 | see below | M, width I |
+| Tall north glass over the low roof | s 0, t -10 to 10 | 14.3 to 20.6 m | P, M |
+| Stair tower, south-west corner | s 38 to 46.9, t **-11.4** to -7.5 | ground to **18.65 m** | P, M |
+| Stair and lift tower, north-east side | s 8.85 to 27.3, t 10 to **14.3** | about 15.9 m, within 0.7 | P, M |
+| Open stair to the ground, south-west side | s 9.5 to 17.4, t -15.6 to -10 | door at 4.65 m | P |
+
+Top of the roof's edge, at t -11.5 (M):
+
+| Roof | Heights at s |
+|---|---|
+| High | -3.7: 21.4; 0.4: 21.55; 4: **21.6**; 9.5: 21.45; 15.3: 21.0; 21.2: 20.2; 27: 19.4; 32.9: 18.85; 38: 18.6 |
+| Low | -13.6: 13.1; -7.8: 13.7; -2: 14.1; 1.3: 14.25. At the tip, s -18.2, about 12.2 |
+
+- Edge band 1.0 to 1.1 m deep on both. The high one tapers to a thin tip in the north.
+- Both roofs curve along s only. Across, in t, they are level.
+- Window posts, south-west side, s: -14.4, -11.9, -8.9, -5.8, -2.8, -0.3, 0.9, 3.3, 6.4, 8.8, 10.0, 11.9, 14.6, 16.4, 17.7, 19.5, 22.2, 24.0; above the solid part 25.3, 27.7, 30.7, 33.2, 34.7, 35.9 (P, M).
+
+### Northern bridge and concourse connector
+
+- The outer panels are seen in no photo. Take the southern bridge's section, one storey lower (I).
+- From the scaled section, P: floor 4.65 m, glass from 4.95 to 7.75 m, top 10.15 m, underside of the girders 3.8 m.
+- **The ground there lies 0.25 to 0.6 m under the plaza** (L), so there are about 4.4 m clear at the service road, v 278 to 285. The drawings show no taxi lane under it.
+- The floor falls 0.46 m from the bridge to the concourse, and the glass with it.
+- Each span is 24.4 m, with joints at v 340, 315.5, 291.2, 266.9 and 242.5 (P).
+- An open stair to the ground stands on the west side at the connector: v 337 to 349, u -140.4 to -137.2 (P, within 0.5 m).
+
+### Supports
+
+| Where | What | Basis |
+|---|---|---|
+| s 45.3 | two round concrete columns, t -4.1 and 4.1, 2.1 m across | P, M |
+| s 71.7 | the same | M |
+| s 87.5 | one round column in the middle, about 2 m, under a wide pier head | M, within 1 m |
+| s 118 | one thick round column in the middle, about 3 m | M, within 1.5 m |
+| Terminal connector | two round columns, about 2.2 m, outside the west wall at u -28, v 77.3 and 106.4, with heavy beams going in under the floor | P, F |
+| Northern bridge | five pier heads as wide as the bridge, at the joints | P, F; how many columns carry each is UNCONFIRMED |
+
+### Joints
+
+- **Terminal B**: the connector meets the north wall of the flat-roofed block at v 66, u -25.1 to -13.4, 11.6 to 18.95 m. Both the block (23.5 m) and the station (23.1 m) stand higher, so its roof ends against their walls.
+- It covers the station's west wall from v 66 to 101.5 at the same heights, so the glass Terminal B's chapter puts there is inside now.
+- **Concourse B**: it ends at the wall of the low west part, v 372, u -137.2 to -125.2. That roof is at 8.65 m (L), 1.5 m lower than the connector's.
+- On its east side it touches the hall, whose curved eave overhangs to u -125.7 and rises from 9.6 m at v 338 to 12.7 m at v 365 (L). How the two roofs meet is UNCONFIRMED.
+
+### Position
+
+| Point | Value | From the tower |
+|---|---|---|
+| Middle of the joint with Terminal B | 38.692346, -121.591676 | 202 m at bearing 343 |
+| Bend at Terminal B, west and east corner | 38.692809, -121.591736 and 38.692881, -121.591600 | 253 and 258 m |
+| **Zero of s and t**: use this as the origin | **38.693727, -121.592774** | 379 m at 336 |
+| Middle of the hub | 38.693656, -121.592685 | 369 m at 336.5 |
+| Bend at the hub, west and east corner | 38.693827, -121.593008 and 38.693912, -121.592881 | 398 and 402 m |
+| Middle of the joint with Concourse B | 38.695115, -121.592924 | 527 m at 341.5 |
+
+- `rotation` is 135.7 for a model along s, or 90.7 for one in Terminal B's frame.
+
+### OpenStreetMap
+
+| Id | Tags | What to do |
+|---|---|---|
+| way/1212941342 | landuse=construction, construction=bridge, "Pedestrian Walkway construction 2025" | the building site as a surface, not a building. Nothing to hide |
+| way/133659981 | building=yes, aeroway=terminal, building:levels=2: Concourse B | **keep.** The hall's west side is drawn about 2 m too far out, so 88 sq m of it lie inside the connector |
+| way/133659980 | Terminal B | hidden with Terminal B's model. The connector covers 115 sq m of it |
+
+- The walkway itself is not mapped as a building, so the model must bring all of it. Read on 26 December 2026.
+
+### Materials and colours
+
+In P-74 white paint in shade reads `#B3B8BB`. The time-lapse and the night film have a blue cast.
+
+| Part | Measured | Build with (F) |
+|---|---|---|
+| Hub's high roof | `#A4AAAF`, October 2026, seen at a flat angle | pale grey metal, `#C3C5C6` |
+| Edge band of the hub's roofs | `#9A9F9D`, October 2026 | light grey metal |
+| Solid panels, sun | `#CCCCC5`, October 2026 | light warm grey, flat, with fine joints |
+| The same in shade | `#6D798F`, October 2026 | |
+| Glass | `#4E5B72`, October 2026, in shade; `#2E3A58`, April 2026 | dark, blue-grey; pale posts |
+| Hub's ground floor | `#77737B`, April 2026 | mid grey, unfinished then |
+| Piers | `#726D63`, April 2026 | plain concrete |
+| Roofs of the bridges | white in Sentinel-2 and beside the hub in P-74 (`#F5F6EE`) | white, `#EBEBE8` as on Terminal B's flat roofs |
+
+- **The hub's roof is not plain white.** From above, in Sentinel-2, it is as bright as the bridges' roofs or brighter, so "pale" matters more than "grey".
+- The ribs on the stair tower in the time-lapse are the frame under the panels. In October 2026 the panels are flat.
+- Birds, hanging glass and brass plants inside are art. Leave them out.
+
+### At night
+
+- The film of September 2026 shows it **dark outside**: work lamps inside, and the hub's roof edge lit only by the apron's floodlights. No red lamp was seen on it.
+- Once open, the floors will glow through the glass like Terminal B's (I). The ceiling plan shows a row of round lamps under the roof's west overhang at the concourse connector (P).
+- By the look guide's rule it is built in its last proven state: glass unlit, until a photo after the opening.
+
+### What a controller would notice
+
+1. **Terminal B hides most of it.** The eye is at 39.1 m, and the terminal's roofs stand in between. The connector, the southern bridge and the stair tower's lower part cannot be seen: at the southern bridge the line of sight passes at 17.7 to 21.8 m, and the bridge ends at 18.95 (worked out from the lidar).
+2. **The hub's high roof with its S-curve** is what shows, over the terminal's north-west part at about bearing 336, 340 to 390 m off: the top 1 to 6 m, seen from above.
+3. **The northern half of the northern bridge** shows beyond it, from about v 285 on, 450 to 530 m off: a straight pale roof with a dark band of glass, beside the track.
+4. The low north part of the hub is just hidden.
+5. Pilots and a camera flown up see all of it. From the apron in the west it is in plain view.
+
 ## Planned works
 
 | What | When | Source |
@@ -455,7 +634,7 @@ In P-74 white paint in shade reads `#B3B8BB`, close to neutral.
 | **Demolition of this tower and its base building** | after the new tower takes over, about 2030; no date given | [FAA assessment](https://www.faa.gov/sites/faa.gov/files/SMF_Draft_ATCT_Supplemental_EA_03April2026_508.pdf), a draft of April 2026; no final decision was found |
 | New tower's height | 190 ft in the assessment; 205 ft wanted by the county | [Sacramento Bee, reprinted](https://www.aviationpros.com/airport-business/airport-infrastructure-operations/news/55417236/sacramento-airport-may-pay-up-to-25-million-to-raise-new-control-tower-height), November 2026; the board's vote was not found |
 | Lease of the new tower's land | notice filed 18 November 2026 | [state register](https://ceqanet.lci.ca.gov/2026110571) |
-| Walkway from Terminal B to Concourse B | opening in early 2027 | survey |
+| Walkway from Terminal B to Concourse B, standing | opening in early 2027 | [Sacramento Bee](https://www.sacbee.com/news/local/transportation/article317739105.html), October 2026 |
 
 No planned demolition or rebuilding of Terminal B or Garage 2 was found.
 
@@ -470,7 +649,10 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | **Garage, from above**: [P-74](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-74.jpg) | 38.689484, -121.592531 | 39.4 m | bearing 342.9, 16.5 down | 3818, 3840 x 2160 | -2.0 |
 | **Garage, south face**: [P-1](https://www.parsons.com/wp-content/uploads/2026/11/OTTO-10-23-2026-SMF-parking-garage-P-1.jpg) | 38.688649, -121.594016 | 15.3 m | bearing 8.7, 0.6 up | 3818, 3689 x 2075 | 0.1 |
 | **Terminal B, south front**: [dusk photo](https://populous.com/uploads/2025/07/SMF_Populous_Fentress.jpg) | 38.690657, -121.591919 | 9.6 m | bearing 22.5, level | 895, 1448 x 814; centre shifted 32 right, 203 down | 0.1 |
+| **Walkway, south-west side**: [time-lapse](https://www.youtube.com/watch?v=L3j9kMLV0bc), 90 s in | 38.692917, -121.593210 | 14.8 m | bearing 48.9, 1.7 up | 1324, 1920 x 1080; bowed lines, see below | -0.8 |
+| **Walkway piers**: [January 2026](https://www.onsiteobserver.com/construction-continues-at-sacramento-international-airport-as-major-projects-advance/) | 38.692349, -121.591842 | 20.0 m | bearing 0.7, 2.3 down | 807, 1200 x 850 | 2.8 |
 
+- **Walkway**: the time-lapse for the hub and the southern bridge. Its lens bows straight lines: shrink a point's distance r from the centre by the factor 1 - 0.034 r², with r in focal lengths. Check: the tall glass's south-west corner on pixel 243, 348 and the stair tower's right edge on 1036, 375. P-74 checks the roof, 12 pixels lower at the concourse than its camera gives.
 - **Tower**: P-4 for the outline, since the whole shaft and cab stand against the sky. The lowest few metres are behind a tree. The FAA figure then checks the cab from below and from the other side.
 - **Garage**: P-74 and P-1 together. P-4 shows the south-east corner and the east ramp too.
 - **Terminal B**: the dusk photo for the west half of the front, P-4 for the east half by day and P-74 for the west side. For the roof lay the plan over the NAIP photos.
@@ -485,6 +667,9 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Garage length | OSM 230 m; Otto 264.6 m; aerial and photos 266 m | Otto, which the photos support |
 | Garage floors | "five floors" (county notice of 2023); six levels (Otto, Parsons) | six decks, the ground included |
 | Garage spaces | 5,512 (Otto page), 5,537 (Otto's head and Vanir) | does not matter for the model |
+| Walkway length | 1,100 ft (Vanir), "quarter-mile" (contractor), 353 m along the middle line | the drawings |
+| Walkway windows | grouped, with solid piers (renderings of 2023); continuous (photos) | the photos |
+| Walkway hub's place | 396 m at 338 degrees (survey), 369 m at 336.5 | the drawings, laid on the lidar |
 | New tower | 192 ft (airport 2023), 190 ft (assessment), 205 ft (county 2026) | open, and not modelled |
 
 ## UNCONFIRMED
@@ -496,11 +681,17 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Tower: the wall between catwalk and lower red band | concrete coloured, half width 3.2 m, one door |
 | Tower: south and east sides of the shaft | plain, with the same joints and no vents |
 | Terminal B: east wall behind the canopies | the mirror image of the west one, louvres included |
-| Terminal B: north side of the flat-roofed block | glass from 6.7 to 17.2 m, white panel above; leave the walkway joint to part 2 |
+| Terminal B: north side of the flat-roofed block | glass from 6.7 to 17.2 m, white panel above; the walkway covers u -25.1 to -13.4 from 11.6 to 18.95 m |
 | Garage: west, north-west and north walls, seen in no photo | open white frame on the west and north-west, panels on the north |
 | Garage: depth of the lift towers, and the third one's lower part | 13 m, all three alike |
 | Garage: roof as finished, with signs, solar panels or cars | empty deck |
 | Garage and lift towers at night | a soft white glow behind the panels and in the glass |
+| Walkway: outside of the northern bridge and the concourse connector, seen in no photo | the southern bridge's bands, one storey lower: glass 4.95 to 7.75 m, top 10.15, solid band down to 3.7 m; within 0.6 m |
+| Walkway: how its roof meets the concourse's hall and low roof | flat roof at 10.15 m ending against the hall's wall, no gap |
+| Walkway: columns of the northern bridge and east side of the terminal connector | one round column, 2 m, in the middle of each pier head; none on the east side |
+| Walkway: hub's north-east side, above and beside the lift tower | glass like the south-west side, flat panels on the tower |
+| Walkway: finished colours of the hub's ground floor, and ribs on its roof | mid grey; seams along s |
+| Walkway at night | unlit |
 
 - Read only as search extracts: the airport's 2023 release (130 ft) and the Cornell page (panel size, night light). No dimension used here rests on them alone.
 
@@ -528,3 +719,13 @@ Links only. The photos are under their owners' rights and are not committed.
 | [Airport Improvement](https://airportimprovement.com/article/sacramento-international-airport-announces-new-public-artwork-for-parking-garage/) | the artwork and its three sides | 15 September 2025 |
 | [County notice on the garage](https://ceqanet.lci.ca.gov/2005082017/17) | approval, link to the old lift tower | July 2023 |
 | [Building Design + Construction](https://www.bdcnetwork.com/home/news/55161184/long-span-steel-roof-framing-provides-airport-with-open-spaces-evokes-natural-wonders) | Terminal B's roof girders | undated |
+| [County bid 41016](https://bidscopeai.com/opportunities/e684936f-9057-4ff9-b11b-47dab861222a) with sheets A-010, A-110, A-121 to A-123, A-133 and the art drawings | **walkway plan**, section of the northern bridge, levels | drawings of September and December 2024 and May 2025; bid of October 2026 |
+| [County bid 41015](https://govtribe.com/file/government-file/sd-05-smf-pedestrian-walkway-hub-flight-paths-bird-mounting-locations-dot-pdf) | walkway levels and tops of both bridges; read as extracted text only | drawing of July 2025 |
+| [Industry day slides](https://flysmf.gov/assets/pdf/smforward_ped_walkway_cmar_industry_day_20230419-(1).pdf) | walkway layout and early renderings | 19 April 2023 |
+| [Airport time-lapse](https://www.youtube.com/watch?v=L3j9kMLV0bc) | **hub and southern bridge from the south-west** | February 2025 to 16 April 2026 |
+| [ABC10 news film](https://www.youtube.com/watch?v=YF9CKaRF5p0) | **hub with its panels on, at night** | 24 September 2026 |
+| [Onsite Observer](https://www.onsiteobserver.com/construction-continues-at-sacramento-international-airport-as-major-projects-advance/) | southern bridge and piers from Terminal B | January 2026 |
+| [Engineering News-Record](https://www.enr.com/articles/62113-making-connections-at-sacramento-airport) | hub's glass, steel frame from the air | 8 December 2025 |
+| [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:TerminalB_Ped_Walkway.jpg) | hub's north-east side, bare sheathing | 15 October 2025 |
+| [Vanir](https://www.vanir.com/projects/sacramento-international-airport-terminal-b-new-pedestrian-walkway/) | builders, length | undated |
+| Copernicus Sentinel-2, scene S2A_10SFH_20261111 | shape and brightness of the roofs, 10 m pixels | 11 November 2026 |
