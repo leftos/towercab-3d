@@ -160,7 +160,7 @@ All L, checked by M. Good to 0.3 m in plan.
 | Check-in hall | u -7.9 to 13.75, v -18.75 to 4.55 | 9.4 m | **9.7 m** |
 | Restaurant wing | u -48.5 to -29.2, v -7.8 to 5.6 | 8.15 m | |
 | Low wing beside the hall | u -29.2 to -7.9, v -10.2 to 5.55 | 6.9 m | |
-| West wing | u -57.6 to -41.3, v -14.75 to -7.2 | 7.45 m | |
+| West wing | u -57.6 to -41.3, v -14.75 to -6.1 | 7.45 m | |
 | Main block | u 20.4 to 40.3, v -25.3 to 5.35 | **10.15 m** | |
 | Main block, south-east | u 40.3 to 49, v -25.3 to -11.8 | 10.05 m | |
 | Main block, north-east | u 40.3 to 50.5, v -11.8 to 1.6 | 9.35 m | |
@@ -187,7 +187,7 @@ All M, looking from the ramp; u falls to the right.
 | Navy piers, 0.8 m wide | u 14.2, 8.8, 3.55, -6.85, -10.2, -15.65, -21.4, -27.2 (east edges) | ground to the band |
 | Double door | u 14.2 to 16.7 | 0.1 to 2.4 m |
 | Glass screen on the deck | v 17.2, u -8 to 15.9; posts every 1.9 to 2.0 m | top **5.45 m** |
-| Glass screen, west | v about 18.5, u -27.75 to -10.35; posts every 1.9 m | top 5.2 m |
+| Glass screen, west | **v 8.6**, u -30.0 to -9.7, at the back of its roof (L, M); posts every 1.95 m | top **5.66 m** |
 | Hall wall, plain navy, one joint at 7.5 m, four small lamps at 7.25 m | u -7.9 to 13.75 | to 9.7 m |
 | Airport's name on it, white letters | u -2.4 to 8.1 | 8.35 to 8.9 m |
 | Main block's window band | groups of three panes: u 39.1 to 33.4, 33.1 to 27.4, 27.2 to 21.5 | 6.4 to 8.2 m |
@@ -205,7 +205,7 @@ All M, looking from the ramp; u falls to the right.
 - **Dark brown awning** over the full width, from 4.3 m at the wall to 2.7 m, 2.2 m out (M).
 - Under it five pale piers, 0.5 m wide, at u -7.9, -2.8, 2.65, 8.1 and 13.3; doors in the outer bays, glass in the middle ones, head at 2.5 m (M).
 - **East**: a two-storey glass corner with a cream band beside the hall, then the lobby under the high canopy (F).
-- **West**: a low canopy on square posts over a plain wall with a strip of high windows, and a stretch of pale stone facing (F, 2021).
+- **West**: a low canopy, its pale band from 4.1 down to 2.75 m, on eight dark square posts 3.74 m apart (M). Over it thirteen upright fins, 1.96 m apart, u -38.1 to -14.6, with half-dark window bays between them (M). Under it a plain wall with a strip of high windows, and a stretch of pale stone facing (F, 2021).
 
 ### OpenStreetMap
 
@@ -234,7 +234,7 @@ All M, looking from the ramp; u falls to the right.
 
 ### What a controller would notice
 
-1. It is the nearest big building, seen from 28 m above its ground. **The roofs are what shows**: many flat levels, the dark hall wall edge-on, the deck with its tents.
+1. It is the nearest big building, 183 to 325 m off, and **the cab looks at its street side and west end**, not at the ramp side. In reality the eye is 29 m over its ground and the roofs show. With terrain flattening on, the app has the eye 13.3 m over it, and the roofs are nearly edge-on.
 2. The rooftop car park at the far end.
 
 ## New terminal
@@ -274,10 +274,10 @@ All M.
 
 ### Apron side
 
-- Black flat panels. **Long windows 23.5 m long**, from 3.8 to 6.8 m: u 71 to 47.7, 39.7 to 16, 8.3 to -15.8, and from -23.8 on to the west (M).
-- **Narrow windows** about 1.3 m wide, from 3.8 to 6.0 m, at u 75, 43.8, 12.2 and -19.6 (M). The step is 31.5 m, so one more is due near -51 (I). A photo shows the last narrow one by the west end.
+- Black flat panels. **Long windows**, from 3.8 to 6.8 m: three of 23.5 m, u 71 to 47.7, 39.7 to 16 and 8.3 to -15.8, and one of **40 m, 30 panes, u -23.4 to -63.6** (M, two more of the airport's photos solved on it).
+- **Narrow windows** about 1.3 m wide, from 3.8 to 6.0 m, at u 75, 43.8, 12.2, -19.6 and -66.4 (M). None stands near -51.
 - Slim dark upright bars, about 1.7 m apart; pale diagonal braces show behind the glass (F).
-- **Under the black wall**: concrete walls 0.8 m back at u 45 to 62 and -12.8 to 6.3 (M) and one near the west end (F). Between them dark openings with round columns.
+- **Under the black wall**: concrete walls 0.8 m back at u 45 to 62, -11.7 to 5.5 and -65.2 to -47.3 (M). Between them dark openings with round columns, 8 m apart.
 - **The east end is an open black frame**, like a picture frame, 11.9 m wide, with the inside set back about 3 m (F).
 
 ### Ends and land side
@@ -288,8 +288,8 @@ All M.
 
 ### Concrete walls
 
-- A concrete wall carries on from both ends of the black box and holds the higher ground. Its top is at about 3.8 m and it stands on the apron line, v -3.6 (M). East: 75 m or more; west: about 40 m, then it turns north (F).
-- **Bring them with the model**, or the ground will show a slope there. The app's terrain has the old ground: UNCONFIRMED how it looks.
+- A concrete wall carries on from both ends of the black box and holds the higher ground. It stands at v -3.0. **Its top is at 5.0 to 5.4 m in the east and 4.9 m in the west** (M). East: about 86 m; west: about 48 m, then it turns north for some 36 m, stepping down (M, good to 10 m).
+- **Bring them with the model.** The app draws flat ground at apron level on both sides of the building, with terrain flattening on and off: the higher ground is not there.
 
 ### OpenStreetMap
 
@@ -538,8 +538,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Old terminal: tents | leave them out: they are movable |
 | New terminal: everything after 12 November 2026 | the state of the November photos |
 | New terminal: plastic, bare framing, stacks and railings on the roof | leave them out: dark glazing under the raised roof, all roofs white |
-| New terminal: windows west of u -23.8 | one of 23.5 m, a narrow one at -51, a short one of about 12 m |
-| New terminal: length of the concrete walls | 75 m east, 40 m west |
+| New terminal: ends of the concrete walls, good to 10 m | u 165 in the east, -128 in the west |
 | Del Monte: south side of both buildings | plain tan walls, a few small windows |
 | North hangars: backs and west sides | plain walls in the front's colour |
 | Night look of every building but the tower | lit where glazed, except the new terminal |
