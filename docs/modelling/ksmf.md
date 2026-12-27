@@ -112,3 +112,54 @@ Built by `scripts/scenery/ksmf/terminal_b.py`: about 25,000 triangles, 1.5 MB, 1
 - **A few faint dashes are left on the front roof's rim and on the spine's front edge** at 300 m and 1 km. The rim's skin runs level at its top and cannot turn away from the viewer.
 - **The deck's road is darker than the concrete road in the satellite picture** at both cut ends, about L\* 61 beside 75, though it is unshaded.
 - **The lane lines on the deck are faint.** They stand about 3 L\* over the unshaded road, and at 300 m they can hardly be seen.
+
+## Parking Garage 2
+
+Built by `scripts/scenery/ksmf/garage_2.py`: about 43,000 triangles, 2.2 MB, 12 materials, 5 images. The sizes are in its [brief](briefs/ksmf-garage-2.md). The rails of the two ramps, their posts and their road take about half the triangles.
+
+### Building it
+
+- **Draw a wall from section lines.** `run` gives one upright line at each corner and cut of a wall, as a function of the depth behind its face and the height. `sweep` draws a section along them. Panels, parapets, bases, bays and dark back walls are all sections, and corners come out mitred.
+- **Make a frame one shape.** Beams and columns that lie in one plane flicker as separate boxes. `frame` cuts the openings out of one closed wall, about 30 triangles each.
+- **Give a frame 0.60 m of depth, and let a parapet's inner face lean out to it at the deck.** Every level edge behind the wall then lies as far back as the look guide asks. The ramps' beams lean in the same way.
+- **Put a slanting wall's crossing points into the outline before it is cut into strips.** Worked out strip by strip they differ in the fifth decimal, and the deck's edge stays open.
+- **Two shapes whose faces only meet edge to edge can count as lying in one plane** when one of them is narrower than about 0.2 m. Set the narrow one 0.03 m back.
+- **Lap roads that meet, one 0.03 m lower.** Side by side with 2 mm between them they left a dashed dark line in the app.
+- **Light the step between lapped roads as the road.** Lit as an upright wall it drew an arc up to 20 L\* darker than the road, one on each level. Its normal points up, leaning 1.7 degrees to the step's own side: exactly upright it lies in the plane of the step, and `settled` can turn it face down.
+- **Whatever carries the deck ends 0.15 m or more under its top.** Dark walls that ended 0.05 m under it showed through as a thin line from 300 m above.
+- **Set columns 0.05 m behind the beams they pass.** Then no level edge of a beam touches the outside of a column.
+- **Say where a hidden level face is allowed, not only at what height.** On a spiral every height occurs. `harmless` in the script gives the reason for each place.
+
+### Seen in the app
+
+- **`height` is -0.38.** With terrain flattening on, the drawn ground is at -23.46 m at this origin and at -23.39 m at Terminal B's, above the ellipsoid. All corners of the garage lie within 0.09 m of its origin.
+- **The app still draws two buildings of the old car park.** `way/399084372` stood in the mouth of the east ramp and showed under it, lit at night, and `way/1342362525` stands inside the block. Today's OpenStreetMap has neither, so a search there does not find them; hide the model in the app and pick what is left. Both are in `replaces`. The app's map data does not hold the garage's own id yet.
+- **The camera of a stills plan takes its height above the ellipsoid.** Add the ground's -23.46 m, not the 7 m of sea level.
+- **With flattening off the bridge stands 0.53 m too high at the joint.** The ground is then at -22.76 m here and -23.22 m there. The collar's foot no longer covers the lowest 0.4 m of Terminal B's closed panel. From the raised road the canopy hides that strip.
+- **The deck and the tan base had to be lighter than the brief's paint.** `#8C8B87` measured L\* 33 on the deck in sun; `#A3A29F` gives 43 to 51. The base in `#B39A78` turned to strong brown in shade; `#C3AF92` gives C\* 9 there and L\* 52, C\* 13 in sun.
+- **In sun at 13:00** the ramps' white beams measure L\* 72 to 76, the panels 63 to 67 and the lightest level face 67. The one OSM wall in the same still that faces south measures 61, and the lightest measured beside Terminal B 70.
+- **The yellow stubs measure C\* 59,** beside 58 and 62 in the photo from above.
+- **At night with darkening on** the panels measure L\* 25 to 37, the lift towers' glass 56 to 58 and Terminal B's ground floor 58.
+- **The app casts no shadow of the building on itself,** so floors under cover came out as light as the deck. They are painted 0.60 to 0.65 as dark.
+- **Ceilings and ramp undersides measure L\* 46 at night,** with a glow of (0.164, 0.176, 0.200). Twice that glow gave 64, more than the lift towers' glass.
+- **The lift towers' corner posts are dark on the side that faces their own glass.** That strip is 0.04 m wide. In the panels' grey it broke into white dashes, 18 L\* over the glass at 300 m, that moved with the camera. Dark, it stays within 5 L\*, and from 40 m it is a fine dark line.
+- **No tile and no hole of the panels crawls** at 300 m or 1 km when the camera moves by 0.5 and 1 m. The hole tone stays at 0.90.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Panel, colour and light | `panel` alone | One bay by one storey: six equal panels with holes, and the frame showing softly through |
+| Deck | `deck` alone | One bay by 58.1 m, one step of the column rows, with stall lines. Ramps and bays read one plain spot |
+| Glass, colour and light | `lift_glass` alone | Four panes each way. The bridge takes one row of panes for each of its three heights |
+
+### The card picture
+
+`scenery/KSMF/card.webp` is a still of the app at 14:30, no clouds: in this model's frame the eye is at 148, -234 and 75 m up, aimed at 93, 56, 8, field of view 60 degrees. It is scaled from 1920 by 1080 to 640 by 360 and saved as lossy WebP at quality 85.
+
+### Still open
+
+- **The tan base turns brown at night and under the warm sky colour,** since the tone curve takes most from its blue.
+- **The narrow bay beside the old lift tower, the west wall and the cut corner are assumptions,** as the brief says. A newer aerial photo settles them.
+- **Rails break into short pieces at 300 m and beyond,** where a bar of 0.06 m is a third of a pixel.
+- **The ramps' undersides glow evenly at night,** with no lamps to be seen in them. That is accepted, since no source shows the lamps.
