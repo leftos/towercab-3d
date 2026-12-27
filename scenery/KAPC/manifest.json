@@ -1,0 +1,35 @@
+{
+  "type": "scenery",
+  "name": "KAPC",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KAPC",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.207644,
+        "lon": -122.279118,
+        "height": 0,
+        "rotation": 22.6
+      },
+      "replaces": [
+        "way/1333554299"
+      ]
+    }
+  ],
+  "removes": [
+    "way/470726190",
+    "way/470726191"
+  ],
+  "cameraPosition": {
+    "lat": 38.207644,
+    "lon": -122.279118,
+    "height": 12.3,
+    "heightAboveGround": 16.5,
+    "heading": 328.6
+  }
+}

@@ -76,7 +76,7 @@ From `common/`: `Solid`, `box`, `prism`, `ground_shade`, `normalised` and `to_ob
 |---|---|---|---|
 | 19.00 m | 4.27 | Roof edge, top of the black band | L |
 | 19.00 m | 4.12 | Roof edge, inner line | L, S |
-| 18.60 m | 3.65 | Roof deck, outer line. The slope between is the edge's inner side | L, 0.05 m |
+| 18.60 m | 3.56 | Roof deck, outer line. The slope between is the edge's inner side | L, 0.05 m |
 | 18.52 m | 1.85 | Roof deck, at the raised cap | L |
 | 17.75 m | 3.94 | Glass head, foot of the black band | D, 0.1 m |
 | 15.80 m | 3.42 | Glass foot, top of the dark wall | D, 0.1 m |
@@ -96,7 +96,7 @@ From `common/`: `Solid`, `box`, `prism`, `ground_shade`, `normalised` and `to_ob
 
 **Cut corners.** From the skirt to the deck's top each corner is cut off 0.28 m from its tip along both sides (D, 0.05 m). Shaft and deck edge are therefore ten-sided: five wide sides, and five narrow ones 0.45 m wide.
 
-**Corner slots.** On each narrow side a flush dark cell 0.35 m wide, in its middle, from the skirt to 13.30 m, with 0.05 m of wall colour left on both sides (M width, D height). The real slot is a deep one; the look guide asks for a flush cell.
+**Corner slots.** On each narrow side a flush dark cell 0.35 m wide, in its middle, from the skirt to 13.30 m, with 0.05 m of wall colour left on both sides (M width, D height). The real slot is a deep one; the look guide asks for a flush cell. Three flush crossings of the wall's material at 0.60 break each slot, at 3.85 to 4.20, 6.70 to 7.10 and 9.50 to 9.90 m (D, photo of about 1965; the film of June 2026 still shows them).
 
 ## Walls
 
@@ -109,12 +109,14 @@ All of these are flush cells unless a depth is given.
 | One window | east | -3.15 to -2.40 | 7.55 to 8.35 m | D, 0.2 m |
 | One window | north-west | -2.60 to -1.95 | 10.80 to 11.80 m | D, 0.3 m |
 | Pipe, a closed dark bar 0.12 m square on the wall | east | -1.77 at the top, -1.47 at the ground, straight | Skirt to 11.40 m | D |
-| Seven tall slots, each 0.55 m wide | north-east and north-west | Middles at -3.46, -2.24, -1.02, 0.20, 1.42, 2.64 and 3.78 | 0.50 to 1.75 m | D north-east, 0.25 m; north-west S after the few that show |
-| Dark band under the canopy | north-east, north-west and east | As the canopy above it | 2.35 to 3.02 m | D |
+| Seven tall slots, each 0.55 m wide | north-east | Dark at -3.46, -2.24 and -1.02; half tone (0.55 of the wall) at 0.20, 1.42, 2.64 and 3.78 | 0.50 to 1.75 m | D, film of June 2026, 0.25 m |
+| Five tall slots, each 0.55 m wide | north-west | Dark at 3.46; half tone at -3.40, -2.30, 1.05 and 2.15 | 0.50 to 2.45 m | D, film of April 2026, 0.3 m |
+| Two uprights, each 0.55 m wide, and a lintel | east | Half tone at 0.00 and 1.02; the lintel, in half tone too, from 2.05 to 3.40 | 0.50 to 1.45 m; the lintel 1.35 to 1.75 m | D, film of June 2026 |
+| Dark band under the canopy | north-east and east | As the canopy above it | 2.35 to 3.02 m | D |
 | Entrance: two outer panes and a double door | car park | -1.61 to 1.61, bars at -0.95, 0 and 0.95 | Skirt to 2.80 m | D in the photo of about 1965; today I |
 | Louvres, five dark lines 0.07 m high | car park | -3.6 to 3.6 | 3.05 to 3.75 m | The same |
 
-- **South-west side: blank** but for the beam below. The taxi film of April 2026 shows it narrow and plain; nothing else does (S).
+- **South-west side: blank** but for the beam, a ledge and a lamp. The taxi film of April 2026 shows it narrow and plain; nothing else does (S).
 - **The first 0.5 m stays plain,** and the entrance runs straight down into the skirt.
 - The slots of the ground floor really begin at 0.2 m. They start at 0.5 m by the look guide's rule for the ground line.
 - **One drawn level joint** at 2.98 m on every side, beside the canopies, 0.03 m wide, 0.92 of the wall (D on three sides). **One drawn upright joint** on the north-east side at s 0.2, from 5.6 to 13.3 m, the same (D, faint in the film).
@@ -124,14 +126,17 @@ All of these are flush cells unless a depth is given.
 |---|---|---|---|
 | Beam over the ground floor | all five | 3.85 to 4.20 m, 0.15 m proud, from cut corner to cut corner, ends closed | L 0.13 to 0.19 m; D heights |
 | Canopy | north-east | s -1.15 to 2.20 | L, 0.2 m |
-| Canopy | north-west | s -1.70 to 1.70 | L |
+| Canopy | north-west | s -1.80 to 0.80, front and ends dark | L, D |
 | Canopy | east | s 1.75 to 3.70 | L |
-| Every canopy | | Closed slab, 0.75 m proud, 3.02 to 3.60 m at the wall; its top falls 0.05 m outward | L top and depth, D foot |
-| Air conditioner | north-east | Pale box, s -3.35 to -2.45, 4.26 to 4.75 m, 0.60 m proud | L top and depth, S foot |
-| Wall lamp | north-west and car park | Dark box, s -0.10 to 0.50, 4.62 to 4.87 m, 0.30 m proud, unlit | L |
+| Every canopy | | Closed slab, 0.75 m proud, 3.02 to 3.60 m at the wall; its top falls 0.05 m outward. The north-west one has no dark band under it | L top and depth, D foot |
+| Ledge | car park | s -3.40 to 2.70, 2.82 to 3.00 m, 0.35 m proud. The wall beside it darkens softly, see below | L, feet S |
+| Ledge | south-west | s -2.70 to 2.10, 2.47 to 2.65 m, 0.20 m proud. The wall beside it darkens softly, see below | L, feet S |
+| Air conditioner | north-east | Box in the wall's paint, s -3.35 to -2.45, 4.26 to 4.75 m, 0.60 m proud | L top and depth, S foot |
+| Wall lamp | north-west, car park and south-west | Dark box, s -0.10 to 0.50, on the south-west side 0.70 to 1.30, 4.62 to 4.87 m, 0.30 m proud, unlit | L |
 
 - Hidden backs of these parts end 0.03 m inside the wall and are cut on its slope. The windows' foot on the north-east side clears the beam by 0.10 m.
 - The canopies' underside is the dark gap colour and rises 0.05 m to the wall.
+- **Soft shadow beside the beam and both ledges** (S), in vertex colour, since the app casts none: the wall is 0.80 of its colour right under each and back to 1 over 0.40 m; 0.90 right over it and back to 1 over 0.30 m. Past a ledge's ends it fades out over 0.30 m. The tops of beam and ledges are lit as their fronts, or they draw dashes from above.
 
 ## Window bars
 
@@ -152,7 +157,7 @@ The ring between the cab's wall and the edge at 13.70 m: level, pale, closed.
 |---|---|---|
 | Rails | Top rail with its top at 14.90 m, one lower rail at 14.30, both 0.05 m, along a 4.88 with the same cut corners | L, seven returns; D line |
 | Posts | Twenty, 0.05 m square: at s 0, -2.30 and 2.30 on each side, and one in the middle of each cut corner | D places, photo of about 1965; that they are still there is I |
-| Air conditioner | Pale box on the north-west side, a 3.50 to 4.20, s -0.25 to 0.65, top 14.72 m | L, both scans |
+| Air conditioner | Dark box on the north-west side, a 3.50 to 4.20, s -0.25 to 0.65, top 14.72 m | L, both scans |
 
 - The rail of 1965 was 0.75 m high and had one bar. The returns of both scans lie higher, so the later one is built.
 - Post feet end 0.03 m inside the deck and heads inside the top rail, both cut on the slant.
@@ -259,14 +264,14 @@ Ten, all opaque, single-sided, metallic 0.
 
 | Material | Used on | Base colour | Roughness | Reflection |
 |---|---|---|---|---|
-| `shaft_wall` | Shaft, skirt, deck's edge, beam, canopies' edges | `#CFC8BC` | 0.85 | 1 |
-| `cab_dark` | Black band, dark wall, window bars | `#6A6763` | 0.75 | 1 |
+| `shaft_wall` | Shaft, skirt, deck's edge, beam, ledges, canopies' edges but for the north-west one, air conditioner on the wall, and in a darker tone half-tone slots, lintel and crossings | `#CFC8BC` | 0.85 | 1 |
+| `cab_dark` | Black band, dark wall, window bars | `#676460` | 0.75 | 1 |
 | `cab_glass` | Cab panes only | `#14191C` at the foot to `#2A3338` at the head | 0.10 | 2 |
 | `shaft_glass` | Windows, ground floor slots, entrance with its bars | `#2B3138`; bars `#C3C5C6` | 0.20 | 1 |
-| `dark_gap` | Corner slots, bands and undersides of the canopies, louvres, ceiling, pipe, wall lamps | `#3A3C3E` | 0.90 | 1 |
+| `dark_gap` | Corner slots, bands and undersides of the canopies, front and ends of the north-west one, louvres, ceiling, pipe, wall lamps | `#3A3C3E` | 0.90 | 1 |
 | `matt_top` | Roof and cap; by vertex colour the deck and all level tops | `#EBEBE8`; deck and tops `#C9C8C3` | 0.90 | 1 |
 | `rail_grey` | Rails and posts | `#B9BDBF` | 0.85 | 1 |
-| `pale_box` | Both air conditioners | `#C3C5C6` | 0.85 | 1 |
+| `deck_box` | The box on the deck | `#676460` | 0.85 | 1 |
 | `whip_white` | Whips | `#D3D4D2` | 0.70 | 1 |
 | `whip_red` | Middle third of seven whips | `#B5645E` | 0.70 | 1 |
 
@@ -279,7 +284,7 @@ Ten, all opaque, single-sided, metallic 0.
 | Dark wall under the glass | `#383732`, L* 23, C* 3 | As the band | As the band |
 | Corner slots | Too narrow to read; darker than `#6D5E4F` | L* 5 | At least 25 L* under the wall |
 | Cab roof | `#E3D6D2`, L* 87 | L* 72 | Never over 80 |
-| Cab glass | The field shows through it | The sky decides | L* 5 to 25 |
+| Cab glass | The field shows through it | The sky decides | L* 5 to 25 square on, up to 45 at a slant |
 
 - **The worked-out column uses the guide's factor of 0.58.** Earlier towers came out 3 to 6 L* lighter than that. The dossier's wall colour, `#D4CFC4`, would then stand near L* 70, so the darker one is built.
 - **The band's base is far lighter than the film's colour** because the app's tone curve eats dark paint. The dossier's `#4A4744` would come out at L* 9.
@@ -362,17 +367,19 @@ Each must pass before the model is installed. On the GLB read back from disk, be
 3. Height from -3.0 to near 22.7 m. Nothing of the model lies farther than 7.7 m from the axis.
 4. Axis to wall at 0.5, 5, 9 and 13 m: 6.15, 5.70, 5.30 and 4.90 m, on all five sides, alike within 0.01 m. Measure at an s with bare wall.
 5. The sides look along bearings 22.6, 94.6, 166.6, 238.6 and 310.6 with `rotation` 22.6, within 0.5 degrees.
-6. Cut corners: five, 0.45 m wide within 0.02, from the skirt to 13.70 m. A dark slot 0.35 m wide in each at 1, 7 and 13 m.
+6. Cut corners: five, 0.45 m wide within 0.02, from the skirt to 13.70 m. A dark slot 0.35 m wide in each at 1, 8 and 13 m, and the crossings, at 0.60 of the wall within 5 percent, at 4.0, 6.9 and 9.7.
 7. Deck 13.70 m, edge a 4.95, foot of the edge 13.42; top of the top rail 14.90; 20 posts.
 8. Glass, middle of each side: a 3.42 at 15.80 m and 3.94 at 17.75. The black band above lies in the glass's plane within 0.03 m. Ten panes.
-9. Roof edge 19.00 m at a 4.27; roof deck 18.60 at a 3.65, which is 0.62 m behind the edge; cap 19.20 in the middle.
+9. Roof edge 19.00 m at a 4.27; roof deck 18.60 from a 3.56 inward, which is 0.60 m behind the band's own leaning face; cap 19.20 in the middle.
 10. **Ten bars. Each is met by a ray from the eye at 13.9, 14.6, 15.6, 16.5 and 17.5 m, and each ends within 0.06 m of the deck's top.** No gap over 0.01 m along any of them, up to the ceiling's edge.
 11. Rays every 2 degrees round from the eye, 3 below to 14 above the horizon: only bars, or nothing within 10 m.
 12. The same, 4 to 25 below: only bars, rails, posts, deck, the air conditioner at bearings 300 to 315, or nothing within 10 m. **Nothing but a bar higher than 14 degrees down.**
 13. Faces turned to the eye within 5 m of the axis, 13.75 to 18.0 m, apart from bars, rails, posts and the air conditioner: 0.
 14. Rays 26 to 88 degrees up, every 2 degrees round: every one meets the ceiling.
 15. Whips: nine, highest tip 22.7 m, lowest 20.1.
-16. Windows: two on the north-east side, three on the east, one on the north-west; none on the south-west and car park sides over 4.2 m. Seven ground slots on the north-east and on the north-west side. Three canopies, tops near 3.60 m.
+16. Windows: two on the north-east side, three on the east, one on the north-west; none on the south-west and car park sides over 4.2 m. Three dark ground slots on the north-east side, one on the north-west, none on the east; four, four and two in half tone, at 0.55 of the wall within 5 percent, and the lintel the same.
+
+    Three canopies, tops near 3.60 m; the north-west one is dark and ends at s 0.80. Both ledges as far out as in the table within 0.02 m, and neither covers the louvres or the entrance from straight in front.
 17. No level face lies within 0.02 m of another face. `LEVELS_LEFT` is empty, or each entry is reported with its reason.
 18. Glow: the table of "Night" within 5 percent; bars, slots, windows and lamps 0. No material gives light by factor.
 19. Band's base colour at least 30 L* under the wall's.
@@ -389,7 +396,7 @@ Order: stills 1 to 5; the tower at 40 m, 300 m, 1 km and 3 km on bearing 330; st
 23. Eye above the model's ground: 16.50 m, within 0.05, flattening on and off. With `heightAboveGround` taken out for the test, 15.80 to 17.75 m in both.
 24. View from the cab as in its table; no line at the sill; every bar stands on the deck. The same from 1 m above; from 1 m below the eye is under the sill, and the view there is only looked at.
 25. Colours as in the pass column of "Materials".
-26. Sunlit wall beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter; it leans up to the sun, so 12 is allowed.
+26. Sunlit wall beside the lightest sunlit OSM wall facing the same way: at most 8 L* lighter; it leans up to the sun, so 12 is allowed, and 13 where the sun faces the wall squarely.
 27. Slots, rail and deck edge at 300 m and 1 km, from 5 and from 40 m up, two stills 0.5 and 1 m apart: no dashes, no flicker. Thin whips are exempt.
 28. Night: walls L* 11 to 17 with night darkening on; cab L* 5 to 13, C* under 8; the entrance seen from bearing 165 and from nowhere north of the tower. By day nothing glows.
 29. None of the three outlines shows. Ways 470726188 and 470726189 still do.
@@ -409,9 +416,8 @@ Order: stills 1 to 5; the tower at 40 m, 300 m, 1 km and 3 km on bearing 330; st
 |---|---|
 | Cab floor and eye height, 0.3 m | Eye 16.5 m; no floor is modelled |
 | Cab's corner bars since the new windows of 2014 | 0.10 m wide, dark |
-| Car park side today, close up | Entrance and louvres as in about 1965, beam, no window |
-| South-west side today, close up | Blank, with the beam |
-| Ground floor slots on the north-west side: number and places | As the north-east side |
+| Car park side today, close up | Entrance and louvres as in about 1965, beam, the ledge of the lidar, no window |
+| South-west side today, close up | Blank, with the beam, and the ledge and lamp of the lidar |
 | Rail today: height from few returns, posts from the old photo | 1.2 m high, twenty posts |
 | Whip at u -1.60, v -0.80: how far along its line of sight | As the table |
 | Any lamp on the roof at night | None |
