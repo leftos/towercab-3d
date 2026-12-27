@@ -68,20 +68,21 @@ A square, half width 5.13 (L, M), one plane on each side from the skirt at -3.0 
 | Piers | 2.10 to 2.55 and -2.55 to -2.10; outer face at 5.48, 0.35 m proud | Skirt to **17.23 m** | M, D, L top |
 | Corner glass, three panes | 2.55 to 5.13 at each end, round the corner | 2.83 to 16.05 m | M |
 | Wall under the glass, salmon, same plane | As the glass | Skirt to 2.83 m | M |
-| Pale strip at the deck's edge | Between the piers, flush | 16.05 to 16.15 m | D |
+| Pale strip at the deck's edge | Over the corner glass only, flush; between the piers of a side the salmon runs on to the deck | 16.05 to 16.15 m | D, M |
+| Pale line at the foot of the glass | On the corner glass, flush | 2.83 to 2.88 m | M |
 
 - **Above the deck each pier is a fin:** from 5.48 in to 4.45, 0.45 wide (D: lidar returns at 17.2 m over that depth on three sides, and the 2020 photo). Below the deck it ends 0.03 m inside the wall. Build it as one closed shape, and slant the hidden underside.
 - **Shaft, deck, cab wall, glass, fascia and roof deck are one closed shape, with no floor or cap inside.**
 - **Glass bars:** closed boxes in `pale_metal`, 0.06 m proud, from 2.83 to 16.05 m. 0.10 m wide at 3.3 and 4.13 from the middle, and 0.20 m wide on each corner, one box round it (M place and width, S depth). Twenty in all.
 - **Dark floor bands in the glass,** as flush cells: 2.83 to 3.5, 6.1 to 6.75, 9.45 to 10.05, 12.75 to 13.4 and 15.6 to 16.05 m (M; the lowest is D).
-- **Joints in the salmon panel:** level at 2.85, 3.5, 6.15, 6.8, 9.5, 10.1, 12.8, 13.45 and 15.7 m; upright at 1.3, 0.05 and -1.2 along u (M). The other sides carry the same (S).
+- **Joints in the salmon panel:** level at 2.85, 3.5, 6.15, 6.8, 9.5, 10.1, 12.8, 13.45, 15.7 and 16.05 m; upright at 1.3, 0.05 and -1.2 along u (M). The other sides carry the same (S).
 
 | On the shaft | Build | Basis |
 |---|---|---|
-| Vent, north | Flush dark cell 0.66 wide, 0.40 high, middle at u -1.0, 12.0 m | M |
+| Vent, north | Flush cell 0.66 wide, 0.40 high, in 0.68 of `steel`, middle at u -1.0, 12.0 m | M |
 | Small vent, north | Flush cell 0.46 by 0.40 in 0.85 of the salmon, middle at u 1.7, 12.3 m | M |
-| Vent, east | Flush dark cell 0.70 by 0.50, middle at v 1.5, 14.7 m | F, 2015 |
-| Window air conditioner, north | Pale box u -3.28 to -2.58, 1.96 to 2.50 m, 0.30 m proud | D |
+| Two vents, east | Flush cells 0.60 by 0.60 in 0.60 of the salmon, middles at v 1.75, 15.0 and 14.25 m | F, 2015, good to 0.2 m |
+| Window air conditioner, north | Pale box u -3.28 to -2.58, 1.96 to 2.50 m, 0.30 m proud; on its face a pale frame 0.06 m wide round a flush cell in 0.68 of `steel` | D, M |
 
 ## Cab levels
 
@@ -105,8 +106,8 @@ A square, half width 5.13 (L, M), one plane on each side from the skirt at -3.0 
 
 ## Window bars
 
-- **Twelve:** 0.15 m wide on the eight corners and 0.10 m in the middle of each long side (M), all 0.10 m deep (S), closed boxes in `pale_metal`. Both photos show them pale.
-- **Each runs in one line for the eye from the ceiling's edge to 0.05 m below the deck's top.** Over the glass head a second box leads in to the ceiling. Below the sill the bar goes on behind the cab wall, a third box as at KSMF, since that wall is upright and the glass leans.
+- **Twelve:** 0.15 m wide on the eight corners and 0.10 m in the middle of each long side (M), all 0.10 m deep on and over the glass (S), closed boxes in `pale_metal`. Both photos show them pale.
+- **Each runs in one line for the eye from the ceiling's edge to 0.05 m below the deck's top.** Over the glass head a second box leads in to the ceiling. Below the sill the bar goes on behind the cab wall, a third box as at KSMF, since that wall is upright and the glass leans. This third box is a wedge: 0.03 m deep, with an outer face 0.01 m wide, or its sides show through the wall from outside.
 - Aim all three from the cab's axis at 18.1 m. Give their inner faces one level normal toward that axis. Cut every hidden end on the slant.
 - They stand 0.03 m proud of the glass outside, and wholly behind the cab wall.
 
@@ -116,9 +117,9 @@ The whole square of the shaft at 16.15 m outside the cab wall (L 16.1). Level, l
 
 | Part | Build | Basis |
 |---|---|---|
-| Rail | Top 17.25 m and one lower rail at 16.72, both 0.05 m, along 5.05 on all four sides, cut at each pier and ending 0.02 m inside it | L, M |
+| Rail | In `pale_metal`, as the posts. Top 17.25 m and one lower rail at 16.72, both 0.05 m, along 5.05 on all four sides, cut at each pier and ending 0.02 m inside it | L, M |
 | Posts | 0.05 m square: one on each corner, and at 4.15, 3.3 and 0.72 to both sides of each side's middle. Twenty-eight | D north, S elsewhere |
-| Air conditioners | Three dark boxes: u -4.3 to -3.4, v 3.4 to 4.2, top 16.77 m; u 4.0 to 4.65, v 2.7 to 3.5, top 16.85; u -4.6 to -3.8, v -3.9 to -3.1, top 16.85 | D; the third by one lidar return |
+| Air conditioners | Three boxes in 0.68 of `steel`: u -4.3 to -3.4, v 3.4 to 4.2, top 16.77 m; u 4.0 to 4.65, v 2.7 to 3.5, top 16.85; u -4.6 to -3.8, v -3.9 to -3.1, top 16.85 | D; the third by one lidar return |
 | Cabinet | Pale box u 1.2 to 2.7, v -4.4 to -3.0, top 17.2 m | D, lidar |
 
 ## Roof
@@ -147,7 +148,7 @@ The whole square of the shaft at 16.15 m outside the cab wall (L 16.1). Level, l
 |---|---|---|
 | Red lamp | Ball 0.5 m across, centre 22.5 m, on a post 0.06 m thick at u -0.65, v 4.55 | D |
 | Beacon table | Four legs 0.08 m square and a plate 1.1 by 1.1 by 0.08 m, top 21.2 m, middle at u 0.1, v 0.85 | D size, S legs |
-| Beacon | Post 0.18 m square to 21.85 m; red drum 0.55 m across from 21.85 to 21.92 and 22.18 to 22.25; between them the lens, eight-sided, 0.50 m across | M place and height, S shape |
+| Beacon | Red post 0.18 m square to 21.85 m; red drum 0.55 m across from 21.85 to 21.92 and 22.18 to 22.25; between them the lens, eight-sided, 0.50 m across | M place and height, S shape |
 | Dish | Drum 1.2 m across and 0.55 deep with a shallow cone 0.35 m high on its face, middle at u 4.2, v 2.5, 21.35 m, just outside the rail, facing bearing 112.6 | D |
 | Dish frame | Four uprights 0.08 m at u 3.0 and 3.75, v 2.1 and 2.9, from the deck to 22.2 m, four level bars at the top, and a brace from its top at u 3.0, v 2.5 to the deck at u 2.2 | D |
 
@@ -159,7 +160,7 @@ Seen in 2020 and, blurred, in October 2025. A lattice in `steel`, bars 0.06 m:
 
 - **Mast:** 0.45 m square, middle at u -6.1, v 6.3, from the skirt to 6.0 m, four legs, a level ring every 0.9 m, one diagonal to each bay and side (D place, S lattice).
 - **Two level arms** from the mast to u -4.4 at v 6.3, at 4.75 and 5.65 m (D), and one from the mast to u -6.35, v 3.2 at 5.9 m (L).
-- **Three pipes** on the arms at u -4.45, -4.9 and -5.35, from 4.7 m to 7.95, 7.2 and 6.6 m (D the first, S the others).
+- **Three pipes** in `pale_metal`. Two on the arms at u -4.45 and -4.9, from 4.7 m to 7.95 and 7.55 m; the third on the mast's outer side at u -6.38, from 3.4 to 6.35 m, fixed to the leg (D the first, M the others).
 
 # The base building
 
@@ -170,10 +171,10 @@ Seen in 2020 and, blurred, in October 2025. A lattice in `steel`, bars 0.06 m:
 | East walls | 0.5 m inside the roof's edge on the north, east and south; the west end runs 0.03 m into the shaft | Skirt to 2.75 m | D east end, S the others |
 | West roof | u -10.4 to -5.10, v -5.2 to 4.85 | 3.25 m | L, D |
 | West roof's edge; walls | Cream band 2.95 to 3.25 m; walls 0.3 m inside it | Skirt to 2.95 m | D band, S overhang |
-| Low roof, south side | u -2.0 to 1.5, v -7.05 to -5.10, no overhang | 2.67 m | L |
+| Low roof, south side | u -2.0 to 1.5, v -7.05 to -5.10, no overhang | 2.67 m at the south edge, one plane down to 2.57 at the shaft | L |
 
 - **Level soffits** under the overhangs, rising 0.05 m to the wall, in the cream shaded to 0.6. No floor strip under them: 0.5 m is too narrow for the picture's roof edge to show.
-- Each roof falls 0.10 m from its edge over the first 0.8 m and then runs level, so that no level face lies close behind the edge. Start the fall at the edge's own top.
+- The east and the west roof fall 0.10 m from the edge over the first 0.8 m and then run level, so that no level face lies close behind the edge. Start the fall at the edge's own top.
 - The part of the east block south of the shaft's corner, v -7.75 to -5.13, closes with a wall at u 5.10.
 - Shaft, corner glass and piers run on down through both roofs and inside the blocks. Hidden faces there lie 0.03 m apart.
 
@@ -182,9 +183,9 @@ Seen in 2020 and, blurred, in October 2025. A lattice in `steel`, bars 0.06 m:
 | Wall | Panes |
 |---|---|
 | East block, north, v 1.95 | u 14.8 to 16.9, bar at 15.9; 12.45 to 14.6, bar at 13.5; 11.3 to 12.35; 7.8 to 8.9; 5.85 to 7.65, bar at 6.65 (D) |
-| East block, south, v -7.25 | The same five, S |
+| East block, south, v -7.25 | The same five, S, in dark glass. The north ones have pale blinds behind them (M) |
 | West block, west, u -10.1 | v -3.6 to -2.0 and 1.6 to 3.2, S |
-| Low roof, south, v -7.05 | One glazed entrance u -1.05 to 0.55, 0.30 to 2.20 m, bar in its middle, S |
+| Low roof, south, v -7.05 | One glazed entrance u -1.05 to 0.55, from -0.60 m in the skirt to 2.20, bar in its middle, S |
 
 - The wall between u 8.9 and 11.3 on the north is plain: the photo shows a door there in the wall's own colour.
 
@@ -217,7 +218,7 @@ Measured in the running app for this brief, on this branch on 26 December 2026 (
 
 ## The app's numbers
 
-The app stands the camera at its field elevation, 257 ft or 78.33 m (`airports.json`), plus `cameraPosition.height`. The model stands on the ground drawn at its origin. So the camera does not follow when the ground moves:
+The app stands the camera at its field elevation, 257 ft or 78.33 m (`airports.json`), plus `cameraPosition.height`. The model stands on the ground drawn at its origin. With `height` alone, as in this table, the camera does not follow when the ground moves; the manifest's `heightAboveGround` of 18.1 now makes it follow, and the eye stands 18.10 m up with flattening on and off:
 
 | Manifest height | Flattening on: eye over the model's ground | Flattening off |
 |---|---|---|
@@ -283,13 +284,13 @@ Twelve, all opaque, single-sided, metallic 0.
 | `salmon_panel` | Shaft panels, cab wall, all base walls | `#C09684` | 0.85 | 1 |
 | `cream_pier` | Piers, base roof edges and soffits | `#D2C4B9` | 0.85 | 1 |
 | `cab_glass` | Cab panes only | `#14191C` at the foot to `#2A3338` at the head | 0.10 | 2 |
-| `shaft_glass` | Corner glass, base windows, entrance | `#33383A`; floor bands `#23282D`; drawn bars `#C3C5C6` | 0.20 | 2 |
-| `pale_metal` | Window bars, glass bars, strips at sill and deck, dish, air conditioner in the wall, cabinet | `#C3C5C6` | 0.85 | 1 |
+| `shaft_glass` | Corner glass, base windows, entrance | `#33383A`; floor bands `#23282D`; drawn bars `#C3C5C6`; panes of the east block's north wall `#A9AFB4` | 0.20 | 2 |
+| `pale_metal` | Window bars, glass bars, strips at sill, deck and foot of the glass, deck's rails and posts, dish, frame of the air conditioner in the wall, cabinet, the mast's pipes | `#C3C5C6` | 0.85 | 1 |
 | `fascia_grey` | Fascia, soffit, kerb, brackets | Dark `#7F858A`, light `#A4A8AB` by a strip | 0.85 | 1 |
-| `steel` | Both rails and posts, whips, frame, beacon's table and post, lamp's post, mast | `#7F858A` | 0.85 | 1 |
+| `steel` | Roof's rail and posts, whips, frame, beacon's table, lamp's post, mast; by vertex colour at 0.68 the deck's air conditioners, the north vent and the grille in the wall | `#7F858A` | 0.85 | 1 |
 | `matt_top` | Cab roof and west roof; by vertex colour the deck, east roof and low roof | `#EBEBE8`; deck `#C9C8C3`; east `#D2CAB9`; low `#CDA98F` | 0.90 | 1 |
-| `dark_gap` | Ceiling, vents, air conditioners on the deck, dark line on the east roof's edge | `#3A3C3E` | 0.90 | 1 |
-| `beacon_red` | The beacon's two drums | `#B5645E` | 0.70 | 1 |
+| `dark_gap` | Ceiling, dark line on the east roof's edge | `#3A3C3E` | 0.90 | 1 |
+| `beacon_red` | The beacon's two drums and its post | `#B5645E` | 0.70 | 1 |
 | `beacon_light` | The beacon's lens, nothing else | `#C3C5C6` | 0.50 | 1 |
 | `obstruction_light` | The red lamp, nothing else | `#C4756F` | 0.50 | 1 |
 
@@ -313,7 +314,7 @@ Twelve, all opaque, single-sided, metallic 0.
 
 - **Four:** a salmon tile, colour and relief, 512 px, that wraps both ways; one trim sheet, colour and glow, 1024 px.
 - **Salmon tile:** one panel field, a level joint at its foot and an upright joint at one edge, soft mottling of 1 L*. Cut faces at the real joints above and lay one tile on each field. A joint is 0.88 of the wall and 0.04 m wide: the 2020 photo shows them.
-- **Trim sheet:** cab ramp, corner glass with floor bands by storey and three tones up to 3 L* apart, base panes with bars, plain spots with gutters in their own colour.
+- **Trim sheet:** cab ramp, corner glass with floor bands by storey and three tones up to 3 L* apart, base panes with bars, dark and with pale blinds, plain spots with gutters in their own colour.
 - Contact darkening as in the guide's section 8 on every wall that meets the ground, and 0.85 fading over 0.5 m where the shaft meets a base roof. Glass, lamp and beacon take none. Tangents wherever there is a normal map.
 
 # Night
@@ -400,7 +401,7 @@ Each must pass before the model is installed. On the GLB read back from disk, be
 14. Rays 28 to 88 degrees up, every 2 degrees round: every one meets the ceiling.
 15. Whips: twenty, highest tip 26.9 m, lowest 22.3.
 16. Red lamp: one, 0.5 m across, centre 22.5 m, at u -0.65, v 4.55. Beacon's lens: one, 21.92 to 22.18 m.
-17. Base: east roof 3.39 m and its east edge at u 17.65; west roof 3.25; low roof 2.67. Ten panes on the east block, two on the west, one entrance.
+17. Base: east roof 3.39 m and its east edge at u 17.65; west roof 3.25; low roof 2.67 at its south edge. Ten panes on the east block, two on the west, one entrance.
 18. No level face lies within 0.02 m of another face.
 19. Glow: the table of "Night" within 5 percent; bars, floor bands and all other glass 0. `obstruction_light` and `beacon_light` are the only materials that give light by factor.
 20. Solved views: the shaft's corners at 16.15 m fall within 3 px of these places. Still 5: (5.13, 5.13) on 987, 409 and (-5.13, 5.13) on 1228, 406. Still 6: 643, 390 and 845, 377.
@@ -439,7 +440,7 @@ Order: stills 1 to 4; the tower at 40 m, 300 m, 1 km and 3 km on bearing 22.6; s
 | Red lamp: steady or flashing | Steady |
 | Beacon's shape today | Two red drums and a pale lens |
 | Which storeys are lit today; the newest night view is of 2015 | Top storey on four corners, one more on the north-east |
-| South and west walls of the base building | Windows as the north wall, one entrance under the low roof |
+| South and west walls of the base building | Windows as the north wall but dark, one entrance under the low roof |
 | Whips: which side of the roof | As the table |
 | Aerial mast's lattice | Square, as given |
 

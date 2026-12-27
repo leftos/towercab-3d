@@ -1,0 +1,51 @@
+{
+  "type": "scenery",
+  "name": "KMRY",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KMRY",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.587459,
+        "lon": -121.853128,
+        "height": 0,
+        "rotation": 112.6
+      },
+      "flashingLight": {
+        "material": "beacon_light",
+        "flashesPerMinute": 30
+      },
+      "replaces": [
+        "way/151707945"
+      ]
+    }
+  ],
+  "removes": [
+    "way/173373869",
+    "way/24403854",
+    "way/24403855",
+    "way/24403857",
+    "way/24403859",
+    "way/862511706",
+    "way/862511707",
+    "way/862511708",
+    "way/862511709",
+    "way/862511710",
+    "way/862511711",
+    "way/862511712",
+    "way/862511713",
+    "way/871972102"
+  ],
+  "cameraPosition": {
+    "lat": 36.587466,
+    "lon": -121.853124,
+    "height": -7.4,
+    "heightAboveGround": 18.1,
+    "heading": 97.6
+  }
+}

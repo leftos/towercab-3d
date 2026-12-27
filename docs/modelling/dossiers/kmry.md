@@ -5,7 +5,7 @@ Monterey Regional as it stands in December 2026: the control tower, the old term
 ## Read this first
 
 - **The tower's shaft is square, and its corners are glass.** Each side has a flat salmon panel between two cream piers. The cab is an eight-sided box, set 0.85 m toward the runway from the middle of the shaft.
-- **The tower stands 12 m below the field elevation.** The manifest's camera height is therefore only about **6.0 m**, not 18.
+- **The tower stands 12 m below the field elevation.** With terrain flattening on, the app draws its ground lower still, so the manifest's camera height is **-7.4 m**, not 18.
 - **The old terminal is no longer tan and terracotta.** It is now pale grey, with navy bands and a dark check-in hall. The survey describes a photo of 2015.
 - **The new terminal is two shapes**: a long black box, 152 m, along the apron, and behind it a white block with a raised roof round a courtyard. It is good to 2 to 4 m only. Everything else here is good to about 0.3 m.
 - **Of the four north hangars only one has a curved roof.** One is a flat-roofed storage building with offices, one a tall flat-roofed hangar, one a plain gable.
@@ -51,16 +51,16 @@ A film's date is the day it was published, unless its title gives another. The c
 
 | Part | Height | Plan | Basis |
 |---|---|---|---|
-| Tallest whip, near the middle | 27.4 m | u 0.0 | M |
-| Whips at the edge of the roof | 27.0, 26.8, 26.5, 25.7 and 25.7 m | u 4.3, -3.7, -1.7, 2.4, -2.3 | M |
-| Eight shorter whips | 22.8 to 25.3 m | u 3.2, 2.6, 1.1, -0.6, -1.0, -3.3, -4.0 | M |
-| Red lamp on a post | 23.1 m | u 0.4 | M |
+| Tallest whips, three of them | 26.9 m, good to 0.3 | u -0.95, -1.0, -3.85 | M |
+| Next two whips | 26.8 and 26.5 m | u 3.85, -3.3 | M |
+| Fifteen shorter whips | 22.3 to 25.4 m | places in the [brief](../briefs/kmry-tower.md#roof) | M |
+| Red lamp on a post, on the north rim | middle 22.5 m | u -0.65, v 4.55 | M |
 | Rotating beacon, red housing | 22.1 m | u 0.3 | M |
 | Round dish on a frame, at the east corner | middle 21.5 m | u 4.6 | M |
 | Rail round the roof, top | **21.45 m** | | L, M |
 | Roof slab | **20.2 m** | half width 4.1 | L, M |
-| Head of the glass, foot of the grey roof edge | 19.7 m | half width 3.8 | M |
-| **Foot of the glass** | **17.55 m** | half width 3.25 | M |
+| Head of the glass, foot of the grey roof edge | 19.65 m | half width 3.85 | M |
+| **Foot of the glass** | **17.50 m** | half width 3.30 | M |
 | Rail of the corner decks, top; middle bar | 17.25; 16.7 m | | L, M |
 | Tops of the piers | 17.25 m | | M |
 | **Corner decks, top of the shaft** | **16.15 m** | half width 5.13 | L 16.1, M 16.2 |
@@ -77,7 +77,7 @@ A film's date is the day it was published, unless its title gives another. The c
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| East block | u 4 to 16.35, v -7.8 to 2.25 | 3.4 m | L |
+| East block | u 5.13 to 17.65, v -7.8 to 2.25 | 3.4 m | L |
 | West block | u -10.6 to -5.1, v -5.3 to 4.7 | 3.25 m | L |
 | Lower roof on the south side | u -2.5 to 1, v -7.3 to -5.4 | 2.6 m | L |
 
@@ -87,8 +87,8 @@ A film's date is the day it was published, unless its title gives another. The c
 
 | Source | Figure | What it is |
 |---|---|---|
-| [FAA obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP), record 06-025888, checked 2013, code 1A | 92 ft above ground, 28.0 m | the tips of the whips: 27.4 m in the photo |
-| The same | 301 ft above sea level, 91.7 m | 1.8 m under the tallest tip, 93.6 m. It implies a ground of 63.7 m, which is the slope, not the car park (I) |
+| [FAA obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP), record 06-025888, checked 2013, code 1A | 92 ft above ground, 28.0 m | the tips of the whips: 26.9 m in the photo |
+| The same | 301 ft above sea level, 91.7 m | 1.4 m under the tallest tip, 93.1 m. It implies a ground of 63.7 m, which is the slope, not the car park (I) |
 | 123ATC | about 92 ft | the same figure |
 
 ### Eye height
@@ -96,9 +96,9 @@ A film's date is the day it was published, unless its title gives another. The c
 **Use 18.1 m above the tower's ground, 84.3 m elevation**, good to about 0.5 m.
 
 - No source gives the cab floor. With the floor level with the corner decks (16.15 m) and the FAA's 1.52 m, an eye would be 0.1 m above the foot of the glass, which is too low to look down on the ramp.
-- 18.1 m puts it 0.55 m above the foot of the glass and 1.6 m under its head, so the floor would be at 16.6 m (I).
-- **For the manifest: about 6.0 m.** The app adds the figure to its field elevation, 257 ft or 78.33 m. The published one is 256.6 ft ([AirNav](https://www.airnav.com/airport/KMRY)).
-- **Measure the app's own ground first**: the model stands on what the app draws at the axis, which was not measured. The federal terrain model gives 66.34 m there ([USGS point service](https://epqs.nationalmap.gov/v1/docs)).
+- 18.1 m puts it 0.6 m above the foot of the glass and 1.55 m under its head, so the floor would be at 16.6 m (I).
+- **For the manifest: -7.4 m.** The app draws the ground at 52.83 m there with terrain flattening on, and adds the figure to its field elevation, 257 ft or 78.33 m. The published one is 256.6 ft ([AirNav](https://www.airnav.com/airport/KMRY)).
+- **Measure the app's own ground first**: the model stands on what the app draws at the axis, 52.83 m with terrain flattening on and 66.72 m with it off. The federal terrain model gives 66.34 m there ([USGS point service](https://epqs.nationalmap.gov/v1/docs)).
 - Put the eye on the cab's middle, not the shaft's.
 
 ### Position
@@ -131,7 +131,7 @@ A film's date is the day it was published, unless its title gives another. The c
 
 ### At night
 
-- The obstacle file lists it as lit red (code R). The photo shows **one** red lamp, on the post at 23.1 m.
+- The obstacle file lists it as lit red (code R). The photo shows **one** red lamp, on the post at 22.5 m.
 - The beacon on the roof turns at night. A dawn photo of [14 November 2015](https://commons.wikimedia.org/wiki/File:Sunrise_over_MRY_(22996551122).jpg) shows it lit and the floors behind the corner glass lit too. Its colours, white and green at a civil airport, are I.
 
 ### What a controller would notice
@@ -531,7 +531,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Open point | Build meanwhile |
 |---|---|
 | Tower: cab floor and eye | floor 16.6 m, eye 18.1 m above the tower's ground |
-| Tower: ground the app draws | 66.2 m; measure it before the manifest is written |
+| Tower: ground the app draws | measured: 52.83 m with terrain flattening on, 66.72 m with it off |
 | Tower: south, east and west sides close up | the north side repeated, without vents |
 | Tower: lamps today | one steady red lamp and a turning beacon |
 | Old terminal: street side of the main block since the repaint | glass and pale grey walls under the canopy, grey posts |
