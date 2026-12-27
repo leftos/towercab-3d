@@ -513,14 +513,17 @@ A hangar for four wide-body aircraft, built in 1969 ([builder](https://www.nibbi
 |---|---|---|---|
 | Whole roof | u -69.3 to 69.4, v -85.8 to 85.8: **138.7 by 171.6 m** | | L, 0.1 m; the east corner by symmetry |
 | Closed walls | u -69 and 69.2 | to the fascia | L |
-| Door faces | v -84.6 and 84.6, 1.2 m inside the roof edge | | L |
-| Fascia round the roof | | about 25.5 m to the roof edge | M |
-| Roof edge on the gable walls | | 26.2 m, rim to 27.3 m | L |
+| Door faces, south-east | inner leaves, u -34.3 to 34.3, at v -84.6; outer ones, to u ±68.2, at v -83.75 | top at 24.7 m | L |
+| Door faces, north-west, standing open | v 84.5 to 84.6 | top at 24.7 m | L |
+| Fascia on the gable walls | 0.05 m outside the wall below | from 25.1 m in the middle and 26.2 m at the corners up to the rim, 1.4 m deep | L, M |
+| Gable wall below it | | top at 24.8 m; a strip set back 0.3 m joins it to the fascia | L |
+| Fascia over the doors | v ±85.8 | from 26.2 m to the folded edge | L |
+| Roof edge on the gable walls | gutter at u ±68 | 26.2 m in the middle to 27.2 m at the corners; rim 0.3 m higher | L |
 | Roof edge over the doors | | 26.9 to 28.5 m, rim to 28.7 m | L |
 | **Spine**, outer rims | u -59.7 to 59.7, v -15.9 and 15.9 | **38.1 m** | L |
 | Spine, flat middle | v -4.5 to 4.5 | 34.2 m, rising to both rims at 0.36 m a metre | L |
 | Mast on the spine, near u -55 | | 41.3 m, the highest point | L |
-| Low lean-to on the wall facing the tower | u -77 to -69, v -80 to -25 | 7.35 m | L |
+| Low lean-to on the wall facing the tower | u -78.7 to -69, v -79.9 to -24.8 | 7.7 m at the wall, 7.05 m at the outer edge | L |
 
 **The roof folds.** On each side of the spine eight ridges and seven valleys run from the spine to the doors.
 
@@ -534,17 +537,19 @@ A hangar for four wide-body aircraft, built in 1969 ([builder](https://www.nibbi
 
 - So the folds are 12 m deep at the spine and only 1.6 m at the doors. A box, or one plain slope, misses that.
 - The spine is a trough: its two rims stand on the ridge ends and its middle is lower.
-- **Gable ends**: past the last ridge the roof falls to the wall. Under the spine's end that slope is a flat triangle, from 34.2 m at u -59.5 to 26.2 m at u -69.
-- **On the spine** (L): four pairs of sunken wells, 8 m long and 3.3 m wide, floor 31.2 m, at u -59 to -51, -25 to -17, 17 to 25 and 51 to 59, and one box at u 11, top 36.7 m. The photos show dark plant in and between the wells.
-- **Dark strips**: from v 72 out to each door edge the roof is a darker grey sheet, 14 m wide, cut by pale lines at the ridges and valleys (M, N). On the outermost slope, above the wall the tower sees, four dark panels show on its north-west half, between v 28 and 52 (M).
+- **Gable ends**: past the last ridge the roof falls to a gutter at u ±68. Under the spine's end three planes meet: a trapezoid from 34.2 to 26.2 m, 9 m wide at the top and 31 m at the foot, and a steeper plane on each side, falling 1.46 m a metre.
+- **On the spine** (L): four pairs of sunken wells, 8 m long and 3.5 m wide, floor 31.25 m, curbs to 35.1 m, at u -59 to -51, -25 to -17, 17 to 25 and 51 to 59, one box at u 12, top 36.5 m, and seven aerials near the ends. A post 1.2 m high stands on both rims at every ridge. What looks dark between the wells is stain (N).
+- **Dark strips**: from v 70.4 out to each door edge the roof is a darker grey sheet, 15 m wide, with a thin pale cap along each ridge (M, N). **White gutters** 1 m wide line every valley from the spine to the door edge (N, 2022 and 2024).
+- **The outermost slope over the wall the tower sees** is patched on its whole north-west half: upright bands of dark, pale and plain grey sheet from v 16 to 85, the widest dark ones at v 22 to 30 and 42 to 49 (M, four films). Its south-east half is cream.
 
 ### Faces
 
 **South-west gable wall, the one the tower sees**, square on. M, from the film and the solved aerial.
 
-- Cream ribbed metal from the ground to the fascia.
-- **A tall tan panel in the middle**, v -15 to 14, from 5 to 25 m, slightly dirty. It carries worn lettering, which is left off.
-- One dark upright joint at v 69, the full height, and a short one at v 32, from 18.5 to 25 m.
+- Cream metal with upright ribs 0.175 m apart from the ground to the fascia (M, December 2025).
+- **A tall tan panel in the middle**, v -14.9 to 14.9, from 4.85 m up to the fascia, slightly dirty and **sunk 0.7 m** into the wall (L). Below it the wall is beige and sunk 1.0 m. It carries worn lettering, which is left off.
+- One dark upright joint at v 69.7, the full height, and a short one at v 32.9, from 18.2 to 24.8 m (M, four films).
+- **Three rows of nine floodlights** stand out from it: at v 49 to 60 and -60 to -49 at 24.9 m, and on the panel at v -5 to 5 at 23.7 m (L, M).
 - A grey-brown fascia runs along the top.
 - The lean-to and a row of sheds stand before its foot. The fire station (way/157225049) is a building of its own, 54 m in front.
 
@@ -552,9 +557,9 @@ A hangar for four wide-body aircraft, built in 1969 ([builder](https://www.nibbi
 
 **Door sides, facing north-west and south-east**: the tower sees both edge on.
 
-- Pale flat door leaves from the ground to about 24 m, under a dark rail and the fascia.
-- Boundaries show at u -40, -9 to 0 (standing open) and 38.5 on the south-east side (M, about 1 m). On the north-west side one half stood open in the film.
-- Build four leaves of equal width a side, all closed. Doors standing open are chance.
+- Pale flat door leaves from the ground to 24.7 m, under a dark rail and the fascia.
+- **Four leaves on the south-east side,** each 34 m wide, the two inner ones 0.87 m further out (L). The inner ones carry a grey band at the top, from 21.7 to 24.3 m (M, 22 May 2026).
+- The north-west side stood open in the lidar and in every film, so its closed state is inferred. Doors standing open are chance.
 
 ### Position
 
@@ -580,17 +585,18 @@ A hangar for four wide-body aircraft, built in 1969 ([builder](https://www.nibbi
 | Walls | `#C5BFB2`, clear sun, December 2025; `#F9FAEC` in the film, too bright | cream `#CFC9BA` |
 | Tan panel | `#838073` in the same photo; `#AEAB97` in the film | `#96907C` |
 | Roof folds | `#9C9694` in the hazy aerial; cream in NAIP and the film | `#C9C5B8` |
-| Dark strips by the doors | `#7F828A` | `#7C8085` |
-| Spine | `#F0E4D1`, the brightest part | `#E6E1D3` |
-| Fascia | `#B1B2A4` | `#8C8B80` |
+| Dark strips by the doors | `#7F828A`; 0.5 of the sunlit wall in the films | `#8F9498` |
+| Spine | `#F0E4D1`, the brightest part | `#DEDACD` |
+| Fascia | `#B1B2A4`; 0.6 of the sunlit wall in September 2026 | `#A5A297` |
 
 - The walls show brown streaks and patches. Keep them within the look guide's 6 L*.
 - The wall colours come from a [photo taken from Terminal 2](https://commons.wikimedia.org/wiki/File:N27274_@_SFO,_2025-12-06.jpg) on 6 December 2025, the only sharp one of this wall.
 
 ### At night
 
-- No night photo was found. The obstacle file lists it as **lit red**: record 06-001451, 135 ft above ground. That is 41.1 m, the mast's top, and the record's place is u -59, v -15, on the spine's near end.
-- One steady red lamp there is the best guess. Whether there are more, and whether it flashes, is UNCONFIRMED. No wall lights are known.
+- **The wall toward the tower is floodlit,** in a [taxi and take-off film](https://www.youtube.com/watch?v=7EQkIXEqOmU) published on 17 August 2026, from 9:12 to 12:00: three bright white bars near its top, the light under the outer two about twice that at the ends.
+- **Nine white lamps** hang along the north-west door edge, one at each valley and corner. The one at the south corner shows as well.
+- The obstacle file lists the hangar as **lit red**: record 06-001451, 135 ft above ground, at u -59, v -15. That is 41.1 m, the aerials' top. **The film shows no red lamp there,** in 78 frames within one minute, while those of the lattice mast beside it are plain. Whether one still exists is UNCONFIRMED.
 
 ### What a controller would notice
 
@@ -769,7 +775,7 @@ Cameras solved for the chapters from "Terminal 1" on. Longitude and latitude, el
 - International Terminal: that the roof and front work is finished; colour lighting on the front; whether its two obstruction lights flash; floors behind the office block's grey field; mullion spacing in its window strip. Both end trellises read as the same pale grey in the September 2026 photos.
 - Joints: the Courtyard 4 Connector's height in December 2026 (steel was up by 19 September 2026); whether the north guideway connector still stands.
 - Terminal 1: openings on Boarding Area B's west side, end and two short wings; window sizes on its airfield side; lights on the airfield side at night; whether the app draws the relation today; whether a contract for Boarding Area C's roof has been let.
-- Superbay hangar: number and widths of the door leaves; how many red lamps and whether they flash; any wall lights; the north-east wall close up; whether work outside has begun since 26 September 2026.
+- Superbay hangar: the north-east wall close up; whether work outside has begun since 26 September 2026.
 - Terminal 2: the whole south side of the wing, terrace and pier, which the tower looks at; the kerb front above the canopy, its rows of panes and its colours in sun; night look; what the app draws of the corridor at the north corner.
 
 Build meanwhile:
@@ -777,8 +783,7 @@ Build meanwhile:
 | Open point | Build |
 |---|---|
 | Boarding Area B, west side and end | the airfield side's window band |
-| Superbay doors | four equal closed leaves a side |
-| Superbay lamp | one steady red lamp at u -59, v 0, on top of the spine |
+| Superbay doors | all closed, four leaves a side |
 | Terminal 2, south side | the north side mirrored, glass room and white uprights included |
 | Terminal 2, kerb front | panel above, slate band without lettering, four rows of panes |
 | Night, all but Terminal 1's front | the look guide's average for terminals; the hangar dark
