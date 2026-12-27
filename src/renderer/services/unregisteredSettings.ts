@@ -8,12 +8,16 @@ import type { FileSetting, Values } from '@/services/settingsFileValues'
 import { valueAt } from '@/services/settingsFileValues'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
 import { useSettingsStore } from '@/stores/settingsStore'
+import type { ImageryProviderType } from '@/types/settings'
 
 type Check<V> = (value: unknown) => value is V
 
 const isBoolean: Check<boolean> = (value) => typeof value === 'boolean'
 const isString: Check<string> = (value) => typeof value === 'string'
 const isStringList: Check<string[]> = (value) => Array.isArray(value) && value.every(isString)
+
+const isImageryProvider: Check<ImageryProviderType> = (value): value is ImageryProviderType =>
+  value === 'cesium' || value === 'google'
 
 function isNumberFrom(min: number, max: number): Check<number> {
   return (value): value is number => typeof value === 'number' && value >= min && value <= max
@@ -95,6 +99,12 @@ export const UNREGISTERED_SECTIONS: readonly { title: string; settings: readonly
       sharedValue('airports.realtrafficFavorites', isStringList, (store, realtrafficFavorites) =>
         store.updateAirports({ realtrafficFavorites }),
       ),
+    ],
+  },
+  {
+    title: 'Imagery provider',
+    settings: [
+      sharedValue('imagery.provider', isImageryProvider, (store, provider) => store.updateImagery({ provider })),
     ],
   },
 ]

@@ -870,7 +870,7 @@ The column of icons on its left switches between the categories (tabs) described
 
 - **Width:** drag the drawer's left edge, or focus the edge and press the Left or Right arrow key. Each device keeps its own width, from 340 px up to 62% of the window. In a window 640 px wide or less, the drawer fills the whole window, and hides what is behind it, including the measuring tool, the tower positioning panel and the shortcuts tip.
 - **Keyboard:** Ctrl+, (Cmd+, on Mac) opens the drawer and focuses the icon column, or the search field while search results or the changed settings are shown. Camera keys work while the drawer is open, except while the focus is in it; click the scene to give them back.
-- **Escape:** with the focus in the drawer, Escape closes it, except that in a filled search field it first clears the field. Otherwise it first cancels a label position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open search, menu or popover.
+- **Escape:** with the focus in the drawer, Escape closes it, except that in a filled search field it first clears the field. Otherwise it first cancels a label position, a half-made measurement or the tower positioning wizard if one is pending, and else closes the drawer, together with any open menu or popover; an open global search takes the first Escape alone.
 
   Closing the drawer this way does not stop following an aircraft. An inset's name field and the map credits' lightbox keep Escape for themselves while they have the focus, and holding the key down acts once.
 - **Around it:** the Aircraft Panel, map credits, zoom readout and touch buttons move left to stay beside the drawer, and move back when it closes. Menus opened from the top and bottom bars appear over it.
@@ -892,7 +892,7 @@ In a remote browser, Updates, Import / Export Settings and Repair Settings Migra
 
 #### Import and Export Settings
 
-Both windows show a tree with a tick box for each part: the settings by category and section as in the drawer, **Views and panels** (METAR overlay, Aircraft Panel size, followed-aircraft pinning, answered prompts, default, recent and favorite airports), and each airport's saved views.
+Both windows show a tree with a tick box for each part: the settings by category and section as in the drawer, **Views and panels** (METAR overlay, Aircraft Panel size, followed-aircraft pinning, answered prompts, default, recent and favorite airports, imagery provider), and each airport's saved views.
 
 An export holds what you tick, including settings shared with remote browsers. It never holds keys or tokens, the server settings, the YAAT Local server URL or Graphics Backend, and it does not hold the model folders, VMR files, model cache or your answers to the scenery prompts.
 

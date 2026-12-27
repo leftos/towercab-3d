@@ -59,6 +59,7 @@ const UNREGISTERED = {
     'airports.recentAirports',
     'airports.vatsimFavorites',
     'airports.realtrafficFavorites',
+    'imagery.provider',
   ],
 }
 
@@ -113,7 +114,7 @@ async function changeEverySetting(): Promise<void> {
   useGlobalSettingsStore.setState({ imagery: { ...shared().imagery, provider: 'google' } })
   for (const def of EXPORTED.filter((entry) => entry.id.startsWith('connections.imagery.'))) await changeSetting(def)
   useGlobalSettingsStore.setState({
-    imagery: { ...shared().imagery, provider: 'cesium' },
+    imagery: { ...shared().imagery, provider: 'google' },
     airports: {
       defaultIcao: 'KOAK',
       recentAirports: ['KOAK', 'KSFO'],
@@ -216,6 +217,15 @@ describe('exportSelectiveData', () => {
     ]) {
       expect(text).not.toContain(name)
     }
+  })
+
+  it('writes the chosen imagery provider and nothing of the stored Google key', () => {
+    useGlobalSettingsStore.setState({
+      imagery: { ...shared().imagery, provider: 'google', googleMapsApiKey: 'made-up-google-key' },
+    })
+    const data = exportAll()
+    expect(at(data.globalSettings, 'imagery.provider')).toBe('google')
+    expect(JSON.stringify(data)).not.toContain('made-up-google-key')
   })
 
   it('no longer writes the device copies that nothing reads', () => {
@@ -353,10 +363,11 @@ describe('importing a part of a file', () => {
     expect(device().camera.mouseInvert).toEqual({ invertX: true, invertY: true })
   })
 
-  it("takes one imagery provider's colors and leaves the other's and the provider", async () => {
+  it("takes one imagery provider's colors and the chosen provider, and leaves the other's colors", async () => {
     await importAll(fileWith({}, { imagery: { provider: 'google', googleAdjustments: { saturation: 1.5 } } }))
     expect(shared().imagery).toEqual({
       ...DEFAULT_GLOBAL_SETTINGS.imagery,
+      provider: 'google',
       googleAdjustments: { ...DEFAULT_GLOBAL_SETTINGS.imagery.googleAdjustments, saturation: 1.5 },
     })
   })
@@ -496,6 +507,15 @@ describe('values a file may not set', () => {
       success: false,
       message: 'Nothing was imported: 1 setting was left out because its value was not valid.',
     })
+  })
+
+  it('leaves out an unknown imagery provider and keeps the one in use', async () => {
+    useGlobalSettingsStore.setState({ imagery: { ...shared().imagery, provider: 'google' } })
+    expect(await importAll(fileWith({}, { imagery: { provider: 'bing' } }))).toMatchObject({
+      success: false,
+      message: 'Nothing was imported: 1 setting was left out because its value was not valid.',
+    })
+    expect(shared().imagery.provider).toBe('google')
   })
 
   it('takes an unlimited model cache', async () => {

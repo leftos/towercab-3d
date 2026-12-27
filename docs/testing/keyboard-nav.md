@@ -82,7 +82,7 @@ The drawer is not a modal. With it closed, press `Ctrl+,` (`Cmd+,` on Mac) and c
 - Click the scene: camera keys work again with the drawer still open.
 - While following an aircraft, `Escape` closes the drawer and the camera keeps following.
 - With the focus on the scene and a label position, a half-made measurement or the tower positioning wizard pending, `Escape` cancels that and leaves the drawer open.
-- With the focus outside the drawer and a controls-bar menu or the global search open, `Escape` closes it and the drawer together.
+- With the focus outside the drawer and a controls-bar menu open, `Escape` closes the menu and the drawer together; with the global search open, the first `Escape` closes the search alone.
 - While renaming an inset, or with the map credits' lightbox focused, `Escape` acts there and leaves the drawer open.
 - Holding `Escape` acts once: the repeats close nothing more and do not stop following.
 - With text in "Search settings", `Escape` clears it and leaves the drawer open; the next press closes the drawer.
