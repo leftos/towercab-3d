@@ -44,10 +44,9 @@ from common.textures import blank, blend, line, rgb, to_linear, to_srgb
 # ---------------------------------------------------------------- where it stands
 AXIS = 118  # bearing of +X: from the shell's axis to the cab's (dossier, L)
 LATITUDE, LONGITUDE = 37.615903, -122.383819  # shell axis at ground (dossier, L)
-# The app stands the camera on the field elevation, which is 1.0 m above its terrain at the tower. The model
-# stands on the terrain, so a height of 62 in the manifest puts the eye 63 m above the model's ground.
-EYE = {"lat": 37.615878, "lon": -122.383762, "height": 62, "heading": 118}  # brief: over the cab's centre
-EYE_HEIGHT = EYE["height"] + 1.0
+EYE = 63.0  # the eye above the model's ground (brief)
+# The app adds height to its own field elevation (3.96 m) until it knows the ground it draws under the model, then heightAboveGround to that.
+CAMERA = {"lat": 37.615878, "lon": -122.383762, "height": 62, "heightAboveGround": EYE, "heading": 118}  # brief: over the cab's centre
 REPLACES = ["way/462265110", "way/554547693"]  # OSM's shell and cab cylinders (dossier)
 REMOVES = ["way/550704745"]  # the old tower on Terminal 2, demolished (dossier)
 
@@ -1417,7 +1416,7 @@ def measure_eye(report, probe):
         t = math.radians(AXIS - bearing)
         for height in np.arange(-25, 40, 0.5):
             e = math.radians(height)
-            seen = probe.hit((CAB_OFFSET, 0, EYE_HEIGHT), (math.cos(e) * math.cos(t), math.cos(e) * math.sin(t), math.sin(e)))
+            seen = probe.hit((CAB_OFFSET, 0, EYE), (math.cos(e) * math.cos(t), math.cos(e) * math.sin(t), math.sin(e)))
             if seen and seen[0][2] > 63.5 and bearing not in lowest:
                 lowest[bearing] = float(height)
             if seen and seen[0][2] <= 63.5 and height > -25:
@@ -1625,19 +1624,19 @@ VIEWS["18_airfield"] = {"eye": (300, 0, 45), "target": (0, 0, 36), "view": 24, "
 VIEWS["19_terminal_2"] = {"eye": (-140, 40, 75), "target": (-15, 80, 12), "view": 60, "size": (1400, 800), "light": NOON}
 # The cab's own view as in the app's stills 02 and 06, with the sun of 23 September at 08:35 and 16:34. Blender's
 # daylight is brighter than the app's, so these are taken 0.7 stops down.
-VIEWS["20_cab_runways"] = {"eye": (CAB_OFFSET, 0, EYE_HEIGHT), "yaw": 0, "pitch": -4, "view": 60, "size": (1920, 1080), "light": LOW_MORNING, "exposure": -0.7}  # fmt: skip
-VIEWS["20_cab_terminal"] = {"eye": (CAB_OFFSET, 0, EYE_HEIGHT), "yaw": AXIS - 265, "pitch": -4, "view": 60, "size": (1920, 1080), "light": LOW_EVENING, "exposure": -0.7}  # fmt: skip
+VIEWS["20_cab_runways"] = {"eye": (CAB_OFFSET, 0, EYE), "yaw": 0, "pitch": -4, "view": 60, "size": (1920, 1080), "light": LOW_MORNING, "exposure": -0.7}  # fmt: skip
+VIEWS["20_cab_terminal"] = {"eye": (CAB_OFFSET, 0, EYE), "yaw": AXIS - 265, "pitch": -4, "view": 60, "size": (1920, 1080), "light": LOW_EVENING, "exposure": -0.7}  # fmt: skip
 # The Terminal 2 block's airfield front from bearing 72, which it faces: 45 m and 300 m away.
 VIEWS["21_front_close"] = {"eye": (14.5, 171.0, 8), "target": (-16.8, 138.7, 9.5), "view": 70, "size": (1920, 1080), "light": LOW_MORNING, "exposure": -0.7}  # fmt: skip
 VIEWS["21_front_close_night"] = {"same_as": "21_front_close", "night": True, "exposure": 0}
 VIEWS["22_front_300"] = {"eye": (192.0, 354.1, 25), "target": (-16.8, 138.7, 12), "view": 24, "size": (1920, 1080), "light": LOW_MORNING, "exposure": -0.7}  # fmt: skip
 VIEWS["22_front_300_night"] = {"same_as": "22_front_300", "night": True, "exposure": 0}
 # From the controller's eye down to the plant boxes on the lobe the sun reaches.
-VIEWS["16_plant"] = {"eye": (CAB_OFFSET, 0, EYE_HEIGHT), "yaw": 128, "pitch": -20, "view": 52, "size": (1500, 1000), "light": AFTERNOON}
+VIEWS["16_plant"] = {"eye": (CAB_OFFSET, 0, EYE), "yaw": 128, "pitch": -20, "view": 52, "size": (1500, 1000), "light": AFTERNOON}
 for name in ("day", "night"):
     for i in range(6):
         VIEWS[f"7_from_cab_{name}_{118 + 60 * i if i < 5 else 58}"] = {
-            "eye": (CAB_OFFSET, 0, EYE_HEIGHT), "yaw": -60 * i, "pitch": -2, "view": 62, "size": (960, 720), "light": NOON, "night": name == "night",
+            "eye": (CAB_OFFSET, 0, EYE), "yaw": -60 * i, "pitch": -2, "view": 62, "size": (960, 720), "light": NOON, "night": name == "night",
         }  # fmt: skip
 
 # The walkway past the tower (OSM way/550704743, 5 to 20 m up), the only neighbour the app draws at its foot.
@@ -1707,7 +1706,7 @@ def main():
     if wanted.install:
         if report.failed:
             raise SystemExit("not installed: a measure failed")
-        manifest.install(REPO / "scenery" / "KSFO", "KSFO", path, ENTRY, removes=REMOVES, cameraPosition=EYE)
+        manifest.install(REPO / "scenery" / "KSFO", "KSFO", path, ENTRY, removes=REMOVES, cameraPosition=CAMERA)
     if report.failed:
         raise SystemExit("failed: " + "; ".join(r["measure"] for r in report.failed))
 

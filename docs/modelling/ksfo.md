@@ -39,6 +39,7 @@ Built by `scripts/scenery/ksfo/tower.py`: 22,100 triangles, 1.5 MB, 10 materials
 - **A pane and its gutter fill 128 pixels of the sheet, a power of two,** so that as the renderer halves the sheet each pane should keep whole pixels of its own (a guess: not measured in the app).
 - **Blender does show the white glare of a low sun on a level surface.** With the sun of the app's morning still (bearing 104.7, 18.2 degrees up) and 0.7 stops less exposure, the rim's bright patch measured L* 100 at roughness 0.35 and reflection 3, and 57.5 at 0.85 and 1; in the app the first was 98.9. View `20_cab_runways` checks this before the app does.
 - **A ray aimed straight at the cab's axis runs along the edge between two facets and can find nothing.** Aim it a little to one side.
+- **The ground the app draws under the tower barely moves with terrain flattening:** 2.95 m above sea level with it on, 2.98 m with it off. At `height` 62 alone the eye stands 63.02 m up in the model with flattening on and 62.98 m with it off, both between sill and window heads. The manifest's `heightAboveGround` of 63.0 holds the eye at 63.0 m with flattening on or off.
 
 ### Blender 5.3 and glTF
 

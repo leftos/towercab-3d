@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSFO",
   "author": "TowerCab 3D",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "airport": "KSFO",
   "models": [
     {
@@ -60,6 +60,7 @@
     "lat": 37.615878,
     "lon": -122.383762,
     "height": 62,
+    "heightAboveGround": 63.0,
     "heading": 118
   }
 }
