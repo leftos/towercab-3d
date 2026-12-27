@@ -522,7 +522,12 @@ function CesiumViewer({
   })
 
   // Dev-only agent test harness (window.__tc3d) for MCP-driven tests
-  useAgentHarness(viewer, { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null }, getTowerModel)
+  useAgentHarness(
+    viewer,
+    { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null },
+    getTowerModel,
+    interpolatedAircraft,
+  )
 
   // =========================================================================
   // 8. Datablock Label Rendering

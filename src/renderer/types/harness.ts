@@ -3,7 +3,7 @@
  *
  * The harness gives agent-driven tests a handle on the running app's Cesium
  * viewer, Babylon overlay and a few Zustand stores, so a test can read camera
- * state, aim the camera, project a coordinate to a screen point, read back
+ * state, aim the camera, read the drawn aircraft, project a coordinate to a screen point, read back
  * rendered pixels, read frame timings, drive the Cesium cloud and fog stage
  * (camera override, test aircraft), its lightning and its wet ground, and read the tower cab's state. It is installed by `useAgentHarness`
  * and only exists in dev builds; production bundles drop it.
@@ -18,6 +18,7 @@ import type { InsetTurnsState } from '@/utils/insetTurns'
 import type { useSettingsStore } from '../stores/settingsStore'
 import type { useViewportStore } from '../stores/viewportStore'
 import type { useWeatherStore } from '../stores/weatherStore'
+import type { FlightPhase } from '../utils/aircraft/types'
 import type { FollowMode } from './camera'
 import type { PerformanceMetrics } from './performance'
 
@@ -66,6 +67,31 @@ export interface FrameRowSummary extends FrameTimingSummary {
 export interface FrameWindowSummary extends FrameRowSummary {
   gpuCesiumMs: PercentileStat | null
   gpuBabylonMs: PercentileStat | null
+}
+
+/** One aircraft as drawn on the last interpolated frame: a copy, so changing it changes nothing. */
+export interface HarnessAircraft {
+  callsign: string
+  /** ICAO type, or null when the source gives none */
+  type: string | null
+  /** Degrees */
+  latitude: number
+  longitude: number
+  /** Drawn height above the ellipsoid in meters */
+  altitudeM: number
+  /** Height before the resting-height correction, above the ellipsoid in meters: what datablocks show */
+  reportedAltitudeM: number
+  /** Height above ground the source reports in meters, or null for a source without it */
+  heightAboveGroundM: number | null
+  /** Ground contact decided for the frame; null before the first drawn frame */
+  inContact: boolean | null
+  groundspeedKts: number
+  /** Degrees clockwise from true north */
+  headingDeg: number
+  /** Phase last given to the aircraft by the aircraft list's sort, or null when the list has not sorted it */
+  phase: FlightPhase | null
+  /** The instant drawn, in epoch milliseconds */
+  displayTime: number
 }
 
 /**
@@ -144,6 +170,14 @@ export interface AgentHarness {
    * @returns The state now, or null while the main window has no arbiter
    */
   insetTurns: () => InsetTurnsState | null
+
+  /** The interpolated aircraft as drawn, read live on each call */
+  aircraft: {
+    /** Every aircraft, in callsign order */
+    list: () => HarnessAircraft[]
+    /** One aircraft, or null when it is not drawn */
+    get: (callsign: string) => HarnessAircraft | null
+  }
 
   /** The Cesium cloud and fog stage: drive aids and state */
   weatherStage: WeatherStageHandle

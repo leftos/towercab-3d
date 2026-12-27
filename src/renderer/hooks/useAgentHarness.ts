@@ -6,7 +6,9 @@ import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
 import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
-import type { AgentHarness, TowerModelHandle } from '@/types'
+import type { AgentHarness, InterpolatedAircraftState, TowerModelHandle } from '@/types'
+import { lastRecordedPhase } from '@/utils/aircraft/flightPhaseDetector'
+import { getHarnessAircraft, listHarnessAircraft } from '@/utils/harnessAircraft'
 import { performanceMonitor } from '@/utils/performanceMonitor'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useViewportStore } from '../stores/viewportStore'
@@ -17,7 +19,7 @@ import { useWeatherStore } from '../stores/weatherStore'
  *
  * The global exposes the Cesium viewer, the Babylon overlay engine and scene,
  * and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
- * `project`, `readPixels`, `perf` and `insetTurns` helpers and the `weatherStage`, `lightning`, `wetGround` and `towerModel` handles. Agent-driven tests use it to
+ * `project`, `readPixels`, `perf`, `insetTurns` and `aircraft` helpers and the `weatherStage`, `lightning`, `wetGround` and `towerModel` handles. Agent-driven tests use it to
  * inspect and drive the running app through the `tauri-app` and `playwright`
  * MCP servers.
  *
@@ -27,11 +29,13 @@ import { useWeatherStore } from '../stores/weatherStore'
  * @param viewer - Cesium viewer of the main viewport, or null before it exists
  * @param babylon - Babylon overlay engine and scene (either may be null)
  * @param getTowerModel - Getter for the tower cab's state, from `useTowerModel`
+ * @param interpolatedAircraft - The aircraft as drawn, from `useAircraftInterpolation`; read on each `aircraft` call
  */
 export function useAgentHarness(
   viewer: Cesium.Viewer | null,
   babylon: { engine: BABYLON.Engine | null; scene: BABYLON.Scene | null },
   getTowerModel: () => TowerModelHandle,
+  interpolatedAircraft: ReadonlyMap<string, InterpolatedAircraftState>,
 ): void {
   const { engine, scene } = babylon
 
@@ -93,6 +97,10 @@ export function useAgentHarness(
           window: performanceMonitor.getFrameWindow(),
         }),
         insetTurns: () => window.__insetTurns?.state() ?? null,
+        aircraft: {
+          list: () => listHarnessAircraft(interpolatedAircraft, lastRecordedPhase),
+          get: (callsign) => getHarnessAircraft(interpolatedAircraft, callsign, lastRecordedPhase),
+        },
         weatherStage: {
           set: ({ camera, testAircraft }) => {
             const state = useWeatherStageStore.getState()
@@ -140,5 +148,5 @@ export function useAgentHarness(
         if (window.__tc3d === harness) delete window.__tc3d
       }
     }
-  }, [viewer, engine, scene, getTowerModel])
+  }, [viewer, engine, scene, getTowerModel, interpolatedAircraft])
 }

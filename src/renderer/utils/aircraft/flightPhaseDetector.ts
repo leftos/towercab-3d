@@ -79,6 +79,11 @@ export function recordPhase(callsign: string, phase: FlightPhase, now: number): 
   phaseHistory.set(callsign, pruned)
 }
 
+/** The newest phase recorded for an aircraft, or null when none is. Reads only, running no detection. */
+export function lastRecordedPhase(callsign: string): FlightPhase | null {
+  return phaseHistory.get(callsign)?.at(-1)?.phase ?? null
+}
+
 /**
  * Check if aircraft was recently on approach or landing roll, up to its displayed instant
  * (for go-around / balked landing detection)

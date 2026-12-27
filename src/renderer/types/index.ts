@@ -460,6 +460,8 @@ export type {
   FrameSample,
   FrameTimingSummary,
   FrameWindowSummary,
+  // The drawn aircraft
+  HarnessAircraft,
   PercentileStat,
   // Tower cab model state
   TowerModelHandle,

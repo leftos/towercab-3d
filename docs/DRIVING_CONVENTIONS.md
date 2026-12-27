@@ -353,7 +353,7 @@ A CDP attach reaches only the page. Say so explicitly for each native surface: t
 
 Where the app can avoid opening a native surface while an agent drives it, it does, and the hook answers in its place: a queued file pick for the folder and file pickers (see queue-file-answers, not met yet). A refused surface that still has a working route names that route beside the refusal.
 
-The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log: `window.__tc3d` does not expose the interpolated aircraft.
+The hook's own gaps are named the same way, each with its route. A setting it cannot change within one run is saved in the settings and the app relaunched: `renderingBackend` and `disabledMods`. A field it does not report is read from a screenshot or the log.
 
 A surface the page's accessibility tree cannot see into (the Cesium and Babylon canvases) is read with a screenshot or `window.__tc3d.readPixels` and acted on by clicking at the point `window.__tc3d.project` returns.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; `GlobalSettings` in src/renderer/types/settings.ts; `AgentHarness` in src/renderer/types/harness.ts. Seen: documented.
@@ -405,6 +405,7 @@ Measured on headless Edge in checks driven over raw CDP (or `playwright-headless
 - Wet ground is in the Cesium frame too. Rain forced with `setState` soaks the ground over about a minute, so `__tc3d.wetGround.hold(1)` sets the wetness at once (0 to 1; `null` returns it to the weather's).
 - `__tc3d.wetGround.setLook(look)` replaces the strengths (`null` returns to `WET_GROUND_LOOK`), `setSplashes(false)` turns the rain splashes off (on by default), and `state()` reads back the drawn, weather and held wetness, the look and `splashes`. A `drawn` of 0 under a held value means wet ground is gated off, as at Low weather quality.
 - Droplets on the cab glass: `__tc3d.cabGlass.hold(1)` sets their wetness at once, in dry weather too (0 to 1; `null` returns it to the weather's, which went on meanwhile), and `state()` reads back the drawn, weather and held wetness and `inCab`. A `drawn` of 0 under a held value means they are gated off (Low quality or a switch) or not drawn this frame, as outside the cab.
+- `__tc3d.aircraft.list()` and `.get(callsign)` give the aircraft as drawn on the last frame: position, drawn and reported height, height above ground, ground contact, speed, heading and the instant shown. `phase` comes from the aircraft list's sort, which runs every second even while the list is hidden; it is null for an aircraft the list's filters leave out (label distance, traffic type, weather, search, airport, display limit) and while no airport is selected. Each inset's frame has its own.
 - Some tileset features are duplicates with no vertices; pick the one that has geometry.
 - `npm i` in a driver folder fails without a `package.json`; add one first.
 - The sun direction is `viewer.scene.context.uniformState.sunDirectionWC`, not `scene.light.direction`.
