@@ -17,6 +17,9 @@ export type FileImportPanel = 'replay' | 'diagnostic'
 
 const NO_IMPORT_MESSAGES: Record<FileImportPanel, string | null> = { replay: null, diagnostic: null }
 
+/** A screen opened from the controls bar */
+export type BarScreen = 'settings' | 'mods'
+
 interface UIFeedbackStore {
   feedback: { message: string; type: FeedbackType } | null
   /** Show a toast for `durationMs` (2 s when omitted), replacing any toast still up */
@@ -48,6 +51,12 @@ interface UIFeedbackStore {
   clearTerrainCacheRequested: boolean
   requestClearTerrainCache: () => void
   acknowledgeClearTerrainCache: () => void
+  /** The screen of the controls bar that is open; one place for both, so opening one closes the other */
+  barScreen: BarScreen | null
+  openBarScreen: (screen: BarScreen) => void
+  closeBarScreen: () => void
+  /** Closes Settings when it is open, else opens it */
+  toggleBarSettings: () => void
   // Settings drawer open request: ControlsBar opens the drawer, which takes the focus and acknowledges
   settingsOpenRequested: boolean
   requestOpenSettings: () => void
@@ -106,6 +115,10 @@ export const useUIFeedbackStore = create<UIFeedbackStore>((set, get) => ({
   clearTerrainCacheRequested: false,
   requestClearTerrainCache: () => set({ clearTerrainCacheRequested: true }),
   acknowledgeClearTerrainCache: () => set({ clearTerrainCacheRequested: false }),
+  barScreen: null,
+  openBarScreen: (screen) => set({ barScreen: screen }),
+  closeBarScreen: () => set({ barScreen: null }),
+  toggleBarSettings: () => set((state) => ({ barScreen: state.barScreen === 'settings' ? null : 'settings' })),
   // Settings drawer open request
   settingsOpenRequested: false,
   requestOpenSettings: () => set({ settingsOpenRequested: true }),

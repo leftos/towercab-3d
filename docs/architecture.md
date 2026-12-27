@@ -15,34 +15,52 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Aircraft rendering (motion, models, datablocks) | `hooks/useAircraftInterpolation.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useCesiumViewer.ts` (the pool of `Cesium.Model` primitives: aircraft are pooled primitives, not entities) → `hooks/useAircraftModels.ts` (pool slots and model swaps) → `utils/aircraft/modelPool.ts` (slot choice, release, load bookkeeping, hidden-model updates) → `utils/modelOrientation.ts` (`aircraftModelHeading`) → `hooks/useCesiumLabels.ts` → `tests/modelPool.test.ts` → `tests/motion/` | "Aircraft Data Flow", "Hook Call Order" below |
 | Which aircraft a window processes and draws (range and distance filters) | `hooks/useAircraftInterpolation.ts` → `stores/aircraftTimelineStore.ts` (`getInterpolatedStates`) → `stores/vatsimStore.ts` (`setReferencePosition`, `refilterPilots`) → `components/CesiumViewer/CesiumViewer.tsx` (`setRefPosIfChanged`) → `stores/viewportStore.ts` (`followAircraft`) → `hooks/useRenderCulling.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumLabels.ts` → `tests/motion/interpolationRange.test.ts` | "Aircraft Data Flow" below |
 | A vNAS aircraft's bracket and the parked-silence hold | `stores/aircraftTimelineStore.ts` (`filterObservationsForSource`, `findBracketingObservations`, `interpolateTimeline`, `bracketFraction`, `heightAboveGroundAt`) → `hooks/useAircraftInterpolation.ts` (`isSeek`, `contactHoldAt`) → `tests/motion/contactHold.test.ts` → `tests/motion/parkedVnas.test.ts` | "Aircraft Data Flow" below |
+| A sample from arrival to the timeline (clocks, drops, ordering), and drawing past the last sample | `src-tauri/src/vnas.rs` (`From<&TowerCabAircraftDto>`) → `stores/vnasStore.ts` (`handleAircraftUpdate`, `nextGroundspeed`) → `stores/aircraftTimelineStore.ts` (`addObservation`, `addObservationBatch`, `admitObservation`, `filterObservationsForSource`, `motionPastSample`, `extrapolatePosition`, `interpolateTimeline`, `survivesPrune`) → `utils/aircraft/samplesEnd.ts` → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (the draw gate) → `tests/motion/samplesEnd.test.ts` → `tests/motion/reportEase.test.ts` → `tests/motion/vnasSilence.test.ts` → `tests/motion/clockStep.test.ts` → `tests/vnasSessionEnd.test.ts`, `tests/vnasStore.groundspeed.test.ts` at the repo root | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
-| The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
-| Camera behaviour | `hooks/useCesiumCamera.ts` → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
+| Change a runway label (Lined Up, Rolling, Roll Out) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "State Management" below |
+| The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
+| Where the default 3D camera stands (height, ground, per scenery or tower position) | `services/ModService.ts` (`getDefaultCamera`) → `stores/airportStore.ts` (`defaultEye`, `setTowerGround`) → `hooks/useTowerGround.ts` → `utils/towerHeight.ts` (`heightOverField`, `getTowerPosition`) → `utils/groundedModel.ts` (`terrainReady`) → `hooks/useCesiumCamera.ts` → `stores/viewportStore.ts` (`lookAtPosition`, offsets) → `tests/useTowerGround.test.ts` → `tests/viewportStore.defaultCamera.test.ts` | "Tower Point and Saved Offsets" below |
+| Terrain flattening, reloading the ground, what stands on it following | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` (`reloadGlobeTiles`, `announceGroundChange`) → `utils/groundedModel.ts` → `utils/cameraGround.ts` → `tests/useTerrainFlattening.test.ts` | "Hook Call Order" below, step 2a |
+| Camera behaviour | `hooks/useCesiumCamera.ts` → `utils/cameraGround.ts` → `utils/terrainCache.ts` (`fineGroundHeight`) → `hooks/useCameraInput.ts` → `hooks/useBabylonOverlay.ts` → `stores/viewportStore.ts` | "Camera State Flow" below |
+| Move a bundled tower position | `scripts/shipping/data-generation/measured_tower_eyes.csv` → `scripts/shipping/data-generation/scrape-tower-positions.py --measured-only` → `services/ModService.ts` → `utils/towerHeight.ts` → `utils/cameraGeometry.ts` | "Tower Point and Saved Offsets" below |
 | Datablocks and leader lines (draw, layout, click, weather culling) | `hooks/useCesiumLabels.ts` → `hooks/labelWingspan.ts` (leader line wingspan) → `utils/labelLayout.ts` → `hooks/useDatablockLayer.ts` → `utils/datablockDraw.ts` → `stores/datablockPositionStore.ts` → `hooks/useLabelFollowClick.ts` → `hooks/useInsetLabelClickGuard.ts` → `components/CesiumViewer/CesiumViewer.tsx` (`findAircraftAtPosition`) → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `tests/weatherVisibility.test.ts`, `tests/labelLayout.bounds.test.ts`, `hooks/labelWingspan.test.ts` | |
-| Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
+| Weather effects | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/weatherStage.ts` → `utils/cloudForm.ts` → `utils/weatherInterpolation.ts` → `utils/cloudDeckGeometry.ts` → `hooks/useCesiumWeather.ts` → `hooks/useDatablockWeather.ts` → `utils/weatherVisibility.ts` → `stores/settingsStore.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) | "Weather Data Flow" below |
 | Change the weather fog's colour | `hooks/weather/cloudStage.glsl.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` → `constants/weather.ts` → `hooks/useCesiumPrecipitation.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below |
 | Carry a new METAR field to the stage and insets | `utils/metarParser.ts` → `services/MetarService.ts` → `types/weather.ts` → `utils/weatherInterpolation.ts` → `stores/weatherStore.ts` → `services/SettingsSharedWorkerService.ts` → `types/shared-worker.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useCesiumWeatherStages.ts` | "Weather Data Flow" below |
-| Rain, snow, lightning and wet ground | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` → `utils/lightning.ts` → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning, `WET_GROUND_LOOK`) | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
+| Send something the main window computes to its insets (weather, settings, a new message) | `types/shared-worker.ts` → `services/SettingsSharedWorkerService.ts` → `workers/shared-data.worker.ts` → `hooks/useSharedWorkerConsumer.ts` → `components/InsetApp.tsx` → `hooks/useInsetStoreSync.ts` → `hooks/useInsetStoreSync.test.ts` | [inset-architecture.md](inset-architecture.md), "Communication Channels" |
+| Rain, snow, lightning and wet ground | `services/MetarService.ts` → `stores/weatherStore.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` → `hooks/weather/precipitation.glsl.ts` (rain and snow) → `hooks/useLightning.ts` (insets read the main window's flashes through `window.__mainLightning`) → `utils/lightning.ts` → `utils/cloudNoise.ts` (`stormsWithin`) → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `constants/weather.ts` (lightning, `WET_GROUND_LOOK`) | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
 | The cost of rain and snow, its quality preset, or a new rain effect (wet ground, glass) | `hooks/useCesiumPrecipitation.ts` → `hooks/weather/precipitation.glsl.ts` → `utils/precipitationDrops.ts` → `hooks/useGroundWetness.ts` → `utils/groundWetness.ts` → `constants/qualityLevels.ts` → `constants/weather.ts` (`WEATHER_STAGE_PRESETS`, `WET_GROUND_LOOK`) → `utils/weatherStage.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/towerHeight.ts` → `hooks/useInsetStoreSync.ts` | "Weather Data Flow", "Hook Call Order" steps 4 and 4b below |
 | Draw something on the tower cab glass, or ask whether the camera is in the cab | `hooks/useCesiumPrecipitation.ts` (`placeCab`) → `hooks/weather/cabGlass.ts` → `utils/towerHeight.ts` → `utils/precipitationDrops.ts` | "Weather Data Flow", "Hook Call Order" below |
 | What moves in the weather (cloud drift, rain slant, the wind) | `utils/metarParser.ts` (`parseWind`) → `utils/weatherInterpolation.ts` (`interpolateWind`) → `stores/weatherStore.ts` (`wind`) → `hooks/useCesiumWeatherStages.ts` → `utils/cloudDrift.ts` → `hooks/weather/cloudStage.glsl.ts` → `hooks/useCesiumPrecipitation.ts` → `utils/precipitationDrops.ts` (`stepDropWind`) → `services/SettingsSharedWorkerService.ts` → `hooks/useInsetStoreSync.ts` → `hooks/useLightning.ts` (`lightningNow`, the clock both steps read) | "Weather Data Flow", "Hook Call Order" step 4 below |
-| Change the shape of the clouds or their noise | `constants/weather.ts` (`CLOUD_NOISE`) → `utils/cloudNoise.ts` → `scripts/dev/cloudNoise.ts` → `public/cloud-noise/` → `utils/cloudNoiseTexture.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/cloudNoiseTexture.test.ts`, `hooks/useCesiumWeatherStages.test.ts`, `hooks/weather/cloudStage.glsl.test.ts`, `tests/cloudNoise.test.ts` at the repo root | "Hook Call Order" step 4 below; [cover shares and cost](plans/canvases/tc3d-335-clouds/RECIPE.md) |
+| Change which cloud a METAR layer is drawn as, the shape of the clouds or their noise | `constants/weather.ts` (`CLOUD_NOISE`, `CLOUD_THICKNESS_M`, `CLOUD_SHEETS`, `CLOUD_CELLS`, `CLOUD_STORM`) → `utils/cloudForm.ts` → `utils/weatherStage.ts` → `utils/cloudNoise.ts` → `scripts/dev/cloudNoise.ts` → `public/cloud-noise/` → `utils/cloudNoiseTexture.ts` → `hooks/useCesiumWeatherStages.ts` → `hooks/weather/cloudStage.glsl.ts` → `utils/cloudForm.test.ts`, `utils/cloudNoiseTexture.test.ts`, `hooks/useCesiumWeatherStages.test.ts`, `hooks/weather/cloudStage.glsl.test.ts`, `tests/cloudNoise.test.ts` at the repo root | "Hook Call Order" step 4 below; [cloud types: rules, shares and cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md); [the noise change](plans/canvases/tc3d-335-clouds/RECIPE.md) |
+| Change the cloud pass's resolution, jitter or upsample | `constants/weather.ts` (`WEATHER_STAGE_PRESETS`) → `hooks/useCesiumWeatherStages.ts` (`createStage`, `useWeatherStageComposite`) → `hooks/weather/cloudStage.glsl.ts` (cloud `main`, `sceneDistance`, composite `main`) → `utils/weatherStage.ts` (`stagePresetForViewport`) → `hooks/weather/cloudStage.glsl.test.ts`, `hooks/useCesiumWeatherStages.test.ts` | "Hook Call Order" step 4 below; [cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
+| Change how clouds are lit (sun, shadow, night, flash, sunset colour) | `hooks/weather/cloudStage.glsl.ts` (`cloudLight`, `gather`, `cellShade`, `flashLight`, `daylight`, `fogColor`) → `utils/cloudLight.ts` → `hooks/useCesiumWeatherStages.ts` → `utils/weatherStage.ts` (`layerSunShade`) → `constants/weather.ts` → `hooks/weather/cloudStage.glsl.test.ts` | "Weather Data Flow" below; [measuring the cost](plans/canvases/tc3d-332-cloud-types/RECIPE.md) |
 | METAR parsing and the values derived from it (precipitation, wind, cover, ceiling culling, drawn layer cap) | `utils/metarParser.ts` → `utils/metarDerived.ts` → `services/MetarService.ts` → `stores/weatherStore.ts` → `utils/weatherInterpolation.ts` → `utils/weatherVisibility.ts` → `utils/weatherStage.ts` → `components/UI/WeatherDebugPanel.tsx` → `utils/metarParser.test.ts`, `utils/metarDerived.test.ts`, `stores/weatherStore.test.ts` | "Weather Data Flow" below |
 | Which aircraft the weather hides (labels, Nearby Aircraft filter, insets) | `utils/weatherVisibility.ts` → `utils/drawnFog.ts` → `hooks/useDatablockWeather.ts` → `hooks/useCesiumLabels.ts` → `hooks/useAircraftFiltering.ts` → `hooks/useCesiumWeatherStages.ts` → `tests/weatherVisibility.test.ts` | "Weather Data Flow" below |
 | How fast each view draws (frame caps, inset loop, frame timing, inset turns) | `components/CesiumViewer/CesiumViewer.tsx` (`targetFrameRate`, inset loop effect) → `utils/insetRenderLoop.ts` → `utils/insetTurns.ts` → `hooks/useInsetTurns.ts` → `hooks/useFrameListeners.ts` → `utils/performanceMonitor.ts` → `utils/frameStats.ts` → `hooks/useAgentHarness.ts` (`perf`, `insetTurns`) | [inset-architecture.md](inset-architecture.md), "Rendering" |
 | The viewport system | `stores/viewportStore.ts` → `components/Viewport/ViewportManager.tsx` → `components/Viewport/ViewportContainer.tsx` → `components/Viewport/InsetCesiumViewer.tsx` → `hooks/useDragResize.ts` | "Multi-Viewport Architecture" below, [inset-architecture.md](inset-architecture.md) |
 | What a remote browser receives for each aircraft | `services/SettingsSharedWorkerService.ts` (`toRemoteObservation`) → `src-tauri/src/server.rs` (`ObservationData`) → `types/remote.ts` (`RemoteObservationData`) → `hooks/useRemoteObservations.ts` (`toTimelineObservation`) → `stores/aircraftTimelineStore.ts` → `tests/remoteObservations.test.ts` | [remote-access-architecture.md](remote-access-architecture.md) |
+| Scenery mods (manifest, discovery, registry, default camera, Mods and Scenery screen) | `utils/sceneryManifest.ts` → `types/mod.ts` → `services/ModService.ts` (`getScenery`, `getDefaultCamera`, `subscribe`, `reloadOfficialScenery`) → `services/sceneryChanges.ts` → `stores/airportStore.ts` (`selectAirport`, `followDefaultCamera`) → `hooks/useAirportScenery.ts` → `src-tauri/src/mods.rs` with `scripts/dev/mods.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/` → `utils/modsScreen.ts`; the modder's checker: `src-tauri/resources/check_scenery.py` → `scripts/scenery/test_check_scenery.py`, with `tests/fixtures/scenery-manifest-cases.json`, read by its tests and by `tests/sceneryManifest.test.ts` | [MODDING.md](../MODDING.md) |
+| Follow or command an official scenery change | `src-tauri/src/scenery/commands.rs` → `src-tauri/src/lib.rs` → `src-tauri/src/server.rs` (`relay_changes`) → `hooks/usePresenceWebSocket.ts` → `services/sceneryChanges.ts` → `services/ModService.ts` (`reloadOfficialScenery`, `staleOfficialScenery`) → `stores/airportStore.ts` (`followDefaultCamera`) → `stores/viewportStore.ts` (`turnMainViewIfUnmoved`, `clearEyeOffsets`) → `hooks/useCesiumCamera.ts` (`takeOff`, `land`) → `services/SettingsSharedWorkerService.ts` → `hooks/useInsetStoreSync.ts` → `tests/viewportStore.defaultCamera.test.ts` | "Hook Call Order" below, step 4d |
+| Drawing scenery models, hiding the buildings they replace, their day and night light, scenery in insets | `hooks/useSceneryModels.ts` → `utils/groundedModel.ts` → `utils/sceneryHiding.ts` → `utils/buildingStyle.ts` (`setHiddenBuildings`) → `utils/sceneryLight.ts` → `services/ModService.ts` (`getInsetScenery`, `reportSceneryModelError`) → `hooks/useInsetStoreSync.ts` → `stores/insetSceneryStore.ts` → `tests/sceneryOnDemand.test.ts` | "Hook Call Order" below, step 4d; [inset-architecture.md](inset-architecture.md) |
+| Animate or gate part of a scenery model | `utils/sceneryLight.ts` → `hooks/useSceneryModels.ts` → `hooks/useLampFlash.ts` → `utils/lampFlash.ts` → `utils/groundedModel.ts` → `tests/useSceneryModels.test.ts` | "Hook Call Order" below, step 4d |
+| Official scenery on the host (signed list, downloads, install, cancel, remove, sweep, status, the window's commands) | `src-tauri/src/scenery/mod.rs` → `list.rs` → `store.rs` → `fetch.rs` → `commands.rs` → `tests.rs`, all in that folder; then `services/SceneryService.ts` → `services/SceneryService.test.ts` | "Official Scenery Store" below |
+| Offer or show official scenery in the UI | `services/SceneryService.ts` → `stores/sceneryStore.ts` → `utils/sceneryCards.ts` → `utils/modsScreen.ts` → `hooks/useSceneryPictures.ts` → `components/UI/ModsModal.tsx` → `components/UI/mods/`; the offers: `utils/sceneryOffers.ts` → `hooks/useSceneryOfferGate.ts` → `components/UI/SceneryBanner.tsx` → `components/UI/ScenerySplash.tsx` → `components/UI/AirportSelector.tsx`; tests: `utils/sceneryOffers.test.ts`, `hooks/useSceneryOfferGate.test.ts`, `components/UI/SceneryBanner.test.ts`, `components/UI/ScenerySplash.test.ts`, `components/UI/dialogModalStack.test.ts`, `tests/sceneryStore.test.ts`, `tests/sceneryCards.test.ts`, `tests/sceneryFocus.test.ts`, `tests/modsScreen.test.ts`, `tests/useSceneryPictures.test.ts` | "Official Scenery Store" below |
+| Publish official scenery | `scripts/scenery/publish.ts` → `scripts/scenery/publish/` → `src-tauri/src/scenery/list.rs` → `tests/publishScenery.test.ts` | [scenery-publishing.md](scenery-publishing.md) |
+| Run or check a headless Blender job for a scenery model | `scripts/scenery/blender-job.ps1` → `.gate/toolchain.toml` → `scripts/scenery/common/` | [agents/modeller.md](agents/modeller.md) |
+| Move or add official scenery files, or see them in dev | `scenery/{ICAO}/` → `scripts/scenery/{airport}/` with `scripts/scenery/common/manifest.py` → `scripts/scenery/dev-store.ts` → `scripts/dev/mods.ts` → `scripts/dev/devApi.ts` → `src-tauri/src/mods.rs` → `src-tauri/src/scenery/store.rs` | [agents/modeller.md](agents/modeller.md) |
 | MSFS model indexing, the index cache, or what a remote browser gets from it | `src-tauri/src/msfs.rs` (`index_source` → `plan_index` → `scan_package`; `ModelIndexStore`, `load_model_cache`, `save_model_cache`, `remote_index`, `find_index_entry`; the `tests` module) → `src-tauri/src/server.rs` (`/api/msfs/*`) → `services/MSFSModelConversionService.ts` (`initialize`, `buildFsltlIndex`, `fetchRemoteModelIndex`) → `stores/globalSettingsStore.ts` (`updateMsfsModels`) → `components/UI/settings/panels/ModelSourcesPanel.tsx`, `VmrFilesPanel.tsx`, `ModelCachePanel.tsx` (`settings/registry/models.ts`) | [msfs-model-conversion.md](msfs-model-conversion.md), "Model Index Cache"; [remote-access-architecture.md](remote-access-architecture.md) |
 | Which glTF a livery's model comes from (attachments, LOD choice, aircraft.cfg parsing, borrowed models) | `src-tauri/src/msfs.rs` (`parse_aircraft_cfg_str` → `find_gltf_in_model_dir`, `is_attachment_gltf` → `AircraftFolder::own_model_gltf` → `ModelRegistry` → `IndexContext::resolve`) | [msfs-model-conversion.md](msfs-model-conversion.md), "Livery Texture Folder Order" |
 | Converter tests, or the GLB source lookup | `scripts/shipping/conversion/test_*.py` → `scripts/debugging/lookup_glb_source.py` → `.claude/rules/msfs-conversion.md` | [msfs-model-conversion.md](msfs-model-conversion.md), "Debugging" |
 | MSFS model conversion: a livery fails to convert, job file, paths, output names, GLB check | `src-tauri/src/conversion.rs` → `scripts/shipping/conversion/convert_fsltl_batch.py` → `src-tauri/src/msfs.rs` (`read_glb_extras`, `convert_msfs_model`, `texture_cfg_fallbacks`) → `services/MSFSModelConversionService.ts` | [msfs-model-conversion.md](msfs-model-conversion.md), "Conversion Owner" |
+| Conversion queue: limits, timeouts, kill, cancel, shared jobs, what a remote gets back | `src-tauri/src/conversion.rs` (`ConversionOwner`, `acquire_permits`, `execute`, the `tests` module) → `src-tauri/src/server.rs` (`request_msfs_conversion`, `convert_for_remote`) → `services/MSFSModelConversionService.ts` (`executeRemoteConversion`, `handleRefusal`) | [msfs-model-conversion.md](msfs-model-conversion.md), "Conversion Owner"; [remote-access-architecture.md](remote-access-architecture.md) |
 | Imagery provider, its fallback and its colours | `components/UI/settings/registry/connections.ts` → `stores/globalSettingsStore.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `hooks/useImageryProvider.ts` → `utils/imagerySwitch.ts` → `hooks/useInsetStoreSync.ts` → `tests/imagerySwitch.test.ts`, `tests/googleCredits.test.ts` | "Imagery Provider" below |
 | Map provider credits | `hooks/useCesiumViewer.ts` → `utils/mapCredits.ts` → `components/UI/settings/registry/about.ts` → `components/UI/settings/panels/AboutPanel.tsx` → `components/CesiumViewer/CesiumViewer.css` → `hooks/useImageryProvider.ts` → `utils/googleCredits.ts` → `hooks/useMapCreditBand.ts` → `assets/styles/global.css` → `components/UI/TouchControls.css` → `tests/mapCredits.test.ts` | "Map Provider Credits" below |
 | Add a facade class, or type a building from new OSM tags or a new lookup source | `utils/buildingStyle.ts` (`FacadeClass`, `CLASS_RULES`) → `utils/facadeShader.ts` (`FACADE_GRAMMARS`, `FACADE_LIGHTS`, `WALL_TONES`, `facadeLook`) → `types/buildingTypes.ts` → `services/BuildingTypeService.ts` → `scripts/shipping/data-generation/build-building-types.py` (`FILTER_EXPRESSIONS`, `OUTLINE_KEYS`, `TYPING_KEYS`, `JOIN_TIERS`), `faa_obstacles.py` and `overture_places.py` beside it → `utils/buildingStyle.test.ts`, `utils/facadeShader.test.ts`, `scripts/shipping/data-generation/test_build_building_types.py` | "OSM Buildings Facades" below, [building-type-lookup.md](building-type-lookup.md) |
 | Change the building shape fallback (hangar, garage, house), the aerodrome fences, or when buildings restyle | `utils/buildingStyle.ts` → `utils/airportBuildingTyping.ts` → `services/AerodromeService.ts` → `utils/buildingBaseLookup.ts` (the drain) → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingStyle.test.ts` → `utils/airportBuildingTyping.test.ts` | "OSM Buildings Facades" below; `docs/building-type-lookup.md` |
 | Change the building floor-line lookup (read-back, skip rules, lookup texture) | `utils/buildingBaseLookup.ts` → `utils/buildingFaces.ts` → `utils/facadeShader.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/buildingBaseLookup.test.ts` → `utils/buildingLookupFakes.test-support.ts` | "OSM Buildings Facades" below |
 | Change how wall faces link into runs, or what closed, longest or the run band do to the look | `utils/buildingFaces.ts` → `constants/rendering.ts` → `utils/facadeFit.ts` → `utils/facadeShader.ts` → `utils/buildingFaces.test.ts` → `utils/facadeFit.test.ts` → `utils/facadeShader.test.ts` | "OSM Buildings Facades" below |
-| How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` (`facadeNight`, `FACADE_LIGHTS`) → `hooks/useCesiumLighting.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
+| How the scene is lit at night (buildings, cab, aircraft, imagery) | `hooks/useSunElevation.ts` → `utils/nightBrightness.ts` → `utils/surfaceLight.ts` → `hooks/useBuildingNightLight.ts` → `hooks/useCesiumNightDarkening.ts` → `hooks/useTowerModel.ts` (`applyNightFactor`) → `hooks/useAircraftModels.ts` (night boost) → `utils/facadeShader.ts` → `hooks/useCesiumLighting.ts` → `utils/sceneryLight.ts` → `utils/environmentMap.ts` | [osm-facade-art-direction.md](osm-facade-art-direction.md), "Night" |
 | What time the scene shows (sun, fixed time, the building lights' local hour) | `components/CesiumViewer/CesiumViewer.tsx` (time effect) → `hooks/useSunElevation.ts` → `types/airport.ts` (`tz`) → `hooks/useBuildingLitHour.ts` → `utils/localHour.ts` → `hooks/useInsetStoreSync.ts` | "OSM Buildings Facades" below |
 | What a device gets by default (quality levels and the Graphics Quality choice, Custom, device presets and prompt) | `utils/deviceDetection.ts` → `constants/qualityLevels.ts` → `utils/qualityLevel.ts` → `utils/devicePreset.ts` → `stores/settingsStore.ts` → `components/UI/DeviceOptimizationPrompt.tsx` → `components/UI/settings/GraphicsQualitySelect.tsx` → `components/UI/settings/registry/scene.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | The Settings drawer shell, or what blocks camera keys and closes on Escape | `components/UI/SettingsDrawer.tsx` → `components/UI/settings/drawerRules.ts` → `components/UI/settings/drawerHooks.ts` → `components/UI/settings/SearchField.tsx` → `stores/uiFeedbackStore.ts` → `App.tsx` → `hooks/useCameraInput.ts` → `components/UI/CommandInput.tsx` → `components/UI/ReplayControls.tsx` | "Settings drawer shell" below |
@@ -52,12 +70,15 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | Migrate a settings category into the drawer | [plans/settings-drawer.md](plans/settings-drawer.md) → the old `components/UI/Settings*Tab.tsx` → `components/UI/settings/registry/<category>.ts` → `registry/index.ts` → `registry/pages.ts` → `components/UI/settings/CategoryPage.tsx` → `components/UI/SettingsDrawer.tsx` → `components/UI/settings/DrawerRail.tsx` → `components/UI/settings/panels/` → `stores/uiFeedbackStore.ts` (a panel or row asking the shell) → `src-tauri/src/settings.rs` (`FIELD_CLASSES`, at the repo root) → `registry/<category>.test.ts`, `registry/index.test.ts`, `components/UI/settings/DrawerRail.test.ts` | "Settings registry and rows" below |
 | Remove a per-device setting | `types/settings.ts` → `stores/settingsStore.ts` (the clamp, `migrateOldSettings`, `importSettings`, `MIGRATIONS` and the persist `version`) → `components/UI/settings/registry/` → `services/unregisteredSettings.ts` → `services/flatFileKeys.ts` → `stores/settingsStore.test.ts` | "Settings Persistence Flow" below |
 | Change what a settings export or import holds | `components/UI/settings/registry/` (`fileKeys`, `registry/fileKeys.test.ts`) → `services/unregisteredSettings.ts` → `services/settingsFileLeaves.ts` → `services/SettingsTreeBuilder.ts` → `services/ExportImportService.ts` → `services/settingsFileContents.ts` → `services/settingsImport.ts` → `services/airportParts.ts` → `services/airportChecks.ts` → `components/UI/ExportWizardModal.tsx` → `components/UI/ImportModal.tsx` → `tests/exportImportService.test.ts` | "Settings Persistence Flow" below |
+| Model axes and orientation (which way a model's glTF front and sides face) | `utils/modelOrientation.ts` → `utils/modelOrientation.test.ts` → `MODDING.md` | The axis convention paragraph below this table |
 | What is saved, where, and by which window | `utils/tauriApi.ts` (`pageStorage`, `isInsetContext`, `globalSettingsApi`) → `stores/viewportStore.ts` → `stores/viewport/globalSettingsSync.ts` → `stores/viewport/viewportMigrations.ts` → `stores/globalSettingsStore.ts` → `stores/settingsStore.ts` → `stores/aircraftFilterStore.ts` → `components/Viewport/InsetCesiumViewer.tsx` → `components/InsetApp.tsx` → `stores/viewportStore.insetPersistence.test.ts` | "Settings Persistence Flow" below, [inset-architecture.md](inset-architecture.md), "Persistence" |
 | Make a graphics setting apply live, or change what an inset draws | `hooks/useCesiumViewer.ts` → `utils/viewportGraphics.ts` → `hooks/useViewportGraphics.ts` → `components/CesiumViewer/CesiumViewer.tsx` → `utils/insetRenderLoop.ts` → `hooks/useTerrainQuality.ts` → `hooks/useCesiumLighting.ts` → `hooks/useInsetStoreSync.ts` → `components/UI/settings/registry/scene.ts` | "Multi-Viewport Architecture", "Hook Call Order" below |
 | Change how runways and pavement are flattened, or what clears the terrain | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `services/AirportSurfacesService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` → `components/CesiumViewer/CesiumViewer.tsx` (Clear Terrain Cache) → `terrain/FlatteningTerrainProvider.test.ts` | [plans/terrain-flattening-review.md](plans/terrain-flattening-review.md) |
+| Change where runway end heights come from | `services/RunwayService.ts` → `utils/fieldElevation.ts` → `services/AirportPolygonService.ts` → `public/runway-elevations.json` → `scripts/shipping/data-generation/build-runway-elevations.py` → `services/RunwayService.test.ts`, `services/AirportPolygonService.test.ts` | "Runway Heights" |
 | A keyboard shortcut | `hooks/useCameraInput.ts` (camera) or `App.tsx` (global) → `components/UI/KeyboardCheatsheet.tsx` → `USER_GUIDE.md` (shortcuts section) | |
+| Release and packaging (version, installers, macOS signing, updater feed) | `.claude/skills/prepare-release/SKILL.md` → `.github/workflows/release.yml` → `scripts/shipping/build/macos/` → `scripts/shipping/release/` → `src-tauri/tauri.conf.json`, `src-tauri/tauri.macos.conf.json` → `scripts/shipping/build/build_converter.py`, `scripts/shipping/build/fsltl_converter.spec` → `scripts/shipping/build/vnas.js` | [macos-code-signing.md](macos-code-signing.md) |
 
-The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +X axis along a compass bearing; aircraft add 180 so their nose is on -X, and the cab adds 90 (`towerModelMatrix`) so its +X faces east at manifest `rotation` 0, the convention KOAK's mod is tuned to. The cab's console lines start `[useTowerModel]`.
+The aircraft and the cab share one axis convention: `compassToModelHeading` points the glTF +Z axis along a compass bearing; aircraft add 180 so their nose is on -Z, and the cab adds 90 (`towerModelMatrix`) so its +X faces north at manifest `rotation` 0, the convention KOAK's mod is tuned to. Scenery models are placed by the same `towerModelMatrix`. The cab's console lines start `[useTowerModel]`.
 
 ## Data Flow
 
@@ -73,7 +94,7 @@ Desktop App (Tauri + React)
 │        │    ├─ GET /api/mods/discover - List mod folders (relative path + id)
 │        │    ├─ GET /api/mods/aircraft - List aircraft mods
 │        │    ├─ GET /api/mods/towers - List tower mods
-│        │    └─ GET /api/mods/file/* - Serve mod files
+│        │    └─ GET /api/mods/file/* - Serve mod files, and installed official scenery under .official/
 │        ├─ Settings API (/api/global-settings)
 │        │    ├─ GET /api/global-settings - Get global settings (remote view, no host-only secrets)
 │        │    └─ POST /api/global-settings - Update global settings (host-owned fields kept)
@@ -208,13 +229,21 @@ So out of contact it follows the source's altitude (plus the near-ground offset 
 
 The vNAS 50/80 ft `onGround` flag stays on the observation for labels only: a vNAS observation without a height (old replays, the brief mixed VATSIM/vNAS window) gives no drawing ground flag (`drawingGroundFlag`), so the landing and departure blends apply. A source without a height takes `inContact` from the drawn result of those blends.
 
-**vNAS groundspeed.** vNAS sends no groundspeed, so `vnasStore.ts` measures it (`nextGroundspeed`): the straight line from the sample at or just before `SPEED_SPAN_MS` (3 s) earlier. Overlapping subscriptions deliver a sample several times, some copies late, so a delivery that repeats a recorded position within `REPEAT_DELIVERY_MAX_MS` (0.9 s), or carries the newest sample's timestamp, changes nothing.
+**Sample clocks.** A vNAS sample's `observedAt` is the host PC's clock on arrival (`From<&TowerCabAircraftDto>` in `vnas.rs`), a VATSIM report's is the feed's own time, a RealTraffic report's is its API's timestamp, and `receivedAt` is the clock of the PC that stores either.
+
+When that clock steps back far enough that a new sample was received before the newest stored one of its source, `admitObservation` takes it and drops that source's samples observed at or after it. Every aircraft's drawn time goes back once by the step; a VATSIM aircraft's returns forward once its oldest drawn report is one received after the step.
+
+**vNAS groundspeed.** vNAS sends no groundspeed, so `vnasStore.ts` measures it (`nextGroundspeed`): the straight line from the sample at or just before `SPEED_SPAN_MS` (3 s) earlier.
+
+`REPEAT_DELIVERY_MAX_MS` and `SPEED_GAP_MS` are in `constants/aircraft-timeline.ts`, read by `vnasStore.ts` and `aircraftTimelineStore.ts`. Overlapping subscriptions deliver a sample several times, some copies late, so a delivery that repeats a recorded position within `REPEAT_DELIVERY_MAX_MS` (0.9 s), or carries the newest sample's timestamp, changes nothing.
 
 A still sample reads 0 under `STILL_SPEED_MAX_KTS`. A gap of `SPEED_GAP_MS` (5 s) or a step back in time restarts the record from the timeline's last known speed, so a first sample after a silence carries a seed, not a measurement. Every delivery still reaches the timeline with its own time.
 
 **Stopped vNAS aircraft.** vNAS sends nothing for an aircraft that stands still, so `aircraftTimelineStore.ts` treats the silence after a stopped vNAS sample as parking (`isStoppedVnasSample`).
 
 A sample is stopped when the aircraft is on the ground (height above ground at most 5 ft over the aircraft's resting height, its raised rest while it has one, that 5 ft being the contact exit height, or at most 5 ft raw while it has neither; a sample without a height is never held) and its last step is under `STOPPED_SPEED_KTS` (2 kt), and either the step before it or its speed over `VNAS_STOP_WINDOW_MS` (3 s) is too.
+
+A step here runs between samples at least `REPEAT_DELIVERY_MAX_MS` (0.9 s) apart, so copies of one sample never read as a stop.
 
 Speeds are measured between vNAS samples, never taken from the reported groundspeed. The newest observation, if stopped, is held through the silence: no extrapolation, groundspeed 0, no ground track, vertical rate 0.
 
@@ -228,13 +257,47 @@ Once display time has reached where the aircraft came to rest (`stillRunStartAt`
 
 The restart needs no special case: when vNAS resumes, the bracket from the stopped sample to the first later one holds the aircraft where it was drawn (its stopped spot, or where VATSIM showed it during the silence) and moves it to that sample only over the last `VNAS_CADENCE_MS` (1 s) before it, in position, height above ground, heading and track (`bracketFraction`, `rampStartDisplayTime`, `reconciliationFraction` in `aircraftTimelineStore.ts`).
 
-While held it reports groundspeed 0, no track and vertical rate 0, as the parked hold does. After 30 s of vNAS silence the timeline falls back to the mixed VATSIM list. Moving vNAS aircraft that go quiet and all VATSIM and RealTraffic aircraft still extrapolate. `tests/motion/` covers it (`vnasSilence`, `parkedVnas`).
+While held it reports groundspeed 0, no track and vertical rate 0, as the parked hold does. After 30 s of vNAS silence the timeline falls back to the mixed VATSIM list. A moving vNAS aircraft that goes quiet is extrapolated or, when taxiing, slowed to a stand (below); VATSIM and RealTraffic aircraft extrapolate (a slow one with a single report waits at it: "One report left", below). `tests/motion/` covers it (`vnasSilence`, `parkedVnas`).
+
+**Taxiing vNAS aircraft whose samples end.** A taxiing aircraft that goes quiet may have stopped without sending a still sample. Past its last sample it moves on for `SAMPLES_END_GRACE_MS` (1 s), slows over `SAMPLES_END_RAMP_MS` (3 s) and stands (`motionPastSample` in `aircraftTimelineStore.ts`; `utils/aircraft/samplesEnd.ts`). It reports the falling speed, then groundspeed 0, no track and vertical rate 0, with its heading unchanged.
+
+It applies to a vNAS sample at resting height (the height test above), carried under `SAMPLES_END_MAX_SPEED_KTS` (30 kt) and not on a takeoff roll. The carried speed is the slower of the stored groundspeed and the last step. The stored one is used alone when a step is missing, or when the last step is over `SAMPLES_END_MAX_STEP_DROP_KTS` (10 kt) slower than the one before, read as a late repeat. Under `STOPPED_SPEED_KTS` the aircraft is held at its last sample.
+
+The takeoff roll test compares the stored speed with that of the newest vNAS sample 3 to 6 s earlier, taken as 0 when vNAS was silent then or that sample was the first after `SPEED_GAP_MS` or more. A roll has gained `SAMPLES_END_MAX_GAIN_KTS` (4 kt) or more and its last step is faster than its stored speed. A roll, a faster or airborne aircraft, and one with no vNAS sample 3 s earlier are extrapolated at the stored speed for up to 30 s (`tests/motion/samplesEnd.test.ts`).
 
 **Pruning.** `pruneStaleAircraft` removes an aircraft 30 s (`AIRCRAFT_TIMEOUT`) after its last stored data. An aircraft VATSIM still lists is kept longer: a VATSIM report older than the newest vNAS sample is not stored, but sets `lastListedAt`. While that is under 30 s old, a stopped aircraft (`isNewestStopped`) stays, and any other stays up to `LISTED_AIRCRAFT_TIMEOUT_MS` (60 s), long enough for VATSIM's next newer report (`survivesPrune`).
 
 **Display time across source changes and drops.** Display time is anchored to the oldest sample of the stored drawn list (observed time plus the time since its receipt, less the delay); `displayAnchorOffsetMs` is display time less the frame's time. A mixed list leaves out every other source's late report (`withoutLateReports`: one received after a vNAS sample observed later than it), so a late VATSIM report is stored but never moves a vNAS aircraft's display time back. In live playback a backward change of the offset (a vNAS drop, the silence switch to VATSIM, a prune) is carried: display time runs at `DISPLAY_TIME_MIN_RATE` (half speed) or faster until the new lag is reached (`carriedAnchorOffset`), and a forward change is instant. Buffer replay draws with the live delay state untouched (frozen delay, carried offset, hold and last drawn position), and the first live frame after it is a seek (`resumesLive`). Replay and diagnostic exports carry only the delay, its target, interval history and bump, none of the live-only fields.
 
-**vNAS drop hold.** When the vNAS feed is dropped for an aircraft whose VATSIM pilot record is older (by observed time) than where it is drawn, the aircraft is held there instead of moving back to the record (`DropHold` in `DynamicDelayState`, from `dropHoldPoint`; `TimelineInterpolationResult.heldAtDrop`): the point is drawn first, display time freezes at the last drawn time while nothing newer is drawn, and the hold ends when a VATSIM report newer than the point is reached or 30 s (`VNAS_PREFERENCE_THRESHOLD_MS`) after the drop. An expired hold's release eases the gap to the reports out over `DROP_HOLD_RELEASE_MS` (15 s, `holdRelease`); after a frame gap over `DROP_CONTACT_SEEK_MS` or back from buffer replay it snaps as on a seek. A hold is never stored in the timeline and does not bump the delay.
+**vNAS drop hold.** When the vNAS feed is dropped for an aircraft whose VATSIM pilot record is older (by observed time) than where it is drawn, the aircraft is held there instead of moving back to the record (`DropHold` in `DynamicDelayState`, from `dropHoldPoint`; `TimelineInterpolationResult.heldAtDrop`): the point is drawn first, display time freezes at the last drawn time while nothing newer is drawn, and the hold ends when a VATSIM report newer than the point is reached or 30 s (`VNAS_PREFERENCE_THRESHOLD_MS`) after the drop. A hold is never stored in the timeline and does not bump the delay.
+
+**Easing to a new report.** On a live frame, when the report an aircraft is extrapolated from changes, it starts where it was drawn and closes the gap at a constant rate on top of its motion (`utils/aircraft/reportEase.ts`; `drawFromReport` in `aircraftTimelineStore.ts`): a vNAS aircraft moving onto its next VATSIM report does not jump.
+
+A frame that comes more than `DROP_CONTACT_SEEK_MS` (2 s) before or after the last one, or the first back from buffer replay, is a seek: no gap opens, an open one closes at once, and the aircraft is drawn without it.
+
+The horizontal gap closes at `REPORT_EASE_SPEED_SHARE` (a quarter) of the report's speed, taken as at least `REPORT_EASE_MIN_SPEED_MPS` (10 m/s), over 3 to 15 s (`REPORT_EASE_MIN_MS`, `REPORT_EASE_MAX_MS`). Height and heading close over that time or longer.
+
+Height closes at no more than 4,000 ft/min (`REPORT_EASE_MAX_CLIMB_MPS`). Heading turns at no more than 630 (`REPORT_EASE_TURN_DEG_KT_PER_S`) divided by the report's knots, in degrees a second, never under 3 or over 12 (`turnLimitDegPerS`).
+
+A gap over `REPORT_REDRAW_GAP_MS` (15 s of flight), with more than `REPORT_REDRAW_BEHIND_MS` (7.5 s of flight) of it behind the aircraft, or over 3,000 ft of height (`REPORT_REDRAW_HEIGHT_M`) is not closed: the aircraft is redrawn at the report.
+
+**Gaps between two reports.** Where display time is between two samples after extrapolation, as when a new report is ahead of it, the position reconciles as in any bracket, and heading and height close on the bracket's own: heading over `REPORT_EASE_MIN_MS`, height by the later sample, each longer by its limit.
+
+What is still open carries on into later brackets with the time it has left. A height gap over 3,000 ft draws the bracket's height at once while the heading eases (`openedBracketGap`, `withHeightRedrawn`).
+
+**Gaps while parked or held.** An aircraft that parks (the parked-silence hold, above) goes on closing its heading and height onto the stopped sample's, reporting groundspeed 0, no track and vertical rate 0 (`parkedReconciliation`).
+
+An aircraft that parks straight after a report opens a gap in heading and height onto the stopped sample. Over 3,000 ft it is redrawn at the sample's height, except during a drop hold's release.
+
+A drop hold that starts on a point the aircraft has not reached closes the height onto that point by the point's time, or longer at no more than 4,000 ft/min, whatever drew the aircraft before, and drops an open heading gap (`holdEaseFrom`, `heldHeightGap`).
+
+When the earlier sample of a bracket is replaced under a gap with a height part, as when a hold expires before its next report, the height opens anew from where the aircraft was drawn (`withBracketGap`).
+
+An expired drop hold's release is the same ease, over `DROP_HOLD_RELEASE_MS` (15 s). Neither it nor a gap opened while it is still closing has a redraw limit. A bracket never carries on an extrapolation's reconciliation: it starts a new one from where the aircraft was drawn. `tests/motion/reportEase.test.ts` covers this and the single report below.
+
+**One report left.** An aircraft first seen with a single moving report is not drawn until it has a second, but one drawn in the frame before stays drawn when a vNAS drop leaves it one (the draw gate in `useAircraftInterpolation.ts`). At 30 kt (`SAMPLES_END_MAX_SPEED_KTS`) and over, the airborne included, it flies up to and on from that report.
+
+Under 30 kt, a live VATSIM or RealTraffic aircraft with one report, or with display time not yet at its report, eases to the report and stands there (`waitsAtReport`); once there it reports groundspeed 0, no track and vertical rate 0 until the next report.
 
 `useAircraftModels.ts` feeds `inContact` and the data-source time to `updateGearAnimation` (`utils/gearAnimationController.ts`; inputs typed in `types/gear.ts`). In contact the gear is down. After contact ends, the gear retracts on positive climb once the aircraft has been out of contact 2 s of data time, over 8 s with an ease-out; that retract fires once per contact, after which the gear holds and extends only when descending below 2000 ft. The 150 ft climb rule takes over once the aircraft passes 150 ft out of contact or after a backward seek in replay. An aircraft not in contact since it was drawn (an airborne spawn, a go-around without touchdown) uses the 150 ft rule. `tests/motion/` covers it (`contact`, `gearRule`, `heightAboveGround`, `heightlessVnas`, `restingHeight`).
 
@@ -266,6 +329,7 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
     ├─ currentMetar (visibility in statute miles) or interpolatedWeather (obscuration and sky obscuration from the nearest station)
     ├─ fogDensity
     ├─ cloudLayers: Array<{altitude (meters AGL), coverage, type, convective (CB, TCU or null)}>
+    │      between stations, one layer per altitude band; a CB or TCU band (`bandConvective`) is a storm layer plus a layer of the others (`bandLayers`)
     ├─ precipitation (types, hasThunderstorm)
     └─ wind (between stations interpolated; variable only when every station with wind reports variable)
          ↓
@@ -273,18 +337,22 @@ weatherStore (stores/weatherStore.ts): fetchWeather, fetchNearestWeather, fetchI
          │      └─ Applies fog density to Cesium scene (tuned from METAR visibility only while the stage draws no fog; otherwise held at Cesium's clear-weather values so terrain is not fogged twice)
          │
          ├──→ useCesiumWeatherStages
-         │      ├─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset, the clouds drifting with the wind (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog), and a thunderstorm's lightning (not in insets)
+         │      ├─ Post-process stage drawing clouds and fog against scene depth at the Low/Medium/High quality preset, the clouds drifting with the wind (also in insets, which pick a preset by size; nothing in top-down, nor in a view with no logarithmic depth buffer, which shows only the globe's distance fog), and a thunderstorm's lightning (an inset draws the main window's flashes)
          │      └─ Also draws the ground wet in and after rain (useGroundWetness; not in insets or at Low quality)
          │
          ├──→ useCesiumPrecipitation
-         │      └─ Rain and snow, with the wind, hidden behind the scene depth, as many drops and flakes as the weather quality preset draws (main view only, not top-down)
-         │      └─ Also draws rain droplets on the tower cab glass while the camera is in the cab (hooks/weather/cabGlass.ts; not at Low quality)
+         │      └─ Rain and snow, with the wind, hidden behind the scene depth, as many drops and flakes as the weather quality preset draws, fewer in a smaller inset (not top-down)
+         │      └─ Also draws rain droplets on the tower cab glass while the camera is in the cab (hooks/weather/cabGlass.ts; not in insets or at Low quality)
          │
          └──→ useDatablockWeather
                 └─ Datablock weather visibility culling (utils/weatherVisibility.ts, off with weather effects off; the distance cull follows the fog the weather stage draws now, from utils/drawnFog.ts; the cloud cull follows showClouds and never applies in top-down)
 ```
 
-The stage's fog density follows the reported visibility alone; its daylight colour follows the obscuration kind (`stageFogTint`, `WEATHER_STAGE_FOG_TINTS`; none draws the `fog` grey), while the cloud underside keeps the neutral grey. A low-sun glow round the sun's direction (`stageFogGlow`, `WEATHER_STAGE_FOG_GLOW`) is off when the sky is obscured or a drawn cloud layer is BKN or OVC, and on with the clouds off.
+The stage's fog density follows the reported visibility alone; its daylight colour follows the obscuration kind (`stageFogTint`, `WEATHER_STAGE_FOG_TINTS`; none draws the `fog` grey). A low-sun glow round the sun's direction (`stageFogGlow`, `WEATHER_STAGE_FOG_GLOW`) is off when the sky is obscured or a drawn cloud layer is BKN or OVC, and on with the clouds off.
+
+Cloud light takes a sun and a sky colour per frame, read from `CLOUD_LIGHT_COLORS` at the sun's elevation (`cloudLightAt`, utils/cloudLight.ts) as `u_sunColor` and `u_skyColor`. The shader adds a phase by the angle to the sun and three octaves for multiple scattering, with no further texture read, and rolls bright light off instead of clipping; every quality preset gets these.
+
+The shadow side takes the sky colour, turning to the haze's (`u_fogTint` by day as far as fog is drawn, else the fog grey) under heavy cover or low visibility (`shadowColor`).
 
 A weather step eases the tint and glow with the density and height over `WEATHER_STAGE_FOG_EASE_MS` (`nextFogEase`, `easedFog`); tint and glow apply at once while no density is shown, and switching the clouds applies the glow at once. The fog, clouds, lightning, rain, snow and wet ground share one daylight curve, from `WEATHER_DAYLIGHT_START_SINE` to `WEATHER_DAYLIGHT_END_SINE` of the sun's elevation.
 
@@ -345,6 +413,8 @@ The export and import trees come from `settingsGroups` (`settingsFileLeaves.ts`)
 
 `airportParts.ts` imports the ticked parts of every airport in the file, each checked by `airportChecks.ts`. Nothing is imported until the shared settings have loaded.
 
+A reset and an import both keep `ui.sceneryBannerDismissed` and `ui.sceneryAnnounced` (`keepingSceneryAnswers`).
+
 **When the settings file cannot be read at start:** `initializeGlobalSettings` resolves only after a good read, so nothing after the first loading step runs. Until then `saveSettings` writes nothing, no migration runs, and `LoadingScreen` shows `SettingsFailureCard`: Retry, and for a damaged file on the desktop "Start over with defaults".
 
 The host tells the two causes apart (`SettingsReadError` in `settings.rs`: `unavailable` or `damaged`); a remote browser only learns that the read failed. After a good read nothing stops the start: a listener or migration that throws is logged.
@@ -386,7 +456,7 @@ Remote Mode (Browser):
 
 `SettingsDrawer.tsx`, mounted by `ControlsBar`, is docked at the right edge: an icon rail (`settings/DrawerRail.tsx`, whose `DRAWER_CATEGORIES` lists the categories) beside a search field (`settings/SearchField.tsx`), the "Show advanced" switch and "Changed" button (`settings/DrawerOptions.tsx`), and the body: the current category's page, search results or the changed settings.
 
-The rail puts a dot on a category that holds a changed setting (`changedCategories` in `settings/changedFilter.ts`; Mods and About never have one). The header holds the restart button while a setting waits for a restart.
+The rail puts a dot on a category that holds a changed setting (`changedCategories` in `settings/changedFilter.ts`; About never has one). The header holds the restart button while a setting waits for a restart.
 
 `settings/drawerRules.ts` holds the pure width and Escape rules, `settings/drawerHooks.ts` the focus, Escape, shortcut and resize handling.
 
@@ -405,7 +475,7 @@ The rail puts a dot on a category that holds a changed setting (`changedCategori
 
 The rows of the Settings drawer ([plans/settings-drawer.md](plans/settings-drawer.md)) are built from a registry. `CategoryPage.tsx` draws the pages listed in `registry/pages.ts` (`REGISTRY_PAGES`: General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer).
 
-`SettingsDrawer` hosts `SettingsModsTab.tsx` for Mods; About is a registry page (`registry/about.ts`, `settings/panels/AboutPanel.tsx`). A new setting goes into its category's registry file.
+About is a registry page (`registry/about.ts`, `settings/panels/AboutPanel.tsx`). A new setting goes into its category's registry file.
 
 `components/UI/settings/registry/` has one file of titled sections per category, and `SETTINGS` in `index.ts` is the flat list. A section's `items` are settings and `PanelItem`s (hand-written components, such as `DiagnosticPanel`, listed so a search can find them), which `SETTINGS` leaves out. 
 
@@ -431,7 +501,7 @@ A page that shows more than two sections starts with a link to each (`SectionLin
 
 #### Settings drawer search and filter
 
-`drawerView.ts` holds what fills the drawer: typing shows search results, "Changed {n}" shows the changed settings, and choosing a category goes back to its page. `catalog` (`settingSearch.ts`) lists every setting and panel of the registry pages that this device has, so Mods is not searched.
+`drawerView.ts` holds what fills the drawer: typing shows search results, "Changed {n}" shows the changed settings, and choosing a category goes back to its page. `catalog` (`settingSearch.ts`) lists every setting and panel of the registry pages that this device has.
 
 `searchSettings` needs every typed word to match the label, keywords, section, category or hint (a panel by label and keywords only), best first, with advanced matches listed apart. `ResultsPage.tsx` draws both views with live rows, grouped under a "Category / Section" link; in search results and the Changed view only shared rows carry a scope tag.
 
@@ -456,6 +526,79 @@ A save that does not finish, a failed write or a failed restart shows "Could not
 On the host (`src-tauri/src/lib.rs`), `restart_app` calls `request_restart`, not `restart`, so that `RunEvent::Exit` runs and the window-state plugin saves the window's place and size. On Windows it first sets `TC3D_PREVIOUS_APP_PID`.
 
 The new app reads and removes that variable and waits up to 10 s for the old process to end before it sets up WebView2, which refuses to create a window while the old app runs. It drops an inherited `--use-angle` flag (`joined_webview2_args`), so the Graphics Backend setting decides.
+
+### Official Scenery Store
+
+`src-tauri/src/scenery/` is the host's store for official airport scenery, which is published as releases of `leftos/towercab-3d-scenery`, apart from app releases; [scenery-publishing.md](scenery-publishing.md) says how to publish one. The app sweeps it at start, before a window or an HTTP request can read it, mod discovery lists its installed airports, and the commands in `commands.rs` work on it. The desktop window's Official scenery page uses those commands.
+
+`SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh, an install and a card take a `Publisher`. Nothing updates by itself.
+
+**The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release`, a counter of publications, and its `airports`, each with a `code`, `name`, `version`, `format`, `files` (`name`, `size`, `sha256`) and, for its picture, a `card` (`size`, `sha256`).
+
+The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
+
+An airport's `version` is three numbers of up to four digits without leading zeros (`SceneryVersion` in `version.rs`), compared as numbers. A file is downloaded from `https://github.com/leftos/towercab-3d-scenery/releases/download/{ICAO}-v{version}/{file}`, with no prefix on the file's name.
+
+`0.0.0` is the dev copy, which `scripts/scenery/dev-store.ts` puts in the store by hand: it is valid on disk, refused in a list and older than every listed version.
+
+An airport's `format` says what it takes to draw its files, and this app draws format 1 (`DRAWN_FORMAT`). One with a higher format stays in the list, reported as `needsNewerApp`, and an install of it is refused; its `files` are not read at all, so a newer layout does not cost the app the rest of the list.
+
+A fetch of the list that is not complete after `LIST_TIMEOUT` (30 s) is given up as `unavailable`. A fetched list is refused whole, and the saved one stays, when:
+- it is larger than `MAX_LIST_BYTES`, or its signature is missing, legacy, made with another key or does not match the bytes;
+- its JSON does not parse, or its release is lower than the saved list's (at an equal release the saved list is kept);
+- an airport code is not three or four capitals or digits, or is listed twice, an airport's version is missing, malformed or `0.0.0`, or its format is zero;
+- the files of an airport in a format the app draws are not exactly one `manifest.json` and at least one `.glb` named in lower-case letters, digits and hyphens, or a name is listed twice;
+- a code or a read file's model name is a Windows device name, its size is zero or above `MAX_FILE_BYTES`, or its checksum is not lower-case hex SHA-256.
+
+**Folders** under the root:
+
+```
+list.txt                     the last accepted list, whole, with its signature
+files/{ICAO}/{version}/      one version of an airport
+cards/{ICAO}-{sha256}.webp   the card picture of a listed airport, installed or not
+```
+
+The installed version of an airport is the highest version folder that holds a `manifest.json`, so finding it needs no network and no list. A folder whose name is not exactly a version is ignored and left alone. An install fetches the manifest last, as `manifest.json.part`, and renames it once every file has its listed size and SHA-256 and is flushed to disk. A failed install deletes its folder, and an older installed version stays.
+
+Removing an airport deletes its manifests, oldest first, then its folders. The sweep keeps each airport's installed version and deletes other versions, empty airport folders, temporary files and superseded cards. A link or junction in place of a store folder is neither followed nor deleted.
+
+**Cards:** an airport's picture for its card is `card.webp` in its release, a name the list does not give. A `card` that is malformed, larger than `MAX_CARD_BYTES` or without a valid checksum is logged and counts as none, and the list stays valid. It is read whatever the airport's `format`.
+
+`scenery_card` answers the path of the picture the saved list names, which `sceneryCard` in `SceneryService.ts` turns into an asset address. When it is not on disk it is fetched into memory, never past its listed size, checked against size and SHA-256, and written through a `.part` file.
+
+Only the sweep at start deletes cards, so a path once answered stays good until the app ends: a refresh deletes none, and removing an airport leaves its card. The sweep deletes `.part` files and the cards the saved list does not name. Without a list it can read and trust it keeps every whole card.
+
+**Locks:** an install takes the one download lock, then its airport's lock; a removal takes its airport's lock alone, so it waits for no other airport's download. The list lock is held from before the list is fetched until it is saved, never together with the others. Each airport's card has a lock of its own, which only calls for that card wait for.
+
+Finding the installed version and reading status take none, and neither does the sweep, which runs before anything else can write.
+
+**Cancel:** a cancel is heard while an install waits for its turn and downloads, until just before the manifest is renamed; after that the version is installed. A cancelled install deletes its folder. Removing an airport cancels that airport's install first.
+
+**Status** needs the disk alone, and counts the saved list as none without a key. It holds every airport that is listed or installed (`code`, `name`, `installedVersion`, `listedVersion`, `listedSize`, `updateAvailable`, `needsNewerApp`, `hasCard`), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`.
+
+An update is offered, and an install downloads, only when the listed version is higher than the installed one.
+
+**Commands** (`commands.rs`) are `scenery_status`, `scenery_refresh`, `scenery_install` (which also updates), `scenery_cancel`, `scenery_remove` and `scenery_card`. A failure reaches the page as `{kind, message}`. A second install of an airport whose install is queued or running is refused as `alreadyDownloading`.
+
+`PUBLIC_KEY` holds the key the lists are signed with; a build without one answers `notAvailable` to refresh, install and card.
+
+**Events:** `scenery-changed` (`{code}`) is sent only when an install renamed a manifest or a removal deleted one. `scenery-progress` (`{code, progress, doneBytes, totalBytes}`) is sent every 5 percent of a download and at its end.
+
+`scenery-download-ended` (`{code, error}`) is sent once for every install the host took on, after it has let go of it and before any `scenery-changed` of it. `error` is null when the listed version or a newer one is installed; a download that fails after its cancel ends as `cancelled`. A refused second install sends none.
+
+Whenever `scenery-changed` is sent, browsers on the network are told too, over the presence socket (`docs/remote-access-architecture.md`, "Presence Tracking").
+
+The commands are the desktop window's alone: no HTTP route runs them. The page calls them through `services/SceneryService.ts`, which also cancels an install the host does not know of yet, and in a remote browser fails every call as `notAvailable`.
+
+**In the page:** `stores/sceneryStore.ts` owns the calls, so closing the screen changes no download. The app starts it and fetches the list at each start, and the Official scenery page fetches it again when the screen opens. The page is `components/UI/mods/OfficialSceneryPage.tsx`, its card and page states and its focus rule are in `utils/sceneryCards.ts`, and `hooks/useSceneryPictures.ts` gets the pictures.
+
+**Offers** (desktop only): `components/UI/SceneryBanner.tsx` offers the selected airport's scenery and follows the download started there, `components/UI/ScenerySplash.tsx` tells of official scenery, and `AirportSelector` marks airports that have it listed or installed. What each shows is decided in `utils/sceneryOffers.ts` (`sceneryBannerView`, `scenerySplashDecision`, `hasOfficialScenery`).
+
+`useSceneryOfferGate` (`isOfferClear`) holds back the banner and the splash until the first-start prompts are done, and while a modal, controls bar screen, the airport picker, a command input or the tower positioning wizard is open.
+
+`ui.sceneryBannerDismissed` holds the airports answered "Don't ask again", and `ui.sceneryAnnounced` those the user has been told of (null until the first splash is decided). "Not now" on the banner is kept in memory until the app ends.
+
+A status answer that an ended or changed install overtook is dropped and read again. An install this page asked for ends by its own call; any other, such as one found at the host after a reload, ends by `scenery-download-ended`.
 
 ## Camera State Flow
 
@@ -503,6 +646,20 @@ Camera State Structure:
   preFollowState: {...} | null  // Saved state before following
 }
 ```
+
+### Tower Point and Saved Offsets
+
+A tower position (`view3d` in a tower position file, or a tower mod's camera position) is the point the tower's eye stands at. The bundled files take it from `scripts/shipping/data-generation/measured_tower_eyes.csv` where the airport has a row there, and from the FAA Digital Obstacle File elsewhere. A measured file also holds `view3d.viewOrigin`, the point that saved position offsets count from.
+
+`resolveCameraPoint` (`utils/towerHeight.ts`) places the main view's camera: an untouched view (no offset on any axis) stands at the tower position, and a moved or saved one counts its offsets from the view origin (`offsetBase`, `utils/cameraGeometry.ts`), so correcting a tower position leaves it where it was. Without a view origin both count from the tower position. The first move of an untouched view starts from where it stands (`moveOffset`), so nothing jumps.
+
+A topdown view ignores the height offset, and one centred on a 2D position or on a followed aircraft does not count from the tower (`towerOfOffsets`, `stores/viewportStore.ts`). Insets stand over the airport's centre at the view origin's height where there is one (`insetTowerHeight`).
+
+A camera's `height`, and the store's `towerHeight`, are over the field elevation. A scenery camera may also give `heightAboveGround`, over the ground drawn under the scenery's tower model. `useTowerGround` (main view only) samples the terrain there, and again on each `terrainProviderChanged`, whether or not 3D buildings are drawn.
+
+`setTowerGround` keeps the sample in `towerGround` and `defaultEye` resolves through it (`heightOverField`), so readers, a reset and the insets get one field-relative height. A new ground moves the eye up or down and leaves saved offsets, heading and pitch. A live scenery update leaves them too, unless the airport's camera moved: its lat, lon or `height` differs, or `heightAboveGround` changes from one number to another.
+
+Until a real terrain sample, and without a tower model, the camera stands at `height`. A later sample that fails keeps the ground it has.
 
 ### Bookmark System
 
@@ -606,6 +763,12 @@ CesiumViewer Component Mount
     │      ├─ Keeps maximumScreenSpaceError and tileCacheSize at this viewport's values
     │      └─ Evicts tiles before a changed error takes effect; a change arriving meanwhile is applied when eviction ends
     │
+    ├─ 2a. useTerrainFlattening({ viewer, currentAirportIcao, runways, enabled, blendDistance })
+    │      ├─ Wraps each terrain provider once, when it arrives (getFlatteningTerrainProvider), and levels the vertices inside the airport's polygons as tiles arrive
+    │      ├─ Builds the polygons again when the runways or the airport surface data arrive late
+    │      ├─ Reloads the globe's tiles in place (reloadGlobeTiles) when the globe may hold tiles of another shape: the ground blinks out once and comes back; the disk cache is kept, and only the Clear Terrain Cache button empties it
+    │      └─ Announces a changed ground by raising terrainProviderChanged with the same provider (announceGroundChange), so what stands on the ground samples it again
+    │
     ├─ 3. useSunElevation(viewer) (sun from Cesium's clock, geodetic up), then useCesiumLighting(viewer, lightingSettings)
     │      ├─ Sun elevation is computed first and passed in as lightingSettings.sunElevationDeg (null until known)
     │      ├─ Configures sun position and lighting
@@ -617,16 +780,25 @@ CesiumViewer Component Mount
     │      ├─ Adds the cloud, fog, lightning and wet ground post-process stage (GLSL in hooks/weather/cloudStage.glsl.ts; pure helpers in utils/weatherStage.ts), kept after the silhouette stage so aircraft in cloud get no outline
     │      ├─ Knobs come from a quality preset (WEATHER_STAGE_PRESETS in constants/weather.ts, resolved by weatherStageQuality): the `weather.stageQuality` setting in the main view, `insetStageQuality` in an inset (the share of the main viewport its picture covers, title bar left out: at least 50% the main preset, at least 15% one step down, else Low). The main window measures the share (utils/insetAreaShare.ts): the first goes in the inset's URL, a changed one by `set-area-share` message once a resize settles.
     │      │  The default follows the device (`defaultWeatherQuality`): High without touch, Medium on every iPad (mini included) and other wide touch screens, Low on phones, Android tablets and low-end touch devices other than iPads; the desktop app is always High.
-    │      │  A preset change rebuilds the stage only when resolutionScale changes, since Cesium reads textureScale at creation; steps, radius and the look knobs are read live
-    │      ├─ At High the cloud deck reaches 100 km (the preset's radius; Medium 60 km, Low 40 km) and curves down with the earth (d²/2R); layers are marched by base height relative to the camera on that curved datum, not by ray slope. Undersides use the fog grey so the deck meets the distant haze; tops stay flat.
-    │      │  A layer under a BKN or OVC layer (`layerSunShade`, `u_layerShade`) gets no direct sun on its tops, which light to the underside grey; `stageClouds` judges this from every reported layer and draws only the lowest `WEATHER_STAGE_MAX_LAYERS`, which also set the lightning (`flashSetting`).
+    │      │  A preset change rebuilds the stage only when resolutionScale changes, since Cesium reads textureScale at creation; steps, radius, depthAwareUpsample and the look knobs are read live
+    │      ├─ The cloud pass draws at the preset's resolutionScale of the canvas; its march jitter depends on the pixel alone, so the grain stands still. Each texel marches to the scene depth of one full-resolution pixel (`cloudDepthUv`)
+    │      │  The composite reads the clouds by texel (`upsampledCloud`), since Cesium creates the texture with nearest sampling: plain bilinear at Low and Medium; at High (`depthAwareUpsample`) from the texels that see the pixel's depth (`depthAwareWeights`), so edges follow buildings, hills and aircraft
+    │      ├─ At High the cloud deck reaches 100 km (the preset's radius; Medium 60 km, Low 40 km) and curves down with the earth (d²/2R); a ray gathers from all layers on that curved datum in the order of distance (`marchLayers`). An overcast's underside takes the haze's colour so the deck meets the distant haze; clouds that stand apart have billowed tops (`billowedDepth`).
+    │      │  Each layer is drawn as stratus, stratocumulus, cumulus, towering cumulus or cumulonimbus, with a thickness, by its cover, base and CB or TCU suffix (`cloudFormOf` in utils/cloudForm.ts, which also sets when a layer above cuts it off; `cloudFormUniforms` gives the shader its numbers)
+    │      │  Stratus and stratocumulus are sheets, crossed in even steps (`marchSheet`); the rest stand apart, crossed in coarse steps that are retaken finer near a cloud (`marchCells`): cumulus and towering cumulus on the cell map, cumulonimbus on the storm map
+    │      │  `stageHeldClouds` holds each layer's base, form, thickness and `capped` between stagings: a form until the layer is `CLOUD_FORM_HOLD` past a limit, matched within `CLOUD_LAYER_MOVED_FT` of its base; cleared with clouds off and on an airport or debug override change
+    │      │  A layer with a BKN or OVC layer at least `CLOUD_LAYER_APART_M` above it (`layerSunShade`, `u_layerShade`) gets no direct sun on its tops, which light to the shadow side's colour; above a cumulonimbus or towering cumulus means a base at or above the middle of its slab
+    │      │  `stageClouds` judges shade from every reported layer and draws only the lowest `WEATHER_STAGE_MAX_LAYERS`, which also set the lightning (`flashSetting`).
     │      │  CLOUD_STAGE_MAX_STEPS caps the shader's MAX_STEPS and the u_steps clamp; utils/cloudDeckGeometry.ts mirrors the shader geometry for tests
     │      ├─ Fog density fades in linearly between 10 and 8 SM of visibility (`stageFogFade`); a change of the visibility input, METAR or interpolated, eases the drawn density over 6 s with smoothstep (`nextFogEase`, `easedFogDensity`, stepped in the stage's `preRender`), while a visibilityScale, fog toggle or top-down/3-D change applies at once
     │      │  The fog thins with height over the preset's `fogHeightScale`. When the report has a vertical visibility group (`parseSkyObscured`; with interpolated weather, the nearest station's report) that height rises to the drawn visibility, the `visibilityScale` included (`stageFogHeightM`), which hides the open sky; it eases with the density (`easedFogHeightM`)
     │      ├─ While the stage draws fog, `useDrawnFogSource` registers its eased density and camera position as the window's source for `drawnFog` (utils/drawnFog.ts), which label and Aircraft Panel culling read; an inset window has its own
     │      ├─ Lightning: useLightning (hooks/useLightning.ts, pure model in utils/lightning.ts) steps the storm and its flashes in `preRender` with no timers, ahead of the stage's own listeners; the stage's uniforms only read it
+    │      │  The main window alone decides the storm and starts the flashes, with weather effects and `showLightning` on, whether or not its own view draws them (`Lightning.runs`, `Lightning.enabled`)
+    │      │  It publishes them as `window.__mainLightning` (`MainLightning`); an inset keeps no storm and reads that through `window.parent` in `preRender` (`readMainLightning`), dark without it
     │      │  Flashes start LIGHTNING_INTERVAL_MIN to LIGHTNING_INTERVAL_MAX apart, fixed in the world; they light the clouds from inside, then terrain, buildings and aircraft from the flash's side (nothing within 6 m, so the tower cab stays clean)
     │      │  With no BKN or OVC layer drawn, the open sky also glows low down toward the flash (`flashSetting`)
+    │      │  With a cumulonimbus drawn, a flash takes its height and moves into a storm of the highest such layer between `LIGHTNING_DISTANCE_MIN_M` and `MAX_M`, within `LIGHTNING_CLOUD_BEARING_MAX_DEG` of its bearing, if there is one (`flashIntoCloud`, `cloudForFlash`)
     │      │  The storm follows weatherStore's thunderstorm report after THUNDERSTORM_ONSET_DELAY and THUNDERSTORM_CESSATION_DELAY; an airport change ends it until weather for the new airport is written,
     │      │  and a camera jump (WEATHER_CAMERA_JUMP_DEG) until the next weather write or WEATHER_REFRESH_INTERVAL; the first weather after either applies without a delay (`nextStormReport`)
     │      ├─ Wet ground: useGroundWetness (hooks/useGroundWetness.ts, pure model in utils/groundWetness.ts) steps the wetness in `preRender` with no timers, ahead of the stage's own listeners, whether or not it is drawn; the stage's uniforms only read it
@@ -638,13 +810,14 @@ CesiumViewer Component Mount
     │      ├─ Reads showWeatherEffects, showClouds, showBabylonFog, showLightning, showPrecipitation, stageQuality, visibilityScale, fogIntensity (scales the fog's optical depth, which is ln 20 over the reported visibility at 1: `METAR_VISIBILITY_OPTICAL_DEPTH`, 5% contrast left), weatherStore.useInterpolation / interpolatedWeather.visibility
     │      │  Disabled when there is nothing to draw (no anchor frame, or no layers, no fog, no storm that can flash and no wet ground); it stays enabled between flashes, since Cesium frees a disabled stage's shaders
     │      ├─ Reads the live scene.logarithmicDepthBuffer, not graphics.enableLogDepth: without it the stage is hidden, one warning is logged if clouds or fog are wanted, and the view shows only the globe's distance fog, with no clouds, METAR fog, lightning or wet ground
-    │      ├─ Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled when the provider changes and retried each second on failure; ground changes between samples slide over 5 s
+    │      ├─ Cloud frame anchored on the airport (re-anchors past 100 m within it), or on the followed aircraft every 5 km in orbit-follow; terrain is resampled on terrainProviderChanged and retried each second on failure; ground changes between samples slide over 5 s
     │      ├─ Cloud noise is world-stable: the cloud pass looks it up in the axes of the noise origin, so a re-anchor does not move the pattern; puddles and splashes use the frame's own axes; the origin resets past 50 km
     │      ├─ Cloud shapes and torn edges (none at Low) come from tileable 3D noise: `utils/cloudNoise.ts` makes it, `scripts/dev/cloudNoise.ts` writes `public/cloud-noise/*.bin`; lightning lumps and puddles use value noise
+    │      │  The cell map (`cloudCellMap`) and the storm map (`cloudStormMap`, `storms-512.bin`: per texel how near the middle of its storm and how strong that storm is) are 2D; the storm map's bytes also serve the CPU search for a flash's storm
     │      │  `utils/cloudNoiseTexture.ts` loads it once per window and puts it on each viewer's context; no clouds are drawn until it is there, and a failed download is tried again every 30 s
-    │      │  `Texture3D` is a private Cesium class: a Cesium without it draws no clouds and logs once
+    │      │  `Texture3D` and `Texture` are private Cesium classes: a Cesium without them draws no clouds and logs once
     │      ├─ Cloud drift: `stepCloudDrift` (utils/cloudDrift.ts, pure) keeps an eased wind and one offset per layer slot, stepped once a frame in `preRender` on the lightning clock (`lightningNow`, which `setClock` holds) and passed as `u_layerDriftX` and `u_layerDriftY`, read in the shader through `g_drift`; the state lives with the viewer
-    │      │  The velocity eases over `CLOUD_DRIFT_EASE_S` to the wind, to rest with none; a deck's speed rises evenly from the reported one at the ground to twice it at `CLOUD_DRIFT_SHEAR_TOP_M` above the ground and holds above; variable wind keeps the last known direction (none known: rest); gusts are unused
+    │      │  The velocity eases over `CLOUD_DRIFT_EASE_S` to the wind, to rest with none; a deck's speed rises evenly from the reported one at the ground to twice it at `CLOUD_DRIFT_SHEAR_TOP_M` above the ground and holds above; variable wind keeps the last known direction (none known: rest); gusts are unused. When the layers change, a slot takes over the offset of the nearest deck of its kind (CB or TCU, or neither), so a storm and the deck beside it never swap
     │      │  A wind change or a layer appearing moves no cloud at once: when layers change, each takes the offset of the previous deck with the nearest base
     │      └─ useWeatherStageDriveAids runs after useCesiumCamera (dev camera and test-aircraft aids)
     │
@@ -653,20 +826,35 @@ CesiumViewer Component Mount
     │      ├─ Stage draws fog: scene.fog held at Cesium's clear-weather values (density 0.0006, visualDensityScalar 0.15, screenSpaceErrorFactor 2.0, minimumBrightness 0.03)
     │      └─ Stage draws no fog (including with no log depth): applies fog density from METAR visibility, with the visual density scalar and screen space error adjusted (pure helper sceneFogValues in utils/weatherStage.ts)
     │
-    ├─ (then) useCesiumPrecipitation(viewer, { isInset, isTopDownView }) (rain, snow and droplets on the cab glass; main view only, hidden in top-down)
+    ├─ (then) useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView }) (rain, snow and droplets on the cab glass; insets draw no droplets; hidden in top-down)
     │      ├─ Instanced drops in boxes round the camera, one draw command each for rain and snow in Cesium's overlay pass, after every post-process stage (GLSL in hooks/weather/precipitation.glsl.ts; counts, sizes, ramps and wind in utils/precipitationDrops.ts)
     │      ├─ The shader discards drops behind the scene depth, and, while the camera is inside the dry cylinder round the tower viewpoint, drops inside it (`placeCab`); lightning lights them (lightningStrength)
-    │      ├─ Counts follow the METAR intensity as a rain rate (RAIN_RATE_MM_H) times the precipitationIntensity setting, cut to MAX_DROPS and then scaled by the `precipitationShare` of the `weather.stageQuality` preset, so each preset draws the same share of High's drops and flakes; they build up over DROP_BUILD_UP_S and thin out over DROP_THIN_OUT_S
+    │      ├─ Counts follow the METAR intensity as a rain rate (RAIN_RATE_MM_H) times the precipitationIntensity setting, cut to MAX_DROPS and then scaled by the `precipitationShare` of the `weather.stageQuality` preset, so each preset draws the same share of High's drops and flakes; an inset then draws all, half or a quarter of those by its area share (`insetDropShare`, the same area steps as `insetStageQuality`); they build up over DROP_BUILD_UP_S and thin out over DROP_THIN_OUT_S
     │      └─ Uses private Cesium renderer classes and fields: a missing one, or a shader error, draws no drops and logs once; one that only the glass needs, or a failure of the glass, stops the droplets alone
     │      ├─ Droplets on the glass (hooks/weather/cabGlass.ts, shader in cabGlass.glsl.ts): a third overlay command, pushed after the drops, copies the finished canvas as it runs and draws the copy refracted through beads and running streaks, so they bend the rain too
-    │      │  Drawn only while `placeCab` puts the camera in the cab, fading out in steep views; rain, drizzle and hail wet the glass over 8 s and it dries over 30 s. Another airport starts with dry glass, until newer weather is written or the debug panel overrides it. Off at Low quality or with `weather.showGlassDroplets` off
+    │      │  Main view only. Drawn only while `placeCab` puts the camera in the cab, fading out in steep views; rain, drizzle and hail wet the glass over 8 s and it dries over 30 s. Another airport starts with dry glass, until newer weather is written or the debug panel overrides it. Off at Low quality or with `weather.showGlassDroplets` off
     │      │  Streaks follow the flow lines of the wind round the glass (`streakBearing`, with the same formula in the shader's `runnerAt`), which never cross. In a very wide view pitched almost straight up or down in strong wind, a few streaks can change as the camera turns, since the join of their columns is then in the picture
     │
     ├─ 4c. useTowerModel(viewer, { sunElevation, nightDarkeningEnabled, nightDarkeningIntensity }), returning a getter for the dev harness' `towerModel`
     │      ├─ Draws the tower mod's cab as a Cesium model, so it writes scene depth (the weather stage's clouds and fog stop at it) and casts and receives Cesium shadows; insets mount it but draw no cab, since inset windows never load mods
-    │      ├─ Placement from modService.getTowerPlacement; base on resolveGroundHeight (utils/towerHeight.ts: terrain sample, globe tile, else field elevation), re-placed on terrainProviderChanged; orientation through utils/modelOrientation.ts (shared with aircraft)
+    │      ├─ Placement from modService.getTowerPlacement; loading and ground placement through addGroundedModel (utils/groundedModel.ts, shared with useSceneryModels): base on resolveGroundHeight (utils/towerHeight.ts: terrain sample, globe tile, else field elevation), sampled again on every terrainProviderChanged (the newest sample wins, a failed one keeps the ground; scenery models do the same); orientation through utils/modelOrientation.ts (shared with aircraft)
     │      ├─ Darkens at night with the imagery: light colour and image-based lighting scale by cabNightFactor from the curve in utils/nightBrightness.ts, shared with useCesiumNightDarkening
-    │      └─ While the positioning wizard's model step is open for the airport, its offsets rewrite the model matrix without reloading the glTF
+    │      └─ While the positioning wizard is open on the cab's mod, its offsets rewrite the model matrix without reloading the glTF
+    │
+    ├─ 4d. useSceneryModels(viewer, { scenery, drawn, ... }), returning a getter for the dev harness' `scenery`
+    │      ├─ Just before it, useTowerGround(viewer, mainScenery, customTowerPosition) stands a camera with heightAboveGround on the terrain under the scenery's tower model ("Tower Point and Saved Offsets")
+    │      ├─ Draws the airport scenery's models where the viewport draws 3D buildings; the main window reads modService.getScenery through useAirportScenery, an inset reads insetSceneryStore
+    │      ├─ Scenery is loaded on demand. At start the app reads one manifest per installed airport and no model. Only the shown airport's models are requested, and a switch destroys them, one still loading when it lands
+    │      │  So the number of airports must change neither the start by more than its manifests nor the memory in use. Code that keeps a reference to a scenery model past its airport breaks this rule
+    │      ├─ Cesium's draw lists are such a reference: each pass's command count restarts every frame but its array never shortens, so commands past the count keep a removed model and its memory alive
+    │      │  So removing a model (utils/groundedModel.ts, the tower cab too) asks for a frame and, after the next one, cuts each list to its count through the private _defaultView.frustumCommandsList; if that field is missing it logs once
+    │      ├─ tests/sceneryOnDemand.test.ts pins the on-demand rule; docs/plans/canvases/tc3d-540-scenery-memory/measure.mjs measures start time, memory and airport switches
+    │      ├─ Follows the mod registry: modService.subscribe and getRegistryVersion announce the end of loadMods, which gives every caller one promise, and each official-scenery re-read that changed it; useTowerModel, the Mods and Scenery screen and the insets' airport follow it too. The default camera is read at selection, at a reset and on an official scenery change (services/sceneryChanges.ts): the desktop window hears the scenery-changed event, a browser the presence socket's notice
+    │      ├─ A first install of official scenery (not an update or a removal) also turns the main 3D view to its heading if the camera is unmoved since the airport's selection (viewportStore cameraAtSelection), judged on landing when it arrives during a flight (mainFlight); insets keep theirs
+    │      ├─ Hides OSM buildings through setHiddenBuildings (utils/buildingStyle.ts): removed ones once the scenery is drawn, replaced ones once their model can draw
+    │      ├─ Lit by surfaceLight with its own greyed day sky and ground bounce blended into a neutral night sky as the lamps come on ("Environment-Map Lighting"), reflections dimmed further at night, and shared CustomShaders (one steady, one per flashing rate) fade in the glTF emissive channel after dusk (utils/sceneryLight.ts)
+    │      ├─ A flashingLight material is marked in the glTF as it loads (utils/lampFlash.ts), and useLampFlash switches it by the wall clock on postUpdate, asking for a frame when a lamp changes at night
+    │      └─ Shadows are off under aircraftShadowsOnly; a failed model (modService.reportSceneryModelError) or a flashing material that gives no light (reportSceneryFlashingLightMissing) is listed under Errors on the Mods and Scenery screen
     │
     ├─ 5. useAircraftModels(viewer, modelPoolRefs, interpolatedAircraft, ...)
     │      ├─ Assigns aircraft to model pool slots
@@ -693,7 +881,10 @@ CesiumViewer Component Mount
            ├─ Syncs Cesium camera with viewport camera state
            ├─ Implements tower-based camera positioning
            ├─ Handles aircraft following (tower/orbit modes)
-           └─ Manages smooth camera transitions
+           ├─ Manages smooth camera transitions
+           ├─ Clamps above the ground using fine loaded tiles only (fineGroundHeight): while tiles reload, the last fine height within CAMERA_GROUND_HOLD_METERS holds; without one the camera is not clamped and is placed again once fine ground is there (utils/cameraGround.ts)
+           ├─ Turns off Cesium's own lift of a camera below the terrain
+           └─ Makes up once, after the flight, for a placement that a running flight drops
 
     (after the buildings effects) useBuildingNightLight(viewer, buildingsTileset, { sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity })
            └─ Scales the OSM Buildings tileset's direct and ambient light (see "OSM Buildings Facades")
@@ -769,7 +960,9 @@ globalSettingsStore (shared across devices)
 
 airportStore
 ├─ currentAirport: Airport | null
-├─ towerHeight: number
+├─ towerHeight: number (meters above the field elevation)
+├─ towerGround: TowerGround | null (sampled ground under the scenery's tower model)
+├─ customTowerPosition: View3dPosition | null (see "Tower Point and Saved Offsets")
 └─ Used by:
      ├─ CesiumViewer (terrain offset calculation; time zone and longitude for useBuildingLitHour)
      ├─ useCesiumCamera (tower position)
@@ -856,9 +1049,15 @@ realTrafficStore
      └─ ControlsBar (connection status)
 
 vnasStore
-├─ sessionState: 'disconnected' | 'connecting' | 'connected' | 'waiting'
-├─ sessionId: string | null
-├─ lastUpdate: timestamp
+├─ status: the host's `VnasStatus`; `state` and `sessionSerial` (which joined session it describes, null with none) come from `vnas-state-changed`, or from the status read of a page that missed it
+├─ hostSessionKnown: whether a state event or a status read has told this page the host's session
+├─ followPending: a joined session's follow has not started, so only the follow subscribes
+├─ environmentReadFor: the serial of the last session whose own status read gave the store its environment
+├─ lastUpdateTime: timestamp
+├─ VATSIM feed: decided by the environment read for the joined session (`environmentReadFor`), whichever status read brings it. Outside Live it is stopped or its start held back; in Live it is started again when a session was why it was off
+│  Until that read has come it stays as it was; a disconnect starts it. App start-up and the settings' data source switch start it through `startVatsimFeed()` in `useVnasEvents.ts`
+├─ A failed first airport subscribe after a sign-in shows "Subscription failed: ..." and keeps the session
+├─ A sign-in link whose `state` is not the pending sign-in's is refused (`vnas_handle_oauth_callback` answers false): the page stays on authenticating with an error, and the right link after it still signs in
 ├─ subscribeToFacility(icao): the only subscribe (additive, no replace variant). Concurrent callers for one facility share one in-flight promise (`inFlightSubscribes`), so airport load, session restore and the auto-subscribe effect send one hub subscribe
 ├─ handleSessionEnded(): clears the in-flight map, the per-aircraft maps, the facility lists and the session's vNAS timeline observations
 └─ Used by:
@@ -867,17 +1066,21 @@ vnasStore
      └─ TopBar (connection status)
 
 vNAS backend (src-tauri/src/vnas.rs, `vnas` feature)
-├─ Subscribe claims: `try_begin_subscribe` hands out a token per facility, `finish_subscribe` releases only the claim that still owns it, so a subscribe from an ended session cannot clear a newer one's claim
+├─ Subscribe claims: `StatusCell::claim_subscribe` grants a facility only for the held session the caller names by serial, with a token per claim; `finish_subscribe`, `fail_subscribe` and `release_claim` act only while that claim still owns the facility, so a subscribe from an ended session cannot clear a newer one's claim
+│  `vnas_subscribe_facility` takes the `sessionSerial` the page held when it asked; a stale or missing one returns without error and without a hub call, and the joined session's follow subscribes
 ├─ One event forwarder per `vnas_connect`, started before the connect so no event is missed; a reconnect aborts and awaits the previous forwarder before the new receiver subscribes, so no event is emitted twice. The forwarder owns every status write after a successful connect.
-│  Each connect fences older writers: `begin_connect` checks the active-session guard, writes `Connecting` and bumps a connect epoch under the status lock, and that connect's later writes and its forwarder's carry the epoch (`if_epoch`), so a losing concurrent connect or a forwarder outliving a disconnect writes nothing (a disconnect's reset bumps the epoch too).
-│  When the receiver lags, the forwarder applies the events it still holds, then re-syncs once inline from the crate's current `state()` and `joined_session()` (`resync_action`): the session token decides same session or new, a new one is a dropping change that stores the crate's session, the same session never moves backwards (only `Connected` not yet reached is written), and a crate forced-end reason is shown once.
+│  Each connect fences older writers: `begin_connect` checks the active-session guard, writes `Connecting` and bumps a connect epoch under the status lock, and that connect's later writes and its forwarder's carry the epoch (`if_epoch`), so a losing concurrent connect or a forwarder outliving a disconnect writes nothing (a disconnect's reset bumps the epoch too). A connect that starts or fails ends a session still held first.
+│  When the receiver lags, the forwarder applies the events it still holds, then re-syncs once from the crate's `state()` and `joined_session()` (`resync_action`): a session the host does not hold is joined as `Subscribing`, the same one never moves backwards (only `Connected` not yet reached is written), and a crate forced-end reason is shown once.
+│  With no crate session, `Subscribing` or `Connected` is a torn read and writes nothing, since that session's end is still queued; any other state ends the held session
 │  A bare `SessionStateChanged(Subscribing)` (a join announces itself with `SessionJoined`) logs a warning. A failed connect before the install writes `Disconnected` with its error from the connect's own result
-├─ The joined session's airports are cached in the host, so remote browsers may subscribe only to them: every session change clears the remote allowed list, and a session's airports are cached only while its token is the host's joined session
-├─ Status is written by read-modify-write under one lock (`update_status`); a `Disconnected`, `WaitingForSession` or `Subscribing` state (the hub drops a connection's subscriptions when its session changes) drops every subscription, in-flight claim and the stored session token and kind that `subscribe_towercab` names.
-│  The join step (`VnasEvent::SessionJoined`) stores the token and kind with `Subscribing`, so a subscribe uses the stored token with no Data API lookup (`joined_session_token` reads `joined_session()` only when none is stored). A CRC join subscribes at once and its airports are filled in later from the Data API (`remember_session`, `sessionFacilities` in `vnasStore`); a room join awaits them, since its airports need no lookup
-├─ `VnasStatus.lastSessionEnd` (`{ reason, forcible }`) records a server-ended session: a non-forcible end (a YAAT room closing) clears when the next session is joined, a forcible one (a kick) at the next connect, and a kick's reason is also shown as the status error. A subscribe that fails with a stale session (token forgotten) or with no connection (a kick tore it down) is ignored, so it never overwrites that reason (`settle_subscribe_failure`)
-├─ On a session change the host emits `vnas-state-changed` first, then the cleared `vnas-subscriptions-changed` list (`session_change_events`), so the frontend has dropped the old session's airports and holds its subscribes (`canSubscribe`, until the joined session is followed) before the cleared list re-runs the subscribe effects.
-│  A `vnas_get_status` snapshot never overwrites the frontend's state, except when the frontend is still `disconnected` and the host reports a live session (a webview reload): it adopts the host's state and resubscribes the airport in view
+├─ The joined session's airports are cached in the host, so remote browsers may subscribe only to them: every session change clears the list, airports are stored only while their token is the host's joined session, and a remote subscribe is checked against the list and claimed under one lock (`claim_remote_subscribe`)
+├─ Status, session, serial and claims share one lock (`StatusCell`); a `Disconnected`, `WaitingForSession` or `Subscribing` state (the hub drops a connection's subscriptions when its session changes) drops every subscription, in-flight claim and the stored session token and kind that `subscribe_towercab` names.
+│  `announce` writes the remote caches and emits the events while the writer still holds that lock, so events leave in write order
+│  The join step (`VnasEvent::SessionJoined`) stores the token and kind with `Subscribing`, and a subscribe names the token its claim read, with no lookup. A CRC join subscribes at once and its airports are filled in later from the Data API (`remember_session`, `sessionFacilities` in `vnasStore`); a room join awaits them, since its airports need no lookup
+├─ `VnasStatus.lastSessionEnd` (`{ reason, forcible }`) records a server-ended session: a non-forcible end (a YAAT room closing) clears when the next session is joined, a forcible one (a kick) at the next connect, and a kick's reason is also shown as the status error. A subscribe that fails with a stale session or with no connection (a kick tore it down) is ignored, so it never overwrites that reason (`settle_subscribe_failure`)
+├─ On a session change the host emits `vnas-state-changed` (`{ state, sessionSerial }`) first, then the cleared `vnas-subscriptions-changed` list (`session_change_events`), so the frontend has dropped the old session's airports and holds its subscribes (`canSubscribe`, until the joined session is followed) before the cleared list re-runs the subscribe effects.
+│  A `vnas_get_status` snapshot does not write `state` or `sessionSerial`, and writes session fields only when its serial is the store's (`available` always; `environment` too, but a read of another session never replaces the held session's own)
+│  The exception (`adoptHostSession`): a `disconnected` page that has not heard of the host's session (a webview reload), or a state no event announces, adopts both, and the caller resubscribes the airport in view
 └─ Session end (server `HandleSessionEnded` or user disconnect) reaches the frontend as the disconnected state, or as waitingForSession when the connection stays (a YAAT room ending), or as subscribing when a room switch joins the next session at once; the crate has already torn the session down (see the crate's docs/ARCHITECTURE.md "Session teardown")
 
 aircraftTimelineStore
@@ -900,10 +1103,22 @@ updateStore
 uiFeedbackStore
 ├─ toasts: Toast[]
 ├─ notifications: Notification[]
+├─ barScreen: 'settings' | 'mods' | null (the controls bar screen that is open, so Settings and Mods and Scenery are never open together)
 ├─ isSettingsFocused, openModalCount, isCommandInputActive → isInputBlocked()
+├─ openModalCount (the modal stack: pushModal, popModal)
 └─ Used by:
      ├─ ToastContainer (toast display)
+     ├─ ControlsBar (opens and closes its screens)
+     ├─ CommandInput (does not open over Mods and Scenery)
+     ├─ useSceneryOfferGate (holds scenery offers back under an open modal or screen)
      └─ Various components (show feedback)
+
+sceneryStore (desktop only, not persisted; see "Official Scenery Store")
+├─ airports, jobs, failures, removals, refreshState
+└─ Used by:
+     ├─ OfficialSceneryPage (cards and their actions)
+     ├─ ModsButton and ModsModal (number of updates)
+     └─ SceneryBanner, ScenerySplash and AirportSelector (scenery offers and the picker's mark)
 
 replayStore
 ├─ snapshots: VatsimSnapshot[] (circular buffer, 15s intervals)
@@ -934,9 +1149,23 @@ runwayStore
      └─ AircraftPanel (smart sort via calculateSmartSort, which runs detectFlightPhase; runway badges)
 ```
 
-Flight phase detection (`utils/aircraft/flightPhaseDetector.ts` raw phase, `phaseStabilization.ts` dwell and sticky exits) runs on the aircraft's displayed time (`InterpolatedAircraftState.displayTime`), not the wall clock, so a label follows the drawn aircraft live and in replay. The phase clock holds through the small backward steps of live display time; a step back larger than `DISPLAY_TIME_REGRESSION_TOLERANCE_MS` (a replay scrubbed back) drops the aircraft's phase state and history. Touchdown over the runway after an approach is read from the source: vNAS ground contact (`inContact`, when it reports a height above ground), the ground flag (RealTraffic), or for VATSIM a height above the field under `TOUCHDOWN_AGL_FT`, or level flight under `LEVEL_TOUCHDOWN_MAX_AGL_FT`. Until then the aircraft reads Short Final; after it, Roll Out. An aligned aircraft below `ROLL_MIN_SPEED_KTS` reads Lined Up, and a confirmed landing roll keeps Roll Out at any speed until the aircraft turns off or taxis.
+Flight phase detection (`utils/aircraft/flightPhaseDetector.ts` raw phase, `phaseStabilization.ts` dwell and sticky exits) runs on the aircraft's displayed time (`InterpolatedAircraftState.displayTime`), not the wall clock, so a label follows the drawn aircraft live and in replay.
 
-A roll is told from a landing by scores (`classifyRollPhase`), the measured acceleration among them (`computeWindowedAcceleration`). A dense measurement (vNAS at 1 Hz) counts at any speed. A sparse one, over the two reports the aircraft is drawn between (VATSIM), counts only at `ROLL_ACCELERATION_MIN_SPEED_KTS` or more, since below that the aircraft may be taxiing or slowing into a line-up.
+The phase clock holds through the small backward steps of live display time; a step back larger than `DISPLAY_TIME_REGRESSION_TOLERANCE_MS` (a replay scrubbed back), or a jump forward of more than 30 s, drops the aircraft's phase state and history. An airport change drops every aircraft's in `calculateSmartSort`, before the first detection against the new runways, and so does deselecting the airport (`resetPhases` in `airportStore.ts`).
+
+Touchdown is read from the source: vNAS ground contact (`inContact`, when it reports a height above ground), the ground flag (RealTraffic), or for VATSIM a height above the field under `TOUCHDOWN_AGL_FT`, or level flight under `LEVEL_TOUCHDOWN_MAX_AGL_FT`. Over the runway after an approach an aircraft reads Short Final until then.
+
+While the newest report shown is from vNAS or RealTraffic (`isReportedOften`), an aligned aircraft on the runway is labelled from its stay there (`utils/aircraft/runwayStay.ts`): evidence of a landing, whether it was called Rolling, the lowest speed since the landing, a stop since, and how it was first seen.
+
+A landing is evidenced by an approach, or for an aircraft first seen on the runway by its speed, a steady or falling speed and its flight plan (`isFirstSeenLanding`); speed gained on the runway never is. It reads Roll Out until it takes off again (`takesOffAgain`): well above its lowest speed at `ROLL_CERTAIN_SPEED_KTS` or more, or accelerating away from a stop.
+
+With no landing it reads Lined Up below `ROLL_MIN_SPEED_KTS`; above that it reads Rolling once accelerating, at `ROLL_CERTAIN_SPEED_KTS` or more, or if already called Rolling, and Lined Up otherwise. The labels still wait out their dwell, except on an aircraft's first frame.
+
+VATSIM keeps the scored rule: an aligned aircraft below `ROLL_MIN_SPEED_KTS` reads Lined Up, and above it a roll is told from a landing by scores (`classifyRollPhase`). A confirmed landing roll keeps Roll Out at low speed until the aircraft turns off or taxis.
+
+The measured acceleration (`computeWindowedAcceleration`) scores only at `ROLL_ACCELERATION_MIN_SPEED_KTS` or more, since a VATSIM aircraft below that may be taxiing or slowing into a line-up.
+
+No source reads Climbing or Go Around on the ground. A Go Around needs a sustained approach behind it and, from vNAS or RealTraffic, `GO_AROUND_MIN_GAIN_FT` gained over the lowest recent height, and after a touchdown a new approach counts only once `NEW_APPROACH_MIN_HEIGHT_FT` above it.
 
 ## Rendering Pipeline
 
@@ -975,7 +1204,11 @@ requestAnimationFrame
 
 Cesium lights OSM buildings and aircraft models from a dynamic environment map whose ground hemisphere defaults to an olive. TowerCab 3D passes a neutral grey instead, as `environmentMapOptions` at creation (setting `groundColor` afterwards does not rebuild a computed map).
 
-The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped by `neutralEnvironmentMapOptions()` in `utils/environmentMap.ts`. Creation sites: `createOsmBuildingsAsync` in `CesiumViewer.tsx`, `Model.fromGltfAsync` in `useCesiumViewer.ts`, `useAircraftModels.ts` and `useTowerModel.ts`, and `ModelPreviewModal.tsx`. A new tileset or model creation site must pass the same options.
+That environment map is a day sky at every hour, and its blue light leaves shaded walls dark. A scenery model is instead given a copy of its own map's harmonics as its sky light (`utils/sceneryLight.ts`), greyed by `SCENERY_SKY_GREY` with a neutral ground bounce of `SCENERY_DAY_BOUNCE`: full on undersides, half on walls, none on roofs.
+
+The copy blends into a grey night sky as the lamps come on. `watchHarmonics` in `hooks/useSceneryModels.ts` writes it again each time CesiumJS rebuilds the model's environment map, and a model whose map is not built yet keeps CesiumJS's plain sky by day. Reflections keep CesiumJS's sky, so glass stays blue. Tower cabs and aircraft take the map as it is.
+
+The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped by `neutralEnvironmentMapOptions()` in `utils/environmentMap.ts`. Creation sites: `createOsmBuildingsAsync` in `CesiumViewer.tsx`, `Model.fromGltfAsync` in `useCesiumViewer.ts`, `useAircraftModels.ts` and `utils/groundedModel.ts` (tower cab and scenery), and `ModelPreviewModal.tsx`. A new tileset or model creation site must pass the same options.
 
 ### Imagery Provider
 
@@ -999,6 +1232,19 @@ Footgun: the `--map-credits-h` token in `global.css` is the band above the contr
 
 Any bottom-anchored overlay in the main view must clear the band, or `--bottom-clear` where it can also meet the touch button; the joystick tokens (`--joystick-bottom`, `--joystick-size`, `--joystick-reach`) place what must clear the joystick. The fourth default inset position in `getNextInsetPosition` is a fixed fraction, so it does not follow a wrapped strip.
 
+### Runway Heights
+
+A runway end's `elevationFt` is null when unknown; 0 is a height at sea level. The first of these that answers gives the height an end is flattened to:
+
+1. The runway file (the live OurAirports file, or the bundled `runways.csv`).
+2. `public/runway-elevations.json`, served with the page to the desktop app and remote browsers alike; `RunwayService` fills only ends without a height, and logs an error if the table cannot be read.
+3. The other end's height.
+4. The airport's field elevation (`fieldElevationFt` in `utils/fieldElevation.ts`, where 0 means unknown).
+
+With none of these, `AirportPolygonService` does not flatten the runway and logs one warning that names it.
+
+`scripts/shipping/data-generation/build-runway-elevations.py` builds the table from FAA NASR, USGS, Copernicus GLO-30, the other end and the field elevation, and refuses terrain readings of the sea; its docstring holds the run command. Its test needs no geodata package: `uv run --no-project --python 3.12 python -m unittest discover -s scripts/shipping/data-generation -p "test_build_runway_elevations.py" -v`.
+
 ### OSM Buildings Facades
 
 To change how a building is typed, read `utils/buildingStyle.ts` (`classify`, `storeysAndWall`, the shape rules), `utils/buildingTags.ts`, `utils/buildingBaseLookup.ts` (`getTileFeatureStats`, the drain), `utils/buildingFaces.ts` (the face table), the tileset and airport effects in `CesiumViewer.tsx`, `utils/airportBuildingTyping.ts` (the airport effect's settle logic and `fenceArea`), `services/BuildingTypeService.ts` (the lookup), `services/AerodromeService.ts`, and the tests `utils/buildingStyle.test.ts`, `utils/buildingBaseLookup.test.ts`, `utils/buildingFaces.test.ts`, `utils/airportBuildingTyping.test.ts` and `services/BuildingTypeService.test.ts`; the lookup's data and build are in `scripts/shipping/data-generation/build-building-types.py` and `docs/building-type-lookup.md`; for how windows are fitted to a wall, `utils/facadeFit.ts` and `utils/facadeShader.ts`.
@@ -1006,6 +1252,8 @@ To change how a building is typed, read `utils/buildingStyle.ts` (`classify`, `s
 With `show3DBuildings` on, the buildings effect in `CesiumViewer.tsx` creates the OSM Buildings tileset (`createOsmBuildingsAsync`) and sets both `tileset.customShader = createFacadeShader()` and the building style through `applyBuildingStyle(tileset)`. The facades have no on/off setting of their own; they ride `show3DBuildings`. OSM `building:colour` tints (Cesium's default `cesium#color` style) no longer show.
 
 `utils/buildingStyle.ts` builds a `Cesium3DTileStyle` whose colour (a `StyleExpression` subclass reading each tag once per feature) packs the building's facade class (from `building`, `amenity`, `aeroway`, `service`, `tower:type` and the other tags in `CLASS_RULES`; red holds the class alone), storeys and a wall-height bucket into the RGB channels, each 228-255 with alpha 1 (near white, so no feature turns translucent). Styled content with no feature evaluates to white. `utils/facadeShader.ts` reads the colour back in the custom shader through `selectedFeatureIdStage()` and decodes it. `applyBuildingStyle` sets the tileset's colour blend to MIX at amount 0, so the packed colour itself is not multiplied into the lit result. The class picks the facade grammar and a wall palette; the hash (`featureHash`, a fraction of the building's latitude and longitude) is not packed but read from the tile's lookup texture (below) and picks one of four palette entries, so neighbours differ. A tile with no lookup yet draws its buildings in colour variant 0.
+
+The same style's `show` hides the buildings and building parts that `setHiddenBuildings` names, for the airport's scenery (`hooks/useSceneryModels.ts`).
 
 Lookup hint: `scripts/shipping/data-generation/build-building-types.py` writes `src/renderer/public/building-types/<ICAO>.json` for each towered airport (OSM tag sets keyed `w<id>`/`r<id>`, or `pw<id>`/`pr<id>` for a building part, a hint per building from a grouping-relation outline, a POI node in the footprint, a site area, an FAA Digital Obstacle File row (`faa_obstacles.py`: tanks, silos, hangars, control towers), a confident Overture Maps place in the footprint (`overture_places.py`) or a cargo name; no landuse priors) and `index.json` (`_meta`, the airports, the attribution).
 
@@ -1166,6 +1414,7 @@ App.tsx (root)
 │   │   ├─ Playback controls (play/pause/step)
 │   │   ├─ Timeline scrubber
 │   │   └─ Speed selector
+│   ├─ Mods and Scenery button (mods/ModsButton, in both modes; opens ModsModal)
 │   ├─ Settings button (opens SettingsDrawer)
 │   └─ Measure button
 │
@@ -1173,15 +1422,23 @@ App.tsx (root)
 │   ├─ DrawerRail (the categories)
 │   ├─ SearchField and DrawerOptions (Show advanced, Changed)
 │   ├─ SearchPage or ChangedPage (ResultsPage.tsx, in place of the page)
-│   ├─ CategoryPage (the pages in registry/pages.ts: sections from settings/registry/)
-│   └─ SettingsModsTab
+│   └─ CategoryPage (the pages in registry/pages.ts: sections from settings/registry/)
 │
 │   The About page (registry/about.ts) is a CategoryPage holding panels/AboutPanel.tsx:
 │       ├─ App version
 │       └─ Map data credits (utils/mapCredits.ts; the main view's own strip is Cesium's credit display, styled in CesiumViewer.css)
 │
+├─ ModsModal (Mods and Scenery screen: menu and page)
+│   ├─ mods/OfficialSceneryPage (desktop only; a mods/SceneryCard per airport)
+│   ├─ mods/YourModsPage (switches, Reposition, git repositories)
+│   └─ mods/ModErrorsPage
+│
 ├─ ContributeDialog (tower position contribution prompt)
 │   └─ GitHub integration for sharing custom positions
+│
+├─ SceneryBanner (desktop only; offers the selected airport's official scenery)
+│
+├─ ScenerySplash (desktop only; tells of official scenery)
 │
 ├─ AircraftPanel (right sidebar, collapsible)
 │   ├─ Filter controls (search, airport traffic, distance)
@@ -1200,6 +1457,8 @@ App.tsx (root)
     └─ Distance measurements on terrain
 ```
 
+Footgun: a new dialog must register on the modal stack (`useModalRegistration`, or `pushModal` and `popModal` of `uiFeedbackStore`), or `SceneryBanner` and `ScenerySplash` lie over it, and camera keys and shortcuts act under it.
+
 ## UI Component Decomposition
 
 ### ControlsBar Refactoring
@@ -1216,11 +1475,14 @@ ControlsBar.tsx (main orchestrator)
          │    ├─ Timeline scrubber with time display
          │    └─ Speed selector and LIVE button
          │
+         ├─ ModsModal.tsx (Mods and Scenery screen)
+         │    ├─ mods/OfficialSceneryPage.tsx (mods/SceneryCard.tsx; desktop only)
+         │    ├─ mods/YourModsPage.tsx (mods/ModItems.tsx, mods/ModReposSection.tsx)
+         │    └─ mods/ModErrorsPage.tsx
+         │
          ├─ SettingsDrawer.tsx (category container)
          │    ├─ Docked drawer with an icon rail
          │    └─ Renders the current category's page
-         │
-         ├─ SettingsModsTab.tsx
          │
          ├─ settings/panels/AboutPanel.tsx (the About page)
          │    ├─ App version
@@ -1390,7 +1652,8 @@ src/renderer/
 │   │   ├─ ControlsBar.tsx (main controls orchestrator)
 │   │   ├─ ReplayControls.tsx (replay UI mode)
 │   │   ├─ SettingsDrawer.tsx (docked settings drawer)
-│   │   ├─ SettingsModsTab.tsx
+│   │   ├─ ModsModal.tsx (Mods and Scenery screen)
+│   │   ├─ mods/ (its button, pages and mod cards)
 │   │   ├─ ContributeDialog.tsx
 │   │   ├─ settings/
 │   │   │   ├─ CategoryPage.tsx (pages built from registry/)
@@ -1418,10 +1681,12 @@ src/renderer/
 │   ├─ datablockPositionStore.ts
 │   ├─ globalSettingsStore.ts (shared across devices)
 │   ├─ indexingStore.ts (MSFS model indexing progress)
+│   ├─ insetSceneryStore.ts (the airport scenery an inset received)
 │   ├─ measureStore.ts
 │   ├─ realTrafficStore.ts (RealTraffic connection state)
 │   ├─ replayStore.ts
 │   ├─ runwayStore.ts
+│   ├─ sceneryStore.ts (official scenery: airports, installs, removals; desktop only, not persisted)
 │   ├─ settingsStore.ts (local per-browser settings)
 │   ├─ uiFeedbackStore.ts
 │   ├─ updateStore.ts
@@ -1495,5 +1760,6 @@ External services:
 - **VATSIM data feed**: `https://data.vatsim.net/v3/vatsim-data.json`, polled every second.
 - **RealTraffic**: optional real-world ADS-B traffic with about 2-3 s updates, with a license key subscription.
 - **Airport database**: the `mwgg/Airports` raw JSON on GitHub, fetched at startup.
+- **Runway database**: the OurAirports `runways.csv`, fetched live with a bundled fallback; missing end heights come from `runway-elevations.json` ("Runway Heights").
 - **Aviation Weather**: `https://aviationweather.gov/api/data/metar` for METAR, refreshed every 5 minutes.
 - **FSLTL and AIG models**: optional MSFS aircraft models from the Community folder, converted on the fly ([msfs-model-conversion.md](msfs-model-conversion.md)).

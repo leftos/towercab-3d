@@ -44,7 +44,7 @@ Scan for hex colors and font-families in CSS that match defined tokens. Examples
 - `'Inter', sans-serif` → suggest `var(--font-sans)`
 - Border radius literals matching `--radius-sm/md/lg`
 
-`.claude/rules/renderer-ui.md` explicitly allows bespoke per-component palettes (e.g. `SettingsModsTab.css`) to keep literals — use judgment and skip those.
+`.claude/rules/renderer-ui.md` explicitly allows bespoke per-component palettes (e.g. `ModsModal.css`) to keep literals — use judgment and skip those.
 
 ## Output format
 

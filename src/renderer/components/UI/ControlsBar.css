@@ -53,72 +53,19 @@
   min-width: 145px;
 }
 
-.control-button.feedback-success {
-  background: rgba(76, 175, 80, 0.3);
-  border-color: #4caf50;
-  color: #4caf50;
-}
-
 .control-button.active {
   background: rgba(79, 195, 247, 0.2);
   border-color: var(--accent);
   color: var(--accent);
 }
 
-.control-button.has-default {
-  border-color: rgba(79, 195, 247, 0.5);
+.control-button.primary {
+  background: #4a90d9;
+  border-color: #4a90d9;
 }
 
-.control-button.has-default svg circle {
-  fill: rgba(79, 195, 247, 0.3);
-}
-
-.button-divider {
-  width: 1px;
-  height: 24px;
-  background: var(--white-a20);
-  margin: 0 4px;
-}
-
-.zoom-control {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.zoom-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.zoom-slider {
-  width: 150px;
-  height: 4px;
-  -webkit-appearance: none;
-  background: var(--white-a20);
-  border-radius: 2px;
-  outline: none;
-}
-
-.zoom-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  background: var(--accent);
-  border-radius: 50%;
-  cursor: pointer;
-  transition: transform 0.2s ease;
-}
-
-.zoom-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-}
-
-.zoom-value {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
-  font-family: var(--font-mono);
-  min-width: 40px;
+.control-button.primary:hover {
+  background: #5a9fe9;
 }
 
 /* Settings Modal */
@@ -1072,6 +1019,16 @@
   .control-button {
     padding: 6px;
     min-width: auto;
+  }
+
+  /* Keep the replay bar's last buttons on the screen */
+  .replay-controls-center {
+    min-width: 120px;
+    margin: 0 8px;
+  }
+
+  .replay-controls-right {
+    gap: 6px;
   }
 
   /* Make mode toggle smaller */

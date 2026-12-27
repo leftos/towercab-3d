@@ -63,12 +63,10 @@ describe('the export tree', () => {
 
   it('shows the categories in rail order, then the views and the airports', () => {
     const [settings, airports] = buildExportTree()
-    const withSettings = DRAWER_CATEGORIES.filter(
-      ({ id }) =>
-        id !== 'mods' &&
-        REGISTRY_PAGES[id].some((section) =>
-          section.items.some((item) => 'fileKeys' in item && item.fileKeys !== 'machine'),
-        ),
+    const withSettings = DRAWER_CATEGORIES.filter(({ id }) =>
+      REGISTRY_PAGES[id].some((section) =>
+        section.items.some((item) => 'fileKeys' in item && item.fileKeys !== 'machine'),
+      ),
     )
     expect(settings.label).toBe('Settings')
     expect(labels(settings.children)).toEqual([...withSettings.map(({ name }) => name), 'Views and panels'])

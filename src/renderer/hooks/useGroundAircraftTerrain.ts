@@ -4,7 +4,6 @@ import { GROUNDSPEED_THRESHOLD_KNOTS, LOW_ALTITUDE_AGL_THRESHOLD_M } from '../co
 import { geoidService } from '../services/GeoidService'
 import { getHeightAndSlopeFromPolygons } from '../terrain/FlatteningTerrainProvider'
 import type { InterpolatedAircraftState } from '../types/vatsim'
-import { isTerrainCacheClearing } from './useTerrainFlattening'
 
 /** Terrain data for a single aircraft including height and slope */
 export interface TerrainData {
@@ -89,10 +88,6 @@ export function useGroundAircraftTerrain(
 
     // Sample terrain for all ground aircraft every 333ms (3x per second)
     const intervalId = setInterval(() => {
-      // Skip terrain sampling while terrain cache is being cleared
-      // (provider swap in progress - sampling would return invalid data)
-      if (isTerrainCacheClearing()) return
-
       // Aircraft that need terrain sampling (outside flattening polygons)
       const needsTerrainSampling: Array<{
         callsign: string
@@ -145,6 +140,7 @@ export function useGroundAircraftTerrain(
           // OPTIMIZATION: First try to get height/slope from flattening polygon cache
           // This avoids expensive terrain sampling for aircraft on runways/taxiways/aprons
           const cachedData = getHeightAndSlopeFromPolygons(
+            terrainProvider,
             aircraft.interpolatedLongitude,
             aircraft.interpolatedLatitude,
             aircraft.interpolatedHeading,

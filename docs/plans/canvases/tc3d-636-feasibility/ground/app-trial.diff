@@ -1,0 +1,44 @@
+diff --git a/src/renderer/hooks/useAircraftInterpolation.ts b/src/renderer/hooks/useAircraftInterpolation.ts
+index 33880645..f6dce3f3 100644
+--- a/src/renderer/hooks/useAircraftInterpolation.ts
++++ b/src/renderer/hooks/useAircraftInterpolation.ts
+@@ -74,6 +74,7 @@ import type { TerrainData } from './useGroundAircraftTerrain'
+ // SINGLETON: Shared interpolated states map and animation loop
+ // This ensures only ONE interpolation loop runs, even if hook is called multiple times
+ const sharedInterpolatedStates = new Map<string, InterpolatedAircraftState>()
++;(window as any).__interpStates = sharedInterpolatedStates
+ let animationLoopRunning = false
+ let animationFrameId: number | null = null
+ let hookInstanceCount = 0
+@@ -1297,7 +1298,10 @@ function runInterpolationFrame() {
+ 
+     // Get terrain data - sampledTerrainHeight is in ellipsoidal coordinates (from Cesium)
+     const terrainDataForAircraft = groundAircraftTerrain.get(callsign)
+-    const sampledTerrainHeight = terrainDataForAircraft?.height
++    const trial = (window as any).__trial
++    const trialHeight: number | null = trial?.height(entry.interpolatedLongitude, entry.interpolatedLatitude) ?? null
++    const groundOffset = trialHeight === null ? GROUND_AIRCRAFT_TERRAIN_OFFSET : trial.offset
++    const sampledTerrainHeight = trialHeight ?? terrainDataForAircraft?.height
+     const terrainSlopeDegrees = terrainDataForAircraft?.slopeDegrees ?? 0
+ 
+     // A source with a height above ground reports a reference point its resting height above the wheels:
+@@ -1338,8 +1342,8 @@ function runInterpolationFrame() {
+         terrainState.smoothedTerrainHeight = sampledTerrainHeight
+       }
+       terrainState.smoothedTerrainHeight +=
+-        (sampledTerrainHeight - terrainState.smoothedTerrainHeight) * TERRAIN_SMOOTHING_LERP_FACTOR
+-      terrainClampedHeight = terrainState.smoothedTerrainHeight + GROUND_AIRCRAFT_TERRAIN_OFFSET
++        (sampledTerrainHeight - terrainState.smoothedTerrainHeight) * (trialHeight === null ? TERRAIN_SMOOTHING_LERP_FACTOR : 1)
++      terrainClampedHeight = terrainState.smoothedTerrainHeight + groundOffset
+     } else {
+       // Fallback: use MSL ground elevation
+       const groundEllipsoidHeight = geoidService.mslToEllipsoidal(
+@@ -1355,7 +1359,7 @@ function runInterpolationFrame() {
+     let flyingOffset = 0
+     if (sampledTerrainHeight !== undefined) {
+       const transitionProgress = Math.min(1.0, Math.max(0, altitudeAGL / 30))
+-      flyingOffset = GROUND_AIRCRAFT_TERRAIN_OFFSET * (1 - transitionProgress)
++      flyingOffset = groundOffset * (1 - transitionProgress)
+     }
+     const reportedHeightWithOffset = drawnReportedHeight + flyingOffset
+ 

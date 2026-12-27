@@ -11,6 +11,8 @@ Output:
     dist/fsltl_converter.exe (single file executable)
 """
 
+import os
+
 from PyInstaller.utils.hooks import collect_submodules
 
 # Let PyInstaller's built-in numpy hook handle most of the work
@@ -64,7 +66,8 @@ exe = EXE(
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
-    codesign_identity=None,
+    # Set by the signed Mac build; the libraries packed inside are signed with it too.
+    codesign_identity=os.environ.get('FSLTL_CODESIGN_IDENTITY') or None,
     entitlements_file=None,
     icon=None,
 )

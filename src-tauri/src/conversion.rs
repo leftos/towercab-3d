@@ -4,8 +4,9 @@
 //! its own, bounds how many converters run at once (two in all, one of them for remote browsers,
 //! one in flight per remote device, eight remote requests waiting), shares one job among every
 //! caller asking for the same output file, kills a converter running past `RUN_DEADLINE` with its
-//! whole process tree, and reports success only for an output file that passes the cache scan's
-//! GLB check and holds the requested livery.
+//! whole process tree (giving up on a kill after `KILL_DEADLINE`), and reports success only for an output file that passes the cache scan's
+//! GLB check, holds the requested livery and is of the current converter version. A remote job every caller has left is cancelled while
+//! it still waits for a converter; once its converter has started, it runs to its end.
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -40,8 +41,13 @@ pub const MAX_REMOTE_CONVERTERS: usize = 1;
 pub const MAX_REMOTE_WAITING: usize = 8;
 /// How long one converter may run before its process tree is killed.
 pub const RUN_DEADLINE: Duration = Duration::from_secs(5 * 60);
+/// How long the end of a killed process tree is waited for before the converter is given up.
+const KILL_DEADLINE: Duration = Duration::from_secs(10);
 /// How long a remote request may wait for a converter before it is refused.
 pub const QUEUE_DEADLINE: Duration = Duration::from_secs(2 * 60);
+/// The version a current converter writes into its GLBs as `converterVersion`; the converter and the
+/// browser code hold a copy each.
+pub const CONVERTER_VERSION: u32 = 9;
 /// The job format version the converter reads.
 const JOB_VERSION: u32 = 1;
 /// The start of every job folder's name under the system temp folder.
@@ -434,19 +440,43 @@ struct Inner {
 
 #[derive(Default)]
 struct OwnerState {
-    /// The job converting each canonical output path, until it ends
+    /// The job converting each canonical output path, until it ends or is cancelled
     jobs: HashMap<PathBuf, JobHandle>,
+    /// How many jobs were ever listed; each takes the count as its number
+    jobs_listed: u64,
     /// Remote devices with a request in flight
     remote_devices: HashSet<IpAddr>,
     /// Remote jobs waiting for their permits
     remote_waiting: usize,
 }
 
-/// A running job as callers joining it see it.
+/// A listed job as callers joining it see it.
 struct JobHandle {
+    /// Tells this job from a later one for the same output
+    number: u64,
     receiver: JobReceiver,
+    signals: Arc<JobSignals>,
+    /// Callers waiting for the result
+    callers: usize,
+    /// Whether a host ever started or joined the job
+    hosted: bool,
+}
+
+impl JobHandle {
+    /// Whether nobody wants the job: every caller has gone and no host was ever among them.
+    fn is_abandoned(&self) -> bool {
+        self.callers == 0 && !self.hosted
+    }
+}
+
+/// What wakes a job's task while it waits for permits.
+#[derive(Default)]
+struct JobSignals {
     /// Told when a host joins, so a remote job still waiting for permits becomes a host job
-    promote: Arc<Notify>,
+    promote: Notify,
+    /// Told when the last caller has gone and no host was ever there; the task looks again under
+    /// the state lock before it cancels, since a caller may have joined meanwhile
+    abandoned: Notify,
 }
 
 impl Inner {
@@ -477,7 +507,8 @@ impl ConversionOwner {
     }
 
     /// Converts `request` for `caller`, joining the job already converting the same output file.
-    /// The job runs on the owner's own task, so this future going away cancels nothing. The host
+    /// The job runs on the owner's own task: this future going away cancels it only while it waits
+    /// for a converter, when no other caller is left and no host ever asked for it. The host
     /// is never refused: a host that joined a remote job just as it was refused starts again.
     /// A request the index resolved no glTF or texture folder for fails without converting.
     /// A request whose source is neither `fsltl` nor `aig` fails without converting too.
@@ -515,7 +546,7 @@ impl ConversionOwner {
         request: ConversionRequest,
         caller: Caller,
     ) -> JobResult {
-        let (mut receiver, _device) = self.enter(key, converted, request, caller)?;
+        let (mut receiver, _place) = self.enter(key, converted, request, caller)?;
         let result = match receiver.wait_for(Option::is_some).await {
             Ok(result) => result.clone(),
             Err(_) => None,
@@ -535,93 +566,196 @@ impl ConversionOwner {
         converted: Converted,
         request: ConversionRequest,
         caller: Caller,
-    ) -> Result<(JobReceiver, Option<DeviceSlot>), ConversionError> {
+    ) -> Result<(JobReceiver, CallerPlace), ConversionError> {
         let mut state = self.inner.state();
-        let device = match caller {
-            Caller::Remote(ip) if state.remote_devices.contains(&ip) => {
+        if let Caller::Remote(ip) = caller {
+            if state.remote_devices.contains(&ip) {
                 return Err(ConversionError::Refused(Refusal::DeviceBusy));
             }
-            Caller::Remote(ip) => Some(ip),
-            Caller::Host => None,
-        };
-        if let Some(job) = state.jobs.get(&key) {
-            let receiver = job.receiver.clone();
-            if caller == Caller::Host {
-                // Stored when the job is not waiting yet; ignored once it holds its permits.
-                job.promote.notify_one();
-            }
-            let slot = device.map(|ip| self.hold_device(&mut state, ip));
-            return Ok((receiver, slot));
         }
-        let remote = device.is_some();
-        if remote && state.remote_waiting >= MAX_REMOTE_WAITING {
+        if let Some(joined) = self.join_job(&mut state, &key, caller) {
+            return Ok(joined);
+        }
+        if caller != Caller::Host && state.remote_waiting >= MAX_REMOTE_WAITING {
             return Err(ConversionError::Refused(Refusal::QueueFull));
         }
-        let (sender, receiver) = watch::channel(None);
-        let promote = Arc::new(Notify::new());
-        state.jobs.insert(
-            key.clone(),
-            JobHandle {
-                receiver: receiver.clone(),
-                promote: Arc::clone(&promote),
-            },
-        );
-        if remote {
-            state.remote_waiting += 1;
-        }
-        let slot = device.map(|ip| self.hold_device(&mut state, ip));
+        let (entry, sender, joined) = self.list_job(&mut state, &key, caller);
         drop(state);
 
-        let entry = JobEntry {
-            inner: Arc::clone(&self.inner),
-            key,
-            waiting: remote,
-        };
-        tokio::spawn(run_job(entry, promote, converted, request, sender));
-        Ok((receiver, slot))
+        tokio::spawn(run_job(entry, converted, request, sender));
+        Ok(joined)
     }
 
-    fn hold_device(&self, state: &mut OwnerState, ip: IpAddr) -> DeviceSlot {
-        state.remote_devices.insert(ip);
-        DeviceSlot {
+    /// Counts `caller` into the job listed for `key`, if there is one.
+    fn join_job(
+        &self,
+        state: &mut OwnerState,
+        key: &Path,
+        caller: Caller,
+    ) -> Option<(JobReceiver, CallerPlace)> {
+        let job = state.jobs.get_mut(key)?;
+        job.callers += 1;
+        if caller == Caller::Host {
+            job.hosted = true;
+            // Stored when the job is not waiting yet; ignored once it holds its permits.
+            job.signals.promote.notify_one();
+        }
+        let (number, receiver) = (job.number, job.receiver.clone());
+        Some((receiver, self.hold_place(state, key, number, caller)))
+    }
+
+    /// Lists a new job for `key` with `caller` as its first caller.
+    fn list_job(
+        &self,
+        state: &mut OwnerState,
+        key: &Path,
+        caller: Caller,
+    ) -> (
+        JobEntry,
+        watch::Sender<Option<JobResult>>,
+        (JobReceiver, CallerPlace),
+    ) {
+        let (sender, receiver) = watch::channel(None);
+        let signals = Arc::new(JobSignals::default());
+        let hosted = caller == Caller::Host;
+        let number = state.jobs_listed;
+        state.jobs_listed += 1;
+        state.jobs.insert(
+            key.to_path_buf(),
+            JobHandle {
+                number,
+                receiver: receiver.clone(),
+                signals: Arc::clone(&signals),
+                callers: 1,
+                hosted,
+            },
+        );
+        if !hosted {
+            state.remote_waiting += 1;
+        }
+        let entry = JobEntry {
             inner: Arc::clone(&self.inner),
-            ip,
+            key: key.to_path_buf(),
+            signals,
+            waiting: !hosted,
+            listed: true,
+        };
+        let place = self.hold_place(state, key, number, caller);
+        (entry, sender, (receiver, place))
+    }
+
+    fn hold_place(
+        &self,
+        state: &mut OwnerState,
+        key: &Path,
+        job: u64,
+        caller: Caller,
+    ) -> CallerPlace {
+        if let Caller::Remote(ip) = caller {
+            state.remote_devices.insert(ip);
+        }
+        CallerPlace {
+            inner: Arc::clone(&self.inner),
+            key: key.to_path_buf(),
+            job,
+            caller,
         }
     }
 }
 
-/// A remote device's place in flight, given up when its request ends.
-struct DeviceSlot {
+/// A caller's place among those waiting for a job, and a remote device's place in flight; both are
+/// given up when its request ends. Dropping it takes the state lock, so never drop it under that.
+struct CallerPlace {
     inner: Arc<Inner>,
-    ip: IpAddr,
+    key: PathBuf,
+    /// The number of the job the caller waits for
+    job: u64,
+    caller: Caller,
 }
 
-impl Drop for DeviceSlot {
+impl Drop for CallerPlace {
     fn drop(&mut self) {
-        self.inner.state().remote_devices.remove(&self.ip);
+        let mut state = self.inner.state();
+        if let Caller::Remote(ip) = self.caller {
+            state.remote_devices.remove(&ip);
+        }
+        // The job may have ended, and another for the same output may be listed by now.
+        let own_job = state.jobs.get_mut(&self.key);
+        if let Some(job) = own_job.filter(|job| job.number == self.job) {
+            job.callers -= 1;
+            if job.is_abandoned() {
+                job.signals.abandoned.notify_one();
+            }
+        }
     }
 }
 
-/// A job's in-flight entry (and its place among the waiting remotes), removed when the job ends.
+/// A job's in-flight entry (and its place among the waiting remotes), removed when the job ends or
+/// is cancelled. Dropping it takes the state lock, so never drop it under that.
 struct JobEntry {
     inner: Arc<Inner>,
     key: PathBuf,
+    signals: Arc<JobSignals>,
+    /// Whether the job counts among the waiting remotes
     waiting: bool,
+    /// Whether the entry for `key` is still this job's; once it is not, a successor may own it
+    listed: bool,
 }
 
 impl JobEntry {
-    fn stop_waiting(&mut self) {
+    fn stop_waiting(&mut self, state: &mut OwnerState) {
         if self.waiting {
             self.waiting = false;
-            self.inner.state().remote_waiting -= 1;
+            state.remote_waiting -= 1;
+        }
+    }
+
+    /// Turns a waiting remote job into a host job, which leaves the waiting count.
+    fn become_host_job(&mut self) {
+        let inner = Arc::clone(&self.inner);
+        self.stop_waiting(&mut inner.state());
+    }
+
+    /// Marks the job started, or cancels it when nobody wants it any more; false when cancelled.
+    fn start(&mut self) -> bool {
+        let inner = Arc::clone(&self.inner);
+        let mut state = inner.state();
+        let cancelled = self.unlist_if_abandoned(&mut state);
+        self.stop_waiting(&mut state);
+        !cancelled
+    }
+
+    /// Cancels the job when nobody wants it any more; true when cancelled.
+    fn cancel_if_abandoned(&mut self) -> bool {
+        let inner = Arc::clone(&self.inner);
+        let mut state = inner.state();
+        self.unlist_if_abandoned(&mut state)
+    }
+
+    /// Looks for a caller and removes the entry in one critical section, so no caller ever joins a
+    /// cancelled job.
+    fn unlist_if_abandoned(&mut self, state: &mut OwnerState) -> bool {
+        let job = state.jobs.get(&self.key).filter(|_| self.listed);
+        let abandoned = job.is_some_and(JobHandle::is_abandoned);
+        if abandoned {
+            self.unlist(state);
+        }
+        abandoned
+    }
+
+    fn unlist(&mut self, state: &mut OwnerState) {
+        self.stop_waiting(state);
+        if self.listed {
+            self.listed = false;
+            state.jobs.remove(&self.key);
         }
     }
 }
 
 impl Drop for JobEntry {
     fn drop(&mut self) {
-        self.stop_waiting();
-        self.inner.state().jobs.remove(&self.key);
+        let inner = Arc::clone(&self.inner);
+        self.unlist(&mut inner.state());
     }
 }
 
@@ -651,24 +785,36 @@ fn output_paths(request: &ConversionRequest) -> Result<(PathBuf, Converted), Str
 }
 
 /// Runs one job to its end: permits, converter, verification. The permits are released once the
-/// converter's tree is gone, then the in-flight entry, then the waiters hear the result.
+/// converter's tree is gone or its kill was given up, then the in-flight entry, then the waiters
+/// hear the result. A job nobody wants any more ends before its converter starts.
 async fn run_job(
     mut entry: JobEntry,
-    promote: Arc<Notify>,
     converted: Converted,
     request: ConversionRequest,
     sender: watch::Sender<Option<JobResult>>,
 ) {
     let inner = Arc::clone(&entry.inner);
-    let result = match acquire_permits(&mut entry, &promote).await {
+    let permits = acquire_permits(&mut entry).await.and_then(|permits| {
+        if entry.start() {
+            Ok(permits)
+        } else {
+            Err(NotStarted::Cancelled)
+        }
+    });
+    let result = match permits {
         Ok(permits) => {
-            entry.stop_waiting();
             let verify_path = entry.key.clone();
             let result = execute(&inner, &request, &verify_path, converted).await;
             drop(permits);
             result
         }
-        Err(refusal) => {
+        Err(NotStarted::Cancelled) => {
+            tracing::info!(
+                "[Conversion] Cancelled a queued conversion: every device that asked for it has gone"
+            );
+            return;
+        }
+        Err(NotStarted::Refused(refusal)) => {
             tracing::warn!(
                 "[Conversion] Refused {:?} for a remote client: {:?}",
                 request.livery_title,
@@ -681,32 +827,48 @@ async fn run_job(
     sender.send_replace(Some(result));
 }
 
+/// Why a job ended before its converter started.
+enum NotStarted {
+    Refused(Refusal),
+    /// Every caller had gone and no host ever asked; the entry is already removed
+    Cancelled,
+}
+
 /// A host job takes one global permit, waiting as long as it must. A remote job (one still
 /// counted among the waiting) takes the remote permit and then a global one, so the host always
 /// keeps one, within `QUEUE_DEADLINE`; a host joining it first, or at the deadline itself, makes
 /// it a host job, which leaves the waiting count and takes one global permit with no deadline.
-async fn acquire_permits(
-    entry: &mut JobEntry,
-    promote: &Notify,
-) -> Result<Vec<OwnedSemaphorePermit>, Refusal> {
+/// A remote job every caller has left is cancelled while it waits. Permits that come free first
+/// are returned, so the caller must look again before it starts a converter.
+async fn acquire_permits(entry: &mut JobEntry) -> Result<Vec<OwnedSemaphorePermit>, NotStarted> {
     let inner = Arc::clone(&entry.inner);
     if !entry.waiting {
         return Ok(vec![acquire(&inner.global).await]);
     }
-    let remote_permits = async {
+    let signals = Arc::clone(&entry.signals);
+    // Dropped before the host's wait below: it may hold the remote permit or a place in line.
+    let mut remote_permits = Box::pin(async {
         let remote_permit = acquire(&inner.remote).await;
         let global_permit = acquire(&inner.global).await;
         vec![remote_permit, global_permit]
-    };
-    tokio::select! {
-        biased;
-        () = promote.notified() => {
-            entry.stop_waiting();
-            Ok(vec![acquire(&inner.global).await])
+    });
+    let mut deadline = std::pin::pin!(tokio::time::sleep(QUEUE_DEADLINE));
+    loop {
+        tokio::select! {
+            biased;
+            () = signals.promote.notified() => break,
+            permits = &mut remote_permits => return Ok(permits),
+            () = signals.abandoned.notified() => {
+                if entry.cancel_if_abandoned() {
+                    return Err(NotStarted::Cancelled);
+                }
+            }
+            () = &mut deadline => return Err(NotStarted::Refused(Refusal::QueueTimeout)),
         }
-        permits = remote_permits => Ok(permits),
-        () = tokio::time::sleep(QUEUE_DEADLINE) => Err(Refusal::QueueTimeout),
     }
+    drop(remote_permits);
+    entry.become_host_job();
+    Ok(vec![acquire(&inner.global).await])
 }
 
 async fn acquire(semaphore: &Arc<Semaphore>) -> OwnedSemaphorePermit {
@@ -718,7 +880,7 @@ async fn acquire(semaphore: &Arc<Semaphore>) -> OwnedSemaphorePermit {
 
 /// Writes the job into a job folder, starts the converter and waits for it within
 /// `RUN_DEADLINE`; success needs a GLB at `verify_path` that passes `verify_output`, also after a
-/// kill. The job folder goes once the converter has exited or its tree is gone.
+/// kill. The job folder goes once the converter has exited, its tree is gone, or it was given up.
 async fn execute(
     inner: &Inner,
     request: &ConversionRequest,
@@ -741,16 +903,16 @@ async fn execute(
             converted,
         ),
         Ok(Err(e)) => {
-            process.kill_tree().await;
+            kill_within_deadline(process.as_mut()).await;
             Err(ConversionError::Failed(e))
         }
         Err(_) => {
             tracing::warn!(
-                "[Conversion] {:?} ran past {} s; killed its process tree",
+                "[Conversion] {:?} timed out after {} s; ending its process tree",
                 request.livery_title,
                 RUN_DEADLINE.as_secs()
             );
-            process.kill_tree().await;
+            kill_within_deadline(process.as_mut()).await;
             verify_output(verify_path, &request.livery_title, converted)
                 .map_err(|_| ConversionError::TimedOut)
         }
@@ -758,6 +920,18 @@ async fn execute(
     drop(process);
     drop(job_dir);
     result
+}
+
+/// Kills `process` with its whole tree, giving up once `KILL_DEADLINE` has passed; the caller then
+/// drops it, which kills it again.
+async fn kill_within_deadline(process: &mut dyn ConverterProcess) {
+    let killed = tokio::time::timeout(KILL_DEADLINE, process.kill_tree()).await;
+    if killed.is_err() {
+        tracing::error!(
+            "[Conversion] Converter process tree did not end within {} s of being killed; giving up on it",
+            KILL_DEADLINE.as_secs()
+        );
+    }
 }
 
 /// The outcome of a converter that exited: on a failure the result file's errors, else its
@@ -792,8 +966,8 @@ fn finish_exit(
     verify_output(verify_path, livery_title, converted)
 }
 
-/// `converted` when the GLB at `verify_path` passes the cache scan's check and its embedded
-/// `liveryTitle` is `livery_title`.
+/// `converted` when the GLB at `verify_path` passes the cache scan's check, its embedded
+/// `liveryTitle` is `livery_title` and its converter version is `CONVERTER_VERSION`.
 fn verify_output(verify_path: &Path, livery_title: &str, converted: Converted) -> JobResult {
     if !crate::msfs::is_accepted_glb(verify_path) {
         return Err(ConversionError::Failed(format!(
@@ -801,13 +975,23 @@ fn verify_output(verify_path: &Path, livery_title: &str, converted: Converted) -
             verify_path.display()
         )));
     }
-    let embedded = crate::msfs::read_glb_extras(verify_path).and_then(|extras| extras.livery_title);
+    let extras = crate::msfs::read_glb_extras(verify_path);
+    let version = extras.as_ref().and_then(|extras| extras.converter_version);
+    let embedded = extras.and_then(|extras| extras.livery_title);
     if embedded.as_deref() != Some(livery_title) {
         return Err(ConversionError::Failed(format!(
             "The GLB at {} holds livery {:?}, not the requested {:?}",
             verify_path.display(),
             embedded,
             livery_title
+        )));
+    }
+    if version != Some(CONVERTER_VERSION) {
+        return Err(ConversionError::Failed(format!(
+            "The GLB at {} is of converter version {:?}, not the current {}",
+            verify_path.display(),
+            version,
+            CONVERTER_VERSION
         )));
     }
     Ok(converted)
@@ -940,10 +1124,13 @@ impl ConverterProcess for BundledProcess {
     fn kill_tree(&mut self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
             #[cfg(windows)]
-            self.job.terminate();
+            let terminated = self.job.terminate();
             #[cfg(not(windows))]
-            if let Err(e) = self.child.start_kill() {
-                tracing::warn!("[Conversion] Could not kill the converter: {}", e);
+            let terminated = false;
+            if !terminated {
+                if let Err(e) = self.child.start_kill() {
+                    tracing::warn!("[Conversion] Could not kill the converter: {}", e);
+                }
             }
             if let Err(e) = self.child.wait().await {
                 tracing::warn!(
@@ -1008,12 +1195,14 @@ impl JobObject {
         Ok(())
     }
 
-    /// Ends every process in the job now.
-    fn terminate(&self) {
+    /// Ends every process in the job now; false, logged, when Windows refused.
+    fn terminate(&self) -> bool {
         // SAFETY: the job handle is open until drop.
-        if unsafe { TerminateJobObject(self.0, 1) } == 0 {
+        let terminated = unsafe { TerminateJobObject(self.0, 1) } != 0;
+        if !terminated {
             tracing::warn!("[Conversion] Terminating the converter's job object failed");
         }
+        terminated
     }
 }
 
@@ -1032,7 +1221,7 @@ pub(crate) mod test_support {
     use tokio::sync::{mpsc, oneshot};
 
     /// Far past every owner deadline, on the paused test clock.
-    const HANG_GUARD: Duration = Duration::from_secs(60 * 60);
+    pub(crate) const HANG_GUARD: Duration = Duration::from_secs(60 * 60);
 
     /// How a fake converter ends when its test says so.
     #[derive(Debug, Clone, Copy)]
@@ -1079,15 +1268,22 @@ pub(crate) mod test_support {
     pub(crate) struct FakeRunner {
         spawned: mpsc::UnboundedSender<Spawned>,
         count: Arc<AtomicUsize>,
+        kills_end: bool,
     }
 
     impl FakeRunner {
         pub(crate) fn new() -> (Arc<FakeRunner>, FakeControl) {
+            Self::with_kills_that_end(true)
+        }
+
+        /// A runner whose killed converters never go away unless `kills_end`.
+        pub(crate) fn with_kills_that_end(kills_end: bool) -> (Arc<FakeRunner>, FakeControl) {
             let (tx, rx) = mpsc::unbounded_channel();
             let count = Arc::new(AtomicUsize::new(0));
             let runner = FakeRunner {
                 spawned: tx,
                 count: Arc::clone(&count),
+                kills_end,
             };
             (Arc::new(runner), FakeControl { spawned: rx, count })
         }
@@ -1116,6 +1312,7 @@ pub(crate) mod test_support {
             Ok(Box::new(FakeProcess {
                 finish: finish_rx,
                 killed: Some(killed_tx),
+                kill_ends: self.kills_end,
                 title: request.livery_title.clone(),
                 output: request.output_dir.join(request.output_file_name()),
                 result: files.result.clone(),
@@ -1126,6 +1323,7 @@ pub(crate) mod test_support {
     struct FakeProcess {
         finish: oneshot::Receiver<FakeExit>,
         killed: Option<oneshot::Sender<()>>,
+        kill_ends: bool,
         title: String,
         output: PathBuf,
         result: PathBuf,
@@ -1160,26 +1358,28 @@ pub(crate) mod test_support {
                     // The test may have stopped watching for the kill; nothing to report then.
                     let _ = killed.send(());
                 }
+                if !self.kill_ends {
+                    std::future::pending::<()>().await;
+                }
             })
         }
     }
 
-    /// Writes the smallest GLB the cache scan accepts: a 12-byte header declaring 12 bytes.
-    pub(crate) fn write_glb(path: &Path) {
-        let mut header = Vec::with_capacity(12);
-        header.extend_from_slice(b"glTF");
-        header.extend_from_slice(&2u32.to_le_bytes());
-        header.extend_from_slice(&12u32.to_le_bytes());
-        std::fs::write(path, header).expect("write test GLB");
+    /// Writes a GLB of the current converter version the cache scan accepts, embedding
+    /// `liveryTitle` `title`.
+    pub(crate) fn write_livery_glb(path: &Path, title: &str) {
+        write_versioned_glb(path, title, Some(CONVERTER_VERSION));
     }
 
-    /// Writes a GLB the cache scan accepts whose JSON chunk embeds `liveryTitle` `title`.
-    pub(crate) fn write_livery_glb(path: &Path, title: &str) {
+    /// Writes a GLB the cache scan accepts whose JSON chunk embeds `liveryTitle` `title` and
+    /// `converterVersion` `version`, or no version when it is None.
+    pub(crate) fn write_versioned_glb(path: &Path, title: &str, version: Option<u32>) {
+        let mut extras = serde_json::json!({ "source": "fsltl", "liveryTitle": title });
+        if let Some(version) = version {
+            extras["converterVersion"] = version.into();
+        }
         let document = serde_json::json!({
-            "asset": {
-                "version": "2.0",
-                "extras": { "towercab3d": { "source": "fsltl", "liveryTitle": title } }
-            }
+            "asset": { "version": "2.0", "extras": { "towercab3d": extras } }
         });
         let mut json = document.to_string().into_bytes();
         json.resize(json.len().next_multiple_of(4), b' ');
@@ -1353,6 +1553,42 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_timeout_with_a_glb_of_an_older_converter_in_place_is_a_timeout() {
+        let dir = TempDir::new("deadline-older");
+        let (owner, mut control) = owner();
+        let old = dir.0.join(request(&dir.0, "Slow").output_file_name());
+        write_versioned_glb(&old, "Slow", Some(CONVERTER_VERSION - 1));
+        let job = start(&owner, request(&dir.0, "Slow"), Caller::Host);
+        let _spawned = control.next_spawn().await;
+
+        assert_eq!(job.await.expect("task"), Err(ConversionError::TimedOut));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_kill_that_never_ends_frees_the_permits() {
+        let dir = TempDir::new("endless-kill");
+        let (runner, mut control) = FakeRunner::with_kills_that_end(false);
+        let owner = ConversionOwner::new(runner);
+        let stuck = start(&owner, request(&dir.0, "Stuck"), Caller::Host);
+        let spawned = control.next_spawn().await;
+
+        let result = tokio::time::timeout(HANG_GUARD, stuck)
+            .await
+            .expect("hung: the job waits for a kill that never ends");
+        assert_eq!(result.expect("task"), Err(ConversionError::TimedOut));
+        spawned
+            .killed
+            .await
+            .expect("the runner was told to kill the tree");
+
+        let _a = start(&owner, request(&dir.0, "After A"), Caller::Host);
+        let _b = start(&owner, request(&dir.0, "After B"), Caller::Host);
+        let _a_spawn = control.next_spawn().await;
+        let _b_spawn = control.next_spawn().await;
+        assert_eq!(control.spawn_count(), 3);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_second_remote_waits_while_a_host_job_still_starts() {
         let dir = TempDir::new("remote-share");
         let (owner, mut control) = owner();
@@ -1476,6 +1712,258 @@ mod tests {
                 "round {round}: the host joining at the deadline did not convert"
             );
         }
+    }
+
+    /// Polls `future` once and tells whether it ended; no other task runs meanwhile.
+    async fn ends_at_once<F: std::future::Future>(future: std::pin::Pin<&mut F>) -> bool {
+        tokio::select! {
+            biased;
+            _ = future => true,
+            () = std::future::ready(()) => false,
+        }
+    }
+
+    /// Aborts `caller` and waits until its request is gone.
+    async fn go_away(caller: tokio::task::JoinHandle<JobResult>) {
+        caller.abort();
+        let gone = caller.await.expect_err("the caller was still waiting");
+        assert!(gone.is_cancelled());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_remote_job_whose_only_caller_left_never_starts() {
+        let dir = TempDir::new("orphan");
+        let (owner, mut control) = owner();
+        let _running = start(&owner, request(&dir.0, "Running"), remote(1));
+        let running = control.next_spawn().await;
+        let orphan = start(&owner, request(&dir.0, "Orphan"), remote(2));
+        let _waiting: Vec<_> = (3..=9)
+            .map(|last| {
+                let title = format!("Wait {last}");
+                start(&owner, request(&dir.0, &title), remote(last))
+            })
+            .collect();
+        settle().await;
+
+        go_away(orphan).await;
+        settle().await;
+        let jobs = owner.inner.state().jobs.len();
+        assert_eq!(jobs, 8, "the job nobody waits for is still listed");
+        let ninth = start(&owner, request(&dir.0, "Ninth"), remote(10));
+        settle().await;
+        assert!(!ninth.is_finished(), "the freed waiting place was refused");
+
+        running.finish.send(DONE).expect("waiting");
+        for _ in 0..8 {
+            let spawned = control.next_spawn().await;
+            assert_ne!(spawned.title, "Orphan");
+            spawned.finish.send(DONE).expect("waiting");
+        }
+        assert!(ninth.await.expect("ninth task").is_ok());
+        settle().await;
+        assert_eq!(control.spawn_count(), 9);
+        assert_eq!(owner.inner.state().remote_waiting, 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_job_one_of_two_devices_left_converts_for_the_other() {
+        let dir = TempDir::new("two-devices");
+        let (owner, mut control) = owner();
+        let _running = start(&owner, request(&dir.0, "Running"), remote(1));
+        let running = control.next_spawn().await;
+        let leaving = start(&owner, request(&dir.0, "M"), remote(2));
+        let staying = start(&owner, request(&dir.0, "M"), remote(3));
+        settle().await;
+        go_away(leaving).await;
+        settle().await;
+
+        running.finish.send(DONE).expect("waiting");
+        let spawned = control.next_spawn().await;
+        assert_eq!(spawned.title, "M");
+        spawned.finish.send(DONE).expect("waiting");
+        assert!(staying.await.expect("task").is_ok());
+        assert_eq!(control.spawn_count(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_remote_job_a_host_joined_converts_after_the_remote_left() {
+        let dir = TempDir::new("host-joined");
+        let (owner, mut control) = owner();
+        let _a = start(&owner, request(&dir.0, "A"), Caller::Host);
+        let a_spawn = control.next_spawn().await;
+        let _b = start(&owner, request(&dir.0, "B"), Caller::Host);
+        let _b_spawn = control.next_spawn().await;
+        // Holds the remote permit while it waits for a global one.
+        let leaving = start(&owner, request(&dir.0, "M"), remote(2));
+        settle().await;
+        let host = start(&owner, request(&dir.0, "M"), Caller::Host);
+        settle().await;
+        go_away(leaving).await;
+        settle().await;
+        assert_eq!(control.spawn_count(), 2, "started without a permit");
+
+        a_spawn.finish.send(DONE).expect("waiting");
+        let spawned = control.next_spawn().await;
+        assert_eq!(spawned.title, "M");
+        spawned.finish.send(DONE).expect("waiting");
+        assert!(host.await.expect("host task").is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_host_job_converts_after_a_remote_that_joined_it_left() {
+        let dir = TempDir::new("host-started");
+        let (owner, mut control) = owner();
+        let _a = start(&owner, request(&dir.0, "A"), Caller::Host);
+        let a_spawn = control.next_spawn().await;
+        let _b = start(&owner, request(&dir.0, "B"), Caller::Host);
+        let _b_spawn = control.next_spawn().await;
+        let host = start(&owner, request(&dir.0, "M"), Caller::Host);
+        settle().await;
+        let leaving = start(&owner, request(&dir.0, "M"), remote(2));
+        settle().await;
+        go_away(leaving).await;
+        settle().await;
+
+        a_spawn.finish.send(DONE).expect("waiting");
+        let spawned = control.next_spawn().await;
+        assert_eq!(spawned.title, "M");
+        spawned.finish.send(DONE).expect("waiting");
+        assert!(host.await.expect("host task").is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_job_a_host_ever_asked_for_converts_after_every_caller_left() {
+        for callers in [[remote(2), Caller::Host], [Caller::Host, remote(2)]] {
+            let dir = TempDir::new("host-left");
+            let (owner, mut control) = owner();
+            let _a = start(&owner, request(&dir.0, "A"), Caller::Host);
+            let a_spawn = control.next_spawn().await;
+            let _b = start(&owner, request(&dir.0, "B"), Caller::Host);
+            let _b_spawn = control.next_spawn().await;
+            let mut leaving = Vec::new();
+            for caller in callers {
+                leaving.push(start(&owner, request(&dir.0, "M"), caller));
+                settle().await;
+            }
+            for caller in leaving {
+                go_away(caller).await;
+            }
+            settle().await;
+
+            a_spawn.finish.send(DONE).expect("waiting");
+            let spawned = control.next_spawn().await;
+            assert_eq!(spawned.title, "M");
+            spawned.finish.send(DONE).expect("waiting");
+            settle().await;
+            let glb = dir.0.join(request(&dir.0, "M").output_file_name());
+            assert!(glb.is_file(), "no GLB was left");
+            assert_eq!(control.spawn_count(), 3, "converted more than once");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_started_job_runs_to_its_end_after_its_only_remote_caller_left() {
+        let dir = TempDir::new("started");
+        let (owner, mut control) = owner();
+        let leaving = start(&owner, request(&dir.0, "M"), remote(2));
+        let mut spawned = control.next_spawn().await;
+        go_away(leaving).await;
+        settle().await;
+        assert!(
+            spawned.killed.try_recv().is_err(),
+            "the converter was killed"
+        );
+
+        spawned.finish.send(DONE).expect("the converter still runs");
+        settle().await;
+        let glb = dir.0.join(request(&dir.0, "M").output_file_name());
+        assert!(glb.is_file(), "no GLB was left");
+        assert!(owner.inner.state().jobs.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_device_asking_again_after_leaving_a_queued_job_is_answered_by_one_conversion() {
+        // Asking again joins the abandoned job before its task looks, or finds it cancelled.
+        for already_cancelled in [false, true] {
+            let dir = TempDir::new("asks-again");
+            let (owner, mut control) = owner();
+            let _running = start(&owner, request(&dir.0, "Running"), remote(1));
+            let running = control.next_spawn().await;
+            let mut first = Box::pin(owner.convert(request(&dir.0, "M"), remote(2)));
+            assert!(!ends_at_once(first.as_mut()).await);
+            settle().await;
+            drop(first);
+            if already_cancelled {
+                settle().await;
+                assert_eq!(owner.inner.state().jobs.len(), 1, "not cancelled");
+            }
+            let mut again = Box::pin(owner.convert(request(&dir.0, "M"), remote(2)));
+            assert!(!ends_at_once(again.as_mut()).await);
+            settle().await;
+
+            running.finish.send(DONE).expect("waiting");
+            let spawned = control.next_spawn().await;
+            assert_eq!(spawned.title, "M");
+            spawned.finish.send(DONE).expect("waiting");
+            assert!(again.await.is_ok());
+            settle().await;
+            assert_eq!(control.spawn_count(), 2, "converted more than once");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_caller_leaving_as_the_permits_come_free_starts_no_converter() {
+        // Either way both have happened before the queued job's task runs again.
+        for leaves_first in [false, true] {
+            let dir = TempDir::new("leaves-at-permits");
+            let (owner, mut control) = owner();
+            let _running = start(&owner, request(&dir.0, "Running"), remote(1));
+            let running = control.next_spawn().await;
+            let leaving = start(&owner, request(&dir.0, "M"), remote(2));
+            settle().await;
+            if leaves_first {
+                leaving.abort();
+                running.finish.send(DONE).expect("waiting");
+            } else {
+                running.finish.send(DONE).expect("waiting");
+                leaving.abort();
+            }
+            settle().await;
+            assert_eq!(control.spawn_count(), 1, "a converter ran for nobody");
+
+            let again = start(&owner, request(&dir.0, "M"), remote(2));
+            let host = start(&owner, request(&dir.0, "Host"), Caller::Host);
+            let spawns = [control.next_spawn().await, control.next_spawn().await];
+            for spawned in spawns {
+                spawned.finish.send(DONE).expect("waiting");
+            }
+            assert!(again.await.expect("task").is_ok());
+            assert!(host.await.expect("host task").is_ok());
+            assert_eq!(control.spawn_count(), 3);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cancelled_job_ending_late_leaves_its_successors_entry() {
+        let dir = TempDir::new("successor");
+        let (owner, mut control) = owner();
+        let (key, _) = output_paths(&request(&dir.0, "M")).expect("output paths");
+        let (mut cancelled, _sender, joined) =
+            owner.list_job(&mut owner.inner.state(), &key, remote(2));
+        drop(joined);
+        assert!(cancelled.cancel_if_abandoned());
+        let successor = start(&owner, request(&dir.0, "M"), remote(2));
+        let spawned = control.next_spawn().await;
+
+        drop(cancelled);
+        // A host, since a remote's own job would only queue behind the successor.
+        let joining = start(&owner, request(&dir.0, "M"), Caller::Host);
+        settle().await;
+        assert_eq!(control.spawn_count(), 1, "two converters for one output");
+        spawned.finish.send(DONE).expect("waiting");
+        assert!(successor.await.expect("task").is_ok());
+        assert!(joining.await.expect("task").is_ok());
+        assert_eq!(owner.inner.state().remote_waiting, 0);
     }
 
     #[tokio::test(start_paused = true)]
@@ -1862,7 +2350,11 @@ mod tests {
         let typescript = read("src/renderer/services/MSFSModelConversionService.ts");
         assert_eq!(
             version_after(&python, "\nCONVERTER_VERSION = "),
-            version_after(&typescript, "\nconst CONVERTER_VERSION = ")
+            CONVERTER_VERSION
+        );
+        assert_eq!(
+            version_after(&typescript, "\nconst CONVERTER_VERSION = "),
+            CONVERTER_VERSION
         );
     }
 

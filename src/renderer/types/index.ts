@@ -459,7 +459,11 @@ export type {
   FrameSample,
   FrameTimingSummary,
   FrameWindowSummary,
+  // The drawn aircraft
+  HarnessAircraft,
   PercentileStat,
+  // Scenery models state
+  SceneryHandle,
   // Settings registry agent handle
   SettingEntry,
   SettingsHandle,

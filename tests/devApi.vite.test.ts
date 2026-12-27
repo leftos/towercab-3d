@@ -66,6 +66,7 @@ async function startVite(
             settingsFile,
             ionToken: null,
             modsRoot: null,
+            sceneryRoot: null,
             bundledTowerPositionsDir: join(dir, 'none'),
             airportSurfacesFile: join(dir, 'none.gz'),
             aerodromesFile: join(dir, 'none.gz'),
@@ -166,7 +167,7 @@ describe('devApi', () => {
     const sameOrigin = { host: own, 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors' }
 
     const health = await get(port, '/api/dev-health', { host: own })
-    expect(JSON.parse(health.body)).toEqual({ settings: 'missing', ionToken: true, modsRoot: 'found' })
+    expect(JSON.parse(health.body)).toEqual({ settings: 'missing', ionToken: true, modsRoot: 'found', sceneryRoot: 'found' })
     const settings = await get(port, '/api/global-settings', sameOrigin)
     expect(settings.status).toBe(200)
     expect(JSON.parse(settings.body)).toEqual({ cesiumIonToken: ION_PLACEHOLDER })

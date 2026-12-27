@@ -18,7 +18,7 @@ const M_PER_DEG_LON = 111320 * Math.cos((LAT0 * Math.PI) / 180)
  * Runway 09/27 at the test site: 09's threshold at the origin, 3000 m long, both ends at
  * `endElevationFt` on a field at `airportElevationFt` (10 ft MSL by default).
  */
-function makeContext(endElevationFt = 10, airportElevationFt = 10): SmartSortContext {
+function makeContext(endElevationFt: number | null = 10, airportElevationFt = 10): SmartSortContext {
   const far = { lat: LAT0, lon: LON0 + 3000 / M_PER_DEG_LON }
   return {
     airportLat: LAT0,
@@ -187,7 +187,7 @@ it('7.2 the go-around vertical-rate fallback compares fpm against its 300 thresh
         vi.setSystemTime(Date.now() + 1000)
         phase = stabilizePhase(
           callsign,
-          { phase: 'long_final', runway: '09', runwayDistance: 2.5 },
+          { phase: 'long_final', runway: '09', runwayDistance: 2.5, runwaySurface: null },
           // biome-ignore lint/suspicious/noExplicitAny: partial state is enough for the stabilizer
           aircraft as any,
           context,
@@ -200,7 +200,7 @@ it('7.2 the go-around vertical-rate fallback compares fpm against its 300 thresh
         vi.setSystemTime(Date.now() + 1000)
         phase = stabilizePhase(
           callsign,
-          { phase: 'go_around', runway: '09', runwayDistance: 2.5 },
+          { phase: 'go_around', runway: '09', runwayDistance: 2.5, runwaySurface: null },
           // biome-ignore lint/suspicious/noExplicitAny: partial state is enough for the stabilizer
           aircraft as any,
           context,
@@ -257,13 +257,13 @@ it('7.3 an overflying aircraft at altitude is not labelled "Short Final" or "Fin
   }
 })
 
-it('7.3 finals still show at a field whose runway end elevations are missing, parsed as 0 (TC3D-49)', async () => {
+it('7.3 finals still show at a field whose runway end elevations are missing (TC3D-49)', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
     vi.setSystemTime(Date.UTC(2026, 0, 1, 12))
     const { detectFlightPhase } = await import('@/utils/aircraft/flightPhaseDetector')
-    // A 5000 ft field whose runway ends carry no elevation: RunwayService parses the blank as 0.
-    const context = makeContext(0, 5000)
+    // A 5000 ft field whose runway ends carry no elevation.
+    const context = makeContext(null, 5000)
     const at4 = await onFinalCourse('NO-ELEV-4NM', 4, 5000 + 1274, 140, -743)
     const at1 = await onFinalCourse('NO-ELEV-1NM', 1, 5000 + 319, 140, -743)
     let far = ''
@@ -373,7 +373,12 @@ it('7.6 stabilizePhase confirms a candidate after its dwell on the display clock
     const { stabilizePhase } = await import('@/utils/aircraft/phaseStabilization')
     const context = makeContext()
     const aircraft = { ...(await onRunway('CLOCK-DWELL', -500, 10, 0)), displayTime: Date.UTC(2026, 0, 1, 11, 59) }
-    const raw = (phase: 'stopped_taxi' | 'active_taxi') => ({ phase, runway: null, runwayDistance: null })
+    const raw = (phase: 'stopped_taxi' | 'active_taxi') => ({
+      phase,
+      runway: null,
+      runwayDistance: null,
+      runwaySurface: null,
+    })
     // biome-ignore lint/suspicious/noExplicitAny: partial state is enough for the stabilizer
     stabilizePhase('CLOCK-DWELL', raw('stopped_taxi'), aircraft as any, context, undefined, null)
     let phase = ''
@@ -515,7 +520,7 @@ it('7.6 a display time stepping back by less than the tolerance neither ends nor
     }
     const at = (offsetMs: number, phase: 'landing_roll' | 'active_taxi'): string => {
       aircraft.displayTime = entry + offsetMs
-      const raw = { phase, runway: '09', runwayDistance: null }
+      const raw = { phase, runway: '09', runwayDistance: null, runwaySurface: null }
       // biome-ignore lint/suspicious/noExplicitAny: partial state is enough for the stabilizer
       return stabilizePhase('JITTER-HOLD', raw, aircraft as any, context, undefined, null)
     }
@@ -787,12 +792,13 @@ function drawnSpeedAt(reports: Report[], s: number): { gs: number; accel: number
  * second's state from the drawn groundspeed and its change per second, and returning the phase shown each second.
  */
 async function flyVatsim(
-  run: { callsign: string; context: SmartSortContext; t0: number; reports: Report[] },
+  run: { callsign: string; context: SmartSortContext; t0: number; reports: Report[]; source?: 'vatsim' | 'vnas' },
   seconds: { from: number; to: number },
   stateAt: (s: number, gs: number, accel: number) => Promise<unknown>,
 ): Promise<string[]> {
   const { detectFlightPhase } = await import('@/utils/aircraft/flightPhaseDetector')
-  const shown = run.reports.map(([at, gs]) => ({ observedAt: run.t0 + at * 1000, groundspeed: gs }))
+  const source = run.source ?? 'vatsim'
+  const shown = run.reports.map(([at, gs]) => ({ observedAt: run.t0 + at * 1000, groundspeed: gs, source }))
   const phases: string[] = []
   for (let s = seconds.from; s <= seconds.to; s++) {
     vi.setSystemTime(run.t0 + s * 1000)
@@ -1036,7 +1042,7 @@ it('a 1 Hz arrival-plan takeoff turning on at 24 kt, 3 kt/s, confirms departure_
     const callsign = 'VATSIM-1HZ-TAKEOFF'
     // 1 Hz reports from 24 kt at 0 s, accelerating at 3 kt/s, reaching 150 kt at the 42nd second
     const reports: Report[] = Array.from({ length: 43 }, (_, s): Report => [s, 24 + 3 * s])
-    const phases = await flyVatsim({ callsign, context, t0, reports }, { from: 0, to: 42 }, async (s, gs, accel) => {
+    const phases = await flyVatsim({ callsign, context, t0, reports, source: 'vnas' }, { from: 0, to: 42 }, async (s, gs, accel) => {
       const state = await onRunway(callsign, 300 + s * 10, gs, accel)
       // Turning onto the runway for the first two seconds, then aligned and accelerating
       const heading = s < 2 ? 60 : 90
@@ -1063,7 +1069,7 @@ it('a 1 Hz landing, plan departs here, first seen at 98 kt on rollout reads land
     const callsign = 'VATSIM-1HZ-LANDING'
     // 1 Hz reports from 98 kt at 0 s, slowing at 3 kt/s down past 15 kt at the 28th second
     const reports: Report[] = Array.from({ length: 29 }, (_, s): Report => [s, 98 - 3 * s])
-    const phases = await flyVatsim({ callsign, context, t0, reports }, { from: 0, to: 28 }, async (s, gs, accel) => ({
+    const phases = await flyVatsim({ callsign, context, t0, reports, source: 'vnas' }, { from: 0, to: 28 }, async (s, gs, accel) => ({
       ...(await onRunway(callsign, 300 + s * 20, Math.max(0, gs), accel)),
       departure: 'KOAK',
       arrival: 'KLAX',
@@ -1073,6 +1079,190 @@ it('a 1 Hz landing, plan departs here, first seen at 98 kt on rollout reads land
     expect(confirmed, summary).toBeGreaterThanOrEqual(0)
     expect(phases.slice(confirmed), summary).not.toContain('departure_roll')
     expect(phases.at(-1), summary).toBe('landing_roll')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+/** Metres of latitude per degree, the scale `rawFrame` places an aircraft north of the runway with. */
+const M_PER_DEG_LAT = 111320
+
+/**
+ * An aircraft state placed `eastM` and `northM` from the 09 threshold, `aglFt` above the field. Defaults to one taxiing
+ * well clear of the runway, with neither end of its plan at this airport.
+ */
+interface RawFrame {
+  eastM: number
+  northM: number
+  aglFt: number
+  gs: number
+  heading: number
+  track: number
+  fpm: number
+  accel: number
+  departure: string | null
+  arrival: string | null
+}
+
+const RAW_DEFAULTS: RawFrame = {
+  eastM: 1500,
+  northM: 300,
+  aglFt: 0,
+  gs: 10,
+  heading: 0,
+  track: 0,
+  fpm: 0,
+  accel: 0,
+  departure: 'KLAX',
+  arrival: 'KSEA',
+}
+
+/** What the detector reports on first sight of an aircraft, which is the instantaneous label. */
+async function firstSight(callsign: string, frame: Partial<RawFrame>) {
+  const { detectFlightPhase } = await import('@/utils/aircraft/flightPhaseDetector')
+  const f = { ...RAW_DEFAULTS, ...frame }
+  const lat = LAT0 + f.northM / M_PER_DEG_LAT
+  const lon = LON0 + f.eastM / M_PER_DEG_LON
+  const aircraft = {
+    callsign,
+    interpolatedLatitude: lat,
+    interpolatedLongitude: lon,
+    interpolatedAltitude: await ellipsoidalAltitude(lat, lon, 10 + f.aglFt),
+    interpolatedGroundspeed: f.gs,
+    interpolatedHeading: f.heading,
+    track: f.track,
+    verticalRate: f.fpm / 3.28084,
+    acceleration: f.accel,
+    departure: f.departure,
+    arrival: f.arrival,
+    displayTime: Date.UTC(2026, 0, 1, 12),
+  }
+  // biome-ignore lint/suspicious/noExplicitAny: partial state is enough for the detector
+  return detectFlightPhase(aircraft as any, makeContext())
+}
+
+const NO_PLAN = { departure: null, arrival: null }
+const ARRIVING = { departure: 'KLAX', arrival: 'KOAK' }
+const DEPARTING = { departure: 'KOAK', arrival: 'KLAX' }
+const ON_RUNWAY = { eastM: 1500, northM: 0, heading: 90, track: 90 }
+const PATTERN = { eastM: 1500, northM: 2000, aglFt: 1000, gs: 90, heading: 270, track: 270, ...NO_PLAN }
+const DISTANT = { eastM: 0, northM: 15000, aglFt: 3000, gs: 200, heading: 180, track: 180 }
+const CLIMB_OUT = { eastM: 4000, northM: 0, aglFt: 500, gs: 140, heading: 90, track: 90, fpm: 1000 }
+const BASE_TO_FINAL = { eastM: -1852, northM: 0, aglFt: 300, gs: 110, heading: 117, track: 117, fpm: -500 }
+const finalAt = (distNm: number) => ({ eastM: -distNm * 1852, northM: 0, aglFt: 300, gs: 130, heading: 90, track: 90 })
+
+const RAW_CASES: Array<[string, Partial<RawFrame>, string, string | null]> = [
+  // Ground, off the runway
+  ['pushback: slow with the track behind the heading', { gs: 4, track: 180 }, 'pushback', null],
+  ['taxi, not pushback, above the pushback speed', { gs: 9, track: 180 }, 'active_taxi', null],
+  ['taxi just above the stopped speed', { gs: 3 }, 'active_taxi', null],
+  ['stopped just below the stopped speed', { gs: 1 }, 'stopped_taxi', null],
+  ['holding short: stopped 330 ft from a threshold', { eastM: 0, northM: 100, gs: 1 }, 'holding_short', '09'],
+  ['stopped, not holding short, 660 ft from a threshold', { eastM: 0, northM: 200, gs: 1 }, 'stopped_taxi', null],
+  ['moving 330 ft from a threshold is taxiing', { eastM: 0, northM: 100, gs: 3 }, 'active_taxi', null],
+  ['ground below 40 kt', { gs: 39 }, 'active_taxi', null],
+  ['not ground above 40 kt', { gs: 41 }, 'unknown', null],
+  ['ground below 100 ft above the field', { aglFt: 90 }, 'active_taxi', null],
+  ['not ground above 100 ft above the field', { aglFt: 110 }, 'unknown', null],
+  // Runway surface
+  ['crossing the runway is taxiing', { eastM: 1500, northM: 0 }, 'active_taxi', null],
+  ['lined up below roll speed', { ...ON_RUNWAY, gs: 14 }, 'lined_up', '09'],
+  ['rolling at roll speed', { ...ON_RUNWAY, gs: 16 }, 'departure_roll', '09'],
+  ['accelerating on the runway', { ...ON_RUNWAY, ...ARRIVING, gs: 30, accel: 0.6 }, 'departure_roll', '09'],
+  ['slowing on the runway', { ...ON_RUNWAY, ...DEPARTING, gs: 30, accel: -0.6 }, 'landing_roll', '09'],
+  ['steady arrival below 60 kt', { ...ON_RUNWAY, ...ARRIVING, gs: 30, accel: -0.4 }, 'landing_roll', '09'],
+  ['steady arrival above 60 kt', { ...ON_RUNWAY, ...ARRIVING, gs: 70, accel: 0.4 }, 'landing_roll', '09'],
+  ['steady departure above 60 kt', { ...ON_RUNWAY, ...DEPARTING, gs: 70 }, 'departure_roll', '09'],
+  ['steady departure below 60 kt', { ...ON_RUNWAY, ...DEPARTING, gs: 30 }, 'departure_roll', '09'],
+  ['steady with no plan', { ...ON_RUNWAY, ...NO_PLAN, gs: 30 }, 'departure_roll', '09'],
+  // Finals
+  ['short final inside 2 nm', finalAt(1.9), 'short_final', '09'],
+  ['long final outside 2 nm', finalAt(2.1), 'long_final', '09'],
+  ['long final inside 6 nm', { ...finalAt(5.9), aglFt: 1500 }, 'long_final', '09'],
+  ['no final outside 6 nm', { ...finalAt(6.1), aglFt: 1500 }, 'unknown', null],
+  ['climbing on the course beyond 2 nm is not final', { ...finalAt(3), fpm: 300 }, 'departing_climb', null],
+  ['base to final: close, heading inbound, descending', BASE_TO_FINAL, 'long_final', '09'],
+  ['no base to final when level', { ...BASE_TO_FINAL, fpm: 0 }, 'unknown', null],
+  // Climbing
+  ['climbing out on the runway heading', CLIMB_OUT, 'departing_climb', '09'],
+  ['climbing off a runway end below the field', { ...CLIMB_OUT, aglFt: -20, gs: 150, fpm: 1800 }, 'departing_climb', '09'],
+  ['climbing turned away shows no runway', { ...CLIMB_OUT, heading: 180, track: 180 }, 'departing_climb', null],
+  ['not departing when the climb rate is below 200 fpm', { ...CLIMB_OUT, fpm: 150 }, 'unknown', null],
+  ['not departing beyond 10 nm', { ...CLIMB_OUT, eastM: 11 * 1852 }, 'unknown', null],
+  // Pattern
+  ['pattern: low, near, pointing at no runway', PATTERN, 'pattern', null],
+  ['pattern for a plan back to its own field', { ...PATTERN, departure: 'KSEA', arrival: 'KSEA' }, 'pattern', null],
+  ['no pattern for a plan between other fields', { ...PATTERN, departure: 'KLAX', arrival: 'KSEA' }, 'unknown', null],
+  ['pattern inside 5 nm', { ...PATTERN, northM: 4.9 * 1852, eastM: 0 }, 'pattern', null],
+  ['no pattern outside 5 nm', { ...PATTERN, northM: 5.1 * 1852, eastM: 0 }, 'unknown', null],
+  ['pattern below 2000 ft', { ...PATTERN, aglFt: 1990 }, 'pattern', null],
+  ['no pattern above 2000 ft', { ...PATTERN, aglFt: 2010 }, 'unknown', null],
+  // Distant arrival
+  ['distant arrival: heading to the airport it is filed to', { ...DISTANT, ...ARRIVING }, 'distant_arrival', null],
+  ['distant arrival: descending toward the airport', { ...DISTANT, fpm: -300 }, 'distant_arrival', null],
+  ['no distant arrival descending less than 200 fpm', { ...DISTANT, fpm: -150 }, 'unknown', null],
+  ['distant arrival 44 deg off the airport bearing', { ...DISTANT, ...ARRIVING, heading: 224 }, 'distant_arrival', null],
+  ['no distant arrival 46 deg off the airport bearing', { ...DISTANT, ...ARRIVING, heading: 226 }, 'unknown', null],
+]
+
+it.each(RAW_CASES)('raw detection, %s', async (name, frame, phase, runway) => {
+  const result = await firstSight(`RAW ${name}`, frame)
+  expect({ phase: result.phase, runway: result.runway }).toEqual({ phase, runway })
+})
+
+/** Runs the detector once a second on the states of one source, returning the phase shown each second. */
+async function detectFrom(
+  source: 'vatsim' | 'vnas',
+  seconds: number,
+  stateAt: (s: number) => Promise<{ interpolatedAltitude: number; interpolatedGroundspeed: number }>,
+): Promise<string[]> {
+  const { detectFlightPhase } = await import('@/utils/aircraft/flightPhaseDetector')
+  const startAt = Date.now()
+  const phases: string[] = []
+  for (let s = 0; s < seconds; s++) {
+    vi.setSystemTime(startAt + s * 1000)
+    const state = await stateAt(s)
+    const own = source === 'vatsim' ? { heightAboveGround: null, inContact: null, isOnGround: null } : {}
+    const aircraft = { ...state, ...own, reportedAltitude: state.interpolatedAltitude, displayTime: Date.now() }
+    const shown = [2, 1, 0].map((back) => ({
+      observedAt: Date.now() - back * (source === 'vatsim' ? 15000 : 1000),
+      groundspeed: state.interpolatedGroundspeed,
+      altitude: state.interpolatedAltitude,
+      source,
+    }))
+    // biome-ignore lint/suspicious/noExplicitAny: partial state and observations are enough for the detector
+    phases.push(detectFlightPhase(aircraft as any, makeContext(), shown as any).phase)
+  }
+  vi.setSystemTime(startAt + seconds * 1000)
+  return phases
+}
+
+it('a replay seek 30 minutes on, from short final to a line-up, reads lined_up', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(Date.UTC(2026, 0, 1, 12))
+    const final = await detectFrom('vnas', 10, () => onFinalCourse('SEEK-ON', 1.5, 480, 130, -700))
+    expect(final.at(-1)).toBe('short_final')
+    vi.setSystemTime(Date.now() + 30 * 60_000)
+    const lined = await detectFrom('vnas', 10, () => onRunway('SEEK-ON', 300, 8, 0))
+    expect(lined, lined.join(' > ')).toEqual(lined.map(() => 'lined_up'))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('a vNAS line-up whose feed is lost reads go_around on a circuit flown under VATSIM', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(Date.UTC(2026, 0, 1, 12))
+    const callsign = 'CIRCUIT'
+    const lined = await detectFrom('vnas', 10, () => onRunway(callsign, 300, 0, 0))
+    expect(lined.at(-1)).toBe('lined_up')
+    await detectFrom('vatsim', 40, (s) => onFinalCourse(callsign, -3, 10 + s * 25, 100, 1500))
+    const final = await detectFrom('vatsim', 20, () => onFinalCourse(callsign, 1.5, 480, 100, -600))
+    expect(final.at(-1)).toBe('short_final')
+    const climb = await detectFrom('vatsim', 8, () => onFinalCourse(callsign, 1, 400, 100, 1500))
+    expect(climb.at(-1), climb.join(' > ')).toBe('go_around')
   } finally {
     vi.useRealTimers()
   }

@@ -7,17 +7,14 @@ import {
   Info,
   type LucideIcon,
   Mountain,
-  Package,
   Plane,
   Sliders,
   Tag,
 } from 'lucide-react'
 import type { RegistryPageId } from '@/components/UI/settings/registry/pages'
 
-export type DrawerCategoryId = RegistryPageId | 'mods'
-
 interface DrawerCategory {
-  id: DrawerCategoryId
+  id: RegistryPageId
   name: string
   /** Label under the icon on a touch screen, where no tooltip shows */
   shortName: string
@@ -34,17 +31,16 @@ export const DRAWER_CATEGORIES: readonly DrawerCategory[] = [
   { id: 'weather', name: 'Weather', shortName: 'Weather', icon: Cloud },
   { id: 'camera', name: 'Camera & Input', shortName: 'Camera', icon: Camera },
   { id: 'storage', name: 'Storage & Replay', shortName: 'Storage', icon: HardDrive },
-  { id: 'mods', name: 'Mods', shortName: 'Mods', icon: Package },
   { id: 'developer', name: 'Developer', shortName: 'Developer', icon: Code },
   { id: 'about', name: 'About', shortName: 'About', icon: Info },
 ]
 
 interface DrawerRailProps {
   /** The category whose page is shown; null while search results or the changed settings are */
-  current: DrawerCategoryId | null
+  current: RegistryPageId | null
   /** The categories that hold a changed setting */
-  changed: ReadonlySet<DrawerCategoryId>
-  onSelect: (id: DrawerCategoryId) => void
+  changed: ReadonlySet<RegistryPageId>
+  onSelect: (id: RegistryPageId) => void
 }
 
 /** The column of icons that switches the drawer's category, with a dot on those that hold a changed setting */

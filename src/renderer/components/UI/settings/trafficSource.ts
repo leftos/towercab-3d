@@ -1,5 +1,6 @@
 import { trySave } from '@/components/UI/settings/panels/panelAction'
 import type { SharedStore } from '@/components/UI/settings/registry/types'
+import { startVatsimFeed } from '@/hooks/useVnasEvents'
 import { useAircraftTimelineStore } from '@/stores/aircraftTimelineStore'
 import { useAirportStore } from '@/stores/airportStore'
 import { useGlobalSettingsStore } from '@/stores/globalSettingsStore'
@@ -45,10 +46,10 @@ function startRealTraffic(): void {
 function startVatsim(): void {
   useRealTrafficStore.getState().stopPolling()
   const airport = useAirportStore.getState().currentAirport
-  const { resetTimestamp, setReferencePosition, startPolling } = useVatsimStore.getState()
+  const { resetTimestamp, setReferencePosition } = useVatsimStore.getState()
   resetTimestamp()
   if (airport) setReferencePosition(airport.lat, airport.lon)
-  startPolling()
+  startVatsimFeed()
 }
 
 /**

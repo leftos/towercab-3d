@@ -245,6 +245,45 @@ export const RESTING_HEIGHT_EASE_MS = 250
 export const VNAS_STOP_WINDOW_MS = 3000 // 3 seconds
 
 /**
+ * vNAS deliveries this soon (ms) after the newest sample at its exact position, or at an older sample's exact position,
+ * repeat a sample already received (overlapping subscriptions deliver a sample several times, sometimes late).
+ */
+export const REPEAT_DELIVERY_MAX_MS = 900
+
+/**
+ * A gap this long (ms) between vNAS samples restarts the groundspeed measurement: the sample after it is stored with a
+ * seeded speed, not a measured one
+ */
+export const SPEED_GAP_MS = 5000
+
+/** A vNAS aircraft drawn on at or over this (kt) is not taxiing: the highest taxi speed in the Boeing 737 FCTM */
+export const SAMPLES_END_MAX_SPEED_KTS = 30
+
+/**
+ * A vNAS aircraft that gained this much speed (kt) over VNAS_STOP_WINDOW_MS (3 s) is on a takeoff roll, not taxiing,
+ * while its last step is still faster than its stored speed
+ */
+export const SAMPLES_END_MAX_GAIN_KTS = 4
+
+/**
+ * A last step counts as faster than the stored speed only by more than this (kt): vnasStore and the timeline measure the
+ * same two points with constants 1.000004 apart, so equal speeds never compare as equal
+ */
+export const SAMPLES_END_MIN_STEP_LEAD_KTS = 0.01
+
+/** A taxiing aircraft whose samples end moves on this long (ms): covers every recorded dropout in which it carried on */
+export const SAMPLES_END_GRACE_MS = 1000
+
+/** After the grace a taxiing aircraft slows to a stand over this long (ms): an estimate, 2.6 m/s^2 from 15 kt */
+export const SAMPLES_END_RAMP_MS = 3000
+
+/**
+ * A last step slower than the one before by more than this (kt) is a repeated position delivered late, not braking:
+ * the largest real drop recorded is 7.1 kt
+ */
+export const SAMPLES_END_MAX_STEP_DROP_KTS = 10
+
+/**
  * An interval between two samples of one source up to this long (ms) counts toward the display-delay statistics
  * whether or not the aircraft moved across it.
  *
@@ -365,6 +404,39 @@ export const DISPLAY_TIME_MIN_RATE = 0.5
  * while it moves on at its speed. One VATSIM cadence, so the next report's reconciliation takes over before it ends.
  */
 export const DROP_HOLD_RELEASE_MS = 15000
+
+/** The gap to a new report closes at this share of flight speed: an estimate that reads as drift, not as a jump */
+export const REPORT_EASE_SPEED_SHARE = 0.25
+
+/** The gap to a new report closes over at least this long (ms): an estimate that keeps a small correction unseen */
+export const REPORT_EASE_MIN_MS = 3000
+
+/** The gap to a new report closes over at most this long (ms): an estimate, one VATSIM cadence */
+export const REPORT_EASE_MAX_MS = 15_000
+
+/** A gap longer than this much flight (ms) is not closed, the aircraft is redrawn: an estimate no recorded case reaches */
+export const REPORT_REDRAW_GAP_MS = 15_000
+
+/** The same for the part of a gap behind the aircraft, which would slow it too far: an estimate no recorded case reaches */
+export const REPORT_REDRAW_BEHIND_MS = 7500
+
+/** Slowest speed (m/s) a gap is measured against, so one closes for a standing aircraft too: an estimate, a brisk taxi */
+export const REPORT_EASE_MIN_SPEED_MPS = 10
+
+/** Over the groundspeed (kt), the turn (degrees a second) a heading closes at: a coordinated turn at 30 degrees of bank */
+export const REPORT_EASE_TURN_DEG_KT_PER_S = 630
+
+/** Slowest limit (degrees a second) on the turn a heading closes at, for a fast report: a standard-rate turn */
+export const REPORT_EASE_SLOWEST_TURN_LIMIT_DEG_PER_S = 3
+
+/** Fastest limit (degrees a second) on the turn a heading closes at, for a slow report: an estimate, a taxiing turn */
+export const REPORT_EASE_FASTEST_TURN_LIMIT_DEG_PER_S = 12
+
+/** Fastest climb or descent (m/s) while the height closes on a new report's: 4,000 ft/min, an estimate, a brisk climb */
+export const REPORT_EASE_MAX_CLIMB_MPS = (4000 * 0.3048) / 60
+
+/** A height gap over this (m) is not closed, the aircraft is redrawn: 3,000 ft, an estimate, 45 s at the fastest climb */
+export const REPORT_REDRAW_HEIGHT_M = 3000 * 0.3048
 
 /**
  * Amount added to the delay target when extrapolation is detected (ms).

@@ -88,6 +88,7 @@ interface SerializedAirport {
   elevation: number
   towerHeight: number
   tz: string
+  scenery: import('../types/mod').LoadedScenery | null
 }
 
 interface SerializedImagery {

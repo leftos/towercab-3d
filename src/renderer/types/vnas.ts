@@ -59,7 +59,18 @@ export interface VnasStatus {
    * null while no session is joined (and until the host has read a new session's kind).
    */
   sessionKind: VnasSessionKind | null
+  /**
+   * Which joined session this status describes: a number every session change moves on; null
+   * while no session is joined. A subscribe names it, and the host refuses one that names
+   * another session than the joined one.
+   */
+  sessionSerial: number | null
 }
+
+/**
+ * What `vnas-state-changed` carries: the new state and the serial of the session it belongs to
+ */
+export type VnasStateChange = Pick<VnasStatus, 'state' | 'sessionSerial'>
 
 /**
  * Where a joined vNAS session comes from

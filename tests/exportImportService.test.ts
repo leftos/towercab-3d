@@ -285,6 +285,22 @@ describe('importing what was exported', () => {
     await importAll(data)
     expect(device().chosenQualityLevel).toBe('low')
   })
+
+  it("keeps this device's answers to the scenery prompts, which are in no file it writes", async () => {
+    const others = { sceneryBannerDismissed: ['KOAK'], sceneryAnnounced: ['KOAK'] }
+    useSettingsStore.getState().updateUISettings(others)
+    const data = saved(exportAll())
+    const ui = at(data.localSettings, 'ui') as object
+    expect(ui).not.toHaveProperty('sceneryBannerDismissed')
+    expect(ui).not.toHaveProperty('sceneryAnnounced')
+    const answered = { sceneryBannerDismissed: ['KSFO'], sceneryAnnounced: ['KSFO', 'KMRY'] }
+    useSettingsStore.getState().updateUISettings(answered)
+
+    const result = await importAll({ ...data, localSettings: { ...data.localSettings, ui: { ...ui, ...others } } })
+
+    expect(result.success).toBe(true)
+    expect(device().ui).toMatchObject(answered)
+  })
 })
 
 describe('importing a part of a file', () => {

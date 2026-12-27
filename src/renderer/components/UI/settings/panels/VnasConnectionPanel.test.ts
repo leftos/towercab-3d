@@ -44,6 +44,7 @@ const STATUS: VnasStatus = {
   available: true,
   lastSessionEnd: null,
   sessionKind: null,
+  sessionSerial: null,
 }
 
 const DEFAULTS: VnasConnectionPanelViewProps = {

@@ -1,5 +1,17 @@
 import { WEATHER_DAYLIGHT_END_SINE, WEATHER_DAYLIGHT_START_SINE } from '@/constants'
-import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
+import {
+  CLOUD_HAZE_COVERAGE,
+  CLOUD_HAZE_VISIBILITY_M,
+  CLOUD_NOISE,
+  CLOUD_OCTAVES,
+  CLOUD_OCTAVES_FADE_COVERAGE,
+  CLOUD_PHASE,
+  CLOUD_ROLL_OFF_KNEE,
+  CLOUD_STORM,
+  CLOUD_SUN_FADE_SINE,
+  WET_GROUND_SPLASHES,
+} from '@/constants/weather'
+import { CLOUD_CELL_MAP_CELLS, STORM_MAP_REACH } from '@/utils/cloudNoise'
 
 /**
  * GLSL for the cloud and fog post-process stages drawn by `useCesiumWeatherStages`.
@@ -12,7 +24,11 @@ import { CLOUD_NOISE, WET_GROUND_SPLASHES } from '@/constants/weather'
  * in the composite, only while `u_flash` is above 0. Rain darkens the ground and
  * gives it a sheen in the composite, only while `u_wetness` is above 0, and
  * splashes on it near the terrain the camera looks at, only while `u_splashRate` is above 0 too.
- * The clouds are shaped from two cubes of noise (`utils/cloudNoise.ts`) that repeat through the sky.
+ * The clouds are shaped from two cubes of noise (`utils/cloudNoise.ts`) that repeat through the sky. A layer is
+ * either a sheet, one field of noise under a threshold, or clouds that stand apart, each on a place of the cell map
+ * with a flat base and an outline of its own; `utils/cloudForm.ts` picks which and gives the numbers.
+ * Cumulonimbus are storms of a map of their own, each a body of turrets under an anvil.
+ * Layers whose slabs overlap take turns along the ray, in the order of distance.
  * Cloud layers sit on a datum that falls away with the earth's curvature (`deckZ`),
  * mirrored on the CPU in `utils/cloudDeckGeometry.ts`.
  *
@@ -51,6 +67,13 @@ float sceneDistance(vec2 uv) {
   return min(length(eye.xyz / eye.w), SKY_DISTANCE);
 }
 
+// The place of the one full-resolution depth pixel that the cloud texel centred on uv stands for. At half resolution the
+// centre lies on the corner of four pixels; the offset picks one of them, and lies clear of the rounding at every scale.
+vec2 cloudDepthUv(vec2 uv) {
+  vec2 size = vec2(textureSize(depthTexture, 0));
+  return (floor(uv * size + 0.29) + 0.5) / size;
+}
+
 vec3 viewRayEnu(vec2 uv) {
   vec4 p = czm_inverseProjection * vec4(uv * 2.0 - 1.0, 0.0, 1.0);
   vec3 dirEye = normalize(p.xyz / p.w);
@@ -66,7 +89,7 @@ float daylight() {
   return smoothstep(${WEATHER_DAYLIGHT_START_SINE}, ${WEATHER_DAYLIGHT_END_SINE}, sunEnu().z);
 }
 
-// Neutral fog grey the cloud underside keeps, so the deck and the haze meet without a seam.
+// Neutral fog grey of the clouds' shadow side at night and under an overcast without fog.
 const vec3 FOG_GREY = vec3(0.62, 0.66, 0.70);
 
 // Colour the low sun adds to the fog, round its direction.
@@ -118,14 +141,15 @@ float fogTransmittance(vec3 ro, vec3 rd, float d) {
 }
 `
 
-/** Value noise, 0 to 1, shared by the light of a flash in the clouds and the puddles */
-const NOISE = /* glsl */ `float hash13(vec3 p3) {
+/** A hash of a place, 0 to 1: the grain of the march, and what value noise is made of */
+const HASH = /* glsl */ `float hash13(vec3 p3) {
   p3 = fract(p3 * 0.1031);
   p3 += dot(p3, p3.zyx + 31.32);
   return fract((p3.x + p3.y) * p3.z);
-}
+}`
 
-float valueNoise(vec3 x) {
+/** Value noise, 0 to 1, for the puddles */
+const VALUE_NOISE = /* glsl */ `float valueNoise(vec3 x) {
   vec3 i = floor(x);
   vec3 f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
@@ -166,11 +190,23 @@ uniform vec4 u_layer2;
 uniform vec4 u_layer3;
 // Per layer (x..w = layer 0..3): 1 when a higher BKN or OVC layer shades it from direct sun.
 uniform vec4 u_layerShade;
+// Colours of the hour, before the dimming toward night: of the sunlit side of the clouds, and of the side the sky lights.
+uniform vec3 u_sunColor;
+uniform vec3 u_skyColor;
+// Per layer (a column each): distance between its clouds in meters (0 for a sheet), size of the billows, how steeply it
+// thickens, how much darker its underside is.
+uniform mat4 u_formShape;
+// Per layer: share of the cell map filled (for a sheet, the density it holds on top of its noise; for cumulonimbus, how
+// far down the strengths of the storm map storms show), how far the billows push the surface, how upright the sides are,
+// how much narrower the body is than the top.
+uniform mat4 u_formCells;
+// Per layer (x..w = layer 0..3): how much lower than the others the lowest clouds end, and 1 for cumulonimbus.
+uniform vec4 u_formUneven;
+uniform vec4 u_formStorm;
 uniform float u_layerCount;
 uniform float u_steps;
 uniform float u_densityScale;
 uniform float u_radius;
-uniform float u_time;
 // From this frame to the noise field, fixed in the world at the noise origin: its east and north are these axes of
 // this frame, taken from the place of this frame's origin. It stays put horizontally when the anchor moves; vertically
 // it follows the deck.
@@ -183,23 +219,47 @@ uniform vec4 u_layerDriftY;
 // Noise that repeats on every axis, its values spread evenly over 0 to 1.
 uniform sampler3D u_shapeNoise;
 uniform sampler3D u_detailNoise;
+// Where clouds that stand apart are: 1 minus the root of the share claimed more strongly, and how tall each is.
+uniform sampler2D u_cellMap;
+// The same for cumulonimbus: how near the middle of the storm is, and how strong the storm is.
+uniform sampler2D u_stormMap;
 // How strongly the detail tears the clouds' edges; 0 leaves them smooth and reads no detail.
 uniform float u_erosion;
 
 const int MAX_STEPS = ${CLOUD_STAGE_MAX_STEPS};
 const float EARTH_R = 6371000.0;
-// Offset of the noise field east and north, in meters, for the layer being marched.
+// Of the layer being marched: the offset of its noise field east and north, in meters, and its form.
 vec2 g_drift = vec2(0.0);
+vec4 g_shape = vec4(0.0);
+vec4 g_cells = vec4(0.0);
+float g_uneven = 0.0;
+bool g_storm = false;
+// Of the ray: how much sunlight each octave scatters to the camera against an even spread, and 1 while the sun is up.
+vec3 g_phases = vec3(1.0);
+float g_sunUp = 0.0;
 
-${NOISE}
+${HASH}
 
+// Four octaves of value noise, 0 to 1, for the light of a flash. All corners of all octaves go through one loop whose end
+// the shader compiler cannot see. Unrolled they would need the most registers of the whole pass at once, and so make the
+// GPU work on fewer pixels at a time, flash or not.
 float fbm(vec3 p) {
+  int corners = 32 * int(min(u_steps, 1.0));
   float sum = 0.0;
   float amplitude = 0.5;
-  for (int i = 0; i < 4; i++) {
-    sum += amplitude * valueNoise(p);
-    p = p * 2.03 + vec3(17.1, 9.7, 3.3);
-    amplitude *= 0.5;
+  for (int n = 0; n < MAX_STEPS; n++) {
+    if (n >= corners) {
+      break;
+    }
+    vec3 corner = vec3(n & 1, (n >> 1) & 1, (n >> 2) & 1);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec3 weight = mix(1.0 - f, f, corner);
+    sum += amplitude * weight.x * weight.y * weight.z * hash13(floor(p) + corner);
+    if ((n & 7) == 7) {
+      p = p * 2.03 + vec3(17.1, 9.7, 3.3);
+      amplitude *= 0.5;
+    }
   }
   return sum / 0.9375;
 }
@@ -243,60 +303,231 @@ float edgeDetail(vec3 world, float hf, float dist) {
   return min(e, e * rim);
 }
 
-// Layer: x = base (m above the curved datum), y = thickness (m), z = coverage (0..1), w = active.
-float cloudDensity(vec3 p, vec4 layer) {
-  float z = deckZ(p);
-  float hf = (z - layer.x) / layer.y;
-  if (hf < 0.0 || hf > 1.0) {
-    return 0.0;
-  }
-  float edge = 1.0 - smoothstep(u_radius * 0.75, u_radius, length(p.xy));
-  if (edge <= 0.0) {
-    return 0.0;
-  }
-  float shape = smoothstep(0.0, 0.12, hf) * (1.0 - smoothstep(0.5, 1.0, hf));
-  vec3 world = vec3(noisePlace(p) + g_drift, z);
-  float dist = distance(p, u_camPosEnu);
-  float lod = max(log2(dist / ${glslFloat(CLOUD_NOISE.shapeSharpM)}), 0.0);
-  // Stretched so that the coverage threshold leaves the share of sky covered that each cover code stands for.
-  float n = clamp((billowNoise(world, lod) - ${glslFloat(CLOUD_NOISE.low)}) / ${glslFloat(CLOUD_NOISE.high - CLOUD_NOISE.low)}, 0.0, 1.0);
-  float overcastBoost = layer.z >= 0.95 ? 0.45 : 0.0;
-  float d = (n * shape + layer.z - 1.0) * ${glslFloat(CLOUD_NOISE.edgeGain)} + overcastBoost * shape;
-  // Only near an edge can the detail change anything: elsewhere it cannot lift the density above 0 or bring it below 1.
+// Tears a density near its edge with the detail noise. Only there can the detail change anything: elsewhere it cannot
+// lift the density above 0 or bring it below 1.
+float tornDensity(float d, vec3 world, float hf, float dist) {
   bool atEdge = d > -${glslFloat(DETAIL_MOST)} * u_erosion && d < 1.0 + ${glslFloat(DETAIL_LEAST)} * u_erosion;
   if (u_erosion > 0.0 && atEdge && dist < ${glslFloat(CLOUD_NOISE.detailEndM)}) {
     d += edgeDetail(world, hf, dist);
   }
-  return clamp(d, 0.0, 1.0) * edge;
+  return clamp(d, 0.0, 1.0);
+}
+
+float sheetDensity(vec3 world, float hf, float dist, float coverage) {
+  float shape = smoothstep(0.0, 0.12, hf) * (1.0 - smoothstep(0.5, 1.0, hf));
+  float lod = max(log2(dist / (${glslFloat(CLOUD_NOISE.shapeSharpM)} * g_shape.y)), 0.0);
+  // Stretched so that the coverage threshold leaves the share of sky covered that each cover code stands for.
+  float n = clamp((billowNoise(world / g_shape.y, lod) - ${glslFloat(CLOUD_NOISE.low)}) / ${glslFloat(CLOUD_NOISE.high - CLOUD_NOISE.low)}, 0.0, 1.0);
+  // Afar an overcast sheet closes up, where its thin places would line up into rows with the repeats of the noise.
+  float closed = coverage < ${glslFloat(CLOUD_NOISE.overcastCoverage)} ? 0.0 : smoothstep(5000.0, 25000.0, dist);
+  float gain = mix(g_shape.z, ${glslFloat(CLOUD_NOISE.edgeGain)}, closed);
+  return tornDensity((n * shape + coverage - 1.0) * gain + g_cells.x * shape, world, hf, dist);
+}
+
+// The depth of a point in the anvil of a storm, before the billows, and the share of its density left there. out2 is
+// the square of the way from the storm's middle to the anvil's rim, h the height as a share of the storm's own, and
+// ragged noise that runs the rim in and out.
+vec2 anvilDepth(float out2, float h, float ragged) {
+  out2 *= 1.0 + ${glslFloat(CLOUD_STORM.anvilRagged)} * (ragged - 0.5);
+  float level = h - ${glslFloat(CLOUD_STORM.anvilMiddle)};
+  // Its top is flat, and its underside rises towards the rim, steeply where it leaves the body.
+  float over = 1.0 - min(out2, 1.0);
+  float down = ${glslFloat(CLOUD_STORM.anvilDown)} + ${glslFloat(CLOUD_STORM.anvilFlare)} * over * over * over * over;
+  level /= level > 0.0 ? ${glslFloat(CLOUD_STORM.anvilUp)} : down;
+  float veil = mix(1.0, ${glslFloat(CLOUD_STORM.veilLeast)}, smoothstep(${glslFloat(CLOUD_STORM.veilFrom)}, 1.0, out2));
+  return vec2(${glslFloat(CLOUD_STORM.anvilFirm)} * (1.0 - out2 - level * level), veil);
+}
+
+// The same for a storm: a body of turrets that end the lower the farther out they stand, and its anvil on top.
+vec2 stormDepth(vec3 world, float hf, float dist) {
+  float lod = max(log2(dist / (40.0 * g_shape.x)), 0.0);
+  float lean = g_cells.w * ${glslFloat(CLOUD_STORM.lean)} * hf * hf * hf;
+  vec2 cell = textureLod(u_stormMap, (world.xy / g_shape.x - vec2(lean, 0.0)) / ${glslFloat(CLOUD_CELL_MAP_CELLS)}, lod).rg;
+  float strength = cell.y + g_cells.x - 1.0;
+  float away = (1.0 - cell.x) * ${glslFloat(STORM_MAP_REACH)};
+  float out2 = away * away / max(strength, ${glslFloat(CLOUD_STORM.leastStrength)});
+  // No bulge reaches farther out than this.
+  if (strength <= ${glslFloat(CLOUD_STORM.leastStrength)} || out2 > 2.5) {
+    return vec2(-10.0, 1.0);
+  }
+  float h = hf / (1.0 - g_uneven * (1.0 - smoothstep(0.0, ${glslFloat(CLOUD_STORM.fullStrength)}, strength)));
+  vec3 turretTile = vec3(vec2(${glslFloat(CLOUD_STORM.turretTileM)}), ${glslFloat(CLOUD_STORM.turretUpM)});
+  float turret = textureLod(u_shapeNoise, world / turretTile, 2.0).r;
+  float push = 1.0 - ${glslFloat(CLOUD_STORM.turretPush)} * (turret - 0.5);
+  float body2 = out2 * (1.0 + ${glslFloat(CLOUD_STORM.taper)} * h) / (1.0 - g_cells.w) * push;
+  float lowRoof = ${glslFloat(CLOUD_STORM.turretLow)} + ${glslFloat(CLOUD_STORM.turretSpan)} * turret;
+  float roof = mix(1.0, lowRoof, smoothstep(0.05, 0.7, body2));
+  vec2 body = vec2(1.0 - body2 - pow(h / roof, g_cells.z), 1.0);
+  if (g_cells.w <= 0.0) {
+    return body;
+  }
+  vec2 anvil = anvilDepth(out2, h, turret);
+  return anvil.x > body.x ? anvil : body;
+}
+
+// How deep a point lies in a cloud that stands apart, before the billows: 1 at the middle of its base, 0 on its
+// surface; and the share of its density left there. The first term falls evenly with the area of the cloud from its
+// middle out, the second with the height.
+vec2 cellDepth(vec3 world, float hf, float dist) {
+  if (g_storm) {
+    return stormDepth(world, hf, dist);
+  }
+  float lod = max(log2(dist / (40.0 * g_shape.x)), 0.0);
+  vec2 cell = textureLod(u_cellMap, world.xy / (${glslFloat(CLOUD_CELL_MAP_CELLS)} * g_shape.x), lod).rg;
+  float out2 = (1.0 - cell.x) * (1.0 - cell.x);
+  float top = 1.0 - g_uneven * (1.0 - cell.y);
+  return vec2(1.0 - out2 / g_cells.x - pow(hf / top, g_cells.z), 1.0);
+}
+
+// That depth with the billows in it: what the density is made from.
+float billowedDepth(float depth, vec3 world, float dist) {
+  float lod = max(log2(dist / (${glslFloat(CLOUD_NOISE.shapeSharpM)} * g_shape.y)), 0.0);
+  float n = textureLod(u_shapeNoise, world / (g_shape.y * vec3(${tileSize(CLOUD_NOISE.shapeTileM)})), lod).r - 0.5;
+  return depth + g_cells.y * n;
+}
+
+float cellDensity(vec3 world, float hf, float dist) {
+  vec2 cell = cellDepth(world, hf, dist);
+  if (cell.x < -0.5 * g_cells.y - ${glslFloat(DETAIL_MOST)} * u_erosion / g_shape.z) {
+    return 0.0;
+  }
+  float d = tornDensity(billowedDepth(cell.x, world, dist) * g_shape.z, world, hf, dist);
+  return d * smoothstep(0.0, 0.03, hf) * cell.y;
+}
+
+// Share of the layer's density left at the rim of the deck.
+float deckEdge(vec3 p) {
+  return 1.0 - smoothstep(u_radius * 0.75, u_radius, length(p.xy));
+}
+
+// Layer: x = base (m above the curved datum), y = thickness (m), z = coverage (0..1), w = active.
+float cloudDensity(vec3 p, vec4 layer) {
+  float z = deckZ(p);
+  float hf = (z - layer.x) / layer.y;
+  float edge = deckEdge(p);
+  if (hf < 0.0 || hf > 1.0 || edge <= 0.0) {
+    return 0.0;
+  }
+  vec3 world = vec3(noisePlace(p) + g_drift, z);
+  float dist = distance(p, u_camPosEnu);
+  return edge * (g_shape.x > 0.0 ? cellDensity(world, hf, dist) : sheetDensity(world, hf, dist, layer.z));
+}
+
+// Whether a cloud that stands apart can reach a point, whatever its billows; far cheaper than its density.
+bool nearCell(vec3 p, vec4 layer) {
+  float z = deckZ(p);
+  float hf = clamp((z - layer.x) / layer.y, 0.0, 1.0);
+  vec3 world = vec3(noisePlace(p) + g_drift, z);
+  return cellDepth(world, hf, distance(p, u_camPosEnu)).x > -0.5 * g_cells.y - ${glslFloat(DETAIL_MOST)} * u_erosion / g_shape.z;
+}
+
+// How much a cloud that stands apart keeps the sun from a point beside this one, 0 to 1. Its density would do so all or
+// nothing, so this grows evenly with the depth in the cloud instead.
+float cellShade(vec3 p, vec4 layer) {
+  float z = deckZ(p);
+  float hf = (z - layer.x) / layer.y;
+  if (hf > 1.0) {
+    return 0.0;
+  }
+  vec3 world = vec3(noisePlace(p) + g_drift, z);
+  float dist = distance(p, u_camPosEnu);
+  return smoothstep(-0.25, 0.6, billowedDepth(cellDepth(world, max(hf, 0.0), dist).x, world, dist));
 }
 
 // Light of a flash inside the deck: a hot core and a wide glow, broken up by the cloud between.
 vec3 flashLight(vec3 p, vec4 layer) {
   vec3 toFlash = u_flashPos - vec3(p.xy, deckZ(p));
   float d = length(toFlash);
-  float glow = 1.5 * exp(-d / 1100.0) + 0.75 / pow(1.0 + (d * d) / (3200.0 * 3200.0), 2.0);
+  // The clouds of a cumulonimbus are so wide that from the middle of one the glow has to reach farther to show.
+  float reach = d / max(1.0, g_shape.x / 6000.0);
+  float glow = 1.5 * exp(-reach / 1100.0) + 0.75 / pow(1.0 + (reach * reach) / (3200.0 * 3200.0), 2.0);
   if (glow < 0.004) {
     return vec3(0.0);
   }
   float between = cloudDensity(p + toFlash / max(d, 1.0) * min(d, 260.0), layer);
-  float lumps = fbm(vec3(noisePlace(p) + g_drift, 0.0) / 1300.0 + 7.0);
+  // On the sides of a tall cloud, lumps that kept their shape all the way up would show as stripes.
+  float lumpsZ = g_shape.x > 0.0 ? deckZ(p) : 0.0;
+  float lumps = fbm(vec3(noisePlace(p) + g_drift, lumpsZ) / 1300.0 + 7.0);
   float broken = mix(1.0, 0.3, between) * (0.35 + 1.3 * smoothstep(0.3, 0.7, lumps));
   return u_flash * glow * broken * mix(1.0, 0.55, daylight()) * vec3(0.80, 0.87, 1.0);
 }
 
-// shade: 1 under higher cover, whose sunlit end falls to the underside grey, so its tops do not shine.
-vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
-  float lightStep = layer.y * 0.3;
-  float occluder = cloudDensity(p + sun * lightStep, layer);
-  float lightT = exp(-occluder * u_densityScale * lightStep * 0.5);
-  float hf = clamp((deckZ(p) - layer.x) / layer.y, 0.0, 1.0);
-  vec3 dark = FOG_GREY;
-  vec3 bright = mix(vec3(1.0, 0.98, 0.95), FOG_GREY, shade);
-  vec3 lit = mix(dark, bright, clamp(0.35 * hf + 0.65 * lightT, 0.0, 1.0)) * (0.08 + 0.92 * daylight());
-  if (u_flash > 0.0) {
-    lit += flashLight(p, layer);
+// Henyey-Greenstein scattering against an even spread, which is 1.
+float henyey(float cosAngle, float g) {
+  return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cosAngle, 1.5);
+}
+
+// A lobe toward the sun and one back, each keeping this share of its narrowness.
+float lobes(float cosAngle, float keep) {
+  float ahead = henyey(cosAngle, ${glslFloat(CLOUD_PHASE.forward)} * keep);
+  float behind = henyey(cosAngle, -${glslFloat(CLOUD_PHASE.back)} * keep);
+  return mix(ahead, behind, ${glslFloat(CLOUD_PHASE.backShare)});
+}
+
+// 1 at right angles to the sun, so that only the view toward it and the one away from it change.
+float phase(float cosAngle, float keep) {
+  return mix(1.0, lobes(cosAngle, keep) / lobes(0.0, keep), ${glslFloat(CLOUD_PHASE.strength)});
+}
+
+// Works out what the angle between the ray and the sun decides, which is the same all along the ray.
+void takeSunAngle(vec3 rd, vec3 sun) {
+  const float KEEP = ${glslFloat(CLOUD_OCTAVES.lobes)};
+  float cosAngle = dot(rd, sun);
+  g_phases = vec3(phase(cosAngle, 1.0), phase(cosAngle, KEEP), phase(cosAngle, KEEP * KEEP));
+  g_sunUp = smoothstep(${glslFloat(CLOUD_SUN_FADE_SINE.to)}, ${glslFloat(CLOUD_SUN_FADE_SINE.from)}, sun.z);
+}
+
+// Colour of the shadow side: the sky's, and the haze's where cover or haze is thick, so the two meet without a seam.
+vec3 shadowColor(float coverage) {
+  float overcast = smoothstep(${glslFloat(CLOUD_HAZE_COVERAGE.from)}, ${glslFloat(CLOUD_HAZE_COVERAGE.to)}, coverage);
+  float seen = smoothstep(${glslFloat(CLOUD_HAZE_VISIBILITY_M.to)}, ${glslFloat(CLOUD_HAZE_VISIBILITY_M.from)}, u_visibility);
+  float hazy = u_visibility > 0.0 ? 1.0 - seen : 0.0;
+  // The tint only as far as fog is drawn: without any, nothing else in the view has it.
+  vec3 haze = mix(FOG_GREY, u_fogTint, hazy * daylight());
+  return mix(u_skyColor, haze, max(max(overcast, hazy), 1.0 - daylight()));
+}
+
+// Sunlight left at an optical depth: scattered once, and in two weaker octaves that reach deeper for light scattered
+// many times. Those are left out under an overcast, whose underside would leave the colour of the haze it meets.
+float sunlight(float tau, float coverage) {
+  const float DEPTH = ${glslFloat(CLOUD_OCTAVES.depth)};
+  const float LIGHT = ${glslFloat(CLOUD_OCTAVES.light)};
+  float plain = exp(-tau);
+  float many = g_phases.x * plain;
+  many += LIGHT * g_phases.y * exp(-DEPTH * tau);
+  many += LIGHT * LIGHT * g_phases.z * exp(-DEPTH * DEPTH * tau);
+  many /= 1.0 + LIGHT + LIGHT * LIGHT;
+  float covered = smoothstep(${glslFloat(CLOUD_OCTAVES_FADE_COVERAGE.from)}, ${glslFloat(CLOUD_OCTAVES_FADE_COVERAGE.to)}, coverage);
+  return mix(plain, many, g_sunUp * (1.0 - covered));
+}
+
+// Bends light whose strongest channel is over the knee toward 1, and keeps its hue.
+vec3 rollOff(vec3 light) {
+  const float KNEE = ${glslFloat(CLOUD_ROLL_OFF_KNEE)};
+  float most = max(light.r, max(light.g, light.b));
+  if (most <= KNEE) {
+    return light;
   }
-  return lit;
+  float bent = KNEE + (1.0 - KNEE) * (1.0 - exp(-(most - KNEE) / (1.0 - KNEE)));
+  return light * (bent / most);
+}
+
+// shade: 1 under higher cover, whose sunlit end falls to the colour of the shadow side, so its tops do not shine.
+vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
+  // A tall cloud is looked through over a part of its width instead, and never blacker than the thickest sheet.
+  bool cells = g_shape.x > 0.0;
+  float lightStep = cells ? min(layer.y * 0.3, g_shape.x * 0.07) : layer.y * 0.3;
+  vec3 towardsSun = p + sun * lightStep;
+  float occluder = cells ? cellShade(towardsSun, layer) : cloudDensity(towardsSun, layer);
+  float tau = occluder * min(u_densityScale * lightStep * 0.5, 3.6);
+  float hf = clamp((deckZ(p) - layer.x) / layer.y, 0.0, 1.0);
+  vec3 sky = shadowColor(layer.z);
+  vec3 dark = sky * (1.0 - g_shape.w * (1.0 - smoothstep(0.0, 0.7, hf)));
+  vec3 bright = mix(u_sunColor, sky, shade);
+  float share = 0.35 * hf + 0.65 * sunlight(tau, layer.z);
+  // Toward the sun the share passes 1, and the glow goes on top, but not under higher cover.
+  vec3 lit = mix(dark, bright, min(share, 1.0)) + bright * max(share - 1.0, 0.0) * (1.0 - shade);
+  return rollOff(lit * (0.08 + 0.92 * daylight()));
 }
 
 vec4 layerAt(int i) {
@@ -318,6 +549,15 @@ vec2 layerDrift(int i) {
   if (i == 1) return vec2(u_layerDriftX.y, u_layerDriftY.y);
   if (i == 2) return vec2(u_layerDriftX.z, u_layerDriftY.z);
   return vec2(u_layerDriftX.w, u_layerDriftY.w);
+}
+
+// Makes layer i the one the density and the light are taken of.
+void takeForm(int i) {
+  g_drift = layerDrift(i);
+  g_shape = u_formShape[i];
+  g_cells = u_formCells[i];
+  g_uneven = u_formUneven[i];
+  g_storm = u_formStorm[i] > 0.0;
 }
 
 // Exit distance of the ray from the cylinder of radius u_radius around the airport.
@@ -363,9 +603,9 @@ vec2 belowLevel(vec3 ro, vec3 rd, float h) {
   return vec2(min(r0, r1), max(r0, r1));
 }
 
-// Marches the ray's first stretch through the curved slab of one layer, inside the deck's cylinder.
-void marchLayer(vec3 ro, vec3 rd, float tScene, vec4 layer, float shade, float jitter, vec3 sun,
-                inout float transmittance, inout vec3 color, inout float weightedT, inout float weightSum) {
+// The ray's first stretch through the curved slab of one layer, inside the deck's cylinder, as (from, to); empty when
+// to is not above from.
+vec2 layerStretch(vec3 ro, vec3 rd, float tScene, vec4 layer) {
   vec2 inTop = belowLevel(ro, rd, layer.x + layer.y);
   float t0 = max(inTop.x, 0.0);
   float t1 = min(inTop.y, min(tScene, cylinderExit(ro, rd)));
@@ -377,69 +617,145 @@ void marchLayer(vec3 ro, vec3 rd, float tScene, vec4 layer, float shade, float j
       t1 = under.x;
     }
   }
-  if (t1 <= t0) {
-    return;
-  }
-  float dt = (t1 - t0) / u_steps;
-  float t = t0 + dt * jitter;
-  for (int i = 0; i < MAX_STEPS; i++) {
-    if (float(i) >= u_steps || transmittance < 0.01) {
-      break;
-    }
-    vec3 p = ro + rd * t;
-    float density = cloudDensity(p, layer);
-    if (density > 0.0) {
-      float alpha = 1.0 - exp(-density * u_densityScale * dt);
-      float contribution = transmittance * alpha;
-      color += contribution * cloudLight(p, layer, shade, sun);
-      weightedT += contribution * t;
-      weightSum += contribution;
-      transmittance *= 1.0 - alpha;
-    }
-    t += dt;
-  }
+  return vec2(t0, t1);
 }
 
-// Number of the first count layers whose base is at or below the camera's height on the curved datum.
-int layersBelow(float camZ, int count) {
-  int below = 0;
+// What a ray has gathered: the light and what still shows behind it, and the distance of the light, weighted by it.
+struct Gathered {
+  float transmittance;
+  vec3 color;
+  float weightedT;
+  float weightSum;
+};
+
+// Adds a step of length dt at distance t along the ray.
+void gather(inout Gathered got, vec3 p, vec4 layer, float shade, vec3 sun, float t, float dt) {
+  float density = cloudDensity(p, layer);
+  if (density <= 0.0) {
+    return;
+  }
+  float alpha = 1.0 - exp(-density * u_densityScale * dt);
+  float contribution = got.transmittance * alpha;
+  got.color += contribution * cloudLight(p, layer, shade, sun);
+  if (u_flash > 0.0) {
+    got.color += contribution * flashLight(p, layer);
+  }
+  got.weightedT += contribution * t;
+  got.weightSum += contribution;
+  got.transmittance *= 1.0 - alpha;
+}
+
+// Marches a sheet from one distance to at least another, in the even steps its whole stretch is crossed in, and returns
+// where the next step starts.
+float marchSheet(vec3 ro, vec3 rd, vec2 stretch, vec2 part, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
+  float dt = (stretch.y - stretch.x) / u_steps;
+  float step = floor((part.x - stretch.x) / dt + 0.5);
+  for (int i = 0; i < MAX_STEPS; i++) {
+    float from = stretch.x + dt * step;
+    if (step >= u_steps || from >= part.y || got.transmittance < 0.01) {
+      break;
+    }
+    float t = from + dt * jitter;
+    gather(got, ro + rd * t, layer, shade, sun, t, dt);
+    step += 1.0;
+  }
+  return step >= u_steps ? stretch.y : stretch.x + dt * step;
+}
+
+const int CELL_FINE_STEPS = 4;
+// The steps grow with the distance plus this, meters.
+const float CELL_STEP_M = 4000.0;
+// Share of the preset's steps taken before the finer ones.
+const float CELL_STEP_SHARE = 0.75;
+
+// The same for clouds that stand apart. They leave most of the way clear, so it is crossed in steps that only ask
+// whether one is near, and each step with one near at either end is taken again in finer ones.
+float marchCells(vec3 ro, vec3 rd, vec2 stretch, vec2 part, vec4 layer, float shade, float jitter, vec3 sun, inout Gathered got) {
+  float growth = pow((stretch.y + CELL_STEP_M) / (stretch.x + CELL_STEP_M), 1.0 / (CELL_STEP_SHARE * u_steps));
+  float from = part.x;
+  float next = (from + CELL_STEP_M) * (from > stretch.x ? growth : pow(growth, jitter));
+  bool nearFrom = nearCell(ro + rd * from, layer);
+  for (int i = 0; i < MAX_STEPS; i++) {
+    if (from >= stretch.y || got.transmittance < 0.01) {
+      break;
+    }
+    // A stretch that barely grazes the slab would have steps too short to come any farther.
+    float to = min(max(next - CELL_STEP_M, from + 1.0), stretch.y);
+    bool nearTo = nearCell(ro + rd * to, layer);
+    if (nearFrom || nearTo) {
+      // Past the end of its part only a clear way is crossed, which no other layer needs to wait for.
+      if (from >= part.y) {
+        break;
+      }
+      float dt = (to - from) / float(CELL_FINE_STEPS);
+      for (int k = 0; k < CELL_FINE_STEPS; k++) {
+        float t = from + dt * (float(k) + jitter);
+        gather(got, ro + rd * t, layer, shade, sun, t, dt);
+      }
+    }
+    from = to;
+    nearFrom = nearTo;
+    next *= growth;
+  }
+  return from;
+}
+
+// The least of the distances the marches through the layers have come to.
+float least(vec4 at) {
+  return min(min(at.x, at.y), min(at.z, at.w));
+}
+
+// Turns the layers can take on a ray: each is one step at least.
+const int MAX_TURNS = 4 * MAX_STEPS;
+
+// Marches the ray through all layers in the order of distance: always on through the layer whose march has come least
+// far, until it has passed the next one. Layers whose slabs do not overlap are so marched whole, one after the other;
+// those that do take turns, a step or a few at a time.
+void marchLayers(vec3 ro, vec3 rd, float tScene, float jitter, vec3 sun, inout Gathered got) {
+  // Per layer how far its march has come, SKY_DISTANCE once it has ended.
+  vec4 at = vec4(SKY_DISTANCE);
+  int count = int(u_layerCount);
   for (int j = 0; j < 4; j++) {
-    if (j < count && layerAt(j).x <= camZ) {
-      below++;
+    if (j < count) {
+      vec2 stretch = layerStretch(ro, rd, tScene, layerAt(j));
+      at = mix(at, vec4(stretch.y > stretch.x ? stretch.x : SKY_DISTANCE), equal(ivec4(0, 1, 2, 3), ivec4(j)));
     }
   }
-  return below;
+  for (int n = 0; n < MAX_TURNS; n++) {
+    float here = least(at);
+    if (here >= SKY_DISTANCE || got.transmittance < 0.01) {
+      break;
+    }
+    int j = at.x == here ? 0 : at.y == here ? 1 : at.z == here ? 2 : 3;
+    bvec4 own = equal(ivec4(0, 1, 2, 3), ivec4(j));
+    float others = least(mix(at, vec4(SKY_DISTANCE), own));
+    takeForm(j);
+    vec4 layer = layerAt(j);
+    vec2 stretch = layerStretch(ro, rd, tScene, layer);
+    // On by one step at least where another layer has come as far.
+    vec2 part = vec2(here, min(max(others, here + 1.0), stretch.y));
+    float came = g_shape.x > 0.0 ? marchCells(ro, rd, stretch, part, layer, layerShade(j), jitter, sun, got)
+                                 : marchSheet(ro, rd, stretch, part, layer, layerShade(j), jitter, sun, got);
+    at = mix(at, vec4(came >= stretch.y ? SKY_DISTANCE : came), own);
+  }
 }
 
 void main() {
   vec2 uv = v_textureCoordinates;
   vec3 ro = u_camPosEnu;
   vec3 rd = viewRayEnu(uv);
-  float tScene = sceneDistance(uv);
+  float tScene = sceneDistance(cloudDepthUv(uv));
   vec3 sun = sunEnu();
-  float jitter = hash13(vec3(gl_FragCoord.xy, fract(u_time) * 97.0));
+  float jitter = hash13(vec3(gl_FragCoord.xy, 0.0));
 
-  float transmittance = 1.0;
-  vec3 color = vec3(0.0);
-  float weightedT = 0.0;
-  float weightSum = 0.0;
-  int count = int(u_layerCount);
-  int below = layersBelow(deckZ(ro), count);
-  // Layers arrive sorted by base, lowest first. A ray meets the layers under the camera from the
-  // highest down and the ones over it from the lowest up, whatever its slope: on the curved deck a
-  // ray that starts downward still rises into the layers above it.
-  for (int k = 0; k < 4; k++) {
-    if (k >= count) {
-      break;
-    }
-    int i = k < below ? below - 1 - k : k;
-    g_drift = layerDrift(i);
-    marchLayer(ro, rd, tScene, layerAt(i), layerShade(i), jitter, sun, transmittance, color, weightedT, weightSum);
-  }
+  takeSunAngle(rd, sun);
+  Gathered got = Gathered(1.0, vec3(0.0), 0.0, 0.0);
+  marchLayers(ro, rd, tScene, jitter, sun, got);
 
-  float alpha = 1.0 - transmittance;
-  if (weightSum > 0.0) {
-    float fogT = fogTransmittance(ro, rd, weightedT / weightSum);
+  float alpha = 1.0 - got.transmittance;
+  vec3 color = got.color;
+  if (got.weightSum > 0.0) {
+    float fogT = fogTransmittance(ro, rd, got.weightedT / got.weightSum);
     color = color * fogT + fogColor(rd) * (1.0 - fogT) * alpha;
   }
   out_FragColor = vec4(color, alpha);
@@ -539,6 +855,8 @@ vec3 splashLight(vec3 rd, float dist, float wet) {
 export const WEATHER_COMPOSITE_FS = /* glsl */ `
 ${COMMON}
 uniform sampler2D cloudTexture;
+// 1 to hold the clouds' edges to the scene's, 0 for a plain bilinear upsample.
+uniform float u_depthAwareUpsample;
 // Peak of the glow a flash adds to open sky, 0 under a broken or overcast layer.
 uniform float u_skyGlowPeak;
 // Wet ground: 0 (dry) to 1 (soaked), and its look: x darkening, y sky sheen, z mirrored light, w puddles.
@@ -559,9 +877,66 @@ uniform vec2 u_splashOffset;
 // The terrain height where the view line meets the ground, in the frame's axes, meters, and 1 when it is known, else 0.
 uniform vec2 u_splashGround;
 
-${NOISE}
+${HASH}
+
+${VALUE_NOISE}
 
 ${SPLASHES}
+
+// How far a cloud texel's scene distance may be from the pixel's, as a share of the larger: in full up to LIKE_FULL,
+// not at all from LIKE_NONE.
+const float LIKE_FULL = 0.05;
+const float LIKE_NONE = 0.1;
+
+// The weights of four cloud texels, given their places, by how alike their scene distances and the pixel's are. Sky is
+// like sky alone. Without a texel alike, the nearest in distance.
+vec4 depthAwareWeights(vec4 weights, vec4 us, vec4 vs, float dist) {
+  vec4 dists = vec4(
+    sceneDistance(cloudDepthUv(vec2(us.x, vs.x))),
+    sceneDistance(cloudDepthUv(vec2(us.y, vs.y))),
+    sceneDistance(cloudDepthUv(vec2(us.z, vs.z))),
+    sceneDistance(cloudDepthUv(vec2(us.w, vs.w)))
+  );
+  vec4 gaps = abs(dists - dist) / max(dists, vec4(dist));
+  gaps += abs(step(SKY_DISTANCE, dists) - step(SKY_DISTANCE, dist));
+  if (all(lessThanEqual(gaps, vec4(LIKE_FULL)))) {
+    return weights;
+  }
+  vec4 alike = weights * (1.0 - smoothstep(LIKE_FULL, LIKE_NONE, gaps));
+  float total = dot(alike, vec4(1.0));
+  if (total < 1.0e-4) {
+    alike = vec4(lessThanEqual(gaps, vec4(min(min(gaps.x, gaps.y), min(gaps.z, gaps.w)))));
+    total = dot(alike, vec4(1.0));
+  }
+  return alike / total;
+}
+
+// The clouds at a pixel, from the four cloud texels round it. Their colour is premultiplied, so it is weighted with the
+// alpha.
+vec4 upsampledCloud(vec2 uv, float dist) {
+  ivec2 size = textureSize(cloudTexture, 0);
+  vec2 at = uv * vec2(size) - 0.5;
+  vec2 f = fract(at);
+  ivec2 low = clamp(ivec2(floor(at)), ivec2(0), size - 1);
+  ivec2 high = clamp(ivec2(floor(at)) + 1, ivec2(0), size - 1);
+  mat4 clouds = mat4(
+    texelFetch(cloudTexture, low, 0),
+    texelFetch(cloudTexture, ivec2(high.x, low.y), 0),
+    texelFetch(cloudTexture, ivec2(low.x, high.y), 0),
+    texelFetch(cloudTexture, high, 0)
+  );
+  // Nothing to weigh in a clear part of the sky, nor while there are no clouds.
+  if (clouds == mat4(0.0)) {
+    return vec4(0.0);
+  }
+  vec4 weights = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+  if (u_depthAwareUpsample > 0.5) {
+    vec2 from = (vec2(low) + 0.5) / vec2(size);
+    vec2 to = (vec2(high) + 0.5) / vec2(size);
+    weights = depthAwareWeights(weights, vec4(from.x, to.x, from.x, to.x), vec4(from.y, from.y, to.y, to.y), dist);
+  }
+  return clouds * weights;
+}
 
 // Soft glow low in the sky, gone 20 degrees either side of the flash and 20 degrees up.
 float skyGlowAt(vec3 rd) {
@@ -786,8 +1161,8 @@ bool insideCab(vec3 p) {
 void main() {
   vec2 uv = v_textureCoordinates;
   vec4 scene = texture(colorTexture, uv);
-  vec4 cloud = texture(cloudTexture, uv);
   float dist = sceneDistance(uv);
+  vec4 cloud = upsampledCloud(uv, dist);
   vec3 rd = viewRayEnu(uv);
   // Nothing nearer than 6 m is wet or lit, so the tower cab stays as it is.
   vec3 p = vec3(0.0);

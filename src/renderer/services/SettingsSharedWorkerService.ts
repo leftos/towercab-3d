@@ -8,14 +8,16 @@
  * data flow to insets for:
  * - Settings (Cesium, graphics, camera, etc.)
  * - Weather data (fog, clouds)
- * - Airport info
+ * - Airport info, with the airport's scenery
  * - Aircraft observations (for inset-local interpolation)
  *
  * @see shared-data.worker.ts - SharedWorker implementation
  * @see useSharedWorkerConsumer - Inset consumer hook
  */
 
+import { modService } from '@/services/ModService'
 import { serializedWeather } from '@/utils/serializedWeather'
+import { insetTowerHeight } from '@/utils/towerHeight'
 import { registerBroadcastCallbacks } from '../stores/aircraftTimelineStore'
 import { useAirportStore } from '../stores/airportStore'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
@@ -261,7 +263,11 @@ class SettingsSharedWorkerService {
     const unsubAirport = useAirportStore.subscribe((state, prevState) => {
       if (!this.hasInsets()) return
 
-      if (state.currentAirport !== prevState.currentAirport || state.towerHeight !== prevState.towerHeight) {
+      if (
+        state.currentAirport !== prevState.currentAirport ||
+        state.towerHeight !== prevState.towerHeight ||
+        state.customTowerPosition?.viewOrigin?.height !== prevState.customTowerPosition?.viewOrigin?.height
+      ) {
         this.postMessage({
           type: 'airport-update',
           payload: this.serializeAirport(),
@@ -270,6 +276,18 @@ class SettingsSharedWorkerService {
       }
     })
     this.unsubscribers.push(unsubAirport)
+
+    // Registry changes, so an inset gets the scenery of an airport chosen before the mods loaded
+    const unsubRegistry = modService.subscribe(() => {
+      if (!this.hasInsets() || !useAirportStore.getState().currentAirport) return
+
+      this.postMessage({
+        type: 'airport-update',
+        payload: this.serializeAirport(),
+        source: 'main',
+      })
+    })
+    this.unsubscribers.push(unsubRegistry)
   }
 
   /**
@@ -346,8 +364,9 @@ class SettingsSharedWorkerService {
       latitude: airport.lat,
       longitude: airport.lon,
       elevation: airport.elevation ?? 0,
-      towerHeight: airportState.towerHeight,
+      towerHeight: insetTowerHeight(airportState.towerHeight, airportState.customTowerPosition),
       tz: airport.tz ?? '',
+      scenery: modService.getInsetScenery(airport.icao),
     }
   }
 

@@ -5,6 +5,11 @@ All notable changes to TowerCab 3D will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- KSFO, KLAX, KDEN, KOAK, KSJC, KSMF, KMRY and KSTS have their real control towers, with landmarks such as KLAX's Theme Building and KDEN's tented terminal, modelled as they stand today and lit at night.
+- New **Official scenery** page in **Mods and Scenery** (desktop app) downloads, updates and removes detailed airport buildings; a badge on the button counts updates.
+- Picking an airport that has official scenery now offers the download in a banner, and the airport list marks those airports.
+- Scenery mods can replace an airport's generic 3D buildings with hand-made models, lit after dusk and with flashing obstruction lights, in the main view and in insets.
+- A checker for scenery mods comes with the app and finds faults before you load a mod; the modding guide now walks through making one.
 - Rain now leaves droplets and running streaks on the tower cab windows; the new **Droplets on the glass** switch turns them off.
 - Click or tap an aircraft's label to follow it, in the main view and in insets.
 - New **Graphics Quality** choice at the top of Settings → Scene sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
@@ -17,19 +22,26 @@ All notable changes to TowerCab 3D will be documented in this file.
 - In Settings, a dot marks each page you changed, links jump to its sections, and **Restart now** saves your changes and restarts the app.
 - Expert settings stay out of the way until you turn on **Show advanced**, and tags show what applies to all devices or needs a restart.
 - The Cesium token, Google Maps key and RealTraffic license key now show as dots until you press **Show**.
+- Mods moved from Settings to their own **Mods and Scenery** screen in the bottom bar, which also says how to fix a mod that did not load.
+- The Mac app is now signed and notarized by Apple, so it opens like any other app, without the Terminal command.
 - Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and glow softly toward a low sun.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
 - With three or more insets open, they now take turns drawing when the main view cannot keep up, which keeps the main view smoother.
 - New installs and **Reset** now start with settings that suit the device, with 3D buildings on for computers and iPads; your own settings stay as they are.
 - Edge smoothing, ambient occlusion, HDR and aircraft outlines now take effect at once, without restarting the app.
 - Rain and snow now fall behind buildings and stay out of the tower cab, follow the reported rate, fade in and out, and slow the app far less.
+- Insets now show the reported rain, snow and lightning too, with fewer drops the smaller they are.
 - In rain the ground turns dark and wet, with puddles, reflections and splashes near the camera; it dries within 10 minutes after the rain.
 - **Weather quality** now also sets how much rain and snow is drawn: Medium draws 75% and Low 45% of what High draws.
 - The label of the aircraft you follow has a dark blue box, and labels are spaced by their real size.
+- The tower camera now stands at the real cab height at 292 US airports, mostly about 10 m lower; views you moved or saved stay as they were.
 - Fog is now as thick as the reported visibility says: things farther away than that are practically gone, where before you saw well past it.
 - A weather report that gives a vertical visibility (VV) now hides the sky in fog, instead of letting it show through overhead.
 - The interpolated weather line now marks thunderclouds and towering clouds, as in SCT045CB.
 - Clouds now billow with ragged edges (smooth at Low **Weather Quality**), and drawing them slows the app far less.
+- Clouds now take the shape the report calls for: flat low decks, separate fair-weather clouds, tall towering ones, and thunderclouds with an anvil.
+- Clouds now take the light of the hour: cream under a low sun, orange at sunset, with thin edges that glow toward the sun.
+- Clouds no longer shimmer, and at High **Weather quality** their edges follow buildings, hills and aircraft exactly.
 - Clouds now drift with the reported wind, faster the higher they are, and stand still when it is calm.
 - Lightning now lights the clouds from inside and the ground from its direction, every 4 to 12 seconds in a storm, instead of whitening the screen.
 - Lit windows on 3D buildings follow the airport's local time: terminals stay lit, while homes, offices, schools and shops go mostly dark late at night.
@@ -40,11 +52,28 @@ All notable changes to TowerCab 3D will be documented in this file.
 
 ### Fixed
 - Importing settings now changes only what you ticked, and importing several airports keeps all of them.
+- The tower and orbit cameras no longer jump up and stay there while the ground loads again after an airport switch or a flattening change.
+- Custom tower models now stay on the ground when terrain flattening changes it, instead of standing up to a metre too low.
+- **Flatten Airport Runways** now also levels the taxiways and aprons it left out at almost every airport, and small airports with a single paved area.
+- Runways whose data lacks a height, as at Chicago O'Hare, no longer sink into a deep trench with **Flatten Airport Runways** on.
 - A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.
 - Label and traffic settings no longer go back to old values each time the app starts.
 - A leader line length with a half in it no longer stops every shared setting from being saved.
+- Aircraft no longer freeze when the PC clock is set back while vNAS updates are coming in.
+- A taxiing vNAS aircraft whose updates stop now slows to a stand within a few metres instead of sliding on for up to 30 seconds.
+- An aircraft that leaves vNAS coverage now eases onto its next VATSIM position over a few seconds instead of jumping there.
+- Aircraft whose VATSIM updates come late now ease onto the new position instead of jumping to it.
+- A moving aircraft no longer vanishes for up to 15 seconds when the vNAS connection drops.
+- Live VATSIM aircraft no longer show up among the simulated ones in a YAAT or Sweatbox session.
+- vNAS updates for your airport no longer stay missing after the CRC or YAAT session changes.
+- When only the airport's vNAS updates fail to start, the app no longer says the sign-in failed.
+- A departure slowing onto the runway no longer reads **Roll Out** in the Nearby Aircraft list with vNAS or RealTraffic; it reads **Lined Up**, then **Rolling**.
+- An aircraft still on the runway no longer reads **Climbing** or **Go Around** in the Nearby Aircraft list.
+- An old or foreign sign-in link no longer breaks a vNAS sign-in in progress; the app says so and keeps waiting for the right one.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
+- Closing or reloading the page on another device now frees its place in the queue for converting aircraft models.
+- Aircraft models converted by an older version of the app are now converted again when another device asks for them.
 - Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.
 - Picking a different airport after a restart no longer resets the last airport's saved view and insets.
 - Bookmarks and default views are now always kept after a restart, also when you change nothing else.

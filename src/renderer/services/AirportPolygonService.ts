@@ -41,6 +41,38 @@ function feetToMeters(feet: number): number {
   return feet * 0.3048
 }
 
+/** The heights a runway is flattened to at its two ends, in feet MSL. */
+interface RunwayEndHeights {
+  lowFt: number
+  highFt: number
+}
+
+/**
+ * The heights to flatten a runway to: an end without a height takes the other end's, and a runway
+ * without any takes the airport's field elevation.
+ *
+ * @returns Both heights, or null when nothing is known
+ */
+function resolveEndHeights(runway: Runway, fieldElevationFt: number | null): RunwayEndHeights | null {
+  const low = runway.lowEnd.elevationFt
+  const high = runway.highEnd.elevationFt
+  const lowFt = low ?? high ?? fieldElevationFt
+  const highFt = high ?? low ?? fieldElevationFt
+  return lowFt === null || highFt === null ? null : { lowFt, highFt }
+}
+
+/** The heights the field elevation is averaged from: every known end, else what the runways are flattened to. */
+function fieldHeightsFt(runways: Runway[], fieldElevationFt: number | null): number[] {
+  const known = runways
+    .flatMap((runway) => [runway.lowEnd.elevationFt, runway.highEnd.elevationFt])
+    .filter((height) => height !== null)
+  if (known.length > 0) return known
+  return runways.flatMap((runway) => {
+    const heights = resolveEndHeights(runway, fieldElevationFt)
+    return heights ? [heights.lowFt, heights.highFt] : []
+  })
+}
+
 /**
  * Calculate the field elevation from runway threshold data
  *
@@ -49,22 +81,14 @@ function feetToMeters(feet: number): number {
  * This is more accurate than the apt.dat reference elevation which can be wrong.
  *
  * @param runways - Array of runway data
- * @returns Field elevation in meters, or undefined if runways have large elevation differences
+ * @param fieldElevationFt - The airport's field elevation in feet MSL, used when no end has a height
+ * @returns Average elevation in meters and whether the airport is flat, or null when no height is known
  */
-function calculateFieldElevation(runways: Runway[]): { elevation: number; isFlat: boolean } | null {
-  if (runways.length === 0) return null
-
-  // Collect all threshold elevations
-  const elevations: number[] = []
-  for (const runway of runways) {
-    if (runway.lowEnd.elevationFt !== 0) {
-      elevations.push(feetToMeters(runway.lowEnd.elevationFt))
-    }
-    if (runway.highEnd.elevationFt !== 0) {
-      elevations.push(feetToMeters(runway.highEnd.elevationFt))
-    }
-  }
-
+function calculateFieldElevation(
+  runways: Runway[],
+  fieldElevationFt: number | null,
+): { elevation: number; isFlat: boolean } | null {
+  const elevations = fieldHeightsFt(runways, fieldElevationFt).map(feetToMeters)
   if (elevations.length === 0) return null
 
   const minElev = Math.min(...elevations)
@@ -110,6 +134,39 @@ function interpolateHeading(heading1: number, heading2: number, t: number): numb
   return ((result % 360) + 360) % 360
 }
 
+/** A runway's heights in meters above the WGS84 ellipsoid, as terrain flattening uses them. */
+interface EllipsoidalElevations {
+  average: number
+  low: number
+  high: number
+}
+
+/**
+ * Convert a runway's end heights from MSL to ellipsoidal, each at its own position for an accurate
+ * geoid lookup, and their average at the runway's midpoint
+ *
+ * @returns The elevations, or null (logged) when one is not finite, so that no NaN reaches the terrain
+ */
+function ellipsoidalElevations(runway: Runway, { lowFt, highFt }: RunwayEndHeights): EllipsoidalElevations | null {
+  const { lowEnd, highEnd } = runway
+  const midLat = (lowEnd.lat + highEnd.lat) / 2
+  const midLon = (lowEnd.lon + highEnd.lon) / 2
+  const elevations = {
+    average: geoidService.mslToEllipsoidal(midLat, midLon, feetToMeters((lowFt + highFt) / 2)),
+    low: geoidService.mslToEllipsoidal(lowEnd.lat, lowEnd.lon, feetToMeters(lowFt)),
+    high: geoidService.mslToEllipsoidal(highEnd.lat, highEnd.lon, feetToMeters(highFt)),
+  }
+  if (!Object.values(elevations).every(Number.isFinite)) {
+    console.error(`[AirportPolygonService] INVALID ELEVATION in runway ${runway.ident}:`, {
+      ...elevations,
+      lowFt,
+      highFt,
+    })
+    return null
+  }
+  return elevations
+}
+
 /**
  * Create a runway polygon from runway data using intermediate edge points
  *
@@ -117,27 +174,34 @@ function interpolateHeading(heading1: number, heading2: number, t: number): numb
  * runway edges to handle runways where headings differ at each end.
  *
  * @param runway - Runway data from RunwayService
+ * @param fieldElevationFt - The airport's field elevation in feet MSL, or null when unknown
  * @param blendDistance - Edge blend distance in meters
- * @returns Flattening polygon for the runway
+ * @returns Flattening polygon for the runway, or null without coordinates or any known height
  */
-function createRunwayPolygon(runway: Runway, blendDistance: number): FlatteningPolygon | null {
+function createRunwayPolygon(
+  runway: Runway,
+  fieldElevationFt: number | null,
+  blendDistance: number,
+): FlatteningPolygon | null {
   const { lowEnd, highEnd, widthFt } = runway
 
   // Skip runways without valid coordinates
   if (lowEnd.lat === 0 && lowEnd.lon === 0) return null
   if (highEnd.lat === 0 && highEnd.lon === 0) return null
 
+  const heights = resolveEndHeights(runway, fieldElevationFt)
+  if (!heights) {
+    console.warn(
+      `[AirportPolygonService] Runway ${runway.ident} is not flattened: neither its ends nor the airport have a height`,
+    )
+    return null
+  }
+
+  const elevations = ellipsoidalElevations(runway, heights)
+  if (!elevations) return null
+
   // Calculate runway width in meters (half on each side) plus buffer
   const halfWidthMeters = feetToMeters(widthFt) / 2 + WIDTH_BUFFER_METERS
-
-  // Use average elevation of both ends
-  // Convert from MSL to ellipsoidal for terrain flattening
-  // Use runway midpoint for geoid lookup
-  const midLat = (lowEnd.lat + highEnd.lat) / 2
-  const midLon = (lowEnd.lon + highEnd.lon) / 2
-  const averageElevationFt = (lowEnd.elevationFt + highEnd.elevationFt) / 2
-  const elevationMetersMsl = feetToMeters(averageElevationFt)
-  const elevationMeters = geoidService.mslToEllipsoidal(midLat, midLon, elevationMetersMsl)
 
   const lowHeading = lowEnd.headingTrue
 
@@ -195,41 +259,17 @@ function createRunwayPolygon(runway: Runway, blendDistance: number): FlatteningP
     leftEdge[0], // Close the ring
   ]
 
-  // Calculate individual end elevations for gradient
-  // Convert from MSL to ellipsoidal for terrain flattening
-  // Use each end's position for accurate geoid lookup
-  const lowElevationMetersMsl = feetToMeters(lowEnd.elevationFt)
-  const highElevationMetersMsl = feetToMeters(highEnd.elevationFt)
-  const lowElevationMeters = geoidService.mslToEllipsoidal(lowEnd.lat, lowEnd.lon, lowElevationMetersMsl)
-  const highElevationMeters = geoidService.mslToEllipsoidal(highEnd.lat, highEnd.lon, highElevationMetersMsl)
-
-  // Validate elevations to prevent NaN propagation in terrain flattening
-  if (
-    !Number.isFinite(elevationMeters) ||
-    !Number.isFinite(lowElevationMeters) ||
-    !Number.isFinite(highElevationMeters)
-  ) {
-    console.error(`[AirportPolygonService] INVALID ELEVATION in runway ${runway.ident}:`, {
-      elevationMeters,
-      lowElevationMeters,
-      highElevationMeters,
-      lowEnd: lowEnd.elevationFt,
-      highEnd: highEnd.elevationFt,
-    })
-    return null
-  }
-
   return {
     id: `runway-${runway.ident}`,
     vertices,
-    elevation: elevationMeters, // Average, used as fallback
+    elevation: elevations.average, // Used as fallback
     blendDistance,
     source: 'runway',
     // Gradient data for elevation interpolation along runway
     gradientStart: [lowEnd.lon, lowEnd.lat],
     gradientEnd: [highEnd.lon, highEnd.lat],
-    startElevation: lowElevationMeters,
-    endElevation: highElevationMeters,
+    startElevation: elevations.low,
+    endElevation: elevations.high,
   }
 }
 
@@ -341,6 +381,7 @@ class AirportPolygonService {
    *
    * @param icao - Airport ICAO code
    * @param runways - Array of runway data from RunwayService
+   * @param fieldElevationFt - The airport's field elevation in feet MSL, or null when unknown
    * @param blendDistance - Edge blend distance in meters (default: 50)
    * @param includePavements - Whether to include taxiway/apron polygons (default: true)
    * @returns Airport flattening configuration with all polygons
@@ -348,6 +389,7 @@ class AirportPolygonService {
   generateRunwayPolygons(
     icao: string,
     runways: Runway[],
+    fieldElevationFt: number | null,
     blendDistance: number = DEFAULT_BLEND_DISTANCE,
     includePavements: boolean = true,
   ): AirportFlatteningConfig {
@@ -355,7 +397,7 @@ class AirportPolygonService {
 
     // Calculate field elevation from runway data
     // If all runways are at similar elevations, we can use this for taxiways/aprons
-    const fieldElevationResult = calculateFieldElevation(runways)
+    const fieldElevationResult = calculateFieldElevation(runways, fieldElevationFt)
 
     // Calculate airport center from runway endpoints for geoid lookup
     let centerLat = 0,
@@ -400,7 +442,7 @@ class AirportPolygonService {
 
     // Add runway polygons
     for (const runway of runways) {
-      const polygon = createRunwayPolygon(runway, blendDistance)
+      const polygon = createRunwayPolygon(runway, fieldElevationFt, blendDistance)
       if (polygon) {
         polygons.push(polygon)
       }
@@ -476,11 +518,16 @@ class AirportPolygonService {
    * Generate a single runway polygon (for testing or single-runway updates)
    *
    * @param runway - Runway data
+   * @param fieldElevationFt - The airport's field elevation in feet MSL, or null when unknown
    * @param blendDistance - Edge blend distance in meters
-   * @returns Flattening polygon or null if runway has invalid coordinates
+   * @returns Flattening polygon or null if the runway has invalid coordinates or no known height
    */
-  createRunwayPolygon(runway: Runway, blendDistance: number = DEFAULT_BLEND_DISTANCE): FlatteningPolygon | null {
-    return createRunwayPolygon(runway, blendDistance)
+  createRunwayPolygon(
+    runway: Runway,
+    fieldElevationFt: number | null,
+    blendDistance: number = DEFAULT_BLEND_DISTANCE,
+  ): FlatteningPolygon | null {
+    return createRunwayPolygon(runway, fieldElevationFt, blendDistance)
   }
 }
 

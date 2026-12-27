@@ -131,9 +131,7 @@ function registeredSection({ title, items }: SettingSection): Omit<SettingsLeaf,
  * @returns The drawer's categories in rail order, then the values that have no row in the drawer
  */
 export function settingsGroups(): SettingsGroup[] {
-  const registered = DRAWER_CATEGORIES.flatMap(({ id, name }) =>
-    id === 'mods' ? [] : [group(id, name, REGISTRY_PAGES[id].map(registeredSection))],
-  )
+  const registered = DRAWER_CATEGORIES.map(({ id, name }) => group(id, name, REGISTRY_PAGES[id].map(registeredSection)))
   const views = group(
     'views',
     'Views and panels',

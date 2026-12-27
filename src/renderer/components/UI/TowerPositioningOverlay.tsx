@@ -18,6 +18,7 @@
  */
 
 import { useCallback, useEffect } from 'react'
+import { calculateShareable3dPosition } from '@/utils/cameraGeometry'
 import { useAirportStore } from '../../stores/airportStore'
 import { useTowerPositioningStore } from '../../stores/towerPositioningStore'
 import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
@@ -38,8 +39,8 @@ function TowerPositioningOverlay() {
   const captureCameraPosition = useTowerPositioningStore((state) => state.captureCameraPosition)
   const stopPositioning = useTowerPositioningStore((state) => state.stopPositioning)
 
-  // Get current camera state for Step 2
-  const cameraState = useViewportStore((state) => state.getActiveCameraState())
+  // The wizard places the main view's camera, whichever viewport is active
+  const cameraState = useViewportStore((state) => state.getMainViewport().cameraState)
   const heading = cameraState.heading
   const pitch = cameraState.pitch
   const positionOffsetX = cameraState.positionOffsetX
@@ -55,34 +56,24 @@ function TowerPositioningOverlay() {
   // Get airport data to compute camera AGL
   const currentAirport = useAirportStore((state) => state.currentAirport)
   const towerHeight = useAirportStore((state) => state.towerHeight)
+  const customTowerPosition = useAirportStore((state) => state.customTowerPosition)
 
   // Update camera position in Step 2 based on current camera state
   useEffect(() => {
     if (!isActive || step !== 'camera' || !currentAirport) return
 
-    // Compute camera lat/lon from airport position + offsets
-    // positionOffsetX = east, positionOffsetY = north, positionOffsetZ = up
-    const METERS_PER_DEGREE_LAT = 111320
-    const getMetersPerDegreeLon = (lat: number) => 111320 * Math.cos((lat * Math.PI) / 180)
-
-    const baseLat = currentAirport.lat
-    const baseLon = currentAirport.lon
-
-    const cameraLat = baseLat + positionOffsetY / METERS_PER_DEGREE_LAT
-    const cameraLon = baseLon + positionOffsetX / getMetersPerDegreeLon(baseLat)
-    const cameraAglHeight = towerHeight + positionOffsetZ
-
-    captureCameraPosition({
-      lat: cameraLat,
-      lon: cameraLon,
-      height: cameraAglHeight,
+    const position = calculateShareable3dPosition(
+      customTowerPosition ?? { lat: currentAirport.lat, lon: currentAirport.lon, height: towerHeight },
+      { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ },
       heading,
-      pitch,
-    })
+    )
+
+    captureCameraPosition({ ...position, pitch })
   }, [
     isActive,
     step,
     currentAirport,
+    customTowerPosition,
     towerHeight,
     positionOffsetX,
     positionOffsetY,

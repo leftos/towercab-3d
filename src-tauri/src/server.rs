@@ -35,13 +35,18 @@ use tauri::{Emitter, Manager};
 use crate::{
     conversion::{Caller, ConversionError, ConversionOwner},
     mods::{
-        discover_all_mods, find_mods_root, read_tower_positions, DiscoveredMod, TowerPositionEntry,
+        discover_all_mods, find_mods_root, get_custom_tower_position_icaos, read_tower_positions,
+        DiscoveredMod, TowerPositionEntry,
     },
     msfs::{
         find_index_entry, remote_index, IndexLookup, ModelIndexStore, RemoteCachedModel,
         RemoteModelIndex, SourceModelInfo,
     },
     normalize_path_string,
+    scenery::{
+        commands::SceneryHost, is_missing_entry, served_file, store_root, ServedFile,
+        OFFICIAL_FOLDER,
+    },
     settings::{
         apply_remote_write, get_global_settings_file, read_remote_view, read_settings_file,
         GlobalSettings, MsfsModelSettings, ALLOW_NON_LOCAL_CLIENTS,
@@ -152,6 +157,10 @@ pub struct ServerState {
     pub synced_airport: std::sync::RwLock<Option<String>>,
     /// Whether RealTraffic data source is currently active
     pub realtraffic_active: std::sync::RwLock<bool>,
+    /// Airport codes whose installed official scenery changed, from the app's scenery host
+    pub scenery_changes: broadcast::Sender<String>,
+    /// Sends when the server stops, so open presence sockets close
+    pub shutdown_tx: broadcast::Sender<()>,
 }
 
 /// Check if an IP address is from a local/private network
@@ -414,6 +423,12 @@ pub async fn start_server(
     let (observations_tx, _) = broadcast::channel::<ObservationMessage>(256);
     let observations_tx_return = observations_tx.clone();
 
+    // Create shutdown channel before the state, which keeps a clone for open sockets
+    let (shutdown_tx, mut shutdown_rx) = broadcast::channel::<()>(1);
+
+    // The scenery channel lives with the app, so it survives a server restart
+    let scenery_changes = app_handle.state::<SceneryHost>().changes();
+
     let state = Arc::new(ServerState {
         app_handle,
         dist_path,
@@ -421,13 +436,12 @@ pub async fn start_server(
         connected_clients: AtomicUsize::new(0),
         synced_airport: std::sync::RwLock::new(None),
         realtraffic_active: std::sync::RwLock::new(false),
+        scenery_changes,
+        shutdown_tx: shutdown_tx.clone(),
     });
 
     // Build the router
     let app = create_router(state);
-
-    // Create shutdown channel
-    let (shutdown_tx, mut shutdown_rx) = broadcast::channel::<()>(1);
 
     // Bind to the port
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
@@ -566,6 +580,10 @@ fn create_router(state: Arc<ServerState>) -> Router {
         .route("/api/msfs/*path", get(serve_msfs_model))
         .route("/api/tower-positions", get(get_tower_positions))
         .route("/api/tower-positions/{icao}", put(update_tower_position))
+        .route(
+            "/api/tower-position-overrides",
+            get(get_tower_position_overrides),
+        )
         .route("/api/vmr-rules", get(get_vmr_rules))
         .route("/api/proxy", get(proxy_request))
         // RealTraffic proxy endpoints (to bypass CORS)
@@ -721,6 +739,8 @@ const AERODROMES_ERROR: &str = "Could not load aerodromes";
 const LIST_MODS_ERROR: &str = "Could not list mods";
 /// The 500 a remote client gets when `GET /api/tower-positions` fails.
 const READ_TOWER_POSITIONS_ERROR: &str = "Could not read tower positions";
+/// The 500 a remote client gets when `/api/tower-position-overrides` fails.
+const LIST_TOWER_POSITION_OVERRIDES_ERROR: &str = "Could not list tower position overrides";
 /// The 500 a remote client gets when `PUT /api/tower-positions/{icao}` fails.
 const SAVE_TOWER_POSITION_ERROR: &str = "Could not save the tower position";
 /// The 500 a remote client gets when `/api/vmr-rules` fails.
@@ -795,8 +815,9 @@ struct ModInfo {
 }
 
 /// A discovered mod as a remote client sees it: `path` is `mods/` and the folder's path under
-/// the mods root (`/`-separated, case kept), the shape the dev server's `scripts/dev/mods.ts`
-/// serves too, and `id` is that lowercased.
+/// the mods root (`/`-separated, case kept), and `id` is that lowercased. For `official` scenery
+/// `path` is `mods/.official/{ICAO}/{version}`, and `id` leaves out the version. The dev server's
+/// `scripts/dev/mods.ts` sends the same shape without `official`, for the mods folder alone.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RemoteDiscoveredMod {
@@ -805,6 +826,7 @@ struct RemoteDiscoveredMod {
     mod_type: String,
     is_git_repo: bool,
     repo_name: Option<String>,
+    official: bool,
 }
 
 /// The `/api/mods/discover` reply for `mods`: each mod with its path under the mods root in
@@ -817,6 +839,7 @@ fn remote_discovered_mods(mods: Vec<DiscoveredMod>) -> Vec<RemoteDiscoveredMod> 
             mod_type: found.mod_type,
             is_git_repo: found.is_git_repo,
             repo_name: found.repo_name,
+            official: found.official,
         })
         .collect()
 }
@@ -830,32 +853,94 @@ async fn discover_mods(
     Ok(Json(remote_discovered_mods(mods)))
 }
 
-/// GET /api/mods/file/*path - Serve any file within the mods directory
+/// GET /api/mods/file/*path - Serve any file within the mods directory, or a file of official
+/// scenery under `.official/`
 /// Supports serving files from git repo subfolders
 async fn serve_any_mod_file(
     State(state): State<Arc<ServerState>>,
     Path(path): Path<String>,
 ) -> Result<Response<Body>, (StatusCode, String)> {
     let mods_root = find_mods_root(&state.app_handle);
-    let file_path = mod_file_path(&mods_root, &path)?;
+    let file_path = any_mod_file_path(&mods_root, store_root(&state.app_handle), &path)?;
     serve_file(&file_path).await
 }
 
-/// Resolves the file a mod-file route serves under the mods folder.
+/// Resolves the file `/api/mods/file/*path` serves: a path that starts with `.official`, in any
+/// letter case, is looked up in the scenery store alone, any other in the mods folder alone.
 ///
-/// Returns 403 for a path outside the mods folder, 404 when no file is there, and 500 when the
-/// file system could not be read.
+/// Both answer 403 for a refused path, 404 when no file is there, and 500 when the file system
+/// could not be read. A store without a known folder fails only the paths that need it.
+fn any_mod_file_path(
+    mods_root: &FsPath,
+    store_root: tauri::Result<PathBuf>,
+    path: &str,
+) -> Result<PathBuf, (StatusCode, String)> {
+    let Some(official) = official_path(path) else {
+        return mod_file_path(mods_root, path);
+    };
+    let store_root = store_root.map_err(|e| {
+        remote_error(
+            READ_FILE_ERROR,
+            format!("No folder for official scenery: {}", e),
+        )
+    })?;
+    official_file_path(&store_root, official)
+}
+
+/// What follows `.official` and its separator, when that is the first component of `path`.
+fn official_path(path: &str) -> Option<&str> {
+    let path = path.strip_prefix('/').unwrap_or(path);
+    let (first, rest) = path.split_once(['/', '\\']).unwrap_or((path, ""));
+    first.eq_ignore_ascii_case(OFFICIAL_FOLDER).then_some(rest)
+}
+
+/// Resolves a file of official scenery, `path` being `{ICAO}/{version}/{file}`.
+fn official_file_path(store_root: &FsPath, path: &str) -> Result<PathBuf, (StatusCode, String)> {
+    let served = served_file(store_root, path).map_err(|e| {
+        remote_error(
+            READ_FILE_ERROR,
+            format!("Failed to look up {:?} in the scenery store: {}", path, e),
+        )
+    })?;
+    match served {
+        ServedFile::Malformed => Err((StatusCode::FORBIDDEN, "Access denied".to_string())),
+        ServedFile::Missing => Err((StatusCode::NOT_FOUND, "File not found".to_string())),
+        ServedFile::Found { files, relative } => mod_file_path(&files, &relative),
+    }
+}
+
+/// Resolves the file a mod-file route serves under `mods_root`, the mods folder or the scenery
+/// store's files.
+///
+/// Returns 403 for a path outside that folder or, whatever name led there, in a folder
+/// `.official` directly under it; 404 when no file is there, and 500 when the file system could
+/// not be read.
 fn mod_file_path(mods_root: &std::path::Path, path: &str) -> Result<PathBuf, (StatusCode, String)> {
-    let file_path = resolve_within(mods_root, path).map_err(|e| {
+    let refuse = |e: ResolveError| {
         e.into_response(
             (StatusCode::FORBIDDEN, "Access denied".to_string()),
             "Checking the mod file path",
         )
-    })?;
+    };
+    let file_path = resolve_within(mods_root, path).map_err(refuse)?;
     if !file_path.is_file() {
         return Err((StatusCode::NOT_FOUND, "File not found".to_string()));
     }
+    if is_in_official_folder(mods_root, &file_path).map_err(refuse)? {
+        return Err(refuse(ResolveError::Outside));
+    }
     Ok(file_path)
+}
+
+/// Whether `file`, a canonical path, lies in a folder `.official` directly under `root`. The
+/// canonical path also shows the names that Windows takes for that folder, such as `.official.`.
+fn is_in_official_folder(root: &FsPath, file: &FsPath) -> Result<bool, ResolveError> {
+    let root = root.canonicalize().map_err(ResolveError::Io)?;
+    let first = file
+        .strip_prefix(&root)
+        .ok()
+        .and_then(|path| path.components().next());
+    Ok(first.is_some_and(|name| name.as_os_str().eq_ignore_ascii_case(OFFICIAL_FOLDER)))
 }
 
 /// GET /api/mods/aircraft - List aircraft mods with manifests
@@ -1181,7 +1266,8 @@ fn entry_or_reply(
 }
 
 /// Converts `entry` into `cache_dir` for the remote client at `ip`, answering at once with the
-/// GLB already there when it passes the cache scan's check. Returns the GLB's file name.
+/// GLB already there when it passes the cache scan's check and is of the current converter version;
+/// any other file is converted again. Returns the GLB's file name.
 async fn convert_for_remote(
     owner: &ConversionOwner,
     entry: &SourceModelInfo,
@@ -1192,13 +1278,20 @@ async fn convert_for_remote(
     let request =
         crate::conversion::ConversionRequest::from_index_entry(entry, cache_dir, texture_scale);
     let file_name = request.output_file_name();
-    if crate::msfs::is_accepted_glb(&request.output_dir.join(&file_name)) {
+    if is_current_glb(&request.output_dir.join(&file_name)) {
         return Ok(file_name);
     }
     owner
         .convert(request, Caller::Remote(ip))
         .await
         .map(|converted| converted.file_name)
+}
+
+/// Whether `glb_path` passes the cache scan's check and was written by the current converter version.
+fn is_current_glb(glb_path: &std::path::Path) -> bool {
+    crate::msfs::is_accepted_glb(glb_path)
+        && crate::msfs::read_glb_extras(glb_path)
+            .is_some_and(|extras| extras.converter_version == Some(crate::conversion::CONVERTER_VERSION))
 }
 
 /// The reply to a remote conversion: the GLB's name, a 503 asking the client to come back after
@@ -1260,6 +1353,16 @@ async fn get_tower_positions(
         .map_err(|e| remote_error(READ_TOWER_POSITIONS_ERROR, e))?;
 
     Ok(Json(positions))
+}
+
+/// GET /api/tower-position-overrides - ICAO codes of the airports with a user tower position
+async fn get_tower_position_overrides(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<Vec<String>>, (StatusCode, String)> {
+    let icaos = get_custom_tower_position_icaos(state.app_handle.clone())
+        .map_err(|e| remote_error(LIST_TOWER_POSITION_OVERRIDES_ERROR, e))?;
+
+    Ok(Json(icaos))
 }
 
 /// PUT /api/tower-positions/{icao} - Update a single tower position
@@ -1990,27 +2093,18 @@ async fn handle_client_request(state: &Arc<ServerState>, request: ClientRequest)
                     return;
                 }
             };
-            // Check if facility is within allowed session facilities
-            let allowed = crate::vnas::get_session_facilities_sync();
-            if allowed.contains(&facility_id) {
-                // Subscribe to the facility
-                tracing::info!(
-                    "[Observations WS] Remote client requesting subscription to {}",
-                    facility_id
-                );
-                if let Err(e) =
-                    crate::vnas::subscribe_facility_internal(app_handle, &facility_id).await
-                {
-                    tracing::warn!(
-                        "[Observations WS] Failed to subscribe to {}: {}",
-                        facility_id,
-                        e
-                    );
-                }
-            } else {
+            tracing::info!(
+                "[Observations WS] Remote client requesting subscription to {}",
+                facility_id
+            );
+            // The host checks the facility against the held session's list as it claims it
+            if let Err(e) =
+                crate::vnas::subscribe_facility_internal(app_handle, &facility_id).await
+            {
                 tracing::warn!(
-                    "[Observations WS] Subscription denied for {} - not in session facilities",
-                    facility_id
+                    "[Observations WS] Failed to subscribe to {}: {}",
+                    facility_id,
+                    e
                 );
             }
         }
@@ -2091,32 +2185,71 @@ async fn presence_websocket_handler(
     ws: WebSocketUpgrade,
     State(state): State<Arc<ServerState>>,
 ) -> Response<Body> {
-    ws.on_upgrade(move |socket| handle_presence_websocket(socket, state))
+    // Subscribe before the upgrade, so no change or stop falls between the response and the relay
+    let changes = state.scenery_changes.subscribe();
+    let stopped = state.shutdown_tx.subscribe();
+    ws.on_upgrade(move |socket| handle_presence_websocket(socket, state, changes, stopped))
 }
 
 /// Handle a presence WebSocket connection
-async fn handle_presence_websocket(socket: WebSocket, state: Arc<ServerState>) {
-    let (_sender, mut receiver) = socket.split();
-
+async fn handle_presence_websocket(
+    socket: WebSocket,
+    state: Arc<ServerState>,
+    changes: broadcast::Receiver<String>,
+    stopped: broadcast::Receiver<()>,
+) {
     // Increment connected client count and emit event
     let count = state.connected_clients.fetch_add(1, Ordering::SeqCst) + 1;
     tracing::info!("[Presence] Remote client connected (total: {})", count);
     let _ = state.app_handle.emit("remote-clients-changed", count);
 
-    // Keep connection alive until client disconnects
-    // We just listen for close/disconnect, no messages expected
-    while let Some(msg) = receiver.next().await {
-        match msg {
-            Ok(Message::Close(_)) => break,
-            Err(_) => break,
-            _ => {} // Ignore other messages
-        }
-    }
+    relay_changes(socket, changes, stopped).await;
 
     // Decrement connected client count and emit event
     let count = state.connected_clients.fetch_sub(1, Ordering::SeqCst) - 1;
     tracing::info!("[Presence] Remote client disconnected (total: {})", count);
     let _ = state.app_handle.emit("remote-clients-changed", count);
+}
+
+/// The notice a browser gets when an airport's official scenery changed.
+#[derive(Serialize)]
+struct SceneryChangedMessage {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    code: String,
+}
+
+/// Relays scenery changes to a presence socket, ignoring what the browser sends.
+/// A lagged change receiver and a server stop each end the relay and close the socket.
+async fn relay_changes(
+    socket: WebSocket,
+    mut changes: broadcast::Receiver<String>,
+    mut stopped: broadcast::Receiver<()>,
+) {
+    let (mut sender, mut receiver) = socket.split();
+    loop {
+        tokio::select! {
+            message = receiver.next() => match message {
+                Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                _ => {} // Ignore other messages
+            },
+            change = changes.recv() => {
+                // A lagged receiver missed changes it cannot name, so the page must reconnect and compare
+                let Ok(code) = change else { break };
+                let message = SceneryChangedMessage {
+                    kind: "scenery_changed",
+                    code,
+                };
+                let Ok(text) = serde_json::to_string(&message) else {
+                    break;
+                };
+                if sender.send(Message::Text(text)).await.is_err() {
+                    break;
+                }
+            }
+            _ = stopped.recv() => break,
+        }
+    }
 }
 
 // =============================================================================
@@ -2206,10 +2339,12 @@ async fn serve_static(
     Err((StatusCode::NOT_FOUND, "Not found".to_string()))
 }
 
-/// Serve a single file with correct MIME type
+/// Serve a single file with correct MIME type; 404 when it is no longer there
 async fn serve_file(path: &PathBuf) -> Result<Response<Body>, (StatusCode, String)> {
-    let content = fs::read(path)
-        .map_err(|e| remote_error(READ_FILE_ERROR, format!("Failed to read {:?}: {}", path, e)))?;
+    let content = fs::read(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => (StatusCode::NOT_FOUND, "File not found".to_string()),
+        _ => remote_error(READ_FILE_ERROR, format!("Failed to read {:?}: {}", path, e)),
+    })?;
 
     let mime = mime_guess::from_path(path)
         .first_or_octet_stream()
@@ -2353,17 +2488,6 @@ fn deepest_existing_ancestor(path: &std::path::Path) -> Result<&std::path::Path,
         }
     }
     Err(ResolveError::Outside)
-}
-
-/// Whether a `symlink_metadata` error means no entry is at that path: none there, a file where a
-/// folder was expected, or a name the file system cannot hold.
-fn is_missing_entry(error: &std::io::Error) -> bool {
-    matches!(
-        error.kind(),
-        std::io::ErrorKind::NotFound
-            | std::io::ErrorKind::NotADirectory
-            | std::io::ErrorKind::InvalidFilename
-    )
 }
 
 /// Whether `segment` is one plain file or folder name that cannot step out of its parent.
@@ -2529,6 +2653,7 @@ mod tests {
             mod_type: mod_type.to_string(),
             is_git_repo: false,
             repo_name: None,
+            official: false,
         }
     }
 
@@ -2544,7 +2669,7 @@ mod tests {
             assert_holds_no_host_path(&reply);
             assert_eq!(
                 entry_keys(&reply),
-                key_set(&["id", "path", "modType", "isGitRepo", "repoName"]),
+                key_set(&["id", "path", "modType", "isGitRepo", "repoName", "official"]),
                 "a new discover field needs a decision on whether a remote may see it"
             );
             assert_eq!(reply[0]["id"], "mods/aircraft/b738");
@@ -2561,6 +2686,10 @@ mod tests {
             (AERODROMES_ERROR, "Could not load aerodromes"),
             (LIST_MODS_ERROR, "Could not list mods"),
             (READ_TOWER_POSITIONS_ERROR, "Could not read tower positions"),
+            (
+                LIST_TOWER_POSITION_OVERRIDES_ERROR,
+                "Could not list tower position overrides",
+            ),
             (
                 SAVE_TOWER_POSITION_ERROR,
                 "Could not save the tower position",
@@ -2720,7 +2849,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn an_accepted_glb_already_cached_is_answered_without_converting() {
-        use crate::conversion::test_support::{write_glb, FakeRunner, TempDir};
+        use crate::conversion::test_support::{write_livery_glb, FakeRunner, TempDir};
 
         let dir = TempDir::new("server-cached");
         let cached = crate::conversion::ConversionRequest::from_index_entry(
@@ -2729,7 +2858,7 @@ mod tests {
             "1k",
         )
         .output_file_name();
-        write_glb(&dir.0.join(&cached));
+        write_livery_glb(&dir.0.join(&cached), "Cached");
         let (runner, control) = FakeRunner::new();
         let owner = ConversionOwner::new(runner);
 
@@ -2739,6 +2868,51 @@ mod tests {
 
         assert_eq!(answer, Ok(cached));
         assert_eq!(control.spawn_count(), 0, "the converter was started");
+    }
+
+    /// Asks for a livery whose cached GLB is of converter version `version`, and expects it to be
+    /// converted again into a GLB of the current version.
+    async fn assert_converted_again(version: Option<u32>) {
+        use crate::conversion::test_support::{write_versioned_glb, FakeExit, FakeRunner, TempDir};
+
+        let dir = TempDir::new("server-outdated");
+        let entry = index_entry("Cached");
+        let name =
+            crate::conversion::ConversionRequest::from_index_entry(&entry, dir.0.clone(), "1k")
+                .output_file_name();
+        write_versioned_glb(&dir.0.join(&name), "Cached", version);
+        let (runner, mut control) = FakeRunner::new();
+        let owner = ConversionOwner::new(runner);
+
+        let ip = IpAddr::from([192, 168, 1, 8]);
+        let convert = async {
+            let exit = FakeExit {
+                success: true,
+                write_glb: true,
+            };
+            control.next_spawn().await.finish.send(exit).expect("waiting");
+        };
+        let (answer, ()) = tokio::join!(
+            convert_for_remote(&owner, &entry, dir.0.clone(), "1k", ip),
+            convert
+        );
+
+        assert_eq!(answer, Ok(name.clone()));
+        let extras = crate::msfs::read_glb_extras(&dir.0.join(&name)).expect("GLB extras");
+        assert_eq!(
+            extras.converter_version,
+            Some(crate::conversion::CONVERTER_VERSION)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cached_glb_of_an_older_converter_is_converted_again() {
+        assert_converted_again(Some(crate::conversion::CONVERTER_VERSION - 1)).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cached_glb_without_a_converter_version_is_converted_again() {
+        assert_converted_again(None).await;
     }
 
     #[test]
@@ -3417,6 +3591,217 @@ mod tests {
         assert_eq!(missing.0, StatusCode::NOT_FOUND);
     }
 
+    /// Writes a file holding `text` at `path` under `root`.
+    fn write_under(root: &FsPath, path: &str, text: &str) {
+        let file = path
+            .split('/')
+            .fold(root.to_path_buf(), |dir, part| dir.join(part));
+        fs::create_dir_all(file.parent().expect("file has a folder")).expect("create folder");
+        fs::write(file, text).expect("write file");
+    }
+
+    /// A mods folder and a store, both holding KSFO version 1.3.0 as complete official scenery.
+    struct OfficialFixture {
+        dir: TempDir,
+    }
+
+    impl OfficialFixture {
+        fn new(name: &str) -> Self {
+            let dir = TempDir::new(name);
+            for name in ["manifest.json", "tower.glb"] {
+                write_under(&dir.0, &format!("mods/.official/KSFO/1.3.0/{name}"), "mods");
+                write_under(&dir.0, &format!("store/files/KSFO/1.3.0/{name}"), "store");
+            }
+            Self { dir }
+        }
+
+        fn write_in_store(&self, path: &str) {
+            write_under(&self.dir.0, &format!("store/{path}"), "store");
+        }
+
+        /// What `/api/mods/file/{path}` reads, or the refusal's status and text.
+        fn get(&self, path: &str) -> Result<String, (StatusCode, String)> {
+            let store = Ok(self.dir.0.join("store"));
+            let file = any_mod_file_path(&self.dir.0.join("mods"), store, path)?;
+            Ok(fs::read_to_string(file).expect("read the served file"))
+        }
+
+        fn assert_served_from_store(&self, path: &str) {
+            assert_eq!(self.get(path).as_deref(), Ok("store"), "{path:?}");
+        }
+
+        fn assert_answer(&self, path: &str, status: StatusCode, text: &str) {
+            assert_eq!(self.get(path), Err((status, text.to_string())), "{path:?}");
+        }
+
+        fn assert_denied(&self, path: &str) {
+            self.assert_answer(path, StatusCode::FORBIDDEN, "Access denied");
+        }
+
+        fn assert_not_found(&self, path: &str) {
+            self.assert_answer(path, StatusCode::NOT_FOUND, "File not found");
+        }
+    }
+
+    #[test]
+    fn official_route_refuses_list_and_part_files() {
+        let fixture = OfficialFixture::new("official-list");
+        for file in [
+            "list.txt",
+            "files/list.txt",
+            "files/KSFO/1.3.0/list.txt",
+            "files/KSFO/1.3.0/manifest.json.part",
+            "files/KSFO/1.3.0/gates.glb.part",
+            "files/KSFO/1.4.0/tower.glb",
+        ] {
+            fixture.write_in_store(file);
+        }
+        fixture.assert_served_from_store(".official/KSFO/1.3.0/manifest.json");
+        for denied in [
+            ".official/list.txt",
+            ".official/../list.txt",
+            ".official/KSFO/1.3.0/list.txt",
+            ".official/KSFO/1.3.0/manifest.json.part",
+            ".official/KSFO/1.3.0/gates.glb.part",
+        ] {
+            fixture.assert_denied(denied);
+        }
+        fixture.assert_not_found(".official/KSFO/1.4.0/tower.glb");
+    }
+
+    #[test]
+    fn official_route_refuses_other_forms() {
+        let fixture = OfficialFixture::new("official-forms");
+        fixture.write_in_store("files/KSFO/1.3.0/sub/tower.glb");
+        fixture.write_in_store("files/KSFO/01.3.0/manifest.json");
+        fixture.write_in_store("files/KSFO/01.3.0/tower.glb");
+        for served in [
+            ".official/KSFO/1.3.0/tower.glb",
+            "/.official/KSFO/1.3.0/tower.glb",
+            ".OFFICIAL/KSFO/1.3.0/tower.glb",
+        ] {
+            fixture.assert_served_from_store(served);
+        }
+        for denied in [
+            ".official",
+            ".official/",
+            ".official/KSFO",
+            ".official/KSFO/1.3.0",
+            ".official/KSFO/1.3.0/",
+            ".official/KSFO/1.3.0/sub",
+            ".official/KSFO/1.3.0/sub/tower.glb",
+            ".official//KSFO/1.3.0/tower.glb",
+            ".official/ksfo/1.3.0/tower.glb",
+            ".official/KSFO/0/tower.glb",
+            ".official/KSFO/3/tower.glb",
+            ".official/KSFO/1.3/tower.glb",
+            ".official/KSFO/v1.3.0/tower.glb",
+            ".official/KSFO/01.3.0/tower.glb",
+            ".official/KSFO/x/tower.glb",
+            ".official/KSFO/1.3.0/Tower.glb",
+            ".official/KSFO/1.3.0/..",
+            ".official/KSFO/../KSFO/1.3.0/tower.glb",
+            ".official/KSFO/1.3.0/sub\\tower.glb",
+            ".official/KSFO/1.3.0%2Ftower.glb",
+            ".official/KSFO/1.3.0/sub%2Ftower.glb",
+            ".official\\KSFO\\1.3.0\\tower.glb",
+        ] {
+            fixture.assert_denied(denied);
+        }
+        for missing in [
+            ".official/KSFO/1.3.0/gates.glb",
+            ".official/KSFO/1.5.0/tower.glb",
+            ".official/KLAX/1.3.0/tower.glb",
+        ] {
+            fixture.assert_not_found(missing);
+        }
+    }
+
+    #[test]
+    fn a_model_name_too_long_for_the_disk_is_not_found() {
+        let fixture = OfficialFixture::new("official-long-name");
+        fixture.assert_served_from_store(".official/KSFO/1.3.0/tower.glb");
+        fixture.assert_not_found(&format!(".official/KSFO/1.3.0/{}.glb", "a".repeat(300)));
+    }
+
+    #[test]
+    fn official_folder_in_mods_is_not_served() {
+        let fixture = OfficialFixture::new("official-in-mods");
+        for file in [
+            ".official/KSFO/1.9.0/manifest.json",
+            ".official/KSFO/1.9.0/tower.glb",
+            ".officialx/KSFO/1.9.0/tower.glb",
+            "x/.official/KSFO/1.9.0/tower.glb",
+        ] {
+            write_under(&fixture.dir.0, &format!("mods/{file}"), "mods");
+        }
+        for path in [".official", ".Official", ".OFFICIAL"] {
+            fixture.assert_not_found(&format!("{path}/KSFO/1.9.0/tower.glb"));
+        }
+        for path in [".officialx", "x/.official"] {
+            let served = fixture.get(&format!("{path}/KSFO/1.9.0/tower.glb"));
+            assert_eq!(served.as_deref(), Ok("mods"), "{path:?}");
+        }
+        // Windows drops trailing dots and spaces from a name, so these name the same folder there.
+        for path in [".official.", ".official "] {
+            let refused = fixture.get(&format!("{path}/KSFO/1.9.0/tower.glb"));
+            assert!(refused.is_err(), "{path:?} is served from the mods folder");
+        }
+    }
+
+    #[test]
+    fn an_older_complete_version_is_still_served() {
+        let fixture = OfficialFixture::new("official-older");
+        fixture.write_in_store("files/KSFO/1.4.0/manifest.json");
+        fixture.write_in_store("files/KSFO/1.4.0/tower.glb");
+        for version in ["1.3.0", "1.4.0"] {
+            fixture.assert_served_from_store(&format!(".official/KSFO/{version}/tower.glb"));
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_link_in_the_store_is_refused() {
+        let fixture = OfficialFixture::new("official-link");
+        let outside = fixture.dir.0.join("outside");
+        for file in [
+            "manifest.json",
+            "tower.glb",
+            "1.3.0/manifest.json",
+            "1.3.0/tower.glb",
+        ] {
+            write_under(&outside, file, "outside");
+        }
+        let files = fixture.dir.0.join("store").join("files");
+        for link in [
+            files.join("KOAK"),
+            files.join("KSFO").join("1.4.0"),
+            files.join("KSFO").join("1.3.0").join("gates.glb"),
+        ] {
+            let status = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(&link)
+                .arg(&outside)
+                .status()
+                .expect("run mklink");
+            assert!(status.success(), "mklink /J failed: {}", status);
+        }
+        fixture.assert_served_from_store(".official/KSFO/1.3.0/tower.glb");
+        for path in ["KOAK/1.3.0/tower.glb", "KSFO/1.4.0/tower.glb", "KSFO/1.3.0/gates.glb"] {
+            fixture.assert_not_found(&format!(".official/{path}"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_file_gone_before_the_read_is_not_found() {
+        let dir = TempDir::new("gone");
+        write_under(&dir.0, "model.glb", "x");
+        let file = mod_file_path(&dir.0, "model.glb").expect("file is there");
+        fs::remove_file(&file).expect("delete the file");
+        let gone = serve_file(&file).await.expect_err("file is gone");
+        assert_eq!(gone, (StatusCode::NOT_FOUND, "File not found".to_string()));
+    }
+
     #[test]
     fn resolve_error_tells_outside_from_io() {
         let root = TempDir::new("resolve-error");
@@ -3591,5 +3976,214 @@ mod tests {
         assert_eq!(parsed.ground_track, None);
         assert_eq!(parsed.vertical_rate, None);
         assert_eq!(parsed.on_ground, None);
+    }
+
+    /// Bounds a wait on the relay that only a broken socket reaches.
+    const RELAY_GUARD: std::time::Duration = std::time::Duration::from_secs(15);
+
+    /// The channel state a test relay serves from.
+    #[derive(Clone)]
+    struct RelayState {
+        changes: broadcast::Sender<String>,
+        stopped: broadcast::Sender<()>,
+        /// A receiver to serve the next connection from, in place of a fresh subscription.
+        waiting: Arc<std::sync::Mutex<Option<broadcast::Receiver<String>>>>,
+    }
+
+    impl RelayState {
+        fn new(capacity: usize) -> Self {
+            let (changes, _) = broadcast::channel(capacity);
+            let (stopped, _) = broadcast::channel(1);
+            Self {
+                changes,
+                stopped,
+                waiting: Arc::default(),
+            }
+        }
+    }
+
+    /// Serves one presence socket with `relay_changes`, as the route does.
+    async fn relay_test_handler(
+        ws: WebSocketUpgrade,
+        State(state): State<RelayState>,
+    ) -> Response<Body> {
+        let waiting = state
+            .waiting
+            .lock()
+            .expect("lock the waiting receiver")
+            .take();
+        let changes = waiting.unwrap_or_else(|| state.changes.subscribe());
+        let stopped = state.stopped.subscribe();
+        ws.on_upgrade(move |socket| relay_changes(socket, changes, stopped))
+    }
+
+    /// Serves `relay_test_handler` on a free loopback port.
+    async fn start_relay(state: RelayState) -> (SocketAddr, tokio::task::JoinHandle<()>) {
+        let app = Router::new()
+            .route("/api/presence", axum::routing::get(relay_test_handler))
+            .with_state(state);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind a free port");
+        let addr = listener.local_addr().expect("listener address");
+        let service = app.into_make_service_with_connect_info::<SocketAddr>();
+        let task = tokio::spawn(async move {
+            let _ = axum::serve(listener, service).await;
+        });
+        (addr, task)
+    }
+
+    /// A WebSocket client on a raw socket, so tests read the exact bytes the relay sends.
+    struct RelayClient {
+        stream: tokio::net::TcpStream,
+    }
+
+    impl RelayClient {
+        /// Sends a masked text frame, as a browser does.
+        async fn send_text(&mut self, text: &str) {
+            use tokio::io::AsyncWriteExt;
+            let payload = text.as_bytes();
+            assert!(payload.len() < 126, "the test frame fits one length byte");
+            let mut frame = vec![0x81, 0x80 | payload.len() as u8, 0, 0, 0, 0];
+            frame.extend_from_slice(payload);
+            self.stream.write_all(&frame).await.expect("send a frame");
+            self.stream.flush().await.expect("flush the frame");
+        }
+
+        /// The next frame's opcode and payload, or `None` once the server closed the socket.
+        async fn next_frame(&mut self) -> Option<(u8, Vec<u8>)> {
+            tokio::time::timeout(RELAY_GUARD, read_frame(&mut self.stream))
+                .await
+                .expect("a frame or a close within the hang guard")
+        }
+
+        /// Waits until the server closes the socket; a close frame before the end is fine.
+        async fn expect_closed(&mut self) {
+            loop {
+                match self.next_frame().await {
+                    None => return,
+                    Some((0x8, _)) => {}
+                    Some((opcode, payload)) => {
+                        panic!("the socket stayed open: opcode {opcode}, payload {payload:?}")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Reads one WebSocket frame from the server, or `None` at the end of the stream.
+    async fn read_frame(stream: &mut tokio::net::TcpStream) -> Option<(u8, Vec<u8>)> {
+        use tokio::io::AsyncReadExt;
+        let mut first = [0u8; 1];
+        if stream.read(&mut first).await.expect("read a frame") == 0 {
+            return None;
+        }
+        let mut second = [0u8; 1];
+        stream
+            .read_exact(&mut second)
+            .await
+            .expect("read the frame length");
+        let opcode = first[0] & 0x0f;
+        let mut length = usize::from(second[0] & 0x7f);
+        if length == 126 {
+            let mut extended = [0u8; 2];
+            stream
+                .read_exact(&mut extended)
+                .await
+                .expect("read the frame length");
+            length = usize::from(u16::from_be_bytes(extended));
+        } else if length == 127 {
+            let mut extended = [0u8; 8];
+            stream
+                .read_exact(&mut extended)
+                .await
+                .expect("read the frame length");
+            length = usize::try_from(u64::from_be_bytes(extended)).expect("a frame length");
+        }
+        let mut payload = vec![0u8; length];
+        stream
+            .read_exact(&mut payload)
+            .await
+            .expect("read the frame payload");
+        Some((opcode, payload))
+    }
+
+    /// Opens a WebSocket to the test relay at `addr` and returns the client once it is upgraded.
+    async fn upgrade_client(addr: SocketAddr) -> RelayClient {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut stream = tokio::net::TcpStream::connect(addr).await.expect("connect");
+        let request = upgrade_request("/api/presence", "127.0.0.1:8765", "http://127.0.0.1:8765");
+        stream
+            .write_all(request.as_bytes())
+            .await
+            .expect("send the upgrade request");
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        loop {
+            let read = tokio::time::timeout(RELAY_GUARD, stream.read(&mut byte))
+                .await
+                .expect("an upgrade response within the hang guard")
+                .expect("read the upgrade response");
+            assert!(read > 0, "closed before the upgrade response ended");
+            head.push(byte[0]);
+            if head.ends_with(b"\r\n\r\n") {
+                break;
+            }
+        }
+        let head = String::from_utf8(head).expect("a text upgrade response");
+        assert!(head.starts_with("HTTP/1.1 101"), "{head}");
+        RelayClient { stream }
+    }
+
+    #[tokio::test]
+    async fn presence_change_is_sent_as_the_typed_frame_and_ignores_client_messages() {
+        let state = RelayState::new(16);
+        let (addr, task) = start_relay(state.clone()).await;
+        let mut client = upgrade_client(addr).await;
+        client
+            .send_text(r#"{"action":"set_airport","icao":"KSFO"}"#)
+            .await;
+
+        state
+            .changes
+            .send("KSFO".to_string())
+            .expect("a subscriber");
+
+        let (opcode, payload) = client.next_frame().await.expect("a frame");
+        assert_eq!(opcode, 0x1, "a text frame");
+        assert_eq!(
+            String::from_utf8(payload).expect("UTF-8"),
+            r#"{"type":"scenery_changed","code":"KSFO"}"#
+        );
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn presence_lagged_receiver_gets_its_socket_closed() {
+        let state = RelayState::new(16);
+        let lagged = state.changes.subscribe();
+        for number in 0..17 {
+            state
+                .changes
+                .send(format!("K{number:03}"))
+                .expect("a subscriber");
+        }
+        *state.waiting.lock().expect("lock the waiting receiver") = Some(lagged);
+        let (addr, task) = start_relay(state.clone()).await;
+
+        let mut client = upgrade_client(addr).await;
+        client.expect_closed().await;
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn presence_server_stop_closes_the_socket() {
+        let state = RelayState::new(16);
+        let (addr, task) = start_relay(state.clone()).await;
+        let mut client = upgrade_client(addr).await;
+
+        state.stopped.send(()).expect("a subscriber");
+        client.expect_closed().await;
+        task.abort();
     }
 }

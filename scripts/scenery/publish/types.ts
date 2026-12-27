@@ -1,0 +1,68 @@
+export interface SceneryFile {
+  name: string
+  size: number
+  sha256: string
+}
+
+/** The picture of an airport's card in the scenery screen; its file name is always the same. */
+export interface ListedCard {
+  size: number
+  sha256: string
+}
+
+export interface ListedAirport {
+  code: string
+  name: string
+  version: string
+  format: number
+  /** The manifest and the models. */
+  files: SceneryFile[]
+  card?: ListedCard
+}
+
+export interface SceneryList {
+  release: number
+  airports: ListedAirport[]
+}
+
+export interface ScannedAirport {
+  code: string
+  name: string
+  version: string
+  /** Every file of the airport's release: the manifest, the models and the card picture. */
+  files: SceneryFile[]
+  contents: Record<string, Buffer>
+}
+
+export interface ReleaseEntry {
+  id: number
+  tag: string
+  draft: boolean
+  files: ReleaseAsset[]
+}
+
+export type ReleaseState = 'missing' | 'draft' | 'published'
+
+export type PublishedListRead = { kind: 'missing' } | { kind: 'bytes'; bytes: Buffer }
+
+export interface ReleaseAsset {
+  name: string
+  size: number
+}
+
+export interface UploadFile {
+  name: string
+  path: string
+}
+
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}

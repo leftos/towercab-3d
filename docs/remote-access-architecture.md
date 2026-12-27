@@ -190,27 +190,32 @@ pub struct ServerState {
 | `/assets/*` | GET | Static assets (JS, CSS, images) |
 | `/api/global-settings` | GET | Read the remote view of the global settings (see "Settings exposed to remote clients") |
 | `/api/global-settings` | POST | Write global settings through `merge_remote_write`; answers with the remote view of what was stored |
-| `/api/mods/discover` | GET | List every mod folder: `[{id, path, modType, isGitRepo, repoName}]`; `path` is relative to the mods root (case kept, e.g. `mods/towers/KOAK/KOAK`), `id` is that path lowercased and is how `disabledMods` names the mod |
+| `/api/mods/discover` | GET | List every mod folder: `[{id, path, modType, isGitRepo, repoName, official}]`; `path` is relative to the mods root (case kept, e.g. `mods/towers/KOAK/KOAK`), `id` is that path lowercased and is how `disabledMods` names the mod. Scenery installed in the store (`official: true`) follows the user's mods: `path` is `mods/.official/{ICAO}/{version}`, `id` is `mods/.official/{icao}` without the version, so an update keeps it |
 | `/api/mods/aircraft` | GET | List aircraft mods: `[{name, manifest}]` (no `path`) |
 | `/api/mods/towers` | GET | List tower mods: `[{name, manifest}]` (no `path`) |
-| `/api/mods/file/*path` | GET | Serve any file under the mods root by its relative path (GLB models, manifests) |
+| `/api/mods/file/*path` | GET | Serve any file under the mods root by its relative path (GLB models, manifests). A path under `.official/` comes from the scenery store instead, only as `{ICAO}/{version}/{manifest.json or model}` of a completely downloaded version; the list, unfinished files and a `.official` folder in the mods root are never served |
 | `/api/mods/aircraft/*path`, `/api/mods/towers/*path` | GET | Serve a file from one aircraft or tower mod |
 | `/api/msfs/index` | GET | List the host's FSLTL and AIG source models from memory: `{fsltl, aig, totalCount, complete}`, each model only `{source, modelName, aircraftType, airlineCode, atcId}` (no folder or file paths). Only sources that are enabled and whose package is installed in the current Community folder are sent. `complete` is false until each of them has been listed in this session; meanwhile an unlisted one sends last session's models from its cache file, if any. A browser with an incomplete list, or whose first request met a network error or a 5xx, asks again every 10 seconds for at most 15 minutes, then logs a line telling the user to reload. A corrupt cache file is a logged warning and an incomplete list; a failure answers `Failed to get model index`, with the detail in the host log |
 | `/api/msfs/models` | GET | List converted MSFS models: each only `{model_key, file_name, file_size, converter_version}` (no file path); the GLB is `/api/msfs/{file_name}`, a sanitized name that is not the model key; a failure answers `Failed to list converted models`, with the detail in the host log |
 | `/api/msfs/*path` | GET | Serve converted GLB files: only a top-level name ending `.glb` that does not start with `.`, so a converter's `.{name}.{pid}.tmp` file and anything in a subfolder is 404 |
-| `/api/msfs/convert` | POST | Request on-the-fly conversion of a model by `model_name`, looked up in the host's model index (the sources `/api/msfs/index` sends) before anything waits; a model not found while one of them is not yet listed answers the same 503 as a refusal for load; `texture_scale` must be `full`, `2k`, `1k` or `512` (anything else is 400) but the conversion uses the host's `msfsModels.textureScale`. A GLB already in the cache that passes the cache scan's check is answered without converting. Runs through the host's conversion owner (see `docs/msfs-model-conversion.md`, "Conversion Owner"): remote browsers share 1 of the 2 converter slots, 1 in flight per device (IP), at most 8 requests waiting, a wait of over 2 minutes or a run of over 5 minutes ends the request. A refusal for load (busy, queue full, waited too long) is HTTP 503 with `Retry-After: 30` and body `{"success":false,"error":"busy"}`; the browser retries up to 3 times. Any other failure answers `error: "Model conversion failed"`, with the detail in the host log |
+| `/api/msfs/convert` | POST | Request on-the-fly conversion of a model by `model_name`, looked up in the host's model index (the sources `/api/msfs/index` sends) before anything waits; a model not found while one of them is not yet listed answers the same 503 as a refusal for load; `texture_scale` must be `full`, `2k`, `1k` or `512` (anything else is 400) but the conversion uses the host's `msfsModels.textureScale`. A GLB already in the cache that passes the cache scan's check and is of the current converter version is answered without converting; any other is converted again. Runs through the host's conversion owner (see `docs/msfs-model-conversion.md`, "Conversion Owner"): remote browsers share 1 of the 2 converter slots, 1 in flight per device (IP), at most 8 requests waiting, a wait of over 2 minutes or a run of over 5 minutes ends the request. A client that disconnects (tab closed or reloaded) cancels its conversion only while it is still queued, no other device waits for it and no host ever asked for it; a running one finishes. A refusal for load (busy, queue full, waited too long) is HTTP 503 with `Retry-After: 30` and body `{"success":false,"error":"busy"}`; the browser retries up to 3 times. Any other failure answers `error: "Model conversion failed"`, with the detail in the host log |
 | `/api/tower-positions` | GET | Read custom tower positions |
 | `/api/tower-positions/:icao` | PUT | Update tower position |
+| `/api/tower-position-overrides` | GET | List the ICAO codes with a user tower position (`mods/tower-positions/`), as a JSON array |
 | `/api/vmr-rules` | GET | Parse and serve VMR rules |
 | `/api/aerodromes` | GET | The bundled OSM aerodrome boundaries of towered airports, decompressed from `aerodromes.json.gz`; a missing file answers 404, a read failure `Could not load aerodromes` |
 | `/api/observations/ws` | WS | Observations WebSocket |
-| `/api/presence` | WS | Remote client presence tracking |
+| `/api/presence` | WS | Remote client presence tracking and official scenery change notices |
 | `/api/realtraffic/*` | POST | CORS proxy for RealTraffic API |
 | `/api/proxy` | GET | CORS proxy (VATSIM, Aviation Weather) |
 | `/api/log` | POST | Remote client logging endpoint |
 | `/api/diagnostic` | POST | Save a diagnostic file on the host; answers `{filename}` only. A remote browser's Export Diagnostic dialog reads "Saved on the host as:" and the file name |
 
-Dev builds only: under `pnpm run vite:headless` (port 5174; never `pnpm run dev`, `vite preview` or a build) the Vite dev server answers a read-only subset of this table itself, for headless agent checks (`scripts/dev/devApi.ts`; recipe in `DRIVING_CONVENTIONS.md`, rule headless-first-render-checks). It serves `/api/global-settings` GET, the mod routes, `/api/tower-positions` GET, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`, and passes `/api/realtraffic/*` to Vite's proxy.
+Dev builds only: under `pnpm run vite:headless` (port 5174; never `pnpm run dev`, `vite preview` or a build) the Vite dev server answers a read-only subset of this table itself, for headless agent checks (`scripts/dev/devApi.ts`; recipe in `DRIVING_CONVENTIONS.md`, rule headless-first-render-checks).
+
+It serves `/api/global-settings` GET, the mod routes, `/api/tower-positions` GET, `/api/tower-position-overrides`, `/api/airport-surfaces`, `/api/aerodromes`, `/api/proxy` and `/api/dev-health`, and passes `/api/realtraffic/*` to Vite's proxy.
+
+Official scenery comes from no store there: the mod routes list the airport folders of the serving tree's `scenery/` (or `TC3D_SCENERY_DIR`) under the version in each airport's `manifest.json`, and serve only `.official/{ICAO}/{version}/{manifest.json or model.glb}` of that version from it.
 
 It differs from the desktop server: loopback sockets only (no private LAN ranges) with its own `Host` and `Origin` check, a 403 for `Sec-Fetch-Mode: navigate` and cross-site requests, `/api/proxy` limited to the METAR URL, `POST /api/global-settings` and `/api/log` answered 204 and dropped, other writes 405, WebSocket upgrades under `/api/` closed, and the ion token replaced by a placeholder with `/api/ion/v1/assets/<id>/endpoint` forwarding to Cesium ion.
 
@@ -396,7 +401,7 @@ export function useRemoteObservations(): void {
 
 ## vNAS Subscription Management
 
-Remote clients can request vNAS facility subscriptions:
+Remote clients can request vNAS facility subscriptions. A remote browser names no session: the host checks the facility against the held session's airport list and claims it under one lock (`claim_remote_subscribe` in `src-tauri/src/vnas.rs`), and refuses it with a log line otherwise.
 
 ```typescript
 // src/renderer/hooks/useRemoteVnasSubscription.ts
@@ -609,10 +614,12 @@ Host paths are not treated as secret, and converted GLBs embed their MSFS source
 - `GET /api/global-settings` answers a 500 with exactly `Could not read the settings`, and `POST` with exactly `Could not save the settings`; the host log gets `[Server] Could not read the settings: <detail>` (or `Could not save ...`) at error level, since the detail can name the settings file's path.
 - Every other remote-reachable 500 body is fixed text too, with the detail in the host log as `[Server] <message>: <detail>`. The texts: `/api/airport-surfaces` "Could not load airport surfaces"; `/api/aerodromes` "Could not load aerodromes"; the mod routes "Could not list mods"; `GET /api/tower-positions` "Could not read tower positions" and `PUT` "Could not save the tower position"; `/api/vmr-rules` "Could not read VMR rules".
 
+  `/api/tower-position-overrides` answers "Could not list tower position overrides".
+
   `/api/diagnostic` answers "Could not save the diagnostic" (a remote browser shows it as the toast "Could not save the diagnostic"), and file serving and path checks "Could not read the file".
 - `disabledMods` is a shared setting holding mod ids (`DiscoveredMod.id`, e.g. `mods/aircraft/b738`), never host paths. Saved absolute entries (a Windows drive, `\\?\`, UNC, or a macOS `/…` path) are rewritten to ids when the settings file is read and on a remote write; an entry with no `mods` folder or with `.`/`..` is dropped, logged once per process as `[Settings] Dropped <n> disabled-mod entries that name no mod folder`.
 
-  The Mods tab stores and compares ids. The desktop's `discover_all_mods` result gains `id` while its `path` stays absolute.
+  The Mods and Scenery screen stores and compares ids. The desktop's `discover_all_mods` result gains `id` while its `path` stays absolute.
 - A second test fills every path field with host paths and requires no string of the remote view to hold one or to look like an absolute path (a drive letter, `\\` or `/`); the `/api/msfs/index` and `/api/msfs/models` responses are checked the same way.
 
 The host webview reads every field except `vnasTokens` (`read_global_settings` never returns them). Only Rust writes the tokens (`read_vnas_tokens` / `write_vnas_tokens`, used by `vnas.rs`): a host write keeps the tokens already in the file, and an empty ion token from the host keeps the stored one. `vnasTokens` is not in the TypeScript `GlobalSettings` type.
@@ -652,7 +659,7 @@ const IPAD_PRESET = {
 
 ## Presence Tracking
 
-The host tracks connected remote clients via a separate WebSocket:
+The host tracks connected remote clients via a separate WebSocket, which also tells them when official scenery changes:
 
 ```
 Remote Client                    Host Server
@@ -664,10 +671,20 @@ Remote Client                    Host Server
       │                              │ (displayed in settings UI:
       │                              │  "2 remote clients connected")
       │                              │
+      │<──── scenery_changed ────────│
+      │                              │
       │<──── (disconnect) ───────────│
                                      │ connected_clients--
                                      │ emit 'remote-clients-changed'
 ```
+
+**Scenery notices:** when an install or a removal changes an airport's official scenery, the host sends each connected browser one text frame, `{"type":"scenery_changed","code":"KSFO"}`. The browser re-reads that airport's scenery and then follows its default camera, as the desktop window does on `scenery-changed`. Messages the browser sends are ignored.
+
+**Missed notices:** the host subscribes a socket to changes and to server stop before it answers the upgrade, so none falls between connecting and listening. It closes the socket when the socket's change receiver lags or the server stops.
+
+On every open the browser compares the official scenery it holds with the host's list (`staleOfficialScenery` in `ModService.ts`) and re-reads only the airports that differ.
+
+The browser reconnects after a close (`openPresence` in `usePresenceWebSocket.ts`). It also replaces the socket whenever the page becomes visible, since a device that slept may never see its socket close.
 
 ## CORS Proxy
 

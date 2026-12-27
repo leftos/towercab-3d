@@ -17,6 +17,7 @@ function status(overrides: Partial<VnasStatus>): VnasStatus {
     available: true,
     lastSessionEnd: null,
     sessionKind: null,
+    sessionSerial: null,
     ...overrides,
   }
 }

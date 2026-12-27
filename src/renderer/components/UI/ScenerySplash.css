@@ -1,0 +1,62 @@
+.scenery-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.scenery-splash {
+  width: 480px;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  background: var(--bg-panel-strong);
+  border: 1px solid var(--white-a15);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.scenery-splash-picture {
+  height: 270px;
+  background: url("/scenery-splash.webp") center / cover;
+}
+
+/* An airport's own picture, and the card's surface until it is there */
+.scenery-splash-picture.own {
+  background: none;
+}
+
+.scenery-splash-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scenery-splash-body {
+  padding: 20px 24px 24px;
+  color: var(--text-primary);
+}
+
+.scenery-splash-body h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.scenery-splash-body p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  text-wrap: balance;
+}
+
+.scenery-splash-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}

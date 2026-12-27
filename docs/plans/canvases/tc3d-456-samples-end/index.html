@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where an aircraft's live data ends</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg-app: #0a0a0f; --bg-panel: rgb(20, 20, 30); --line: rgba(255, 255, 255, 0.15); --btn: rgba(255, 255, 255, 0.08);
+    --text-primary: rgba(255, 255, 255, 0.95); --text-secondary: rgba(255, 255, 255, 0.7);
+    --accent: #4fc3f7; --accent-warn: #ffb300; --accent-danger: #ef5350; --accent-ok: #81c784;
+    --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg-app); color: var(--text-primary); font: 14px/1.45 var(--font-sans); padding: 16px 24px 28px; }
+  main { max-width: 1552px; margin: 0 auto; }
+  h1 { font-size: 21px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin-bottom: 2px; }
+  p { color: var(--text-secondary); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--text-secondary); margin: 6px 0 14px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .key { width: 20px; height: 11px; border-radius: 3px; display: inline-block; }
+  .key.drawn { background: #e8ebf0; }
+  .key.ghost { border: 2px solid var(--accent); }
+  .key.off { height: 3px; background: var(--accent-warn); }
+  section { margin-bottom: 34px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 6px; }
+  .controls .label { color: var(--text-secondary); margin-left: 12px; }
+  button { font: 600 13px var(--font-sans); color: var(--text-primary); background: var(--btn); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg-app); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .play { min-width: 70px; }
+  .time { position: relative; height: 40px; margin-bottom: 8px; }
+  .time canvas { width: 100%; height: 40px; display: block; }
+  .time input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; }
+  .time:focus-within { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .lane { display: grid; grid-template-columns: 316px minmax(0, 1fr); gap: 16px; background: var(--bg-panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
+  .lane.air { grid-template-columns: 316px minmax(0, 1fr) 170px; }
+  .lane h3 { font-size: 15px; margin-bottom: 4px; }
+  .lane .worst { font-size: 13px; }
+  .lane .worst b { color: var(--accent-warn); font-weight: 600; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  dt { color: var(--text-secondary); font-size: 13px; }
+  dd { font-weight: 600; text-align: right; }
+  .lane canvas { width: 100%; display: block; border-radius: 5px; }
+  .taxi canvas { height: 200px; }
+  .air canvas { height: 250px; }
+  .note { font-size: 13px; margin-top: 6px; max-width: 1300px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Where an aircraft's live data ends</h1>
+  <p>Live data gives a position every second. When it stops, the app has to guess where to draw the aircraft until something new comes in.</p>
+  <div class="legend">
+    <span><i class="key drawn"></i>what the app draws</span>
+    <span><i class="key ghost"></i>where the aircraft really is</span>
+    <span><i class="key off"></i>how far apart they are</span>
+  </div>
+
+  <section id="q1">
+    <h2>1. A taxiing aircraft whose data stops</h2>
+    <p>A 737-800 taxiing at 15 kt, seen from above. All three lanes show the same moment.</p>
+    <div class="controls">
+      <button class="play">Pause</button><button class="restart">Restart</button><button class="half" aria-pressed="false">Half speed</button>
+      <span class="label">What happened:</span>
+      <button data-case="stop" aria-pressed="true">The aircraft really stopped</button>
+      <button data-case="drop4" aria-pressed="false">The data dropped out for 4 seconds</button>
+      <button data-case="drop10" aria-pressed="false">A 10 second dropout</button>
+    </div>
+    <div class="time"><canvas></canvas><input type="range" aria-label="Moment in the taxi run" min="0" max="1000" step="1" value="0"></div>
+    <div class="lanes"></div>
+    <p class="note">The app always draws traffic about a second late, so a gap in the data of up to about 2 seconds shows in none of the lanes. At 30 kt every distance here is about twice as long.</p>
+  </section>
+
+  <section id="q2">
+    <h2>2. An airliner leaving vNAS coverage</h2>
+    <p>A 737-800 climbing at 290 kt turns right after its live data ends. From then on only a VATSIM report every 15 seconds says where it is. The run starts 20 seconds after the live data ended.</p>
+    <div class="controls">
+      <button class="play">Pause</button><button class="restart">Restart</button><button class="half" aria-pressed="false">Half speed</button>
+    </div>
+    <div class="time"><canvas></canvas><input type="range" aria-label="Moment in the departure run" min="0" max="1000" step="1" value="0"></div>
+    <div class="lanes"></div>
+    <p class="note" id="airnote"></p>
+  </section>
+</main>
+<script>
+'use strict';
+const KT = 0.514444;
+const DELAY_S = 1.15; // the app draws this far behind the newest live report
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const C = { ghost: css('--accent'), warn: css('--accent-warn'), ok: css('--accent-ok'), danger: css('--accent-danger'), plane: '#e8ebf0',
+  text: css('--text-primary'), dim: css('--text-secondary') };
+const FONT = '12px ' + css('--font-sans');
+const metres = (m) => Math.round(m).toLocaleString('en-US') + ' m';
+
+// 737-800 from above, in metres: nose at 0,0 pointing along +x, 39.5 m long, 35.8 m span
+const PLANE = (() => {
+  const half = [[-1.2, 1.1], [-3.2, 1.75], [-5, 1.88], [-13.4, 1.88], [-14.7, 3.9], [-12.2, 3.95], [-12.2, 5.75], [-15.9, 5.85], [-23.4, 17.6],
+    [-25.1, 17.9], [-25.2, 17.3], [-21.6, 6], [-21, 1.88], [-30, 1.8], [-33.4, 1.2], [-37.4, 7.0], [-38.7, 7.17], [-37.6, 0.75], [-39.5, 0.25]];
+  const p = new Path2D();
+  p.moveTo(0, 0);
+  for (const [x, y] of half) p.lineTo(x, y);
+  for (const [x, y] of half.slice().reverse()) p.lineTo(x, -y);
+  p.closePath();
+  return p;
+})();
+
+function drawPlane(g, x, y, scale, heading, ghost) {
+  g.save();
+  g.translate(x, y); g.rotate(heading); g.scale(scale, scale);
+  if (ghost) { g.strokeStyle = C.ghost; g.lineWidth = 1.6 / scale; g.stroke(PLANE); } else { g.fillStyle = C.plane; g.fill(PLANE); }
+  g.restore();
+}
+
+function begin(canvas) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  }
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.font = FONT; g.textBaseline = 'middle'; g.textAlign = 'left';
+  return { g, w, h };
+}
+
+function line(g, x1, y1, x2, y2, colour, width, dash) {
+  g.strokeStyle = colour; g.lineWidth = width; g.setLineDash(dash || []);
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
+}
+
+function label(g, text, x, y, colour) {
+  g.font = '600 13px ' + css('--font-sans');
+  const w = g.measureText(text).width;
+  const left = g.textAlign === 'center' ? x - w / 2 : g.textAlign === 'right' ? x - w : x;
+  g.fillStyle = 'rgba(10, 10, 15, 0.85)'; g.fillRect(left - 4, y - 9, w + 8, 18);
+  g.fillStyle = colour; g.fillText(text, x, y); g.font = FONT;
+}
+
+// ---- One question: clock, buttons, timeline --------------------------------------------------
+class Run {
+  constructor(id, start, end, paint) {
+    this.root = document.getElementById(id);
+    this.start = start; this.end = end; this.t = start; this.paint = paint; this.playing = true; this.rate = 1;
+    this.slider = this.root.querySelector('.time input');
+    this.strip = this.root.querySelector('.time canvas');
+    this.playButton = this.root.querySelector('.play');
+    this.playButton.onclick = () => this.setPlaying(!this.playing);
+    this.root.querySelector('.restart').onclick = () => { this.t = this.start; this.setPlaying(true); };
+    const half = this.root.querySelector('.half');
+    half.onclick = () => { this.rate = this.rate === 1 ? 0.5 : 1; half.setAttribute('aria-pressed', String(this.rate !== 1)); };
+    this.slider.oninput = () => { this.setPlaying(false); this.seek(this.start + (this.slider.value / 1000) * (this.end - this.start)); };
+  }
+  setPlaying(on) { this.playing = on; this.playButton.textContent = on ? 'Pause' : 'Play'; }
+  seek(t) { this.t = t; this.paint(t); }
+  step(dt) {
+    if (this.playing) {
+      this.t += dt * this.rate;
+      if (this.t >= this.end) this.t = this.start;
+      this.slider.value = ((this.t - this.start) / (this.end - this.start)) * 1000;
+    }
+    this.paint(this.t);
+  }
+}
+
+/** The strip over the lanes: spans [from, to, colour, text], report marks, and the moment shown. */
+function paintStrip(run, spans, reports, now) {
+  const { g, w } = begin(run.strip);
+  const X = (t) => 1 + ((t - run.start) / (run.end - run.start)) * (w - 2);
+  for (const [from, to, colour, text] of spans) {
+    const x = X(from), width = X(to) - x;
+    g.fillStyle = colour; g.fillRect(x, 0, width - 1, 20);
+    g.fillStyle = C.text;
+    if (g.measureText(text).width < width - 12) g.fillText(text, x + 7, 10.5);
+  }
+  for (const t of reports) if (t >= run.start && t <= run.end) { g.fillStyle = C.ok; g.fillRect(X(t) - 1, 22, 3, 8); }
+  line(g, X(run.t), 0, X(run.t), 32, '#fff', 2);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(X(run.t), 34, 5, 0, 7); g.fill();
+  g.textAlign = X(run.t) > w / 2 ? 'right' : 'left';
+  g.fillText(now, X(run.t) + (X(run.t) > w / 2 ? -11 : 11), 34);
+}
+const LIVE = 'rgba(129, 199, 132, 0.28)', GONE = 'rgba(239, 83, 80, 0.32)', BACK = 'rgba(255, 179, 0, 0.36)';
+
+// ---- Question 1: taxi ------------------------------------------------------------------------
+// d is seconds past the last live report, in the time being drawn; every distance is metres past that report.
+const TAXI = 15 * KT;
+const CASES = {
+  stop: { gap: 25, end: 29, truth: (d) => (d <= 0 ? TAXI * d : d < 1 ? TAXI * (d - d * d / 2) : TAXI / 2) },
+  drop4: { gap: 4, end: 9, truth: (d) => TAXI * d },
+  drop10: { gap: 10, end: 14.5, truth: (d) => TAXI * d },
+};
+const GUESS = {
+  '1A': (e) => { const x = Math.min(e, 4) - 1; return e <= 1 ? TAXI * e : TAXI * (1 + x - x * x / 6); },
+  '1B': (e) => { const x = Math.min(Math.max(e - 2.85, 0), 2); return TAXI * (Math.min(e, 2.85) + x - x * x / 4); },
+  '1C': (e) => TAXI * Math.min(e, 30),
+};
+function drawnTaxi(lane, c, d) {
+  if (d <= 0 || d >= c.gap) return c.truth(d);
+  const back = c.gap - DELAY_S; // the next report is in: ease to it over the delay
+  if (d <= back) return GUESS[lane](d);
+  const from = GUESS[lane](back);
+  return from + (c.truth(c.gap) - from) * ((d - back) / DELAY_S);
+}
+const DT = 1 / 120;
+const taxiSpeed = (lane, c, d) => (drawnTaxi(lane, c, d) - drawnTaxi(lane, c, d - DT)) / DT / KT;
+function largestOff(lane, c, until) {
+  let most = drawnTaxi(lane, c, until) - c.truth(until);
+  for (let d = -4; d <= until; d += 1 / 60) {
+    const off = drawnTaxi(lane, c, d) - c.truth(d);
+    if (Math.abs(off) > Math.abs(most)) most = off;
+  }
+  return most;
+}
+const off = (lane, name) => Math.abs(largestOff(lane, CASES[name], CASES[name].end)).toFixed(0);
+const catchUp = (lane, name) => Math.round(taxiSpeed(lane, CASES[name], CASES[name].gap - 0.5) / 10) * 10;
+const TAXI_LANES = [
+  { id: '1A', title: '1A. Slow down after 1 second (recommended)',
+    worst: 'in a 10 second dropout it stops, falls ' + off('1A', 'drop10') + ' m behind, then rushes up at about ' + catchUp('1A', 'drop10') + ' kt.' },
+  { id: '1B', title: '1B. Carry on for 3 seconds, then stop',
+    worst: 'an aircraft that really stopped is drawn ' + off('1B', 'stop') + ' m too far, then slides back. A 10 second dropout leaves it ' + off('1B', 'drop10') + ' m behind, then it rushes up at about ' + catchUp('1B', 'drop10') + ' kt.' },
+  { id: '1C', title: '1C. As it is today',
+    worst: 'an aircraft that really stopped rolls on for up to 30 seconds, here ' + off('1C', 'stop') + ' m too far, then is dragged back in a second.' },
+];
+function addLanes(section, lanes, kind, facts, extra) {
+  const holder = document.querySelector('#' + section + ' .lanes');
+  for (const lane of lanes) {
+    const el = document.createElement('div');
+    el.className = 'lane ' + kind; el.id = 'lane-' + lane.id;
+    el.innerHTML = '<div><h3>' + lane.title + '</h3><p class="worst"><b>Worst case:</b> ' + lane.worst + '</p><dl>'
+      + facts.map((f) => '<dt>' + f + '</dt><dd></dd>').join('') + '</dl></div><canvas></canvas>' + extra;
+    holder.appendChild(el);
+    lane.canvases = el.querySelectorAll('canvas'); lane.facts = el.querySelectorAll('dd');
+  }
+}
+addLanes('q1', TAXI_LANES, 'taxi', ['Drawn speed', 'Distance from the true position', 'Largest in this run'], '');
+
+const VIEW = { from: -78, to: 194 }; // metres along the taxiway, 0 = nose at the last live report
+function paintTaxi(lane, c, d) {
+  const { g, w, h } = begin(lane.canvases[0]);
+  const scale = w / (VIEW.to - VIEW.from), X = (m) => (m - VIEW.from) * scale, mid = 86;
+  g.fillStyle = '#14201a'; g.fillRect(0, 0, w, h - 24);
+  g.fillStyle = '#2b2e36'; g.fillRect(0, mid - 11.5 * scale, w, 23 * scale);
+  line(g, 0, mid, w, mid, '#b8962e', 2);
+  for (let m = -70; m <= 190; m += 10) {
+    const big = m % 50 === 0;
+    line(g, X(m), h - 24, X(m), h - (big ? 15 : 19), C.dim, 1);
+    if (big) { g.fillStyle = m === 0 ? C.ok : C.dim; g.textAlign = 'center'; g.fillText(m === 0 ? '0 m, last live report' : m + ' m', X(m), h - 7); }
+  }
+  line(g, X(0), 0, X(0), h - 24, C.ok, 1.5, [4, 4]);
+  const drawn = drawnTaxi(lane.id, c, d), real = c.truth(d), apart = drawn - real;
+  drawPlane(g, X(drawn), mid, scale, 0, false);
+  drawPlane(g, X(real), mid, scale, 0, true);
+  if (Math.abs(apart) > 0.5) {
+    const y = h - 34;
+    line(g, X(drawn), mid, X(drawn), y + 5, C.warn, 1.5); line(g, X(real), mid, X(real), y + 5, C.warn, 1.5);
+    line(g, X(drawn), y, X(real), y, C.warn, 3);
+    g.textAlign = 'left';
+    label(g, metres(Math.abs(apart)) + (apart > 0 ? ' too far' : ' behind'), X(Math.max(drawn, real)) + 8, y - 1, C.warn);
+  }
+  const speed = Math.round(taxiSpeed(lane.id, c, d)), most = largestOff(lane.id, c, d);
+  lane.facts[0].textContent = Math.abs(speed) + ' kt' + (speed < 0 ? ' backwards' : '');
+  lane.facts[1].textContent = metres(Math.abs(apart));
+  lane.facts[2].textContent = metres(Math.abs(most));
+}
+
+let taxiCase = CASES.stop;
+const taxiRun = new Run('q1', -4, CASES.stop.end, (d) => {
+  const back = taxiCase.gap - DELAY_S;
+  const reports = [];
+  for (let s = -4; s <= taxiCase.end; s++) if (s <= 0 || s >= taxiCase.gap) reports.push(s);
+  const now = d <= 0 ? 'Live data' : d < back ? 'No data for ' + d.toFixed(1) + ' s' : d < taxiCase.gap ? 'Data is back, moving to it' : 'Live data';
+  paintStrip(taxiRun, [[-4, 0, LIVE, 'Live data'], [0, back, GONE, 'No data: the app guesses'], [back, taxiCase.gap, BACK, 'Back'],
+    [taxiCase.gap, taxiCase.end, LIVE, 'Live data']], reports, now);
+  for (const lane of TAXI_LANES) paintTaxi(lane, taxiCase, d);
+});
+const caseButtons = document.querySelectorAll('[data-case]');
+for (const button of caseButtons) button.onclick = () => {
+  taxiCase = CASES[button.dataset.case];
+  for (const other of caseButtons) other.setAttribute('aria-pressed', String(other === button));
+  taxiRun.end = taxiCase.end; taxiRun.t = taxiRun.start; taxiRun.setPlaying(true);
+};
+
+// ---- Question 2: leaving coverage ------------------------------------------------------------
+// e is seconds past the last live data; x is along the last known course, y to its right, z up.
+const FAST = 290 * KT, RAD = Math.PI / 180;
+const LIMIT = 30, REPORTS = [31.5, 46.5], AIR_START = 20, AIR_END = 62, CLIMB = 175 / REPORTS[0], STEP = 0.01;
+const TURN = (e) => (e < 7 ? 3 : e < REPORTS[0] ? 0 : e < REPORTS[1] ? 1.82 : 0); // degrees a second
+const TRUE_PATH = (() => {
+  const out = [{ x: 0, y: 0, z: 0, h: 0 }];
+  for (let i = 1; i <= AIR_END / STEP + 1; i++) {
+    const p = out[i - 1], h = p.h + TURN((i - 0.5) * STEP) * RAD * STEP, m = (p.h + h) / 2;
+    out.push({ x: p.x + FAST * Math.cos(m) * STEP, y: p.y + FAST * Math.sin(m) * STEP, z: p.z + CLIMB * STEP, h });
+  }
+  return out;
+})();
+const trueAir = (e) => TRUE_PATH[Math.round(e / STEP)];
+const onward = (p, s) => ({ x: p.x + FAST * Math.cos(p.h) * s, y: p.y + FAST * Math.sin(p.h) * s, z: p.z, h: p.h });
+const apart2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const beforeReport = onward(trueAir(0), LIMIT);
+const eases = [];
+function easeFrom(start, report) {
+  const length = Math.min(15, Math.max(3, apart2(start, report) / (0.25 * FAST)));
+  return { start, report, length };
+}
+function eased(ease, s) {
+  const p = onward(ease.report, s), left = Math.max(0, 1 - s / ease.length), turn = ease.start.h - ease.report.h;
+  const limited = Math.sign(turn) * Math.max(Math.abs(turn) * left, Math.abs(turn) - 3 * RAD * s, 0);
+  return { x: p.x + (ease.start.x - ease.report.x) * left, y: p.y + (ease.start.y - ease.report.y) * left,
+    z: p.z + (ease.start.z - ease.report.z) * left, h: p.h + limited };
+}
+eases.push(easeFrom(beforeReport, trueAir(REPORTS[0])));
+eases.push(easeFrom(eased(eases[0], REPORTS[1] - REPORTS[0]), trueAir(REPORTS[1])));
+
+/** Where a lane draws the airliner, or null while it is not drawn. */
+function drawnAir(lane, e) {
+  if (e < REPORTS[0]) return lane === '2B' && e >= LIMIT ? null : onward(trueAir(0), Math.min(e, LIMIT));
+  const i = e < REPORTS[1] ? 0 : 1, s = e - REPORTS[i];
+  return lane === '2A' ? eased(eases[i], s) : onward(trueAir(REPORTS[i]), s);
+}
+function airSpeed(lane, e) {
+  const last = REPORTS.filter((r) => r <= e).pop() ?? 0, from = Math.max(e - 0.05, last), to = from + 0.05;
+  const a = drawnAir(lane, from), b = drawnAir(lane, to);
+  return a && b ? apart2(a, b) / 0.05 / KT : null;
+}
+const gaps = [apart2(beforeReport, trueAir(REPORTS[0])), apart2(onward(trueAir(REPORTS[0]), 15), trueAir(REPORTS[1]))];
+const crab = (() => {
+  const a = drawnAir('2A', REPORTS[0]), b = drawnAir('2A', REPORTS[0] + 0.05);
+  return Math.abs(Math.atan2(b.y - a.y, b.x - a.x) - a.h) / RAD;
+})();
+const round10 = (m) => (Math.round(m / 10) * 10).toLocaleString('en-US');
+const AIR_LANES = [
+  { id: '2A', title: '2A. Drift to the report (recommended)',
+    worst: 'it hangs still from 30 seconds until the report, then for ' + eases[0].length.toFixed(0) + ' seconds slides sideways at about ' + Math.round(airSpeed('2A', REPORTS[0] + 1) / 10) * 10
+      + ' kt, its nose up to ' + crab.toFixed(0) + '° off the way it moves.' },
+  { id: '2B', title: '2B. Vanish, then reappear at the report',
+    worst: 'nothing is drawn until the next report, up to 15 seconds, then it is back as much as 1.9 km away. The report after that still makes it jump.' },
+  { id: '2C', title: '2C. As it is today',
+    worst: 'it hangs still in the air after 30 seconds, then jumps as much as 1.9 km in one frame, and jumps again at the report after that.' },
+];
+addLanes('q2', AIR_LANES, 'air', ['Drawn speed', 'Distance from the true position', 'Largest jump in this run'], '<canvas></canvas>');
+
+/** The jumps a lane makes: { at, from, to }. */
+function jumps(lane) {
+  if (lane === '2A') return [];
+  return REPORTS.map((at, i) => ({ at, from: i === 0 ? beforeReport : drawnAir(lane, at - 1e-6), to: trueAir(at) }));
+}
+const ROT = (() => { const a = trueAir(AIR_START), b = trueAir(AIR_END); return Math.atan2(b.y - a.y, b.x - a.x); })();
+const flat = (p) => ({ x: p.x * Math.cos(ROT) + p.y * Math.sin(ROT), y: -p.x * Math.sin(ROT) + p.y * Math.cos(ROT) });
+const BOX = (() => {
+  const xs = [], ys = [];
+  for (let e = AIR_START; e <= AIR_END; e += 0.25) {
+    for (const p of [trueAir(e), ...['2A', '2B', '2C'].map((l) => drawnAir(l, e))]) if (p) { const f = flat(p); xs.push(f.x); ys.push(f.y); }
+  }
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+})();
+const SYMBOL_PX = 46;
+const airScale = (w, h) => Math.min((w - 110) / (BOX.x1 - BOX.x0), (h - 84) / (BOX.y1 - BOX.y0));
+
+function paintMap(lane, e) {
+  const { g, w, h } = begin(lane.canvases[0]);
+  const scale = airScale(w, h);
+  const ox = (w - (BOX.x1 - BOX.x0) * scale) / 2 - BOX.x0 * scale, oy = (h - 14 - (BOX.y1 - BOX.y0) * scale) / 2 - BOX.y0 * scale;
+  const P = (p) => { const f = flat(p); return { x: f.x * scale + ox, y: f.y * scale + oy }; };
+  g.fillStyle = '#12161d'; g.fillRect(0, 0, w, h);
+  for (let m = 0; m * scale < w; m += 500) line(g, m * scale, 0, m * scale, h, 'rgba(255, 255, 255, 0.05)', 1);
+  for (let m = 0; m * scale < h; m += 500) line(g, 0, m * scale, w, m * scale, 'rgba(255, 255, 255, 0.05)', 1);
+
+  g.strokeStyle = C.ghost; g.globalAlpha = 0.45; g.lineWidth = 1.5; g.beginPath();
+  for (let s = 0; s <= e; s += 0.25) { const p = P(trueAir(s)); if (s === 0) g.moveTo(p.x, p.y); else g.lineTo(p.x, p.y); }
+  g.stroke(); g.globalAlpha = 1;
+  g.fillStyle = 'rgba(232, 235, 240, 0.6)';
+  for (let s = 0; s < e; s += 0.75) { const q = drawnAir(lane.id, s); if (q) { const p = P(q); g.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); } }
+
+  for (const j of jumps(lane.id)) if (e >= j.at) {
+    const a = P(j.from), b = P(j.to);
+    line(g, a.x, a.y, b.x, b.y, C.danger, 1.5, [5, 5]);
+    g.textAlign = 'left';
+    const text = round10(apart2(j.from, j.to)) + ' m';
+    label(g, lane.id === '2B' && j.at === REPORTS[0] ? 'reappears ' + text + ' away' : 'jumps ' + text, (a.x + b.x) / 2 + 8, (a.y + b.y) / 2, C.danger);
+  }
+  for (const at of REPORTS) if (e >= at) {
+    const p = P(trueAir(at));
+    g.strokeStyle = C.ok; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, 6, 0, 7); g.stroke();
+    g.textAlign = 'center'; label(g, 'VATSIM report', p.x, p.y + 34, C.ok);
+  }
+  const real = trueAir(e), drawn = drawnAir(lane.id, e), size = SYMBOL_PX / 39.5;
+  const centre = (p) => { const q = P(p), a = p.h - ROT; return [q.x + Math.cos(a) * SYMBOL_PX / 2, q.y + Math.sin(a) * SYMBOL_PX / 2, size, a]; };
+  if (drawn && apart2(drawn, real) > 40) { const a = P(drawn), b = P(real); line(g, a.x, a.y, b.x, b.y, C.warn, 2); }
+  if (drawn) drawPlane(g, ...centre(drawn), false);
+  drawPlane(g, ...centre(real), true);
+  if (!drawn) { const p = P(beforeReport); g.textAlign = 'center'; label(g, 'not drawn', p.x, p.y, C.danger); }
+  line(g, 14, h - 12, 14 + 1000 * scale, h - 12, C.dim, 2);
+  g.fillStyle = C.dim; g.textAlign = 'left'; g.fillText('1,000 m', 20 + 1000 * scale, h - 12);
+  return { drawn, real };
+}
+
+function paintHeight(lane, drawn, real) {
+  const { g, w, h } = begin(lane.canvases[1]);
+  const top = TRUE_PATH[TRUE_PATH.length - 1].z, low = 0, Y = (z) => h - 22 - ((z - low) / (top - low)) * (h - 62);
+  g.fillStyle = '#12161d'; g.fillRect(0, 0, w, h);
+  g.fillStyle = C.dim; g.fillText('Height, from the side', 8, 12);
+  for (let z = 0; z <= top; z += 50) line(g, 8, Y(z), w - 8, Y(z), 'rgba(255, 255, 255, 0.08)', 1);
+  const side = (x, z, ghost) => {
+    g.beginPath(); g.moveTo(x + 22, Y(z)); g.quadraticCurveTo(x + 19, Y(z) - 5, x + 11, Y(z) - 5); g.lineTo(x - 13, Y(z) - 5); g.lineTo(x - 20, Y(z) - 15);
+    g.lineTo(x - 24, Y(z) - 15); g.lineTo(x - 21, Y(z) - 3); g.quadraticCurveTo(x - 10, Y(z) + 3, x + 13, Y(z) + 3); g.closePath();
+    if (ghost) { g.strokeStyle = C.ghost; g.lineWidth = 1.6; g.stroke(); } else { g.fillStyle = C.plane; g.fill(); }
+  };
+  if (drawn) side(40, drawn.z, false);
+  side(40, real.z, true);
+  if (!drawn) return;
+  const gap = real.z - drawn.z;
+  if (gap < 5) return;
+  line(g, 78, Y(drawn.z), 78, Y(real.z), C.warn, 3);
+  g.textAlign = 'left'; label(g, metres(gap) + ' low', 88, (Y(drawn.z) + Y(real.z)) / 2, C.warn);
+}
+
+const airRun = new Run('q2', AIR_START, AIR_END, (e) => {
+  const now = e < LIMIT ? 'No data for ' + e.toFixed(1) + ' s' : e < REPORTS[0] ? 'Guess used up after 30 s'
+    : (e - REPORTS[e < REPORTS[1] ? 0 : 1]).toFixed(1) + ' s since the VATSIM report';
+  paintStrip(airRun, [[AIR_START, LIMIT, GONE, 'No data: the app flies it straight on'], [LIMIT, REPORTS[0], 'rgba(239, 83, 80, 0.6)', ''],
+    [REPORTS[0], REPORTS[1], BACK, 'After the first VATSIM report'], [REPORTS[1], AIR_END, BACK, 'After the second VATSIM report']], REPORTS, now);
+  for (const lane of AIR_LANES) {
+    const { drawn, real } = paintMap(lane, e);
+    paintHeight(lane, drawn, real);
+    const made = jumps(lane.id).filter((j) => j.at <= e).map((j) => apart2(j.from, j.to));
+    lane.facts[0].textContent = drawn ? Math.round(airSpeed(lane.id, e)) + ' kt' : 'not drawn';
+    lane.facts[1].textContent = drawn ? round10(apart2(drawn, real)) + ' m' : 'not drawn';
+    lane.facts[2].textContent = made.length ? round10(Math.max(...made)) + ' m' : 'none';
+  }
+  const canvas = AIR_LANES[0].canvases[0], times = SYMBOL_PX / 39.5 / airScale(canvas.clientWidth, canvas.clientHeight);
+  document.getElementById('airnote').textContent = 'The map is to scale but the aircraft on it are drawn about ' + times.toFixed(0)
+    + ' times too large, so they can be seen. The size of the first gap comes from a recorded departure; the path flown is made up.';
+});
+
+// ---- Check against the ruling ----------------------------------------------------------------
+for (const [name, c] of Object.entries(CASES)) for (const { id } of TAXI_LANES) {
+  let past = 0, fastest = 0, slowest = 0;
+  for (let d = 0; d <= c.gap - DELAY_S; d += 1 / 60) past = Math.max(past, drawnTaxi(id, c, d));
+  for (let d = 0; d <= c.end; d += 1 / 60) { const v = taxiSpeed(id, c, d); fastest = Math.max(fastest, v); slowest = Math.min(slowest, v); }
+  console.log(name + ' ' + id + ': past last report ' + past.toFixed(1) + ' m, from true position ' + largestOff(id, c, c.end).toFixed(1)
+    + ' m, speed ' + slowest.toFixed(0) + ' to ' + fastest.toFixed(0) + ' kt');
+}
+console.log('air: gaps ' + gaps.map((m) => m.toFixed(0)).join(', ') + ' m, height ' + trueAir(REPORTS[0]).z.toFixed(0) + ' m, heading '
+  + (trueAir(REPORTS[0]).h / RAD).toFixed(0) + ' deg, eases ' + eases.map((s) => s.length.toFixed(1)).join(', ') + ' s, crab ' + crab.toFixed(0)
+  + ' deg, speed ' + airSpeed('2A', 33).toFixed(0) + ', ' + airSpeed('2A', 48).toFixed(0) + ' kt');
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  taxiRun.step(dt); airRun.step(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -83,19 +83,24 @@ interface ModInfo {
  * Discovered mod info from recursive search
  */
 export interface DiscoveredMod {
-  /** `mods/` and the folder's path under the mods root, `/`-separated and lowercased: how `disabledMods` names the mod */
+  /**
+   * `mods/` and the folder's path under the mods root, `/`-separated and lowercased: how `disabledMods` names the
+   * mod. For official scenery `mods/.official/` and the airport's code, without the version
+   */
   id: string
   /**
    * The directory containing manifest.json: an absolute host path in the desktop app; for a remote
    * browser, `mods/` and the folder's path under the mods root, `/`-separated with its case kept
    */
   path: string
-  /** Detected mod type: "aircraft" or "tower" */
-  modType: 'aircraft' | 'tower'
+  /** Detected mod type: "aircraft", "tower" or "scenery" */
+  modType: 'aircraft' | 'tower' | 'scenery'
   /** Whether this is inside a git repository */
   isGitRepo: boolean
   /** Name of the git repo folder (if applicable) */
   repoName: string | null
+  /** Whether this is official scenery from the store; the desktop app and the dev server both send it */
+  official?: boolean
 }
 
 /**
@@ -135,7 +140,7 @@ export const modApi = {
     }
     // Fetch from HTTP API
     const response = await fetch('/api/mods/discover')
-    if (!response.ok) return []
+    if (!response.ok) throw new Error(`Failed to list mods: ${response.status}`)
     return response.json()
   },
 
@@ -320,13 +325,20 @@ export const modApi = {
   /**
    * Get list of user-custom tower position ICAOs (from mods/tower-positions/)
    * These are positions the user has added/modified, not bundled ones
+   * In browser mode, a failed reply is logged and gives an empty list
    */
   getCustomTowerPositionIcaos: async (): Promise<string[]> => {
     if (isTauri()) {
       return invoke<string[]>('get_custom_tower_position_icaos')
     }
-    // In browser mode, we don't have access to this - return empty
-    return []
+    try {
+      const response = await fetch('/api/tower-position-overrides')
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return await response.json()
+    } catch (error) {
+      console.error('[modApi] Failed to list the custom tower positions:', error)
+      return []
+    }
   },
 
   /**

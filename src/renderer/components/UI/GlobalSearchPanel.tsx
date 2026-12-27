@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useActiveViewportCamera } from '../../hooks/useActiveViewportCamera'
 import { useAirportStore } from '../../stores/airportStore'
 import { useGlobalSettingsStore } from '../../stores/globalSettingsStore'
+import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import { useVatsimStore } from '../../stores/vatsimStore'
 import { useVnasStore } from '../../stores/vnasStore'
 import { calculateDistanceNM } from '../../utils/geoMath'
@@ -26,6 +27,8 @@ function GlobalSearchPanel() {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const pushModal = useUIFeedbackStore((state) => state.pushModal)
+  const popModal = useUIFeedbackStore((state) => state.popModal)
 
   const allPilots = useVatsimStore((state) => state.allPilots)
   const { followAircraftInOrbit, followAircraft, followingCallsign } = useActiveViewportCamera()
@@ -53,6 +56,13 @@ function GlobalSearchPanel() {
       inputRef.current.focus()
     }
   }, [isOpen])
+
+  useEffect(() => {
+    if (isOpen) {
+      pushModal()
+      return () => popModal()
+    }
+  }, [isOpen, pushModal, popModal])
 
   // Keyboard shortcut to open search (Ctrl+K or Cmd+K)
   useEffect(() => {

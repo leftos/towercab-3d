@@ -124,7 +124,6 @@ interface SettingsStoreWithPresets {
   updateAdvancedSettings: (updates: Partial<AdvancedSettings>) => void
   updateVnasSettings: (updates: Partial<VnasSettings>) => void
   resetToDefaults: () => void
-  exportSettings: () => string
   importSettings: (json: string) => boolean
   applyPreset: (preset: SettingsPreset) => void
   applyQualityLevel: (level: ShownQualityLevel) => void
@@ -160,10 +159,10 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [39, migrateWeatherQuality],
   [40, migrateBuildingEffects],
   [42, migrateInsetTerrainAndCache],
-  [44, migrateChosenQualityLevel],
-  [45, dropSettingsModalPosition],
-  [46, dropCameraNearPlane],
-  [47, addShowAdvancedSettings],
+  [45, migrateChosenQualityLevel],
+  [46, dropSettingsModalPosition],
+  [47, dropCameraNearPlane],
+  [48, addShowAdvancedSettings],
 ]
 
 /**
@@ -193,6 +192,12 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
  * updateGraphicsSettings({ enableShadows: false })
  * ```
  */
+/** The `ui` group `next` with the answered scenery prompts of `current`, which no reset or import brings back */
+function keepingSceneryAnswers(next: typeof DEFAULT_SETTINGS.ui, current: typeof DEFAULT_SETTINGS.ui) {
+  const { sceneryBannerDismissed, sceneryAnnounced } = current
+  return { ...next, sceneryBannerDismissed, sceneryAnnounced }
+}
+
 export const useSettingsStore = create<SettingsStoreWithPresets>()(
   persist(
     (set, get) => ({
@@ -374,33 +379,19 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
       // ========================================================================
 
       resetToDefaults: () =>
-        set({
-          ...settingsAtLevel(defaultQualityLevel()),
-          customQuality: null,
-          chosenQualityLevel: defaultQualityLevel(),
+        set((state) => {
+          const level = defaultQualityLevel()
+          return {
+            ...settingsAtLevel(level),
+            ui: keepingSceneryAnswers(DEFAULT_SETTINGS.ui, state.ui),
+            customQuality: null,
+            chosenQualityLevel: level,
+          }
         }),
 
       // ========================================================================
-      // EXPORT / IMPORT
+      // IMPORT
       // ========================================================================
-
-      exportSettings: () => {
-        const state = get()
-        const settings = {
-          cesium: state.cesium,
-          graphics: state.graphics,
-          camera: state.camera,
-          weather: state.weather,
-          memory: state.memory,
-          aircraft: state.aircraft,
-          ui: state.ui,
-          fsltl: state.fsltl,
-          realtraffic: state.realtraffic,
-          advanced: state.advanced,
-          vnas: state.vnas,
-        }
-        return JSON.stringify(settings, null, 2)
-      },
 
       importSettings: (json: string) => {
         try {
@@ -413,7 +404,9 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
 
           // If it's the old flat structure, migrate it
           if ('cesiumIonToken' in imported && !('cesium' in imported)) {
-            set(withImportedLevel(get(), migrateOldSettings(imported)))
+            const migrated = migrateOldSettings(imported)
+            const ui = keepingSceneryAnswers(migrated.ui, get().ui)
+            set(withImportedLevel(get(), { ...migrated, ui }))
             return true
           }
 
@@ -460,7 +453,8 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
             updates.vnas = { ...DEFAULT_SETTINGS.vnas, ...imported.vnas }
           }
 
-          set(withImportedLevel(get(), updates))
+          const { ui } = get()
+          set(withImportedLevel(get(), { ...updates, ui: keepingSceneryAnswers(updates.ui ?? ui, ui) }))
           return true
         } catch {
           return false
@@ -502,7 +496,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 47,
+      version: 48,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -689,21 +683,21 @@ function migrateInsetTerrainAndCache(state: any): any {
 }
 
 /**
- * v43 → v44: The chosen quality level, which was not stored: the level the values match once
+ * v44 → v45: The chosen quality level, which was not stored: the level the values match once
  * repaired, or this device's default level for a mix of the user's own.
  */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function migrateChosenQualityLevel(state: any): any {
   const shown = matchQualityLevel(repairSettings(state))
   const chosenQualityLevel = shown === 'custom' ? defaultQualityLevel() : shown
-  console.log(`[Settings] Migrating v43 to v44: chosen quality level ${chosenQualityLevel}`)
+  console.log(`[Settings] Migrating v44 to v45: chosen quality level ${chosenQualityLevel}`)
   return { ...state, chosenQualityLevel }
 }
 
-/** v44 → v45: The settings window became a docked drawer, so its stored position goes; the repair step adds the width */
+/** v45 → v46: The settings window became a docked drawer, so its stored position goes; the repair step adds the width */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function dropSettingsModalPosition(state: any): any {
-  console.log('[Settings] Migrating v44 to v45: settings window position removed')
+  console.log('[Settings] Migrating v45 to v46: settings window position removed')
   const { settingsModalPosition: _position, ...ui } = state.ui ?? {}
   return { ...state, ui }
 }
@@ -715,23 +709,28 @@ function withoutCameraNearPlane(oldGraphics: any): any {
   return graphics
 }
 
-/** v45 → v46: The camera near plane is no setting any more, since nothing read it */
+/** v46 → v47: The camera near plane is no setting any more, since nothing read it */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function dropCameraNearPlane(state: any): any {
-  console.log('[Settings] Migrating v45 to v46: camera near plane removed')
+  console.log('[Settings] Migrating v46 to v47: camera near plane removed')
   return { ...state, graphics: withoutCameraNearPlane(state.graphics) }
 }
 
-/** v46 → v47: The settings drawer leaves its advanced settings out until this device asks for them */
+/** v47 → v48: The settings drawer leaves its advanced settings out until this device asks for them */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function addShowAdvancedSettings(state: any): any {
-  console.log('[Settings] Migrating v46 to v47: advanced settings left out of the settings drawer')
+  console.log('[Settings] Migrating v47 to v48: advanced settings left out of the settings drawer')
   return { ...state, ui: { showAdvancedSettings: false, ...state.ui } }
 }
 
 // ============================================================================
 // REPAIR STEP: Fills missing settings from the defaults
 // ============================================================================
+/** The string entries of a stored array, or null when the stored value is not an array */
+function stringsOf(value: unknown): string[] | null {
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : null
+}
+
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function repairSettings(state: any): any {
   return {
@@ -754,7 +753,12 @@ function repairSettings(state: any): any {
     memory: { ...DEFAULT_SETTINGS.memory, ...state.memory },
     fsltl: { ...DEFAULT_SETTINGS.fsltl, ...state.fsltl },
     aircraft: { ...DEFAULT_SETTINGS.aircraft, ...state.aircraft },
-    ui: { ...DEFAULT_SETTINGS.ui, ...state.ui },
+    ui: {
+      ...DEFAULT_SETTINGS.ui,
+      ...state.ui,
+      sceneryBannerDismissed: stringsOf(state.ui?.sceneryBannerDismissed) ?? [],
+      sceneryAnnounced: stringsOf(state.ui?.sceneryAnnounced),
+    },
     realtraffic: { ...DEFAULT_SETTINGS.realtraffic, ...state.realtraffic },
     advanced: { ...DEFAULT_SETTINGS.advanced, ...state.advanced },
     vnas: { ...DEFAULT_SETTINGS.vnas, ...state.vnas },
@@ -898,6 +902,8 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       keyboardCheatsheetDismissed:
         oldSettings.keyboardCheatsheetDismissed ?? DEFAULT_SETTINGS.ui.keyboardCheatsheetDismissed,
       touchOnboardingCompleted: oldSettings.touchOnboardingCompleted ?? DEFAULT_SETTINGS.ui.touchOnboardingCompleted,
+      sceneryBannerDismissed: DEFAULT_SETTINGS.ui.sceneryBannerDismissed,
+      sceneryAnnounced: DEFAULT_SETTINGS.ui.sceneryAnnounced,
       aircraftPanelWidth: oldSettings.aircraftPanelWidth ?? DEFAULT_SETTINGS.ui.aircraftPanelWidth,
       aircraftPanelHeight: oldSettings.aircraftPanelHeight ?? DEFAULT_SETTINGS.ui.aircraftPanelHeight,
       aircraftPanelDockSide: oldSettings.aircraftPanelDockSide ?? DEFAULT_SETTINGS.ui.aircraftPanelDockSide,

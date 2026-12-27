@@ -1,0 +1,190 @@
+diff --git a/src/renderer/hooks/useCesiumWeatherStages.ts b/src/renderer/hooks/useCesiumWeatherStages.ts
+index 18fa71c9..5d88cbda 100644
+--- a/src/renderer/hooks/useCesiumWeatherStages.ts
++++ b/src/renderer/hooks/useCesiumWeatherStages.ts
+@@ -553,6 +553,45 @@ function createStage(
+     },
+   }
+ 
++  // TC3D-335 mock: read every frame from window.__tc3dMock; an empty object draws today's clouds.
++  type MockRow = readonly [elevationDeg: number, sun: readonly number[], sky: readonly number[]]
++  interface MockLight {
++    lane?: number
++    table?: readonly MockRow[]
++    phase?: number[]
++    octaves?: number[]
++    powder?: number[]
++  }
++  // Colours before the dimming at dusk (0.08 + 0.92 * daylight), by the sun's elevation in degrees.
++  const MOCK_TABLE: readonly MockRow[] = [
++    [-12, [1.0, 0.98, 0.95], [0.62, 0.66, 0.7]],
++    [-6, [0.9, 0.85, 0.87], [0.58, 0.63, 0.71]],
++    [-3, [1.0, 0.8, 0.7], [0.58, 0.62, 0.7]],
++    [0, [1.12, 0.87, 0.63], [0.6, 0.63, 0.69]],
++    [4, [1.02, 0.89, 0.73], [0.59, 0.64, 0.71]],
++    [10, [1.0, 0.95, 0.87], [0.59, 0.65, 0.72]],
++    [20, [1.0, 0.98, 0.95], [0.58, 0.65, 0.73]],
++  ]
++  const mock = (): MockLight => (window as unknown as { __tc3dMock?: MockLight }).__tc3dMock ?? {}
++  const mockSun = new Cesium.Cartesian3()
++  const mockSunColor = new Cesium.Cartesian3()
++  const mockSkyColor = new Cesium.Cartesian3()
++  const mockPhase = new Cesium.Cartesian4()
++  const mockOctaves = new Cesium.Cartesian4()
++  const mockPowder = new Cesium.Cartesian2()
++  const mockColor = (column: 1 | 2, target: Cesium.Cartesian3): Cesium.Cartesian3 => {
++    const { context } = viewer.scene as unknown as { context: { uniformState: { sunDirectionWC: Cesium.Cartesian3 } } }
++    Cesium.Matrix3.multiplyByVector(frame().ecefToEnuRotation, context.uniformState.sunDirectionWC, mockSun)
++    const elevation = Cesium.Math.toDegrees(Math.asin(Cesium.Math.clamp(mockSun.z, -1, 1)))
++    const table = mock().table ?? MOCK_TABLE
++    const next = table.findIndex((row) => row[0] > elevation)
++    const to = table[next < 0 ? table.length - 1 : next]
++    const from = table[next < 0 ? table.length - 1 : Math.max(next - 1, 0)]
++    const share = to[0] === from[0] ? 0 : (elevation - from[0]) / (to[0] - from[0])
++    const at = (i: number) => from[column][i] + share * (to[column][i] - from[column][i])
++    return Cesium.Cartesian3.fromElements(at(0), at(1), at(2), target)
++  }
++
+   const noise = refs.noise.current
+   const clouds = new Cesium.PostProcessStage({
+     name: CLOUD_PASS_NAME,
+@@ -566,6 +605,15 @@ function createStage(
+       u_densityScale: () => qualityRef.current.densityScale,
+       u_radius: () => qualityRef.current.radius,
+       u_time: () => (lightningNow(lightning) - startMs) / 1000,
++      u_mockLane: () => mock().lane ?? 0,
++      u_mockSun: () => mockColor(1, mockSunColor),
++      u_mockSky: () => mockColor(2, mockSkyColor),
++      // Forward and back lobe, the back lobe's share, and the share of the lobes against an even phase.
++      u_mockPhase: () => Cesium.Cartesian4.fromArray(mock().phase ?? [0.55, 0.2, 0.35, 0.35], 0, mockPhase),
++      // What each octave keeps of the depth, of the light and of the lobes, and the knee of the shoulder.
++      u_mockOctaves: () => Cesium.Cartesian4.fromArray(mock().octaves ?? [0.6, 0.4, 0.5, 0.9], 0, mockOctaves),
++      // The powder's strength and how fast it fades with the density.
++      u_mockPowder: () => Cesium.Cartesian2.fromArray(mock().powder ?? [1, 4], 0, mockPowder),
+       u_noiseEast: () => frame().noiseEast,
+       u_noiseNorth: () => frame().noiseNorth,
+       u_noisePlace: () => frame().noisePlace,
+diff --git a/src/renderer/hooks/weather/cloudStage.glsl.ts b/src/renderer/hooks/weather/cloudStage.glsl.ts
+index a7ec1c3f..8e1ceb39 100644
+--- a/src/renderer/hooks/weather/cloudStage.glsl.ts
++++ b/src/renderer/hooks/weather/cloudStage.glsl.ts
+@@ -172,6 +172,13 @@ uniform vec4 u_layer2;
+ uniform vec4 u_layer3;
+ // Per layer (x..w = layer 0..3): 1 when a higher BKN or OVC layer shades it from direct sun.
+ uniform vec4 u_layerShade;
++// TC3D-335 mock: the lane (0 A, 1 B, 2 C, 3 D), the sun and sky colours of the hour, and the strengths of each term.
++uniform int u_mockLane;
++uniform vec3 u_mockSun;
++uniform vec3 u_mockSky;
++uniform vec4 u_mockPhase;
++uniform vec4 u_mockOctaves;
++uniform vec2 u_mockPowder;
+ // Per layer (a column each): distance between its clouds in meters (0 for a sheet), size of the billows, how steeply it
+ // thickens, how much darker its underside is.
+ uniform mat4 u_formShape;
+@@ -214,6 +221,10 @@ vec4 g_shape = vec4(0.0);
+ vec4 g_cells = vec4(0.0);
+ float g_uneven = 0.0;
+ bool g_storm = false;
++// TC3D-335 mock, set once a ray: the phase of each octave, the powder's share by the angle to the sun, and 1 while the sun is up.
++vec3 g_mockPhases = vec3(1.0);
++float g_mockPowderShare = 0.0;
++float g_mockSunUp = 0.0;
+ 
+ ${HASH}
+ 
+@@ -429,15 +440,75 @@ vec3 flashLight(vec3 p, vec4 layer) {
+   return u_flash * glow * broken * mix(1.0, 0.55, daylight()) * vec3(0.80, 0.87, 1.0);
+ }
+ 
++// Henyey-Greenstein over the even phase, so 1 is what an even phase scatters.
++float mockHenyey(float cosAngle, float g) {
++  float gg = g * g;
++  return (1.0 - gg) / pow(1.0 + gg - 2.0 * g * cosAngle, 1.5);
++}
++
++float mockLobes(float cosAngle, float flat_) {
++  return mix(mockHenyey(cosAngle, u_mockPhase.x * flat_), mockHenyey(cosAngle, -u_mockPhase.y * flat_), u_mockPhase.z);
++}
++
++// Two lobes, forward and back, blended with an even phase and 1 at right angles to the sun; each octave has flatter ones.
++void mockTakeRay(vec3 rd, vec3 sun) {
++  float cosAngle = dot(rd, sun);
++  for (int i = 0; i < 3; i++) {
++    float flat_ = pow(u_mockOctaves.z, float(i));
++    g_mockPhases[i] = mix(1.0, mockLobes(cosAngle, flat_) / mockLobes(0.0, flat_), u_mockPhase.w);
++  }
++  g_mockSunUp = smoothstep(-0.1, 0.0, sun.z);
++  g_mockPowderShare = u_mockPowder.x * g_mockSunUp * (1.0 - smoothstep(-0.2, 0.9, cosAngle));
++}
++
++// Bends what is over the knee towards 1 and keeps its hue.
++vec3 mockShoulder(vec3 c) {
++  float most = max(c.r, max(c.g, c.b));
++  float knee = u_mockOctaves.w;
++  if (most <= knee) {
++    return c;
++  }
++  float bent = knee + (1.0 - knee) * (1.0 - exp(-(most - knee) / (1.0 - knee)));
++  return c * (bent / most);
++}
++
++vec3 mockLight(vec4 layer, float shade, float hf, float tau, float density) {
++  // Towards the fog's colour as cover or fog rises, where the underside meets the haze; at night as today.
++  float hazy = u_visibility > 0.0 ? 1.0 - smoothstep(4000.0, 12000.0, u_visibility) : 0.0;
++  float grey = max(max(smoothstep(0.5, 1.0, layer.z), hazy), 1.0 - daylight());
++  vec3 sky = mix(u_mockSky, mix(FOG_GREY, u_fogTint, daylight()), grey);
++  vec3 dark = sky * (1.0 - g_shape.w * (1.0 - smoothstep(0.0, 0.7, hf)));
++  vec3 bright = mix(u_mockSun, sky, shade);
++  float direct = exp(-tau);
++  if (u_mockLane > 1) {
++    float a = u_mockOctaves.x;
++    float b = u_mockOctaves.y;
++    float many = g_mockPhases.x * direct + b * g_mockPhases.y * exp(-a * tau) + b * b * g_mockPhases.z * exp(-a * a * tau);
++    // Not under an overcast, whose underside would leave the colour of the haze it meets.
++    direct = mix(direct, many / (1.0 + b + b * b), g_mockSunUp * (1.0 - smoothstep(0.7, 1.0, layer.z)));
++  }
++  if (u_mockLane > 2) {
++    direct *= 1.0 - g_mockPowderShare * exp(-u_mockPowder.y * density);
++  }
++  float share = 0.35 * hf + 0.65 * direct;
++  vec3 lit = mix(dark, bright, min(share, 1.0)) + bright * max(share - 1.0, 0.0) * (1.0 - shade);
++  lit *= 0.08 + 0.92 * daylight();
++  return u_mockLane > 1 ? mockShoulder(lit) : min(lit, vec3(1.0));
++}
++
+ // shade: 1 under higher cover, whose sunlit end falls to the underside grey, so its tops do not shine.
+-vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun) {
++vec3 cloudLight(vec3 p, vec4 layer, float shade, vec3 sun, float density) {
+   // A tall cloud is looked through over a part of its width instead, and never blacker than the thickest sheet.
+   bool cells = g_shape.x > 0.0;
+   float lightStep = cells ? min(layer.y * 0.3, g_shape.x * 0.07) : layer.y * 0.3;
+   vec3 towardsSun = p + sun * lightStep;
+   float occluder = cells ? cellShade(towardsSun, layer) : cloudDensity(towardsSun, layer);
+-  float lightT = exp(-occluder * min(u_densityScale * lightStep * 0.5, 3.6));
++  float tau = occluder * min(u_densityScale * lightStep * 0.5, 3.6);
++  float lightT = exp(-tau);
+   float hf = clamp((deckZ(p) - layer.x) / layer.y, 0.0, 1.0);
++  if (u_mockLane > 0) {
++    return mockLight(layer, shade, hf, tau, density);
++  }
+   vec3 dark = FOG_GREY * (1.0 - g_shape.w * (1.0 - smoothstep(0.0, 0.7, hf)));
+   vec3 bright = mix(vec3(1.0, 0.98, 0.95), FOG_GREY, shade);
+   vec3 lit = mix(dark, bright, clamp(0.35 * hf + 0.65 * lightT, 0.0, 1.0)) * (0.08 + 0.92 * daylight());
+@@ -550,7 +621,7 @@ void gather(inout Gathered got, vec3 p, vec4 layer, float shade, vec3 sun, float
+   }
+   float alpha = 1.0 - exp(-density * u_densityScale * dt);
+   float contribution = got.transmittance * alpha;
+-  got.color += contribution * cloudLight(p, layer, shade, sun);
++  got.color += contribution * cloudLight(p, layer, shade, sun, density);
+   if (u_flash > 0.0) {
+     got.color += contribution * flashLight(p, layer);
+   }
+@@ -662,6 +733,7 @@ void main() {
+   vec3 sun = sunEnu();
+   float jitter = hash13(vec3(gl_FragCoord.xy, fract(u_time) * 97.0));
+ 
++  mockTakeRay(rd, sun);
+   Gathered got = Gathered(1.0, vec3(0.0), 0.0, 0.0);
+   marchLayers(ro, rd, tScene, jitter, sun, got);
+ 

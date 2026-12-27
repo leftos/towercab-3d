@@ -4,6 +4,7 @@
 //! Core functionality is organized into modules:
 //!
 //! - `mods`: Mod system (aircraft/tower models, tower positions)
+//! - `scenery`: Official airport scenery store (signed list, checked downloads, install and remove)
 //! - `settings`: Global settings persistence
 //! - `realtraffic`: RealTraffic API integration
 //! - `vmr`: VMR file parsing and caching
@@ -33,6 +34,7 @@ pub mod files;
 pub mod mods;
 pub mod msfs;
 pub mod realtraffic;
+pub mod scenery;
 mod server;
 pub mod settings;
 pub mod vmr;
@@ -941,6 +943,19 @@ pub fn run() {
             // The MSFS model index, held before any window or HTTP request can ask for it
             app.manage(msfs::ModelIndexStore::new(app.path().app_data_dir()?));
 
+            // Old and unfinished official scenery goes before a window or an HTTP request can read it
+            let scenery_root = match scenery::store_root(app.handle()) {
+                Ok(root) => {
+                    scenery::sweep(&root, scenery::commands::public_key().as_ref());
+                    Some(root)
+                }
+                Err(e) => {
+                    tracing::error!("[Scenery] No folder to clean up: {}", e);
+                    None
+                }
+            };
+            app.manage(scenery::commands::SceneryHost::new(scenery_root));
+
             // Register updater plugin (desktop only)
             #[cfg(desktop)]
             app.handle()
@@ -1102,6 +1117,13 @@ pub fn run() {
             mods::update_tower_position,
             mods::discover_all_mods,
             mods::update_mod_repos,
+            // Official scenery commands
+            scenery::commands::scenery_status,
+            scenery::commands::scenery_refresh,
+            scenery::commands::scenery_install,
+            scenery::commands::scenery_cancel,
+            scenery::commands::scenery_remove,
+            scenery::commands::scenery_card,
             // VMR parsing commands
             vmr::parse_vmr_files,
             // Global settings commands
@@ -1162,7 +1184,6 @@ pub fn run() {
             vnas::vnas_start_auth,
             vnas::vnas_yaat_local_sign_in,
             vnas::vnas_probe_yaat_local,
-            vnas::vnas_complete_auth,
             vnas::vnas_handle_oauth_callback,
             vnas::vnas_connect,
             vnas::vnas_subscribe_facility,
@@ -1171,7 +1192,6 @@ pub fn run() {
             vnas::vnas_disconnect,
             vnas::vnas_is_connected,
             vnas::vnas_is_authenticated,
-            vnas::vnas_get_session_facilities,
             vnas::vnas_get_session_artcc,
             vnas::vnas_get_session_airports,
             // Logging

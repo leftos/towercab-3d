@@ -28,6 +28,7 @@ const ROOM_STATUS: VnasStatus = {
   available: true,
   lastSessionEnd: null,
   sessionKind: 'room',
+  sessionSerial: 1,
 }
 
 /** What `vnas_get_status` returns: the host's status. */
@@ -73,9 +74,7 @@ function twoSessionAircraft() {
 }
 
 function subscribeCalls(): unknown[] {
-  return invokeMock.mock.calls
-    .filter(([command]) => command === 'vnas_subscribe_facility')
-    .map(([, args]) => (args as { facilityId: string }).facilityId)
+  return invokeMock.mock.calls.filter(([command]) => command === 'vnas_subscribe_facility').map(([, args]) => args)
 }
 
 describe('vnasStore.followSessionState', () => {
@@ -94,7 +93,14 @@ describe('vnasStore.followSessionState', () => {
           return null
       }
     })
-    useVnasStore.setState({ status: ROOM_STATUS, roomAirportNotice: null })
+    useVnasStore.setState({
+      status: ROOM_STATUS,
+      sessionFacilities: [],
+      roomAirportNotice: null,
+      followPending: false,
+      hostSessionKnown: true,
+      environmentReadFor: null,
+    })
   })
 
   it('keeps the kick reason through the disconnected transition', async () => {
@@ -103,10 +109,11 @@ describe('vnasStore.followSessionState', () => {
       state: 'disconnected',
       subscribedFacilities: [],
       sessionKind: null,
+      sessionSerial: null,
       lastSessionEnd: { reason: 'Removed from the room', forcible: true },
     }
 
-    await useVnasStore.getState().followSessionState('disconnected')
+    await useVnasStore.getState().followSessionState({ state: 'disconnected', sessionSerial: null })
     // The host's vnas-error for the kick arrives after the state change
     useVnasStore.getState().setError('Removed from the room')
 
@@ -124,10 +131,11 @@ describe('vnasStore.followSessionState', () => {
       state: 'waitingForSession',
       subscribedFacilities: [],
       sessionKind: null,
+      sessionSerial: null,
       lastSessionEnd: { reason: 'Room closed', forcible: false },
     }
 
-    await useVnasStore.getState().followSessionState('waitingForSession')
+    await useVnasStore.getState().followSessionState({ state: 'waitingForSession', sessionSerial: null })
 
     const { status } = useVnasStore.getState()
     expect(status.lastSessionEnd).toEqual({ reason: 'Room closed', forcible: false })
@@ -146,13 +154,13 @@ describe('vnasStore.followSessionState', () => {
         return ['OAK']
       }
       if (command === 'vnas_get_status') {
-        return { ...ROOM_STATUS, state: 'subscribing', subscribedFacilities: [] }
+        return { ...ROOM_STATUS, state: 'subscribing', sessionSerial: 2, subscribedFacilities: [] }
       }
       return null
     })
     useVnasStore.setState({ status: { ...ROOM_STATUS, sessionKind: null }, roomAirportNotice: 'old notice' })
 
-    await useVnasStore.getState().followSessionState('subscribing')
+    await useVnasStore.getState().followSessionState({ state: 'subscribing', sessionSerial: 2 })
 
     const state = useVnasStore.getState()
     expect(state.status.sessionKind).toBe('room')
@@ -176,14 +184,14 @@ describe('vnasStore.followSessionState', () => {
         return ['OAK']
       }
       if (command === 'vnas_get_status') {
-        return { ...ROOM_STATUS, state: 'subscribing', subscribedFacilities: [] }
+        return { ...ROOM_STATUS, state: 'subscribing', sessionSerial: 2, subscribedFacilities: [] }
       }
       return null
     })
     let returned = false
     const following = useVnasStore
       .getState()
-      .followSessionState('subscribing')
+      .followSessionState({ state: 'subscribing', sessionSerial: 2 })
       .then(() => {
         returned = true
       })
@@ -210,12 +218,12 @@ describe('vnasStore.followSessionState', () => {
     invokeMock.mockImplementation(async (command: string) => {
       if (command === 'vnas_get_status') {
         await readHeld
-        return { ...ROOM_STATUS, state: 'subscribing', subscribedFacilities: [], sessionKind: 'crc' }
+        return { ...ROOM_STATUS, state: 'subscribing', sessionSerial: 2, subscribedFacilities: [], sessionKind: 'crc' }
       }
       return []
     })
 
-    const following = useVnasStore.getState().followSessionState('subscribing')
+    const following = useVnasStore.getState().followSessionState({ state: 'subscribing', sessionSerial: 2 })
 
     const { status, sessionFacilities } = useVnasStore.getState()
     expect(status.sessionKind).toBeNull()
@@ -235,13 +243,14 @@ describe('vnasStore.followSessionState', () => {
       state: 'waitingForSession',
       subscribedFacilities: [],
       sessionKind: null,
+      sessionSerial: null,
       lastSessionEnd: { reason: 'Room closed', forcible: false },
     })
-    hostStatus = { ...ROOM_STATUS, state: 'subscribing', subscribedFacilities: [] }
+    hostStatus = { ...ROOM_STATUS, state: 'subscribing', sessionSerial: 2, subscribedFacilities: [] }
 
-    const waiting = useVnasStore.getState().followSessionState('waitingForSession')
+    const waiting = useVnasStore.getState().followSessionState({ state: 'waitingForSession', sessionSerial: null })
     await firstRead.requested
-    await useVnasStore.getState().followSessionState('subscribing')
+    await useVnasStore.getState().followSessionState({ state: 'subscribing', sessionSerial: 2 })
     firstRead.release()
     await waiting
 
@@ -250,8 +259,31 @@ describe('vnasStore.followSessionState', () => {
     expect(status.sessionKind).toBe('room')
   })
 
-  it('takes only the subscriptions and error from a status snapshot that started before a join', async () => {
-    useVnasStore.setState({ status: { ...ROOM_STATUS, sessionKind: 'crc' } })
+  it.each([
+    ['behind the store, landing after a join', 1],
+    ['ahead of the join event', 3],
+    ['of no session', null],
+  ])('takes only the environment from a status read %s', async (_case, sessionSerial) => {
+    useVnasStore.setState({
+      status: { ...ROOM_STATUS, environment: 'live', state: 'subscribing', subscribedFacilities: [], sessionSerial: 2 },
+    })
+    const before = useVnasStore.getState().status
+    hostStatus = {
+      ...ROOM_STATUS,
+      environment: 'yaatlocal',
+      subscribedFacilities: ['SFO'],
+      error: 'Subscription failed: SFO',
+      sessionKind: 'crc',
+      sessionSerial,
+      lastSessionEnd: { reason: 'CRC closed', forcible: false },
+    }
+
+    await useVnasStore.getState().getStatus()
+
+    expect(useVnasStore.getState().status).toEqual({ ...before, environment: 'yaatlocal' })
+  })
+
+  it("keeps the joined session's fields when a read from before the join lands", async () => {
     // getStatus's read, held until the room session is joined, still describes the CRC session
     const firstRead = heldFirstStatusRead({
       ...ROOM_STATUS,
@@ -260,31 +292,74 @@ describe('vnasStore.followSessionState', () => {
       sessionKind: 'crc',
       lastSessionEnd: { reason: 'CRC closed', forcible: false },
     })
-    hostStatus = { ...ROOM_STATUS, state: 'subscribing', subscribedFacilities: [] }
+    hostStatus = { ...ROOM_STATUS, state: 'subscribing', sessionSerial: 2, subscribedFacilities: [] }
 
     const snapshot = useVnasStore.getState().getStatus()
     await firstRead.requested
-    await useVnasStore.getState().followSessionState('subscribing')
+    await useVnasStore.getState().followSessionState({ state: 'subscribing', sessionSerial: 2 })
     firstRead.release()
     await snapshot
 
-    const { status } = useVnasStore.getState()
-    expect(status.subscribedFacilities).toEqual(['SFO'])
-    expect(status.error).toBe('Subscription failed: SFO')
-    expect(status.sessionKind).toBe('room')
-    expect(status.lastSessionEnd).toBeNull()
-    expect(status.state).toBe('subscribing')
+    expect(useVnasStore.getState().status).toEqual(hostStatus)
   })
 
-  it('connect to a host already in a session takes its state', async () => {
+  it('drops a kind read from the ended session while waiting for the next one', async () => {
+    // The host still read session 2 when the page had already been told of its end
+    const read = heldFirstStatusRead({ ...ROOM_STATUS, state: 'subscribing', sessionSerial: 2, subscribedFacilities: [] })
+    hostStatus = { ...ROOM_STATUS, state: 'waitingForSession', sessionSerial: null, subscribedFacilities: [], sessionKind: null }
+
+    const joining = useVnasStore.getState().followSessionState({ state: 'subscribing', sessionSerial: 2 })
+    await read.requested
+    await useVnasStore.getState().followSessionState({ state: 'waitingForSession', sessionSerial: null })
+    read.release()
+    await joining
+
+    expect(useVnasStore.getState().status.sessionKind).toBeNull()
+  })
+
+  it.each([
+    ['asked for in the ended session', 'before'],
+    ['asked for while waiting, answered from a join not announced yet', 'after'],
+  ])('drops an airport list %s', async (_case, asked) => {
+    let release: () => void = () => {}
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    hostStatus = { ...ROOM_STATUS, state: 'waitingForSession', sessionSerial: null, subscribedFacilities: [], sessionKind: null }
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === 'vnas_get_session_airports') {
+        await released
+        return ['OAK']
+      }
+      return command === 'vnas_get_status' ? hostStatus : null
+    })
+    const waiting = { state: 'waitingForSession', sessionSerial: null } as const
+
+    if (asked === 'after') {
+      await useVnasStore.getState().followSessionState(waiting)
+    }
+    const airports = useVnasStore.getState().getSessionAirports()
+    if (asked === 'before') {
+      await useVnasStore.getState().followSessionState(waiting)
+    }
+    release()
+    await airports
+
+    expect(useVnasStore.getState().sessionFacilities).toEqual([])
+  })
+
+  it.each(['connected', 'subscribing'] as const)('a page loaded into a %s host session adopts it', async (state) => {
     // A reloaded webview: the host's restore and connect find the session live and emit nothing
     useVnasStore.setState({
-      status: { ...ROOM_STATUS, state: 'disconnected', subscribedFacilities: [], sessionKind: null },
-      followPending: false,
+      status: { ...ROOM_STATUS, state: 'disconnected', subscribedFacilities: [], sessionKind: null, sessionSerial: null },
+      hostSessionKnown: false,
     })
     airportState.currentAirport = { icao: 'KSFO' }
-    hostStatus = { ...ROOM_STATUS, environment: 'live', subscribedFacilities: [], sessionKind: 'crc' }
-    invokeMock.mockImplementation(async (command: string) => {
+    hostStatus = { ...ROOM_STATUS, state, environment: 'live', subscribedFacilities: [], sessionKind: 'crc', sessionSerial: 5 }
+    invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+      if (command === 'vnas_subscribe_facility' && args?.sessionSerial === hostStatus.sessionSerial) {
+        hostStatus = { ...hostStatus, subscribedFacilities: [String(args?.facilityId)] }
+      }
       if (command === 'vnas_get_status') {
         return hostStatus
       }
@@ -293,14 +368,216 @@ describe('vnasStore.followSessionState', () => {
 
     await useVnasStore.getState().tryConnectWithStoredTokens('live')
 
-    expect(useVnasStore.getState().status.state).toBe('connected')
-    expect(subscribeCalls()).toEqual(['SFO'])
+    expect(subscribeCalls()).toEqual([{ facilityId: 'SFO', sessionSerial: 5 }])
+    expect(useVnasStore.getState().status).toEqual(hostStatus)
+    expect(useVnasStore.getState().status.subscribedFacilities).toEqual(['SFO'])
+  })
+
+  describe('a failure during a sign-in', () => {
+    /** The host answers as usual, but rejects `failing` */
+    function rejectCommand(failing: string) {
+      invokeMock.mockImplementation(async (command: string) => {
+        if (command === failing) {
+          throw new Error('refused')
+        }
+        return command === 'vnas_get_status' ? hostStatus : null
+      })
+    }
+
+    beforeEach(() => {
+      hostStatus = { ...ROOM_STATUS, subscribedFacilities: [] }
+      useVnasStore.setState({ status: hostStatus })
+      airportState.currentAirport = { icao: 'KSFO' }
+    })
+
+    it('stays in the session when only the first subscribe of the OAuth callback fails', async () => {
+      rejectCommand('vnas_subscribe_facility')
+
+      await useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=a')
+
+      const { status } = useVnasStore.getState()
+      expect(status).toEqual({ ...hostStatus, error: 'Subscription failed: refused' })
+    })
+
+    it.each(['live', 'yaatlocal'] as const)('a failed first subscribe of a %s connect is no failed sign-in', async (env) => {
+      invokeMock.mockImplementation(async (command: string) => {
+        if (command === 'vnas_subscribe_facility') {
+          throw new Error('refused')
+        }
+        if (command === 'vnas_try_restore_session') {
+          return true
+        }
+        return command === 'vnas_get_status' ? hostStatus : null
+      })
+
+      // False would send the caller on to the browser sign-in
+      await expect(useVnasStore.getState().tryConnectWithStoredTokens(env)).resolves.toBe(true)
+
+      const { status } = useVnasStore.getState()
+      expect(status).toEqual({ ...hostStatus, error: 'Subscription failed: refused' })
+    })
+
+    it('stays in the session when the status read after the connect fails', async () => {
+      rejectCommand('vnas_get_status')
+
+      await useVnasStore.getState().connect()
+
+      expect(useVnasStore.getState().status).toEqual(hostStatus)
+    })
+
+    it('stays in the session when another YAAT Local sign-in is refused', async () => {
+      rejectCommand('vnas_yaat_local_sign_in')
+
+      await useVnasStore.getState().tryConnectWithStoredTokens('yaatlocal')
+
+      const { status } = useVnasStore.getState()
+      expect(status).toEqual({ ...hostStatus, error: 'YAAT Local sign-in failed: refused' })
+    })
+
+    it.each(['vnas_connect', 'vnas_handle_oauth_callback'])('is disconnected when %s fails', async (failing) => {
+      useVnasStore.setState({
+        status: { ...hostStatus, state: failing === 'vnas_connect' ? 'connecting' : 'authenticating', sessionSerial: null },
+      })
+      rejectCommand(failing)
+
+      const callback = useVnasStore.getState().handleOAuthCallback(`tc3d://oauth/callback?code=${failing}`)
+      await expect(callback).rejects.toThrow('refused')
+
+      expect(useVnasStore.getState().status.state).toBe('disconnected')
+    })
+  })
+
+  describe('a callback link of another sign-in', () => {
+    const REFUSED =
+      'That sign-in link does not belong to the sign-in in progress. Finish the sign-in in the newest browser tab.'
+    const authenticating: VnasStatus = {
+      ...ROOM_STATUS,
+      state: 'authenticating',
+      subscribedFacilities: [],
+      sessionKind: null,
+      sessionSerial: null,
+    }
+
+    function connectCalls(): number {
+      return invokeMock.mock.calls.filter(([command]) => command === 'vnas_connect').length
+    }
+
+    beforeEach(() => {
+      useVnasStore.setState({ status: authenticating })
+      invokeMock.mockImplementation(async (command: string, args?: { callbackUrl?: string }) => {
+        if (command === 'vnas_handle_oauth_callback') {
+          return args?.callbackUrl?.endsWith('state=right') === true
+        }
+        return command === 'vnas_get_status' ? hostStatus : null
+      })
+    })
+
+    it('is refused and leaves the sign-in pending', async () => {
+      const callback = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p1&state=wrong')
+      await expect(callback).rejects.toThrow(REFUSED)
+
+      expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: REFUSED })
+      expect(connectCalls()).toBe(0)
+    })
+
+    /** How often the host was handed `callbackUrl` */
+    function handledCalls(callbackUrl: string): number {
+      return invokeMock.mock.calls.filter(
+        ([command, args]) => command === 'vnas_handle_oauth_callback' && args?.callbackUrl === callbackUrl
+      ).length
+    }
+
+    it('is refused again when it comes again', async () => {
+      const junk = 'tc3d://oauth/callback?code=twice&state=wrong'
+
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+
+      expect(useVnasStore.getState().status).toEqual({ ...authenticating, error: REFUSED })
+      expect(connectCalls()).toBe(0)
+    })
+
+    it('does not let a right link still in flight through again', async () => {
+      const right = 'tc3d://oauth/callback?code=flight&state=right'
+      let answerRight: (accepted: boolean) => void = () => {}
+      const rightAnswer = new Promise<boolean>((resolve) => {
+        answerRight = resolve
+      })
+      invokeMock.mockImplementation(async (command: string, args?: { callbackUrl?: string }) => {
+        if (command === 'vnas_handle_oauth_callback') {
+          return args?.callbackUrl === right ? rightAnswer : false
+        }
+        return command === 'vnas_get_status' ? hostStatus : null
+      })
+
+      const first = useVnasStore.getState().handleOAuthCallback(right)
+      const junk = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=flight&state=wrong')
+      await expect(junk).rejects.toThrow(REFUSED)
+      const again = useVnasStore.getState().handleOAuthCallback(right)
+      answerRight(true)
+      await Promise.all([first, again])
+
+      expect(handledCalls(right)).toBe(1)
+      expect(connectCalls()).toBe(1)
+    })
+
+    it('leaves two right links at once to one connect', async () => {
+      const right = 'tc3d://oauth/callback?code=atonce&state=right'
+
+      await Promise.all([
+        useVnasStore.getState().handleOAuthCallback(right),
+        useVnasStore.getState().handleOAuthCallback(right),
+      ])
+
+      expect(handledCalls(right)).toBe(1)
+      expect(connectCalls()).toBe(1)
+    })
+
+    it('leaves no link remembered once a new sign-in starts', async () => {
+      const right = 'tc3d://oauth/callback?code=restart&state=right'
+      const junk = 'tc3d://oauth/callback?code=restart&state=wrong'
+      await useVnasStore.getState().handleOAuthCallback(right)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+
+      await useVnasStore.getState().startAuth('live')
+
+      await useVnasStore.getState().handleOAuthCallback(right)
+      await expect(useVnasStore.getState().handleOAuthCallback(junk)).rejects.toThrow(REFUSED)
+      expect(handledCalls(right)).toBe(2)
+      expect(handledCalls(junk)).toBe(2)
+    })
+
+    it('does not stop the right link after it from connecting', async () => {
+      const refused = useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p2&state=wrong')
+      await expect(refused).rejects.toThrow(REFUSED)
+
+      await useVnasStore.getState().handleOAuthCallback('tc3d://oauth/callback?code=p2&state=right')
+
+      // The connected state itself comes with the host's event, not from the connect
+      expect(connectCalls()).toBe(1)
+      expect(useVnasStore.getState().status.error).toBeNull()
+    })
+  })
+
+  it('does not go back to a session whose read lands after the disconnect', async () => {
+    const read = heldFirstStatusRead(ROOM_STATUS)
+    const reading = useVnasStore.getState().getStatus()
+    await read.requested
+
+    await useVnasStore.getState().disconnect()
+    read.release()
+    await reading
+
+    const { status } = useVnasStore.getState()
+    expect(status.state).toBe('disconnected')
+    expect(status.sessionSerial).toBeNull()
+    expect(status.subscribedFacilities).toEqual([])
   })
 
   it("drops the ended session's aircraft when the session ends to waiting", async () => {
     useVnasStore.setState({ aircraftStates: twoSessionAircraft() })
 
-    await useVnasStore.getState().followSessionState('waitingForSession')
+    await useVnasStore.getState().followSessionState({ state: 'waitingForSession', sessionSerial: null })
 
     expect(useVnasStore.getState().aircraftStates.size).toBe(0)
   })
@@ -309,7 +586,7 @@ describe('vnasStore.followSessionState', () => {
     const dropSourceObservations = vi.spyOn(useAircraftTimelineStore.getState(), 'dropSourceObservations')
     onTestFinished(() => dropSourceObservations.mockRestore())
 
-    await useVnasStore.getState().followSessionState('waitingForSession')
+    await useVnasStore.getState().followSessionState({ state: 'waitingForSession', sessionSerial: null })
 
     expect(dropSourceObservations).toHaveBeenCalledWith('vnas')
   })
@@ -317,20 +594,19 @@ describe('vnasStore.followSessionState', () => {
   it("drops the old session's aircraft on a room switch and keeps the join's serial and follow", async () => {
     // The store is in the old room session (connected): the switch reaches subscribing with no waitingForSession between
     useVnasStore.setState({ aircraftStates: twoSessionAircraft(), followPending: false })
-    const serial = useVnasStore.getState().joinSerial
 
-    await useVnasStore.getState().followSessionState('subscribing')
+    await useVnasStore.getState().followSessionState({ state: 'subscribing', sessionSerial: 2 })
 
     const state = useVnasStore.getState()
     expect(state.aircraftStates.size).toBe(0)
-    expect(state.joinSerial).toBe(serial + 1)
+    expect(state.status.sessionSerial).toBe(2)
     expect(state.followPending).toBe(true)
   })
 
   it("drops the ended session's aircraft on a disconnect", async () => {
     useVnasStore.setState({ aircraftStates: twoSessionAircraft() })
 
-    await useVnasStore.getState().followSessionState('disconnected')
+    await useVnasStore.getState().followSessionState({ state: 'disconnected', sessionSerial: null })
 
     expect(useVnasStore.getState().aircraftStates.size).toBe(0)
   })
@@ -338,7 +614,7 @@ describe('vnasStore.followSessionState', () => {
   it('keeps the aircraft through a state that is not a session change', async () => {
     useVnasStore.setState({ aircraftStates: twoSessionAircraft() })
 
-    await useVnasStore.getState().followSessionState('connected')
+    await useVnasStore.getState().followSessionState({ state: 'connected', sessionSerial: 1 })
 
     expect(useVnasStore.getState().aircraftStates.size).toBe(2)
   })

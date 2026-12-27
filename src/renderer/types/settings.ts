@@ -1031,6 +1031,12 @@ export interface UISettings {
    */
   touchOnboardingCompleted: boolean
 
+  /** ICAO codes of airports whose official scenery banner was answered with "Don't ask again" (default: []) */
+  sceneryBannerDismissed: string[]
+
+  /** ICAO codes of airports the user has been told official scenery of (default: null, until the first splash is decided) */
+  sceneryAnnounced: string[] | null
+
   /**
    * Aircraft panel width in pixels (180-500, default: 280)
    *
@@ -1398,7 +1404,7 @@ export const DEFAULT_GLOBAL_VIEWPORT_SETTINGS: GlobalViewportSettings = {
   orbitSettings: {
     distance: 500,
     heading: 0,
-    pitch: -30,
+    pitch: 20,
   },
   lastAirportIcao: null,
 }
@@ -1949,9 +1955,6 @@ export interface SettingsStore {
   /** Reset all settings to defaults */
   resetToDefaults: () => void
 
-  /** Export settings as JSON string */
-  exportSettings: () => string
-
   /** Import settings from JSON string, returns true if successful */
   importSettings: (json: string) => boolean
 }
@@ -1977,7 +1980,6 @@ export const DEFAULT_SETTINGS: Omit<
     updateAdvancedSettings: unknown
     updateVnasSettings: unknown
     resetToDefaults: unknown
-    exportSettings: unknown
     importSettings: unknown
   }
 > = {
@@ -2081,6 +2083,8 @@ export const DEFAULT_SETTINGS: Omit<
     deviceOptimizationPromptDismissed: false,
     keyboardCheatsheetDismissed: false,
     touchOnboardingCompleted: false,
+    sceneryBannerDismissed: [],
+    sceneryAnnounced: null,
     aircraftPanelWidth: 280,
     aircraftPanelHeight: 0,
     aircraftPanelDockSide: 'right',

@@ -1,8 +1,11 @@
 .update-notification {
   position: fixed;
-  top: 32px; /* Below TopBar */
+  top: 56px; /* Below the 48px top bar */
   left: 50%;
   transform: translateX(-50%);
+  /* left: 50% would otherwise leave only half the window to lay the message out in */
+  width: max-content;
+  max-width: calc(100vw - 32px);
   background: rgba(26, 26, 46, 0.95);
   border: 1px solid #333;
   border-radius: 8px;
@@ -11,6 +14,10 @@
   backdrop-filter: blur(8px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   animation: slideDown 0.3s ease-out;
+}
+
+.update-notification.below-update {
+  top: 119px;
 }
 
 @keyframes slideDown {
@@ -53,6 +60,7 @@
   font-size: 13px;
   cursor: pointer;
   border: none;
+  white-space: nowrap;
   transition: all 0.2s;
 }
 
@@ -88,6 +96,11 @@
   height: 100%;
   background: var(--accent);
   transition: width 0.2s ease-out;
+}
+
+.update-button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Different states */

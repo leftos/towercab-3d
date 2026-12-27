@@ -4,7 +4,7 @@ import { CategoryPage } from '@/components/UI/settings/CategoryPage'
 import { changedCategories } from '@/components/UI/settings/changedFilter'
 import { useChangedIds, useWaitingIds } from '@/components/UI/settings/changedHooks'
 import { DrawerOptions } from '@/components/UI/settings/DrawerOptions'
-import { DRAWER_CATEGORIES, type DrawerCategoryId, DrawerRail } from '@/components/UI/settings/DrawerRail'
+import { DRAWER_CATEGORIES, DrawerRail } from '@/components/UI/settings/DrawerRail'
 import {
   useDrawerEscape,
   useDrawerFocus,
@@ -17,13 +17,12 @@ import { DRAWER_MIN_WIDTH } from '@/components/UI/settings/drawerRules'
 import { bodyKind, CLOSED_VIEW, openedPlace, toggledChanged, typedQuery } from '@/components/UI/settings/drawerView'
 import { settingsOf } from '@/components/UI/settings/pageRules'
 import { ChangedPage, type OpenPlace, SearchPage } from '@/components/UI/settings/ResultsPage'
-import { REGISTRY_PAGES } from '@/components/UI/settings/registry/pages'
+import { REGISTRY_PAGES, type RegistryPageId } from '@/components/UI/settings/registry/pages'
 import { restartNow, restartText } from '@/components/UI/settings/restartWait'
 import { SearchField } from '@/components/UI/settings/SearchField'
 import { catalog, isExpert } from '@/components/UI/settings/settingSearch'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { isRemoteMode } from '@/utils/remoteMode'
-import SettingsModsTab from './SettingsModsTab'
 import './ControlsBar.css'
 import './SettingsDrawer.css'
 
@@ -32,30 +31,14 @@ interface SettingsDrawerProps {
   onClose: () => void
 }
 
-type PageProps = Omit<SettingsDrawerProps, 'isOpen'>
-
-type PanelProps = PageProps & { category: DrawerCategoryId; onSelect: (id: DrawerCategoryId) => void }
-
-function DrawerPage({ category, ...props }: PageProps & { category: DrawerCategoryId }) {
-  switch (category) {
-    case 'connections':
-    case 'labels':
-    case 'models':
-    case 'scene':
-    case 'developer':
-    case 'weather':
-    case 'camera':
-    case 'storage':
-    case 'general':
-    case 'about':
-      return <CategoryPage sections={REGISTRY_PAGES[category]} />
-    case 'mods':
-      return <SettingsModsTab onRequestClose={props.onClose} />
-  }
+interface PanelProps {
+  category: RegistryPageId
+  onSelect: (id: RegistryPageId) => void
+  onClose: () => void
 }
 
 /** What the drawer shows, what its search and filter look through, and the actions that change it */
-function useDrawerView(onSelect: (id: DrawerCategoryId) => void) {
+function useDrawerView(onSelect: (id: RegistryPageId) => void) {
   const [view, setView] = useState(CLOSED_VIEW)
   const updateUISettings = useSettingsStore((state) => state.updateUISettings)
   const entries = useMemo(() => catalog(isRemoteMode()), [])
@@ -74,7 +57,7 @@ function useDrawerView(onSelect: (id: DrawerCategoryId) => void) {
     changedCount: changed.length,
     categoriesChanged,
     openPlace,
-    openCategory: (id: DrawerCategoryId) => {
+    openCategory: (id: RegistryPageId) => {
       onSelect(id)
       setView(CLOSED_VIEW)
     },
@@ -83,17 +66,20 @@ function useDrawerView(onSelect: (id: DrawerCategoryId) => void) {
   }
 }
 
-type DrawerBodyProps = PageProps & { category: DrawerCategoryId; drawer: ReturnType<typeof useDrawerView> }
+interface DrawerBodyProps {
+  category: RegistryPageId
+  drawer: ReturnType<typeof useDrawerView>
+}
 
 /** The search results, the changed settings or the category's page under its name */
-function DrawerBody({ category, drawer, onClose }: DrawerBodyProps) {
+function DrawerBody({ category, drawer }: DrawerBodyProps) {
   const { view, kind, entries, openPlace } = drawer
   if (kind === 'search') return <SearchPage entries={entries} query={view.query} onOpen={openPlace} />
   if (kind === 'changed') return <ChangedPage entries={entries} onOpen={openPlace} />
   return (
     <>
       <h2 className="drawer-page-title">{DRAWER_CATEGORIES.find((c) => c.id === category)?.name}</h2>
-      <DrawerPage category={category} onClose={onClose} />
+      <CategoryPage sections={REGISTRY_PAGES[category]} />
     </>
   )
 }
@@ -111,12 +97,12 @@ function RestartButton() {
 }
 
 /** The drawer itself, mounted only while it is open */
-function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
+function DrawerPanel({ category, onSelect, onClose }: PanelProps) {
   const drawerRef = useRef<HTMLElement>(null)
   const { width, maxWidth, fillsWindow, gripHandlers } = useDrawerResize()
   useDrawerWidthToken(width, fillsWindow)
   useDrawerFocus(drawerRef)
-  useDrawerEscape(drawerRef, page.onClose)
+  useDrawerEscape(drawerRef, onClose)
   useDrawerShortcut(drawerRef)
   const bodyRef = useRef<HTMLDivElement>(null)
   const drawer = useDrawerView(onSelect)
@@ -159,7 +145,7 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
             className="settings-drawer-close"
             title="Close"
             aria-label="Close settings"
-            onClick={page.onClose}
+            onClick={onClose}
           >
             <X aria-hidden="true" size={18} />
           </button>
@@ -171,7 +157,7 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
           onToggleChanged={drawer.toggleChanged}
         />
         <div key={pageKey} ref={bodyRef} className="settings-drawer-body">
-          <DrawerBody category={category} drawer={drawer} {...page} />
+          <DrawerBody category={category} drawer={drawer} />
         </div>
       </div>
     </aside>
@@ -179,9 +165,9 @@ function DrawerPanel({ category, onSelect, ...page }: PanelProps) {
 }
 
 /** The settings, docked to the right edge beside a scene that stays live */
-function SettingsDrawer({ isOpen, ...page }: SettingsDrawerProps) {
-  const [category, setCategory] = useState<DrawerCategoryId>('connections')
-  return isOpen && <DrawerPanel {...page} category={category} onSelect={setCategory} />
+function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
+  const [category, setCategory] = useState<RegistryPageId>('connections')
+  return isOpen && <DrawerPanel category={category} onSelect={setCategory} onClose={onClose} />
 }
 
 export default SettingsDrawer

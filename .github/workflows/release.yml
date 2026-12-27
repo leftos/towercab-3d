@@ -18,6 +18,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # Stays a draft: the prepare-release skill publishes it once the curated notes are in, which also announces it on
+      # Discord. A release published with this workflow's own token would start no other workflow.
       - name: Create Release
         id: create-release
         uses: softprops/action-gh-release@v3
@@ -25,20 +27,6 @@ jobs:
           draft: true
           generate_release_notes: true
           prerelease: false
-          # Prepended above the auto-generated notes so the macOS install note
-          # is present even on a bare tag-push release. The prepare-release skill
-          # later overwrites the body with curated notes that carry the same
-          # footer, so both release paths surface it.
-          body: |
-            ### Installing on macOS (Apple Silicon)
-
-            This build isn't notarized by Apple yet, so on first launch macOS reports it as **"damaged and can't be opened."** It isn't damaged — this is how macOS treats unsigned apps downloaded from the internet. To open it, drag TowerCab 3D to Applications, then run this in Terminal and launch the app normally:
-
-            ```
-            xattr -dr com.apple.quarantine "/Applications/TowerCab 3D.app"
-            ```
-
-            ---
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -192,14 +180,3 @@ jobs:
         with:
           releaseId: ${{ needs.create-release.outputs.release_id }}
           args: --target ${{ matrix.target }} ${{ steps.vnas-check.outputs.vnas_available == 'true' && '--features vnas' || '' }}
-
-  publish-release:
-    needs: [create-release, build-tauri]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Publish release
-        uses: softprops/action-gh-release@v3
-        with:
-          draft: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

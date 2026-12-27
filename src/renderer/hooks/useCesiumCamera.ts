@@ -1,9 +1,12 @@
 import * as Cesium from 'cesium'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { resolveCameraPoint, type TowerView } from '@/utils/towerHeight'
 import { AIRPORT_FLYTO_DURATION, CAMERA_MIN_AGL, GLOBE_FLYTO_DURATION, GLOBE_VIEW_HEIGHT } from '../constants/camera'
 import { useAirportStore } from '../stores/airportStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { MAIN_VIEWPORT_ID } from '../stores/viewport/viewportHelpers'
 import { useViewportStore } from '../stores/viewportStore'
+import type { ViewMode } from '../types'
 import type { InterpolatedAircraftState } from '../types/vatsim'
 import {
   applyPositionOffsets,
@@ -13,14 +16,56 @@ import {
   calculateTowerLookAt,
   feetToMeters,
 } from '../utils/cameraGeometry'
+import { type CameraGround, createCameraGround } from '../utils/cameraGround'
 import { lerp, lerpAngle } from '../utils/geoMath'
-import { getTowerPosition } from '../utils/towerHeight'
+import { fineGroundHeight } from '../utils/terrainCache'
 import { useCameraInput } from './useCameraInput'
 
 interface CameraControls {
   resetView: () => void
   followAircraft: (callsign: string) => void
   stopFollowing: () => void
+}
+
+/** Where a flight leaves its view's own camera: at an airport, or back after a follow */
+interface Landing {
+  viewportId: string
+  icao: string | null
+  viewMode: ViewMode
+  heading: number
+  pitch: number
+}
+
+/** Writes the flight's exact target, unless the view has since left the airport, the mode or the free camera */
+function holdTarget({ viewportId, icao, viewMode, heading, pitch }: Landing): void {
+  if ((useAirportStore.getState().currentAirport?.icao ?? null) !== icao) return
+  useViewportStore.setState((prev) => ({
+    viewports: prev.viewports.map((v) =>
+      v.id === viewportId && v.cameraState.viewMode === viewMode && !v.cameraState.followingCallsign
+        ? { ...v, cameraState: { ...v.cameraState, heading, pitch } }
+        : v,
+    ),
+  }))
+}
+
+/** A first scenery install waits for the main view's flight, so the store hears of its start and end */
+function takeOff(viewportId: string): void {
+  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().beginMainFlight()
+}
+
+/** Lets the store see the flying view as it is, before the flight writes `written` over it */
+function checkFlight(viewportId: string, written: { heading?: number; pitch?: number }): void {
+  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().checkMainFlight(written)
+}
+
+function land(landing: Landing): void {
+  checkFlight(landing.viewportId, {})
+  holdTarget(landing)
+  if (landing.viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().landMainFlight()
+}
+
+function abortFlight(viewportId: string): void {
+  if (viewportId === MAIN_VIEWPORT_ID) useViewportStore.getState().cancelMainFlight()
 }
 
 /**
@@ -189,6 +234,17 @@ export function useCesiumCamera(
   const smoothedAltitudeRef = useRef<number | null>(null)
   const lastFollowedCallsignRef = useRef<string | null>(null)
 
+  // Ground reads for the camera clamps, holding the last fine height while tiles reload
+  const rememberedPositionRef = useRef<Cesium.Cartographic | null>(null)
+  const cameraGroundRef = useRef<{ viewer: Cesium.Viewer | null; ground: CameraGround } | null>(null)
+  const [groundVersion, setGroundVersion] = useState(0)
+  let cameraGround = cameraGroundRef.current?.viewer === viewer ? cameraGroundRef.current.ground : null
+  if (cameraGround === null) {
+    cameraGround = createCameraGround(fineGroundHeight)
+    cameraGroundRef.current = { viewer, ground: cameraGround }
+    rememberedPositionRef.current = null
+  }
+
   // Wrapper functions to mark heading/pitch updates as internal (from calculations)
   // This prevents infinite loops when the main effect depends on heading/pitch
   const setHeadingInternal = useCallback(
@@ -232,18 +288,16 @@ export function useCesiumCamera(
       return
     }
 
-    // Get tower position
-    const towerPos = getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
-    if (!towerPos) {
-      stopFollowingStore(false)
-      return
-    }
+    const from = resolveCameraPoint(
+      { airport: currentAirport, towerHeight, position: customTowerPosition },
+      { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ },
+    )
 
     // Calculate heading and pitch from tower to aircraft
     const lookAt = calculateTowerLookAt(
-      towerPos.latitude,
-      towerPos.longitude,
-      towerPos.height,
+      from.latitude,
+      from.longitude,
+      from.height,
       aircraft.latitude,
       aircraft.longitude,
       feetToMeters(aircraft.altitude),
@@ -257,6 +311,9 @@ export function useCesiumCamera(
     interpolatedAircraft,
     towerHeight,
     customTowerPosition,
+    positionOffsetX,
+    positionOffsetY,
+    positionOffsetZ,
     stopFollowingStore,
     stopFollowingWithViewStore,
   ])
@@ -268,12 +325,23 @@ export function useCesiumCamera(
     isInputEnabled,
   })
 
-  // Get tower position (3D) and custom 2D center position
+  // What the camera's offsets count from (3D) and custom 2D center position
   const custom2dPosition = useAirportStore((state) => state.custom2dPosition)
-  const getTowerPos = useCallback(() => {
+  const tower = useMemo((): TowerView | null => {
     if (!currentAirport) return null
-    return getTowerPosition(currentAirport, towerHeight, customTowerPosition ?? undefined)
+    return { airport: currentAirport, towerHeight, position: customTowerPosition }
   }, [currentAirport, towerHeight, customTowerPosition])
+
+  /** The tower position with the position offsets applied, before any terrain clamp; null without an airport */
+  const getOffsetTowerPos = useCallback(() => {
+    if (!tower) return null
+    // A topdown view has no height offset
+    return resolveCameraPoint(tower, {
+      x: positionOffsetX,
+      y: positionOffsetY,
+      z: viewMode === 'topdown' ? 0 : positionOffsetZ,
+    })
+  }, [tower, viewMode, positionOffsetX, positionOffsetY, positionOffsetZ])
 
   /**
    * Clamp position to ensure camera stays above terrain
@@ -288,13 +356,17 @@ export function useCesiumCamera(
     }): { latitude: number; longitude: number; height: number } => {
       if (!viewer || viewer.isDestroyed()) return position
 
-      // Get terrain height at camera position
+      // Get terrain height at camera position from fine tiles only
       const cartographic = Cesium.Cartographic.fromDegrees(position.longitude, position.latitude)
-      const terrainHeight = viewer.scene.globe.getHeight(cartographic)
+      const terrainHeight = cameraGround.heightAt(viewer, cartographic)
+      if (cameraGround.isSettled(viewer, cartographic)) {
+        rememberedPositionRef.current = null
+      } else {
+        rememberedPositionRef.current = cartographic
+      }
+      if (terrainHeight === undefined) return position
 
-      // If terrain hasn't loaded yet, use 0 as fallback
-      const groundHeight = terrainHeight ?? 0
-      const minHeight = groundHeight + CAMERA_MIN_AGL
+      const minHeight = terrainHeight + CAMERA_MIN_AGL
 
       // Clamp if below minimum
       if (position.height < minHeight) {
@@ -303,7 +375,7 @@ export function useCesiumCamera(
 
       return position
     },
-    [viewer],
+    [viewer, cameraGround],
   )
 
   // Reset view
@@ -334,7 +406,50 @@ export function useCesiumCamera(
     controller.enableZoom = false
     controller.enableTilt = false
     controller.enableLook = false
+    controller.enableCollisionDetection = false
   }, [viewer])
+
+  // Place the camera again when ground the clamp last saw unsettled now has a fine height
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed()) return
+
+    const onGroundSettled = () => {
+      const rememberedPosition = rememberedPositionRef.current
+      if (!rememberedPosition) return
+      if (isAnimatingToFollowRef.current || isFlyingToAirportRef.current) return
+      // The placement effect skips a run caused now, so the position waits for the next frame
+      if (internalUpdateRef.current) return
+      if (!cameraGround.isSettled(viewer, rememberedPosition)) return
+      rememberedPositionRef.current = null
+      setGroundVersion((version) => version + 1)
+    }
+
+    viewer.scene.preRender.addEventListener(onGroundSettled)
+    return () => {
+      if (!viewer.isDestroyed()) viewer.scene.preRender.removeEventListener(onGroundSettled)
+    }
+  }, [viewer, cameraGround])
+
+  // Leaving the 3D tower view drops the remembered ground position
+  const isOrbiting = followingCallsign !== null && followMode === 'orbit'
+  const in3dTowerView = viewMode === '3d' && !isOrbiting && currentAirport !== null
+  useEffect(() => {
+    if (in3dTowerView) return
+    rememberedPositionRef.current = null
+    cameraGround.forget()
+  }, [in3dTowerView, cameraGround])
+
+  // The placement effect below drops what arrives during a flight, so it is remembered here for onGroundSettled.
+  // Its own effect, ahead of that one: heading and pitch follow the flight every frame and drop no placement, and
+  // the change that starts a flight is placed by the flight itself.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fov and cameraVersion are not read, but a change of either is a placement the flight drops
+  useEffect(() => {
+    if (!isFlyingToAirportRef.current && !isAnimatingToFollowRef.current) return
+    const dropped = in3dTowerView && followingCallsign === null ? getOffsetTowerPos() : null
+    rememberedPositionRef.current = dropped
+      ? Cesium.Cartographic.fromDegrees(dropped.longitude, dropped.latitude)
+      : null
+  }, [in3dTowerView, followingCallsign, getOffsetTowerPos, fov, cameraVersion])
 
   // Store interpolatedAircraft in a ref for access in render callbacks
   const interpolatedAircraftRef = useRef(interpolatedAircraft)
@@ -386,12 +501,10 @@ export function useCesiumCamera(
         const cameraHeading = Cesium.Math.toDegrees(viewer.camera.heading)
         const cameraPitch = Cesium.Math.toDegrees(viewer.camera.pitch)
         const normalizedHeading = ((cameraHeading % 360) + 360) % 360
-        if (Math.abs(normalizedHeading - state.heading) > 0.5 || Math.abs(cameraPitch - state.pitch) > 0.5) {
-          updateCameraState({
-            heading: normalizedHeading,
-            pitch: cameraPitch,
-          })
-        }
+        const moved = Math.abs(normalizedHeading - state.heading) > 0.5 || Math.abs(cameraPitch - state.pitch) > 0.5
+        const written = moved ? { heading: normalizedHeading, pitch: cameraPitch } : {}
+        checkFlight(viewportId, written)
+        if (moved) updateCameraState(written)
         return
       }
 
@@ -499,10 +612,10 @@ export function useCesiumCamera(
               state.orbitDistance,
             )
 
-            // Clamp orbit camera to terrain to prevent ground clipping
+            // Clamp orbit camera to terrain while fine tiles cover the ground there
             const orbitCartographic = Cesium.Cartographic.fromDegrees(orbitResult.cameraLon, orbitResult.cameraLat)
-            const orbitTerrainHeight = viewer.scene.globe.getHeight(orbitCartographic) ?? 0
-            const orbitMinHeight = orbitTerrainHeight + CAMERA_MIN_AGL
+            const orbitTerrainHeight = cameraGround.heightAt(viewer, orbitCartographic)
+            const orbitMinHeight = (orbitTerrainHeight ?? -Infinity) + CAMERA_MIN_AGL
             const clampedOrbitHeight = Math.max(orbitResult.cameraHeight, orbitMinHeight)
             const wasOrbitClamped = clampedOrbitHeight > orbitResult.cameraHeight
 
@@ -572,20 +685,19 @@ export function useCesiumCamera(
           const airportState = useAirportStore.getState()
           if (!airportState.currentAirport) return
 
-          const towerPos = getTowerPosition(
-            airportState.currentAirport,
-            airportState.towerHeight,
-            airportState.customTowerPosition ?? undefined,
-          )
-          const offsetPos = applyPositionOffsets(
-            { latitude: towerPos.latitude, longitude: towerPos.longitude, height: towerPos.height },
+          const offsetPos = resolveCameraPoint(
+            {
+              airport: airportState.currentAirport,
+              towerHeight: airportState.towerHeight,
+              position: airportState.customTowerPosition,
+            },
             { x: state.positionOffsetX, y: state.positionOffsetY, z: state.positionOffsetZ },
           )
 
-          // Clamp to terrain
+          // Clamp to terrain while fine tiles cover the ground there
           const cartographic = Cesium.Cartographic.fromDegrees(offsetPos.longitude, offsetPos.latitude)
-          const terrainHeight = viewer.scene.globe.getHeight(cartographic) ?? 0
-          const minHeight = terrainHeight + CAMERA_MIN_AGL
+          const terrainHeight = cameraGround.heightAt(viewer, cartographic)
+          const minHeight = (terrainHeight ?? -Infinity) + CAMERA_MIN_AGL
           const clampedHeight = Math.max(offsetPos.height, minHeight)
 
           // Calculate bearing and pitch to aircraft
@@ -633,7 +745,7 @@ export function useCesiumCamera(
         viewer.scene.preRender.removeEventListener(onPreRender)
       }
     }
-  }, [viewer, viewportId])
+  }, [viewer, viewportId, cameraGround])
 
   // Update camera position and orientation.
   // biome-ignore lint/correctness/useExhaustiveDependencies: orbitDistance/Heading/Pitch are read live via useViewportStore.getState() in onPreRender; cameraVersion is bumped by refreshCamera() to force this effect to re-run after terrain changes (e.g., flattening toggle)
@@ -643,7 +755,6 @@ export function useCesiumCamera(
     // Skip if this effect run was triggered by our own internal updates
     if (internalUpdateRef.current) return
 
-    const towerPos = getTowerPos()
     const currentIcao = currentAirport?.icao ?? null
 
     // Detect airport switch
@@ -714,17 +825,13 @@ export function useCesiumCamera(
     }
 
     // For all other modes, we need a tower position
-    if (!towerPos) return
-
-    // Apply position offsets
-    const offsetPos = applyPositionOffsets(
-      { latitude: towerPos.latitude, longitude: towerPos.longitude, height: towerPos.height },
-      { x: positionOffsetX, y: positionOffsetY, z: positionOffsetZ },
-    )
+    const offsetPos = getOffsetTowerPos()
+    if (!offsetPos) return
 
     // Animate smoothly when restoring camera after unfollowing
     if (isEndingFollow && viewMode === '3d') {
       isAnimatingToFollowRef.current = true
+      takeOff(viewportId)
       const clampedRestorePos = clampToTerrain(offsetPos)
       const cameraPosition = Cesium.Cartesian3.fromDegrees(
         clampedRestorePos.longitude,
@@ -759,10 +866,12 @@ export function useCesiumCamera(
           if (viewer.camera.frustum instanceof Cesium.PerspectiveFrustum) {
             viewer.camera.frustum.fov = Cesium.Math.toRadians(fov)
           }
+          land({ viewportId, icao: currentIcao, viewMode, heading, pitch })
         },
         cancel: () => {
           isAnimatingToFollowRef.current = false
           fovAnimationRef.current = null
+          abortFlight(viewportId)
         },
       })
       return
@@ -821,6 +930,7 @@ export function useCesiumCamera(
       // Use flyTo for airport switches to allow terrain tiles to load progressively
       if (isAirportSwitch) {
         isFlyingToAirportRef.current = true
+        takeOff(viewportId)
         viewer.camera.flyTo({
           destination: cameraPosition,
           orientation: {
@@ -834,9 +944,11 @@ export function useCesiumCamera(
             if (viewer.camera.frustum instanceof Cesium.PerspectiveFrustum) {
               viewer.camera.frustum.fov = Cesium.Math.toRadians(60)
             }
+            land({ viewportId, icao: currentIcao, viewMode, heading, pitch: -90 })
           },
           cancel: () => {
             isFlyingToAirportRef.current = false
+            abortFlight(viewportId)
           },
         })
         return
@@ -950,6 +1062,7 @@ export function useCesiumCamera(
     // Use flyTo for airport switches to allow terrain tiles to load progressively
     if (isAirportSwitch) {
       isFlyingToAirportRef.current = true
+      takeOff(viewportId)
       viewer.camera.flyTo({
         destination: cameraPosition,
         orientation: {
@@ -964,9 +1077,11 @@ export function useCesiumCamera(
           if (viewer.camera.frustum instanceof Cesium.PerspectiveFrustum) {
             viewer.camera.frustum.fov = Cesium.Math.toRadians(targetFov)
           }
+          land({ viewportId, icao: currentIcao, viewMode, heading: targetHeading, pitch: targetPitch })
         },
         cancel: () => {
           isFlyingToAirportRef.current = false
+          abortFlight(viewportId)
         },
       })
       return
@@ -987,7 +1102,8 @@ export function useCesiumCamera(
     }
   }, [
     viewer,
-    getTowerPos,
+    viewportId,
+    getOffsetTowerPos,
     viewMode,
     heading,
     pitch,
@@ -1009,6 +1125,7 @@ export function useCesiumCamera(
     orbitHeading,
     orbitPitch,
     cameraVersion,
+    groundVersion,
   ])
 
   return {

@@ -1,6 +1,6 @@
 /**
  * The words the vNAS status shows the user, shared by the TopBar popover and the
- * Settings tab so both read the same.
+ * settings drawer so both read the same.
  */
 import type { VnasEnvironment, VnasStatus } from '../types/vnas'
 

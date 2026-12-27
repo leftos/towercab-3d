@@ -1,3 +1,4 @@
+import { useModalRegistration } from '../../hooks/useModalRegistration'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { shellApi } from '../../utils/tauriApi'
 import './ControlsBar.css'
@@ -15,6 +16,7 @@ interface ContributeDialogProps {
 
 function ContributeDialog({ data, onClose }: ContributeDialogProps) {
   const updateUISettings = useSettingsStore((state) => state.updateUISettings)
+  useModalRegistration(onClose)
 
   const handleContribute = async () => {
     // Clean up undefined values for cleaner JSON

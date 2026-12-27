@@ -227,6 +227,7 @@ The bottom bar has two modes, toggled by the button on the far left:
 **Right Section:**
 - **Measure**: Activates distance measuring tool
 - **Add Inset**: Creates a new inset viewport
+- **Mods and Scenery**: Opens the [Mods and Scenery screen](#mods-and-scenery-screen)
 - **Settings Button**: Opens or closes the [Settings](#settings) drawer
 
 #### Replay Controls Mode
@@ -247,6 +248,7 @@ Switch to this mode to scrub through recorded traffic history:
 **Right Section:**
 - **Speed Selector**: 0.5x, 1x, 2x, or 4x playback speed
 - **LIVE Button**: Return to real-time data
+- **Mods and Scenery**: Opens the [Mods and Scenery screen](#mods-and-scenery-screen)
 - **Settings Button**: Opens or closes the [Settings](#settings) drawer
 
 ### Aircraft Panel (Right Side)
@@ -413,11 +415,15 @@ Type in the search box to find airports. The search supports multiple query type
 
 Results appear as you type, showing up to 50 matches. Press **Enter** to select the first result.
 
+In the desktop app, airports with official TowerCab 3D scenery are marked **Scenery**.
+
 ### vNAS Integration
 
 When using VATSIM with CRC (vNAS), the **vNAS** tab shows airports in your current session that can receive 1Hz real-time updates. This reduces display delay from ~17 seconds (standard VATSIM) to ~1.5 seconds.
 
 Aircraft at vNAS-enabled airports show a green indicator in the aircraft panel when receiving live updates.
+
+An aircraft that leaves vNAS coverage eases onto its next VATSIM report instead of jumping to it, unless the report is too far off to close; then it is drawn at the report at once.
 
 #### YAAT training servers
 
@@ -505,7 +511,7 @@ When following an aircraft, the panel shows:
 
 ## Global Aircraft Search
 
-Press **Ctrl+K** (or **Cmd+K** on Mac) to open the global search panel.
+Press **Ctrl+K** (or **Cmd+K** on Mac) to open the global search panel. While it is open, camera keys and other shortcuts wait.
 
 ### Searching
 
@@ -749,7 +755,12 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - With the Logarithmic Depth Buffer graphics setting off, no clouds or METAR fog are drawn, and only the globe's distance fog shows
 - Clouds have billowing shapes, with torn edges at [Weather Quality](#weather-settings) High and Medium; at Low the edges are smooth
 - Clouds appear once their noise files have loaded; a failed download is tried again every 30 seconds
-- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer under a BKN or OVC layer is drawn grey on top, with no bright streaks along the horizon
+- Few (FEW), scattered (SCT), broken (BKN), and overcast (OVC) layers shown; a layer with a BKN or OVC layer above it gets no direct sun on top, with no bright streaks along the horizon. A CB or TCU counts a layer as above it only when that layer's base is at least halfway up the cloud, so one that rises through a deck stays sunlit
+- Clouds take the light of the hour: the sunlit side turns cream with a low sun and orange at sunset, the shadow side takes a sky colour (the haze's under heavy cover or in low visibility), and thin edges toward the sun glow
+- The type of cloud follows the report. CB is drawn as tall storm clouds with flat anvils, TCU as towering cumulus. Otherwise BKN and OVC are stratus below 2,000 ft above the ground and stratocumulus from there; FEW and SCT are cumulus below 6,500 ft and flat patches from there
+- A layer above can cut off the clouds under it, and a cut-off CB has no anvil. CB and TCU rise through a layer that is close above their base
+- A layer hovering at one of these limits keeps its type instead of changing back and forth
+- With weather interpolation, CB or TCU is drawn when the stations reporting it carry at least half the weight at that height, and the other stations' cloud there is drawn as a layer of its own
 - Aircraft behind clouds may have hidden datablocks
 - Drift with the reported wind (between stations, the interpolated one), easing to a new wind over about a minute; with no wind they come to a stop, after about 100 seconds. Gusts are left out
 - A layer moves at the reported speed at ground level, rising evenly to twice that at 3,000 m above the ground and higher
@@ -760,7 +771,8 @@ TowerCab 3D displays real-time weather based on METAR reports.
 - Hidden by buildings, terrain and aircraft in front of them, and never inside the tower cab
 - Drift with the reported wind and gusts, build up and thin out over a few seconds, and are lit by lightning
 - [Weather Quality](#weather-settings) sets how many drops and flakes are drawn: Medium draws 75% and Low 45% of what High draws, in any weather and at any Precipitation Intensity. A change of quality thins them out or builds them up over a few seconds
-- Not drawn in inset viewports or the top-down view
+- Inset viewports draw them too, fewer the smaller they are: on top of what Weather Quality sets, an inset covering at least 50% of the main view's area draws all the drops and flakes, one covering at least 15% draws half, and a smaller one a quarter
+- Not drawn in the top-down view
 
 **Droplets on the Glass:**
 - While the camera is in the tower cab, at any airport, rain (drizzle and hail included) leaves beads and running streaks on the windows, which bend the view and the falling rain behind them. Snow and ice pellets leave none
@@ -778,9 +790,11 @@ TowerCab 3D displays real-time weather based on METAR reports.
 
 **Lightning:**
 - In a thunderstorm a flash comes every 4 to 12 seconds, lighting the cloud from inside and briefly lighting terrain, buildings and aircraft from its direction; the tower cab stays unlit
+- With CB clouds drawn, a flash strikes inside one of them when a large enough one stands 2 to 20 km away, within 30 degrees of the flash's direction
 - With no broken or overcast layer drawn, the flash lights the ground and adds a soft glow low in the sky
 - After switching airports, flashes wait for the new airport's weather; after a camera jump they wait for the next weather update, at most 5 minutes
-- Not drawn in inset viewports or the top-down view, or with the Logarithmic Depth Buffer graphics setting off
+- Inset viewports flash at the same moment as the main view, on their clouds, rain and snow too, and keep flashing while the main view is top-down
+- Not drawn in a top-down view or with the Logarithmic Depth Buffer graphics setting off. With Enable Lightning or weather effects off, nothing flashes in any view
 
 ### Weather-Based Visibility
 
@@ -819,8 +833,8 @@ The terrain flattening system:
 ### Coverage
 
 Terrain flattening data is available for airports worldwide:
-- **Runways**: Elevation data from OurAirports database
-- **Taxiways/Aprons**: Polygon data from X-Plane apt.dat files
+- **Runways**: Positions and elevations from the OurAirports database. A runway end it gives no elevation takes one from a table shipped with the app (FAA, USGS and Copernicus data), in the desktop app and remote browsers alike. Failing both, it takes the other end's, then the airport's field elevation. A runway with none of these is not flattened
+- **Taxiways/Aprons**: Polygon data from the X-Plane Scenery Gateway airports shipped with X-Plane 12
 
 ### Settings
 
@@ -846,7 +860,7 @@ Click the gear icon in the bottom-right corner to open or close the settings. Th
 The column of icons on its left switches between the categories (tabs) described below. The drawer opens on Connections. A dot on a category's icon means it holds a changed setting. On General, Connections, Traffic & Labels, Aircraft Models, Scene, Weather, Camera & Input, Storage & Replay and Developer, a changed setting gets a button that resets it, and a setting that depends on another stays in view, disabled, with the reason.
 
 - **Section links:** on a page with more than two sections, links under the page's name jump to each one.
-- **Search:** type in **Search settings** to search every setting and panel on every category except Mods. Each word typed has to match; case and accents do not matter. Results can be changed where they are, and are grouped under a **Category / Section** link that opens that page and highlights the first row of the group. Expert matches are listed last.
+- **Search:** type in **Search settings** to search every setting and panel on every category. Each word typed has to match; case and accents do not matter. Results can be changed where they are, and are grouped under a **Category / Section** link that opens that page and highlights the first row of the group. Expert matches are listed last.
 - **Show advanced:** off by default and kept per device. While it is off, a page leaves out its expert settings, and **Show {n} advanced settings here** at its end turns the switch on. A changed expert setting is always shown, and opening an expert search result turns the switch on.
 - **Changed:** **Changed {n}** counts and shows every setting that differs from its default (or from the chosen Graphics Quality level), with **Reset section** for each group. Press it again, or pick a category, to go back.
 - **Tags:** **All devices** (changing it changes it everywhere), **This device**, **Set on the host PC** (in a remote browser, where shared settings are read-only), **Expert** and **Needs restart**. A section title names whose settings it holds, and a row that differs has its own tag.
@@ -1002,7 +1016,7 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 | **Terrain Quality** | Level of terrain detail, picked from a list | High (iPad Medium, phone Low) |
 | **Flatten Airport Runways** | Flatten runways/taxiways for smooth ground movement | On |
 | **Runway Edge Blend Distance** | Transition zone at surface edges | 50m |
-| **Show 3D Buildings** | OpenStreetMap building models | On (phone Off) |
+| **Show 3D Buildings** | OpenStreetMap building models, and the models of [scenery mods](#scenery-mods): **On**, **Main Only** (not in insets) or **Off** | On (phone Off) |
 | **Building Quality** | LOD for 3D buildings | Low |
 | **Building Detail** | With 3D buildings on: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
@@ -1128,7 +1142,9 @@ The main view takes 50 to 5000 tiles. Insets take Match Main, 50 tiles or 200 ti
 
 The last icon in the column. It shows the app version, on the desktop and in remote browsers alike.
 
-Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, any source credits that come with the building-type data (plain text), and every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
+Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", the licence line for the building types near airports, the Copernicus DEM notice for runway heights, the X-Plane (GNU GPL) line for taxiways and aprons, and any source credits that come with the building-type data (plain text).
+
+After those comes every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 
 The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
 
@@ -1154,6 +1170,8 @@ TowerCab 3D can use aircraft models from FSLTL (FS Live Traffic Liveries) and AI
 3. Enable **FSLTL** and/or **AIG** models as desired
 4. Order the sources under **Model Sources** to choose which takes precedence when both have a livery
 5. Optionally choose a **Model Cache Directory** for persistent storage; any `.vmr` files in the folder you choose are added to your VMR files
+
+While the indexing window is open, camera keys and shortcuts wait.
 
 ### Model Matching
 
@@ -1185,7 +1203,7 @@ See [MODDING.md](MODDING.md) for VMR file format documentation.
 
 ## Modding
 
-TowerCab 3D supports custom 3D models for aircraft and control towers.
+TowerCab 3D supports custom 3D models for aircraft, control towers and airport scenery.
 
 ### Installing Custom Mods
 
@@ -1195,6 +1213,41 @@ TowerCab 3D supports custom 3D models for aircraft and control towers.
 2. Each mod needs a `manifest.json` and a `model.glb` file
 3. Restart the application to load new mods
 
+### Mods and Scenery Screen
+
+The **Mods and Scenery** button in the controls bar and the replay bar opens this screen. A menu on its left has three pages in the desktop app, which opens on **Official scenery**, and two in a remote browser, which has no such page. When official scenery has updates, their number shows on the button and beside **Official scenery** in the menu.
+
+**Official scenery** (desktop app only) has a card for each airport with its picture, size and installed version. The app fetches the list of airports at each start and again when you open the screen.
+
+- **Download** installs an airport's scenery, and **Download all** every airport you do not have. One download runs at a time and the others wait; **Cancel** stops one, and downloads go on if you close the screen
+- **Update** installs a newer version; nothing updates by itself
+- **Remove** deletes an installed airport's scenery, and **Try again** repeats a download that failed
+- A card that needs a newer TowerCab 3D offers no download
+- If the list cannot be fetched, the page says so and offers **Try again**; installed scenery still works
+- The arrow keys move between cards, and **Enter** goes to the card's button
+
+**Your mods** lists what is installed: scenery, tower models (each with **Reposition**), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
+
+**Scenery** shows each scenery mod's airport, name, author, version and model count. The desktop app lists only your own here; a remote browser also lists official scenery, with an **Official** badge, no checkbox and no way to disable it. To disable any other mod, uncheck it, click **Save Changes** and restart the application.
+
+**Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
+
+**Escape** or the X closes the screen and returns the focus to the **Mods and Scenery** button, and so does a click beside it unless a switch is unsaved. It fills a narrow window. The screen and Settings are never open together, and the command line does not open over it. See [MODDING.md](MODDING.md) for the manifest formats.
+
+### Official Scenery Offers
+
+These appear in the desktop app only, never in a remote browser. All of them wait until the first-start prompts are done, and hide while a dialog, a screen, the airport picker, the command input or the tower positioning wizard is open.
+
+When you select an airport whose official TowerCab 3D scenery is not installed, a banner offers it. There is no offer while **Show 3D Buildings** is off, for an airport you have your own scenery mod for, or while the app's update banner is showing.
+
+- **Download** installs it: the banner shows the progress with **Cancel** and closes by itself when done. If the download fails, it says why, with **Try again** and a close button
+- **Not now** hides the offer for that airport until you restart the app
+- **Don't ask again** stops the offer for that airport
+
+A splash is shown once, after the list of airports is fetched, if official scenery is offered and you have none installed. It comes back as **New official scenery** when the list names airports the app has not told you about, naming up to five and counting the rest. **Choose airports** opens the [Mods and Scenery screen](#mods-and-scenery-screen).
+
+Resetting or importing settings keeps your **Don't ask again** answers and which airports you have been told about.
+
 ### Aircraft Mods
 
 Add custom aircraft models with airline-specific liveries. Mods match by ICAO aircraft type code (e.g., B738, A320).
@@ -1203,9 +1256,21 @@ Add custom aircraft models with airline-specific liveries. Mods match by ICAO ai
 
 Add custom control tower models for specific airports. Mods match by ICAO airport code (e.g., KJFK, EGLL). The tower cab appears in the main view only, hides clouds and fog behind it, casts a shadow on the ground, and darkens at night when night darkening and lighting are on. Inset windows do not show it.
 
+### Scenery Mods
+
+A scenery mod holds many models for one airport. They are drawn wherever a view draws 3D buildings: the main view, and inset windows while **Show 3D Buildings** is **On**. The OpenStreetMap buildings they replace or remove are hidden, and a replaced building stays until its model can draw.
+
+When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
+
+Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. Inset windows show the scenery's own tower even where a tower mod replaces it in the main view.
+
+If you make scenery, a checker for your mod folder comes with the app: see [Making a scenery mod, step by step](MODDING.md#making-a-scenery-mod-step-by-step).
+
 ### Bundled Tower Positions
 
-TowerCab 3D includes accurate tower positions for **US airports** based on FAA obstruction data. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
+TowerCab 3D includes accurate tower positions for **US airports**, based on FAA obstruction data and, at the towers that public laser scans show clearly, on measurements of the cab itself. These provide correct tower cab locations, heights, and default headings pointing toward primary runway approaches.
+
+Where a bundled position is corrected, a view you have not moved stands at the new position, while bookmarks and saved views that were moved from the tower stay where they were. Inset windows keep their height.
 
 ### Custom Tower Positions
 

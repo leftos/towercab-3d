@@ -31,14 +31,13 @@ export interface SearchResults {
  * @param remote - Whether this is a remote browser, which leaves out what works only in the desktop app
  */
 export function catalog(remote: boolean): readonly CatalogEntry[] {
-  return DRAWER_CATEGORIES.flatMap(({ id, name }) => {
-    if (id === 'mods') return []
-    return REGISTRY_PAGES[id].flatMap(({ title, items }) =>
+  return DRAWER_CATEGORIES.flatMap(({ id, name }) =>
+    REGISTRY_PAGES[id].flatMap(({ title, items }) =>
       items
         .filter((item) => isAvailable(item, remote))
         .map((item) => ({ category: id, categoryName: name, section: title, item })),
-    )
-  })
+    ),
+  )
 }
 
 /** Lower case, without accents */

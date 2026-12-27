@@ -7,9 +7,7 @@
 // Flight phase detection
 export {
   cleanupPhaseHistory,
-  clearPhaseHistory,
   detectFlightPhase,
-  recordPhase,
 } from './flightPhaseDetector'
 
 // Geographic math

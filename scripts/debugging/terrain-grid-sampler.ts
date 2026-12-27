@@ -831,7 +831,7 @@ async function main() {
 
   // Generate flattening polygons
   const blendDistance = 50
-  const config = airportPolygonService.generateRunwayPolygons(icao, runways, blendDistance)
+  const config = airportPolygonService.generateRunwayPolygons(icao, runways, surfacesData?.airports[icao]?.e ?? null, blendDistance)
   const polygons = config.polygons
   console.log(`Generated ${polygons.length} flattening polygons`)
 

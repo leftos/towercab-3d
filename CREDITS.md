@@ -12,6 +12,25 @@ Databases derived from OpenStreetMap: the per-airport building-type lookup (OSM 
 - **Recreate:** `scripts/shipping/data-generation/build-building-types.py` regenerates the lookup and `scripts/shipping/data-generation/extract-aerodromes.py` the boundaries, each from an OSM planet extract (ODbL 4.6); the lookup also takes a DOF zip and a dated Overture release.
 - **Overture places:** the providers behind shipped entries are credited, with their licences, in the `attribution` list of `index.json` ([Overture attribution](https://docs.overturemaps.org/attribution/)): CDLA Permissive 2.0 for most (`LICENSE-CDLA-Permissive-2.0.txt`), Apache 2.0 for Foursquare (`LICENSE-Apache-2.0.txt`, `NOTICE-Foursquare.txt`), CC0 1.0 for AllThePlaces.
 
+### `airport-surfaces.json.gz`
+
+Airport pavement for terrain flattening: airport data of the [X-Plane Scenery Gateway](http://gateway.x-plane.com/) as shipped with X-Plane 12, by its contributors. It is never merged into one table with OpenStreetMap data.
+
+- **Files:** `src-tauri/resources/airport-surfaces.json.gz`, with its licence text in `src-tauri/resources/airport-surfaces-LICENSE-GPL-2.0.txt`
+- **Source:** [X-Plane Scenery Gateway](http://gateway.x-plane.com/), by its contributors
+- **License:** GNU General Public License, version 2
+- **Modifications:** Changed by TowerCab 3D: only pavement outlines and holes are kept, curves are straight lines, coordinates are rounded.
+- **Recreate:** `scripts/shipping/data-generation/extract-airport-surfaces.py` regenerates the data and the licence text from an installed X-Plane 12.
+
+### `runway-elevations.json`
+
+Heights for the runway ends that the OurAirports runway file leaves without one, used for terrain flattening.
+
+- **File:** `src/renderer/public/runway-elevations.json`
+- **Source:** [FAA NASR](https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/) and [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) (US government works); [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM); [OurAirports](https://ourairports.com/data/) (public domain)
+- **Copernicus notice:** © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
+- **Recreate:** `scripts/shipping/data-generation/build-runway-elevations.py` regenerates the table; its docstring holds the inputs and the command.
+
 ## Third-party assets
 
 ### `cab-environment.env`

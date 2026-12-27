@@ -1,4 +1,4 @@
-// Mod types for custom aircraft and tower models
+// Mod types for custom aircraft, tower and scenery models
 
 // Supported 3D model formats
 // - GLB/GLTF: Recommended, best performance
@@ -88,6 +88,72 @@ export interface TowerModManifest {
 }
 
 /**
+ * A flashing obstruction light in a scenery model: the glTF material that glows as the lamp, and its
+ * flash rate
+ */
+export interface SceneryFlashingLight {
+  material: string
+  flashesPerMinute: number
+}
+
+/**
+ * One model of a scenery mod, as parsed: defaults filled in
+ */
+export interface SceneryModelEntry {
+  id: string // unique within the mod
+  role?: 'tower' // the airport's control tower; a tower mod for the airport stands in for it
+  modelFile: string // relative path to model file (.glb or .gltf)
+  scale: number // scale factor for the model (default 1)
+  position: Required<TowerModelPosition> // height and rotation default to 0
+  replaces: string[] // OSM buildings the model stands in for, e.g., ["way/123", "relation/456"]
+  flashingLight?: SceneryFlashingLight // material that flashes as an obstruction light, and its rate
+}
+
+/**
+ * Manifest of a scenery mod (one airport, many models), as parsed: defaults filled in
+ */
+export interface SceneryModManifest {
+  type: 'scenery'
+  name: string
+  author: string
+  version: string
+  description?: string
+  airport: string // ICAO code, uppercase
+  models: SceneryModelEntry[]
+  removes: string[] // OSM buildings that no longer exist and no model replaces, e.g., ["way/123"]
+  cameraPosition?: View3dPosition & { heading: number } // default 3D camera (heading defaults to 0)
+}
+
+/**
+ * A scenery model ready to draw
+ */
+export interface LoadedSceneryModel {
+  id: string
+  isTower: boolean
+  modelUrl: string
+  lat: number
+  lon: number
+  height: number // height offset in meters above terrain
+  rotation: number // model rotation in degrees (0=north, 90=east)
+  scale: number
+  replacesKeys: string[] // the OSM buildings it stands in for, as `elementKey()` names them, e.g., ["w123", "r456"]
+  flashingLight?: SceneryFlashingLight // material that flashes as an obstruction light, and its rate
+}
+
+/**
+ * The scenery registered for an airport
+ */
+export interface LoadedScenery {
+  icao: string
+  modId: string
+  official: boolean // official scenery from the host's store, not the user's own mod
+  models: LoadedSceneryModel[]
+  cameraPosition: View3dPosition | null
+  removesKeys: string[] // OSM buildings that no longer exist, in the form of `replacesKeys`
+  replacedByTowerMod: string[] // `replacesKeys` of the tower model a tower mod stands in for
+}
+
+/**
  * 3D view position settings for tower-positions
  *
  * Uses double-precision lat/lon for sub-meter accuracy.
@@ -97,8 +163,19 @@ export interface TowerModManifest {
 export interface View3dPosition {
   lat: number // latitude of camera position (double precision)
   lon: number // longitude of camera position (double precision)
-  height: number // height above ground level in meters
+  height: number // height above the field elevation in meters
+  heightAboveGround?: number // scenery only: meters above the ground drawn under its tower model; replaces height once that ground is known
   heading?: number // default camera heading in degrees (0=north, 90=east), defaults to 0
+  viewOrigin?: ViewOrigin // where non-zero offsets count from; absent when that is the position itself
+}
+
+/**
+ * The point that the position offsets of a moved or saved view count from
+ */
+export interface ViewOrigin {
+  lat: number
+  lon: number
+  height: number // height above ground level in meters
 }
 
 /**
@@ -110,6 +187,7 @@ export interface RawView3dPosition {
   height?: number // new field name
   aglHeight?: number // deprecated, for backward compatibility
   heading?: number
+  viewOrigin?: { lat?: number; lon?: number; aglHeight?: number }
 }
 
 /**

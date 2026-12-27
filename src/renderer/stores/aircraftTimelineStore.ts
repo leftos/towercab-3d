@@ -35,7 +35,6 @@ import {
   DROP_CONTACT_SEEK_MS,
   DROP_CONTACT_SETTLE_MIN_SAMPLES,
   DROP_CONTACT_SETTLE_SPAN_MS,
-  DROP_HOLD_RELEASE_MS,
   DYNAMIC_DELAY_EXTRAPOLATION_BUMP_MS,
   DYNAMIC_DELAY_EXTRAPOLATION_DECAY_RATE,
   DYNAMIC_DELAY_INTERVAL_WINDOW,
@@ -56,7 +55,13 @@ import {
   MIN_OBSERVATION_INTERVAL,
   PRUNE_INTERVAL,
   RAISED_REST_SPAN_MS,
+  REPEAT_DELIVERY_MAX_MS,
+  REPORT_EASE_MIN_MS,
+  SAMPLES_END_MAX_GAIN_KTS,
+  SAMPLES_END_MAX_SPEED_KTS,
+  SAMPLES_END_MIN_STEP_LEAD_KTS,
   SOURCE_DISPLAY_DELAYS,
+  SPEED_GAP_MS,
   STOPPED_SPEED_KTS,
   VATSIM_MOVING_MIN_SPEED_KTS,
   VNAS_CADENCE_MS,
@@ -65,6 +70,24 @@ import {
 } from '@/constants'
 import { haversineDistanceFt } from '@/utils/aircraft/geoMath'
 import {
+  closedGap,
+  type DrawnPose,
+  type DrawnPosition,
+  type HeightAndHeading,
+  type HoldGap,
+  hasHeightPart,
+  headingClosingGap,
+  heightClosingGap,
+  isGapClosed,
+  isPositionClosed,
+  openPartGap,
+  openReportGap,
+  type PartTimes,
+  positionClosingGap,
+  timesLeft,
+  withHeightRedrawn,
+} from '@/utils/aircraft/reportEase'
+import {
   forgetCallsign,
   isRestingTypeChange,
   namesType,
@@ -72,6 +95,7 @@ import {
   restingHeightFor,
   restingHeightSourceFor,
 } from '@/utils/aircraft/restingHeight'
+import { type EndSpeeds, speedAtSamplesEnd, travelPastSamplesEnd } from '@/utils/aircraft/samplesEnd'
 import { knotsToMps, mpsToKnots } from '@/utils/coordinates'
 import type {
   AircraftDataSource,
@@ -333,16 +357,17 @@ function isHeadingReliable(obs: AircraftObservation): boolean {
 }
 
 /**
- * Extrapolate position from an observation using groundspeed and track
+ * Extrapolate position from an observation along its track at the given speed
  */
 function extrapolatePosition(
   obs: AircraftObservation,
+  speedKts: number,
   extrapolationTimeMs: number,
 ): { latitude: number; longitude: number; altitude: number } {
   const seconds = extrapolationTimeMs / 1000
   const minutes = seconds / 60
   const track = obs.groundTrack ?? obs.heading
-  const speedMps = knotsToMps(obs.groundspeed)
+  const speedMps = knotsToMps(speedKts)
   const distance = speedMps * seconds
 
   // Simple flat-earth approximation (accurate for short extrapolations)
@@ -582,21 +607,18 @@ export function isStoppedVnasSample(
  * before it or its speed over the stop window.
  *
  * Two slow steps catch a stop that vNAS goes quiet right after; the window catches a creep whose single steps vNAS
- * repeats. The last step keeps a roll whose window still lags from reading as stopped. Samples are picked by time, not
- * by their place in the timeline, so a packet received out of order does not decide it.
+ * repeats. The last step keeps a roll whose window still lags from reading as stopped. A step is measured only between
+ * samples at least REPEAT_DELIVERY_MAX_MS apart, so copies of one sample delivered together never count as still steps.
+ * Samples are picked by time, not by their place in the timeline, so a packet received out of order does not decide it.
  *
  * Every speed is measured, never taken from the reported groundspeed: a sample with no vNAS sample in the
  * VNAS_STOP_WINDOW_MS before it is not stopped. The window sample is older than the previous one, so the two slow
  * measurements always cover two different spans.
  */
 function hasStopped(observations: AircraftObservation[], sample: AircraftObservation): boolean {
-  const previous = newestVnasSampleIn(observations, sample.observedAt - VNAS_STOP_WINDOW_MS, sample.observedAt - 1)
+  const previous = vnasSampleOneStepBefore(observations, sample)
   if (!previous || stepSpeedKts(previous, sample) >= STOPPED_SPEED_KTS) return false
-  const beforePrevious = newestVnasSampleIn(
-    observations,
-    previous.observedAt - VNAS_STOP_WINDOW_MS,
-    previous.observedAt - 1,
-  )
+  const beforePrevious = vnasSampleOneStepBefore(observations, previous)
   if (beforePrevious && stepSpeedKts(beforePrevious, previous) < STOPPED_SPEED_KTS) return true
   const windowStart = newestVnasSampleIn(
     observations,
@@ -807,6 +829,120 @@ function newestVnasSampleIn(observations: AircraftObservation[], from: number, t
   return newest
 }
 
+/**
+ * The newest vNAS sample at least REPEAT_DELIVERY_MAX_MS older than `sample`, so never a copy delivered with it, and
+ * within VNAS_STOP_WINDOW_MS of it.
+ */
+function vnasSampleOneStepBefore(
+  observations: AircraftObservation[],
+  sample: AircraftObservation,
+): AircraftObservation | null {
+  const to = sample.observedAt - REPEAT_DELIVERY_MAX_MS
+  return newestVnasSampleIn(observations, sample.observedAt - VNAS_STOP_WINDOW_MS, to)
+}
+
+/** How an aircraft is drawn past the sample it is extrapolated from. */
+interface ForwardMotion {
+  /** Speed (kt) and time (ms) whose product is the distance past the sample */
+  speedKts: number
+  travelMs: number
+  /** Speed (kt) at this instant */
+  drawnSpeedKts: number
+  /** Whether it stands because its samples ended or it waits at its report, so it reports no track and no vertical rate */
+  stands: boolean
+  /** Whether it waits at its report for the next one (`waitsAtReport`) */
+  waits: boolean
+}
+
+/** The speeds a vNAS aircraft's samples end with at `before`, its steps measured (`vnasSampleOneStepBefore`). */
+function endSpeedsAt(observations: AircraftObservation[], before: AircraftObservation): EndSpeeds {
+  const previous = vnasSampleOneStepBefore(observations, before)
+  const beforePrevious = previous && vnasSampleOneStepBefore(observations, previous)
+  return {
+    chordKts: before.groundspeed,
+    lastKts: previous && stepSpeedKts(previous, before),
+    prevKts: previous && beforePrevious && stepSpeedKts(beforePrevious, previous),
+  }
+}
+
+/**
+ * The speed (kt) a vNAS aircraft had before its last VNAS_STOP_WINDOW_MS: the stored speed of the newest vNAS sample one
+ * to two windows before `before`. It is 0 when vNAS was silent instead, since the aircraft then stood: no sample is in
+ * that window but an older one exists, or the one there is the first after SPEED_GAP_MS or more, whose stored speed is a
+ * seed. That silence is measured from a sample at least REPEAT_DELIVERY_MAX_MS older, since a copy of the first sample
+ * after it carries the same seed. Null with no vNAS sample that old at all.
+ */
+function earlierSpeedKts(observations: AircraftObservation[], before: AircraftObservation): number | null {
+  const windowEnd = before.observedAt - VNAS_STOP_WINDOW_MS
+  const earlier = newestVnasSampleIn(observations, Number.NEGATIVE_INFINITY, windowEnd)
+  if (!earlier) return null
+  if (earlier.observedAt < windowEnd - VNAS_STOP_WINDOW_MS) return 0
+  const preceding = newestVnasSampleIn(
+    observations,
+    Number.NEGATIVE_INFINITY,
+    earlier.observedAt - REPEAT_DELIVERY_MAX_MS,
+  )
+  const followsSilence = preceding !== null && earlier.observedAt - preceding.observedAt >= SPEED_GAP_MS
+  return followsSilence ? 0 : earlier.groundspeed
+}
+
+/**
+ * Whether an aircraft is on a takeoff roll: it gained SAMPLES_END_MAX_GAIN_KTS or more on its earlier speed and is still
+ * gaining, its last step faster than its stored speed by more than SAMPLES_END_MIN_STEP_LEAD_KTS.
+ */
+function isOnTakeoffRoll({ chordKts, lastKts }: EndSpeeds, earlierKts: number): boolean {
+  if (lastKts === null || lastKts - chordKts <= SAMPLES_END_MIN_STEP_LEAD_KTS) return false
+  return chordKts - earlierKts >= SAMPLES_END_MAX_GAIN_KTS
+}
+
+/**
+ * The speed (kt) a taxiing vNAS aircraft carries into the silence after `before`, which is taken as it stopping. Null for
+ * any other aircraft: not a vNAS sample at resting height (`rest`), at SAMPLES_END_MAX_SPEED_KTS or over, on a takeoff
+ * roll, or with no earlier speed to tell a roll by.
+ */
+function taxiSpeedAtSamplesEnd(
+  observations: AircraftObservation[],
+  before: AircraftObservation,
+  rest: number | null,
+): number | null {
+  if (before.source !== 'vnas' || !isAtRestingHeight(before, rest)) return null
+  const speeds = endSpeedsAt(observations, before)
+  const speedKts = speedAtSamplesEnd(speeds)
+  if (speedKts >= SAMPLES_END_MAX_SPEED_KTS) return null
+  const earlierKts = earlierSpeedKts(observations, before)
+  return earlierKts === null || isOnTakeoffRoll(speeds, earlierKts) ? null : speedKts
+}
+
+/**
+ * How an aircraft is drawn `elapsedMs` of display time past `before`, the sample it is extrapolated from. A taxiing vNAS
+ * aircraft (`taxiSpeedAtSamplesEnd`) slows and stands (`travelPastSamplesEnd`); any other moves on at its stored speed
+ * for up to MAX_EXTRAPOLATION_TIME.
+ */
+function motionPastSample(
+  observations: AircraftObservation[],
+  before: AircraftObservation,
+  rest: number | null,
+  elapsedMs: number,
+): ForwardMotion {
+  const taxiKts = taxiSpeedAtSamplesEnd(observations, before, rest)
+  if (taxiKts === null) {
+    const travelMs = Math.min(elapsedMs, MAX_EXTRAPOLATION_TIME)
+    return { speedKts: before.groundspeed, travelMs, drawnSpeedKts: before.groundspeed, stands: false, waits: false }
+  }
+  const travel = travelPastSamplesEnd(taxiKts, elapsedMs)
+  return { speedKts: taxiKts, ...travel, stands: travel.drawnSpeedKts === 0, waits: false }
+}
+
+/** The speed, track and vertical rate an extrapolated aircraft reports: none of them once it stands. */
+function ratesPastSample(
+  motion: ForwardMotion,
+  groundTrack: number | null,
+  verticalRate: number | null,
+): { groundspeed: number; groundTrack: number | null; verticalRate: number | null } {
+  if (motion.stands) return { groundspeed: 0, groundTrack: null, verticalRate: 0 }
+  return { groundspeed: motion.drawnSpeedKts, groundTrack, verticalRate }
+}
+
 /** Offer a stored observation to its aircraft's resting height and to that of the type it is filed under. */
 function recordObservationRest(callsign: string, observation: AircraftObservation, type: string | null): void {
   recordRestingSample(callsign, type, observation.heightAboveGround, observation.groundspeed, observation.source)
@@ -893,6 +1029,25 @@ function lastObservationOfSource(
     if (observations[i].source === source) return observations[i]
   }
   return null
+}
+
+/**
+ * The stored samples a new one is appended to, or null when it arrives within MIN_OBSERVATION_INTERVAL after the
+ * newest sample of its source and is skipped.
+ *
+ * `receivedAt` is a PC-clock time, so it steps back when the clock is set back (a time sync, a manual change). The new
+ * sample's source then loses its stored samples observed at or after it, which keeps its samples in time order.
+ */
+function admitObservation(
+  stored: AircraftObservation[],
+  observation: AircraftObservation,
+): AircraftObservation[] | null {
+  const lastObs = lastObservationOfSource(stored, observation.source)
+  if (!lastObs) return stored
+  const sinceLast = observation.receivedAt - lastObs.receivedAt
+  if (sinceLast >= MIN_OBSERVATION_INTERVAL) return stored
+  if (sinceLast >= 0) return null
+  return stored.filter((o) => o.source !== observation.source || o.observedAt < observation.observedAt)
 }
 
 /**
@@ -1340,7 +1495,8 @@ function drawnHoldPoint(
 ): AircraftObservation {
   const { displayTime, position } = lastFrame
   if (displayTime === undefined || !position || displayTime <= newestDropped.observedAt) return newestDropped
-  return { ...newestDropped, ...position, observedAt: displayTime }
+  const { latitude, longitude, altitude } = position
+  return { ...newestDropped, latitude, longitude, altitude, observedAt: displayTime }
 }
 
 /**
@@ -1505,27 +1661,32 @@ function frameDisplayTime(
   return Math.min(rawDisplayTime + (offsetMs - rawOffsetMs), holdUntil ?? Number.POSITIVE_INFINITY)
 }
 
-/** Where a held aircraft's ease toward the hold's point starts, and the reconciliation it may carry on (`holdEaseFrom`). */
+/**
+ * Where a held aircraft's ease toward the hold's point starts, the reconciliation it may carry on, and the height gap a new
+ * one closes (`holdEaseFrom`).
+ */
 interface HoldEase {
-  start: { latitude: number; longitude: number; altitude: number } | undefined
+  start: DrawnPosition | undefined
   reconciliation: ReconciliationState | undefined
+  heightGap: HoldGap | undefined
 }
 
 /**
  * Where a frame draws an aircraft a drop holds while the bracket has the hold's point on one side only: eased from the
  * last live frame's drawn position until display time reaches the point (so the step at the drop is not a jump), then
  * at it; with no start (the first live frame after a non-live one), at the point. The reconciliation toward the point
- * carries on from the frame before when it has the same target.
+ * carries on from the frame before when it has the same target. A height gap that was open as the hold started closes on
+ * the point's height on its own, on host time, also after display time has reached the point.
  */
 function heldAtDropPosition(
   point: AircraftObservation,
-  displayTime: number,
+  frame: ReportFrame,
   ease: HoldEase,
-  anchorObservedAt: number,
-): { position: { latitude: number; longitude: number; altitude: number }; reconciliation: ReconciliationState } {
+): { position: DrawnPosition; reconciliation: ReconciliationState } {
+  const { now, displayTime, anchorObservedAt } = frame
   const { reconciliation } = ease
   const start = ease.start ?? point
-  const toPoint =
+  const toPoint: ReconciliationState =
     reconciliation?.targetObservedAt === point.observedAt
       ? reconciliation
       : {
@@ -1536,14 +1697,20 @@ function heldAtDropPosition(
           startDisplayTime: displayTime,
           anchorObservedAt,
           ramps: false,
+          holdGap: ease.heightGap,
+          toHoldPoint: true,
         }
+  const gap = toPoint.holdGap
   const duration = point.observedAt - toPoint.startDisplayTime
   const t = duration > 0 ? Math.max(0, Math.min(1, (displayTime - toPoint.startDisplayTime) / duration)) : 1
   return {
     position: {
       latitude: lerp(toPoint.startLat, point.latitude, t),
       longitude: lerp(toPoint.startLon, point.longitude, t),
-      altitude: lerp(toPoint.startAlt, point.altitude, t),
+      altitude:
+        gap && hasHeightPart(gap)
+          ? heightClosingGap(point.altitude, gap, now)
+          : lerp(toPoint.startAlt, point.altitude, t),
     },
     reconciliation: toPoint,
   }
@@ -1652,8 +1819,20 @@ type ReconciliationState = {
   startAlt: number
   startDisplayTime: number // displayTime when we started
   anchorObservedAt: number // Anchor (oldest obs) when this reconciliation was created
-  holdGap?: HoldGap // Set on the reconciliation an expired drop hold starts, whose target is the extrapolated position
+  // How far off its report the aircraft is still drawn, while that closes (`reportReconciliation`); on the way to the
+  // target, how far its heading, and its height where the gap has that part, are off the bracket's (`openedBracketGap`);
+  // on the way to a drop hold's point, how far its height is off the point's (`heldHeightGap`)
+  holdGap?: HoldGap
+  gapBefore?: AircraftObservation // The earlier sample of the bracket whose own height and heading `holdGap` is off
   ramps: boolean // Started on a bracket held until its last cadence (`bracketFraction`)
+  toHoldPoint?: true // It heads for a drop hold's point (`holdEaseFrom`), not for a bracket's later sample
+  report?: ReportDrawState // Set when the aircraft was drawn from the target report alone, not on its way to it
+}
+
+/** How the last frame drew an aircraft from one report alone. */
+type ReportDrawState = {
+  waits: boolean // It waits at the report for the next one (`waitsAtReport`, or parked there)
+  held: boolean // It is held at its first report until display time reaches it, not flown up to it, or parked at its last
 }
 
 /**
@@ -1672,7 +1851,8 @@ function reconciliationRestarts(
 
 /**
  * Why a frame starts a new reconciliation (`reconciliationRestarts`), for the debug log, or null when the kept one
- * carries on: NEW_TARGET (none kept, or another sample), ANCHOR_SHIFT or RAMPS_CHANGED.
+ * carries on: NEW_TARGET (none kept, another sample, or one kept by a frame that drew the aircraft from that sample alone,
+ * whose start is long past when display time steps back before it), ANCHOR_SHIFT or RAMPS_CHANGED.
  */
 function restartReason(
   reconciliation: ReconciliationState | undefined,
@@ -1680,79 +1860,391 @@ function restartReason(
   anchorObservedAt: number,
   ramps: boolean,
 ): 'NEW_TARGET' | 'ANCHOR_SHIFT' | 'RAMPS_CHANGED' | null {
-  if (!reconciliation || reconciliation.targetObservedAt !== targetObservedAt) return 'NEW_TARGET'
+  if (!reconciliation || reconciliation.report) return 'NEW_TARGET'
+  if (reconciliation.targetObservedAt !== targetObservedAt) return 'NEW_TARGET'
   if (reconciliation.anchorObservedAt !== anchorObservedAt) return 'ANCHOR_SHIFT'
   return reconciliation.ramps !== ramps ? 'RAMPS_CHANGED' : null
 }
 
-/** A position an aircraft is drawn at. */
-type DrawnPosition = { latitude: number; longitude: number; altitude: number }
-
-/** How far where an expired drop hold last drew an aircraft is off its first extrapolated position, and since when. */
-type HoldGap = DrawnPosition & { startedAt: number }
-
 /**
- * The reconciliation of an aircraft whose drop hold expired with no report past it: however far the reports extrapolate
- * off where the hold drew it, it starts there.
+ * Whether a live frame follows the one before, so the aircraft may be eased from where that one drew it: it comes within
+ * DROP_CONTACT_SEEK_MS of it, either way, and is not the first after a non-live one (`resumesLive`). After a longer gap,
+ * such as a paused frame loop or a host clock set back, or back from buffer replay, the aircraft snaps to its report as
+ * on a seek.
  */
-function holdRelease(
-  held: DrawnPosition,
-  extrapolated: DrawnPosition,
-  from: AircraftObservation,
-  times: { now: number; displayTime: number; anchorObservedAt: number },
-): ReconciliationState {
-  return {
-    targetObservedAt: from.observedAt,
-    startLat: held.latitude,
-    startLon: held.longitude,
-    startAlt: held.altitude,
-    startDisplayTime: times.displayTime,
-    anchorObservedAt: times.anchorObservedAt,
-    ramps: false,
-    holdGap: {
-      latitude: held.latitude - extrapolated.latitude,
-      longitude: held.longitude - extrapolated.longitude,
-      altitude: held.altitude - extrapolated.altitude,
-      startedAt: times.now,
-    },
-  }
-}
-
-/**
- * Where an expired drop hold's release draws an aircraft: the extrapolated position plus what is left of the gap, which
- * closes at a constant rate over DROP_HOLD_RELEASE_MS of host time, while display time may jump. Null once it has closed.
- */
-function positionClosingHoldGap(extrapolated: DrawnPosition, gap: HoldGap, now: number): DrawnPosition | null {
-  const left = 1 - (now - gap.startedAt) / DROP_HOLD_RELEASE_MS
-  if (left <= 0) return null
-  return {
-    latitude: extrapolated.latitude + left * gap.latitude,
-    longitude: extrapolated.longitude + left * gap.longitude,
-    altitude: extrapolated.altitude + left * gap.altitude,
-  }
-}
-
-/**
- * Whether a live frame eases an expired drop hold's release (`holdRelease`): it comes within DROP_CONTACT_SEEK_MS of
- * the frame before and is not the first after a non-live one (`resumesLive`). After a longer gap, such as a paused
- * frame loop, or back from buffer replay, the aircraft snaps to the reports as on a seek.
- */
-function easesHoldRelease(
+function followsLiveFrame(
   liveState: DynamicDelayState | null,
   now: number,
   lastRenderedPos: DrawnPosition | undefined,
 ): boolean {
-  if (liveState === null || now - liveState.lastUpdateTime > DROP_CONTACT_SEEK_MS) return false
+  if (liveState === null || Math.abs(now - liveState.lastUpdateTime) > DROP_CONTACT_SEEK_MS) return false
   return !resumesLive(liveState, lastRenderedPos)
 }
 
-/** Whether a live frame starts easing the release of a drop hold that has expired (`easesHoldRelease`). */
+/** Whether a live frame starts easing the release of a drop hold that has expired (`followsLiveFrame`). */
 function expiredHoldEases(
   liveState: DynamicDelayState | null,
   now: number,
   lastRenderedPos: DrawnPosition | undefined,
 ): boolean {
-  return liveState !== null && easesHoldRelease(liveState, now, lastRenderedPos) && liveState.dropHold !== undefined
+  return liveState !== null && followsLiveFrame(liveState, now, lastRenderedPos) && liveState.dropHold !== undefined
+}
+
+/** What a frame that draws an aircraft from one report alone works from. */
+interface ReportFrame {
+  timeline: AircraftTimeline
+  /** The drawn list */
+  observations: AircraftObservation[]
+  /** The delay state in live playback, else null */
+  liveState: DynamicDelayState | null
+  now: number
+  displayTime: number
+  anchorObservedAt: number
+  /** Whether a drop hold expires on this frame and its release eases (`expiredHoldEases`) */
+  holdExpired: boolean
+  /** The heading (degrees) the report gives */
+  heading: number
+}
+
+/** How a frame draws an aircraft from one report alone. */
+interface ReportDrawing {
+  position: DrawnPosition
+  rates: { groundspeed: number; groundTrack: number | null; verticalRate: number | null }
+  reconciliation: ReconciliationState
+}
+
+/** A drawing moved on from its report, with how it moves. */
+interface MovedReportDrawing extends ReportDrawing {
+  motion: ForwardMotion
+}
+
+/**
+ * Whether a live aircraft slower than a taxi's top speed stands at its report until the next one: the report is the only
+ * one drawn, or display time has not reached it yet. vNAS samples have their own rule (`taxiSpeedAtSamplesEnd`).
+ */
+function waitsAtReport(report: AircraftObservation, frame: ReportFrame): boolean {
+  if (frame.liveState === null || report.source === 'vnas') return false
+  if (report.groundspeed >= SAMPLES_END_MAX_SPEED_KTS) return false
+  return frame.observations.length === 1 || frame.displayTime < report.observedAt
+}
+
+/** How a frame moves an aircraft from its report: not at all while it waits there, else `motionPastSample`. */
+function motionFromReport(report: AircraftObservation, frame: ReportFrame): ForwardMotion {
+  if (waitsAtReport(report, frame)) {
+    return { speedKts: 0, travelMs: 0, drawnSpeedKts: report.groundspeed, stands: false, waits: true }
+  }
+  const { callsign, metadata } = frame.timeline
+  const rest = restingHeightFor(callsign, metadata.aircraftType)
+  return motionPastSample(frame.observations, report, rest, frame.displayTime - report.observedAt)
+}
+
+/** Where and with what heading the last live frame drew the aircraft, when this one follows it; else undefined. */
+function drawnInFrameBefore(
+  frame: Pick<ReportFrame, 'liveState' | 'now'>,
+  prior: PriorFrameState,
+): DrawnPose | undefined {
+  const follows = followsLiveFrame(frame.liveState, frame.now, prior.lastRenderedPos)
+  return follows ? frame.liveState?.lastDrawnPosition : undefined
+}
+
+/**
+ * Whether the last frame drew the aircraft from this report, or headed for it, and it waits there now as it did then. An
+ * aircraft that reaches the report it headed for starts no new gap: a heading gap open on that way goes on closing.
+ */
+function isSameReport(
+  last: ReconciliationState | undefined,
+  report: AircraftObservation,
+  motion: ForwardMotion,
+): boolean {
+  return last?.targetObservedAt === report.observedAt && (last.report?.waits ?? false) === motion.waits
+}
+
+/** The gap the last frame left, while any of it is still open. */
+function openGapOf(last: ReconciliationState | undefined, now: number): HoldGap | undefined {
+  const gap = last?.holdGap
+  return gap && !isGapClosed(gap, now) ? gap : undefined
+}
+
+/**
+ * The gap a frame starts closing: none on a frame that does not follow a live one, on the report the last frame drew from
+ * or headed for, or when the gap is too long to close; a drop hold's expiry, and any gap opened while its release is still
+ * open, always closes (`openReportGap`).
+ */
+function newReportGap(
+  report: AircraftObservation,
+  target: DrawnPosition,
+  motion: ForwardMotion,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
+  const drawn = drawnInFrameBefore(frame, prior)
+  if (!drawn || (isSameReport(prior.reconciliation, report, motion) && !frame.holdExpired)) return undefined
+  const release = opensInRelease(prior.reconciliation, frame)
+  const reportMotion = { trackDeg: report.groundTrack ?? report.heading, speedKts: report.groundspeed }
+  return openReportGap(drawn, { ...target, heading: frame.heading }, reportMotion, frame.now, release)
+}
+
+/** The gap the last frame was closing toward this report, while any of it is left and the frame follows that one. */
+function runningReportGap(
+  report: AircraftObservation,
+  motion: ForwardMotion,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
+  const { reconciliation } = prior
+  if (!isSameReport(reconciliation, report, motion) || !drawnInFrameBefore(frame, prior)) return undefined
+  return openGapOf(reconciliation, frame.now)
+}
+
+/**
+ * What a frame that draws an aircraft from one report alone leaves for the next: which report, how, and the gap from where
+ * it was drawn when that report, or a drop hold's expiry, took over. The last frame's is kept as it is when nothing of it
+ * changes. `target` is where the report puts the aircraft.
+ */
+function reportReconciliation(
+  report: AircraftObservation,
+  target: DrawnPosition,
+  motion: ForwardMotion,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): ReconciliationState {
+  const holdGap = newReportGap(report, target, motion, frame, prior) ?? runningReportGap(report, motion, frame, prior)
+  const drawState = { waits: motion.waits, held: false }
+  return keptOrNew(prior.reconciliation, reportState(report, target, frame, drawState, holdGap))
+}
+
+/** The state of an aircraft drawn from one report alone, which `target` is where the report puts. */
+function reportState(
+  report: AircraftObservation,
+  target: DrawnPosition,
+  frame: ReportFrame,
+  drawState: ReportDrawState,
+  holdGap: HoldGap | undefined,
+): ReconciliationState {
+  return {
+    targetObservedAt: report.observedAt,
+    startLat: target.latitude,
+    startLon: target.longitude,
+    startAlt: target.altitude,
+    startDisplayTime: frame.displayTime,
+    anchorObservedAt: frame.anchorObservedAt,
+    ramps: false,
+    holdGap,
+    report: drawState,
+  }
+}
+
+/** The last frame's state when it draws from the same report in the same way, so a steady frame changes no store map. */
+function keptOrNew(last: ReconciliationState | undefined, next: ReconciliationState): ReconciliationState {
+  if (!last?.report || last.targetObservedAt !== next.targetObservedAt || last.holdGap !== next.holdGap) return next
+  return last.report.waits === next.report?.waits && last.report.held === next.report.held ? last : next
+}
+
+/**
+ * Draws an aircraft from one report alone: moved on from it (`motionFromReport`), plus what is left of the gap to where
+ * the aircraft was drawn when the report took over. One that waits at the report reports no speed once the gap has closed.
+ */
+function drawFromReport(report: AircraftObservation, frame: ReportFrame, prior: PriorFrameState): MovedReportDrawing {
+  const motion = motionFromReport(report, frame)
+  const target = extrapolatePosition(report, motion.speedKts, motion.travelMs)
+  const reconciliation = reportReconciliation(report, target, motion, frame, prior)
+  const gap = reconciliation.holdGap
+  const arrived = !gap || isPositionClosed(gap, frame.now)
+  const drawnMotion = { ...motion, stands: motion.stands || (motion.waits && arrived) }
+  return {
+    position: gap ? positionClosingGap(target, gap, frame.now) : target,
+    rates: ratesPastSample(drawnMotion, report.groundTrack, report.verticalRate),
+    reconciliation,
+    motion: drawnMotion,
+  }
+}
+
+/**
+ * Whether an aircraft is flown up to its first report before display time reaches it: the last frame already drew it from
+ * that report without holding it there, or drew it elsewhere and a drop left it that one report.
+ */
+function leadsToReport(report: AircraftObservation, frame: ReportFrame, prior: PriorFrameState): boolean {
+  if (!drawnInFrameBefore(frame, prior)) return false
+  const last = prior.reconciliation
+  if (last?.report && last.targetObservedAt === report.observedAt) return !last.report.held
+  return frame.observations.length === 1 && report.source !== 'vnas'
+}
+
+/**
+ * Draws an aircraft whose display time is before its first report: held at it (a new aircraft, or a seek), or flown up to
+ * it (`leadsToReport`). Held on the ground it stands still, so it reports what is drawn: no speed, no track. An airborne
+ * first report keeps its speed and track so the aircraft stays at its altitude.
+ */
+function drawBeforeFirstReport(report: AircraftObservation, frame: ReportFrame, prior: PriorFrameState): ReportDrawing {
+  if (leadsToReport(report, frame, prior)) return drawFromReport(report, frame, prior)
+  const { latitude, longitude, altitude, groundspeed, groundTrack, verticalRate } = report
+  const onGround = report.onGround === true || groundspeed < GROUNDSPEED_THRESHOLD_KNOTS
+  const position = { latitude, longitude, altitude }
+  const drawState = { waits: waitsAtReport(report, frame), held: true }
+  return {
+    position,
+    rates: { groundspeed: onGround ? 0 : groundspeed, groundTrack: onGround ? null : groundTrack, verticalRate },
+    reconciliation: keptOrNew(prior.reconciliation, reportState(report, position, frame, drawState, undefined)),
+  }
+}
+
+/**
+ * Whether the last frame drew an aircraft at a height that is not on its way to its target's: from one report alone, or with
+ * a gap that has a height part, open or closed. A change of target then opens the height anew from there.
+ */
+function hasOwnHeight(last: ReconciliationState): boolean {
+  return last.report !== undefined || (last.holdGap !== undefined && hasHeightPart(last.holdGap))
+}
+
+/** The least time the parts of the last frame's gap take to close on another target, with a height part by `hasOwnHeight`. */
+function leastTimes(last: ReconciliationState, now: number): PartTimes {
+  const left = last.holdGap ? timesLeft(last.holdGap, now) : { headingMs: 0, heightMs: null }
+  return hasOwnHeight(last) ? { ...left, heightMs: left.heightMs ?? 0 } : left
+}
+
+/** Whether a gap opened on this frame belongs to a drop hold's release: the hold expires on it, or a gap that does is open. */
+function opensInRelease(last: ReconciliationState | undefined, frame: ReportFrame): boolean {
+  return frame.holdExpired || openGapOf(last, frame.now)?.release === true
+}
+
+/** Where a frame between two samples has the aircraft on its way from one to the other. */
+interface BracketPlace {
+  before: AircraftObservation
+  after: AircraftObservation
+  /** The fraction of the bracket drawn (`bracketFraction`) */
+  t: number
+  /** The fraction of the way from where the reconciliation started (`reconciliationFraction`) */
+  reconT: number
+  /** How much of the height's way is eased (`lerpBlended`) */
+  altitudeBlend: number
+}
+
+/** The height the bracket itself gives at its place between the samples. */
+function heightInBracket({ before, after, t, altitudeBlend }: BracketPlace): number {
+  return lerpBlended(before.altitude, after.altitude, t, altitudeBlend)
+}
+
+/**
+ * The gap the last frame leaves a new bracket to carry on with the time it has left: one still open, but not one of an
+ * aircraft extrapolated from its report, which opens anew. A parked aircraft's is carried on.
+ */
+function carriedGap(last: ReconciliationState, now: number): HoldGap | undefined {
+  return !last.report || last.report.held ? openGapOf(last, now) : undefined
+}
+
+/**
+ * The gap a bracket opens when its reconciliation starts. After a frame that drew the aircraft from one report alone, the
+ * heading closes over REPORT_EASE_MIN_MS and the height by the later sample, or longer by their limits; a gap open in the
+ * bracket before is carried on. A live seek, or a height gap too high to close (`withHeightRedrawn`), draws the bracket's
+ * own height at once. Else none.
+ */
+function openedBracketGap(place: BracketPlace, frame: ReportFrame, prior: PriorFrameState): HoldGap | undefined {
+  const last = prior.reconciliation
+  if (!last || !frame.liveState) return undefined
+  const carried = carriedGap(last, frame.now)
+  if (!carried && !last.report) return undefined
+  const least = carried
+    ? timesLeft(carried, frame.now)
+    : { headingMs: REPORT_EASE_MIN_MS, heightMs: place.after.observedAt - frame.displayTime }
+  return bracketGap(place, least, frame, prior)
+}
+
+/**
+ * The gap from what a bracket itself gives to where the last frame drew the aircraft: closed on a live seek, and with no
+ * height left where that is too high to close (`withHeightRedrawn`).
+ */
+function bracketGap(place: BracketPlace, least: PartTimes, frame: ReportFrame, prior: PriorFrameState): HoldGap {
+  const { before, after, t } = place
+  const own: HeightAndHeading = {
+    altitude: heightInBracket(place),
+    heading: lerpHeading(before.heading, after.heading, t),
+  }
+  const release = opensInRelease(prior.reconciliation, frame)
+  const drawn = drawnInFrameBefore(frame, prior)
+  const gap = openPartGap(drawn ?? own, own, { startedAt: frame.now, speedKts: after.groundspeed, least, release })
+  return drawn ? withHeightRedrawn(gap) : closedGap(gap)
+}
+
+/**
+ * A bracket's reconciliation with the gap this frame closes: the kept one as it is while its bracket lasts, its gap closed
+ * at once on a frame that does not follow a live one, or opened anew when its earlier sample is another
+ * (`reopenedBracketGap`); a new one (`next` is not the last frame's) with `openedBracketGap`.
+ */
+function withBracketGap(
+  next: ReconciliationState,
+  place: BracketPlace,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): ReconciliationState {
+  const gapBefore = place.before
+  if (next !== prior.reconciliation) {
+    const holdGap = openedBracketGap(place, frame, prior)
+    return holdGap ? { ...next, holdGap, gapBefore } : next
+  }
+  const { holdGap } = next
+  if (!holdGap || !hasHeightPart(holdGap) || next.gapBefore === gapBefore) return keptWithGap(next, frame, prior)
+  return { ...next, holdGap: reopenedBracketGap(holdGap, place, frame, prior), gapBefore }
+}
+
+/**
+ * The gap of a kept reconciliation whose bracket has another earlier sample than the one its height part was opened on, as
+ * when a drop hold expires: the bracket's own height has moved to another line. The height opens anew from the drawn one,
+ * open or closed before, over the time it had left or until the later sample, whichever is longer; the heading has the
+ * time it had left.
+ */
+function reopenedBracketGap(gap: HoldGap, place: BracketPlace, frame: ReportFrame, prior: PriorFrameState): HoldGap {
+  const { headingMs, heightMs } = timesLeft(gap, frame.now)
+  const untilAfterMs = place.after.observedAt - frame.displayTime
+  return bracketGap(place, { headingMs, heightMs: Math.max(heightMs ?? 0, untilAfterMs) }, frame, prior)
+}
+
+/** The last frame's reconciliation as it is, its gap closed at once on a frame that does not follow a live one. */
+function keptWithGap(last: ReconciliationState, frame: ReportFrame, prior: PriorFrameState): ReconciliationState {
+  const open = openGapOf(last, frame.now)
+  return !open || drawnInFrameBefore(frame, prior) ? last : { ...last, holdGap: closedGap(open) }
+}
+
+/**
+ * The height drawn between two samples: the bracket's own plus what is left of the gap when the reconciliation's gap has
+ * a height part, also once that has closed; else on the way from the height the reconciliation started at.
+ */
+function bracketAltitude(reconciliation: ReconciliationState, place: BracketPlace, now: number): number {
+  const { holdGap, startAlt } = reconciliation
+  if (holdGap && hasHeightPart(holdGap)) return heightClosingGap(heightInBracket(place), holdGap, now)
+  return lerpBlended(startAlt, place.after.altitude, place.reconT, place.altitudeBlend)
+}
+
+/**
+ * What a frame that parks an aircraft at its stopped sample leaves for the next: the gap in heading and height to the
+ * sample's, each part closing with the time it had left, or longer by its limit, a height too high to close at once
+ * (`withHeightRedrawn`). After a frame that drew the aircraft from one report alone it opens anew, also with no gap open.
+ * Null when nothing is left of it. The aircraft waits at the sample, held there.
+ */
+function parkedReconciliation(
+  sample: AircraftObservation,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): ReconciliationState | null {
+  const { now, heading } = frame
+  const last = prior.reconciliation
+  const drawn = drawnInFrameBefore(frame, prior)
+  if (!last || !drawn) return null
+  const open = openGapOf(last, now)
+  if (isParkedAt(sample, last)) return open ? last : null
+  if (!open && !hasOwnHeight(last)) return null
+  const terms = { startedAt: now, speedKts: 0, least: leastTimes(last, now), release: opensInRelease(last, frame) }
+  const gap = withHeightRedrawn(openPartGap(drawn, { altitude: sample.altitude, heading }, terms))
+  return isGapClosed(gap, now) ? null : reportState(sample, sample, frame, { waits: true, held: true }, gap)
+}
+
+/** The height a parked aircraft is drawn at: its sample's, plus what is left of the gap (`parkedReconciliation`). */
+function parkedAltitude(sample: AircraftObservation, parked: ReconciliationState | null, now: number): number {
+  return parked?.holdGap ? heightClosingGap(sample.altitude, parked.holdGap, now) : sample.altitude
+}
+
+/** Whether the last frame parked the aircraft at this sample (`parkedReconciliation`). */
+function isParkedAt(sample: AircraftObservation, last: ReconciliationState): boolean {
+  return last.targetObservedAt === sample.observedAt && last.report?.waits === true && last.report.held
 }
 
 /** What a frame drew, which a live frame writes into the delay state. */
@@ -1763,7 +2255,7 @@ interface DrawnFrame {
   /** The drop hold the frame leaves: null once released or expired */
   hold: DropHold | null
   displayTime: number
-  position: DrawnPosition
+  position: DrawnPose
 }
 
 /**
@@ -1805,13 +2297,46 @@ function resumesLive(liveState: DynamicDelayState | null, lastRenderedPos: Drawn
 }
 
 /**
- * Where a held aircraft's ease toward the hold's point starts, and the reconciliation it may carry on: the last live
- * frame's drawn position and reconciliation, or, on the first live frame after a non-live one, neither, so the
- * aircraft is drawn at the point.
+ * The height gap a hold that starts closes on its point's height: how far off it the last frame drew the aircraft, by the
+ * point's display time, or longer by the limit; closed at once on a frame that does not follow a live one, or where it is
+ * too high to close (`withHeightRedrawn`). Undefined when the aircraft was drawn on its way to a target's height, which it
+ * then goes on to the point's (`hasOwnHeight`).
  */
-function holdEaseFrom(liveState: DynamicDelayState | null, prior: PriorFrameState): HoldEase {
-  if (resumesLive(liveState, prior.lastRenderedPos)) return { start: undefined, reconciliation: undefined }
-  return { start: liveState?.lastDrawnPosition, reconciliation: prior.reconciliation }
+function heldHeightGap(
+  last: ReconciliationState,
+  point: AircraftObservation,
+  frame: ReportFrame,
+  prior: PriorFrameState,
+): HoldGap | undefined {
+  const { now, heading } = frame
+  if (!hasOwnHeight(last)) return undefined
+  const target: HeightAndHeading = { altitude: point.altitude, heading }
+  const drawn = drawnInFrameBefore(frame, prior)
+  const least = { headingMs: 0, heightMs: point.observedAt - frame.displayTime }
+  const terms = { startedAt: now, speedKts: point.groundspeed, least, release: opensInRelease(last, frame) }
+  const gap = openPartGap({ altitude: drawn?.altitude ?? point.altitude, heading }, target, terms)
+  return drawn ? withHeightRedrawn(gap) : closedGap(gap)
+}
+
+/**
+ * Where a held aircraft's ease toward the hold's point starts, and the reconciliation it may carry on: the last live
+ * frame's drawn position and reconciliation, or, on the first live frame after a non-live one, neither, so the aircraft is
+ * drawn at the point. The hold's own reconciliation carries on with its height gap. One of a frame that drew the aircraft
+ * from one report alone, or whose gap has a height part, does not, since the aircraft was not drawn on the way from its
+ * start height; its height closes anew on the point's (`heldHeightGap`). A heading gap still open on the way there is
+ * dropped: a held aircraft has the point's heading.
+ */
+function holdEaseFrom(point: AircraftObservation, frame: ReportFrame, prior: PriorFrameState): HoldEase {
+  const none = { reconciliation: undefined, heightGap: undefined }
+  if (resumesLive(frame.liveState, prior.lastRenderedPos)) return { start: undefined, ...none }
+  const start = frame.liveState?.lastDrawnPosition
+  const last = prior.reconciliation
+  if (!last) return { start, ...none }
+  if (last.toHoldPoint && last.targetObservedAt === point.observedAt)
+    return { start, reconciliation: keptWithGap(last, frame, prior), heightGap: undefined }
+  if (hasOwnHeight(last))
+    return { start, reconciliation: undefined, heightGap: heldHeightGap(last, point, frame, prior) }
+  return { start, reconciliation: { ...last, holdGap: undefined, toHoldPoint: true }, heightGap: undefined }
 }
 
 /**
@@ -1966,7 +2491,7 @@ function interpolateTimeline(
   newDynamicDelay: DynamicDelayState | null
 } | null {
   const { observations: allObservations, metadata, lastSource, callsign } = timeline
-  const { lastKnownHeading, reconciliation, lastRenderedPos, dynamicDelay } = prior
+  const { lastKnownHeading, lastRenderedPos, dynamicDelay } = prior
 
   if (allObservations.length === 0) {
     return null
@@ -1992,7 +2517,8 @@ function interpolateTimeline(
   // recorded displayDelay (0 for replay).
   const displayDelay = displayDelayFor(newestObs, lastSource, dynamicDelay)
 
-  // Calculate displayTime in the observation's time domain (server time) to handle clock skew.
+  // Calculate displayTime on the clock of the drawn source, which stamps observedAt: VATSIM's own for its reports, this
+  // PC's for vNAS. Anchoring to a report's observed and received times takes out the skew between that clock and this PC's.
   //
   // CRITICAL: We anchor to the OLDEST observation, not the newest. This ensures displayTime
   // progresses continuously with local time, regardless of when new observations arrive.
@@ -2175,6 +2701,11 @@ function interpolateTimeline(
   let isExtrapolating = false
   let newReconciliation: ReconciliationState | null = null
 
+  // Derive heading using our smart logic
+  const { heading, isReliable } = deriveHeading(observations, before, after, lastKnownHeading)
+  const anchorObservedAt = oldestObs.observedAt
+  const reportFrame = { timeline, observations, liveState, now, displayTime, anchorObservedAt, holdExpired, heading }
+
   if (before && after) {
     // INTERPOLATION: displayTime is between two observations; back from buffer replay inside a hold, from the bracket
     const { reconciliation, lastRenderedPos } = bracketPriorFrame(liveState, prior)
@@ -2285,7 +2816,10 @@ function interpolateTimeline(
       altitudeBlend = Math.min(0.7, maxRateChange / (RATE_CHANGE_THRESHOLD * 3))
     }
 
-    altitude = lerpBlended(newReconciliation.startAlt, after.altitude, reconT, altitudeBlend)
+    // A heading, or a height after extrapolation, drawn off the bracket's closes on it
+    const place = { before, after, t, reconT, altitudeBlend }
+    newReconciliation = withBracketGap(newReconciliation, place, reportFrame, prior)
+    altitude = bracketAltitude(newReconciliation, place, now)
     groundTrack = bracketGroundTrack(before, after, t, held)
 
     // Interpolate ADS-B data if available on both observations
@@ -2300,7 +2834,7 @@ function interpolateTimeline(
   } else if (hold && (before ?? after) === hold.point) {
     // HELD AT A DROP: the hold's point with nothing on its other side, drawn as the aircraft last moved there: its
     // speed, track and attitude. Holding is not extrapolation, so it does not bump the display delay.
-    const dropHeld = heldAtDropPosition(hold.point, displayTime, holdEaseFrom(liveState, prior), oldestObs.observedAt)
+    const dropHeld = heldAtDropPosition(hold.point, reportFrame, holdEaseFrom(hold.point, reportFrame, prior))
     newReconciliation = dropHeld.reconciliation
     latitude = dropHeld.position.latitude
     longitude = dropHeld.position.longitude
@@ -2321,7 +2855,8 @@ function interpolateTimeline(
     // no track. Holding is not extrapolation, so it does not bump the display delay.
     latitude = before.latitude
     longitude = before.longitude
-    altitude = before.altitude
+    newReconciliation = parkedReconciliation(before, reportFrame, prior)
+    altitude = parkedAltitude(before, newReconciliation, now)
     groundspeed = 0
     groundTrack = null
     groundFlagSource = before
@@ -2330,19 +2865,9 @@ function interpolateTimeline(
     verticalRate = 0
   } else if (before) {
     // EXTRAPOLATION FORWARD: displayTime is after all observations
-    const extrapolationTime = displayTime - before.observedAt
-    const clampedExtrapolation = Math.min(extrapolationTime, MAX_EXTRAPOLATION_TIME)
-
-    const extrapolated = extrapolatePosition(before, clampedExtrapolation)
-    // The frame a drop hold expires on starts its release from where the hold drew the aircraft, never in one frame
-    const times = { now, displayTime, anchorObservedAt: oldestObs.observedAt }
-    const running = easesHoldRelease(liveState, now, lastRenderedPos) && reconciliation?.holdGap ? reconciliation : null
-    const release = holdExpired && lastRenderedPos ? holdRelease(lastRenderedPos, extrapolated, before, times) : running
-    const closing = release?.holdGap ? positionClosingHoldGap(extrapolated, release.holdGap, now) : null
-    latitude = (closing ?? extrapolated).latitude
-    longitude = (closing ?? extrapolated).longitude
-    altitude = (closing ?? extrapolated).altitude
-    groundspeed = before.groundspeed
+    // A change of the report it is extrapolated from, or a drop hold's expiry, is eased from where it was drawn
+    const drawn = drawFromReport(before, reportFrame, prior)
+    ;({ latitude, longitude, altitude } = drawn.position)
     groundTrack = before.groundTrack
 
     // FALLBACK: Calculate groundTrack from position change if not provided (e.g., VATSIM)
@@ -2370,9 +2895,8 @@ function interpolateTimeline(
     pitch = before.pitch
     roll = before.roll
 
-    // Clear reconciliation during extrapolation, but for a drop hold's release - we'll start fresh when new data arrives
-    // The lastRenderedPos (tracked by caller) will tell us where we were
-    newReconciliation = closing ? release : null
+    // Kept for the next frame that extrapolates; a bracket starts fresh from lastRenderedPos (tracked by caller)
+    newReconciliation = drawn.reconciliation
 
     // Vertical rate: prefer ADS-B data, otherwise estimate from recent observations
     if (before.verticalRate !== null) {
@@ -2392,40 +2916,31 @@ function interpolateTimeline(
     } else {
       verticalRate = null
     }
+    ;({ groundspeed, groundTrack, verticalRate } = ratesPastSample(drawn.motion, groundTrack, verticalRate))
     isExtrapolating = true
   } else if (after) {
-    // HELD: displayTime is before all observations (a new aircraft, until display time reaches its first report).
-    // It is drawn at the first observation. On the ground it stands still, so report what is drawn: no speed,
-    // no track. An airborne first report keeps its speed and track so the aircraft stays at its altitude.
-    // Holding is not extrapolation, so it does not bump the display delay.
-    const heldOnGround = after.onGround === true || after.groundspeed < GROUNDSPEED_THRESHOLD_KNOTS
-    latitude = after.latitude
-    longitude = after.longitude
-    altitude = after.altitude
-    groundspeed = heldOnGround ? 0 : after.groundspeed
-    groundTrack = heldOnGround ? null : after.groundTrack
+    // HELD: displayTime is before all observations (a new aircraft, until display time reaches its first report, or
+    // one a drop left a single report). Holding is not extrapolation, so it does not bump the display delay.
+    const drawn = drawBeforeFirstReport(after, reportFrame, prior)
+    ;({ latitude, longitude, altitude } = drawn.position)
+    ;({ groundspeed, groundTrack, verticalRate } = drawn.rates)
+    newReconciliation = drawn.reconciliation
     // Pass through ADS-B data
     groundFlagSource = after
     pitch = after.pitch
     roll = after.roll
-    verticalRate = after.verticalRate
   } else {
     // No observations (shouldn't happen if we checked length > 0)
     return null
   }
 
-  // Derive heading using our smart logic
-  const { heading, isReliable } = deriveHeading(observations, before, after, lastKnownHeading)
-
   // Interpolate heading between observations for smooth animation
   // We always interpolate when we have two observations, even if headings are "unreliable"
   // (e.g., RealTraffic derived from track). This prevents jarring yaw snaps on ground.
   // The "unreliable" flag is for choosing which heading to trust, not for skipping interpolation.
-  let finalHeading = heading
-  if (before && after) {
-    // Use the headings from observations (whether true or derived) for smooth interpolation
-    finalHeading = lerpHeading(before.heading, after.heading, t)
-  }
+  // What is left of a heading gap (to a new report, or to the bracket) is drawn on top
+  const targetHeading = before && after ? lerpHeading(before.heading, after.heading, t) : heading
+  const finalHeading = headingClosingGap(targetHeading, newReconciliation?.holdGap, now)
 
   // Update lastKnownHeading if this heading is reliable
   const newLastKnownHeading = isReliable ? finalHeading : (lastKnownHeading ?? finalHeading)
@@ -2467,7 +2982,7 @@ function interpolateTimeline(
       newestStopped,
       hold: releasesHold ? null : hold,
       displayTime,
-      position: { latitude, longitude, altitude },
+      position: { latitude, longitude, altitude, heading: finalHeading },
     })
   }
 
@@ -2563,8 +3078,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       }
 
       // Check if this observation is too close to the last one from the same source
-      const lastObs = lastObservationOfSource(existing.observations, observation.source)
-      if (lastObs && observation.receivedAt - lastObs.receivedAt < MIN_OBSERVATION_INTERVAL) {
+      const kept = admitObservation(existing.observations, observation)
+      if (!kept) {
         // Too close, skip this observation but update metadata.
         // Preserve existing lastSource — the dropped observation didn't actually
         // contribute a position, so its source shouldn't be propagated. Matches
@@ -2576,8 +3091,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       }
 
       // Add to existing timeline
-      forgetStopDecisionsAfter(existing.observations, observation)
-      observations = [...existing.observations, observation]
+      forgetStopDecisionsAfter(kept, observation)
+      observations = [...kept, observation]
 
       // Prune old observations by age (and hard cap)
       const pruneResult = pruneObservations(observations, observation.receivedAt)
@@ -2688,8 +3203,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
         oldestBefore = existing.observations[0]?.observedAt ?? null
 
         // Check if this observation is too close to the last one from the same source
-        const lastObs = lastObservationOfSource(existing.observations, observation.source)
-        if (lastObs && observation.receivedAt - lastObs.receivedAt < MIN_OBSERVATION_INTERVAL) {
+        const kept = admitObservation(existing.observations, observation)
+        if (!kept) {
           // Too close, skip but update metadata. Preserve existing lastSource —
           // the dropped observation's position wasn't kept, so the source of the
           // actual newest stored observation is unchanged.
@@ -2701,8 +3216,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
           continue
         }
 
-        forgetStopDecisionsAfter(existing.observations, observation)
-        observations = [...existing.observations, observation]
+        forgetStopDecisionsAfter(kept, observation)
+        observations = [...kept, observation]
 
         // Prune old observations by age (and hard cap)
         const pruneResult = pruneObservations(observations, observation.receivedAt)

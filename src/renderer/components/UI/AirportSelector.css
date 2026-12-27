@@ -136,6 +136,21 @@
   color: rgba(255, 255, 255, 0.9);
 }
 
+.result-name-end {
+  white-space: nowrap;
+}
+
+.scenery-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  /* The size of the result button's own text, not of the name the mark sits in */
+  font-size: 13.333px;
+  color: var(--accent);
+  vertical-align: -2px;
+}
+
 .result-location {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.5);

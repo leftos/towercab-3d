@@ -1,12 +1,13 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { type DrawerCategoryId, DrawerRail } from '@/components/UI/settings/DrawerRail'
+import { DrawerRail } from '@/components/UI/settings/DrawerRail'
+import type { RegistryPageId } from '@/components/UI/settings/registry/pages'
 
 const buttons = (html: string) => html.match(/<button[^>]*>/g) ?? []
 
 describe('DrawerRail', () => {
-  const rail = (...changed: DrawerCategoryId[]) =>
+  const rail = (...changed: RegistryPageId[]) =>
     renderToStaticMarkup(createElement(DrawerRail, { current: 'scene', changed: new Set(changed), onSelect: () => {} }))
   const html = rail()
 
@@ -20,7 +21,6 @@ describe('DrawerRail', () => {
       'Weather',
       'Camera &amp; Input',
       'Storage &amp; Replay',
-      'Mods',
       'Developer',
       'About',
     ]

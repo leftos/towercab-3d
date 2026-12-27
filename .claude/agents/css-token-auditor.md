@@ -39,7 +39,7 @@ Color literals, spacing values, and font-family declarations in component CSS of
   - Hex/rgb/rgba colors that match defined accent/text/surface tokens
   - Font families that match `--font-sans` or `--font-mono`
   - Common spacing values (e.g., border-radius literals matching `--radius-*`)
-- Use judgment — bespoke palettes (like the `SettingsModsTab.css` palette per `.claude/rules/renderer-ui.md`) are explicitly allowed to keep literals.
+- Use judgment — bespoke palettes (like the `ModsModal.css` palette per `.claude/rules/renderer-ui.md`) are explicitly allowed to keep literals.
 
 ## Output format
 

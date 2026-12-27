@@ -304,6 +304,7 @@ export function createFlatteningTerrainProvider(
     floorDataMap.clear()
     spatialIndex.clear()
     loggedTiles.clear()
+    runwayFloors = []
 
     if (polygons.length === 0) return
 
@@ -945,12 +946,6 @@ export function createFlatteningTerrainProvider(
   ): Promise<Cesium.TerrainData> | undefined => {
     const tileKey = `${x}/${y}/${level}`
     const tileRect = baseProvider.tilingScheme.tileXYToRectangle(x, y, level)
-    const floors = tileIntersectsFloors(tileRect)
-
-    // If no floors intersect this tile, use original behavior
-    if (floors.length === 0) {
-      return originalRequestTileGeometry(x, y, level, request)
-    }
 
     // Request the original tile data
     const promise = originalRequestTileGeometry(x, y, level, request)
@@ -961,6 +956,10 @@ export function createFlatteningTerrainProvider(
 
     return promise
       .then((terrainData: Cesium.TerrainData) => {
+        // Looked up now, not at the request: the polygons may have changed while the tile was in flight
+        const floors = tileIntersectsFloors(tileRect)
+        if (floors.length === 0) return terrainData
+
         // Check if this is QuantizedMeshTerrainData
         if (!(terrainData instanceof Cesium.QuantizedMeshTerrainData)) {
           console.log(`[FlatteningTerrainProvider] Tile ${tileKey} is not QuantizedMeshTerrainData, skipping`)
@@ -1064,8 +1063,10 @@ export function createFlatteningTerrainProvider(
         return modifiedTerrainData
       })
       .catch((error) => {
-        // Log the error - this causes sampleTerrainMostDetailed to return undefined heights!
-        console.error(`[FlatteningTerrainProvider] EXCEPTION in tile ${tileKey}:`, error)
+        // Log a failed airport tile - this causes sampleTerrainMostDetailed to return undefined heights!
+        if (tileIntersectsFloors(tileRect).length > 0) {
+          console.error(`[FlatteningTerrainProvider] EXCEPTION in tile ${tileKey}:`, error)
+        }
         // Re-throw so Cesium handles it normally
         throw error
       })
@@ -1217,61 +1218,43 @@ export function createFlatteningTerrainProvider(
   return enhanced
 }
 
-// Singleton for the flattening provider instance
-let flatteningProviderInstance: ReturnType<typeof createFlatteningTerrainProvider> | null = null
-// Track which base provider was wrapped (to detect provider changes)
-let wrappedBaseProvider: Cesium.CesiumTerrainProvider | null = null
+/** A terrain provider wrapped to flatten designated areas */
+export type FlatteningTerrainProvider = ReturnType<typeof createFlatteningTerrainProvider>
+
+/** The wrapper of each wrapped provider; every viewer has a terrain provider of its own */
+const wrappers = new WeakMap<Cesium.TerrainProvider, FlatteningTerrainProvider>()
 
 /**
- * Get or create the flattening terrain provider
+ * Get the flattening wrapper of a terrain provider, wrapping it the first time
  *
- * If the base provider has changed since the last call, creates a new wrapper.
+ * Wrapping overrides requestTileGeometry in place, so a second wrap would level each tile twice.
  */
-export function getFlatteningTerrainProvider(
-  baseProvider: Cesium.CesiumTerrainProvider,
-): ReturnType<typeof createFlatteningTerrainProvider> {
-  // If base provider changed, recreate the wrapper
-  if (flatteningProviderInstance && wrappedBaseProvider !== baseProvider) {
-    console.log('[FlatteningTerrainProvider] Base provider changed, recreating wrapper')
-    flatteningProviderInstance.clearFlatteningPolygons()
-    flatteningProviderInstance = null
-    wrappedBaseProvider = null
+export function getFlatteningTerrainProvider(baseProvider: Cesium.CesiumTerrainProvider): FlatteningTerrainProvider {
+  let wrapper = wrappers.get(baseProvider)
+  if (!wrapper) {
+    wrapper = createFlatteningTerrainProvider(baseProvider)
+    wrappers.set(baseProvider, wrapper)
   }
-
-  if (!flatteningProviderInstance) {
-    flatteningProviderInstance = createFlatteningTerrainProvider(baseProvider)
-    wrappedBaseProvider = baseProvider
-  }
-  return flatteningProviderInstance
-}
-
-/**
- * Clear the singleton instance (for cleanup)
- */
-export function clearFlatteningTerrainProvider(): void {
-  if (flatteningProviderInstance) {
-    flatteningProviderInstance.clearFlatteningPolygons()
-    flatteningProviderInstance = null
-    wrappedBaseProvider = null
-  }
+  return wrapper
 }
 
 /**
  * Query cached height and slope at a position from flattening polygon data
  *
  * This is much faster than terrain sampling since it uses cached polygon data.
- * Returns null if the position is outside all flattening polygons.
  *
+ * @param provider - Terrain provider whose polygons to query
  * @param lon - Longitude in degrees
  * @param lat - Latitude in degrees
  * @param headingDegrees - Aircraft heading in degrees (for slope calculation)
- * @returns Height and slope if inside a flattening polygon, null otherwise
+ * @returns Height and slope if inside a flattening polygon; null outside all of them, or when the
+ * provider is not wrapped
  */
 export function getHeightAndSlopeFromPolygons(
+  provider: Cesium.TerrainProvider,
   lon: number,
   lat: number,
   headingDegrees: number,
 ): { height: number; slopeDegrees: number } | null {
-  if (!flatteningProviderInstance) return null
-  return flatteningProviderInstance.getHeightAndSlopeAtPosition(lon, lat, headingDegrees)
+  return wrappers.get(provider)?.getHeightAndSlopeAtPosition(lon, lat, headingDegrees) ?? null
 }

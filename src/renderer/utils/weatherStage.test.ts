@@ -9,8 +9,9 @@ import {
   WEATHER_STAGE_NOISE_ORIGIN_RESET_M,
   WEATHER_STAGE_PRESETS,
 } from '@/constants'
+import type { CloudForm } from '@/constants/weather'
 import { CLOUD_STAGE_FS, CLOUD_STAGE_MAX_STEPS, WEATHER_COMPOSITE_FS } from '@/hooks/weather/cloudStage.glsl'
-import type { CloudLayer, Obscuration, WeatherQualityPreset } from '@/types'
+import type { CloudLayer, Convective, Obscuration, WeatherQualityPreset } from '@/types'
 import { insetAreaShare } from '@/utils/insetAreaShare'
 import { flashSetting } from '@/utils/lightning'
 import {
@@ -33,6 +34,7 @@ import {
   insetStageQuality,
   layerSunShade,
   NO_FOG_EASE,
+  NO_FORM_MEMORY,
   nextFogEase,
   nextWeatherAnchor,
   noiseOriginNeedsReset,
@@ -45,6 +47,7 @@ import {
   stageFogGlow,
   stageFogHeightM,
   stageFogTint,
+  stageHeldClouds,
   stagePresetForViewport,
   startFogEase,
   type WeatherStageGateInput,
@@ -53,14 +56,13 @@ import {
   weatherStageQuality,
 } from '@/utils/weatherStage'
 
-const THICKNESS = { FEW: 250, SCT: 350, BKN: 450, OVC: 600 }
-
 const PRESETS: WeatherQualityPreset[] = ['low', 'medium', 'high']
 
 describe('weatherStageQuality', () => {
-  it.each(PRESETS)('gives the %s preset all seven knobs', (preset) => {
+  it.each(PRESETS)('gives the %s preset all eight knobs', (preset) => {
     expect(Object.keys(weatherStageQuality(preset)).sort()).toEqual([
       'densityScale',
+      'depthAwareUpsample',
       'fogExtinction',
       'fogHeightScale',
       'precipitationShare',
@@ -92,6 +94,7 @@ describe('weatherStageQuality', () => {
       fogHeightScale: 400,
       radius: 100000,
       precipitationShare: 1,
+      depthAwareUpsample: true,
     })
   })
 
@@ -101,12 +104,14 @@ describe('weatherStageQuality', () => {
       resolutionScale: 0.375,
       radius: 60000,
       precipitationShare: 0.75,
+      depthAwareUpsample: false,
     })
     expect(weatherStageQuality('low')).toMatchObject({
       steps: 48,
       resolutionScale: 0.25,
       radius: 40000,
       precipitationShare: 0.45,
+      depthAwareUpsample: false,
     })
     const look = ({ densityScale, fogExtinction, fogHeightScale }: (typeof WEATHER_STAGE_PRESETS)['high']) => ({
       densityScale,
@@ -222,47 +227,125 @@ describe('stagePresetForViewport', () => {
   })
 })
 
-function layer(altitude: number, coverage: number, type: string): CloudLayer {
-  return { altitude, coverage, type } as CloudLayer
+function layer(altitude: number, coverage: number, type: string, convective: Convective | null = null): CloudLayer {
+  return { altitude, coverage, type, convective }
 }
 
 describe('buildCloudLayerUniforms', () => {
   it('returns nothing for no layers', () => {
-    expect(buildCloudLayerUniforms([], THICKNESS)).toEqual([])
+    expect(buildCloudLayerUniforms([], [])).toEqual([])
   })
 
-  it('drops clear layers and sorts the rest lowest first with thickness by cover code', () => {
-    const uniforms = buildCloudLayerUniforms(
-      [layer(1500, 1, 'OVC'), layer(300, 0, 'CLR'), layer(760, 0.75, 'BKN')],
-      THICKNESS,
-    )
+  it('drops clear layers and sorts the rest lowest first, each with its form', () => {
+    const uniforms = buildCloudLayerUniforms([layer(1500, 1, 'OVC'), layer(300, 0, 'CLR'), layer(760, 0.75, 'BKN')], [])
     expect(uniforms).toEqual([
-      { base: 760, thickness: 450, coverage: 0.75 },
-      { base: 1500, thickness: 600, coverage: 1 },
+      { base: 760, thickness: 450, coverage: 0.75, form: 'stratocumulus', capped: false },
+      { base: 1500, thickness: 600, coverage: 1, form: 'stratocumulus', capped: false },
     ])
+  })
+
+  it('caps a cumulonimbus by the next cloudy layer, not by a clear one', () => {
+    const uniforms = buildCloudLayerUniforms(
+      [layer(4000, 0.6875, 'BKN'), layer(1500, 0, 'CLR'), layer(1000, 0.1875, 'FEW', 'CB')],
+      [],
+    )
+    expect(uniforms[0]).toMatchObject({ base: 1000, form: 'cumulonimbus', capped: true })
+    expect(uniforms[0].thickness).toBeCloseTo(2850, 6)
   })
 
   it('keeps every layer when more than four are reported', () => {
     const uniforms = buildCloudLayerUniforms(
       [1800, 300, 1200, 600, 900].map((altitude) => layer(altitude, 0.5, 'SCT')),
-      THICKNESS,
+      [],
     )
     expect(uniforms.map((u) => u.base)).toEqual([300, 600, 900, 1200, 1800])
   })
 
   it('gives an unknown cover code the default thickness', () => {
-    expect(buildCloudLayerUniforms([layer(500, 0.5, 'VV')], THICKNESS)[0].thickness).toBe(400)
+    expect(buildCloudLayerUniforms([layer(500, 0.5, 'VV')], [])[0].thickness).toBe(400)
   })
 
   it('leaves the input order untouched', () => {
     const input = [layer(900, 0.5, 'SCT'), layer(300, 0.5, 'SCT')]
-    buildCloudLayerUniforms(input, THICKNESS)
+    buildCloudLayerUniforms(input, [])
     expect(input.map((l) => l.altitude)).toEqual([900, 300])
   })
 })
 
+describe('stageHeldClouds under a layer that drifts around the least thickness of a storm', () => {
+  it('keeps the storm cut off, its thickness following the room', () => {
+    let memory = NO_FORM_MEMORY
+    const storms = [2010, 1997, 2010, 1997].map((roomM) => {
+      const cloudLayers = [layer(762, 0.1875, 'FEW', 'CB'), layer(762 + roomM / 0.95, 0.6875, 'BKN')]
+      const next = stageHeldClouds(memory, { airportIcao: 'KOAK', overridden: false, cloudsOn: true, cloudLayers })
+      memory = next.memory
+      return next.staged.drawn[0]
+    })
+    expect(storms.map(({ capped }) => capped)).toEqual([true, true, true, true])
+    expect(storms.map(({ thickness }) => Math.round(thickness))).toEqual([2010, 1997, 2010, 1997])
+  })
+})
+
+describe('buildCloudLayerUniforms pairs a layer only with a held entry of its kind', () => {
+  const FT = 0.3048
+  const held = (base: number, form: CloudForm, thickness = 450, capped = false) => ({ base, form, thickness, capped })
+  const forms = (layers: CloudLayer[], last: ReturnType<typeof held>[]) =>
+    buildCloudLayerUniforms(layers, last).map(({ form }) => form)
+  const sheet = layer(2050 * FT, 0.6875, 'BKN')
+
+  it('draws a plain layer by its report alone against a held cumulonimbus', () => {
+    expect(forms([sheet], [held(2050 * FT, 'cumulonimbus', 8000)])).toEqual(['stratocumulus'])
+  })
+
+  it('pairs a plain layer with a held stratus over a nearer held cumulonimbus', () => {
+    expect(
+      forms([sheet], [held(sheet.altitude + 20, 'cumulonimbus', 8000), held(sheet.altitude - 100, 'stratus', 300)]),
+    ).toEqual(['stratus'])
+  })
+
+  it('leaves a held stratocumulus to the plain layer, not to a nearer CB', () => {
+    const layers = [layer(1950 * FT, 0.6875, 'BKN'), layer(2000 * FT, 0.1875, 'FEW', 'CB')]
+    expect(forms(layers, [held(2000 * FT, 'stratocumulus')])).toEqual(['stratocumulus', 'cumulonimbus'])
+  })
+
+  const stormUnderDeck = (stormBaseM: number) => [
+    layer(stormBaseM, 0.1875, 'FEW', 'CB'),
+    layer(stormBaseM + 1980 / 0.95, 0.6875, 'BKN'),
+  ]
+
+  it('pairs a CB with a held cumulonimbus', () => {
+    const storm = buildCloudLayerUniforms(stormUnderDeck(762), [held(762, 'cumulonimbus', 2010, true)])[0]
+    expect(storm.capped).toBe(true)
+    expect(storm.thickness).toBeCloseTo(1980, 6)
+  })
+
+  it('leaves a held cumulonimbus to the CB, not to a nearer TCU', () => {
+    const layers = [layer(762, 0.1875, 'FEW', 'TCU'), ...stormUnderDeck(862)]
+    const storm = buildCloudLayerUniforms(layers, [held(762, 'cumulonimbus', 2010, true)])[1]
+    expect(storm).toMatchObject({ form: 'cumulonimbus', capped: true })
+    expect(storm.thickness).toBeCloseTo(1980, 6)
+  })
+})
+
+describe('stageHeldClouds after a storm is gone', () => {
+  it('keeps the form of the layer that stays, not the one of the storm', () => {
+    const PLACE = { airportIcao: 'KOAK', overridden: false, cloudsOn: true }
+    const deck = (feet: number) => layer(feet * 0.3048, 0.6875, 'BKN')
+    const storm = layer(1990 * 0.3048, 0.1875, 'FEW', 'CB')
+    const first = stageHeldClouds(NO_FORM_MEMORY, { ...PLACE, cloudLayers: [storm, deck(1990)] })
+    const next = stageHeldClouds(first.memory, { ...PLACE, cloudLayers: [deck(2050)] })
+    expect(next.staged.drawn.map(({ form }) => form)).toEqual(['stratus'])
+  })
+})
+
 describe('layerSunShade', () => {
-  const slab = (base: number, coverage: number) => ({ base, thickness: 450, coverage })
+  const slab = (base: number, coverage: number) => ({
+    base,
+    thickness: 450,
+    coverage,
+    form: 'stratocumulus' as const,
+    capped: false,
+  })
   const FEW = 0.1875
   const SCT = 0.4375
   const BKN = 0.6875
@@ -291,6 +374,133 @@ describe('layerSunShade', () => {
   })
 })
 
+describe('layerSunShade by the form of a layer', () => {
+  const sheet = { base: 900, thickness: 600, coverage: 1, form: 'stratocumulus' as const, capped: false }
+  const cb = { base: 762, thickness: 8000, coverage: 0.1875, form: 'cumulonimbus' as const, capped: false }
+  const above = (base: number, coverage: number) => ({ ...sheet, base, coverage })
+
+  it.each([
+    ['an OVC at the middle of a sheet', sheet, above(1200, 1), 1],
+    ['an OVC 1 m under the middle of a sheet', sheet, above(1199, 1), 1],
+    ['a BKN 20 m above the base of a cumulonimbus', cb, above(782, 0.6875), 0],
+    [
+      'an OVC above the top of a cumulonimbus cut off by it',
+      { ...cb, thickness: 3800, capped: true },
+      above(4762, 1),
+      1,
+    ],
+    ['a FEW above the top', sheet, above(3000, 0.1875), 0],
+  ])('judges %s', (_case, layerUnder, higher, shade) => {
+    expect(layerSunShade([layerUnder, higher])[0]).toBe(shade)
+  })
+
+  it('lights a cumulonimbus that rises through a deck, and shades one cut off under it', () => {
+    const deckAt = (baseM: number) => [layer(762, 0.1875, 'FEW', 'CB'), layer(baseM, 1, 'OVC')]
+    expect(stageClouds(deckAt(914), []).shade).toEqual([0, 0])
+    expect(stageClouds(deckAt(4762), []).shade).toEqual([1, 0])
+  })
+})
+
+describe('layerSunShade of a layer under another', () => {
+  const lower = (form: CloudForm, base: number, thickness: number) => ({
+    base,
+    thickness,
+    coverage: 0.6875,
+    form,
+    capped: false,
+  })
+  const stratocumulus = lower('stratocumulus', 914, 450)
+  const cumulonimbus = lower('cumulonimbus', 762, 8000)
+  const toweringCumulus = lower('toweringCumulus', 762, 3000)
+  it.each([
+    [stratocumulus, 1067, 1, 1],
+    [stratocumulus, 914, 1, 0],
+    [lower('cumulus', 900, 475), 1000, 1, 1],
+    [stratocumulus, 1067, 0.4375, 0],
+    [lower('stratocumulus', 905, 450), 911, 1, 0],
+    [lower('stratocumulus', 905, 450), 934, 1, 0],
+    [lower('stratocumulus', 905, 450), 935, 1, 1],
+    [cumulonimbus, 914, 1, 0],
+    [cumulonimbus, 4762, 1, 1],
+    [toweringCumulus, 2261, 1, 0],
+    [toweringCumulus, 2262, 1, 1],
+  ])('judges %o under a base of %i m at coverage %d', (under, base, coverage, shade) => {
+    expect(layerSunShade([under, { ...stratocumulus, base, coverage }])[0]).toBe(shade)
+  })
+})
+
+describe('stageClouds caps', () => {
+  it.each([300, 4000])('leaves a cumulonimbus uncut by a fifth layer %i m above it, which is not drawn', (gapM) => {
+    const layers = [
+      ...[300, 450, 600].map((altitude) => layer(altitude, 0.1875, 'FEW')),
+      layer(762, 0.1875, 'FEW', 'CB'),
+      layer(762 + gapM, 1, 'OVC'),
+    ]
+    expect(stageClouds(layers, []).drawn[3]).toMatchObject({ thickness: 8000, capped: false })
+    expect(stageClouds(layers.slice(1), []).drawn[2].capped).toBe(gapM === 4000)
+  })
+})
+
+describe('stageHeldClouds', () => {
+  const PLACE = { airportIcao: 'KOAK', overridden: false, cloudsOn: true }
+  const at = (feet: number, coverage: number) => layer(feet * 0.3048, coverage, coverage >= 0.625 ? 'BKN' : 'SCT')
+  /** Stages each input in turn and gives the forms drawn */
+  function formsInTurn(inputs: Parameters<typeof stageHeldClouds>[1][]): string[][] {
+    let memory = NO_FORM_MEMORY
+    return inputs.map((input) => {
+      const next = stageHeldClouds(memory, input)
+      memory = next.memory
+      return next.staged.drawn.map(({ form }) => form)
+    })
+  }
+  const cumulusThen = (...rest: Partial<Parameters<typeof stageHeldClouds>[1]>[]) =>
+    formsInTurn([
+      { ...PLACE, cloudLayers: [at(3000, 0.62)] },
+      ...rest.map((input) => ({ ...PLACE, cloudLayers: [], ...input })),
+    ])
+
+  it('holds the form of a layer whose base moved by less than 500 ft', () => {
+    expect(cumulusThen({ cloudLayers: [at(3499, 0.63)] })[1]).toEqual(['cumulus'])
+    expect(cumulusThen({ cloudLayers: [at(3501, 0.63)] })[1]).toEqual(['stratocumulus'])
+  })
+
+  it('starts a layer afresh that disappeared and came back', () => {
+    const back = { cloudLayers: [at(3000, 0.63)] }
+    expect(cumulusThen({ cloudLayers: [] }, back)[2]).toEqual(['stratocumulus'])
+    expect(cumulusThen({ cloudLayers: [at(3000, 0.62)], cloudsOn: false }, back)[2]).toEqual(['stratocumulus'])
+  })
+
+  it('gives each held form to one layer, the nearest', () => {
+    const layers = [at(2800, 0.63), at(3010, 0.63)]
+    expect(cumulusThen({ cloudLayers: layers })[1]).toEqual(['stratocumulus', 'cumulus'])
+  })
+
+  it('keeps the forms of two layers at one base apart', () => {
+    const both = (coverage: number) => [layer(900, 0.1875, 'FEW', 'CB'), { ...at(3000, coverage), altitude: 900 }]
+    const forms = formsInTurn([0.62, 0.63].map((coverage) => ({ ...PLACE, cloudLayers: both(coverage) })))
+    expect(forms[1]).toEqual(['cumulonimbus', 'cumulus'])
+  })
+
+  it.each([
+    ['the debug override is set', { overridden: true }],
+    ['the airport changes', { airportIcao: 'KSFO' }],
+  ])('drops the held forms when %s, with the new weather or before it', (_case, change) => {
+    const crossed = { ...change, cloudLayers: [at(3000, 0.63)] }
+    expect(cumulusThen(crossed)[1]).toEqual(['stratocumulus'])
+    expect(cumulusThen({ ...change, cloudLayers: [at(3000, 0.62)] }, crossed)[2]).toEqual(['stratocumulus'])
+    const again = { ...change, cloudLayers: [at(3000, 0.6)] }
+    expect(cumulusThen(crossed, again)[2]).toEqual(['stratocumulus'])
+  })
+
+  it('drops the held forms when the debug override is cleared', () => {
+    const forms = formsInTurn([
+      { ...PLACE, overridden: true, cloudLayers: [at(3000, 0.62)] },
+      { ...PLACE, cloudLayers: [at(3000, 0.63)] },
+    ])
+    expect(forms[1]).toEqual(['stratocumulus'])
+  })
+})
+
 describe('stageClouds', () => {
   const SCT = 0.4375
   const OVC = 1
@@ -301,10 +511,10 @@ describe('stageClouds', () => {
       layer(600, SCT, 'SCT'),
       layer(900, SCT, 'SCT'),
       layer(1200, SCT, 'SCT'),
-      layer(1500, OVC, 'OVC'),
+      layer(1600, OVC, 'OVC'),
     ]
 
-    const staged = stageClouds(layers, THICKNESS)
+    const staged = stageClouds(layers, [])
 
     expect(staged.drawn).toHaveLength(4)
     expect(staged.shade).toEqual([1, 1, 1, 1])
@@ -313,7 +523,7 @@ describe('stageClouds', () => {
   it('draws the four lowest layers when more are reported', () => {
     const staged = stageClouds(
       [1800, 300, 1200, 600, 900].map((altitude) => layer(altitude, 0.5, 'SCT')),
-      THICKNESS,
+      [],
     )
     expect(staged.drawn.map((u) => u.base)).toEqual([300, 600, 900, 1200])
   })
@@ -321,9 +531,9 @@ describe('stageClouds', () => {
   it('stages four or fewer layers as buildCloudLayerUniforms and layerSunShade do', () => {
     const input = [layer(900, SCT, 'SCT'), layer(300, 0.6875, 'BKN'), layer(600, OVC, 'OVC')]
 
-    const staged = stageClouds(input, THICKNESS)
+    const staged = stageClouds(input, [])
 
-    expect(staged.drawn).toEqual(buildCloudLayerUniforms(input, THICKNESS))
+    expect(staged.drawn).toEqual(buildCloudLayerUniforms(input, []))
     expect(staged.shade).toEqual(layerSunShade(staged.drawn))
   })
 })
@@ -338,7 +548,7 @@ describe('stageClouds with flashSetting', () => {
       layer(7620, 1, 'OVC'),
     ]
 
-    const staged = stageClouds(layers, THICKNESS)
+    const staged = stageClouds(layers, [])
 
     expect(flashSetting(staged.drawn)).toEqual({
       flashHeightM: 2438 + LIGHTNING_CLOUD_HEIGHT_FRACTION * 350,
@@ -958,10 +1168,13 @@ describe('weatherStageGates', () => {
   it.each([
     ['without a storm', { stormActive: false }],
     ['with lightning off', { showLightning: false }],
-    ['in an inset', { isInset: true }],
   ])('draws as without a storm %s', (_reason, change) => {
     expect(weatherStageGates({ ...storm, ...change })).toEqual(weatherStageGates(allOn))
     expect(weatherStageGates({ ...storm, ...noClouds, ...change }).stage).toBe(false)
+  })
+
+  it("draws a storm's flashes in an inset", () => {
+    expect(weatherStageGates({ ...storm, ...noClouds, isInset: true })).toMatchObject({ stage: true, lightning: true })
   })
 
   it.each([

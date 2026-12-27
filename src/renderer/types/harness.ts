@@ -3,7 +3,7 @@
  *
  * The harness gives agent-driven tests a handle on the running app's Cesium
  * viewer, Babylon overlay and a few Zustand stores, so a test can read camera
- * state, aim the camera, project a coordinate to a screen point, read back
+ * state, aim the camera, read the drawn aircraft, project a coordinate to a screen point, read back
  * rendered pixels, read frame timings, drive the Cesium cloud and fog stage
  * (camera override, test aircraft), its lightning and its wet ground, and read the tower cab's state. It is installed by `useAgentHarness`
  * and only exists in dev builds; production bundles drop it.
@@ -18,6 +18,7 @@ import type { InsetTurnsState } from '@/utils/insetTurns'
 import type { useSettingsStore } from '../stores/settingsStore'
 import type { useViewportStore } from '../stores/viewportStore'
 import type { useWeatherStore } from '../stores/weatherStore'
+import type { FlightPhase } from '../utils/aircraft/types'
 import type { FollowMode } from './camera'
 import type { PerformanceMetrics } from './performance'
 import type { AxisInvertSettings } from './settings'
@@ -95,6 +96,31 @@ export interface SettingsHandle {
   get(id: string): SettingEntry
   set(id: string, value: unknown, view?: SettingView): Promise<SettingEntry>
   reset(id: string): Promise<SettingEntry>
+}
+
+/** One aircraft as drawn on the last interpolated frame: a copy, so changing it changes nothing. */
+export interface HarnessAircraft {
+  callsign: string
+  /** ICAO type, or null when the source gives none */
+  type: string | null
+  /** Degrees */
+  latitude: number
+  longitude: number
+  /** Drawn height above the ellipsoid in meters */
+  altitudeM: number
+  /** Height before the resting-height correction, above the ellipsoid in meters: what datablocks show */
+  reportedAltitudeM: number
+  /** Height above ground the source reports in meters, or null for a source without it */
+  heightAboveGroundM: number | null
+  /** Ground contact decided for the frame; null before the first drawn frame */
+  inContact: boolean | null
+  groundspeedKts: number
+  /** Degrees clockwise from true north */
+  headingDeg: number
+  /** Phase last given to the aircraft by the aircraft list's sort, or null when the list has not sorted it */
+  phase: FlightPhase | null
+  /** The instant drawn, in epoch milliseconds */
+  displayTime: number
 }
 
 /**
@@ -177,6 +203,14 @@ export interface AgentHarness {
    */
   insetTurns: () => InsetTurnsState | null
 
+  /** The interpolated aircraft as drawn, read live on each call */
+  aircraft: {
+    /** Every aircraft, in callsign order */
+    list: () => HarnessAircraft[]
+    /** One aircraft, or null when it is not drawn */
+    get: (callsign: string) => HarnessAircraft | null
+  }
+
   /** The Cesium cloud and fog stage: drive aids and state */
   weatherStage: WeatherStageHandle
 
@@ -191,6 +225,29 @@ export interface AgentHarness {
 
   /** The tower cab model of the main viewport, read live on each access */
   readonly towerModel: TowerModelHandle
+
+  /** The scenery models of the main viewport, read live on each access */
+  readonly scenery: SceneryHandle
+}
+
+/** State of the airport scenery drawn by `useSceneryModels` */
+export interface SceneryHandle {
+  /** Airport of the scenery being drawn, or null when none is */
+  icao: string | null
+  models: Array<{
+    /** The model's id in the scenery manifest */
+    id: string
+    /** Whether the model can draw */
+    loaded: boolean
+    /** Whether its load failed */
+    failed: boolean
+    /** Column-major model matrix (`Cesium.Matrix4.toArray`), or null until it has loaded */
+    modelMatrix: number[] | null
+  }>
+  /** Keys of the hidden OSM buildings (`w123`, `r456`), sorted */
+  hiddenKeys: string[]
+  /** Share of the models' emissive light that shows: 0 by day, 1 at full night */
+  nightGlow: number
 }
 
 /** State of the tower cab model drawn by `useTowerModel` */
@@ -248,16 +305,19 @@ export interface WeatherStageHandle {
   }
 }
 
-/** Dev handle on the lightning of the main viewport */
+/** Dev handle on the lightning of a viewport */
 export interface LightningHandle {
   /**
    * Starts a flash on the next frame, in place of one in progress.
    *
    * @param bearingDeg - Degrees clockwise from north seen from the camera, or null to draw one
-   * @throws Error while no storm is active or flashes are not drawn (settings, top-down view)
+   * @throws Error in an inset, and in the main window while no storm is active or flashes are not made (settings)
    */
   trigger: (bearingDeg: number | null) => void
-  /** The storm, the flash's strength and bearing this frame, and the time to the next; null for none */
+  /**
+   * The storm, the flash's strength and bearing this frame, and the time to the next; null for none.
+   * An inset gives the main window's storm and the strength it draws, with a null bearing and time.
+   */
   state: () => {
     stormActive: boolean
     strength: number
@@ -265,7 +325,8 @@ export interface LightningHandle {
     nextInMs: number | null
   }
   /**
-   * Holds the time the flashes and the cloud drift run on, so a flash can be looked at at its peak;
+   * Holds the time the flashes and the cloud drift run on, so a flash can be looked at at its peak.
+   * In an inset it holds the drift alone, since its flashes run on the main window's clock;
    * null returns it to `performance.now()`, the timeline the held time is on too.
    */
   setClock: (ms: number | null) => void

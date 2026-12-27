@@ -1,5 +1,14 @@
 // Tower height estimation utilities
 
+import type { View3dPosition } from '@/types/mod'
+import {
+  applyPositionOffsets,
+  type GeoPosition,
+  isUntouched,
+  offsetBase,
+  offsetsBetween,
+  type PositionOffset,
+} from '@/utils/cameraGeometry'
 import { geoidService } from '../services/GeoidService'
 import type { Airport } from '../types/airport'
 import { classifyAirport, KNOWN_TOWER_HEIGHTS } from '../types/airport'
@@ -59,8 +68,8 @@ export function getTowerHeight(airport: Airport): number {
 /**
  * Get tower position (lat, lon, height in meters) for 3D view
  * @param airport - Airport data
- * @param customHeight - Optional height in meters above ground level (AGL). If provided, used instead of estimated height.
- * @param view3dPosition - Optional custom 3D view position from tower-positions file
+ * @param customHeight - Optional height in meters above the field elevation, used instead of the estimated height
+ * @param view3dPosition - Optional 3D view position; its height, above the field elevation, wins over customHeight
  * @returns Tower position in {latitude, longitude, height} where height is WGS84 ellipsoidal (meters)
  *
  * Note: The returned height is converted from MSL to ellipsoidal using the EGM96 geoid model.
@@ -104,6 +113,80 @@ export function getTowerPosition(
     longitude,
     height: ellipsoidalHeight,
   }
+}
+
+/**
+ * The height over the field elevation at which `getTowerPosition` stands a camera a given height above the ground.
+ *
+ * @param camera - Where the camera stands, and its height above the ground in meters
+ * @param airport - The airport whose field elevation the height counts from
+ * @param ground - The ground's height in meters above the ellipsoid
+ */
+export function heightOverField(
+  camera: { lat: number; lon: number; heightAboveGround: number },
+  airport: Airport,
+  ground: number,
+): number {
+  const field = geoidService.mslToEllipsoidal(camera.lat, camera.lon, feetToMeters(airport.elevation))
+  return ground + camera.heightAboveGround - field
+}
+
+/** What a view's camera point is counted from */
+export interface TowerView {
+  airport: Airport
+  towerHeight: number // meters above ground, used without a position
+  position: View3dPosition | null // null stands at the airport's centre
+}
+
+/**
+ * Where a view's camera stands.
+ *
+ * An untouched view stands at the tower position. Any other view counts its offsets from the
+ * position's view origin, so that it keeps its place when the tower position is corrected.
+ */
+export function resolveCameraPoint(tower: TowerView, offset: PositionOffset): GeoPosition {
+  const base = tower.position ? offsetBase(tower.position, offset) : undefined
+  return applyPositionOffsets(getTowerPosition(tower.airport, tower.towerHeight, base), offset)
+}
+
+/** The offsets, counted from the view origin, at which a view stands at the tower position itself */
+function eyeOffset({ airport, towerHeight, position }: TowerView): PositionOffset {
+  if (!position?.viewOrigin) return { x: 0, y: 0, z: 0 }
+  const origin = getTowerPosition(airport, towerHeight, position.viewOrigin)
+  return offsetsBetween(origin, getTowerPosition(airport, towerHeight, position))
+}
+
+/**
+ * The offsets of a view after a move in meters east, north and up. An untouched view starts from
+ * the tower position, so nothing jumps.
+ *
+ * @param tower - What the offsets count from, or null when that is not a tower
+ */
+export function moveOffset(tower: TowerView | null, offset: PositionOffset, move: PositionOffset): PositionOffset {
+  if (isUntouched(move)) return offset
+  const start = tower && isUntouched(offset) ? eyeOffset(tower) : offset
+  return { x: start.x + move.x, y: start.y + move.y, z: start.z + move.z }
+}
+
+/** `moveOffset` for a topdown view, whose centre ignores the height offset */
+export function moveTopdownOffset(
+  tower: TowerView | null,
+  offset: PositionOffset,
+  move: PositionOffset,
+): PositionOffset {
+  const centre = moveOffset(tower, { ...offset, z: 0 }, { ...move, z: 0 })
+  return { x: centre.x, y: centre.y, z: offset.z + move.z }
+}
+
+/**
+ * The tower height an inset gets. An inset stands over the airport's centre, where the height of the view
+ * origin holds and that of the tower position, measured on the tower's own ground, may not.
+ *
+ * @param towerHeight - Height of the tower position in meters above ground
+ * @param position - The tower position, or null without a custom one
+ */
+export function insetTowerHeight(towerHeight: number, position: View3dPosition | null): number {
+  return position?.viewOrigin?.height ?? towerHeight
 }
 
 /**

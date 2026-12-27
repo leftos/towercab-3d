@@ -301,7 +301,7 @@ impl Default for GlobalOrbitSettings {
         GlobalOrbitSettings {
             distance: 500.0, // ORBIT_DISTANCE_DEFAULT
             heading: 0.0,    // ORBIT_HEADING_DEFAULT
-            pitch: 20.0,     // ORBIT_PITCH_DEFAULT
+            pitch: 20.0,     // kept equal to DEFAULT_GLOBAL_VIEWPORT_SETTINGS in types/settings.ts
         }
     }
 }

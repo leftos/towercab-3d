@@ -1,0 +1,116 @@
+# KSJC: what the models taught
+
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md) and of [Terminal B](briefs/ksjc-terminal-b.md); what holds for every model is in [the guide](README.md).
+
+Both models are complete and installed, and have been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
+
+## Control tower
+
+Built by `scripts/scenery/ksjc/tower.py`: 3,200 triangles, 0.3 MB, 12 materials, 4 images. The base building and the small buildings beside it are part of it.
+
+### Measuring the real tower
+
+- **The outline fits both solved photos.** Rim, fascia, shaft and whips lie within a pixel or two of the photos of February 2024 and of the FAA assessment, and the base building's roof line does in the second.
+- **On the west side the walkway looks 0.2 m too low in the 2024 photo.** Rail and edge stand about 3 pixels higher there than in the model. The lidar settles it: half its returns on the deck lie within 0.03 m of 23.4 m on all four sides, and those on the rail at 24.3 to 24.45 m. The assessment's photo agrees with the lidar.
+- **The foot of the walkway's edge is less sure than its top.** The 2024 photo puts it up to 0.3 m higher than the 22.9 m built, the assessment's photo about 0.1 m.
+- **The west pier ends where the first pane starts,** 1.4 m from the corner. The brief's 1.5 m would cover 0.1 m of that pane.
+- **The app draws the ground 0.55 m higher with terrain flattening off.** It lies at 14.63 m with it and 15.19 m without, and `height` alone puts the eye at 25.76 and 25.20 m above it. The manifest's `heightAboveGround` of 25.76 holds it there in both.
+
+### Building it
+
+- **A whole cab needs one list of levels.** `eight` gives the corners of a level from its height and its distance to a long and to a short side. Walkway, wall, glass, fascia and coping are then bands between two levels, and nothing can leave a ledge at the sill.
+- **Build a turned building on its own axes, then turn it.** The base building stands at 44.5 degrees to the tower. `turned` turns the points and the normals of a finished shape, so every size in the script is the brief's own number.
+- **Cut a recess and its piers into one closed shape.** Each side of the base building is a row of lengths, either pier or recess. Both share the points at the pier's edge, so band, floor, soffit and back wall close without an overlap.
+- **Cut a link where it enters a slanted wall.** The link's level roof would run on up to 0.8 m inside the shaft, hidden close behind its wall. Its outline follows the shaft's face instead, 3 cm inside it.
+- **Cut the hidden end of a post on the slant.** The feet of whips and lamp posts face down and toward the axis, and the heads of the rail's posts slope inside the rail. No level face is left inside the rim or the rail, and none has to be excused in `LEVELS_LEFT`.
+
+- **Run the glass bars down to the walkway.** The cab's wall is not drawn from inside, so bars that end at the sill hang in the air before the controller. Glass and wall lean alike, 0.24 m out for each metre up, so each bar runs straight on and ends 3 cm under the deck. Outside it makes a rib of 5 cm on the wall.
+
+### Seen in the app
+
+- **Glass that stands upright mirrors the sky, whatever its paint.** With a reflection of 5.5 the shaft's windows stood 25 L\* over the dark strip at 300 m and cut the stripe into a ladder. Painted `#14191C` with the cab glass's 2 they stood 8 over it. `shaft_glass` has the same paint and 1: they stand 0.5 to 1.9 over it by day on all three faces at 300 m, and 4 under it in the main photo's view.
+- **At a slant the ladder comes back.** Seen from bearing 20, 74 degrees off square, the east windows measure L\* 48 beside a strip of 22. The strip is then 7 pixels wide at 300 m and a field of view of 15 degrees.
+- **A roof deck 0.29 m behind the fascia drew a line across it.** The line shows from 1 km off and 40 m up, with the view zoomed to 10 degrees, at night on every side. From 10 m up it does not.
+- **The deck now begins 0.64 m behind the fascia and falls 0.1 m to its middle.** The brief had its edge at 4.50 m from the axis; 4.15 m is built. Of a line up to 14 pixels long on each side, 1 to 3 pixels are left, 3.5 L\* off the fascia by day and 1.8 at night.
+- **What is left comes from the sides that lie across the view.** The two sectors of the deck beside the near one neither turn away from that viewer nor face him, so their outer corners still draw a dot (worked out, not tested).
+- **Look from 40 m up as well as from the ground.** The first stills, taken 5 and 10 m up, passed the same fascia without a line.
+- **Bars drawn on reflecting glass vanish.** With a reflection of 5.5, pane and bar measured L\* 19.3 and 19.8 in shade. As flush cells of `dark_gap` the bars measure 3.2 beside panes of 19.3. The shaft's windows keep theirs in the image, where they cannot be seen.
+- **White paint comes out lighter than the look guide's factor of 0.58 says.** The brief's `#E4E5E3` was worked out as L\* 70 in sun and measured 74 to 80, about 10 over the OSM walls. `#D3D4D2` measures 68 to 74.
+- **The south strip followed the white.** `#A6958B` measured L\* 49 to 54 in sun and `#9C8C82` measures 45 to 51, against a limit of 52.
+- **Dark paint did as worked out.** In noon sun the fascia measures L\* 25 and the band 25 to 29. Seen at a slant from the airfield, on bearing 110, the same fascia reaches 33. Facing a low sun squarely, the fascia reaches 31 and the band 34 to 35.
+- **The shaft's night value holds with night darkening on only.** It measures L\* 12 to 13 with it and 31 without, against a limit of 17. The [KOAK brief](briefs/koak-tower-and-run-up-enclosure.md) leaves the same difference to the app's light.
+- **Brick needs little red.** `#6E5F5D` measures C\* 6 in sun and in shade, but at L\* 7 in shade it reads as dark maroon.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| White tile, colour and relief | `shaft_panel` alone | One panel with the level joint at its foot. The lowest course is stretched, so that no joint falls below 6.05 m |
+| Trim sheet, colour and light | `cab_glass`, `base_glass` | The cab's ramp, the lit door, a shaft window with its bars, plain glass |
+| Trim sheet, colour only | `strip_panel`, `cab_panel`, `dark_gap`, `shaft_glass` | Two plain strips for each of the first three; the shaft window for the last |
+| None | `base_band`, `base_brick`, `matt_top`, `pale_box`, `obstruction_light` | One colour each; `matt_top` has its two tones in vertex colour |
+
+### The card picture
+
+`scenery/KSJC/card.webp` is a still of the app with the tower at the right and Terminal B behind it: from u 120, v -1010, 48 m up in Terminal B's frame, aimed at u 190, v -400, 18 m, field of view 40 degrees, 13:00, no clouds. It is scaled from 1920 by 1080 and saved as lossy WebP at quality 85.
+
+### Still open
+
+- **A one-pixel line crosses the foot of the north face.** From 300 m on bearing 20, 5 m up and at a 15 degree field of view, it lies at the height of the link's roof and runs 1.8 m onto the shaft. That the roof shows through is a guess.
+- **With terrain flattening off the bars' feet reach about ten pixels past the deck's inner edge,** since their inner side lies 5 cm inside the wall.
+- **Faint dashes along the top of the base building's band.** From 300 m on bearing 230, 5 m up and at a 15 degree field of view, ten pixels in the band's two top rows stand up to 8.8 L\* off it. The likely cause is the roof, which falls 0.27 m behind the band's edge as the lidar has it. From 1 km no dash was seen.
+- **The corner bars of the glass are dark, and the photo shows a pale one.** In the photo of 2024 the pale strip at the south-west corner of the fascia runs on down the glass to the sill. The brief's dark bars are built.
+- **The soffit of the recess rises 5 cm behind the foot of the band,** and its floor lies close behind the yard's wall and a thin pier. Both are named in `LEVELS_LEFT`. No line was seen there.
+- **With terrain flattening off, ground shows under the walkway's inner edge** from 27 degrees below the horizon, through the undrawn shaft. At the default pitch it takes the lowest part of the picture.
+- **The roof of the base building is one plain tone,** where the aerial shows rows of paler and darker sheets along its edges and its valley.
+
+## Terminal B
+
+Built by `scripts/scenery/ksjc/terminal_b.py`: 30,100 triangles, 1.2 MB, 12 materials, 5 images. Hall, concourse, link and interim gates are one model; `INTERIM_GATES` drops the last. The sizes are in the [brief](briefs/ksjc-terminal-b.md).
+
+### Measuring the real terminal
+
+- **Both solved photos fit.** Ridge, lip, gap, low roof, stubs and louvres lie within about 3 pixels of the photos of 2015 and 2025, read by eye with the still's edges laid over them. The mast at u 76 stands about 4 pixels off in the later one.
+- **The 2015 photo disagrees with itself at the north end.** North of the glazed bays its ticks stand up to about 10 pixels right of the model, while masts and stubs beside them fit. The 2025 photo, which looks straight at them, puts the ticks where the model has them. The aerial's figures are built.
+- **The south wall runs on behind the ridge and falls a little.** Built with the trough's dip it stood about 10 pixels under the 2015 photo; level at h 18.95 it stood 4 pixels too high at the glass. Falling to 18.15 there it meets the photo within 1 pixel at the glass, and lies 1 to 2 pixels under it at the ridge.
+- **The end of the hall's overhang reaches about 7 pixels too far south** at its lower tip in the same photo, some 1.3 m.
+
+### Building it
+
+- **Work in the survey's own frame and turn it once.** Every shape is made in u, v and h, as the brief gives them. `climbed` then moves the origin and adds the site's climb to points and normals. Setting the climb to 0 fails the ridge's gate, so it cannot be lost unseen.
+- **Give each point of a section its own list of cuts.** `sweep` runs a section along u; the slope's points share a fine list, the trough a coarse one, and a zipper joins them. No crack opened over 930 m.
+- **Let hidden backs stand upright or slope.** The front wall's lid falls to the back and the low roof's underside dives inside the slope. A level lid gave hundreds of level faces close behind the end walls.
+- **End a veil's rows at the same height beside its foot.** Rows spread evenly down to the skirt on one column and to the edge on the next sheared the leg and showed as a crease. The last row now takes the difference.
+- **Let a roof dive inside the wall it ends in.** With the south wall raised, the trough's level roof ended 0.1 m behind its face and failed the gate for hidden levels. Its last 0.65 m now falls 1.2 m inside the wall.
+- **Turn the veil's thickness level before its cut edge.** Measured square to the skin, the inner edge hung 0.18 m under the brief's line.
+
+### Seen in the app
+
+- **A hidden top under a white roof takes the roof's paint.** The dark top of the band's glass, 0.6 m under the crown, drew two dashes of 45 pixels on it from 75 m off. Painted `roof_white` it is not seen.
+- **The roof's white had to come down.** `#E8E6E2` measured L\* 74 in sun, 11 over the lightest map wall. `#DDDBD7` measures 71, which is 7.5 over it.
+- **Teal and wall did as worked out** at noon: the glazed bays L\* 43 and C\* 12, the wall L\* 62.
+- **The ticks are greyer than the bays.** The photos show them at C\* 5. Shaded to `#647674` in vertex colour they measure L\* 38 and C\* 7 to 8; in the bays' own paint they stood at C\* 12.
+- **An even glow of low light must be nearly grey.** The skylights' (0.080, 0.067, 0.051) came out khaki at night, C\* 8. (0.072, 0.068, 0.062) measures C\* 4 at the same L\* 26.
+- **Low sun turns strongly reflecting glass white.** With a reflection of 5.5 the ribbon mirrored the sky at L\* 79 to 87 in the north and 49 in the south. With 2.3, as built, it measures 53 to 59 and 30. At noon it then falls from L\* 28 to 14.9, 0.1 under the brief's lower limit.
+- **Ribs finer than two pixels draw false stripes.** At 850 m those of the interim walls lie 1.9 pixels apart. At a depth factor of 0.025 in `draw_panels` they swing 5 to 6 L\*, at 0.010 2.3 to 2.8 from the cab, and at 0.009, as built, 2.1 to 2.4 there and 1.6 to 1.8 at 300 m.
+- **The night limits hold with night darkening on only.** White roofs measure L\* 17 with it and 38 without, glazed bays 26 and 32.
+- **A white line on the ground runs along the front wall.** It is in the satellite picture and lies outside the low roof's edge. A dark strip under the overhang did not cover it and read as a plinth, so it was taken out.
+- **Match a map outline by its coordinates, never by eye in a slanted view.** The slabs that line up with the entrance canopies from the street are way/366017866 to 366017868, the bus shelters on the traffic island 20 m beyond them. They stay.
+- **Read the ground before trusting a load.** The origin read 14.07 m in all loads with terrain flattening on but one, taken 4 s after the start and before the tiles were there, and 13.56 m with it off.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Glass sheet, colour and light | `ribbon_glass`, `hall_glass` | Lit ribbon, dark ribbon, one row of the hall's panes, the band's strip, the high windows, plain glass |
+| Skylight tile | `skylight` | Four by four panes |
+| Panel tile | `metal`, `grey_panel`, `veil`, `sheet` | Four by eight panels in greys, which each material's colour multiplies |
+| Relief | `metal`, `grey_panel` | Ribs in the upper half, flat in the lower |
+
+### Still open
+
+- **The ribbon stops over each stub,** where a cream piece 0.4 m high fills the space between the stub's roof and the low roof.
+- **At night no window of the interim gates is seen from the field,** since the brief has them on the street side. How the airside is really lit is not known.
+- **The parts named in `LEVELS_LEFT`** are roofs and rims that run on inside a neighbour. No line was seen at any of them.
+- **An upright line one pixel wide stands by the band's north edge** in `move-05` only, the still from beside the cab with the camera moved 0.5 m. The stills at 0 and 1 m do not show it. The cause is not known.
+- **A faint level dash, about 15 pixels long, lies on the band's crown** in `move-0`, `move-05` and `move-1`, the zoomed stills from the cab and from 0.5 and 1 m beside it. The cause is not known.

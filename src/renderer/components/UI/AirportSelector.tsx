@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSceneryStore } from '@/stores/sceneryStore'
+import { isRemoteMode } from '@/utils/remoteMode'
+import { hasOfficialScenery } from '@/utils/sceneryOffers'
 import { useAirportStore } from '../../stores/airportStore'
 import { useGlobalSettingsStore } from '../../stores/globalSettingsStore'
 import { useVatsimStore } from '../../stores/vatsimStore'
@@ -23,12 +26,46 @@ const StarIcon = ({ filled, size = 16 }: { filled: boolean; size?: number }) => 
   </svg>
 )
 
+const SceneryMark = () => (
+  <span className="scenery-mark" title="Official TowerCab 3D scenery">
+    <svg
+      aria-hidden="true"
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" />
+      <path d="M14 10h5a1 1 0 0 1 1 1v10" />
+      <path d="M2 21h20M7.5 8.5h3M7.5 12.5h3M7.5 16.5h3" />
+    </svg>
+    Scenery
+  </span>
+)
+
+/** The name with the mark after its last word, which the mark never leaves for a line of its own */
+const NameWithSceneryMark = ({ name }: { name: string }) => {
+  const lastWord = name.lastIndexOf(' ') + 1
+  return (
+    <>
+      {name.slice(0, lastWord)}
+      <span className="result-name-end">
+        {name.slice(lastWord)}
+        <SceneryMark />
+      </span>
+    </>
+  )
+}
+
 // Reusable airport item component
 const AirportItem = ({
   airport,
   showFavoriteToggle = true,
   isFavorite,
   hasVnas1Hz,
+  hasSceneryMark,
   onSelect,
   onToggleFavorite,
 }: {
@@ -36,6 +73,7 @@ const AirportItem = ({
   showFavoriteToggle?: boolean
   isFavorite: boolean
   hasVnas1Hz: boolean
+  hasSceneryMark: boolean
   onSelect: (icao: string) => void
   onToggleFavorite: (icao: string, e: React.MouseEvent) => void
 }) => {
@@ -57,7 +95,9 @@ const AirportItem = ({
           )}
           <span className="result-icao">{airport.icao}</span>
           {airport.iata && <span className="result-iata">{airport.iata}</span>}
-          <span className="result-name">{airport.name}</span>
+          <span className="result-name">
+            {hasSceneryMark ? <NameWithSceneryMark name={airport.name} /> : airport.name}
+          </span>
         </div>
         <div className="result-location">
           {airport.city}, {airport.country}
@@ -116,6 +156,10 @@ function AirportSelector() {
     },
     [hasVnasSession, sessionFacilities],
   )
+
+  const sceneryAirports = useSceneryStore((state) => state.airports)
+  const isRemote = isRemoteMode()
+  const hasSceneryMark = (icao: string) => !isRemote && hasOfficialScenery(sceneryAirports, icao)
 
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Airport[]>([])
@@ -299,6 +343,7 @@ function AirportSelector() {
                       airport={airport}
                       isFavorite={favorites.includes(airport.icao)}
                       hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                      hasSceneryMark={hasSceneryMark(airport.icao)}
                       onSelect={handleSelect}
                       onToggleFavorite={toggleFavorite}
                     />
@@ -370,6 +415,7 @@ function AirportSelector() {
                             airport={airport}
                             isFavorite={favorites.includes(airport.icao)}
                             hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                            hasSceneryMark={hasSceneryMark(airport.icao)}
                             onSelect={handleSelect}
                             onToggleFavorite={toggleFavorite}
                           />
@@ -394,6 +440,7 @@ function AirportSelector() {
                             airport={airport}
                             isFavorite={favorites.includes(airport.icao)}
                             hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                            hasSceneryMark={hasSceneryMark(airport.icao)}
                             onSelect={handleSelect}
                             onToggleFavorite={toggleFavorite}
                           />
@@ -412,6 +459,7 @@ function AirportSelector() {
                           airport={airport}
                           isFavorite={favorites.includes(airport.icao)}
                           hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                          hasSceneryMark={hasSceneryMark(airport.icao)}
                           onSelect={handleSelect}
                           onToggleFavorite={toggleFavorite}
                         />
@@ -432,6 +480,7 @@ function AirportSelector() {
                             airport={airport}
                             isFavorite={favorites.includes(airport.icao)}
                             hasVnas1Hz={hasVnas1Hz(airport.icao)}
+                            hasSceneryMark={hasSceneryMark(airport.icao)}
                             onSelect={handleSelect}
                             onToggleFavorite={toggleFavorite}
                           />

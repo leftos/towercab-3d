@@ -504,10 +504,26 @@ function runDrop({ vnas, vatsim, dropAtMs, untilMs, pausedMs }: DropScenario): D
   return frames
 }
 
-/** Whether the visibility gate (`useAircraftInterpolation`) draws a frame's result: two drawn points, a stopped report or a drop hold. */
-function drawable(result: TimelineInterpolationResult | undefined): boolean {
+/**
+ * Whether the visibility gate (`useAircraftInterpolation`) draws a frame's result: two drawn points, a stopped report, a
+ * drop hold, or any report of an aircraft the frame before drew.
+ */
+function drawable(result: TimelineInterpolationResult | undefined, drawnBefore: boolean): boolean {
   if (!result || result.observationCount < 1) return false
-  return result.observationCount >= 2 || result.reportedGroundspeed < STOPPED_SPEED_KTS || result.heldAtDrop
+  return (
+    drawnBefore || result.observationCount >= 2 || result.reportedGroundspeed < STOPPED_SPEED_KTS || result.heldAtDrop
+  )
+}
+
+/** The frames the visibility gate hides after the first one it draws. */
+function hiddenOnceSeen(frames: DropFrame[]): DropFrame[] {
+  let drawn = false
+  let seen = false
+  return frames.filter((f) => {
+    drawn = drawable(f.result, drawn)
+    seen ||= drawn
+    return seen && !drawn
+  })
 }
 
 /**
@@ -515,8 +531,8 @@ function drawable(result: TimelineInterpolationResult | undefined): boolean {
  * from one frame to the next.
  */
 function expectDisplayTimeNeverBack(frames: DropFrame[]): void {
-  const seen = frames.slice(frames.findIndex((f) => drawable(f.result)))
-  expect(seen.filter((f) => !drawable(f.result)).length, 'frames hiding the aircraft once seen').toBe(0)
+  const seen = frames.slice(frames.findIndex((f) => drawable(f.result, false)))
+  expect(hiddenOnceSeen(frames).length, 'frames hiding the aircraft once seen').toBe(0)
   const times = seen.flatMap((f) => (f.result ? [f.result.displayTime] : []))
   const back = times.findIndex((t, i) => i > 0 && t < times[i - 1] - 1e-6)
   const step = back === -1 ? null : `${(times[back - 1] - T0).toFixed(0)} -> ${(times[back] - T0).toFixed(0)} ms`
@@ -870,7 +886,7 @@ describe('vNAS drop hold, round 5 (TC3D-396)', () => {
     expect(atDrop.hold, 'the hold at the drop').toBeDefined()
     expectDisplayTimeNeverBack(frames)
     const window = frames.filter((f) => f.now >= T0 + dropAtMs && f.now <= T0 + untilMs)
-    expect(window.filter((f) => !drawable(f.result)).length, 'frames the visibility gate hides, 68-82 s').toBe(0)
+    expect(hiddenOnceSeen(frames).filter((f) => window.includes(f)).length, 'frames the visibility gate hides, 68-82 s').toBe(0)
   })
 
   it('F2: a buffer-replay frame at a past time during a hold leaves the hold; back in live the aircraft moves back neither in time nor along its track', () => {
@@ -880,7 +896,7 @@ describe('vNAS drop hold, round 5 (TC3D-396)', () => {
     const heldResult = held.result as TimelineInterpolationResult
     const back = replayThenLive(T0 + 45_000, T0 + 63_100)
     expect(useAircraftTimelineStore.getState().dynamicDelays.get(CS)?.dropHold, 'the hold back in live').toEqual(held.hold)
-    expect(drawable(back), 'drawn back in live').toBe(true)
+    expect(drawable(back, false), 'drawn back in live').toBe(true)
     const result = back as TimelineInterpolationResult
     expect(result.displayTime, 'display time back in live').toBeGreaterThanOrEqual(heldResult.displayTime - DISPLAY_TIME_TOLERANCE_MS)
     expect(eastOf(result), 'position back in live').toBeGreaterThanOrEqual(eastOf(heldResult) - POSITION_TOLERANCE_M)

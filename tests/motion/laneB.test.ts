@@ -442,10 +442,10 @@ function liveToMidFade(climbOut: ClimbOut): Drawn[] {
   throw new Error(`${climbOut.callsign} was never drawn at ${MID_FADE_FT} ft`)
 }
 
-/** Teach a type a 13.6 ft resting height, as another of the type parked at the field completes it. */
-function teachType(type: string): void {
+/** Teach a type a resting height (m), as another of the type parked at the field completes it. */
+function teachType(type: string, restM: number): void {
   for (let i = 0; i < RESTING_HEIGHT_MIN_SAMPLES; i++) {
-    recordRestingSample(`${type}PARKED`, type, CLIMB_OUT_REST_M, 0, 'vnas')
+    recordRestingSample(`${type}PARKED`, type, restM, 0, 'vnas')
   }
 }
 
@@ -459,7 +459,7 @@ function climbOutLive(callsign: string, event: 'teach' | 'loseFeed', tailMs: num
     const climbOut = startClimbOut(callsign, event === 'teach' ? TAUGHT_TYPE : UNLEARNED_TYPE, CLIMB_OUT_FT)
     const recs = liveToMidFade(climbOut)
     const eventIndex = recs.length
-    if (event === 'teach') teachType(TAUGHT_TYPE)
+    if (event === 'teach') teachType(TAUGHT_TYPE, CLIMB_OUT_REST_M)
     else climbOut.pending = []
     const end = climbOut.frame + Math.round((tailMs * 60) / 1000)
     while (climbOut.frame < end) {
@@ -487,33 +487,95 @@ const CONFIRM_LAST_SAMPLE_MS = (CONFIRM_FT.length - 1) * 1000
 const MOVED_TYPE = 'B764'
 // The type's resting height once moved: 1.4 ft over the one confirmed
 const MOVED_REST_FT = 15
+// As MOVED_TYPE, for the move whose ease meets a step back in frame time
+const STEPPED_TYPE = 'B772'
+// Frames into the 0.25 s ease at which the clock steps back, and how far back: 0.5 s, not a seek
+const BACK_STEP_AFTER_FRAMES = 6
+const BACK_STEP_FRAMES = 30
 // CLIMB_OUT_FT after two samples that settle on nothing, so lane B decides its first frames
 const MOVED_FT = [20, 18, ...CLIMB_OUT_FT]
 // 140 kt east along the 37.72 degree parallel, in degrees of longitude a second
 const MOVED_LONGITUDE_DEG_PER_S = (140 * 1852) / 3600 / (111_320 * Math.cos((37.72 * Math.PI) / 180))
 
+/** Move a type's resting height (m), as a full window of others of the type parked there would. */
+function moveTypeRest(type: string, restM: number): void {
+  for (let i = 0; i < RESTING_HEIGHT_SAMPLE_WINDOW; i++) recordRestingSample(`${type}MOVED`, type, restM, 0, 'vnas')
+}
+
+/** Draw `frames` more live frames onto `recs`. */
+function drawLive(climbOut: ClimbOut, frames: number, recs: Drawn[]): void {
+  const end = climbOut.frame + frames
+  while (climbOut.frame < end) {
+    const rec = liveFrame(climbOut)
+    if (rec !== undefined) recs.push(rec)
+  }
+}
+
 /**
- * Draw an aircraft of MOVED_TYPE, its type taught 13.6 ft first, live over MOVED_FT to its first frame mid-fade,
- * then move the type's resting height to MOVED_REST_FT, as a full window of others of the type parked there would, and
- * draw it 1 s more. The frames, and the index of the first after the move.
+ * Draw an aircraft of `type`, its type taught 13.6 ft first, live over MOVED_FT to its first frame mid-fade, then move
+ * the type's resting height to MOVED_REST_FT and draw it 1 s more. The frames, and the index of the first after the
+ * move.
  */
-function moveTypeLive(callsign: string) {
+function moveTypeLive(callsign: string, type: string) {
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
-    teachType(MOVED_TYPE)
-    const climbOut = startClimbOut(callsign, MOVED_TYPE, MOVED_FT)
+    teachType(type, CLIMB_OUT_REST_M)
+    const climbOut = startClimbOut(callsign, type, MOVED_FT)
     // Moving east at 140 kt, so no bracket starts stopped and no contact hold keeps it in contact once airborne
     climbOut.pending = climbOut.pending.map((o, i) => ({ ...o, longitude: o.longitude + i * MOVED_LONGITUDE_DEG_PER_S }))
     const recs = liveToMidFade(climbOut)
     const eventIndex = recs.length
-    for (let i = 0; i < RESTING_HEIGHT_SAMPLE_WINDOW; i++) {
-      recordRestingSample(`${MOVED_TYPE}MOVED`, MOVED_TYPE, MOVED_REST_FT * FT, 0, 'vnas')
-    }
-    const end = climbOut.frame + 60
-    while (climbOut.frame < end) {
-      const rec = liveFrame(climbOut)
-      if (rec !== undefined) recs.push(rec)
-    }
+    moveTypeRest(type, MOVED_REST_FT * FT)
+    drawLive(climbOut, 60, recs)
+    return { recs, eventIndex }
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+/**
+ * As `moveTypeLive` for STEPPED_TYPE, but the clock steps back BACK_STEP_FRAMES once the ease of the move is
+ * BACK_STEP_AFTER_FRAMES in. The frames, and the index of the first after the step back.
+ */
+function backStepMidEaseLive(callsign: string) {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    teachType(STEPPED_TYPE, CLIMB_OUT_REST_M)
+    const climbOut = startClimbOut(callsign, STEPPED_TYPE, MOVED_FT)
+    climbOut.pending = climbOut.pending.map((o, i) => ({ ...o, longitude: o.longitude + i * MOVED_LONGITUDE_DEG_PER_S }))
+    const recs = liveToMidFade(climbOut)
+    moveTypeRest(STEPPED_TYPE, MOVED_REST_FT * FT)
+    drawLive(climbOut, BACK_STEP_AFTER_FRAMES, recs)
+    const stepIndex = recs.length
+    climbOut.frame -= BACK_STEP_FRAMES
+    drawLive(climbOut, 60, recs)
+    return { recs, stepIndex }
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+// A type taught 12 ft, under the 13.6 ft the other cases teach, and its resting height once moved: 0.8 ft over, within
+// the 1 ft the confirmation holds through, so only what is taken off changes, not how it is taken off
+const NUDGED_TYPE = 'B773'
+const NUDGED_FROM_FT = 12
+const NUDGED_TO_FT = 12.8
+// Settled at the taught height, long enough to confirm it and draw on past the move
+const NUDGED_FT = Array.from({ length: 12 }, () => NUDGED_FROM_FT)
+// The frame the type's resting height moves at, well after the aircraft's samples confirmed it
+const NUDGE_FRAME = 7 * 60
+
+/** Draw an aircraft of NUDGED_TYPE live over NUDGED_FT, its type taught first, moving its resting height on the way. */
+function nudgeTypeLive(callsign: string) {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    teachType(NUDGED_TYPE, NUDGED_FROM_FT * FT)
+    const parked = startClimbOut(callsign, NUDGED_TYPE, NUDGED_FT)
+    const recs: Drawn[] = []
+    drawLive(parked, NUDGE_FRAME, recs)
+    const eventIndex = recs.length
+    moveTypeRest(NUDGED_TYPE, NUDGED_TO_FT * FT)
+    drawLive(parked, 60, recs)
     return { recs, eventIndex }
   } finally {
     vi.useRealTimers()
@@ -524,7 +586,7 @@ function moveTypeLive(callsign: string) {
 function confirmLive(callsign: string): Drawn[] {
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
-    teachType(CONFIRMED_TYPE)
+    teachType(CONFIRMED_TYPE, CLIMB_OUT_REST_M)
     const arrival = startClimbOut(callsign, CONFIRMED_TYPE, CONFIRM_FT)
     const recs: Drawn[] = []
     while (arrival.frame < CONFIRM_FT.length * 60 + CONFIRM_TAIL_FRAMES) {
@@ -647,7 +709,9 @@ const [storeMidBracket, storeExtrapolating] = storeRunsAt('STORERUN', [5500, 950
 // The drawn offset's scenarios, each alone in the timeline store
 const taught = climbOutLive('TAUGHT1', 'teach', 1000)
 const confirmed = confirmLive('CONFIRM1')
-const typeMoved = moveTypeLive('MOVED1')
+const typeMoved = moveTypeLive('MOVED1', MOVED_TYPE)
+const typeNudged = nudgeTypeLive('NUDGED1')
+const steppedMidEase = backStepMidEaseLive('STEPPED1')
 const feedLost = climbOutLive('FEEDLOST1', 'loseFeed', VNAS_PREFERENCE_THRESHOLD_MS + 1000)
 const intoReplay = climbOutIntoReplay('INTOREPLAY1')
 const seeks = { forward: climbOutReplayed('SEEKFWD', SEEK_MS), back: climbOutReplayed('SEEKBACK', -SEEK_MS) }
@@ -872,6 +936,36 @@ it("an airborne aircraft whose type's resting height moves over 1 ft from the co
     (CLIMB_OUT_REST_M * FRAME_MS) / RESTING_HEIGHT_EASE_MS + 1e-6,
   )
   const eased = recs.slice(eventIndex + EASE_FRAMES)
+  expect(eased.length, 'frames once eased').toBeGreaterThan(30)
+  expect(largestOffsetOff(eased, () => 0), 'taken off once eased (m)').toBeLessThanOrEqual(OFFSET_ERR_MAX_M)
+})
+
+it("a confirmed type resting height that moves within 1 ft eases to the new one over 0.25 s, never in one frame", () => {
+  const { recs, eventIndex } = typeNudged
+  const before = recs[eventIndex - 1]
+  expect(before.offsetM, "taken off before: the type's confirmed 12 ft (m)").toBeCloseTo(NUDGED_FROM_FT * FT, 6)
+  const step = largestOffsetStep(recs.slice(eventIndex - 1))
+  expect(step, `largest step ${step.toFixed(4)} m`).toBeLessThanOrEqual(
+    ((NUDGED_TO_FT - NUDGED_FROM_FT) * FT * FRAME_MS) / RESTING_HEIGHT_EASE_MS + 1e-6,
+  )
+  const eased = recs.slice(eventIndex + EASE_FRAMES)
+  expect(eased.length, 'frames once eased').toBeGreaterThan(30)
+  expect(largestOffsetOff(eased, () => NUDGED_TO_FT * FT), 'taken off once eased (m)').toBeLessThanOrEqual(OFFSET_ERR_MAX_M)
+})
+
+it('a step back in frame time that is not a seek holds an ease in flight where it is, and the ease goes on after', () => {
+  const { recs, stepIndex } = steppedMidEase
+  const before = recs[stepIndex - 1]
+  const back = recs[stepIndex]
+  expect(back.time - before.time, 'drawn time step (ms)').toBeLessThan(0)
+  expect(back.time - before.time, 'drawn time step (ms)').toBeGreaterThanOrEqual(-DROP_CONTACT_SEEK_MS)
+  expect(before.offsetM, 'still easing out before the step: under 13.6 ft (m)').toBeLessThan(CLIMB_OUT_REST_M)
+  expect(before.offsetM, 'still easing out before the step: over nothing (m)').toBeGreaterThan(0)
+  expect(Math.abs(back.offsetM - before.offsetM), 'jump in what is taken off on the step (m)').toBeLessThanOrEqual(
+    OFFSET_ERR_MAX_M,
+  )
+  expect(recs[stepIndex + 1].offsetM, 'the ease goes on on the next frame (m)').toBeLessThan(back.offsetM)
+  const eased = recs.slice(stepIndex + EASE_FRAMES)
   expect(eased.length, 'frames once eased').toBeGreaterThan(30)
   expect(largestOffsetOff(eased, () => 0), 'taken off once eased (m)').toBeLessThanOrEqual(OFFSET_ERR_MAX_M)
 })

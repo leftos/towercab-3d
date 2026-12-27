@@ -84,7 +84,7 @@ describe('the categories with changed settings', () => {
     expect([...changedNow()]).toEqual([])
   })
 
-  it('are only those that hold a changed setting, never Mods or About', () => {
+  it('are only those that hold a changed setting, never About', () => {
     useSettingsStore.getState().updateGraphicsSettings({ enableHdr: !hdr() })
     expect([...changedNow()]).toEqual(['scene'])
     const { imagery } = useGlobalSettingsStore.getState()
@@ -93,6 +93,6 @@ describe('the categories with changed settings', () => {
     })
     expect([...changedNow()].sort()).toEqual(['connections', 'scene'])
     const all = changedCategories(entries, idsOf(SETTINGS))
-    expect([...all].filter((id: string) => id === 'mods' || id === 'about')).toEqual([])
+    expect([...all].filter((id) => id === 'about')).toEqual([])
   })
 })

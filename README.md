@@ -130,7 +130,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 Download the latest build for your platform from [GitHub Releases](https://github.com/leftos/towercab-3d/releases):
 
 - **Windows:** Run the `.exe` installer, follow the prompts, then launch TowerCab 3D from the Start Menu or desktop shortcut.
-- **macOS (Apple Silicon):** Open the `.dmg` and drag TowerCab 3D to Applications. The app isn't notarized by Apple yet, so on first launch macOS reports it as **"damaged and can't be opened."** It isn't damaged — this is how macOS treats unsigned apps downloaded from the internet. To open it, run this in Terminal, then launch the app normally:
+- **macOS (Apple Silicon):** Open the `.dmg` and drag TowerCab 3D to Applications. Releases up to v0.3.1-alpha aren't notarized; if macOS calls one **"damaged"**, run this in Terminal:
   ```bash
   xattr -dr com.apple.quarantine "/Applications/TowerCab 3D.app"
   ```
@@ -260,7 +260,7 @@ The installer is created in `src-tauri/target/release/bundle/` — the same inst
 ```bash
 pnpm tauri build --target aarch64-apple-darwin
 ```
-The dmg is created in `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/`. Builds are unsigned (see the macOS first-launch note under [Quick Start](#option-a-download-recommended)).
+The dmg is created in `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/`. This build is unsigned; released builds are signed and notarized ([macOS code signing](docs/macos-code-signing.md)).
 
 ## Project Structure
 
@@ -290,7 +290,7 @@ towercab-3d/
 |------------|---------|
 | **Tauri 2** | Desktop application framework (Rust backend, WebView2 frontend) |
 | **React 19** | UI framework |
-| **TypeScript 5** | Type-safe development |
+| **TypeScript 7** | Type-safe development |
 | **CesiumJS 1.136** | 3D globe rendering |
 | **Babylon.js 8** | Overlay scene, which draws nothing |
 | **Zustand 5** | State management |

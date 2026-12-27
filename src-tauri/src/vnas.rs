@@ -96,6 +96,10 @@ pub struct VnasStatus {
     /// session is joined. `VnasState::status` fills it from the session cell, so a value
     /// written here through `update_status` is never reported.
     pub session_kind: Option<SessionKind>,
+    /// Which joined session this status describes: a number that every session change moves
+    /// on, `None` while no session is joined. `VnasState::status` fills it like
+    /// `session_kind`. It never changes without a `vnas-state-changed` event carrying it.
+    pub session_serial: Option<u64>,
 }
 
 /// Where the joined session comes from.
@@ -137,8 +141,6 @@ enum SubscribeFailure {
 enum SubscribeOutcome {
     /// The failure was written as the status error and is returned to the caller
     ShowError,
-    /// The token was stale: forget it, so the next subscribe reads the joined session's
-    ForgetToken,
     /// Not a failure worth showing; nothing changes
     Ignore,
 }
@@ -174,49 +176,47 @@ fn apply_session_change(status: &mut VnasStatus, new_state: SessionState) -> boo
     dropped
 }
 
-/// One frontend event announcing a session state change.
+/// What `vnas-state-changed` carries: the state, and the serial of the session it belongs to.
 #[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS forwarder's events, tested in both builds
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SessionChangeEvent {
-    /// `vnas-state-changed` with the new state
-    State(SessionState),
-    /// `vnas-subscriptions-changed` with an empty list
-    SubscriptionsCleared,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StateChange {
+    state: SessionState,
+    /// `None` while no session is joined
+    session_serial: Option<u64>,
 }
 
-/// The events announcing `new_state`, in emit order; `dropped` says the change cleared the
-/// subscriptions. The state goes first: the frontend drops the old session's airports and
-/// holds its subscribes for the joined session's follow on the state, so the subscribe
-/// effects the cleared list then re-runs find nothing of the old session to subscribe.
+/// One frontend event announcing a status change.
+#[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS forwarder's events, tested in both builds
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum StatusEvent {
+    /// `vnas-state-changed`
+    State(StateChange),
+    /// `vnas-subscriptions-changed` with the whole list
+    Subscriptions(Vec<String>),
+    /// `vnas-error`
+    Error(String),
+}
+
+/// The events announcing `new_state` of the session `session_serial`, in emit order;
+/// `dropped` says the change cleared the subscriptions. The state goes first: the frontend
+/// drops the old session's airports and holds its subscribes for the joined session's
+/// follow on the state, so the subscribe effects the cleared list then re-runs find nothing
+/// of the old session to subscribe.
 #[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS forwarder's rule, tested in both builds
-fn session_change_events(new_state: SessionState, dropped: bool) -> Vec<SessionChangeEvent> {
-    let mut events = vec![SessionChangeEvent::State(new_state)];
+fn session_change_events(
+    new_state: SessionState,
+    session_serial: Option<u64>,
+    dropped: bool,
+) -> Vec<StatusEvent> {
+    let mut events = vec![StatusEvent::State(StateChange {
+        state: new_state,
+        session_serial,
+    })];
     if dropped {
-        events.push(SessionChangeEvent::SubscriptionsCleared);
+        events.push(StatusEvent::Subscriptions(Vec::new()));
     }
     events
-}
-
-/// A host cache of what the joined session offers remote browsers.
-#[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS forwarder's caches, tested in both builds
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SessionCache {
-    /// The subscribed facilities
-    Subscribed,
-    /// The session's airports, the remote browsers' allowed subscribes
-    SessionFacilities,
-}
-
-/// The caches a session change empties; `dropped` says the change cleared the
-/// subscriptions. A dropping change ends the joined session, so its airports go with its
-/// subscriptions.
-#[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS forwarder's rule, tested in both builds
-fn caches_cleared_by(dropped: bool) -> &'static [SessionCache] {
-    if dropped {
-        &[SessionCache::Subscribed, SessionCache::SessionFacilities]
-    } else {
-        &[]
-    }
 }
 
 /// What the host knows of the joined session: the token naming it for subscribes (`T`),
@@ -247,13 +247,14 @@ impl<T> Default for SessionCell<T> {
 
 #[cfg(any(feature = "vnas", test))]
 impl<T: Copy + Eq> SessionCell<T> {
-    /// The current generation; read it before reading what to store.
-    fn generation(&self) -> u64 {
-        self.generation
-    }
-
     fn token(&self) -> Option<T> {
         self.token
+    }
+
+    /// The joined session's serial: the generation it was joined under, `None` while no
+    /// session is joined.
+    fn serial(&self) -> Option<u64> {
+        self.token.is_some().then_some(self.generation)
     }
 
     fn kind(&self) -> Option<SessionKind> {
@@ -262,17 +263,6 @@ impl<T: Copy + Eq> SessionCell<T> {
 
     fn airports(&self) -> &[String] {
         &self.airports
-    }
-
-    /// Keep the joined session's token and kind, unless the generation moved since
-    /// `generation` was read. Returns whether they were stored.
-    fn store_joined(&mut self, generation: u64, token: T, kind: SessionKind) -> bool {
-        if self.generation != generation {
-            return false;
-        }
-        self.token = Some(token);
-        self.kind = Some(kind);
-        true
     }
 
     /// Keep the joined session's airports, unless the generation moved since
@@ -336,7 +326,8 @@ impl<T: Copy + Eq> SessionCell<T> {
     /// under the generation that moved to. Returns that generation.
     fn join(&mut self, token: T, kind: SessionKind) -> u64 {
         self.end();
-        self.store_joined(self.generation, token, kind);
+        self.token = Some(token);
+        self.kind = Some(kind);
         self.generation
     }
 }
@@ -392,23 +383,109 @@ impl<T> Default for StatusCell<T> {
     }
 }
 
+/// A connect `StatusCell::begin_connect` started: its epoch and the events announcing it.
+#[cfg(any(feature = "vnas", test))]
+#[derive(Debug, PartialEq, Eq)]
+struct StartedConnect {
+    epoch: u64,
+    events: Vec<StatusEvent>,
+}
+
+/// A join `StatusCell::apply_join` applied: the generation (and serial) the session was
+/// joined under and the events announcing it.
+#[cfg(any(feature = "vnas", test))]
+#[derive(Debug, PartialEq, Eq)]
+struct AppliedJoin {
+    generation: u64,
+    events: Vec<StatusEvent>,
+}
+
+/// A facility claimed for one hub subscribe, with what the subscribe needs, all read under
+/// the lock that granted the claim.
+#[cfg(any(feature = "vnas", test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SubscribeClaim<T> {
+    facility_id: String,
+    /// Names this claim: an unsubscribe or a session change cancels it, and a newer claim of
+    /// the facility has another token
+    claim_token: u64,
+    /// The session to name to the hub
+    session: T,
+    /// The connect epoch the claim was granted under
+    epoch: u64,
+}
+
+/// Why `StatusCell` refused to claim a facility.
+#[cfg(any(feature = "vnas", test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ClaimRefusal {
+    /// The caller saw another session than the held one, or none is held
+    OtherSession {
+        asked: Option<u64>,
+        held: Option<u64>,
+    },
+    /// The held session does not offer the facility
+    NotOffered,
+    /// The facility is subscribed, or a subscribe for it is in flight
+    AlreadyClaimed,
+}
+
 #[cfg(any(feature = "vnas", test))]
 impl<T: Copy + Eq> StatusCell<T> {
-    /// Forget the joined session; anything read of it before this is not stored.
-    fn forget_joined_session(&mut self) {
+    /// The status as the frontend sees it: the kind and the serial are the session cell's.
+    fn reported(&self) -> VnasStatus {
+        VnasStatus {
+            session_kind: self.session.kind(),
+            session_serial: self.session.serial(),
+            ..self.status.clone()
+        }
+    }
+
+    /// End the session in progress with `new_state`, whatever that state is: no
+    /// subscriptions, no subscribes in flight, no joined session. Returns the events
+    /// announcing it.
+    fn end_session(&mut self, new_state: SessionState) -> Vec<StatusEvent> {
+        apply_session_change(&mut self.status, new_state);
+        self.status.subscribed_facilities.clear();
+        self.pending_subscribes.clear();
         self.session.end();
+        session_change_events(new_state, None, true)
+    }
+
+    /// End the joined session as `Disconnected` if one is held, so the write that follows
+    /// never leaves a session behind. Returns the events announcing the end.
+    fn end_held_session(&mut self) -> Vec<StatusEvent> {
+        if self.session.token().is_none() {
+            return Vec::new();
+        }
+        self.end_session(SessionState::Disconnected)
     }
 
     /// Apply a session state the service reported (`apply_session_change_with_cell`);
-    /// when the session changed, also drop every subscribe in flight. Returns whether
-    /// the session changed.
-    fn apply_session_state(&mut self, new_state: SessionState) -> bool {
+    /// when the session changed, also drop every subscribe in flight. Returns the events
+    /// announcing it.
+    fn apply_session_state(&mut self, new_state: SessionState) -> Vec<StatusEvent> {
         let dropped =
             apply_session_change_with_cell(&mut self.status, &mut self.session, new_state);
         if dropped {
             self.pending_subscribes.clear();
         }
-        dropped
+        session_change_events(new_state, self.session.serial(), dropped)
+    }
+
+    /// Apply a join the service reported: `Subscribing` (`apply_session_change`), every
+    /// subscribe in flight dropped, then the joined session's token and kind stored under
+    /// the generation the join moved to (`SessionCell::join`). A join of the session already
+    /// held changes nothing and returns `None`.
+    fn apply_join(&mut self, token: T, kind: SessionKind) -> Option<AppliedJoin> {
+        if self.session.holds(token) {
+            return None;
+        }
+        apply_session_change(&mut self.status, SessionState::Subscribing);
+        self.pending_subscribes.clear();
+        let generation = self.session.join(token, kind);
+        let events = session_change_events(SessionState::Subscribing, Some(generation), true);
+        Some(AppliedJoin { generation, events })
     }
 
     /// Start a connect: refused (`None`) while a session is connecting or active,
@@ -416,7 +493,7 @@ impl<T: Copy + Eq> StatusCell<T> {
     /// returns it. Every later write of that connect and of its event forwarder goes
     /// through `if_epoch` with it, so a connect or a forwarder a newer connect or a
     /// disconnect overtook writes nothing.
-    fn begin_connect(&mut self) -> Option<u64> {
+    fn begin_connect(&mut self) -> Option<StartedConnect> {
         let active = matches!(
             self.status.state,
             SessionState::Connecting
@@ -428,9 +505,26 @@ impl<T: Copy + Eq> StatusCell<T> {
         if active {
             return None;
         }
-        apply_connect_state(&mut self.status, SessionState::Connecting, None);
+        let events = self.apply_connect_state(SessionState::Connecting, None);
         self.connect_epoch += 1;
-        Some(self.connect_epoch)
+        Some(StartedConnect {
+            epoch: self.connect_epoch,
+            events,
+        })
+    }
+
+    /// Write a state a connect publishes (the free `apply_connect_state`), ending a session
+    /// still held first: neither a connect that starts nor one that failed has one. Returns
+    /// the events announcing it.
+    fn apply_connect_state(
+        &mut self,
+        new_state: SessionState,
+        error: Option<String>,
+    ) -> Vec<StatusEvent> {
+        let mut events = self.end_held_session();
+        apply_connect_state(&mut self.status, new_state, error);
+        events.extend(session_change_events(new_state, None, false));
+        events
     }
 
     /// Run `f` on the cell unless the connect epoch moved since `epoch` was read; returns
@@ -441,48 +535,161 @@ impl<T: Copy + Eq> StatusCell<T> {
 
     /// Reset the status after a disconnect: state `Disconnected`, no subscriptions or
     /// subscribes in flight, no error, no joined session. Bumps the connect epoch, so a
-    /// connect's or a forwarder's write lands before this reset or not at all.
-    fn reset_for_disconnect(&mut self) {
+    /// connect's or a forwarder's write lands before this reset or not at all. Returns the
+    /// events announcing it.
+    fn reset_for_disconnect(&mut self) -> Vec<StatusEvent> {
         self.connect_epoch += 1;
-        self.status.state = SessionState::Disconnected;
-        self.status.subscribed_facilities.clear();
+        let events = self.end_session(SessionState::Disconnected);
         self.status.error = None;
-        self.pending_subscribes.clear();
-        self.forget_joined_session();
+        events
+    }
+
+    /// Forget everything about the previous service's sessions: the joined one, if its end
+    /// has not been applied yet, and how the last one ended. A sign-in under way keeps its
+    /// `Authenticating`, which its callback needs. Returns the events announcing the end of
+    /// a session still held.
+    fn forget_service(&mut self) -> Vec<StatusEvent> {
+        let authenticating = self.status.state == SessionState::Authenticating;
+        let events = self.end_held_session();
+        if authenticating {
+            self.status.state = SessionState::Authenticating;
+        }
+        self.status.last_session_end = None;
+        events
+    }
+
+    /// Claim a facility for a hub subscribe on the session `serial` names, the one the
+    /// caller saw. Refused when that is not the held session, or when the facility is
+    /// subscribed or its subscribe in flight. Every claim is settled by one
+    /// `finish_subscribe`, `fail_subscribe` or `release_claim` (`PendingSubscribe`).
+    fn claim_subscribe(
+        &mut self,
+        serial: Option<u64>,
+        facility_id: &str,
+    ) -> Result<SubscribeClaim<T>, ClaimRefusal> {
+        let held = self.session.serial();
+        let session = match self.session.token() {
+            Some(token) if serial == held => token,
+            _ => {
+                return Err(ClaimRefusal::OtherSession {
+                    asked: serial,
+                    held,
+                })
+            }
+        };
+        let subscribed = &self.status.subscribed_facilities;
+        if subscribed.iter().any(|f| f == facility_id)
+            || self.pending_subscribes.contains_key(facility_id)
+        {
+            return Err(ClaimRefusal::AlreadyClaimed);
+        }
+        self.last_claim_token += 1;
+        self.pending_subscribes
+            .insert(facility_id.to_string(), self.last_claim_token);
+        Ok(SubscribeClaim {
+            facility_id: facility_id.to_string(),
+            claim_token: self.last_claim_token,
+            session,
+            epoch: self.connect_epoch,
+        })
+    }
+
+    /// `claim_subscribe` for a remote browser, which names no session: the facility must be
+    /// one the held session offers, and the claim is for that session.
+    fn claim_remote_subscribe(
+        &mut self,
+        facility_id: &str,
+    ) -> Result<SubscribeClaim<T>, ClaimRefusal> {
+        if !self.session.airports().iter().any(|f| f == facility_id) {
+            return Err(ClaimRefusal::NotOffered);
+        }
+        self.claim_subscribe(self.session.serial(), facility_id)
+    }
+
+    /// Release `claim` if it still owns its facility. Returns whether it did: an unsubscribe,
+    /// a session change or a disconnect cancels a claim, and a newer claim of the facility
+    /// is left alone.
+    fn release_claim(&mut self, claim: &SubscribeClaim<T>) -> bool {
+        let owns = self.pending_subscribes.get(&claim.facility_id) == Some(&claim.claim_token);
+        if owns {
+            self.pending_subscribes.remove(&claim.facility_id);
+        }
+        owns
+    }
+
+    /// Record the facility of `claim` as subscribed, only while the claim still owns it.
+    /// Returns the event announcing the new list, or nothing when the claim was cancelled.
+    fn finish_subscribe(&mut self, claim: &SubscribeClaim<T>) -> Vec<StatusEvent> {
+        if !self.release_claim(claim) {
+            return Vec::new();
+        }
+        self.status
+            .subscribed_facilities
+            .push(claim.facility_id.clone());
+        vec![self.subscriptions_event()]
+    }
+
+    /// Settle the failed subscribe of `claim` (`settle_subscribe_failure`), writing its
+    /// error only while the claim still owns the facility: an error of an ended session or
+    /// of a cancelled subscribe is not the current one's. `service_gone` says a disconnect
+    /// took the service out.
+    fn fail_subscribe(
+        &mut self,
+        claim: &SubscribeClaim<T>,
+        failure: SubscribeFailure,
+        service_gone: bool,
+        error: &str,
+    ) -> SubscribeOutcome {
+        if !self.release_claim(claim) {
+            return SubscribeOutcome::Ignore;
+        }
+        let disconnecting = service_gone || self.connect_epoch != claim.epoch;
+        settle_subscribe_failure(&mut self.status, failure, disconnecting, error)
+    }
+
+    /// Remove a facility from the subscriptions and cancel any subscribe in flight for it.
+    /// Returns the event announcing the list, or nothing when it was neither.
+    fn remove_facility(&mut self, facility_id: &str) -> Vec<StatusEvent> {
+        let was_pending = self.pending_subscribes.remove(facility_id).is_some();
+        let subscribed = &mut self.status.subscribed_facilities;
+        let count = subscribed.len();
+        subscribed.retain(|f| f != facility_id);
+        if was_pending || subscribed.len() != count {
+            vec![self.subscriptions_event()]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// The event announcing the subscriptions as they are now.
+    fn subscriptions_event(&self) -> StatusEvent {
+        StatusEvent::Subscriptions(self.status.subscribed_facilities.clone())
     }
 
     /// Apply a re-sync (`resync_action`) and return what it wrote, for the caller to
-    /// cache and emit.
+    /// announce.
     fn apply_resync(&mut self, resync: Resync<T>) -> ResyncWrites {
         let mut writes = ResyncWrites::default();
         match resync.change {
             ResyncChange::Keep => {}
-            ResyncChange::Advance(new_state) => {
-                let dropped = self.apply_session_state(new_state);
-                writes.record(new_state, dropped);
-            }
-            ResyncChange::Rejoin { state, session } => {
-                apply_session_change(&mut self.status, state);
-                self.status.subscribed_facilities.clear();
-                self.pending_subscribes.clear();
-                self.session.end();
-                if let Some((token, kind)) = session {
-                    let generation = self.session.generation();
-                    self.session.store_joined(generation, token, kind);
-                    writes.joined_generation = Some(generation);
+            ResyncChange::Advance(new_state) => writes.events = self.apply_session_state(new_state),
+            ResyncChange::End(new_state) => writes.events = self.end_session(new_state),
+            ResyncChange::Join { token, kind } => {
+                if let Some(join) = self.apply_join(token, kind) {
+                    writes.events = join.events;
+                    writes.joined_generation = Some(join.generation);
                 }
-                writes.record(state, true);
             }
         }
         if let Some(reason) = resync.forced_end {
-            writes.forced_error = self.restore_forced_end(reason);
+            writes.events.extend(self.restore_forced_end(reason));
         }
         writes
     }
 
     /// Record a forcible end with `reason` and show it as the status error, unless it is
-    /// already the error shown. Returns the reason when it was newly shown.
-    fn restore_forced_end(&mut self, reason: String) -> Option<String> {
+    /// already the error shown. Returns the event announcing it when it was newly shown.
+    fn restore_forced_end(&mut self, reason: String) -> Option<StatusEvent> {
         if self.status.error.as_deref() == Some(reason.as_str()) {
             return None;
         }
@@ -490,30 +697,56 @@ impl<T: Copy + Eq> StatusCell<T> {
             reason: reason.clone(),
             forcible: true,
         });
-        apply_forced_end_error(&mut self.status, Some(reason.clone())).then_some(reason)
+        apply_forced_end_error(&mut self.status, Some(reason.clone()))
+            .then_some(StatusEvent::Error(reason))
     }
 }
 
-/// What a re-sync wrote: the state with the events announcing it, whether the session
-/// changed, the generation a newly stored session was stored under, and a forcible end's
-/// reason newly shown as the error.
+/// A claimed in-flight subscribe on the cell behind `status`; dropping it releases the claim.
+///
+/// Release on drop covers every way out of a subscribe: an early return, or a caller that
+/// drops the future mid-await.
+#[cfg(any(feature = "vnas", test))]
+struct PendingSubscribe<'a, T: Copy + Eq> {
+    status: &'a RwLock<StatusCell<T>>,
+    claim: SubscribeClaim<T>,
+    settled: bool,
+}
+
+#[cfg(any(feature = "vnas", test))]
+impl<'a, T: Copy + Eq> PendingSubscribe<'a, T> {
+    fn new(status: &'a RwLock<StatusCell<T>>, claim: SubscribeClaim<T>) -> Self {
+        Self {
+            status,
+            claim,
+            settled: false,
+        }
+    }
+
+    /// Settle the claim with `f`, which runs under one status write lock and finishes or
+    /// fails it; returns what `f` returned.
+    fn settle<R>(mut self, f: impl FnOnce(&mut StatusCell<T>, &SubscribeClaim<T>) -> R) -> R {
+        self.settled = true;
+        f(&mut self.status.write(), &self.claim)
+    }
+}
+
+#[cfg(any(feature = "vnas", test))]
+impl<T: Copy + Eq> Drop for PendingSubscribe<'_, T> {
+    fn drop(&mut self) {
+        if !self.settled {
+            self.status.write().release_claim(&self.claim);
+        }
+    }
+}
+
+/// What a re-sync wrote: the events announcing it (a forcible end's reason newly shown as
+/// the error included) and the generation a newly joined session was stored under.
 #[cfg(any(feature = "vnas", test))]
 #[derive(Debug, Default)]
 struct ResyncWrites {
-    new_state: Option<SessionState>,
-    events: Vec<SessionChangeEvent>,
-    dropped: bool,
+    events: Vec<StatusEvent>,
     joined_generation: Option<u64>,
-    forced_error: Option<String>,
-}
-
-#[cfg(any(feature = "vnas", test))]
-impl ResyncWrites {
-    fn record(&mut self, new_state: SessionState, dropped: bool) {
-        self.new_state = Some(new_state);
-        self.events = session_change_events(new_state, dropped);
-        self.dropped = dropped;
-    }
 }
 
 /// How a connect (`VnasService::connect`) ended, as far as the status goes.
@@ -589,13 +822,10 @@ enum ResyncChange<T> {
     Keep,
     /// Same session, further on: write the state
     Advance(SessionState),
-    /// The session the host holds is gone: a dropping change to `state` (subscriptions,
-    /// subscribes in flight and the joined session cleared), then `session`'s token and
-    /// kind stored when the service has joined one
-    Rejoin {
-        state: SessionState,
-        session: Option<(T, SessionKind)>,
-    },
+    /// The service holds a session the host does not: join it
+    Join { token: T, kind: SessionKind },
+    /// The service holds no session: write its state and drop the ended session's rest
+    End(SessionState),
 }
 
 /// A re-sync after lost events: the session change, and the reason of a forcible end the
@@ -609,10 +839,15 @@ struct Resync<T> {
 
 /// Bring the host up to date with the service after the forwarder lost events.
 ///
-/// The token decides: a service session other than the host's, or none, is a dropping
-/// change to the service's state, then the service's session is stored. The same session
-/// never moves backwards: only `Connected` the host has not reached yet is written. The
-/// service's forcible end reason (kept until its next connect) comes along to be shown.
+/// The token decides. A service session the host does not hold is joined as `Subscribing`,
+/// whatever state was read: the frontend follows a session only from there. The same
+/// session never moves backwards: only `Connected` the host has not reached yet is written.
+///
+/// With no service session, `Subscribing` or `Connected` is a torn read, the state read
+/// before a session's end and the session after it, and the event of that end is still
+/// queued: nothing is written. Any other state is written, unless the host is there already
+/// with no session either. The service's forcible end reason (kept until its next connect)
+/// comes along to be shown.
 #[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS forwarder's rule, tested in both builds
 fn resync_action<T: Copy + Eq>(
     host_state: SessionState,
@@ -631,10 +866,18 @@ fn resync_action<T: Copy + Eq>(
                 ResyncChange::Keep
             }
         }
-        session => ResyncChange::Rejoin {
-            state: service_state,
-            session,
-        },
+        Some((token, kind)) => ResyncChange::Join { token, kind },
+        None => {
+            let torn = matches!(
+                service_state,
+                SessionState::Subscribing | SessionState::Connected
+            );
+            if torn || (host_token.is_none() && host_state == service_state) {
+                ResyncChange::Keep
+            } else {
+                ResyncChange::End(service_state)
+            }
+        }
     };
     Resync {
         change,
@@ -676,8 +919,8 @@ fn apply_forced_end_error(status: &mut VnasStatus, reason: Option<String>) -> bo
 /// Settle a failed subscribe against `status`, writing `error` as the status error only
 /// when it is shown.
 ///
-/// A stale session is not a failure (the token is forgotten), and neither is a service
-/// with no connection (a kick's reason must stay the shown error) or a subscribe the
+/// A stale session is not a failure (the next one's follow subscribes again), and neither
+/// is a service with no connection (a kick's reason must stay the shown error) or a subscribe the
 /// host's own disconnect cut off; anything else is shown.
 #[cfg_attr(not(feature = "vnas"), allow(dead_code))] // the vNAS subscribe's rule, tested in both builds
 fn settle_subscribe_failure(
@@ -687,8 +930,7 @@ fn settle_subscribe_failure(
     error: &str,
 ) -> SubscribeOutcome {
     match failure {
-        SubscribeFailure::StaleSession => SubscribeOutcome::ForgetToken,
-        SubscribeFailure::NotConnected => SubscribeOutcome::Ignore,
+        SubscribeFailure::StaleSession | SubscribeFailure::NotConnected => SubscribeOutcome::Ignore,
         _ if disconnecting => SubscribeOutcome::Ignore,
         SubscribeFailure::Failed => {
             status.error = Some(error.to_string());
@@ -716,6 +958,7 @@ impl Default for VnasStatus {
             available: false,
             last_session_end: None,
             session_kind: None,
+            session_serial: None,
         }
     }
 }
@@ -957,47 +1200,37 @@ mod real_impl {
         }
     }
 
-    impl StatusCell<SessionToken> {
-        /// Apply a join the service reported: `Subscribing` (`apply_session_change`), every
-        /// subscribe in flight dropped, then the joined session's token and kind stored
-        /// under the generation the join moved to (`SessionCell::join`). Returns whether the
-        /// subscriptions were cleared and that generation.
-        fn apply_join(&mut self, joined: JoinedSession) -> (bool, u64) {
-            let dropped = apply_session_change(&mut self.status, SessionState::Subscribing);
-            self.pending_subscribes.clear();
-            let generation = self.session.join(joined.session, joined.kind.into());
-            (dropped, generation)
-        }
+    /// Write the host caches from `cell`, which the caller holds locked, so they never show a
+    /// status another writer has replaced.
+    fn cache_cell(cell: &StatusCell<SessionToken>) {
+        cache_state(cell.status.state);
+        cache_subscribed_facilities(&cell.status.subscribed_facilities);
+        cache_session_facilities(cell.session.airports());
     }
 
-    /// A claimed in-flight subscribe; dropping it releases the claim.
+    /// Announce what the caller just wrote to `cell`: refresh the host caches and emit
+    /// `events` to the frontend, in order.
     ///
-    /// Release on drop covers every way out of a subscribe: success, an error, an early
-    /// return, or a caller that drops the future mid-await.
-    pub struct PendingSubscribe<'a> {
-        state: &'a VnasState,
-        facility_id: String,
-        token: u64,
-        finished: bool,
-    }
-
-    impl PendingSubscribe<'_> {
-        /// Release the claim after a successful hub subscribe.
-        ///
-        /// Returns whether the facility was recorded as subscribed (false when an
-        /// unsubscribe or a disconnect cancelled it while the subscribe was in flight).
-        pub fn succeed(mut self) -> bool {
-            self.finished = true;
-            self.state
-                .finish_subscribe(&self.facility_id, self.token, true)
+    /// `cell` comes from the status write lock the caller still holds, so events leave in the
+    /// order of the writes they announce. Tauri calls Rust listeners inside `emit`: one that
+    /// reads the status here would deadlock, so no Rust code may listen to these events and
+    /// read it.
+    fn announce(app: &AppHandle, cell: &StatusCell<SessionToken>, events: &[StatusEvent]) {
+        if events.is_empty() {
+            return;
         }
-    }
-
-    impl Drop for PendingSubscribe<'_> {
-        fn drop(&mut self) {
-            if !self.finished {
-                self.state
-                    .finish_subscribe(&self.facility_id, self.token, false);
+        cache_cell(cell);
+        for event in events {
+            let emitted = match event {
+                StatusEvent::State(change) => {
+                    tracing::info!("[vNAS] Session state changed: {:?}", change.state);
+                    app.emit("vnas-state-changed", change)
+                }
+                StatusEvent::Subscriptions(list) => app.emit("vnas-subscriptions-changed", list),
+                StatusEvent::Error(error) => app.emit("vnas-error", error),
+            };
+            if let Err(e) = emitted {
+                tracing::warn!("[vNAS] Announcing {event:?} failed: {e}");
             }
         }
     }
@@ -1032,23 +1265,13 @@ mod real_impl {
         }
 
         pub fn status(&self) -> VnasStatus {
-            let cell = self.status.read();
-            VnasStatus {
-                session_kind: cell.session.kind(),
-                ..cell.status.clone()
-            }
+            self.status.read().reported()
         }
 
         /// Apply `f` to the status under one write lock, so a change any other status
         /// writer makes between a separate read and write is never overwritten.
         pub fn update_status(&self, f: impl FnOnce(&mut VnasStatus)) {
             f(&mut self.status.write().status);
-        }
-
-        /// The connect epoch: the one the newest connect started under, or the last
-        /// disconnect's reset moved to.
-        fn connect_epoch(&self) -> u64 {
-            self.status.read().connect_epoch
         }
 
         /// Apply `f` to the status unless a newer connect or a disconnect's reset has
@@ -1072,50 +1295,21 @@ mod real_impl {
             self.status.write().if_epoch(epoch, f)
         }
 
-        /// Reset the status after a disconnect (`StatusCell::reset_for_disconnect`), so a
-        /// connect's or a forwarder's status write lands before this reset or not at all.
-        fn reset_for_disconnect(&self) {
-            self.status.write().reset_for_disconnect();
-        }
-
-        /// Forget everything about the previous service's sessions: its token, its kind
-        /// and how its last session ended. Called whenever a new service replaces the
-        /// stored one.
-        fn forget_session(&self) {
+        /// Reset the status after a disconnect (`StatusCell::reset_for_disconnect`) and
+        /// announce it, so a connect's or a forwarder's status write lands before this reset
+        /// or not at all.
+        fn reset_for_disconnect(&self, app: &AppHandle) {
             let mut cell = self.status.write();
-            cell.forget_joined_session();
-            cell.status.last_session_end = None;
+            let events = cell.reset_for_disconnect();
+            announce(app, &cell, &events);
         }
 
-        /// The session generation; read it before reading the joined session from the
-        /// service and pass it to `store_joined` or `store_airports`.
-        fn session_generation(&self) -> u64 {
-            self.status.read().session.generation()
-        }
-
-        /// The stored token of the joined session, if it has been read.
-        fn session_token(&self) -> Option<SessionToken> {
-            self.status.read().session.token()
-        }
-
-        /// Forget the joined session (token, kind and airports) if its token is still
-        /// `token`, which the service refused as stale, so the next subscribe reads the
-        /// joined session's token afresh. A newer token stored meanwhile is kept. The kind
-        /// reads `None` until the newer session's join stores it again.
-        fn forget_stale_session_token(&self, token: SessionToken) {
+        /// Forget the previous service's sessions (`StatusCell::forget_service`) and announce
+        /// the end of one still held. Called whenever a new service replaces the stored one.
+        fn forget_session(&self, app: &AppHandle) {
             let mut cell = self.status.write();
-            if cell.session.token() == Some(token) {
-                cell.forget_joined_session();
-            }
-        }
-
-        /// Keep the joined session's token and kind, unless the session changed since
-        /// `generation` was read. Returns whether it stored them.
-        fn store_joined(&self, generation: u64, joined: JoinedSession) -> bool {
-            self.status
-                .write()
-                .session
-                .store_joined(generation, joined.session, joined.kind.into())
+            let events = cell.forget_service();
+            announce(app, &cell, &events);
         }
 
         /// Keep the joined session's airports and cache them as the session facilities
@@ -1161,69 +1355,13 @@ mod real_impl {
             self.status.write().status.error = error;
         }
 
-        /// Claim a facility for a hub subscribe.
-        ///
-        /// Returns `None` when the facility is already subscribed or a subscribe for it is
-        /// in flight; otherwise marks it pending and returns the claim's token. Every token
-        /// must be passed to one `finish_subscribe`.
-        pub fn try_begin_subscribe(&self, facility_id: &str) -> Option<u64> {
+        /// Remove a facility from the subscriptions, cancel any subscribe in flight for it and
+        /// announce the list. Returns whether the facility was subscribed or pending.
+        fn remove_facility(&self, app: &AppHandle, facility_id: &str) -> bool {
             let mut cell = self.status.write();
-            let subscribed = cell
-                .status
-                .subscribed_facilities
-                .iter()
-                .any(|f| f == facility_id);
-            if subscribed || cell.pending_subscribes.contains_key(facility_id) {
-                return None;
-            }
-            cell.last_claim_token += 1;
-            let token = cell.last_claim_token;
-            cell.pending_subscribes
-                .insert(facility_id.to_string(), token);
-            Some(token)
-        }
-
-        /// Release the claim `token` from `try_begin_subscribe`.
-        ///
-        /// Acts only while that claim still owns the facility: once an unsubscribe or a
-        /// disconnect cancelled it, a newer claim for the facility is left alone. On success
-        /// the facility is added to the subscriptions. Returns whether the facility is now
-        /// recorded as subscribed by this call.
-        pub fn finish_subscribe(&self, facility_id: &str, token: u64, success: bool) -> bool {
-            let mut cell = self.status.write();
-            if cell.pending_subscribes.get(facility_id) != Some(&token) {
-                return false;
-            }
-            cell.pending_subscribes.remove(facility_id);
-            let subscribed = &mut cell.status.subscribed_facilities;
-            let record = success && !subscribed.iter().any(|f| f == facility_id);
-            if record {
-                subscribed.push(facility_id.to_string());
-            }
-            record
-        }
-
-        /// `try_begin_subscribe` as a guard that releases the claim when dropped.
-        pub fn begin_subscribe(&self, facility_id: &str) -> Option<PendingSubscribe<'_>> {
-            self.try_begin_subscribe(facility_id)
-                .map(|token| PendingSubscribe {
-                    state: self,
-                    facility_id: facility_id.to_string(),
-                    token,
-                    finished: false,
-                })
-        }
-
-        /// Remove a facility from the subscriptions and cancel any subscribe in flight for it.
-        ///
-        /// Returns whether the facility was subscribed or pending.
-        pub fn remove_facility(&self, facility_id: &str) -> bool {
-            let mut cell = self.status.write();
-            let was_pending = cell.pending_subscribes.remove(facility_id).is_some();
-            let subscribed = &mut cell.status.subscribed_facilities;
-            let count = subscribed.len();
-            subscribed.retain(|f| f != facility_id);
-            was_pending || subscribed.len() != count
+            let events = cell.remove_facility(facility_id);
+            announce(app, &cell, &events);
+            !events.is_empty()
         }
 
         /// Keep `handle` as the event forwarder, aborting the forwarder it replaces.
@@ -1280,8 +1418,8 @@ mod real_impl {
 
     /// Bring the status up to date with `service` after the forwarder lost events: read
     /// its state, its joined session and its forcible end reason, then apply the re-sync
-    /// (`resync_action`) through the forwarder's connect epoch `epoch`, refresh the caches
-    /// and emit what it wrote. Runs inline on the forwarder's task, after the events it
+    /// (`resync_action`) through the forwarder's connect epoch `epoch` and announce what it
+    /// wrote. Runs inline on the forwarder's task, after the events it
     /// still held.
     async fn resync_with_service(app: AppHandle, service: Arc<VnasService>, epoch: u64) {
         let service_state = SessionState::from(service.state().await);
@@ -1299,30 +1437,21 @@ mod real_impl {
                 joined,
                 forced_reason,
             );
-            cell.apply_resync(resync)
+            let writes = cell.apply_resync(resync);
+            announce(&app, cell, &writes.events);
+            writes
         });
         let Some(writes) = writes else {
             tracing::debug!("[vNAS] A newer connect or a disconnect owns the status; no re-sync");
             return;
         };
-        if let Some(new_state) = writes.new_state {
-            tracing::info!("[vNAS] Re-synced the session state: {new_state:?}");
-            cache_state(new_state);
-        }
-        clear_session_caches(writes.dropped);
-        for event in writes.events {
-            emit_session_change(&app, event);
-        }
+        tracing::info!("[vNAS] Re-synced with the service: {:?}", writes.events);
         if let Some(generation) = writes.joined_generation {
             tokio::spawn(remember_session(
                 Arc::clone(&service),
                 app.clone(),
                 generation,
             ));
-        }
-        if let Some(reason) = writes.forced_error {
-            tracing::info!("[vNAS] Removed from the session: {reason}");
-            let _ = app.emit("vnas-error", &reason);
         }
     }
 
@@ -1381,11 +1510,11 @@ mod real_impl {
     /// Get the current vNAS connection status
     #[tauri::command]
     pub fn vnas_get_status(state: State<'_, VnasState>) -> VnasStatus {
-        let status = state.status();
-        // Update caches so sync functions return current data
-        cache_state(status.state);
-        cache_subscribed_facilities(&status.subscribed_facilities);
-        status
+        // Update caches so sync functions return current data, under the lock the status is
+        // read under: a writer's newer values are never cached over
+        let cell = state.status.read();
+        cache_cell(&cell);
+        cell.reported()
     }
 
     /// Check if vNAS feature is available
@@ -1440,7 +1569,7 @@ mod real_impl {
                 // Store service
                 let service = Arc::new(service);
                 *state.service.write().await = Some(Arc::clone(&service));
-                state.forget_session();
+                state.forget_session(&app);
 
                 // Save potentially refreshed tokens
                 if let Some(tokens) = service.get_stored_tokens().await {
@@ -1474,6 +1603,16 @@ mod real_impl {
             return Err(YAAT_LOCAL_NO_OAUTH.to_string());
         }
 
+        // A live session is never replaced, and the caller waits for a URL, so this is an error
+        if let Some(service) = state.current_service().await {
+            if is_session_active(&service).await {
+                tracing::debug!("vNAS session already active, refusing to start OAuth");
+                return Err(
+                    "Already connected to vNAS. Disconnect before signing in again.".to_string(),
+                );
+            }
+        }
+
         // Update status
         state.update_status(|status| {
             status.state = SessionState::Authenticating;
@@ -1495,7 +1634,7 @@ mod real_impl {
 
         // Store service for later use
         *state.service.write().await = Some(Arc::new(service));
-        state.forget_session();
+        state.forget_session(&app);
 
         tracing::info!("vNAS OAuth flow started for {:?}", environment);
         Ok(auth_url)
@@ -1560,9 +1699,9 @@ mod real_impl {
         }
 
         tracing::info!("YAAT Local dev login as CID {cid}");
-        *state.app_handle.write() = Some(app);
+        *state.app_handle.write() = Some(app.clone());
         *state.service.write().await = Some(Arc::new(service));
-        state.forget_session();
+        state.forget_session(&app);
 
         state.update_status(|status| {
             status.environment = Environment::YaatLocal;
@@ -1572,53 +1711,47 @@ mod real_impl {
         Ok(())
     }
 
-    /// Complete the OAuth flow after browser callback.
-    /// This waits for the SSE callback from auth.vfsp.net.
-    #[tauri::command]
-    pub async fn vnas_complete_auth(state: State<'_, VnasState>) -> Result<(), String> {
-        // Get service reference
-        let service = state
-            .current_service()
-            .await
-            .ok_or("OAuth not started - call vnas_start_auth first")?;
-
-        // Wait for OAuth callback (this blocks until user completes browser auth)
-        service.complete_oauth().await.map_err(|e| {
-            state.set_error(Some(e.to_string()));
-            state.update_state(SessionState::Disconnected);
-            format!("OAuth failed: {}", e)
-        })?;
-
-        tracing::info!("vNAS OAuth completed");
-        state.update_state(SessionState::Connecting);
-
-        Ok(())
+    /// The value of the query parameter `name` of a callback link.
+    fn query_value(url: &url::Url, name: &str) -> Option<String> {
+        url.query_pairs()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.to_string())
     }
 
-    /// Handle OAuth callback from deep link (tc3d://oauth/callback?code=...).
-    /// This is called when the app receives the OAuth redirect.
+    /// Complete the pending sign-in with the code of the callback link `url`, whose state is
+    /// `link_state`. Returns `Ok(false)`, with nothing changed, when the link belongs to
+    /// another sign-in.
+    async fn redeem_callback(
+        state: &VnasState,
+        service: &VnasService,
+        url: &url::Url,
+        link_state: Option<&str>,
+    ) -> Result<bool, String> {
+        let code = query_value(url, "code").ok_or("No authorization code in callback URL")?;
+        match service.complete_oauth_with_code(&code, link_state).await {
+            Ok(()) => Ok(true),
+            Err(VnasError::OAuthStateMismatch) => Ok(false),
+            Err(e) => {
+                state.set_error(Some(e.to_string()));
+                state.update_state(SessionState::Disconnected);
+                Err(format!("OAuth failed: {}", e))
+            }
+        }
+    }
+
+    /// Handle OAuth callback from deep link (tc3d://oauth/callback?code=...&state=...).
+    /// This is called when the app receives the OAuth redirect. Returns `false` for a link
+    /// that does not belong to the sign-in in progress, which stays pending.
     #[tauri::command]
     pub async fn vnas_handle_oauth_callback(
         app: AppHandle,
         state: State<'_, VnasState>,
         callback_url: String,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         tracing::info!(
             "vNAS OAuth callback received: {}",
             url_without_query(&callback_url)
         );
-
-        // Deduplication: Check if we've already processed this callback URL.
-        // With single-instance as the first plugin, duplicates should be rare,
-        // but we keep this as a safety net.
-        {
-            let mut last_callback = state.last_oauth_callback.write();
-            if last_callback.as_ref() == Some(&callback_url) {
-                tracing::debug!("Ignoring duplicate OAuth callback");
-                return Ok(());
-            }
-            *last_callback = Some(callback_url.clone());
-        }
 
         // Guard: Only process callback if we're in authenticating state.
         let current_state = state.status().state;
@@ -1627,18 +1760,11 @@ mod real_impl {
                 "OAuth callback skipped - not in authenticating state (current: {:?})",
                 current_state
             );
-            return Ok(());
+            return Ok(true);
         }
 
-        // Parse the callback URL to extract the authorization code
         let url =
             url::Url::parse(&callback_url).map_err(|e| format!("Invalid callback URL: {}", e))?;
-
-        let code = url
-            .query_pairs()
-            .find(|(key, _)| key == "code")
-            .map(|(_, value)| value.to_string())
-            .ok_or("No authorization code in callback URL")?;
 
         // Get service reference
         let service = state
@@ -1646,12 +1772,30 @@ mod real_impl {
             .await
             .ok_or("OAuth not started - call vnas_start_auth first")?;
 
-        // Complete OAuth with the authorization code from the deep link
-        service.complete_oauth_with_code(&code).await.map_err(|e| {
-            state.set_error(Some(e.to_string()));
-            state.update_state(SessionState::Disconnected);
-            format!("OAuth failed: {}", e)
-        })?;
+        // Looked at before the duplicate check and the code: a link of another sign-in
+        // neither fails this one nor counts as its last link.
+        let link_state = query_value(&url, "state");
+        let checked = service.check_oauth_state(link_state.as_deref()).await;
+        if matches!(checked, Err(VnasError::OAuthStateMismatch)) {
+            tracing::warn!("vNAS OAuth callback refused: not of the sign-in in progress");
+            return Ok(false);
+        }
+
+        // Deduplication: Check if we've already processed this callback URL.
+        // With single-instance as the first plugin, duplicates should be rare,
+        // but we keep this as a safety net.
+        {
+            let mut last_callback = state.last_oauth_callback.write();
+            if last_callback.as_ref() == Some(&callback_url) {
+                tracing::debug!("Ignoring duplicate OAuth callback");
+                return Ok(true);
+            }
+            *last_callback = Some(callback_url);
+        }
+
+        if !redeem_callback(&state, &service, &url, link_state.as_deref()).await? {
+            return Ok(false);
+        }
 
         tracing::info!("vNAS OAuth completed via deep link");
 
@@ -1665,7 +1809,7 @@ mod real_impl {
         // Note: We don't set state to Connecting here - that's connect()'s job.
         // The state remains Authenticating until connect() is explicitly called.
         // This ensures the connect() guard doesn't skip the actual connection.
-        Ok(())
+        Ok(true)
     }
 
     /// Connect to vNAS after successful authentication.
@@ -1736,16 +1880,14 @@ mod real_impl {
         Ok(())
     }
 
-    /// Start a connect (`StatusCell::begin_connect`) and, when it started, refresh the
-    /// cached state and emit `Connecting` under the same status write lock. Returns the
+    /// Start a connect (`StatusCell::begin_connect`) and, when it started, announce
+    /// `Connecting` under the same status write lock. Returns the
     /// connect's epoch, or `None` while a session is connecting or active.
     fn begin_connect(app: &AppHandle, state: &VnasState) -> Option<u64> {
         let mut cell = state.status.write();
-        let epoch = cell.begin_connect()?;
-        cache_state(SessionState::Connecting);
-        let _ = app.emit("vnas-state-changed", SessionState::Connecting);
-        drop(cell);
-        Some(epoch)
+        let started = cell.begin_connect()?;
+        announce(app, &cell, &started.events);
+        Some(started.epoch)
     }
 
     /// Apply one service event to the managed status and pass it on to the frontend.
@@ -1796,24 +1938,21 @@ mod real_impl {
             }
             VnasEvent::Error(error) => {
                 tracing::info!("[vNAS] Error: {}", error);
-                let shown = app
-                    .state::<VnasState>()
-                    .update_status_if_epoch(epoch, |status| {
-                        status.error = Some(error.to_string());
-                    });
-                if shown {
-                    let _ = app.emit("vnas-error", error.to_string());
-                }
+                app.state::<VnasState>().with_cell_if_epoch(epoch, |cell| {
+                    let error = error.to_string();
+                    cell.status.error = Some(error.clone());
+                    announce(app, cell, &[StatusEvent::Error(error)]);
+                });
             }
         }
     }
 
-    /// Apply a session state the service reported, refresh the caches and emit it.
+    /// Apply a session state the service reported and announce it.
     ///
     /// A join stores the joined session's token and kind with the state and looks its
     /// airports up in the background, under the generation the join moved to; on
-    /// `Disconnected` after a forcible end it shows the end's reason. Writes, refreshes and
-    /// emits nothing once the connect epoch moved past `epoch`.
+    /// `Disconnected` after a forcible end it shows the end's reason. Writes and announces
+    /// nothing once the connect epoch moved past `epoch`.
     ///
     /// A join is applied as `Subscribing`, a session change, then the joined session's
     /// token and kind, all under one status write lock, so they are stored under the
@@ -1825,70 +1964,42 @@ mod real_impl {
         change: ReportedSessionChange,
     ) {
         let state = app.state::<VnasState>();
-        let applied = state.with_cell_if_epoch(epoch, |cell| match change {
-            ReportedSessionChange::State(new_state) => {
-                (new_state, cell.apply_session_state(new_state), None)
-            }
-            ReportedSessionChange::Joined(joined) => {
-                let (dropped, generation) = cell.apply_join(joined);
-                (SessionState::Subscribing, dropped, Some(generation))
-            }
+        let applied = state.with_cell_if_epoch(epoch, |cell| {
+            let (events, joined_generation) = match change {
+                ReportedSessionChange::State(new_state) => {
+                    (cell.apply_session_state(new_state), None)
+                }
+                ReportedSessionChange::Joined(joined) => {
+                    match cell.apply_join(joined.session, joined.kind.into()) {
+                        Some(join) => (join.events, Some(join.generation)),
+                        None => (Vec::new(), None),
+                    }
+                }
+            };
+            announce(app, cell, &events);
+            let status = &cell.status;
+            let forced_end = status.state == SessionState::Disconnected
+                && status.last_session_end.as_ref().is_some_and(|e| e.forcible);
+            (joined_generation, forced_end)
         });
-        let Some((new_state, dropped, joined_generation)) = applied else {
+        let Some((joined_generation, forced_end)) = applied else {
             tracing::debug!(
                 "[vNAS] A newer connect or a disconnect owns the status; state ignored"
             );
             return;
         };
-        cache_state(new_state);
-        tracing::info!("[vNAS] Session state changed: {:?}", new_state);
-        clear_session_caches(dropped);
-        for event in session_change_events(new_state, dropped) {
-            emit_session_change(app, event);
-        }
-
-        let forced_end = state
-            .status()
-            .last_session_end
-            .is_some_and(|end| end.forcible);
-        match (new_state, joined_generation) {
-            (_, Some(generation)) => {
-                tokio::spawn(remember_session(
-                    Arc::clone(service),
-                    app.clone(),
-                    generation,
-                ));
-            }
-            (SessionState::Disconnected, None) if forced_end => {
-                tokio::spawn(show_forced_end_reason(
-                    Arc::clone(service),
-                    app.clone(),
-                    epoch,
-                ));
-            }
-            _ => {}
-        }
-    }
-
-    /// Empty the host caches a session change empties (`caches_cleared_by`).
-    fn clear_session_caches(dropped: bool) {
-        for cache in caches_cleared_by(dropped) {
-            match cache {
-                SessionCache::Subscribed => cache_subscribed_facilities(&[]),
-                SessionCache::SessionFacilities => cache_session_facilities(&[]),
-            }
-        }
-    }
-
-    /// Emit one session change event to the frontend.
-    fn emit_session_change(app: &AppHandle, event: SessionChangeEvent) {
-        match event {
-            SessionChangeEvent::State(new_state) => {
-                let _ = app.emit("vnas-state-changed", new_state);
-            }
-            SessionChangeEvent::SubscriptionsCleared => {
-                let _ = app.emit("vnas-subscriptions-changed", Vec::<String>::new());
-            }
+        if let Some(generation) = joined_generation {
+            tokio::spawn(remember_session(
+                Arc::clone(service),
+                app.clone(),
+                generation,
+            ));
+        } else if forced_end {
+            tokio::spawn(show_forced_end_reason(
+                Arc::clone(service),
+                app.clone(),
+                epoch,
+            ));
         }
     }
 
@@ -1915,23 +2026,17 @@ mod real_impl {
         let Some(reason) = service.forced_end_reason().await else {
             return;
         };
-        let mut shown = false;
-        app.state::<VnasState>()
-            .update_status_if_epoch(epoch, |status| {
-                shown = apply_forced_end_error(status, Some(reason.clone()));
-            });
-        if shown {
-            tracing::info!("[vNAS] Removed from the session: {reason}");
-            let _ = app.emit("vnas-error", &reason);
-        }
+        app.state::<VnasState>().with_cell_if_epoch(epoch, |cell| {
+            if apply_forced_end_error(&mut cell.status, Some(reason.clone())) {
+                tracing::info!("[vNAS] Removed from the session: {reason}");
+                announce(&app, cell, &[StatusEvent::Error(reason)]);
+            }
+        });
     }
 
-    /// Write a connect's `new_state` (and `error`, when given) into the status, refresh
-    /// the cached state and emit it, unless a newer connect or a disconnect has bumped the
-    /// connect epoch since `epoch` was read. Returns whether it published.
-    ///
-    /// The cache write and the emit also run under the status write lock, so a
-    /// disconnect's reset, cache write and `Disconnected` emit always land after them.
+    /// Write a connect's `new_state` (and `error`, when given) into the status and announce
+    /// it, unless a newer connect or a disconnect has bumped the connect epoch since `epoch`
+    /// was read. Returns whether it published.
     fn publish_connect_state(
         app: &AppHandle,
         state: &VnasState,
@@ -1939,11 +2044,11 @@ mod real_impl {
         new_state: SessionState,
         error: Option<String>,
     ) -> bool {
-        state.update_status_if_epoch(epoch, |status| {
-            apply_connect_state(status, new_state, error);
-            cache_state(new_state);
-            let _ = app.emit("vnas-state-changed", new_state);
-        })
+        let published = state.with_cell_if_epoch(epoch, |cell| {
+            let events = cell.apply_connect_state(new_state, error);
+            announce(app, cell, &events);
+        });
+        published.is_some()
     }
 
     /// How `service.connect()` ended, as far as the status goes.
@@ -2018,88 +2123,91 @@ mod real_impl {
         }
     }
 
+    /// Who asks for a hub subscribe.
+    enum SubscribeCaller {
+        /// The desktop page, with the serial of the session it saw
+        Page { session_serial: Option<u64> },
+        /// A remote browser, which knows no serial: it may subscribe what the held session
+        /// offers
+        Remote,
+    }
+
     /// Subscribe to a facility's TowerCabAircraft topic once, however many callers race.
     ///
-    /// A caller that finds the facility subscribed or its subscribe in flight returns
-    /// `Ok(false)` without contacting the hub, as does one with no session joined. The
-    /// subscribe names the joined session; on success it records the facility, refreshes
-    /// the cache and emits the new subscription list (the service reports `Connected`).
+    /// The claim ties the subscribe to the session its caller saw: a caller that saw another
+    /// one, or finds the facility subscribed or its subscribe in flight, returns `Ok(false)`
+    /// without contacting the hub. The subscribe names the claimed session; on success it
+    /// records the facility and announces the new list (the service reports `Connected`).
     async fn subscribe_once(
         app: &AppHandle,
         state: &VnasState,
         facility_id: &str,
+        caller: SubscribeCaller,
     ) -> Result<bool, String> {
-        let epoch = state.connect_epoch();
-        let generation = state.session_generation();
-        let Some(pending) = state.begin_subscribe(facility_id) else {
-            tracing::debug!(facility_id, "Already subscribed or subscribing to facility");
-            return Ok(false);
+        let claimed = {
+            let mut cell = state.status.write();
+            match caller {
+                SubscribeCaller::Page { session_serial } => {
+                    cell.claim_subscribe(session_serial, facility_id)
+                }
+                SubscribeCaller::Remote => cell.claim_remote_subscribe(facility_id),
+            }
         };
+        let claim = match claimed {
+            Ok(claim) => claim,
+            Err(refusal) => {
+                log_refused_claim(facility_id, &refusal);
+                return Ok(false);
+            }
+        };
+        let session = claim.session;
+        let pending = PendingSubscribe::new(&state.status, claim);
 
         let service = state
             .current_service()
             .await
             .ok_or("Not connected - call vnas_connect first")?;
-        let Some(session) = joined_session_token(state, &service, generation).await else {
-            tracing::debug!(facility_id, "No session joined; subscribe skipped");
-            return Ok(false);
-        };
         if let Err(e) = service.subscribe_towercab(facility_id, session).await {
-            let attempt = SubscribeAttempt {
-                facility_id,
-                session,
-                epoch,
-            };
-            return subscribe_failed(state, &service, attempt, e).await;
+            return subscribe_failed(state, &service, pending, e).await;
         }
-        if !pending.succeed() {
+        let recorded = pending.settle(|cell, claim| {
+            let events = cell.finish_subscribe(claim);
+            announce(app, cell, &events);
+            !events.is_empty()
+        });
+        if !recorded {
             tracing::debug!(facility_id, "Subscribe finished after it was cancelled");
-            return Ok(false);
         }
-
-        // Emit updated subscriptions list
-        let subscriptions = state.status().subscribed_facilities;
-        cache_subscribed_facilities(&subscriptions);
-        let _ = app.emit("vnas-subscriptions-changed", &subscriptions);
-
-        Ok(true)
+        Ok(recorded)
     }
 
-    /// The joined session's token: the stored one, else read from the service (no Data API
-    /// lookup) and stored with its kind under `generation`, the one read with the claim.
-    /// `None` while no session is joined.
-    async fn joined_session_token(
-        state: &VnasState,
-        service: &VnasService,
-        generation: u64,
-    ) -> Option<SessionToken> {
-        if let Some(token) = state.session_token() {
-            return Some(token);
+    /// Log why a subscribe never reached the hub.
+    fn log_refused_claim(facility_id: &str, refusal: &ClaimRefusal) {
+        match refusal {
+            ClaimRefusal::OtherSession { asked, held } => tracing::info!(
+                facility_id,
+                "[vNAS] Subscribe refused: asked for session {asked:?}, the host holds {held:?}"
+            ),
+            ClaimRefusal::NotOffered => tracing::warn!(
+                facility_id,
+                "[vNAS] Subscribe denied: not in the session's facilities"
+            ),
+            ClaimRefusal::AlreadyClaimed => {
+                tracing::debug!(facility_id, "Already subscribed or subscribing to facility");
+            }
         }
-        let joined = service.joined_session().await?;
-        state.store_joined(generation, joined);
-        Some(joined.session)
     }
 
-    /// One hub subscribe: the facility, the session token it named, and the connect epoch
-    /// read when it began.
-    struct SubscribeAttempt<'a> {
-        facility_id: &'a str,
-        session: SessionToken,
-        epoch: u64,
-    }
-
-    /// Settle a failed hub subscribe (`settle_subscribe_failure`).
+    /// Settle a failed hub subscribe (`StatusCell::fail_subscribe`).
     ///
     /// A stale session token (the session changed meanwhile), a service with no connection
-    /// (a kick tore it down, whose reason must stay shown) and a subscribe cut off by the
-    /// host's own disconnect are not failures: they set no error and return `Ok(false)`;
-    /// a stale token is also forgotten. Anything else is shown as the status error and
-    /// returned.
+    /// (a kick tore it down, whose reason must stay shown), a claim cancelled meanwhile and a
+    /// subscribe cut off by the host's own disconnect are not failures: they set no error and
+    /// return `Ok(false)`. Anything else is shown as the status error and returned.
     async fn subscribe_failed(
         state: &VnasState,
         service: &Arc<VnasService>,
-        attempt: SubscribeAttempt<'_>,
+        pending: PendingSubscribe<'_, SessionToken>,
         error: VnasError,
     ) -> Result<bool, String> {
         let failure = match error {
@@ -2107,24 +2215,12 @@ mod real_impl {
             VnasError::NotConnected => SubscribeFailure::NotConnected,
             _ => SubscribeFailure::Failed,
         };
-        let disconnecting =
-            state.connect_epoch() != attempt.epoch || !is_current_service(state, service).await;
+        let service_gone = !is_current_service(state, service).await;
         let message = error.to_string();
-        let mut outcome = SubscribeOutcome::Ignore;
-        state.update_status(|status| {
-            outcome = settle_subscribe_failure(status, failure, disconnecting, &message);
-        });
-        if outcome == SubscribeOutcome::ForgetToken {
-            state.forget_stale_session_token(attempt.session);
-        }
-        if outcome != SubscribeOutcome::ShowError {
-            let facility_id = attempt.facility_id;
-            tracing::debug!(
-                facility_id,
-                ?failure,
-                disconnecting,
-                "Subscribe dropped: {message}"
-            );
+        let outcome = pending
+            .settle(|cell, claim| cell.fail_subscribe(claim, failure, service_gone, &message));
+        if outcome == SubscribeOutcome::Ignore {
+            tracing::debug!(?failure, service_gone, "Subscribe dropped: {message}");
             return Ok(false);
         }
         Err(format!("Subscription failed: {error}"))
@@ -2137,13 +2233,17 @@ mod real_impl {
     ///
     /// # Arguments
     /// * `facility_id` - ICAO code of the airport (e.g., "KBOS")
+    /// * `session_serial` - The `session_serial` of the session the caller saw; the subscribe
+    ///   is skipped when that is no longer the joined one
     #[tauri::command]
     pub async fn vnas_subscribe_facility(
         app: AppHandle,
         state: State<'_, VnasState>,
         facility_id: String,
+        session_serial: Option<u64>,
     ) -> Result<(), String> {
-        if subscribe_once(&app, &state, &facility_id).await? {
+        let caller = SubscribeCaller::Page { session_serial };
+        if subscribe_once(&app, &state, &facility_id, caller).await? {
             tracing::info!(facility_id, "Subscribed to TowerCabAircraft");
         }
         Ok(())
@@ -2162,14 +2262,9 @@ mod real_impl {
         state: State<'_, VnasState>,
         facility_id: String,
     ) -> Result<(), String> {
-        let _ = state.remove_facility(&facility_id);
-
-        // Emit updated subscriptions list
-        let subscriptions = state.status().subscribed_facilities;
-        cache_subscribed_facilities(&subscriptions);
-        let _ = app.emit("vnas-subscriptions-changed", &subscriptions);
-
-        tracing::info!(facility_id, "Unsubscribed from facility");
+        if state.remove_facility(&app, &facility_id) {
+            tracing::info!(facility_id, "Unsubscribed from facility");
+        }
 
         Ok(())
     }
@@ -2202,19 +2297,10 @@ mod real_impl {
         stop_event_forwarder(&state).await;
 
         // Reset status, dropping subscriptions and subscribes in flight; a connect still
-        // in flight writes no status after this
-        state.reset_for_disconnect();
-
-        // Clear caches
-        cache_state(SessionState::Disconnected);
-        cache_subscribed_facilities(&[]);
-        cache_session_facilities(&[]);
-
-        // The forwarder may already have emitted the service's own `Disconnected`, so the
-        // frontend can see it twice; both events are idempotent there.
-        for event in session_change_events(SessionState::Disconnected, true) {
-            emit_session_change(&app, event);
-        }
+        // in flight writes no status after this. The forwarder may already have emitted the
+        // service's own `Disconnected`, so the frontend can see it twice; the events are
+        // idempotent there.
+        state.reset_for_disconnect(&app);
 
         tracing::debug!("vNAS disconnected");
         Ok(())
@@ -2238,25 +2324,6 @@ mod real_impl {
         )
     }
 
-    /// Get the facility IDs available in the current session.
-    ///
-    /// These are the airports the user can subscribe to for 1Hz data,
-    /// based on their CRC session's ARTCC and positions.
-    /// Returns an empty list if not connected to a session.
-    #[tauri::command]
-    pub async fn vnas_get_session_facilities(
-        state: State<'_, VnasState>,
-    ) -> Result<Vec<String>, String> {
-        let service = state
-            .current_service()
-            .await
-            .ok_or_else(|| "vNAS service not initialized".to_string())?;
-
-        let facilities = service.available_facilities().await;
-        cache_session_facilities(&facilities);
-        Ok(facilities)
-    }
-
     /// Get the ARTCC ID for the current session.
     /// Returns None if not connected to a session.
     #[tauri::command]
@@ -2276,7 +2343,8 @@ mod real_impl {
     /// This resolves the session's facilities (e.g., "NCT" TRACON) into their
     /// constituent airports (e.g., KSFO, KOAK, KSJC) using the vNAS Data API. A YAAT room
     /// session's airports are its position ids as given (e.g. "OAK"), with no lookup.
-    /// Returns an empty list while no session is joined.
+    /// Returns an empty list while no session is joined, or while the service is in one the
+    /// host has not applied yet.
     #[tauri::command]
     pub async fn vnas_get_session_airports(
         state: State<'_, VnasState>,
@@ -2290,11 +2358,11 @@ mod real_impl {
         // holds: the join stored the token and kind, and the crate's current session may
         // already be newer than the one the host has applied.
         let Some(session) = service.session_airports().await else {
-            cache_session_facilities(&[]);
             return Ok(Vec::new());
         };
         if !state.store_session_airports(session.session, session.airports.clone()) {
-            tracing::debug!("[vNAS] Airports of a session the host does not hold; not cached");
+            tracing::debug!("[vNAS] Airports of a session the host does not hold; not returned");
+            return Ok(Vec::new());
         }
         Ok(session.airports)
     }
@@ -2339,7 +2407,8 @@ mod real_impl {
             .unwrap_or_default()
     }
 
-    /// Subscribe to a facility internally (for WebSocket subscription requests).
+    /// Subscribe to a facility internally (for WebSocket subscription requests), if the held
+    /// session offers it.
     /// This is the async version that can be called from the WebSocket handler.
     pub async fn subscribe_facility_internal(
         app: &AppHandle,
@@ -2348,7 +2417,7 @@ mod real_impl {
         // Get the VnasState from Tauri's managed state
         let state = app.state::<VnasState>();
 
-        if subscribe_once(app, &state, facility_id).await? {
+        if subscribe_once(app, &state, facility_id, SubscribeCaller::Remote).await? {
             tracing::info!(
                 facility_id,
                 "Subscribed to TowerCabAircraft via remote request"
@@ -2368,18 +2437,13 @@ mod real_impl {
         let state = app.state::<VnasState>();
 
         // Drop the subscription, or cancel a subscribe in flight
-        if !state.remove_facility(facility_id) {
+        if !state.remove_facility(app, facility_id) {
             tracing::debug!(
                 facility_id,
                 "Not subscribed to facility, nothing to unsubscribe"
             );
             return Ok(());
         }
-
-        // Emit updated subscriptions list
-        let subscriptions = state.status().subscribed_facilities;
-        cache_subscribed_facilities(&subscriptions);
-        let _ = app.emit("vnas-subscriptions-changed", &subscriptions);
 
         tracing::info!(facility_id, "Unsubscribed from facility via remote request");
 
@@ -2392,183 +2456,6 @@ mod real_impl {
 
         fn subscribed(state: &VnasState) -> Vec<String> {
             state.status().subscribed_facilities
-        }
-
-        fn claim(state: &VnasState, facility_id: &str) -> u64 {
-            state
-                .try_begin_subscribe(facility_id)
-                .expect("facility should be claimable")
-        }
-
-        #[test]
-        fn try_begin_subscribe_claims_a_facility_once() {
-            let state = VnasState::new();
-            assert!(state.try_begin_subscribe("OAK").is_some());
-            assert!(state.try_begin_subscribe("OAK").is_none());
-            assert!(state.try_begin_subscribe("SFO").is_some());
-        }
-
-        #[test]
-        fn successful_subscribe_is_recorded_and_not_claimed_again() {
-            let state = VnasState::new();
-            let token = claim(&state, "OAK");
-            assert!(state.finish_subscribe("OAK", token, true));
-            assert_eq!(subscribed(&state), vec!["OAK".to_string()]);
-            assert!(state.try_begin_subscribe("OAK").is_none());
-        }
-
-        #[test]
-        fn failed_subscribe_releases_the_claim() {
-            let state = VnasState::new();
-            let token = claim(&state, "OAK");
-            assert!(!state.finish_subscribe("OAK", token, false));
-            assert!(subscribed(&state).is_empty());
-            assert!(state.try_begin_subscribe("OAK").is_some());
-        }
-
-        #[test]
-        fn unsubscribe_while_pending_wins_over_a_late_success() {
-            let state = VnasState::new();
-            let token = claim(&state, "OAK");
-            assert!(state.remove_facility("OAK"));
-            assert!(!state.finish_subscribe("OAK", token, true));
-            assert!(subscribed(&state).is_empty());
-            assert!(state.try_begin_subscribe("OAK").is_some());
-        }
-
-        #[test]
-        fn pending_guard_releases_on_drop_and_records_on_succeed() {
-            let state = VnasState::new();
-            {
-                let _pending = state.begin_subscribe("OAK").expect("first claim");
-                assert!(state.begin_subscribe("OAK").is_none());
-            }
-            assert!(subscribed(&state).is_empty());
-
-            let pending = state.begin_subscribe("OAK").expect("claim after release");
-            assert!(pending.succeed());
-            assert_eq!(subscribed(&state), vec!["OAK".to_string()]);
-            assert!(state.begin_subscribe("OAK").is_none());
-        }
-
-        #[test]
-        fn session_end_drops_subscriptions_and_subscribes_in_flight() {
-            let state = VnasState::new();
-            state.update_state(SessionState::Connected);
-            let oak = claim(&state, "OAK");
-            assert!(state.finish_subscribe("OAK", oak, true));
-            let sfo = claim(&state, "SFO");
-
-            assert!(state
-                .status
-                .write()
-                .apply_session_state(SessionState::Disconnected));
-
-            assert_eq!(state.status().state, SessionState::Disconnected);
-            assert!(subscribed(&state).is_empty());
-            assert!(!state.finish_subscribe("SFO", sfo, true));
-            assert!(subscribed(&state).is_empty());
-            assert!(state.try_begin_subscribe("OAK").is_some());
-        }
-
-        #[test]
-        fn session_change_drops_subscribes_in_flight_and_the_session_token() {
-            for new_state in [SessionState::Subscribing, SessionState::WaitingForSession] {
-                let state = VnasState::new();
-                let oak = claim(&state, "OAK");
-                let generation = state.session_generation();
-
-                assert!(
-                    state.status.write().apply_session_state(new_state),
-                    "{new_state:?}"
-                );
-
-                assert!(!state.finish_subscribe("OAK", oak, true));
-                assert!(subscribed(&state).is_empty());
-                assert_ne!(state.session_generation(), generation);
-                assert_eq!(state.session_token(), None);
-            }
-        }
-
-        #[test]
-        fn new_service_forgets_the_session_kind() {
-            let state = VnasState::new();
-            state.status.write().session.kind = Some(SessionKind::Room);
-
-            state.forget_session();
-
-            assert_eq!(state.status().session_kind, None);
-        }
-
-        #[test]
-        fn disconnect_forgets_the_session_kind() {
-            let state = VnasState::new();
-            state.status.write().session.kind = Some(SessionKind::Crc);
-
-            state.reset_for_disconnect();
-
-            assert_eq!(state.status().session_kind, None);
-        }
-
-        #[test]
-        fn new_service_forgets_the_last_session_end() {
-            let state = VnasState::new();
-            state.update_status(|status| {
-                status.last_session_end = Some(SessionEndInfo {
-                    reason: "Removed from the room".to_string(),
-                    forcible: true,
-                });
-            });
-            let generation = state.session_generation();
-
-            state.forget_session();
-
-            assert_eq!(state.status().last_session_end, None);
-            assert_ne!(state.session_generation(), generation);
-        }
-
-        #[test]
-        fn other_session_states_keep_subscriptions() {
-            let state = VnasState::new();
-            let token = claim(&state, "OAK");
-            assert!(state.finish_subscribe("OAK", token, true));
-
-            assert!(!state
-                .status
-                .write()
-                .apply_session_state(SessionState::Connected));
-
-            assert_eq!(state.status().state, SessionState::Connected);
-            assert_eq!(subscribed(&state), vec!["OAK".to_string()]);
-        }
-
-        #[test]
-        fn dropping_a_cancelled_claim_keeps_the_newer_claim() {
-            let state = VnasState::new();
-            let stale = state.begin_subscribe("OAK").expect("claim A");
-            assert!(state.remove_facility("OAK"));
-            let current = state.begin_subscribe("OAK").expect("claim B");
-
-            drop(stale);
-
-            assert!(state.begin_subscribe("OAK").is_none());
-            assert!(current.succeed());
-            assert_eq!(subscribed(&state), vec!["OAK".to_string()]);
-        }
-
-        #[test]
-        fn late_success_of_a_cancelled_claim_keeps_the_newer_claim() {
-            let state = VnasState::new();
-            let stale = state.begin_subscribe("OAK").expect("claim A");
-            assert!(state.remove_facility("OAK"));
-            let current = state.begin_subscribe("OAK").expect("claim B");
-
-            assert!(!stale.succeed());
-
-            assert!(subscribed(&state).is_empty());
-            assert!(state.begin_subscribe("OAK").is_none());
-            assert!(current.succeed());
-            assert_eq!(subscribed(&state), vec!["OAK".to_string()]);
         }
 
         #[tokio::test]
@@ -2642,15 +2529,15 @@ mod real_impl {
         #[test]
         fn update_status_if_epoch_refuses_after_disconnect_reset() {
             let state = VnasState::new();
-            let epoch = state.connect_epoch();
+            let epoch = state.status.read().connect_epoch;
             let connecting = |status: &mut VnasStatus| status.state = SessionState::Connecting;
             assert!(state.update_status_if_epoch(epoch, connecting));
 
-            state.reset_for_disconnect();
+            state.status.write().reset_for_disconnect();
 
             assert!(!state.update_status_if_epoch(epoch, connecting));
             assert_eq!(state.status().state, SessionState::Disconnected);
-            assert!(state.update_status_if_epoch(state.connect_epoch(), connecting));
+            assert!(state.update_status_if_epoch(state.status.read().connect_epoch, connecting));
         }
     }
 }
@@ -2733,19 +2620,13 @@ mod stub_impl {
         Err(UNAVAILABLE_MSG.to_string())
     }
 
-    /// Complete the OAuth flow (stub)
-    #[tauri::command]
-    pub async fn vnas_complete_auth(_state: State<'_, VnasState>) -> Result<(), String> {
-        Err(UNAVAILABLE_MSG.to_string())
-    }
-
     /// Handle OAuth callback from deep link (stub)
     #[tauri::command]
     pub async fn vnas_handle_oauth_callback(
         _app: AppHandle,
         _state: State<'_, VnasState>,
         _callback_url: String,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         Err(UNAVAILABLE_MSG.to_string())
     }
 
@@ -2761,6 +2642,7 @@ mod stub_impl {
         _app: AppHandle,
         _state: State<'_, VnasState>,
         _facility_id: String,
+        _session_serial: Option<u64>,
     ) -> Result<(), String> {
         Err(UNAVAILABLE_MSG.to_string())
     }
@@ -2800,14 +2682,6 @@ mod stub_impl {
     #[tauri::command]
     pub fn vnas_is_authenticated(_state: State<'_, VnasState>) -> bool {
         false
-    }
-
-    /// Get the facility IDs available in the current session (stub)
-    #[tauri::command]
-    pub async fn vnas_get_session_facilities(
-        _state: State<'_, VnasState>,
-    ) -> Result<Vec<String>, String> {
-        Err(UNAVAILABLE_MSG.to_string())
     }
 
     /// Get the ARTCC ID for the current session (stub)
@@ -2956,6 +2830,23 @@ mod tests {
         }
     }
 
+    fn state_event(state: SessionState, session_serial: Option<u64>) -> StatusEvent {
+        StatusEvent::State(StateChange {
+            state,
+            session_serial,
+        })
+    }
+
+    fn cleared() -> StatusEvent {
+        StatusEvent::Subscriptions(Vec::new())
+    }
+
+    /// Join session `token` and return its serial.
+    fn join(cell: &mut StatusCell<u64>, token: u64) -> u64 {
+        let joined = cell.apply_join(token, SessionKind::Crc);
+        joined.expect("a new session joins").generation
+    }
+
     fn session_end(reason: &str, forcible: bool) -> Option<SessionEndInfo> {
         Some(SessionEndInfo {
             reason: reason.to_string(),
@@ -2991,28 +2882,17 @@ mod tests {
     #[test]
     fn stale_token_or_own_disconnect_sets_no_error() {
         let cases = [
-            (
-                SubscribeFailure::StaleSession,
-                false,
-                SubscribeOutcome::ForgetToken,
-            ),
-            (
-                SubscribeFailure::StaleSession,
-                true,
-                SubscribeOutcome::ForgetToken,
-            ),
-            (SubscribeFailure::Failed, true, SubscribeOutcome::Ignore),
-            (
-                SubscribeFailure::NotConnected,
-                true,
-                SubscribeOutcome::Ignore,
-            ),
+            (SubscribeFailure::StaleSession, false),
+            (SubscribeFailure::StaleSession, true),
+            (SubscribeFailure::Failed, true),
+            (SubscribeFailure::NotConnected, true),
         ];
-        for (failure, disconnecting, outcome) in cases {
+        for (failure, disconnecting) in cases {
             let mut status = subscribed_status(&["OAK"]);
             let settled = settle_subscribe_failure(&mut status, failure, disconnecting, "boom");
             assert_eq!(
-                settled, outcome,
+                settled,
+                SubscribeOutcome::Ignore,
                 "{failure:?}, disconnecting {disconnecting}"
             );
             assert_eq!(
@@ -3121,23 +3001,34 @@ mod tests {
         // The frontend clears its session airports and raises the follow on the state, so
         // the subscribe effects the cleared list re-runs find nothing of the old session
         assert_eq!(
-            session_change_events(SessionState::Subscribing, true),
-            vec![
-                SessionChangeEvent::State(SessionState::Subscribing),
-                SessionChangeEvent::SubscriptionsCleared,
-            ]
+            session_change_events(SessionState::Subscribing, Some(3), true),
+            vec![state_event(SessionState::Subscribing, Some(3)), cleared()]
         );
         assert_eq!(
-            session_change_events(SessionState::Disconnected, true),
-            vec![
-                SessionChangeEvent::State(SessionState::Disconnected),
-                SessionChangeEvent::SubscriptionsCleared,
-            ]
+            session_change_events(SessionState::Disconnected, None, true),
+            vec![state_event(SessionState::Disconnected, None), cleared()]
         );
         assert_eq!(
-            session_change_events(SessionState::Connected, false),
-            vec![SessionChangeEvent::State(SessionState::Connected)]
+            session_change_events(SessionState::Connected, Some(3), false),
+            vec![state_event(SessionState::Connected, Some(3))]
         );
+    }
+
+    #[test]
+    fn state_change_reaches_the_frontend_with_its_session_serial() {
+        let change = StateChange {
+            state: SessionState::WaitingForSession,
+            session_serial: None,
+        };
+        assert_eq!(
+            serde_json::to_value(change).unwrap(),
+            serde_json::json!({ "state": "waitingForSession", "sessionSerial": null })
+        );
+        let mut cell = StatusCell::<u64>::default();
+        let serial = join(&mut cell, 7);
+        let json = serde_json::to_value(cell.reported()).unwrap();
+        assert_eq!(json["sessionSerial"], serial);
+        assert_eq!(json["sessionKind"], "crc");
     }
 
     #[test]
@@ -3188,47 +3079,33 @@ mod tests {
         assert_eq!(cell.token(), Some(8));
         assert_eq!(cell.kind(), Some(SessionKind::Crc));
         assert!(cell.airports().is_empty());
-        assert!(!cell.store_joined(before, 7, SessionKind::Room));
         assert!(!cell.store_airports(before, vec!["OAK".to_string()]));
         assert_eq!(cell.token(), Some(8));
         assert!(cell.airports().is_empty());
-        assert_eq!(after, cell.generation());
-    }
-
-    #[test]
-    fn session_cell_refuses_a_join_stored_after_a_bump() {
-        let mut cell = SessionCell::<u64>::default();
-        let generation = cell.generation();
-
-        cell.bump();
-
-        assert!(!cell.store_joined(generation, 7, SessionKind::Room));
-        assert_eq!(cell.token(), None);
-        assert_eq!(cell.kind(), None);
-        assert!(cell.store_joined(cell.generation(), 8, SessionKind::Crc));
-        assert_eq!(cell.token(), Some(8));
-        assert_eq!(cell.kind(), Some(SessionKind::Crc));
+        assert_eq!(after, cell.generation);
     }
 
     #[test]
     fn session_cell_refuses_airports_from_an_older_generation() {
         let mut cell = SessionCell::<u64>::default();
-        let generation = cell.generation();
-        assert!(cell.store_joined(generation, 7, SessionKind::Crc));
+        let generation = cell.join(7, SessionKind::Crc);
 
         cell.forget();
         cell.bump();
 
         assert!(!cell.store_airports(generation, vec!["KOAK".to_string()]));
         assert!(cell.airports().is_empty());
-        assert!(cell.store_airports(cell.generation(), vec!["KSFO".to_string()]));
+        assert!(cell.store_airports(cell.generation, vec!["KSFO".to_string()]));
         assert_eq!(cell.airports(), ["KSFO".to_string()]);
     }
 
     #[test]
     fn begin_connect_refuses_a_second_connect() {
         let mut cell = StatusCell::<u64>::default();
-        let first = cell.begin_connect().expect("the first connect starts");
+        let first = cell
+            .begin_connect()
+            .expect("the first connect starts")
+            .epoch;
         assert_eq!(cell.status.state, SessionState::Connecting);
 
         assert_eq!(cell.begin_connect(), None);
@@ -3240,7 +3117,10 @@ mod tests {
     #[test]
     fn old_epoch_write_is_refused_after_a_newer_connect() {
         let mut cell = StatusCell::<u64>::default();
-        let old = cell.begin_connect().expect("the first connect starts");
+        let old = cell
+            .begin_connect()
+            .expect("the first connect starts")
+            .epoch;
         let failed = |c: &mut StatusCell<u64>| {
             apply_connect_state(
                 &mut c.status,
@@ -3251,7 +3131,8 @@ mod tests {
         assert!(cell.if_epoch(old, failed).is_some());
         let new = cell
             .begin_connect()
-            .expect("a connect after the failure starts");
+            .expect("a connect after the failure starts")
+            .epoch;
 
         // The first connect's forwarder, still draining, reports a join.
         let joined = cell.if_epoch(old, |c| c.apply_session_state(SessionState::Subscribing));
@@ -3259,14 +3140,14 @@ mod tests {
         assert_eq!(joined, None);
         assert_eq!(cell.status.state, SessionState::Connecting);
         let joined = cell.if_epoch(new, |c| c.apply_session_state(SessionState::Subscribing));
-        assert_eq!(joined, Some(true));
+        assert!(joined.is_some());
         assert_eq!(cell.status.state, SessionState::Subscribing);
     }
 
     #[test]
     fn old_epoch_write_is_refused_after_disconnect() {
         let mut cell = StatusCell::<u64>::default();
-        let epoch = cell.begin_connect().expect("the connect starts");
+        let epoch = cell.begin_connect().expect("the connect starts").epoch;
 
         cell.reset_for_disconnect();
 
@@ -3358,11 +3239,11 @@ mod tests {
             Some((8, SessionKind::Room)),
             None,
         );
-        let rejoin = ResyncChange::Rejoin {
-            state: SessionState::Subscribing,
-            session: Some((8, SessionKind::Room)),
+        let join = ResyncChange::Join {
+            token: 8,
+            kind: SessionKind::Room,
         };
-        assert_eq!(resync.change, rejoin);
+        assert_eq!(resync.change, join);
         assert_eq!(resync.forced_end, None);
     }
 
@@ -3375,11 +3256,8 @@ mod tests {
             None,
             None,
         );
-        let rejoin = ResyncChange::Rejoin {
-            state: SessionState::WaitingForSession,
-            session: None,
-        };
-        assert_eq!(resync.change, rejoin);
+        let end = ResyncChange::End(SessionState::WaitingForSession);
+        assert_eq!(resync.change, end);
     }
 
     #[test]
@@ -3414,11 +3292,8 @@ mod tests {
             None,
             Some(reason.clone()),
         );
-        let rejoin = ResyncChange::Rejoin {
-            state: SessionState::Disconnected,
-            session: None,
-        };
-        assert_eq!(resync.change, rejoin);
+        let end = ResyncChange::End(SessionState::Disconnected);
+        assert_eq!(resync.change, end);
         assert_eq!(resync.forced_end, Some(reason));
     }
 
@@ -3494,16 +3369,8 @@ mod tests {
         assert!(cell
             .session
             .store_airports_of_session(generation, 8, airports));
-        assert_eq!(writes.new_state, Some(SessionState::Subscribing));
-        assert!(writes.dropped);
-        assert_eq!(
-            writes.events,
-            vec![
-                SessionChangeEvent::State(SessionState::Subscribing),
-                SessionChangeEvent::SubscriptionsCleared,
-            ]
-        );
-        assert_eq!(writes.forced_error, None);
+        let joined = state_event(SessionState::Subscribing, Some(generation));
+        assert_eq!(writes.events, vec![joined, cleared()]);
     }
 
     #[test]
@@ -3522,10 +3389,9 @@ mod tests {
 
         assert_eq!(cell.status.state, SessionState::Connected);
         assert_eq!(cell.status.subscribed_facilities, ["KOAK".to_string()]);
-        assert_eq!(writes.new_state, None);
         assert!(writes.events.is_empty());
 
-        let (mut cell, _) = cell_in_session(SessionState::Subscribing, &["KOAK"]);
+        let (mut cell, serial) = cell_in_session(SessionState::Subscribing, &["KOAK"]);
         let ahead = resync_action(
             cell.status.state,
             cell.session.token(),
@@ -3539,10 +3405,9 @@ mod tests {
         assert_eq!(cell.status.state, SessionState::Connected);
         assert_eq!(cell.status.subscribed_facilities, ["KOAK".to_string()]);
         assert_eq!(cell.session.token(), Some(7));
-        assert!(!writes.dropped);
         assert_eq!(
             writes.events,
-            vec![SessionChangeEvent::State(SessionState::Connected)]
+            vec![state_event(SessionState::Connected, Some(serial))]
         );
     }
 
@@ -3562,30 +3427,39 @@ mod tests {
 
         let first = cell.apply_resync(kicked(&cell));
 
-        assert_eq!(first.forced_error, Some(reason.clone()));
+        let shown = StatusEvent::Error(reason.clone());
+        assert!(first.events.contains(&shown));
         assert_eq!(cell.status.error, Some(reason.clone()));
         assert_eq!(cell.status.last_session_end, session_end(&reason, true));
 
         let second = cell.apply_resync(kicked(&cell));
 
-        assert_eq!(second.forced_error, None);
+        assert!(second.events.is_empty());
         assert_eq!(cell.status.error, Some(reason.clone()));
     }
 
     #[test]
     fn dropping_change_clears_session_facilities() {
-        assert_eq!(
-            caches_cleared_by(true),
-            [SessionCache::Subscribed, SessionCache::SessionFacilities]
-        );
-        assert!(caches_cleared_by(false).is_empty());
+        for (new_state, kept) in [
+            (SessionState::Connected, true),
+            (SessionState::WaitingForSession, false),
+            (SessionState::Disconnected, false),
+        ] {
+            let (mut cell, generation) = cell_in_session(SessionState::Subscribing, &[]);
+            assert!(cell
+                .session
+                .store_airports(generation, vec!["OAK".to_string()]));
+
+            cell.apply_session_state(new_state);
+
+            assert_eq!(!cell.session.airports().is_empty(), kept, "{new_state:?}");
+        }
     }
 
     #[test]
     fn session_cell_forget_clears_token_kind_and_airports() {
         let mut cell = SessionCell::<u64>::default();
-        let generation = cell.generation();
-        assert!(cell.store_joined(generation, 7, SessionKind::Room));
+        let generation = cell.join(7, SessionKind::Room);
         assert!(cell.store_airports(generation, vec!["OAK".to_string()]));
 
         cell.forget();
@@ -3593,5 +3467,513 @@ mod tests {
         assert_eq!(cell.token(), None);
         assert_eq!(cell.kind(), None);
         assert!(cell.airports().is_empty());
+    }
+
+    /// A cell in session 7, `Connected`, nothing subscribed or in flight; also its serial.
+    fn connected_cell() -> (StatusCell<u64>, u64) {
+        let mut cell = StatusCell::<u64>::default();
+        let serial = join(&mut cell, 7);
+        cell.apply_session_state(SessionState::Connected);
+        (cell, serial)
+    }
+
+    fn claim(cell: &mut StatusCell<u64>, serial: u64, facility_id: &str) -> SubscribeClaim<u64> {
+        cell.claim_subscribe(Some(serial), facility_id)
+            .expect("facility should be claimable")
+    }
+
+    fn list(facilities: &[&str]) -> Vec<StatusEvent> {
+        vec![StatusEvent::Subscriptions(
+            facilities.iter().map(|f| f.to_string()).collect(),
+        )]
+    }
+
+    #[test]
+    fn claim_is_granted_only_for_the_held_session() {
+        let mut cell = StatusCell::<u64>::default();
+        let refused = |asked, held| Err(ClaimRefusal::OtherSession { asked, held });
+        assert_eq!(cell.claim_subscribe(None, "OAK"), refused(None, None));
+        assert_eq!(cell.claim_subscribe(Some(0), "OAK"), refused(Some(0), None));
+
+        let old = join(&mut cell, 7);
+        let held = join(&mut cell, 8);
+        assert_eq!(
+            cell.claim_subscribe(Some(old), "OAK"),
+            refused(Some(old), Some(held))
+        );
+        assert_eq!(cell.claim_subscribe(None, "OAK"), refused(None, Some(held)));
+        assert!(cell.pending_subscribes.is_empty());
+
+        let granted = claim(&mut cell, held, "OAK");
+        assert_eq!(granted.session, 8);
+        assert_eq!(granted.epoch, cell.connect_epoch);
+
+        cell.reset_for_disconnect();
+        assert_eq!(
+            cell.claim_subscribe(Some(held), "OAK"),
+            refused(Some(held), None)
+        );
+    }
+
+    #[test]
+    fn remote_claim_needs_the_facility_in_the_held_list() {
+        let mut cell = StatusCell::<u64>::default();
+        assert_eq!(
+            cell.claim_remote_subscribe("OAK"),
+            Err(ClaimRefusal::NotOffered)
+        );
+        join(&mut cell, 7);
+        assert!(cell.session.store_airports_of(7, vec!["OAK".to_string()]));
+
+        assert_eq!(
+            cell.claim_remote_subscribe("SFO"),
+            Err(ClaimRefusal::NotOffered)
+        );
+        let granted = cell.claim_remote_subscribe("OAK").expect("OAK is offered");
+        assert_eq!(granted.session, 7);
+
+        join(&mut cell, 8);
+        assert_eq!(
+            cell.claim_remote_subscribe("OAK"),
+            Err(ClaimRefusal::NotOffered)
+        );
+    }
+
+    #[test]
+    fn a_facility_is_claimed_once() {
+        let (mut cell, serial) = connected_cell();
+        let oak = claim(&mut cell, serial, "OAK");
+        let again = Err(ClaimRefusal::AlreadyClaimed);
+        assert_eq!(cell.claim_subscribe(Some(serial), "OAK"), again);
+        claim(&mut cell, serial, "SFO");
+
+        assert_eq!(cell.finish_subscribe(&oak), list(&["OAK"]));
+
+        assert_eq!(cell.claim_subscribe(Some(serial), "OAK"), again);
+        assert_eq!(cell.status.subscribed_facilities, ["OAK".to_string()]);
+    }
+
+    #[test]
+    fn unsubscribe_while_pending_wins_and_keeps_the_newer_claim() {
+        let (mut cell, serial) = connected_cell();
+        let stale = claim(&mut cell, serial, "OAK");
+        assert_eq!(cell.remove_facility("OAK"), list(&[]));
+        assert!(cell.remove_facility("OAK").is_empty());
+        let current = claim(&mut cell, serial, "OAK");
+
+        assert!(!cell.release_claim(&stale));
+        assert!(cell.finish_subscribe(&stale).is_empty());
+        assert!(cell.status.subscribed_facilities.is_empty());
+
+        assert_eq!(cell.finish_subscribe(&current), list(&["OAK"]));
+    }
+
+    #[test]
+    fn pending_subscribe_releases_its_claim_on_drop() {
+        let (cell, serial) = connected_cell();
+        let status = RwLock::new(cell);
+        let begin = || {
+            let claim = status.write().claim_subscribe(Some(serial), "OAK").ok()?;
+            Some(PendingSubscribe::new(&status, claim))
+        };
+        {
+            let _pending = begin().expect("first claim");
+            assert!(begin().is_none());
+        }
+
+        let pending = begin().expect("claim after release");
+        let events = pending.settle(|cell, claim| cell.finish_subscribe(claim));
+
+        assert_eq!(events, list(&["OAK"]));
+        assert!(begin().is_none());
+    }
+
+    #[test]
+    fn session_change_drops_subscriptions_and_subscribes_in_flight() {
+        for new_state in [
+            SessionState::Subscribing,
+            SessionState::WaitingForSession,
+            SessionState::Disconnected,
+        ] {
+            let (mut cell, serial) = connected_cell();
+            let oak = claim(&mut cell, serial, "OAK");
+            cell.finish_subscribe(&oak);
+            let sfo = claim(&mut cell, serial, "SFO");
+
+            let events = cell.apply_session_state(new_state);
+
+            assert_eq!(events, vec![state_event(new_state, None), cleared()]);
+            assert!(cell.finish_subscribe(&sfo).is_empty(), "{new_state:?}");
+            assert!(cell.status.subscribed_facilities.is_empty());
+            assert_eq!(cell.session.token(), None);
+        }
+    }
+
+    #[test]
+    fn other_session_states_keep_subscriptions() {
+        let (mut cell, serial) = connected_cell();
+        let oak = claim(&mut cell, serial, "OAK");
+        cell.finish_subscribe(&oak);
+
+        let events = cell.apply_session_state(SessionState::Connected);
+
+        assert_eq!(
+            events,
+            vec![state_event(SessionState::Connected, Some(serial))]
+        );
+        assert_eq!(cell.status.subscribed_facilities, ["OAK".to_string()]);
+    }
+
+    #[test]
+    fn repeated_join_changes_nothing() {
+        let (mut cell, serial) = connected_cell();
+        let oak = claim(&mut cell, serial, "OAK");
+        cell.finish_subscribe(&oak);
+        let sfo = claim(&mut cell, serial, "SFO");
+
+        assert_eq!(cell.apply_join(7, SessionKind::Crc), None);
+
+        assert_eq!(cell.status.state, SessionState::Connected);
+        assert_eq!(cell.session.serial(), Some(serial));
+        assert_eq!(cell.finish_subscribe(&sfo), list(&["OAK", "SFO"]));
+    }
+
+    #[test]
+    fn failed_subscribe_shows_its_error_only_while_it_owns_the_facility() {
+        let fail = |cell: &mut StatusCell<u64>, claim: &SubscribeClaim<u64>| {
+            cell.fail_subscribe(claim, SubscribeFailure::Failed, false, "boom")
+        };
+        let cancels: [fn(&mut StatusCell<u64>); 4] = [
+            |cell| {
+                join(cell, 8);
+            },
+            |cell| {
+                cell.apply_session_state(SessionState::WaitingForSession);
+            },
+            |cell| {
+                cell.reset_for_disconnect();
+            },
+            |cell| {
+                cell.remove_facility("OAK");
+            },
+        ];
+        for (case, cancel) in cancels.into_iter().enumerate() {
+            let (mut cell, serial) = connected_cell();
+            cell.status.error = None;
+            let oak = claim(&mut cell, serial, "OAK");
+
+            cancel(&mut cell);
+
+            assert_eq!(fail(&mut cell, &oak), SubscribeOutcome::Ignore, "{case}");
+            assert_eq!(cell.status.error, None, "{case}");
+        }
+
+        let (mut cell, serial) = connected_cell();
+        let oak = claim(&mut cell, serial, "OAK");
+        assert_eq!(fail(&mut cell, &oak), SubscribeOutcome::ShowError);
+        assert_eq!(cell.status.error, Some("boom".to_string()));
+        assert!(cell.claim_subscribe(Some(serial), "OAK").is_ok());
+    }
+
+    #[test]
+    fn new_service_forgets_the_held_session_and_announces_its_end() {
+        let ended = vec![state_event(SessionState::Disconnected, None), cleared()];
+        let (mut cell, _) = connected_cell();
+        cell.status.last_session_end = session_end("Removed from the room", true);
+
+        assert_eq!(cell.forget_service(), ended);
+
+        assert_eq!(cell.status.state, SessionState::Disconnected);
+        assert_eq!(cell.reported().session_kind, None);
+        assert_eq!(cell.reported().session_serial, None);
+        assert_eq!(cell.status.last_session_end, None);
+        assert!(cell.forget_service().is_empty());
+
+        // The OAuth callback only runs while the host is authenticating
+        let (mut cell, _) = connected_cell();
+        cell.status.state = SessionState::Authenticating;
+        assert_eq!(cell.forget_service(), ended);
+        assert_eq!(cell.status.state, SessionState::Authenticating);
+    }
+
+    #[test]
+    fn a_connect_leaves_no_session_behind() {
+        let (mut cell, _) = connected_cell();
+        cell.status.state = SessionState::Disconnected;
+
+        let started = cell.begin_connect().expect("the connect starts");
+
+        assert_eq!(cell.session.serial(), None);
+        assert_eq!(
+            started.events,
+            vec![
+                state_event(SessionState::Disconnected, None),
+                cleared(),
+                state_event(SessionState::Connecting, None),
+            ]
+        );
+    }
+
+    const ALL_STATES: [SessionState; 7] = [
+        SessionState::Disconnected,
+        SessionState::Authenticating,
+        SessionState::Connecting,
+        SessionState::JoiningSession,
+        SessionState::WaitingForSession,
+        SessionState::Subscribing,
+        SessionState::Connected,
+    ];
+
+    #[test]
+    fn resync_rule_for_every_service_state() {
+        let action = |host: SessionState, held: Option<u64>, service, session: Option<u64>| {
+            let session = session.map(|token| (token, SessionKind::Room));
+            resync_action(host, held, service, session, None).change
+        };
+        let joined = |token| ResyncChange::Join {
+            token,
+            kind: SessionKind::Room,
+        };
+        let torn = [SessionState::Subscribing, SessionState::Connected];
+        for service in ALL_STATES {
+            // A session the host does not hold is joined, whatever state was read
+            for host in ALL_STATES {
+                assert_eq!(action(host, None, service, Some(8)), joined(8));
+                assert_eq!(action(host, Some(7), service, Some(8)), joined(8));
+            }
+
+            // The same session only moves on to Connected
+            let ahead = if service == SessionState::Connected {
+                ResyncChange::Advance(SessionState::Connected)
+            } else {
+                ResyncChange::Keep
+            };
+            let subscribing = SessionState::Subscribing;
+            assert_eq!(action(subscribing, Some(7), service, Some(7)), ahead);
+            let connected = SessionState::Connected;
+            let same = action(connected, Some(7), service, Some(7));
+            assert_eq!(same, ResyncChange::Keep, "{service:?}");
+
+            // No service session: a torn read or an unchanged state writes nothing
+            for host in ALL_STATES {
+                let ended = if torn.contains(&service) {
+                    ResyncChange::Keep
+                } else {
+                    ResyncChange::End(service)
+                };
+                assert_eq!(action(host, Some(7), service, None), ended);
+                let without = if host == service {
+                    ResyncChange::Keep
+                } else {
+                    ended
+                };
+                assert_eq!(action(host, None, service, None), without);
+            }
+        }
+    }
+
+    #[test]
+    fn resync_to_a_state_that_clears_nothing_still_drops_the_ended_session() {
+        let (mut cell, _) = cell_in_session(SessionState::Connected, &["KOAK"]);
+        let state = SessionState::JoiningSession;
+        let resync = resync_action(cell.status.state, cell.session.token(), state, None, None);
+
+        let writes = cell.apply_resync(resync);
+
+        assert_eq!(writes.events, vec![state_event(state, None), cleared()]);
+        assert!(cell.status.subscribed_facilities.is_empty());
+        assert!(cell.pending_subscribes.is_empty());
+        assert_eq!(cell.session.serial(), None);
+    }
+
+    /// What the renderer holds, moved only by the events it is sent, by its own rules: a
+    /// session change (a state that ends or joins one, or another serial) drops the
+    /// subscriptions.
+    #[derive(Debug, PartialEq)]
+    struct RendererModel {
+        state: SessionState,
+        serial: Option<u64>,
+        subscriptions: Vec<String>,
+    }
+
+    impl RendererModel {
+        fn of(cell: &StatusCell<u64>) -> Self {
+            let status = cell.reported();
+            Self {
+                state: status.state,
+                serial: status.session_serial,
+                subscriptions: status.subscribed_facilities,
+            }
+        }
+
+        fn receive(&mut self, events: Vec<StatusEvent>) {
+            for event in events {
+                match event {
+                    StatusEvent::State(change) => {
+                        let ends = matches!(
+                            change.state,
+                            SessionState::Disconnected
+                                | SessionState::WaitingForSession
+                                | SessionState::Subscribing
+                        );
+                        if ends || change.session_serial != self.serial {
+                            self.subscriptions.clear();
+                        }
+                        self.state = change.state;
+                        self.serial = change.session_serial;
+                    }
+                    StatusEvent::Subscriptions(list) => self.subscriptions = list,
+                    StatusEvent::Error(_) => {}
+                }
+            }
+        }
+    }
+
+    /// A small fixed-seed generator (xorshift), so a failing run repeats.
+    struct Rng(u64);
+
+    impl Rng {
+        fn below(&mut self, bound: usize) -> usize {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % bound as u64) as usize
+        }
+
+        fn pick<V: Clone>(&mut self, values: &[V]) -> V {
+            values[self.below(values.len())].clone()
+        }
+    }
+
+    /// The host cell under random operations, with the renderer fed only by its events.
+    struct ModelRun {
+        rng: Rng,
+        cell: StatusCell<u64>,
+        renderer: RendererModel,
+        last_token: u64,
+        /// Every session joined: its serial and its token
+        joined: Vec<(u64, u64)>,
+        claims: Vec<SubscribeClaim<u64>>,
+    }
+
+    impl ModelRun {
+        /// A new session's token, or now and then the held one's again.
+        fn some_token(&mut self) -> u64 {
+            if let (Some(token), 0) = (self.cell.session.token(), self.rng.below(4)) {
+                return token;
+            }
+            self.last_token += 1;
+            self.last_token
+        }
+
+        fn join(&mut self) -> Vec<StatusEvent> {
+            let token = self.some_token();
+            let applied = self.cell.apply_join(token, SessionKind::Room);
+            applied.map_or_else(Vec::new, |join| join.events)
+        }
+
+        fn resync(&mut self) -> Vec<StatusEvent> {
+            let state = self.rng.pick(&ALL_STATES);
+            let session = match self.rng.below(2) {
+                0 => None,
+                _ => Some((self.some_token(), SessionKind::Crc)),
+            };
+            let (host, held) = (self.cell.status.state, self.cell.session.token());
+            let resync = resync_action(host, held, state, session, None);
+            self.cell.apply_resync(resync).events
+        }
+
+        /// Claim for the renderer's session, an older one or none: a grant must name the
+        /// session its caller saw.
+        fn claim(&mut self) {
+            let older = match self.joined.len() {
+                0 => None,
+                n => Some(self.joined[self.rng.below(n)].0),
+            };
+            let serial = self.rng.pick(&[self.renderer.serial, older, None]);
+            let facility = self.rng.pick(&["OAK", "SFO", "SJC"]);
+            if let Ok(claim) = self.cell.claim_subscribe(serial, facility) {
+                let seen = serial.expect("a claim without a session was granted");
+                assert!(
+                    self.joined.contains(&(seen, claim.session)),
+                    "a claim for session {seen} got the token of another"
+                );
+                self.claims.push(claim);
+            }
+        }
+
+        fn settle_claim(&mut self) -> Vec<StatusEvent> {
+            if self.claims.is_empty() {
+                return Vec::new();
+            }
+            // Mostly the newest claim, now and then one a session change may have cancelled
+            let index = match self.rng.below(3) {
+                0 => self.rng.below(self.claims.len()),
+                _ => self.claims.len() - 1,
+            };
+            let claim = self.claims.swap_remove(index);
+            if self.rng.below(4) == 0 {
+                self.cell
+                    .fail_subscribe(&claim, SubscribeFailure::Failed, false, "boom");
+                return Vec::new();
+            }
+            self.cell.finish_subscribe(&claim)
+        }
+
+        fn connect(&mut self) -> Vec<StatusEvent> {
+            let started = self.cell.begin_connect();
+            started.map_or_else(Vec::new, |started| started.events)
+        }
+
+        fn step(&mut self) {
+            let events = match self.rng.below(24) {
+                0 => self.join(),
+                1 => self
+                    .cell
+                    .apply_session_state(SessionState::WaitingForSession),
+                2 => self.cell.reset_for_disconnect(),
+                3 => self.connect(),
+                4 => self.resync(),
+                5 => self.cell.apply_session_state(SessionState::Connected),
+                6 => {
+                    let facility = self.rng.pick(&["OAK", "SFO", "SJC"]);
+                    self.cell.remove_facility(facility)
+                }
+                7..=14 => {
+                    self.claim();
+                    Vec::new()
+                }
+                _ => self.settle_claim(),
+            };
+            self.renderer.receive(events);
+            let session = &self.cell.session;
+            if let (Some(serial), Some(token)) = (session.serial(), session.token()) {
+                if !self.joined.contains(&(serial, token)) {
+                    self.joined.push((serial, token));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn renderer_fed_by_events_always_matches_the_cell() {
+        let cell = StatusCell::<u64>::default();
+        let mut run = ModelRun {
+            rng: Rng(0x9E37_79B9_7F4A_7C15),
+            renderer: RendererModel::of(&cell),
+            cell,
+            last_token: 0,
+            joined: Vec::new(),
+            claims: Vec::new(),
+        };
+        let mut subscribed_steps = 0;
+        for step in 0..5000 {
+            run.step();
+            assert_eq!(run.renderer, RendererModel::of(&run.cell), "step {step}");
+            subscribed_steps += usize::from(!run.renderer.subscriptions.is_empty());
+        }
+        // The run reached what it is meant to test
+        assert!(run.joined.len() > 100);
+        assert!(subscribed_steps > 100);
     }
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cloudLayerMarchOrder,
   curvatureDropM,
   deckEdgeElevationDeg,
   horizonDipDeg,
@@ -54,24 +53,5 @@ describe('cloud deck geometry', () => {
     const peak = gapDeg(curvatureDropM(100_000), OVC_BASE_M, 100_000, true)
     expect(peak).toBeGreaterThanOrEqual(gaps[2])
     expect(peak).toBeGreaterThanOrEqual(gapDeg(1500, OVC_BASE_M, 100_000, true))
-  })
-})
-
-describe('cloudLayerMarchOrder', () => {
-  it('marches layers above the camera lowest first, even for a ray that starts level or downward', () => {
-    expect(cloudLayerMarchOrder(CAMERA_M, [BKN_BASE_M, OVC_BASE_M])).toEqual([0, 1])
-  })
-
-  it('marches layers below the camera highest first', () => {
-    expect(cloudLayerMarchOrder(1524, [BKN_BASE_M, OVC_BASE_M])).toEqual([1, 0])
-  })
-
-  it('marches the layer below a camera between two layers before the one above it', () => {
-    expect(cloudLayerMarchOrder(400, [BKN_BASE_M, OVC_BASE_M, 1500])).toEqual([0, 1, 2])
-    expect(cloudLayerMarchOrder(700, [BKN_BASE_M, OVC_BASE_M, 1500])).toEqual([1, 0, 2])
-  })
-
-  it('counts a camera exactly at a base as above that layer', () => {
-    expect(cloudLayerMarchOrder(OVC_BASE_M, [BKN_BASE_M, OVC_BASE_M])).toEqual([1, 0])
   })
 })

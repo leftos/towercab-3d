@@ -60,7 +60,7 @@ export function calculateIDWWeights(distances: number[], power: number = INTERPO
  * - Visibility: weighted average
  * - Sky obscured: from the nearest station
  * - Fog density: weighted average
- * - Cloud layers: grouped by altitude band, coverage averaged
+ * - Cloud layers: grouped by altitude band, coverage averaged, CB and TCU as a layer of their own
  * - Wind: vector average for direction, scalar average for speed
  * - Precipitation: from nearest station with active precipitation
  *
@@ -131,75 +131,90 @@ export function interpolateWeather(
   }
 }
 
-/** CB when any layer in a band has CB, else TCU when any has TCU, else none */
-function bandConvective(layers: readonly { layer: CloudLayer }[]): Convective | null {
-  if (layers.some((l) => l.layer.convective === 'CB')) return 'CB'
-  if (layers.some((l) => l.layer.convective === 'TCU')) return 'TCU'
+/** A station's layer, the station's index and its weight */
+interface StationLayer {
+  layer: CloudLayer
+  station: number
+  weight: number
+}
+
+/** Rounding that the weights of stations that hold just half may fall short by */
+const WEIGHT_ROUNDING = 1e-9
+
+/** The weight of the stations that report any of these layers, each counted once */
+function stationWeight(layers: readonly StationLayer[]): number {
+  const weights = new Map(layers.map(({ station, weight }) => [station, weight]))
+  return [...weights.values()].reduce((sum, weight) => sum + weight, 0)
+}
+
+/** CB when the stations reporting CB hold at least half the band's weight, else TCU when those of either do, else none */
+function bandConvective(layers: readonly StationLayer[]): Convective | null {
+  const half = stationWeight(layers) / 2 - WEIGHT_ROUNDING
+  if (stationWeight(layers.filter(({ layer }) => layer.convective === 'CB')) >= half) return 'CB'
+  if (stationWeight(layers.filter(({ layer }) => layer.convective !== null)) >= half) return 'TCU'
   return null
 }
 
+/** The average of a value over layers by the weight of their stations, exact where all hold the same value */
+function weightedMean(layers: readonly StationLayer[], value: (layer: CloudLayer) => number): number {
+  const weightSum = layers.reduce((sum, { weight }) => sum + weight, 0)
+  const first = value(layers[0].layer)
+  return first + layers.reduce((sum, { layer, weight }) => sum + (value(layer) - first) * weight, 0) / weightSum
+}
+
+/** The METAR cover code nearest under a coverage */
+function coverType(coverage: number): string {
+  if (coverage >= 0.875) return 'OVC'
+  if (coverage >= CLOUD_CEILING_COVERAGE_THRESHOLD) return 'BKN'
+  return coverage >= 0.375 ? 'SCT' : 'FEW'
+}
+
+/** One layer of the weighted average altitude and coverage of these */
+function averagedLayer(layers: readonly StationLayer[], convective: Convective | null): CloudLayer {
+  const altitude = weightedMean(layers, (layer) => layer.altitude)
+  const coverage = weightedMean(layers, (layer) => layer.coverage)
+  return { altitude, coverage: Math.min(1, Math.max(0, coverage)), type: coverType(coverage), convective }
+}
+
 /**
- * Interpolate cloud layers from multiple stations
- *
- * Groups cloud layers by altitude bands, then averages coverage within each band.
- * This handles the case where different stations report clouds at slightly different altitudes.
+ * The layers one altitude band is drawn as. Where the band is CB or TCU, the storms and the other layers are a
+ * layer each, the storms first. Where it is neither, it is one layer, and the storm of a station that also reports
+ * another layer in the band is left out of it.
  */
-function interpolateCloudLayers(metars: DistancedMetar[], weights: number[]): CloudLayer[] {
-  // Collect all cloud layers with their weights
-  const allLayers: Array<{ layer: CloudLayer; weight: number }> = []
+function bandLayers(layers: readonly StationLayer[]): CloudLayer[] {
+  const verdict = bandConvective(layers)
+  const plain = layers.filter(({ layer }) => layer.convective === null)
+  if (verdict === null) {
+    const plainStations = new Set(plain.map(({ station }) => station))
+    const counted = layers.filter(({ layer, station }) => layer.convective === null || !plainStations.has(station))
+    return [averagedLayer(counted, null)]
+  }
+  const storms = averagedLayer(
+    layers.filter(({ layer }) => layer.convective !== null),
+    verdict,
+  )
+  return plain.length === 0 ? [storms] : [storms, averagedLayer(plain, null)]
+}
 
-  metars.forEach((m, i) => {
-    m.cloudLayers.forEach((layer) => {
-      allLayers.push({ layer, weight: weights[i] })
-    })
-  })
-
-  if (allLayers.length === 0) return []
-
-  // Group layers by altitude band
+/** The layers of all stations by altitude band, so that slightly different altitudes count as one */
+function bandsByAltitude(metars: DistancedMetar[], weights: number[]): StationLayer[][] {
   const bandSizeMeters = CLOUD_ALTITUDE_BAND_FEET * 0.3048
-  const bands = new Map<number, Array<{ layer: CloudLayer; weight: number }>>()
-
-  allLayers.forEach(({ layer, weight }) => {
-    const bandKey = Math.round(layer.altitude / bandSizeMeters) * bandSizeMeters
-    if (!bands.has(bandKey)) {
-      bands.set(bandKey, [])
-    }
-    bands.get(bandKey)!.push({ layer, weight })
-  })
-
-  // For each band, calculate weighted average altitude and coverage
-  const interpolatedLayers: CloudLayer[] = []
-
-  bands.forEach((layersInBand, _bandAltitude) => {
-    // Sum weights for this band to normalize
-    const bandWeightSum = layersInBand.reduce((sum, l) => sum + l.weight, 0)
-
-    // Weighted average altitude
-    const avgAltitude = layersInBand.reduce((sum, l) => sum + l.layer.altitude * l.weight, 0) / bandWeightSum
-
-    // Weighted average coverage
-    const avgCoverage = layersInBand.reduce((sum, l) => sum + l.layer.coverage * l.weight, 0) / bandWeightSum
-
-    // Determine type based on coverage (rounded to standard METAR codes)
-    let type: string
-    if (avgCoverage >= 0.875) type = 'OVC'
-    else if (avgCoverage >= CLOUD_CEILING_COVERAGE_THRESHOLD) type = 'BKN'
-    else if (avgCoverage >= 0.375) type = 'SCT'
-    else type = 'FEW'
-
-    interpolatedLayers.push({
-      altitude: avgAltitude,
-      coverage: Math.min(1, Math.max(0, avgCoverage)),
-      type,
-      convective: bandConvective(layersInBand),
+  const bands = new Map<number, StationLayer[]>()
+  metars.forEach((m, station) => {
+    m.cloudLayers.forEach((layer) => {
+      const bandKey = Math.round(layer.altitude / bandSizeMeters) * bandSizeMeters
+      const band = bands.get(bandKey) ?? []
+      bands.set(bandKey, [...band, { layer, station, weight: weights[station] }])
     })
   })
+  return [...bands.values()]
+}
 
-  // Sort by altitude
-  interpolatedLayers.sort((a, b) => a.altitude - b.altitude)
-
-  return interpolatedLayers
+/** Interpolate cloud layers from multiple stations, lowest first (`bandLayers`) */
+function interpolateCloudLayers(metars: DistancedMetar[], weights: number[]): CloudLayer[] {
+  return bandsByAltitude(metars, weights)
+    .flatMap(bandLayers)
+    .sort((a, b) => a.altitude - b.altitude)
 }
 
 /**

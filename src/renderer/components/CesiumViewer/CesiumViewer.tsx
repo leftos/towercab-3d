@@ -1,9 +1,12 @@
 import * as Cesium from 'cesium'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAirportScenery } from '@/hooks/useAirportScenery'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { useInsetTurns } from '@/hooks/useInsetTurns'
+import { useTowerGround } from '@/hooks/useTowerGround'
 import { aerodromeService } from '@/services/AerodromeService'
 import { buildingTypeService } from '@/services/BuildingTypeService'
+import { useInsetSceneryStore } from '@/stores/insetSceneryStore'
 import { fenceArea, startAirportBuildingTyping } from '@/utils/airportBuildingTyping'
 import { attachBuildingLookup, createLookupTexture, installBuildingLookupStage } from '@/utils/buildingBaseLookup'
 import {
@@ -39,6 +42,7 @@ import { useGroundAircraftTerrain } from '../../hooks/useGroundAircraftTerrain'
 import { useImageryProvider } from '../../hooks/useImageryProvider'
 import { useLabelFollowClick } from '../../hooks/useLabelFollowClick'
 import { useMapCreditBand } from '../../hooks/useMapCreditBand'
+import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
 import { useTerrainQuality } from '../../hooks/useTerrainQuality'
@@ -100,7 +104,7 @@ interface CesiumViewerProps {
  * 3. useCesiumLighting - lighting/shadows
  * 4. useCesiumWeatherStages - cloud and fog post-process stage (returns whether it draws fog), then
  *    useCesiumWeather - Cesium scene fog, told whether the stage is drawing the fog, then
- *    useCesiumPrecipitation - rain and snow, lit by the stage's lightning (main view only)
+ *    useCesiumPrecipitation - rain and snow, lit by the stage's lightning (droplets on the cab glass in the main view only)
  * 5. useAircraftModels - aircraft model pool
  * 6. useBabylonOverlay - the Babylon scene over Cesium, now empty (requires viewer fully initialized)
  * 7. useDatablockLayer and useDatablockWeather - the canvas and the weather culling useCesiumLabels works with
@@ -408,7 +412,7 @@ function CesiumViewer({
     insetAreaShare,
   })
   useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
-  useCesiumPrecipitation(viewer, { isInset, isTopDownView: viewMode === 'topdown' })
+  useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView: viewMode === 'topdown' })
 
   // Tower cab model; darkens at night with the imagery. Insets mount it too but draw nothing
   // until inset windows load tower mods (only the main window calls modService.loadMods()).
@@ -416,6 +420,25 @@ function CesiumViewer({
     sunElevation,
     nightDarkeningEnabled: enableNightDarkening && enableLighting,
     nightDarkeningIntensity,
+  })
+
+  // Scenery models, drawn wherever this viewport draws 3D buildings. An inset window loads no mods, so
+  // the main window sends it the airport's scenery.
+  const sceneryIcao = isInset ? undefined : currentAirport?.icao
+  const mainScenery = useAirportScenery(sceneryIcao)
+  // The default camera follows the ground under the scenery's tower, drawn or not; an inset gets the height it resolves to
+  useTowerGround(viewer, mainScenery, customTowerPosition)
+  const insetScenery = useInsetSceneryStore((state) => state.scenery)
+  const getScenery = useSceneryModels(viewer, {
+    scenery: isInset ? insetScenery : mainScenery,
+    drawn: show3DBuildings && (!isInset || insetGraphics.buildings),
+    fieldElevationFt: currentAirport?.elevation ?? 0,
+    buildingsTileset,
+    sunElevation,
+    lightingEnabled: enableLighting,
+    nightDarkeningEnabled: enableNightDarkening,
+    nightDarkeningIntensity,
+    castShadows: !aircraftShadowsOnly,
   })
 
   // =========================================================================
@@ -484,7 +507,13 @@ function CesiumViewer({
   })
 
   // Dev-only agent test harness (window.__tc3d) for MCP-driven tests
-  useAgentHarness(viewer, { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null }, getTowerModel)
+  useAgentHarness(
+    viewer,
+    { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null },
+    getTowerModel,
+    getScenery,
+    interpolatedAircraft,
+  )
 
   // =========================================================================
   // 8. Datablock Label Rendering

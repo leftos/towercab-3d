@@ -22,6 +22,8 @@ import MetarOverlay from './components/UI/MetarOverlay'
 import ModelMatchingModal from './components/UI/ModelMatchingModal'
 import { MSFSIndexingModal } from './components/UI/MSFSIndexingModal'
 import { PerformanceHUD } from './components/UI/PerformanceHUD'
+import SceneryBanner from './components/UI/SceneryBanner'
+import ScenerySplash from './components/UI/ScenerySplash'
 import TokenPrompt from './components/UI/TokenPrompt'
 import TopBar from './components/UI/TopBar'
 import TouchControls, { TouchCommandInput } from './components/UI/TouchControls'
@@ -36,25 +38,26 @@ import { useAirportSyncListener } from './hooks/useAirportSyncListener'
 import { usePresenceWebSocket } from './hooks/usePresenceWebSocket'
 import { useRemoteObservations } from './hooks/useRemoteObservations'
 import { useRemoteVnasSubscription } from './hooks/useRemoteVnasSubscription'
+import { useSceneryOfferGate } from './hooks/useSceneryOfferGate'
 import { useTabletDockBehavior } from './hooks/useTabletDockBehavior'
-import { useVnasEvents } from './hooks/useVnasEvents'
+import { startVatsimFeed, useVnasEvents } from './hooks/useVnasEvents'
 import { useVnasSubscription } from './hooks/useVnasSubscription'
 import { aircraftDimensionsService } from './services/AircraftDimensionsService'
 import { airportService } from './services/AirportService'
 import { isMigrationComplete, migrateFromElectron } from './services/MigrationService'
-import { modService } from './services/ModService'
 import { MSFSModelConversionService } from './services/MSFSModelConversionService'
 import { realTrafficService } from './services/RealTrafficService'
 import { settingsSharedWorkerService } from './services/SettingsSharedWorkerService'
+import { loadModsAndFollowScenery } from './services/sceneryChanges'
 import { userVMRService } from './services/UserVMRService'
 import { useAircraftTimelineStore } from './stores/aircraftTimelineStore'
 import { useAirportStore } from './stores/airportStore'
 import { initializeGlobalSettings, useGlobalSettingsStore } from './stores/globalSettingsStore'
 import { useRealTrafficStore } from './stores/realTrafficStore'
 import { useRunwayStore } from './stores/runwayStore'
+import { useSceneryStore } from './stores/sceneryStore'
 import { useSettingsStore } from './stores/settingsStore'
 import { useUIFeedbackStore } from './stores/uiFeedbackStore'
-import { useVatsimStore } from './stores/vatsimStore'
 import { flushPendingGlobalSync } from './stores/viewport'
 import { useViewportStore } from './stores/viewportStore'
 import { useVnasStore } from './stores/vnasStore'
@@ -87,7 +90,6 @@ function App() {
   // Drives auto-collapse of the aircraft panel into its edge-dock strip on
   // tablet-width viewports. Mounted once at the App root.
   useTabletDockBehavior()
-  const startPolling = useVatsimStore((state) => state.startPolling)
   const loadAirports = useAirportStore((state) => state.loadAirports)
   const currentAirport = useAirportStore((state) => state.currentAirport)
   // Cesium token comes from global settings (shared across browsers)
@@ -163,6 +165,10 @@ function App() {
 
   // Touch command modal state (opened from TopBar's MobileToolsFlyout)
   const [showTouchCommand, setShowTouchCommand] = useState(false)
+  const isSceneryOfferClear = useSceneryOfferGate({
+    isTokenPromptOpen: showTokenPrompt,
+    isTouchCommandOpen: showTouchCommand,
+  })
 
   // Keyboard cheatsheet modal state (opened via `?` key, TopBar help button or the settings drawer's request)
   const [showCheatsheet, setShowCheatsheet] = useState(false)
@@ -238,7 +244,12 @@ function App() {
 
         // Step 2: Load mods (tower positions, custom aircraft, etc.)
         updateProgress(2, 0, 'Loading mods...')
-        await modService.loadMods()
+        await loadModsAndFollowScenery()
+        // Fetch the list of official scenery (non-blocking; the store keeps and logs a failure)
+        if (!isRemoteMode()) {
+          void useSceneryStore.getState().start()
+          void useSceneryStore.getState().refresh()
+        }
         updateProgress(2, 100, 'Mods loaded')
 
         // Step 3: Load airport database
@@ -262,7 +273,7 @@ function App() {
         })
         updateProgress(4, 100, 'MSFS detection complete')
 
-        // Step 5: Load user VMR files (from Settings > MSFS Aircraft Models)
+        // Step 5: Load user VMR files (from Settings > Aircraft Models)
         updateProgress(5, 0, 'Loading VMR rules...')
         await userVMRService.loadVMRFiles((status, progress) => {
           updateProgress(5, progress, status)
@@ -299,7 +310,7 @@ function App() {
           } else {
             // VATSIM data source
             updateProgress(6, 0, 'Connecting to VATSIM...')
-            startPolling()
+            startVatsimFeed()
             updateProgress(6, 100, 'Connected to VATSIM')
           }
         }
@@ -335,7 +346,7 @@ function App() {
         })
       }
     }
-  }, [startPolling, loadAirports, updateProgress])
+  }, [loadAirports, updateProgress])
 
   // Auto-select airport from URL params in remote browser mode (e.g., /?airport=KJFK&bookmark=3)
   const selectAirport = useAirportStore((state) => state.selectAirport)
@@ -389,6 +400,8 @@ function App() {
         // Without this, remote browsers that have no local camera history would show a bare default.
         useViewportStore.getState().resetToDefault()
       }
+      // The restored view is where this page starts; the user has moved nothing yet
+      useViewportStore.getState().markCameraUnmoved()
     })
 
     // Persist camera state changes for this URL (debounced, 2s hysteresis)
@@ -634,6 +647,7 @@ function App() {
     <div className="app">
       <TopBar onCommandClick={() => setShowTouchCommand(true)} onHelpClick={openCheatsheet} />
       <UpdateNotification />
+      <SceneryBanner isClear={isSceneryOfferClear} />
       <MetarOverlay />
       <MagnificationIndicator />
       <DataLoadingOverlay />
@@ -679,6 +693,7 @@ function App() {
 
       {/* Touch onboarding (auto-shown after device prompt is dismissed) */}
       <TouchOnboarding />
+      <ScenerySplash isClear={isSceneryOfferClear} />
 
       {/* Keyboard cheatsheet (? key, TopBar help button or the settings drawer) */}
       <KeyboardCheatsheet isOpen={showCheatsheet} onClose={() => setShowCheatsheet(false)} />
