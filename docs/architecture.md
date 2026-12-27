@@ -18,6 +18,7 @@ TowerCab 3D is a React-based desktop application using Tauri 2, featuring dual 3
 | A sample from arrival to the timeline (clocks, drops, ordering), and drawing past the last sample | `src-tauri/src/vnas.rs` (`From<&TowerCabAircraftDto>`) → `stores/vnasStore.ts` (`handleAircraftUpdate`, `nextGroundspeed`) → `stores/aircraftTimelineStore.ts` (`addObservation`, `addObservationBatch`, `admitObservation`, `filterObservationsForSource`, `motionPastSample`, `extrapolatePosition`, `interpolateTimeline`, `survivesPrune`) → `utils/aircraft/samplesEnd.ts` → `utils/aircraft/reportEase.ts` → `hooks/useAircraftInterpolation.ts` (the draw gate) → `tests/motion/samplesEnd.test.ts` → `tests/motion/reportEase.test.ts` → `tests/motion/vnasSilence.test.ts` → `tests/motion/clockStep.test.ts` → `tests/vnasSessionEnd.test.ts`, `tests/vnasStore.groundspeed.test.ts` at the repo root | "Aircraft Data Flow" below |
 | Resting height: learning, type confirmation, very tall and rotorcraft types | `utils/aircraft/restingHeight.ts` → `constants/aircraft-timeline.ts` → `hooks/useAircraftInterpolation.ts` (`typeRestConfirmed`, `contactRestFor`, `restOffsetTarget`) → `stores/aircraftTimelineStore.ts` (`lastTwoHeightsEndingAt`) → `tests/motion/restingHeight.test.ts` → `tests/motion/laneB.test.ts` | "Aircraft Data Flow" below |
 | Change a runway label (Lined Up, Rolling, Roll Out) | `utils/aircraft/runwayStay.ts` → `utils/aircraft/phaseStabilization.ts` → `tests/motion/rollLabels.test.ts` | "State Management" below |
+| How a helicopter or other hovering type is drawn (contact, height over terrain, terrain sampling) | `utils/aircraft/restingHeight.ts` (`isHoveringType`) → `utils/aircraft/hoverContact.ts` → `stores/aircraftTimelineStore.ts` (`silenceAround`, `silentHoverHeight`) → `utils/aircraft/terrainSampling.ts` → `hooks/useGroundAircraftTerrain.ts` → `hooks/useAircraftInterpolation.ts` (`trackHoverType`, `hoverContact`, `hoverRestOffset`, `terrainSampleFor`) → `tests/motion/helicopter.test.ts` | "Aircraft Data Flow" below |
 | The tower cab | `hooks/useTowerModel.ts` → `services/ModService.ts` (`getTowerPlacement`: manifest `modelPosition`, then tower-positions) → `utils/groundedModel.ts` (`addGroundedModel`) → `utils/towerHeight.ts` (`resolveGroundHeight`) → `stores/towerPositioningStore.ts` → `utils/modelOrientation.ts` (`compassToModelHeading`, `towerModelMatrix`) → `utils/nightBrightness.ts` (`cabNightFactor`) | "Hook Call Order" below, step 4c |
 | Where the default 3D camera stands (height, ground, per scenery or tower position) | `services/ModService.ts` (`getDefaultCamera`) → `stores/airportStore.ts` (`defaultEye`, `setTowerGround`) → `hooks/useTowerGround.ts` → `utils/towerHeight.ts` (`heightOverField`, `getTowerPosition`) → `utils/groundedModel.ts` (`terrainReady`) → `hooks/useCesiumCamera.ts` → `stores/viewportStore.ts` (`lookAtPosition`, offsets) → `tests/useTowerGround.test.ts` → `tests/viewportStore.defaultCamera.test.ts` | "Tower Point and Saved Offsets" below |
 | Terrain flattening, reloading the ground, what stands on it following | `hooks/useTerrainFlattening.ts` → `services/AirportPolygonService.ts` → `terrain/FlatteningTerrainProvider.ts` → `utils/terrainCache.ts` (`reloadGlobeTiles`, `announceGroundChange`) → `utils/groundedModel.ts` → `utils/cameraGround.ts` → `tests/useTerrainFlattening.test.ts` | "Hook Call Order" below, step 2a |
@@ -162,7 +163,7 @@ A skipped aircraft loses its last rendered position and reconciliation and, in l
 
 vNAS reports the height of a reference point, not of the wheels, so an aircraft standing still reads a steady height, its resting height R, which varies by type and by simulator.
 
-`utils/aircraft/restingHeight.ts` learns R per aircraft (by normalized callsign) and per normalized aircraft type, each as the median of the last 9 vNAS samples of a fixed-wing type (a rotorcraft never learns one) under 5 kt and from -3 to 16 ft, or to 25 ft for a very tall type (`VERY_TALL_TYPES`: MD11, B742, B743, B744, B748, B74S, BLCF, A388, A124, A225, C5, C5M; `RESTING_HEIGHT_MAX_TALL_SAMPLE_METERS`), 3 samples to learn.
+`utils/aircraft/restingHeight.ts` learns R per aircraft (by normalized callsign) and per normalized aircraft type, each as the median of the last 9 vNAS samples of a fixed-wing type (a hovering type, below, never learns one) under 5 kt and from -3 to 16 ft, or to 25 ft for a very tall type (`VERY_TALL_TYPES`: MD11, B742, B743, B744, B748, B74S, BLCF, A388, A124, A225, C5, C5M; `RESTING_HEIGHT_MAX_TALL_SAMPLE_METERS`), 3 samples to learn.
 
 An aircraft's R is its own, else its type's until it has learned its own (`restingHeightSourceFor` says which).
 
@@ -192,7 +193,7 @@ The rule's per-aircraft memory (`sharedLaneBStateRef`) restarts as at first sigh
 
 The same seek also clears the contact hold below, with or without a learned R and on any switch into or out of replay or imported mode; the drawn resting offset (`sharedRestOffsetStateRef`) restarts with it, so an aircraft with no learned R is drawn at its raw height at once rather than easing a stale offset out.
 
-A backward seek also restarts the drawn offset of an aircraft with a learned R, unless it is a rotorcraft; a forward one does not. While an aircraft has no R, or only an unconfirmed type R, a change of contact eases the drawn height by a smoothstep over 1 s of elapsed display time (`DROP_CONTACT_EASE_MS`, `transitionProgress`); with an own or confirmed type R it eases by a fixed step per frame. A raised rest changes both (below). `updateContact` is exported for tests.
+A backward seek also restarts the drawn offset of an aircraft with a learned R; a forward one does not (hovering types, below, restart on either). While an aircraft has no R, or only an unconfirmed type R, a change of contact eases the drawn height by a smoothstep over 1 s of elapsed display time (`DROP_CONTACT_EASE_MS`, `transitionProgress`); with an own or confirmed type R it eases by a fixed step per frame. A raised rest changes both (below). `updateContact` is exported for tests.
 
 Contact hold (`contactHoldAt`, `startsHold`, `heldOrRuledContact`, `startsInContact` in `useAircraftInterpolation.ts`, for an aircraft with a height, learned R or not): when an aircraft in contact first has its height go over the contact exit height, it stays in contact if the bracket's earlier sample is a still vNAS sample and the bracket moved under 500 m (`CONTACT_HOLD_MAX_ARM_STEP_M`; `TimelineInterpolationResult.bracketStartStopped`, `bracketStartsStopped` in `aircraftTimelineStore.ts`).
 
@@ -204,7 +205,7 @@ After a null height, an aircraft that was in contact at its last height and come
 
 While held, lane B's memory is frozen but for its frame time, so the burst neither drops nor sets a provisional resting height.
 
-A rotorcraft type (`isRotorcraftType`, the generated `constants/rotorcraftTypes.ts`) is never held. A seek, a null height, a playback mode change and removal clear the hold. `tests/motion/contactHold.test.ts` covers it.
+A hovering type (below) is never held. A seek, a null height, a playback mode change and removal clear the hold. `tests/motion/contactHold.test.ts` covers it.
 
 Raised rest (`utils/aircraft/raisedRest.ts`, pure rules; kept per callsign in `restingHeight.ts`, applied in `useAircraftInterpolation.ts`): a simulator can report a parked aircraft tens of feet over its R for the rest of its taxi, so the height such an aircraft is seen standing or taxiing at is taken as what it rests at. Only a named fixed-wing type may have one (`mayHaveRaisedRest`): never a placeholder, a rotorcraft, or the generic `BALL`, `SHIP`, `UHEL` and `GYRO`.
 
@@ -220,7 +221,31 @@ It ends (`endsRaisedRest`, `updateRaisedRest`) once the raised rest itself has c
 
 The drawn height takes off R (nothing without one) plus the raised rest's excess over R: all of the excess up to 50 ft over the raised rest (`RAISED_REST_FADE_START_METERS`), fading linearly to none at 200 ft (`raisedRestShare`), so a climb shows no jump. Taking or dropping one eases over `RESTING_HEIGHT_EASE_MS`, and entering contact over it eases over `DROP_CONTACT_EASE_MS` (`easesContactChange`). `tests/motion/raisedRest.test.ts` covers it.
 
-In contact the aircraft sits on the sampled terrain; airborne it is drawn at the reported height. Lane C draws a vNAS aircraft R lower whenever it has an own or confirmed type R, on the ground and in the air, easing in over 0.25 s (`RESTING_HEIGHT_EASE_MS`) when R is first learned; a raised rest takes more off (above). `interpolatedAltitude` is the drawn height.
+Hovering types (`isHoveringType` in `utils/aircraft/restingHeight.ts`: the rotorcraft types and the generic `BALL`, `SHIP`, `UHEL` and `GYRO`) with a height above ground take none of the contact rules above and never teach a resting height. `utils/aircraft/hoverContact.ts` decides their contact from the steadiness of that height, not from speed. Its `HOVER_*` limits are estimates until a helicopter is recorded.
+
+With an R (the height read standing on the gear), contact is entered below R + 0.5 ft and left above R + 1.5 ft. A steady run confirms R or moves it: at least 3 samples spanning 5 s, within 0.25 ft of each other, none over 16 ft or over 1.5 ft above R (before there is one, above the lowest height read). While there is no R, or only one from before a change of hovering type, 30 s of steadiness at or below 16 ft gives it. In contact R also follows a steady run down.
+
+Samples 2 s or more apart have a silence between them (`HOVER_SILENCE_MIN_MS`). R read across one is open: it works at once, and stays open until 5 s of samples after it confirm it. A lift-off keeps it; a hover gives back the R before (`openRestAfter`). A steady run never crosses a dropout, a silence the aircraft moved through (`endsDropout`).
+
+An aircraft first seen at or below 16 ft and under 5 kt stands on the ground until it rises 1.5 ft or moves half a foot within 5 s; any other starts out of contact. vNAS silence after a sample it stands after (`silenceAround` in `aircraftTimelineStore.ts`), at or below 16 ft, counts as steadiness, since vNAS sends nothing while nothing changes.
+
+The next sample can show otherwise (`afterSilenceBefore`): one further off than the expected roll-out means a dropout, and an R that took the 30 s run stays only when the sample is level with it.
+
+`HoverState` in `useAircraftInterpolation.ts` keeps three things apart. The bounds are the samples at which the type changed, so a seek finds them again. The memory is what reading the samples up to display time gave, read again after a seek. The contact adds the silence since. A seek or other traffic (a playback mode change or loaded timelines, `noteOtherTraffic`) redraws the aircraft with no ease.
+
+The state is dropped with the aircraft, with its hovering type, and on other traffic. A correction from one hovering type to another keeps what was learned; a change from a named type that does not hover starts afresh from the newest sample with a height. A null height ends contact and keeps the memory. Without a height above ground (VATSIM, RealTraffic) a hovering type is drawn like any other aircraft.
+
+vNAS is as silent for a still hover at any height, so `heightAboveGroundAt` keeps the newest sample's height through the silence (`silentHoverHeight`) until a later report shows 5 kt or more, or lies 50 m or more away (`hasLeftHover`). While a report's altitude differs from that sample's by more than 25 ft, the height moves by that difference (`silentHeightAt`).
+
+Out of contact it is drawn at terrain + height above ground - R (R taken as 0 before there is one) up to 100 ft, fading to the reported altitude by 300 ft; without a terrain sample R is taken off the reported altitude. The under-5 kt terrain clamp does not apply to it: contact alone says it is on the ground.
+
+A step eases over `DROP_CONTACT_EASE_MS` (`isOtherHoverDrawing`): another R, a sample coming or going, display time passing the newest height sample either way, and past it each terrain sample that differs and each change of more than 5 ft in one frame in the height above ground (`HOVER_HEIGHT_STEP_METERS`).
+
+Its terrain is sampled while its height above ground is under 300 ft, however high the ground is over the airport (`isTerrainSampled` in `utils/aircraft/terrainSampling.ts`). Samples arrive late, so each is paired with the source's ground of its instant (reported altitude less height above ground, from the observations), where that is the ground at the drawn place (`sourceGroundIsCurrent`). An unpaired one never replaces a paired one (`pairedTerrainAfter`).
+
+Out of contact, `terrainSampleFor` moves the paired sample along by what the source's ground has changed since, so a late sample hides no hill. It does so only while the aircraft is drawn within 10 m of its bracket's position (`SOURCE_GROUND_MAX_OFFSET_METERS`; 2 m while held at its first sample). Farther off, and past the newest height sample (where that ground stands still), the newest terrain sample is used unshifted. `tests/motion/helicopter.test.ts` covers the hovering types.
+
+In contact the aircraft sits on the sampled terrain; airborne it is drawn at the reported height (a hovering type as above). Lane C draws a vNAS aircraft R lower whenever it has an own or confirmed type R, on the ground and in the air, easing in over 0.25 s (`RESTING_HEIGHT_EASE_MS`) when R is first learned; a raised rest takes more off (above). `interpolatedAltitude` is the drawn height.
 
 Datablocks and the Aircraft panel show `InterpolatedAircraftState.reportedAltitude` (also on the shared-worker DTO): the drawn height plus what was taken off it, scaled by one less the terrain blend weight (`groundBlendWeight`).
 
@@ -240,23 +265,27 @@ A still sample reads 0 under `STILL_SPEED_MAX_KTS`. A gap of `SPEED_GAP_MS` (5 s
 
 **Stopped vNAS aircraft.** vNAS sends nothing for an aircraft that stands still, so `aircraftTimelineStore.ts` treats the silence after a stopped vNAS sample as parking (`isStoppedVnasSample`).
 
-A sample is stopped when the aircraft is on the ground (height above ground at most 5 ft over the aircraft's resting height, its raised rest while it has one, that 5 ft being the contact exit height, or at most 5 ft raw while it has neither; a sample without a height is never held) and its last step is under `STOPPED_SPEED_KTS` (2 kt), and either the step before it or its speed over `VNAS_STOP_WINDOW_MS` (3 s) is too.
+A sample is stopped when the aircraft is on the ground (height above ground at most 5 ft over the aircraft's resting height, its raised rest while it has one, that 5 ft being the contact exit height, or at most 5 ft raw while it has neither; for a hovering type, at most 16 ft raw, `HOVER_MAX_REST_METERS`, since vNAS is as silent for a still hover) and its last step is under `STOPPED_SPEED_KTS` (2 kt), and either the step before it or its speed over `VNAS_STOP_WINDOW_MS` (3 s) is too.
 
-A step here runs between samples at least `REPEAT_DELIVERY_MAX_MS` (0.9 s) apart, so copies of one sample never read as a stop.
+A sample without a height is never held. A step here runs between samples at least `REPEAT_DELIVERY_MAX_MS` (0.9 s) apart, so copies of one sample never read as a stop.
 
 Speeds are measured between vNAS samples, never taken from the reported groundspeed. The newest observation, if stopped, is held through the silence: no extrapolation, groundspeed 0, no ground track, vertical rate 0.
 
 A receive interval counts toward the display-delay statistics (`calculateObservationIntervals`, `carriesCadence`) only when both its samples are from one source, it is at most `VNAS_PREFERENCE_THRESHOLD_MS` (30 s), and it is at most `CADENCE_ANY_MOTION_MAX_MS` (3 s) or the aircraft moved across it: at least `STOPPED_SPEED_KTS` (2 kt) for vNAS and the other sources, `VATSIM_MOVING_MIN_SPEED_KTS` (5 kt) for two VATSIM reports, measured from the two positions and never from a reported groundspeed.
 
-An interval between two sources never counts, and the statistics do not depend on the aircraft's type or height. So a line-up wait, a stop the stop test misses, a keyboard stop, a crawl, a hold-short or stale VATSIM reports of a parked aircraft neither raise the delay toward its cap nor play the takeoff roll fast.
+An interval between two sources never counts, and only the still intervals below depend on the aircraft's type or height. So a line-up wait, a stop the stop test misses, a keyboard stop, a crawl, a hold-short or stale VATSIM reports of a parked aircraft neither raise the delay toward its cap nor play the takeoff roll fast.
 
-While the newest sample of the drawn list is stopped (`isNewestStopped`: it is a stopped sample, or it is on the ground and its trailing run of still vNAS steps, of any length each, spans at least `VNAS_STOP_WINDOW_MS`), an interval between two vNAS samples it stood still across, up to 30 s, counts as `VNAS_CADENCE_MS` (1 s) whatever its length, since a parked aircraft's samples come at irregular gaps, and the measured target floors at that plus `DYNAMIC_DELAY_JITTER_BUFFER_MS` (about 1.15 s).
+While the newest sample of the drawn list is stopped (`isNewestStill`), an interval between two vNAS samples it stood still across, up to 30 s, counts as `VNAS_CADENCE_MS` (1 s) whatever its length, since a parked aircraft's samples come at irregular gaps, and the measured target floors at that plus `DYNAMIC_DELAY_JITTER_BUFFER_MS` (about 1.15 s).
+
+Stopped here means a stopped sample, or on the ground with a trailing run of still vNAS steps, of any length each, spanning at least `VNAS_STOP_WINDOW_MS`. A hovering type's height must be level too, since climbing straight up is moving.
 
 Once display time has reached where the aircraft came to rest (`stillRunStartAt`), the delay falls at `DYNAMIC_DELAY_STOPPED_DECREASE_RATE` instead of `DYNAMIC_DELAY_MAX_DECREASE_RATE` (100 ms/s), and at once when every counted interval was a still one. With no interval counting, the target delay stays at its last value, or at the source delay from first sight.
 
 The restart needs no special case: when vNAS resumes, the bracket from the stopped sample to the first later one holds the aircraft where it was drawn (its stopped spot, or where VATSIM showed it during the silence) and moves it to that sample only over the last `VNAS_CADENCE_MS` (1 s) before it, in position, height above ground, heading and track (`bracketFraction`, `rampStartDisplayTime`, `reconciliationFraction` in `aircraftTimelineStore.ts`).
 
-While held it reports groundspeed 0, no track and vertical rate 0, as the parked hold does. After 30 s of vNAS silence the timeline falls back to the mixed VATSIM list. A moving vNAS aircraft that goes quiet is extrapolated or, when taxiing, slowed to a stand (below); VATSIM and RealTraffic aircraft extrapolate (a slow one with a single report waits at it: "One report left", below). `tests/motion/` covers it (`vnasSilence`, `parkedVnas`).
+While held it reports groundspeed 0, no track and vertical rate 0, as the parked hold does. After 30 s of vNAS silence the timeline draws the mixed list (every source, late reports left out), where a hovering type may keep its height (above).
+
+A moving vNAS aircraft that goes quiet is extrapolated or, when taxiing, slowed to a stand (below); VATSIM and RealTraffic aircraft extrapolate (a slow one with a single report waits at it: "One report left", below). `tests/motion/` covers it (`vnasSilence`, `parkedVnas`).
 
 **Taxiing vNAS aircraft whose samples end.** A taxiing aircraft that goes quiet may have stopped without sending a still sample. Past its last sample it moves on for `SAMPLES_END_GRACE_MS` (1 s), slows over `SAMPLES_END_RAMP_MS` (3 s) and stands (`motionPastSample` in `aircraftTimelineStore.ts`; `utils/aircraft/samplesEnd.ts`). It reports the falling speed, then groundspeed 0, no track and vertical rate 0, with its heading unchanged.
 

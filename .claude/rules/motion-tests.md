@@ -15,4 +15,6 @@ A motion fix lands with a red-first assertion there, turning its finding's `it.t
 
 A motion test file loads the store graph and runs its scenarios at the file's top level (`await import(...)`, top-level `const res = await runScenario(...)`), never in a hook or a test body, since collection has no timeout and a hook or test does. `tests/setup/hookBudget.ts` (a `setupFiles` entry in `vitest.config.ts`, so every test file) fails a file that puts more than 250 ms of thread CPU in its `beforeAll` hooks or in a test that evaluates modules, a re-import after `vi.resetModules()` included.
 
+A test file in which the interpolation loop logs a failed frame fails (`tests/setup/interpolationFrames.ts`, a `setupFiles` entry too), since the loop goes on and no test would see it. A hand-made terrain sample carries `latitude`, `longitude` and `paired`.
+
 Vitest hides a passing test's console output when it detects an agent environment; pass `--reporter=default` to see it, or write to a file.

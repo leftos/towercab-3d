@@ -28,6 +28,9 @@ import type { AircraftDataSource } from '@/types/aircraft-timeline'
 /** Type codes that name no type and never key the table */
 const PLACEHOLDER_TYPES = new Set(['', 'UNKN', 'ZZZZ'])
 
+/** Generic designators of craft that hover or float (balloon, airship, ultralight helicopter, gyrocopter) */
+const GENERIC_HOVERING_TYPES: ReadonlySet<string> = new Set(['BALL', 'SHIP', 'UHEL', 'GYRO'])
+
 /** The newest qualifying samples per normalized type code, oldest first (metres) */
 const samplesByType = new Map<string, number[]>()
 
@@ -64,6 +67,16 @@ export function namesType(type: string | null | undefined): type is string {
 }
 
 /**
+ * Whether a type is one of craft that hover: a rotorcraft's or a generic designator of craft that hover or float. Such
+ * an aircraft can stand still in the air, so it has no resting height here; `hoverContact` decides its contact.
+ */
+export function isHoveringType(type: string | null | undefined): boolean {
+  if (isRotorcraftType(type)) return true
+  const key = typeKey(type)
+  return key !== null && GENERIC_HOVERING_TYPES.has(key)
+}
+
+/**
  * Whether `next` names a different type than `previous`: both name a type (neither missing nor a placeholder) and their
  * keys differ, so a case or whitespace difference, or a type named for the first time, is no change.
  */
@@ -97,8 +110,8 @@ function maxSampleMeters(type: string | null | undefined): number {
 }
 
 /**
- * Whether an observation is a resting-height sample: a vNAS sample of a type that is not a rotorcraft (a hover would
- * teach a height above the ground) with a height above ground from RESTING_HEIGHT_MIN_SAMPLE_METERS to the type's
+ * Whether an observation is a resting-height sample: a vNAS sample of a type that does not hover (a hover would teach
+ * a height above the ground) with a height above ground from RESTING_HEIGHT_MIN_SAMPLE_METERS to the type's
  * `maxSampleMeters`, under RESTING_HEIGHT_MAX_GROUNDSPEED_KTS.
  */
 function qualifies(
@@ -109,7 +122,7 @@ function qualifies(
 ): heightM is number {
   return (
     source === 'vnas' &&
-    !isRotorcraftType(type) &&
+    !isHoveringType(type) &&
     heightM !== undefined &&
     Number.isFinite(heightM) &&
     heightM >= RESTING_HEIGHT_MIN_SAMPLE_METERS &&
@@ -129,7 +142,7 @@ function addSample(samplesByKey: Map<string, number[]>, restByKey: Map<string, n
 
 /**
  * Record one observation as a resting-height sample of its aircraft and of its type when it qualifies: a vNAS sample
- * of a type that is not a rotorcraft, with a height above ground from RESTING_HEIGHT_MIN_SAMPLE_METERS to the type's
+ * of a type that does not hover, with a height above ground from RESTING_HEIGHT_MIN_SAMPLE_METERS to the type's
  * `maxSampleMeters` (16 ft, 25 ft for a very tall type), under RESTING_HEIGHT_MAX_GROUNDSPEED_KTS. A placeholder type
  * feeds only the aircraft's own samples.
  *
@@ -158,7 +171,8 @@ export type RestingHeightSource = 'own' | 'type'
 
 /**
  * An aircraft's resting height (metres): the median of its own last RESTING_HEIGHT_SAMPLE_WINDOW samples once it has
- * RESTING_HEIGHT_MIN_SAMPLES, else its type's likewise, with which of the two it is.
+ * RESTING_HEIGHT_MIN_SAMPLES, else its type's likewise, with which of the two it is. A type that hovers has none, not
+ * even one the aircraft learned before its type was named.
  *
  * @returns The resting height and its source, or null while neither the aircraft nor its type has learned one
  */
@@ -166,6 +180,7 @@ export function restingHeightSourceFor(
   callsign: string,
   type: string | null | undefined,
 ): { meters: number; source: RestingHeightSource } | null {
+  if (isHoveringType(type)) return null
   const ownKey = callsignKey(callsign)
   const own = ownKey === null ? undefined : restByCallsign.get(ownKey)
   if (own !== undefined) return { meters: own, source: 'own' }

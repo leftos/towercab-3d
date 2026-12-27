@@ -387,17 +387,18 @@ Every vault runs along its ray from R 142.2, over the kerb, to R 180, over the b
 - The shell's free edge is thin. 0.15 m would do (F).
 - **Steel canopy along the kerb**, R 139.1 to 142, T 216.5 to 275.4: 6.85 m high at the road, falling to 6.2 m at the shell (L). It is a flat corrugated deck on pale steel beams. It hides the feet of the arches from the road, and only the crowns show over it.
 - **Flat strip behind**, R 180.5 to 189.6, T 237.5 to 275.2: roof 5.0 to 5.15 m (L). It roofs the baggage yard. Its south-west side is open and very dark, with carts inside.
-- **Front**: concrete columns with forked arms under the shell, then a dark glass wall with white rails, set back in the shade. How far back is not known; the laser saw only the canopy.
+- **Domes**: 16 low white domes stand on that strip at R 181.5, one behind the middle of each vault from T 241.6 on (L, M).
+- **Front**: concrete columns with curved brackets at R 147.8, one in each valley, and round white posts at R 144.8 under the inner edge of the canopy, which runs on under the shell (M, 0.5 m). Then a dark glass wall with white rails, set back in the shade. How far back is not known; the laser saw only the canopy. A cross brace of two arcs stands between the last two columns in the north.
 - **North-west end**: a low block, u 124 to 142, v 90 to 113, 3 to 4.4 m high, and a shelf 4.2 to 5.25 m high along the hall's end wall (L).
 
 ### End vault and joining blocks
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| End vault, one large wave across v | u 52.2 to 81.6, v -94.8 to -69.9 | eaves 7.1 m, crown **9.25 m** at v -83 | L |
-| Its shape | v -96, -92, -90, -88, -86, -84, -80, -78, -76, -74, -72 | 7.1, 7.45, 8.0, 8.65, 9.1, 9.25, 8.95, 8.4, 7.75, 7.35, 7.15 m | L |
+| End vault, one large wave across v | u 52.2 to 81.6, v -94.8 to -69.9 | eaves 7.1 m, crown **9.27 m** at v -82.5 | L |
+| Its shape, even about v -82.4 | v -94, -92, -90, -88, -86, -84, -82.5, -80, -78, -76, -74, -72 | 7.13, 7.30, 7.68, 8.34, 8.90, 9.21, 9.27, 9.12, 8.72, 8.08, 7.51, 7.22 m | L |
 | Low roof between hall and end vault | u 52 to 81.5, v -69.5 to -62 | 4.5 m | L |
-| Square block behind the hall | corners 35.8, 8.6; 44.1, 28.2; 57.6, 22.3; 53, -2 | 6.6 m, between 6.1 and 7.1 | L, corners from OSM |
+| Square block behind the hall | corners 36.0, -0.5; 36.0, 8.0; 44.0, 27.4; 63.0, 19.6; 55.0, -2.6 | 6.45 m in the west, 7.05 m along the hall | L |
 | Bridge from hall to main block | u 36 to 57, v -13 to 0 | 8.5 m, box 10.1 m at u 42 to 50 | L |
 | Low roof under that bridge | u 38.6 to 56, v -24 to -13 | 4.3 m | L |
 
@@ -409,15 +410,16 @@ Every vault runs along its ray from R 142.2, over the kerb, to R 180, over the b
 | Plant house on it | u 14.5 to 27, v 7.5 to 14.6 | 16.0 m | L |
 | Large ducts | a loop u -16 to 14, v 0 to 13; a second u 6 to 30.7, v 4 to 12 | 14.2 and 16.0 m | L |
 | Pipe run across the roof | u -34 to 36, v -1.5 to 0.5 | 13.0 m | L |
-| Raised strip at the concourse end | u -38.5 to -36, v -19 to 3 | 12.7 m | L |
+| Raised L at the concourse end | u -38.3 to -35.5, v -19.8 to 2.9, and u -45.2 to -38.3, v -19.8 to -13 | 12.6 m | L |
 | North-west wing, main roof | u -30.4 to 18.2, v 35.5 to 87, then u -20.3 to 18.2 to v 117.3 | 7.7 m along u -15, 7.15 m at the west edge, 6.6 m at the north end | L |
-| Upstand at its north end | v 117.3 | 8.5 m | L |
+| Upstand along its north end, and along the narrow part's long sides | v 117.3; u 18.2 from v 86 on; u -20.3 from v 105 on | 8.5 m | L |
 | Upper block on the wing | u 1.6 to 18.2, v 42.6 to 86 | 9.75 m | L |
 | Two plant boxes on that | u 6.2 to 9.6, v 48.7 to 59 and 70 to 80 | 12.6 and 11.6 m | L |
-| Sunshade along the wing's west and north sides | 1.2 m out | 5.2 to 6 m | L |
+| Closed corridor to the boarding bridge at gate 1, along the wing's west side | 1.2 to 2.1 m wide, from v 37 to past the north end | 5.8 m, dipping to 5.4 m at v 90, 6.6 m at v 120 | L, OSM way/1258970892 |
 
-- The eaves of the main block reach well out over its walls, with a pale fascia about 0.8 m deep and a dark underside (F). Its walls stand about 3 m further in; the laser did not see them.
-- The wing is clad in dark blue-green glass and panel, under a white roof ([FAA film](https://www.youtube.com/watch?v=cj-ifgjw68w)).
+- **The main block's roof is a grid of 7 by 7 square umbrellas,** each 10.27 m wide. The lidar shows slits 0.8 m wide and 0.9 m deep between them in all four edges, and photograph 9 of the cultural report shows such umbrellas from inside.
+- Its eaves have a pale fascia about 0.5 m deep and a dark underside that curves down to the wall (M, 0.1 m). The walls stand 3.4 m in, with a glass band from about 7.3 to 10.3 m (M, 0.3 m); the laser did not see them.
+- The wing is clad in blue-grey panel, only a little darker than the concourse's shaded wall, under a white roof. Its north end has one dark glass band, about 2.6 to 5.2 m high ([FAA film](https://www.youtube.com/watch?v=cj-ifgjw68w)).
 
 ### Concourse
 
@@ -432,10 +434,14 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 | Bay on the north side | u -248 to -227.5, out to v 40.6 | 6.6 to 8.3 m | L |
 | Bay on the south side | u -241.4 to -214, out to v 7 | 8.0 m | L |
 | Bay on the slanted part | u -130 to -112, 3 m out on the north side | 8.0 m | L, OSM |
+| Small bay on the north side | u -188 to -180.8, out to v 39.1 | 7.4 m | L |
+| Bay on the outer end | u -265 to -261.7, v 10.7 to 18.2 | 7.5 m | L |
+| Low block on the outer end | u -265.1 to -261.7, v 25 to 31.7 | 3.5 m | L |
+| **12 lamp masts** on the roof's edges | places in the [brief](../briefs/koak-terminal-1.md#lamp-masts) | 21.9 m, the tallest things here | L |
 | Narrow plant boxes across the ridge | u -239 to -235; -165.5 to -162.3; -149 to -143, turned 30 degrees; -63 to -60.2, each about 8 to 9 m long | 11.15, 10.9, 10.45 and 10.45 m | L |
 
-- **The outer end is a gable**: plain pale wall above, a band of dark glass leaning outward at the foot, about 4.3 to 6.4 m high (M, within 0.5 m), and a pale lower storey.
-- The same glass band runs along most of both sides, under a narrow sloped shade that stands 1 m out at 6.6 m (L).
+- **The outer end is a gable**: plain pale wall above, a band of dark glass, and a pale lower storey. **The glass leans outward at its head, not at its foot**: it stands on the wall at about 4.6 m (M, 0.3 m) and is 1.25 m out at 6.2 m. A dark sloping panel leads from there back to the wall at 7.1 m (L; photograph 10 of the cultural report, and films from inside).
+- The same band runs along parts of both sides, with plain wall between. The brief has the stretches.
 - The boarding bridges are not to be built. Where one meets the wall, leave plain wall.
 
 ### Materials and colours
@@ -448,7 +454,7 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 | Main block, wing and concourse roofs | `#D1D4DA` to `#D7D8DF` (2022), burnt out in 2024 | white, `#E4E5E3` |
 | Concourse walls in sun | `#CACABD`, `#D1CFC2` (August 2026) | warm off-white `#CFCCC0` |
 | Main block walls | `#DCDBD1` (August 2026) | the same, a little lighter |
-| Wing walls | `#5F696A` (FAA film, tinted) | dark blue-green glass `#1E3034` |
+| Wing walls | `#5F696A` (FAA film, tinted), beside the concourse's shaded wall at `#78787C` in the same frame | blue-grey panel `#A1ADB1` |
 | Square block's roof | `#D2D0CF` (2022) | pale tan |
 
 - The hall is **greyer than every roof round it**. That difference shows in each picture from the air.
@@ -456,15 +462,15 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 ### At night
 
 - Rows of long white lamps hang under the vaults, inside and over the pavement (photograph 6 of the [cultural report](https://ceqanet.lci.ca.gov/2021050164), and a photo inside of 7 November 2022). A soft white glow in the glass under the canopy is supported.
-- No dated night view from outside was found. Lit concourse windows are inferred.
+- A traveller's film of the kerb before dawn, its file dated 5 October 2024, shows the canopy's underside, the shell and the hall's glass brightly and evenly lit in near white. No night view of the airside was found. Lit concourse windows are inferred.
 - **Red lamps**: none proved. The obstacle file has only the old tower's record (06-001878, 155 ft), which is out of date.
 
 ### What a controller would notice
 
 1. Everything is below the horizon, by 3.1 to 4.3 degrees. Nothing stands in the way.
 2. **The hall's back, not its front.** The tower lies at bearing 317 from it, so its back shows at a slant, with the north-west end: a grey fan of ripples, 8 m high at most, to the left of the wing.
-3. The white wing with its dark glass end is nearest, 920 m off, then the white square of the main block with its ducts.
-4. The concourse runs away to the right, 230 m long, seen from its north side, with the slanted glass band.
+3. The white-roofed wing with its blue-grey walls is nearest, 920 m off, then the white square of the main block with its ducts.
+4. The concourse runs away to the right, 230 m long, seen from its north side, with the slanted glass band, and twelve masts over it.
 5. **Not seen**: the kerb canopy's front, the glass entrance and the south side of the concourse.
 
 ### OpenStreetMap
@@ -479,7 +485,7 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 - Against the lidar the outline is up to 1.5 m too large at the main block and wing, and within 1 m elsewhere.
 - The jet_bridge ways are lines, not buildings.
 - **No model that exists already is touched.** The hangar is more than 300 m away, and the tower and the run-up enclosure are further.
-- Two trailers with a covered walk stand beside the ramp at u 28 to 66, v 30 to 82, 5.4 m high. OSM has neither. They may be left out.
+- Two trailers with a covered walk stand beside the ramp at u 28 to 66, v 30 to 82, 5.4 m high. OSM has them as way/468777903 and way/468777916; both stay.
 
 ## North Field: twin vaulted hangars
 
@@ -728,9 +734,9 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Hangar: south-west doors in detail | mirror the north-east ones; the photo of 5 February 2018 fits the mirror image at two of the joints |
 | Hangar: obstruction lights | none |
 | Hangar: demolition date | build it, and check a newer aerial first |
-| Terminal 1: how far the hall's glass front stands back under the shell | columns at R 146, glass at R 152 |
-| Terminal 1: walls of the main block under the eaves | 3 m in, pale, with one band of dark glass |
-| Terminal 1: window pattern of the wing | blue-green glass from 1 m to the roof edge, uprights every 3 m |
+| Terminal 1: how far the hall's glass front stands back under the shell | columns at R 147.8, glass at R 152 |
+| Terminal 1: walls of the main block under the eaves, on the sides no photo shows | 3.4 m in, pale, with one band of dark glass |
+| Terminal 1: openings of the wing's long sides | blue-grey panel with the few dark openings of the brief |
 | Terminal 1: south side of the concourse, seen in no close photo | mirror the north side |
 | Terminal 1: night look from outside | white glow under the kerb canopy and in the concourse's glass band |
 | Twin hangars: B's doors and the north-west fronts up close | as A's south-east front |

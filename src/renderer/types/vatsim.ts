@@ -236,6 +236,13 @@ export interface InterpolatedAircraftState extends AircraftState {
    */
   heightAboveGround: number | null
   /**
+   * The ground's height in the source's own world at the displayed instant (m, ellipsoidal): reported altitude less
+   * height above ground. Null for a type that does not hover and without a height above ground.
+   */
+  sourceGroundHeight: number | null
+  /** Whether `sourceGroundHeight` is the ground where the aircraft is drawn, not one held from another place's sample */
+  sourceGroundIsCurrent: boolean
+  /**
    * Ground contact decided per frame. From `heightAboveGround` when the source reports it: entered within 3 ft of
    * the aircraft's resting height (its own, else its type's) and left above 5 ft over it once that is learned; until
    * then, entered at or below 16 ft after a descent once a run of samples (3 or more over 2.5 s) moves no more than

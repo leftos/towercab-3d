@@ -91,7 +91,7 @@ At 130 m one metre is 13 pixels at 60 degrees and 56 at 15. At 300 m it is 5.5 a
 | C | 5 and 6 | -156.15 to -1.65 | -83.25 to -44.45 | -116.9, -40.9 |
 | D | 7 | -283.95 to -181.2 | -110.85 to -50.9 | -232.45 |
 
-L, 0.1 m. Hangar 8's end: wall L at u 439.6, overhang as on the others; NAIP puts the finished edge at 440.9, within 0.6 m. A dark line 0.12 m wide crosses block A's roof at u 363.95, a flush cell of `dark_gap` (N).
+L, 0.1 m. Hangar 8's end: wall L at u 439.6, overhang as on the others; NAIP puts the finished edge at 440.9, within 0.6 m. A dark line 0.12 m wide crosses block A's roof at u 363.95 (N). It is built as a flush cell of `roof_white`, 0.40 m wide at tone 0.80: thinner and black it broke into dashes from the cab.
 
 | Part | Blocks A to C | Block D | Basis |
 |---|---|---|---|
@@ -105,10 +105,16 @@ L, 0.1 m. Hangar 8's end: wall L at u 439.6, overhang as on the others; NAIP put
 | Door opening, head | 8.5 | 19.1 | L; P for A to C |
 | Leaves | eight of 8.56 m | eight of 11.49 m | L |
 | Leaf faces, v, from the jamb to the middle | -46.5, -46.9, -47.3, -47.65 | -52.95, -53.45, -54.0, -54.5 | L |
-| Foot of the band, level all round | 11.0 | 21.6 | M; S for D |
+| Foot of the band, level all round | 11.0 | 20.1 | M |
+| Floor before each door, from the leaves to the wall, and at its outer edge | 0.30, 0.25 | 0.50, 0.45 | S |
+| The floor's outer edge, v | -45.20 | -51.65 | S |
 
 - **Soffit** from the eave's foot back to the wall, parallel to the roof.
-- **Each leaf step is an upright face in `dark_gap`.** The face at the jamb is `wall_grey` in the front's shade. Between the two middle leaves a flush dark line 0.08 m wide.
+- **Foot of hangar 7's band:** solved from the roof edges on [Nucor's](https://www.nucorbuildingsystems.com/project-gallery/signature-flight-hangar/) third photo, 19.8 to 20.2 at both corners. The same check on its first photo gives 11.0 for the others.
+- **Each leaf step is an upright face in `plain_white` at tone 0.53,** a grey one. In `dark_gap` a step seen almost edge-on broke into dashes at 1 km. The face at the jamb is `wall_grey` in the front's shade. The line between the two middle leaves is flush, 0.16 m wide, at 0.60 of the leaves' paint.
+- **A dark floor closes the ground before each door,** jamb to jamb, inside the block's closed shape. The satellite picture shows the real roof's white edge there. The leaves start at the floor, which does not run on behind them, and its front face runs down as the skirt.
+- **The floor's paint** is `roof_white` at tone 0.10, its front face and ends at 0.18, since an upright face gets less light in shade. In June sun the floor measures L\* 15 to 31, and it is darker than the leaves at every hour.
+- **Hangar 7's floor lies 0.20 m higher,** because the drawn ground does: with terrain flattening on it stands 0.14 m over h 0 at the near jamb and 0.39 to 0.42 at the far one. A floor at 0.30 was buried there and the white strip showed.
 - **The head's underside** runs back to the leaves and rises 0.1 m on the way. Leaves end 0.05 m above it.
 - **One window in each leaf,** in its middle: 3.2 m wide, from h 1.05 to 2.35, a flush cell of `leaf_glass` (F, both apron photos, 0.3 m). The same on hangar 7 (S).
 - **Colours of the walls:** see "Materials". The band is a change of paint, flush: the lidar shows no step that can be told from the shadow of the eave.
@@ -229,15 +235,15 @@ Eleven, all opaque and single-sided, metallic 0.
 
 | Material | Used on | Base colour | Roughness | Reflection |
 |---|---|---|---|---|
-| `roof_white` | All hangar roofs, office, pen and terminal tops | `#D9DAD8` | 0.90 | 1 |
+| `roof_white` | All hangar roofs, office, pen and terminal tops; **the floors before the doors, shaded 0.10** | `#D9DAD8` | 0.90 | 1 |
 | `band_white` | The band on all four sides, upright ribs | `#D3D4D2` | 0.55 | 1 |
 | `end_pale` | End walls toward the tower under the band, level ribs | `#CFCBC1` | 0.60 | 1 |
 | `wall_grey` | Street walls and the ends away from the tower under the band, level ribs; low buildings; **the front round the doors, shaded 0.74** | `#9FA3A7` | 0.55 | 1 |
-| `plain_white` | Leaves, eaves, closed canopy; soffits shaded 0.80. No image | `#D9DAD8` | 0.60 | 1 |
+| `plain_white` | Leaves, eaves, closed canopy; soffits shaded 0.80, leaf steps 0.53. No image | `#D9DAD8` | 0.60 | 1 |
 | `silver` | Vents, pens, screens, units, blades, beams, posts, lamp boxes. No image | `#B4B9BC` | 0.55 | 1 |
 | `clerestory` | Strip in the street band. No image | `#B9C4CC` | 0.40 | 1 |
-| `dark_gap` | Leaf steps, thin lines, the head's underside. No image | `#3A3C3E` | 0.90 | 1 |
-| `leaf_glass` | Windows in the leaves and the offices. No image | `#161C20` | 0.15 | 2 |
+| `dark_gap` | The head's underside. No image | `#3A3C3E` | 0.90 | 1 |
+| `leaf_glass` | Windows in the leaves and the offices. No image. With 2 they mirrored the sky in shade and turned paler than their leaves | `#161C20` | 0.15 | 0.35 |
 | `hall_glass` | Terminal glass only | `#1E3034` at the sill to `#2A3338` at the head, bars `#8F9498` | 0.15 | 2.3 |
 | `door_lamp` | Lamp lenses only. No image | `#D9DAD8` | 0.40 | 1 |
 
@@ -275,7 +281,7 @@ No night photo was found, so all of it is chosen (S) and UNCONFIRMED.
 
 | Light | Build |
 |---|---|
-| **Door lamps** | Three over each door: above both jambs and above the middle, 24 in all. A box 0.6 by 0.3 by 0.25 m on the grey front, middle at h 9.75 (hangar 7: 20.35). Its outward face is a lens 0.5 by 0.2 m, `door_lamp`, glow (0.66, 0.70, 0.80): cool white at 0.80 |
+| **Door lamps** | Three over each door: above both jambs and above the middle, 24 in all. A box 0.6 by 0.3 by 0.25 m on the grey front, middle at h 9.75, 1.25 m over the head (hangar 7: 19.6, 0.5 m over it, to stay on the grey). Its outward face is a lens 0.5 by 0.2 m, `door_lamp`, glow (0.66, 0.70, 0.80): cool white at 0.80 |
 | **Terminal glass** | Neutral at 0.40: linear (0.40, 0.34, 0.26) at the head, 0.65 of that at the sill, no dark panes |
 | Everything else | Dark. No light through leaf windows, clerestory or offices |
 
@@ -369,8 +375,8 @@ Cameras in u, v and metres above the origin: they take the shift, not the climb.
 6. **The climb:** the front edge at u 430 and at u -150 differs by 1.566 m in the file, within 0.03.
 7. Overhang: a ray up from h 5 meets a soffit at v -45.0 and at v -82.7 (u 288), and at u 440.1 (v -64). Nothing is met at v -44.3 or u 440.8.
 8. Gaps: rays down at v -64 meet nothing at u 4 and u -160; at u 206 and v -60 nothing.
-9. **Leaves,** rays along v at h 5, at the middle of each of the 64 leaves: the faces in the table, mirrored about each opening's middle. Head: at h 8.4 a leaf, at h 8.6 the front wall at v -45.55. On block D at 19.0 and 19.2.
-10. Tones, rays along v at u 288 from the apron: `wall_grey` at h 5 and 10.8, `band_white` at 11.2. Rays along u onto the end at 439.6, v -64: `end_pale` at h 5, `band_white` at 12.
+9. **Leaves,** rays along v at h 5, at the middle of each of the 64 leaves: the faces in the table, mirrored about each opening's middle. Head: at h 8.4 a leaf, at h 8.6 the front wall at v -45.55. On block D at 19.0 and 19.2. **Floors:** a ray down from h 5 before each leaf, 0.25 m outside the wall and 0.65 m inside it, meets `roof_white` at h 0.25 to 0.30, on block D at 0.45 to 0.50.
+10. Tones, rays along v at u 288 from the apron: `wall_grey` at h 5 and 10.8, `band_white` at 11.2. At u -232 `wall_grey` at h 19.9 and `band_white` at 20.3. Rays along u onto the end at 439.6, v -64: `end_pale` at h 5, `band_white` at 12.
 11. Counts: 64 leaf windows, 35 vents, 24 lenses, 20 blades, 9 roof units, 9 pens, 3 screens.
 12. Vents: tops 1.5 m over the roof on A to C, 1.6 on D.
 13. Low roofs: 4.4 at u 40, v -90; 4.4 at u 412, v -90; 4.65 at u -172, v -60; 5.4 at u 183, v -60; 4.85 at u 195, v -58; canopy 9.05 at u 183, v -95.5, and 6.05 at v -79.5.
@@ -378,7 +384,7 @@ Cameras in u, v and metres above the origin: they take the shift, not the climb.
 15. No lettering and no accent: outside the relief no image holds a pixel over C\* 15.
 16. `manifest.json` after all KSJC scripts install, in any order: `tower`, `terminal-b`, `signature-hangars` and whatever else is there; version 1.2.0; `cameraPosition` unchanged. `check_scenery.py --strict scenery/KSJC` passes.
 17. `tower.glb`, `terminal-b.glb` and `card.webp` are the same files as before.
-18. **Two gates are proved by breaking them:** set the climb to 0, and swap two leaves. Gates 6 and 9 must fail.
+18. **Four gates are proved by breaking them:** set the climb to 0, swap two leaves, take the floors away, and put hangar 7's band at 21.6. Gates 6, 9, 9 and 10 must fail.
 
 If a count in 11 disagrees with the tables above, the tables win: report the count and correct the gate.
 
@@ -410,14 +416,14 @@ If a count in 11 disagrees with the tables above, the tables win: report the cou
 | 402 | 37.360040, -121.933350 | 14.35 | 15.14 | 14.25 |
 | 440 | 37.359781, -121.933069 | 14.50 | 15.34 | 14.25 |
 
-The origin's two figures are read between the points at u 10 and 87. Read them again: 13.35 within 0.10 with flattening on, and every other point within 0.25 m of the model's h 0. Then `height` stays 0. A larger miss is reported before any height is changed.
+The origin's two figures are read between the points at u 10 and 87. Read them again: 13.35 within 0.10 with flattening on, and every other point within 0.25 m of the model's h 0. Then `height` stays 0. A larger miss is reported before any height is changed. These points lie on the apron; at the doors the drawn ground is higher, up to 0.42 m over h 0 at hangar 7's far jamb.
 
 20. Trust a load only when two readings some seconds apart agree. On the street side the drawn ground lies 0.3 to 0.7 m over h 0, so feet there are buried a little. That is accepted.
 21. Order: the cab's own view, 60 and 15 degrees, at noon, with the sun under 10 degrees, and at night with darkening on and off. Then 300 m, 1 km and 3 km on bearing 49, 40 m at hangar 8, and straight down with the model off and on. OSM buildings in frame.
 22. In sun: `band_white`, `plain_white` and `end_pale` at most 8 L\* over the lightest OSM wall facing the same way; `roof_white` never over 80 at any hour, the low sun included; every paint under C\* 8.
-23. None of the seven OSM buildings shows. The satellite picture holds the real roofs, and they lie almost under the model's: report any white strip beside a wall with a still, and add no plate.
+23. None of the seven OSM buildings shows. The satellite picture holds the real roofs, and they lie almost under the model's: the floors cover them before the doors. Report any white strip elsewhere with a still, and add no other plate.
 24. Ground line all round with flattening on and off: no gap, nothing floating.
-25. No line or dash through fronts, eaves or end walls at 130 m from the cab, 300 m and 1 km.
+25. No line or dash through fronts, eaves or end walls at 130 m from the cab, 300 m and 1 km. One exception: at 1 km, zoomed to 15 degrees, a leaf step seen almost edge-on may show as a broken line up to 7 L\* off the leaf.
 26. Tower and Terminal B still pass their own cab views, since the airport is published as one.
 
 # UNCONFIRMED, and what is built meanwhile
@@ -427,7 +433,7 @@ The origin's two figures are read between the points at u 10 and 87. Read them a
 | Every light at night | Door lamps and a dim terminal |
 | Hangar 8: doors, band, end wall. The cab's nearest wall has no ground photo | As on the others |
 | End walls toward the tower: pale below the band | As in the two apron photos, which show other hangars |
-| Hangar 7: foot of the band, windows, colours | Band 2.5 m over the door head as on the six; the same paints |
+| Hangar 7: windows, colours | As on the six |
 | Hangar 8's screen and pens: heights | As the older ones |
 | Rib direction and spacing | Band upright, walls level, 0.30 m |
 | Street windows, canopy posts, thickness of blades and slabs | As given |

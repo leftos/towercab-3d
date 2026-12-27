@@ -348,6 +348,8 @@ The January 2025 photo is overcast and close to neutral: the white roof reads `#
 
 Heights are above each hangar's own ground. All L; published figures in the next table.
 
+The [brief](../briefs/ksjc-signature-hangars.md) measured these again and wins: roof edges 14.25 and 12.65 m (hangar 7: 26.05 and 23.63), openings 68.5 m wide in leaves of 8.56 m, and hangar 8's roof to u 440.6.
+
 | Part | Hangars 1 to 6 and 8 | Hangar 7 |
 |---|---|---|
 | Roof | 154.3 x 38.7 m a pair, 77.2 x 38.4 m for hangar 8 | 102.5 x 59.7 m |
@@ -472,7 +474,7 @@ All L, good to 0.1 m in height and 0.3 m in plan.
 | Third tier | the same | point at v 33.6 | 22.1 |
 | Fourth tier, over the street entrance | ±31 | to v 23.8, then in to the bridge | 20.7 |
 | Sunk strips | ±51.6 to ±76.5 | -3.8 to 1.7 | 20.7 |
-| **Kerb canopy**, both sides | ±83, its inner edge running along the triangle | 1.8 to 25.5 | 16.8 to 17.0 |
+| **Kerb canopy**, both sides | ±83, its inner edge running along the triangle | 1.8 to 25.5 | 16.7, with a rim of 17.0 along the kerb |
 | Open stairs down to the street | ±83 to ±95 | 7.7 to 18 | falling from 16.5 to 12.6 |
 | **Bridge to the garage** | ±4.3 | 35 to 49 | 20.7 |
 
@@ -481,7 +483,7 @@ All L, good to 0.1 m in height and 0.3 m in plan.
 - The canopy's two halves differ in nothing but the bridge between them. Its slab is thick: the front edge shows about 1.5 m of pale panel (F).
 - The bridge is a storey high. Its underside is not in the lidar; OSM has 4.2 m of clearance, which fits the street film.
 
-**Roof plant** (L): on the front hall, two walkway-linked groups near u -23 and 21, v -32 to -12. Their large units are 12 x 4 m, top 25.3, at u -23.5 to -11.5, v -26 to -22 and u 10 to 22, v -28.5 to -24.5. Frames beside them end at 24 to 24.7. On the canopy, two units each side near u ±69 and ±56, v 6, top 18.8.
+**Roof plant** (L): on the front hall, two walkway-linked groups near u -23 and 21, v -32 to -12. Their large units are 12 x 4 m, top 25.3, at u -23.5 to -11.5, v -26 to -22 and u 10 to 22, v -28.5 to -24.5. Frames beside them end at 24 to 24.7. **A see-through screen stands round them**, top 25.1, on the line (±36.3, -19.5), (±36.3, -22.1), (±25.9, -32.5) in u and v (L, N). On the canopy, two units each side near u ±69 and ±56, v 6, top 18.8.
 
 ### Northern pier
 
@@ -493,14 +495,14 @@ All L, good to 0.1 m in height and 0.3 m in plan.
 | South head | -169 to -125.2 | back to -13.4 | the same |
 | Door box, north end | -294.5 to -290.7 | -27.4 to -22.5 | 21 |
 | Front box | -264 to -259.5 | -45.3 to -40.9 | 19.8 |
-| Slanting link to the main building | from -125, v -34 to -26.8, to -95, v -10 to -5 | 7.3 m wide, at 45 degrees | 20.0 to 20.2 |
+| Slanting link to the main building | from -125, v -34 to -26.8, to -95, v -10 to -5 | 7.3 m wide, at 45 degrees | **climbs** from 19.65 at u -113 to 21.0 at u -90 |
 
 - **Low plant screens** stand on the roof, tops 21.6 to 22.0, that is 1.8 m high (L). Their boxes: u -278 to -259, v -37 to -17; u -248 to -241 and -223 to -192, v -35.5 to -27.5; u -168.5 to -162, v -37 to -27.5; u -156.5 to -137.5, v -34.5 to -15.5.
 - The units inside end level with the screens or a little higher, about 22.0.
 
 ### Airside front
 
-This is the side the tower sees, from the front and a little to the right. M values come from the film frames at 49.6 s and 51.6 s, good to about 0.5 m in height and 1 m along u; L where marked.
+This is the side the tower sees, from the front and a little to the right. M values come from the film frames at 48.2 s (camera below), 49.6 s and 51.6 s, good to about 0.5 m in height and 1 m along u; L where marked. The frame at 49.6 s reads up to 1 m low beyond u 60.
 
 **Main building, front hall**, u -60 to 60:
 
@@ -512,8 +514,8 @@ This is the side the tower sees, from the front and a little to the right. M val
 | Sill band | 16.3 to 14.8 | mid grey metal; it stands out about 1 m beyond the roof edge (L) |
 | Undercroft | 14.8 to the ground | open, black, with columns and parked equipment |
 
-- **Above and behind it** the middle block's wall, 22.2 to 24.9: light tan from u -40 to 38, dark red-brown for the 8 m on either side.
-- The airport's own [tenant criteria](https://www.flysanjose.com/sites/default/files/tenant_guidelines/SJC%20Tenant%20Improvement%20Design%20Criteria_2019%200415_with_Exhibits.pdf) say the glass wall "is slanted outward". By how much is UNCONFIRMED.
+- **Above it** the screen round the roof plant, light tan, 22.2 to 25.1. Its edge crosses in two frames at u 36.7, v -21.8, on the corner of the frame in the lidar; the dusk film of 2021 shows sky through it. The middle block's wall behind it is dark red-brown.
+- The airport's own [tenant criteria](https://www.flysanjose.com/sites/default/files/tenant_guidelines/SJC%20Tenant%20Improvement%20Design%20Criteria_2019%200415_with_Exhibits.pdf) say the glass wall "is slanted outward". Measured (L): the lower glass leans out 1.4 m from 16.3 up to 18.85, and the upper glass leans back from there, by about 1.1 m for each metre up.
 
 **Main building, sides**, u ±60 to ±82, wall at v -17.7: dark ribbon windows with level pale lines from 21.8 to about 16.8, then a dark red band to about 14, then open or dark (M).
 
@@ -529,13 +531,15 @@ This is the side the tower sees, from the front and a little to the right. M val
 
 - Under the link it is open, on pale piers about 4 m apart. The wall between u -100 and the main building is blank.
 - North of u -200 the same scheme goes on, two more upper windows at least (F, film at 53 s). Their places are UNCONFIRMED.
+- **Four fixed walkways** stand still and are built: from (61, -18) to (78.5, -35.5), (84, -16.5) to (109.5, -29), (-61, -18) to (-61, -38) and (-84, -16) to (-100, -35), tops 19.05 falling to 18.5 (L). So is the corridor at the pier's north end, u -309 to -291, v -43 to -38, top 16.9 to 17.6.
+- **Camera of the frame at 48.2 s**, solved from nine points of the lidar, 2.3 pixels: u 146.8, v -313.2, elevation 25.9, bearing 46.7, 6.5 up, focal length 1816 on 1920 x 1080, lean -7.5.
 - Jet bridges leave the front at u -277, -232, -187, -149, -84, -61, -29, 30, 61 and 84 (L, near ends). They are not built.
 
 ### Street side
 
 The cab sees none of it. From the [walk of 2024](https://www.youtube.com/watch?v=ZCg540IwePk), its first 30 s and second 360, and the walk of March 2026.
 
-- Walls of the triangle, its tiers and the bridge: **dull red-brown panels in level bands about 1.2 m high**, with pale metal lines and narrow dark glass strips between them. Each tier steps back, so the whole reads as stacked slabs.
+- Walls of the triangle, its tiers and the bridge: **dull red-brown panels in level bands about 1.2 m high**, with pale metal lines and narrow dark glass strips between them. Each tier steps back, so the whole reads as stacked slabs. The tiers' edges, 25.0, 23.55, 22.1 and 20.65, lie 1.45 m apart: a panel and a dark strip each (L).
 - The bridge has the same bands and one long dark window in the middle.
 - Under the canopy: round columns clad in stainless steel, near-white soffit, dark shopfront glass. Canopy edge pale grey panels, shaded blue in the films.
 - At u 83 to 95 a wide open stair climbs from the street, beside a white panelled block.
@@ -555,7 +559,7 @@ The cab sees none of it. From the [walk of 2024](https://www.youtube.com/watch?v
 - **Keep** way/25356322, the car park across the street, with its 18 building parts. It has the bridge's landing at u ±12, v 48 to 73.
 - **Keep or hide together with it**: way/95002423, the international building. It touches this one at u 88 to 95, v -11 to -5, and Terminal B's model at u 230.
 - **Keep** way/95002422, the plant block at u 207 to 240, v 2.5 to 21. It touches nothing of this model.
-- **The app may not draw the outlines that have building parts**, by the look guide's section 8. Three of these are such. Look from straight above with the models off before relying on any of them.
+- **The app draws all of these outlines with their parts**, the car park's too (seen in the app on the branch of TC3D-685).
 
 ### The international building beside it
 
@@ -573,7 +577,7 @@ Way/95002423, gates 15 and 16, joins Terminal A to Terminal B. If it is modelled
 | Two gate stubs | 171 to 175 and 226 to 230 | to -30 | 20.2 |
 | Link to Terminal B | 230.5 to 262 | -17 to -3 | 22.4 to 22.7 |
 
-- Airside: off-white panels with one black window strip near u 129 to 146, elevation 20.6 to 22, and one at 16.2 to 17.4 along the corridor. From u 146 on a large blue-grey glass wall, 15.5 to 22.8 (M, film at 49.6 s).
+- Airside: off-white panels with one black window strip at u 125.5 to 143.7, elevation 22.0 to 23.2, and one at 17.8 to 19.0 along the corridor. From u 147 to 229 a large blue-grey glass wall, 17.3 to 23.9, in bays of about 3.05 m, with a low row of panes under it at 14.3 to 15.4 (M, film at 48.2 s).
 - Street side: pale green glass from 16.6 up, off-white panels above it (F, March 2026).
 
 ### The car park behind it
@@ -592,11 +596,11 @@ The December 2025 film looks through haze: its sky reads `#8E9499`, so walls com
 | Main roof | at the white limit in NAIP 2024, `#C3C4C7` in 2022 | white `#EBEBE8` |
 | Pier roof | `#DDD8C6` in NAIP 2024, `#A6A6A2` in 2022: clearly darker than the main roof | pale warm grey `#C9C5BC` |
 | International building, roof | `#C5BFAE` in NAIP 2024 | warm grey `#B5B1A8` |
-| Front fascia | `#625F5D` in the film | `#D0D0CC` |
+| Front fascia | `#6A6D6F` in the film, 0.63 of the international wall's brightness | mid grey `#A6AAAC` |
 | Pier and link wall | `#616564` in the film | off-white `#D9DAD8` |
 | Upper glass, front hall | `#445555` in the film, bluish green | green glass, tint from the street glass `#9DDAD9` of March 2026, much darker |
 | Lower glass | `#363940` in the film | neutral dark glass `#2B3138` |
-| Middle block, tan wall | `#5F5C5C` in the film | light tan `#B8AD9C` |
+| Screen on the front hall | `#5F5C5C` in the film, 0.38 of the international wall's brightness | tan `#968D83` |
 | Red-brown bands | `#664652` in shade, 2024 walk, blue cast | dull red-brown `#7E544F`, the one colour over the neutral limit |
 | Canopy columns | mirror-like steel | stainless row |
 
@@ -612,7 +616,7 @@ The December 2025 film looks through haze: its sky reads `#8E9499`, so walls com
 1. The airside front from bearing 358 to 13.5, 1,040 to 1,285 m off, seen a little from the right. All of it lies below the horizon: the roof by 0.8 to 1.0 degree, the apron by 1.5.
 2. A **long low building in three pieces**: the off-white pier with black window bands on the left, the green and black glass front in the middle, the pale international building on the right.
 3. The brilliant white roof of the main building against the duller pier roof.
-4. The tan and red-brown wall behind it, then the red-brown car park with its stair towers, 0.3 degree under the horizon.
+4. The tan screen on the front hall's roof and the red-brown wall behind it, then the red-brown car park with its stair towers, 0.3 degree under the horizon.
 5. The triangle of roof tiers is seen almost edge-on: the top tier hides the others.
 
 ## Rental-car garage

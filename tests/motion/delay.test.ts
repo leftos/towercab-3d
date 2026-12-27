@@ -79,7 +79,7 @@ it('the still-run cache holds no observation, so a parked run keeps none of its 
     observedAt: T0 + s * 1000,
     receivedAt: T0 + s * 1000 + 80,
   }))
-  tl.stillRunStartAt(parkedRun)
+  tl.stillRunStartAt(parkedRun, false)
   expect(tl.stillRunStartCache.get(parkedRun[3]), 'the newest sample is cached').toBeDefined()
   expect(retainedThroughStillRunCache(parkedRun[3]), 'observations reachable from the newest sample').toEqual([])
 })

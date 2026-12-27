@@ -12,17 +12,13 @@ import {
   CONTACT_ENTER_HEIGHT_METERS,
   CONTACT_EXIT_HEIGHT_METERS,
   DROP_CONTACT_MAX_HEIGHT_METERS,
-  isRotorcraftType,
   RAISED_REST_FADE_END_METERS,
   RAISED_REST_FADE_START_METERS,
   RAISED_REST_MAX_HEIGHT_METERS,
   RAISED_REST_MAX_SPEED_KTS,
 } from '@/constants'
 import type { RaisedRestInput, RaisedRestRun, SettleRun } from '@/types/aircraft-timeline'
-import { type RaisedRest, typeKey } from '@/utils/aircraft/restingHeight'
-
-/** Generic designators of craft that hover or float (balloon, airship, ultralight helicopter, gyrocopter) */
-const GENERIC_HOVERING_TYPES: ReadonlySet<string> = new Set(['BALL', 'SHIP', 'UHEL', 'GYRO'])
+import { isHoveringType, namesType, type RaisedRest } from '@/utils/aircraft/restingHeight'
 
 // The 3 ft span test compares with this tolerance (m), so a run that moves exactly 3 ft passes
 const SETTLE_RANGE_TOLERANCE_METERS = 1e-6 * 0.3048
@@ -33,12 +29,11 @@ export function isSteadyRun(run: SettleRun): boolean {
 }
 
 /**
- * Whether an aircraft of this type may have a raised rest: the type is named and is neither a rotorcraft's nor a
- * generic designator of craft that hover (`GENERIC_HOVERING_TYPES`), which stand still in the air.
+ * Whether an aircraft of this type may have a raised rest: the type is named and is not one of craft that hover
+ * (`isHoveringType`), which stand still in the air.
  */
 export function mayHaveRaisedRest(type: string | null | undefined): boolean {
-  const key = typeKey(type)
-  return key !== null && !isRotorcraftType(type) && !GENERIC_HOVERING_TYPES.has(key)
+  return namesType(type) && !isHoveringType(type)
 }
 
 /**

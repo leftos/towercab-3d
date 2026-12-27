@@ -11,6 +11,7 @@
  */
 import { vi } from 'vitest'
 import { SOURCE_DISPLAY_DELAYS } from '@/constants'
+import type { TerrainData } from '@/hooks/useGroundAircraftTerrain'
 import { angleDiff, arrivalFlight, departureFlight, type LevelPass, type TruthSample, truthAt } from './sim'
 
 type TimelineModule = typeof import('@/stores/aircraftTimelineStore')
@@ -413,15 +414,17 @@ function buildRunwayContext(runwayThr: { x: number; y: number }, fieldBelowGroun
 }
 
 /** Flat terrain under every aircraft below 300 m AGL or 40 kt, the gate useGroundAircraftTerrain uses. */
-function terrainFor(
-  map: AircraftMap,
-  groundEllip: number,
-  terrainHeight: number,
-): Map<string, { height: number; slopeDegrees: number }> {
-  const terrain = new Map<string, { height: number; slopeDegrees: number }>()
+function terrainFor(map: AircraftMap, groundEllip: number, terrainHeight: number): Map<string, TerrainData> {
+  const terrain = new Map<string, TerrainData>()
   for (const e of map.values()) {
     if (e.interpolatedGroundspeed < 40 || e.interpolatedAltitude - groundEllip < 300) {
-      terrain.set(e.callsign, { height: terrainHeight, slopeDegrees: 0 })
+      terrain.set(e.callsign, {
+        height: terrainHeight,
+        slopeDegrees: 0,
+        latitude: e.interpolatedLatitude,
+        longitude: e.interpolatedLongitude,
+        paired: null,
+      })
     }
   }
   return terrain

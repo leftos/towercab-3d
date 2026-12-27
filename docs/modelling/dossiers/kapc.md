@@ -66,9 +66,9 @@ Napa County Airport as it stands: the control tower (about 1965), Skyservice's t
 | Small raised cap in the middle of the roof | 18.8 to **19.15 m** | about 1.8 | L |
 | Roof rim, top of the dark band | **19.0 m** | **4.27** | L |
 | Roof deck inside the rim | 18.55 m | | L |
-| Glass head, foot of the dark band | **17.7 m**, within 0.2 | 4.0 | M |
-| Glass sill, top of the lower dark band | **15.6 m**, within 0.3 | 3.55 | M |
-| **Cab floor** | about 14.7 m | | I |
+| Glass head, foot of the dark band | **17.75 m**, within 0.1 | 3.94 | M |
+| Glass sill, top of the lower dark band | **15.8 m**, within 0.1 | 3.42 | M |
+| **Cab floor** | about 15.0 m | | M |
 | Foot of the cab wall on the deck | 13.7 m | about 3.2 | L, F |
 | Deck | **13.7 m** | **4.95** | L |
 | Shaft, top | 13.4 m | 4.86 | L |
@@ -77,8 +77,8 @@ Napa County Airport as it stands: the control tower (about 1965), Skyservice's t
 | Shaft at the ground | 0 | **6.2** | L |
 
 - **The shaft is a plain taper**: half width 6.2 m less 0.1 m for each metre of height. The fit is good to 0.05 m on all five faces, in both scans.
-- The cab leans outward by about 12 degrees from the deck to the rim, in one slope (M).
-- The black band over the glass is 1.3 m deep and the dark wall under it 1.9 m. Between them the glass is 2.1 m high.
+- The cab leans outward by 14.8 degrees from about 15.0 m to the rim, in one slope; below that its wall is nearly upright (M).
+- The black band over the glass is 1.25 m deep and the dark wall under it 2.1 m. Between them the glass is 1.95 m high.
 - **Two panes to a side**, one post in the middle and one at each corner. That is read in the photo of about 1965 (F); the films do not show the posts clearly.
 - A thin rail runs round the edge of the deck, about 1 m high (F, 1965 and 2026).
 
@@ -86,17 +86,20 @@ Napa County Airport as it stands: the control tower (about 1965), Skyservice's t
 
 | Part | Where | Basis |
 |---|---|---|
-| **Dark slot at each corner**, about 0.35 m wide | from the ground to just under the deck | M; seen at four corners |
+| **Dark slot at each corner**, about 0.35 m wide | from the ground to just under the deck, crossed by a pale panel at each floor, at about 4.0, 6.9 and 9.7 m | M; seen at four corners |
 | Pair of small windows, face 22.6 | middle of the face, 4.0 to 5.5 m high | M |
-| Row of tall dark slots, face 22.6 | at least 0.2 to 2.1 m high, from the corner at 58.6 to the middle and on; a trailer hides the rest | M |
+| Row of tall dark slots, face 22.6 | at least 0.2 to 2.1 m high, from the corner at 58.6 to the middle and on; a trailer hides the rest. Only the three nearest the corner at 58.6 are dark; the other four are paler, as if a blind were down | M |
 | Dark level slit over that row, face 22.6 | 3.0 m high, on the half away from the corner at 58.6 | M |
-| One small window, face 94.6 | 4.5 to 5.4 m, about 2.5 m off the middle | M |
-| One small window, face 166.6 | 7.0 to 8.3 m, about 2.6 m off the middle | M |
+| Pair of small windows, face 94.6 | 4.45 to 5.15 m, about 2.4 m off the middle | M |
+| One small window, face 94.6, on its other half | 7.55 to 8.35 m, about 2.8 m off the middle; first read as on face 166.6 | M |
 | Level band at the top of the ground floor | about 3 m | F |
 
 - **The walls look smooth in 2026.** The photo of about 1965 has one face clad in level boards about 0.3 m high, over a glazed entrance with a louvre band above it; the faces beside it were smooth. The films are too coarse to show such boards.
 - The entrance is probably on the face at 166.6, toward the car park (I).
-- Faces 238.6 and 310.6 are seen only from far off, in the [taxi film](https://www.youtube.com/watch?v=LDa-4OKsM-Q&t=4232s) of April 2026: smooth, a small window near the top left of the one seen square on, and a row of posts at the foot.
+- **Face 310.6 is seen nearly square on** in the [taxi film](https://www.youtube.com/watch?v=LDa-4OKsM-Q&t=4232s) of April 2026 (frames at 108 to 114 s of the clip): a small window near its top left, a wall lamp, a dark canopy from s -1.8 to 0.8, one dark slot next to the corner at 274.6 and four paler ones. Face 238.6 shows only as a narrow plain strip.
+- **Two ledges show in the lidar alone.** On face 166.6 the scan of 2023 has 16 returns at 2.92 to 3.01 m, s -2.02 to 2.56, 0.13 to 0.37 m out, and that of 2019 has 10 at 2.73 to 2.92 m, s -3.39 to 2.65, 0.17 to 0.47 m out. It is the lip under the louvres in the photo of about 1965. On face 238.6 the scan of 2023 has 9 returns at 2.50 to 2.68 m, s -2.67 to 2.10, 0.09 to 0.23 m out.
+- Face 238.6 also has a box like a wall lamp: 3 returns of 2023 at 4.66 to 4.87 m, s 0.74 to 1.53, up to 0.24 m out. The scan of 2019 has no return on that face.
+- The box on the deck before face 310.6 is dark in April 2026, as dark as the cab's wall behind it.
 
 ### What the published heights mean
 
@@ -110,11 +113,11 @@ Napa County Airport as it stands: the control tower (about 1965), Skyservice's t
 
 ### Eye height
 
-**Use 16.2 m above the tower's ground, 22.3 m elevation.** It is good to about 0.5 m, since no source gives the floor.
+**Use 16.5 m above the tower's ground, 22.6 m elevation.** It is good to about 0.3 m, since no source gives the floor directly.
 
-- It lies 0.6 m above the measured sill and 1.5 m under the glass head. The floor is taken 0.9 m under the sill, and the eye 1.52 m above the floor, as the FAA does for siting (the source is in the [KDEN dossier](kden.md)).
-- **For the manifest: 11.5 m**, if the app draws the real ground. The app adds that to its own field elevation, taken here as the published 35.5 ft or 10.8 m ([AirNav](https://www.airnav.com/airport/KAPC)).
-- **The ground the app draws at the tower has not been measured.** Measure it, with terrain flattening on and off, before the value is set.
+- It lies 0.7 m above the measured sill and 1.25 m under the glass head. The floor is taken 0.8 m under the sill, and the eye 1.52 m above the floor, as the FAA does for siting (the source is in the [KDEN dossier](kden.md)).
+- **For the manifest: 12.3 m**, worked out from the ground the app draws. The app adds that to its own field elevation, 35 ft or 10.67 m; the published one is 35.5 ft or 10.8 m ([AirNav](https://www.airnav.com/airport/KAPC)).
+- **The ground the app draws at the tower is 6.5 m with terrain flattening on and 6.04 m with it off.** Measure it again when the terrain changes.
 - Put the eye on the shaft's axis.
 
 ### Position
@@ -142,8 +145,8 @@ The June 2026 film is under an overcast sky. The white parts of the trailer besi
 
 | Part | June 2026, overcast | Build with (F) |
 |---|---|---|
-| Shaft | `#BCB2A4`, `#CCBFB1`, `#D4C5B6` on three faces | warm off-white `#D4CFC4` |
-| Dark band over the glass | `#4B4945` | dark brown-grey `#4A4744` |
+| Shaft | `#BCB2A4`, `#CCBFB1`, `#D4C5B6` on three faces | warm off-white `#CFC8BC` |
+| Dark band over the glass | `#4B4945` | dark brown-grey `#676460`, since the app's tone curve eats dark paint |
 | Dark wall under the glass | `#3A3834` | the same, or a little darker |
 | Corner slots | about the same dark | dark-gap row, `#3A3C3E` |
 | Roof | `#E2D5D1`; white in NAIP | white `#EBEBE8` |
@@ -460,10 +463,10 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 
 | Open point | Build meanwhile |
 |---|---|
-| Tower: ground the app draws, and so the manifest's height | 11.5 m, to be measured |
-| Tower: cab floor and eye height | floor 14.7 m, eye 16.2 m above the tower's ground |
+| Tower: ground the app draws, and so the manifest's height | measured: 12.3 m, see "Eye height" |
+| Tower: cab floor and eye height | floor about 15.0 m, eye 16.5 m above the tower's ground, within 0.3 |
 | Tower: posts and number of panes in the cab today | two panes to a side, one post in the middle |
-| Tower: faces at 166.6, 238.6 and 310.6 close up, and the entrance | smooth, slots at the corners, one small window each; a plain door on 166.6 |
+| Tower: faces at 166.6 and 238.6 close up, and the entrance | smooth, slots at the corners, a ledge and a lamp each, no window; on 166.6 the entrance and louvres of about 1965 |
 | Tower: number and place of the whips, and any at 26.2 m | six whips, tips 20.8 to 22.6 m, 1 to 3 m from the axis |
 | Tower: any lamp at night | none |
 | Both hangars: place on the ground, 3 to 4 m | as given, then compared with the satellite image in the app |

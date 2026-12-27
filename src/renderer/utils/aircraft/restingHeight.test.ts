@@ -122,6 +122,18 @@ describe('the samples it ignores', () => {
     expect(restFt('R22', 'AAL1'), 'its own').toBeNull()
   })
 
+  it.each(['UHEL', 'GYRO', 'BALL', 'SHIP'])('from the generic hovering type %s', (type) => {
+    record(type, [5, 5, 5])
+    expect(restFt(type), "the type's").toBeNull()
+    expect(restFt(type, 'AAL1'), 'its own').toBeNull()
+  })
+
+  it('and what an aircraft learned before its hovering type was named is not read', () => {
+    record('UNKN', [3, 3, 3])
+    expect(learnedRestFt('UNKN', 'AAL1')).toBeCloseTo(3, 9)
+    expect(restFt('R22', 'AAL1')).toBeNull()
+  })
+
   it('samples below -3 ft or above 16 ft are ignored', () => {
     record('A320', [-3.1, 16.1, -3.1, 16.1, -3.1, 16.1])
     expect(restFt('A320')).toBeNull()
@@ -174,6 +186,22 @@ describe('the type key', () => {
     [null, false],
   ])('namesType("%s") is %s', (type, expected) => {
     expect(rest.namesType(type)).toBe(expected)
+  })
+})
+
+describe('the types that hover', () => {
+  it.each<[string | null, boolean]>([
+    ['R22', true],
+    [' uhel ', true],
+    ['GYRO', true],
+    ['BALL', true],
+    ['SHIP', true],
+    ['B738', false],
+    ['UNKN', false],
+    ['ZZZZ', false],
+    [null, false],
+  ])('isHoveringType("%s") is %s', (type, expected) => {
+    expect(rest.isHoveringType(type)).toBe(expected)
   })
 })
 
