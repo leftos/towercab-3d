@@ -194,7 +194,8 @@ All L unless marked. Both roofs slope at 1 to 3.
 | **North hall**, roof | u -60.6 to -38.8, v 31.2 to 59.2 | eaves 7.0 m |
 | Skylight along its ridge | u -50.9 to -48.3, v 31.2 to 59.1 | from 10.3 m at the edges to **10.85 m** |
 | Skylight bars | every 2.25 m along v, 12 panels | M |
-| Box against its south gable | u -51.2 to -47.8, v 29.3 to 31 | 9.75 m |
+| Louvred window in the north hall's tower-side gable | u -50.0 to -48.3 | 5.56 m to the roof's edge, brown level louvres, M |
+| Box against its south gable, gone by July 2025: do not build it | u -51.2 to -47.8, v 29.3 to 31 | 9.75 m |
 | Roof seams | about 0.45 m apart | F |
 
 ### Low roofs
@@ -229,8 +230,8 @@ From the film of 2 December 2026 (M).
 | Solid band | 3.45 to 3.8 m |
 | Doors and glass under it | up to 3.1 m |
 | Rest of the gable | ribbed metal, one level joint at about 3.8 m |
-| **South hall's south wall**, windows under the eave | 5.4 to 6.2 m over the whole length |
-| Hung canopy on that wall | u -61.7 to -18.6, top 3.6 m, 0.2 m thick, about 1.2 m deep, on slanting rods |
+| **South hall's south wall**, windows under the eave | 5.4 to 6.2 m over the whole length; brown level louvres before the glass; the courtyard side has none |
+| Hung canopy on that wall | u -65.8 to -23.3, top 3.75 m, 0.25 m thick, about 2 m deep, on slanting rods |
 | Wall under it | dark recess 2.7 to 3.55 m, then a plain wall with doors |
 | **North hall's side windows**, west side | 5.7 to 6.7 m, v 32.1 to 58.7 |
 | **Main block's front** under the gate canopy | dark glass from 1.1 to 3.3 m over a solid foot, posts every 4.5 m |
@@ -244,18 +245,18 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 
 | Part | Plan, u and v | Height |
 |---|---|---|
-| Pavilion roof | u 12.5 to 19.2, v 27.0 to 41.45 | top **5.55 m** at the road, 5.05 m at the back |
+| Pavilion roof | u 12.5 to 19.2, v 27.0 to 41.45 | top **5.55 m** at the road, 5.05 m at the back; a gutter stands out about 0.1 m behind its back edge |
 | Its edge | | 0.4 m deep |
 | Glass box, road front | u 18.4, v 27.9 to 40.75 | 0.4 to 4.85 m |
 | Cross-bars in the front | | 0.97 and 3.84 m |
 | Posts in the front, v | 28.05, 28.4, 29.3, 29.55, 30.65, 31.75, 32.0, 33.1, 34.1, 34.4, 35.5, 36.55, 36.9, 38.0, 39.05, 39.35, 40.2, 40.5 | |
 | Glass box, side with the doors | v 40.75, u 14.65 to 18.4, posts at 17.35, 16.45 and 15.5 | up to about 4.6 m |
-| Door canopy | u 14.55 to 18.2, v 40.6 to 43.05 | 3.1 to 3.33 m, one post at u 18.35, v 42.7 |
+| Door canopy | u 14.55 to 18.2, v 40.6 to 43.05 | 3.1 to 3.33 m, two posts, u 18.0, v 42.5 and u 14.84, v 42.52 |
 | Concrete foot | under the glass | from the pavement, -0.05 to -0.2, to 0.4 m |
 | Six round lamps under the eave | u 19.2; v 29.3, 31.05, 33.4, 35.7, 38.2 and 40.0 | |
-| East wing's glass wall, north of the door | u 12.6, v 42.0 to 50.9; bays start at 43.4, 45.95 and 48.5 | 1.0 m cross-bar, 3.0 m cross-bar, head 3.9 m |
+| East wing's glass wall, north of the door | u 13.6, v 42.0 to 50.9; bays start at 43.4, 45.95 and 48.5 | 1.0 m cross-bar, 3.0 m cross-bar, head 3.9 m |
 | Beam ends under the eave | v 44.2, 46.6, 49.0 and 51.45 | 3.3 to 3.65 m |
-| East wing's wall, south of the pavilion | u 12.6, v 9 to 28, plain | under the eave |
+| East wing's wall, south of the pavilion | u 13.4, v 9 to 28, plain | under the eave |
 | Walled bench shelter | wall u 18.05, v 12.2 to 18.8 | wall 2.45, roof 2.85 to 3.0 m |
 
 - A concrete ramp with steel rails runs along the front to the doors. The two bronze heads on a stone base are Peanuts figures: leave them out, with the airline signs and the round airport sign.
@@ -277,10 +278,10 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 | Part | Measured | Build with (F) |
 |---|---|---|
 | Ribbed wall panels | `#CDC3A6` sun, June 2026; `#616166` shade, December 2026 | warm grey `#A79F8E` |
-| Hall roofs | `#95959A` between dark seams, and `#2D323C` at a flat angle, December 2026 | dark grey metal `#5F656C` |
+| Hall roofs | `#95959A` between dark seams, and `#2D323C` at a flat angle, December 2026 | dark grey metal `#848584`, as calibrated in the app |
 | Slats | `#60432B` and `#71462C` sun, June 2026 | rust brown `#6B4630` |
 | Main block's front | `#595E62` shade, December 2026 | the wall colour, smooth |
-| South wall | `#D6CDBB` sun, December 2026 | pale beige `#CFC7B5` |
+| South wall | `#D6CDBB` sun, December 2026 | pale beige `#B3AB9C`, as calibrated in the app |
 | Gate canopy | `#C8CBC8`, ribbed, December 2026 | pale grey metal |
 | Flat roofs | burnt out in NAIP 2024 | white `#EBEBE8` |
 | Skylight | green-white in NAIP 2024 | pale green-grey glass |
@@ -476,7 +477,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Tower: beacon lit, its colour and turn | an unlit faded red drum, 0.85 m across, from 22.4 to 23.25 m |
 | Tower: lowest window rows on the airfield face, behind trees | the same rows as on the other faces |
 | Terminal: north walls of the main block and the ticket hall, seen in no photo | plain wall panels |
-| Terminal: north hall's gables, and its east windows from outside | plain panels; windows as on the west side |
+| Terminal: north hall's east windows from outside | windows as on the west side |
 | Terminal: airfield side at night | a soft warm glow in the glazed gable and under the gate canopy |
 | Vine Jet: back wall and south wing, seen in no photo | cream ribbed metal, high windows as on the north wall |
 | Vine Jet and Butler Hangar at night | unlit |

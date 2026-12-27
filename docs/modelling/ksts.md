@@ -1,8 +1,8 @@
 # KSTS: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksts.md), the sizes in the [brief](briefs/ksts-tower.md) of the tower; what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksts.md), the sizes in the briefs of the [tower](briefs/ksts-tower.md) and the [terminal](briefs/ksts-terminal.md); what holds for every model is in [the guide](README.md).
 
-The tower is complete and installed, and has been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off. The terminal beside it is still the app's own OSM building.
+Tower and terminal are installed, and have been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off.
 
 ## Control tower
 
@@ -65,7 +65,7 @@ Built by `scripts/scenery/ksts/tower.py`: 6,900 triangles, 0.6 MB, 11 materials,
 
 ### The card picture
 
-`scenery/KSTS/card.webp` is a still of the app: 70 m from the shaft on bearing 205, 14 m up, aimed at 13 m, field of view 45 degrees, 14:30, no clouds. It is scaled from 1600 by 900 and saved as lossy WebP at quality 85. Take it again when the terminal has its model.
+`scenery/KSTS/card.webp` is a still of the app with both buildings: eye at u -150, v -35 and 22 m, aimed at u -50, v 21.6 and 8 m, field of view 45 degrees, 14:30, no clouds. It is scaled from 1600 by 900 and saved as lossy WebP at quality 85.
 
 ### Still open
 
@@ -77,3 +77,59 @@ Built by `scripts/scenery/ksts/tower.py`: 6,900 triangles, 0.6 MB, 11 materials,
 - **The lamps are steady,** and that the southern one still burns is not proved.
 - **The satellite picture shows the real tower** as a pale patch beside the airfield face and its shadow on the road side.
 - **The foot of the airfield and terminal faces is a plain bay,** since trees and a fence hide it in every photo.
+
+## Terminal
+
+Built by `scripts/scenery/ksts/terminal.py`: 4,874 triangles, 0.36 MB, 12 materials, 5 images. The low roofs with all their outer walls take 1,520 triangles and the two halls 880.
+
+### Measuring the real terminal
+
+- **Two boxes of the lidar are not on the building.** One stood before the north hall's tower-side gable, one on the main roof at u -64, v 56. The films of July 2025 and December 2026 show open air and a small vent there. The lidar was flown while the roof was a building site.
+- **Look at how returns spread, not only at their highest.** In the first box they lay anywhere between 5 and 9.8 m; a real box gives one level. In the second, five returns stood over a flat deck.
+- **Half the lidar returns lie within 0.02 m of both hall roofs,** 0.01 m of the ticket hall's slope, the east wing and the gate canopy, 0.03 m of the skylight, and 0.04 to 0.07 m of the main deck. The pavilion is newer than the lidar.
+- **The outline misses the solved photos by 0.1 to 3.8 pixels at sixteen of eighteen points.** The point 14 pixels off in the close dusk photo was the gutter's end; the roof's own corner fits within 0.25 m. The north hall's tower-side eave is 8 pixels off in the film of December 2026, but fits in the film of July 2025.
+- **A part seen over a roof is only its top.** The gable window was read as three small openings in one frame; the frame 8 s later shows it 4.6 m tall. Look at every frame that passes a part before it goes in a brief.
+- **A band darker in high sun than in shade is in shadow, not painted dark.** The north hall's roof edge is near the roof's grey in July and lighter than the lapped wall in December.
+- **The slat screens reach the canopy.** In the film they look half as high, because the canopy shades their upper half.
+
+### Building it
+
+- **Draw all flat roofs as one shape** made of fields seen from above, with upright steps between them. No roof then runs on hidden behind a wall. Two fields whose heights cross along an edge stop the build: put a corner where they meet.
+- **Give every edge the corners that lie on it.** `Shell` takes flat faces and does so itself, so walls with cells and roofs with breaks join without open edges.
+- **Take a face's normal and its winding from its largest triangle.** A sliver's own normal is noise, and turned a few triangles inside out.
+- **A cell that ends under a sloping head needs its own piece of wall,** or it is cut wrongly at the slope. One that runs up to the roof, as the glazed gable and the louvred window do, needs none: give it a head above the roof.
+
+### Seen in the app
+
+- **A deck behind a rim has to fall by 3 degrees.** From 1 km off and 40 m up, a fall of 0.05 m over 2 m drew dashes through the lapped wall. A fall of 0.13 m over 2.4 m removed them.
+- **A rim's top that falls inward by 9.5 degrees draws no dashes; shading it does not help.** Level tops, shaded to 0.80, drew a broken line along the lapped wall's head on bearings 230 and 290. With a fall of 0.10 m over 0.6 m it is gone at 1 km and at 300 m.
+- **Once the rim is right, look for the next edge behind it.** Two short dashes were left. One came from the main deck, which rose again to its full height at the upstand 15 m behind the rim; the other from the lane, which began level 0.6 m behind the brown panel. The deck now stays low, and the lane falls and comes back over 10 m.
+- **A drawing of matt slats in a glass material mirrors the sky.** In glass the louvre row measured C\* 1 to 2 where the film shows 11.
+- **Matt paint turns grey at a slant too.** The louvres are seen at about 13 degrees to the wall, and in `slat_brown` with reflection 1 they measured C\* 6 on the apron and 3 from the cab. Reflection 0.5 gave 8.5 and 6.
+- **Clear glass turns white-blue at 2 degrees to the wall, whatever is drawn on it.** From 300 m square on to the front, the courtyard windows beside the brown panel measure L\* 70.
+- **Seams need colour as well as relief.** The relief alone gave 1 to 3 L\* of contrast; a line 0.06 m wide at 0.40 of the light gives 16 in the zoomed view from the cab, with no crawl between two stills 0.5 m apart and no false stripes at 300 m or 1 km.
+- **Ground at the origin:** 35.52 m with terrain flattening on and 34.98 m with it off, as in the brief. No gap shows on the airfield, road and tower sides either way; the fabric hall hides the foot of the north side.
+
+| Part, by day | L\* and C\* measured | Brief |
+|---|---|---|
+| Hall roofs in sun, between the seams | 36 to 45, C\* 2 to 3; seams 21 from the cab, zoomed | 36 to 46, under 4 |
+| Ribbed gable; lapped wall | 52 to 54, C\* 7; 52 to 53 | 45 to 54, 7 to 12; 45 to 56 |
+| Tower-side wall | 60 to 61, C\* 5 to 6.5 | 50 to 62, 6 to 12 |
+| Hung canopy's front; roof plant | 61 to 66, C\* 3 to 4; 59, C\* 1 | warm, C\* under 8 |
+| Louvre row, tower side; louvred window | 24 to 25, C\* 6 to 8.5; 25 to 31, C\* 7 to 9 | 22 to 38, C\* 8 and more; 20 to 35 |
+| Brown panel; low wall | 29 to 30, C\* 16; 63 | 22 to 32, 14 to 24; 58 to 68 |
+| White roofs; skylight | 65 to 67; 48 to 57, C\* 9 | 64 to 76; 44 to 60, 5 to 13 |
+| Glass, gable; north hall's shaded east row; its airfield row | 18; 10 to 14; 20 | 12 to 35, the east row from 10 |
+
+- **Three paints were changed once after stills:** `roof_dark` to `#848584`, since the sky made it too blue, `wall_plain` to `#B3AB9C`, which was too warm at night, and `slat_brown`'s reflection to 0.5.
+- **At night with darkening on:** white roofs L\* 17, plain walls 8 to 10 with C\* 6 to 7, ribbed walls 9 with C\* 7.6, skylight 28, unlit panes 2. Lit panes measure 53 to 60 from the cab and the apron and the pavilion 67; lit OSM windows reach 84 to 90.
+
+### Still open
+
+- **The seams fade by 300 m:** 1 L\* of contrast square on from 5 m up, where the films still show them at 100 to 200 m.
+- **A few pale dots are left along the ticket hall's north rim** from 1 km off on bearing 290, 40 m up. The lapped wall's head and the brown panel are clean.
+- **The louvre row is still greyer than in the film from the cab:** C\* 6 against 11.
+- **The louvred window's place along the gable is good to about 0.5 m;** two frames disagree.
+- **The courtyard windows mirror the sky from the airfield,** where the film of July 2025 shows them dark.
+- **The airfield side at night is a guess,** and so are the dark bays: no photo shows them.
+- **When the walkway canopy stands,** look at the gate canopy, the low wall and the slat screens again.
