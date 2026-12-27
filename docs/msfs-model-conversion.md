@@ -763,8 +763,9 @@ The `converterVersion` field tracks which version of the conversion logic was us
 **Implementation:**
 - Python converter: `CONVERTER_VERSION` constant in `convert_fsltl_batch.py`
 - TypeScript frontend: `CONVERTER_VERSION` constant in `MSFSModelConversionService.ts`
+- Rust owner and remote route: `CONVERTER_VERSION` constant in `conversion.rs`
 
-Both must match; the Rust test `conversion::tests::converter_versions_match` checks it. When loading cached models on startup, the frontend deletes GLBs with an old or missing converter version, or with no `source` or `liveryTitle` in their extras, so the model is converted again once when it is next requested.
+All three must match; the Rust test `conversion::tests::converter_versions_match` checks it. When loading cached models on startup, the frontend deletes GLBs with an old or missing converter version, or with no `source` or `liveryTitle` in their extras, so the model is converted again once when it is next requested.
 
 ### Cache Integrity
 
@@ -796,7 +797,7 @@ A folder that could not be read in full (its listing, its `aircraft.cfg` or a `m
 
 Every conversion, from the host window (`convert_msfs_model`) or a remote browser (`POST /api/msfs/convert`), runs through `ConversionOwner` in `src-tauri/src/conversion.rs`, held in Tauri managed state.
 
-It owns the converter lookup (`find_converter`), the job writer, the output-name function, and the Windows job object that kills the converter's whole process tree. There is no other way to start a converter: the batch start, cancel and progress commands, `get_converter_path` and their TypeScript wrappers are gone.
+It owns the converter lookup (`find_converter`), the job writer, the output-name function, and the Windows job object that kills the converter's whole process tree. On other systems a kill ends only the converter's direct child, so a process it started can outlive the kill. There is no other way to start a converter: the batch start, cancel and progress commands, `get_converter_path` and their TypeScript wrappers are gone.
 
 - **Job and result**: the owner writes a JSON job (`job.json`: version, source, texture scale, `gltf_path`, `texture_dirs`, and each livery's title and absolute output path) into a fresh `tc3d-convert-*` folder under the system temp folder and runs `fsltl_converter --job <job> --result <result>`.
 
@@ -809,10 +810,16 @@ It owns the converter lookup (`find_converter`), the job writer, the output-name
   `read_glb_extras` in `msfs.rs` reads the JSON chunk at the length its header declares, and reads no extras from a chunk declaring more than 64 MiB or running past the end of the file.
 
 - **Limits**: at most 2 converters at once in all; remote browsers share 1 of them, so the host always has a slot. A remote caller is allowed 1 conversion in flight per device (IP) and at most 8 remote requests waiting; a request past either is refused at once.
-- **Timeouts**: a converter running past 5 minutes is killed with its process tree and its callers get "timed out". A remote request waiting past 2 minutes for a slot is refused. The host has no queue wait, since its queue is the frontend's (2 at a time).
-- **Shared jobs**: callers asking for the same output file (cache directory plus file name), host or remote, share one job; a job runs on a task the owner spawns, so a caller going away never cancels it. A host joining a remote browser's job promotes it and is never refused; a joining remote takes no remote slot.
-- **Verified output**: a conversion succeeds only when the output file exists and passes the cache scan's GLB check (`is_accepted_glb` in `msfs.rs`: the header length matches the file size). A verified file found after a kill counts as success.
-- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and a GLB already in the cache that passes the check is answered without a converter.
+- **Timeouts**: a converter running past 5 minutes is killed (with its whole process tree on Windows, the direct child only elsewhere) and its callers get "timed out". A remote request waiting past 2 minutes for a slot is refused. The host has no queue wait, since its queue is the frontend's (2 at a time).
+
+  A killed converter that has not ended within 10 s (`KILL_DEADLINE`) is given up: an error is logged and its slot is freed.
+- **Shared jobs**: callers asking for the same output file (cache directory plus file name), host or remote, share one job; a job runs on a task the owner spawns. A host joining a remote browser's job promotes it and is never refused; a joining remote takes no remote slot.
+
+  Closing or reloading a browser tab cancels its conversion only while it is still queued, no other device waits for it and no host ever asked for it. A running conversion finishes and leaves its model.
+- **Verified output**: a conversion succeeds only when the output file exists, passes the cache scan's GLB check (`is_accepted_glb` in `msfs.rs`: the header length matches the file size), embeds the requested `liveryTitle` and is of the current converter version.
+
+  A verified file found after a timeout kill counts as success; a timed-out job that finds only an older file reports the timeout.
+- **Remote requests**: the model is looked up in the host's index first (enabled sources installed in the current Community folder), and a GLB already in the cache that passes the cache scan's check and is of the current converter version is answered without a converter. Any other cached file is converted again.
 
   A model not found while such a source is not yet listed in this session is HTTP 503 with `Retry-After: 30`. A refusal for load is HTTP 503 with `Retry-After: 30`. Remote conversions always use the host's `msfsModels.textureScale`, whatever the request says.
 - **Browser retries**: on a 503 the frontend re-queues that model after `Retry-After` seconds (30 when absent), up to 3 times, then gives up for now without marking the model failed. A remote browser converts 1 model at a time; the desktop converts 2.

@@ -1181,7 +1181,8 @@ fn entry_or_reply(
 }
 
 /// Converts `entry` into `cache_dir` for the remote client at `ip`, answering at once with the
-/// GLB already there when it passes the cache scan's check. Returns the GLB's file name.
+/// GLB already there when it passes the cache scan's check and is of the current converter version;
+/// any other file is converted again. Returns the GLB's file name.
 async fn convert_for_remote(
     owner: &ConversionOwner,
     entry: &SourceModelInfo,
@@ -1192,13 +1193,20 @@ async fn convert_for_remote(
     let request =
         crate::conversion::ConversionRequest::from_index_entry(entry, cache_dir, texture_scale);
     let file_name = request.output_file_name();
-    if crate::msfs::is_accepted_glb(&request.output_dir.join(&file_name)) {
+    if is_current_glb(&request.output_dir.join(&file_name)) {
         return Ok(file_name);
     }
     owner
         .convert(request, Caller::Remote(ip))
         .await
         .map(|converted| converted.file_name)
+}
+
+/// Whether `glb_path` passes the cache scan's check and was written by the current converter version.
+fn is_current_glb(glb_path: &std::path::Path) -> bool {
+    crate::msfs::is_accepted_glb(glb_path)
+        && crate::msfs::read_glb_extras(glb_path)
+            .is_some_and(|extras| extras.converter_version == Some(crate::conversion::CONVERTER_VERSION))
 }
 
 /// The reply to a remote conversion: the GLB's name, a 503 asking the client to come back after
@@ -2711,7 +2719,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn an_accepted_glb_already_cached_is_answered_without_converting() {
-        use crate::conversion::test_support::{write_glb, FakeRunner, TempDir};
+        use crate::conversion::test_support::{write_livery_glb, FakeRunner, TempDir};
 
         let dir = TempDir::new("server-cached");
         let cached = crate::conversion::ConversionRequest::from_index_entry(
@@ -2720,7 +2728,7 @@ mod tests {
             "1k",
         )
         .output_file_name();
-        write_glb(&dir.0.join(&cached));
+        write_livery_glb(&dir.0.join(&cached), "Cached");
         let (runner, control) = FakeRunner::new();
         let owner = ConversionOwner::new(runner);
 
@@ -2730,6 +2738,51 @@ mod tests {
 
         assert_eq!(answer, Ok(cached));
         assert_eq!(control.spawn_count(), 0, "the converter was started");
+    }
+
+    /// Asks for a livery whose cached GLB is of converter version `version`, and expects it to be
+    /// converted again into a GLB of the current version.
+    async fn assert_converted_again(version: Option<u32>) {
+        use crate::conversion::test_support::{write_versioned_glb, FakeExit, FakeRunner, TempDir};
+
+        let dir = TempDir::new("server-outdated");
+        let entry = index_entry("Cached");
+        let name =
+            crate::conversion::ConversionRequest::from_index_entry(&entry, dir.0.clone(), "1k")
+                .output_file_name();
+        write_versioned_glb(&dir.0.join(&name), "Cached", version);
+        let (runner, mut control) = FakeRunner::new();
+        let owner = ConversionOwner::new(runner);
+
+        let ip = IpAddr::from([192, 168, 1, 8]);
+        let convert = async {
+            let exit = FakeExit {
+                success: true,
+                write_glb: true,
+            };
+            control.next_spawn().await.finish.send(exit).expect("waiting");
+        };
+        let (answer, ()) = tokio::join!(
+            convert_for_remote(&owner, &entry, dir.0.clone(), "1k", ip),
+            convert
+        );
+
+        assert_eq!(answer, Ok(name.clone()));
+        let extras = crate::msfs::read_glb_extras(&dir.0.join(&name)).expect("GLB extras");
+        assert_eq!(
+            extras.converter_version,
+            Some(crate::conversion::CONVERTER_VERSION)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cached_glb_of_an_older_converter_is_converted_again() {
+        assert_converted_again(Some(crate::conversion::CONVERTER_VERSION - 1)).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cached_glb_without_a_converter_version_is_converted_again() {
+        assert_converted_again(None).await;
     }
 
     #[test]

@@ -53,6 +53,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - When only the airport's vNAS updates fail to start, the app no longer says the sign-in failed.
 - An aircraft you follow stays in view when it flies beyond the Aircraft Data Radius.
 - FSLTL and AIG models in a Community folder on a network share can now be converted.
+- Closing or reloading the page on another device now frees its place in the queue for converting aircraft models.
+- Aircraft models converted by an older version of the app are now converted again when another device asks for them.
 - Opening or using an inset no longer undoes views, bookmarks, label positions or settings you changed in the main window.
 - Picking a different airport after a restart no longer resets the last airport's saved view and insets.
 - Bookmarks and default views are now always kept after a restart, also when you change nothing else.
