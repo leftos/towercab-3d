@@ -5,21 +5,27 @@
  * 1. State machine with dwell times - phases must persist before confirming
  * 2. Hysteresis - separate enter/exit thresholds prevent oscillation
  * 3. Window-based acceleration - uses timeline history instead of noisy frame-to-frame
- * 4. Multi-signal roll classification - combines acceleration, speed, phase history
- * 5. Trajectory-based go-around detection - verifies actual approach trajectory
+ * 4. The runway stay (runwayStay.ts) - labels an aircraft on the runway for a source that reports every few seconds
+ * 5. Multi-signal roll classification for other sources - combines acceleration, speed, phase history
+ * 6. Go-around check - a sustained approach must have led to it, and height must have been gained
  */
 
 import {
   ACCEL_WINDOW_MAX_SPAN_MS,
   ACCEL_WINDOW_MS,
   ACCELERATION_HYSTERESIS,
+  CLIMBING_THRESHOLD_FPM,
+  DISPLAY_TIME_JUMP_MS,
   DISPLAY_TIME_REGRESSION_TOLERANCE_MS,
   DISTANCE_HYSTERESIS,
-  GO_AROUND_APPROACH_WINDOW_MS,
+  DROP_CONTACT_MAX_HEIGHT_METERS,
   GO_AROUND_CLIMB_FPM,
   GO_AROUND_DISTANCE_NM,
+  GO_AROUND_LOWEST_WINDOW_MS,
+  GO_AROUND_MIN_GAIN_FT,
+  LANDING_ROLL_MIN_EXIT_SPEED_KTS,
   METERS_TO_FEET,
-  MIN_OBSERVATIONS_FOR_ANALYSIS,
+  NEW_APPROACH_MIN_HEIGHT_FT,
   PHASE_DWELL_TIMES,
   ROLL_ACCELERATION_MIN_SPEED_KTS,
   ROLL_PHASE_SCORES,
@@ -28,12 +34,20 @@ import {
 } from '@/constants'
 import type { AircraftObservation } from '../../types/aircraft-timeline'
 import type { InterpolatedAircraftState } from '../../types/vatsim'
-import { haversineDistanceNm } from './geoMath'
+import {
+  advanceStay,
+  calledRolling,
+  type GroundState,
+  isReportedOften,
+  isSparseAt,
+  type RunwayStay,
+  type RunwaySurface,
+  reportedClimbFpm,
+  runwayLabel,
+  type StayFrame,
+  withoutStandInSpeed,
+} from './runwayStay'
 import type { FlightPhase, PhaseDetectionResult, RunwayProximity, SmartSortContext } from './types'
-
-// Minimum speed (kts) before transitioning from landing_roll to taxi
-// Aircraft below this speed can transition; above must stay in landing_roll
-const LANDING_ROLL_MIN_EXIT_SPEED_KTS = 35
 
 // How long a sustained approach stays on record after it was last seen, so a go-around that
 // starts just after the aircraft leaves the approach is still detected.
@@ -67,6 +81,16 @@ interface PhaseStabilizationState {
   approachStartTime: number | null
   approachLastSeenTime: number | null
   wasOnSustainedApproach: boolean
+
+  // Whether an approach was seen since the aircraft last taxied or was called Rolling
+  approachSeen: boolean
+  // The aircraft's time on the runway, null while it is not on one
+  stay: RunwayStay | null
+
+  // Reported altitudes (ft) of the last GO_AROUND_LOWEST_WINDOW_MS, for a source that reports every few seconds
+  altitudes: { timestamp: number; altitudeFt: number }[]
+  // The altitude (ft) it last touched down at, null once it has been NEW_APPROACH_MIN_HEIGHT_FT above that
+  touchdownFt: number | null
 }
 
 /** Map of callsign -> stabilization state */
@@ -90,6 +114,10 @@ function getOrCreateState(callsign: string, initialPhase: FlightPhase, now: numb
       approachStartTime: null,
       approachLastSeenTime: null,
       wasOnSustainedApproach: false,
+      approachSeen: false,
+      stay: null,
+      altitudes: [],
+      touchdownFt: null,
     }
     stabilizationStates.set(callsign, state)
   }
@@ -99,22 +127,23 @@ function getOrCreateState(callsign: string, initialPhase: FlightPhase, now: numb
 /**
  * The phase clock of an aircraft: its display time, which every dwell, sticky exit and history entry runs on. Live
  * display time steps back a little when the timeline re-anchors; up to DISPLAY_TIME_REGRESSION_TOLERANCE_MS the clock
- * holds at its last reading instead, so no timer restarts. A larger step back is a replay scrubbed back: the
- * aircraft's stabilization state is dropped so it starts fresh, and `scrubbedBack` tells the caller to drop what it
- * keeps for the aircraft too.
+ * holds at its last reading instead, so no timer restarts. A larger step back is a replay scrubbed back, and one forward
+ * by more than DISPLAY_TIME_JUMP_MS a replay sought on or an aircraft unseen for that long: the aircraft's stabilization
+ * state is dropped so it starts fresh, and `isRestarted` tells the caller to drop what it keeps for the aircraft too.
  *
  * @param callsign Aircraft callsign
  * @param displayTime The aircraft's displayed instant (ms)
  * @returns The clock reading, and whether the aircraft's state was dropped
  */
-export function phaseClock(callsign: string, displayTime: number): { now: number; scrubbedBack: boolean } {
+export function phaseClock(callsign: string, displayTime: number): { now: number; isRestarted: boolean } {
   const state = stabilizationStates.get(callsign)
-  if (!state) return { now: displayTime, scrubbedBack: false }
-  if (state.lastDisplayTime - displayTime > DISPLAY_TIME_REGRESSION_TOLERANCE_MS) {
+  if (!state) return { now: displayTime, isRestarted: false }
+  const stepMs = displayTime - state.lastDisplayTime
+  if (stepMs < -DISPLAY_TIME_REGRESSION_TOLERANCE_MS || stepMs > DISPLAY_TIME_JUMP_MS) {
     stabilizationStates.delete(callsign)
-    return { now: displayTime, scrubbedBack: true }
+    return { now: displayTime, isRestarted: true }
   }
-  return { now: Math.max(displayTime, state.lastDisplayTime), scrubbedBack: false }
+  return { now: Math.max(displayTime, state.lastDisplayTime), isRestarted: false }
 }
 
 /**
@@ -228,122 +257,22 @@ function accelerationChord(shown: AircraftObservation[], displayTime: number): A
   return { oldest: reached[reached.length - 2], newest: newestReached, count: 2 }
 }
 
-/**
- * Get the observations of the `windowMs` up to the display time; newer ones are not yet shown.
- */
-function getRecentObservations(
-  shown: AircraftObservation[] | undefined,
-  windowMs: number,
-  displayTime: number,
-): AircraftObservation[] {
-  if (!shown) return []
-
-  const windowStart = displayTime - windowMs
-  return shown.filter((obs) => obs.observedAt >= windowStart && obs.observedAt <= displayTime)
-}
-
-// ============================================================================
-// TRAJECTORY ANALYSIS
-// ============================================================================
-
-/**
- * Analyze vertical trajectory from observations.
- */
-function analyzeVerticalTrajectory(observations: AircraftObservation[]): 'climbing' | 'descending' | 'level' {
-  if (observations.length < 2) return 'level'
-
-  const first = observations[0]
-  const last = observations[observations.length - 1]
-  const altitudeChangeFt = (last.altitude - first.altitude) * METERS_TO_FEET
-
-  const timeDeltaMin = (last.observedAt - first.observedAt) / 60000
-  if (timeDeltaMin < 0.1) return 'level'
-
-  const fpm = altitudeChangeFt / timeDeltaMin
-
-  if (fpm > 300) return 'climbing'
-  if (fpm < -300) return 'descending'
-  return 'level'
-}
-
-/**
- * Analyze distance trajectory relative to a runway.
- * Determines if aircraft was closing, opening, or maintaining distance.
- */
-function analyzeDistanceTrajectory(
-  observations: AircraftObservation[],
-  runway: RunwayProximity | null,
-  airportLat: number,
-  airportLon: number,
-): 'closing' | 'opening' | 'stable' {
-  if (observations.length < 2) return 'stable'
-
-  const first = observations[0]
-  const last = observations[observations.length - 1]
-
-  // Use runway threshold if available, otherwise airport center
-  const targetLat = runway ? runway.runway.lowEnd.lat : airportLat
-  const targetLon = runway ? runway.runway.lowEnd.lon : airportLon
-
-  const firstDist = haversineDistanceNm(first.latitude, first.longitude, targetLat, targetLon)
-  const lastDist = haversineDistanceNm(last.latitude, last.longitude, targetLat, targetLon)
-
-  const distChange = lastDist - firstDist
-
-  // More than 0.1nm change is significant
-  if (distChange < -0.1) return 'closing'
-  if (distChange > 0.1) return 'opening'
-  return 'stable'
-}
-
 // ============================================================================
 // GO-AROUND DETECTION
 // ============================================================================
 
 /**
- * Validate go-around using trajectory analysis.
- * More robust than just checking recent phase history.
+ * Whether a raw go-around follows a sustained approach that has not ended in a touchdown, near a runway, and climbs.
  */
 function isValidGoAround(
   aircraft: InterpolatedAircraftState,
-  shown: AircraftObservation[] | undefined,
   nearestRunway: RunwayProximity | null,
   state: PhaseStabilizationState,
-  context: SmartSortContext,
 ): boolean {
-  // 1. Must have been on sustained approach
   if (!state.wasOnSustainedApproach) return false
-
-  // 2. Must be near runway (within 3nm)
   if (!nearestRunway || nearestRunway.distanceNm > GO_AROUND_DISTANCE_NM) return false
-
-  // 3. Check vertical trajectory from the shown observations
-  if (shown) {
-    const recentObs = getRecentObservations(shown, GO_AROUND_APPROACH_WINDOW_MS, aircraft.displayTime)
-    if (recentObs.length >= MIN_OBSERVATIONS_FOR_ANALYSIS) {
-      // Split observations: first half for approach verification, last few for current state
-      const midpoint = Math.floor(recentObs.length / 2)
-      const approachObs = recentObs.slice(0, midpoint)
-      const currentObs = recentObs.slice(-3)
-
-      // Verify approach trajectory: was descending AND closing to runway
-      const wasDescending = analyzeVerticalTrajectory(approachObs) === 'descending'
-      const wasClosing =
-        analyzeDistanceTrajectory(approachObs, nearestRunway, context.airportLat, context.airportLon) === 'closing'
-
-      if (!wasDescending && !wasClosing) return false
-
-      // Verify now climbing
-      const isNowClimbing = analyzeVerticalTrajectory(currentObs) === 'climbing'
-      if (!isNowClimbing) return false
-    }
-  }
-
-  // 4. Current vertical rate check (fallback if timeline is sparse)
   const verticalRateFpm = aircraft.verticalRate * METERS_TO_FEET // m/min to ft/min
-  if (verticalRateFpm < GO_AROUND_CLIMB_FPM * 0.6) return false // Allow some margin
-
-  return true
+  return verticalRateFpm >= GO_AROUND_CLIMB_FPM * 0.6 // Allow some margin
 }
 
 // ============================================================================
@@ -351,17 +280,14 @@ function isValidGoAround(
 // ============================================================================
 
 /**
- * Score the measured acceleration for a roll classification. A dense measurement scores either sign at any speed.
- * A sparse one (not dense, a chord spanning ACCEL_WINDOW_MS) scores either sign only at or above
- * ROLL_ACCELERATION_MIN_SPEED_KTS; any other measurement scores nothing.
+ * Score the measured acceleration for a roll classification: either sign, at or above ROLL_ACCELERATION_MIN_SPEED_KTS.
  */
 function scoreRollAcceleration(
   aircraft: InterpolatedAircraftState,
   shown: AircraftObservation[] | undefined,
 ): { departure: number; landing: number } {
-  const { acceleration, confidence, dense } = computeWindowedAcceleration(shown, aircraft.displayTime)
-  if (confidence <= 0.5) return { departure: 0, landing: 0 }
-  if (!dense && aircraft.interpolatedGroundspeed < ROLL_ACCELERATION_MIN_SPEED_KTS) {
+  const { acceleration, confidence } = computeWindowedAcceleration(shown, aircraft.displayTime)
+  if (confidence <= 0.5 || aircraft.interpolatedGroundspeed < ROLL_ACCELERATION_MIN_SPEED_KTS) {
     return { departure: 0, landing: 0 }
   }
   if (acceleration > ACCELERATION_HYSTERESIS.accelerating.exit) {
@@ -464,12 +390,43 @@ function updateDistanceState(
 // ============================================================================
 
 /**
- * Update approach tracking state for go-around detection.
+ * Track the reported altitudes and the touchdown of an aircraft whose source reports every few seconds. A touchdown ends
+ * the sustained approach: a climb from it is a takeoff and not a go-around.
+ */
+function trackHeight(state: PhaseStabilizationState, altitudeFt: number, now: number, isOnGround: boolean): void {
+  const recent = state.altitudes.filter((entry) => now - entry.timestamp <= GO_AROUND_LOWEST_WINDOW_MS)
+  state.altitudes = [...recent, { timestamp: now, altitudeFt }]
+  if (!isOnGround) return
+  state.touchdownFt = altitudeFt
+  endSustainedApproach(state)
+}
+
+/** Forget the touchdown once the aircraft is NEW_APPROACH_MIN_HEIGHT_FT over it, whichever source reports it by then */
+function clearTouchdownByHeight(state: PhaseStabilizationState, altitudeFt: number): void {
+  if (state.touchdownFt === null) return
+  if (altitudeFt - state.touchdownFt >= NEW_APPROACH_MIN_HEIGHT_FT) state.touchdownFt = null
+}
+
+/** Whether the newest tracked altitude is GO_AROUND_MIN_GAIN_FT or more over the lowest one */
+function hasGainedHeight({ altitudes }: PhaseStabilizationState): boolean {
+  const newest = altitudes.at(-1)
+  if (newest === undefined) return false
+  return newest.altitudeFt - Math.min(...altitudes.map((entry) => entry.altitudeFt)) >= GO_AROUND_MIN_GAIN_FT
+}
+
+function isFinalPhase(phase: FlightPhase): boolean {
+  return phase === 'short_final' || phase === 'long_final'
+}
+
+/**
+ * Update approach tracking state for go-around detection. A final read after a touchdown is a hover or a skip, not a new
+ * approach.
  */
 function updateApproachTracking(state: PhaseStabilizationState, rawPhase: FlightPhase, now: number): void {
-  const isOnApproach = rawPhase === 'short_final' || rawPhase === 'long_final'
+  const isOnApproach = isFinalPhase(rawPhase) && state.touchdownFt === null
 
   if (isOnApproach) {
+    state.approachSeen = true
     if (state.approachStartTime === null) {
       state.approachStartTime = now
     }
@@ -483,10 +440,15 @@ function updateApproachTracking(state: PhaseStabilizationState, rawPhase: Flight
   // Off approach - keep wasOnSustainedApproach true for a short window after the approach
   // was last seen, to catch go-arounds that happen just after touch-and-go
   if (state.approachLastSeenTime !== null && now - state.approachLastSeenTime > GO_AROUND_APPROACH_TTL_MS) {
-    state.wasOnSustainedApproach = false
-    state.approachStartTime = null
-    state.approachLastSeenTime = null
+    endSustainedApproach(state)
   }
+}
+
+/** Forget the sustained approach. */
+function endSustainedApproach(state: PhaseStabilizationState): void {
+  state.wasOnSustainedApproach = false
+  state.approachStartTime = null
+  state.approachLastSeenTime = null
 }
 
 function isRollPhase(phase: FlightPhase): boolean {
@@ -557,12 +519,128 @@ function applyFinalDistance(phase: FlightPhase, distanceState: PhaseStabilizatio
   return distanceState === 'long' ? 'long_final' : phase
 }
 
-/** A go-around the trajectory does not bear out may be a normal departure */
+/** A go-around, which only an airborne aircraft reads, that no sustained approach led to is a normal departure */
 function resolveGoAround(phase: FlightPhase, frame: StabilizationFrame, state: PhaseStabilizationState): FlightPhase {
   if (phase !== 'go_around') return phase
-  if (isValidGoAround(frame.aircraft, frame.shown, frame.nearestRunway, state, frame.context)) return phase
-  const isDeparting = state.confirmedPhase === 'departure_roll' || state.confirmedPhase === 'departing_climb'
-  return isDeparting ? state.confirmedPhase : 'departing_climb'
+  return isValidGoAround(frame.aircraft, frame.nearestRunway, state) ? phase : 'departing_climb'
+}
+
+/**
+ * Whether an aircraft over the runway is on the ground. The source's own contact or ground flag answers first. A climb
+ * counts only while vNAS has not decided contact, or where the ground is read from the height alone (VATSIM).
+ */
+function readGround(aircraft: InterpolatedAircraftState, surface: RunwaySurface, reportedFpm: number): GroundState {
+  const height = aircraft.heightAboveGround
+  if (height != null) {
+    if (surface.onGround) return 'yes'
+    return height <= DROP_CONTACT_MAX_HEIGHT_METERS && reportedFpm <= CLIMBING_THRESHOLD_FPM ? 'maybe' : 'no'
+  }
+  if (!surface.onGround) return 'no'
+  if (aircraft.isOnGround != null) return 'yes'
+  const climbFpm = Math.max(aircraft.verticalRate * METERS_TO_FEET, reportedFpm)
+  return climbFpm > CLIMBING_THRESHOLD_FPM ? 'no' : 'yes'
+}
+
+/** The speed of an aircraft on the runway, its change and whether it is on the ground, from what is drawn and shown */
+function readMotion(
+  aircraft: InterpolatedAircraftState,
+  shown: AircraftObservation[],
+  surface: RunwaySurface,
+): Pick<StayFrame, 'speedKts' | 'acceleration' | 'hasReportedSpeed' | 'ground'> {
+  const reports = withoutStandInSpeed(shown)
+  const first = reports[0]
+  // Held at its first report until the display reaches it, a moving aircraft is drawn standing
+  const isHeld = first !== undefined && aircraft.displayTime < first.observedAt
+  const measuredAt = isHeld ? first.observedAt : aircraft.displayTime
+  const { acceleration, confidence, dense } = computeWindowedAcceleration(reports, measuredAt)
+  return {
+    speedKts: isHeld ? first.groundspeed : aircraft.interpolatedGroundspeed,
+    acceleration:
+      confidence > 0 ? { ktsPerS: acceleration, isMeasured: dense || isSparseAt(reports, measuredAt) } : null,
+    hasReportedSpeed: shown.length >= 2,
+    ground: readGround(aircraft, surface, reportedClimbFpm(reports, measuredAt)),
+  }
+}
+
+/** What this frame tells of the aircraft's stay, or null when it is not on a runway */
+function readStayFrame(
+  { aircraft, context, shown }: StabilizationFrame,
+  surface: RunwaySurface | null,
+  approachSeen: boolean,
+): StayFrame | null {
+  if (surface === null) return null
+  const icao = context.icao.toUpperCase()
+  return {
+    ...readMotion(aircraft, shown ?? [], surface),
+    aligned: surface.aligned,
+    approachSeen,
+    departsOnly: aircraft.departure?.toUpperCase() === icao && aircraft.arrival?.toUpperCase() !== icao,
+  }
+}
+
+/**
+ * Advances the aircraft's stay by one frame and returns the label it gives, or null where it gives none: off the
+ * runway, not aligned with it, or under a source that reports only every 15 s.
+ */
+function resolveStayPhase(
+  state: PhaseStabilizationState,
+  frame: StabilizationFrame,
+  surface: RunwaySurface | null,
+  isFirstSeen: boolean,
+): FlightPhase | null {
+  const stayFrame = readStayFrame(frame, surface, state.approachSeen)
+  state.stay = advanceStay(state.stay, stayFrame, isFirstSeen)
+  if (!isReportedOften(frame.shown, frame.aircraft.displayTime)) return null
+  if (!stayFrame?.aligned || state.stay === null) return null
+  const phase = runwayLabel(state.stay, stayFrame)
+  if (isFirstSeen) {
+    state.confirmedPhase = phase
+    state.candidatePhase = phase
+  }
+  return phase
+}
+
+/** The phase of an aircraft no stay labels, from the raw phase through each stage that may replace it */
+function resolveWithoutStay(
+  rawPhase: FlightPhase,
+  frame: StabilizationFrame,
+  state: PhaseStabilizationState,
+): FlightPhase {
+  // A takeoff that skips or lifts off after a touch and go is not back on final
+  const isSkipping = state.touchdownFt !== null && isFinalPhase(rawPhase)
+  if (isSkipping && state.confirmedPhase === 'departure_roll') return state.confirmedPhase
+  const rolled = resolveRollPhase(rawPhase, frame, state)
+  const distanced = applyFinalDistance(rolled, state.distanceState)
+  const checked = resolveGoAround(distanced, frame, state)
+  return holdLandingRoll(state.confirmedPhase, checked, frame.aircraft.interpolatedGroundspeed)
+}
+
+const TAXI_PHASES: ReadonlySet<FlightPhase> = new Set(['active_taxi', 'stopped_taxi', 'holding_short', 'pushback'])
+
+/**
+ * Whether the aircraft is shown Rolling and a takeoff has begun. While what it was first seen doing is not settled (see
+ * `readGround`), it may still turn out to have landed, whatever it is shown as.
+ */
+function hasBegunTakeoff(state: PhaseStabilizationState, stayPhase: FlightPhase | null): boolean {
+  if (stayPhase !== 'departure_roll' || state.confirmedPhase !== 'departure_roll') return false
+  return state.stay !== null && state.stay.firstSeen === null
+}
+
+/**
+ * Keep the evidence of a landing for a bounce, and forget it once the aircraft is shown taking off again, or on the
+ * ground off the runway.
+ */
+function updateLandingEvidence(
+  state: PhaseStabilizationState,
+  stayPhase: FlightPhase | null,
+  surface: RunwaySurface | null,
+): void {
+  if (state.stay?.landed) state.approachSeen = true
+  if (state.stay && hasBegunTakeoff(state, stayPhase)) {
+    state.stay = calledRolling(state.stay)
+    state.approachSeen = false
+  }
+  if (surface === null && TAXI_PHASES.has(state.confirmedPhase)) state.approachSeen = false
 }
 
 /** Whether the confirmed phase is sticky and was entered too recently to be left */
@@ -573,14 +651,14 @@ function isHeldSticky(state: PhaseStabilizationState, now: number): boolean {
 
 /**
  * The state machine: a phase that stays the candidate for its dwell time is confirmed, unless a sticky confirmed phase
- * still holds. Returns the confirmed phase.
+ * still holds or `isProven` is false, when the label shown stays. Returns the confirmed phase.
  */
-function applyDwell(state: PhaseStabilizationState, phase: FlightPhase, now: number): FlightPhase {
+function applyDwell(state: PhaseStabilizationState, phase: FlightPhase, now: number, isProven: boolean): FlightPhase {
   if (phase !== state.candidatePhase) {
     state.candidatePhase = phase
     state.candidateStartTime = now
   } else if (now - state.candidateStartTime >= PHASE_DWELL_TIMES[phase]) {
-    if (phase !== state.confirmedPhase && !isHeldSticky(state, now)) {
+    if (phase !== state.confirmedPhase && isProven && !isHeldSticky(state, now)) {
       state.confirmedPhase = phase
       state.phaseEntryTime = now
     }
@@ -597,20 +675,20 @@ function applyDwell(state: PhaseStabilizationState, phase: FlightPhase, now: num
  *
  * Takes raw detection and applies:
  * 1. State machine with dwell times
- * 2. Multi-signal roll classification
- * 3. Trajectory-based go-around detection
+ * 2. The runway stay's label, or the multi-signal roll classification
+ * 3. Go-around check
  *
  * @param callsign Aircraft callsign
  * @param rawResult Raw detection result from detectRawFlightPhase
  * @param aircraft Current interpolated aircraft state; its `displayTime` is the clock for every timer and window
  * @param context Smart sort context (airport info, runways)
- * @param shown The aircraft's shown observations for trajectory analysis (`getShownObservations`)
+ * @param shown The aircraft's shown observations its speed is measured over (`getShownObservations`)
  * @param nearestRunway Nearest runway proximity info
  * @returns Stabilized phase
  */
 export function stabilizePhase(
   callsign: string,
-  rawResult: PhaseDetectionResult,
+  rawResult: PhaseDetectionResult & { runwaySurface: RunwaySurface | null },
   aircraft: InterpolatedAircraftState,
   context: SmartSortContext,
   shown: AircraftObservation[] | undefined,
@@ -619,8 +697,14 @@ export function stabilizePhase(
   // Dwell, sticky exits and approach tracking run on the phase clock (the displayed instant), not the wall clock
   const { now } = phaseClock(callsign, aircraft.displayTime)
   const rawPhase = rawResult.phase
+  const isFirstSeen = !stabilizationStates.has(callsign)
   const state = getOrCreateState(callsign, rawPhase, now)
   state.lastDisplayTime = now
+
+  const reportsOften = isReportedOften(shown, aircraft.displayTime)
+  const altitudeFt = aircraft.reportedAltitude * METERS_TO_FEET
+  if (reportsOften) trackHeight(state, altitudeFt, now, rawResult.runwaySurface?.onGround ?? false)
+  clearTouchdownByHeight(state, altitudeFt)
 
   // Update approach tracking for go-around detection
   updateApproachTracking(state, rawPhase, now)
@@ -629,13 +713,15 @@ export function stabilizePhase(
   state.distanceState = updateDistanceState(state.distanceState, rawResult.runwayDistance)
 
   const frame = { aircraft, context, shown, nearestRunway }
-  const rolled = resolveRollPhase(rawPhase, frame, state)
-  const distanced = applyFinalDistance(rolled, state.distanceState)
-  const checked = resolveGoAround(distanced, frame, state)
-  const held = holdLandingRoll(state.confirmedPhase, checked, aircraft.interpolatedGroundspeed)
+  const stayPhase = resolveStayPhase(state, frame, rawResult.runwaySurface, isFirstSeen)
+  const phase = stayPhase ?? resolveWithoutStay(rawPhase, frame, state)
 
   // Track roll entry before updating phase
-  updateRollTracking(state, state.confirmedPhase, held, aircraft.interpolatedGroundspeed)
+  updateRollTracking(state, state.confirmedPhase, phase, aircraft.interpolatedGroundspeed)
 
-  return applyDwell(state, held, now)
+  // A source that reports every 15 s cannot show the height gained in time, so its go-around needs no such proof
+  const isProven = phase !== 'go_around' || !reportsOften || hasGainedHeight(state)
+  const confirmed = applyDwell(state, phase, now, isProven)
+  updateLandingEvidence(state, stayPhase, rawResult.runwaySurface)
+  return confirmed
 }

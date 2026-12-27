@@ -7,7 +7,9 @@ paths:
 
 # Aircraft motion regression suite
 
-`tests/motion/` drives the interpolation hook, the timeline store, the phase detector and the gear and surface (spoiler, reverser, wheel) controllers with synthetic VATSIM (15 s) and vNAS (1 Hz) flights and compares each frame with truth. Run it with `pnpm vitest run tests/motion` through the gate; `MOTION_REPORT=1` writes `.tmp/motion/report.txt`.
+`tests/motion/` drives the interpolation hook, the timeline store, the phase detector and the gear and surface (spoiler, reverser, wheel) controllers with synthetic VATSIM (15 s), vNAS (1 Hz) and RealTraffic flights and compares each frame with truth. Run it with `pnpm vitest run tests/motion` through the gate; `MOTION_REPORT=1` writes `.tmp/motion/report.txt`.
+
+A phase test's shown observations carry their `source`: only `vnas` and `realtraffic` ones are labelled by the runway stay (`isReportedOften`), and any other takes the VATSIM rule.
 
 A motion fix lands with a red-first assertion there, turning its finding's `it.todo` into an `it`.
 

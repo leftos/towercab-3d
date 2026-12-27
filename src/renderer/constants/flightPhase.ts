@@ -57,11 +57,44 @@ export const STOPPED_SPEED_KTS = 2
 export const ROLL_MIN_SPEED_KTS = 15
 
 /**
- * Drawn groundspeed at or above which a sparse acceleration measurement (not dense, a chord spanning ACCEL_WINDOW_MS)
- * scores a roll, either sign: no aircraft taxis this fast, so a change of speed above it is a takeoff or landing roll.
- * A dense measurement scores at any speed.
+ * Drawn groundspeed at or above which the measured acceleration of a source that reports every 15 s scores a roll,
+ * either sign: no aircraft taxis this fast, so a change of speed above it is a takeoff or landing roll.
  */
 export const ROLL_ACCELERATION_MIN_SPEED_KTS = 40
+
+/**
+ * Speed (kt) at or above which an aircraft on the runway with no evidence of a landing is taking off. Measured: no
+ * line-up of a 71-minute vNAS recording came onto the runway faster than 26 kt.
+ */
+export const ROLL_CERTAIN_SPEED_KTS = 40
+
+/**
+ * Acceleration (kt/s) over which an aircraft on the runway at ROLL_MIN_SPEED_KTS or more takes off, for a source that
+ * reports every few seconds. An estimate over the speed noise: 1 kt of noise in each of two reports 3 s apart spreads
+ * the reading by about 0.5 kt/s, and a false Rolling holds for about 20 s.
+ */
+export const ROLL_MIN_ACCELERATION_KTS_PER_S = 1
+
+/**
+ * Speed (kt) a landed aircraft must gain over its lowest since the landing before it reads as taking off again.
+ * Measured: the largest false rise in the rollouts of a 71-minute vNAS recording was 18 kt.
+ */
+export const LANDED_ROLL_MIN_GAIN_KTS = 20
+
+/**
+ * Spacing of reports (ms) from which one pair of them is enough to tell an acceleration: the 4 s window never holds
+ * the four a denser source is averaged over. An estimate, under RealTraffic's default 3 s poll.
+ */
+export const SPARSE_REPORT_SPACING_MS = 2000
+
+/** Speed (kt) over which a landing roll is not left for a taxi phase, and an aircraft off the runway's line not taxiing */
+export const LANDING_ROLL_MIN_EXIT_SPEED_KTS = 35
+
+/**
+ * Change of speed (kt/s) from an aircraft's first report to its second over which the first speed was a stand-in. An
+ * estimate, above the 6.3 kt/s of the hardest slowing measured in a 71-minute vNAS recording.
+ */
+export const FIRST_REPORT_MAX_STEP_KTS_PER_S = 10
 
 /**
  * Height above the field (feet) below which an aircraft over the runway counts as touched down when its source
@@ -193,8 +226,14 @@ export const STICKY_PHASE_EXIT_TIMES: Partial<Record<FlightPhase, number>> = {
  */
 export const DISPLAY_TIME_REGRESSION_TOLERANCE_MS = 5000
 
+/**
+ * Step forward of an aircraft's display time (milliseconds) between two readings over which it starts afresh, as after
+ * a replay sought on. An estimate, longer than any feed's spacing (VATSIM's 15 s).
+ */
+export const DISPLAY_TIME_JUMP_MS = 30000
+
 // ============================================================================
-// WINDOW SIZES FOR TRAJECTORY ANALYSIS
+// TIME WINDOWS
 // ============================================================================
 
 /** Window size for computing windowed acceleration (milliseconds) */
@@ -208,11 +247,20 @@ export const ACCEL_WINDOW_MS = 4000
  */
 export const ACCEL_WINDOW_MAX_SPAN_MS = 20000
 
-/** Window size for go-around approach trajectory analysis (milliseconds) */
-export const GO_AROUND_APPROACH_WINDOW_MS = 10000
+/**
+ * Height (ft) an aircraft must have gained over its lowest of GO_AROUND_LOWEST_WINDOW_MS before it goes around, for a
+ * source that reports every few seconds. An estimate: a gust or a glidepath correction on final gains less.
+ */
+export const GO_AROUND_MIN_GAIN_FT = 100
 
-/** Minimum observations needed for trajectory analysis */
-export const MIN_OBSERVATIONS_FOR_ANALYSIS = 3
+/** How far back the lowest height of a go-around is looked for (milliseconds). An estimate. */
+export const GO_AROUND_LOWEST_WINDOW_MS = 30000
+
+/**
+ * Height (ft) over the place an aircraft touched down that it must reach before it can be on an approach again. An
+ * estimate, above a hover or a skip and under a circuit.
+ */
+export const NEW_APPROACH_MIN_HEIGHT_FT = 200
 
 /** Sustained approach threshold before go-around is possible (milliseconds) */
 export const SUSTAINED_APPROACH_THRESHOLD_MS = 8000

@@ -7,7 +7,6 @@
 // Flight phase detection
 export {
   cleanupPhaseHistory,
-  clearPhaseHistory,
   detectFlightPhase,
 } from './flightPhaseDetector'
 
