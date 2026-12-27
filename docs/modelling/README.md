@@ -6,6 +6,7 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 
 ## Order of work
 
+0. **Look through a film by its keyframes.** For a contact sheet, `ffmpeg -skip_frame nokey -i <film>` decodes only the keyframes, minutes faster on a long film. Where the exact frame matters, seek with `-ss` before `-i`.
 1. **Read the dossier's numbers against each other.** Heights that do not add up, or a plan that does not match the OSM footprint, go back before anything is built.
 
    Official scenery is measured only on free sources: NAIP aerial photos (public domain), public laser scans and FAA records. Where none of them shows a building yet, Copernicus Sentinel-2 pictures may place it and give its outline; a pixel is 10 m, so check it again on the next NAIP photo, and give the credit "Contains modified Copernicus Sentinel data" with its year. Sizes and colours may be read off ground photos; the picture itself is never used, neither as a texture nor as traced artwork. Esri, Google and Bing imagery is never measured, since their terms do not allow publishing data taken from it.
