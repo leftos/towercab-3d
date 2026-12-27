@@ -281,6 +281,8 @@ describe('importing what was exported', () => {
     expect(exportableValues()).toEqual(defaults)
     // The file asks for RealTraffic, which is taken only where a key is stored
     useGlobalSettingsStore.setState({ realtraffic: { ...shared().realtraffic, licenseKey: 'made-up' } })
+    // And Google Maps, which is taken likewise
+    useGlobalSettingsStore.setState({ imagery: { ...shared().imagery, googleMapsApiKey: 'made-up' } })
 
     const result = await importAll(data)
 
@@ -364,9 +366,11 @@ describe('importing a part of a file', () => {
   })
 
   it("takes one imagery provider's colors and the chosen provider, and leaves the other's colors", async () => {
+    useGlobalSettingsStore.setState({ imagery: { ...shared().imagery, googleMapsApiKey: 'made-up' } })
     await importAll(fileWith({}, { imagery: { provider: 'google', googleAdjustments: { saturation: 1.5 } } }))
     expect(shared().imagery).toEqual({
       ...DEFAULT_GLOBAL_SETTINGS.imagery,
+      googleMapsApiKey: 'made-up',
       provider: 'google',
       googleAdjustments: { ...DEFAULT_GLOBAL_SETTINGS.imagery.googleAdjustments, saturation: 1.5 },
     })
@@ -516,6 +520,19 @@ describe('values a file may not set', () => {
       message: 'Nothing was imported: 1 setting was left out because its value was not valid.',
     })
     expect(shared().imagery.provider).toBe('google')
+  })
+
+  it('leaves Google Maps out where no Google key is stored, and takes the rest', async () => {
+    const result = await importAll(
+      fileWith({}, { imagery: { provider: 'google', googleAdjustments: { saturation: 1.5 } } }),
+    )
+    expect(result).toMatchObject({
+      success: true,
+      complete: false,
+      message: 'Imported, but 1 setting was left out because its value was not valid.',
+    })
+    expect(shared().imagery.provider).toBe('cesium')
+    expect(shared().imagery.googleAdjustments.saturation).toBe(1.5)
   })
 
   it('takes an unlimited model cache', async () => {

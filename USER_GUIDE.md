@@ -892,7 +892,7 @@ In a remote browser, Updates, Import / Export Settings and Repair Settings Migra
 
 #### Import and Export Settings
 
-Both windows show a tree with a tick box for each part: the settings by category and section as in the drawer, **Views and panels** (METAR overlay, Aircraft Panel size, followed-aircraft pinning, answered prompts, default, recent and favorite airports, imagery provider), and each airport's saved views.
+Both windows show a tree with a tick box for each part: the settings by category and section as in the drawer, **Views and panels** (METAR overlay, Aircraft Panel size, followed-aircraft pinning, answered prompts, default, recent and favorite airports, imagery provider; Google Maps is taken only where a Google key is set), and each airport's saved views.
 
 An export holds what you tick, including settings shared with remote browsers. It never holds keys or tokens, the server settings, the YAAT Local server URL or Graphics Backend, and it does not hold the model folders, VMR files, model cache or your answers to the scenery prompts.
 

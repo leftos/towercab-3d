@@ -16,8 +16,9 @@ const isBoolean: Check<boolean> = (value) => typeof value === 'boolean'
 const isString: Check<string> = (value) => typeof value === 'string'
 const isStringList: Check<string[]> = (value) => Array.isArray(value) && value.every(isString)
 
+/** Google Maps is taken only where a Google key is stored: without one the map would load no imagery at the next start */
 const isImageryProvider: Check<ImageryProviderType> = (value): value is ImageryProviderType =>
-  value === 'cesium' || value === 'google'
+  value === 'cesium' || (value === 'google' && useGlobalSettingsStore.getState().imagery.googleMapsApiKey.trim() !== '')
 
 function isNumberFrom(min: number, max: number): Check<number> {
   return (value): value is number => typeof value === 'number' && value >= min && value <= max
