@@ -181,7 +181,7 @@ All L. An arch is a circle: `h = top - R + sqrt(R² - (|u| - c)²)`.
 - **Rim of the station roof:** outer face down to 21.9 m (L), then back to the wall.
 - **Window band under the block's rim,** west and east walls: 19.2 to 22.9 m, bars at 19.95, 20.85 and 21.8 m. The laser has solid wall up to 19.2 m and only those lines above (L).
 - **North wall of the block:** glass from 6.7 to 17.2 m, bars at 8.0, 9.8, 11.7, 14.4 and 16.2 m, |u| 14.5 to 50. The laser has returns at those heights and hardly any between (L; that it is glass is I). White panel above, `concrete` below. An earlier version had plain panels here.
-- **Station side walls:** glass from 13.8 to 19.9 m, v 76.4 to 101 (N 2022, east side; west I). The rest white panel.
+- **Station side walls:** glass from 13.8 to 19.9 m, v 76.4 to 101 (N 2022, east side; west I). The rest white panel. On the west side the walkway's connector now stands in front of it, v 66 to 101.5, from 11.6 to 18.95 m: only the top 0.95 m of that glass still shows, over the connector's roof.
 - **Station north end:** white panel with one opening, |u| 0 to 7.3, 11.9 to 19.9 m: a flush face in `dark_gap`.
 - **Dock roofs, north-east:** white slab at 5.05 m, u 13.2 to 49.7, v 66.0 to 69.0; second one at 4.70 m by the first, rising to 4.80 outside, u 32.5 to 50.4, v 69.0 to 77.1. Both 0.5 m thick, on a dark wall 1 m behind their edges. The real yard falls to -1.3 m there; the skirt covers it.
 
@@ -233,7 +233,7 @@ Both sides alike.
 | Joint | Closed with | Later |
 |---|---|---|
 | Garage 2's footbridge, west wall, v 31.0 to 38.1 | One flush panel, `louvre`, from 12.3 to 17.8 m, 0.10 m outside the glass and leaning with it. Wall glass goes on above and below. The louvres stop 0.1 m short on both sides | The bridge's end covers 31.35 to 37.70 and 12.3 to 17.8 |
-| Walkway to Concourse B, north wall of the block, west of the station | **Nothing marks it:** the north wall's glass and panels run through. The free sources do not show where it joins, since both NAIP photos are older | TC3D-647 measures the place and sets its end against the wall |
+| Walkway to Concourse B, north wall of the block, west of the station | **Nothing marks it:** the north wall's glass and panels run through | Its connector covers u -25.1 to -13.4 from 11.6 to 18.95 m, and the station's west wall up to v 101.5. Its [own model](ksmf-walkway.md) runs into both closed walls; nothing here changes |
 | People mover | `dark_gap` face in the station's north end | No item |
 
 - Keep the closed wall one plane from v 31.0 to 38.1 and from u -50 to -14.5, so that either item can butt against it.
@@ -475,7 +475,6 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 | Fine pattern and openness of the front roof | Closed skin on ribs |
 | Direction of the roof seams | Along u |
 | Columns under decks, posts of the lower canopies | The spacing given |
-| Where the Concourse B walkway joins | Wall runs through |
 | All light levels, and every light north of the halls | As the night table |
 | Whether Garage 1 is drawn as OSM has it | Stair tower stands in its edge |
 

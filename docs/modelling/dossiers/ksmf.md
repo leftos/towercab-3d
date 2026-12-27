@@ -479,10 +479,10 @@ All P, read off the scaled drawings. Outer faces of the walls, good to about 0.3
 | Part | Where | Width |
 |---|---|---|
 | Terminal connector | u -25.1 to -13.4, v 66 to the bend; it runs along the station's west wall up to v 101.5 | 11.7 m |
-| Bend at Terminal B, 45 degrees | corners at u -25.1, v 117.4 and u -13.4, v 125.5 | |
+| Bend at Terminal B, 45 degrees | corners at u -25.1, v 116.3 and u -13.4, v 125.0, where the wall lines meet | |
 | Southern bridge | s 38 to the bend, about s 137; t -7.2 to 7.2 | **14.4 m** |
 | Hub | s -16 to 38, t -10 to 10 | **20.0 m** |
-| Bend at the hub, 45 degrees | corners at u -137.2, v 229 and u -126.2, v 238.5 | |
+| Bend at the hub, 45 degrees | corners at u -137.2, v 228.0 and u -126.2, v 238.2, where the wall lines meet | |
 | Northern bridge | u -137.2 to -126.2, v from the bend to 340 | **11.0 m** |
 | Concourse connector | u -137.2 to -125.2, v 340 to 372; it fills the corner between the concourse's hall and its low west part | 12.0 m |
 
@@ -560,7 +560,7 @@ Top of the roof's edge, at t -11.5 (M):
 | s 71.7 | the same | M |
 | s 87.5 | one round column in the middle, about 2 m, under a wide pier head | M, within 1 m |
 | s 118 | one thick round column in the middle, about 3 m | M, within 1.5 m |
-| Terminal connector | two round columns, about 2.2 m, outside the west wall at u -28, v 77.3 and 106.4, with heavy beams going in under the floor | P, F |
+| Terminal connector | two round columns, about 2.2 m, outside the west wall at u -26.5, v 75.1 and 104.3, with heavy beams going in under the floor; the builder's model in Engineering News-Record shows a second row on the east side | P, F |
 | Northern bridge | five pier heads as wide as the bridge, at the joints | P, F; how many columns carry each is UNCONFIRMED |
 
 ### Joints
