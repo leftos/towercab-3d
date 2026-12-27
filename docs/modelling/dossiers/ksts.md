@@ -55,7 +55,7 @@ Everything is square. "Half width" is from the axis to the middle of a side.
 |---|---|---|---|
 | Whips on the roof, four tallest, tips | 25.8 to **27.4 m** | | M |
 | Twin red lamps on a pole, north corner | 23.95 to 24.2 m | at u 3.8, v 3.8 | M |
-| Beacon in the middle of the roof, top | 23.25 m | about 0.4 | L |
+| Beacon in the middle of the roof, top | 23.25 m | about 0.28: 0.37 and 0.56 m across in two photos | L, M |
 | Roof rail, top | 22.85 m | 3.75 | M |
 | Roof rim, top of the blue band | **21.95 m** | 3.95 | L, M |
 | Roof deck inside the rim | 21.65 m | | L |
@@ -65,26 +65,28 @@ Everything is square. "Half width" is from the axis to the middle of a side.
 | **Cab floor** | **18.25 m** (53.40 m elevation) | | P |
 | Catwalk rail, top | 18.35 m | 4.4 | M |
 | Catwalk deck, top of the lower blue band | **17.35 m** | 4.5 | L, M |
-| Lower blue band | 16.9 to 17.35 m | 4.45 | M |
-| Shaft, straight all the way down | 0 to 16.9 m | **4.35** | L |
+| Lower blue band | 17.12 to 17.35 m, not from 16.9: four solved frames show it 0.21 to 0.25 m high | 4.47, and 4.62 over the bay | M |
+| Shaft, straight all the way down | 0 to 17.12 m | **4.32** beside the bay and 4.47 on it | L |
 
 - The glass leans out by about 16 degrees and the blue band above goes on in the same slope.
 - **Three panes to a side**, with posts 1.25 m either side of the middle and at the corners.
-- **A flat bay on each face**, 4 m wide and about 0.1 m proud, holds the windows. The strips beside it are ribbed metal.
+- **A flat bay on each face**, 4.1 m wide and 0.15 m proud, holds the windows. The strips beside it are ribbed metal.
 
 ### Windows and fittings on the shaft
 
 | Part | Where | Basis |
 |---|---|---|
-| Four rows of windows on each face | tops at **15.85, 12.45, 9.2 and 5.85 m**, each 1.2 m high, from 1.95 m left to 1.95 m right of the middle | M |
+| Four rows of windows on each face | tops at **15.85, 12.45, 9.2 and 5.85 m**, each 1.2 m high, from 1.8 m left to 1.8 m right of the middle | M |
 | Each window | four lights, with a cross-bar low down and a thin hood over the top | F |
-| Caged ladder | terminal face, u 2.35 to 3.4, up to the catwalk; cage top 18.7 m | M |
-| Second ladder, catwalk to roof | road face, v -1.5 to 0.3, top 23.7 m | M |
-| Duct box with a round fan under it | road face, v 2.0 to 3.6, from 15.3 to 16.95 m | M |
-| Louvre, 0.5 m | airfield face, v 2.4 to 3.1, 16.2 to 16.75 m | M |
+| Caged ladder | terminal face, u 2.9 to 3.7, cage out to v 5.35 between two photos, up to the catwalk; cage top 18.6 m | M |
+| Second ladder, catwalk to roof | road face, v 0.36 to 0.84, top 23.3 m | M |
+| Duct box | road face, v 2.65 to 3.30, 16.25 to 16.80 m | M |
+| Round fan beside it, lower down | road face, 0.65 m across, centre v 3.65 at 15.7 m | M |
+| Cabinet on the roof | u 2.7 to 3.2, v 3.0 to 3.7, top 22.8 m | L, M |
+| Louvre, 0.5 m | airfield face, v 2.73 to 3.25, 16.2 to 16.75 m | M |
 | Louvre in the cab wall | terminal face, u -0.6 to -1.05, 17.9 to 18.2 m | M |
-| Canopy over the door | car park face, u about -1.5 to 3, out to v -6.1, 3.3 m high | L, F |
-| Canopy over the second door | road face, about 1.5 m deep and 4 m high | L, F |
+| Canopy over the door | car park face, u -3.0 to 2.5, out to v -6.1, 3.3 m high | L |
+| Canopy over the second door | road face, v -1.05 to 2.1, about 1.4 m deep and 2.85 m high; the 4 m seen earlier is the cooler beside it | L, M |
 
 - The lowest rows show only on the car park face and in a [walk round the terminal of 6 July 2025](https://www.youtube.com/watch?v=mhd3l5s0zXQ). On the airfield face trees hide the two lowest.
 - Window air conditioners stick out of several windows, and the top airfield window has a dark louvre in its south light. They differ between photos.
@@ -93,14 +95,14 @@ Everything is square. "Half width" is from the axis to the middle of a side.
 
 | Place, u and v | Tip | Basis |
 |---|---|---|
-| 3.8, -3.35 (east corner) | 27.4 m | M |
+| 3.8, -3.55 (east corner) | 27.4 m | M |
 | -3.6, 3.8 (west corner) | 27.4 m | M |
 | 1.35, 3.8 | 26.1 m | M |
 | 3.8, 1.4 | 25.8 m | M |
 | 3.8, 0.4 | 24.4 m | M |
 | 0.05, 3.8 and -1.2, 3.8 | 23.7 m | M |
 
-- More stand on the south-west half of the roof, among them two masts with small round heads. The dusk pair does not show their feet. Seven show in the film of December 2026, tips up to about 27 m (F).
+- More stand on the south-west half of the roof, among them two masts with small round heads. The dusk pair does not show their feet. Four are placed from the film of December 2026: 0.8, -3.75 to 26.0 m; -2.8, -3.75 to 25.6; -3.8, 1.2 to 23.6; -3.8, -1.3 to 23.7 (M).
 
 ### What the published heights mean
 
@@ -117,8 +119,8 @@ Everything is square. "Half width" is from the axis to the middle of a side.
 **Use 19.75 m above the tower's ground, 54.9 m elevation.** The source is a survey, so it is good to about 0.1 m if its datum is the lidar's.
 
 - It lies 0.45 m above the sill and 1.45 m below the glass head.
-- **For the manifest: 15.7 m**, if the app draws the real ground. The app adds that to its own field elevation, taken here as the published 128.7 ft or 39.2 m ([AirNav](https://www.airnav.com/airport/KSTS)).
-- **The ground the app draws at the tower has not been measured.** Measure it, with terrain flattening on and off, before the value is set.
+- **For the manifest: `heightAboveGround` 19.73 m, and `height` 16.3 m**, since the app draws the ground 0.44 m higher than it is with terrain flattening on. The app adds that to its own field elevation, 128 ft or 39.01 m.
+- **The ground the app draws at the tower's axis** lies at 35.59 m with terrain flattening on. With it off it is at 35.32 m as drawn from the cab, and at 35.13 m seen from 200 m above.
 - Put the eye on the shaft's axis.
 
 ### Position
@@ -144,9 +146,9 @@ In the film of 7 June 2026 the sun is low behind the camera, and white paint rea
 
 | Part | 7 June 2026, sun | 2 December 2026, shade | Build with (F) |
 |---|---|---|---|
-| Shaft, white paint on ribbed metal | `#F6F2DF` | `#8C9398` | white `#E4E5E3` |
+| Shaft, white paint on ribbed metal | `#F6F2DF` | `#8C9398` | white `#D3D4D2`; `#E4E5E3` came out too light in the app at KSJC |
 | Flat window bays | `#F8F2DE` | | the same white, smooth |
-| Blue bands | `#8294A1` | `#37445F` | greyed blue `#647F98` |
+| Blue bands | `#8294A1` | `#37445F` | greyed blue `#7F90AB` |
 | Cab wall | `#FCF8E9` | `#B4B5BA` | the shaft's white |
 | Cab glass | `#121720` | `#36393E` | clear glass, dark |
 | Posts between the panes | | | white, from the dusk photos |
@@ -470,10 +472,8 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 
 | Open point | Build meanwhile |
 |---|---|
-| Tower: ground the app draws, and so the manifest's height | 15.7 m, to be measured |
 | Tower: red lamps steady or flashing, and the south corner's lamp today | two steady red pairs, north and south corners |
-| Tower: beacon lit, its colour and turn | an unlit drum, 0.8 m across, 1.6 m high |
-| Tower: whips on the south-west half of the roof | five whips, tips 24 to 27 m |
+| Tower: beacon lit, its colour and turn | an unlit faded red drum, 0.85 m across, from 22.4 to 23.25 m |
 | Tower: lowest window rows on the airfield face, behind trees | the same rows as on the other faces |
 | Terminal: north walls of the main block and the ticket hall, seen in no photo | plain wall panels |
 | Terminal: north hall's gables, and its east windows from outside | plain panels; windows as on the west side |

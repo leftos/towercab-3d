@@ -1,0 +1,31 @@
+{
+  "type": "scenery",
+  "name": "KSTS",
+  "author": "TowerCab 3D",
+  "version": "1.0.0",
+  "airport": "KSTS",
+  "models": [
+    {
+      "id": "tower",
+      "role": "tower",
+      "modelFile": "tower.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.509885,
+        "lon": -122.805465,
+        "height": 0,
+        "rotation": 67.6
+      },
+      "replaces": [
+        "way/531505320"
+      ]
+    }
+  ],
+  "cameraPosition": {
+    "lat": 38.509885,
+    "lon": -122.805465,
+    "height": 16.3,
+    "heightAboveGround": 19.73,
+    "heading": 248
+  }
+}

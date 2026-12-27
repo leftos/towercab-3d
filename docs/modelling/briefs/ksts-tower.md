@@ -68,8 +68,8 @@ Everything is square. **a** is the distance from the axis to the middle of a sid
 | 19.3 m | 3.13 | Glass foot, top of the cab's wall | M |
 | 17.35 m | 3.05 | Foot of the cab's wall, on the deck | L |
 | 17.35 m | 4.47, and 4.62 over the bay | Deck, outer edge, top of the lower blue band | L, M; the step F |
-| 16.9 m | 4.47 and 4.62 | Foot of the lower blue band | M |
-| 16.9 m | 4.32, and 4.47 on the bay | Wall under the band | D, lidar |
+| 17.12 m | 4.47 and 4.62 | Foot of the lower blue band; the band shows 0.25, 0.21, 0.22 and 0.22 m high in the solved frames `w_58`, `w_214`, `d_222` and `d_208` | D |
+| 17.12 m | 4.32, and 4.47 on the bay | Wall under the band | D, lidar |
 | Ground, and 3 m down as the skirt | the same | Shaft | D, lidar |
 
 - **From the skirt to the roof deck it is one closed shape, with no floor or cap inside.** Hard edges everywhere.
@@ -117,7 +117,7 @@ Everything is square. **a** is the distance from the axis to the middle of a sid
 | Airfield | right one a louvre, the others pale | pale | pale | pale |
 | Terminal | dark | pale | dark | dark |
 
-- **Air conditioners:** closed boxes 0.65 m wide and 0.5 high that stand out 0.5 m, places good to 0.4 m (D). Car park face, row 2 at u 1.0 and row 3 at u 0.0; airfield face, row 1 at v 1.5; terminal face, row 2 at u -0.3. A smaller one, 0.5 by 0.35 by 0.3 m, on the terminal face, row 1 at u -1.1. Each stands on the foot of its window.
+- **Air conditioners:** closed boxes 0.65 m wide and 0.5 high that stand out 0.5 m, places good to 0.4 m (D). Car park face, row 2 at u 1.0 and row 3 at u 0.0; airfield face, row 1 at v 1.5; terminal face, row 2 at u -0.3. A smaller one, 0.5 by 0.35 by 0.3 m, on the terminal face, row 1 at u -1.1. Each stands on the foot of its window. Its front is dark, 0.25 of the case's light (M).
 
 ## Ribbed walls, joints and small parts
 
@@ -127,18 +127,18 @@ Everything is square. **a** is the distance from the axis to the middle of a sid
 
 | Part | Build | Basis |
 |---|---|---|
-| Duct box, road face | v 2.4 to 3.6, 16.15 to 16.95 m, out to u 5.0 | L, M |
-| Round fan under it | A cylinder 0.75 m across, axis along u, centre v 3.4 at 15.7 m, out to u 5.0, dark mouth | D |
-| Cooler, road face | Box v 2.7 to 3.5, 3.9 to 4.6 m, out to u 5.65; over it a slanting hood, v 2.85 to 3.75, from 5.58 m at the wall to 4.6 m at u 5.2 | D |
-| Louvre, airfield face | v 2.4 to 3.1, 16.2 to 16.75 m, a flush dark cell | M |
-| Louvre in the cab's wall, terminal side | u -1.05 to -0.6, 17.9 to 18.2 m, a flush dark cell | M |
+| Duct box, road face | v 2.65 to 3.30, 16.25 to 16.80 m, out to u 5.0; 0.70 of the pale paint's light | M; u L |
+| Round fan beside it, lower down | A cylinder 0.65 m across, axis along u, centre v 3.65 at 15.7 m, out to u 5.0; its front a dark ring round a grey disc 0.52 m across. Body 0.70 of the pale paint's light, disc 0.60 | M |
+| Cooler, road face | Box v 2.7 to 3.5, 3.9 to 4.6 m, out to u 5.65; over it a slanting hood, v 2.85 to 3.75, from 5.58 m at the wall to 4.6 m at u 5.2; both 0.35 of the pale paint's light | D; tone M |
+| Louvre, airfield face | v 2.73 to 3.25, 16.2 to 16.75 m, a flush grey cell, 0.70 of the pale paint's light | M |
+| Louvre in the cab's wall, terminal side | u -1.05 to -0.6, 17.9 to 18.2 m, a flush grey cell of the same tone | M |
 
 ## Ladders
 
 | Part | Build | Basis |
 |---|---|---|
-| Ground to catwalk, terminal face | Rails at u 3.07 and 3.52, v 4.6, from the skirt to 18.6 m | D |
-| Its cage | Half hoops u 2.9 to 3.7, out to v 5.2, every 1.22 m from 2.6 to 18.6 m, and five uprights | D; uprights F |
+| Ground to catwalk, terminal face | Rails at u 3.07 and 3.52, v 4.7, from the skirt to 18.6 m | D |
+| Its cage | Half hoops u 2.9 to 3.7, out to v 5.35, every 1.22 m from 2.6 to 18.6 m, and five uprights | D; uprights F |
 | Catwalk to roof, road face | Rails at v 0.36 and 0.84, u 4.2, from the deck to 23.3 m | D, 0.3 m |
 
 - All bars are 0.05 m thick, with rungs every 0.3 m. The feet of the upper ladder end in the deck, never above it.
@@ -149,15 +149,15 @@ Everything is square. **a** is the distance from the axis to the middle of a sid
 | Part | Build | Basis |
 |---|---|---|
 | Rail | Twelve posts at a 3.75, on the corners and 1.25 m either side of the middle; rails at 22.85 and 22.4 m; all 0.05 m | M; lower rail F |
-| Beacon | A drum 0.85 m across, 12 sides, 22.4 to 23.25 m, on a post 0.25 m square, at the axis | L, D |
-| Cabinet | u 2.3 to 3.2, v 3.0 to 3.7, from 21.75 to 22.8 m; its underside is closed | L, D |
+| Beacon | A drum 0.55 m across, 12 sides, 22.4 to 23.25 m, on a post 0.25 m square, at the axis | L, D |
+| Cabinet | u 2.7 to 3.2, v 3.0 to 3.7, from 21.75 to 22.8 m; its underside is closed | L, D |
 | Lamp poles | 0.08 m thick, at u, v 3.8, 3.8 and -3.8, -3.8, up to the lamps | D, 0.2 m |
 
 **Whips:** square bars 0.06 m thick. Eleven. **Whips, rail posts and lamp poles have their feet at 21.75 m inside the rim's wedge,** or the controller would see them under the ceiling's edge.
 
 | u, v | Tip | Basis | u, v | Tip | Basis |
 |---|---|---|---|---|---|
-| 3.8, -3.35 | 27.4 | M | 0.05, 3.8 | 23.7 | M |
+| 3.8, -3.55 | 27.4 | M | 0.05, 3.8 | 23.7 | M |
 | -3.6, 3.8 | 27.4 | M | -1.2, 3.8 | 23.7 | M |
 | 1.35, 3.8 | 26.1 | M | 0.8, -3.75 | 26.0 | D |
 | 3.8, 1.4 | 25.8 | M | -2.8, -3.75 | 25.6 | D |
@@ -184,8 +184,8 @@ Everything is square. **a** is the distance from the axis to the middle of a sid
 
 ## Where it meets the terminal
 
-- **It does not touch it.** The terminal's east wing ends at v 9.0 (L), and the app draws its OSM outline, way/28612111, from v 10.4 between u -6.6 and 12.7 (D). The ladder's cage reaches v 5.2.
-- So 5.2 m of open ground stay between cage and drawn terminal today, and 3.8 m when the terminal has its own model. **Build nothing there:** no link, no roof, no fence, no paving.
+- **It does not touch it.** The terminal's east wing ends at v 9.0 (L), and the app draws its OSM outline, way/28612111, from v 10.4 between u -6.6 and 12.7 (D). The ladder's cage reaches v 5.35.
+- So 5.05 m of open ground stay between cage and drawn terminal today, and 3.65 m when the terminal has its own model. **Build nothing there:** no link, no roof, no fence, no paving.
 - Do not hide or change way/28612111 in this item.
 - **Expect the satellite picture beside the foot.** It shows the real tower leaning over the ground to the west, a pale patch beside the airfield face, and its shadow on the road side (D). No plate covers either.
 - Left out: the timber fence and the slatted fence, trees, vehicles, wall lamps, pipes, cameras, signs.
@@ -215,7 +215,7 @@ Everything is square. **a** is the distance from the axis to the middle of a sid
 }
 ```
 
-- `cameraPosition`: `{ "lat": 38.509885, "lon": -122.805465, "height": 16.3, "heading": 248 }`. The heading looks through the middle pane of the airfield side, between two bars, at the runways (S).
+- `cameraPosition`: `{ "lat": 38.509885, "lon": -122.805465, "height": 16.3, "heightAboveGround": 19.73, "heading": 248 }`. The heading looks through the middle pane of the airfield side, between two bars, at the runways (S).
 - `install` writes a new `scenery/KSTS/manifest.json` with **version 1.0.0**, the airport's first. No `removes`, and no `flashingLight`, since the lamps are steady.
 - **way/531505320** is the only id. The app draws it as a box with a glass top, u -5.9 to 3.8 and v -3.4 to 6.0 (D), 1.6 m off to the north-west. Nothing else is inside it.
 
@@ -245,11 +245,11 @@ Eleven, all opaque, single-sided, metallic 0.
 | `wall_plain` | Bays, corner trims, cab's wall, hoods, canopies' edges, door, outer face of the bars | `#D3D4D2` | 0.75 | 1 |
 | `blue_band` | Both bands and the soffit under the lower one | `#7F90AB` | 0.70 | 1 |
 | `cab_glass` | Cab panes only | `#14191C` at the foot to `#2A3338` at the head | 0.10 | 2 |
-| `shaft_glass` | Window rows and ground rows, with frames and louvres | Dark light `#2B3138`, pale light `#8E9396`, frame `#B9BDBF`, louvre `#3A3C3E` | 0.30 | 1 |
+| `shaft_glass` | Window rows and ground rows, with frames and louvres | Dark light `#2B3138`, pale light `#A1A6A9`, frame `#B9BDBF`, louvre `#3A3C3E` | 0.30 | 1 |
 | `matt_top` | Level tops | Roof deck and canopies `#B9BDBF`, catwalk deck `#8F9498`, by vertex colour | 0.90 | 1 |
 | `rail_grey` | Rails, posts, ladders, whips, poles, rods, inner faces of the bars | `#7F858A` | 0.85 | 1 |
-| `pale_box` | Duct, fan, cooler, cabinet, air conditioners | `#B9BDBF` | 0.85 | 1 |
-| `dark_gap` | Ceiling, fan's mouth, the two wall louvres, undersides of the canopies | `#3A3C3E` | 0.90 | 1 |
+| `pale_box` | Duct, fan, cooler, cabinet, air conditioners, the two wall louvres | `#B9BDBF` | 0.85 | 1 |
+| `dark_gap` | Ceiling, the ring on the fan's front, undersides of the canopies | `#3A3C3E` | 0.90 | 1 |
 | `beacon_red` | The drum, nothing else | `#A0726A` | 0.75 | 1 |
 | `obstruction_light` | The lamps, nothing else | `#C4756F` | 0.50 | 1 |
 
@@ -271,7 +271,7 @@ Eleven, all opaque, single-sided, metallic 0.
 ## Images
 
 - **Three:** a relief tile for `wall_ribbed`, 512 px, that wraps both ways; one trim sheet, colour and glow, 1024 px.
-- **Relief tile:** sixteen ribs, 3.2 m wide. Sixteen halve evenly as the app shrinks the image, so no false stripes appear from afar (lesson from KOAK's hangar). Strength at most 0.4.
+- **Relief tile:** sixteen ribs, 3.2 m wide. Sixteen halve evenly as the app shrinks the image, so no false stripes appear from afar (lesson from KOAK's hangar). A rib's steepest slope is 0.18, by the photos in raking sun (M).
 - The level joints of the ribbed sheets are narrow cells of their own in 0.92 of the wall's colour, 0.03 m high. The shaft has no joint below 3.65 m.
 - **Sheet:** one drawing for each kind of light (dark, pale, louvre), the ground row, the cab's ramp, plain spots for the rest. No cell's edge lies on the edge of its area in the sheet.
 - **Weathering:** faint upright streaks under the window rows, 4 L* at most, on the bays only.
@@ -343,19 +343,19 @@ A failed gate stops the installation. On the GLB read back from disk, beside `me
 
 1. Triangles at most 60,000; GLB at most 5 MB; 3 images; largest side 1024 px; 11 materials.
 2. Double-sided, not opaque, open edges, inward shapes: 0 of each.
-3. Height from -3.0 to near 27.4 m. In plan near u -5.0 to 5.85 and v -6.1 to 5.2.
+3. Height from -3.0 to near 27.4 m. In plan near u -5.0 to 5.85 and v -6.1 to 5.35.
 4. Shaft, axis to wall at 1.0, 7.5 and 14 m: 4.32 beside the bay and 4.47 on it, on all four faces, alike within 0.01 m.
 5. The faces look along bearings 67.6, 157.6, 247.6 and 337.6 with `rotation` 67.6, within 0.5 degrees.
 6. Roof rim 21.95 m at a 3.95; roof deck 21.65 at a 3.35, which is 0.60 m behind the rim; ceiling's edge 21.40 at a 3.15.
 7. Glass, middle of each side: a 3.13 at 19.3 m and 3.70 at 21.2. The blue band above lies in the glass's plane within 0.03 m. Twelve panes.
-8. Deck 17.35 m, outer edge a 4.47 and 4.62; lower band's foot 16.9; top rail 18.35; twenty-four posts.
+8. Deck 17.35 m, outer edge a 4.47 and 4.62; lower band's foot 17.12 (D, 0.21 to 0.25 m of band in four solved frames); top rail 18.35; twenty-four posts.
 9. **Twelve bars. Each is met by a ray from the eye at 17.6, 18.3, 19.0, 20.0 and 21.0 m, and each ends within 0.06 m of the deck's top at a 2.95 to 3.05.** No gap over 0.01 m along any of them.
 10. Rays every 2 degrees round from 19.72 and 20.18 m, 3 below to 14 above the horizon: only bars, the roof ladder at bearings 55 to 64, or nothing within 10 m.
 11. The same, 4 to 25 below: only bars, rails, posts, deck, the two ladders in their bearings, or nothing within 10 m.
 12. Faces turned to either eye within 5 m of the axis, 17.4 to 21.35 m, bars, rails and ladders apart: 0.
 13. Whips: eleven, lowest and highest tip 23.6 and 27.4 m, each foot inside the rim's wedge.
 14. Window rows: four on each face, heads 15.85, 12.45, 9.2 and 5.85 m, 1.2 m high and 3.6 wide; five air conditioners; louvres at the places of the table.
-15. Canopies: car park side 3.3 m high and out to v -6.1, road side 2.85 m and out to u 5.85. Nothing of the model lies beyond v 5.2.
+15. Canopies: car park side 3.3 m high and out to v -6.1, road side 2.85 m and out to u 5.85. Nothing of the model lies beyond v 5.35.
 16. Upper ladder's rails meet the deck at 17.35 m within 0.05 m; the cage's lowest hoop at 2.6 m.
 17. Lamps: two, 0.5 m across, centres 24.1 m, on the corners at bearings 22.6 and 202.6. Glow over bars, windows and beacon 0. `obstruction_light` is the only material that gives light by factor.
 18. Blue band's base colour at least 15 L* under the wall's.
