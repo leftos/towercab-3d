@@ -31,7 +31,9 @@ Built by `scripts/scenery/koak/tower.py`.
 
 ### Seen in the app
 
-- **Measure the drawn ground with terrain flattening on and off before setting the eye.** At the tower the app draws it at 2.01 m with flattening and 4.13 m without, against 2.85 m in the lidar. The camera stands on the field elevation in both cases, so one height gives two eyes 2.12 m apart. The first height, 67.9, put one of them a metre under the sill; 69.0 keeps both in the glass. Measured in the app, the eye stands at 69.74 m with flattening and 67.62 m without.
+- **Measure the drawn ground with terrain flattening on and off before setting the eye.** At the tower the app draws it at 2.01 m with flattening and 4.13 m without, against 2.85 m in the lidar. `height` counts from the field elevation in both cases, so it alone gives two eyes 2.12 m apart. The first height, 67.9, put one of them a metre under the sill; 69.0 keeps both in the glass, measured in the app at 69.74 m with flattening and 67.62 m without.
+
+  The manifest's `heightAboveGround` of 69.73 holds the eye there in both once the ground is known.
 - **With flattening off the parapet shows.** It crosses the view as a dark band about 12.5 degrees below the horizon. This is accepted.
 - **The ground meets both models.** With flattening on it lies within 0.02 m at every point measured, and with it off nothing floats. The console is clean.
 - **A level face hidden close behind a wall shows through it.** Seen almost edge-on from 300 m or more, the roof's edge and the parapet's step behind the front wall drew a thin line and dashes across it, and the cab's ceiling did so on the fascia from 1.6 m behind.

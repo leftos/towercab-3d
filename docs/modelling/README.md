@@ -20,7 +20,8 @@ The look is [scenery-art-direction.md](../scenery-art-direction.md). The manifes
 - One Blender unit is one metre, Z up, `scale` 1 in the manifest.
 - The origin is the centre of the footprint at ground level. The mesh goes on below it as a skirt, so ground that is not flat shows no gap.
 - The building's main axis lies along Blender +X, exported with +Y up. The manifest's `rotation` is then that axis's compass bearing: at `rotation` 0 CesiumJS points the model's +X north, and it turns clockwise. The first two models were built for +X facing east, and stood 90 degrees off in the app.
-- The app stands the camera on the field elevation, not on the terrain the model stands on. Compare the two at the tower before setting `cameraPosition.height`: at KSFO they are 1.0 m apart.
+- A new airport gives both camera numbers. `cameraPosition.heightAboveGround` is the eye's height over the ground the app draws under the tower model (the eye in the model plus `position.height`), so it holds with terrain flattening on and off.
+- `cameraPosition.height` is over the field elevation, not over that ground, and places the camera until the app knows the ground. Compare the two at the tower before setting it: at KSFO they are 1.0 m apart.
 
 ## Traps
 

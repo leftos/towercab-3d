@@ -121,7 +121,7 @@ export interface SceneryModManifest {
   airport: string // ICAO code, uppercase
   models: SceneryModelEntry[]
   removes: string[] // OSM buildings that no longer exist and no model replaces, e.g., ["way/123"]
-  cameraPosition?: Required<View3dPosition> // default 3D camera (heading defaults to 0)
+  cameraPosition?: View3dPosition & { heading: number } // default 3D camera (heading defaults to 0)
 }
 
 /**
@@ -163,7 +163,8 @@ export interface LoadedScenery {
 export interface View3dPosition {
   lat: number // latitude of camera position (double precision)
   lon: number // longitude of camera position (double precision)
-  height: number // height above ground level in meters
+  height: number // height above the field elevation in meters
+  heightAboveGround?: number // scenery only: meters above the ground drawn under its tower model; replaces height once that ground is known
   heading?: number // default camera heading in degrees (0=north, 90=east), defaults to 0
   viewOrigin?: ViewOrigin // where non-zero offsets count from; absent when that is the position itself
 }

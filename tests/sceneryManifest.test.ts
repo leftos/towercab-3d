@@ -42,6 +42,23 @@ describe('parseSceneryManifest', () => {
     })
   })
 
+  it("keeps a camera's height above ground, and adds none", () => {
+    const cameraPosition = { lat: 37.6, lon: -122.3, height: 60, heightAboveGround: 63, heading: 90 }
+    const parsed = parseSceneryManifest(manifest({ cameraPosition }))
+    expect(parsed.ok && parsed.manifest.cameraPosition).toEqual(cameraPosition)
+    const { heightAboveGround: _dropped, ...byField } = cameraPosition
+    const without = parseSceneryManifest(manifest({ cameraPosition: byField }))
+    expect(without.ok && Object.keys(without.manifest.cameraPosition ?? {})).not.toContain('heightAboveGround')
+  })
+
+  it.each([
+    [Number.NaN, 'NaN'],
+    [Number.POSITIVE_INFINITY, 'Infinity'],
+  ])('refuses a camera with height above ground %s', (heightAboveGround, shown) => {
+    const cameraPosition = { lat: 37.6, lon: -122.3, height: 60, heightAboveGround }
+    expect(errorsOf(manifest({ cameraPosition }))).toEqual([`cameraPosition.heightAboveGround: ${shown} is not a number`])
+  })
+
   it('keeps every value given', () => {
     const entry = model({
       role: 'tower',

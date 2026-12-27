@@ -152,10 +152,13 @@ function readPosition(reader: FieldReader, field: string, raw: unknown) {
 function readCamera(reader: FieldReader, raw: unknown) {
   const camera = reader.optional(OBJECT, 'cameraPosition', raw, undefined)
   if (!camera) return undefined
+  const aboveGround = camera.heightAboveGround
+  const heightAboveGround = reader.optional(NUMBER, 'cameraPosition.heightAboveGround', aboveGround, undefined)
   return {
     lat: reader.required(LATITUDE, 'cameraPosition.lat', camera.lat),
     lon: reader.required(LONGITUDE, 'cameraPosition.lon', camera.lon),
     height: reader.required(NUMBER, 'cameraPosition.height', camera.height),
+    ...(heightAboveGround !== undefined && { heightAboveGround }),
     heading: reader.optional(NUMBER, 'cameraPosition.heading', camera.heading, 0),
   }
 }

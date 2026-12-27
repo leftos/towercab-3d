@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KDEN",
   "author": "TowerCab 3D",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "airport": "KDEN",
   "models": [
     {
@@ -56,6 +56,7 @@
     "lat": 39.862451,
     "lon": -104.673677,
     "height": 69.6,
+    "heightAboveGround": 92.8,
     "heading": 332.8
   }
 }

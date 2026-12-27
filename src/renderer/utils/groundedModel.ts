@@ -49,7 +49,7 @@ export interface GroundedModel {
 }
 
 /** A terrain provider that can give real heights: the bare ellipsoid stands in until world terrain loads. */
-function terrainReady(provider: Cesium.TerrainProvider | undefined): provider is Cesium.TerrainProvider {
+export function terrainReady(provider: Cesium.TerrainProvider | undefined): provider is Cesium.TerrainProvider {
   return provider !== undefined && !(provider instanceof Cesium.EllipsoidTerrainProvider)
 }
 

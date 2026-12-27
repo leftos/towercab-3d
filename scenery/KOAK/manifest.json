@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KOAK",
   "author": "TowerCab 3D",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "airport": "KOAK",
   "models": [
     {
@@ -54,6 +54,7 @@
     "lat": 37.719474,
     "lon": -122.221899,
     "height": 69.0,
+    "heightAboveGround": 69.73,
     "heading": 160.7
   }
 }

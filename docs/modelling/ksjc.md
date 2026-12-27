@@ -14,7 +14,7 @@ Built by `scripts/scenery/ksjc/tower.py`: 3,200 triangles, 0.3 MB, 12 materials,
 - **On the west side the walkway looks 0.2 m too low in the 2024 photo.** Rail and edge stand about 3 pixels higher there than in the model. The lidar settles it: half its returns on the deck lie within 0.03 m of 23.4 m on all four sides, and those on the rail at 24.3 to 24.45 m. The assessment's photo agrees with the lidar.
 - **The foot of the walkway's edge is less sure than its top.** The 2024 photo puts it up to 0.3 m higher than the 22.9 m built, the assessment's photo about 0.1 m.
 - **The west pier ends where the first pane starts,** 1.4 m from the corner. The brief's 1.5 m would cover 0.1 m of that pane.
-- **The app draws the ground 0.55 m higher with terrain flattening off.** It lies at 14.63 m with it and 15.19 m without, and the eye at 25.76 and 25.20 m above it.
+- **The app draws the ground 0.55 m higher with terrain flattening off.** It lies at 14.63 m with it and 15.19 m without, and `height` alone puts the eye at 25.76 and 25.20 m above it. The manifest's `heightAboveGround` of 25.76 holds it there in both.
 
 ### Building it
 

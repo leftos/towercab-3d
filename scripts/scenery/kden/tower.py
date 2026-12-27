@@ -42,10 +42,10 @@ from common.textures import blank, blend, line, rgb, to_linear, to_srgb
 # ---------------------------------------------------------------- where it stands
 AXIS = 90  # bearing of +X (dossier, L)
 LATITUDE, LONGITUDE = 39.862451, -104.673677  # shaft axis at ground (dossier, L)
-# The app adds height to its own field elevation (1655.4 m); the model stands on the ground the app draws.
-CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 69.6, "heading": 332.8}  # brief
 EYE = 92.8  # the eye above the model's ground with terrain flattening on (brief)
 EYE_UNFLATTENED = 89.1  # and with it off (brief)
+# The app adds height to its own field elevation (1655.4 m) until it knows the ground it draws under the model, then heightAboveGround to that.
+CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 69.6, "heightAboveGround": EYE, "heading": 332.8}  # brief
 REPLACES = ["way/1121488193", "way/1121488192"]  # brief
 
 # ---------------------------------------------------------------- levels: height, a (axis to a main side), c (half a main side)

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const SCENERY_CAMERA = { lat: 37.6, lon: -122.3, height: 60, heading: 90 }
 const NEW_CAMERA = { lat: 37.61, lon: -122.31, height: 72.7, heading: 180 }
@@ -20,6 +20,7 @@ import { useAirportStore } from '../src/renderer/stores/airportStore'
 import { useViewportStore } from '../src/renderer/stores/viewportStore'
 import { type Airport, getEstimatedTowerHeight } from '../src/renderer/types/airport'
 import type { ViewportCameraState } from '../src/renderer/types'
+import { getTowerPosition } from '../src/renderer/utils/towerHeight'
 
 const KSFO: Airport = {
   icao: 'KSFO',
@@ -103,6 +104,122 @@ describe('viewportStore.resetToAppDefault', () => {
     useViewportStore.getState().resetToAppDefault()
 
     expect(eye()).toEqual({ customTowerPosition: null, customHeading: null, towerHeight: 60 })
+  })
+})
+
+describe('the eye of a camera with a height above ground', () => {
+  const GROUND = { icao: 'KSFO', height: -20 }
+  const CAMERA = { ...SCENERY_CAMERA, heightAboveGround: 63 }
+
+  /** The eye's height above the ellipsoid. */
+  function eyeHeight(): number {
+    const { towerHeight, customTowerPosition } = useAirportStore.getState()
+    expect(towerHeight).toBe(customTowerPosition?.height)
+    return getTowerPosition(KSFO, towerHeight, customTowerPosition ?? undefined).height
+  }
+
+  /** Puts KSFO on screen with a moved view, its eye standing on the sampled ground. */
+  function standOnGround(): ViewportCameraState {
+    getDefaultCamera.mockReturnValue(CAMERA)
+    getScenery.mockReturnValue({ models: [{ isTower: true }] })
+    const camera = showKsfo()
+    useAirportStore.setState({ customTowerPosition: CAMERA })
+    useAirportStore.getState().setTowerGround(GROUND)
+    expect(eyeHeight()).toBeCloseTo(GROUND.height + 63, 6)
+    return camera
+  }
+
+  beforeEach(() => {
+    useAirportStore.setState({ towerGround: null })
+  })
+
+  it('stays on the ground after a reset to the default', () => {
+    standOnGround()
+
+    useViewportStore.getState().resetToAppDefault()
+
+    expect(eyeHeight()).toBeCloseTo(GROUND.height + 63, 6)
+    expect(shownCamera()).toMatchObject(NO_OFFSETS)
+  })
+
+  it('moves and drops the offsets when an update changes only the height above ground', () => {
+    const before = standOnGround()
+    getDefaultCamera.mockReturnValue({ ...CAMERA, heightAboveGround: 70 })
+
+    useAirportStore.getState().followDefaultCamera('KSFO', { turnIfUnmoved: false })
+
+    expect(eyeHeight()).toBeCloseTo(GROUND.height + 70, 6)
+    expect(shownCamera()).toEqual({ ...before, ...NO_OFFSETS })
+  })
+
+  it.each([
+    ['latitude', { lat: 37.601 }],
+    ['longitude', { lon: -122.301 }],
+    ['height', { height: 61 }],
+  ])('drops the offsets when an update changes the %s of the camera', (_name, change) => {
+    const before = standOnGround()
+    getDefaultCamera.mockReturnValue({ ...CAMERA, ...change })
+
+    useAirportStore.getState().followDefaultCamera('KSFO', { turnIfUnmoved: false })
+
+    expect(eyeHeight()).toBeCloseTo(GROUND.height + 63, 6)
+    expect(shownCamera()).toEqual({ ...before, ...NO_OFFSETS })
+  })
+
+  it('takes the new height above ground of an update that comes before the ground is known', () => {
+    getDefaultCamera.mockReturnValue({ ...CAMERA, heightAboveGround: 70 })
+    showKsfo()
+    useAirportStore.setState({ customTowerPosition: CAMERA })
+
+    useAirportStore.getState().followDefaultCamera('KSFO', { turnIfUnmoved: false })
+    expect(eye().towerHeight).toBe(60)
+    useAirportStore.getState().setTowerGround(GROUND)
+
+    expect(eyeHeight()).toBeCloseTo(GROUND.height + 70, 6)
+  })
+
+  it('stays where it is when an update changes a model file and nothing about the camera', () => {
+    const before = standOnGround()
+    const eyeBefore = eye()
+    getDefaultCamera.mockReturnValue({ ...CAMERA })
+    getScenery.mockReturnValue({ models: [{ isTower: true, modelUrl: 'new.glb' }] })
+
+    useAirportStore.getState().followDefaultCamera('KSFO', { turnIfUnmoved: false })
+
+    expect(eye()).toEqual(eyeBefore)
+    expect(shownCamera()).toBe(before)
+  })
+
+  it('stands at its height over the field when the scenery has no tower model', () => {
+    standOnGround()
+    getScenery.mockReturnValue({ models: [] })
+
+    useViewportStore.getState().resetToAppDefault()
+
+    expect(eye().towerHeight).toBe(60)
+  })
+
+  it('returns to the bundled eye when the scenery is removed', () => {
+    standOnGround()
+    const bundled = { lat: 37.62, lon: -122.38, height: 50, heading: 10 }
+    getDefaultCamera.mockReturnValue(bundled)
+    getScenery.mockReturnValue(null)
+
+    useAirportStore.getState().followDefaultCamera('KSFO', { turnIfUnmoved: false })
+
+    expect(eye()).toEqual({ customTowerPosition: bundled, customHeading: 10, towerHeight: 50 })
+  })
+
+  it('forgets the ground when the airport is left', () => {
+    standOnGround()
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} })
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+
+    useAirportStore.getState().deselectAirport()
+
+    expect(useAirportStore.getState().towerGround).toBeNull()
   })
 })
 

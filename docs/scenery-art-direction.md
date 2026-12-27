@@ -210,7 +210,9 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 
 The app sets the model's origin on the terrain at one point. The terrain elsewhere under the building can be higher or lower, and it changes with the terrain quality setting.
 
-**That terrain is not the real ground** (proposed). With terrain flattening on, the default, the app levels the airport between its runway thresholds, which can lift or lower a building by metres, while the camera stands on the app's own field elevation. So a tower's `cameraPosition.height` is worked out from the ground the app draws, then measured there. The eye must stay between sill and window heads with flattening on and off.
+**That terrain is not the real ground** (proposed). With terrain flattening on, the default, the app levels the airport between its runway thresholds, which can lift or lower a building by metres, and the field elevation does not follow it. So a new tower gives `cameraPosition.heightAboveGround`, which stands the eye on the ground the app draws under the tower, and `cameraPosition.height`, over the field elevation, for until that ground is known.
+
+`height` is worked out from the drawn ground, then measured there. The eye must stay between sill and window heads with flattening on and off, at either number.
 
 - **Origin:** the centre of the footprint at finished ground level, height 0. Where the ground slopes, set the manifest's `height` so the side the controllers see meets the ground correctly; the skirt covers the rest.
 - **Skirt** (wall carried on below ground so no gap shows): every outside wall, column and stair continues straight down below height 0, by 3 m on a tower and 5 m on a building.

@@ -358,7 +358,7 @@ The OSM ids above are placeholders.
 | `models[].flashingLight` | object | No | A flashing obstruction light (see [Model Lighting](#model-lighting)): `material`, the name of a glTF material, and `flashesPerMinute`, above 0 and at most 60 (both required) |
 | `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
 | `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
-| `cameraPosition` | object | No | `lat`, `lon` and `height` above the field elevation in meters (required), `heading` (default 0) |
+| `cameraPosition` | object | No | `lat`, `lon` and `height` above the field elevation in meters (required), `heightAboveGround` in meters above the ground under the `"tower"` model (optional, see [Place the camera](#4-place-the-camera)), `heading` (default 0) |
 
 An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** on the Mods and Scenery screen names each bad field.
 
@@ -421,7 +421,11 @@ In the KSFO example, the tower's `replaces` holds `way/462265110` and `way/55454
 
 `cameraPosition.height` is the height of the controller's eye above the airport's field elevation, in metres. It is not the height of the top of the building.
 
-The ground beside a tower can lie above or below the field elevation. At KSFO it lies about 1 m below, so the manifest's `height` is 62 for an eye about 63 m above the ground beside the tower.
+The ground beside a tower can lie above or below the field elevation, and **Terrain Flattening** can move it. `cameraPosition.heightAboveGround` is optional: the eye's height in metres above the ground the app draws under your `"tower"` model, which is the eye's height in the model plus that model's `position.height`.
+
+Once the app knows that ground, `heightAboveGround` takes the place of `height`, with terrain flattening on or off and with 3D buildings off. Until then, and in a scenery without a `"tower"` model, the camera stands at `height` above the field elevation, so give both numbers. A value that is not a number refuses the mod.
+
+Set `height` to put the eye near the same place. At KSFO the ground lies about 1 m below the field elevation, so a `height` of 62 gives an eye about 63 m above the ground beside the tower.
 
 #### 5. Build the tower the camera stands in
 

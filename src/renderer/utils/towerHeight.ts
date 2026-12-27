@@ -68,8 +68,8 @@ export function getTowerHeight(airport: Airport): number {
 /**
  * Get tower position (lat, lon, height in meters) for 3D view
  * @param airport - Airport data
- * @param customHeight - Optional height in meters above ground level (AGL). If provided, used instead of estimated height.
- * @param view3dPosition - Optional custom 3D view position from tower-positions file
+ * @param customHeight - Optional height in meters above the field elevation, used instead of the estimated height
+ * @param view3dPosition - Optional 3D view position; its height, above the field elevation, wins over customHeight
  * @returns Tower position in {latitude, longitude, height} where height is WGS84 ellipsoidal (meters)
  *
  * Note: The returned height is converted from MSL to ellipsoidal using the EGM96 geoid model.
@@ -113,6 +113,22 @@ export function getTowerPosition(
     longitude,
     height: ellipsoidalHeight,
   }
+}
+
+/**
+ * The height over the field elevation at which `getTowerPosition` stands a camera a given height above the ground.
+ *
+ * @param camera - Where the camera stands, and its height above the ground in meters
+ * @param airport - The airport whose field elevation the height counts from
+ * @param ground - The ground's height in meters above the ellipsoid
+ */
+export function heightOverField(
+  camera: { lat: number; lon: number; heightAboveGround: number },
+  airport: Airport,
+  ground: number,
+): number {
+  const field = geoidService.mslToEllipsoidal(camera.lat, camera.lon, feetToMeters(airport.elevation))
+  return ground + camera.heightAboveGround - field
 }
 
 /** What a view's camera point is counted from */

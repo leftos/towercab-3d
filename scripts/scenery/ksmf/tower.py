@@ -52,10 +52,10 @@ BANK = True
 # ---------------------------------------------------------------- where it stands
 AXIS = 46.0  # bearing of +X (L)
 LATITUDE, LONGITUDE = 38.690610, -121.590995  # shaft axis at ground (L)
-# The app adds height to its own field elevation (8.23 m); the model stands on the ground the app draws.
-# The heading looks between two window bars (chosen; the brief's 27.5 looks straight at the one at 28).
-CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 39.0, "heading": 2.0}  # brief, but for the heading
 EYES = (40.22, 40.44)  # the eye above the model's ground with terrain flattening on and off (brief)
+# The app adds height to its own field elevation (8.23 m) until it knows the ground it draws under the model, then heightAboveGround to that.
+# The heading looks between two window bars (chosen; the brief's 27.5 looks straight at the one at 28).
+CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 39.0, "heightAboveGround": EYES[0], "heading": 2.0}  # brief, but for the heading
 REPLACES = ["way/399084361", "way/940722021"]  # brief
 
 # ---------------------------------------------------------------- the tower: heights and a, the distance from the axis to the middle of a side

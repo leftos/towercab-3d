@@ -1852,5 +1852,90 @@
       "models[0].position: 1 is not an object",
       "models[0].replaces: 1 is not a list"
     ]
+  },
+  {
+    "name": "valid camera with a height above ground",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "cameraPosition": {
+        "lat": 0,
+        "lon": 0,
+        "height": 62,
+        "heightAboveGround": 63.5
+      }
+    },
+    "errors": []
+  },
+  {
+    "name": "camera height above ground as text",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "cameraPosition": {
+        "lat": 0,
+        "lon": 0,
+        "height": 62,
+        "heightAboveGround": "63"
+      }
+    },
+    "errors": [
+      "cameraPosition.heightAboveGround: \"63\" is not a number"
+    ]
+  },
+  {
+    "name": "camera height above ground null",
+    "manifest": {
+      "type": "scenery",
+      "name": "x",
+      "author": "a",
+      "version": "1",
+      "airport": "KJFK",
+      "models": [
+        {
+          "id": "t",
+          "modelFile": "t.glb",
+          "position": {
+            "lat": 0,
+            "lon": 0
+          }
+        }
+      ],
+      "cameraPosition": {
+        "lat": 0,
+        "lon": 0,
+        "height": 62,
+        "heightAboveGround": null
+      }
+    },
+    "errors": [
+      "cameraPosition.heightAboveGround: null is not a number"
+    ]
   }
 ]

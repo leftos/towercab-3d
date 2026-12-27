@@ -6,16 +6,25 @@ import shutil
 ORDER = ("type", "name", "author", "version", "airport", "models", "removes", "cameraPosition")
 
 
+def numbers(version):
+    """A version's three numbers, which compare in the order of the releases."""
+    major, minor, patch = version.split(".")
+    return int(major), int(minor), int(patch)
+
+
 def install(folder, airport, glb, entry, **settings):
     """Copies a finished GLB into the airport's mod folder and puts its entry in the manifest.
 
     entry replaces the one with the same id; every other entry is kept. settings are keys of
     the manifest itself (removes, cameraPosition): give them only from the script that owns
-    them. The file comes out the same whichever model is installed first.
+    them. A version never goes down: the higher of the manifest's and the given one stands.
+    The file comes out the same whichever model is installed first.
     """
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "manifest.json"
     whole = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if "version" in whole and "version" in settings:
+        settings["version"] = max(whole["version"], settings["version"], key=numbers)
     whole = {"type": "scenery", "name": airport, "author": "TowerCab 3D", "version": "1.0.0", "airport": airport, "models": []} | whole
     models = [m for m in whole["models"] if m["id"] != entry["id"]] + [entry]
     whole["models"] = sorted(models, key=lambda m: ("role" not in m, m["id"]))  # the tower first, then by name

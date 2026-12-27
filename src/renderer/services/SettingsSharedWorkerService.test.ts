@@ -94,6 +94,21 @@ describe('the airport sent to the insets', () => {
     expect(postedAirports()).toMatchObject([{ icao: 'KSFO', scenery: KSFO_SCENERY }])
   })
 
+  it('carries the tower height resolved on the ground under the scenery tower', () => {
+    openInsets(1)
+    chooseAirport('KSFO')
+    const eye = { lat: 37.6, lon: -122.3, height: 62, heightAboveGround: 63 }
+    useAirportStore.setState({ customTowerPosition: eye, towerHeight: 62 })
+    postedAirports()
+
+    useAirportStore.getState().setTowerGround({ icao: 'KSFO', height: -20 })
+
+    const { towerHeight } = useAirportStore.getState()
+    expect(towerHeight).not.toBe(62)
+    expect(postedAirports()).toMatchObject([{ icao: 'KSFO', towerHeight }])
+    useAirportStore.setState({ customTowerPosition: null, towerHeight: 35, towerGround: null })
+  })
+
   it('is null once the airport is cleared', () => {
     openInsets(1)
     chooseAirport('KSFO')

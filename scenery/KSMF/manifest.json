@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSMF",
   "author": "TowerCab 3D",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "airport": "KSMF",
   "models": [
     {
@@ -69,6 +69,7 @@
     "lat": 38.69061,
     "lon": -121.590995,
     "height": 39.0,
+    "heightAboveGround": 40.22,
     "heading": 2.0
   }
 }

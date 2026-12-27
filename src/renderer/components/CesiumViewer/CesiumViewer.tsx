@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAirportScenery } from '@/hooks/useAirportScenery'
 import { useFrameListeners } from '@/hooks/useFrameListeners'
 import { useInsetTurns } from '@/hooks/useInsetTurns'
+import { useTowerGround } from '@/hooks/useTowerGround'
 import { aerodromeService } from '@/services/AerodromeService'
 import { buildingTypeService } from '@/services/BuildingTypeService'
 import { useInsetSceneryStore } from '@/stores/insetSceneryStore'
@@ -463,6 +464,8 @@ function CesiumViewer({
   // the main window sends it the airport's scenery.
   const sceneryIcao = isInset ? undefined : currentAirport?.icao
   const mainScenery = useAirportScenery(sceneryIcao)
+  // The default camera follows the ground under the scenery's tower, drawn or not; an inset gets the height it resolves to
+  useTowerGround(viewer, mainScenery, customTowerPosition)
   const insetScenery = useInsetSceneryStore((state) => state.scenery)
   const getScenery = useSceneryModels(viewer, {
     scenery: isInset ? insetScenery : mainScenery,

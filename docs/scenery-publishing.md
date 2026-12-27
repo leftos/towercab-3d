@@ -19,7 +19,7 @@ While `PUBLIC_KEY` is `None`, the script only warns and still publishes. Once it
 
 ## Versions
 
-An airport's version is the `version` in its `scenery/{ICAO}/manifest.json`, three plain numbers such as `1.0.0`. Raise it with every change to the airport's files, the manifest included:
+An airport's version is the `version` in its `scenery/{ICAO}/manifest.json`, three plain numbers such as `1.0.0`. Raise it with every change to the airport's files, the manifest included (a model script's install never lowers it: the higher of the manifest's version and the script's stands):
 
 - the last number for a correction;
 - the middle number for a new or rebuilt building;

@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KLAX",
   "author": "TowerCab 3D",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "airport": "KLAX",
   "models": [
     {
@@ -42,6 +42,7 @@
     "lat": 33.944001,
     "lon": -118.403819,
     "height": 74.0,
+    "heightAboveGround": 77.95,
     "heading": 102
   }
 }

@@ -243,12 +243,16 @@ def read_camera(reader, raw):
     camera = reader.optional(OBJECT, "cameraPosition", raw, None)
     if camera is None:
         return None
-    return {
+    above_ground = reader.optional(NUMBER, "cameraPosition.heightAboveGround", camera.get("heightAboveGround", MISSING), None)
+    position = {
         "lat": reader.required(LATITUDE, "cameraPosition.lat", camera.get("lat", MISSING)),
         "lon": reader.required(LONGITUDE, "cameraPosition.lon", camera.get("lon", MISSING)),
         "height": reader.required(NUMBER, "cameraPosition.height", camera.get("height", MISSING)),
         "heading": reader.optional(NUMBER, "cameraPosition.heading", camera.get("heading", MISSING), 0),
     }
+    if above_ground is not None:
+        position["heightAboveGround"] = above_ground
+    return position
 
 
 def read_flashing_light(reader, field, raw):

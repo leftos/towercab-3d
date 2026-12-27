@@ -45,11 +45,11 @@ from common.mesh import GROUND_ROWS, Solid, ball, box, extrude, ground_shade, in
 # ---------------------------------------------------------------- where it stands
 AXIS, BASE_AXIS = 94.0, 49.5  # bearings of +X and of the base building's s (L)
 LATITUDE, LONGITUDE = 37.359670, -121.931657  # shaft axis at ground (L)
-# The app adds height to its own field elevation (18.90 m); the model stands on the ground the app draws.
-CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 21.5, "heading": 336.6}  # brief
 EYE = 25.76  # the eye above the model's ground with terrain flattening on (brief)
 EYE_UNFLATTENED = 25.21  # and with it off (brief)
 EYES = (EYE_UNFLATTENED, EYE)
+# The app adds height to its own field elevation (18.90 m) until it knows the ground it draws under the model, then heightAboveGround to that.
+CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 21.5, "heightAboveGround": EYE, "heading": 336.6}  # brief
 REPLACES = ["way/614129592", "way/614129590", "way/758476470", "way/758476471", "way/758476473", "way/758476474"]  # brief
 
 # ---------------------------------------------------------------- shaft: square, a strip up the middle of each face
