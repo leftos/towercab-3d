@@ -274,7 +274,7 @@ All M.
 | Flat canopy, west | u -75.4 to -43.0, out to v -47.5 | 7.3 m |
 | Flat canopy, east | u -8.2 to 23.3, out to v -47.5 | 7.3 m |
 
-- **Published height**: about 35 ft, 10.7 m, from the apron to the highest roof (P, the same letter). The photos give 9.8 m, within their error. **Build 10.2 m** for the raised roof and keep the others.
+- **Published height**: about 35 ft, 10.7 m, from the apron to the highest roof (P, the same letter). The photos give 9.8 m, within their error. **Build 10.2 m** for the raised roof and keep the others. The decks inside the edges are built at 7.71 on the black box, 7.83 on the low block and 9.98 on the raised roof, before their falls.
 - The raised roof overhangs its glazing by about 1.5 m and has a black edge about 0.6 m deep (F). The strip under it is a band of windows about 1.2 m high.
 
 ### Apron side
@@ -282,7 +282,7 @@ All M.
 - Black flat panels. **Long windows**, from 3.8 to 6.8 m: three of 23.5 m, u 71 to 47.7, 39.7 to 16 and 8.3 to -15.8, and one of **40 m, 30 panes, u -23.4 to -63.6** (M, two more of the airport's photos solved on it).
 - **Narrow windows** about 1.3 m wide, from 3.8 to 6.0 m, at u 75, 43.8, 12.2, -19.6 and -66.4 (M). None stands near -51.
 - Slim dark upright bars, about 1.7 m apart; pale diagonal braces show behind the glass (F).
-- **Under the black wall**: concrete walls 0.8 m back at u 45 to 62, -11.7 to 5.5 and -65.2 to -47.3 (M). Between them dark openings with round columns, 8 m apart.
+- **Under the black wall**: concrete walls 0.3 m back, their piers 0.15 m (M, photos 154 and 157), at u 45 to 62, -11.7 to 5.5 and -65.2 to -47.3 (M). Between them dark openings with round columns, 8 m apart, at u 40, 32, 24, 16, -15, -23, -31 and -39, within 1 m (M).
 - **The east end is an open black frame**, like a picture frame, 11.9 m wide, with the inside set back about 3 m (F).
 
 ### Ends and land side
@@ -293,7 +293,7 @@ All M.
 
 ### Concrete walls
 
-- A concrete wall carries on from both ends of the black box and holds the higher ground. It stands at v -3.0. **Its top is at 5.0 to 5.4 m in the east and 4.9 m in the west** (M). East: about 86 m; west: about 48 m, then it turns north for some 36 m, stepping down (M, good to 10 m).
+- A concrete wall carries on from both ends of the black box and holds the higher ground. It stands at v -3.0. **Its top is at 5.0 to 5.4 m in the east and 4.9 m in the west** (M). A groove runs 1.0 m under the top. In the east the wall goes on 1.6 m under the black box. East: about 86 m; west: about 48 m, then it turns north for some 36 m, stepping down (M, good to 10 m).
 - **Bring them with the model.** The app draws flat ground at apron level on both sides of the building, with terrain flattening on and off: the higher ground is not there.
 
 ### OpenStreetMap
@@ -306,11 +306,11 @@ Photos of 2 November 2026 unless named.
 
 | Part | Measured | Build with (F) |
 |---|---|---|
-| Black panels | `#24292C`, `#1F2428` | `#3A3C3E`, the look guide's darkest wall |
-| White panels | `#D7D8DA` sun; `#AFB0AF` shade | `#E4E5E3` |
+| Black panels | `#24292C`, `#1F2428` | built `#606365` |
+| White panels | `#D7D8DA` sun; `#AFB0AF` shade | built `#D4D5D3` |
 | Glass | `#47544F`, `#293835` | dark green-grey |
-| Roof | `#EEF1F6` | white `#EBEBE8` |
-| Concrete | `#79858C`, shade | `#B5B1A8` |
+| Roof | `#EEF1F6` | white, built `#DDDBD7` |
+| Concrete | `#79858C`, shade | built `#A7A39B` |
 
 ### At night
 

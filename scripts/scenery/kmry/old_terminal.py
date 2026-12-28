@@ -26,22 +26,21 @@ camera, D measured for the brief, F estimated from a photo, S chosen because no 
 import argparse
 import math
 import sys
-from functools import cache
+from functools import cache, partial
 from itertools import count, pairwise
 from pathlib import Path
-from typing import NamedTuple
 
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from mathutils.geometry import delaunay_2d_cdt
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "scripts" / "scenery"))
 sys.dont_write_bytecode = True  # leave no cache folders in the repo
 
-from common import glb, manifest, measure, textures, views
-from common.mesh import Solid, ground_shade, inside, normalised, to_object
+from common import glb, manifest, measure, shell, textures, views
+from common.mesh import normalised, to_object
+from common.shell import DIVES, DOWN, RIM, UP, Paint, Rules, Shell, Side, band, lean, rectangle
 from common.textures import rgb, to_linear, to_srgb
 
 AXIS = 112.6  # bearing of +u (L)
@@ -72,6 +71,9 @@ WEST_PLINTH, WEST_BACK = 2.95, 0.5  # the pale wall ends level with the foot of 
 MAIN_U, MAIN_V, MAIN, MAIN_FOOT, MAIN_NORTH = (20.4, 40.3), (-25.3, 5.35), (10.20, 10.15), 9.75, 4.6
 MAIN_WEST = 21.15  # its west wall, as far behind the roof's edge as the north one (M, run 1)
 SOUTH_EAST_U, SOUTH_EAST_V, SOUTH_EAST, SOUTH_EAST_FOOT = (40.3, 48.9), (-25.3 + TOUCH, -11.8), (10.12, 10.07), 9.70
+# One plate is the street wall of both blocks: two walls end to end drew a hairline where they met. It stands 0.025 m behind the roofs' edges, and
+# the blocks' own walls stand STREET_BACK behind those (chosen, app).
+STREET_PLATE_U, STREET_PLATE_V, STREET_PLATE_TOP, STREET_BACK = (MAIN_WEST - 0.02, 48.88), (-25.275, -25.17), 9.78, 0.06
 NORTH_EAST_U, NORTH_EAST_V, NORTH_EAST, NORTH_EAST_FOOT, NORTH_EAST_WALL = (40.3, 50.5), (-7.6, 1.6), (9.50, 9.35), 9.15, 1.0
 PIT_U, PIT_V, PIT = (40.3, 49.0), (-11.8, -7.6), 8.70
 LEDGE_U, LEDGE_V, LEDGE = (20.37, 48.5), (-26.4, -25.3), (8.30, 8.62)
@@ -125,7 +127,7 @@ WEST_WINDOW = (-11.5, -10.8, 5.60, 6.10)
 # Heights read on the glass corner's true plane, 1.3 m farther off than the brief had it (M, run 1). Its west glass ends at CORNER_END.
 CORNER_ROWS = {"warm": (8.34, 8.85), "upper": (5.83, 8.34), "sill": (5.64, 5.83), "belt": (4.48, 5.64), "lower": (0.68, 4.48)}
 CORNER_BARS, BELT_OUT, CORNER_END = (6.52, 4.04, 3.49, 1.61), 0.10, -21.4
-MAIN_BAND, MAIN_BAND_U, MAIN_GROUPS, GROUP_GAP = (6.40, 8.10), (22.75, 46.75), 5, 0.3  # a white bar stands on u 40.3, where two walls meet
+MAIN_BAND, MAIN_BAND_U, MAIN_GROUPS, GROUP_GAP = (6.40, 8.10), (22.75, 46.75), 5, 0.3  # a white bar stands on u 40.3
 LOBBY_PIERS, LOBBY_PIER, LOBBY_STEP, LOBBY_GLASS = 7, 0.6, 3.6, (FLOOR, 3.95)
 LOBBY_FIRST, LOBBY_OUT = 21.3, 0.15  # S
 CLAD_POST, CLAD_POST_WIDE = (19.9, -28.4), 0.9
@@ -206,7 +208,6 @@ NAVY, STREET, UNDER = 0.80, 0.70, 0.80  # hall_grey on copings and piers; on the
 SHADED = 0.70  # the wall under the west canopy: soft darkening under a soffit (film)
 FAR_TINT = np.array([1.00, 0.95, 0.88])  # far-west roof and back lane (brief)
 PANE_TONES = (1.0, 0.88, 0.94)  # neighbouring panes differ a little, 3 L* at most (look guide, section 4)
-UP, DOWN = (0, 0, 1), (0, 0, -1)
 BREAKS = ("fin", "screen", "rim", "name", "glow")
 feet, depths = count(), count()  # no two masses that meet in one wall end in one plane there
 
@@ -501,204 +502,24 @@ def pane(low, high, tone=1.0, name="plain", reach=None):
     return look("glass", tone, uv=uv)
 
 
-def split(ring, off):
-    """The parts of a face on both sides of a line. off is how far each of its corners lies beyond it."""
-    parts = []
-    for side in (-1, 1):
-        kept = []
-        for a, b, da, db in zip(ring, [*ring[1:], ring[0]], off, [*off[1:], off[0]]):
-            if da * side >= 0:
-                kept.append(a)
-            if da * db < 0:
-                kept.append(np.round(a + (b - a) * da / (da - db), 5))
-        parts.append(kept)
-    return parts
-
-
-class Shell:
-    """One closed shape made of flat faces. Faces need not share all their corners: every edge is given those that lie on it."""
-
-    def __init__(self, name):
-        self.name, self.faces = name, []
-
-    def add(self, corners, what, out, holes=()):
-        """out is a rough outward direction. holes are outlines left open."""
-        ring = [np.round(np.asarray(p, float), 5) for p in corners]
-        holes, out = [[np.round(np.asarray(p, float), 5) for p in hole] for hole in holes], np.asarray(out, float)
-        rings = [ring]
-        if abs(out[2]) < 0.3 and what[0] != "glass" and not holes:  # rows for the darkening at the ground
-            for over in (0.0, 0.15, 0.30, 1.40):
-                rings = [part for r in rings for part in self._cut(r, [p[2] - ground(p[0]) - over for p in r])]
-        for axis, place in what[4]:
-            rings = [part for r in rings for part in self._cut(r, [p[axis] - place for p in r])]
-        self.faces += [(r, what, out, holes) for r in rings]
-
-    @staticmethod
-    def _cut(ring, off):
-        return split(ring, off) if min(off) < -1e-4 and max(off) > 1e-4 else [ring]
-
-    @staticmethod
-    def _noded(ring, nodes):
-        found = []
-        for a, b in zip(ring, [*ring[1:], ring[0]]):
-            long = np.linalg.norm(b - a)
-            if long < 1e-4:
-                continue
-            along = (nodes - a) @ (b - a) / long
-            off = np.linalg.norm(nodes - a - np.outer(along, (b - a) / long), axis=1)
-            on = np.flatnonzero((off < 3e-5) & (along > 1e-4) & (along < long - 1e-4))
-            found += [a, *(nodes[i] for i in on[np.argsort(along[on])])]
-        return found
-
-    def solid(self):
-        made = Solid(self.name)
-        nodes = np.unique(np.array([p for ring, _, _, holes in self.faces for r in (ring, *holes) for p in r]), axis=0)
-        for ring, (material, shade, level, uv, _), out, holes in self.faces:
-            centre, axis = np.mean(ring, axis=0), 0 if abs(out[1]) >= abs(out[0]) else 1
-            rings = [self._noded(r, nodes) for r in (ring, *holes)]
-            flat = [i for i in range(3) if i != int(np.argmax(np.abs(out)))]
-            points, edges = [], []
-            for r in rings:
-                edges += [(len(points) + i, len(points) + (i + 1) % len(r)) for i in range(len(r))]
-                points += r
-            outlines = [[p[flat] for p in r] for r in rings]
-            _, _, faces, came, *_ = delaunay_2d_cdt([tuple(p[flat]) for p in points], edges, [], 0, 1e-7)
-            kept = []
-            for face in faces:
-                if any(not came[i] for i in face):
-                    raise ValueError(f"{self.name}: a face crosses itself: {np.round(ring, 2).tolist()}")
-                corner = [points[came[i][0]] for i in face]
-                middle = np.mean([p[flat] for p in corner], axis=0)
-                if inside(middle, outlines[0]) and not any(inside(middle, hole) for hole in outlines[1:]):
-                    kept.append(corner)
-            # All triangles come wound one way. The largest one tells which way that is, and the face's normal: a sliver's own is noise.
-            normal = max((np.cross(b - a, c - a) for a, b, c in kept), key=np.linalg.norm)
-            turned, normal = normal @ out < 0, normalised(normal * np.sign(normal @ out))
-            upright = abs(out[2]) < 0.3 and material != "glass"
-            for corner in kept:
-                corner = corner[::-1] if turned else corner
-                tones = [np.asarray(shade(p)) * (ground_shade(p[2] - ground(p[0])) if upright else 1.0) * np.ones(3) for p in corner]
-                made.face(corner, material, [uv(p, centre, axis) for p in corner], [np.sign(out[2]) * np.array(UP) if level else normal] * 3, tones)
-        return made
-
-
-def wall(shell, ends, low, high, out, cells, base):
-    """An upright wall between two points seen from above, with flush cells (from, to, foot, head, look) in it; the last one wins.
-    low and high are its foot and head at both ends. from and to count along u or v, whichever way the wall runs."""
-    a, b = (np.asarray(p, float) for p in ends)
-    axis = 0 if abs(b[0] - a[0]) > abs(b[1] - a[1]) else 1
-    if a[axis] > b[axis]:
-        a, b, low, high = b, a, low[::-1], high[::-1]
-    span = (a[axis], b[axis])
-    line = lambda pair: lambda x: float(np.interp(x, span, pair))
-    under, over = line(low), line(high)
-    cells = [c for c in cells if c[0] < span[1] - 1e-6 and c[1] > span[0] + 1e-6]
-    cuts = sorted({*span, *(round(x, 5) for c in cells for x in c[:2] if span[0] + 1e-4 < x < span[1] - 1e-4)})
-    rows = sorted({round(h, 5) for c in cells for h in c[2:4] if max(low) + 1e-4 < h < min(high) - 1e-4})
-    levels = [under, *((lambda x, h=h: h) for h in rows), over]
-
-    def which(x, h):
-        return max((k for k, c in enumerate(cells) if c[0] < x < c[1] and c[2] < h < c[3]), default=-1)
-
-    open_runs = {}
-    for r, between in enumerate(pairwise(levels)):
-        still = {}
-        for run in _runs(cuts, between, which):
-            still[run] = open_runs.pop(run, r)
-        for run, start in open_runs.items():
-            _pane(shell, (a, b, axis), run, (levels[start], levels[r]), (out, cells, base))
-        open_runs = still
-    for run, start in open_runs.items():
-        _pane(shell, (a, b, axis), run, (levels[start], levels[-1]), (out, cells, base))
-
-
-def _runs(cuts, between, which):
-    """The stretches of one row of a wall that show one cell: from, to and the cell's number."""
-    runs = []
-    for x0, x1 in pairwise(cuts):
-        middle = (x0 + x1) / 2
-        k = which(middle, sum(level(middle) for level in between) / 2)
-        if runs and runs[-1][2] == k:
-            runs[-1][1] = x1
-        else:
-            runs.append([x0, x1, k])
-    return map(tuple, runs)
-
-
-def _pane(shell, line, run, heights, looks):
-    (a, b, axis), (x0, x1, k), (foot_of, head_of), (out, cells, base) = line, run, heights, looks
-    at = lambda x: a + (b - a) * (x - a[axis]) / (b[axis] - a[axis])
-    corners = [(*at(x0), foot_of(x0)), (*at(x1), foot_of(x1)), (*at(x1), head_of(x1)), (*at(x0), head_of(x0))]
-    corners = [c for i, c in enumerate(corners) if math.dist(c, corners[i - 1]) > 1e-4]
-    if len(corners) > 2:
-        shell.add(corners, cells[k][4] if k >= 0 else base, (*out[:2], 0))
-
-
-def rectangle(u, v):
-    return [(u[0], v[0]), (u[1], v[0]), (u[1], v[1]), (u[0], v[1])]
-
-
-def raised(outline, height):
-    height = height if callable(height) else lambda u, v, h=height: h
-    return [(*p, height(*p)) for p in outline]
-
-
-def block(name, outline, low, high, looks, cells=()):
-    """A closed block over an outline, anticlockwise. low and high are heights or functions of u and v; looks are (sides, top, foot).
-    cells are flush cells for wall(), each with the outward direction of its wall in front."""
-    shell, (sides, top, under) = Shell(name), looks if isinstance(looks[0], tuple) else (looks, looks, looks)
-    base, lid = raised(outline, low), raised(outline, high)
-    for i in range(len(outline)):
-        j = (i + 1) % len(outline)
-        out = (base[j][1] - base[i][1], base[i][0] - base[j][0], 0)
-        here = [c for way, *c in cells if np.dot(way[:2], out[:2]) > 0.7 * np.linalg.norm(out)]
-        wall(shell, (outline[i], outline[j]), (base[i][2], base[j][2]), (lid[i][2], lid[j][2]), out, here, sides)
-    shell.add(lid, top, UP)
-    shell.add(base, under, DOWN)
-    return shell.solid()
-
-
-def profile(name, axis, reach, section, looks):
-    """A section, anticlockwise with height up and u or v to the right, drawn along the other direction. looks has one for each edge
-    of the section, or one for all; the last one is for both ends."""
-    shell, looks = Shell(name), looks if isinstance(looks, list) else [looks] * (len(section) + 1)
-    at = lambda s, along: (along, *s) if axis == 0 else (s[0], along, s[1])
-    for i, (s, t) in enumerate(zip(section, [*section[1:], section[0]])):
-        out = (0, t[1] - s[1], s[0] - t[0]) if axis == 0 else (t[1] - s[1], 0, s[0] - t[0])
-        shell.add([at(s, reach[0]), at(t, reach[0]), at(t, reach[1]), at(s, reach[1])], looks[i], normalised(out))
-    for along, way in zip(reach, (-1, 1)):
-        shell.add([at(s, along) for s in section], looks[-1], (way, 0, 0) if axis == 0 else (0, way, 0))
-    return shell.solid()
-
-
 # ================================================================ a roof and the walls under it
-class Side(NamedTuple):
-    """One side of a roof. At a dive it runs on into a higher wall. At a rim the wall stands over metres behind the edge."""
-
-    dive: bool = False
-    over: float = 0.0
-    cells: tuple = ()
-    base: tuple | None = None
-    bands: tuple | None = None
-    foot: float | None = None
+def painted(wall, bands=(), roof=None):
+    """The looks of a roof and what is under it, with this building's own soffits, undersides and seams."""
+    roof = roof or look("roof_pale")
+    seams = SEAM_TILE if roof[0] == "roof_pale" else None
+    return Paint(wall, bands, roof, under=look("wall_pale", UNDER), flank=PALE, base=look("dark_gap"), seams=seams)
 
 
-class Paint(NamedTuple):
-    wall: tuple
-    bands: tuple = ()  # on the edge: from, to, foot, head, look
-    roof: tuple = look("roof_pale")
-    under: tuple = look("wall_pale", UNDER)
-
-
-DIVES, RIM = Side(dive=True), Side()
 PALE = look("wall_pale")
 THIN = (0.06, 0.02)  # how far a thin roof falls and climbs in a dive, 11 degrees (chosen)
 SOFFIT_WIDE = 0.7  # width of the first strip of a slab's underside, which rises clear of its edge (chosen)
 
 
+# Over FALL_LONG the west slope of this deck lay edge-on from the cab, and drew dashes through its coping (app).
+SHORT_FALL = {"gates west": 1.2}
 # A wide roof goes on falling to its middle, by more than a camera 15 m up and 1 km off looks down on it. Left level there, the app drew the deck
 # through the wall before it as a line (run 2). Width of that second fall, and its slope.
-DEEP = {"restaurant wing": (3.5, 0.009), "main block": (6.7, 0.009)}
+DEEP = {"restaurant wing": (3.5, 0.009), "main block": (6.7, 0.020)}  # the cab looks down on the main block's by 0.013
 # These decks fall as a whole away from the runway instead: a deck's slope along its east or west side is level along v, so the runway sees it
 # edge-on and the app drew it through the wall as dashes. Fall per metre from the deck's north edge.
 TILT = {"hall": 0.012, "gates west": 0.012, "far-east ramp roof": 0.012, "deck over the gates": 0.010}
@@ -715,178 +536,21 @@ def deep_fall(name, outline, u, v):
     return slope * min(max(min(u - u0, u1 - u, v - v0, v1 - v) - DECK_FROM - FALL_LONG, 0), wide)
 
 
-def edge(rim, deck, long=FALL_LONG, fall=RIM_FALL, deep=None):
-    """A roof's section inward from its rim: distance from the outer face, and height. long is the width of the deck's fall, deep a roof in DEEP."""
-    deck = min(deck, rim - fall - UNDER_RIM)
-    section = [(0.0, rim), (RIM_WIDE, rim - fall), (DECK_FROM, deck)]
-    section += [(DECK_FROM + long, deck - DECK_FALL)] if long else []
-    if deep:
-        wide, slope = DEEP[deep]
-        section.append((DECK_FROM + long + wide, deck - DECK_FALL - slope * wide))
-    return section
-
-
-def band(low, high, what):
-    return -999, 999, low, high, what
-
-
-class Mass:
-    """A roof over an outline (anticlockwise, all corners square) and what is under it: walls down to low, or a slab's underside.
-
-    sides[i] is the side from corner i to the next. top is the section from edge(). foot is where the fascia ends. dives is how far
-    the top falls and the soffit climbs in a higher wall. tilt is the deck's fall per metre away from its north edge. A flush slab has its
-    soffit level with the foot of its band, where it can never show through the band.
-    """
-
-    def __init__(self, name, corners, sides, top, paint, low=None, foot=None, holes=(), dives=(DIVE_DROP, DIVE_CLIMB), *, tilt=0.0, flush=False):
-        self.drop, self.climb = dives
-        self.dive = DIVE + 0.02 * (next(depths) % 8)
-        self.shell, self.sides, self.top, self.paint, self.low, self.foot = Shell(name), sides, top, paint, low, foot
-        self.n, self.c = len(corners), [np.asarray(p, float) for p in corners]
-        if len(sides) != self.n:
-            raise ValueError(f"{name}: {self.n} corners and {len(sides)} sides")
-        for i, side in enumerate(sides):  # the rings of a rim need their room along the dive beside it
-            rims = sum(not sides[k].dive for k in (i - 1, (i + 1) % self.n))
-            if side.dive and rims and math.dist(self.c[i], self.c[(i + 1) % self.n]) < rims * top[-1][0] + 0.3 * (2 - rims):
-                raise ValueError(f"{name}: the dive from {corners[i]} is too short for the roof's edge beside it")
-        self.ways = [normalised(self.c[(i + 1) % self.n] - self.c[i]) for i in range(self.n)]
-        self.outs = [np.array([w[1], -w[0]]) for w in self.ways]
-        self.tops = [self._ring(lambda s, d=d: d, lambda i, h=h: h, top[-1][1]) for d, h in top]
-        self._tilt_deck(tilt)
-        if low is None:
-            head = foot if flush else foot + max(RISE, RISE_SLOPE * SOFFIT_WIDE)
-            self.unders = [self._ring(lambda s, d=d: d, lambda i, h=h: h, head) for d, h in ((0.0, foot), (SOFFIT_WIDE, head))]
-        else:
-            self.edges = self._ring(lambda s: 0.0, self._foot_at, 0.0)
-            self.soffit = self._ring(lambda s: s.over, lambda i: self._foot_at(i) + self._rise_at(i), 0.0)
-        for i, side in enumerate(sides):
-            (self._dive if side.dive else self._rim)(i)
-        self._level_faces(holes)
-
-    def _tilt_deck(self, tilt):
-        north = max(p[1] for p in self.c) - DECK_FROM
-        for ring in self.tops[2:]:
-            for p in ring:
-                p[2] -= tilt * (north - p[1])
-
-    def _foot_at(self, i):
-        feet_here = {s.foot or self.foot for s in (self.sides[i - 1], self.sides[i]) if not s.dive}
-        if len(feet_here) > 1:
-            raise ValueError(f"{self.shell.name}: the edge has two feet at corner {i}")
-        return feet_here.pop() if feet_here and None not in feet_here else 0.0
-
-    def _rise_at(self, i):
-        return max(RISE, RISE_SLOPE * max(s.over for s in (self.sides[i - 1], self.sides[i])))
-
-    def _ring(self, off, height, inner):
-        """The outline moved in at its rims. inner is the height of a corner between two dives, where every ring is one."""
-        found = []
-        for i in range(self.n):
-            p, dives = self.c[i], [self.sides[k].dive for k in (i - 1, i)]
-            for k, dive in zip((i - 1, i), dives):
-                p = p - self.outs[k] * (0 if dive else off(self.sides[k]))
-            found.append(np.array([*p, inner if all(dives) else height(i)]))
-        return found
-
-    def _roof(self, k):
-        """The look of ring k of the top. A pale roof has its seams from the deck on, across its short side."""
-        material, shade, _, uv, cuts = self.paint.roof
-        if material == "roof_pale" and k > 1:
-            axis = int(np.argmax(np.ptp(self.c, axis=0)))
-            uv = lambda p, *_: (p[axis] / SEAM_TILE, p[1 - axis] / SEAM_TILE)
-        return material, shade, k > 1, uv, cuts
-
-    def _rim(self, i):
-        j, side, add = (i + 1) % self.n, self.sides[i], self.shell.add
-        for k, (one, two) in enumerate(pairwise(self.tops)):
-            add([one[i], one[j], two[j], two[i]], self._roof(k), UP)
-        out, high = (*self.outs[i], 0), (self.top[0][1],) * 2
-        bands, base = self.paint.bands if side.bands is None else side.bands, side.base or self.paint.wall
-        plan = lambda ring: (ring[i][:2], ring[j][:2])
-        if self.low is None:
-            one, two = self.unders
-            wall(self.shell, plan(one), (one[i][2], one[j][2]), high, out, bands, base)
-            add([one[i], one[j], two[j], two[i]], self.paint.under, DOWN)
-            return
-        feet_here, heads, low = [self.edges[k][2] for k in (i, j)], [self.soffit[k][2] for k in (i, j)], (self.low, self.low)
-        if side.over:
-            wall(self.shell, plan(self.edges), feet_here, high, out, bands, base)
-            add([self.edges[i], self.edges[j], self.soffit[j], self.soffit[i]], self.paint.under, DOWN)
-            wall(self.shell, plan(self.soffit), low, heads, out, side.cells, base)
-            return
-        wall(self.shell, plan(self.soffit), low, high, out, (*side.cells, *bands), base)
-        for k, foot_here, head in zip((i, j), feet_here, heads):
-            if math.dist(self.edges[k][:2], self.soffit[k][:2]) > 1e-4:  # the end of the next side's overhang
-                wall(self.shell, (self.edges[k][:2], self.soffit[k][:2]), (foot_here, head), high, out, bands, base)
-
-    def _chain(self, i, beside):
-        """The outline of the section at a dive's end, from its lowest point up: point, and which way it moves as the roof dives."""
-        tops = [(ring[i], -self.drop) for ring in self.tops]
-        if beside.dive:
-            lowest = (np.array([*self.c[i], self.low]), 0.0) if self.low is not None else (self.unders[1][i], self.climb)
-            return [lowest, tops[-1]]
-        if self.low is None:
-            return [(self.unders[1][i], self.climb), (self.unders[0][i], self.climb), *tops]
-        inner = [(self.soffit[i], self.climb), (self.edges[i], self.climb)] if beside.over else []
-        return [(np.array([*self.soffit[i][:2], self.low]), 0.0), *inner, *tops]
-
-    def _dived(self, i, end, chain, beside):
-        """A chain moved into the wall. end is 0 at the dive's first corner and 1 at its second."""
-        corner, inward = self.c[(i + end) % self.n], self.ways[i] * (1 - 2 * end)
-        out = self.outs[i] * self.dive
-        if beside.dive:
-            out = out + self.outs[(i - 1) if end == 0 else (i + 1) % self.n] * self.dive
-        moved = []
-        for p, climb in chain:
-            aside = 0 if beside.dive else max(0.0, TAPER - (p[:2] - corner) @ inward)
-            moved.append(np.array([*(p[:2] + out + aside * inward), p[2] + climb]))
-        return moved
-
-    def _dive(self, i):
-        j, add, ends = (i + 1) % self.n, self.shell.add, []
-        for end, k, beside in ((0, i, self.sides[i - 1]), (1, j, self.sides[j])):
-            chain = self._chain(k, beside)
-            near, far = [p for p, _ in chain], self._dived(i, end, chain, beside)
-            ends.append((near, far))
-            if beside.dive:
-                continue
-            aside = (*(self.ways[i] * (2 * end - 1)), 0)
-            for m in range(len(near) - 1):
-                flat = math.dist(near[m][:2], near[m + 1][:2]) > 1e-4
-                out = aside if not flat else UP if chain[m][1] < 0 else DOWN
-                add([near[m], near[m + 1], far[m + 1], far[m]], self.paint.roof if out is UP else PALE, out)
-        (a, b), (c, d) = ends
-        add([a[-1], c[-1], d[-1], b[-1]], self.paint.roof, UP)
-        if self.low is None:
-            add([a[0], c[0], d[0], b[0]], self.paint.under, DOWN)
-        add([*b, *d[::-1]], self.paint.wall, (*self.outs[i], 0))
-
-    def _level_faces(self, holes):
-        deck, plans = self.top[-1][1], [rectangle(*hole) for hole in holes]
-        self.shell.add(self.tops[-1], self._roof(2), UP, [raised(p, deck) for p in plans])
-        if self.low is not None:
-            self.shell.add(self._base(), look("dark_gap"), DOWN)
-            return
-        under = self.unders[1][0][2]
-        self.shell.add(self.unders[1], self.paint.under, DOWN, [raised(p, under) for p in plans])
-        for plan in plans:
-            for a, b in zip(plan, [*plan[1:], plan[0]]):
-                wall(self.shell, (a, b), (under, under), (deck, deck), (a[1] - b[1], b[0] - a[0]), [], self.paint.wall)
-
-    def _base(self):
-        ring = []
-        for i in range(self.n):
-            before, side = self.sides[i - 1], self.sides[i]
-            own = [np.array([*self.soffit[i][:2], self.low])]
-            into = lambda k, end, beside, i=i: self._dived(k, end, self._chain(i, beside)[:1], beside)
-            if before.dive and side.dive:
-                ring += into(i, 0, before)
-            else:
-                ring += (into(i - 1, 1, side) if before.dive else []) + own + (into(i, 0, before) if side.dive else [])
-        return ring
-
-    def solid(self):
-        return self.shell.solid()
+RULES = Rules(
+    ground=ground,
+    depths=depths,
+    rim=(RIM_WIDE, RIM_FALL),
+    deck_from=DECK_FROM,
+    under_rim=UNDER_RIM,
+    deck_fall=(DECK_FALL, FALL_LONG),
+    rise=(RISE, RISE_SLOPE),
+    soffit=SOFFIT_WIDE,
+    dive=DIVE,
+    dives=(DIVE_DROP, DIVE_CLIMB),
+    taper=TAPER,
+)
+edge, mass = partial(shell.edge, RULES), partial(shell.Mass, rules=RULES)
+block, profile = partial(shell.block, ground=ground), partial(shell.profile, ground=ground)
 
 
 def panes(reach, heights, parts=0, tone=0, name="framed", span=None):
@@ -904,11 +568,6 @@ def panes(reach, heights, parts=0, tone=0, name="framed", span=None):
 def louvred(base=0.0):
     """Level louvres: pale blades with dark gaps between them, the lowest gap at base."""
     return look("panel_grey", uv=along("louvre", base, True))
-
-
-def lean(high, slope, middle, axis=1):
-    """A slanting head, so that nothing level lies hidden in what a post carries."""
-    return lambda *p: high + slope * (p[axis] - middle)
 
 
 def post(name, u, v, low, high, what, slope=0.35):
@@ -939,7 +598,7 @@ def build_hall(broken):
     west = Side(base=PALE, bands=(band(HALL_FOOT, HALL[0], navy()),))  # M, run 1: this side is pale under a narrow dark edge
     sides = [Side(cells=hall_cells()), RIM, Side(cells=hall_north()), west]
     top = edge(*HALL, fall=0 if broken == "rim" else RIM_FALL)
-    yield Mass("hall", rectangle(HALL_U, HALL_V), sides, top, Paint(grey), foot(), HALL_FOOT, tilt=TILT["hall"]).solid()
+    yield mass("hall", rectangle(HALL_U, HALL_V), sides, top, painted(grey), low=foot(), foot=HALL_FOOT, tilt=TILT["hall"]).solid()
     u0, u1, (nose_u, nose_v), face = *BAY_U, BAY_NOSE, HALL_V[0]
     outline = [(u0, face), (nose_u, nose_v), (u1, face), (u1, face + 0.06), (u0, face + 0.06)]
     white, cells = look("white_metal"), []
@@ -949,7 +608,7 @@ def build_hall(broken):
         cells += [(way, a, a + wide, 0, 9, white), (way, b - wide, b, 0, 9, white), (way, a, b, 0, BAY_H[0] + BAR, white)]
         cells += [(way, a, b, BAY_H[1], 9, white)]
     under = lambda _, v: 3.80 + 0.08 * (v - face) / (face - nose_v) if v < face else 3.80  # its nose hangs 0.08 m lower (M)
-    yield block("bay window", outline, under, lambda _, v: BAY_CAP + 0.03 * (v - nose_v), (white, white, white), cells)
+    yield block("bay window", outline, under, lambda _, v: BAY_CAP + 0.03 * (v - nose_v), (white, white, white), cells=cells)
     for k, u in enumerate(HALL_PIERS):
         yield post("awning pier", (u + 0.02 * (k == 0), u + HALL_PIER), (face - 0.12, face + 0.05), foot(), 3.15, PALE)
     wide, high, h = LAMP
@@ -959,16 +618,16 @@ def build_hall(broken):
 
 def build_awning():
     """A closed wedge with slanting ends and a valance (M)."""
-    shell, cloth, (top, mid, low) = Shell("awning"), look("awning"), AWNING_H
+    made, cloth, (top, mid, low) = Shell("awning", ground), look("awning"), AWNING_H
     back, front = HALL_V[0] - TOUCH, AWNING_V
     ends = [lambda d, h, a=a, b=b: (b + (a - b) * d, front + (back - front) * d, h) for a, b in zip(HALL_U, AWNING_FRONT)]
     section = [(1, top), (0, mid), (0, low), (0.32, low + 0.21), (1, low + 0.25)]
     outs = [(0, -0.55, 0.83), (0, -1, 0), DOWN, DOWN, (0, 1, 0)]
     for (s, t), out in zip(zip(section, [*section[1:], section[0]]), outs):
-        shell.add([ends[0](*s), ends[1](*s), ends[1](*t), ends[0](*t)], look("awning", UNDER) if out is DOWN else cloth, out)
+        made.add([ends[0](*s), ends[1](*s), ends[1](*t), ends[0](*t)], look("awning", UNDER) if out is DOWN else cloth, out)
     for end, way in zip(ends, (-1, 1)):
-        shell.add([end(*s) for s in section], cloth, (way, 0, 0))
-    yield shell.solid()
+        made.add([end(*s) for s in section], cloth, (way, 0, 0))
+    yield made.solid()
 
 
 def build_restaurant():
@@ -984,9 +643,15 @@ def build_restaurant():
         Side(over=south - v0, cells=tuple(strip)), RIM, Side(over=v1 - north, cells=tuple(panes(PANORAMA, PANORAMA_H, 7, 0, "restaurant"))),
         Side(over=west - u0, cells=tuple(around)),
     ]  # fmt: skip
-    paint = Paint(PALE, (band(RESTAURANT_FOOT, 99, navy()),))
-    yield Mass(
-        "restaurant wing", rectangle((u0, u1), (v0, v1)), sides, edge(*RESTAURANT, deep="restaurant wing"), paint, foot(), RESTAURANT_FOOT
+    paint = painted(PALE, (band(RESTAURANT_FOOT, 99, navy()),))
+    yield mass(
+        "restaurant wing",
+        rectangle((u0, u1), (v0, v1)),
+        sides,
+        edge(*RESTAURANT, deep=DEEP["restaurant wing"]),
+        paint,
+        low=foot(),
+        foot=RESTAURANT_FOOT,
     ).solid()
 
 
@@ -1005,12 +670,12 @@ def build_low_wing():
         Side(over=v1 - LOW_WALL_NORTH, cells=windows, foot=north), DIVES, DIVES, DIVES,
     ]  # fmt: skip
     corners = [(west, v0), (u1, v0), (u1, v1), (u0, v1), (u0, back), (west, back)]
-    yield Mass("low wing", corners, sides, edge(*LOW, long=0.5), Paint(PALE, (band(0, 99, navy()),)), foot(), dives=THIN).solid()
+    yield mass("low wing", corners, sides, edge(*LOW, long=0.5), painted(PALE, (band(0, 99, navy()),)), low=foot(), dives=THIN).solid()
 
 
 def build_block_beside_hall():
     sides, top = [RIM, DIVES, RIM, RIM], edge(*SIDE_BLOCK, long=0)
-    yield Mass("block beside the hall", rectangle(SIDE_BLOCK_U, SIDE_BLOCK_V), sides, top, Paint(PALE), SIDE_BLOCK_LOW).solid()
+    yield mass("block beside the hall", rectangle(SIDE_BLOCK_U, SIDE_BLOCK_V), sides, top, painted(PALE), low=SIDE_BLOCK_LOW).solid()
 
 
 def build_fins(broken):
@@ -1033,7 +698,7 @@ def build_west_wing():
         Side(over=back, bands=(band(WEST_PLINTH, 99, PALE), *bands), base=stone), Side(cells=((*WEST_WINDOW, glass),)), DIVES, DIVES,
         Side(cells=tuple(tiny)), Side(over=back, bands=(band(WEST_PLINTH, 99, PALE), *bands), base=stone),
     ]  # fmt: skip
-    yield Mass("west wing", corners, sides, edge(*WEST, long=0.3), Paint(PALE, bands), foot(), WEST_PLINTH).solid()
+    yield mass("west wing", corners, sides, edge(*WEST, long=0.3), painted(PALE, bands), low=foot(), foot=WEST_PLINTH).solid()
 
 
 def office(dark):
@@ -1058,25 +723,36 @@ def lobby():
 
 
 def build_main_block():
-    street, edge_look = (*main_band(), *lobby()), lambda low: (band(low, 99, navy()),)
+    street, edge_look = Side(over=STREET_BACK), lambda low: (band(low, 99, navy()),)
+    cells = [((0, -1, 0), *cell) for cell in (*main_band(), *lobby())]
+    plate = rectangle(STREET_PLATE_U, STREET_PLATE_V)
+    yield block("street wall", plate, foot(), lean(STREET_PLATE_TOP, -0.35, STREET_PLATE_V[0]), PALE, cells=cells)
     groups = [c for k, reach in enumerate(MAIN_NORTH_GROUPS) for c in panes(reach, MAIN_NORTH_H, 3, 0, office(k in DARK_OFFICES))]
     north = Side(over=MAIN_V[1] - MAIN_NORTH, cells=tuple(groups))
-    sides = [Side(cells=street), RIM, north, Side(over=MAIN_WEST - MAIN_U[0])]
-    yield Mass(
-        "main block", rectangle(MAIN_U, MAIN_V), sides, edge(*MAIN, deep="main block"), Paint(PALE, edge_look(MAIN_FOOT)), foot(), MAIN_FOOT
+    sides = [street, RIM, north, Side(over=MAIN_WEST - MAIN_U[0])]
+    yield mass(
+        "main block",
+        rectangle(MAIN_U, MAIN_V),
+        sides,
+        edge(*MAIN, long=1.2, deep=DEEP["main block"]),
+        painted(PALE, edge_look(MAIN_FOOT)),
+        low=foot(),
+        foot=MAIN_FOOT,
     ).solid()
-    sides, paint = [Side(cells=street), RIM, RIM, DIVES], Paint(PALE, edge_look(SOUTH_EAST_FOOT))
+    sides, paint = [Side(over=STREET_BACK + 0.025), Side(over=0.045), RIM, DIVES], painted(PALE, edge_look(SOUTH_EAST_FOOT))
     corners = rectangle(SOUTH_EAST_U, SOUTH_EAST_V)
-    yield Mass("main block south-east", corners, sides, edge(*SOUTH_EAST), paint, foot(), SOUTH_EAST_FOOT).solid()
+    yield mass("main block south-east", corners, sides, edge(*SOUTH_EAST, long=1.2), paint, low=foot(), foot=SOUTH_EAST_FOOT).solid()
     louvres = tuple((u - LOUVRE, u, *LOUVRE_H, louvred(LOUVRE_H[0])) for u in LOUVRES)
     sides = [RIM, RIM, Side(over=NORTH_EAST_V[1] - NORTH_EAST_WALL, cells=louvres), DIVES]
-    paint = Paint(PALE, edge_look(NORTH_EAST_FOOT))
-    yield Mass(
-        "main block north-east", rectangle(NORTH_EAST_U, NORTH_EAST_V), sides, edge(*NORTH_EAST), paint, foot(), NORTH_EAST_FOOT, dives=THIN
+    paint = painted(PALE, edge_look(NORTH_EAST_FOOT))
+    yield mass(
+        "main block north-east", rectangle(NORTH_EAST_U, NORTH_EAST_V), sides, edge(*NORTH_EAST), paint, low=foot(), foot=NORTH_EAST_FOOT, dives=THIN
     ).solid()
     corners = rectangle((PIT_U[1], NORTH_EAST_U[1] - TOUCH), PIT_V)
-    yield Mass("wall beside the roof pit", corners, [RIM, RIM, DIVES, RIM], edge(*NORTH_EAST, long=0.1), paint, foot(), NORTH_EAST_FOOT).solid()
-    yield Mass("roof pit", rectangle(PIT_U, PIT_V), [DIVES] * 4, [(0.0, PIT)], Paint(PALE), foot()).solid()
+    yield mass(
+        "wall beside the roof pit", corners, [RIM, RIM, DIVES, RIM], edge(*NORTH_EAST, long=0.1), paint, low=foot(), foot=NORTH_EAST_FOOT
+    ).solid()
+    yield mass("roof pit", rectangle(PIT_U, PIT_V), [DIVES] * 4, [(0.0, PIT)], painted(PALE), low=foot()).solid()
     (low, high), (v0, v1) = LEDGE, LEDGE_V
     under, top = look("wall_pale", UNDER), look("roof_pale")
     section = [(v0, low), (v0 + DECK_FROM, low + 0.09), (v1 + 0.04, low + 0.09), (v1 + 0.04, high - 0.18), (v0 + DECK_FROM, high - 0.10), (v0, high)]
@@ -1106,7 +782,7 @@ def build_link():
     corners = [(u0, v0), (u1, v0), (u1, north), (west, north), (west, v1), (u0, v1)]
     glazed = Side(cells=corner_rows())
     sides = [RIM, DIVES, RIM, DIVES, glazed, glazed]
-    yield Mass("glass corner", corners, sides, edge(*CORNER, long=0), Paint(PALE, cap), foot(), CORNER_FOOT).solid()
+    yield mass("glass corner", corners, sides, edge(*CORNER, long=0), painted(PALE, cap), low=foot(), foot=CORNER_FOOT).solid()
     (low, high), out = CORNER_ROWS["belt"], BELT_OUT
     warm = look("band_warm")
     slant = 0.35
@@ -1119,8 +795,8 @@ def build_link():
     white = look("white_metal")
     door = [(a, b, door_foot, door_head, white), (a, b, door_head + 0.1, 8.2, pane(door_head, 8.2))]
     door += panes((a + 0.12, b - 0.12), (door_foot + 0.25, door_head - 0.12), 2)
-    sides, paint = [DIVES, DIVES, Side(cells=(louvre, *door)), DIVES], Paint(PALE, (band(LINK_FOOT, 99, navy()),))
-    yield Mass("link", rectangle(LINK_U, (north, LINK_V[1])), sides, edge(*LINK), paint, foot(), LINK_FOOT).solid()
+    sides, paint = [DIVES, DIVES, Side(cells=(louvre, *door)), DIVES], painted(PALE, (band(LINK_FOOT, 99, navy()),))
+    yield mass("link", rectangle(LINK_U, (north, LINK_V[1])), sides, edge(*LINK), paint, low=foot(), foot=LINK_FOOT).solid()
 
 
 def build_landing():
@@ -1164,9 +840,9 @@ def build_deck():
         (u0, STRIP_V[0]), (kerb, STRIP_V[0]),
     ]  # fmt: skip
     sides = [DIVES, DIVES, DIVES, DIVES, DIVES, RIM, Side(over=FRONT_BACK, cells=tuple(cells)), DIVES, DIVES, DIVES]
-    paint = Paint(PALE, two_tone(DECK[0], COPING["deck"], BAND_FOOT, JOINTS["deck"]), look("deck_grey"))
+    paint = painted(PALE, two_tone(DECK[0], COPING["deck"], BAND_FOOT, JOINTS["deck"]), look("deck_grey"))
     top = edge(*DECK, long=1.8)
-    yield Mass("deck over the gates", corners, sides, top, paint, foot(), BAND_FOOT, tilt=TILT["deck over the gates"]).solid()
+    yield mass("deck over the gates", corners, sides, top, paint, low=foot(), foot=BAND_FOOT, tilt=TILT["deck over the gates"]).solid()
     v = back + FRONT_BACK - GATE_PIER_BACK
     for east in DECK_PIERS:
         yield post("gate pier", (east - GATE_PIER, east), (back - 0.1, v), foot(), 2.95, navy())
@@ -1180,9 +856,11 @@ def build_strip():
     white = look("white_metal")
     cells = [band(head, 9, white), *gate_wall(STRIP_PIERS, u0, (sill, head), "strip")]
     sides = [RIM, RIM, Side(over=FRONT_BACK, cells=tuple(cells)), RIM]
-    paint = Paint(PALE, two_tone(STRIP[0], COPING["strip"], BAND_FOOT, JOINTS["strip"]), look("deck_grey"))
+    paint = painted(PALE, two_tone(STRIP[0], COPING["strip"], BAND_FOOT, JOINTS["strip"]), look("deck_grey"))
     corners = rectangle((u0, u1), (v0, v1))
-    yield Mass("gates west", corners, sides, edge(*STRIP), paint, foot(), BAND_FOOT, tilt=TILT["gates west"]).solid()
+    yield mass(
+        "gates west", corners, sides, edge(*STRIP, long=SHORT_FALL["gates west"]), paint, low=foot(), foot=BAND_FOOT, tilt=TILT["gates west"]
+    ).solid()
     for east in STRIP_PIERS:
         yield post("gate pier", (east - GATE_PIER, east), (back - 0.1, v1 - GATE_PIER_BACK), foot(), 2.95, navy())
     (a, b), (low, high), out = GATE_AWNING
@@ -1201,8 +879,8 @@ def build_far_west():
     kinds = {"dark": look("dark_gap"), "door": look("wall_pale", 0.9)}
     doors = Side(cells=tuple((a, b, SKIRT - 1, head, kinds[kind]) for a, b, head, kind in FAR_DOORS))
     sides = [RIM, *[DIVES] * 9, RIM, RIM, RIM, doors]
-    paint = Paint(PALE, (band(FAR_FOOT, 99, navy()),), look("roof_pale", FAR_TINT))
-    yield Mass("far-west gates", corners, sides, edge(*FAR, long=1.6), paint, foot(), FAR_FOOT).solid()
+    paint = painted(PALE, (band(FAR_FOOT, 99, navy()),), look("roof_pale", FAR_TINT))
+    yield mass("far-west gates", corners, sides, edge(*FAR, long=1.6), paint, low=foot(), foot=FAR_FOOT).solid()
 
 
 def rail(name, ends, low, high, deep=SCREEN_DEEP):
@@ -1236,10 +914,10 @@ def floor(name, u, v, wall_v, high=FLOOR):
 
 def build_west_canopy():
     (u0, u1), (v0, v1) = WEST_CANOPY_U, WEST_CANOPY_V
-    paint = Paint(look("band_warm", uv=along("joint", JOINTS["street"])), roof=look("roof_pale", FAR_TINT))  # as tan as the far-west roof (N)
+    paint = painted(look("band_warm", uv=along("joint", JOINTS["street"])), roof=look("roof_pale", FAR_TINT))  # as tan as the far-west roof (N)
     sides = [RIM, DIVES, DIVES, RIM]
     top = edge(*WEST_CANOPY, long=1.2)
-    yield Mass("west canopy", rectangle((u0, u1), (v0, v1)), sides, top, paint, None, WEST_CANOPY_FOOT, flush=True).solid()
+    yield mass("west canopy", rectangle((u0, u1), (v0, v1)), sides, top, paint, foot=WEST_CANOPY_FOOT, flush=True).solid()
     for k in range(STREET_POSTS):
         u, half = STREET_POST_FIRST + STREET_POST_STEP * k, STREET_POST / 2
         reach = (STREET_POST_V - half, STREET_POST_V + half)
@@ -1248,15 +926,15 @@ def build_west_canopy():
     strip, (a, b, head) = UNDER_STRIP, UNDER_DOOR  # a thin plate carries the flush windows of the wall under the canopy
     cells = [((0, -1, 0), *c) for c in panes(*strip)] + [((0, -1, 0), a, b, SKIRT - 1, head, look("dark_gap"))]
     outline = rectangle((WEST_U[1] - 0.05, u1 + 0.05), (UNDER_WALL, UNDER_WALL + 0.2))
-    yield block("wall under the canopy", outline, foot(), lean(3.30, 0.02, 0), look("wall_pale", SHADED), cells)
+    yield block("wall under the canopy", outline, foot(), lean(3.30, 0.02, 0), look("wall_pale", SHADED), cells=cells)
 
 
 def build_east_canopy():
     (u0, u1), (v0, v1) = EAST_CANOPY_U, EAST_CANOPY_V
     holes = [(u, OPENINGS[1]) for u in OPENINGS[0]]
-    sides, paint = [RIM, RIM, DIVES, RIM], Paint(look("band_warm", uv=along("joint", u0)))
+    sides, paint = [RIM, RIM, DIVES, RIM], painted(look("band_warm", uv=along("joint", u0)))
     top = edge(*EAST_CANOPY, long=0.7)
-    yield Mass("east canopy", rectangle((u0, u1), (v0, v1)), sides, top, paint, None, EAST_CANOPY_FOOT, holes, flush=True).solid()
+    yield mass("east canopy", rectangle((u0, u1), (v0, v1)), sides, top, paint, foot=EAST_CANOPY_FOOT, holes=holes, flush=True).solid()
     (u, v), half = CLAD_POST, CLAD_POST_WIDE / 2
     yield post("clad post", (u - half, u + half), (v - half, v + half), foot(), 4.7, look("panel_grey"))
     yield floor("floor under the east canopy", (u0 + 0.2, u1), (EAST_FLOOR, v1 + 0.05), v1)
@@ -1273,9 +951,9 @@ def build_ramp_roofs():
     (u0, u1), (v0, v1), link, back = SMALL_U, SMALL_V, LINK_U[1], MAIN_NORTH
     corners = [(u0, v0), (link, v0), (link, back), (u1, back), (u1, v1), (u0, v1)]
     cells = ((*SMALL_CELLS["louvre"], louvred(SMALL_CELLS["louvre"][2])), *panes(SMALL_CELLS["window"][:2], SMALL_CELLS["window"][2:], 1))
-    paint = lambda sizes, low, part="ramp": Paint(PALE, two_tone(sizes[0], sizes[0] - RAMP_COPING, low, JOINTS[part]))
+    paint = lambda sizes, low, part="ramp": painted(PALE, two_tone(sizes[0], sizes[0] - RAMP_COPING, low, JOINTS[part]))
     sides = [DIVES, DIVES, DIVES, DIVES, Side(cells=cells), RIM]
-    yield Mass("small ramp roof", corners, sides, edge(*SMALL, long=0.5), paint(SMALL, SMALL_FOOT), foot(), SMALL_FOOT).solid()
+    yield mass("small ramp roof", corners, sides, edge(*SMALL, long=0.5), paint(SMALL, SMALL_FOOT), low=foot(), foot=SMALL_FOOT).solid()
 
     (u0, u1), v1, east = RAMP_U, RAMP_V[1], NORTH_EAST_U[0]
     corners = [(u0, back), (east, back), (east, NORTH_EAST_WALL), (u1, NORTH_EAST_WALL), (u1, v1), (u0, v1)]
@@ -1285,7 +963,7 @@ def build_ramp_roofs():
         cells += panes(reach, (ground(sum(reach) / 2) + 0.1, RAMP_HEAD), 3, k, "gate ramp dark" if k == DARK_RAMP else "gate ramp", RAMP_SPAN)
         cells.append((*reach, RAMP_BAR - 0.05, RAMP_BAR + 0.05, look("white_metal")))
     sides = [DIVES, DIVES, DIVES, Side(over=0.7), Side(over=v1 - RAMP_WALL, cells=tuple(cells)), Side(over=0.7)]
-    yield Mass("east ramp roof", corners, sides, edge(*RAMP), paint(RAMP, RAMP_FOOT), foot(), RAMP_FOOT).solid()
+    yield mass("east ramp roof", corners, sides, edge(*RAMP), paint(RAMP, RAMP_FOOT), low=foot(), foot=RAMP_FOOT).solid()
     for east_edge in RAMP_PIERS:
         yield post("ramp pier", (east_edge - RAMP_PIER, east_edge), (RAMP_WALL - 0.1, RAMP_WALL + 0.2), foot(), 4.95, navy())
 
@@ -1294,7 +972,7 @@ def build_ramp_roofs():
     cells = [c for k, reach in enumerate(((47.0, 50.6), (51.1, 56.4))) for c in panes(reach, (1.0, 3.0), 0, k)]  # F, run 1
     sides = [DIVES, DIVES, DIVES, Side(over=0.8), Side(over=0.8, cells=tuple(cells)), DIVES]
     top, tilt = edge(*FAR_RAMP, long=2.4), TILT["far-east ramp roof"]
-    yield Mass("far-east ramp roof", corners, sides, top, paint(FAR_RAMP, FAR_RAMP_FOOT, "far"), foot(), FAR_RAMP_FOOT, tilt=tilt).solid()
+    yield mass("far-east ramp roof", corners, sides, top, paint(FAR_RAMP, FAR_RAMP_FOOT, "far"), low=foot(), foot=FAR_RAMP_FOOT, tilt=tilt).solid()
     for a, b in ((50.6, 51.1), (56.4, 56.9)):
         yield post("far ramp pier", (a, b), (v1 - 0.9, v1 - 0.6), foot(), 4.95, navy())
     yield block("low wall", rectangle(LOW_WALL_U, LOW_WALL_V), foot(), lean(LOW_WALL_TOP, 0.17, LOW_WALL_V[1]), look("panel_grey", 0.8))
@@ -1304,16 +982,16 @@ def ring_wall(name, outer, thick, low, high, what, plain):
     """Four thin walls round a place open to the sky. Their top falls inward as a rim's does. plain is for their tops and feet."""
     (u0, u1), (v0, v1) = outer
     outside, within = rectangle(*outer), rectangle((u0 + thick, u1 - thick), (v0 + thick, v1 - thick))
-    shell, fall = Shell(name), thick * RIM_FALL / RIM_WIDE * 1.05
+    made, fall = Shell(name, ground), thick * RIM_FALL / RIM_WIDE * 1.05
     for i in range(4):
         j = (i + 1) % 4
         a, b, c, d = outside[i], outside[j], within[j], within[i]
         out = np.array([b[1] - a[1], a[0] - b[0], 0.0])
-        shell.add([(*a, low), (*b, low), (*b, high), (*a, high)], what, out)
-        shell.add([(*d, low - fall), (*c, low - fall), (*c, high - fall), (*d, high - fall)], what, -out)
-        shell.add([(*a, high), (*b, high), (*c, high - fall), (*d, high - fall)], plain, UP)
-        shell.add([(*a, low), (*b, low), (*c, low - fall), (*d, low - fall)], plain, DOWN)
-    return shell.solid()
+        made.add([(*a, low), (*b, low), (*b, high), (*a, high)], what, out)
+        made.add([(*d, low - fall), (*c, low - fall), (*c, high - fall), (*d, high - fall)], what, -out)
+        made.add([(*a, high), (*b, high), (*c, high - fall), (*d, high - fall)], plain, UP)
+        made.add([(*a, low), (*b, low), (*c, low - fall), (*d, low - fall)], plain, DOWN)
+    return made.solid()
 
 
 def build_plant():
@@ -1337,8 +1015,8 @@ def build_parking():
     sides = [RIM, RIM, Side(over=v1 - BAY_BACK, base=look("dark_gap")), DIVES, DIVES, DIVES]
     section = [(0.0, PARKING + 0.09), (DECK_FROM, PARKING), (DECK_FROM + FALL_LONG, PARKING - DECK_FALL)]  # its edge rises under the walls
     inner = PARKING_WALLS["south"][1][1] + STALL_DEEP, PARKING_WALLS["north"][1][0] - STALL_DEEP
-    paint = Paint(PALE, (), look("parking", uv=stalls, cuts=((0, STALL_FROM), (1, inner[0]), (1, inner[1]))))
-    yield Mass("roof parking", corners, sides, section, paint, foot(), 4.55).solid()
+    paint = painted(PALE, (), look("parking", uv=stalls, cuts=((0, STALL_FROM), (1, inner[0]), (1, inner[1]))))
+    yield mass("roof parking", corners, sides, section, paint, low=foot(), foot=4.55).solid()
     fall = RIM_FALL / RIM_WIDE * 1.05
     for name, (u, v, top) in PARKING_WALLS.items():
         axis, outer = {"north": (1, v[1]), "south": (1, v[0]), "east": (0, u[1])}[name]
@@ -1350,7 +1028,9 @@ def build_parking():
     bands = (band(0, 99, PALE), band(EDGE - 0.5, 99, navy()))
     sides = [DIVES, RIM, RIM, DIVES]
     top = edge(EDGE, EDGE, long=0.8)
-    yield Mass("edge of the parking", rectangle((u0, u1), (v0, v1)), sides, top, Paint(PALE, bands), None, EDGE_FOOT, dives=(DIVE_DROP, 0.20)).solid()
+    yield mass(
+        "edge of the parking", rectangle((u0, u1), (v0, v1)), sides, top, painted(PALE, bands), foot=EDGE_FOOT, dives=(DIVE_DROP, 0.20)
+    ).solid()
 
     (v0, v1), middle = WALK_V, EDGE_U[0]
     for name, u, south, over, east in (
@@ -1358,7 +1038,7 @@ def build_parking():
         ("walkway east", (middle, EDGE_U[1]), v0, WALK_STEP - v0, RIM),
     ):  # fmt: skip
         sides = [Side(over=over), east, DIVES, DIVES]
-        yield Mass(name, rectangle(u, (south, v1)), sides, edge(*WALK, long=0.9), Paint(PALE), foot(), WALK_FOOT).solid()
+        yield mass(name, rectangle(u, (south, v1)), sides, edge(*WALK, long=0.9), painted(PALE), low=foot(), foot=WALK_FOOT).solid()
 
 
 def build_bays():
@@ -1372,7 +1052,7 @@ def build_bays():
     ]  # fmt: skip
     pieces = (((50.5, 57.8), PALE, []), ((62.0, 67.8), PALE, service), ((76.9, 78.4), navy(), []), ((83.5, 84.45), PALE, []))
     for u, what, cells in pieces:
-        yield block("wall under the parking", rectangle(u, (back, front)), foot(), lean(4.75, 0.17, front), (what, what, dark), cells)
+        yield block("wall under the parking", rectangle(u, (back, front)), foot(), lean(4.75, 0.17, front), (what, what, dark), cells=cells)
     for u0, u1, head in DARK_BAYS:
         inner, outer = back - 0.03, front - 0.03  # each kind of piece has its own planes
         section = [(inner, head + 0.2), (-SOFFIT_WIDE, head + 0.15), (outer, head), (outer, 4.75), (inner, 4.75)]

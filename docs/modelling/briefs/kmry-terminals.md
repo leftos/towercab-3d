@@ -73,8 +73,8 @@ Read in the app for this brief, elevation in metres above the ellipsoid (add 34.
 # Rules for every roof edge and wall
 
 - **Rim:** 0.5 m wide, its top falling inward by **9.5 degrees**, 0.083 m. A level rim top draws dashes from afar.
-- **Deck:** begins 0.6 m or more behind the outer face, 0.05 m or more under the rim, and falls 0.10 m over the first 2.4 m.
-- **Wide decks:** the main block and the restaurant wing go on falling to their middle, at 0.009: left level there, the app drew the deck through the wall as a line at 1 km (run 2). The hall, the west front strip and the far-east ramp roof fall as a whole away from the runway, at 0.012, the deck over the gates at 0.010: a deck's slope along its east or west side is level along v and drew dashes from the runway (review).
+- **Deck:** begins 0.6 m or more behind the outer face, 0.05 m or more under the rim, and falls 0.10 m over the first 2.4 m. New terminal: the three big roofs have a rim 1.0 m wide at the same 9.5 degrees, and the deck begins 1.5 m behind the outer face after a drop of 0.15 m over 0.5 m. The canopies and the terrace keep the 0.5 m rim, and their deck begins 1.0 m behind the face.
+- **Wide decks:** the main block and the restaurant wing go on falling to their middle, the main block at 0.020, after a first fall over 1.2 m, the restaurant wing at 0.009: left level there, the app drew the deck through the wall as a line at 1 km (run 2). The hall, the west front strip and the far-east ramp roof fall as a whole away from the runway, at 0.012, the deck over the gates at 0.010: a deck's slope along its east or west side is level along v and drew dashes from the runway (review). New terminal: 0.010, 0.008 and 0.006 away from the runway for black box, low block and raised roof; the black box and the low block 0.008 away from the cab over 30 m, the canopies 0.014 over 5 m.
 - The tables give a deck's level at the edge. Where a roof meets a higher wall there is no rim: the deck dives 0.3 m into the wall on a slope, never level.
 - **Soffits** rise 0.10 m inward. The two street canopies' soffits are level with the foot of their band (review). **Windows and doors** are flush cells unless a depth is given, and no sill depends on the ground line.
 - **Roof seams** every 3.0 m across the short side, 0.06 m wide, at 0.90 of the light, relief 0.05 at most (S). Relief alone does not show.
@@ -226,7 +226,7 @@ Everything on the land side stands on the concrete base of the rulings: `concret
 | Canopy, east | -8.2 to 23.3, -47.5 to -44.2, and along the courtyard, u -8.2 to -6.2, to v -29.6 | 7.30, foot 6.85 | M |
 | Terrace, west | -79.6 to -73.3, -14.7 to -2.8 | 3.70 | D |
 
-- Decks: black box 7.75, low block 7.90, raised roof 10.10, each falling inward. Black box and low block meet at v -14.7: let the lower deck dive under the other's edge.
+- Decks: black box 7.71, low block 7.83, raised roof 9.98, before their falls; up to 0.56 m lower at the far ends. Black box and low block meet at v -14.7: let the lower deck dive under the other's edge.
 - **Raised roof:** a slab with a black edge 0.60 m high. Under it, 1.5 m inside its outline all round, a band of dark glass from 8.00 to 9.70, a bar every 2.7 m (F). Along the courtyard's north side the tall glass takes its place.
 - **Two roof units** on the black box, 1.0 m cubes with a hood, top 9.3, at u 46.1, v -11.1 and u 42.9, v -9.8 (D). Small pipes and curbs are left out.
 
@@ -242,15 +242,16 @@ One flat `black_panel` face at v -2.8 (M). No panel joint shows in the photos be
 | **Long window D, 30 panes of 1.34 m** (D) | **-23.4 to -63.6** | the same |
 | Narrow windows | 75.6 to 74.3; 44.6 to 43.3; 13.2 to 11.9; -18.3 to -19.6; **-65.7 to -67.0** (D) | 3.95 to 6.05 |
 
-- Bars are 0.06 m wide, dark, in the image, with a pale line 0.05 m high at the head and 0.10 m at the sill. Pale diagonal braces stand behind windows A and C: two V shapes each, 0.25 m wide, at 1.5 times the glass (M, F).
+- Bars are 0.06 m wide, dark, in the image, with a pale line 0.05 m high at the head and 0.10 m at the sill. Pale diagonal braces stand behind windows A, C and D: two V shapes each, 0.25 m wide, at 2.5 times the glass (M, F).
 - **Pale metal cap** along the top, 7.93 to 7.75, `pale_metal`, on all four sides of the box. **A pale strip** at the foot, 2.75 to 2.65, from u 46.0 to -61.3 (D). At 535 m the cap is half a pixel: let the image blend it.
 - **Undercroft:** the box is open below 2.75. Front of the floor at v -2.8, back wall at v -7.0, `dark_gap` (S). Soffit rises 0.1 inward.
-- **Concrete walls** in it, front at v -3.6, up to the soffit: u **61.6 to 45.2**, **5.5 to -11.7** and **-47.3 to -65.2** (D). Each has a pier 0.8 m wide, 0.15 m proud, at both ends and at the middle.
-- **Round columns,** 0.9 m, `concrete`, middles at v -3.3, on a grid of 8.0 m: u 70.4, 38.4, 30.4, 22.4, 14.4, -17.6, -25.6, -33.6, -41.6, -73.6 (D for four of them, the rest I).
+- **Concrete walls** in it, front at v **-3.1**, up to the soffit: u **61.6 to 45.2**, **5.5 to -11.7** and **-47.3 to -65.2** (D). Each has a pier 0.8 m wide, 0.15 m proud, at both ends and at the middle.
+- **Return of the east wall:** the retaining wall goes on under the box to u 77.5 (M, photo 160).
+- **Round columns,** 0.9 m, `concrete`, middles at v -3.3, on a grid of 8.0 m: u 70.4, 40.4, 32.4, 24.4, 16.4, -15.6, -23.6, -31.6, -39.6, -73.6 (D, within 1 m).
 
 **East end** (M, D): an open black frame. Outer face u 79.1, v -14.7 to -2.8; the box's south side, v -14.7 from there to u 27.6, is plain black. The opening is v -13.6 to -3.1, h 3.75 to 6.65; its lintel and south side splay inward by 1.0 m to a back wall at u 76.1 of dark glass, a bar every 1.5 m. Floor 3.75, falling outward. Below it the concrete base.
 
-**West end** (D): black, plain, u -73.3. The terrace before it has a concrete front beam, h 2.70 to 3.70, v -3.6 to -2.8, open and dark under it.
+**West end** (D): black, plain, u -73.3. The terrace before it has a `black_panel` front beam, h 2.70 to 3.70, v -3.6 to -2.8, open and dark under it.
 
 ## Ends and land side
 
@@ -264,7 +265,7 @@ One flat `black_panel` face at v -2.8 (M). No panel joint shows in the photos be
 `concrete`, 0.45 m thick, front face at **v -3.0**, back at -3.45, both faces and ends closed, no rail (D, M). Tops fall 9.5 degrees toward the land side.
 
 - **East:** u 79.3 to **165**, top 5.00 at the box, rising to 5.40 at u 140 and level after it. **West:** u -79.8 to **-128**, top 4.90.
-- One shadow line 0.05 m high runs 0.55 m under the top, upright joints stand every 6.0 m; both in the image. The lengths are good to 10 m.
+- One shadow line 0.05 m high runs **1.0 m** under the top, upright joints stand every 6.0 m; both in the image. The lengths are good to 10 m.
 
 # Footprint and OSM
 
@@ -306,12 +307,12 @@ All opaque, single-sided, metallic 0. Reflection is `specularColorFactor`. "Sun"
 | `white_top` | Level tops of plant, vents and yard canopies (run 2) | `#D9DAD8` | 0.90, 1 | under 80 | |
 | `dark_gap` | Undercrofts, open bays | `#3A3C3E` | 0.90, 0.3 | under 30 | |
 | **New terminal** | | | | | |
-| `black_panel` | Black walls, roof and canopy edges | `#74777A` | 0.60, 1 | 27 to 33 | 5 to 12 |
-| `white_panel` | Ends | `#D9DAD8` | 0.55, 1 | 65 to 73 | 32 to 42 |
+| `black_panel` | Black walls, roof and canopy edges | `#606365` | 0.60, 1 | 27 to 33 | 5 to 12 |
+| `white_panel` | Ends | `#D4D5D3` | 0.55, 1 | 65 to 73 | 32 to 42 |
 | `roof_white` | All roofs | `#DDDBD7`, as KSJC | 0.92, 1 | 67 to 73, never over 80 | |
 | `glass` | All glass | `#14191C` to `#2A3338`, bars `#3A3C3E`; long windows tinted green to `#24332F` at the head | 0.15, 2 | 12 to 45 | |
-| `concrete` | Base, retaining walls, columns, courtyard | `#B5B1A8` | 0.90, 1 | 51 to 57 | 19 to 28 |
-| `pale_metal` | Cap, foot strip, roof units | `#C3C5C6` | 0.60, 1 | 58 to 63 | |
+| `concrete` | Base, retaining walls, columns, courtyard | `#A7A39B` | 0.90, 1 | 51 to 57 | 19 to 28 |
+| `pale_metal` | Cap, foot strip, roof units | `#B6B8B9` | 0.60, 1 | 58 to 63 | |
 | `dark_gap` | Undercroft | `#3A3C3E` | 0.90, 1 | under 30 | |
 
 - **The old terminal's four wall paints and the reflection of its `dark_gap` were changed once** after the app's stills (run 2); the table has the new ones. What they measure is in [the KMRY lessons](../kmry.md#seen-in-the-app-1).
@@ -325,7 +326,7 @@ All opaque, single-sided, metallic 0. Reflection is `specularColorFactor`. "Sun"
 
 # Night
 
-**The new terminal is dark:** no glow in any material (owner). Its glass falls to L* 3 to 12.
+**The new terminal is dark:** no glow in any material (owner). Its glass falls to L* **2** to 12.
 
 **The old terminal** is lit. Basis: a dawn photo of 14 November 2015 shows gates and hall lit through the glass; levels are S. Linear values:
 
@@ -341,7 +342,7 @@ No lit pane is brighter than the brightest lit OSM window in the same still. By 
 ## Traps to expect
 
 - **Roofs seen edge-on from the cab, at 1 to 3 degrees.** That is where dashes appear: look at 60 and 15 degrees, with flattening on and off.
-- **Many roofs end at one wall,** and some nearly meet: 3.35 beside 3.45; 5.05 to 5.13; 7.75 beside 7.90. Keep a rim or a wall between them and give each its own dive.
+- **Many roofs end at one wall,** and some nearly meet: 3.35 beside 3.45; 5.05 to 5.13; 7.71 beside 7.83. Keep a rim or a wall between them and give each its own dive.
 - **Fins and screens** are 0.5 to 1.3 pixels wide from the cab at 60 degrees. If the screens crawl, make their posts 0.08.
 - **The retaining walls** are 86 m long and 0.45 m thick: test joints in float32.
 
@@ -406,9 +407,11 @@ Both models: 1 and 2. Old terminal: 3 to 13. New terminal: 14 to 21. Manifest: 2
 12. The name's strip reads "M" at u 8.1 and "t" at u -2.4.
 13. Glow: none on any material but `glass`.
 14. Extent: u -128.0 to 165.0, v -47.5 to -2.8, h -5.0 to 10.20.
-15. Rays down, less the fall: (50, -9) 7.75; (-75, -30) 7.90; (-25, -20) 10.10; (-25, -35) 3.65; (-60, -46.5) 7.30; (-76, -8) 3.70.
+15. Rays down, less the fall: (50, -9) 7.71; (-75, -30) 7.83; (-25, -20) 9.98; (-25, -35) 3.65; (-60, -46.5) 7.30; (-76, -8) 3.70.
 16. Level rays along -v at h 5.5: `glass` at u 60, 28, -3, -30, -60 and `black_panel` at u 73, 46, 42, 14.5, 10, -17, -21, -64.6, -70, all near v -2.8. So window D is one piece from -23.4 to -63.6.
-17. The same at h 1.5: `concrete` near v -3.6 at u 50, 0, -52; nothing before v -6.9 at u 34, 18, -21, -37.
+17. The same at h 1.5: `concrete` near v -3.1 at u 50, 0, -52; nothing before v -6.9 at u 34, 18, -21, -37.
+
+    17b. At u 78.3, h 1.5 a ray along -v meets `concrete` at v -3.02.
 18. Along +u at h 6.0: `white_panel` at v -40 and -25, `black_panel` at v -20, all near u -79.6; at h 2.0 `concrete` there. Along -u at v -8, h 5: `glass` near u 76.1.
 19. A level ray along -v at u 0, h 9.0 passes over the black box and meets `glass` near v -15.6; at h 9.9 `black_panel` near v -14.1.
 20. Retaining walls: tops at u 90, 150, -100: 5.05, 5.40, 4.90; both faces hit; nothing of the model at v over -2.75.
@@ -431,8 +434,8 @@ Order: stills 1 and 11 with flattening on, then off; 40 m, 300 m, 1 km, 3 km; th
 **Calibrations,** measured once and recorded in `docs/modelling/kmry.md`. One outside its range changes that paint once, is measured again and stands:
 
 - The colour ranges under "Materials", sun and shade, in one load. The lightest wall and roof edge are at most 8 L* over the lightest sunlit OSM wall facing the same way; check the new terminal's white end first.
-- Contrast from the cab: hall against pale walls at least 20 L*, black end against white end at least 30.
-- Night with darkening on: pale walls L* 11 to 17, hall 5 to 12, new terminal's glass 3 to 12, its roof 11 to 17.
+- Contrast from the cab: hall against pale walls at least 20 L*, black end against white end at least **20** at noon, when both are in shade; 30 at dusk.
+- Night with darkening on: pale walls L* 11 to 17, hall 5 to 12, new terminal's glass **2** to 12, its roof 11 to 17.
 - Outline against stills 2 to 5 and 12 to 15: the largest miss in pixels, and where. Expect up to 8 on the new terminal.
 - Half the lidar returns within 0.05 m of the old terminal's roofs (`lidar/pts.npz` in the dossier's working folder). Triangles by part, build time, GLB size.
 
@@ -445,5 +448,6 @@ Order: stills 1 and 11 with flattening on, then off; 40 m, 300 m, 1 km, 3 km; th
 | New: everything after 12 November 2026 | The November state, closed and finished |
 | New: place, 2 to 4 m; ends of the retaining walls | As given. Check on the next NAIP photo |
 | New: panels of the south front and courtyard sides; undercroft | As given, S |
+| New: west end of the black box and start of the west wall, perhaps 1 m further west (photo 154) | As given |
 
 Nothing here stops the build. The new terminal is finished from photos after it opens in summer 2027; the old one is looked at again when its future is settled.
