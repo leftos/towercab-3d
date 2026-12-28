@@ -199,6 +199,7 @@ The June 2026 film is under an overcast sky. The white parts of the trailer besi
 - **The published 40,000 sq ft ([MP Drafting](https://mpdrafting.com/insights/skyservice-napa-hangar-aep-span-metal-panel-shop-drawings/)) is a square of 61 m,** and seven photos solved together give 61.1 m along the front, within 0.9 m. The terminal's table below was measured before that, up to 3 m off along v; the [brief](../briefs/kapc-hangars.md#terminal) has its sizes again.
 - The roof is one low gable, 2.5 degrees, with a pale ridge cap and no plant on it. It projects very little over the walls.
 - **Each leaf stands about 0.4 m behind its outer neighbour,** which shows as a dark upright line at each joint (M).
+- **A nearly black band about 0.45 m high lies under the door's head,** L\* 4 to 15 beside leaves of 37 (M, drafter's photo). The head's underside is black.
 - The wall is ribbed metal. The panels run level by the drafter's text, but every photo shows upright ribs on the hangar (F). The photos win.
 - **Road side** (u 29.6): a plain dark wall, seen from the air only. Four windows, 1.55 m wide, stand in a row in the middle, h 5.2 to 7.2 m, as a photo of the inside confirms, and there is a sign near its north-west end.
 - **South side** (v -29.8): plain and dark in the January 2026 clip, no openings seen (F).
@@ -222,6 +223,8 @@ Two storeys in two parts: a tall pale block beside the hangar, and a lower dark 
 
 - The block stands **6.3 m proud** of the hangar's door front. Its south face, 6.3 m wide, meets the hangar wall at v 28.2.
 - The wing's ramp wall is in one plane with the block's.
+- **The block's road end steps back** from u -4.3 to -8.0 at v 37.5. Two windows, one over the other, stand in its road wall (M, helicopter film, two frames).
+- The outside stair is black.
 - There is a thin aerial mast on the block, about 2.5 m high (F).
 
 ### Windows of the terminal
@@ -237,6 +240,8 @@ Two storeys in two parts: a tall pale block beside the hangar, and a lower dark 
 | Block, south side | one window below it | 1.3 to 3.1 m | M |
 | Wing, outer side (v 48.9) | five narrow windows upstairs, 1.8 to 2.1 m wide, from u -34.7, -30.2, -26.6, -22.6 and -16.9 | 4.4 to 6.6 m | M |
 
+- **Bars** (M, both close photos): the wing's window wall upstairs has seven lights and a level bar 0.6 m under its head, its glass on the ground floor six, the block's eight and no level bar. The panes sit about 0.25 m behind the wall.
+- **In every photo the frames are nearly black and most panes paler than the wing's wall:** L\* 43 to 45 on 20 along the outer side (M).
 - Two brown downpipes run down the outer wall between those windows.
 - **The road side is seen only from the air.** Its windows, doors and the canopy's posts are UNCONFIRMED. The survey calls the canopy a "round entrance drum"; from above it is a curved canopy.
 
@@ -278,9 +283,11 @@ The makers' names come from [MP Drafting](https://mpdrafting.com/insights/skyser
 
 In the dusk film of December 2026:
 
-- the wide upstairs windows of both terminal parts glow **orange**, wall to wall;
-- the lamps on arms over the hangar doors are lit, warm white, and wash the wall under them;
-- the ground floor under the balcony is lit more weakly;
+- the wide upstairs windows of both terminal parts glow **orange**, wall to wall: L\* 55, hue 45 as filmed, about 50 corrected by the pale block;
+- **the lamps on arms over the hangar doors are the brightest points,** L\* 93 to 99, 0.75 m wide, nearly white, and wash the wall under them;
+- the low windows in the leaves show L\* 39 to 49;
+- the ground floor under the balcony is lit more weakly, L\* 28 to 31;
+- both windows on the block's south side are dark;
 - the hangar behind an open leaf is brightly lit, white.
 
 No obstruction light was seen, and the obstacle file has no record for the building.

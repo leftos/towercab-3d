@@ -30,6 +30,17 @@
         "height": 0,
         "rotation": 62.8
       }
+    },
+    {
+      "id": "skyservice-hangar",
+      "modelFile": "skyservice-hangar.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.218293,
+        "lon": -122.273387,
+        "height": 0,
+        "rotation": 62.8
+      }
     }
   ],
   "removes": [
