@@ -912,7 +912,8 @@ A curved glass slab beside the airport's entrance roads, opened in October 2019,
 ### Local frame
 
 - **u** along 162.8, **v** along 72.8, the International Terminal's directions. Zero is **37.612894, -122.393908**, the terminal's u 160, v -480.
-- Zero height is **2.5 m** elevation; the ground is at 0.9 to 1.2 m.
+- Zero height is **2.5 m** elevation; the ground is at 0.6 to 1.25 m, 1.0 m in the middle.
+- **All curves share one centre: u 83.07, v 60.19** (L, five arcs fitted together). "t" is the angle from +u toward +v seen from there, "s" metres along the front from its north end.
 
 ### Dimensions
 
@@ -920,35 +921,35 @@ L unless marked.
 
 | Part | Plan, u and v | Height |
 |---|---|---|
-| **Slab roof** | see the curves below | 43.8 m, rim **44.7 m** |
-| **Front, concave**, facing the terminal | circle round 84.9, 61.4, **radius 103.9 m**, from -18, 44 to 38.5, -32: 97 m of wall | |
-| Back, convex, south part | circle round 87.0, 64.6, radius 126.3 m, from about -8, -18 to 27.5, -47 | |
-| Back, north part, straight | u about -30, from v 42 to -17 | |
-| Ends | north 11 m wide, u -28.5 to -18; south about 18 m with a step at 34, -42 | |
-| **Dark core**, crossing the slab | u -32.2 to -9, v -6.8 to 3.7 | **49.4 m**, rim 49.7 m |
+| **Slab roof** | see the curves below | 43.8 m, rim **44.87 m** |
+| **Front, concave**, facing the terminal | **radius 101.95 m**, t 189.05 to 244.88, from -17.6, 44.2 to 39.8, -32.1: 99.3 m of wall | |
+| Back, convex, south part | radius 120.17 m, from -15.7, -8.3 to 25.1, -45.3 | |
+| Back, north part | straight pieces: u -29.6 from v 3.6 to 24.2, -29.05 to v 31.6, then slanting from -26.4, 32.05 to the corner -28.3, 41.9; a block to u -29.3, v -16.8 south of the core | |
+| Ends | north 10.9 m; south 10.4 m of glass to 35.0, -41.4, then a grey shaft to 28.3, -47.2 | shaft 44.25 m |
+| **Dark core**, crossing the slab | u -31.6 to -8.7, v -6.3 to 3.5, its front end a prow at -8.7, -5.0 | **49.4 m**, rim 49.7 m |
 | Lower house beside it | u -25 to -17, v 3.7 to 14 | 46.8 m |
 | Raised strips on the roof | along the middle | 44.6 m |
-| **Dark podium before the front** | corners 20, 4.8; 46.3, -15.4; 38.4, -31; then along the front | roof 14.8 m, rim 15.5 to 15.9 m |
+| **Dark podium before the front** | radius 83.68 m, t 221.46 to 243.9; it runs on under the south end of the slab | roof 14.8 m, rim 15.3 m, underside 5.55 m (M) |
 | Podium behind the slab | a strip 5 to 6 m wide along the south back, with a piece at its north end | 14.8 m |
-| Entrance canopy | 2.5, 15.4; 14, 0; 7, -7.5; -5.5, 11 | 5.5 m |
-| Strip on the west side | u -32 to -30, v 11 to 29 | 18.1 m |
-| **Link to the train station** | u -37 to -27, v 32 to 36.5 | roof 18.0 m |
+| Entrance canopy | radius 91.7 m to the front, t 209.25 to 221.46 | 5.55 m |
+| Strip on the west side | u -31.5 to -29.6, v 3.6 to 24.5; a lower one, 10.65 m, to v 30.3 | 18.05 m |
+| **Link to the train station** | u -36.6 to -28, v 32.4 to 36.1 | roof 18.0 m |
 | Train station beyond it | u -51 to -43 | 26.7 m |
 
 ### Faces
 
-M, with the camera of July 2019: 0.3 m on the slab, no use on the podium's far ends.
+M, with five cameras solved again; they and their errors are in the [brief](../briefs/ksfo-grand-hyatt.md#stills). Slab corners agree within 0.2 m and the podium's within 0.45 m at both ends; the core in the aerial of September 2025 misses by up to 1.2 m. The camera under "Silhouette check" is replaced by them.
 
 **Front and both ends of the slab:**
 
-- **Eight guest floors, 3.0 m each**, over a taller base. Counted down from the rim: a closed glass panel to 42.5 m, then windows to 39.9 m, then a pale band 0.8 m and glass 2.2 m, repeated.
-- Panes are **1.15 m** wide, with thin dark bars standing on the glass.
-- The slab's underside is at 19.0 m at the south end and 17.8 m at the north end. The south corner stands free over the podium's terrace, on round columns.
-- **A framed field** stands out a little: 16 to 41 m along the front from the north end, 17.8 to 43.7 m high, with a dark upright edge on its south side.
-- **A glass box** stands out below it: 29 to 47 m along, 9.7 to 18.8 m high, clearer glass.
-- Below both, tall clear panes from 5.8 m; under that grey panel.
+- **Eight guest floors, 2.945 m each** (L, M), over a taller base. Counted down from the rim: a closed glass panel to 42.65 m, then windows to 39.98 m, then a pale band 0.6 m and glass 2.35 m, repeated.
+- Panes are **1.31 m** wide, 76 over the front, with thin dark bars standing on the glass.
+- The slab's underside is at 18.55 m at both ends (L, M). Both corners stand free on round columns: the south one over the podium, s 94 to 99, the north one over a low glass block, s 0 to 5.
+- **A framed field** stands out by 0.3 m: s 14.4 to 39.2, 18.55 to 43.85 m high, with a dark upright edge on its south side.
+- **A glass box** stands out below it by 0.9 m: s 24.9 to 43.3, 10.1 to 19.45 m high (L), clearer glass.
+- Below both, tall clear panes from 5.86 m; under that grey panel.
 
-**Podium:** dark slate-coloured metal in level courses, from 7.0 to 15.5 m, over an open storey with round columns. A large window toward the terminal, u 40 to 26, 6.6 to 13.0 m; one on the south-east side, 7.5 to 13.4 m; a slot beside it. All have a pale frame.
+**Podium:** dark slate-coloured metal in level courses, from 5.55 to 15.3 m, over an open storey with round columns. A large window toward the terminal, t 223.65 to 236.98; one on the south side and one on the north side, all 5.75 to 12.72 m high; a slot beside each of the last two. All have a pale frame.
 
 **North and west sides**, seen in September 2025: green glass with the same floors, cut by two closed grey shafts of ribbed metal; the core is one of them, from the ground to 49 m.
 
@@ -956,7 +957,7 @@ M, with the camera of July 2019: 0.3 m on the slab, no use on the podium's far e
 
 ### What the cab sees
 
-- **The front, almost square on.** It shows over Block A's roof from about 5 m up in the middle and 15 m where the podium stands before it. Its north end is seen past the great hall from 20 m up.
+- **The front, on the slant:** the south end turned 30 degrees from square, the middle 55, the north end 83. It shows over Block A's roof from about 5 m up in the middle and 15 m where the podium stands before it. Its north end is seen past the great hall from 20 m up.
 - The cab looks down on the roof by 1.2 degrees, so the roof is a line and the core stands over it.
 
 ### Position
@@ -970,12 +971,12 @@ M, with the camera of July 2019: 0.3 m on the slab, no use on the podium's far e
 | way/628105463 | levels=12, no height | slab, core, back podium | brown wall with small windows, 36 m | hide |
 | way/1155132559 | levels=3 | podium before the front | 9 m | hide and build |
 | way/1182504365 | building=roof | canopy | 3 m, on the ground | hide and build |
-| way/735435838 | levels=4 | link to the station | not at the spot asked | hide and build |
-| way/735035447 | levels=5 | train station | yes | keep |
+| way/735435838 | levels=4 | link to the station, u -30.4 to -41.8 | 12 m | hide and build |
+| way/735035447 | levels=5 | train station | 15 m, u -41.7 to -51.8 | keep |
 
 ### Materials and colours
 
-| Part | Read, clear noon, July 2019 | Build with (F) |
+| Part | Read, July 2019 at 15:41, front in shade | Build with (F) |
 |---|---|---|
 | Window glass | `#497E95`; green in September 2025 under cloud | coated blue-green `#1E3034` |
 | Closed bands and top panels | `#45798E`, by eye greener and paler than the panes | `#6F9094`, matt glass |
@@ -983,7 +984,7 @@ M, with the camera of July 2019: 0.3 m on the slab, no use on the podium's far e
 | Core and shafts | `#969EB0` in sun; near `#55555C` in September 2025 | `#777A80` |
 | Podium | `#262C39` in shade | `#3C3D42` |
 
-- **The tint is the sky's as much as the glass's**: blue in sun, green under cloud. Base colour stays within the look guide's limit for tinted glass.
+- **The tint is the sky's as much as the glass's**: blue under a clear sky, green under cloud. Base colour stays within the look guide's limit for tinted glass.
 
 ### At night
 
