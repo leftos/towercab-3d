@@ -5,7 +5,7 @@ Napa County Airport as it stands: the control tower (about 1965), Skyservice's t
 ## Read this first
 
 - **Skyservice and Atlantic are on no laser scan and no NAIP photo.** The scan is of 2023, the newest NAIP photo of May 2024. Both buildings are measured in films and photos of 2025 and 2026, whose cameras were solved on older neighbours that the scan does show.
-- **Their shape is good, their place less so.** Heights hold to about 0.3 m and most sizes to 1 m, but each building as a whole may stand 3 to 4 m off. Look at them on the satellite image in the app before the position is fixed.
+- **Their shape is good, their place less so.** The [brief](../briefs/kapc-hangars.md) measured both again with more photos: sizes hold to about 0.3 m, Skyservice's place to 1.5 m, and Atlantic's to 1.7 m across the view from the taxiway and 4 m along it. The satellite picture in the app is older than both, so it cannot settle them.
 - **The tower has five sloping sides.** The shaft narrows from 6.2 m half width at the ground to 4.9 m at the deck. All of it but the cab is measured in the laser scan.
 - **The tower's ground is 4.7 m below the field elevation**, 6.1 m against 10.8 m. A height set above the field elevation is that much too high above the tower's ground.
 - **Published tower heights are to the tips of the whips.** The obstacle file has 86 ft, 26.2 m. The roof rim is at 19.0 m.
@@ -18,7 +18,7 @@ Napa County Airport as it stands: the control tower (about 1965), Skyservice's t
 - **Lidar**: [USGS 3DEP CA_NorthCoastRanges_2_B23](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_NorthCoastRanges_2_B23/ept.json), flown here in **September and December 2023** by its own time stamps, about 15 returns a square metre. An older scan, [CA_NoCAL_Wildfires_B5b_2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_CA_NoCAL_Wildfires_B5b_2018/ept.json), was flown here on 25 January 2019 and gives the same tower within 0.1 m.
 - **Elevations** are in the lidar's own datum, NAVD88 by 3DEP practice.
 - **NAIP**, public domain, 0.6 m pixels: [20 May 2024](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/38122/m_3812254_ne_10_060_20240520.tif) and [18 May 2022](https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/38122/m_3812254_ne_10_060_20220518.tif). The public store has no flight of this tile for 2025 or 2026 (read 26 December 2026). Used for the tower and for old outlines only.
-- **Sentinel-2** (Copernicus, 10 m pixels), scenes of July to December 2026, was used as a check of where the two new roofs lie. It puts Atlantic about 6 m and Skyservice about 9 m south-west of where the films alone put them, while the old roofs beside them fit within 2 m. It was given a small weight, which moved both by about 3 m. That is why their places are quoted with an error of 3 to 4 m.
+- **Sentinel-2** (Copernicus, 10 m pixels), scenes of July to December 2026, was used as a check of where the two new roofs lie. It puts Atlantic about 6 m and Skyservice about 9 m south-west of where the films alone put them, while the old roofs beside them fit within 2 m. It was given a small weight, which moved both by about 3 m. A later solution with more photos puts the centres 2.0 m (Skyservice) and 2.8 m (Atlantic) from the satellite's places, without giving them any weight.
 - **Esri, Google and Bing images were not used.** The survey on the issue gave hangar sizes "from imagery" without naming it; they are not repeated here.
 - **Drawings that exist and were not measured**: Richard & Richard's north and west elevations of Skyservice, shown on [MP Drafting's page](https://mpdrafting.com/insights/skyservice-napa-hangar-aep-span-metal-panel-shop-drawings/), and the county's [airport layout plan](https://www.napacounty.gov/2559/Airport-Documents). By the owner's ruling no size is taken from them.
 - **OSM** outlines, versions and tags were read on 26 December 2026.
@@ -187,20 +187,20 @@ The June 2026 film is under an overcast sky. The white parts of the trailer besi
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Hangar | u -29.6 to 29.6, v -29.8 to 29.8 | | M, within 1.2 m |
-| Eaves, both sides | v -29.8 and 29.8 | **10.75 m** | M |
-| Ridge, along u | v about 0, within 1.5 | **12.05 m** | M |
-| Door opening | u -29.6, v -23.5 to 20.5 | **8.53 m** | P height; width M, within 1.5 m |
-| Door leaves, nine, side by side | about 4.9 m each | the same | M |
+| Hangar | u -30.48 to 30.48, v -30.48 to 30.48 | | P, 200 ft square; M, within 0.4 m |
+| Eaves, both sides | v -30.48 and 30.48 | **10.83 m** | M |
+| Ridge, along u | v 0 | **12.10 m** | M |
+| Door opening | u -30.48, v -24.55 to 21.35 | **8.53 m** | P height; M |
+| Door leaves, **ten**, in steps, deepest at the middle pair | 4.6 m each, 0.9 to 2.5 m behind the front | the same | M |
 | One long window low in each leaf | about 2.7 m wide | 1.65 to 2.3 m | M |
-| Wall lamps on arms over the door, seven | v 23.7, 19.0, 8.1, -1.6, -11.8, -21.9, -26.8 | 9.05 m | M |
+| Wall lamps on arms over the door, seven | v 24.4, 19.2, 8.7, -1.4, -11.8, -21.8, -27.4 | 8.96 m | M |
 | Door and small window left of the big door | v about 24.9 to 27.5 | window 1.0 to 2.8 m, door 2.2 m | M |
 
-- **The published 40,000 sq ft ([MP Drafting](https://mpdrafting.com/insights/skyservice-napa-hangar-aep-span-metal-panel-shop-drawings/)) is a square of 61 m.** The films give 59.2 by 59.6 m. The difference is within the error, so a 60 m square is a fair middle.
+- **The published 40,000 sq ft ([MP Drafting](https://mpdrafting.com/insights/skyservice-napa-hangar-aep-span-metal-panel-shop-drawings/)) is a square of 61 m,** and seven photos solved together give 61.1 m along the front, within 0.9 m. The terminal's table below was measured before that, up to 3 m off along v; the [brief](../briefs/kapc-hangars.md#terminal) has its sizes again.
 - The roof is one low gable, 2.5 degrees, with a pale ridge cap and no plant on it. It projects very little over the walls.
-- **The leaves overlap on two tracks**: every second one stands back, which shows as a dark upright line at each joint. All of them hang back about half a metre behind the wall (F).
+- **Each leaf stands about 0.4 m behind its outer neighbour,** which shows as a dark upright line at each joint (M).
 - The wall is ribbed metal. The panels run level by the drafter's text, but every photo shows upright ribs on the hangar (F). The photos win.
-- **Road side** (u 29.6): a plain dark wall, seen from the air only. Four small pale spots stand in a row about halfway along at about two thirds of the height, and there is a sign near its north-west end.
+- **Road side** (u 29.6): a plain dark wall, seen from the air only. Four windows, 1.55 m wide, stand in a row in the middle, h 5.2 to 7.2 m, as a photo of the inside confirms, and there is a sign near its north-west end.
 - **South side** (v -29.8): plain and dark in the January 2026 clip, no openings seen (F).
 
 ### Terminal
@@ -244,12 +244,12 @@ Two storeys in two parts: a tall pale block beside the hangar, and a lower dark 
 
 | Point | Value | From the tower |
 |---|---|---|
-| Hangar centre: use this as the origin | **38.218310, -122.273366** | 1,287 m at bearing 23.0 |
+| Hangar centre: use this as the origin | **38.218293, -122.273387** | 1,284 m at bearing 23.0 |
 | Outer corner of the terminal, u -35.9, v 49 | 38.218555, -122.273986 | |
 | `rotation` for a model with +X along u | 62.8 | |
 | Ground in 2023, before the building | 9.4 m on the ramp side, 9.6 in the middle, 9.8 m at the road | L |
 
-- The place is good to 3 to 4 m, more along the line to the tower than across it.
+- The place is good to 1.5 m.
 
 ### OpenStreetMap
 
@@ -289,7 +289,7 @@ No obstruction light was seen, and the obstacle file has no record for the build
 
 1. **The one dark building in a pale row.** At 1,287 m it is about 4.5 degrees wide with the terminal and half a degree high.
 2. The pale block between the dark hangar and the dark wing, with the wing's sloping roof beside it.
-3. The controller's eye is level with the ridge, within 1 m, so the roof is a thin line. Its colour hardly matters from the cab.
+3. In reality the controller's eye is level with the ridge, within 1.1 m. In the app with terrain flattening on it stands 3.5 m over the ridge, since the drawn ground there lies about 2 m too low, so the roof is a thin pale strip. A post of the cab's glass hides the door front from the exact eye.
 4. The door front is seen at 40 degrees off square, the south side at 50. The road side never is.
 
 ## Atlantic Aviation
@@ -302,32 +302,32 @@ No obstruction light was seen, and the obstacle file has no record for the build
 
 ### Local frame
 
-- **u** along bearing **62.8**, toward the road, and **v** along **332.8**, toward the terminal, as at Skyservice. Zero is the centre of the hangar. Zero height is the hangar floor, about **9.4 m** elevation, within 0.3.
+- **u** along bearing **62.8**, toward the road, and **v** along **332.8**, toward the terminal, as at Skyservice. Zero is the centre of the hangar. Zero height is the hangar floor, about **9.7 m** elevation, within 0.3.
 - The hangar doors look along 242.8. The terminal stands at the north-west end, the shop row along the road side.
 
 ### Hangar and shop row
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Hangar | u -21.6 to 21.6, v **-39.7 to 39.7** | | M; v within 1 m |
-| Eaves | v -39.7 and 39.7 | **11.5 m** | M |
-| Ridge, along u | v 0.6 | **13.85 m** | M |
-| Door opening, ramp side | u -21.6, v -35.3 to 35.2 | 8.6 to 9.1 m; **8.53 m** if the doors are 28 ft | M, I |
-| Door leaves | nine or ten, about 7.4 m each | | M, F |
-| **Eight windows** high on the road side | u 21.6, each 4.7 m wide, the first at v -29.9 to -25.2, then every 7.95 m | **6.5 to 8.3 m** | M |
-| **Shop row** along the road side, a low lean-to | v about -35 to 23, wall 2 to 5 m out from the hangar | eave about 4.1 m, joins the hangar at about 5 m | M, within 0.6 m |
+| Hangar | u -22.86 to 22.86, v **-39.62 to 39.62** | | P; M |
+| Eaves | v -39.62 and 39.62 | **10.95 m** | M |
+| Ridge, along u | v 0 | **13.45 m** | M |
+| Door opening, ramp side | u -22.86, v -34.5 to 34.5 | **8.53 m** if the doors are 28 ft | M, I |
+| Door leaves | ten, 6.9 m each | | M |
+| **Eight windows** high on the road side | u 22.86, each 4.73 m wide, the first at v -30.2 to -25.5, then every 7.93 m | **6.0 to 7.95 m** | M |
+| **Shop row** along the road side, a low lean-to, open at its south end | wall v -23.8 to 24.5, 6.8 m out from the hangar; roof v -32 to 27.7 | eave 3.95 m, joins the hangar at 4.4 m | M, within 0.5 m |
 | Its eave overhang | about 1.5 m past its wall | | F |
 | Doors in the shop row | about nine, single and in pairs | 2.2 m | F |
 
-- **The hangar is probably 260 by 150 ft, 79.25 by 45.7 m**: that is exactly the published 39,000 sq ft. The films give 79.45 by 43.2 m. The long side agrees; the short one is 2.5 m less, and it is the side the films see worst. Build 79.25 by 45.7 m (I).
-- The published 3,100 sq ft of shops and offices fit a row 60 m long and 4.8 m deep (I).
-- The roof is one low gable, 3.4 degrees, with a pale ridge cap. The published 2,000 sq ft of solar panels were not seen on either roof in August 2026.
+- **The hangar is 260 by 150 ft, 79.25 by 45.7 m**: that is exactly the published 39,000 sq ft. The films alone give a depth of 46.2 m, within 0.6 m. An earlier solution with fewer photos gave 43.2 m.
+- The published 3,100 sq ft of shops and offices are 13 percent under the 48.3 by 6.8 m of the row's outside walls.
+- The roof is one low gable, 3.6 degrees, with a pale ridge cap. The published 2,000 sq ft of solar panels were not seen on either roof in August 2026.
 - All walls are white upright ribbed metal. The shop row and the terminal stand on a base of split-faced concrete block, about 1.2 m high at the shops.
 - **South side** (v -39.7): seen in no usable view. UNCONFIRMED.
 
 ### Terminal
 
-One storey under one long roof that falls from the hangar to its outer eave.
+One storey under one long roof that falls from the hangar to its outer eave. This table is the first measurement; the [brief](../briefs/kapc-hangars.md#terminal-1) has the parts again, with the drop-off canopy up to 5 m farther out.
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
@@ -359,11 +359,11 @@ A separate roof over the drive, in front of the entrance.
 
 | Point | Value | From the tower |
 |---|---|---|
-| Hangar centre: use this as the origin | **38.216784, -122.272486** | 1,169 m at bearing 29.8 |
+| Hangar centre: use this as the origin | **38.216782, -122.272491** | 1,169 m at bearing 29.8 |
 | `rotation` for a model with +X along u | 62.8 | |
 | Ground in 2023, before the building | 9.1 m on the ramp side, 9.3 m on the road side, 9.9 m at the south end | L |
 
-- The place is good to 3 m.
+- The place is good to 1.7 m across the view from the taxiway and to 4 m along it.
 
 ### OpenStreetMap
 
@@ -396,14 +396,14 @@ A separate roof over the drive, in front of the entrance.
 
 - Road side, from the [dusk photo](https://www.atlanticaviation.com/media/m52lbcko/01v2_apc_front_exterior_dusk.png): white lamps under the shop row's eave, evenly spaced; downlights in the canopy; white wall lamps between the terminal's window groups; the lobby glows warm white through all its glass.
 - The high hangar windows are lit, white and pale yellow.
-- Ramp side, from the [dusk film](https://www.youtube.com/watch?v=E3TFD5r_JII&t=630s): a row of warm lamps over the hangar doors, about 10.3 m high and 18 m apart, at v 27.6, 9.3 and -27.8 (M), with a fourth between them hidden by an aircraft (I); two lamps on the terminal's end wall; an orange glow behind the main doors.
+- Ramp side, from the [dusk film](https://www.youtube.com/watch?v=E3TFD5r_JII&t=630s): a row of four warm lamps over the hangar doors, about 9.35 m high and 18 m apart, at v 27.65, 10.2, -7.9 and -26.5 (M); two lamps on the terminal's end wall; an orange glow behind the main doors.
 - The very bright group of four lamps at the door's north-west jamb looks like a mobile floodlight. Leave it out.
 - No obstruction light was seen, and the obstacle file has no record for the building.
 
 ### What a controller would notice
 
 1. **The largest white wall on the field**, 79 m long at 1,169 m. Building and terminal together are about 5.5 degrees wide and 0.7 degrees high.
-2. The low gable line. The ridge stands about 1 m above the controller's eye, so it meets the horizon.
+2. The low gable line. In reality the ridge stands about 0.5 m above the controller's eye; in the app with terrain flattening on it lies 1.8 m under it.
 3. The terminal is a low dark-edged strip at the left end, half hidden by the hangar. The canopy, the shop row and the road entrance are behind the building and never seen from the cab.
 4. Parked jets stand in front of it in every film.
 
@@ -441,7 +441,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 - **Check points, Skyservice, company photo**: ridge 1223, 479 by the table, 1284, 466 in the photo; top of the block 329, 554 and 516, 535; south corner of the balcony deck 413, 692.
 - **Check points, Skyservice, 1396 s**: eaves at the road side 3231, 995 and 3412, 1019; ridge ends 3320, 1002 and 3396, 984; far south eave corner 3312, 978.
 - The tables' sizes were drawn over the last five of these photos with these cameras. Eaves, ridges, block, wing, balcony, windows, piers and chimney lie on their edges to the eye. The drop-off canopy's roof is up to 2 m off, and the shop row's north-west end up to 3 m.
-- **The Skyservice ridge is the weak point.** The two ground photos put it 0.5 to 2 m either side of the middle, and the films in the middle. A gable of this kind is symmetric, so the middle is taken.
+- **The cameras of the two groups were solved again for the [brief](../briefs/kapc-hangars.md#stills),** which gives them in each group's own frame. With them the Skyservice ridge lies in the middle in every photo. The check points above belong to the older cameras.
 - Drones and helicopters: the Atlantic dusk photo was taken from about 4.4 m above the ground, higher than a person stands. The solution would not fit at eye level.
 
 ## Where sources disagree
@@ -456,7 +456,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | County terminal | survey: demolition not confirmed; Register: pulled down in 2024 | gone |
 | Skyservice's size | "60,000 sq ft terminal and 40,000 sq ft hangar" (Press Democrat); 60,000 in all with 40,000 of hangar (company, MP Drafting) | 60,000 in all |
 | Skyservice's wall ribs | level (MP Drafting); upright on the hangar in every photo | the photos |
-| Atlantic hangar's depth | 43.2 m in the films; 45.7 m from the published area | the published area |
+| Atlantic hangar's depth | 46.2 m in the films, within 0.6 m; 45.7 m from the published area | the published area |
 | Field elevation | 35.5 ft (AirNav), 11 m (Wikimedia Commons) | the same figure |
 
 ## UNCONFIRMED
@@ -469,16 +469,14 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Tower: faces at 166.6 and 238.6 close up, and the entrance | smooth, slots at the corners, a ledge and a lamp each, no window; on 166.6 the entrance and louvres of about 1965 |
 | Tower: number and place of the whips, and any at 26.2 m | six whips, tips 20.8 to 22.6 m, 1 to 3 m from the axis |
 | Tower: any lamp at night | none |
-| Both hangars: place on the ground, 3 to 4 m | as given, then compared with the satellite image in the app |
+| Both hangars: place on the ground, 1.5 m and up to 4 m | as given, then compared with the films from the taxiway |
 | Skyservice: road side of the terminal: windows, door, canopy posts | dark ribbed wall, four windows upstairs, a glass door under the canopy, three posts |
 | Skyservice: how far the block reaches back beside the hangar | to u -4 |
 | Skyservice: hangar's road and south walls close up | plain ribbed walls, no openings |
-| Skyservice: ridge up to 2 m off the middle | in the middle |
 | Atlantic: hangar's south wall | plain white ribbed wall |
-| Atlantic: number and rhythm of the door leaves | ten, 7.05 m each |
-| Atlantic: shop row's exact depth and door places | 4.8 m deep, nine doors evenly spaced |
+| Atlantic: rhythm of the door leaves | ten, 6.9 m each |
 | Atlantic: ramp end of the terminal in detail | as in the day photo: block base, tinted glass, white ribbed wall above |
-| Atlantic: height of the hangar floor above the sea, 9.3 or 9.6 m | 9.4 m |
+| Atlantic: height of the hangar floor above the sea, 9.3 to 9.8 m | 9.7 m |
 
 - **Not modelled by ruling or by choice**: light masts, signs, fences, planting, vehicles, the new fuel farms and the trailers at the tower.
 - Read only as search extracts: the county FAQ, the grant plan, the county building plan and the AIN article. No size used here rests on them.
