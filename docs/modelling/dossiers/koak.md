@@ -552,9 +552,9 @@ Both long fronts have doors under the hoods. Measured on the south-east front of
 - Two openings, one centred under each large vault: |u| **5.1 to 44.6** on both fronts. White wall fills the middle and the ends.
 - Doors reach from the ground up behind a dark red band, 9.57 to 9.90 m, which is the hood's front.
 - Eight sliding leaves to an opening, 4.94 m wide (M). **They stand in steps** of 0.21 m, the outer ones in front, the two middle ones deepest: 0.3, 0.5, 0.75 and 0.95 m behind the walls beside them (L, both hangars).
-- In the south-east arches a long louvre, 12.1 to 13.1 m up: 6.1 m wide in the eastern arch, 3.6 m and shut in the western one (M). The north-west arches have none.
-- **The north-west front** has the same arches and leaves, all in one pale colour, with a row of small floodlights along the door head, nine over each opening, one every 4.85 m (M).
-- Walls are ribbed metal sheet, upright ribs 0.305 m apart (M). The lean-tos have small dark windows, 1.0 by 1.25 m, few and far apart, and a dark red band along their foot, 0.5 m high (M).
+- In the south-east arches a long louvre, 12.1 to 13.1 m up: 6.1 m wide in the eastern arch, 3.6 m in the western one (M): a dark line round a pale field in the photo of 2017, and both darker than their arch in the film of 2021. The north-west arches have none.
+- **The north-west front** has the same arches and leaves, all in one pale colour, with a row of small floodlights along the door head, nine over each opening, one every 4.85 m (M). Their heads are pale boxes 0.35 to 0.55 m wide on the red fascia, not hanging lenses (F).
+- Walls are ribbed metal sheet, upright ribs 0.305 m apart (M). The lean-tos have small dark windows, 1.0 by 1.25 m, few and far apart, and a dark red band 0.5 m high along the foot of the northern lean-to on the road side and of the north-west front's ends (M); the runway side and the south-east front have none (film of 2021, photo of 2017).
 - One of the photos of 8 October 2017 shows **hangar B** from the road (its yard and booth fit the lidar of B alone): the same walls, red lines and windows.
 
 ### Materials and colours
@@ -756,7 +756,7 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Terminal 1: night look from outside | white glow under the kerb canopy and in the concourse's glass band |
 | Twin hangars: B's doors and the north-west fronts up close | as A's south-east front |
 | Twin hangars: door colours after 2021 | as in the FAA film |
-| Twin hangars: lamps at night | dark |
+| Twin hangars: lamps at night | a weak cool light over the north-west doors, all else dark |
 | Museum: south door, north wall and east end | dark sliding door under the dormer; plain ribbed wall |
 | Solent: width of the hull, floats and window rows | 3 m; as in the film |
 | Newest close view of the twin hangars is the NAIP photo of May 2024 | build them; check the next NAIP photo |
