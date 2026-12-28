@@ -12,6 +12,8 @@ The question: how the tower cab at Oakland (KOAK), built from DN's model, looks 
 | With 3D buildings off | Still drawn; not drawn | The switch becomes a choice of three: all 3D buildings, tower cab only, off |
 | Insets and an iPad's browser | With; without, each | The iPad draws it, insets do not |
 | The scenery card | The size only; a line that names the cab | "Includes the tower cab, by DN" |
+| The choice of three in the settings drawer (TC3D-730) | One row with an insets switch; two rows; one row of four choices | Two rows: "3D Buildings" with All / Tower cab only / Off, and "Buildings in Insets", greyed unless All is chosen |
+| Our window glass while the cab is drawn from outside (TC3D-731) | No glass; tinted glass; today's dark glass | Tinted: a neutral dark grey that lets about 60 percent through, hidden while the camera is in the cab |
 
 What the pictures showed besides:
 
@@ -21,6 +23,8 @@ What the pictures showed besides:
 - By day the inside is too dark in the app's light. The pictures lit it 2.2 times brighter; the build needs a daylight of its own.
 - To see the cab from outside, our dark glass has to become see-through.
 - From 68.5 m the sill hides much of the near apron.
+- The wrong green picture, the drawing on the console fronts and the missing faces come from DN's file being wound the wrong way round, not from the cut. The daylight factor of 2.2 was set on that model and is set again on the finished cab.
+- The later pictures of the settings rows and the tinted glass, with their scripts, are kept beside the first ones, in the folder `tc3d-718` next to `tc3d-716`.
 
 # How the pictures were made
 
