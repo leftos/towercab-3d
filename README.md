@@ -111,7 +111,7 @@ A 3D tower cab view application for VATSIM air traffic controllers. View real-ti
 
 ### Modding Support
 - Custom aircraft 3D models (glTF/GLB format)
-- Custom tower models for specific airports
+- Scenery packages for an airport: a tower cab, the outside of its buildings, or both
 - FSLTL and AIG model support with airline-specific liveries (on-demand conversion)
 - Custom VMR rules for advanced model matching
 - See [MODDING.md](MODDING.md) for details
@@ -281,7 +281,7 @@ towercab-3d/
 ├── resources/          # Static assets (icons, etc.)
 └── mods/               # Custom models directory
     ├── aircraft/       # Aircraft model mods
-    └── towers/         # Tower model mods
+    └── scenery/        # Scenery packages
 ```
 
 ## Technology Stack

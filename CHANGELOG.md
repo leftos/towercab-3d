@@ -15,6 +15,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - New **Graphics Quality** choice at the top of Settings → Scene sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
 - Settings has a search field, and **Changed** lists every setting you changed, with a reset for each section.
 - **3D Buildings** can now draw only the airport's tower and its cab (**Tower cab only**), and **Buildings in Insets** has its own switch.
+- Oakland's official scenery includes the inside of the tower cab, by DN, drawn around you in the tower view.
 - New **Tower Cab From Outside** setting shows the inside of a scenery's tower cab through its windows when you look at the tower from outside.
 - New **Building Detail** setting under Settings → Scene; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
@@ -25,6 +26,8 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Expert settings stay out of the way until you turn on **Show advanced**, and tags show what applies to all devices or needs a restart.
 - The Cesium token, Google Maps key and RealTraffic license key now show as dots until you press **Show**.
 - Mods moved from Settings to their own **Mods and Scenery** screen in the bottom bar, which also says how to fix a mod that did not load.
+- Tower mods no longer draw: turn yours into a scenery package with the guide **Errors** links to. Camera views saved at its airport shift.
+- **Reposition** now moves the cab of your own scenery package, sets its camera and shows the result at once, without a restart.
 - The Mac app is now signed and notarized by Apple, so it opens like any other app, without the Terminal command.
 - Fog, haze and smoke now each have their own colour, no longer turn nearly black at sunrise, and glow softly toward a low sun.
 - The app runs much smoother, most of all with insets open and while you turn the camera, because undrawn aircraft no longer take up time.
@@ -55,7 +58,6 @@ All notable changes to TowerCab 3D will be documented in this file.
 ### Fixed
 - Importing settings now changes only what you ticked, and importing several airports keeps all of them.
 - The tower and orbit cameras no longer jump up and stay there while the ground loads again after an airport switch or a flattening change.
-- Custom tower models now stay on the ground when terrain flattening changes it, instead of standing up to a metre too low.
 - **Flatten Airport Runways** now also levels the taxiways and aprons it left out at almost every airport, and small airports with a single paved area.
 - Runways whose data lacks a height, as at Chicago O'Hare, no longer sink into a deep trench with **Flatten Airport Runways** on.
 - A settings file that cannot be read at start is no longer overwritten with defaults: the app waits and offers Retry or a fresh start.

@@ -11,7 +11,7 @@ paths:
 
 # MSFS model conversion and mods
 
-The pipeline, the model matching flow and the `msfsModels` settings are in `docs/msfs-model-conversion.md`. Mod folders (`mods/aircraft/{TYPE}/`, `mods/towers/{ICAO}/`, each a `manifest.json` and a `model.glb`) and the manifest format are in `MODDING.md`; mods load at startup, so a new mod needs a restart.
+The pipeline, the model matching flow and the `msfsModels` settings are in `docs/msfs-model-conversion.md`. Mod folders (each a `manifest.json` with its models, such as `mods/aircraft/{TYPE}/`) and the manifest formats are in `MODDING.md`; mods load at startup, so a new mod needs a restart.
 
 - **One owner.** `ConversionOwner` in `src-tauri/src/conversion.rs` is the only place a converter is started; never start `fsltl_converter` anywhere else. Its limits, timeouts and shared jobs are in the doc's "Conversion Owner".
 - **Package rule.** The converter opens only files inside the model's MSFS package (the folder holding `SimObjects/Airplanes`), with junctions and symlinks followed, and accepts a glTF buffer or image URI only as a plain file name. A whole-package junction (how AIG is installed on some machines) works; a junction on only `SimObjects` or `Airplanes` fails. Details in the doc's "Job file".

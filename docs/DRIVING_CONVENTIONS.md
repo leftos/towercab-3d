@@ -466,9 +466,7 @@ Source: src/renderer/hooks/useAgentHarness.ts; `lookAtPosition` in src/renderer/
 ### The dev build reads its fixtures from the build folder
 <!-- rule: dev-mods-in-target scope: project -->
 
-The dev build reads mods from `src-tauri/target/debug/mods`; a tower model comes from cloning `github.com/leftos/tc3d-mod-koak-tower` into its `towers/`. Without it a tower-related check has nothing to look at.
-
-The mod repo nests the mod one level down (`KOAK/`), while the app wants `<folder>\towers\KOAK\{manifest.json, model.glb}`: lay it out that way and, for a headless run, point `TC3D_MODS_DIR` at `<folder>`.
+The dev build reads mods from `src-tauri/target/debug/mods`; point `TC3D_MODS_DIR` at another folder for a headless run. A tower cab check needs no mod there: the cab comes with KOAK's scenery.
 
 Official scenery is not in the mods folder: the headless dev server serves the tree's `scenery/` under the version in each airport's `manifest.json`, and the desktop dev app shows it only once published or after `node scripts/scenery/dev-store.ts put {ICAO}` (as version 0.0.0; installing the listed version replaces the dev copy).
 

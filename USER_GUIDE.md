@@ -1207,14 +1207,14 @@ See [MODDING.md](MODDING.md) for VMR file format documentation.
 
 ## Modding
 
-TowerCab 3D supports custom 3D models for aircraft, control towers and airport scenery.
+TowerCab 3D supports custom 3D models for aircraft and airport scenery.
 
 ### Installing Custom Mods
 
 1. Place mod folders in the `mods/` directory:
    - Aircraft: `mods/aircraft/{TYPE}/`
-   - Towers: `mods/towers/{ICAO}/`
-2. Each mod needs a `manifest.json` and a `model.glb` file
+   - Scenery: `mods/scenery/{ICAO}/`
+2. Each mod needs a `manifest.json` and its model files
 3. Restart the application to load new mods
 
 ### Mods and Scenery Screen
@@ -1230,11 +1230,13 @@ The **Mods and Scenery** button in the controls bar and the replay bar opens thi
 - If the list cannot be fetched, the page says so and offers **Try again**; installed scenery still works
 - The arrow keys move between cards, and **Enter** goes to the card's button
 
-**Your mods** lists what is installed: scenery (your own packages with a tower cab have **Reposition**, desktop app only), tower models, aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
+**Your mods** lists what is installed: scenery (your own packages with a tower cab have **Reposition**, desktop app only), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
 
 **Scenery** shows each scenery mod's airport, name, author, version, model count and tower cab, with the cab's author where given (a mod holding only a cab shows no count). The desktop app lists only your own here; a remote browser also lists official scenery, with an **Official** badge, no checkbox and no way to disable it. To disable any other mod, uncheck it, click **Save Changes** and restart the application.
 
-**Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport that clash, a cab-only scenery mod that is not used, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
+**Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport that clash, a cab-only scenery mod that is not used, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), an old tower mod, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
+
+An old tower mod is no longer drawn. Its entry, there whether it is switched off or not, says so, asks you to turn it into a scenery package that holds only a tower cab, and links to [the recipe](MODDING.md#turn-an-old-tower-mod-into-a-scenery-package). Camera views you saved at its airport while the mod's camera was the default shift without it; a package made by the recipe keeps that camera, and with it their place.
 
 **Escape** or the X closes the screen and returns the focus to the **Mods and Scenery** button, and so does a click beside it unless a switch is unsaved. It fills a narrow window. The screen and Settings are never open together, and the command line does not open over it. See [MODDING.md](MODDING.md) for the manifest formats.
 
@@ -1256,10 +1258,6 @@ Resetting or importing settings keeps your **Don't ask again** answers and which
 
 Add custom aircraft models with airline-specific liveries. Mods match by ICAO aircraft type code (e.g., B738, A320).
 
-### Tower Mods
-
-Add custom control tower models for specific airports. Mods match by ICAO airport code (e.g., KJFK, EGLL). The tower cab appears in the main view only, hides clouds and fog behind it, casts a shadow on the ground, and darkens at night when night darkening and lighting are on. Inset windows do not show it.
-
 ### Scenery Mods
 
 A scenery mod holds many models for one airport, or only its tower cab, which then joins your other scenery mod or the official scenery (see [MODDING.md](MODDING.md#precedence)). With **3D Buildings** at **All**, they are drawn in the main view, and in inset windows while **Buildings in Insets** is on. At **Tower cab only**, only the tower and the tower cab are drawn, in the main view alone, and no OpenStreetMap buildings.
@@ -1268,7 +1266,7 @@ The OpenStreetMap buildings they replace or remove are hidden, and a replaced bu
 
 When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
 
-Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. A scenery tower cab is drawn while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab, and show the scenery's own tower even where a tower mod replaces it in the main view.
+Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. A scenery tower cab is drawn while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab.
 
 With **Tower Cab From Outside** on, the cab is also drawn when you look from outside, while the scenery's tower can be drawn (a mod holding only a cab, drawn alone, needs no tower). A tower made with see-through window glass then shows the cab through its windows; any other tower keeps its opaque glass.
 

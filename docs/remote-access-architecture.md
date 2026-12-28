@@ -30,7 +30,7 @@ The Tauri desktop app runs an **HTTP server** (axum, port 8765) that serves the 
 │    │                                                          │    │
 │    │  Static Files: /, /index.html, /assets/*                 │    │
 │    │  Settings API: /api/global-settings                      │    │
-│    │  Mods API: /api/mods/aircraft, /api/mods/towers          │    │
+│    │  Mods API: /api/mods/discover, /api/mods/file/*          │    │
 │    │  MSFS API: /api/msfs/models, /api/msfs/convert           │    │
 │    │  Observations WS: /api/observations/ws                   │    │
 │    │  Presence WS: /api/presence                              │    │
@@ -121,8 +121,6 @@ The `tauriApi.ts` module provides a unified interface that branches based on mod
 ├─────────────────────────────────────────────────────────────────────┤
 │                                                                     │
 │  modApi                                                             │
-│  ├─ getModsPath()        → Tauri: invoke() | Browser: /api/mods/   │
-│  ├─ listModDirectories() → Tauri: invoke() | Browser: fetch()      │
 │  ├─ readModManifest()    → Tauri: invoke() | Browser: fetch()      │
 │  ├─ readTowerPositions() → Tauri: invoke() | Browser: fetch()      │
 │  └─ updateTowerPosition()→ Tauri: invoke() | Browser: PUT          │
@@ -190,11 +188,10 @@ pub struct ServerState {
 | `/assets/*` | GET | Static assets (JS, CSS, images) |
 | `/api/global-settings` | GET | Read the remote view of the global settings (see "Settings exposed to remote clients") |
 | `/api/global-settings` | POST | Write global settings through `merge_remote_write`; answers with the remote view of what was stored |
-| `/api/mods/discover` | GET | List every mod folder: `[{id, path, modType, isGitRepo, repoName, official}]`; `path` is relative to the mods root (case kept, e.g. `mods/towers/KOAK/KOAK`), `id` is that path lowercased and is how `disabledMods` names the mod. Scenery installed in the store (`official: true`) follows the user's mods: `path` is `mods/.official/{ICAO}/{version}`, `id` is `mods/.official/{icao}` without the version, so an update keeps it |
+| `/api/mods/discover` | GET | List every mod folder: `[{id, path, modType, isGitRepo, repoName, official}]`; `path` is relative to the mods root (case kept, e.g. `mods/scenery/KOAK`), `id` is that path lowercased and is how `disabledMods` names the mod. Scenery installed in the store (`official: true`) follows the user's mods: `path` is `mods/.official/{ICAO}/{version}`, `id` is `mods/.official/{icao}` without the version, so an update keeps it |
 | `/api/mods/aircraft` | GET | List aircraft mods: `[{name, manifest}]` (no `path`) |
-| `/api/mods/towers` | GET | List tower mods: `[{name, manifest}]` (no `path`) |
 | `/api/mods/file/*path` | GET | Serve any file under the mods root by its relative path (GLB models, manifests). A path under `.official/` comes from the scenery store instead, only as `{ICAO}/{version}/{manifest.json or model}` of a completely downloaded version; the list, unfinished files and a `.official` folder in the mods root are never served |
-| `/api/mods/aircraft/*path`, `/api/mods/towers/*path` | GET | Serve a file from one aircraft or tower mod |
+| `/api/mods/aircraft/*path` | GET | Serve a file from one aircraft mod |
 | `/api/msfs/index` | GET | List the host's FSLTL and AIG source models from memory: `{fsltl, aig, totalCount, complete}`, each model only `{source, modelName, aircraftType, airlineCode, atcId}` (no folder or file paths). Only sources that are enabled and whose package is installed in the current Community folder are sent. `complete` is false until each of them has been listed in this session; meanwhile an unlisted one sends last session's models from its cache file, if any. A browser with an incomplete list, or whose first request met a network error or a 5xx, asks again every 10 seconds for at most 15 minutes, then logs a line telling the user to reload. A corrupt cache file is a logged warning and an incomplete list; a failure answers `Failed to get model index`, with the detail in the host log |
 | `/api/msfs/models` | GET | List converted MSFS models: each only `{model_key, file_name, file_size, converter_version}` (no file path); the GLB is `/api/msfs/{file_name}`, a sanitized name that is not the model key; a failure answers `Failed to list converted models`, with the detail in the host log |
 | `/api/msfs/*path` | GET | Serve converted GLB files: only a top-level name ending `.glb` that does not start with `.`, so a converter's `.{name}.{pid}.tmp` file and anything in a subfolder is 404 |
@@ -226,7 +223,7 @@ The desktop server is unchanged.
 Every route that builds a file path from a request resolves it with `resolve_within` in `server.rs` and refuses a path that leaves its root: through `..`, a drive prefix, a UNC path, an NTFS stream (`:`), a symlink or junction (a dangling one included), or a name Windows cannot hold (`< > " | ? *`, control characters). `\` separates components like `/`. The static root (`dist`) is canonicalised once when the server starts; a missing `dist` fails the start.
 
 - **Static files** (`/`, `/assets/*`, other paths): a refused path answers 404, never the SPA page. A missing file without a known asset extension still falls back to `index.html`.
-- **Mod files** (`/api/mods/file/*`, `/api/mods/aircraft/*`, `/api/mods/towers/*`) and **MSFS models** (`/api/msfs/*path`): 403 for a refused path, 404 for a missing file.
+- **Mod files** (`/api/mods/file/*`, `/api/mods/aircraft/*`) and **MSFS models** (`/api/msfs/*path`): 403 for a refused path, 404 for a missing file.
 - **`PUT /api/tower-positions/{icao}`**: the code must be 3-4 ASCII letters, digits or `_` (e.g. `EK_2`), upper-cased to `<CODE>.json` in `tower-positions`; anything else is 400.
 - **`POST /api/diagnostic`**: the filename must match `tc3d-diag-<middle>.tc3d-diag.json`, the middle made of ASCII letters, digits, `-`, `_` and `.`; anything else is 400.
 - An I/O error while resolving a root or path answers 500 with the fixed text `Could not read the file` on every route above; the detail goes to the host log.
