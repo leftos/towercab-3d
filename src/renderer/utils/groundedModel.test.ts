@@ -17,10 +17,12 @@ vi.mock('cesium', async (importOriginal) => {
   }
 })
 
-import { addGroundedModel } from '@/utils/groundedModel'
+import { addGroundedModel, type GroundReport } from '@/utils/groundedModel'
 
 const TERRAIN = 12
 let position = { lat: 37.6, lon: -122.4 }
+/** The x translation of the matrix that `matrixAt` makes, an input beside the ground */
+let shift = 0
 
 /** A model that, like Cesium's, throws when it is destroyed twice. */
 function fakeModel() {
@@ -95,24 +97,26 @@ function deferredSample() {
   return { promise, resolve }
 }
 
-/** Starts a model whose matrix carries the ground height as its z translation. */
+/** Starts a model whose matrix carries `shift` as its x translation and the ground height as its z one. */
 function start(viewer: ReturnType<typeof fakeViewer>, onGltf: ((gltf: object) => void) | undefined = undefined) {
   const onLoaded = vi.fn()
   const onFailed = vi.fn()
+  const onGround = vi.fn<(ground: GroundReport) => void>()
   const handle = addGroundedModel({
     viewer: viewer as unknown as Cesium.Viewer,
     url: 'model.glb',
     label: { source: 'test', subject: 'KSFO' },
     position: () => position,
     fieldElevationFt: 0,
-    matrixAt: (ground) => Cesium.Matrix4.fromTranslation(new Cesium.Cartesian3(0, 0, ground)),
+    matrixAt: (ground) => Cesium.Matrix4.fromTranslation(new Cesium.Cartesian3(shift, 0, ground)),
     shadows: Cesium.ShadowMode.DISABLED,
     customShader: undefined,
     onLoaded,
     onFailed,
     onGltf,
+    onGround,
   })
-  return { handle, onLoaded, onFailed }
+  return { handle, onLoaded, onFailed, onGround }
 }
 
 function heightOf(model: { modelMatrix: Cesium.Matrix4 }): number {
@@ -121,6 +125,7 @@ function heightOf(model: { modelMatrix: Cesium.Matrix4 }): number {
 
 beforeEach(() => {
   position = { lat: 37.6, lon: -122.4 }
+  shift = 0
   cesiumFakes.fromGltfAsync.mockReset()
   cesiumFakes.sampleTerrainMostDetailed.mockReset()
   cesiumFakes.sampleTerrainMostDetailed.mockResolvedValue([{ height: TERRAIN }])
@@ -567,6 +572,196 @@ describe('addGroundedModel', () => {
     expect(heightOf(model)).toBe(TERRAIN)
     expect(handle.groundHeight()).toBe(TERRAIN)
     expect(viewer.scene.requestRender).not.toHaveBeenCalled()
+  })
+})
+
+const SAMPLING: GroundReport = { kind: 'sampling' }
+const UNKNOWN: GroundReport = { kind: 'unknown' }
+const sampled = (height: number): GroundReport => ({ kind: 'sampled', height })
+
+describe('a model whose place changes', () => {
+  /** A landed model and its handle. */
+  async function landOne() {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    const started = start(viewer)
+    await flush()
+    return { model, viewer, ...started }
+  }
+
+  it('is written the matrix of its new place on the same ground, and asks for a frame', async () => {
+    const { model, viewer, handle } = await landOne()
+    shift = 4
+
+    handle.reposition()
+
+    expect(model.modelMatrix[12]).toBe(4)
+    expect(heightOf(model)).toBe(TERRAIN)
+    expect(viewer.scene.requestRender).toHaveBeenCalledTimes(1)
+    expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(1)
+  })
+
+  it('is left alone before it lands, and lands at the place that holds by then', async () => {
+    const model = fakeModel()
+    const land = holdLoad(model)
+    const viewer = fakeViewer({})
+    const { handle } = start(viewer)
+    await flush()
+    shift = 4
+
+    handle.reposition()
+
+    expect(model.modelMatrix).toBe(Cesium.Matrix4.IDENTITY)
+    expect(viewer.scene.requestRender).not.toHaveBeenCalled()
+    land()
+    await flush()
+    expect(model.modelMatrix[12]).toBe(4)
+  })
+
+  it('stands on the newest answer for the place that holds when the ground is asked for', async () => {
+    const { model, handle } = await landOne()
+    const [first, second] = [deferredSample(), deferredSample()]
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+
+    handle.resample()
+    position = { lat: 38.1, lon: -121.9 }
+    handle.resample()
+    second.resolve([{ height: 14 }])
+    await flush()
+    first.resolve([{ height: 13 }])
+    await flush()
+
+    const [, [at]] = cesiumFakes.sampleTerrainMostDetailed.mock.lastCall as [unknown, Cesium.Cartographic[]]
+    expect(at.latitude).toBeCloseTo(Cesium.Math.toRadians(38.1), 9)
+    expect(at.longitude).toBeCloseTo(Cesium.Math.toRadians(-121.9), 9)
+    expect(heightOf(model)).toBe(14)
+  })
+
+  it('asks for no ground without real terrain', () => {
+    holdLoad(fakeModel())
+    const { handle } = start(fakeViewer(new Cesium.EllipsoidTerrainProvider()))
+    handle.resample()
+    expect(cesiumFakes.sampleTerrainMostDetailed).not.toHaveBeenCalled()
+  })
+
+  it('reports a sample on its way and its answer, also at a later terrain change', async () => {
+    const { viewer, onGround } = await landOne()
+    expect(onGround.mock.calls).toEqual([[SAMPLING], [sampled(TERRAIN)]])
+    const pending = deferredSample()
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(pending.promise)
+    onGround.mockClear()
+
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    expect(onGround.mock.calls).toEqual([[SAMPLING]])
+    pending.resolve([{ height: 13 }])
+    await flush()
+
+    expect(onGround.mock.calls).toEqual([[SAMPLING], [sampled(13)]])
+  })
+
+  it('reports an unknown ground at a start without real terrain, and when it is asked again', async () => {
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const { handle, onGround } = start(fakeViewer(new Cesium.EllipsoidTerrainProvider()))
+    await flush()
+    expect(heightOf(model)).toBe(GEOID_UNDULATION)
+    expect(onGround.mock.calls).toEqual([[UNKNOWN]])
+    handle.resample()
+    expect(onGround.mock.calls).toEqual([[UNKNOWN], [UNKNOWN]])
+  })
+
+  it.each([
+    ['first', 'fails', GEOID_UNDULATION],
+    ['first', 'has no height', 7],
+    ['later', 'fails', TERRAIN],
+    ['later', 'has no height', TERRAIN],
+  ])('reports an unknown ground when the %s sample %s', async (which, how, ground) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const model = fakeModel()
+    cesiumFakes.fromGltfAsync.mockResolvedValue(model)
+    const viewer = fakeViewer({})
+    viewer.scene.globe.getHeight.mockReturnValue(how === 'fails' ? undefined : 7)
+    const spoil = () => {
+      if (how === 'fails') cesiumFakes.sampleTerrainMostDetailed.mockRejectedValueOnce(new Error('no tile'))
+      else cesiumFakes.sampleTerrainMostDetailed.mockResolvedValueOnce([{ height: undefined }])
+    }
+    if (which === 'first') spoil()
+    const { handle, onGround } = start(viewer)
+    await flush()
+    if (which === 'later') {
+      onGround.mockClear()
+      spoil()
+      handle.resample()
+      await flush()
+    }
+
+    expect(onGround.mock.calls).toEqual([[SAMPLING], [UNKNOWN]])
+    expect(heightOf(model)).toBe(ground)
+  })
+
+  it('reports the ground before it lands, and nothing at the landing', async () => {
+    const land = holdLoad(fakeModel())
+    const { onLoaded, onGround } = start(fakeViewer({}))
+    await flush()
+    expect(onGround.mock.calls).toEqual([[SAMPLING], [sampled(TERRAIN)]])
+
+    land()
+    await flush()
+
+    expect(onLoaded).toHaveBeenCalledTimes(1)
+    expect(onGround).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['answers', 'fails'])('reports nothing of an outdated sample that %s last', async (how) => {
+    const { handle, onGround } = await landOne()
+    const newest = deferredSample()
+    let settleFirst!: () => void
+    const first = new Promise((resolve, reject) => {
+      settleFirst = () => (how === 'fails' ? reject(new Error('no tile')) : resolve([{ height: 13 }]))
+    })
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(first).mockReturnValueOnce(newest.promise)
+    onGround.mockClear()
+    handle.resample()
+    handle.resample()
+    newest.resolve([{ height: 14 }])
+    await flush()
+
+    settleFirst()
+    await flush()
+
+    expect(onGround.mock.calls).toEqual([[SAMPLING], [SAMPLING], [sampled(14)]])
+  })
+
+  it('stands on a ground it is given, and reports nothing', async () => {
+    const { model, viewer, handle, onGround } = await landOne()
+
+    handle.standOn(20)
+
+    expect(heightOf(model)).toBe(20)
+    expect(handle.groundHeight()).toBe(20)
+    expect(viewer.scene.requestRender).toHaveBeenCalledTimes(1)
+    handle.reposition()
+    expect(onGround).toHaveBeenCalledTimes(2)
+  })
+
+  it('is left alone after dispose', async () => {
+    const { model, viewer, handle, onGround } = await landOne()
+    handle.dispose()
+    viewer.scene.requestRender.mockClear()
+    shift = 4
+
+    handle.reposition()
+    handle.standOn(20)
+    handle.resample()
+    await flush()
+
+    expect(model.modelMatrix[12]).toBe(0)
+    expect(heightOf(model)).toBe(TERRAIN)
+    expect(handle.groundHeight()).toBe(TERRAIN)
+    expect(viewer.scene.requestRender).not.toHaveBeenCalled()
+    expect(cesiumFakes.sampleTerrainMostDetailed).toHaveBeenCalledTimes(1)
+    expect(onGround).toHaveBeenCalledTimes(2)
   })
 })
 

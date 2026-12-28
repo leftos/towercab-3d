@@ -1,11 +1,11 @@
 /**
  * Tower Positioning Overlay
  *
- * HUD overlay displayed when tower positioning mode is active.
+ * HUD overlay displayed while the positioning wizard moves the cab of a scenery package.
  * Content varies by wizard step:
  *
- * Step 1 (Model Positioning):
- * - Shows model offset values and rotation
+ * Step 1 (Cab Positioning):
+ * - Shows the cab's offset values and rotation
  * - Control hints for WASD/QE/ZX movement
  *
  * Step 2 (Camera Positioning):
@@ -14,18 +14,96 @@
  *
  * Also handles:
  * - Updating camera position display in real-time (Step 2)
- * - Saving the manifest when Enter is pressed in Step 2
+ * - Saving the cab and the camera when Enter is pressed in Step 2
  */
 
-import { useCallback, useEffect } from 'react'
+import { useEffect } from 'react'
+import { type CabSaveRequest, saveCabPlacement } from '@/services/cabPlacementSave'
 import { calculateShareable3dPosition } from '@/utils/cameraGeometry'
 import { useAirportStore } from '../../stores/airportStore'
-import { useTowerPositioningStore } from '../../stores/towerPositioningStore'
-import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
+import { type CabGround, useTowerPositioningStore } from '../../stores/towerPositioningStore'
+import { type FeedbackType, useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import { useViewportStore } from '../../stores/viewportStore'
-import type { TowerModManifest } from '../../types/mod'
-import { modApi, shellApi } from '../../utils/tauriApi'
 import './TowerPositioningOverlay.css'
+
+type WizardState = ReturnType<typeof useTowerPositioningStore.getState>
+
+/** How long the place of a manifest saved elsewhere stays on screen, in milliseconds */
+const SAVED_ELSEWHERE_MS = 10000
+
+/** The cab the wizard is on and where it has it, or null when anything of it is missing */
+function savedCab(
+  state: WizardState,
+): Pick<CabSaveRequest, 'icao' | 'modId' | 'cabId' | 'manifestPath' | 'cab'> | null {
+  const { targetIcao: icao, targetModId: modId, targetCabId: cabId, manifestPath } = state
+  const cab = state.getAbsoluteModelPosition()
+  if (!icao || !modId || !cabId || !manifestPath || !cab) return null
+  return { icao, modId, cabId, manifestPath, cab }
+}
+
+/** The ground at the place the saved camera's height counts from: the package's tower, else its cab */
+function savedGround({ targetHasTower, targetIcao, cabGround }: WizardState): CabGround {
+  if (!targetHasTower) return cabGround
+  const { towerGround } = useAirportStore.getState()
+  return towerGround?.icao === targetIcao ? towerGround.height : null
+}
+
+/** Why nothing can be saved now, and how to show it */
+interface Refusal {
+  refusal: string
+  type: FeedbackType
+}
+
+function refuse(refusal: string): Refusal {
+  return { refusal, type: 'error' }
+}
+
+/** What to save, or why nothing can be saved now */
+function saveRequest(state: WizardState): CabSaveRequest | Refusal {
+  if (state.isSaving) return refuse('The cab is already being saved')
+  const target = savedCab(state)
+  if (!target) return refuse('No cab to save')
+  if (!state.cameraPosition) return refuse('Camera position not captured')
+  const airport = useAirportStore.getState().currentAirport
+  if (airport?.icao.toUpperCase() !== target.icao) return refuse(`Not at ${target.icao}: nothing was saved`)
+  const ground = savedGround(state)
+  if (ground === 'pending') {
+    return { refusal: 'The ground under the cab is still loading. Press Enter again in a moment.', type: 'info' }
+  }
+  const { lat, lon, height, heading } = state.cameraPosition
+  return { ...target, camera: { lat, lon, height, heading }, airport, hasTower: state.targetHasTower, ground }
+}
+
+/** Saves the cab and the camera; the wizard closes only once that has ended, so the cab never jumps back meanwhile */
+async function handleSave(): Promise<void> {
+  const state = useTowerPositioningStore.getState()
+  const { showFeedback } = useUIFeedbackStore.getState()
+  const request = saveRequest(state)
+  if ('refusal' in request) {
+    showFeedback(request.refusal, request.type)
+    return
+  }
+
+  state.setSaving(true)
+  try {
+    const result = await saveCabPlacement(request)
+    if (result.kind === 'saved') {
+      showFeedback(`Cab position saved for ${request.icao}`, 'success')
+    } else {
+      showFeedback(
+        `No write access to the package's folder. The new manifest is in ${result.path}; the package is unchanged.`,
+        'info',
+        SAVED_ELSEWHERE_MS,
+      )
+    }
+    state.stopPositioning()
+  } catch (error) {
+    console.error(`[TowerPositioningOverlay] Failed to save the cab at ${request.icao}:`, error)
+    showFeedback(error instanceof Error ? error.message : String(error), 'error')
+  } finally {
+    state.setSaving(false)
+  }
+}
 
 function TowerPositioningOverlay() {
   const isActive = useTowerPositioningStore((state) => state.isActive)
@@ -33,11 +111,8 @@ function TowerPositioningOverlay() {
   const targetIcao = useTowerPositioningStore((state) => state.targetIcao)
   const modelOffset = useTowerPositioningStore((state) => state.modelOffset)
   const modelRotation = useTowerPositioningStore((state) => state.modelRotation)
-  const manifestPath = useTowerPositioningStore((state) => state.manifestPath)
   const step1ControlMode = useTowerPositioningStore((state) => state.step1ControlMode)
-  const getAbsoluteModelPosition = useTowerPositioningStore((state) => state.getAbsoluteModelPosition)
   const captureCameraPosition = useTowerPositioningStore((state) => state.captureCameraPosition)
-  const stopPositioning = useTowerPositioningStore((state) => state.stopPositioning)
 
   // The wizard places the main view's camera, whichever viewport is active
   const cameraState = useViewportStore((state) => state.getMainViewport().cameraState)
@@ -49,9 +124,6 @@ function TowerPositioningOverlay() {
 
   // Get camera position from positioning store
   const storedCameraPosition = useTowerPositioningStore((state) => state.cameraPosition)
-
-  // Feedback
-  const showFeedback = useUIFeedbackStore((state) => state.showFeedback)
 
   // Get airport data to compute camera AGL
   const currentAirport = useAirportStore((state) => state.currentAirport)
@@ -83,107 +155,17 @@ function TowerPositioningOverlay() {
     captureCameraPosition,
   ])
 
-  // Handle save event (triggered when Enter is pressed in Step 2)
-  const handleSave = useCallback(async () => {
-    if (!manifestPath || !targetIcao) {
-      showFeedback('Missing manifest path or ICAO', 'error')
-      return
-    }
-
-    // Get final model position
-    const modelPos = getAbsoluteModelPosition()
-    if (!modelPos) {
-      showFeedback('Failed to calculate model position', 'error')
-      return
-    }
-
-    // Get camera position
-    const cameraPos = storedCameraPosition
-    if (!cameraPos) {
-      showFeedback('Camera position not captured', 'error')
-      return
-    }
-
-    try {
-      // Read existing manifest
-      let manifest: TowerModManifest
-      try {
-        const content = await modApi.readTextFile(manifestPath)
-        manifest = JSON.parse(content) as TowerModManifest
-      } catch {
-        showFeedback('Failed to read manifest file', 'error')
-        return
-      }
-
-      // Update manifest with new positions (using new structure)
-      manifest.modelPosition = {
-        lat: modelPos.lat,
-        lon: modelPos.lon,
-        height: modelPos.height,
-        rotation: modelPos.rotation,
-      }
-
-      manifest.cameraPosition = {
-        lat: cameraPos.lat,
-        lon: cameraPos.lon,
-        height: cameraPos.height,
-        heading: cameraPos.heading,
-        pitch: cameraPos.pitch,
-      }
-
-      // Remove deprecated fields if they exist
-      delete manifest.position
-      delete manifest.heightOffset
-      delete manifest.cabPosition
-      delete manifest.cabHeading
-
-      // Format manifest with nice indentation
-      const manifestContent = JSON.stringify(manifest, null, 2)
-
-      // Get the directory containing the manifest
-      const manifestDir = manifestPath.substring(0, manifestPath.lastIndexOf('\\'))
-
-      // Check if directory is writable
-      const isWritable = await modApi.checkPathWritable(manifestDir)
-
-      if (isWritable) {
-        // Save directly to manifest
-        await modApi.writeTextFile(manifestPath, manifestContent)
-        showFeedback(`Tower position saved for ${targetIcao}`, 'success')
-      } else {
-        // Save to temp folder
-        const tempDir = `%APPDATA%/TowerCab 3D/temp-manifests/${targetIcao}`
-        const tempPath = `${tempDir}/manifest.json`
-
-        try {
-          await modApi.writeTextFile(tempPath, manifestContent)
-          showFeedback(`Saved to temp folder (no write permission)`, 'success')
-          // Open the temp folder
-          shellApi.openExternal(tempDir)
-        } catch (e) {
-          showFeedback(`Failed to save: ${e}`, 'error')
-          return
-        }
-      }
-
-      // Stop positioning mode
-      stopPositioning()
-    } catch (e) {
-      showFeedback(`Save failed: ${e}`, 'error')
-    }
-  }, [manifestPath, targetIcao, getAbsoluteModelPosition, storedCameraPosition, showFeedback, stopPositioning])
-
-  // Listen for save event
+  // Enter in Step 2 asks for a save through this event
   useEffect(() => {
     const handleSaveEvent = () => {
-      handleSave()
+      void handleSave()
     }
 
     window.addEventListener('tower-positioning-save', handleSaveEvent)
     return () => {
       window.removeEventListener('tower-positioning-save', handleSaveEvent)
     }
-  }, [handleSave])
+  }, [])
 
   if (!isActive) {
     return null
@@ -196,14 +178,14 @@ function TowerPositioningOverlay() {
     <div className="tower-positioning-overlay">
       <div className="positioning-header">
         <span className="step-indicator">Step {step === 'model' ? '1' : '2'}/2</span>
-        <span className="step-title">{step === 'model' ? 'Position Model' : 'Set Camera Position'}</span>
+        <span className="step-title">{step === 'model' ? 'Position Cab' : 'Set Camera Position'}</span>
         <span className="icao-badge">{targetIcao}</span>
       </div>
 
       {step === 'model' ? (
         <div className="positioning-content">
           <div className="control-mode-toggle">
-            <span className={`mode-option ${step1ControlMode === 'model' ? 'active' : ''}`}>Model</span>
+            <span className={`mode-option ${step1ControlMode === 'model' ? 'active' : ''}`}>Cab</span>
             <span className="mode-separator">|</span>
             <span className={`mode-option ${step1ControlMode === 'camera' ? 'active' : ''}`}>Camera</span>
             <span className="tab-hint">

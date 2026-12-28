@@ -1,11 +1,11 @@
 /**
  * Tower Positioning Store
  *
- * Manages the two-step tower mod positioning wizard:
- * - Step 1 (Model): Position and rotate the 3D tower model
- * - Step 2 (Camera): Set the default camera viewpoint (cab position)
+ * Manages the two-step wizard that moves the cab of a user's own scenery package:
+ * - Step 1 (Model): Position and rotate the cab
+ * - Step 2 (Camera): Set the package's default camera
  *
- * Model position is stored as offsets (north/east/up in meters + rotation in degrees)
+ * The cab's position is stored as offsets (north/east/up in meters + rotation in degrees)
  * which are converted to absolute lat/lon when saving.
  */
 
@@ -38,12 +38,34 @@ interface CameraPosition {
   pitch: number
 }
 
+/** The cab the wizard starts on, and the package it belongs to */
+interface PositioningStart {
+  icao: string
+  modId: string
+  cabId: string
+  manifestPath: string
+  /** Whether the package has a control tower, which the camera's height then counts from */
+  hasTower: boolean
+  modelPosition: ModelPosition
+  cameraPosition: CameraPosition | null
+}
+
+/**
+ * The terrain's own height where the cab stands, in meters above the ellipsoid; 'pending' while a sample there is on
+ * its way, null when there is none to be had
+ */
+export type CabGround = number | 'pending' | null
+
 interface TowerPositioningState {
   // Wizard state
   isActive: boolean
   step: WizardStep
   targetIcao: string | null
+  targetModId: string | null
+  targetCabId: string | null
+  targetHasTower: boolean
   manifestPath: string | null
+  isSaving: boolean
 
   // Step 1: Model positioning
   originalModelPosition: ModelPosition | null
@@ -53,21 +75,14 @@ interface TowerPositioningState {
   // Step 1: Control mode toggle (model vs camera controls)
   step1ControlMode: Step1ControlMode
 
-  // Cached terrain height (needed for recalculating model matrix)
-  terrainHeight: number
+  cabGround: CabGround
 
   // Step 2: Camera positioning
   originalCameraPosition: CameraPosition | null
   cameraPosition: CameraPosition | null
 
   // Actions
-  startPositioning: (
-    icao: string,
-    manifestPath: string,
-    originalModelPos: ModelPosition,
-    originalCameraPos: CameraPosition | null,
-    terrainHeight: number,
-  ) => void
+  startPositioning: (start: PositioningStart) => void
   proceedToStep2: () => void
   goBackToStep1: () => void
   stopPositioning: () => void
@@ -77,7 +92,35 @@ interface TowerPositioningState {
   toggleStep1ControlMode: () => void
   captureCameraPosition: (pos: CameraPosition) => void
   getAbsoluteModelPosition: () => ModelPosition | null
-  setTerrainHeight: (height: number) => void
+  setCabGround: (ground: CabGround) => void
+  setSaving: (saving: boolean) => void
+}
+
+/**
+ * The cab the wizard is on, in the form of `LoadedSceneryModel.key`, or null while it is closed
+ */
+export function positionedCabKey(
+  state: Pick<TowerPositioningState, 'isActive' | 'targetModId' | 'targetCabId'>,
+): string | null {
+  return state.isActive ? `${state.targetModId}/${state.targetCabId}` : null
+}
+
+/**
+ * Where the wizard has the cab in a given state, its offsets turned into degrees, or null while it is closed
+ */
+export function absoluteModelPosition({
+  originalModelPosition,
+  modelOffset,
+  modelRotation,
+}: Pick<TowerPositioningState, 'originalModelPosition' | 'modelOffset' | 'modelRotation'>): ModelPosition | null {
+  if (!originalModelPosition) return null
+  const { lat, lon, height } = originalModelPosition
+  return {
+    lat: lat + modelOffset.north / METERS_PER_DEGREE_LAT,
+    lon: lon + modelOffset.east / getMetersPerDegreeLon(lat),
+    height: height + modelOffset.up,
+    rotation: modelRotation,
+  }
 }
 
 export const useTowerPositioningStore = create<TowerPositioningState>((set, get) => ({
@@ -85,7 +128,11 @@ export const useTowerPositioningStore = create<TowerPositioningState>((set, get)
   isActive: false,
   step: 'model',
   targetIcao: null,
+  targetModId: null,
+  targetCabId: null,
+  targetHasTower: false,
   manifestPath: null,
+  isSaving: false,
 
   originalModelPosition: null,
   modelOffset: { north: 0, east: 0, up: 0 },
@@ -93,7 +140,7 @@ export const useTowerPositioningStore = create<TowerPositioningState>((set, get)
 
   step1ControlMode: 'model',
 
-  terrainHeight: 0,
+  cabGround: null,
 
   originalCameraPosition: null,
   cameraPosition: null,
@@ -101,19 +148,23 @@ export const useTowerPositioningStore = create<TowerPositioningState>((set, get)
   /**
    * Start the positioning wizard at Step 1 (model positioning)
    */
-  startPositioning: (icao, manifestPath, originalModelPos, originalCameraPos, terrainHeight) => {
+  startPositioning: ({ icao, modId, cabId, manifestPath, hasTower, modelPosition, cameraPosition }) => {
     set({
       isActive: true,
       step: 'model',
       targetIcao: icao,
+      targetModId: modId,
+      targetCabId: cabId,
+      targetHasTower: hasTower,
       manifestPath,
-      originalModelPosition: originalModelPos,
+      isSaving: false,
+      originalModelPosition: modelPosition,
       modelOffset: { north: 0, east: 0, up: 0 },
-      modelRotation: originalModelPos.rotation,
+      modelRotation: modelPosition.rotation,
       step1ControlMode: 'model',
-      terrainHeight,
-      originalCameraPosition: originalCameraPos,
-      cameraPosition: originalCameraPos,
+      cabGround: null,
+      originalCameraPosition: cameraPosition,
+      cameraPosition,
     })
   },
 
@@ -126,8 +177,11 @@ export const useTowerPositioningStore = create<TowerPositioningState>((set, get)
 
   /**
    * Return to Step 1 from Step 2 (keeps model changes)
+   *
+   * Not during a save: Step 1 can be cancelled, and the cab would jump back while its package is read again
    */
   goBackToStep1: () => {
+    if (get().isSaving) return
     set({ step: 'model' })
   },
 
@@ -139,12 +193,16 @@ export const useTowerPositioningStore = create<TowerPositioningState>((set, get)
       isActive: false,
       step: 'model',
       targetIcao: null,
+      targetModId: null,
+      targetCabId: null,
+      targetHasTower: false,
       manifestPath: null,
+      isSaving: false,
       originalModelPosition: null,
       modelOffset: { north: 0, east: 0, up: 0 },
       modelRotation: 0,
       step1ControlMode: 'model',
-      terrainHeight: 0,
+      cabGround: null,
       originalCameraPosition: null,
       cameraPosition: null,
     })
@@ -207,32 +265,20 @@ export const useTowerPositioningStore = create<TowerPositioningState>((set, get)
   /**
    * Convert model offsets to absolute lat/lon position
    */
-  getAbsoluteModelPosition: () => {
-    const state = get()
-    if (!state.originalModelPosition) return null
+  getAbsoluteModelPosition: () => absoluteModelPosition(get()),
 
-    const baseLat = state.originalModelPosition.lat
-    const baseLon = state.originalModelPosition.lon
-    const baseHeight = state.originalModelPosition.height
-
-    // Convert meter offsets to lat/lon
-    const newLat = baseLat + state.modelOffset.north / METERS_PER_DEGREE_LAT
-    const newLon = baseLon + state.modelOffset.east / getMetersPerDegreeLon(baseLat)
-    const newHeight = baseHeight + state.modelOffset.up
-
-    return {
-      lat: newLat,
-      lon: newLon,
-      height: newHeight,
-      rotation: state.modelRotation,
-    }
+  /**
+   * Note what is known of the terrain where the cab stands
+   */
+  setCabGround: (ground) => {
+    set({ cabGround: ground })
   },
 
   /**
-   * Update cached terrain height
+   * Mark a save as running or ended
    */
-  setTerrainHeight: (height) => {
-    set({ terrainHeight: height })
+  setSaving: (saving) => {
+    set({ isSaving: saving })
   },
 }))
 

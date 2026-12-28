@@ -72,6 +72,19 @@ export function joinPath(basePath: string, ...segments: string[]): string {
 }
 
 /**
+ * Join path segments to the app's data folder
+ *
+ * @param segments - Path segments under the app data folder
+ * @returns The joined path, with the separators of the host's system
+ * @throws Outside the desktop app, which alone has that folder
+ */
+export async function appDataPath(...segments: string[]): Promise<string> {
+  if (!isTauri()) throw new Error('The app data folder exists only in the desktop app')
+  const { appDataDir, join } = await import('@tauri-apps/api/path')
+  return join(await appDataDir(), ...segments)
+}
+
+/**
  * Mod info returned from API
  */
 interface ModInfo {

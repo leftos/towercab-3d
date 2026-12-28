@@ -88,6 +88,7 @@ vi.mock('cesium', async (importOriginal) => {
 import { type UseSceneryModelsOptions, useSceneryModels } from '@/hooks/useSceneryModels'
 import { CAB_DAY_BOUNCE, SCENERY_DAY_BOUNCE, SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_SIDE, SCENERY_SKY_GREY } from '@/constants'
 import { modService } from '@/services/ModService'
+import { positionedCabKey, useTowerPositioningStore } from '@/stores/towerPositioningStore'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { createBuildingStyle } from '@/utils/buildingStyle'
 import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
@@ -317,6 +318,7 @@ beforeEach(() => {
     nightDarkeningIntensity: 0.7,
     castShadows: true,
     cabFromOutside: false,
+    positionedCab: null,
   }
   loadSpy.mockReset().mockImplementation(async (load: LoadOptions) => fakeModel(load))
   cesiumFakes.sampleTerrainMostDetailed.mockReset().mockResolvedValue([{ height: TERRAIN }])
@@ -1333,5 +1335,433 @@ describe('useSceneryModels and the glass of the tower', () => {
     expect(viewer.scene.preRender.numberOfListeners).toBe(1)
     frameFrom(OUTSIDE)
     expect(glass(scenery)).toEqual({ dark: false, clear: true })
+  })
+})
+
+describe('useSceneryModels and the positioning wizard', () => {
+  const tower = { ...sceneryModel('tower', ['w1']), isTower: true }
+  const cab = { ...sceneryModel('cab', ['w3']), isCab: true }
+  const PLACED = sceneryAt('KPOS', [tower, sceneryModel('terminal', ['w2']), cab])
+  const OTHER_PACKAGE = 'mods/scenery/other'
+  const OWN_PLACE = towerModelMatrix(-122.3, 37.6, TERRAIN + 2, 40, 1.5)
+  const NEW_GROUND = 9
+  /** Meters north that move the cab by a thousandth of a degree */
+  const NORTH = 111.32
+  const wizard = () => useTowerPositioningStore.getState()
+
+  beforeEach(() => {
+    towerNodes = ['cab_glass', 'cab_glass_clear']
+  })
+  afterEach(() => {
+    useTowerPositioningStore.setState(useTowerPositioningStore.getInitialState(), true)
+  })
+
+  /** Opens the wizard on the cab of a package and renders, as the viewer does then. */
+  function open(modId = PLACED.modId) {
+    const { lat, lon, height, rotation } = cab
+    wizard().startPositioning({
+      icao: 'KPOS',
+      modId,
+      cabId: 'cab',
+      manifestPath: `${modId}/manifest.json`,
+      hasTower: true,
+      modelPosition: { lat, lon, height, rotation },
+      cameraPosition: null,
+    })
+    return render({ positionedCab: positionedCabKey(wizard()) })
+  }
+
+  function close() {
+    wizard().stopPositioning()
+    return render({ positionedCab: positionedCabKey(wizard()) })
+  }
+
+  /** Draws the scenery and opens the wizard once its models have landed. */
+  async function openOnLanded(modId = PLACED.modId) {
+    render({ scenery: PLACED })
+    await flush()
+    open(modId)
+    return landed(PLACED)
+  }
+
+  function expectMatrix(model: FakeModel, expected: Cesium.Matrix4) {
+    expect(Cesium.Matrix4.equalsEpsilon(model.modelMatrix, expected, 1e-5)).toBe(true)
+  }
+
+  const samples = () => cesiumFakes.sampleTerrainMostDetailed.mock.calls
+  /** The latitude in degrees of the last place the ground was asked for at. */
+  const sampledLat = () => Cesium.Math.toDegrees(samples().at(-1)?.[1][0].latitude)
+
+  /** The cab and the glass of the tower after a frame from outside. */
+  function partsFromOutside() {
+    viewer.camera.positionWC = OUTSIDE
+    viewer.scene.preRender.raiseEvent()
+    const [towerModel, , cabModel] = landed(PLACED)
+    const { cab_glass, cab_glass_clear } = towerModel.nodes
+    return { cab: cabModel.show, dark: cab_glass?.show, clear: cab_glass_clear?.show }
+  }
+
+  it('moves the cab alone, on the ground it stands on', async () => {
+    const [towerModel, terminal, cabModel] = await openOnLanded()
+    const asked = samples().length
+
+    wizard().adjustModelOffset('north', NORTH)
+
+    expectMatrix(cabModel, towerModelMatrix(-122.3, 37.601, TERRAIN + 2, 40, 1.5))
+    for (const model of [towerModel, terminal]) expectMatrix(model, OWN_PLACE)
+    expect(samples()).toHaveLength(asked)
+  })
+
+  it('turns and lifts the cab', async () => {
+    const [, , cabModel] = await openOnLanded()
+
+    wizard().adjustModelRotation(30)
+    expectMatrix(cabModel, towerModelMatrix(-122.3, 37.6, TERRAIN + 2, 70, 1.5))
+    wizard().adjustModelOffset('up', 3)
+    expectMatrix(cabModel, towerModelMatrix(-122.3, 37.6, TERRAIN + 5, 70, 1.5))
+  })
+
+  it('puts the cab back when the wizard is left, on ground asked for at its own place', async () => {
+    const [, , cabModel] = await openOnLanded()
+    wizard().adjustModelOffset('north', NORTH)
+    const asked = samples().length
+    cesiumFakes.sampleTerrainMostDetailed.mockResolvedValue([{ height: NEW_GROUND }])
+
+    wizard().stopPositioning()
+
+    expectMatrix(cabModel, OWN_PLACE)
+    expect(samples()).toHaveLength(asked + 1)
+    expect(sampledLat()).toBeCloseTo(37.6, 9)
+    await flush()
+    expectMatrix(cabModel, towerModelMatrix(-122.3, 37.6, NEW_GROUND + 2, 40, 1.5))
+  })
+
+  it('settles the cab on the ground of its new place before the camera step', async () => {
+    const [, , cabModel] = await openOnLanded()
+    wizard().adjustModelOffset('north', NORTH)
+    const asked = samples().length
+    cesiumFakes.sampleTerrainMostDetailed.mockResolvedValue([{ height: NEW_GROUND }])
+
+    wizard().proceedToStep2()
+    await flush()
+
+    expect(samples()).toHaveLength(asked + 1)
+    expect(sampledLat()).toBeCloseTo(37.601, 9)
+    expect(wizard().cabGround).toBe(NEW_GROUND)
+    expectMatrix(cabModel, towerModelMatrix(-122.3, 37.601, NEW_GROUND + 2, 40, 1.5))
+  })
+
+  it('asks for no ground when one is reported', async () => {
+    const [, , cabModel] = await openOnLanded()
+    wizard().proceedToStep2()
+    await flush()
+    const asked = samples().length
+    const matrix = cabModel.modelMatrix
+
+    wizard().setCabGround(NEW_GROUND)
+    await flush()
+
+    expect(samples()).toHaveLength(asked)
+    expect(cabModel.modelMatrix).toBe(matrix)
+  })
+
+  it('shows the cab from outside through the clear glass while it is open, whatever the setting', async () => {
+    await openOnLanded()
+    expect(options.cabFromOutside).toBe(false)
+    expect(partsFromOutside()).toEqual({ cab: true, dark: false, clear: true })
+    close()
+    expect(partsFromOutside()).toEqual({ cab: false, dark: true, clear: false })
+  })
+
+  it('shows the cab from outside while its tower cannot be seen', async () => {
+    const load = holdLoad('tower')
+    render({ scenery: PLACED })
+    open()
+    await flush()
+    load.fail(new Error('no tower'))
+    await flush()
+    viewer.scene.preRender.raiseEvent()
+    expect(added().find(({ url }) => url === 'asset:cab.glb')?.show).toBe(true)
+  })
+
+  it('loads the cab alone with 3D buildings off, and removes it when it closes', async () => {
+    render({ scenery: PLACED, buildings: 'off' })
+    expect(loadSpy).not.toHaveBeenCalled()
+
+    const getState = open()
+    await flush()
+    expect(loadSpy.mock.calls.map(([load]) => load.url)).toEqual(['asset:cab.glb'])
+    expect(getState().hiddenKeys).toEqual(['w3'])
+    viewer.scene.preRender.raiseEvent()
+    const [cabModel] = added()
+    expect(cabModel.show).toBe(true)
+
+    close()
+    expect(cabModel.destroy).toHaveBeenCalledTimes(1)
+    expect(getState()).toMatchObject({ icao: null, models: [], hiddenKeys: [] })
+  })
+
+  it.each(['cab', 'all'] as const)('loads and removes nothing with 3D buildings at %s', async (buildings) => {
+    render({ scenery: PLACED, buildings })
+    await flush()
+    const loads = loadSpy.mock.calls.length
+    open()
+    await flush()
+    close()
+    await flush()
+    expect(loadSpy).toHaveBeenCalledTimes(loads)
+    for (const model of added()) expect(model.destroy).not.toHaveBeenCalled()
+  })
+
+  it("changes nothing here while it is on another package's cab", async () => {
+    const [, , cabModel] = await openOnLanded(OTHER_PACKAGE)
+    const asked = samples().length
+
+    wizard().adjustModelOffset('north', NORTH)
+    wizard().proceedToStep2()
+    await flush()
+
+    expectMatrix(cabModel, OWN_PLACE)
+    expect(samples()).toHaveLength(asked)
+    expect(wizard().cabGround).toBeNull()
+    expect(partsFromOutside().cab).toBe(false)
+    loadSpy.mockClear()
+    render({ buildings: 'off' })
+    await flush()
+    expect(loadSpy).not.toHaveBeenCalled()
+  })
+
+  it("lands a cab at the wizard's place", async () => {
+    const load = holdLoad('cab')
+    render({ scenery: PLACED })
+    open()
+    await flush()
+    wizard().adjustModelOffset('north', NORTH)
+
+    load.land()
+    await flush()
+
+    expectMatrix(landed(PLACED)[2], towerModelMatrix(-122.3, 37.601, TERRAIN + 2, 40, 1.5))
+    expect(wizard().cabGround).toBe(TERRAIN)
+  })
+
+  /** The matrix of the cab at its own place, or a thousandth of a degree north of it, on a ground. */
+  const homeOn = (ground: number) => towerModelMatrix(-122.3, 37.6, ground + 2, 40, 1.5)
+  const northOn = (ground: number) => towerModelMatrix(-122.3, 37.601, ground + 2, 40, 1.5)
+
+  /** Holds the next sample until it is answered with a height, or refused. */
+  function holdSample() {
+    let answer!: (height: number) => void
+    let refuse!: () => void
+    const promise = new Promise((resolve, reject) => {
+      answer = (height) => resolve([{ height }])
+      refuse = () => reject(new Error('no tile'))
+    })
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValueOnce(promise)
+    return { promise, answer: (height: number) => answer(height), refuse: () => refuse() }
+  }
+
+  /** Opens the wizard before the first sample answers, so that it hears of the ground. */
+  async function openBeforeLanding() {
+    render({ scenery: PLACED })
+    open()
+    await flush()
+    return landed(PLACED)[2]
+  }
+
+  it.each(['no real terrain', 'a first sample that fails', 'a first sample without a height'])(
+    'knows no ground under a cab that stands on a stand-in: %s',
+    async (kind) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      if (kind === 'no real terrain') viewer.terrainProvider = new Cesium.EllipsoidTerrainProvider()
+      if (kind === 'a first sample that fails') cesiumFakes.sampleTerrainMostDetailed.mockRejectedValue(new Error('no tile'))
+      if (kind === 'a first sample without a height') {
+        cesiumFakes.sampleTerrainMostDetailed.mockResolvedValue([{ height: undefined }])
+      }
+
+      const cabModel = await openBeforeLanding()
+      wizard().proceedToStep2()
+      await flush()
+
+      expectMatrix(cabModel, homeOn(13 * 0.3048 + GEOID_UNDULATION))
+      expect(wizard().cabGround).toBeNull()
+    },
+  )
+
+  it.each([
+    ['answers', NEW_GROUND],
+    ['is refused', null],
+  ])('waits for the ground at the camera step until the new sample %s', async (how, ground) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await openBeforeLanding()
+    expect(wizard().cabGround).toBe(TERRAIN)
+    wizard().adjustModelOffset('north', NORTH)
+    const sample = holdSample()
+
+    wizard().proceedToStep2()
+    expect(wizard().cabGround).toBe('pending')
+    if (how === 'answers') sample.answer(NEW_GROUND)
+    else sample.refuse()
+    await flush()
+
+    expect(wizard().cabGround).toBe(ground)
+  })
+
+  it('waits again when the camera step is entered again from another place', async () => {
+    await openOnLanded()
+    cesiumFakes.sampleTerrainMostDetailed.mockResolvedValueOnce([{ height: NEW_GROUND }])
+    wizard().proceedToStep2()
+    await flush()
+    expect(wizard().cabGround).toBe(NEW_GROUND)
+    wizard().goBackToStep1()
+    wizard().adjustModelOffset('north', NORTH)
+    const sample = holdSample()
+
+    wizard().proceedToStep2()
+
+    expect(wizard().cabGround).toBe('pending')
+    sample.answer(14)
+    await flush()
+    expect(wizard().cabGround).toBe(14)
+  })
+
+  it('still waits when the cab lands in the camera step before its sample answers', async () => {
+    const load = holdLoad('cab')
+    render({ scenery: PLACED })
+    open()
+    await flush()
+    wizard().adjustModelOffset('north', NORTH)
+    const sample = holdSample()
+    wizard().proceedToStep2()
+
+    load.land()
+    await flush()
+    expect(wizard().cabGround).toBe('pending')
+    sample.answer(NEW_GROUND)
+    await flush()
+    expect(wizard().cabGround).toBe(NEW_GROUND)
+  })
+
+  it.each([
+    ['answers', 14],
+    ['is refused', null],
+  ])('waits for the ground of terrain that arrives in the camera step until its sample %s', async (how, ground) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await openOnLanded()
+    wizard().proceedToStep2()
+    await flush()
+    expect(wizard().cabGround).toBe(TERRAIN)
+    const sample = holdSample()
+    // The other models ask at the same terrain change
+    cesiumFakes.sampleTerrainMostDetailed.mockReturnValue(sample.promise)
+
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    expect(wizard().cabGround).toBe('pending')
+    if (how === 'answers') sample.answer(14)
+    else sample.refuse()
+    await flush()
+
+    expect(wizard().cabGround).toBe(ground)
+  })
+
+  it('ignores the older of two samples when it answers last', async () => {
+    await openOnLanded()
+    const older = holdSample()
+    wizard().proceedToStep2()
+    wizard().goBackToStep1()
+    const newer = holdSample()
+    wizard().proceedToStep2()
+    newer.answer(14)
+    await flush()
+
+    older.answer(NEW_GROUND)
+    await flush()
+
+    expect(wizard().cabGround).toBe(14)
+  })
+
+  it('puts a cab that loaded without real terrain back on the stand-in ground it had', async () => {
+    viewer.terrainProvider = new Cesium.EllipsoidTerrainProvider()
+    const [, , cabModel] = await openOnLanded()
+    wizard().adjustModelOffset('north', NORTH)
+    cesiumFakes.sampleTerrainMostDetailed.mockResolvedValue([{ height: NEW_GROUND }])
+    viewer.terrainProvider = {}
+    viewer.scene.globe.terrainProviderChanged.raiseEvent()
+    await flush()
+    expectMatrix(cabModel, northOn(NEW_GROUND))
+
+    wizard().stopPositioning()
+
+    expectMatrix(cabModel, homeOn(13 * 0.3048 + GEOID_UNDULATION))
+  })
+
+  it('keeps the ground of its own place when a sample there is refused after one elsewhere', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const [, , cabModel] = await openOnLanded()
+    wizard().adjustModelOffset('north', NORTH)
+    cesiumFakes.sampleTerrainMostDetailed.mockResolvedValueOnce([{ height: NEW_GROUND }])
+    wizard().proceedToStep2()
+    await flush()
+    wizard().goBackToStep1()
+    wizard().resetModelOffset()
+    const sample = holdSample()
+    wizard().proceedToStep2()
+    sample.refuse()
+    await flush()
+
+    wizard().stopPositioning()
+
+    expectMatrix(cabModel, homeOn(TERRAIN))
+  })
+
+  it.each([
+    ['answers', 6],
+    ['is refused', TERRAIN],
+  ])('puts the cab back on the ground it had at once, and then the new sample %s', async (how, ground) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const [, , cabModel] = await openOnLanded()
+    wizard().adjustModelOffset('north', NORTH)
+    cesiumFakes.sampleTerrainMostDetailed.mockResolvedValueOnce([{ height: TERRAIN + 8 }])
+    wizard().proceedToStep2()
+    await flush()
+    expectMatrix(cabModel, northOn(TERRAIN + 8))
+    const sample = holdSample()
+
+    wizard().stopPositioning()
+
+    expectMatrix(cabModel, homeOn(TERRAIN))
+    if (how === 'answers') sample.answer(ground)
+    else sample.refuse()
+    await flush()
+    expectMatrix(cabModel, homeOn(ground))
+  })
+
+  it('leaves the ground as it is when it is cancelled before the camera step', async () => {
+    const [, , cabModel] = await openOnLanded()
+    wizard().adjustModelOffset('north', NORTH)
+    const sample = holdSample()
+    wizard().stopPositioning()
+    expectMatrix(cabModel, homeOn(TERRAIN))
+    sample.answer(TERRAIN)
+    await flush()
+    expectMatrix(cabModel, homeOn(TERRAIN))
+  })
+
+  it('moves a cab that never stood at its own place to its ground only by the new sample', async () => {
+    open()
+    wizard().adjustModelOffset('north', NORTH)
+    cesiumFakes.sampleTerrainMostDetailed.mockResolvedValue([{ height: NEW_GROUND }])
+    render({ scenery: PLACED })
+    await flush()
+    const cabModel = landed(PLACED)[2]
+    expectMatrix(cabModel, northOn(NEW_GROUND))
+    const sample = holdSample()
+
+    wizard().stopPositioning()
+
+    expectMatrix(cabModel, homeOn(NEW_GROUND))
+    sample.answer(TERRAIN)
+    await flush()
+    expectMatrix(cabModel, homeOn(TERRAIN))
   })
 })

@@ -604,7 +604,7 @@ export function useCameraInput(
 
           // Handle Enter/Escape regardless of control mode
           if (key === 'Enter') {
-            positioningState.proceedToStep2()
+            if (!event.repeat) positioningState.proceedToStep2()
             return
           }
           if (key === 'Escape' && !event.repeat) {
@@ -673,7 +673,7 @@ export function useCameraInput(
           // Step 2: Camera Positioning - allow normal camera movement, intercept Enter/Esc
           if (key === 'Enter') {
             // TowerPositioningOverlay saves on this event
-            window.dispatchEvent(new CustomEvent('tower-positioning-save'))
+            if (!event.repeat) window.dispatchEvent(new CustomEvent('tower-positioning-save'))
             return
           }
           if (key === 'Escape' && !event.repeat) {

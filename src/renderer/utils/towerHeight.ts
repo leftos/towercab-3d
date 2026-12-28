@@ -131,6 +131,22 @@ export function heightOverField(
   return ground + camera.heightAboveGround - field
 }
 
+/**
+ * The height above the ground of a camera a given height over the field elevation, the inverse of `heightOverField`.
+ *
+ * @param camera - Where the camera stands, and its height over the field in meters
+ * @param airport - The airport whose field elevation the height counts from
+ * @param ground - The ground's height in meters above the ellipsoid
+ */
+export function heightAboveGround(
+  camera: { lat: number; lon: number; height: number },
+  airport: Airport,
+  ground: number,
+): number {
+  const field = geoidService.mslToEllipsoidal(camera.lat, camera.lon, feetToMeters(airport.elevation))
+  return camera.height + field - ground
+}
+
 /** What a view's camera point is counted from */
 export interface TowerView {
   airport: Airport

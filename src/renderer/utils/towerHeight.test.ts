@@ -4,6 +4,8 @@ import type { View3dPosition } from '@/types/mod'
 import { applyPositionOffsets, type GeoPosition, type PositionOffset } from '@/utils/cameraGeometry'
 import {
   getTowerPosition,
+  heightAboveGround,
+  heightOverField,
   insetTowerHeight,
   moveOffset,
   moveTopdownOffset,
@@ -13,6 +15,16 @@ import {
 } from '@/utils/towerHeight'
 
 const FIELD = 31.5
+
+describe('heightAboveGround', () => {
+  it('is the inverse of heightOverField', () => {
+    const camera = { ...EYES.KSFO, height: 21.4 }
+    const airport = airportOf('KSFO')
+    const aboveGround = heightAboveGround(camera, airport, 3.7)
+
+    expect(heightOverField({ ...camera, heightAboveGround: aboveGround }, airport, 3.7)).toBeCloseTo(21.4)
+  })
+})
 
 describe('resolveGroundHeight', () => {
   it('takes the sampled terrain height when there is one', () => {

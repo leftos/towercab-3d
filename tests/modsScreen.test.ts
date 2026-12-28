@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModsModal from '@/components/UI/ModsModal'
@@ -6,9 +6,10 @@ import ModErrorsPage from '@/components/UI/mods/ModErrorsPage'
 import { SceneryModItem } from '@/components/UI/mods/ModItems'
 import ModsButton from '@/components/UI/mods/ModsButton'
 import { OfficialSceneryView } from '@/components/UI/mods/OfficialSceneryPage'
-import type { ModError, ModLoadingResult } from '@/services/ModService'
+import { type ModError, type ModLoadingResult, modService } from '@/services/ModService'
 import type { SceneryAirport } from '@/services/SceneryService'
 import { type SceneryData, useSceneryStore } from '@/stores/sceneryStore'
+import type { LoadedSceneryModel } from '@/types/mod'
 import {
   applyPendingSwitches,
   backdropClose,
@@ -156,12 +157,71 @@ describe('the row of a scenery mod', () => {
         createElement(SceneryModItem, {
           scenery: { ...scenery('mods/.official/ksfo', 'San Francisco'), official },
           switches: switches as unknown as Parameters<typeof SceneryModItem>[0]['switches'],
+          onPosition: () => {},
         }),
       )
     expect(row(false)).toContain('type="checkbox"')
     expect(row(false)).not.toContain('Official')
     expect(row(true)).not.toContain('type="checkbox"')
     expect(row(true)).toContain('Official')
+  })
+})
+
+/** The first button of what a component without hooks renders, or null without one. */
+function buttonIn(node: ReactNode): ReactElement<{ onClick: () => void }> | null {
+  if (Array.isArray(node)) return node.map(buttonIn).find((found) => found !== null) ?? null
+  if (!isValidElement<{ children?: ReactNode }>(node)) return null
+  if (node.type === 'button') return node as ReactElement<{ onClick: () => void }>
+  if (typeof node.type === 'function') return buttonIn((node.type as (props: unknown) => ReactNode)(node.props))
+  return buttonIn(node.props.children)
+}
+
+describe('the button that repositions the cab of a scenery mod', () => {
+  const switches = { isOff: () => false, isPending: () => false, toggle: () => {}, hasPending: false }
+  const model = (role: 'tower' | 'cab') => {
+    const position = { lat: 37.6, lon: -122.3, height: 0, rotation: 0 }
+    return { id: role, role, modelFile: 'a.glb', scale: 1, position, replaces: [] }
+  }
+  const own = scenery('mods/scenery/ksfo', 'Mine')
+  const withModels = (...roles: ('tower' | 'cab')[]) => ({ ...own, manifest: { ...own.manifest, models: roles.map(model) } })
+  const WITH_CAB = withModels('tower', 'cab')
+
+  function row(mod: typeof own, onPosition: (mod: typeof own) => void = () => {}) {
+    return createElement(SceneryModItem, {
+      scenery: mod,
+      switches: switches as unknown as Parameters<typeof SceneryModItem>[0]['switches'],
+      onPosition,
+    })
+  }
+  const hasButton = (mod: typeof own) => renderToStaticMarkup(row(mod)).includes('position-button')
+
+  beforeEach(() => {
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} })
+    vi.spyOn(modService, 'usedCab').mockReturnValue({} as LoadedSceneryModel)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('is on the row of a package with a cab and hands that package over', () => {
+    const onPosition = vi.fn()
+    expect(renderToStaticMarkup(row(WITH_CAB))).toMatch(/<button[^>]*position-button/)
+    expect(renderToStaticMarkup(row(WITH_CAB))).not.toMatch(/<button[^>]*disabled/)
+    buttonIn(row(WITH_CAB, onPosition))?.props.onClick()
+    expect(onPosition).toHaveBeenCalledExactlyOnceWith(WITH_CAB)
+  })
+
+  it('is disabled while the cab is not the one in use', () => {
+    vi.mocked(modService.usedCab).mockReturnValue(null)
+    expect(renderToStaticMarkup(row(WITH_CAB))).toMatch(/<button[^>]*disabled=""/)
+  })
+
+  it('is missing without a cab, for official scenery and outside the desktop app', () => {
+    expect(hasButton(withModels('tower'))).toBe(false)
+    expect(hasButton({ ...WITH_CAB, official: true })).toBe(false)
+    vi.stubGlobal('window', {})
+    expect(hasButton(WITH_CAB)).toBe(false)
   })
 })
 

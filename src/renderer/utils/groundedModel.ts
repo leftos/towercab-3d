@@ -16,6 +16,12 @@ import { geoidService } from '@/services/GeoidService'
 import { neutralEnvironmentMapOptions } from '@/utils/environmentMap'
 import { feetToMeters, resolveGroundHeight } from '@/utils/towerHeight'
 
+/**
+ * What is known of the terrain's own height where a model stands: a sample is on its way, it answered, or there is
+ * none, because the sample failed or came without a height or no real terrain is loaded
+ */
+export type GroundReport = { kind: 'sampling' } | { kind: 'sampled'; height: number } | { kind: 'unknown' }
+
 /** What to load, where it stands and who hears about it. */
 export interface GroundedModelOptions {
   viewer: Cesium.Viewer
@@ -36,6 +42,12 @@ export interface GroundedModelOptions {
   onGltf: ((gltf: object) => void) | undefined
   /** Called once the model is in the scene, with the ground height it stands on; never after dispose */
   onLoaded: (model: Cesium.Model, ground: number) => void
+  /**
+   * Called when a terrain sample starts and when the newest one ends, also before the model lands, and with an
+   * unknown ground where no real terrain is loaded; undefined when no one needs it. An answer is reported after the
+   * model stands on it. The first call comes before `addGroundedModel` returns
+   */
+  onGround: ((ground: GroundReport) => void) | undefined
   /** Called when the load fails, also when it fails after dispose */
   onFailed: (error: unknown) => void
 }
@@ -44,6 +56,12 @@ export interface GroundedModelOptions {
 export interface GroundedModel {
   /** Ground height the model currently stands on, in meters above the ellipsoid */
   groundHeight: () => number
+  /** Writes the matrix of the current ground again, after an input of `matrixAt` changed */
+  reposition: () => void
+  /** Puts the model on a ground known from before, in meters above the ellipsoid; `onGround` does not hear of it */
+  standOn: (ground: number) => void
+  /** Samples the terrain again at the model's current position, where real terrain is loaded */
+  resample: () => void
   /** Cancels a load in flight, stops listening for terrain changes, and removes and destroys the model */
   dispose: () => void
 }
@@ -105,19 +123,26 @@ function cartographicOf(point: { lat: number; lon: number }): Cesium.Cartographi
 interface Grounding {
   /** Whether the model has a ground to stand on yet */
   placed: boolean
-  groundFrom: (sampled: number | undefined, at: Cesium.Cartographic) => number
+  /** The ground from the best source but a sample */
+  standInAt: (at: Cesium.Cartographic) => number
   placeAt: (height: number) => void
+  report: (ground: GroundReport) => void
 }
 
 function applySample(samples: Cesium.Cartographic[], at: Cesium.Cartographic, grounding: Grounding): void {
   const sampled = samples[0]?.height
-  if (!grounding.placed) {
-    grounding.placeAt(grounding.groundFrom(sampled, at))
-    return
-  }
   if (sampled !== undefined && Number.isFinite(sampled)) {
     grounding.placeAt(sampled)
+    grounding.report({ kind: 'sampled', height: sampled })
+  } else {
+    applyNoHeight(at, grounding)
   }
+}
+
+/** Keeps the ground the model stands on, or gives it a first one, after a sample without a height. */
+function applyNoHeight(at: Cesium.Cartographic, grounding: Grounding): void {
+  if (!grounding.placed) grounding.placeAt(grounding.standInAt(at))
+  grounding.report({ kind: 'unknown' })
 }
 
 function applySampleFailure(
@@ -128,9 +153,19 @@ function applySampleFailure(
 ): void {
   const failure = grounding.placed ? 'keeping the ground it stands on' : 'placing on the field elevation'
   console.warn(`[${label.source}] Failed to sample terrain for ${label.subject}; ${failure}:`, error)
-  if (!grounding.placed) {
-    grounding.placeAt(grounding.groundFrom(undefined, at))
-  }
+  applyNoHeight(at, grounding)
+}
+
+function startLoad(options: GroundedModelOptions, modelMatrix: Cesium.Matrix4): Promise<Cesium.Model> {
+  return Cesium.Model.fromGltfAsync({
+    url: options.url,
+    modelMatrix,
+    show: true,
+    shadows: options.shadows,
+    customShader: options.customShader,
+    gltfCallback: options.onGltf,
+    environmentMapOptions: neutralEnvironmentMapOptions(),
+  })
 }
 
 /**
@@ -142,18 +177,17 @@ function applySampleFailure(
 export function addGroundedModel(options: GroundedModelOptions): GroundedModel {
   const { viewer, label, position, matrixAt, fieldElevationFt } = options
   const initial = position()
-  const elevation = feetToMeters(fieldElevationFt)
-  const fieldEllipsoidal = geoidService.mslToEllipsoidal(initial.lat, initial.lon, elevation)
+  const fieldEllipsoidal = geoidService.mslToEllipsoidal(initial.lat, initial.lon, feetToMeters(fieldElevationFt))
 
   let ground = fieldEllipsoidal
   let sampleSeq = 0
   let model: Cesium.Model | null = null
   let disposed = false
   let loadStarted = false
-  let removeTerrainListener: Cesium.Event.RemoveCallback | null = null
   const isCurrent = () => !disposed && !viewer.isDestroyed()
-  const groundFrom = (sampled: number | undefined, at: Cesium.Cartographic) =>
-    resolveGroundHeight(sampled, viewer.scene.globe.getHeight(at), fieldEllipsoidal)
+  const report = (known: GroundReport) => options.onGround?.(known)
+  const standInAt = (at: Cesium.Cartographic) =>
+    resolveGroundHeight(undefined, viewer.scene.globe.getHeight(at), fieldEllipsoidal)
 
   const land = (loaded: Cesium.Model): void => {
     if (!isCurrent()) {
@@ -166,38 +200,38 @@ export function addGroundedModel(options: GroundedModelOptions): GroundedModel {
     options.onLoaded(loaded, ground)
   }
 
+  const reposition = (): void => {
+    if (!model || !isCurrent()) return
+    model.modelMatrix = matrixAt(ground)
+    viewer.scene.requestRender()
+  }
+
+  const standOn = (height: number): void => {
+    if (!isCurrent()) return
+    ground = height
+    reposition()
+  }
+
   const placeAt = (height: number): void => {
     ground = height
     grounding.placed = true
     if (model) {
-      model.modelMatrix = matrixAt(ground)
-      viewer.scene.requestRender()
+      reposition()
       return
     }
-    if (loadStarted) {
-      // The load in flight reads the latest ground when it lands.
-      return
-    }
+    // A load in flight reads the latest ground when it lands.
+    if (loadStarted) return
     loadStarted = true
-    Cesium.Model.fromGltfAsync({
-      url: options.url,
-      modelMatrix: matrixAt(ground),
-      show: true,
-      shadows: options.shadows,
-      customShader: options.customShader,
-      gltfCallback: options.onGltf,
-      environmentMapOptions: neutralEnvironmentMapOptions(),
-    })
-      .then(land)
-      .catch(options.onFailed)
+    startLoad(options, matrixAt(ground)).then(land).catch(options.onFailed)
   }
 
-  const grounding: Grounding = { placed: false, groundFrom, placeAt }
+  const grounding: Grounding = { placed: false, standInAt, placeAt, report }
 
   const sampleAndPlace = (provider: Cesium.TerrainProvider): void => {
     const seq = ++sampleSeq
     const at = cartographicOf(position())
     const isLatest = () => isCurrent() && seq === sampleSeq
+    report({ kind: 'sampling' })
     Cesium.sampleTerrainMostDetailed(provider, [at])
       .then((samples) => {
         if (isLatest()) applySample(samples, at, grounding)
@@ -207,34 +241,31 @@ export function addGroundedModel(options: GroundedModelOptions): GroundedModel {
       })
   }
 
-  const onTerrainChanged = (): void => {
-    if (!isCurrent()) {
-      return
-    }
+  const resample = (): void => {
+    if (!isCurrent()) return
     const next = viewer.terrainProvider as Cesium.TerrainProvider | undefined
-    if (!terrainReady(next)) {
-      return
-    }
-    sampleAndPlace(next)
+    if (terrainReady(next)) sampleAndPlace(next)
+    else report({ kind: 'unknown' })
   }
 
-  removeTerrainListener = viewer.scene.globe.terrainProviderChanged.addEventListener(onTerrainChanged)
+  const removeTerrainListener = viewer.scene.globe.terrainProviderChanged.addEventListener(resample)
   const provider = viewer.terrainProvider as Cesium.TerrainProvider | undefined
   if (terrainReady(provider)) {
     sampleAndPlace(provider)
   } else {
     placeAt(fieldEllipsoidal)
+    report({ kind: 'unknown' })
   }
 
   return {
     groundHeight: () => ground,
+    reposition,
+    standOn,
+    resample,
     dispose: () => {
       disposed = true
-      removeTerrainListener?.()
-      removeTerrainListener = null
-      if (model && !viewer.isDestroyed()) {
-        removeModel(viewer, model)
-      }
+      removeTerrainListener()
+      if (model && !viewer.isDestroyed()) removeModel(viewer, model)
       model = null
     },
   }

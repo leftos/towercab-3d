@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react'
 import type { ModSwitches } from '@/hooks/useModSwitches'
-import type { AircraftModInfo, ModGitInfo, SceneryModInfo, TowerModInfo } from '@/services/ModService'
+import {
+  type AircraftModInfo,
+  type ModGitInfo,
+  modService,
+  type SceneryModInfo,
+  type TowerModInfo,
+} from '@/services/ModService'
 import { sceneryModLine } from '@/utils/modsScreen'
+import { isTauri } from '@/utils/tauriApi'
 
 interface ModItemProps {
   mod: { id: string; gitInfo?: ModGitInfo; official?: boolean }
@@ -71,10 +78,46 @@ function ModCredits({ author, version }: { author?: string; version?: string }) 
   )
 }
 
-export function SceneryModItem({ scenery, switches }: { scenery: SceneryModInfo; switches: ModSwitches }) {
+interface RepositionButtonProps {
+  scenery: SceneryModInfo
+  onPosition: (scenery: SceneryModInfo) => void
+}
+
+/** Moves the package's cab; only the desktop app can write a manifest, and only that of a package of the user's own */
+function RepositionButton({ scenery, onPosition }: RepositionButtonProps) {
+  const hasCab = scenery.manifest.models.some((model) => model.role === 'cab')
+  if (scenery.official || !hasCab || !isTauri()) return null
+  const isUsed = modService.usedCab(scenery) !== null
+  return (
+    <button
+      type="button"
+      className="control-button position-button"
+      onClick={() => onPosition(scenery)}
+      disabled={!isUsed}
+      title={
+        isUsed
+          ? "Move this package's cab and set its camera"
+          : 'This cab is not in use: the package is switched off, or another one gives the airport its cab'
+      }
+    >
+      Reposition
+    </button>
+  )
+}
+
+interface SceneryModItemProps extends RepositionButtonProps {
+  switches: ModSwitches
+}
+
+export function SceneryModItem({ scenery, switches, onPosition }: SceneryModItemProps) {
   const { name, author, version, models } = scenery.manifest
   return (
-    <ModItem mod={scenery} name={name} switches={switches}>
+    <ModItem
+      mod={scenery}
+      name={name}
+      switches={switches}
+      action={<RepositionButton scenery={scenery} onPosition={onPosition} />}
+    >
       <ModCredits author={author} version={version} />
       <div className="mod-details">{sceneryModLine(scenery.icao, models)}</div>
     </ModItem>
@@ -91,29 +134,11 @@ export function AircraftModItem({ aircraft, switches }: { aircraft: AircraftModI
   )
 }
 
-interface TowerModItemProps {
-  tower: TowerModInfo
-  switches: ModSwitches
-  onPosition: (tower: TowerModInfo) => void
-}
-
-export function TowerModItem({ tower, switches, onPosition }: TowerModItemProps) {
+export function TowerModItem({ tower, switches }: { tower: TowerModInfo; switches: ModSwitches }) {
   const { placement } = tower
   const { name, author, version } = tower.manifest
-  const positionButton = (
-    <button
-      type="button"
-      className="control-button position-button"
-      onClick={() => onPosition(tower)}
-      disabled={!placement}
-      title={placement ? 'Reposition this tower model' : 'No position data available'}
-    >
-      Reposition
-    </button>
-  )
-
   return (
-    <ModItem mod={tower} name={name || tower.icao || 'Unnamed'} switches={switches} action={positionButton}>
+    <ModItem mod={tower} name={name || tower.icao || 'Unnamed'} switches={switches}>
       <ModCredits author={author} version={version} />
       <div className="mod-details mod-path">{tower.path}</div>
       <div className="mod-details mod-position">

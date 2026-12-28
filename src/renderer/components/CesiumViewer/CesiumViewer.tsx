@@ -55,6 +55,7 @@ import { useGlobalSettingsStore } from '../../stores/globalSettingsStore'
 import { useMeasureStore } from '../../stores/measureStore'
 import { useRunwayStore } from '../../stores/runwayStore'
 import { useSettingsStore } from '../../stores/settingsStore'
+import { positionedCabKey, useTowerPositioningStore } from '../../stores/towerPositioningStore'
 import { useUIFeedbackStore } from '../../stores/uiFeedbackStore'
 import { useVatsimStore } from '../../stores/vatsimStore'
 import { useViewportStore } from '../../stores/viewportStore'
@@ -535,6 +536,7 @@ function CesiumViewer({
 
   // After the camera hooks, so the preRender listener that shows a cab reads this frame's camera.
   const insetScenery = useInsetSceneryStore((state) => state.scenery)
+  const positionedCab = useTowerPositioningStore(positionedCabKey)
   const viewBuildings = buildingsInView(buildings3D, isInset, insetGraphics.buildings)
   const getScenery = useSceneryModels(viewer, {
     scenery: isInset ? insetScenery : mainScenery,
@@ -548,6 +550,7 @@ function CesiumViewer({
     castShadows: !aircraftShadowsOnly,
     // An inset's scenery has no cab, so its tower keeps the dark glass.
     cabFromOutside: !isInset && showCabFromOutside,
+    positionedCab: isInset ? null : positionedCab,
   })
 
   // Dev-only agent test harness (window.__tc3d) for MCP-driven tests

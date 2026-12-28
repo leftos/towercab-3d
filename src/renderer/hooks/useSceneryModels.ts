@@ -15,10 +15,14 @@
  * on while its tower is drawn or the scenery has none, when the tower's see-through glass takes the place of
  * its dark glass. It keeps its own emissive light, is lit as `applyCabLight` says and always receives shadows, on the
  * sun's light alone (`utils/cabShadow.ts`); it casts them while the camera is inside it, else as the setting says.
+ *
+ * The cab the positioning wizard moves follows it (`cabWizardPlacement.ts`) and is drawn from everywhere; with 3D
+ * buildings off it is loaded alone for as long as the wizard is on it.
  */
 
 import * as Cesium from 'cesium'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { addWizardCab } from '@/hooks/cabWizardPlacement'
 import { useLampFlash } from '@/hooks/useLampFlash'
 import { modService } from '@/services/ModService'
 import type { SceneryHandle } from '@/types/harness'
@@ -26,7 +30,7 @@ import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import type { Buildings3D } from '@/types/settings'
 import { setHiddenBuildings } from '@/utils/buildingStyle'
 import { type CabParts, cabParts, isInsideCab } from '@/utils/cabView'
-import { addGroundedModel, type GroundedModel } from '@/utils/groundedModel'
+import { addGroundedModel, type GroundedModel, type GroundedModelOptions } from '@/utils/groundedModel'
 import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
@@ -54,6 +58,8 @@ export interface UseSceneryModelsOptions {
   castShadows: boolean
   /** Whether the tower cab is drawn when seen from outside, through the tower's windows */
   cabFromOutside: boolean
+  /** Key of the cab the positioning wizard moves, or null; it is drawn from everywhere, also with 3D buildings off */
+  positionedCab: string | null
 }
 
 /**
@@ -94,7 +100,7 @@ interface ModelLoadContext {
 
 /** The load options `loadSceneryModel` takes from `addGroundedModel`. */
 type SceneryModelOptions = Pick<
-  Parameters<typeof addGroundedModel>[0],
+  GroundedModelOptions,
   'fieldElevationFt' | 'shadows' | 'customShader' | 'onGltf' | 'onLoaded' | 'onFailed'
 >
 
@@ -219,6 +225,15 @@ function setShown(part: Cesium.Model | Cesium.ModelNode | undefined, show: boole
   if (part && part.show !== show) part.show = show
 }
 
+/** What decides, beside the camera, how the cabs are drawn. */
+interface CabView {
+  /** Whether every cab is drawn from outside */
+  fromOutside: boolean
+  /** Key of the cab drawn from outside whatever `fromOutside` says, or null */
+  positionedCab: string | null
+  castShadows: boolean
+}
+
 /**
  * Shows or hides each ready cab for the camera, and lets it cast shadows as `shadowMode` says.
  *
@@ -228,8 +243,7 @@ function setShown(part: Cesium.Model | Cesium.ModelNode | undefined, show: boole
 function applyCabs(
   cabs: readonly SceneryEntry[],
   camera: Cesium.Cartesian3,
-  fromOutside: boolean,
-  castShadows: boolean,
+  { fromOutside, positionedCab, castShadows }: CabView,
 ): CabParts {
   let glass = cabParts({ isInside: false, fromOutside: false })
   for (const entry of cabs) {
@@ -237,7 +251,7 @@ function applyCabs(
     // Cesium throws on the bounding sphere of a model that is not ready.
     if (!model || !ready) continue
     entry.isInside = isInsideCab(camera, model.boundingSphere)
-    glass = cabParts({ isInside: entry.isInside, fromOutside })
+    glass = cabParts({ isInside: entry.isInside, fromOutside: fromOutside || entry.key === positionedCab })
     setShown(model, glass.cab)
     const shadows = shadowMode(entry, castShadows)
     if (model.shadows !== shadows) model.shadows = shadows
@@ -272,8 +286,9 @@ function watchCabView(context: ModelLoadContext, entries: readonly SceneryEntry[
   if (cabs.length === 0 && towers.length === 0) return
   const { scene, camera } = context.viewer
   const remove = scene.preRender.addEventListener(() => {
-    const { cabFromOutside, castShadows } = context.latestRef.current
-    applyGlass(towers, applyCabs(cabs, camera.positionWC, cabFromOutside && canSeeInto(towers), castShadows))
+    const { cabFromOutside, positionedCab, castShadows } = context.latestRef.current
+    const view = { fromOutside: cabFromOutside && canSeeInto(towers), positionedCab, castShadows }
+    applyGlass(towers, applyCabs(cabs, camera.positionWC, view))
   })
   context.removeListeners.push(remove)
 }
@@ -342,16 +357,22 @@ function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel):
 function loadSceneryModel(
   viewer: Cesium.Viewer,
   icao: string,
-  { modelUrl, id, lat, lon, height, rotation, scale }: LoadedSceneryModel,
+  model: LoadedSceneryModel,
   options: SceneryModelOptions,
 ): GroundedModel {
-  return addGroundedModel({
+  const { modelUrl, id, lat, lon, height, rotation, scale } = model
+  const load = {
     ...options,
     viewer,
     url: convertToAssetUrlSync(modelUrl),
     label: { source: 'useSceneryModels', subject: `${id} at ${icao}` },
+  }
+  if (model.isCab) return addWizardCab(model, load)
+  return addGroundedModel({
+    ...load,
     position: () => ({ lat, lon }),
     matrixAt: (ground) => towerModelMatrix(lon, lat, ground + height, rotation, scale),
+    onGround: undefined,
   })
 }
 
@@ -363,6 +384,14 @@ function isTowerOrCab({ isTower, isCab }: LoadedSceneryModel): boolean {
 /** Whether a model is drawn with 3D Buildings set to the mode. */
 function isDrawnIn(mode: Buildings3D, model: LoadedSceneryModel): boolean {
   return mode === 'all' || (mode === 'cab' && isTowerOrCab(model))
+}
+
+/** The models loaded apart from the scenery's other ones: none, the cab the wizard moves, or the tower and its cab. */
+type TowerGroup = 'none' | 'positionedCab' | 'towerAndCab'
+
+function towerGroup({ scenery, buildings, positionedCab }: UseSceneryModelsOptions): TowerGroup {
+  if (buildings !== 'off') return 'towerAndCab'
+  return scenery?.models.some(({ isCab, key }) => isCab && key === positionedCab) ? 'positionedCab' : 'none'
 }
 
 /** The hook's refs that a load of models works with. */
@@ -436,21 +465,22 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
 
   // Two effects, so that a change between all and the tower and cab leaves those two loaded. This one stands first:
   // it makes the drawn scenery that the second adds its models to.
-  const isAnyDrawn = buildings !== 'off'
+  const loadedGroup = towerGroup(options)
   useEffect(() => {
-    if (!viewer || viewer.isDestroyed() || !scenery || !isAnyDrawn) {
+    if (!viewer || viewer.isDestroyed() || !scenery || loadedGroup === 'none') {
       return
     }
     const current: DrawnScenery = { scenery, entries: [] }
     drawnRef.current = current
     const refs = { drawnRef, hiddenRef, shaderRef, latestRef }
     const context = modelLoadContext(viewer, current, fieldElevationFt, refs)
-    const unload = loadModels(context, scenery.models.filter(isTowerOrCab))
+    const isInGroup = loadedGroup === 'towerAndCab' ? isTowerOrCab : ({ isCab }: LoadedSceneryModel) => isCab
+    const unload = loadModels(context, scenery.models.filter(isInGroup))
     return () => {
       drawnRef.current = null
       unload()
     }
-  }, [viewer, scenery, isAnyDrawn, fieldElevationFt])
+  }, [viewer, scenery, loadedGroup, fieldElevationFt])
 
   const areAllDrawn = buildings === 'all'
   useEffect(() => {

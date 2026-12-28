@@ -143,6 +143,7 @@ function loadCab(
       onLoaded({ model: loaded })
       console.log(`[useTowerModel] Tower model loaded for ${icao} at ground ${ground.toFixed(1)} m`)
     },
+    onGround: undefined,
     onFailed: (error) => {
       console.error(`[useTowerModel] Failed to load tower model for ${icao}:`, error)
     },
@@ -166,7 +167,7 @@ function loadCab(
   })
 
   return {
-    groundHeight: grounded.groundHeight,
+    ...grounded,
     dispose: () => {
       removeEditListener()
       grounded.dispose()

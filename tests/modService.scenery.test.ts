@@ -1033,3 +1033,116 @@ describe('ModService and a package that holds only a cab', () => {
     expect(service.getScenery('KSFO')?.groundPlace).toBeNull()
   })
 })
+
+describe('ModService.reloadUserScenery', () => {
+  const MOVED = { ...CAB_MODEL, position: { lat: 37.65, lon: -122.3, height: 12 } }
+  const KLAX = 'mods/scenery/KLAX'
+  const klax: Manifest = { ...scenery('klax'), airport: 'KLAX' }
+
+  function movedCab(service: Awaited<ReturnType<typeof load>>) {
+    return service.getScenery('KSFO')?.models.find((model) => model.isCab)
+  }
+
+  it('shows the moved cab and camera of a cab-only package, over official scenery', async () => {
+    const service = await load({ [OFFICIAL]: scenery('official', 40), [CAB]: cabOnly(60) })
+    expect(movedCab(service)?.lat).toBe(37.6)
+    serve({ [OFFICIAL]: scenery('official', 40), [CAB]: cabOnly(70, { models: [MOVED] }) })
+
+    await service.reloadUserScenery(CAB_ID)
+
+    expect(movedCab(service)).toMatchObject({ lat: 37.65, height: 12 })
+    expect(service.getDefaultCamera('KSFO')).toEqual({ ...camera(70), heightAboveGround: 5 })
+  })
+
+  it('shows the moved cab and camera of a full package with its own cab', async () => {
+    const service = await load({ [OFFICIAL]: scenery('official', 40), [USER]: withCab('user', 20) })
+    const full = withCab('user', 25)
+    serve({ [USER]: { ...full, models: [...(scenery('user').models as unknown[]), MOVED] } })
+
+    await service.reloadUserScenery(USER.toLowerCase())
+
+    expect(movedCab(service)).toMatchObject({ lat: 37.65, height: 12 })
+    expect(service.getDefaultCamera('KSFO')).toEqual(camera(25))
+  })
+
+  it('replaces the row in its place and announces one change, leaving other airports alone', async () => {
+    const service = await load({ [CAB]: cabOnly(), [KLAX]: klax })
+    const result = service.getModLoadingResult()
+    const version = service.getRegistryVersion()
+    const other = service.getScenery('KLAX')
+    serve({ [CAB]: cabOnly(70, { models: [MOVED] }), [KLAX]: klax })
+
+    await service.reloadUserScenery(CAB_ID)
+
+    const next = service.getModLoadingResult()
+    expect(next).not.toBe(result)
+    expect(next.scenery.map((row) => row.id)).toEqual(result.scenery.map((row) => row.id))
+    expect(next.scenery[0].manifest.cameraPosition?.height).toBe(70)
+    expect(service.getRegistryVersion()).toBe(version + 1)
+    expect(other).not.toBeNull()
+    expect(service.getScenery('KLAX')).toBe(other)
+  })
+
+  it('refuses a manifest with a bad entry and keeps the registered package', async () => {
+    const service = await load({ [CAB]: cabOnly() })
+    const before = service.getScenery('KSFO')
+    serve({ [CAB]: cabOnly(undefined, { models: [{ ...CAB_MODEL, position: { lat: 999, lon: 0 } }] }) })
+
+    await expect(service.reloadUserScenery(CAB_ID)).rejects.toThrow('models[0].position.lat')
+
+    expect(before).not.toBeNull()
+    expect(service.getScenery('KSFO')).toBe(before)
+  })
+
+  it.each([OFFICIAL_ID, 'mods/scenery/nobody'])('refuses %s, which is no package of the user', async (id) => {
+    const service = await load({ [OFFICIAL]: scenery('official') })
+
+    await expect(service.reloadUserScenery(id)).rejects.toThrow(`No scenery mod of the user's own is named ${id}`)
+  })
+
+  it('leaves a package that lost its airport to another unused', async () => {
+    const [first, last] = ['mods/cabs/a', 'mods/cabs/b']
+    const service = await load({ [first]: cabOnly(), [last]: cabOnly() })
+    serve({ [first]: cabOnly(undefined, { models: [MOVED] }), [last]: cabOnly() })
+
+    await service.reloadUserScenery(first)
+
+    expect(movedCab(service)).toMatchObject({ modId: last, lat: 37.6 })
+  })
+})
+
+describe('ModService.usedCab', () => {
+  type Service = Awaited<ReturnType<typeof load>>
+
+  function usedCab(service: Service, id: string) {
+    const row = service.getModLoadingResult().scenery.find((mod) => mod.id === id)
+    if (!row) throw new Error(`${id} is not listed`)
+    return service.usedCab(row)
+  }
+
+  it("gives the cab of the user's package that the airport draws", async () => {
+    const service = await load({ [OFFICIAL]: withCab('official'), [CAB]: cabOnly() })
+    expect(usedCab(service, CAB_ID)).toMatchObject({ key: `${CAB_ID}/cab`, isCab: true })
+    expect(usedCab(service, CAB_ID)).toBe(service.getScenery('KSFO')?.models.find((model) => model.isCab))
+  })
+
+  it('gives none for official scenery, whose cab is drawn', async () => {
+    const service = await load({ [OFFICIAL]: withCab('official') })
+    expect(service.getScenery('KSFO')?.models.some((model) => model.isCab)).toBe(true)
+    expect(usedCab(service, OFFICIAL_ID)).toBeNull()
+  })
+
+  it('gives none for a package that is switched off', async () => {
+    expect(usedCab(await load({ [CAB]: cabOnly() }, [CAB_ID]), CAB_ID)).toBeNull()
+  })
+
+  it("gives none where another package's cab is drawn", async () => {
+    const service = await load({ [USER]: withCab('user'), [CAB]: cabOnly() })
+    expect(usedCab(service, CAB_ID)).toBeNull()
+    expect(usedCab(service, USER.toLowerCase())).not.toBeNull()
+  })
+
+  it('gives none while a tower mod is on', async () => {
+    expect(usedCab(await load({ [TOWER]: tower(), [CAB]: cabOnly() }), CAB_ID)).toBeNull()
+  })
+})

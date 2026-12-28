@@ -8,6 +8,7 @@ import type {
   LegacyTowerPosition,
   LoadedMod,
   LoadedScenery,
+  LoadedSceneryModel,
   ModRegistry,
   RawView3dPosition,
   ResolvedView2dPosition,
@@ -132,7 +133,10 @@ export function getCameraPositionFromManifest(manifest: TowerModManifest): {
 }
 
 /** A scenery mod's models and camera, with the URLs and keys drawing them needs */
-function resolveScenery(manifest: SceneryModManifest, modInfo: DiscoveredMod): LoadedScenery {
+function resolveScenery(
+  manifest: SceneryModManifest,
+  modInfo: Pick<DiscoveredMod, 'id' | 'path' | 'official'>,
+): LoadedScenery {
   const models = manifest.models.map((model) => ({
     id: model.id,
     modId: modInfo.id,
@@ -462,6 +466,37 @@ class ModService {
     this.sortOfficialRows()
     this.announceRegistryChange()
     return sceneryChangeOf(wasRegistered, this.officialScenery.has(airport))
+  }
+
+  /**
+   * Reads one of the user's own scenery packages again, after the app changed its manifest
+   * @param id - The package's mod id
+   * @throws When no scenery mod of the user's own has that id, or its manifest cannot be read or is invalid; the
+   * registered package then stays as it was
+   */
+  public async reloadUserScenery(id: string): Promise<void> {
+    await this.loadPromise
+    const row = this.loadingResult.scenery.find((mod) => !mod.official && mod.id === id)
+    if (!row) throw new Error(`No scenery mod of the user's own is named ${id}`)
+    const parsed = parseSceneryManifest(await modApi.readModManifest(row.path))
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '))
+
+    // Nothing below waits, so no one sees the package between its old state and its new one
+    const scenery = resolveScenery(parsed.manifest, row)
+    if (row.enabled) {
+      // A package that lost its airport to another is in neither map, and stays unused
+      const held = [this.userScenery, this.cabScenery].flatMap((registry) =>
+        [...registry].filter(([, entry]) => entry.scenery.modId === id).map(([icao]) => ({ registry, icao })),
+      )
+      for (const { registry, icao } of held) registry.delete(icao)
+      if (held.length > 0) this.registerScenery(scenery, row.path)
+    }
+    const next = { ...row, icao: scenery.icao, manifest: parsed.manifest }
+    this.loadingResult = {
+      ...this.loadingResult,
+      scenery: this.loadingResult.scenery.map((mod) => (mod === row ? next : mod)),
+    }
+    this.announceRegistryChange()
   }
 
   /**
@@ -968,6 +1003,15 @@ class ModService {
       this.sceneryWithTower.set(scenery, built)
     }
     return built
+  }
+
+  /**
+   * Get the cab of a package of the user's own while it is the one its airport draws
+   * Null for official scenery, and for a package that is switched off, has no cab or lost its place to another one
+   */
+  usedCab(mod: SceneryModInfo): LoadedSceneryModel | null {
+    if (mod.official) return null
+    return this.getScenery(mod.icao)?.models.find((model) => model.isCab && model.modId === mod.id) ?? null
   }
 
   /**

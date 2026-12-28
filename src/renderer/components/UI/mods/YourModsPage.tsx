@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import CollapsibleSection from '@/components/UI/settings/CollapsibleSection'
 import type { ModSwitches } from '@/hooks/useModSwitches'
 import { customVMRService } from '@/services/CustomVMRService'
-import type { ModLoadingResult, TowerModInfo } from '@/services/ModService'
+import type { ModLoadingResult, SceneryModInfo } from '@/services/ModService'
 import { modRepoNames, ownScenery } from '@/utils/modsScreen'
 import { isRemoteMode } from '@/utils/remoteMode'
 import { isTauri } from '@/utils/tauriApi'
@@ -15,7 +15,7 @@ const CUSTOM_POSITIONS_SHOWN = 10
 interface YourModsPageProps {
   result: ModLoadingResult
   switches: ModSwitches
-  onPosition: (tower: TowerModInfo) => void
+  onPosition: (scenery: SceneryModInfo) => void
 }
 
 /** The Your mods page: everything found in the mods folder, with a switch for each mod; a remote browser also lists official scenery here */
@@ -32,12 +32,12 @@ function YourModsPage({ result, switches, onPosition }: YourModsPageProps) {
         defaultExpanded
       >
         {ownScenery(result, isRemote).map((scenery) => (
-          <SceneryModItem key={scenery.id} scenery={scenery} switches={switches} />
+          <SceneryModItem key={scenery.id} scenery={scenery} switches={switches} onPosition={onPosition} />
         ))}
       </ModSection>
       <ModSection title="Tower Models" emptyText="No tower mods installed" defaultExpanded>
         {result.towers.map((tower) => (
-          <TowerModItem key={tower.id} tower={tower} switches={switches} onPosition={onPosition} />
+          <TowerModItem key={tower.id} tower={tower} switches={switches} />
         ))}
       </ModSection>
       <ModSection title="Aircraft Models" emptyText="No aircraft mods installed" defaultExpanded={false}>
