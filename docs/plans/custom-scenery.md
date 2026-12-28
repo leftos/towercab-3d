@@ -12,7 +12,7 @@ Every airport's buildings come from OSM extrusions with a facade shader, so the 
 - **Per airport:** the tower plus its signature building(s); everything else stays OSM. The showcase airports (KSFO and the seven around it) get a few more: key buildings and fixed landmarks such as a hangar, a garage, a beacon, a disused tower or museum aircraft on display. No jet bridges, light masts or signs.
 - **Shipping:** nothing is bundled. The user downloads official scenery on demand inside the app (TC3D-550, Download official scenery mods from inside the app), from a signed list that can change at any time; a splash screen shown once links to the menu, which is part of a **Mods and Scenery** screen of its own. Updates come by a button, never by themselves. Publishing is in [scenery-publishing.md](../scenery-publishing.md). A user's own mod for the airport wins.
 - **On demand only:** only the airport being shown has its models in memory.
-- **Format:** a new `scenery` mod type (many models plus the OSM buildings they replace); it delivers TC3D-173 (Let mods override landmark buildings by OSM way id). Tower mods keep working.
+- **Format:** a new `scenery` mod type (many models plus the OSM buildings they replace); it delivers TC3D-173 (Let mods override landmark buildings by OSM way id). A scenery mod may also hold the inside of the tower cab; the separate tower mod type is gone.
 - **Order:** KSFO first; the others only after the owner approves KSFO. The shaded sides of models are lit right (TC3D-531) before the showcase airports are modelled. The owner approves each airport by itself.
 - **Insets** draw scenery too. **Night:** lit after dusk. **Modder kit:** guide, example, checker.
 
@@ -46,13 +46,13 @@ The buildings of the showcase airports are chosen by the owner from a survey, an
 }
 ```
 
-- `position` and `cameraPosition` mean what `modelPosition` and `cameraPosition` mean in tower mods. `role` is `tower` or absent.
-- A scenery's `cameraPosition` also takes an optional `heightAboveGround`, in meters above the ground drawn under its `tower` model. It takes the place of `height` (over the field elevation) once that ground is known.
+- `position` places the model on the ground under it, and `cameraPosition` is the tower view. `role` is `tower`, `cab` or absent.
+- A scenery's `cameraPosition` also takes an optional `heightAboveGround`, in meters above the ground drawn under its `tower` model, or its `cab` when it has no tower. It takes the place of `height` (over the field elevation) once that ground is known.
 - A bad entry (missing file, unknown role, malformed OSM id) is listed as an error on the Mods and Scenery screen; it is never skipped silently.
 
 ### Behaviour
 
-- **Precedence:** official scenery sits in `scenery/{ICAO}/` at the repo's root, tracked and not bundled with the app. A user's scenery mod replaces the official one whole; a user's tower mod replaces only the model with `role: tower` and that tower's camera position.
+- **Precedence:** official scenery sits in `scenery/{ICAO}/` at the repo's root, tracked and not bundled with the app. A user's scenery mod replaces the official one whole; one that holds only a cab joins the airport's other scenery and gives it its cab and camera.
 - **Hiding OSM buildings:** a `show` expression on the building style, built like `BuildingColour` and keyed by `elementKey()` in `utils/buildingStyle.ts` (parts carry their parent's key, so they hide too, and a part's own id hides that part alone). Each model lists the ids it replaces, and they are hidden only once that model can draw, so a failed model never leaves a hole. When a user's tower mod stands in for the `tower` model, that model's ids are hidden all the same.
 - **When it draws:** in every viewport that draws 3D buildings. With **3D buildings** off, or an inset's buildings off, that viewport shows no scenery. Insets load no mods: the main window sends them the airport's scenery, with its own `tower` model even where a user's tower mod replaces it.
 - **Night lights:** the glTF emissive channel means "lit at night". A small custom shader scales it from the sun elevation, on the facade night curve, so modders need no naming rules. Lamps burn steadily unless a model's optional `flashingLight` names a material that gives light: at night it is lit for the first half of each period, in step by the clock with every lamp of its rate, in the main view and insets. The rate is above 0 and at most 60.
@@ -80,7 +80,7 @@ Linear: one parent, "Custom scenery for iconic airports", in `vNext`, with the i
 **2. Rendering** (implementer, after 1)
 - New `hooks/useSceneryModels.ts`. The ground placement, night factor and load/cancel logic of `useTowerModel.ts` moves into a shared helper that both hooks use.
 - The hide set in `buildingStyle.ts`, and the night-light shader.
-- Insets load no mods; the main window sends them the airport's scenery over the shared-data worker (`modService.getInsetScenery`). Tower mods keep their main-view-only rule.
+- Insets load no mods; the main window sends them the airport's scenery over the shared-data worker (`modService.getInsetScenery`). A cab is drawn in the main view alone.
 
 **3. Modelling setup**
 - `librarian`: a KSFO dossier with cited dimensions, materials, coordinates, cab eye height and the OSM ids. It checks what each id covers: when one id spans more than the modelled building, the model covers the whole footprint.
