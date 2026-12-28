@@ -614,7 +614,8 @@ Terminal 2 with Boarding Area D: the building beside the tower. It was rebuilt f
 
 ### Present state
 
-- Newest views: [aerials of 19 September 2026](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_03.jpg) and the [runway film](https://www.youtube.com/watch?v=VHfOZty2bTc) uploaded 6 September 2026. The best close view of the airfield side is the [photo of 9 September 2025](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG).
+- Newest views: [aerials of 19 September 2026](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_03.jpg); the [runway film](https://www.youtube.com/watch?v=VHfOZty2bTc) uploaded 6 September 2026.
+- **Head and south side:** the [landing film](https://www.youtube.com/watch?v=Mz6xSfZz0MA) published on 29 September 2026 passes them at 115 to 330 m, from 2:36 to 3:29. The best view of the north side is the [photo of 9 September 2025](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG).
 - The roofs in all of them match the lidar of autumn 2023. No work on the building is announced.
 
 ### Local frame
@@ -622,7 +623,7 @@ Terminal 2 with Boarding Area D: the building beside the tower. It was rebuilt f
 - **v** runs from the kerb out along Boarding Area D at bearing **72.8**, **u** along the kerb front at 162.8, toward the tower. It is the International Terminal's direction.
 - Zero is the middle of the kerb front: **37.616923, -122.383845**, 113 m from the tower at bearing 359. The tower stands at u 108.9, v -31.3.
 - Zero height is **2.5 m** elevation. The apron is at 0.55 m, the upper road at 5.0 m.
-- **The building mirrors itself about u 0** within about 0.5 m, but for plant.
+- **The main masses mirror themselves about u 0** within about 1 m. Bridge stubs, closed panels in the glass, the higher pieces of the wings and the courts behind them do not.
 
 ### Dimensions
 
@@ -637,24 +638,25 @@ All L.
 | **Airfield block** | u ±51 at v 42, u ±47 at v 57.5, then u ±37.8 out to **v 63.1** | 19.7 m, edge 20.1 m |
 | Terraces at both its ends | to u ±58, v 42 to 57.6 | deck 14.9 m |
 | Lift house on the joint | u 22, v 40, 6.5 by 6.5 m | 23.4 m |
-| Low corners beside it | to u about ±75, v 36 to 62 | 10.3 m |
+| Low corners beside it | to u about ±75, v 36 to 62 | 10.3 m, rim 11.5 m |
 | Boarding Area D, low deck | u ±35 from v 63 to 110, narrowing to ±21.7 at v 132, on to v 179 | 9.9 m, parapet 10.9 m |
-| Long roof box on it | u ±17.9, v 72.3 to 118 | sides 12.5 m, middle (u ±9.4) **15.8 m** |
-| Its end part | u ±17.9, v 118 to 140.3 | 16.4 m |
-| Small box | u ±9.7, v 165.6 to 182.7 | 15.55 m |
+| Long roof box on it | u ±17.9, v 72.3 to 118 | sides 12.5 m, rim 13.9; middle (u ±9.4) **15.8 m**, rim 16.8 |
+| Its end part | u ±17.9, v 118 to 140.3 | 16.4 m, rim 16.8 |
+| Small box | u ±9.7, v 165.6 to 182.7 | 15.55 m, rim 15.95 |
 | Pier head, low deck | -21.9, 179.7; -87, 237; -61.5, 262.3; -20, 258.3; 19, 258.3; 61.4, 263.2; 87, 237.5; 21.7, 179 | 10.0 m |
 | Raised roof on the head, middle | u -15.1 to 15.8, v 190 to 231 | see below |
 | Its two lower sides | out to u about ±37 at v 217 | see below |
-| **Two round drums** | centres u ±46.5, v 223, radius **10.8 m** | 15.65 m |
+| **Two round drums** | centres u ±46.5, v 223, radius **10.8 m** | 15.65 m, rim 16.15 |
 
-- **The head's raised roof** is a folded sheet with its ridge across the pier. The middle rises from 13.8 m at v 188 to **18.4 m** at v 219, then falls to 15.7 m at its open end, v 231. The sides follow 3 m lower: 15.2 m at v 215, 13.8 m at v 228.
+- **The head's raised roof** is a folded sheet with its ridge across the pier. The middle rises from 13.7 m at v 188 to 16.45 at v 198 and **18.5 m** at v 219, then falls to 15.75 m at its open end, v 231. The sides follow 3 m lower: 15.2 m at v 215, 13.8 m at v 228.
 - Three small glass domes stand on the long box, on its middle line at v 80, 99 and 114, to 17.1 m.
-- The head's two sides carry bridge stubs 6 m wide. Leave them as plain corners.
+- The pier and its head carry seven bridge stubs, 5 to 7 m wide: three on the south side, two on the north side, two on the front.
 
 **Side wings.**
 
-- Two lower wings follow the bent kerb at 45 degrees on both sides, roof **12.7 m**. The south one runs from u 46, v -4 to u 75, v -33, and meets the tower's base. The north one is its mirror image and runs to Terminal 3's office block.
-- A strip along each wing's airfield side is higher, 15.4 m.
+- Two lower wings follow the bent kerb at 45 degrees on both sides, roof **12.7 m**, with a slope up to 14.05 m along the kerb. The south one runs from u 46, v -4 to u 75, v -33, and meets the tower's base. The north one is its mirror image and runs to Terminal 3's office block.
+- A strip along the south wing's airfield side is higher, 15.45 m, for the 24 m next to the tower. **The north wing has none there:** its higher piece, 15.1 m, stands at the other end, beside the main block (u -54 to -78, v 8 to 36). Behind the rest of both lies a court at 9.3 m.
+- **The walkway** (way/550704743) is two storeys high along the tower's foot: roof 15.0 m, glass from 6.6 to 8.75 and 11.0 to 14.35 m. From the tower's north-east corner on it has one, roof 10.1 m, rim 10.5, glass 6.45 to 8.6, open below 4.45 (L, M).
 
 ### Where it meets the tower's model
 
@@ -664,51 +666,53 @@ The tower's GLB holds two blocks. In that model X points along bearing 118 and Y
 2. **The base building stays.** Its north wall is at **Y 19.7** in the model, from X -18.3 to 11.9; that line runs from u 103.4, v -8.9 to u 82.0, v -30.2 here. The real edge is at Y 20.3 (L).
 3. **The new model ends on that line.** The low wing (12.7 m) meets it from X -25 to -2, and the higher strip (15.4 m) from X 0 to 7. End both at Y 19.72, so that no wall shares a plane.
 4. The base roof is 14.5 m over the tower's ground, about 15.0 m here. So the base stands 2.3 m over the low wing and the strip 0.4 m over the base.
-5. West of X -18.3 the wing's end wall stands free, about 7 m wide.
+5. West of X -18.3 the wing's end wall stands free, about 6 m wide.
+6. **The drawn ground at the zero above rises by 0.66 m when terrain flattening is off,** under the tower by 0.03 m. A model placed there would climb out of the tower; at u 45, v 63 the ground stays.
 
 ### Faces
 
-Read with the solved camera of the September 2025 photo, 0.4 m at this distance. That photo looks from the north-north-east, so it shows the sides the tower does **not** see.
+Read with solved cameras: the September 2025 photo for the north side, whose own camera was solved again on this building (it reads heights 0.4 m too low), and frames of the landing film for head and south side, 0.1 to 0.3 m. The cameras are in [the brief](../briefs/ksfo-terminal-2.md).
 
 | Face | What it is | Basis |
 |---|---|---|
-| Airfield block, long front (v 63.1) | grey panel; **one window strip** from 13.3 to 16.4 m, the full length; a lower panel to 11.4 m | M |
+| Airfield block, long front (v 63.1) | dark grey panel, 0.4 of the pier's light; **one window strip from 15.8 to 18.9 m**, the full length, and a dark strip from 11.6 to 13.6 m under it | L, M |
 | Its north return (u -37.5) | dark panel or glass, 11.5 to 20 m | M |
-| North terrace | a glass room set back under the roof, with a wood-coloured wall; before it a row of white uprights from 15.3 to 18 m on the terrace edge | M |
+| North terrace | a glass room set back under the roof, with a wood-coloured wall; before it a row of white uprights from 14.9 to 17.95 m on the terrace edge. The south terrace has the same uprights | M |
 | Low north corner | plain grey panel, 3.6 to 10.6 m, over a dark blue recessed foot | M |
 | High wall of the front roof, north side | plain blue-grey panel | photo |
-| Long roof box | two dark window slots a side: 13.2 to 13.8 m on the middle part, 10.6 to 11.3 m on the outer wall, v 78 to 117 | M |
-| Its end part | plain, with one louvre 4 to 6 m wide on each face, 11 to 14.8 m | M |
-| Boarding Area D, long sides | grey panel with a dark window band, 5.3 to 7.0 m at v 89 to 112, 6.0 to 7.3 m on the narrow part; open and dark under about 4 m | M |
-| Head | the same panel with dark window bays, higher than on the pier, broken by the bridge stubs | runway film, F |
-| Drums | smooth pale metal, one dark barred window facing the runways | runway film |
+| Long roof box | two dark slots a side: 13.4 to 14.1 m on the middle part, 11.2 to 11.9 m on the outer wall, v 75 to 115 | M |
+| Its end part | plain, with one louvre 4 to 6 m wide on each face, 11.2 to 14.9 m, on the south side too | M |
+| Boarding Area D, long sides | grey panel with a dark window band, 5.6 to 7.2 m; open and dark under 3.65 m | M |
+| Head | the same panel with **a band of tall dark glass, 4.95 to 8.55 m**, bars every 1.73 m, broken by closed panels 2.5 m wide; V struts between the columns under it | M |
+| Drums | level-ribbed pale metal, a group of four louvres facing the runways | M |
+| Under the raised roof | glass, with "SAN FRANCISCO" in pale letters behind it on the front | landing film |
 
-**The tower looks at the south side**: the south wing, the south terrace and the pier's south flank. No photo shows them close up. The runway film shows them small, plain and grey, with the same bands. Mirror the north side.
+**The cab sees only the pier's head.** The tower's own crown hides every roof nearer than 210 to 257 m, by bearing: wing, terminal, long box and neck. The landing film shows the south side close up: plain and grey, with the north side's bands wherever aircraft leave a gap.
 
 **Kerb front**, seen only from the landside: a [June 2025 photo](https://commons.wikimedia.org/wiki/File:SFO_-_June_2025_-_Sarah_Stierch.jpg) shows its lower part. Pale blue-grey panels, a thin pale ledge, a slate band with the terminal's lettering, then large panes in at least four rows. A pale green glass canopy, 8.85 m up, runs the length of the kerb about 1 to 6 m before the wall (L, N).
 
 ### Position
 
 - From the tower: main block 125 m at bearing 13, middle of the pier head 278 m at 50, its north tip 332 m at 37.
-- The nearest wing begins 20 m from the tower's axis, right under the cab.
-- Suggested origin: the zero above, `rotation` 162.8.
+- The nearest wing begins 20 m from the tower's axis, but the crown hides it from the cab.
+- Origin: **u 45, v 63, 37.616704, -122.383013**, `rotation` 162.8. The zero above moves with terrain flattening; see "Where it meets the tower's model".
 
 ### OpenStreetMap
 
 | Id | Tags | Covers | Do |
 |---|---|---|---|
-| way/60500080 | "Terminal 2", height=20, levels=4 | the whole terminal and most of the tower's base building | hide; the app draws nothing for it today ([tower brief](../briefs/ksfo-tower.md)) |
+| way/60500080 | "Terminal 2", height=20, levels=4 | the whole terminal and most of the tower's base building | hide; the app draws only its three parts below, not the outline |
 | way/550704745 | part, height=40 | the old tower's block | already removed by the tower's model; move that to this one |
 | way/550704746, way/550704747 | parts, height=25 | the main block's ends, u ±31 to ±58, v 41 to 56 | hide, or they stand 5 m out of the roof |
 | way/550704748 | part, height=30 | front roof, v 0 to 36 | hide, or it stands 10 m out of the roof |
 | way/550704743 | height=20, min_height=5 | the walkway from Terminal 2 round the tower to Terminal 1 | hide and build; see below |
 | way/1165569776 | height=16, min_height=11 | bridge to the train station, u ±5, v -60 to -1; real roof 15 to 15.9 m | keep |
-| way/933656603, way/933656604 | building=bridge, no height | walkways at the north end, on to Terminal 3 | keep; see below |
+| way/933656603, way/933656604 | building=bridge, no height | walkways at the north end, on to Terminal 3 | hide and build: the app draws both as slabs 3 m high on the ground |
 | way/220838186 | building=yes | train station | keep |
 | way/987221399 | building=office, height=34 | Terminal 3's office block | keep |
 
 - **The walkway way/550704743 is drawn twice too high.** Its real roof is at about 10 m, not 20. It is a narrow white-roofed corridor with a band of glass, open below. Hiding it takes away the link along the tower's base to Terminal 1 at u 150 of this frame, so the model has to bring the whole of it.
-- The same kind of corridor leaves the north corner: roof 10 m, green glass from 5.3 to 8.8 m, open under 4.3 m (M). It belongs to way/933656604. Check in the app what is drawn there before deciding.
+- The same kind of corridor leaves the north corner: roof 10 m, green glass from 5.3 to 8.8 m, open under 4.3 m (M). It belongs to way/933656604.
 
 ### Materials and colours
 
@@ -724,14 +728,14 @@ Read with the solved camera of the September 2025 photo, 0.4 m at this distance.
 
 ### At night
 
-- No night photo of the outside was found. Lit windows in the bands, level and colour as in the look guide, are an estimate.
+- The [taxi and take-off film](https://www.youtube.com/watch?v=7EQkIXEqOmU) of August 2026 passes the south side from 21:27 to 21:32. Apron masts light the walls as brightly as Terminal 1's, but **the head's glass is darker than the walls round it**, with a few bright spots. The outer slot of the long box is lit, and so is the walkway's lower band, as bright as Terminal 1's panes. The kerb and the north side are not in it.
 - The obstacle file lists no light on the building.
 
 ### What a controller would notice
 
-1. The low wing starting at the tower's own foot.
-2. The long straight main block with its white airfield half and grey kerb half.
-3. The pier head: a wide arrow with a pale folded roof between two round drums.
+1. The pier head: a wide arrow with a pale folded roof between two round drums. From the cab it is all there is to see.
+2. From the apron, the tall dark band of glass round the head, over an open dark storey.
+3. From the air, the long straight main block with its white airfield half and grey kerb half.
 
 ## Planned works
 
