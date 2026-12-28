@@ -189,7 +189,7 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 | Entrance canopy underside | up to 0.80 | Neutral |
 | Cab glass | (0.044, 0.041, 0.038) at the sill to (0.030, 0.028, 0.026) at the head, joints 0 | `#3B3937` to `#302F2D`; on screen about `#211D18` to `#16120E` |
 | Fabric roof lit from inside | 0.05 to 0.20 | Brightest near the masts or base, as footage shows |
-| Floodlit wall or shaft | 0.05 to 0.25 of the wall's own colour; for coloured light, compare luminance, not each channel (proposed) | Only where footage shows floodlighting |
+| Floodlit wall or shaft | 0.05 to 0.25 of the wall's own colour; for coloured light, compare luminance, not each channel (proposed). Where one light falls on two paints, the limit counts on the lighter one, and a dated film decides how light the darker one looks | Only where footage shows floodlighting |
 | Everything else | 0 | |
 
 - **A terminal is about 85% lit**, evenly, in runs of whole bays: a glowing ribbon, not a checkerboard. Mix about 20% warm, 40% neutral and 40% cool unless footage shows one colour.
