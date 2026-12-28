@@ -508,7 +508,7 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 
 ### Local frame
 
-- **u** runs at bearing **56.8**, from the runway side to Earhart Road, and **v** along 326.8. Zero is the middle of the vaulted roof. Zero height is **0.95 m** elevation; the ground lies within 0.2 m of it.
+- **u** runs at bearing **56.8**, from the runway side to Earhart Road, and **v** along 326.8. Zero is the middle of the vaulted roof along u. Along v the roof's middle lies at **v -0.27**, on both hangars alike; the [brief](../briefs/koak-north-field.md) puts its origin there. Zero height is **0.95 m** elevation; the ground lies within 0.35 m of it.
 
 | Hangar | Origin | From the tower |
 |---|---|---|
@@ -519,16 +519,16 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 
 ### Roof
 
-The roof is a mirror image of itself about u 0 and v 0 (L).
+The roof is a mirror image of itself about u 0 and v -0.27 (L).
 
 | Part | Plan, u and v | Height |
 |---|---|---|
-| Four large vaults, arched across u | u 5 to 45 and -45 to -5, v 14.3 to 34.3 and mirrored | springing 10.05 m, crown **15.3 m** at u 25 |
-| Two smaller vaults between them | u 15.5 to 34.2 and mirrored, v -14.3 to 14.3 | springing 9.95 m, crown 12.25 m |
+| Four large vaults, arched across u | u 5 to 45 and -45 to -5, v 14.3 to 34.3 and mirrored | springing 10.0 m, crown **15.28 m** at u 25 |
+| Two smaller vaults between them | u 15.5 to 34.2 and mirrored, v -14.3 to 14.3 | springing 9.83 m, crown 12.26 m |
 | Middle roof, a very low gable | u -15.5 to 15.5 between the vaults, u -5 to 5 out to both fronts | 9.7 m at u 0, 9.4 at u 4, 8.6 at u 14 |
-| Flat strip along each front, over the doors | u -50 to 50, v 34.3 to 35.6 and mirrored | 10.4 m |
+| Hood along each front, over the doors | u -50 to 50, 1.7 m deep: v 33.6 to 35.3 and -34.1 to -35.8 | **Slopes outward:** 10.45 inside, 9.90 outside |
 
-- Each arch is a part of a circle: radius 40.7 m for the large ones, 20.2 m for the small ones.
+- Each arch is a part of a circle: radius 40.5 m for the large ones, 19.2 m for the small ones. Half the returns lie within 0.03 m of them.
 - Large vaults end in upright arched gables on the front and, 3 m higher than the small vaults, on the inside.
 
 ### Annexes
@@ -537,22 +537,25 @@ The roof is a mirror image of itself about u 0 and v 0 (L).
 |---|---|---|---|
 | Both | Lean-to on both sides of the large vaults | 5 m wide, u 45 to 50 and mirrored | 4.95 m at the wall, 4.45 m outside |
 | Both | Low roof by the small vault, road side | u 34.2 to 41, v -14 to 14 | 5.5 falling to 5.0 m |
-| A | Runway side, whole length | u -50 to -34.2, v -14.3 to 14.3 | folded roof, 3.9 to 4.7 m, ridges at v 6 and -7 |
+| A | Runway side, whole length | u -50 to -34.2, v -14.3 to 14.3 | folded roof: ridges of 5.6 m at v 6.0 and -6.6, a small one of 4.2 at v -0.3, valleys of 3.8 between them and 4.4 at v 9.3 and -9.9 |
 | B | Runway side, taller box | u -45 to -34.2, v -6 to 14 | 7.7 falling to 6.7 m |
 | B | Runway side, low part | u -50 to -34.2, v -14 to -5 | about 4 to 4.5 m |
 
-- All L. The lean-to is broken by open yards: on A, road side, at v 14 to 19 and -4 to 3.5; on B, road side, from v -9.5 to 19, and runway side, from v 14 to 19.
+- All L. The lean-to is broken by open yards: on A, road side, at v 14.4 to 18.9 and -3.7 to 3.2; on B, road side, from v -9.5 to 19, and runway side, from v 14 to 19.
+- The north part of A's low roof on the road side reaches out to u 50, between its two yards.
+- Containers and sheds stand along A's runway side, u -57 to -50, v 14 to 36. NAIP shows them change between 2018 and 2024.
 
 ### Doors and walls
 
-Both long fronts have doors, on v 35.6 and on v -35.6. Measured on the south-east front of A, in the photo of 8 October 2017 (M, within 0.2 m):
+Both long fronts have doors under the hoods. Measured on the south-east front of A and again on its north-west front, in two photos of 8 October 2017 (M, within 0.4 m):
 
-- Two openings, one under each large vault: u -44.7 to about -7.5, and 3 to 44. White wall fills the middle and the ends.
-- Doors reach from the ground to 9.9 m, with a dark red band above them up to the flat strip.
-- Sliding leaves, about 5 m wide, eight to an opening (F): joints at u -40.1, -35.5, -30.7 and 8.2, 13.3, 18.2, 23.3.
-- One long narrow louvre in each arch, 6.3 by 1.2 m, about 12.7 m up.
-- **The north-west front** has the same arches and leaves, all in one pale colour, with a row of small floodlights along the door head (F).
-- Walls are ribbed metal sheet, upright ribs. The lean-tos have small dark windows, two or three to a bay.
+- Two openings, one centred under each large vault: |u| **5.1 to 44.6** on both fronts. White wall fills the middle and the ends.
+- Doors reach from the ground up behind a dark red band, 9.57 to 9.90 m, which is the hood's front.
+- Eight sliding leaves to an opening, 4.94 m wide (M). **They stand in steps** of 0.21 m, the outer ones in front, the two middle ones deepest: 0.3, 0.5, 0.75 and 0.95 m behind the walls beside them (L, both hangars).
+- In the south-east arches a long louvre, 12.1 to 13.1 m up: 6.1 m wide in the eastern arch, 3.6 m and shut in the western one (M). The north-west arches have none.
+- **The north-west front** has the same arches and leaves, all in one pale colour, with a row of small floodlights along the door head, nine over each opening, one every 4.85 m (M).
+- Walls are ribbed metal sheet, upright ribs 0.305 m apart (M). The lean-tos have small dark windows, 1.0 by 1.25 m, few and far apart, and a dark red band along their foot, 0.5 m high (M).
+- One of the photos of 8 October 2017 shows **hangar B** from the road (its yard and booth fit the lidar of B alone): the same walls, red lines and windows.
 
 ### Materials and colours
 
@@ -561,7 +564,7 @@ Both long fronts have doors, on v 35.6 and on v -35.6. Measured on the south-eas
 | Roofs | `#D2D4D9` (2022), burnt out in 2024 | white; B's vault at the east corner has rust spots |
 | Walls and arches in sun | `#FAFAFA`, burnt out (2017); `#D5C6A7` (FAA film, warm) | white `#E4E5E3` |
 | Red doors in sun | `#A33A43` (2017) | dark red `#8E2F38` |
-| Edges of roofs and arches | dark red by eye | the same red, 0.3 m wide |
+| Edges of roofs and arches | the same dark red in shade, L\* 18 beside a wall at 49 | the same red: 0.40 m on the arches, 0.33 on the eaves, 0.27 on the annexes (M) |
 
 - **Which doors are red**, south-east front, FAA film: on A the runway-side opening is red and the other pale grey; on B both are red. A model used twice shows one of the two.
 - The large number on each corner is a sign. Leave it out.
@@ -603,9 +606,9 @@ Built in 1939 or 1940 as a school hangar. All L.
 |---|---|---|
 | Western half | u -46.5 to 0.5, v -4.5 to 26.6 | see below |
 | Eastern half, cut off on the south | u 0.5 to 39.5, v 1.2 to 26.6 | the same curve |
-| Raised roof light on the ridge | u -39.9 to -5.5, v 8.8 to 13.4 | low gable, 9.45 m |
-| Dormer over the south door | u 10.5 to 29, v 1 to 4.8 | 7.3 m, nearly flat |
-| Flat-roofed east end | u 39.6 to 48.5, v -5 to 26.7 | 4.3 m, edge 4.6 |
+| Raised roof light on the ridge | u -39.8 to -5.6, v 8.85 to 13.15 | low gable, 9.55 m, eaves 8.9 |
+| Dormer over the south door | u 10.4 to 29.4, v 1.2 to 5.0 | 7.43 m in front, falling inward to 6.5 |
+| Low white east end | u 39.7 to 48.6, v -4.8 to 26.7 | very low gable: 4.6 at u 44.3, 3.75 at both sides |
 
 The main roof is a **bow with swept-out skirts**: round over the middle, then nearly straight and flatter to both eaves.
 
@@ -613,9 +616,9 @@ The main roof is a **bow with swept-out skirts**: round over the middle, then ne
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Height | 3.3 | 4.4 | 4.85 | 5.85 | 6.6 | 7.1 | **7.45** | 7.25 | 6.9 | 6.2 | 5.35 | 4.7 | 4.15 | 3.4 |
 
-- **West gable**: plain ribbed metal in pale grey, following that curve, with a dark thin edge. One round flue stands over the roof near v 8 (F).
-- **South wall of the western half**: a row of dark small-paned windows, one group of three wide and the rest double, sill 1 m and head just under the eave (F).
-- The roof light has a band of small panes on each side (F). The south door is seen in no usable photo.
+- **West gable**: plain ribbed metal in pale grey, following that curve, with a dark thin edge. One round flue stands on the roof at u -44.6, v 7.45, up to 8.7 m (M). Openings in the gable: a window near its south corner, a dark door at v 7 and a wide window beside it (M).
+- **South wall of the western half**: a row of dark small-paned windows, 1.25 to 2.90 m up. Three stand side by side at u -45.5 to -40.6 and again at -28.4 to -23.7, with four single ones between (M); the pattern goes on eastward (F).
+- The roof light has a band of small panes on each side (M). The dormer's front has a row of dark windows and a name board; what is under them stood behind a tent on 15 March 2026.
 - The yellow name board on the west gable is a sign. Leave it out.
 
 ### Short Solent flying boat
@@ -640,9 +643,9 @@ Distances run back from the nose, heights are above the ground (L unless marked)
 | Tailplane, 6.2 m to each side | 22 to 25.5 | 5.0 m |
 | Fin, with a long curved foot | foot from 19, tip at 24.8 | tip **11.0 m** |
 
-- **Hull**: deep and narrow, about 3 m wide (F), with a sharp keel and a step under the wing. Its top is round.
-- Propellers have four blades, about 3.9 m across (F). One slim float hangs under each wing about 12 m out (F).
-- The windscreen is a row of dark panes round the cockpit. Two rows of small dark windows run along each side (F).
+- **Hull**: deep and narrow, 3.0 m wide at the bow and 3.7 m under the wing (L), with a sharp keel and a step under the wing. Its top is round.
+- Propellers have four blades, about 3.8 m across (M). **No float hangs under either wing:** the films of 15 March 2026 show both wings whole and bare.
+- The windscreen is a row of dark panes round the cockpit. Two rows of small dark windows run along each side (M on the port side).
 - **Colours** (15 March 2026, sun and light shade): hull and wings white, `#C1D1E1` in open shade; hull bottom blue, `#2C5275`; engine fronts black; blade tips red, white and blue.
 - Leave out the airline's name, the arrow and the registration.
 - The keel stands about 1.3 m off the ground. Pale struts with black tyres under the wing roots are enough (F).
@@ -663,8 +666,9 @@ No night view was found. Leave it dark.
 
 1. **Little.** Sheds at 1,645 to 1,700 m stand in front of it. In the lidar the lines of sight pass 6 to 7 m over the ground at the Solent.
 2. Of the Solent only the upper 5 m of the fin and the western wing are above that line. Hull and engines are hidden.
-3. Of the hangar the west gable shows almost whole, and the top 2 m of the roof with the roof light. The east end is hidden.
-4. The Solent stands nose-on to the tower. It is worth its triangles from the air and in aircraft view, not from the cab.
+3. **In the app the sheds are drawn about 3 m high** and hide only what is under 1 to 2 m, so the Solent and the south wall stand in plain view of the cab.
+4. Of the hangar the west gable shows almost whole, and the top 2 m of the roof with the roof light. The east end is hidden.
+5. The Solent stands nose-on to the tower.
 
 ### OpenStreetMap
 
