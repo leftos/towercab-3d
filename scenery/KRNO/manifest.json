@@ -26,6 +26,21 @@
       ]
     },
     {
+      "id": "concourses",
+      "modelFile": "concourses.glb",
+      "scale": 1,
+      "position": {
+        "lat": 39.5058311,
+        "lon": -119.7743783,
+        "height": 0,
+        "rotation": 90
+      },
+      "replaces": [
+        "way/1034982725",
+        "way/31733492"
+      ]
+    },
+    {
       "id": "main-terminal",
       "modelFile": "main-terminal.glb",
       "scale": 1,

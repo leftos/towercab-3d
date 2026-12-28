@@ -373,16 +373,20 @@ Two storeys: a smooth upper wall and a recessed-looking lower one, with a dark l
 | **C, north** | 97.2 to 105.3, 116.6 to 123.4, 133.3 to 141.5, 178.7 to 187.2 | T - 4.15 to T - 2.3, T being the parapet | M |
 | C, north, doors | 1.4 m wide, at 91.2, 116.0, 145.9 and 194.0 | T - 4.6 to T - 2.35 | M, L |
 | C, north, neck | pairs of slots 0.7 m wide at 59.4 and 60.75, 50.3 and 51.65, 41.2 and 42.5; one at 34.2 | 4.7 to 6.5 m | M |
-| C, north, ground | openings 78.2 to 86.9, 90.4 to 96.2, 106.4 to 114.3, 120.6 to 123.6, 128.9 to 131.9, 150.6 to 159.5, 169.0 to 178.0 | up to 3.0 m in the west, 2.7 in the east | M |
+| C, north, ground | openings 78.2 to 86.9, 90.4 to 96.2, 106.4 to 114.3, 120.6 to 123.6, 150.6 to 159.5, 169.0 to 178.0; 128.9 to 131.9 is a door with pale panels above T - 6.9, not an opening | up to 3.0 m in the west, 2.7 in the east | M |
+| C, north | a shut brown panel at 195.6 to 196.6 | T - 4.7 to T - 2.5 | M |
 | C, neck, ground | open passage right through, 42 to 50.6, with a flat canopy on both sides, top 3.25 m (L); the same canopies on B's neck | up to 3.3 m | M |
 | **B, north** | 92 to 95.9 (its west end hidden by a bridge), 115.1 to 123.5 | as above | M |
 | B, north, ground | wide opening 145.8 to 150.4; small windows 100 to 125.3 | up to 3.0 m | M |
 | **B, south** | 96.9 to 105.3, 115.2 to 122.5, **148.4 to 151.1**, 161.1 to 163.4, 164.6 to 169.5, 188.6 to 197.0 | as above | M |
 | B, south, doors | at **79.2**, 110.2, 137.8 and 177.7 | as above | M, L |
+| B, south, ground | shaded niches at 96.8 to 105.0 and 125.3 to 131.4; small windows 107 to 120 and 152 to 196 | heads of the niches T - 5.4 and T - 5.5 | M |
 | **C, east end**, v | 117.7 to 121.3, 130.4 to 136.4 | as above | M, film of September 2026, three frames |
 | **B, east end**, v | -102.8 to -97.1; the rest is behind a bridge | as above | M, two frames |
 | C, south | 100.2 to 104.8; plain from 126 to 152 and from 190 on; a gate box with a red-brown roof at 178.6 to 186.2 | as above | M, the same film; box L |
 
+- **Each strip of windows has a dark frame** about 0.1 m wide and thin dark bars, one every 1.2 to 1.35 m, darker than the panes (M: 7, 5, 4 and 2 panes counted in the photo of October 2026 and a live frame).
+- **Each door has a pale grey frame** about 0.25 m wide, about as light as the wall but not tan, a pale sill and a darker hood about 2.1 m wide at T - 2.2 to T - 2.0 (M: seven doors in three frames).
 - Places are good to about 0.5 m and heights to 0.3 m. A crane hides B's south wall from u 130 to 136, but the wall shows through its lattice, without a window.
 - **C's south side** is hidden by aircraft from u 105 to 126 and 152 to 190 in the film (UNCONFIRMED).
 
@@ -410,10 +414,12 @@ Two storeys: a smooth upper wall and a recessed-looking lower one, with a dark l
 | Upper walls | `#8F8A84` C, `#928D87` B | tan `#B3A793`, as on the terminal's links |
 | Lower walls | behind red mesh in every frame, so not read | the same, 4 L\* darker |
 | Windows | `#050E11` | dark neutral glass |
-| Doors | `#3F5359` | dark teal-grey |
+| Doors | `#3F5359`; a fifth to a third of the wall's light | dark teal-grey |
+| Door frames | L\* 48 to 58, neutral, beside a wall of 57 | pale grey |
 | Roofs | `#A8A6B2`, pale lilac | `#D9DAD8`; the west half of B's is creamier, `#D9D0B6` |
 
 - In sun the walls are far warmer: `#F3E6C1` in the film of September 2026.
+- B's roof hatch at u 113 is red-brown like C's (NAIP 2022).
 - **At night** a few windows glow warm white or pink, small lamps sit under the ledge, and the apron's masts light the walls (14 November 2026).
 
 ### What a controller would notice

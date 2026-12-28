@@ -2,7 +2,7 @@
 
 Lessons met while building this airport's models. The facts are in the [dossier](dossiers/krno.md), the sizes in the [brief](briefs/krno-tower.md) of the tower; what holds for every model is in [the guide](README.md).
 
-The tower is complete and installed, and has been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off. The [main terminal](#main-terminal) is complete and installed too, and has been seen in the app in the same lights. Concourses and hotel are still the app's own OSM buildings.
+The tower is complete and installed, and has been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off. The [main terminal](#main-terminal) is complete and installed too, and has been seen in the app in the same lights. [Concourses B and C](#concourses-b-and-c) are complete and installed, and have been seen in the app in the same lights. The hotel is still the app's own OSM building.
 
 ## Control tower
 
@@ -197,3 +197,99 @@ Built by `scripts/scenery/krno/main_terminal.py` from its [brief](briefs/krno-ma
 - The hall's east rim is clean: the pixels counted there are the link's parapet in front of it.
 - **Louvre hoods, stairs and rails round the northern plant box** are in the live frame and not built.
 - **The north wall behind the eave** is plain tan with piers, where the live frame shows it mostly dark.
+
+## Concourses B and C
+
+Built by `scripts/scenery/krno/concourses.py` from their [brief](briefs/krno-concourses.md) into one GLB: 6,814 triangles, 0.27 MB, 5 materials, 2 images of 512 px. The build with its measures takes about 20 s on a builder.
+
+### What stands
+
+- **Finished in shape:** necks, piers, bays, boxes, gate box, rims and decks, ledge all round, window bands with their reveals, doors, slots, downpipes, ground openings, dark rooms, passages with floors, canopies, units on the roofs.
+- **Finished in paint and light:** glass sheet, dark frames and bars, doors with pale frames and hoods, floodlit walls, lit bands and slots, lit passages.
+
+### How it is put together
+
+- **Build a sloping building level.** All of a pier falls evenly to the east. The script works in heights that hang from the rim, where rim, windows and ledge are level, and takes the fall off each corner at the end (`Site.placed`). The drawn ground is what slopes in between.
+- **`Plan`, `Zone`, `Shell` and `wall` are the terminal's.** A `Zone` is now told by a function which places it holds, so the strip under the ledge is simply all that lies outside the ground storey's outline (`inset` of the upper one).
+- **Openings are tables by wall,** such as `BANDS["B", "S"]`. Gates 6, 7 and 12 read the same tables, but gate 12 counts the families along the walls every 0.1 m.
+- **A step between two roofs takes the roof's look and no cells of the wall.** With the wall's cells the steps behind the bays came out tan.
+- **The undersides end 0.03 m above the terminal's,** or both lie in one plane at the joint.
+- `--break` knows `decks`, `bands`, `joint` and `light`, which make gates 4 and 5, 6 and 12, 2, 3, 4 and 10, and 11 fail.
+
+### Glass, doors and light
+
+- **Measure pane, frame and wall apart before painting glass.** Squared up from the solved cameras, 0.05 m to the pixel, the photo of October 2026 has panes at L\* 18 to 24, a frame of 4 to 10 round them and a wall of 57 to 62. The brief had taken frame and bars for paler than the glass.
+- **Count the panes in the same squared-up picture.** Bars show as dips of 5 L\* every 1.2 to 1.35 m, where the brief had 1.40.
+- **Bars and level frame lines on lit glass are drawn, not cut.** As cells of 0.06 and 0.10 m they changed one place on a band by up to 9 L\* when the eye moved 0.25 m (cab, 60 degrees, night). Drawn on the sheet they are averaged. The frame's upright ends stay cells, which `Cell.inner` holds.
+- **Drawn frames cost light from afar.** At 60 degrees the app reads the sheet's smallest sizes, where frame, bars and the dark strips beside mix with the panes: the bands fell from L\* 38 to 34, as light as the wall, and stand out by their colour alone. At 15 degrees they lost 1 to 2. So measure a lit band's level at the farthest view too, not only its steadiness.
+- **A part that pale lamps light at night belongs in the wall's paint.** With door frames as a tone of the roofs' paint, which gives no light, each door stood as a black slab 1.9 m wide in the floodlit wall. As tones of `apron_wall` they read L\* 31 beside 33.
+- **The doors are a tone of `roof_matt`,** so that the passages could have the fifth material for their light. The gates tell doors, frames and hoods by their vertex colour.
+- **All glass that faces the cab has one level,** `cab` and `cab slot` in `LIGHTS`: two strips, since a slot has no frame. The slots on the necks' south sides were to have 0.40 as in the north: from the cab they read L\* 50 to 53 beside the terminal's ten windows at 38. At 0.28 they read 43 to 45.
+- **Give the sides of a low step between two decks the decks' own normal,** tipped a little outward, since the file check wants every corner's normal on its face's side. The step then disappears from the cab, and the outline stays. Units on the roof keep their own shading.
+
+### Decks and dashes
+
+- **The gate walks each line of sight over the finished file** (`dash_stretch`): the cab's at two eye heights, one line for each metre of wall, and the runway's along B's north wall. It takes 5 s and found all the places below before a still did, but for the north wall.
+- **Where a bay or box opens from the pier, the strip behind the wall must go on without a level piece.** 0.6 m of level deck there gave stretches of 1.1 m.
+- **Bays and boxes need a strip of their own,** falling away from their south or east wall.
+- **A canopy behind the neck counts too.** With a fall of 0.08 m C's northern one, 22 m behind the south wall, came just within the angles that draw a dash. 0.06 m clears it.
+- **A deck that falls toward a wall is seen through it from below its own height.** From the runway, 6 m up, B's north wall had 75 dash pixels at 40 degrees and 97 at 15. The deck now rises over its last 5.6 m to the north rim: 0 and 0.
+- **Counted in the app** up to the row under the rim: none on B's and C's south and east walls from the cab at 15 degrees, with flattening on and off, and none from the runway.
+- **Left as the brief allows:** from 1 km north and 40 m up, at 15 degrees, pale dashes stand under the rims of both north walls, 321 pixels on B and 227 on C. With the brief's even fall there were 133 and 171. To end them the strip behind the north rim would have to fall inward by more than 0.032 a metre, which the cab allows only with a lower ridge.
+- **Dark wedges beside the roofs' west ends are no fault.** They are the west rims' inner sides, in shade.
+
+### Measured against the sources
+
+- **Look at the squared-up photo for what the tables lack, not only for what they have.** Two niches at the foot of B's south wall, a pale door and a brown panel were missed by the brief and by two runs that checked its numbers.
+- **Lidar of 2023,** half of all returns within: south rims 0.02 m, north rims 0.03, east rims 0.03, ridges 0.02. That of 2017 lies 0.05 to 0.09 m lower throughout. The deck by the north rims is 0.25 m over the real one.
+- **October photo:** rim, ledge, bands and doors of B's south wall within 2 pixels in the west, 0.1 m. Toward the east all openings drift together, 5 pixels at u 163, 10 at 177.7, 12 at 192 and 17 at the pier's end: the camera's error, not the model's.
+- **Live frames:** C's north bands lie within 6 pixels, 0.2 to 0.3 m, at 14:51 and at 09:15. The door at 91.2 is 12 pixels off, 0.6 m, in the frame of 09:15. The east side of C's box lies 0.8 m farther west in two frames (17 and 6 pixels) than in both scans. The scans are built.
+- **Film at 621 and 623 s:** corners within 1 pixel, B's east band within 2. C's band at v 117.7 ends 2 pixels, 0.5 m, farther north in the film.
+- **The ledge of both east ends lies 2 pixels, 0.4 m, lower in the film** than in the model, at T - 5.6. The October photo and the live frames have it at T - 5.2, with two to five times as many pixels a metre. T - 5.2 is built.
+- **A pipe and a mast behind it are easily swapped.** C's downpipe was read at v 133.3, where an apron mast stands over the roof. In the next second of the film the mast moves and the pipe does not: it is at 134.15.
+
+### Seen in the app
+
+- **The ground is where the brief has it,** at all thirteen points, to 0.01 m, with flattening on and off.
+- **Colours at 13:00 in late December:**
+
+  | Part | Measured | Target |
+  |---|---|---|
+  | Walls in sun; in shade | L\* 59 to 60, C\* 9; L\* 24 to 26 | 57, 8 to 14; 24 to 30 |
+  | Neck beside link, both facing north | L\* 26.1 and 26.1 | within 1 |
+  | Panes in sun, from the cab; in shade | L\* 17 to 18 at the head, 15 to 16 at the foot; 14 | 14 to 45 |
+  | Frames of the bands, dark doors | L\* 12 | under 20 |
+  | Gate doors in sun | L\* 27 to 28, C\* 7 | 24 to 34, at most 14 |
+  | Their frames; hoods; the wall beside | L\* 54, C\* 1; 47; 59 | 3 to 6 and 8 to 14 under the wall |
+  | Roofs, west half of B; the rest | L\* 60 to 62; 55 to 58 | under 80 |
+  | Gate box roof | L\* 40 to 42, C\* 12 to 14 | 38 to 48, at most 25 |
+
+- **With the sun at 6 degrees:** walls L\* 51 to 57, roofs 45 to 49, doors 22 to 23, panes 14 to 17.
+- **At night,** the sun 60 degrees down:
+
+  | Part | Darkening off | On |
+  |---|---|---|
+  | Walls from the cab | L\* 33 to 34, C\* 6.7 to 7.3 | 24, 5.6 to 6.3 |
+  | Bands facing the cab at 15 degrees, middle; brightest | L\* 37 to 40; 46 | 37 to 40; 45 |
+  | The same at 60 degrees, beside a wall of 33 to 34 | L\* 34, C\* 20 | not taken |
+  | The terminal's ten windows, middle; brightest | L\* 38 to 39; 49 | 38; 48 |
+  | Slots facing the cab | L\* 43 to 45 | 42 to 44 |
+  | Northern bands, middle; brightest | L\* 50 to 51; 56 | 50; 56 |
+  | Passage walls | L\* 39, C\* 5 | 34, 4 |
+  | Doors | L\* 8 | 4 |
+
+- **The walls' C\* of 7.2 to 7.3 with darkening off is the terminal's own,** a little over the 7 asked for. Neck and link are equal to 0.1 in every light, so a change has to be made on both.
+- **At dusk,** the sun on the horizon, the bands read L\* 18 to 26 in walls of 27 to 28.
+- **The town's lit windows** behind reach L\* 92 from the cab.
+
+- **Neither OSM concourse shows,** and no gap at the ground with flattening on or off. The satellite picture's bridges lie flat on the apron.
+
+### Still open
+
+- **The link's north wall has no ledge,** the neck's beside it has one: the line stops at the joint, as in the terminal's brief.
+- **The dark line under the ledge is 0.4 m high** in the live frames, L\* 10 beside a wall of 40. `LEDGE_DARK` starts at 0.75 of the wall's tone and fades over 1.2 m, so the model's line is weaker. A change has to be made on the terminal's links as well.
+- **The hoods over the doors stand out from the wall in reality:** snow lies on one in the live frame of 09:15. No photo shows how far, so they are flush.
+- **Pale tops of four panes** in B's southern band at 164.6 (October 2026, L\* 30 to 34 beside 20) may be blinds or a reflection. Left out.
+- **A bright line at the foot of the north walls** is the satellite picture's own roof edge on the ground under the ledge.
+- **Behind the low boxes on the roofs** the deck could show through the box. No still shows it.
+- **White lines along both north rims** in the live frames of 26 December are 0.25 m high in one and 0.6 in another, so they are taken for snow or wet, not for a coping.
