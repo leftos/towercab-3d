@@ -2,22 +2,27 @@ import { describe, expect, it } from 'vitest'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
 
-function model(id: string, replacesKeys: string[]): LoadedSceneryModel {
-  return { id, isTower: false, modelUrl: `${id}.glb`, lat: 0, lon: 0, height: 0, rotation: 0, scale: 1, replacesKeys }
+const MOD = 'mods/scenery/ksfo'
+
+function model(id: string, replacesKeys: string[], modId = MOD): LoadedSceneryModel {
+  const place = { lat: 0, lon: 0, height: 0, rotation: 0, scale: 1 }
+  const names = { id, modId, key: `${modId}/${id}`, isTower: false, isCab: false }
+  return { ...names, ...place, modelUrl: `${id}.glb`, replacesKeys }
 }
 
 const SCENERY: LoadedScenery = {
   icao: 'KSFO',
-  modId: 'mods/scenery/ksfo',
+  modId: MOD,
   official: false,
   models: [model('a', ['w1', 'w2']), model('b', ['w2', 'r3'])],
   cameraPosition: null,
+  groundPlace: null,
   removesKeys: ['w90'],
   replacedByTowerMod: ['w80'],
 }
 
 function hidden(scenery: LoadedScenery | null, drawn: boolean, loaded: string[]): string[] {
-  return [...hiddenBuildingKeys(scenery, drawn, new Set(loaded))].sort()
+  return [...hiddenBuildingKeys(scenery, drawn, new Set(loaded.map((id) => `${MOD}/${id}`)))].sort()
 }
 
 describe('hiddenBuildingKeys', () => {
@@ -46,5 +51,12 @@ describe('hiddenBuildingKeys', () => {
 
   it('hides the removed buildings of scenery with no models', () => {
     expect(hidden({ ...SCENERY, models: [], replacedByTowerMod: [] }, true, [])).toEqual(['w90'])
+  })
+
+  it('tells apart two models of one id from two packages', () => {
+    const models = [model('tower', ['w1'], 'mods/a'), model('tower', ['w2'], 'mods/b')]
+    expect(models[0].key).not.toBe(models[1].key)
+    const both = { ...SCENERY, models, removesKeys: [], replacedByTowerMod: [] }
+    expect([...hiddenBuildingKeys(both, true, new Set([models[0].key]))]).toEqual(['w1'])
   })
 })

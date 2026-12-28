@@ -1230,7 +1230,7 @@ The **Mods and Scenery** button in the controls bar and the replay bar opens thi
 
 **Scenery** shows each scenery mod's airport, name, author, version and model count. The desktop app lists only your own here; a remote browser also lists official scenery, with an **Official** badge, no checkbox and no way to disable it. To disable any other mod, uncheck it, click **Save Changes** and restart the application.
 
-**Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
+**Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport that clash, a cab-only scenery mod that is not used, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 
 **Escape** or the X closes the screen and returns the focus to the **Mods and Scenery** button, and so does a click beside it unless a switch is unsaved. It fills a narrow window. The screen and Settings are never open together, and the command line does not open over it. See [MODDING.md](MODDING.md) for the manifest formats.
 
@@ -1238,7 +1238,7 @@ The **Mods and Scenery** button in the controls bar and the replay bar opens thi
 
 These appear in the desktop app only, never in a remote browser. All of them wait until the first-start prompts are done, and hide while a dialog, a screen, the airport picker, the command input or the tower positioning wizard is open.
 
-When you select an airport whose official TowerCab 3D scenery is not installed, a banner offers it. There is no offer while **Show 3D Buildings** is off, for an airport you have your own scenery mod for, or while the app's update banner is showing.
+When you select an airport whose official TowerCab 3D scenery is not installed, a banner offers it. There is no offer while **Show 3D Buildings** is off, for an airport you have your own scenery mod for (one holding only a tower cab does not count), or while the app's update banner is showing.
 
 - **Download** installs it: the banner shows the progress with **Cancel** and closes by itself when done. If the download fails, it says why, with **Try again** and a close button
 - **Not now** hides the offer for that airport until you restart the app
@@ -1258,11 +1258,11 @@ Add custom control tower models for specific airports. Mods match by ICAO airpor
 
 ### Scenery Mods
 
-A scenery mod holds many models for one airport. They are drawn wherever a view draws 3D buildings: the main view, and inset windows while **Show 3D Buildings** is **On**. The OpenStreetMap buildings they replace or remove are hidden, and a replaced building stays until its model can draw.
+A scenery mod holds many models for one airport, or only its tower cab, which then joins your other scenery mod or the official scenery (see [MODDING.md](MODDING.md#precedence)). They are drawn wherever a view draws 3D buildings: the main view, and inset windows while **Show 3D Buildings** is **On**. The OpenStreetMap buildings they replace or remove are hidden, and a replaced building stays until its model can draw.
 
 When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
 
-Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. Inset windows show the scenery's own tower even where a tower mod replaces it in the main view.
+Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. Inset windows draw no scenery cab, and show the scenery's own tower even where a tower mod replaces it in the main view.
 
 If you make scenery, a checker for your mod folder comes with the app: see [Making a scenery mod, step by step](MODDING.md#making-a-scenery-mod-step-by-step).
 

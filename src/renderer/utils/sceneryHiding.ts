@@ -13,16 +13,16 @@ import type { LoadedScenery } from '@/types/mod'
  *
  * @param scenery - The airport's scenery, or null without any
  * @param drawn - Whether this viewport draws 3D buildings, and so scenery
- * @param loadedModelIds - Ids of the scenery's models that can draw
+ * @param loadedModelKeys - Keys of the scenery's models that can draw
  * @returns Element keys (`w123`, `r456`) as `setHiddenBuildings` takes them
  */
 export function hiddenBuildingKeys(
   scenery: LoadedScenery | null,
   drawn: boolean,
-  loadedModelIds: ReadonlySet<string>,
+  loadedModelKeys: ReadonlySet<string>,
 ): Set<string> {
   if (!scenery || !drawn) return new Set()
-  const loaded = scenery.models.filter((model) => loadedModelIds.has(model.id))
+  const loaded = scenery.models.filter((model) => loadedModelKeys.has(model.key))
   return new Set([
     ...scenery.removesKeys,
     ...scenery.replacedByTowerMod,

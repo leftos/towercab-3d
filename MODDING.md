@@ -358,15 +358,15 @@ The OSM ids above are placeholders.
 | `models[].flashingLight` | object | No | A flashing obstruction light (see [Model Lighting](#model-lighting)): `material`, the name of a glTF material, and `flashesPerMinute`, above 0 and at most 60 (both required) |
 | `models[].replaces` | string[] | No | OSM buildings the model stands in for, as `way/<number>` or `relation/<number>` |
 | `removes` | string[] | No | OSM buildings that no longer exist and that no model replaces, in the same form |
-| `cameraPosition` | object | No | `lat`, `lon` and `height` above the field elevation in meters (required), `heightAboveGround` in meters above the ground under the `"tower"` model (optional, see [Place the camera](#4-place-the-camera)), `heading` (default 0) |
+| `cameraPosition` | object | No | `lat`, `lon` and `height` above the field elevation in meters (required), `heightAboveGround` in meters above the ground under the `"tower"` model, or under the `"cab"` in a mod without one (optional, see [Place the camera](#4-place-the-camera)), `heading` (default 0) |
 
 An OSM building can be named by one model's `replaces` or by `removes`, not by two models or by both. Models that share a `modelFile` and have a `flashingLight` must name the same `material`. One bad field refuses the whole mod, and **Errors** on the Mods and Scenery screen names each bad field.
 
 ### How Scenery Draws
 
-- Models are drawn wherever a view draws 3D buildings: the main view while **Show 3D Buildings** is on, and inset windows while their 3D buildings setting is on too
+- Models are drawn wherever a view draws 3D buildings: the main view while **Show 3D Buildings** is on, and inset windows while their 3D buildings setting is on too. Inset windows draw no `"cab"`
 - Your models are loaded only while their airport is shown, and freed when you switch away. Installing scenery for many airports does not use more memory; each one adds only its `manifest.json` to the start. What counts is the size of one airport's models and textures
-- An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing
+- An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing. A cab that is left out (in insets, under a tower mod, or for another cab) has its `replaces` hidden as if they were in `removes`
 - An id hides a building with all its parts, or the one building part that has that id
 - A model that fails to load is listed under **Errors** on the Mods and Scenery screen as `Model "<id>" failed to load: <reason>`
 
@@ -386,9 +386,10 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 
 ### Precedence
 
-- Your own scenery mod replaces official scenery for its airport as a whole; the two are not merged. A scenery mod in the mods folder counts as your own
-- An enabled tower mod for the airport stands in for the scenery's `"tower"` model, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
-- Of two scenery mods of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
+- Your own scenery mod replaces official scenery for its airport as a whole; the two are not merged, so a mod without a `"cab"` does not get the official one. A scenery mod in the mods folder counts as your own
+- A cab-only mod (its only model has the role `"cab"`) is instead combined with your other scenery mod for the airport when that has no cab, else with the official scenery, whose cab it replaces; alone it is drawn alone. Where your other mod has its own cab, the cab-only mod is not used and is listed under **Errors**
+- An enabled tower mod for the airport stands in for the scenery's `"tower"` model and `"cab"`, and its camera comes before any scenery camera. The buildings in that model's `replaces` stay hidden. Inset windows show no tower mod, so they draw the scenery's own tower
+- Of two cab-only mods, or two other scenery mods, of your own for one airport, the one with the later mod id (its folder path, lowercased) wins, and the clash is listed under **Errors**
 - Where the scenery camera ranks among the other camera positions is in [Priority Order](#priority-order)
 
 ### Making a scenery mod, step by step
@@ -421,9 +422,9 @@ In the KSFO example, the tower's `replaces` holds `way/462265110` and `way/55454
 
 `cameraPosition.height` is the height of the controller's eye above the airport's field elevation, in metres. It is not the height of the top of the building.
 
-The ground beside a tower can lie above or below the field elevation, and **Terrain Flattening** can move it. `cameraPosition.heightAboveGround` is optional: the eye's height in metres above the ground the app draws under your `"tower"` model, which is the eye's height in the model plus that model's `position.height`.
+The ground beside a tower can lie above or below the field elevation, and **Terrain Flattening** can move it. `cameraPosition.heightAboveGround` is optional: the eye's height in metres above the ground the app draws under your `"tower"` model (under your `"cab"` in a mod without a tower), which is the eye's height in that model plus its `position.height`.
 
-Once the app knows that ground, `heightAboveGround` takes the place of `height`, with terrain flattening on or off and with 3D buildings off. Until then, and in a scenery without a `"tower"` model, the camera stands at `height` above the field elevation, so give both numbers. A value that is not a number refuses the mod.
+Once the app knows that ground, `heightAboveGround` takes the place of `height`, with terrain flattening on or off and with 3D buildings off. Until then, and in a scenery with neither a `"tower"` nor a `"cab"` model, the camera stands at `height` above the field elevation, so give both numbers. A value that is not a number refuses the mod.
 
 Set `height` to put the eye near the same place. At KSFO the ground lies about 1 m below the field elevation, so a `height` of 62 gives an eye about 63 m above the ground beside the tower.
 
@@ -618,11 +619,12 @@ For camera position, the system uses this priority (highest to lowest):
 1. **User-saved default** - Explicitly saved by clicking "Save My Default"
 2. **Last position** - Auto-saved every 5 seconds
 3. **Tower mod camera** - `cameraPosition` from an enabled tower mod; a tower mod without one goes to the tower-positions entry (yours, else bundled), and no scenery camera applies
-4. **User scenery** - `cameraPosition` from your own scenery mod
-5. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
-6. **Official scenery** - `cameraPosition` from official scenery, when no scenery mod of your own replaces it
-7. **Bundled tower-positions** - Pre-installed data for US airports
-8. **Estimated default** - Calculated based on airport classification
+4. **Cab-only scenery** - `cameraPosition` from your cab-only scenery mod, when it is used (see [Precedence](#precedence))
+5. **User scenery** - `cameraPosition` from your other scenery mod
+6. **User tower-positions** - From `mods/tower-positions/{ICAO}.json`
+7. **Official scenery** - `cameraPosition` from official scenery, when no scenery mod of your own, other than a cab-only one, replaces it
+8. **Bundled tower-positions** - Pre-installed data for US airports
+9. **Estimated default** - Calculated based on airport classification
 
 ### Examples
 
@@ -768,7 +770,7 @@ Click **Mods and Scenery** in the controls bar or the replay bar. In the desktop
 - **Aircraft Models**: Lists all aircraft mods with their aircraft types
 - **VMR Files**: Shows loaded VMR files and rule counts
 - **Tower Positions**: Shows counts of bundled and custom tower positions
-The screen's **Errors** page, with a count in the menu, lists mods that failed to load (bad manifest fields, a model that fails to load, etc.), two scenery mods of your own for one airport, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
+The screen's **Errors** page, with a count in the menu, lists mods that failed to load (bad manifest fields, a model that fails to load, etc.), two scenery mods of your own for one airport that clash, a cab-only mod that is not used, and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 
 ### Enabling/Disabling Mods
 

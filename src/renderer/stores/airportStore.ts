@@ -45,7 +45,7 @@ interface EyePosition extends View3dPosition {
   fieldHeight?: number // the camera's own height over the field, kept while `height` counts from the ground
 }
 
-/** The ground drawn under the tower model of an airport's scenery, sampled from the terrain */
+/** The ground drawn at the place the camera's height counts from, sampled from the terrain */
 export interface TowerGround {
   icao: string
   height: number // meters above the ellipsoid
@@ -53,12 +53,12 @@ export interface TowerGround {
 
 /**
  * The ground the camera's height counts from, or null when it counts from the field or no ground is known
- * After the tower model moved, the ground in use stands until its new place is sampled
+ * After that place moved, the ground in use stands until its new place is sampled
  */
 function groundFor(icao: string, camera: View3dPosition): TowerGround | null {
   const { towerGround } = useAirportStore.getState()
   if (camera.heightAboveGround === undefined || towerGround?.icao !== icao.toUpperCase()) return null
-  return modService.getScenery(icao)?.models.some((model) => model.isTower) ? towerGround : null
+  return modService.getScenery(icao)?.groundPlace ? towerGround : null
 }
 
 /** The camera with its height counted from the ground, or as it is when it has no height above ground or no ground is known */

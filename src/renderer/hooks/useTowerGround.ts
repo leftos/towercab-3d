@@ -1,7 +1,7 @@
 /**
- * Keeps the default camera on the ground drawn under the scenery's tower model.
+ * Keeps the default camera on the ground drawn at the place the camera's height counts from.
  *
- * A camera with a height above ground stands on the terrain sampled at the tower model's place, sampled again on
+ * A camera with a height above ground stands on the terrain sampled at that place, sampled again on
  * every change of the globe's terrain. Only a height sampled from real terrain counts: without one the camera
  * stays at its height over the field, and a later sample that fails keeps the ground it has.
  */
@@ -45,7 +45,7 @@ function watchGround(viewer: Cesium.Viewer, place: { icao: string; lat: number; 
 }
 
 /**
- * Samples the ground under the scenery's tower model while the camera's height counts from it.
+ * Samples the ground at the place the camera's height counts from, while the camera has a height above ground.
  *
  * @param viewer - Cesium viewer (null during initialization)
  * @param scenery - The scenery of the airport on screen, or null without one (an inset has none)
@@ -56,10 +56,10 @@ export function useTowerGround(
   scenery: LoadedScenery | null,
   eye: View3dPosition | null,
 ): void {
-  const tower = eye?.heightAboveGround === undefined ? undefined : scenery?.models.find((model) => model.isTower)
+  const place = eye?.heightAboveGround === undefined ? undefined : scenery?.groundPlace
   const icao = scenery?.icao
-  const lat = tower?.lat
-  const lon = tower?.lon
+  const lat = place?.lat
+  const lon = place?.lon
 
   useEffect(() => {
     if (!viewer || viewer.isDestroyed() || icao === undefined || lat === undefined || lon === undefined) return

@@ -133,22 +133,56 @@ export function getCameraPositionFromManifest(manifest: TowerModManifest): {
 
 /** A scenery mod's models and camera, with the URLs and keys drawing them needs */
 function resolveScenery(manifest: SceneryModManifest, modInfo: DiscoveredMod): LoadedScenery {
+  const models = manifest.models.map((model) => ({
+    id: model.id,
+    modId: modInfo.id,
+    key: `${modInfo.id}/${model.id}`,
+    isTower: model.role === 'tower',
+    isCab: model.role === 'cab',
+    // Use joinPath to handle OS-specific separators for Tauri asset protocol
+    modelUrl: joinPath(modInfo.path, model.modelFile),
+    ...model.position,
+    scale: model.scale,
+    replacesKeys: osmBuildingKeys(model.replaces),
+    ...(model.flashingLight && { flashingLight: model.flashingLight }),
+  }))
+  const groundModel = models.find((model) => model.isTower) ?? models.find((model) => model.isCab)
   return {
     icao: manifest.airport,
     modId: modInfo.id,
     official: modInfo.official === true,
-    models: manifest.models.map((model) => ({
-      id: model.id,
-      isTower: model.role === 'tower',
-      // Use joinPath to handle OS-specific separators for Tauri asset protocol
-      modelUrl: joinPath(modInfo.path, model.modelFile),
-      ...model.position,
-      scale: model.scale,
-      replacesKeys: osmBuildingKeys(model.replaces),
-      ...(model.flashingLight && { flashingLight: model.flashingLight }),
-    })),
+    models,
     cameraPosition: manifest.cameraPosition ?? null,
     removesKeys: osmBuildingKeys(manifest.removes),
+    groundPlace: groundModel ? { lat: groundModel.lat, lon: groundModel.lon } : null,
+    replacedByTowerMod: [],
+  }
+}
+
+/** Whether a scenery mod holds nothing but a tower cab, and so is combined with others */
+function isCabOnly(scenery: LoadedScenery): boolean {
+  return scenery.models.every((model) => model.isCab)
+}
+
+/** A scenery without its cab models, with the buildings they replace among the removed ones */
+function withoutCab(scenery: LoadedScenery): LoadedScenery {
+  const replaced = scenery.models.filter((model) => model.isCab).flatMap((model) => model.replacesKeys)
+  return {
+    ...scenery,
+    models: scenery.models.filter((model) => !model.isCab),
+    removesKeys: [...new Set([...scenery.removesKeys, ...replaced])],
+  }
+}
+
+/** A scenery without its own cab, with the cab of a package that holds nothing else */
+function combineWithCab(base: LoadedScenery, cab: LoadedScenery): LoadedScenery {
+  const rest = withoutCab(base)
+  return {
+    ...rest,
+    models: [...rest.models, ...cab.models],
+    removesKeys: [...new Set([...rest.removesKeys, ...cab.removesKeys])],
+    cameraPosition: cab.cameraPosition ?? base.cameraPosition,
+    groundPlace: cab.cameraPosition ? cab.groundPlace : base.groundPlace,
     replacedByTowerMod: [],
   }
 }
@@ -282,6 +316,8 @@ class ModService {
   // Scenery by airport, the user's own apart from the official, so neither can overwrite the other
   private userScenery: Map<string, { scenery: LoadedScenery; path: string }> = new Map()
   private officialScenery: Map<string, { scenery: LoadedScenery; path: string }> = new Map()
+  // The user's packages that hold only a tower cab, combined with the scenery above
+  private cabScenery: Map<string, { scenery: LoadedScenery; path: string }> = new Map()
   private customTowerPositions: Map<string, CustomTowerPosition> = new Map()
   // Airports whose tower position is the user's own (mods/tower-positions/), not a bundled one
   private userTowerPositionIcaos: Set<string> = new Set()
@@ -297,6 +333,8 @@ class ModService {
   private registryListeners = new Set<() => void>()
   // The scenery built for a registered one while a tower mod stands in for its tower
   private sceneryWithTower = new WeakMap<LoadedScenery, LoadedScenery>()
+  // The scenery combined from a registered one and a cab-only package
+  private sceneryWithCab = new WeakMap<LoadedScenery, { cab: LoadedScenery; built: LoadedScenery }>()
 
   // Track loading results for Mods UI
   private loadingResult: ModLoadingResult = {
@@ -372,6 +410,7 @@ class ModService {
 
       // Discover and load all mods recursively (supports git repos at any depth)
       await this.loadAllDiscoveredMods()
+      this.reportUnusedCabs()
 
       this.logLoadingResult()
     } catch (error) {
@@ -605,7 +644,7 @@ class ModService {
    * listed under Errors. The id is the same on the desktop and in a remote browser; the path is not
    */
   private registerScenery(scenery: LoadedScenery, path: string): void {
-    const registered = scenery.official ? this.officialScenery : this.userScenery
+    const registered = this.registryFor(scenery)
     const candidate = { scenery, path }
     const existing = registered.get(scenery.icao)
     if (!existing) {
@@ -621,6 +660,26 @@ class ModService {
       fix: 'Keep one: delete the folder of the other, or switch it off in Your mods.',
       type: 'scenery',
     })
+  }
+
+  /** The map a scenery mod is registered in: official, the user's cab only, or the user's other */
+  private registryFor(scenery: LoadedScenery): Map<string, { scenery: LoadedScenery; path: string }> {
+    if (scenery.official) return this.officialScenery
+    return isCabOnly(scenery) ? this.cabScenery : this.userScenery
+  }
+
+  /** Lists under Errors each cab package left out because the user's other scenery has its own cab */
+  private reportUnusedCabs(): void {
+    for (const [icao, { path }] of this.cabScenery) {
+      const user = this.userScenery.get(icao)
+      if (!user?.scenery.models.some((model) => model.isCab)) continue
+      this.loadingResult.errors.push({
+        path,
+        error: `The scenery mod ${user.path} already has a tower cab for ${icao}, so this one is not used.`,
+        fix: 'Switch one of the two off in Your mods.',
+        type: 'scenery',
+      })
+    }
   }
 
   /**
@@ -885,23 +944,26 @@ class ModService {
   }
 
   /**
-   * Get the scenery to draw at an airport: the user's own mod whole, else the official one
-   * While a tower mod is registered for the airport, the scenery's own tower model is left out and the
-   * buildings it replaces are in `replacedByTowerMod`. The same registered scenery gives the same object,
-   * so a registry change elsewhere reloads nothing
+   * Get the scenery to draw at an airport: the user's own mod whole, else the official one, with the cab of
+   * a cab-only mod added where the user's scenery has no cab of its own
+   * While a tower mod is registered for the airport, the scenery's own tower model and cab are left out and
+   * the buildings the tower replaces are in `replacedByTowerMod`. The same registered scenery gives the same
+   * object, so a registry change elsewhere reloads nothing
    */
   getScenery(icao: string): LoadedScenery | null {
     const key = icao.toUpperCase()
-    const scenery = this.registeredScenery(key)
+    const scenery = this.combinedScenery(key)
     if (!scenery) return null
     if (!this.registry.towers.has(key)) return scenery
 
     let built = this.sceneryWithTower.get(scenery)
     if (!built) {
+      const rest = withoutCab(scenery)
       built = {
-        ...scenery,
-        models: scenery.models.filter((model) => !model.isTower),
+        ...rest,
+        models: rest.models.filter((model) => !model.isTower),
         replacedByTowerMod: scenery.models.filter((model) => model.isTower).flatMap((model) => model.replacesKeys),
+        groundPlace: null,
       }
       this.sceneryWithTower.set(scenery, built)
     }
@@ -910,17 +972,18 @@ class ModService {
 
   /**
    * Get an airport's scenery as an inset window draws it: a copy whose model URLs load in any window
-   * Insets draw no tower mod, so the scenery keeps its own tower model even where a tower mod replaces it
+   * Insets draw no tower mod, so the scenery keeps its own tower model even where a tower mod replaces it.
+   * They draw no cab, but hide the buildings a cab replaces and those a cab-only mod removes
    */
   getInsetScenery(icao: string): LoadedScenery | null {
-    const scenery = this.registeredScenery(icao.toUpperCase())
+    const scenery = this.combinedScenery(icao.toUpperCase())
     if (!scenery) return null
-    const copy = structuredClone(scenery)
+    const copy = structuredClone(withoutCab(scenery))
     for (const model of copy.models) model.modelUrl = convertToAssetUrlSync(model.modelUrl)
     return copy
   }
 
-  /** Whether a scenery mod of the user's own is registered for an airport, given in any letter case */
+  /** Whether a scenery mod of the user's own, other than a cab-only one, is registered for an airport */
   hasUserScenery(icao: string): boolean {
     return this.userScenery.has(icao.toUpperCase())
   }
@@ -930,12 +993,33 @@ class ModService {
     return (this.userScenery.get(key) ?? this.officialScenery.get(key))?.scenery ?? null
   }
 
+  /** The cab-only mod's scenery to use at an airport: none where the user's other scenery has its own cab */
+  private usableCab(key: string): LoadedScenery | null {
+    if (this.userScenery.get(key)?.scenery.models.some((model) => model.isCab)) return null
+    return this.cabScenery.get(key)?.scenery ?? null
+  }
+
+  /** The registered scenery with the usable cab-only mod, the same object while both stay the same */
+  private combinedScenery(key: string): LoadedScenery | null {
+    const base = this.registeredScenery(key)
+    const cab = this.usableCab(key)
+    if (!base || !cab) return base ?? cab
+
+    let combined = this.sceneryWithCab.get(base)
+    if (combined?.cab !== cab) {
+      combined = { cab, built: combineWithCab(base, cab) }
+      this.sceneryWithCab.set(base, combined)
+    }
+    return combined.built
+  }
+
   /**
    * Get the default 3D camera for an airport, or null when nothing defines one
    *
    * First match wins: a tower mod's camera (or, for a tower mod without one, the tower-positions entry), the
-   * user's scenery, the user's own tower position, the official scenery, the bundled tower position. The official
-   * scenery's camera counts only while that scenery is the one drawn.
+   * camera of a cab-only mod that is used, the user's scenery, the user's own tower position, the official
+   * scenery, the bundled tower position. The official scenery's camera counts only while that scenery is the one
+   * drawn.
    */
   getDefaultCamera(icao: string): View3dPosition | null {
     const key = icao.toUpperCase()
@@ -943,11 +1027,15 @@ class ModService {
     const towerMod = this.registry.towers.get(key)
     if (towerMod) return getCameraPositionFromManifest(towerMod.manifest) ?? towerPosition
 
-    const scenery = this.getScenery(key)
-    const sceneryCamera = scenery?.cameraPosition ?? null
+    return this.usableCab(key)?.cameraPosition ?? this.baseCamera(key, towerPosition)
+  }
+
+  /** The default camera from the user's or official scenery and the tower position, without any cab-only mod */
+  private baseCamera(key: string, towerPosition: View3dPosition | null): View3dPosition | null {
+    const scenery = this.registeredScenery(key)
     const isUserPosition = towerPosition !== null && this.userTowerPositionIcaos.has(key)
     if (scenery?.official && isUserPosition) return towerPosition
-    return sceneryCamera ?? towerPosition
+    return scenery?.cameraPosition ?? towerPosition
   }
 
   /**

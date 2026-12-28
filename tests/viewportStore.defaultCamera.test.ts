@@ -121,7 +121,7 @@ describe('the eye of a camera with a height above ground', () => {
   /** Puts KSFO on screen with a moved view, its eye standing on the sampled ground. */
   function standOnGround(): ViewportCameraState {
     getDefaultCamera.mockReturnValue(CAMERA)
-    getScenery.mockReturnValue({ models: [{ isTower: true }] })
+    getScenery.mockReturnValue({ groundPlace: { lat: 37.6, lon: -122.3 }, models: [{ isTower: true }] })
     const camera = showKsfo()
     useAirportStore.setState({ customTowerPosition: CAMERA })
     useAirportStore.getState().setTowerGround(GROUND)
@@ -182,7 +182,7 @@ describe('the eye of a camera with a height above ground', () => {
     const before = standOnGround()
     const eyeBefore = eye()
     getDefaultCamera.mockReturnValue({ ...CAMERA })
-    getScenery.mockReturnValue({ models: [{ isTower: true, modelUrl: 'new.glb' }] })
+    getScenery.mockReturnValue({ groundPlace: { lat: 37.6, lon: -122.3 }, models: [{ isTower: true, modelUrl: 'new.glb' }] })
 
     useAirportStore.getState().followDefaultCamera('KSFO', { turnIfUnmoved: false })
 
@@ -192,7 +192,7 @@ describe('the eye of a camera with a height above ground', () => {
 
   it('stands at its height over the field when the scenery has no tower model', () => {
     standOnGround()
-    getScenery.mockReturnValue({ models: [] })
+    getScenery.mockReturnValue({ groundPlace: null, models: [] })
 
     useViewportStore.getState().resetToAppDefault()
 

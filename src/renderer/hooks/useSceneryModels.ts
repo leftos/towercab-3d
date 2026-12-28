@@ -50,6 +50,8 @@ export interface UseSceneryModelsOptions {
  */
 interface SceneryEntry {
   id: string
+  modId: string
+  key: string
   model: Cesium.Model | null
   ready: boolean
   failed: boolean
@@ -110,8 +112,8 @@ function syncHiddenBuildings(
   hiddenRef: RefObject<ReadonlySet<string>>,
   tileset: Cesium.Cesium3DTileset | null,
 ): void {
-  const loadedIds = new Set((drawn?.entries ?? []).filter(({ ready }) => ready).map(({ id }) => id))
-  const keys = hiddenBuildingKeys(drawn?.scenery ?? null, drawn !== null, loadedIds)
+  const loadedKeys = new Set((drawn?.entries ?? []).filter(({ ready }) => ready).map(({ key }) => key))
+  const keys = hiddenBuildingKeys(drawn?.scenery ?? null, drawn !== null, loadedKeys)
   if (sameKeys(keys, hiddenRef.current)) {
     return
   }
@@ -133,7 +135,7 @@ function reportModelError(context: ModelLoadContext, entry: SceneryEntry, error:
   // A texture error leaves the model able to draw, so a ready model stays loaded.
   entry.failed = !entry.ready
   console.error(`[useSceneryModels] Failed to load model ${entry.id} at ${context.scenery.icao}:`, error)
-  if (isDrawn(context)) modService.reportSceneryModelError(context.scenery.modId, entry.id, error)
+  if (isDrawn(context)) modService.reportSceneryModelError(entry.modId, entry.id, error)
 }
 
 /** A model's environment-map harmonics, which Cesium leaves out of its type file. */
@@ -190,12 +192,13 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
 function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, gltf: object): void {
   const flashingLight = model.flashingLight
   if (!flashingLight || markFlashingMaterial(gltf, flashingLight.material) || !isDrawn(context)) return
-  modService.reportSceneryFlashingLightMissing(context.scenery.modId, model.id, flashingLight.material)
+  modService.reportSceneryFlashingLightMissing(model.modId, model.id, flashingLight.material)
 }
 
 /** The load options of one scenery model: its shader, glTF marking and load callbacks. */
 function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel): SceneryModelOptions {
-  const entry: SceneryEntry = { id: model.id, model: null, ready: false, failed: false }
+  const { id, modId, key } = model
+  const entry: SceneryEntry = { id, modId, key, model: null, ready: false, failed: false }
   context.current.entries.push(entry)
   const flashingLight = model.flashingLight
   return {

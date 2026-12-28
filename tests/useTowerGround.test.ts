@@ -83,10 +83,11 @@ let cameras: Record<string, View3dPosition> = {}
 let sceneries: Record<string, LoadedScenery> = {}
 
 function scenery(icao: string, place: { lat: number; lon: number }): LoadedScenery {
-  const model = { id: 'tower', isTower: true, modelUrl: 't.glb', ...place, height: 0, rotation: 0, scale: 1, replacesKeys: [] }
-  const terminal = { ...model, id: 'terminal', isTower: false, lat: place.lat + 0.01 }
+  const names = { id: 'tower', modId: icao, key: `${icao}/tower`, isTower: true, isCab: false }
+  const model = { ...names, modelUrl: 't.glb', ...place, height: 0, rotation: 0, scale: 1, replacesKeys: [] }
+  const terminal = { ...model, id: 'terminal', key: `${icao}/terminal`, isTower: false, lat: place.lat + 0.01 }
   const lists = { models: [terminal, model], removesKeys: [], replacedByTowerMod: [] }
-  return { icao, modId: icao, official: true, cameraPosition: null, ...lists }
+  return { icao, modId: icao, official: true, cameraPosition: null, groundPlace: place, ...lists }
 }
 
 function fakeViewer(terrainProvider: unknown) {
@@ -367,6 +368,57 @@ describe('useTowerGround', () => {
       expect(eyeHeight()).toBeCloseTo(66.5 + 18.1, 6)
       expect(useViewportStore.getState().viewports[0]).toBe(moved)
     })
+  })
+
+  it('samples under the cab of a cab alone, and under the tower where there is one', async () => {
+    const full = scenery('KMRY', TOWER)
+    const [, towerModel] = full.models
+    const cabPlace = { lat: TOWER.lat + 0.002, lon: TOWER.lon + 0.002 }
+    const cab = { ...towerModel, ...cabPlace, id: 'cab', key: 'KMRY/cab', isTower: false, isCab: true }
+    const sampledLat = (call: number) =>
+      Cesium.Math.toDegrees((sampleSpy.mock.calls[call][1] as Cesium.Cartographic[])[0].latitude)
+    sceneries.KMRY = { ...full, groundPlace: cabPlace, models: [cab] }
+    groundAt(66.72)
+    const viewer = fakeViewer({})
+    render(viewer)
+    await flush()
+    expect(sampleSpy).toHaveBeenCalledTimes(1)
+    expect(sampledLat(0)).toBeCloseTo(cabPlace.lat, 9)
+
+    cameras.KMRY = { ...CAMERA }
+    useAirportStore.getState().followDefaultCamera('KMRY', { turnIfUnmoved: false })
+    expect(eyeHeight()).toBeCloseTo(66.72 + 18.1, 6)
+    expect(useAirportStore.getState().towerGround).not.toBeNull()
+
+    sceneries.KMRY = { ...full, models: [cab, towerModel] }
+    render(viewer)
+    await flush()
+    expect(sampledLat(1)).toBeCloseTo(TOWER.lat, 9)
+  })
+
+  it("samples at the scenery's ground place, not under any model", async () => {
+    const place = { lat: TOWER.lat + 0.002, lon: TOWER.lon + 0.002 }
+    sceneries.KMRY = { ...scenery('KMRY', TOWER), groundPlace: place }
+    groundAt(66.72)
+    render(fakeViewer({}))
+    await flush()
+
+    const [at] = sampleSpy.mock.calls[0][1] as Cesium.Cartographic[]
+    expect(Cesium.Math.toDegrees(at.latitude)).toBeCloseTo(place.lat, 9)
+    expect(Cesium.Math.toDegrees(at.longitude)).toBeCloseTo(place.lon, 9)
+    useAirportStore.getState().followDefaultCamera('KMRY', { turnIfUnmoved: false })
+    expect(eyeHeight()).toBeCloseTo(66.72 + 18.1, 6)
+    expect(useAirportStore.getState().towerGround).not.toBeNull()
+  })
+
+  it('samples nothing where the scenery has no ground place, the eye keeping its height over the field', async () => {
+    sceneries.KMRY = { ...scenery('KMRY', TOWER), groundPlace: null }
+    groundAt(66.72)
+    render(fakeViewer({}))
+    await flush()
+
+    expect(sampleSpy).not.toHaveBeenCalled()
+    expect(eyeHeight()).toBeCloseTo(EYE_BY_FIELD, 6)
   })
 
   it('stops listening when it unmounts', () => {

@@ -689,11 +689,11 @@ A tower position (`view3d` in a tower position file, or a tower mod's camera pos
 
 A topdown view ignores the height offset, and one centred on a 2D position or on a followed aircraft does not count from the tower (`towerOfOffsets`, `stores/viewportStore.ts`). Insets stand over the airport's centre at the view origin's height where there is one (`insetTowerHeight`).
 
-A camera's `height`, and the store's `towerHeight`, are over the field elevation. A scenery camera may also give `heightAboveGround`, over the ground drawn under the scenery's tower model. `useTowerGround` (main view only) samples the terrain there, and again on each `terrainProviderChanged`, whether or not 3D buildings are drawn.
+A camera's `height`, and the store's `towerHeight`, are over the field elevation. A scenery camera may also give `heightAboveGround`, over the ground drawn at the scenery's `groundPlace` (its tower model, else its cab; a used cab-only package with a camera brings its own). `useTowerGround` (main view only) samples the terrain there, and again on each `terrainProviderChanged`, whether or not 3D buildings are drawn.
 
 `setTowerGround` keeps the sample in `towerGround` and `defaultEye` resolves through it (`heightOverField`), so readers, a reset and the insets get one field-relative height. A new ground moves the eye up or down and leaves saved offsets, heading and pitch. A live scenery update leaves them too, unless the airport's camera moved: its lat, lon or `height` differs, or `heightAboveGround` changes from one number to another.
 
-Until a real terrain sample, and without a tower model, the camera stands at `height`. A later sample that fails keeps the ground it has.
+Until a real terrain sample, and without a `groundPlace`, the camera stands at `height`. A later sample that fails keeps the ground it has.
 
 ### Bookmark System
 
@@ -876,8 +876,9 @@ CesiumViewer Component Mount
     │      └─ While the positioning wizard is open on the cab's mod, its offsets rewrite the model matrix without reloading the glTF
     │
     ├─ 4d. useSceneryModels(viewer, { scenery, drawn, ... }), returning a getter for the dev harness' `scenery`
-    │      ├─ Just before it, useTowerGround(viewer, mainScenery, customTowerPosition) stands a camera with heightAboveGround on the terrain under the scenery's tower model ("Tower Point and Saved Offsets")
+    │      ├─ Just before it, useTowerGround(viewer, mainScenery, customTowerPosition) stands a camera with heightAboveGround on the terrain at the scenery's groundPlace ("Tower Point and Saved Offsets")
     │      ├─ Draws the airport scenery's models where the viewport draws 3D buildings; the main window reads modService.getScenery through useAirportScenery, an inset reads insetSceneryStore
+    │      ├─ getScenery adds the cab of a user package holding only a cab to the user's other scenery without one, else to the official; getInsetScenery leaves every cab out
     │      ├─ Scenery is loaded on demand. At start the app reads one manifest per installed airport and no model. Only the shown airport's models are requested, and a switch destroys them, one still loading when it lands
     │      │  So the number of airports must change neither the start by more than its manifests nor the memory in use. Code that keeps a reference to a scenery model past its airport breaks this rule
     │      ├─ Cesium's draw lists are such a reference: each pass's command count restarts every frame but its array never shortens, so commands past the count keep a removed model and its memory alive
@@ -995,7 +996,7 @@ globalSettingsStore (shared across devices)
 airportStore
 ├─ currentAirport: Airport | null
 ├─ towerHeight: number (meters above the field elevation)
-├─ towerGround: TowerGround | null (sampled ground under the scenery's tower model)
+├─ towerGround: TowerGround | null (sampled ground at the scenery's groundPlace)
 ├─ customTowerPosition: View3dPosition | null (see "Tower Point and Saved Offsets")
 └─ Used by:
      ├─ CesiumViewer (terrain offset calculation; time zone and longitude for useBuildingLitHour)

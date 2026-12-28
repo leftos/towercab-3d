@@ -31,6 +31,8 @@ const USER = 'mods/scenery/KSFO'
 const OFFICIAL = 'C:/store/scenery/files/KSFO/3'
 const OFFICIAL_ID = 'mods/.official/ksfo'
 const TOWER = 'mods/towers/KSFO'
+const CAB = 'mods/cabs/KSFO'
+const CAB_ID = CAB.toLowerCase()
 
 function camera(height: number) {
   return { lat: 37.6, lon: -122.3, height, heading: 90 }
@@ -55,6 +57,24 @@ function scenery(name: string, cameraHeight?: number): Manifest {
     ],
     ...(cameraHeight === undefined ? {} : { cameraPosition: camera(cameraHeight) }),
   }
+}
+
+const CAB_MODEL = { id: 'cab', role: 'cab', modelFile: 'cab.glb', position: { lat: 37.6, lon: -122.3 }, replaces: [] }
+
+/** A scenery mod that holds only a cab, with a camera when a height is given. */
+function cabOnly(cameraHeight?: number, extra: Manifest = {}): Manifest {
+  return {
+    ...scenery('cab'),
+    models: [CAB_MODEL],
+    ...(cameraHeight === undefined ? {} : { cameraPosition: { ...camera(cameraHeight), heightAboveGround: 5 } }),
+    ...extra,
+  }
+}
+
+/** A full scenery mod with its own cab beside the tower and the terminal. */
+function withCab(name: string, cameraHeight?: number): Manifest {
+  const full = scenery(name, cameraHeight)
+  return { ...full, models: [...(full.models as unknown[]), CAB_MODEL] }
 }
 
 function tower(cameraHeight?: number): Manifest {
@@ -151,7 +171,10 @@ describe('ModService.getScenery', () => {
         models: [
           {
             id: 'tower',
+            modId: USER.toLowerCase(),
+            key: `${USER.toLowerCase()}/tower`,
             isTower: true,
+            isCab: false,
             modelUrl: `${USER}/tower.glb`,
             lat: 37.6,
             lon: -122.3,
@@ -162,7 +185,10 @@ describe('ModService.getScenery', () => {
           },
           {
             id: 'terminal',
+            modId: USER.toLowerCase(),
+            key: `${USER.toLowerCase()}/terminal`,
             isTower: false,
+            isCab: false,
             modelUrl: `${USER}/terminal.glb`,
             lat: 37.61,
             lon: -122.31,
@@ -173,6 +199,7 @@ describe('ModService.getScenery', () => {
           },
         ],
         cameraPosition: null,
+        groundPlace: { lat: 37.6, lon: -122.3 },
         replacedByTowerMod: [],
         removesKeys: [],
       })
@@ -798,5 +825,211 @@ describe('ModService.getDefaultCamera', () => {
     expect((await load({})).getDefaultCamera('KSFO')).toBeNull()
     towerPosition(50, false)
     expect((await load({ [OFFICIAL]: scenery('official') })).getDefaultCamera('KSFO')).toEqual(camera(50))
+  })
+})
+
+describe('ModService and a package that holds only a cab', () => {
+  const userCamera = camera(20)
+  const cabCamera = { ...camera(60), heightAboveGround: 5 }
+  type Service = Awaited<ReturnType<typeof load>>
+
+  function ids(found: { models: { id: string }[] } | null | undefined): string[] | undefined {
+    return found?.models.map((model) => model.id)
+  }
+
+  /** Runs the check with the mods discovered in the order given, then reversed. */
+  async function inEitherOrder(mods: Record<string, Manifest>, check: (service: Service) => void): Promise<void> {
+    for (const entries of [Object.entries(mods), Object.entries(mods).reverse()]) {
+      check(await load(Object.fromEntries(entries)))
+    }
+  }
+
+  it('takes the place of the cab of official scenery, joining the removed buildings', async () => {
+    const official = { ...withCab('official'), removes: ['way/1', 'way/2'] }
+    const service = await load({ [OFFICIAL]: official, [CAB]: cabOnly(undefined, { removes: ['way/2', 'way/3'] }) })
+    const found = service.getScenery('KSFO')
+    expect(found).toMatchObject({ icao: 'KSFO', modId: OFFICIAL_ID, official: true, replacedByTowerMod: [] })
+    expect(found?.models.map(({ id, modId, key, isCab }) => [id, modId, key, isCab])).toEqual([
+      ['tower', OFFICIAL_ID, `${OFFICIAL_ID}/tower`, false],
+      ['terminal', OFFICIAL_ID, `${OFFICIAL_ID}/terminal`, false],
+      ['cab', CAB_ID, `${CAB_ID}/cab`, true],
+    ])
+    expect(found?.removesKeys).toEqual(['w1', 'w2', 'w3'])
+  })
+
+  it('is added to official scenery that has no cab', async () => {
+    const service = await load({ [OFFICIAL]: scenery('official'), [CAB]: cabOnly() })
+    expect(ids(service.getScenery('KSFO'))).toEqual(['tower', 'terminal', 'cab'])
+  })
+
+  it("leaves a user's full scenery without a cab alone over official scenery with one", async () => {
+    const service = await load({ [USER]: scenery('user'), [OFFICIAL]: withCab('official') })
+    expect(service.getScenery('KSFO')?.modId).toBe(USER.toLowerCase())
+    expect(ids(service.getScenery('KSFO'))).toEqual(['tower', 'terminal'])
+  })
+
+  it("is added to a user's full scenery that has no cab, in either discovery order", async () => {
+    await inEitherOrder({ [USER]: scenery('user'), [CAB]: cabOnly() }, (service) => {
+      expect(service.getScenery('KSFO')?.modId).toBe(USER.toLowerCase())
+      expect(ids(service.getScenery('KSFO'))).toEqual(['tower', 'terminal', 'cab'])
+      expect(service.getModLoadingResult().errors).toEqual([])
+    })
+  })
+
+  it("is not used beside a user's scenery with its own cab, which is listed once, in either order", async () => {
+    await inEitherOrder({ [USER]: withCab('user', 20), [CAB]: cabOnly(60) }, (service) => {
+      expect(service.getScenery('KSFO')?.models.map((model) => model.key)).toEqual(
+        ['tower', 'terminal', 'cab'].map((id) => `${USER.toLowerCase()}/${id}`),
+      )
+      expect(service.getDefaultCamera('KSFO')).toEqual(userCamera)
+      expect(service.getModLoadingResult().errors).toEqual([
+        {
+          path: CAB,
+          error: `The scenery mod ${USER} already has a tower cab for KSFO, so this one is not used.`,
+          fix: 'Switch one of the two off in Your mods.',
+          type: 'scenery',
+        },
+      ])
+    })
+  })
+
+  it('alone is the scenery drawn, gives insets no model and is no user scenery', async () => {
+    const service = await load({ [CAB]: cabOnly() })
+    const found = service.getScenery('KSFO')
+    expect(found).toMatchObject({ modId: CAB_ID, official: false })
+    expect(ids(found)).toEqual(['cab'])
+    expect(service.getScenery('ksfo')).toBe(found)
+    expect(service.hasUserScenery('KSFO')).toBe(false)
+    expect(service.getInsetScenery('KSFO')).toMatchObject({ models: [], removesKeys: [] })
+  })
+
+  it('of two, gives the later by id and lists the clash', async () => {
+    const [first, last] = ['mods/cabs/a', 'mods/cabs/b']
+    await inEitherOrder({ [first]: cabOnly(), [last]: cabOnly() }, (service) => {
+      expect(service.getScenery('KSFO')?.modId).toBe(last)
+      expect(service.getModLoadingResult().errors).toEqual([
+        {
+          path: first,
+          error: `Two scenery mods for KSFO: ${first} and ${last}. Using ${last}`,
+          fix: 'Keep one: delete the folder of the other, or switch it off in Your mods.',
+          type: 'scenery',
+        },
+      ])
+    })
+  })
+
+  it('switched off leaves the other scenery as it is, with no error', async () => {
+    const official = await load({ [OFFICIAL]: scenery('official'), [CAB]: cabOnly() }, [CAB_ID])
+    expect(ids(official.getScenery('KSFO'))).toEqual(['tower', 'terminal'])
+    const user = await load({ [USER]: withCab('user'), [CAB]: cabOnly() }, [CAB_ID])
+    expect(user.getScenery('KSFO')?.modId).toBe(USER.toLowerCase())
+    expect(user.getModLoadingResult().errors).toEqual([])
+  })
+
+  it('gives the same combined object until the official scenery is read again', async () => {
+    const service = await load({ [OFFICIAL]: scenery('official'), [CAB]: cabOnly() })
+    const first = service.getScenery('KSFO')
+    expect(first).not.toBeNull()
+    expect(service.getScenery('ksfo')).toBe(first)
+    const update = 'C:/store/scenery/files/KSFO/4'
+    serve({ [update]: { ...scenery('official'), removes: ['way/5'] }, [CAB]: cabOnly() })
+
+    await service.reloadOfficialScenery('KSFO')
+
+    const next = service.getScenery('KSFO')
+    expect(next).not.toBe(first)
+    expect(next?.removesKeys).toEqual(['w5'])
+    expect(ids(next)).toEqual(['tower', 'terminal', 'cab'])
+    expect(next?.models[2].modId).toBe(CAB_ID)
+  })
+
+  it('never reaches an inset, nor does the cab of the scenery itself', async () => {
+    const cases = [
+      { [OFFICIAL]: withCab('official') },
+      { [USER]: withCab('user') },
+      { [OFFICIAL]: scenery('official'), [CAB]: cabOnly() },
+    ]
+    for (const mods of cases) {
+      expect(ids((await load(mods)).getInsetScenery('KSFO'))).toEqual(['tower', 'terminal'])
+    }
+  })
+
+  it('gives its camera first, and leaves the order as it was when it has none', async () => {
+    towerPosition(30, true)
+    const user = { [USER]: scenery('user', 20) }
+    const official = { [OFFICIAL]: scenery('official', 40) }
+    for (const base of [user, official]) {
+      expect((await load({ ...base, [CAB]: cabOnly(60) })).getDefaultCamera('KSFO')).toEqual(cabCamera)
+    }
+    expect((await load({ ...official, [CAB]: cabOnly() })).getDefaultCamera('KSFO')).toEqual(camera(30))
+    expect((await load({ ...user, [CAB]: cabOnly() })).getDefaultCamera('KSFO')).toEqual(userCamera)
+    towerPosition(50, false)
+    expect((await load({ ...official, [CAB]: cabOnly() })).getDefaultCamera('KSFO')).toEqual(camera(40))
+    expect((await load({ [CAB]: cabOnly() })).getDefaultCamera('KSFO')).toEqual(camera(50))
+  })
+
+  it('is left out with the tower model while a tower mod is on', async () => {
+    const service = await load({ [OFFICIAL]: scenery('official'), [CAB]: cabOnly(), [TOWER]: tower() })
+    const found = service.getScenery('KSFO')
+    expect(ids(found)).toEqual(['terminal'])
+    expect(found?.replacedByTowerMod).toEqual(['w123', 'r456'])
+  })
+
+  /** Official scenery with no tower, whose cab replaces a building. */
+  const officialCab = {
+    ...scenery('official'),
+    models: [(scenery('official').models as unknown[])[1], { ...CAB_MODEL, replaces: ['way/123'] }],
+  }
+
+  it("keeps the buildings of a cab hidden where another package's cab takes its place", async () => {
+    const service = await load({ [OFFICIAL]: officialCab, [CAB]: cabOnly() })
+    expect(service.getScenery('KSFO')?.removesKeys).toEqual(['w123'])
+  })
+
+  it('keeps the buildings of a cab hidden in an inset and under a tower mod', async () => {
+    const inset = (await load({ [OFFICIAL]: officialCab })).getInsetScenery('KSFO')
+    expect(ids(inset)).toEqual(['terminal'])
+    expect(inset?.removesKeys).toEqual(['w123'])
+    const underTower = (await load({ [OFFICIAL]: officialCab, [TOWER]: tower() })).getScenery('KSFO')
+    expect(ids(underTower)).toEqual(['terminal'])
+    expect(underTower?.removesKeys).toEqual(['w123'])
+  })
+
+  it('alone hides in an inset the buildings it removes and replaces', async () => {
+    const cab = cabOnly(undefined, { removes: ['way/5'], models: [{ ...CAB_MODEL, replaces: ['way/6'] }] })
+    const service = await load({ [CAB]: cab })
+    const inset = service.getInsetScenery('KSFO')
+    expect(inset?.models).toEqual([])
+    expect(inset?.removesKeys).toEqual(['w5', 'w6'])
+    const found = service.getScenery('KSFO')
+    expect(service.getScenery('KSFO')).toBe(found)
+    expect(ids(found)).toEqual(['cab'])
+    expect(found?.removesKeys).toEqual(['w5'])
+  })
+
+  it('counts the ground from under the package whose camera is used', async () => {
+    const towerPlace = { lat: 37.6, lon: -122.3 }
+    const cabPlace = { lat: 37.62, lon: -122.32 }
+    const cab = (height?: number) => cabOnly(height, { models: [{ ...CAB_MODEL, position: cabPlace }] })
+    const official = { [OFFICIAL]: scenery('official', 40) }
+    const groundOf = async (mods: Record<string, Manifest>) => (await load(mods)).getScenery('KSFO')?.groundPlace
+
+    expect(await groundOf({ ...official, [CAB]: cab(60) })).toEqual(cabPlace)
+    expect(await groundOf({ ...official, [CAB]: cab() })).toEqual(towerPlace)
+    expect(await groundOf({ [CAB]: cab() })).toEqual(cabPlace)
+    expect(await groundOf({ ...official, [CAB]: cab(60), [TOWER]: tower() })).toBeNull()
+  })
+
+  it("keeps the base camera's ground place where the cab it counted from is taken out", async () => {
+    const base = { ...officialCab, cameraPosition: { ...camera(40), heightAboveGround: 5 } }
+    const other = cabOnly(undefined, { models: [{ ...CAB_MODEL, position: { lat: 37.62, lon: -122.32 } }] })
+    const service = await load({ [OFFICIAL]: base, [CAB]: other })
+    expect(service.getScenery('KSFO')?.groundPlace).toEqual({ lat: 37.6, lon: -122.3 })
+  })
+
+  it('has no ground place where the camera package has neither tower nor cab', async () => {
+    const terminalOnly = { ...scenery('official', 40), models: [(scenery('official').models as unknown[])[1]] }
+    const service = await load({ [OFFICIAL]: terminalOnly, [CAB]: cabOnly() })
+    expect(service.getScenery('KSFO')?.groundPlace).toBeNull()
   })
 })

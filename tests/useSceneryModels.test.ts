@@ -177,7 +177,10 @@ function fakeTileset() {
 function sceneryModel(id: string, replacesKeys: string[]): LoadedSceneryModel {
   return {
     id,
+    modId: '',
+    key: id,
     isTower: false,
+    isCab: false,
     modelUrl: `${id}.glb`,
     lat: 37.6,
     lon: -122.3,
@@ -189,12 +192,14 @@ function sceneryModel(id: string, replacesKeys: string[]): LoadedSceneryModel {
 }
 
 function sceneryAt(icao: string, models: LoadedSceneryModel[], removesKeys: string[] = []): LoadedScenery {
+  const modId = `mods/scenery/${icao.toLowerCase()}`
   return {
     icao,
-    modId: `mods/scenery/${icao.toLowerCase()}`,
+    modId,
     official: false,
-    models,
+    models: models.map((model) => ({ ...model, modId, key: `${modId}/${model.id}` })),
     cameraPosition: null,
+    groundPlace: null,
     removesKeys,
     replacedByTowerMod: [],
   }
@@ -369,6 +374,26 @@ describe('useSceneryModels', () => {
         fix: 'Check the model file of "terminal": it may be missing or damaged.',
         type: 'scenery',
       },
+    ])
+  })
+
+  it('lists a failing cab under the package it came from', async () => {
+    loadSpy.mockImplementation(async (load: LoadOptions) => {
+      if (load.url !== 'asset:room.glb') return fakeModel(load)
+      load.gltfCallback?.({ materials: [] })
+      throw new Error('bad glTF')
+    })
+    const combined = sceneryAt('KCAB', [sceneryModel('tower', ['w1'])])
+    const modId = 'mods/cabs/kcab'
+    const flashingLight = { material: 'lamp', flashesPerMinute: 30 }
+    const cab = { ...sceneryModel('room', []), modId, key: `${modId}/room`, isCab: true, flashingLight }
+    render({ scenery: { ...combined, models: [...combined.models, cab] } })
+    await flush()
+
+    const errors = modService.getModLoadingResult().errors.filter(({ error }) => error.startsWith('Model "room"'))
+    expect(errors.map(({ path, error }) => [path, error])).toEqual([
+      [modId, 'Model "room": no glowing material is named "lamp", so nothing flashes'],
+      [modId, 'Model "room" failed to load: bad glTF'],
     ])
   })
 

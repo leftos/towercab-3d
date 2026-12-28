@@ -23,6 +23,7 @@ function sceneryAt(icao: string): LoadedScenery {
     official: true,
     models: [],
     cameraPosition: null,
+    groundPlace: null,
     removesKeys: ['w1'],
     replacedByTowerMod: [],
   }

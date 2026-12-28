@@ -146,7 +146,7 @@ Each inset reads it through `window.parent` in `preRender` (`readMainLightning`)
 
 ## Airport Scenery
 
-Inset windows load no mods, so they draw no tower cab, and the main window sends them the airport's scenery inside `airport-update`. `modService.getInsetScenery` returns a copy whose model URLs load in any window, and it keeps the scenery's own tower model even where a tower mod replaces it in the main view.
+Inset windows load no mods, so they draw no tower mod, and the main window sends them the airport's scenery inside `airport-update`. `modService.getInsetScenery` returns a copy whose model URLs load in any window, and it keeps the scenery's own tower model even where a tower mod replaces it in the main view. It leaves out the scenery's cab, whose replaced buildings join the removed ones.
 
 `useInsetStoreSync` puts it in `insetSceneryStore`, dropping a copy equal to the one held so the models do not reload. The inset draws it while its 3D buildings setting and **Show 3D Buildings** are both on.
 

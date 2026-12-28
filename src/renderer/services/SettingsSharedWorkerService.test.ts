@@ -40,6 +40,7 @@ const KSFO_SCENERY: LoadedScenery = {
   official: true,
   models: [],
   cameraPosition: null,
+  groundPlace: null,
   removesKeys: ['w1'],
   replacedByTowerMod: [],
 }

@@ -129,7 +129,10 @@ export interface SceneryModManifest {
  */
 export interface LoadedSceneryModel {
   id: string
+  modId: string // the package it came from
+  key: string // `${modId}/${id}`, unique across packages
   isTower: boolean
+  isCab: boolean // the room inside the control tower
   modelUrl: string
   lat: number
   lon: number
@@ -149,6 +152,7 @@ export interface LoadedScenery {
   official: boolean // official scenery from the host's store, not the user's own mod
   models: LoadedSceneryModel[]
   cameraPosition: View3dPosition | null
+  groundPlace: { lat: number; lon: number } | null // the place the camera's height counts from
   removesKeys: string[] // OSM buildings that no longer exist, in the form of `replacesKeys`
   replacedByTowerMod: string[] // `replacesKeys` of the tower model a tower mod stands in for
 }
