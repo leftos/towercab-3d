@@ -114,21 +114,23 @@ Read in the app for this brief, metres elevation. The app's own height over the 
 | Roof edge | one upright trim 0.30 m high all round, on gables and eaves | M |
 | Door opening | v **14.9 to -21.7**, head **8.55** | M, 0.15 m |
 | Leaves, faces at u | **-21.75, -21.33, -20.90, -20.45, -19.98, -19.5** from the north, each 6.1 m wide | L; the last from one return |
-| Lamps over the door | boxes 0.6 by 0.25 by 0.2 m on the front, v 8.65 and -11.3, middle at h 9.75 | M |
+| Lamps over the door | boxes 0.6 by 0.25 by 0.2 m on the front, v **9.25 and -10.0**, middle at h **9.65** | M, three frames within 0.15 m |
 | Lamp on the north wall | the same, u -12.4, h 5.4 | M |
 
 - **Soffit** 0.3 m wide under the trim, rising 0.05 m to the wall.
 - **Upright ribs** 0.308 m apart on all walls, leaves and jambs (M, from two frames).
 - **Each step between two leaves** is an upright face turned to the south, in `cream_plain` at tone 0.55. The line between two leaves has no gap.
-- **The head's underside** runs back to each leaf and rises 0.1 m on the way. The leaves end 0.05 m above it.
-- **Floor before the leaves** (S): from the leaves out to u -22.45, h 0.30 falling to 0.25, jamb to jamb, its front running down as the skirt. The drawn ground there holds the real roof's white edge. It does not run on behind the leaves.
-- **Downpipes:** dark upright lines 0.12 m wide, flush, on the north wall at u 9.1 and -8.2 and at both of its corners (M); the same on the south wall (S).
+- **Leaves** at tone 0.93 of the wall over them, with a dark line 0.08 m wide down the southern edge of each, at 0.55, and one 0.12 m wide beside the southern jamb, at 0.25 (M, two frames of the walk). From the cab and from the front the steps themselves are out of sight, and without the lines the door cannot be told from the wall.
+- **Soft shade under the head:** 0.80 on the northern leaf to 0.60 on the southern one and on the southern jamb, gone 0.65 to 1.5 m lower.
+- **The head's underside** runs back to each leaf and rises 0.1 m on the way. The leaves end 0.05 m above it. It is as light as the wall, 0.94 in the walk at 266 s: `trim_white` in a cream tint (1.0, 0.97, 0.88), since the wall's own cream at tone 1.0 stays 6 L\* under the wall in the app.
+- **Floor before the leaves** (S): from the leaves out to u -22.45, h 0.30 falling to 0.25, jamb to jamb, its front running down as the skirt. The drawn ground there holds the real roof's white edge. It does not run on behind the leaves. Tone 0.16, its front 0.55: the film of June 2026 shows no dark line under the door.
+- **Downpipes:** dark upright lines 0.12 m wide, flush, on the north wall at u 9.1 and -8.2 and 0.15 m from both of its corners (M); the same on the south wall (S).
 
-**High windows:** 1.76 m wide, h 8.22 to 9.05, two lights with a pale upright between them. **Awnings:** closed boxes 3.8 m wide from the wall outward, 0.35 m high, top 9.38 falling 0.05 outward, dark grey.
+**High windows:** 1.76 m wide, h 8.22 to 9.05, two lights with a pale upright between them. **Awnings:** closed boxes **3.25 m** wide (L 3.2 to 3.5, M 3.1 and 3.2) from the wall outward, 0.35 m high, top 9.38 falling 0.05 outward, dark grey. Their upper 0.06 m is a thin lip; the box under it ends 0.2 m behind the lip's front and 0.1 m inside its ends, since the lidar ends there.
 
 | Wall | Middles of the windows | Middles of the awnings | Awning's front | Basis |
 |---|---|---|---|---|
-| North | u -12.4, -5.9, 0.6, 7.1, 13.6 | u -12.7, -6.1, 0.3, 6.9, 13.0 | v 23.65 | M; L for the awnings |
+| North | u -12.4, -5.9, 0.6, 7.1, 13.6 | u **-12.35, -5.9, 0.4, 6.8, 13.25** | v 23.65 | M; L for the awnings |
 | South | as the awnings | u -12.0, -6.0, 1.0, 7.0, 14.0 | v -24.45 | L; windows I |
 | Back | as the awnings | v -16.9, -9.2, 9.1, 16.2 | u 24.65 | L; windows I |
 
@@ -150,7 +152,7 @@ One roof plane, h = 7.31 - 0.1253 (v - 23.0), from the hall's wall to the road (
 | **Band, north end** | top v 50.2, foot v **49.95** | to 2.95 | M |
 | **Band of the west part** | west face u -5.4; north face top v 30.05, foot v **29.65** | from the roof down to **5.47**, level | M |
 
-- **Band:** upright ribs 0.307 m apart on every side but one: the west part's north face is smooth (M). A plain strip 0.15 m high under the roof, one step lighter.
+- **Band:** upright ribs 0.307 m apart on every side but one: the west part's north face is smooth (M). A plain strip 0.15 m high under the roof, one step lighter, and another 0.17 m wide down both sides of each leaning edge. A pale line 0.05 m high runs along the foot of its west faces, `trim_white` at 0.80 (M, the walk at 300 s).
 - **Soffits** at the band's foot, level with it, rising 0.05 m to the wall.
 - **Walls under the main band:** west u 2.30, north v 48.75, east u 21.9 (M west and north, L east).
 
@@ -162,14 +164,19 @@ One roof plane, h = 7.31 - 0.1253 (v - 23.0), from the hall's wall to the road (
 | 40.75 to 38.2 | Ribbed wall, 0.3 m farther back |
 | 38.2 to 35.9 | Glass: uprights at both ends and 37.1; level bars at 2.10 and 0.85; foot 0.15 |
 | 35.9 to 33.3 | Ribbed wall |
-| 33.3 to 30.6 | Glass as before, uprights at both ends and 31.95. Its south end is hidden by a bush (F) |
-| 30.6 to 29.4 | Ribbed wall |
+| 33.3 to 27.4 | Glass as before, uprights at 33.3, 32.15, 30.97, 29.8, 28.6 and 27.4. It runs on under the west part to the back of the recess |
 
-- **North side:** glass from u 2.3 to 21.9 in bays of 1.4 m, with the same two level bars (M that it is all glass, F the bays). A door in the third bay from the west and one in the third from the east, no level bar in it below 2.1.
+- **North side:** glass from u 2.3 to 21.9 in **18 bays of 1.09 m**, with the same two level bars (M: ten of them in the walk at 300 s are 1.08 m wide). A door in the third bay from the west and one in the third from the east, no level bar in it below 2.1.
 - **East side:** glass from v 48.75 to 41.9 in five bays (F), then ribbed wall.
-- **Corner posts** 0.2 m square, pale, from the ground to the soffit, 0.1 m outside the glass at both road corners (M).
-- **Frames** 0.07 m wide, pale, drawn in the image.
-- **West part under its band:** walls at u -5.3 and v 29.4. Upper windows h 4.47 to 5.35, two lights each: north side middles u -0.4, -2.45 and -4.55, 1.0 m wide; west side v 25.0 to 26.65 (M). Below them plain ribbed wall: bushes hide it.
+- **Corner posts** **0.12 m** square, pale, from the ground to the soffit, at both road corners: their middle 0.15 m before the road front's glass and 0.06 m before the side's (M: 0.10 and 0.11 m wide in two frames).
+- **A third post** of the same size on the west part's west wall at v 29.0, from the band's soffit to the ground (M: the walk at 236, 252 and 262 s; below h 3.8 hidden, F).
+- **Frames** 0.07 m wide, as pale as the posts by day, drawn in the image.
+- **West part under its band:** walls at u -5.3 and v 29.4. Upper windows h 4.47 to 5.35 in a pale frame: north side middles u -0.4, -2.45 and -4.55, 1.0 m wide, one light each; west side v 25.0 to 26.65, two lights (M).
+- **Recess under the west part** (L and M): its upper storey ends at h 2.95, level with the main band's foot, and the ground floor stands back to v **27.4**, open to the north and the west. South of v 27.4 the west wall runs down to the ground.
+  - The upper storey is smooth from u 0.75 on west, and so is the west wall down to the ground (M, the walk at 236 s).
+  - Proof: lidar returns from the ground lie under the storey in to v 27.2. The walk of 6 July 2025 shows the glass front with its door at 236 s (crop 380, 470, 640, 610) and the glass of the west side running on past v 29.4 at 252 s.
+  - Its wall: glass from u 2.3 to -1.2, uprights at 1.0 and 0.0, the door between them (0.3 m), level bars as in the small groups; ribbed wall west of that, where a bush hides it (S).
+  - Floor in the paint of the one before the door leaves, h 0.30 falling to 0.25 at the open side; ceiling from h 2.95 at both open sides, rising 0.05 m a metre inward (chosen).
 - **All glass and walls of the wing run on as skirt.** The real pavement there lies at h -0.3 to -0.45, and the drawn one at -0.1 or -0.4.
 
 ## South wing, shed
@@ -179,7 +186,8 @@ One roof plane, h = 7.31 - 0.1253 (v - 23.0), from the hall's wall to the road (
 | South wing | u -4.4 to 23.0, v -31.3 to the hall | 5.22 at v -23.7 falling to 3.94, slope 0.1706 | L |
 | Its walls | 0.3 m inside the roof's edge, trim 0.25 m high | plain, three doors 1.0 by 2.1 m on the south side at u 0, 9 and 18 | S |
 | **Shed** | roof u -32.3 to -25.0, v 14.9 to 22.05, ridge along v 18.45 | ridge **4.37**, eaves 3.41 | L |
-| Its walls | 0.15 m inside, a roller door v 17.0 to 20.2, h 0 to 3.1, on the apron side | | M |
+| Its roof | 24 lines from ridge to eave, 0.308 m apart and 0.07 m wide, `roof_white` at 0.72 | | M, the walk at 252 and 266 s |
+| Its walls | ribbed like the hall (M on the gable, S on the long walls), 0.15 m inside at the eaves, 0.03 m at the gables (M, two frames), dark strips 0.12 m wide at the corners of both long walls (M), a roller door v 17.0 to 20.2, h 0 to 3.1, on the apron side | | M |
 | Flat link behind it | u -25.0 to -22.3, v 15.2 to 21.3 | 2.57 | L |
 
 # Butler Hangar
@@ -322,21 +330,21 @@ All opaque and single-sided. Metallic 0. "Sun" and "shade" are L\* on the app's 
 
 | Material | Used on | Base colour | Roughness | Reflection | Sun | Shade |
 |---|---|---|---|---|---|---|
-| `cream_ribbed` | Walls of hall and south wing, leaves, jambs | `#D7D2C1` | 0.55 | 1 | 60 to 68, C\* 6 to 10 | 32 to 44 |
-| `cream_plain` | Leaf steps at 0.55, head's underside at 0.60, shed, soffits at 0.80 | the same | 0.60 | 1 | the same | |
-| `trim_white` | Roof edges, corner posts, uprights of the high windows | `#DCDDDA` | 0.60 | 1 | 62 to 70 | |
-| `roof_white` | Hall and shed roofs; skylights at 0.70; **floor before the leaves at 0.10, its front at 0.18** | `#DCDDDA` | 0.90 | 1 | 64 to 72 | |
+| `cream_ribbed` | Walls of hall, south wing and shed, leaves, jambs | `#CBC7B9` | 0.55 | 1 | 60 to 68, C\* 4 to 8 | 32 to 44 |
+| `cream_plain` | Leaf steps at 0.55, soffits at 0.80, undersides, link | the same | 0.60 | 1 | the same | |
+| `trim_white` | Roof edges, corner posts, uprights of the high windows; head's underside in a cream tint | `#DCDDDA` | 0.60 | 1 | 62 to 70 | |
+| `roof_white` | Hall and shed roofs; skylights at 0.70; lines of the shed's roof at 0.72; **floor before the leaves at 0.16, its front at 0.55** | `#DCDDDA` | 0.90 | 1 | 64 to 72 | |
 | `roof_grey` | Roofs of both wings, link | `#B4B9BC` | 0.90 | 1 | 50 to 58 | |
-| `grey_ribbed` | Band and walls of the north wing | `#7D818A` | 0.55 | 1 | 32 to 42, C\* under 8 | 14 to 26 |
-| `grey_plain` | Smooth band face, awnings, downpipes, lamp boxes; strip under the wing's roof at 1.0, all else at 0.85 | `#8C9098` | 0.60 | 1 | 34 to 44 | |
-| `shop_glass` | All glass of the north wing | `#161C20` at the foot to `#2A3338` at the head, frames `#9A9FA5` | 0.12 | 2 | 12 to 35 | |
+| `grey_ribbed` | Band and walls of the north wing | `#777A82` | 0.55 | 1 | 32 to 42, C\* under 8 | 14 to 26 |
+| `grey_plain` | Smooth band face, smooth walls, awnings, downpipes, lamp boxes; strips at the band's edges at 1.0, awnings at 0.55, corner strips of the shed at 0.20, lamp boxes at 0.15, all else at 0.85 | `#868A92` | 0.60 | 1 | 34 to 44 | |
+| `shop_glass` | All glass of the north wing | `#1E262B` at the foot to `#2A3338` at the head, frames `#C3C7CA` | 0.12 | 2 | 8 to 35 | |
 | `hangar_glass` | High windows of the hall, upper windows of the wing's west part. No image | `#161C20` | 0.15 | 0.35 | 6 to 20 | |
 | `solar` | Panel rows | `#3A414B` | 0.85 | 1 | 14 to 26 | |
 | `door_lamp` | Three lenses | `#D9DAD8` | 0.40 | 1 | | |
 
 | Where the colour comes from | Reading |
 |---|---|
-| Cream | Film of 7 June 2026: 0.98 of the light of the tower's white wall in the same frame, and 6 more in chroma. The low sun makes both yellow. In noon light on 6 July 2025 the front is `#AEB0AF`, nearly neutral. The dossier's `#E3DCC3` is that evening sun |
+| Cream | Film of 7 June 2026: 0.98 of the light of the tower's white wall in the same frame, and 6 more in chroma. The low sun makes both yellow. In noon light on 6 July 2025 the front is `#AEB0AF`, nearly neutral. At noon its chroma is about 1. The dossier's `#E3DCC3` is that evening sun |
 | Wing roofs | NAIP 2020 and 2022: 0.67 to 0.71 of the light of the hall roof |
 | Grey band | 6 July 2025: 0.28 of the light of the hall's wall facing the same way |
 | Shed roof | NAIP: as light as the hall's |
@@ -361,8 +369,8 @@ All opaque and single-sided. Metallic 0. "Sun" and "shade" are L\* on the app's 
 | Model | Image | Holds |
 |---|---|---|
 | Vine Jet | Ribs, relief, 512 by 512 | Sixteen upright ribs in 4.93 m, strength 0.25; read by cream and grey alike |
-| Vine Jet | Shop glass, colour, 512 by 512 | One bay with its frames, six panes up to 3 L\* apart |
-| Vine Jet | Shop glass, light, 512 by 512 | The same bay lit, frames black |
+| Vine Jet | Shop glass, colour, 512 by 512 | Five bays of three panes with their frames, the panes up to 3 L\* apart |
+| Vine Jet | Shop glass, light, 512 by 512 | The same bays lit, two of the five at half over their whole height, frames black |
 | Butler | Ribs, relief, 512 by 512 | Sixteen ribs in 6.56 m, strength 0.25 |
 | Butler | Ribs, colour, 512 by 512 | White with sixteen lines 0.06 m wide at 0.80 |
 
@@ -376,7 +384,8 @@ No night photo shows either hangar. All of it is **S**.
 | Light | Build |
 |---|---|
 | Vine Jet, three wall lamps | Lens 0.4 by 0.15 m on the box's lower front edge, turned 45 degrees down: (0.66, 0.70, 0.80) |
-| Vine Jet, shop glass on the west, north and east side | **0.35 of neutral: (0.35, 0.29, 0.22)** at the head falling to 0.65 of that at the foot. Two panes in five at half of it. Frames 0 |
+| Vine Jet, shop glass on the west, north and east side | **0.35 of neutral: (0.35, 0.29, 0.22)** at the head falling to 0.65 of that at the foot. Two bays in five at half of it, from head to foot. Frames 0 |
+| Vine Jet, glass of the recess | Half the shop front's: 0.175 of neutral on every pane |
 | High windows, the west part's upper windows, everything else | 0 |
 | **Butler** | **Dark.** Its four lamps are built, but nothing shows them lit. No material glows |
 
@@ -427,9 +436,9 @@ The cab cameras, V2 to V5, V7 to V9, B2, B4, B5 and B7 were tried in the app for
 | Still | Camera | Compare with |
 |---|---|---|
 | **V1. From the cab** | Eye -62.7, 51.1, 19.96; aimed at 0, 5, 6, 60 wide; and at -12, 22, 6 and 5, 40, 4, 15 wide. Day, dusk, night | The ten things. **The main view** |
-| **V2. North wall and front** | Solved, 2.5 px: eye -53.99, 85.10, 2.00; yaw -66.41, pitch 0.70, roll -0.07; focal 1687; crop 0, 280, 1300, 600. Sun on bearing 200, 70 up | [Walk of 6 July 2025](https://www.youtube.com/watch?v=mhd3l5s0zXQ) at 252 s. Check: ridge 1061, 333; corner 867, 359; shed's apex 1123, 501 |
-| **V3. Leaves and awnings** | Solved, 1.4 px: eye -48.52, 67.56, 1.82; yaw -75.16, pitch 1.06, roll 0.20; focal 1667; crop 0, 240, 1000, 560. The same sun | The same film at 266 s. Check: ridge 787, 285; corner 509, 284; south eave 934, 420 |
-| **V4. North wing** | Solved, 3.7 px: eye -32.23, 56.62, 2.00; yaw -24.38, pitch 0.20, roll -0.07; focal 1503; crop 500, 200, 1920, 800. The same sun | The same film at 280 s. Check: road corner 591, 457; band's south end 1314, 389; west part's corner 1518, 356 |
+| **V2. North wall and front** | Solved again on the whole building, 6 px: eye -55.42, 87.34, 1.51; yaw -66.06, pitch 1.03, roll -0.02; focal 1754; crop 0, 280, 1300, 600. Sun on bearing 200, 70 up | [Walk of 6 July 2025](https://www.youtube.com/watch?v=mhd3l5s0zXQ) at 252 s. Check: ridge 1061, 333; corner 867, 359; shed's apex 1123, 501 |
+| **V3. Leaves and awnings** | Solved again, 6 px: eye -49.59, 68.85, 1.51; yaw -74.37, pitch 1.27, roll -0.32; focal 1714; crop 0, 240, 1000, 560. The same sun | The same film at 266 s. Check: ridge 787, 285; corner 509, 284; south eave 934, 420 |
+| **V4. North wing** | Solved again, 5 px: eye -36.83, 59.93, 1.35; yaw -25.97, pitch 1.12, roll -0.18; focal 1760; crop 500, 200, 1920, 800. The same sun | The same film at 280 s. Check: road corner 591, 457; band's south end 1314, 389; west part's corner 1518, 356 |
 | **V5. Front, square on** | Solved, 3.3 px: eye -204.43, 20.16, 3.82; yaw 2.84, pitch 2.26, roll -0.36; focal 1720; crop 1000, 480, 1500, 670. Sun on bearing 285, 18 up | [Departure film of 7 June 2026](https://www.youtube.com/watch?v=G4t1X10SkmU) at 116 s. Check: ridge 1241, 508; eaves 1023, 545 and 1467, 542 |
 | V6. Plan | Straight down, 100 m wide, middle 0, 9 | NAIP 2020 and 2022: skylights, solar rows, wings |
 | V7. Close | Eye -20, 62, 2; aimed at 5, 45, 2.5; 60 wide | The walk at 300 s: leaning band, soffit, frames, post |
@@ -470,11 +479,11 @@ On the GLB read back from disk, beside `measure.standard` and `hidden_levels`. A
 - **GV4. Leaves:** level rays along +u at h 4 and v 11.8, 5.7, -0.4, -6.5, -12.6, -18.7 meet `cream_ribbed` at the six faces of the table, within 0.03. At h 8.8 all meet the front at -22.3. At v 16 and -22.5, h 4, the wall at -22.3.
 - **GV5.** Rays down from h 5, 0.2 m before each leaf, meet the floor at 0.25 to 0.30.
 - **GV6. Band:** level rays along +u at h 3.05 and v 32, 40, 48 meet `grey_ribbed` at u 2.05; at h 2.7, v 47.9 and 37.5 `shop_glass` at u 2.30. Along -v at u 12: band at v 50.18 at h 3.85 and at v 49.97 at h 3.05; glass at v 48.75 at h 2.5.
-- **GV7.** West part: along +u at v 26, band at h 5.6, wall at u -5.3 below h 5.4.
-- **GV8.** Counts: 6 leaves, 14 awnings, 14 high windows, 4 upper windows in the west part, 10 skylights, 13 solar slabs, 3 lamps, 2 corner posts.
+- **GV7.** West part: along +u at v 26, band at h 5.6, smooth wall at u -5.3 below h 5.4. In the recess at u -2.5, v 28.5: floor at 0.27, ceiling at 3.00; its wall at v 27.4, glass at u 0.5 and ribbed at u -3.
+- **GV8.** Counts: 6 leaves, 14 awnings, 14 high windows, 4 upper windows in the west part, 10 skylights, 24 lines on the shed's roof, 13 solar slabs, 3 lamps, 3 posts.
 - **GV9.** Nothing of the model at u under -32.4 or v over 50.3.
-- **GV10.** Glow: `door_lamp` and the shop glass' image only. No `obstruction_light`.
-- **GV11. Three gates are proved by breaking them:** put all leaves in one plane (GV4 fails), make the band's foot follow the roof (GV6 fails), take the floor away (GV5 fails).
+- **GV10.** Glow: `door_lamp` and the shop glass' image only. No `obstruction_light`. At the head of the shop front (0.35, 0.29, 0.22) or half of it, two bays in five at half, from head to foot; every pane of the recess at half; frames 0.
+- **GV11. Four gates are proved by breaking them:** put all leaves in one plane (GV4 fails), make the band's foot follow the roof (GV6 fails), take the floor away (GV5 fails), light the recess like the shop front (GV10 fails).
 
 **Butler**
 
@@ -522,11 +531,11 @@ If a count disagrees with the tables above, the tables win: report it and correc
 
 | Item | Build |
 |---|---|
-| Vine Jet: shop front lit at night | 0.35 neutral, two panes in five at half |
+| Vine Jet: shop front lit at night | 0.35 neutral, two bays in five at half, from head to foot |
 | Vine Jet: three wall lamps lit | Cool white, as at the KSJC hangars |
-| Vine Jet: bays and doors of the road side, glass of the east side | Bays of 1.4 m, two doors, five bays |
+| Vine Jet: bays and doors of the road side, glass of the east side | 18 bays (measured since), two doors, five bays |
 | Vine Jet: south wing's doors, soffits, its cream walls; high windows on the south and the back wall under the measured awnings | As given |
-| Vine Jet: ground floor of the west part, behind bushes | Plain ribbed wall |
+| Vine Jet: ground floor of the west part | **Recess**, as lidar and film show it, without the bush that hides most of it |
 | Vine Jet: floor before the door leaves | h 0.30, dark, to the front's edge |
 | Butler: dark at night, though it has lamps | No glow |
 | Butler: shade inside held in the paint, under the look guide's limit for recesses | Sunny faces 0.80 to 0.27, others 1.0 to 0.62 |

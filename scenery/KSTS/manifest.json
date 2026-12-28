@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSTS",
   "author": "TowerCab 3D",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "airport": "KSTS",
   "models": [
     {
@@ -32,6 +32,20 @@
       },
       "replaces": [
         "way/28612111"
+      ]
+    },
+    {
+      "id": "vine-jet-hangar",
+      "modelFile": "vine-jet-hangar.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.509428,
+        "lon": -122.804742,
+        "height": 0,
+        "rotation": 89.6
+      },
+      "replaces": [
+        "way/611738441"
       ]
     }
   ],

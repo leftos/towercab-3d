@@ -1,8 +1,8 @@
 # KSTS: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksts.md), the sizes in the briefs of the [tower](briefs/ksts-tower.md) and the [terminal](briefs/ksts-terminal.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksts.md), the sizes in the briefs of the [tower](briefs/ksts-tower.md), the [terminal](briefs/ksts-terminal.md) and the [two hangars](briefs/ksts-hangars.md); what holds for every model is in [the guide](README.md).
 
-Tower and terminal are installed, and have been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off.
+Tower and terminal are installed, and have been seen in the app by day, in low sun, at dusk and at night, with terrain flattening on and off. So has the Vine Jet hangar. The Butler Hangar is still to be built.
 
 ## Control tower
 
@@ -133,3 +133,88 @@ Built by `scripts/scenery/ksts/terminal.py`: 4,874 triangles, 0.36 MB, 12 materi
 - **The courtyard windows mirror the sky from the airfield,** where the film of July 2025 shows them dark.
 - **The airfield side at night is a guess,** and so are the dark bays: no photo shows them.
 - **When the walkway canopy stands,** look at the gate canopy, the low wall and the slat screens again.
+
+## Vine Jet hangar
+
+Built by `scripts/scenery/ksts/vine_jet_hangar.py`: 2,996 triangles, 0.19 MB, 11 materials, 3 images. The hall with its door takes 824 triangles, the north wing 762, shed and link 510, awnings and lamps 464, the solar rows 156, the south wing 148 and three posts 132. A build with its measures takes about 5 s.
+
+### Measuring the real hangar
+
+- **A part hidden in one frame shows in another.** The brief had a plain wall behind the bushes; the walk shows a recessed glass front with a door 16 seconds earlier, from farther off. Look at every frame of a walk before a part is called hidden.
+- **Ground returns under a roof show an open ground floor.** The lidar lies at the ground in to v 27.2 under a storey whose wall stands at v 29.4. A plan of the returns, coloured by height, shows it at a glance.
+- **Check a solved camera at the far end of the building.** Those of the views V2 and V3 fit the roof's corners within 3 pixels and miss the southern door leaf by 11 and 14. Solved again with all six leaves and the shed among their points, both fit everything within 6 pixels, so the leaves are right.
+- **The camera of view V4 missed the wing's far corner by 49 pixels.** Its points all lay to the right. With both road corners among them it fits within 5 pixels.
+
+  | Frame of the walk | Eye | Yaw, pitch, roll | Focal length |
+  |---|---|---|---|
+  | 252 s, V2 | -55.42, 87.34, 1.51 | -66.06, 1.03, -0.02 | 1754 |
+  | 266 s, V3 | -49.59, 68.85, 1.51 | -74.37, 1.27, -0.32 | 1714 |
+  | 280 s, V4 | -36.83, 59.93, 1.35 | -25.97, 1.12, -0.18 | 1760 |
+
+- **Lamps, awnings and posts were up to 1.3 m or two thirds off,** though every gate passed: lamps moved by 0.6 and 1.3 m, awnings 3.25 m wide and not 3.8, posts 0.12 m and not 0.20. The model's edges drawn over the photo at three to four times its size showed each one.
+- **The end returns of a small part give its width.** The awnings' outermost returns lie 3.2 to 3.5 m apart on the north side, and two photos give 3.1 and 3.2.
+- **The outline misses the solved photos by 0.8 to 4.2 pixels at twelve corners,** with the brief's own cameras.
+- **Half the lidar returns lie within 0.01 m of the hall's north slope and of the north wing's roof,** 0.03 m of the south slope with its solar rows, 0.01 m of the south wing and 0.02 m of the shed.
+- **The NAIP photo of 2024 bears out the plan.** The whole roof lies about 0.6 m to the back and 0.5 m to the road in it, as a roof 10 to 14 m high leans; less that, skylights and solar rows are within 0.5 m. The dark rows look about 1.1 m wide there; the lidar has them 1.5 to 1.65 m wide. A blurred photo gives a panel's place, not its width.
+- **Read a small part's tone as its share of the light of the wall beside it, in two frames.** Awnings came out at 0.21 to 0.26, not the 0.37 of the first paint, lamp boxes at 0.02 to 0.05 and the shed's corner strips at 0.05. The three had one grey in the brief.
+- **What is smooth and what is ribbed shows in the frame from farthest off.** At 236 s of the walk the west part's upper storey is ribbed only from the wing to u 0.75.
+
+### Building it
+
+- **Make a door part of the wall's own shape.** The front turns in at the jambs, runs along the head and over the floor to the leaves. Nothing lies hidden behind the front, and the floor needs no edge of its own.
+- **One plane for the head's underside is enough.** It climbs 0.10 m to the farthest leaf, so the nearer leaves meet it a little lower. Six planes would leave slivers 4 cm high between them.
+- **Let a soffit follow the roof's slope.** The wall then ends at one height below the roof everywhere, and soffits of eaves and gables meet at the corner without a gap. At the eaves they climb 0.09 to 0.13 m instead of 0.05.
+- **Slope the top of a post that ends inside a roof.** A level top 0.15 m behind the glass was found by `hidden_levels`; one that falls inward at 17 degrees is not.
+- **Undersides need steps too.** Posts and link end 0.03 m above the skirt's foot, or their undersides lie in one plane with the wing's.
+- **An awning with a lip is one shape,** its underside a U round the box: no faces in one plane, and the outline stays.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Relief tile, 4.93 m wide | `cream_ribbed`, `grey_ribbed` | Sixteen high ribs, with two low ones in each pan, as the close frame of the walk shows them; steepest slope 0.25 |
+| Pane sheet, colour | `shop_glass` | Five bays of three panes with half a frame round each |
+| Pane sheet, light | `shop_glass` | The same, two of its five bays at half, from head to foot; frames black |
+
+- **One sheet serves bays of 1.0 to 1.45 m and three sets of level bars.** Each pane of the wall shows one pane of the sheet, stretched over it, so frames come out 0.06 to 0.085 m wide. A bay that is cut in two keeps its picture, since the place on the sheet comes from the bay and not from the face.
+- **The recess glows at half without an image of its own:** it shows only the bays that are at half on the sheet.
+- **Ribs whose slopes cancel average to flat.** No stripe or false wave was seen at 300 m or 1 km.
+
+### Seen in the app
+
+- **Steps between door leaves do not show from the north or from the front.** They face south, and buildings cast no shadow by default: in the first stills the door could not be told from the wall. A dark line down each leaf's southern edge, leaves at 0.93 and soft shade under the head brought it back from the cab, at 300 m and at 1 km.
+- **Ground at the origin:** 35.36 m with terrain flattening on and 34.54 m with it off, as in the brief. No gap shows on any side either way, and nothing pale shows under the door.
+- **The satellite picture's own roof shows as a pale strip** 3 to 5 m wide before the door. It stays.
+- **Half-lit panes scattered over all rows read as a chessboard;** dim whole bays.
+- **A floor at a tenth of white draws a black line under a door 36 m wide,** seen to 1 km. The photo shows none.
+
+| Part, by day | L\* and C\* measured | Brief |
+|---|---|---|
+| Cream walls, sun | 66 to 69, C\* 4.4 to 5.0 | 60 to 68, 4 to 8 |
+| Cream walls, shade; front in raking sun | 34 to 35, C\* 1.4 to 1.8; 46 | 32 to 44 |
+| Hall roof, sunny and other slope; wing roofs | 72 and 63; 53 | 64 to 72; 50 to 58 |
+| Ribbed band, low sun; shade | 41, C\* 6; 23 to 26 | 32 to 42; 14 to 26 |
+| Smooth grey wall, low sun; shade | 44; 22 to 30 | 34 to 44 |
+| Shop glass from the cab; from the road | 10 to 12; 14 to 16 | 8 to 35 |
+| Frames of the shop glass from the cab | 45 | 42 to 52 |
+| Head's underside, and the wall over it (view V3) | 47; 52 | 47 to 54, at most 6 under the wall |
+| Floor before the door from the cab; its front from 300 m and 1 km | 30; 25 | 26 to 30; at least 24 |
+| Shed's roof and its lines from the cab, noon; low sun | 58 and 50; 48 and 40 | lines 4 to 10 under the sheet |
+| Solar rows | 19 | 14 to 26 |
+
+- **Cream, greys and the glass' foot were changed after stills:** cream and grey stood 2 to 4 L\* over their range in full sun. The cream was then made a little weaker for the night, where the leaves stood over C\* 7; its lightness did not move.
+- **An underside seen at a flat angle shows more sky than paint.** From tone 0.60 to 1.0 the head's underside rose by 4 L\* only and stayed 6 under the wall. A paler paint in the wall's tint gave 2 more; it is still slightly blue, where the photo has it cream.
+- **The darkening at the ground takes a low front with it.** A front 0.3 m high at tone 0.45 measured 22 from 300 m, at 0.55 it measures 25.
+- **Lines on a small roof can be strips of the roof itself:** 24 lines cost 288 triangles, no image and no relief. They read from the cab and make no dots at 1 km. At a flat angle, from 300 m or from beside the shed, they melt into a faint fine grain.
+- **In low sun the front stands 7 L\* over the lightest OSM wall that faces the same way.** No roof passes L\* 72.
+- **At night the cream walls measure L\* 27 with night darkening off and 13 with it on,** C\* 5.4 to 5.8, the leaves 5.9 to 6.0; the roof 38 and 17, the grey band 10 and 4. Lit panes measure 58 at most, those of the nearest OSM building 64 to 92.
+- **Dusk is short.** At the end of December the glass glows at 17:00 already, under a black sky.
+
+### Still open
+
+- **The recess is partly a guess:** its uprights are good to 0.3 m, and what stands west of u -1.2 is hidden by the bush.
+- **The cream is still slightly warm at night,** under the guide's limit.
+- **The hall's roof is plain;** no view from the ground shows lines on it.
+- **The solar rows are closed blocks,** heavier than the real panels. They show from the air only.
+- **The shed's pale roof edge breaks into dots at 3 km,** zoomed to 15 degrees.
+- **The night is a guess:** no photo shows it.

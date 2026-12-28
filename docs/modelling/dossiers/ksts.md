@@ -319,17 +319,18 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 |---|---|---|---|
 | Hall, walls | u -22.6 to 23.5, v -23.7 to 22.9 | eaves **10.4 m** | L |
 | Roof, slope 1 to 6 | ridge along v -0.4 | **14.25 m** | L |
-| Rows of solar panels, south slope | v about -20.5, -17, -13, -10.5, -7.5 and -4 | 0.3 m above the roof | L, N |
+| Rows of solar panels, south slope | v about -20.5, -17, -13, -10.5, -7.5 and -4 | 0.3 m above the roof; 1.5 to 1.65 m wide (L) | L, N |
 | Door opening, front | v **-21.7 to 14.9** | head **8.55 m** | M |
 | Six door leaves | each 6.1 m wide; faces at u -21.75, -21.33, -20.90, -20.45, -19.98 and -19.5 from the north, 0.44 m apart | | L, M |
 | North wing | u 2 to 22.3, v 22.9 to 50.3 | roof falls from 7.3 to 3.95 m | L |
 | Its west part | u -5.5 to 2, v 22.9 to 30 | the same slope | L |
+| Recess under the west part | u -5.3 to 2.3, v 27.4 to 29.4, open to the north and the west | upper storey's foot 2.95 m | L, M |
 | South wing | u -4.3 to 23, v -31.2 to -23.7 | roof falls from 5.2 to 3.9 m | L |
 | Shed at the north-west corner | u -32.3 to -25, v 14.9 to 22, gabled | ridge 4.37 m, eaves 3.4 m; a flat link 2.57 m high joins it to the front | L, M |
 | Ten skylights, both slopes | u -10.9, 4.7 and 19.5 at 17 m from the ridge, u -2.3 and 12.4 at 5.4 m; 0.9 by 2.6 m | flush | N |
 
-- **High windows**: small ones, each under a flat awning at 9.35 m that stands out about 1.2 m. On the north wall at u -12.3, -6, 0.5, 7 and 13.3; the south wall alike; on the back wall at v -16.5, -9.5, 8.5 and 16.5 (L; the windows F).
-- **North wing**: a deep ribbed grey band over a glass shopfront at its north end, with an overhang. A bakery is in it. It was added in 2017 ([layout plan report](https://sonomacountyairport.org/wp-content/uploads/STS-ALP-REPORT-FULL-DOCUMENT.pdf)).
+- **High windows**: small ones, each under a flat awning at 9.35 m that is 3.25 m wide and stands out about 1.2 m. On the north wall at u -12.3, -6, 0.5, 7 and 13.3; the south wall alike; on the back wall at v -16.5, -9.5, 8.5 and 16.5 (L; the windows F).
+- **North wing**: a deep ribbed grey band over a glass shopfront at its north end, with an overhang. The upper storey of its west part stands out over a glazed ground floor with a door, partly behind a bush. A bakery is in it. It was added in 2017 ([layout plan report](https://sonomacountyairport.org/wp-content/uploads/STS-ALP-REPORT-FULL-DOCUMENT.pdf)).
 
 ### OpenStreetMap
 
@@ -343,12 +344,13 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 
 | Part | Measured | Build with (F) |
 |---|---|---|
-| Front and doors, ribbed metal, ribs 0.31 m apart | `#F1EACB` and `#F2EBCB` in low sun, 7 June 2026, where the tower's white reads `#F2EDDA`; `#AEB0AF` at noon, 6 July 2025 | pale cream `#D7D2C1` |
+| Front and doors, ribbed metal, ribs 0.31 m apart | `#F1EACB` and `#F2EBCB` in low sun, 7 June 2026, where the tower's white reads `#F2EDDA`; `#AEB0AF` at noon, 6 July 2025 | pale cream `#CBC7B9` |
 | North wall | greyer than the front, 6 July 2025 | the same cream |
 | Roof | white in NAIP 2024 and Sentinel-2 | white metal `#E4E5E3` |
 | North wing's band | mid grey, 6 July 2025 | `#7F858A` |
 | Inside, through open doors | almost black, December 2026 | doors shut |
 
+- The shed has the hall's ribs on its gable, and lines 0.31 m apart on its roof (walk of July 2025, 252 and 266 s).
 - Build it with the doors shut. The name and the emblem on the gable are a company's: leave them out.
 - No night view was found.
 
