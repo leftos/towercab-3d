@@ -781,11 +781,11 @@ L, 0.1 m. **The oval of Boarding Area A, s 122 to 172, is the one to measure fro
 
 | Part | A | G |
 |---|---|---|
-| Pier, wall to wall | t ±19.4 | t ±19.6 |
+| Pier, wall to wall | t 19.2 and -19.4 | t 19.15 and -19.4 |
 | Its outer end, a shallow curve | s 301 in the middle, 297 at the corners | s 340 in the middle, 337 at the corners |
 | Roof | 18.9 m in the middle, 18.6 at the sides | 17.9 m on the airfield side, 18.4 at t -7, 17.9 again beyond |
 | Rim | 18.8 m; a rail or duct at 20.3 m, t ±17.8 | 19.05 m; none |
-| **Three ovals,** s | 28.1 to 89.2; 121.7 to 172.4; 204.9 to 259.5 | 0.6 to 55.5; 127.5 to 182.3; 254.2 to about 309 |
+| **Three ovals,** s | **34.5** to 89.2, a link before it from 11.2; 121.7 to 172.4; 204.9 to 259.5 | 0.6 to 55.5; 127.5 to 182.3; 254.2 to about 309 |
 | Oval's long sides, arcs | radius 73, **62.2**, 72 m | radius 61 to 62 m |
 | Oval, half width in the middle, at the ends | 12.7 m, 7.7 to 8.4 m | 13.4 m, 7.0 to 8.3 m |
 | Oval roof | 24.4 m, rim **24.6 m** | tilted: 23.9 m at t -7, 23.5 at t 12; rim **24.1 m** |
@@ -802,13 +802,13 @@ Boxes on the pier's sides, two storeys high, with the moving bridges beyond them
 
 | | Depth | Roof, rim | s |
 |---|---|---|---|
-| A, airfield side | t 19.4 to 28.5; the last to 30 | 9.8, 10.8 m | -19.8 to -3.2; 59.5 to 76; 139 to 155.5; 218 to 234.8; 281.5 to 298 |
-| A, other side | t -19.4 to -30.9 | 9.8, 10.8 m | 91.2 to 107.5; 139 to 155.5; 218 to 234.5; 281.5 to 298 |
-| G, airfield side | t 19.6 to 28.3 | 9.3, 10.2 m | 43.5 to 60; 107 to 123.5; 186 to 203; 234 to 250; 313 to 333, slanted |
-| G, other side | t -19.6 to -30.9 | 9.3, 10.2 m | 91 to 107.5; 170 to 187; 234 to 250; 313 to 333, slanted |
+| A, airfield side | t 19.2 to 28.5 | 9.5 m, the last 10.3; 10.4 against the wall | -19.5 to -3.4; 59.6 to 75.8; 139 to 155.1; 218.2 to 234.3; 281.6 to 297.8 |
+| A, other side | t -19.4 to -28.5 | the same | 91.4 to 107.6; 138.9 to 155.2; 218.2 to 234.4; 281.6 to 297.9 |
+| G, airfield side | t 19.2 to 28.2 | 9.2 m, rim 9.5; 10.4 against the wall | 43.6 to 59.9; 107.1 to 123.3; 186.4 to 202.5; 233.9 to 250.1; 313.2 to 330 outside, 333 at the wall |
+| G, other side | t -19.4 to -28.3 | the same | 91.3 to 107.5; 170.5 to 186.7; 234 to 250.1; 313.2 to 330 outside, 333 at the wall |
 
-- A also has a low annex on its other side: s 16.5 to 44.5 at 9.6 to 10.3 m, then to 64.8 at 5.9 m, out to t -29.7.
-- G has one more box at s -32 to -19, t 19.6 to 31, 12.3 m.
+- A also has a low annex on its other side: s 15.9 to 27.9, falling from 10.3 m at the wall to 9.3 outside; to 44.5 at 10.0 m, rim 10.3; then to 64.6 at 5.9 m, out to t -28.7.
+- G has one more box at s -31.7 to -19.4, t 19.2 to 32, 12.3 m.
 
 ### Where they meet the International Terminal's model
 
@@ -822,28 +822,30 @@ Read in `international-terminal.glb` and in the lidar.
 | Hall roof over both | u -131.5 and 123.6, from 33.1 m up | | clear, 2.4 m |
 | Both, v 75 to 98.7 | nothing | open slot 1.5 m wide down to the ground | leave open |
 
-- **Link to Terminal 1**: u 164.7 to 172, v 44 to 98.7, roof 18.4 m, then on to v 107 at 17.2 m. It is inside way/25373323, so this model brings it. Check what Terminal 1's model already has there.
-- At Block G's far corner an interim walkway (way/550704742), 18.2 m high here, starts at u -173. It is not part of the pier.
+- **Link to Terminal 1**: u 164.7 to 172, v 44 to 98.7, roof 18.4 m, then on to v 107 at 17.2 m. It is inside way/25373323, so this model brings it. Terminal 1's model brings its own part and ends inside, at v 97.6.
+- At Block G's far corner an interim walkway (way/550704742) begins. A piece 18.2 m high, s -53 to -36, t 19 to 36, and one of 13.6 m from there to t 45 join it to the pier (L). They are not part of the pier.
 
 ### Faces
 
-M, from the photo of September 2025 (0.3 to 0.8 m) and the aerial of 2018 (0.6 to 1.5 m).
+M, from the photo of September 2025 and the aerial of 2018, both cameras solved again on the wall grid (0.1 to 0.2 m on the walls, up to 1.3 m at the blocks' corners), and L: a pane sends almost no returns back.
 
-- **Pier walls**: grey metal panels, joints every 7.9 m upright and about 1.7 m level. The wall ends at about 4.7 m; below it is open and dark, on columns.
-- **Large glass bays**: from **6.5 to 17.0 m**, in panels **15.7 m** wide with pale piers 1.3 m wide between them, each panel halved by an upright. Six rows of panes, thin pale bars; one row at 12.1 to 13.4 m is lighter teal.
+- **One grid** on both walls of both piers (L): module lines at s = 12.2 + 15.85 k. **Pier walls**: grey metal panels, upright joints every 7.9 m, level ones at 6.2, 9.3, 12.3 and 15.4 m with fainter ones between. The wall ends at 4.7 m; below it is open and dark, on columns at the module lines.
+- **Large glass bays**: from **6.35 to 16.9 m**, four modules wide, each module halved by an upright. Between modules stands a pale pier, 0.4 m wide, 1.4 m over 15.4 m. Thin pale bars; one row at 11.5 to 12.2 m is lighter teal.
 
 | Bay | s | Basis |
 |---|---|---|
-| G, airfield side | to 43.3; 123.8 to 185.8; about 250 to 313 | M, M, film |
-| G, other side | 108 to 170.5; about 250 to 313 | M, I |
-| A, other side | 28.5 to 91; 155.8 to about 218; about 235 to 281 | M, I, I |
-| A, airfield side | about -3 to 59; 155.8 to 218; about 235 to 281 | I from the boxes, seen on the 2026 aerial |
+| G, airfield side | -19.5 to 43.9; 123.2 to 186.6; 250 to 313.4 | L, M, film |
+| G, other side | 107.3 to 170.7; 250 to 313.4 | L, M |
+| A, other side | 28.1 to 91.5; 154.9 to 218.3 | L, M |
+| A, airfield side | -3.7 to 59.8; 154.9 to 218.3 | L; seen on the 2026 aerial |
+| A, both sides | **a high strip only,** 12.4 to 16.9 m, 234.1 to 281.7, over low windows | L |
+| Outer ends | A: t -11 to 15; G: t ±15, in both its walls | L, no photo |
 
-- **On A the inner panels of a bay carry a grey band** from 9.0 to 10.7 m that splits the glass in two. The outer panels, and all of G, do not.
-- **Between the bays** the wall is closed but for small green windows, 9 m wide, in two rows: 6.2 to 8.8 m and 12.3 to 15.0 m. G, airfield side: s 95 to 104 and 205.5 to 214.5 low, 111 to 120 and 189.7 to 198.7 high. G, other side: s 47.5 to 56, 63 to 72 and 79 to 88 low, 79 to 88 and 175 to 183.5 high.
+- **On A the two inner modules of a bay carry a grey band** from 9.2 to 12.4 m that splits the glass in two. The outer modules, and all of G, do not.
+- **Between the bays** the wall is closed but for small green windows, 9.1 m wide in a module's middle, 6.4 to 9.1 m or 12.4 to 15.2 m high up. By module k: G, airfield side, low 5, 12, 13, high 6, 11; other side, low 2, 3, 4, 12, high 4, 10, 12. A, airfield side, low 5, 6, 7, high 3; other side, low 6, 7; and low 14 to 16 on both.
 - **Oval walls**: pale grey panels in the middle, a darker ribbed panel about 8 m wide at each end, and a dark louvre at its foot.
 - **Blocks, west end**: white panels. One window, u 129.8 to 160.2 at A and -165.2 to -146.8 at G, 7.9 to 16.7 m; a narrower one above, 20 to 22.8 m; dark glass under the roof edge, 25.8 to 27.6 m. Open below 4.6 m.
-- Blocks, east end: under "International Terminal". Pier ends close up: no photo found.
+- Blocks, east end: under "International Terminal"; the lower window is 8.2 to 16.7 m, the upper 20 to 22.8 m (L). Block G's outer wall has a window of 8.2 to 16.7 m, v 57.5 to 96.5, and both have one along their whole length at 20 to 22.8 m. Pier ends close up: no photo found.
 
 ### What the cab sees
 
@@ -871,7 +873,7 @@ Sight lines from the cab over the lidar of 2023; Terminal 3's new frame is not i
 |---|---|---|---|
 | way/25373322 | Block G and the whole pier | one flat block, 25 m | hide |
 | way/25373323 | Block A, the pier and the link to Terminal 1 | the same | hide |
-| way/550704742, way/1339740188 | interim walkways at Terminal 3 | not at the spot asked | keep |
+| way/550704742, way/1339740188 | interim walkways at Terminal 3 | the first only once Block G is hidden, 5 to 15 m up; the second yes | keep |
 | way/221663595, way/24294330, way/24294331 | station and the two garages | yes | keep |
 
 - So today the blocks stand 4 m too low, the piers 6 m too high, and the ovals are missing. The G outline runs about 2 m too far along s.
