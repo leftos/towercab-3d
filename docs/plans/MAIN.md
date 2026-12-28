@@ -13,7 +13,6 @@
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
   - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
-    - [/] TC3D-578 Model KOAK: Terminal 1 · release vNext
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
     - [ ] TC3D-687 Model KSJC: rental-car garage · release vNext
@@ -22,7 +21,6 @@
     - [ ] TC3D-692 Model KRNO: Concourses B and C · release vNext
     - [ ] TC3D-693 Model KRNO: Grand Sierra hotel tower · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-675 Model KMRY: old terminal · release vNext
     - [ ] TC3D-676 Model KMRY: new terminal as a closed shell · release vNext
     - [ ] TC3D-677 Model KMRY: Del Monte Aviation terminal and hangar · release vNext
     - [ ] TC3D-678 Model KMRY: four north-side hangars · release vNext
@@ -34,7 +32,6 @@
     - [ ] TC3D-696 Model KAPC: Atlantic Aviation terminal and hangar · release vNext
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
     - [ ] TC3D-697 Model KSFO: Harvey Milk Terminal 1 with Boarding Area B · release vNext
-    - [/] TC3D-698 Model KSFO: Superbay hangar · release vNext
     - [ ] TC3D-699 Model KSFO: Terminal 2 with Boarding Area D · release vNext
     - [ ] TC3D-700 Model KSFO: Boarding Areas G and A · release vNext
     - [ ] TC3D-701 Model KSFO: Grand Hyatt hotel · release vNext
@@ -50,6 +47,8 @@
 - [ ] TC3D-673 Add KMRY's newer north-east hangars and fire station
 - [ ] TC3D-709 Merge the OAK tower cab mod into the official KOAK scenery · release vNext
   - [ ] TC3D-718 Draw a scenery package's cab in the app · release vNext
+    - [ ] TC3D-730 Make 3D buildings a choice of three: all, tower cab only, off
+    - [ ] TC3D-731 Setting to draw the tower cab from outside, with the tower's glass open
   - [ ] TC3D-719 Build the KOAK cab from DN's model · release vNext
   - [ ] TC3D-720 Drop the tower mod type and name old tower mods under Errors · release vNext
   - [ ] TC3D-721 Move a scenery package's cab with the Reposition tool · release vNext
@@ -177,7 +176,7 @@
 - [ ] TC3D-52 Aircraft orientation model: bank, rotation and flare
 - [ ] TC3D-53 Curved VATSIM paths: splines with heading from the path
 
-### Follow-ups on main (2/11 done)
+### Follow-ups on main (3/11 done)
 - [ ] TC3D-179 Use the terrain under the aircraft as the gear datum in orbit mode with no airport
 - [ ] TC3D-181 Convert ground elevation to ellipsoid height in label culling
 - [ ] TC3D-189 Held slow airborne first report is drawn on the ground
@@ -185,14 +184,11 @@
 - [ ] TC3D-196 A vNAS go-around is labelled Climbing, never Go Around
 - [ ] TC3D-247 Aircraft motion follow-ups from TC3D-50's review
 - [ ] TC3D-257 Split interpolateTimeline (550 lines) into one function per branch
-- [ ] TC3D-259 Order the aircraft timeline by observedAt so a late packet cannot lerp backwards · release vNext
 - [ ] TC3D-105 Fill or delete the interpolated state's flightPhase field
 
 ### No milestone
 - [ ] TC3D-342 Learn resting height only from aircraft in contact, capped per callsign · release vNext
-- [ ] TC3D-362 Ease the drawn height correctly when display time goes back mid-transition · release vNext
 - [ ] TC3D-377 A scrub back keeps a vNAS aircraft in ground contact on short final
-- [ ] TC3D-391 Tidy the contact hold's stillness limits after TC3D-371 · release vNext
 - [ ] TC3D-405 Carry vNAS drops to insets and remote browsers, and keep live-only state out of exports · release vNext
 - [ ] TC3D-418 Aircraft timeline follow-ups from TC3D-396's round-4 review · release vNext
 - [ ] TC3D-426 Parked-bracket ramp follow-ups: late receipt, heading and height on late capture, ramp vertical rate · release vNext
@@ -210,6 +206,8 @@
 - [ ] TC3D-704 Split the last long functions of the flight phase detector · release vNext+1
 - [ ] TC3D-707 Label an aircraft by the runway it is on, not the nearest threshold's · release vNext+1
 - [ ] TC3D-711 Keep a silent hover at its height past five minutes · release vNext+1
+- [ ] TC3D-733 Keep a moving aircraft in place when replay is stepped back in small steps · release vNext+1
+- [ ] TC3D-734 Draw the target height at once when a seek changes contact · release vNext+1
 
 ## Remote server hardening
 
@@ -311,6 +309,8 @@
 - [ ] TC3D-669 Keep the updater key out of the build steps of a signed Mac build · release vNext+1
 - [ ] TC3D-671 Try the signed Mac app on a Mac: sign-in link, tray, updater, remote browser, conversion · release vNext
 - [ ] TC3D-714 Split or map the oversized timeline, MSFS, vNAS and Jeppesen files agents re-read
+- [ ] TC3D-735 Let Biome check the tests folder · release vNext+1
+- [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext+1
 
 ## Dependency updates
 
