@@ -13,7 +13,8 @@
  *
  * A tower cab among them is drawn while the camera is inside it, and from outside too with that setting
  * on while its tower is drawn or the scenery has none, when the tower's see-through glass takes the place of
- * its dark glass. It keeps its own emissive light, is lit as `applyCabLight` says and always casts and receives shadows.
+ * its dark glass. It keeps its own emissive light, is lit as `applyCabLight` says and always receives shadows, on the
+ * sun's light alone (`utils/cabShadow.ts`); it casts them while the camera is inside it, else as the setting says.
  */
 
 import * as Cesium from 'cesium'
@@ -65,6 +66,8 @@ interface SceneryEntry {
   key: string
   isTower: boolean
   isCab: boolean
+  /** Whether the camera was inside this cab in the last frame; false for other models and before the cab can draw */
+  isInside: boolean
   model: Cesium.Model | null
   ready: boolean
   failed: boolean
@@ -95,9 +98,16 @@ type SceneryModelOptions = Pick<
   'fieldElevationFt' | 'shadows' | 'customShader' | 'onGltf' | 'onLoaded' | 'onFailed'
 >
 
-/** A cab always casts and receives shadows; the other models follow the setting. */
-function shadowMode(isCab: boolean, castShadows: boolean): Cesium.ShadowMode {
-  return isCab || castShadows ? Cesium.ShadowMode.ENABLED : Cesium.ShadowMode.DISABLED
+/**
+ * The shadow mode of a model: that of the setting, but a cab always receives shadows, and casts them on
+ * itself while the camera is inside it. Every place that sets a mode takes it from here.
+ */
+function shadowMode(
+  { isCab, isInside }: Pick<SceneryEntry, 'isCab' | 'isInside'>,
+  castShadows: boolean,
+): Cesium.ShadowMode {
+  if (castShadows || isInside) return Cesium.ShadowMode.ENABLED
+  return isCab ? Cesium.ShadowMode.RECEIVE_ONLY : Cesium.ShadowMode.DISABLED
 }
 
 /** Lights a landed model by the rule of its kind. */
@@ -210,18 +220,27 @@ function setShown(part: Cesium.Model | Cesium.ModelNode | undefined, show: boole
 }
 
 /**
- * Shows or hides each ready cab for the camera.
+ * Shows or hides each ready cab for the camera, and lets it cast shadows as `shadowMode` says.
  *
  * @returns The parts that hold for the towers' glass: those of the ready cab, and without one those of a
  *   camera outside a cab that is not drawn from there
  */
-function applyCabs(cabs: readonly SceneryEntry[], camera: Cesium.Cartesian3, fromOutside: boolean): CabParts {
+function applyCabs(
+  cabs: readonly SceneryEntry[],
+  camera: Cesium.Cartesian3,
+  fromOutside: boolean,
+  castShadows: boolean,
+): CabParts {
   let glass = cabParts({ isInside: false, fromOutside: false })
-  for (const { model, ready } of cabs) {
+  for (const entry of cabs) {
+    const { model, ready } = entry
     // Cesium throws on the bounding sphere of a model that is not ready.
     if (!model || !ready) continue
-    glass = cabParts({ isInside: isInsideCab(camera, model.boundingSphere), fromOutside })
+    entry.isInside = isInsideCab(camera, model.boundingSphere)
+    glass = cabParts({ isInside: entry.isInside, fromOutside })
     setShown(model, glass.cab)
+    const shadows = shadowMode(entry, castShadows)
+    if (model.shadows !== shadows) model.shadows = shadows
   }
   return glass
 }
@@ -253,8 +272,8 @@ function watchCabView(context: ModelLoadContext, entries: readonly SceneryEntry[
   if (cabs.length === 0 && towers.length === 0) return
   const { scene, camera } = context.viewer
   const remove = scene.preRender.addEventListener(() => {
-    const { cabFromOutside } = context.latestRef.current
-    applyGlass(towers, applyCabs(cabs, camera.positionWC, cabFromOutside && canSeeInto(towers)))
+    const { cabFromOutside, castShadows } = context.latestRef.current
+    applyGlass(towers, applyCabs(cabs, camera.positionWC, cabFromOutside && canSeeInto(towers), castShadows))
   })
   context.removeListeners.push(remove)
 }
@@ -265,7 +284,7 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
   entry.model = model
   const landed: LandedModel = { model, isCab: entry.isCab }
   if (entry.isCab) model.show = false
-  model.shadows = shadowMode(entry.isCab, latest.castShadows)
+  model.shadows = shadowMode(entry, latest.castShadows)
   lightModel(landed, context.viewer.scene, latest.sunElevation, latest)
   const onReady = () => {
     if (!isDrawn(context, entry)) return
@@ -290,18 +309,29 @@ function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, entry
 
 /**
  * The load options of one scenery model: its shader, glTF marking and load callbacks.
- * A cab without a flashing light takes no shader, so its emissive light shows by day and by night.
+ * A cab without a flashing light takes a shader that leaves its emissive light alone, so it shows by day and by night.
  */
 function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel): SceneryModelOptions {
   const { id, modId, key, isTower, isCab } = model
-  const entry: SceneryEntry = { id, modId, key, isTower, isCab, model: null, ready: false, failed: false }
+  const entry: SceneryEntry = {
+    id,
+    modId,
+    key,
+    isTower,
+    isCab,
+    isInside: false,
+    model: null,
+    ready: false,
+    failed: false,
+  }
   context.current.entries.push(entry)
   const flashingLight = model.flashingLight
+  const flashesPerMinute = flashingLight?.flashesPerMinute ?? null
+  const { shaders, latestRef } = context
   return {
     fieldElevationFt: context.fieldElevationFt,
-    shadows: shadowMode(isCab, context.latestRef.current.castShadows),
-    customShader:
-      isCab && !flashingLight ? undefined : context.shaders.shaderFor(flashingLight?.flashesPerMinute ?? null),
+    shadows: shadowMode(entry, latestRef.current.castShadows),
+    customShader: isCab ? shaders.cabShaderFor(flashesPerMinute) : shaders.shaderFor(flashesPerMinute),
     onGltf: flashingLight ? (gltf) => onModelGltf(context, model, entry, gltf) : undefined,
     onLoaded: (sceneModel) => onModelLoaded(context, entry, sceneModel),
     onFailed: (error) => reportModelError(context, entry, error),
@@ -450,8 +480,9 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
     if (!viewer || viewer.isDestroyed()) {
       return
     }
-    for (const { model, isCab } of landedModels(drawnRef.current)) {
-      model.shadows = shadowMode(isCab, castShadows)
+    for (const entry of drawnRef.current?.entries ?? []) {
+      if (!entry.model) continue
+      entry.model.shadows = shadowMode(entry, castShadows)
       requestFrame(viewer)
     }
   }, [viewer, castShadows])

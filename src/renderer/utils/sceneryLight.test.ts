@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
-import { SCENERY_NIGHT_REFLECTION } from '@/constants'
+import { SCENERY_DAY_BOUNCE, SCENERY_NIGHT_REFLECTION } from '@/constants'
+import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { cabNightFactor, facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
 import {
   applyCabLight,
@@ -120,6 +121,33 @@ describe('SceneryShaders', () => {
     expect(steady.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(0.25)
     expect(added.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(0.25)
     shaders.destroy()
+  })
+})
+
+describe('the shaders of a tower cab', () => {
+  it('marks the cab’s shaders alone, and never shares them with another model of the same rate', () => {
+    const shaders = new SceneryShaders(0.5)
+    for (const rate of [null, 30]) {
+      const cab = shaders.cabShaderFor(rate)
+      expect(shaders.cabShaderFor(rate)).toBe(cab)
+      expect(cab.fragmentShaderText).toContain(CAB_SHADOW_MARKER)
+      expect(shaders.shaderFor(rate).fragmentShaderText).not.toContain(CAB_SHADOW_MARKER)
+    }
+    shaders.destroy()
+  })
+
+  it('leaves the light of a steady cab as it is, and flashes and fades that of a flashing one', () => {
+    const shaders = new SceneryShaders(0)
+    const steady = shaders.cabShaderFor(null)
+    const flashing = shaders.cabShaderFor(30)
+    shaders.setNightGlow(1)
+    expect(steady.uniforms).toEqual({})
+    expect(steady.fragmentShaderText).not.toContain('emissive')
+    expect(flashing.uniforms[NIGHT_GLOW_UNIFORM].value).toBe(1)
+    expect(shaders.stepLamps(1000)).toBe(true)
+    expect(flashing.uniforms[LAMP_ON_UNIFORM].value).toBe(0)
+    shaders.destroy()
+    expect([steady, flashing].map((shader) => shader.isDestroyed())).toEqual([true, true])
   })
 })
 
@@ -319,22 +347,79 @@ describe('applyCabLight', () => {
     [10, 2.2],
     [45, 2.2],
     [null, 2.2],
-  ])('at a sun of %s degrees lifts the sky by %s and dims like a tower cab, never on top of itself', (sun, gain) => {
+  ])('at a sun of %s degrees lifts the sky by %s and dims with the scene, never on top of itself', (sun, gain) => {
     const plain = modelUnder(daySky())
     light(plain, sun)
     const own = drawnSky(plain)[0]
+    const glow = sceneryNightGlow(sun)
+    const extra = (0.17 - SCENERY_DAY_BOUNCE) * (1 - glow)
     const factor = cabNightFactor(sun, LIGHT.nightDarkeningIntensity, true)
+    const share = Math.min(1, (1 - factor) / 0.595)
+    const ambient = factor * (1 + 0.75 * share * share)
     for (const model of [cab(sun), cab(sun, 2)]) {
       const first = drawnSky(model)[0]
-      expect(first.x).toBeCloseTo(own.x * gain, 9)
-      expect(first.y).toBeCloseTo(own.y * gain, 9)
-      expect(first.z).toBeCloseTo(own.z * gain, 9)
+      expect(first.x).toBeCloseTo((own.x + extra) * gain, 9)
+      expect(first.y).toBeCloseTo((own.y + extra) * gain, 9)
+      expect(first.z).toBeCloseTo((own.z + extra) * gain, 9)
       const sunlit = factor * surfaceLight(sun, LIGHT).direct
       expect(model.lightColor?.x).toBe(sunlit >= 1 ? undefined : 2 * sunlit)
       const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
-      expect(x).toBe(factor)
-      expect(y).toBeCloseTo(factor * reflectionShare(sun), 9)
+      expect(x).toBeCloseTo(ambient, 9)
+      expect(y).toBeCloseTo(ambient * reflectionShare(sun), 9)
     }
+  })
+
+  it.each([
+    [-30, 1, true, 1.75],
+    [-30, 0.7, true, 1.75],
+    [-30, 0.7, false, 1],
+    [30, 0.7, true, 1],
+  ])('at a sun of %s and intensity %s with darkening %s lifts the ambient light by %s', (sun, intensity, on, lift) => {
+    const settings = { ...LIGHT, nightDarkeningEnabled: on, nightDarkeningIntensity: intensity }
+    const { x } = cab(sun, 1, settings).imageBasedLighting.imageBasedLightingFactor
+    expect(x).toBeCloseTo(cabNightFactor(sun, intensity, on) * lift, 9)
+  })
+
+  const ambientAt = (sun: number, nightDarkeningIntensity: number) =>
+    cab(sun, 1, { ...LIGHT, nightDarkeningIntensity }).imageBasedLighting.imageBasedLightingFactor.x
+
+  it.each([
+    [-30, 0, 1],
+    [-30, 0.2, 0.880816],
+    [-30, 0.5, 0.795026],
+    [-30, 0.7, 0.70875],
+    [-30, 1, 0.2625],
+    [-6, 0.7, 0.803376],
+  ])('at a sun of %s and intensity %s keeps %s of its ambient light', (sun, intensity, ambient) => {
+    expect(ambientAt(sun, intensity)).toBeCloseTo(ambient, 5)
+  })
+
+  it('keeps less ambient light with every step of stronger darkening at full night', () => {
+    let before = ambientAt(-30, 0)
+    for (let step = 1; step <= 20; step++) {
+      const next = ambientAt(-30, step * 0.05)
+      expect(next).toBeLessThan(before)
+      before = next
+    }
+  })
+
+  it('never asks CesiumJS for more ambient light than it takes, at any sun and darkening', () => {
+    for (const nightDarkeningIntensity of [0, 0.3, 0.7, 1]) {
+      for (let sun = -20; sun <= 10; sun += 0.5) {
+        const model = { ...modelUnder(daySky()), imageBasedLighting: new Cesium.ImageBasedLighting() }
+        const settings = { ...LIGHT, nightDarkeningIntensity }
+        expect(() => applyCabLight(model as unknown as Cesium.Model, scene, sun, settings)).not.toThrow()
+      }
+    }
+  })
+
+  it('gives the cab by day a stronger ground bounce than a scenery model, before the day gain', () => {
+    const plain = modelUnder(daySky())
+    light(plain, 45)
+    const extra = 0.17 - SCENERY_DAY_BOUNCE
+    const [side, above] = drawnSky(cab(45))
+    expect(side.x).toBeCloseTo((drawnSky(plain)[0].x + extra) * 2.2, 9)
+    expect(above.x).toBeCloseTo((drawnSky(plain)[1].x - extra) * 2.2, 9)
   })
 
   it.each([true, false])('takes no sun below the horizon, with night darkening %s', (nightDarkeningEnabled) => {

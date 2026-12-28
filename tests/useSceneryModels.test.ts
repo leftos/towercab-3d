@@ -86,10 +86,11 @@ vi.mock('cesium', async (importOriginal) => {
 })
 
 import { type UseSceneryModelsOptions, useSceneryModels } from '@/hooks/useSceneryModels'
-import { SCENERY_DAY_BOUNCE, SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_SIDE, SCENERY_SKY_GREY } from '@/constants'
+import { CAB_DAY_BOUNCE, SCENERY_DAY_BOUNCE, SCENERY_NIGHT_REFLECTION, SCENERY_NIGHT_SKY_SIDE, SCENERY_SKY_GREY } from '@/constants'
 import { modService } from '@/services/ModService'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { createBuildingStyle } from '@/utils/buildingStyle'
+import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
 import { LAMP_ON_UNIFORM, NIGHT_GLOW_UNIFORM } from '@/utils/sceneryLight'
@@ -122,10 +123,10 @@ const daySky = () =>
     [-0.03, -0.0258, -0.0258],
   ].map(([r, g, b]) => new Cesium.Cartesian3(r, g, b))
 
-/** Coefficient 0 of the sky a scenery model gets by day from its own: greyed, with the ground's light added. */
-function daySide(own: Cesium.Cartesian3): Cesium.Cartesian3 {
+/** Coefficient 0 of the sky a model gets by day from its own: greyed, with the ground's light added. */
+function daySide(own: Cesium.Cartesian3, bounce = SCENERY_DAY_BOUNCE): Cesium.Cartesian3 {
   const grey = 0.2126 * own.x + 0.7152 * own.y + 0.0722 * own.z
-  const side = (channel: number) => channel + (grey - channel) * SCENERY_SKY_GREY + SCENERY_DAY_BOUNCE
+  const side = (channel: number) => channel + (grey - channel) * SCENERY_SKY_GREY + bounce
   return new Cesium.Cartesian3(side(own.x), side(own.y), side(own.z))
 }
 
@@ -961,24 +962,98 @@ describe('useSceneryModels', () => {
     render({ scenery: WITH_CAB })
     await flush()
     const [tower, , cab] = landed(WITH_CAB)
-    expect(cab.customShader).toBeUndefined()
-    expect(tower.customShader).toBeDefined()
+    expect(cab.customShader.fragmentShaderText).toContain(CAB_SHADOW_MARKER)
+    expect(cab.customShader.fragmentShaderText).not.toContain('emissive')
+    expect(tower.customShader.uniforms[NIGHT_GLOW_UNIFORM]).toBeDefined()
     const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
     render({ scenery: sceneryAt('KCFL', [{ ...cabModel, flashingLight }]) })
     await flush()
-    expect(added()[3].customShader.uniforms[LAMP_ON_UNIFORM]).toBeDefined()
+    const flashing = added()[3].customShader
+    expect(flashing.uniforms[LAMP_ON_UNIFORM]).toBeDefined()
+    expect(flashing.fragmentShaderText).toContain(CAB_SHADOW_MARKER)
   })
 
-  it('keeps the cab’s shadows on whatever the shadow setting says', async () => {
+  it('lets a cab outside the camera receive shadows and cast none with the shadow setting off', async () => {
     render({ scenery: WITH_CAB, castShadows: false })
     await flush()
     const shadows = () => landed(WITH_CAB).map((model) => model.shadows)
-    const { ENABLED, DISABLED } = Cesium.ShadowMode
-    expect(shadows()).toEqual([DISABLED, DISABLED, ENABLED])
+    const { ENABLED, DISABLED, RECEIVE_ONLY } = Cesium.ShadowMode
+    const loadedCab = loadSpy.mock.calls.map(([load]) => load).find(({ url }) => url === 'asset:cab.glb')
+    expect(loadedCab?.shadows).toBe(RECEIVE_ONLY)
+    expect(shadows()).toEqual([DISABLED, DISABLED, RECEIVE_ONLY])
     render({ castShadows: true })
     expect(shadows()).toEqual([ENABLED, ENABLED, ENABLED])
     render({ castShadows: false })
-    expect(shadows()).toEqual([DISABLED, DISABLED, ENABLED])
+    expect(shadows()).toEqual([DISABLED, DISABLED, RECEIVE_ONLY])
+  })
+
+  it('casts from the cab only while the camera is inside it, unless all shadows are on', async () => {
+    render({ scenery: WITH_CAB, castShadows: false, cabFromOutside: true })
+    await flush()
+    const cab = landed(WITH_CAB)[2]
+    const { ENABLED, RECEIVE_ONLY } = Cesium.ShadowMode
+    frameFrom(INSIDE)
+    expect(cab.shadows).toBe(ENABLED)
+    frameFrom(OUTSIDE)
+    expect(cab.shadows).toBe(RECEIVE_ONLY)
+    render({ castShadows: true })
+    frameFrom(OUTSIDE)
+    expect(cab.shadows).toBe(ENABLED)
+  })
+
+  it('keeps the cab casting when the shadow setting changes with the camera inside it', async () => {
+    render({ scenery: WITH_CAB, castShadows: true })
+    await flush()
+    const cab = landed(WITH_CAB)[2]
+    frameFrom(INSIDE)
+    render({ castShadows: false })
+    expect(cab.shadows).toBe(Cesium.ShadowMode.ENABLED)
+  })
+
+  it('writes the cab’s shadow mode only in the frames that change it', async () => {
+    render({ scenery: WITH_CAB, castShadows: false })
+    await flush()
+    const cab = landed(WITH_CAB)[2]
+    const written: Cesium.ShadowMode[] = []
+    let held = cab.shadows
+    Object.defineProperty(cab, 'shadows', {
+      get: () => held,
+      set: (mode: Cesium.ShadowMode) => {
+        held = mode
+        written.push(mode)
+      },
+    })
+    for (const place of [OUTSIDE, INSIDE, INSIDE, OUTSIDE, OUTSIDE]) frameFrom(place)
+    expect(written).toEqual([Cesium.ShadowMode.ENABLED, Cesium.ShadowMode.RECEIVE_ONLY])
+  })
+
+  /** CesiumJS's own shadow receive shader for a model drawn with this custom shader, from its real lighting stage. */
+  function receiveShader(model: FakeModel): string {
+    const engine = Cesium as unknown as {
+      ShaderSource: new (options: { sources: string[] }) => { sources: string[] }
+      ShadowMapShader: { createShadowReceiveFragmentShader: (...args: unknown[]) => { sources: string[] } }
+      _shadersLightingStageFS: string
+    }
+    const custom = model.customShader
+    const uniforms = Object.keys(custom.uniforms).map((name) => `uniform float ${name};`)
+    const main = 'in vec3 v_normalEC;\nin vec3 v_positionEC;\nvoid main() { out_FragColor = vec4(1.0); }'
+    const parts = [...uniforms, custom.fragmentShaderText ?? '', engine._shadersLightingStageFS, main]
+    const source = new engine.ShaderSource({ sources: [parts.join('\n')] })
+    const bias = { normalShading: true, normalShadingSmooth: 0.3, normalOffset: true }
+    const shadowMap = { _numberOfCascades: 4, _usesDepthTexture: true, _polygonOffsetSupported: true, _primitiveBias: bias }
+    const made = engine.ShadowMapShader.createShadowReceiveFragmentShader(source, shadowMap, true, false, false)
+    return made.sources.join('\n')
+  }
+
+  it('takes only the sun from the cab in shadow, and darkens other models whole as CesiumJS does', async () => {
+    render({ scenery: WITH_CAB })
+    await flush()
+    const [tower, , cab] = landed(WITH_CAB)
+    const whole = /out_FragColor\.rgb \*= visibility;/
+    expect(receiveShader(tower)).toMatch(whole)
+    const shader = receiveShader(cab)
+    expect(shader).not.toMatch(whole)
+    expect(shader).toMatch(/lightColorHdr \*= \w+; vec3 directColor = lightColorHdr \* directLighting;/)
   })
 
   it('gives new harmonics of the cab its light and the tower’s the scenery light', async () => {
@@ -990,7 +1065,7 @@ describe('useSceneryModels', () => {
     viewer.scene.postRender.raiseEvent()
     const day = daySide(daySky()[0])
     expect(tower.imageBasedLighting.sphericalHarmonicCoefficients?.[0].x).toBeCloseTo(day.x, 9)
-    expect(cab.imageBasedLighting.sphericalHarmonicCoefficients?.[0].x).toBeCloseTo(day.x * 2.2, 9)
+    expect(cab.imageBasedLighting.sphericalHarmonicCoefficients?.[0].x).toBeCloseTo(daySide(daySky()[0], CAB_DAY_BOUNCE).x * 2.2, 9)
   })
 
   it('tells the dev harness which models are shown', async () => {

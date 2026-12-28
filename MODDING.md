@@ -384,8 +384,8 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 - By day the sky's light on a scenery model is half greyed, with a neutral light from the ground on its walls and undersides, so shaded sides read about as bright as the 3D buildings beside them; reflections keep the blue sky
 - After dusk that light gives way to a neutral grey night sky, eased in with the lamps; tower mods keep the day sky
 - Direct sun and ambient light follow the same rule as on 3D buildings, except on a `"cab"`
-- A `"cab"` is lit for the eye inside it: from 0 to 10 degrees of sun its sky light rises to 2.2 times a scenery model's, at night it dims with night darkening while lighting is on, direct sun ends at the horizon and reflections are cut as on other scenery models
-- While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on; a `"cab"` always casts and receives them
+- A `"cab"` is lit for the eye inside it: it gets more light from below than other scenery models, and from 0 to 10 degrees of sun its sky light rises to 2.2 times theirs. At night it dims with night darkening while lighting is on, down to about a quarter of its light at full darkening. Direct sun ends at the horizon, and reflections are cut as on other scenery models
+- While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on; a `"cab"` always receives them, and with that setting on casts them only while the camera is inside it. A shadow in a `"cab"` takes away the sun's light alone: the light of the sky and of its screens stays
 
 ### Precedence
 

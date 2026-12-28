@@ -296,6 +296,8 @@ export {
 // ============================================================================
 
 export {
+  // Ground bounce in a tower cab
+  CAB_DAY_BOUNCE,
   // Cesium environment map
   ENVIRONMENT_MAP_GROUND_COLOR,
   // Facade night curve and building direct light

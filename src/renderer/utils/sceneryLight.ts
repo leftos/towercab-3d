@@ -1,17 +1,20 @@
 /**
  * Light on scenery models: the buildings' day sky greyed with ground bounce, their night light,
  * dimmer reflections at night, and the glTF emissive channel as the lights that come on after dusk.
- * A tower cab is lit for the eye inside it: the same sky lifted by day, dimmed like a tower mod's cab.
+ * A tower cab is lit for the eye inside it: the same sky with more ground bounce, lifted by day, and dimmed at night
+ * less than a tower mod's cab.
  */
 
 import * as Cesium from 'cesium'
 import {
+  CAB_DAY_BOUNCE,
   SCENERY_DAY_BOUNCE,
   SCENERY_NIGHT_REFLECTION,
   SCENERY_NIGHT_SKY_ABOVE,
   SCENERY_NIGHT_SKY_SIDE,
   SCENERY_SKY_GREY,
 } from '@/constants'
+import { CAB_SHADOW_MARKER } from '@/utils/cabShadow'
 import { lampLit } from '@/utils/lampFlash'
 import { cabNightFactor, facadeNightAt, smoothstep, surfaceLight } from '@/utils/nightBrightness'
 import { applySurfaceLight } from '@/utils/surfaceLight'
@@ -24,6 +27,15 @@ export const LAMP_ON_UNIFORM = 'u_lampOn'
 
 /** How much brighter than a scenery model a cab's sky is in full day. */
 const CAB_DAY_GAIN = 2.2
+
+/**
+ * How much more ambient light than the night factor leaves a cab keeps under the default darkening or a stronger one,
+ * as a share of it.
+ */
+const CAB_NIGHT_GAIN = 0.75
+
+/** The night factor from which down the whole gain holds: that of the default night darkening. */
+const CAB_FULL_GAIN_FACTOR = 0.405
 
 /** Sun elevation in degrees from which a cab has its full day gain. */
 const CAB_FULL_DAY_SUN_ELEVATION = 10
@@ -48,12 +60,17 @@ export function sceneryNightGlow(sunElevation: number | null): number {
  * @returns A new shader
  */
 export function createSceneryShader(nightGlow: number): Cesium.CustomShader {
+  return emissiveShader(nightGlow, '')
+}
+
+/** The shader of `createSceneryShader`, with lines before its main function. */
+function emissiveShader(nightGlow: number, header: string): Cesium.CustomShader {
   return new Cesium.CustomShader({
     uniforms: {
       [NIGHT_GLOW_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: nightGlow },
       [LAMP_ON_UNIFORM]: { type: Cesium.UniformType.FLOAT, value: 1 },
     },
-    fragmentShaderText: `
+    fragmentShaderText: `${header}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   if (any(lessThan(material.emissive, vec3(0.0)))) {
     material.emissive = abs(material.emissive) * ${LAMP_ON_UNIFORM};
@@ -63,14 +80,27 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   })
 }
 
+/** The line that marks a shader as a cab's for `cabShadow`. */
+const CAB_HEADER = `#define ${CAB_SHADOW_MARKER}`
+
+/** Creates the shader of a cab without a flashing light: it changes nothing, so the emissive light shows day and night. */
+function createCabShader(): Cesium.CustomShader {
+  return new Cesium.CustomShader({
+    fragmentShaderText: `${CAB_HEADER}
+void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {}`,
+  })
+}
+
 /**
  * Owns the scenery shaders of one viewport: one shared steady shader for models without flashing
- * lights, and one shared shader per flashing rate.
+ * lights, and one shared shader per flashing rate. Cabs have a set of their own, marked for their shadows.
  */
 export class SceneryShaders {
   private glow: number
   private steady: Cesium.CustomShader | null = null
+  private cabSteady: Cesium.CustomShader | null = null
   private readonly timed = new Map<number, Cesium.CustomShader>()
+  private readonly cabTimed = new Map<number, Cesium.CustomShader>()
 
   constructor(nightGlow: number) {
     this.glow = nightGlow
@@ -87,12 +117,21 @@ export class SceneryShaders {
       this.steady ??= createSceneryShader(this.glow)
       return this.steady
     }
-    let shader = this.timed.get(flashesPerMinute)
-    if (!shader) {
-      shader = createSceneryShader(this.glow)
-      this.timed.set(flashesPerMinute, shader)
+    return this.timedShader(this.timed, flashesPerMinute, '')
+  }
+
+  /**
+   * The shader a tower cab with this flashing rate draws with, created on first use with the current glow.
+   *
+   * @param flashesPerMinute - The cab's flashing rate, or null when it has no flashing light
+   * @returns The cabs' shared shader for that rate, or their steady shader, which leaves the emissive light as it is
+   */
+  cabShaderFor(flashesPerMinute: number | null): Cesium.CustomShader {
+    if (flashesPerMinute === null) {
+      this.cabSteady ??= createCabShader()
+      return this.cabSteady
     }
-    return shader
+    return this.timedShader(this.cabTimed, flashesPerMinute, CAB_HEADER)
   }
 
   /**
@@ -102,7 +141,7 @@ export class SceneryShaders {
    */
   setNightGlow(glow: number): void {
     this.glow = glow
-    for (const shader of this.all()) {
+    for (const shader of this.glowing()) {
       shader.setUniform(NIGHT_GLOW_UNIFORM, glow)
     }
   }
@@ -115,7 +154,7 @@ export class SceneryShaders {
    */
   stepLamps(nowMs: number): boolean {
     let changed = false
-    for (const [rate, shader] of this.timed) {
+    for (const [rate, shader] of [...this.timed, ...this.cabTimed]) {
       const lit = lampLit(nowMs, rate) ? 1 : 0
       if (shader.uniforms[LAMP_ON_UNIFORM].value === lit) continue
       shader.setUniform(LAMP_ON_UNIFORM, lit)
@@ -126,13 +165,26 @@ export class SceneryShaders {
 
   /** Destroys every shader this owns. */
   destroy(): void {
-    for (const shader of this.all()) shader.destroy()
+    for (const shader of this.glowing()) shader.destroy()
+    this.cabSteady?.destroy()
     this.steady = null
+    this.cabSteady = null
     this.timed.clear()
+    this.cabTimed.clear()
   }
 
-  private all(): Cesium.CustomShader[] {
-    return [...(this.steady ? [this.steady] : []), ...this.timed.values()]
+  private timedShader(shaders: Map<number, Cesium.CustomShader>, rate: number, header: string): Cesium.CustomShader {
+    let shader = shaders.get(rate)
+    if (!shader) {
+      shader = emissiveShader(this.glow, header)
+      shaders.set(rate, shader)
+    }
+    return shader
+  }
+
+  /** The shaders that follow the night glow: all but the steady cab's. */
+  private glowing(): Cesium.CustomShader[] {
+    return [...(this.steady ? [this.steady] : []), ...this.timed.values(), ...this.cabTimed.values()]
   }
 }
 
@@ -172,9 +224,9 @@ function skyChannel(sky: Cesium.Cartesian3 | undefined, axis: 'x' | 'y' | 'z'): 
 }
 
 /** Ground bounce on coefficient i by day: full on undersides, half on walls, none on roofs. */
-function groundBounce(i: number): number {
-  if (i === 0) return SCENERY_DAY_BOUNCE
-  if (i === 1) return -SCENERY_DAY_BOUNCE
+function groundBounce(i: number, bounce: number): number {
+  if (i === 0) return bounce
+  if (i === 1) return -bounce
   return 0
 }
 
@@ -189,14 +241,19 @@ function nightSky(i: number): number {
  * Blends the model's own day sky, greyed and lifted by ground bounce, into the grey night sky as the
  * glow rises.
  */
-function writeSky(target: Cesium.Cartesian3[], own: Cesium.Cartesian3[] | undefined, weight: number): void {
+function writeSky(
+  target: Cesium.Cartesian3[],
+  own: Cesium.Cartesian3[] | undefined,
+  weight: number,
+  dayBounce: number,
+): void {
   for (let i = 0; i < target.length; i++) {
     const sky = own?.[i]
     const x = skyChannel(sky, 'x')
     const y = skyChannel(sky, 'y')
     const z = skyChannel(sky, 'z')
     const luminance = 0.2126 * x + 0.7152 * y + 0.0722 * z
-    const bounce = groundBounce(i)
+    const bounce = groundBounce(i, dayBounce)
     const night = nightSky(i)
     const dayX = x + (luminance - x) * SCENERY_SKY_GREY + bounce
     const dayY = y + (luminance - y) * SCENERY_SKY_GREY + bounce
@@ -213,9 +270,10 @@ function writeSky(target: Cesium.Cartesian3[], own: Cesium.Cartesian3[] | undefi
  * ground bounce, and the grey night sky as the glow rises. A model on Cesium's default harmonics is
  * left alone by day, since its own map is not built yet.
  *
+ * @param dayBounce - Neutral light from the ground by day
  * @returns Whether it wrote the model's coefficients afresh
  */
-function applySky(model: SceneryLightModel, glow: number): boolean {
+function applySky(model: SceneryLightModel, glow: number, dayBounce: number): boolean {
   const lighting = model.imageBasedLighting as unknown as SceneryLighting
   if (glow <= 0 && stillOnDefaultHarmonics(model)) {
     // Cesium's setter shifts the current array into the field its frame compares against, so a
@@ -230,7 +288,7 @@ function applySky(model: SceneryLightModel, glow: number): boolean {
   if (!lighting.sphericalHarmonicCoefficients) {
     lighting.sphericalHarmonicCoefficients = Array.from({ length: 9 }, () => new Cesium.Cartesian3())
   }
-  writeSky(lighting.sphericalHarmonicCoefficients, own, weight)
+  writeSky(lighting.sphericalHarmonicCoefficients, own, weight, dayBounce)
   return true
 }
 
@@ -258,7 +316,7 @@ export function applySceneryLight(
   const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
   const glow = sceneryNightGlow(sunElevation)
   model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(x, y * reflectionShare(glow))
-  applySky(model, glow)
+  applySky(model, glow, SCENERY_DAY_BOUNCE)
 }
 
 /**
@@ -292,8 +350,18 @@ function cabDayGain(sunElevation: number | null): number {
 }
 
 /**
- * Lights a scenery package's tower cab: the sky of a scenery model lifted by day, and the light of a
- * tower mod's cab following the night darkening setting. Unlike a tower mod's, its direct light also
+ * The share of its ambient light a cab keeps at a night factor: more than the factor the darker it is, falling steadily
+ * with it, and never above 1, on which CesiumJS throws.
+ */
+function cabAmbient(factor: number): number {
+  const share = Math.min(1, (1 - factor) / (1 - CAB_FULL_GAIN_FACTOR))
+  return factor * (1 + CAB_NIGHT_GAIN * share * share)
+}
+
+/**
+ * Lights a scenery package's tower cab: the sky of a scenery model with more ground bounce, lifted by
+ * day, and the light of a tower mod's cab following the night darkening setting, its ambient part
+ * lifted by `CAB_NIGHT_GAIN`, never above full light. Unlike a tower mod's, its direct light also
  * goes out at sunset, so the sun cannot light it through its floor, and its reflections are cut at
  * night as a scenery model's are.
  *
@@ -310,7 +378,7 @@ export function applyCabLight(
 ): void {
   const glow = sceneryNightGlow(sunElevation)
   // The sky is written afresh before the gain, so the gain never lands on an already lifted sky.
-  if (applySky(model, glow)) {
+  if (applySky(model, glow, CAB_DAY_BOUNCE)) {
     const gain = cabDayGain(sunElevation)
     const lighting = model.imageBasedLighting as unknown as SceneryLighting
     for (const coefficient of lighting.sphericalHarmonicCoefficients ?? []) {
@@ -320,6 +388,7 @@ export function applyCabLight(
   const { nightDarkeningEnabled, lightingEnabled, nightDarkeningIntensity } = settings
   const factor = cabNightFactor(sunElevation, nightDarkeningIntensity, nightDarkeningEnabled && lightingEnabled)
   applyNightFactor(model, scene, factor * surfaceLight(sunElevation, settings).direct)
-  // That set both parts of the image-based light from the sunlit share; the sky's takes the night factor alone.
-  model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(factor, factor * reflectionShare(glow))
+  // That set both parts of the image-based light from the sunlit share; the sky's takes the night factor and its gain.
+  const ambient = cabAmbient(factor)
+  model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(ambient, ambient * reflectionShare(glow))
 }

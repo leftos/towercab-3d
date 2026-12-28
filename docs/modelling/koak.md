@@ -363,23 +363,24 @@ Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` aft
 - **A name can be a shape.** Gate 16 reads text and hashes; it cannot see letters made of triangles. Look at every device from half a metre before a build is called free of names.
 - **The thin bright lines beside the fridge were an effect of the stills.** In the app only the fridge's own rounded side shows there, a narrow strip no lighter than its top.
 - **The sink reads hollow and the shelves of the centre desk read deep,** by the sun's shadow and the baked shading together. Neither got a darker paint or a lower limit.
-- **The app's shadow darkens everything in it to 0.7, the sky's light and the screens' own light too.** The white of a screen in shadow has L\* 48 at noon and 66 at night. Paint cannot mend that.
-- **With default settings the cab throws a shadow on the ground and the tower does not.** A lone dark ellipse lies about 125 m north of the tower at noon. A `"cab"` always casts, and "Aircraft Shadows Only" keeps the tower from it. With that setting off the cab's shadow falls inside the tower's.
+- **In the cab the app's shadow takes the sun's light alone,** down to 0.7 of it by default. The sky's light and the screens' own light stay, so a screen in shadow is as light as one in the sun. The price is weak shadows: on the carpet they are 0.4 L\* deep, on the desks up to 7.
+- **The cab casts shadows only while the camera is inside it,** or with "Aircraft Shadows Only" off, when its shadow falls inside the tower's. So from outside no lone ellipse lies on the ground. From inside, under a sun lower than about 12 degrees, the cab's shadow shows on the pond to the north-east.
 - **To look at one thing from close by,** give the stills script a camera with `lat`, `lon` and `heightM` inside the cab. The eye stands at 38.48 m on the ellipsoid; a point's height is that plus its Z less 1.76. `window.__tc3d.camera.set({ fov })` in `prepare` narrows the view.
 
 Medians of patches at 12:00 and 22:00 in late December, the sun 29 degrees high at noon, with night darkening on at its default strength:
 
 | Surface | Noon, L\* | Asked | Night, L\* | Asked |
 |---|---|---|---|---|
-| Desk tops | 34 to 41 in the sun, 25 in shadow | 34 to 50 | 2.9 to 4.4 | 5 to 14 |
-| Console fronts, lining | 31 to 34 in the sun, 11 to 12 on the south side | 24 to 40 | 2.6 | 4 to 12 |
-| Carpet | 17 in the sun, 12 in shadow | 12 to 26 | 2.4 | 2 to 8 |
-| Stair walls | 73 to 76 in the sun, 52 in shadow | 55 to 75 | 13.7 | 8 to 20 |
-| Ceiling | 4.2 | 8 to 22 | 1.2 | 2 to 8 |
-| Lightest part of a screen | 48 in shadow | 60 to 70 | 66 | 60 to 70 |
+| Desk tops | 40 to 41 in the sun, 34 to 38 in shadow; 55 by the south window | 34 to 50 | 5.0 to 7.1 | 5 to 14 |
+| Console fronts, lining | 39 in the sun, 24 to 28 on the south side | 24 to 40 | 3.6 to 4.2 | 4 to 12 |
+| Carpet | 17 to 18 in the sun, 17 in shadow | 12 to 26 | 3.3 | 2 to 8 |
+| Stair walls | 85 in the sun, 81 in shadow, 68 on bearing 270 | 55 to 75 | 24 to 26 | 8 to 20 |
+| Ceiling | 13.5 | 8 to 22 | 1.7 | 2 to 8 |
+| Lightest part of a screen | 66 to 67 | 60 to 70 | 66, and 58 on bearing 270 | 60 to 70 |
 
-- **At night all neutral surfaces miss on the dark side or lie at its edge.** The light of the cab times 1.75 puts all of them right: the ceiling, the darkest, needs 1.67, the desk 1.72, and the stair walls allow 1.77.
-- **By day no single factor does.** What faces the sun is right, what turns away from it is too dark. The light wants two changes: the shadow on the sun's light alone, and more light from below and the sides. The paints stay as they are.
+- **The stair walls are too light by day and by night, the ceiling too dark at night.** No light mends that, since the desks need all they get: the stair walls want a paint about 0.64 times as light, the ceiling one about 1.18 times.
+- **Fronts and lining lie at the dark edge at night.** A lighter paint would take the front in the sun over its limit by day.
+- **The ground outside is not everywhere 15 L\* lighter than the fronts.** The marsh has 44, so 16 or more above the south fronts, but only 5 above the front in the sun.
 
 ### Second glass
 
@@ -391,7 +392,7 @@ The panes stand in `tower.glb` twice, each time as a node of its own: `cab_glass
 
 ### Still open
 
-- The light of the cab, by the table above, and its shadow on the ground are the app's.
+- The paint of the stair walls and of the ceiling, by the table above.
 - `terminal_1.py --install` stops with an error once it has written the right manifest: its check expects version 1.2.0.
 - `run_up_enclosure.py` gives its pictures a colour too, so a rebuild comes out too dark, fails its colour measures and is not installed. The file in the folder is sound.
 - Seven of the eleven monitors that look at the eye are partly hidden from it, mostly by chairs; the note under gate 11 in `cab_measures.json` counts the rays. `monitor_016_info` is free.
