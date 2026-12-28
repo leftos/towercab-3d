@@ -1268,7 +1268,7 @@ The colour is `ENVIRONMENT_MAP_GROUND_COLOR` in `constants/lighting.ts`, wrapped
 
 **Tone mapping is patched at start.** `utils/cesiumToneMapping.ts`, which `useCesiumViewer.ts` imports for its effect, changes one line of CesiumJS's built-in `czm_pbrNeutralTonemapping` before the first viewer is made. Without it, rounding takes nearly black fog colours below zero around sunset and sunrise, the gamma step turns them into NaN, and distant ground is drawn yellow.
 
-It logs an error when a CesiumJS update has moved that line. The patch goes once CesiumJS clamps the value itself (its pull request 14125).
+It logs an error when a CesiumJS update has moved that line. The patch goes once CesiumJS clamps the value itself; its pull request 14125, with a plain ternary for the offset, cures the fault on Metal but not on Direct3D 11.
 
 ### Imagery Provider
 
