@@ -366,13 +366,14 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 
 - Models are drawn wherever a view draws 3D buildings: the main view while **Show 3D Buildings** is on, and inset windows while their 3D buildings setting is on too. Inset windows draw no `"cab"`
 - Your models are loaded only while their airport is shown, and freed when you switch away. Installing scenery for many airports does not use more memory; each one adds only its `manifest.json` to the start. What counts is the size of one airport's models and textures
-- An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing. A cab that is left out (in insets, under a tower mod, or for another cab) has its `replaces` hidden as if they were in `removes`
+- A `"cab"` is drawn only while the camera is inside it: within the sphere that bounds the loaded model, or at most 0.5 m outside it
+- An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing. A loaded cab keeps its `replaces` hidden while it is not shown. A cab that is left out (in insets, under a tower mod, or for another cab) has its `replaces` hidden as if they were in `removes`
 - An id hides a building with all its parts, or the one building part that has that id
 - A model that fails to load is listed under **Errors** on the Mods and Scenery screen as `Model "<id>" failed to load: <reason>`
 
 ### Model Lighting
 
-- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model
+- The glTF **emissive** channel means "lit at night": it is off by day and fades in after dusk, with the windows of the OSM buildings around the model. A `"cab"` is the exception: its emissive light shows by day and by night, unless it has a `flashingLight`
 - A model's lamps burn steadily unless its `flashingLight` names their material, as in `"flashingLight": { "material": "...", "flashesPerMinute": 30 }`. At night that material's light is lit for the first half of each period and dark for the rest
 - Lamps of one rate flash in step by the clock, in the main view and in insets
 - The material must give light (an emissive factor above 0). Otherwise the model is still drawn, and **Errors** on the Mods and Scenery screen lists `Model "<id>": no glowing material is named "<material>", so nothing flashes`
@@ -381,8 +382,9 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 - Reflections on a model dim to a tenth at full night
 - By day the sky's light on a scenery model is half greyed, with a neutral light from the ground on its walls and undersides, so shaded sides read about as bright as the 3D buildings beside them; reflections keep the blue sky
 - After dusk that light gives way to a neutral grey night sky, eased in with the lamps; tower mods keep the day sky
-- Direct sun and ambient light follow the same rule as on 3D buildings
-- While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on
+- Direct sun and ambient light follow the same rule as on 3D buildings, except on a `"cab"`
+- A `"cab"` is lit for the eye inside it: from 0 to 10 degrees of sun its sky light rises to 2.2 times a scenery model's, at night it dims with night darkening while lighting is on, direct sun ends at the horizon and reflections are cut as on other scenery models
+- While shadows are enabled, models cast and receive them unless **Aircraft Shadows Only** is on; a `"cab"` always casts and receives them
 
 ### Precedence
 

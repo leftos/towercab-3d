@@ -1,6 +1,7 @@
 /**
  * Light on scenery models: the buildings' day sky greyed with ground bounce, their night light,
  * dimmer reflections at night, and the glTF emissive channel as the lights that come on after dusk.
+ * A tower cab is lit for the eye inside it: the same sky lifted by day, dimmed like a tower mod's cab.
  */
 
 import * as Cesium from 'cesium'
@@ -12,7 +13,7 @@ import {
   SCENERY_SKY_GREY,
 } from '@/constants'
 import { lampLit } from '@/utils/lampFlash'
-import { facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
+import { cabNightFactor, facadeNightAt, smoothstep, surfaceLight } from '@/utils/nightBrightness'
 import { applySurfaceLight } from '@/utils/surfaceLight'
 
 /** Shader uniform holding the share of the emissive light that shows, 0 to 1. */
@@ -20,6 +21,12 @@ export const NIGHT_GLOW_UNIFORM = 'u_nightGlow'
 
 /** Shader uniform holding 1 while a flashing lamp is lit and 0 while it is dark. */
 export const LAMP_ON_UNIFORM = 'u_lampOn'
+
+/** How much brighter than a scenery model a cab's sky is in full day. */
+const CAB_DAY_GAIN = 2.2
+
+/** Sun elevation in degrees from which a cab has its full day gain. */
+const CAB_FULL_DAY_SUN_ELEVATION = 10
 
 /**
  * How far scenery lights are on: the facade shader's night curve, so they come on with the windows
@@ -205,23 +212,31 @@ function writeSky(target: Cesium.Cartesian3[], own: Cesium.Cartesian3[] | undefi
  * a replacement array once it has been given one: its own day sky by day, greyed and lifted by
  * ground bounce, and the grey night sky as the glow rises. A model on Cesium's default harmonics is
  * left alone by day, since its own map is not built yet.
+ *
+ * @returns Whether it wrote the model's coefficients afresh
  */
-function applySky(model: SceneryLightModel, glow: number): void {
+function applySky(model: SceneryLightModel, glow: number): boolean {
   const lighting = model.imageBasedLighting as unknown as SceneryLighting
   if (glow <= 0 && stillOnDefaultHarmonics(model)) {
     // Cesium's setter shifts the current array into the field its frame compares against, so a
     // second write before that frame hides the change it has already taken.
     if (lighting.sphericalHarmonicCoefficients !== undefined) lighting.sphericalHarmonicCoefficients = undefined
-    return
+    return false
   }
   const manager = model.environmentMapManager as EnvironmentMapManager | undefined
-  if (!manager) return
+  if (!manager) return false
   const own = manager.sphericalHarmonicCoefficients
   const weight = stillOnDefaultHarmonics(model) ? 1 : glow
   if (!lighting.sphericalHarmonicCoefficients) {
     lighting.sphericalHarmonicCoefficients = Array.from({ length: 9 }, () => new Cesium.Cartesian3())
   }
   writeSky(lighting.sphericalHarmonicCoefficients, own, weight)
+  return true
+}
+
+/** The share of its ambient light a model reflects at a night glow, cut as the glow rises. */
+function reflectionShare(glow: number): number {
+  return 1 - (1 - SCENERY_NIGHT_REFLECTION) * glow
 }
 
 /**
@@ -242,7 +257,69 @@ export function applySceneryLight(
   // Cesium's factor holds the diffuse part in x and the reflected part in y.
   const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
   const glow = sceneryNightGlow(sunElevation)
-  const reflection = 1 - (1 - SCENERY_NIGHT_REFLECTION) * glow
-  model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(x, y * reflection)
+  model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(x, y * reflectionShare(glow))
   applySky(model, glow)
+}
+
+/**
+ * Lights a model at a fraction of the scene's light, as a tower cab darkens with the scene. At full
+ * light the model uses the scene light itself, so with night darkening off it is exactly as bright
+ * as everything else.
+ *
+ * @param model - Model to light
+ * @param scene - Cesium scene holding the light to scale
+ * @param factor - Light factor from `cabNightFactor`
+ */
+export function applyNightFactor(model: SceneryLightModel, scene: Cesium.Scene, factor: number): void {
+  if (factor >= 1) {
+    // Cesium's declarations omit that undefined restores the scene light.
+    model.lightColor = undefined as unknown as Cesium.Cartesian3
+  } else {
+    const { color, intensity } = scene.light
+    model.lightColor = new Cesium.Cartesian3(
+      color.red * intensity * factor,
+      color.green * intensity * factor,
+      color.blue * intensity * factor,
+    )
+  }
+  model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(factor, factor)
+}
+
+/** How much a cab's sky is lifted: none with the sun down, `CAB_DAY_GAIN` by day or while the sun is unknown. */
+function cabDayGain(sunElevation: number | null): number {
+  if (sunElevation === null) return CAB_DAY_GAIN
+  return 1 + (CAB_DAY_GAIN - 1) * smoothstep(0, CAB_FULL_DAY_SUN_ELEVATION, sunElevation)
+}
+
+/**
+ * Lights a scenery package's tower cab: the sky of a scenery model lifted by day, and the light of a
+ * tower mod's cab following the night darkening setting. Unlike a tower mod's, its direct light also
+ * goes out at sunset, so the sun cannot light it through its floor, and its reflections are cut at
+ * night as a scenery model's are.
+ *
+ * @param model - Cab model to light
+ * @param scene - Cesium scene holding the light to scale
+ * @param sunElevation - Sun elevation in degrees, or null before it is known
+ * @param settings - Lighting and night darkening settings, as `surfaceLight` takes them
+ */
+export function applyCabLight(
+  model: SceneryLightModel,
+  scene: Cesium.Scene,
+  sunElevation: number | null,
+  settings: Parameters<typeof surfaceLight>[1],
+): void {
+  const glow = sceneryNightGlow(sunElevation)
+  // The sky is written afresh before the gain, so the gain never lands on an already lifted sky.
+  if (applySky(model, glow)) {
+    const gain = cabDayGain(sunElevation)
+    const lighting = model.imageBasedLighting as unknown as SceneryLighting
+    for (const coefficient of lighting.sphericalHarmonicCoefficients ?? []) {
+      Cesium.Cartesian3.multiplyByScalar(coefficient, gain, coefficient)
+    }
+  }
+  const { nightDarkeningEnabled, lightingEnabled, nightDarkeningIntensity } = settings
+  const factor = cabNightFactor(sunElevation, nightDarkeningIntensity, nightDarkeningEnabled && lightingEnabled)
+  applyNightFactor(model, scene, factor * surfaceLight(sunElevation, settings).direct)
+  // That set both parts of the image-based light from the sunlit share; the sky's takes the night factor alone.
+  model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(factor, factor * reflectionShare(glow))
 }

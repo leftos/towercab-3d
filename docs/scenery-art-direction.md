@@ -12,7 +12,7 @@ The buildings around a model are drawn by the OSM facade shader (OSM: OpenStreet
 - The building as it stands today. Where sources disagree, recent dated footage wins.
 - **A part or light with no recent proof is built in its last proven state** (proposed), and the brief gives the date of that proof. Work that is only planned or under contract is not built, however likely it is. The owner may rule otherwise for one building, and its brief then says so: the KLAX Theme Building is lit violet, as in 2016.
 - No airline logos, no company logos, and no photographs used as textures. The airport's own logo is allowed where the real building carries one, and so is plain lettering that is part of the building (a terminal's name). Both are drawn as shapes.
-- The glTF **emissive** channel (light a surface gives off by itself) means "lit at night". The app keeps it off by day and fades it in after dusk. Never use it to brighten a surface by day.
+- The glTF **emissive** channel (light a surface gives off by itself) means "lit at night". The app keeps it off by day and fades it in after dusk. Never use it to brighten a surface by day. A `"cab"` model (the room inside the control tower) is the exception: its emissive shows by day and night, unless it has a flashing light.
 - Every material is **single-sided**: a face is drawn only from its front. A tower must be, so the controller sees out through the back of its walls.
 - Budgets: 60,000 triangles for a tower, 150,000 for a building, textures 2048 px or smaller on a side, 5 MB per GLB.
 

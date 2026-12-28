@@ -103,6 +103,9 @@ interface LoadOptions {
 }
 
 const TERRAIN = 5
+const CAB_BOUNDS = new Cesium.BoundingSphere(new Cesium.Cartesian3(1000, 0, 0), 5)
+const INSIDE = CAB_BOUNDS.center
+const OUTSIDE = new Cesium.Cartesian3(1040, 0, 0)
 const loadSpy = cesiumFakes.fromGltfAsync
 
 /** The sky CesiumJS lights models with at every hour, measured at KSFO: blue above, grey below. */
@@ -135,6 +138,13 @@ function fakeModel(options: LoadOptions) {
       sphericalHarmonicCoefficients: undefined as Cesium.Cartesian3[] | undefined,
     },
     environmentMapManager: { sphericalHarmonicCoefficients: daySky() },
+    show: true,
+    ready: false,
+    /** Cesium throws when this is read before the model is ready. */
+    get boundingSphere(): Cesium.BoundingSphere {
+      if (!this.ready) throw new Error('The model is not loaded')
+      return CAB_BOUNDS
+    },
     destroy: vi.fn(),
     isDestroyed: () => false,
     readyEvent: new Cesium.Event(),
@@ -147,6 +157,7 @@ type FakeModel = ReturnType<typeof fakeModel>
 let readyAtOnce: boolean
 
 function becomeReady(model: FakeModel) {
+  model.ready = true
   model.readyEvent.raiseEvent(model)
 }
 
@@ -154,6 +165,7 @@ function fakeViewer() {
   return {
     terrainProvider: {},
     isDestroyed: () => false,
+    camera: { positionWC: OUTSIDE },
     scene: {
       primitives: {
         add: vi.fn((model: FakeModel) => {
@@ -163,6 +175,7 @@ function fakeViewer() {
       },
       globe: { getHeight: vi.fn(() => undefined), terrainProviderChanged: new Cesium.Event() },
       light: { color: new Cesium.Color(1, 1, 1, 1), intensity: 2 },
+      preRender: new Cesium.Event(),
       postRender: new Cesium.Event(),
       postUpdate: new Cesium.Event(),
       requestRender: vi.fn(),
@@ -308,6 +321,7 @@ describe('useSceneryModels', () => {
         id,
         loaded: true,
         failed: false,
+        shown: true,
         modelMatrix: Cesium.Matrix4.toArray(expected),
       })),
       hiddenKeys: ['r3', 'w1', 'w2', 'w90'],
@@ -358,7 +372,7 @@ describe('useSceneryModels', () => {
     const getState = render()
     await flush()
     expect(getState().hiddenKeys).toEqual(['w1', 'w90'])
-    expect(getState().models[1]).toEqual({ id: 'terminal', loaded: false, failed: true, modelMatrix: null })
+    expect(getState().models[1]).toEqual({ id: 'terminal', loaded: false, failed: true, shown: false, modelMatrix: null })
 
     render({ scenery: KOAK })
     await flush()
@@ -442,7 +456,7 @@ describe('useSceneryModels', () => {
     const [model] = added()
     expect(model.lightColor?.x).toBe(0)
     expect(getState().hiddenKeys).toEqual(['w90'])
-    expect(getState().models[0]).toEqual({ id: 'tower', loaded: false, failed: false, modelMatrix: null })
+    expect(getState().models[0]).toEqual({ id: 'tower', loaded: false, failed: false, shown: true, modelMatrix: null })
     render({ sunElevation: 30 })
     expect(model.lightColor?.x).toBe(2)
 
@@ -460,7 +474,7 @@ describe('useSceneryModels', () => {
     model.errorEvent.raiseEvent(new Error('bad buffer'))
     model.errorEvent.raiseEvent(new Error('bad buffer'))
     expect(getState().hiddenKeys).toEqual([])
-    expect(getState().models).toEqual([{ id: 'tower', loaded: false, failed: true, modelMatrix: null }])
+    expect(getState().models).toEqual([{ id: 'tower', loaded: false, failed: true, shown: true, modelMatrix: null }])
     expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/tower.*KBUF/), expect.any(Error))
     expect(errorsOf(scenery)).toEqual(['Model "tower" failed to load: bad buffer'])
   })
@@ -493,7 +507,7 @@ describe('useSceneryModels', () => {
     becomeReady(model)
     model.errorEvent.raiseEvent(new Error('late'))
     expect(getState().hiddenKeys).toEqual([])
-    expect(getState().models).toEqual([{ id: 'hangar', loaded: false, failed: false, modelMatrix: null }])
+    expect(getState().models).toEqual([{ id: 'hangar', loaded: false, failed: false, shown: true, modelMatrix: null }])
     expect(errorsOf(scenery)).toEqual([])
   })
 
@@ -839,5 +853,132 @@ describe('useSceneryModels', () => {
     hookState.unmount()
     drawFrame()
     expect(viewer.scene.postRender.numberOfListeners).toBe(0)
+  })
+
+  const cabModel = { ...sceneryModel('cab', ['w3']), isCab: true }
+  const WITH_CAB = sceneryAt('KCAB', [sceneryModel('tower', ['w1']), sceneryModel('terminal', ['w2']), cabModel])
+
+  /** Draws one frame with the camera at a place. */
+  function frameFrom(position: Cesium.Cartesian3) {
+    viewer.camera.positionWC = position
+    viewer.scene.preRender.raiseEvent()
+  }
+
+  it('shows a landed cab only in the frames with the camera inside it', async () => {
+    render({ scenery: WITH_CAB })
+    await flush()
+    const cab = added()[2]
+    expect(cab.show).toBe(false)
+    frameFrom(OUTSIDE)
+    expect(cab.show).toBe(false)
+    frameFrom(INSIDE)
+    expect(cab.show).toBe(true)
+    frameFrom(OUTSIDE)
+    expect(cab.show).toBe(false)
+  })
+
+  it('shows the cab in the very frame an earlier listener moves the camera into it', async () => {
+    viewer.scene.preRender.addEventListener(() => {
+      viewer.camera.positionWC = INSIDE
+    })
+    render({ scenery: WITH_CAB })
+    await flush()
+    const cab = added()[2]
+    expect(cab.show).toBe(false)
+    viewer.scene.preRender.raiseEvent()
+    expect(cab.show).toBe(true)
+  })
+
+  it('never asks a cab that is not ready for its bounds', async () => {
+    readyAtOnce = false
+    render({ scenery: WITH_CAB })
+    await flush()
+    const cab = added()[2]
+    expect(() => frameFrom(INSIDE)).not.toThrow()
+    expect(cab.show).toBe(false)
+    becomeReady(cab)
+    frameFrom(INSIDE)
+    expect(cab.show).toBe(true)
+  })
+
+  it('never hides the other models, and watches no frame without a cab', async () => {
+    render({ scenery: WITH_CAB })
+    await flush()
+    frameFrom(OUTSIDE)
+    expect(added().map((model) => model.show)).toEqual([true, true, false])
+    render({ scenery: KSFO })
+    await flush()
+    expect(viewer.scene.preRender.numberOfListeners).toBe(0)
+  })
+
+  it('stops watching the camera when the scenery changes, 3D buildings go off or it unmounts', async () => {
+    const listeners = () => viewer.scene.preRender.numberOfListeners
+    render({ scenery: WITH_CAB })
+    await flush()
+    expect(listeners()).toBe(1)
+    render({ scenery: KOAK })
+    expect(listeners()).toBe(0)
+    render({ scenery: WITH_CAB })
+    render({ drawn: false })
+    expect(listeners()).toBe(0)
+    render({ drawn: true })
+    expect(listeners()).toBe(1)
+    hookState.unmount()
+    expect(listeners()).toBe(0)
+  })
+
+  it('keeps the buildings a hidden cab replaces hidden', async () => {
+    const getState = render({ scenery: WITH_CAB })
+    await flush()
+    frameFrom(OUTSIDE)
+    expect(added()[2].show).toBe(false)
+    expect(getState().hiddenKeys).toContain('w3')
+  })
+
+  it('draws the cab with the glTF’s own emissive, unless it has a flashing light', async () => {
+    render({ scenery: WITH_CAB })
+    await flush()
+    const [tower, , cab] = added()
+    expect(cab.customShader).toBeUndefined()
+    expect(tower.customShader).toBeDefined()
+    const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
+    render({ scenery: sceneryAt('KCFL', [{ ...cabModel, flashingLight }]) })
+    await flush()
+    expect(added()[3].customShader.uniforms[LAMP_ON_UNIFORM]).toBeDefined()
+  })
+
+  it('keeps the cab’s shadows on whatever the shadow setting says', async () => {
+    render({ scenery: WITH_CAB, castShadows: false })
+    await flush()
+    const shadows = () => added().map((model) => model.shadows)
+    const { ENABLED, DISABLED } = Cesium.ShadowMode
+    expect(shadows()).toEqual([DISABLED, DISABLED, ENABLED])
+    render({ castShadows: true })
+    expect(shadows()).toEqual([ENABLED, ENABLED, ENABLED])
+    render({ castShadows: false })
+    expect(shadows()).toEqual([DISABLED, DISABLED, ENABLED])
+  })
+
+  it('gives new harmonics of the cab its light and the tower’s the scenery light', async () => {
+    render({ scenery: sceneryAt('KCHA', [sceneryModel('tower', ['w1']), cabModel]), sunElevation: 30 })
+    await flush()
+    const [tower, cab] = added()
+    for (const model of [tower, cab]) model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
+    viewer.scene.postRender.raiseEvent()
+    const day = daySide(daySky()[0])
+    expect(tower.imageBasedLighting.sphericalHarmonicCoefficients?.[0].x).toBeCloseTo(day.x, 9)
+    expect(cab.imageBasedLighting.sphericalHarmonicCoefficients?.[0].x).toBeCloseTo(day.x * 2.2, 9)
+  })
+
+  it('tells the dev harness which models are shown', async () => {
+    const load = holdLoad('terminal')
+    const getState = render({ scenery: WITH_CAB })
+    await flush()
+    const shown = () => getState().models.map((model) => model.shown)
+    expect(shown()).toEqual([true, false, false])
+    load.land()
+    await flush()
+    frameFrom(INSIDE)
+    expect(shown()).toEqual([true, true, true])
   })
 })

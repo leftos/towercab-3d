@@ -1262,7 +1262,7 @@ A scenery mod holds many models for one airport, or only its tower cab, which th
 
 When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
 
-Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. Inset windows draw no scenery cab, and show the scenery's own tower even where a tower mod replaces it in the main view.
+Parts of a model made to glow come on after dusk, when the sky light on scenery models also turns a neutral grey, so unlit walls and roofs do not look blue. A scenery tower cab is drawn only while the camera is inside it, and its glowing parts can show by day too. Inset windows draw no scenery cab, and show the scenery's own tower even where a tower mod replaces it in the main view.
 
 If you make scenery, a checker for your mod folder comes with the app: see [Making a scenery mod, step by step](MODDING.md#making-a-scenery-mod-step-by-step).
 

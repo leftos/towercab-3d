@@ -243,6 +243,8 @@ export interface SceneryHandle {
     failed: boolean
     /** Column-major model matrix (`Cesium.Matrix4.toArray`), or null until it has loaded */
     modelMatrix: number[] | null
+    /** The model's `show`, false until it has landed; a cab's follows the camera */
+    shown: boolean
   }>
   /** Keys of the hidden OSM buildings (`w123`, `r456`), sorted */
   hiddenKeys: string[]

@@ -428,19 +428,6 @@ function CesiumViewer({
   const mainScenery = useAirportScenery(sceneryIcao)
   // The default camera follows the ground under the scenery's tower, drawn or not; an inset gets the height it resolves to
   useTowerGround(viewer, mainScenery, customTowerPosition)
-  const insetScenery = useInsetSceneryStore((state) => state.scenery)
-  const getScenery = useSceneryModels(viewer, {
-    scenery: isInset ? insetScenery : mainScenery,
-    drawn: show3DBuildings && (!isInset || insetGraphics.buildings),
-    fieldElevationFt: currentAirport?.elevation ?? 0,
-    buildingsTileset,
-    sunElevation,
-    lightingEnabled: enableLighting,
-    nightDarkeningEnabled: enableNightDarkening,
-    nightDarkeningIntensity,
-    castShadows: !aircraftShadowsOnly,
-  })
-
   // =========================================================================
   // 5. Ground Aircraft Terrain Sampling (10x per second)
   // =========================================================================
@@ -506,15 +493,6 @@ function CesiumViewer({
     canvas: babylonCanvas,
   })
 
-  // Dev-only agent test harness (window.__tc3d) for MCP-driven tests
-  useAgentHarness(
-    viewer,
-    { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null },
-    getTowerModel,
-    getScenery,
-    interpolatedAircraft,
-  )
-
   // =========================================================================
   // 8. Datablock Label Rendering
   // =========================================================================
@@ -550,8 +528,31 @@ function CesiumViewer({
   // 9. Camera Controls
   // =========================================================================
   useCesiumCamera(viewer, viewportId, interpolatedAircraft, isActivated)
-  // After useCesiumCamera so the dev camera override's preRender listener runs last.
+  // After useCesiumCamera so the dev camera override's preRender listener runs after the app's.
   useWeatherStageDriveAids(isInset ? null : viewer)
+
+  // After the camera hooks, so the preRender listener that shows a cab reads this frame's camera.
+  const insetScenery = useInsetSceneryStore((state) => state.scenery)
+  const getScenery = useSceneryModels(viewer, {
+    scenery: isInset ? insetScenery : mainScenery,
+    drawn: show3DBuildings && (!isInset || insetGraphics.buildings),
+    fieldElevationFt: currentAirport?.elevation ?? 0,
+    buildingsTileset,
+    sunElevation,
+    lightingEnabled: enableLighting,
+    nightDarkeningEnabled: enableNightDarkening,
+    nightDarkeningIntensity,
+    castShadows: !aircraftShadowsOnly,
+  })
+
+  // Dev-only agent test harness (window.__tc3d) for MCP-driven tests
+  useAgentHarness(
+    viewer,
+    { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null },
+    getTowerModel,
+    getScenery,
+    interpolatedAircraft,
+  )
 
   // =========================================================================
   // 10. Auto-Airport Switching (only on main viewport)

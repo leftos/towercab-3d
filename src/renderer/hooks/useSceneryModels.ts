@@ -7,6 +7,9 @@
  *
  * The models are lit like the OSM buildings, and their emissive light comes on with the buildings'
  * windows. A change of sun, light or shadow settings updates the loaded models in place.
+ *
+ * A tower cab among them is drawn only while the camera is inside it, keeps its own emissive light,
+ * is lit as `applyCabLight` says and always casts and receives shadows.
  */
 
 import * as Cesium from 'cesium'
@@ -16,11 +19,12 @@ import { modService } from '@/services/ModService'
 import type { SceneryHandle } from '@/types/harness'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
 import { setHiddenBuildings } from '@/utils/buildingStyle'
+import { isInsideCab } from '@/utils/cabView'
 import { addGroundedModel, type GroundedModel } from '@/utils/groundedModel'
 import { markFlashingMaterial } from '@/utils/lampFlash'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { hiddenBuildingKeys } from '@/utils/sceneryHiding'
-import { applySceneryLight, SceneryShaders, sceneryNightGlow } from '@/utils/sceneryLight'
+import { applyCabLight, applySceneryLight, SceneryShaders, sceneryNightGlow } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
 
 export interface UseSceneryModelsOptions {
@@ -52,6 +56,7 @@ interface SceneryEntry {
   id: string
   modId: string
   key: string
+  isCab: boolean
   model: Cesium.Model | null
   ready: boolean
   failed: boolean
@@ -82,17 +87,35 @@ type SceneryModelOptions = Pick<
   'fieldElevationFt' | 'shadows' | 'customShader' | 'onGltf' | 'onLoaded' | 'onFailed'
 >
 
-function shadowMode(castShadows: boolean): Cesium.ShadowMode {
-  return castShadows ? Cesium.ShadowMode.ENABLED : Cesium.ShadowMode.DISABLED
+/** A cab always casts and receives shadows; the other models follow the setting. */
+function shadowMode(isCab: boolean, castShadows: boolean): Cesium.ShadowMode {
+  return isCab || castShadows ? Cesium.ShadowMode.ENABLED : Cesium.ShadowMode.DISABLED
+}
+
+/** Lights a landed model by the rule of its kind. */
+function lightModel(
+  { model, isCab }: LandedModel,
+  scene: Cesium.Scene,
+  sunElevation: number | null,
+  settings: Parameters<typeof applySceneryLight>[3],
+): void {
+  const apply = isCab ? applyCabLight : applySceneryLight
+  apply(model, scene, sunElevation, settings)
 }
 
 function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...a].every((key) => b.has(key))
 }
 
+/** A model in the scene, and whether it is a cab. */
+interface LandedModel {
+  model: Cesium.Model
+  isCab: boolean
+}
+
 /** The models in the scene, those that cannot draw yet included. */
-function landedModels(drawn: DrawnScenery | null): Cesium.Model[] {
-  return (drawn?.entries ?? []).flatMap(({ model }) => (model ? [model] : []))
+function landedModels(drawn: DrawnScenery | null): LandedModel[] {
+  return (drawn?.entries ?? []).flatMap(({ model, isCab }) => (model ? [{ model, isCab }] : []))
 }
 
 /** Asks for a frame: an inset draws one only on request, and no change to a model or a style makes one. */
@@ -154,16 +177,37 @@ function firstHarmonic(model: Cesium.Model): Cesium.Cartesian3 | undefined {
  * lands and again when the sky box, the hour or the place changes. The light copies the map, so it
  * is applied again each time.
  */
-function watchHarmonics(context: ModelLoadContext, model: Cesium.Model): void {
+function watchHarmonics(context: ModelLoadContext, landed: LandedModel): void {
   const { viewer } = context
+  const { model } = landed
   let seen = firstHarmonic(model)
   const remove = viewer.scene.postRender.addEventListener(() => {
     const current = firstHarmonic(model)
     if (current === seen) return
     seen = current
     const latest = context.latestRef.current
-    applySceneryLight(model, viewer.scene, latest.sunElevation, latest)
+    lightModel(landed, viewer.scene, latest.sunElevation, latest)
     requestFrame(viewer)
+  })
+  context.removeListeners.push(remove)
+}
+
+/**
+ * Shows each ready cab in the frames with the camera inside it. It runs before a frame renders, after
+ * the camera listeners added before it, so the frame in which the camera enters already draws the cab.
+ * A camera listener added again later runs after this one, and then the cab follows one frame late.
+ */
+function watchCabView(context: ModelLoadContext): void {
+  const cabs = context.current.entries.filter(({ isCab }) => isCab)
+  if (cabs.length === 0) return
+  const { scene, camera } = context.viewer
+  const remove = scene.preRender.addEventListener(() => {
+    for (const { model, ready } of cabs) {
+      // Cesium throws on the bounding sphere of a model that is not ready.
+      if (!model || !ready) continue
+      const show = isInsideCab(camera.positionWC, model.boundingSphere)
+      if (model.show !== show) model.show = show
+    }
   })
   context.removeListeners.push(remove)
 }
@@ -172,8 +216,10 @@ function watchHarmonics(context: ModelLoadContext, model: Cesium.Model): void {
 function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Cesium.Model): void {
   const latest = context.latestRef.current
   entry.model = model
-  model.shadows = shadowMode(latest.castShadows)
-  applySceneryLight(model, context.viewer.scene, latest.sunElevation, latest)
+  const landed: LandedModel = { model, isCab: entry.isCab }
+  if (entry.isCab) model.show = false
+  model.shadows = shadowMode(entry.isCab, latest.castShadows)
+  lightModel(landed, context.viewer.scene, latest.sunElevation, latest)
   const onReady = () => {
     if (!isDrawn(context)) return
     entry.ready = true
@@ -185,7 +231,7 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
     if (isDrawn(context)) reportModelError(context, entry, error)
   }
   context.removeListeners.push(model.readyEvent.addEventListener(onReady), model.errorEvent.addEventListener(onError))
-  watchHarmonics(context, model)
+  watchHarmonics(context, landed)
 }
 
 /** Marks a model's flashing material in its glTF, listing it under Errors when the model has no such light. */
@@ -195,16 +241,20 @@ function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, gltf:
   modService.reportSceneryFlashingLightMissing(model.modId, model.id, flashingLight.material)
 }
 
-/** The load options of one scenery model: its shader, glTF marking and load callbacks. */
+/**
+ * The load options of one scenery model: its shader, glTF marking and load callbacks.
+ * A cab without a flashing light takes no shader, so its emissive light shows by day and by night.
+ */
 function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel): SceneryModelOptions {
-  const { id, modId, key } = model
-  const entry: SceneryEntry = { id, modId, key, model: null, ready: false, failed: false }
+  const { id, modId, key, isCab } = model
+  const entry: SceneryEntry = { id, modId, key, isCab, model: null, ready: false, failed: false }
   context.current.entries.push(entry)
   const flashingLight = model.flashingLight
   return {
     fieldElevationFt: context.fieldElevationFt,
-    shadows: shadowMode(context.latestRef.current.castShadows),
-    customShader: context.shaders.shaderFor(flashingLight?.flashesPerMinute ?? null),
+    shadows: shadowMode(isCab, context.latestRef.current.castShadows),
+    customShader:
+      isCab && !flashingLight ? undefined : context.shaders.shaderFor(flashingLight?.flashesPerMinute ?? null),
     onGltf: flashingLight ? (gltf) => onModelGltf(context, model, gltf) : undefined,
     onLoaded: (sceneModel) => onModelLoaded(context, entry, sceneModel),
     onFailed: (error) => reportModelError(context, entry, error),
@@ -267,6 +317,7 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
       removeListeners: [],
     }
     const handles = models.map((model) => loadSceneryModel(viewer, icao, model, modelLoadOptions(context, model)))
+    watchCabView(context)
     sync()
 
     return () => {
@@ -283,9 +334,9 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
     if (!viewer || viewer.isDestroyed()) {
       return
     }
-    for (const model of landedModels(drawnRef.current)) {
+    for (const landed of landedModels(drawnRef.current)) {
       const settings = { lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity }
-      applySceneryLight(model, viewer.scene, sunElevation, settings)
+      lightModel(landed, viewer.scene, sunElevation, settings)
       requestFrame(viewer)
     }
   }, [viewer, sunElevation, lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity])
@@ -294,8 +345,8 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
     if (!viewer || viewer.isDestroyed()) {
       return
     }
-    for (const model of landedModels(drawnRef.current)) {
-      model.shadows = shadowMode(castShadows)
+    for (const { model, isCab } of landedModels(drawnRef.current)) {
+      model.shadows = shadowMode(isCab, castShadows)
       requestFrame(viewer)
     }
   }, [viewer, castShadows])
@@ -326,6 +377,7 @@ function sceneryState(
       id,
       loaded: ready,
       failed,
+      shown: model?.show ?? false,
       modelMatrix: ready && model ? Cesium.Matrix4.toArray(model.modelMatrix) : null,
     })),
     hiddenKeys: [...hidden].sort(),

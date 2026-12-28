@@ -1,8 +1,10 @@
 import * as Cesium from 'cesium'
 import { describe, expect, it } from 'vitest'
 import { SCENERY_NIGHT_REFLECTION } from '@/constants'
-import { facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
+import { cabNightFactor, facadeNightAt, surfaceLight } from '@/utils/nightBrightness'
 import {
+  applyCabLight,
+  applyNightFactor,
   applySceneryLight,
   createSceneryShader,
   LAMP_ON_UNIFORM,
@@ -297,5 +299,67 @@ describe('applySceneryLight night sky', () => {
     apply(DAY)
     apply(DAY)
     expect(nextFrame(lighting)).toBe(true)
+  })
+})
+
+/** The share of its ambient light a model reflects at a sun elevation. */
+const reflectionShare = (sun: number | null) => 1 - (1 - SCENERY_NIGHT_REFLECTION) * sceneryNightGlow(sun)
+
+describe('applyCabLight', () => {
+  const cab = (sun: number | null, times = 1, settings = LIGHT) => {
+    const model = modelUnder(daySky())
+    for (let i = 0; i < times; i++) applyCabLight(model as unknown as Cesium.Model, scene, sun, settings)
+    return model
+  }
+
+  it.each([
+    [-10, 1],
+    [0, 1],
+    [5, 1.6],
+    [10, 2.2],
+    [45, 2.2],
+    [null, 2.2],
+  ])('at a sun of %s degrees lifts the sky by %s and dims like a tower cab, never on top of itself', (sun, gain) => {
+    const plain = modelUnder(daySky())
+    light(plain, sun)
+    const own = drawnSky(plain)[0]
+    const factor = cabNightFactor(sun, LIGHT.nightDarkeningIntensity, true)
+    for (const model of [cab(sun), cab(sun, 2)]) {
+      const first = drawnSky(model)[0]
+      expect(first.x).toBeCloseTo(own.x * gain, 9)
+      expect(first.y).toBeCloseTo(own.y * gain, 9)
+      expect(first.z).toBeCloseTo(own.z * gain, 9)
+      const sunlit = factor * surfaceLight(sun, LIGHT).direct
+      expect(model.lightColor?.x).toBe(sunlit >= 1 ? undefined : 2 * sunlit)
+      const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
+      expect(x).toBe(factor)
+      expect(y).toBeCloseTo(factor * reflectionShare(sun), 9)
+    }
+  })
+
+  it.each([true, false])('takes no sun below the horizon, with night darkening %s', (nightDarkeningEnabled) => {
+    for (const sun of [-4, -60]) {
+      expect(cab(sun, 1, { ...LIGHT, nightDarkeningEnabled }).lightColor?.x).toBe(0)
+    }
+    expect(cab(DAY, 1, { ...LIGHT, nightDarkeningEnabled }).lightColor).toBeUndefined()
+  })
+
+  it.each([-10, 0, 45])('cuts the reflection like a scenery model’s at a sun of %s degrees', (sun) => {
+    const { x, y } = cab(sun).imageBasedLighting.imageBasedLightingFactor
+    expect(y).toBeCloseTo(x * reflectionShare(sun), 9)
+  })
+
+  it('leaves the light of a tower mod’s cab to the night factor alone', () => {
+    const model = modelUnder(daySky())
+    applyNightFactor(model as unknown as Cesium.Model, scene, 0.5)
+    expect(model.lightColor?.x).toBe(1)
+    const { x, y } = model.imageBasedLighting.imageBasedLightingFactor
+    expect([x, y]).toEqual([0.5, 0.5])
+  })
+
+  it('keeps the scene light with lighting off', () => {
+    const model = cab(-10, 1, { ...LIGHT, lightingEnabled: false })
+    expect(model.lightColor).toBeUndefined()
+    expect(model.imageBasedLighting.imageBasedLightingFactor.x).toBe(1)
   })
 })

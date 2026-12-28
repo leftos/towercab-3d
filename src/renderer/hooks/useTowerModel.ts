@@ -27,6 +27,7 @@ import type { TowerModelHandle } from '@/types'
 import { addGroundedModel, type GroundedModel } from '@/utils/groundedModel'
 import { towerModelMatrix } from '@/utils/modelOrientation'
 import { cabNightFactor } from '@/utils/nightBrightness'
+import { applyNightFactor } from '@/utils/sceneryLight'
 import { convertToAssetUrlSync } from '@/utils/tauriApi'
 
 export interface UseTowerModelOptions {
@@ -36,25 +37,6 @@ export interface UseTowerModelOptions {
   nightDarkeningEnabled: boolean
   /** Night darkening intensity setting (0.0-1.0) */
   nightDarkeningIntensity: number
-}
-
-/**
- * Lights the cab at a fraction of the scene's light. At full light the model uses the scene light
- * itself, so with night darkening off it is exactly as bright as everything else.
- */
-function applyNightFactor(model: Cesium.Model, scene: Cesium.Scene, factor: number): void {
-  if (factor >= 1) {
-    // Cesium's declarations omit that undefined restores the scene light.
-    model.lightColor = undefined as unknown as Cesium.Cartesian3
-  } else {
-    const { color, intensity } = scene.light
-    model.lightColor = new Cesium.Cartesian3(
-      color.red * intensity * factor,
-      color.green * intensity * factor,
-      color.blue * intensity * factor,
-    )
-  }
-  model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(factor, factor)
 }
 
 type PositioningState = ReturnType<typeof useTowerPositioningStore.getState>
