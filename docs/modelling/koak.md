@@ -27,13 +27,14 @@ Built by `scripts/scenery/koak/tower.py`.
 - **A recess as deep as its wall needs the wall behind it to give way.** The entrance glass is sunk 0.30 m in a wall 0.30 m thick, and the block's own front, 0.20 m back, would have covered it. The front wall is therefore thicker over the block's width, up to its own top, and the block's front lies inside it.
 - **Slope the sill of a window below the controller.** He looks through the undrawn collar at the inside of its windows, and a level sill would float below him as a pale slip. Risen by 0.13 m over 0.10 m of depth, it turns its back to him from both eye heights.
 - **Cut the foot of a leaning bar on the slant.** The bar from the glass head to the ceiling showed its cut end as a pale line across the bar. Pushed into the first bar instead, its sides lay 5 mm from the other's and the flicker check failed. A foot that ends 5 cm lower on the controller's side hides the cut.
+- **The cab's glass is cut out of the finished file, not built apart.** `set_panes_apart` moves the panes' part of the mesh to a node named `cab_glass` and lays a second node, `cab_glass_clear`, over the same corners. Only the file's lists change, so its block of numbers and images is byte for byte the one from before. Every other measure is taken without the clear panes, or each pane would count twice.
 - **A whip's foot at 71.7 m lies inside the rim on every bearing.** At 5.5 m from the axis the place is 5.32 to 5.50 m out as the sides count it, and the rim is a leaning wedge there: higher up a foot near a corner comes out of its inner face, lower down one near a side's middle comes out of the fascia.
 
 ### Seen in the app
 
 - **Measure the drawn ground with terrain flattening on and off before setting the eye.** At the tower the app draws it at 2.01 m with flattening and 4.13 m without, against 2.85 m in the lidar. `height` counts from the field elevation in both cases, so it alone gives two eyes 2.12 m apart. The first height, 67.9, put one of them a metre under the sill; 69.0 keeps both in the glass, measured in the app at 69.74 m with flattening and 67.62 m without.
 
-  The manifest's `heightAboveGround` of 69.73 holds the eye there in both once the ground is known.
+  The manifest's `heightAboveGround` is 68.5, the height ruled for the cab; it holds the eye there in both once the ground is known.
 - **With flattening off the parapet shows.** It crosses the view as a dark band about 12.5 degrees below the horizon. This is accepted.
 - **The ground meets both models.** With flattening on it lies within 0.02 m at every point measured, and with it off nothing floats. The console is clean.
 - **A level face hidden close behind a wall shows through it.** Seen almost edge-on from 300 m or more, the roof's edge and the parapet's step behind the front wall drew a thin line and dashes across it, and the cab's ceiling did so on the fascia from 1.6 m behind.
@@ -269,3 +270,130 @@ Where the sources differed plainly from the brief's first numbers, the model fol
 | **Whole model** | **42,810** |
 
 The GLB is 2.02 MB with its five images. Building and measuring take 15 to 25 s on the builder, and all stills together about 4 minutes. The hall is over its share of the budget, 29,000 triangles for 26,000; the whole is under its aim.
+
+## Tower cab
+
+Built by `scripts/scenery/koak/cab_cut.py` and `scripts/scenery/koak/cab.py` after the [brief](briefs/koak-cab.md), in four stages, all done. It is installed as `cab.glb`, with Oakland at version 1.3.0, and the tower has its [second glass](#second-glass).
+
+### What stands, and what the scripts write
+
+- **DN's, cut:** room, chairs, phones, sink, coffee machine, bins, extinguisher, binders, louvres, air grille, computer keyboards, and most of what stands on the desks along the windows.
+- **Built anew from his sizes:** sill, ceiling and lamps, the office monitors, the deep radar monitors, the radar and flight data keyboards, the panels of the centre desk, the knob panel on bearing 193, the orange radio, the strip printer, the chairs' posts, the microwave but for its handle and knob. `REBUILT` in `cab.py` names the groups of which nothing of his is used.
+- **Fourteen monitors,** each a mesh and a material of one name, from the table `MONITORS`. They share six images.
+- `cab_cut.py` is the only script that opens DN's file. It writes `cab-cut.npz` to `.tmp/routed/koak-cab`, one row a triangle: corners, texture place, paint, picture number, colour, transparency, group, which thing of the group, `back` (the lesser side of a sheet seen from both) and `whole` (never cut).
+- It also writes `cab-photos.npz`: the seven kept pictures, cropped, painted over and at their final size, with the numbers of all the pictures it opened. No name or tag leaves this PC with them.
+- **`cab-names.txt` is laid beside them by hand:** the SHA-256 of each name of a person or maker that must not appear, in small letters, one a line. Gate 16 fails without it.
+- `cab.py` reads that folder alone and writes `cab.glb`, `cab_groups.json` (triangles by group), `cab_paints.json`, `cab_measures.json`, every image as `13_*` and the stills there. It runs on a builder.
+- `cab.py --no-build --install` puts the measured GLB into `scenery/KOAK/` and checks gate 17: the manifest's entry, version, author and camera, every other file unchanged, and the same manifest in all 120 orders of the five models.
+- Both give the same bytes on every run. The GLB was also the same from this PC and from the Mac builder.
+
+### What the cut taught
+
+- **DN painted both sides of nearly every face, so faces lie back to back in one place.** The app hides the one turned away. A ray in Blender does not: Cycles and `ray_cast` step past the first and miss the second, which tears chairs and consoles open in the stills though the file is sound.
+
+  `Probe` in `cab.py` therefore also asks for faces at the point it met, and the stills move every corner 0.1 mm along its normal. That opens hairlines at some joints, seen beside the fridge; fine rays show them closed in the file.
+- **Drop the back of the paint before cutting.** Of two such faces, the one that wins under a tenth of the other's pixels goes. Left in, it shares the points of its front, and the cut weaves black into grey.
+- **Our own walls belong in the drawing of what is seen.** Without them the views from below and outside looked into the cupboards and kept the sink's outer shell, which came through the bowl once cut.
+- **Cut the small mechanics of a chair, never its shells.** The seat holds 140 triangles in the source and the star base 3,500. Seat and back stay whole, and 7,500 a chair then looks better than 9,000 cut all over.
+- **White print is joined to the housing of the radar monitors.** Tell its pieces apart by paint alone; by touch they are part of the housing.
+- **Weld the finished mesh by place and normal together.** Corners left apart come back from Blender with slightly different normals, the file cannot share them, and it was nearly twice as large.
+- **A keyboard's trackball plate is a piece of its own,** outside the first boxes. Such a leftover shows in the plan still.
+
+### What the room taught
+
+- **The kitchen reaches bearing 272.9, not 262.** Its counter runs on to the stair's parapet, so the raised sill does too.
+- **The parapet beside it ends in the middle of side 274** and stood in the view there. From 3.85 m on it steps down to the lining's height, with a wooden cap.
+- **DN's clocks, wind displays, an amplifier and some speakers hang in the air.** `STANDS` gives each a thin post. The dossier shows no real one, so this is a choice.
+- **Rounded corners leave slits.** A patch that ends exactly on an edge read off to a millimetre lets rays through. Let it run a few millimetres under its neighbour.
+
+### Proving the gates
+
+- `cab_cut.py --leave-out-swap`, then `cab.py`: gates 4, 5, 6 and 14 fail.
+- `cab.py --leave-out-sill-side`: gate 6 fails.
+- `cab.py --share-a-monitor-material`: gate 11 fails. `cab.py --leave-out-a-lamp`: gate 13 finds one lamp too few.
+- Gate 16: put a listed name into a copy of the GLB, as a key where no string check looks, and run `cab.py --no-build --draft` on the copy. It counts one name found.
+- Gates 19 (keys under the information monitors) and 20 (no long, thin faces on the microwave) fail on a GLB from before both were built anew, with `cab.py --no-build --draft`.
+- Use another `--out` for each, with a copy of the cut in it, and `--draft`, so that the run ends well.
+
+### What rebuilding taught
+
+- **Right, forward and up make a left-handed set of axes.** `Parts` describes a device as the person before it sees it, which is easy to measure and to write, and `Soup.placed` swaps two corners of every triangle on the way into the room.
+- **Round a coarse shape by its own normals, not by a subdivision that shrinks it.** `rounded` splits only the edges that lie farther than a tolerance inside the curve through both ends, and leaves every old corner where it is. The seat, the cushion and the foot ring lost their straight pieces that way.
+
+  It needs a clean mesh: on the finely divided shell of the chair's back it made a dent, and on the post it made a twisted one. The shell stays as it is, the post is new.
+- **Dropping back paint opened a slit in the chair's back.** Behind the cushion's edge one saw the wall through the shell, whose inner side had won too few pixels. `inside_of` puts back only the faces that show past the cushion.
+- **Ask what touches what on the finished model.** Many of DN's devices, tables, arms and monitors end some millimetres or decimetres from anything. `LOWERED`, `POLES` and the blocks under monitors hold the large ones; `pegs` joins every part that is still loose to its nearest neighbour by a short bar.
+
+  What is left is one part for the room and one for the ceiling with its lamps, which hangs in our tower.
+- **A gap measured from corners alone is too large.** Middles of edges and faces count too, and the drop straight down differs from the nearest distance when a device leans.
+- **An edge rounded by less than 2 mm is thinner than a pixel from the eye** and breaks into dashes. Build it sharp.
+- **When a rounding goes, look at what stood on it.** The feet of the microwave's handle are open shells that ended 1 mm before the new flat front, on a thin skirt that went with the old one. `MICROWAVE_FEET` lets them run into the body.
+- **A row of keys that DN laid on one face as a picture needs keys of its own.** One paint for the picture makes a blank bar of it. His bars under the information monitors also lie up to 3 degrees askew, so `info_keys` turns each row with its bar; level, the outer keys would hang over its edge.
+- **The brief's middles are rounded to a centimetre.** A picture placed by them stands beside its frame. `MONITORS` has them to a tenth of a millimetre.
+
+### Pictures, paint and light
+
+- **`PLACES` says where each picture lies in its sheet,** in pixels from the top left: `pictures` 1024 by 1024 (JPEG, the photos and the drawn landing-system panel), `screens` 512 by 512. Every place shows its picture upright and not mirrored. Photo 406 goes in mirrored.
+- **All else is drawn by `Drawing`** from boxes, lines and capitals made of strokes. A letter that is missing in `STROKES` stops the build.
+- **What glows:** the fourteen monitors and `screens`, by day too. No channel of their images passes `#A8A8A4`, which also rules out a brighter red or blue; gate 12 found two such colours in the brief.
+- **The corner shading lies in the vertex colour,** times the paint. Where a picture gives the colour, the vertex colour is the shading alone.
+
+### What painting taught
+
+- **Spread the shading over its range, never cut it off at the darkest.** A wall's foot already sees the floor with half of its rays, so a limit of 0.60 left more than half of all corners alike: bins looked capped and shelves closed. From 0.60, where nothing is open, to 1, where all is, they are hollow again.
+- **A large face has only its corners to be shaded by.** The rays therefore start up to 0.15 m inside each face, or a wall that ends in creases is dark all over. And `halved` splits the long edges of desks and shelves at 0.5 m, for 1,027 triangles.
+- **Stills must light the cab as the app does.** Cycles darkens a room by its real openings, and at the light that suited the desks everything outside burnt out. `light_as_the_app_does` gives each surface its colour times one factor, adds the sun with its shadows, and lets nothing else light anything. Only so do the stills show whether the baked shading is enough.
+- **In those stills the sun shines through the back of single-sided faces.** The small bright dots before the amplifier on bearing 165 come from there. The app's own shadows are not checked yet.
+- **Noise with one wavelength looks like worms.** The carpet needs its loops and a finer band of threads laid over them.
+- **Blender's exporter puts a packed JPEG into the GLB as it is,** so the quality is the one the file was saved with.
+- **The clock on bearing 16 lies on the amplifier on bearing 9 now** and looks its way. No ray from the eye to `monitor_016_info` meets it.
+- **A handle can hide in another group.** One louvre handle was counted among the bins and kept its peg until the bins went through `build_with_handles` too.
+
+### Proving the pictures
+
+`cab_cut.py --also-open 403` opens one picture more and keeps nothing of it. Gate 15 of `cab.py` then fails.
+
+### Seen in the app
+
+- **Close stills in the app show what the Blender stills hid.** They found four faults, all mended:
+  - The maker's name over the microwave's display, in letters let into its panel. Painted black they still showed, as slits one saw the field through, since the cut tears such small faces. `take_name_off` drops them and the badge and lays a plate over their place.
+  - A row of black triangles in the sink's wall. `outer_bowl` took every face that looked down even a little for the outside; only what looks down steeply is dropped now.
+  - One round plate in the floor lay level with the carpet and flickered through it. It lies 2 mm higher now.
+  - A small cube on the microwave's front was the peg that held the badge.
+- **A name can be a shape.** Gate 16 reads text and hashes; it cannot see letters made of triangles. Look at every device from half a metre before a build is called free of names.
+- **The thin bright lines beside the fridge were an effect of the stills.** In the app only the fridge's own rounded side shows there, a narrow strip no lighter than its top.
+- **The sink reads hollow and the shelves of the centre desk read deep,** by the sun's shadow and the baked shading together. Neither got a darker paint or a lower limit.
+- **The app's shadow darkens everything in it to 0.7, the sky's light and the screens' own light too.** The white of a screen in shadow has L\* 48 at noon and 66 at night. Paint cannot mend that.
+- **With default settings the cab throws a shadow on the ground and the tower does not.** A lone dark ellipse lies about 125 m north of the tower at noon. A `"cab"` always casts, and "Aircraft Shadows Only" keeps the tower from it. With that setting off the cab's shadow falls inside the tower's.
+- **To look at one thing from close by,** give the stills script a camera with `lat`, `lon` and `heightM` inside the cab. The eye stands at 38.48 m on the ellipsoid; a point's height is that plus its Z less 1.76. `window.__tc3d.camera.set({ fov })` in `prepare` narrows the view.
+
+Medians of patches at 12:00 and 22:00 in late December, the sun 29 degrees high at noon, with night darkening on at its default strength:
+
+| Surface | Noon, L\* | Asked | Night, L\* | Asked |
+|---|---|---|---|---|
+| Desk tops | 34 to 41 in the sun, 25 in shadow | 34 to 50 | 2.9 to 4.4 | 5 to 14 |
+| Console fronts, lining | 31 to 34 in the sun, 11 to 12 on the south side | 24 to 40 | 2.6 | 4 to 12 |
+| Carpet | 17 in the sun, 12 in shadow | 12 to 26 | 2.4 | 2 to 8 |
+| Stair walls | 73 to 76 in the sun, 52 in shadow | 55 to 75 | 13.7 | 8 to 20 |
+| Ceiling | 4.2 | 8 to 22 | 1.2 | 2 to 8 |
+| Lightest part of a screen | 48 in shadow | 60 to 70 | 66 | 60 to 70 |
+
+- **At night all neutral surfaces miss on the dark side or lie at its edge.** The light of the cab times 1.75 puts all of them right: the ceiling, the darkest, needs 1.67, the desk 1.72, and the stair walls allow 1.77.
+- **By day no single factor does.** What faces the sun is right, what turns away from it is too dark. The light wants two changes: the shadow on the sun's light alone, and more light from below and the sides. The paints stay as they are.
+
+### Second glass
+
+The panes stand in `tower.glb` twice, each time as a node of its own: `cab_glass`, dark, and `cab_glass_clear`, a grey of 0.02 with alpha 0.40. The [tower's chapter](#control-tower) says how they are made.
+
+- **One pane lets 60 percent through, two 36.** Seen from outside, the room lies behind one, the hills on the far side behind two, and both read well.
+- **By day the reflection of the sky decides the glass's tone, not its grey.** The steep panes at both sides look pale, those in front blue and dark.
+- **A material with a picture must be given white.** `material` in `common/textures.py` multiplies its colour into the picture, which it did not when this tower was first built. Without white the rebuilt tower came out at half its lightness, and the colour measures caught it.
+
+### Still open
+
+- The light of the cab, by the table above, and its shadow on the ground are the app's.
+- `terminal_1.py --install` stops with an error once it has written the right manifest: its check expects version 1.2.0.
+- `run_up_enclosure.py` gives its pictures a colour too, so a rebuild comes out too dark, fails its colour measures and is not installed. The file in the folder is sound.
+- Seven of the eleven monitors that look at the eye are partly hidden from it, mostly by chairs; the note under gate 11 in `cab_measures.json` counts the rays. `monitor_016_info` is free.
+- The stands under a clock, a wind display and an amplifier are plain posts.
+- Two faint creases lie in the bottom of the sink, seen from half a metre only.

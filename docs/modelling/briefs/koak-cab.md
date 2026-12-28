@@ -17,7 +17,7 @@ The rulings are in [the record of the cab's choices](../../plans/canvases/tc3d-7
 | Triangles, size | Aim 132,100, limit 145,000; aim 7.5 MB, limit 8.5 MB |
 | Pieces meant to float free | None but the 36 lamps' necks, which end in their tracks |
 
-**The source is untrusted and stays outside the repo.** Neither it nor any picture cut from it but the finished sheet in the GLB is committed. Both scripts take its path as an argument, stop when the SHA-256 differs, and read it with their own reader (the `glb.py` in the record works), never with Blender's importer. Run Python that opens it with `-I`, from a folder that is not the source's.
+**The source is untrusted and stays outside the repo.** Neither it nor any picture cut from it but the finished sheet in the GLB is committed. `cab_cut.py` takes its path as an argument, stops when the SHA-256 differs, and reads it with its own reader (the `glb.py` in the record works), never with Blender's importer. `cab.py` never opens it. Run Python that opens it with `-I`, from a folder that is not the source's.
 
 # The five findings that shape the work
 
@@ -46,7 +46,8 @@ The rulings are in [the record of the cab's choices](../../plans/canvases/tc3d-7
 ```
 
 - The entry has no `replaces`. `cameraPosition.heightAboveGround` becomes **68.5** (ruled). `height` stays **69.0**: it only places the eye until the app knows the ground, and it keeps the eye in the glass with terrain flattening on (69.73 m) and off (67.61 m) (T).
-- The tower's script owns `cameraPosition`: change `heightAboveGround` in its `CAMERA` to 68.5 as a constant of its own, and add 68.5 to the eyes its checks go through. `tower.glb` stays the same, byte for byte.
+- The tower's script owns `cameraPosition`: change `heightAboveGround` in its `CAMERA` to 68.5 as a constant of its own, and add 68.5 to the eyes its checks go through.
+- **The tower's panes stand in `tower.glb` twice,** each time as a node of its own: `cab_glass`, dark as before, and `cab_glass_clear`, the same panes in a neutral dark grey that lets 60 percent through. Every other mesh, material and image of the file stays the same.
 
 | Level | Above ground | Z | Basis |
 |---|---|---|---|
@@ -94,11 +95,11 @@ The camera opens on bearing 160.7. Angles are below the horizon (W, from the rep
 | Posts, sill frame, window frames | Material `__AUTO_1`, 882 triangles, whole |
 | Window panes | Material `_0104_MediumBlue` and the one drawn with picture 0 |
 | Blind drawn down on bearing 275 | `__0128_White_1` with r over 4.3, Z 1.01 to 2.85 |
-| Header over the windows | The room piece in `hub_spotlite` between Z 2.90 and 3.49 with r over 4.7. The tracks of the lamps, r 3.9 to 4.15, stay |
+| Header over the windows | The room piece in `hub_spotlite` between Z 2.90 and 3.57 with r over 4.7. The tracks of the lamps, r 3.9 to 4.15, stay |
 | Outer shell, roof, fascia | Everything with r over 4.30 below Z 3.16, everything over Z 3.57, everything reaching past r 5.2 |
 | The strip lying on the lining on bearing 63 | Z 0.94 to 0.98, r 4.19 to 4.25 |
-| Top of the lining | Every wall piece with r over 3.9 is cut off level at Z 0.81, but for the kitchen, bearings 198 to 262 |
-| All lettering made of triangles | Maker's names on monitors, titles on binders, printing under the radar monitors: single flat pieces under 0.02 m high |
+| Top of the lining | Every wall piece with r over 3.9 is cut off level at Z 0.81, but for the kitchen, bearings 198 to 272.9. The outer end of the parapet beside it, on bearing 274, is cut off level too, from r 3.85 on |
+| All lettering made of triangles | Maker's names on monitors, titles on binders, printing under the radar monitors: single flat pieces under 0.02 m high. The name over the microwave's display goes in the cut, before the microwave is built anew |
 | Clear glass | Every material with alpha under 1. The coffee pot, the lamp lenses and the phone's window are built opaque |
 
 ## Stays, and what it may cost
@@ -118,8 +119,8 @@ The camera opens on bearing 160.7. Angles are below the horizon (W, from the rep
 | Radar, lights and voice screens there | -0.90 to 1.10; 0.25 to 1.45; 0.66 to 1.31, less the rows above | 2,118 | 1,375 | 1,400 | Keep |
 | Sink with taps | -2.15 to -1.60; 2.65 to 3.20; 0.71 to 1.16 | 34,397 | 13,825 | 3,000 | Cut. 3,000 holds, 1,500 turns the bowl square (tried) |
 | Coffee machine | -4.00 to -3.40; 0.80 to 1.20; 0.92 to 1.46 | 34,010 | 9,131 | 4,000 | Cut (tried) |
-| Microwave | -3.30 to -2.80; 1.80 to 2.50; 0.92 to 1.31 | 8,214 | 2,075 | 1,500 | Keep; its back is a plain box |
-| Bins, 6 | On the floor, r 3.2 to 3.5, Z 0 to 0.36 | 9,276 | 3,328 | 2,600 | Keep |
+| Microwave | -3.30 to -2.80; 1.80 to 2.50; 0.92 to 1.31 | 8,214 | 2,075 | 1,500 | Rebuild body, panel, window and display with sharp edges; keep handle and knob |
+| Bins, 5 | On the floor, r 3.2 to 3.5, Z 0 to 0.36 | 9,276 | 3,328 | 2,600 | Keep |
 | Fire extinguisher | -0.83 to -0.68; 0.75 to 0.90; 0.26 to 0.62 | 3,636 | 1,866 | 900 | Cut |
 | Binders in the centre desk | 0.40 to 1.20; -0.32 to 0.20; 0 to 0.32 | 2,486 | 714 | 600 | Keep, no lettering |
 | Louvred panels under the desks, their handles | r 3.40 to 3.56, Z 0.04 to 0.34 | 7,040 | 3,338 | 2,400 | Keep the slats, handles as 12-sided discs |
@@ -134,10 +135,10 @@ The camera opens on bearing 160.7. Angles are below the horizon (W, from the rep
 
 | X | Y | Faces | | X | Y | Faces |
 |---|---|---|---|---|---|---|
-| 2.62 | 0.67 | 4 | | -0.75 | -2.44 | 125 |
-| **2.62** | **-0.89** | **34** | | -2.70 | -0.73 | 193 |
-| 2.02 | -1.96 | 64 | | 0.68 | 1.87 | 125 |
-| 0.74 | -2.79 | 93 | | | | |
+| 2.63 | 0.69 | 4 | | -0.78 | -2.45 | 124 |
+| **2.62** | **-0.93** | **34** | | -2.72 | -0.73 | 193 |
+| 2.00 | -1.95 | 64 | | 0.65 | 1.87 | 124 |
+| 0.76 | -2.80 | 94 | | | | |
 
 ## Cutting, in this order
 
@@ -157,19 +158,20 @@ The camera opens on bearing 160.7. Angles are below the horizon (W, from the rep
 
 | Thing | Shape |
 |---|---|
-| **Office monitor** | Housing 0.38 by 0.31 by 0.03 m, 2 mm bevel, back hump of four sloping faces, neck and three-toed foot as in the file. **The hundreds of vent slits become five flat dark strips on each side.** Its cut at 4,000 and at 2,000 tore the vents and the foot |
-| **Radar keyboard** | Tray, two plates, trackball as half a ball of 16 by 5, **a block of keys:** one box per key, five faces, no bevel, top faces from the keyboard picture, sides in the colour of the key's edge. 84 keys in the picture's 9 rows, the third with its four wide ones |
+| **Office monitor** | Housing 0.36 by 0.31 by 0.03 m, 2 mm bevel, back hump of four sloping faces, neck and three-toed foot as in the file. **The hundreds of vent slits become five flat dark strips on each side.** Its cut at 4,000 and at 2,000 tore the vents and the foot |
+| **Radar keyboard** | Tray, two plates, trackball as half a ball of 12 by 4, **a block of keys:** one box per key, five faces, no bevel, top faces from the keyboard picture, sides in the colour of the key's edge. 84 keys in the picture's 9 rows, the third with its four wide ones |
 | Flight data keyboard | Same way, 6 rows of plain keys `#E4E5E3`, no picture |
 | **Panels on the centre desk** | Each a flat plate with its picture, 0.004 m over the desk; every lit or square button a box of five faces 0.012 m high that takes its colours from the picture; round knobs with 10 sides |
 | Knob panel on bearing 193, r 4.06 | Plate 0.33 by 0.09 m with picture 90, 12 knobs with 10 sides |
-| Lamp | Neck, body of two steps, rim, lens: 12 sides, 0.25 m long, 0.08 m across, leaning as each one leans in the file |
+| Lamp | Neck, body of two steps, rim, lens: 10 sides, 0.25 m long, 0.08 m across, leaning as each one leans in the file |
 | Orange emergency radio on bearing 198 | Its box and handle, plain, a pale plate 0.20 by 0.14 m on top |
 | Strip printer on bearing 117 | Keep its box and chute; its front is a dark plate with a green window from the sheet of small screens |
+| Microwave | One box 0.598 by 0.308 by 0.330 m without bevels, panel, window and display as flat faces 1 mm apart. DN's 1 mm roundings are under half a pixel from the eye and draw as dashes |
 
 ## Refitting
 
 - **Sill:** one closed twelve-sided ring, Z 0.79 to 0.83, from a 4.00 to a 4.39, its corners on bearings 19.2 plus 30 each. The glass stands at a 4.407 at that height (T), so 0.017 m stays free. Paint `#5A5D60`, 0.005 m bevel on the inner top edge. Our posts stand in it.
-- **Behind the kitchen,** bearings 198 to 262, the ring lies at the counter's height, Z 0.92 to 0.96, out to a 4.43, and closes down to the lower ring at both ends.
+- **Behind the kitchen,** bearings 198 to 273.3, the ring lies at the counter's height, Z 0.92 to 0.96, out to a 4.43, and closes down to the lower ring at both ends.
 - **Ceiling:** one face looking down at Z 3.50, twelve-sided, a 4.96. From its edge a **closing strip** falls outward to a 5.28 at Z 3.32, just inside our glass head. It hides the hollow behind our fascia, through which the sky would show from 16 to 19 degrees up. It slopes on purpose: a level face so close behind the fascia would draw dashes on it from outside.
 - **Holes in DN's room to close:** the missing front of the desk's rim on bearings 330 to 351, r 3.44 to 3.55, Z 0.35 to 0.38, through which the sky shows; the slit round the sink, up to 0.04 m wide at its back; the crack in the centre desk at 1.10, 0.24; the white sliver on the centre desk behind the office monitor at -0.3, 0.68, in the desk's paint.
 - **The stair stays open** down to Z -1.22, with its walls and treads. Its bottom and its far wall are closed.
@@ -223,7 +225,7 @@ The file holds 796, all used. **Out in any case:** watermarks and names of pictu
 | 117 | Desk covering | Draw: `laminate` |
 | 118 to 121, 126 | Strip printer | Out; drawn front |
 | 122, 125, 273 | Makers' names and a branded monitor back | Out; `#2A2C2E` |
-| 123 | Buttons under the info monitors | Eight flat squares `#8F9498`, no signs |
+| 123 | Buttons under the info monitors | Nine flat squares `#8F9498`, 0.018 m wide and 0.0246 m apart, on a bar in the frame's own paint, no signs |
 | 124 | Clock with red digits | Draw in `screens` |
 | 127 to 272 | Scraps round the lights panel, among them a runway lights panel with "POSITION 1" and handwritten tape (221) | Out |
 | 274 | Extinguisher's label | Plain `#D9DAD8` band |
@@ -232,17 +234,17 @@ The file holds 796, all used. **Out in any case:** watermarks and names of pictu
 | **279** | Wind display | **Keep** the screen alone, texture 0.11 to 0.89 by 0.11 to 0.84, 384 by 512 px. The maker's name lies outside that crop |
 | 280 to 382 | Scraps of its frame | Out |
 | 383 | Photo of Oakland's own information screen of August 2019, with internal notes | Replace: `info` |
-| **385** | Computer keyboard | **Keep,** 512 by 160 px; paint over the maker's name at the top right |
+| **385** | Computer keyboard | **Keep,** 488 by 148 px; paint over the maker's name at the top right |
 | 386 | Photo of an airfield lights screen of another airport, a railing in front of it | Replace: `lights` |
-| 387 to 389 | Small marks, paper notes | Out |
+| 387 to 389 | Small marks, paper notes, the badge of the microwave | Out |
 | 401 | **Installation drawing of the cab's radar equipment** | **Out** |
 | **403** | **Duty board with a person's name** | **Out;** `desk` |
 | 404 | Ceiling panels | Draw: `ceiling` |
 | 405 | Voice panel with the lines and frequencies of Los Angeles | Replace: in `screens` |
-| **406** | Runway lights panel | **Keep,** 512 by 512 px; paint the paper tags at its right edge `#B08A6C`; its writing reads right only mirrored, as in the file |
+| **406** | Runway lights panel | **Keep,** 512 by 393 px; paint the paper tags at its right edge over in the panel's own colour, from what lies above and below each; its writing reads right only mirrored, as in the file |
 | 407 to 410, 412 to 416 | Sides of the panels, cut from photos that show **typed papers and handwritten notes** | **Out;** `#5C4636` |
-| 411 | Landing-system panel set to another airport's runway 35L, with its maker's name | Replace: draw |
-| **417** | Generator panel | **Keep,** 256 by 256 px; no name on it |
+| 411 | Landing-system panel set to another airport's runway 35L, with its maker's name | Replace: draw, brown `#2B1F12` with buff lines and green lamps as in the photo, the lamps as paint |
+| **417** | Generator panel | **Keep,** 232 by 217 px; no name on it |
 | 418, 793 | Clearance screen showing Sacramento's broadcast, and its back paint | Replace: `clearance` |
 | 419, 420 | Back paint of the radar monitors | Out |
 | 456 to 499, 502 to 599, 601 to 792 | Scraps of the radar keyboard | Out |
@@ -262,7 +264,7 @@ Texture values are what the screen shows: `emissiveFactor` is 1 and the brightne
 | `clearance` 512 by 512 | Ground `#A8A8A4`. Top band 0 to 0.05 dark with five green keys, title band 0.05 to 0.09 `#2C6A34` with "D-ATIS". Ten lines of grey bars |
 | `lights` 512 by 512 | Ground `#18284A`. Oakland's four runways as bars 6 px wide, `#8A8A88`, north up, from the table below, fitted into 0.1 to 0.75 across and 0.2 to 0.85 down. Two columns of eight keys at the right in `#A8A8A4` and `#2C7A34`, one red key at the bottom right |
 | `desk` 512 by 512 | Plain `#2E4A5E`, a grey bar at the foot 0.04 high, one window `#8F9498` with a table of empty rows |
-| `screens` 512 by 512 | Voice panel: 9 columns by 7 rows of keys, `#1C2A7A` with rims `#7E84A8`, green bars `#3C9A44` in columns 4 and 5, numbers 1 to 9 and no frequencies. Wind display from 279. Clock "12:00:00" and landing-system digits "30", `#B02C24` on `#120606`. Printer's window `#3C7A34` |
+| `screens` 512 by 512 | Voice panel: 9 columns by 7 rows of keys, `#1C2A7A` with rims `#7E84A4`, green bars `#3C9A44` in columns 4 and 5, numbers 1 to 9 and no frequencies. Wind display from 279. Clock "12:00:00" and landing-system digits "30", `#A82A22` on `#120606`. Printer's window `#3C7A34` |
 | `pictures` 1024 by 1024 | The kept photos 90, 385, 406, 417, 600 and the drawn landing-system panel, 6 px of their own edge colour round each |
 | `carpet` 512, 1.0 m | Loops of 4 to 8 mm in `#23282D` to `#4A5159`, middle `#363C43`. No mark that repeats at 3 m |
 | `laminate` 256, 0.5 m | `#73777B` with flecks of 1 to 2 mm, 5 L\* up and down |
@@ -297,7 +299,7 @@ Twenty-two materials, all opaque, single-sided, metallic 0, reflection 1.
 | `#838383` chair shells, arms, small housings | 24 m² | `#838486` |
 | `#FBFBFB`, `#FFFFFF` stair walls, paper | 22 m² | `#E4E5E3`, the guide's white |
 | `#000000` chair backs, cables, knobs | 5 m² | `#232426`. Darker than the guide's dark gap: a black plastic at arm's length |
-| `#0000FF` four bins | 1.7 m² | `#2F4F86` |
+| `#0000FF` three bins | 1.7 m² | `#2F4F86` |
 | `#FBF0DA` one bin | 0.7 m² | `#CFC6B2` |
 | Any other colour | under 1 m² each | Same hue; C\* at most 40, L\* from 25 to 85 |
 
@@ -312,7 +314,7 @@ This model is built for these five points. If TC3D-718 does otherwise, only the 
 2. It lights the cab from the sky by day more strongly than a building. **The factor 2.2 of the mock is a first guess, not a target:** it was set by eye on a model wound the wrong way, with white back paint in many places. It is set again on this model by the table below.
 3. At night the cab follows `cabNightFactor`, down to 0.15 of the light at full darkening (ruled).
 4. The tower stays drawn; its posts, header and dark ceiling edge are what the controller sees of the shell.
-5. With the setting for the view from outside switched on, it makes our `cab_glass` clear and draws the cab.
+5. With the setting for the view from outside switched on, it shows our `cab_glass_clear` in place of `cab_glass` and draws the cab.
 
 **In the app, with TC3D-718's light** (C). Medians over a patch; change the base only when the others of its row pass.
 
@@ -338,8 +340,9 @@ A setting, off by default. Through clear glass one sees the monitors' backs, the
 
 # Building and judging
 
-- `cab_cut.py` runs with `uv run --no-project --python 3.12 --with numpy==2.5.5 --with moderngl==5.13.0 python -I` and writes `.tmp/scenery/koak/cab-cut.npz`: corners, paint, texture place and group of every kept triangle. `cab.py` reads that file and, for the kept photos, the source.
-- **Both run on this PC,** since no builder has the source: gate them with `--local --reason "reads DN's source, which is kept outside the repo"` and `--desktop hidden`. Everything after `cab.glb` exists (measures, stills, install, with `--no-build`) goes the usual way.
+- `cab_cut.py` runs with `uv run --no-project --python 3.12 --with numpy==2.5.5 --with moderngl==5.13.0 --with pillow==13.0.0 python -I` and writes `cab-cut.npz` to `.tmp/routed/koak-cab`: corners, paint, texture place and group of every kept triangle. It also writes the kept photos there, beside the cut, which stage 3 builds. `cab.py` reads that folder alone.
+- **Only `cab_cut.py` runs on this PC,** since the source may not leave it: gate it with `--local --reason "reads the cab source, which is kept outside the repo"` and `--desktop hidden`.
+- **`cab.py` goes to a builder,** without `--local` and without `--desktop hidden`, both scripts with `--out .tmp/routed/koak-cab`. That folder is sent with each routed run, and what the run writes there comes back; `.tmp/scenery/` sends only GLB files.
 - Use `Solid`, `box`, `prism`, `pillar`, `ball` and `tube` of `common/mesh.py` for what is rebuilt, `material` and `image` of `common/textures.py`, `export` and `slim` of `common/glb.py` with `cab_plain` and `cab_metal` as plain. Change nothing in `common/` that changes another model's file.
 - **`measure.standard` does not fit:** DN's pieces are not closed shapes and never will be. `cab.py` has its own checks, the gates below.
 - The stills draw `tower.glb` with the cab, both as the app draws them, the cab at height 66.74 and turned by 20.7 degrees against the tower's axis.
@@ -382,12 +385,14 @@ On the GLB read back from disk.
 10. Sight: in the middle of a side without furniture, on bearings 4 plus 30 k, k 2, 5, 9, 10 and 11, the lowest free ray lies 11.9 to 12.2 degrees down.
 11. **Monitors:** exactly the 14 names of the table, each one mesh with one material of the same name used nowhere else; two triangles; middle within 0.01 m, sides within 0.005; texture corners 0 and 1 within 0.001; a ray from 0.5 m in front hits it and nothing before it; its texture's right is the viewer's right.
 12. Light: only in `monitor_*` and `screens`; factor 1, 1, 1; no pixel of their images over `#A8A8A4` in any channel.
-13. Seven chairs, 36 lamps, four radar keyboards, three office monitors, two phones, six bins, each within 0.02 m of its place.
+13. Seven chairs, 36 lamps, four radar keyboards, three office monitors, two phones, five bins, each within 0.02 m of its place.
 14. Vertex shading between 0.60 and 1.0.
 15. **Pictures:** the script names each source picture it reads; the list is 90, 279, 385, 406, 417, 600, 794 and no other.
 16. The text of the GLB, both scripts and `manifest.json` hold neither a person's name nor a maker's; the generator line is Blender's.
-17. `manifest.json` after all KOAK scripts install, in any order: `cab` right after `tower`; the entry above; `author` "TowerCab 3D. Tower cab by DN"; version 1.3.0; `heightAboveGround` 68.5; the other GLBs byte for byte the same. `check_scenery.py --strict scenery/KOAK` passes.
+17. `manifest.json` after all KOAK scripts install, in any order: `cab` right after `tower`; the entry above; `author` "TowerCab 3D. Tower cab by DN"; version 1.3.0; `heightAboveGround` 68.5; the GLBs other than cab and tower byte for byte the same. `check_scenery.py --strict scenery/KOAK` passes.
 18. **Four gates are proved by breaking them:** leave out the swap of the winding (5 must fail); take out one side of the sill ring (6 or 10); give one monitor the material of its neighbour (11); add picture 403 to the sheet (15).
+19. Each of the three information monitors has nine keys of its own, evenly spaced on its bar, and no other face there in the keys' paint.
+20. The microwave, but for handle and knob, has no triangle longer than 0.1 m and thinner than 2 mm.
 
 ## Stages
 

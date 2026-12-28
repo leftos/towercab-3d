@@ -1,8 +1,8 @@
 {
   "type": "scenery",
   "name": "KOAK",
-  "author": "TowerCab 3D",
-  "version": "1.2.0",
+  "author": "TowerCab 3D. Tower cab by DN",
+  "version": "1.3.0",
   "airport": "KOAK",
   "models": [
     {
@@ -23,6 +23,18 @@
         "way/468786428",
         "way/468786430"
       ]
+    },
+    {
+      "id": "cab",
+      "role": "cab",
+      "modelFile": "cab.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.719474,
+        "lon": -122.221899,
+        "height": 66.74,
+        "rotation": 19.2
+      }
     },
     {
       "id": "maintenance-hangar",
@@ -68,7 +80,7 @@
     "lat": 37.719474,
     "lon": -122.221899,
     "height": 69.0,
-    "heightAboveGround": 69.73,
+    "heightAboveGround": 68.5,
     "heading": 160.7
   }
 }

@@ -13,7 +13,8 @@ Run it headless in Blender 5.3 (docs/agents/modeller.md has the gate command):
 
 How it is put together: shaft, flare, collar, cab and roof deck are one closed shape. Nothing in it caps it inside, so
 the controller looks out through the backs of its walls. The base building, the shelters, the curved wall and
-everything on the rim are closed shapes of their own. The GLB is then read back from disk and measured.
+everything on the rim are closed shapes of their own. After the export the cab's panes move to a node of their own, and
+a second node holds the same panes in clear glass. The GLB is then read back from disk and measured.
 
 Images: shaft_panel alone uses a concrete tile that wraps both ways and holds one panel with its joints. Every other
 material with a picture reads one trim sheet: the glass with its pale bars, the solar grid and plain strips. The sheet's
@@ -29,11 +30,15 @@ settled in the brief, "chosen" a choice made here.
 """
 
 import argparse
+import copy
+import json
 import math
+import struct
 import sys
 from itertools import pairwise
 from pathlib import Path
 
+import bpy
 import numpy as np
 
 REPO = Path(__file__).resolve().parents[3]
@@ -48,9 +53,11 @@ AXIS = 39.9  # bearing of +X (dossier, L)
 LATITUDE, LONGITUDE = 37.719474, -122.221899  # shaft axis at ground (dossier, L)
 EYE = 69.73  # the eye above the model's ground with terrain flattening on (brief)
 EYE_UNFLATTENED = 67.61  # and with it off (brief)
-EYES = (EYE_UNFLATTENED, EYE)
-# The app adds height to its own field elevation (2.74 m) until it knows the ground it draws under the model, then heightAboveGround to that.
-CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 69.0, "heightAboveGround": EYE, "heading": 160.7}  # brief
+EYE_RULED = 68.5  # where the controller's eye stands once the app knows the ground (docs/modelling/briefs/koak-cab.md, ruled)
+EYES = (EYE_UNFLATTENED, EYE_RULED, EYE)
+# The app adds height to its own field elevation (2.74 m) until it knows the ground it draws under the model, which gives the first and the last of
+# these eyes, then heightAboveGround to that.
+CAMERA = {"lat": LATITUDE, "lon": LONGITUDE, "height": 69.0, "heightAboveGround": EYE_RULED, "heading": 160.7}  # both briefs
 REPLACES = ["way/614131973", "way/468786425", "way/468786426", "way/468786428", "way/468786430"]  # brief
 
 # ---------------------------------------------------------------- shaft to rim: height, and a (axis to the middle of a side)
@@ -180,6 +187,10 @@ PAINTS = {
     "dark": ("dark_gap", "#3A3C3E", 0.90, 1),  # bars and ceiling; whips and lamp posts have GREY, on a strip of their own
     "lamp": ("obstruction_light", "#C4756F", 0.50, 1),
 }
+# The cab's panes stand in the file twice, each time as a node of its own. The app shows the second, see-through ones instead of the dark ones while
+# it draws the room behind them for a viewer outside. A neutral dark grey (linear) that lets 60 percent through, without a glow.
+DARK_PANES, CLEAR_PANES = "cab_glass", "cab_glass_clear"
+CLEAR_GREY, CLEAR_COVER, CLEAR_ROUGH = 0.02, 0.40, 0.10  # chosen; koak-cab.md; as the dark glass
 CAB_HEAD, GREY, BAR, GRID = "#2A3338", "#7F858A", "#B9B9B4", "#8F9498"  # brief: glass at the head, whips and lamp posts, pale bars, solar grid
 RED_LIGHT = (1.0, 0.05, 0.02)  # brief; linear, as the next two
 CAB_LIGHT, ENTRY_LIGHT = (
@@ -208,6 +219,8 @@ PANES = {
 BAR_WIDE = 0.08  # chosen
 STRIPS = {"solar": (624, 880), "body": (912, 932), "pale": (940, 960), "grey": (968, 988), "dark": (996, 1016)}  # rows, from the bottom up
 SOLAR_WIDE, SOLAR_LONG, GRID_WIDE, GRID_HIGH = 1.0, 2.0, 0.05, 0.01  # one panel (S); chosen
+
+JSON_CHUNK = 0x4E4F534A  # "JSON", as a GLB marks its text
 
 rng = np.random.default_rng(576)
 
@@ -753,8 +766,11 @@ def make_materials():
         "cab": {**sheet, "glow_image": made["sheet_glow"]},
     }
     images |= {"body": sheet, "pale": sheet, "dark": sheet, "lamp": {"glow": RED_LIGHT}}
+    # A picture holds its colours already, and the material's own colour would be multiplied into it.
+    pure = lambda key, colour: "#FFFFFF" if "base" in images.get(key, {}) else colour
     return {
-        key: textures.material(name, colour, rough, reflection=shine, **images.get(key, {})) for key, (name, colour, rough, shine) in PAINTS.items()
+        key: textures.material(name, pure(key, colour), rough, reflection=shine, **images.get(key, {}))
+        for key, (name, colour, rough, shine) in PAINTS.items()
     }
 
 
@@ -765,7 +781,63 @@ def build(lamp_pairs):
     return to_object("koak tower", [settle(solid) for solid in solids], make_materials())
 
 
+def set_panes_apart(path):
+    """Moves the cab's panes in a finished GLB onto a node of their own, and lays the same panes in clear glass on a second one.
+
+    Only the list of nodes, meshes and materials changes: both read the same corners, and the block of numbers and images stays as it is.
+    """
+    raw = path.read_bytes()
+    size = struct.unpack("<I", raw[12:16])[0]
+    tree, rest = json.loads(raw[20 : 20 + size]), raw[20 + size :]
+    dark, whole = next(i for i, m in enumerate(tree["materials"]) if m["name"] == DARK_PANES), tree["meshes"][0]
+    panes = next(part for part in whole["primitives"] if part["material"] == dark)
+    whole["primitives"].remove(panes)
+    paint = {"baseColorFactor": [CLEAR_GREY] * 3 + [CLEAR_COVER], "metallicFactor": 0, "roughnessFactor": CLEAR_ROUGH}
+    tree["materials"].append({"name": CLEAR_PANES, "alphaMode": "BLEND", "pbrMetallicRoughness": paint})
+    bare = {name: panes["attributes"][name] for name in ("POSITION", "NORMAL")}
+    for name, part in ((DARK_PANES, panes), (CLEAR_PANES, {**panes, "attributes": bare, "material": len(tree["materials"]) - 1})):
+        tree["meshes"].append({"name": name, "primitives": [part]})
+        tree["nodes"].append({"name": name, "mesh": len(tree["meshes"]) - 1})
+        tree["scenes"][0]["nodes"].append(len(tree["nodes"]) - 1)
+    text = json.dumps(tree, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    path.write_bytes(raw[:8] + struct.pack("<III", 20 + len(text) + len(rest), len(text), JSON_CHUNK) + text + rest)
+
+
 # ================================================================ measures
+def without_clear_panes(model):
+    """The same model as the app draws it with the dark glass. Every measure but those of the clear panes is taken on it."""
+    made = copy.copy(model)
+    kept = model.material != model.material_named(CLEAR_PANES)
+    for name in ("corners", "normals", "uvs", "colours", "material"):
+        setattr(made, name, getattr(model, name)[kept])
+    made.materials = [m for m in model.materials if m["name"] != CLEAR_PANES]  # the last of them, so the others keep their numbers
+    made.json = model.json | {"meshes": [m for m in model.json["meshes"] if m["name"] != CLEAR_PANES]}
+    return made
+
+
+def measure_panes(report, model):
+    """Both kinds of panes: nodes side by side, the same corners, and the clear one's material."""
+    nodes, roots = model.json["nodes"], model.json["scenes"][0]["nodes"]
+    for name in (DARK_PANES, CLEAR_PANES):
+        mine = [i for i, n in enumerate(nodes) if n["name"] == name]
+        report.near(f"nodes named {name}, at the top of the scene and with nothing below them", len(mine), 1, 0)
+        report.near(f"{name}: of them so placed", sum(i in roots and "children" not in nodes[i] for i in mine), 1, 0)
+        parts = model.json["meshes"][nodes[mine[0]]["mesh"]]["primitives"]
+        report.near(f"{name}: its materials are {name} alone", int([model.materials[p["material"]]["name"] for p in parts] == [name]), 1, 0)
+    dark, clear = (model.material == model.material_named(name) for name in (DARK_PANES, CLEAR_PANES))
+    report.near("faces of the clear panes", int(clear.sum()), 2 * SIDES, 0)
+    same = np.array_equal(model.corners[dark], model.corners[clear]) and np.array_equal(model.normals[dark], model.normals[clear])
+    report.near("clear panes with the corners and normals of the dark ones", int(same), 1, 0)
+    made = model.materials[model.material_named(CLEAR_PANES)]
+    *grey, cover = made["pbrMetallicRoughness"]["baseColorFactor"]
+    report.near("clear panes: part of the light they let through", 1 - cover, 0.6, 0.02)
+    report.at_most("clear panes: spread of the three colours", max(grey) - min(grey), 0)
+    plain = made["alphaMode"] == "BLEND" and not {"emissiveFactor", "emissiveTexture"} & set(made) and not made.get("doubleSided", False)
+    report.near("clear panes: blended, single-sided and without a glow", int(plain), 1, 0)
+    report.near("materials with the clear panes'", len(model.materials), 11, 0)
+
+
 def far(probe, k, z, shift=0.0):
     """How far from the axis the middle of side k stands at a height, met from outside."""
     way = side_way(k)
@@ -962,7 +1034,7 @@ def measure_levels(report, model, probe):
 
 def measure_view(report, model, probe):
     """What stands before the controller's eye: bars and ceiling, and nothing else of the cab, from both heights."""
-    for eye, low in ((EYE, -23), (EYE_UNFLATTENED, 0)):
+    for eye, low in ((EYE, -23), (EYE_RULED, -11), (EYE_UNFLATTENED, 0)):
         seen = [look_from(probe, eye, turn, up) for turn in range(0, 360, 2) for up in range(low, 90)]
         wrong = sorted({f"{h[1]} at {h[0][2]:.0f} m" for h in seen if h and not is_bar_or_ceiling(h)})
         report.near(f"rays from {eye} m, {low} to 89 degrees, that meet anything but bars and ceiling: {wrong}", len(wrong), 0, 0)
@@ -970,7 +1042,7 @@ def measure_view(report, model, probe):
         open_sky = [look_from(probe, eye, turn, up) is None for turn in range(0, 360, 2) for up in np.arange(edge, 90, 2)]
         report.near(f"rays from {eye} m, over the ceiling's edge at {edge - 1:.0f} degrees, that miss it", sum(open_sky), 0, 0)
     deck = lambda p: np.linalg.norm(p[:2]) > 6.15 and WALKWAY - 0.01 <= p[2] <= PARAPET + 0.01
-    for eye, first, last in ((EYE, 27, 40), (EYE_UNFLATTENED, 2, 25)):
+    for eye, first, last in ((EYE, 27, 40), (EYE_RULED, 13, 33), (EYE_UNFLATTENED, 2, 25)):
         seen = [look_from(probe, eye, turn, -down) for turn in range(0, 360, 2) for down in range(first, last + 1)]
         wrong = sum(1 for h in seen if h and not deck(h[0]) and not is_bar_or_ceiling(h))
         report.near(f"rays from {eye} m, {first} to {last} below, that meet anything but walkway, parapet and bars", wrong, 0, 0)
@@ -1153,7 +1225,8 @@ def measure_night(report, model, probe, look):
 
 
 def measure_tower(path, out):
-    model = glb.Glb(path)
+    whole = glb.Glb(path)
+    model = without_clear_panes(whole)
     report, probe, look = measure.Report(), measure.Probe(model), Look(model)
     measure.standard(report, model, 60_000, images=5, materials=10)
     report.near("images", len(model.images), 5, 0)
@@ -1172,6 +1245,7 @@ def measure_tower(path, out):
     measure_concrete(report, probe, look)
     measure_colour(report, probe, look)
     measure_night(report, model, probe, look)
+    measure_panes(report, whole)
     report.write(out)
     return report
 
@@ -1237,6 +1311,7 @@ for eye in EYES:
 def render(path, out, wanted):
     views.clear_scene()
     views.load(path)
+    bpy.data.objects.remove(bpy.data.objects[CLEAR_PANES])  # the stills show the tower with its dark glass
     land = views.ground()
     views.settings()
     for name in VIEWS if "all" in wanted else [v for v in VIEWS if any(v.startswith(w) for w in wanted)]:
@@ -1273,6 +1348,7 @@ def main():
     if not wanted.no_build:
         views.clear_scene()
         glb.export([build(wanted.lamp_pairs)], path)
+        set_panes_apart(path)
     report = measure_tower(path, out / "tower_measures.json")
     if wanted.views:
         render(path, out, wanted.views.split(","))

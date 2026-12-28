@@ -43,6 +43,15 @@ Prefiltered environment cubemap kept for image-based lighting (IBL) of the modde
 - **License:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
 - **Modifications:** Renamed from `studio.env` to `cab-environment.env`. File bytes are unchanged.
 
+### `scenery/KOAK/cab.glb`
+
+The inside of Oakland's tower cab in the official KOAK scenery.
+
+- **File:** `scenery/KOAK/cab.glb`
+- **Source:** Tower cab by DN, used and changed with the author's permission
+- **Modifications:** Changed by TowerCab 3D: cut from 1.09 million triangles, fitted into the measured tower, screens and signs redrawn.
+- **Recreate:** `scripts/scenery/koak/cab.py` rebuilds it from the author's file, which is not published.
+
 ## Map data
 
 Every data source the globe shows. The main view shows the credits in a strip at its bottom-right corner, and the full per-provider attributions, including those Cesium collects for the terrain and imagery in use, are in Settings > About.
