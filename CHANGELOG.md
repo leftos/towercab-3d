@@ -60,6 +60,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Label and traffic settings no longer go back to old values each time the app starts.
 - A leader line length with a half in it no longer stops every shared setting from being saved.
 - Aircraft no longer freeze when the PC clock is set back while vNAS updates are coming in.
+- An aircraft no longer jumps back when one of its position updates arrives late.
 - A taxiing vNAS aircraft whose updates stop now slows to a stand within a few metres instead of sliding on for up to 30 seconds.
 - An aircraft that leaves vNAS coverage now eases onto its next VATSIM position over a few seconds instead of jumping there.
 - Aircraft whose VATSIM updates come late now ease onto the new position instead of jumping to it.

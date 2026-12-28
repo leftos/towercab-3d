@@ -5,6 +5,7 @@
  */
 import { beforeEach, expect, it, vi } from 'vitest'
 import {
+  DYNAMIC_DELAY_JITTER_BUFFER_MS,
   DYNAMIC_DELAY_MAX_DECREASE_RATE,
   DYNAMIC_DELAY_MIN_MS,
   SOURCE_DISPLAY_DELAYS,
@@ -204,4 +205,43 @@ it('1.6 after vNAS is lost the display delay rises at 500 ms/s and stops guessin
 
   const guessS = frames.filter((f) => f.t > VNAS_LOST_S && f.extrapolating).length * (FRAME_MS / 1000)
   expect(guessS, `display time stayed ahead of the newest report for ${guessS.toFixed(1)} s after the loss`).toBeLessThan(60)
+})
+
+/** A 15 kt eastbound vNAS taxi sample at second `t`, received at second `receivedS` plus 80 ms. */
+function taxiSample(t: number, receivedS = t): AircraftObservation {
+  return {
+    ...observation('vnas'),
+    longitude: -122.22 + (15 * KTS * t) / M_PER_DEG_LON,
+    groundspeed: 15,
+    observedAt: T0 + t * 1000,
+    receivedAt: T0 + receivedS * 1000 + 80,
+  }
+}
+
+it.each([
+  { name: 'one late sample', late: [12], intervals: [1000, 1000, 1000, 2000, 1000] },
+  { name: 'two late samples in a row', late: [11, 12], intervals: [1000, 1000, 1000, 3000, 1000] },
+])('the cadence is the gaps between the on-time samples: $name in a 1 Hz stream', ({ late, intervals }) => {
+  const store = tl.useAircraftTimelineStore
+  const onTime = Array.from({ length: 15 }, (_, t) => t).filter((t) => !late.includes(t))
+  const samples = [...onTime.map((t) => taxiSample(t)), ...late.map((t, i) => taxiSample(t, 13.2 + 0.2 * i))]
+  samples.sort((a, b) => a.receivedAt - b.receivedAt)
+  for (const s of samples) store.getState().addObservation('AAL1', s, METADATA)
+  const delay = store.getState().dynamicDelays.get('AAL1')
+  expect(delay?.intervalHistory).toEqual(intervals)
+  expect(delay?.targetDelayMs).toBe(Math.max(...intervals) + DYNAMIC_DELAY_JITTER_BUFFER_MS)
+})
+
+it('a late sample 8 m away inside a still run already measured moves where the run starts', () => {
+  const store = tl.useAircraftTimelineStore
+  const stillSample = (t: number) => ({ ...taxiSample(t), longitude: -122.22, groundspeed: 0 })
+  const observations = () => store.getState().timelines.get('AAL1')?.observations ?? []
+  for (const t of [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11]) store.getState().addObservation('AAL1', stillSample(t), METADATA)
+  expect(tl.stillRunStartAt(observations(), false), 'before the late sample').toBe(Number.NEGATIVE_INFINITY)
+
+  const late = { ...stillSample(9), longitude: -122.22 + 8 / M_PER_DEG_LON, receivedAt: T0 + 11_500 }
+  store.getState().addObservation('AAL1', late, METADATA)
+  const uncached = observations().map((o) => ({ ...o }))
+  expect(tl.stillRunStartAt(uncached, false), 'computed afresh').toBe(T0 + 10_000)
+  expect(tl.stillRunStartAt(observations(), false), 'from the cache').toBe(T0 + 10_000)
 })

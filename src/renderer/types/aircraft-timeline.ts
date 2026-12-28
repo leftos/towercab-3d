@@ -85,10 +85,11 @@ export interface AircraftObservation {
    *
    * All sources land in Unix epoch ms, but they come from different machines.
    * Cross-source bracketing (`findBracketingObservations`) assumes those clocks
-   * are roughly NTP-synchronised — a host with a clock drifted by tens of seconds
-   * will produce misordered observations. This is intentional: defending against
-   * arbitrary clock skew would mean discarding the per-source `observedAt`
-   * information that the displayDelay buffer relies on for accurate interpolation.
+   * are roughly NTP-synchronised: a timeline is ordered by this time, so a host with a
+   * clock drifted by tens of seconds puts its samples in the wrong place among another
+   * source's. This is intentional: defending against arbitrary clock skew would mean
+   * discarding the per-source `observedAt` information that the displayDelay buffer
+   * relies on for accurate interpolation.
    */
   observedAt: number
   /** When we received this data (Date.now()) in ms since epoch */
@@ -229,7 +230,7 @@ export interface DropHold {
 export interface AircraftTimeline {
   callsign: string
 
-  /** Ring buffer of observations, oldest first, newest last */
+  /** Ring buffer of observations by `observedAt`, oldest first; samples of one time stand in the order received */
   observations: AircraftObservation[]
 
   /** Metadata from most recent observation */

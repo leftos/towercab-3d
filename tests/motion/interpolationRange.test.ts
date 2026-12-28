@@ -200,6 +200,33 @@ async function runImported(observations: AircraftObservation[], radiusNM: number
   return atS.map((s) => frame(s * 1000, within(radiusNM)).get(CS))
 }
 
+/** The observed seconds each loader stores for samples recorded in the order 10, 12, 11, 13 s. */
+async function runUnsortedLoads() {
+  const { store } = await loadStores()
+  const recorded = [10, 12, 11, 13]
+  const storedSeconds = () =>
+    store
+      .getState()
+      .timelines.get(CS)
+      ?.observations.map((o) => (o.observedAt - T0) / 1000)
+  const observations = recorded.map((s) => report({ nm: 5, s }))
+  store
+    .getState()
+    .loadImportedTimelines([
+      { callsign: CS, observations, metadata: METADATA, lastSource: 'vatsim', lastReceivedAt: T0 + 13_500 },
+    ])
+  const imported = storedSeconds()
+  store.getState().loadReplaySnapshots(
+    recorded.map((s) => {
+      const timestamp = T0 + s * 1000
+      const { latitude, longitude, altitude, groundspeed, heading } = report({ nm: 5, s })
+      const state = { ...METADATA, callsign: CS, latitude, longitude, altitude, groundspeed, heading, timestamp }
+      return { timestamp, vatsimTimestamp: timestamp, aircraftStates: [state], lastUpdateInterval: 1000 }
+    }),
+  )
+  return { imported, snapshots: storedSeconds() }
+}
+
 /** Case 11: a buffer-replay frame skips an aircraft that a vNAS drop holds. */
 async function runBufferReplaySkip() {
   const stores = await loadStores()
@@ -301,6 +328,7 @@ const importedParked = await runImported(
   [123],
 )
 const importedCrosses = await runImported([report({ nm: -40, s: 0 }), report({ nm: 40, s: 600 })], 10, [300])
+const unsortedLoads = await runUnsortedLoads()
 const bufferReplaySkip = await runBufferReplaySkip()
 const settledSkip = await runSettledSkip()
 const kept = await runKept()
@@ -393,6 +421,10 @@ it('imported playback keeps an aircraft whose track crosses the range between tw
   const [midway] = importedCrosses
   expect(midway).toBeDefined()
   expect(distanceNM(midway as TimelineInterpolationResult)).toBeLessThan(0.5)
+})
+
+it('both loaders order a recording by observed time', () => {
+  expect(unsortedLoads).toEqual({ imported: [10, 11, 12, 13], snapshots: [10, 11, 12, 13] })
 })
 
 it('a buffer-replay skip leaves the live delay state untouched', () => {

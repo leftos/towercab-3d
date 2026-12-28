@@ -246,6 +246,27 @@ describe('vNAS session end', () => {
     expect(observations[1].receivedAt).toBe(batchReceivedAt)
   })
 
+  it('holds at the newest observed vNAS sample when an older one arrived last', () => {
+    const now = Date.now()
+    useVatsimStore.setState({
+      allPilots: [pilot('BOTH1')],
+      lastVatsimTimestamp: now - 5000,
+      isPolling: true,
+      lastUpdate: new Date(now - 4000),
+    })
+
+    const { addObservation } = useAircraftTimelineStore.getState()
+    addObservation('BOTH1', observation('vnas', now - 3000, now - 2900), METADATA)
+    addObservation('BOTH1', { ...observation('vnas', now - 1000, now - 900), heading: 90 }, METADATA)
+    addObservation('BOTH1', { ...observation('vnas', now - 2000, now - 500), heading: 40 }, METADATA)
+
+    useAircraftTimelineStore.getState().dropSourceObservations('vnas')
+
+    const hold = useAircraftTimelineStore.getState().dynamicDelays.get('BOTH1')?.dropHold
+    expect(hold?.point.observedAt).toBe(now - 1000)
+    expect(hold?.point.heading).toBe(90)
+  })
+
   it("keeps a surviving timeline's delay state in dynamicDelays after dropping a source", () => {
     const now = Date.now()
     const { addObservation } = useAircraftTimelineStore.getState()

@@ -28,6 +28,7 @@ import { create } from 'zustand'
 import {
   AIRCRAFT_TIMEOUT,
   CADENCE_ANY_MOTION_MAX_MS,
+  CLOCK_STEP_OFFSET_TOLERANCE_MS,
   CONTACT_EXIT_HEIGHT_METERS,
   CONTACT_HOLD_MAX_ARM_STEP_M,
   DISPLAY_TIME_MIN_RATE,
@@ -399,11 +400,19 @@ function extrapolatePosition(
   }
 }
 
+/** The two samples of a list received last, in the list's order by observed time. */
+function lastTwoReceived(observations: AircraftObservation[]): AircraftObservation[] {
+  const byReceivedAt = [...observations].sort((a, b) => a.receivedAt - b.receivedAt)
+  return byReceivedAt.slice(-2).sort(byObservedAt)
+}
+
 /**
  * Prune observations by age and count.
  *
  * Removes observations older than MAX_OBSERVATION_AGE_MS, while also
- * enforcing MAX_OBSERVATIONS_PER_AIRCRAFT as a hard cap.
+ * enforcing MAX_OBSERVATIONS_PER_AIRCRAFT as a hard cap. When the age limit leaves
+ * fewer than two, the two received last stay, so a source that goes on sending one
+ * older time still replaces the aircraft's last newer sample.
  *
  * @param observations - Array of observations (oldest first)
  * @param now - Current time in ms (for age calculation)
@@ -420,7 +429,7 @@ function pruneObservations(
 
   // Always keep at least 2 observations for interpolation (if we have them)
   if (result.length < 2 && observations.length >= 2) {
-    result = observations.slice(-2)
+    result = lastTwoReceived(observations)
   } else if (result.length < 1 && observations.length >= 1) {
     result = observations.slice(-1)
   }
@@ -449,13 +458,14 @@ interface CadenceIntervals {
 }
 
 /**
- * The receive intervals between consecutive observations among the last `maxIntervals` that carry the source's
- * cadence (`carriesCadence`). While the newest sample is stopped, an interval between two vNAS samples the aircraft
- * stood still across, up to VNAS_PREFERENCE_THRESHOLD_MS, counts as VNAS_CADENCE_MS.
+ * The receive intervals between consecutive on-time observations (`isOnTimeGoingBack`) among the last `maxIntervals`
+ * that carry the source's cadence (`carriesCadence`). A late sample's receive time says nothing of the cadence. While
+ * the newest sample is stopped, an interval between two vNAS samples the aircraft stood still across, up to
+ * VNAS_PREFERENCE_THRESHOLD_MS, counts as VNAS_CADENCE_MS.
  *
  * @param observations - Array of observations (oldest first), the list the aircraft is drawn from
  *                       (`filterObservationsForSource`)
- * @param maxIntervals - Number of consecutive pairs, newest last, to look at
+ * @param maxIntervals - Number of consecutive on-time pairs, newest last, to look at
  * @param newestStopped - Whether the list's newest sample is a stopped vNAS sample (`isNewestStill`)
  * @param hovers - Whether the aircraft's type is one that hovers (`isHoveringType`)
  * @returns The intervals, and whether every one was a stopped aircraft's still interval
@@ -468,11 +478,11 @@ function calculateObservationIntervals(
 ): CadenceIntervals {
   const intervals: number[] = []
   let stillCount = 0
-  const startIdx = Math.max(0, observations.length - maxIntervals - 1)
+  const onTime = newestOnTimeSamples(observations, maxIntervals + 1)
 
-  for (let i = startIdx; i < observations.length - 1; i++) {
-    const previous = observations[i]
-    const next = observations[i + 1]
+  for (let i = 0; i < onTime.length - 1; i++) {
+    const previous = onTime[i]
+    const next = onTime[i + 1]
     const interval = next.receivedAt - previous.receivedAt
     if (interval <= 0) continue
     const isStill = newestStopped && interval <= VNAS_PREFERENCE_THRESHOLD_MS
@@ -651,7 +661,7 @@ export function isStoppedVnasSample(
  * Two slow steps catch a stop that vNAS goes quiet right after; the window catches a creep whose single steps vNAS
  * repeats. The last step keeps a roll whose window still lags from reading as stopped. A step is measured only between
  * samples at least REPEAT_DELIVERY_MAX_MS apart, so copies of one sample delivered together never count as still steps.
- * Samples are picked by time, not by their place in the timeline, so a packet received out of order does not decide it.
+ * The samples before it are picked by observed time, so one that arrives late counts at the time it was observed.
  *
  * Every speed is measured, never taken from the reported groundspeed: a sample with no vNAS sample in the
  * VNAS_STOP_WINDOW_MS before it is not stopped. The window sample is older than the previous one, so the two slow
@@ -671,16 +681,15 @@ function hasStopped(observations: AircraftObservation[], sample: AircraftObserva
 }
 
 /**
- * Forget the stop decisions of the stored samples observed after a vNAS sample that arrives late, so each is decided
- * again with it.
+ * Forget what was decided for the stored samples observed after a sample that arrives late, so each is decided again
+ * with it: where their still run starts, and after a vNAS sample whether they show a stop.
  */
 function forgetStopDecisionsAfter(observations: AircraftObservation[], late: AircraftObservation): void {
-  if (late.source !== 'vnas') return
-  for (const obs of observations) {
-    if (obs.observedAt > late.observedAt) {
-      stoppedSampleCache.delete(obs)
-      stillSampleCache.delete(obs)
-    }
+  for (let i = observations.length - 1; i >= 0 && observations[i].observedAt > late.observedAt; i--) {
+    stillRunStartCache.delete(observations[i])
+    if (late.source !== 'vnas') continue
+    stoppedSampleCache.delete(observations[i])
+    stillSampleCache.delete(observations[i])
   }
 }
 
@@ -1111,23 +1120,116 @@ function lastObservationOfSource(
   return null
 }
 
+/** The stored vNAS sample received last, when it is late (`isOnTimeGoingBack`), else null. */
+function lateVnasSampleReceivedLast(stored: AircraftObservation[]): AircraftObservation | null {
+  let last: AircraftObservation | null = null
+  let isLate = false
+  startGoingBack()
+  for (let i = stored.length - 1; i >= 0; i--) {
+    if (stored[i].source !== 'vnas') continue
+    const isOnTime = isOnTimeGoingBack(stored[i])
+    if (last !== null && stored[i].receivedAt <= last.receivedAt) continue
+    last = stored[i]
+    isLate = !isOnTime
+  }
+  return isLate ? last : null
+}
+
 /**
- * The stored samples a new one is appended to, or null when it arrives within MIN_OBSERVATION_INTERVAL after the
- * newest sample of its source and is skipped.
+ * The first vNAS sample observed after the host's clock was set back, when a new sample shows that it was, else null.
+ * It was when the new sample and the vNAS sample received before it are both late, stand in time order, and have the
+ * same `observedAt - receivedAt` within CLOCK_STEP_OFFSET_TOLERANCE_MS.
+ */
+function hostClockStepStart(
+  stored: AircraftObservation[],
+  observation: AircraftObservation,
+  newestOfSource: AircraftObservation,
+): AircraftObservation | null {
+  if (observation.source !== 'vnas' || observation.observedAt >= newestOfSource.observedAt) return null
+  const previous = lateVnasSampleReceivedLast(stored)
+  if (!previous || previous.observedAt >= observation.observedAt) return null
+  const previousOffsetMs = previous.observedAt - previous.receivedAt
+  const offsetMs = observation.observedAt - observation.receivedAt
+  return Math.abs(offsetMs - previousOffsetMs) <= CLOCK_STEP_OFFSET_TOLERANCE_MS ? previous : null
+}
+
+/** The stored samples a new one takes its place among, and by how much the host's clock stepped (ms; 0 for no step). */
+interface Admission {
+  stored: AircraftObservation[]
+  clockStepMs: number
+}
+
+/**
+ * The stored samples with those observed before the host's clock was set back moved onto the clock `stepStart` was the
+ * first to be observed on. The step is how much its `observedAt - receivedAt` differs from that of `newestBefore`, the
+ * newest sample observed before it. The moved vNAS samples are copies, so all that was decided for them is decided
+ * again, as it is for `stepStart`; other sources' samples keep their times.
+ */
+function onSteppedClock(
+  stored: AircraftObservation[],
+  stepStart: AircraftObservation,
+  newestBefore: AircraftObservation,
+): Admission {
+  const clockStepMs = stepStart.observedAt - stepStart.receivedAt - (newestBefore.observedAt - newestBefore.receivedAt)
+  const moved = stored.map((obs) =>
+    obs.source !== 'vnas' || obs === stepStart ? obs : { ...obs, observedAt: obs.observedAt + clockStepMs },
+  )
+  stillRunStartCache.delete(stepStart)
+  stoppedSampleCache.delete(stepStart)
+  stillSampleCache.delete(stepStart)
+  return { stored: moved.sort(byObservedAt), clockStepMs }
+}
+
+/** The delay state with the display time it carries moved by a step of the host's clock (`onSteppedClock`). */
+function delayOnSteppedClock(state: DynamicDelayState | undefined, clockStepMs: number): DynamicDelayState | undefined {
+  if (!state || clockStepMs === 0) return state
+  const { lastAnchorOffsetMs, lastDisplayTime } = state
+  return {
+    ...state,
+    lastAnchorOffsetMs: lastAnchorOffsetMs === undefined ? undefined : lastAnchorOffsetMs + clockStepMs,
+    lastDisplayTime: lastDisplayTime === undefined ? undefined : lastDisplayTime + clockStepMs,
+  }
+}
+
+/**
+ * The stored samples a new one takes its place among (`insertByObservedAt`), or null when it arrives within
+ * MIN_OBSERVATION_INTERVAL after the newest sample of its source and is skipped.
  *
  * `receivedAt` is a PC-clock time, so it steps back when the clock is set back (a time sync, a manual change). The new
  * sample's source then loses its stored samples observed at or after it, which keeps its samples in time order.
+ *
+ * vNAS's `observedAt` is the host's clock, which can step back alone: the page's clock follows up to a minute later,
+ * and a remote browser's never does. The second new sample shows that step (`hostClockStepStart`), and the vNAS samples
+ * observed before it shift by it, as the display time does (`delayOnSteppedClock`), so the aircraft is drawn on without
+ * a stand or a jump: left where they are, they would stay the newest until the clock passes them again. A lone late
+ * sample takes its place by observed time.
  */
-function admitObservation(
-  stored: AircraftObservation[],
-  observation: AircraftObservation,
-): AircraftObservation[] | null {
+function admitObservation(stored: AircraftObservation[], observation: AircraftObservation): Admission | null {
   const lastObs = lastObservationOfSource(stored, observation.source)
-  if (!lastObs) return stored
+  if (!lastObs) return { stored, clockStepMs: 0 }
   const sinceLast = observation.receivedAt - lastObs.receivedAt
-  if (sinceLast >= MIN_OBSERVATION_INTERVAL) return stored
+  if (sinceLast >= MIN_OBSERVATION_INTERVAL) {
+    const stepStart = hostClockStepStart(stored, observation, lastObs)
+    return stepStart ? onSteppedClock(stored, stepStart, lastObs) : { stored, clockStepMs: 0 }
+  }
   if (sinceLast >= 0) return null
-  return stored.filter((o) => o.source !== observation.source || o.observedAt < observation.observedAt)
+  const kept = stored.filter((o) => o.source !== observation.source || o.observedAt < observation.observedAt)
+  return { stored: kept, clockStepMs: 0 }
+}
+
+/** Sorts samples by observed time, the order every timeline is kept in. */
+function byObservedAt(a: AircraftObservation, b: AircraftObservation): number {
+  return a.observedAt - b.observedAt
+}
+
+/**
+ * The stored samples with a new one in its place by observed time: after the last one observed at or before it, so
+ * samples of one observed time keep the order they were received in.
+ */
+function insertByObservedAt(stored: AircraftObservation[], observation: AircraftObservation): AircraftObservation[] {
+  let end = stored.length
+  while (end > 0 && stored[end - 1].observedAt > observation.observedAt) end--
+  return [...stored.slice(0, end), observation, ...stored.slice(end)]
 }
 
 /**
@@ -1155,21 +1257,79 @@ function filterObservationsForSource(observations: AircraftObservation[], now: n
 
 /**
  * The observations less every other source's late report: one received after a vNAS sample observed later than it.
- * Observations are stored in receive order, so one pass keeps the newest observed time of the vNAS samples before
- * each report.
+ * Observations are stored by observed time, so one pass from the newest keeps the least receive time of the vNAS
+ * samples observed later than each report. A vNAS sample with the report's own observed time does not make it late.
  */
 function withoutLateReports(observations: AircraftObservation[]): AircraftObservation[] {
   const drawn: AircraftObservation[] = []
-  let newestVnasObservedAt = Number.NEGATIVE_INFINITY
-  for (const obs of observations) {
+  let leastReceivedLater = Number.POSITIVE_INFINITY
+  let instant = Number.POSITIVE_INFINITY
+  let leastReceivedAtInstant = Number.POSITIVE_INFINITY
+  for (let i = observations.length - 1; i >= 0; i--) {
+    const obs = observations[i]
+    if (obs.observedAt < instant) {
+      leastReceivedLater = Math.min(leastReceivedLater, leastReceivedAtInstant)
+      leastReceivedAtInstant = Number.POSITIVE_INFINITY
+      instant = obs.observedAt
+    }
     if (obs.source === 'vnas') {
-      newestVnasObservedAt = Math.max(newestVnasObservedAt, obs.observedAt)
+      leastReceivedAtInstant = Math.min(leastReceivedAtInstant, obs.receivedAt)
       drawn.push(obs)
-    } else if (obs.observedAt >= newestVnasObservedAt) {
+    } else if (obs.receivedAt <= leastReceivedLater) {
       drawn.push(obs)
     }
   }
-  return drawn
+  return drawn.reverse()
+}
+
+/** Per source, the least receive time met so far by a pass over a list from its newest sample (`isOnTimeGoingBack`). */
+const leastReceivedAt: Record<AircraftDataSource, number> = {
+  vatsim: Number.POSITIVE_INFINITY,
+  vnas: Number.POSITIVE_INFINITY,
+  realtraffic: Number.POSITIVE_INFINITY,
+  replay: Number.POSITIVE_INFINITY,
+  broadcast: Number.POSITIVE_INFINITY,
+}
+const DATA_SOURCES = Object.keys(leastReceivedAt) as AircraftDataSource[]
+
+/** Starts a pass over a list from its newest sample (`isOnTimeGoingBack`). */
+function startGoingBack(): void {
+  for (let i = 0; i < DATA_SOURCES.length; i++) leastReceivedAt[DATA_SOURCES[i]] = Number.POSITIVE_INFINITY
+}
+
+/**
+ * Whether the next sample of a pass from the newest one back is on time. A sample is late when one of its own source
+ * observed later was received before it. The pass shares one record, so it allocates nothing: `startGoingBack` first,
+ * then every sample in turn.
+ */
+function isOnTimeGoingBack(sample: AircraftObservation): boolean {
+  if (sample.receivedAt > leastReceivedAt[sample.source]) return false
+  leastReceivedAt[sample.source] = sample.receivedAt
+  return true
+}
+
+/**
+ * The oldest sample of a list that is not late (`isOnTimeGoingBack`), the one display time is anchored to: a late one
+ * was received long after it was observed, which would read as lag. The list holds at least one sample, and its newest
+ * is always on time. Runs per aircraft per frame.
+ */
+function oldestOnTimeSample(observations: AircraftObservation[]): AircraftObservation {
+  let oldest = observations[observations.length - 1]
+  startGoingBack()
+  for (let i = observations.length - 1; i >= 0; i--) {
+    if (isOnTimeGoingBack(observations[i])) oldest = observations[i]
+  }
+  return oldest
+}
+
+/** The newest `count` samples of a list that are not late (`isOnTimeGoingBack`), oldest first. */
+function newestOnTimeSamples(observations: AircraftObservation[], count: number): AircraftObservation[] {
+  const onTime: AircraftObservation[] = []
+  startGoingBack()
+  for (let i = observations.length - 1; i >= 0 && onTime.length < count; i--) {
+    if (isOnTimeGoingBack(observations[i])) onTime.push(observations[i])
+  }
+  return onTime.reverse()
 }
 
 /**
@@ -1590,7 +1750,7 @@ function updateDynamicDelayState(
   }
 
   // Return updated state (currentDelayMs and extrapolationBumpMs will be smoothed at interpolation time)
-  const anchor = filteredObs[0]
+  const anchor = oldestOnTimeSample(filteredObs)
   const anchorOffsetMs = existingState.lastAnchorOffsetMs ?? anchor.observedAt - anchor.receivedAt
   const displayTime = now + anchorOffsetMs - existingState.currentDelayMs
   const snaps = allStill && displayTime >= stillRunStartAt(filteredObs, hovers)
@@ -1828,10 +1988,11 @@ function carriedAnchorOffset(liveState: DynamicDelayState, rawOffsetMs: number, 
 /**
  * The displayed instant of a frame.
  *
- * Display time is anchored to the oldest sample of the stored drawn list, never to a drop hold's point: the anchor's
- * observed time plus the time since its receipt, less the delay. In live playback (`liveState` set) a backward change
- * of the anchor's offset is carried (`carriedAnchorOffset`), and display time stops at `holdUntil`, a drop hold's
- * point while nothing newer is drawn, so the lag behind now grows 1:1 while the aircraft is held.
+ * Display time is anchored to the oldest on-time sample of the stored drawn list (`oldestOnTimeSample`), never to a
+ * drop hold's point: the anchor's observed time plus the time since its receipt, less the delay. In live playback
+ * (`liveState` set) a backward change of the anchor's offset is carried (`carriedAnchorOffset`), and display time stops
+ * at `holdUntil`, a drop hold's point while nothing newer is drawn, so the lag behind now grows 1:1 while the aircraft
+ * is held.
  */
 function frameDisplayTime(
   anchor: AircraftObservation,
@@ -2566,7 +2727,7 @@ function replayPositionAt(
   const { stored } = drawnList(timeline.observations, now, null)
   if (stored.length === 0) return null
   const delayMs = displayDelayFor(stored[stored.length - 1], timeline.lastSource, dynamicDelay)
-  const displayTime = frameDisplayTime(stored[0], now, delayMs, null, null)
+  const displayTime = frameDisplayTime(oldestOnTimeSample(stored), now, delayMs, null, null)
   const [before, after] = findBracketingObservations(stored, displayTime)
   if (!before || !after) return before ?? after
   const { t } = bracketFraction(timeline, stored, before, after, displayTime)
@@ -2695,7 +2856,7 @@ function interpolateTimeline(
   const holdExpired = hold === null && expiredHoldEases(liveState, now, lastRenderedPos)
 
   const newestObs = observations[observations.length - 1]
-  const oldestObs = stored[0]
+  const oldestObs = oldestOnTimeSample(stored)
 
   // Display delay always comes from the dynamic-delay state, which adapts to per-aircraft
   // observation cadence and rate-limits both increases and decreases for smooth transitions.
@@ -2706,7 +2867,7 @@ function interpolateTimeline(
   // Calculate displayTime on the clock of the drawn source, which stamps observedAt: VATSIM's own for its reports, this
   // PC's for vNAS. Anchoring to a report's observed and received times takes out the skew between that clock and this PC's.
   //
-  // CRITICAL: We anchor to the OLDEST observation, not the newest. This ensures displayTime
+  // CRITICAL: We anchor to the OLDEST on-time observation, not the newest. This ensures displayTime
   // progresses continuously with local time, regardless of when new observations arrive.
   //
   // If we anchored to newestObs, displayTime would jump whenever a new observation arrives:
@@ -3256,6 +3417,7 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
     let pruned = false
     let oldestBefore: number | null = null
     let oldestAfter: number | null = null
+    let clockStepMs = 0
 
     if (existing) {
       oldestBefore = existing.observations[0]?.observedAt ?? null
@@ -3270,8 +3432,8 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       }
 
       // Check if this observation is too close to the last one from the same source
-      const kept = admitObservation(existing.observations, observation)
-      if (!kept) {
+      const admitted = admitObservation(existing.observations, observation)
+      if (!admitted) {
         // Too close, skip this observation but update metadata.
         // Preserve existing lastSource — the dropped observation didn't actually
         // contribute a position, so its source shouldn't be propagated. Matches
@@ -3283,8 +3445,9 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       }
 
       // Add to existing timeline
-      forgetStopDecisionsAfter(kept, observation)
-      observations = [...kept, observation]
+      clockStepMs = admitted.clockStepMs
+      forgetStopDecisionsAfter(admitted.stored, observation)
+      observations = insertByObservedAt(admitted.stored, observation)
 
       // Prune old observations by age (and hard cap)
       const pruneResult = pruneObservations(observations, observation.receivedAt)
@@ -3301,10 +3464,15 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
 
     // Update dynamic delay state
     const { dynamicDelays } = get()
-    const dynamicDelay = updateDynamicDelayState(dynamicDelays.get(callsign), observations, observation.receivedAt, {
-      callsign,
-      aircraftType: mergedMetadata.aircraftType,
-    })
+    const dynamicDelay = updateDynamicDelayState(
+      delayOnSteppedClock(dynamicDelays.get(callsign), clockStepMs),
+      observations,
+      observation.receivedAt,
+      {
+        callsign,
+        aircraftType: mergedMetadata.aircraftType,
+      },
+    )
 
     // Debug: Log observation additions for tracked aircraft
     if (import.meta.env.DEV) {
@@ -3390,13 +3558,14 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       let pruned = false
       let oldestBefore: number | null = null
       let oldestAfter: number | null = null
+      let clockStepMs = 0
 
       if (existing) {
         oldestBefore = existing.observations[0]?.observedAt ?? null
 
         // Check if this observation is too close to the last one from the same source
-        const kept = admitObservation(existing.observations, observation)
-        if (!kept) {
+        const admitted = admitObservation(existing.observations, observation)
+        if (!admitted) {
           // Too close, skip but update metadata. Preserve existing lastSource —
           // the dropped observation's position wasn't kept, so the source of the
           // actual newest stored observation is unchanged.
@@ -3408,8 +3577,9 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
           continue
         }
 
-        forgetStopDecisionsAfter(kept, observation)
-        observations = [...kept, observation]
+        clockStepMs = admitted.clockStepMs
+        forgetStopDecisionsAfter(admitted.stored, observation)
+        observations = insertByObservedAt(admitted.stored, observation)
 
         // Prune old observations by age (and hard cap)
         const pruneResult = pruneObservations(observations, observation.receivedAt)
@@ -3424,10 +3594,15 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       recordObservationRest(callsign, observation, mergedMetadata.aircraftType)
 
       // Update dynamic delay state
-      const dynamicDelay = updateDynamicDelayState(updatedDelays.get(callsign), observations, observation.receivedAt, {
-        callsign,
-        aircraftType: mergedMetadata.aircraftType,
-      })
+      const dynamicDelay = updateDynamicDelayState(
+        delayOnSteppedClock(updatedDelays.get(callsign), clockStepMs),
+        observations,
+        observation.receivedAt,
+        {
+          callsign,
+          aircraftType: mergedMetadata.aircraftType,
+        },
+      )
       updatedDelays.set(callsign, dynamicDelay)
 
       // Debug: Log observation additions for tracked aircraft
@@ -3957,10 +4132,10 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       }
     }
 
-    // Prune observations by age (relative to latest snapshot)
+    // Order by observed time, as every reader takes a timeline, then prune by age (relative to latest snapshot)
     const latestSnapshotTime = snapshots[snapshots.length - 1]?.timestamp ?? Date.now()
     for (const timeline of timelines.values()) {
-      const { pruned } = pruneObservations(timeline.observations, latestSnapshotTime)
+      const { pruned } = pruneObservations(timeline.observations.sort(byObservedAt), latestSnapshotTime)
       timeline.observations = pruned
     }
 
@@ -3981,11 +4156,13 @@ export const useAircraftTimelineStore = create<AircraftTimelineStore>((set, get)
       //   (interpolateTimeline computes: displayTime = oldest.observedAt + (now - oldest.receivedAt) - delay)
       //   With receivedAt = observedAt and delay = 0, displayTime = now, which is what we want.
       // - Set displayDelay = 0 (no delay for scrubbing historical data)
+      // - Order by observed time: older builds recorded a late sample where it arrived
       const normalizedObs: AircraftObservation[] = entry.observations.map((obs) => ({
         ...obs,
         receivedAt: obs.observedAt,
         displayDelay: 0,
       }))
+      normalizedObs.sort(byObservedAt)
       for (const obs of normalizedObs) recordObservationRest(entry.callsign, obs, entry.metadata.aircraftType)
 
       timelines.set(entry.callsign, {
