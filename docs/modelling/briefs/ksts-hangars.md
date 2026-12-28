@@ -215,7 +215,7 @@ One roof plane, h = 7.31 - 0.1253 (v - 23.0), from the hall's wall to the road (
 7. The end truss stands back inside the shell's edge.
 8. **It is dark inside,** darker than the ground outside, and brighter toward both ends.
 9. Ribs run over the arch, from ground to ground. None runs along the hall.
-10. A narrow pale line along the ridge.
+10. A narrow pale blue line along the ridge.
 
 ## Shell
 
@@ -232,7 +232,7 @@ Length u **-25.3 to 25.3** (L). One closed shape: outer skin, inner skin 0.12 m 
 - L: the median of the returns lies within 0.03 m of it at every v and along the whole length. Put a smooth curve through the points. At least 48 pieces over the arch, set closer from v 15 outward; smooth shading on both skins.
 - **Edge strip** at both ends (M): a closed blue ring 0.33 m deep and 0.10 m thick, from the outer skin inward, its outer face at u 25.3.
 - **Ribs** 0.41 m apart (M, drone photo, 48 m of the south side): relief, and in the colour a line 0.06 m wide at 0.80 of the paint. From ground to ground without a break.
-- **Ridge line** (N none, F): a flush cell 0.30 m wide along v 0, in `steel`.
+- **Ridge line** (N none, F): a flush cell 0.30 m wide along v 0, in `blue_pale`, 7 to 13 L\* lighter than the blue (photo of 2025 from the air).
 - Inside, the same ribs as relief only.
 
 ## Trusses
@@ -258,27 +258,31 @@ Length u **-25.3 to 25.3** (L). One closed shape: outer skin, inner skin 0.12 m 
 | \|v\| | 2.9, 5.8, 8.7, 11.5, 14.05, 16.85, 18.9 (h 3.0), 19.5 (h 1.35) | 1.45, 4.3, 7.3, 10.1, 12.8, 15.4, 18.1 |
 
 - Point 1 goes to its middle and to A; points 2 to 7 each go to the fork before, the middle and the fork after; point 8 goes to G and H. That makes **22 bars on each side, 396 in all**.
-- **Sections** (M, two photos): lower chord 0.20 wide and 0.18 deep; upper chord 0.16 square; bars 0.11 square. Build each chord as one closed strip, each bar as a closed box ending inside both chords, cut on the slant.
+- **Plates** (M, photos B2 and B3): one at each lower point 1 to 8 on both sides of all nine trusses, **144 in all**, in `steel`. Each is a flat closed box 0.60 m along the chord, 0.28 m high and 0.14 m thick along the hall, on the side toward the roof, turned to the chord's mean direction there. They are no trusses in GB4's count.
+- **No plate comes out under the chord.** It runs from 0.031 m under the chord's middle line to 0.249 m over it, at point 1 from 0.011 to 0.291 m over it, since the chord bends up on both sides there.
+- **The bar from point 7 to fork G is nearly level.** Its outer end lies 0.10 m farther in than the others', 0.41 m inside the outer skin: farther out it drew dots through the blue from 1 km (run 2, app).
+- **Sections** (M, measured again on CC001 and CC003): lower chord 0.20 wide and 0.11 deep; upper chord 0.16 square; bars 0.08 square. Build each chord as one closed strip, each bar as a closed box ending inside both chords, cut on the slant.
 - Legs run on to h -0.4, below the floor.
 
 **Along the hall:**
 
-- **Purlins** (M): straight beams from u -25.15 to 25.15, 0.10 wide and 0.18 deep, their upper side 0.01 m into the lining. One pair 0.25 m either side of the ridge, then one every 1.47 m measured along the arch, 15 on each side.
-- **Slanting struts** (M that they are there, F the rest): square 0.15 m, from points 3 and 6 of every truss, on both sides, to the purlin above at a third of the way to the next truss, one in each direction along the hall. None beyond the end trusses. 64 in all.
-- **Two lamp boxes** 0.5 by 0.3 by 0.3 m under the lower chord of both end trusses, v -5.3 and 5.3 (M for both ends, places 0.3 m).
+- **Purlins** (M): straight beams from u **-24.65 to 24.65** (run 1: nearer the edge their undersides show through the strip), 0.10 wide and 0.18 deep, their upper side 0.01 m into the lining. One pair 0.25 m either side of the ridge, then one every 1.47 m measured along the arch, 15 on each side. **The two on each side that carry struts are deeper,** 0.17 wide and 0.27 deep: the ones at |v| 7.3 and 15.6 (photo of December 2025, run 1). **The lowest one on each side has a level underside,** and is 0.18 m wide where it meets the lining: at right angles to the lining its underside drew a line through the blue from 1 km (run 2, app).
+- **Slanting struts** (M; their thickness F): square 0.15 m, from points 3 and 6 of every truss, on both sides, to the deep purlin above **in the middle of the bay**, where they meet the strut of the next truss. One in each direction along the hall, none beyond the end trusses. 64 in all. (Run 1: heads in the photo of December 2025 lie about 3 m from their truss, not 2.0.)
+- **Two lamp boxes** 0.35 wide, 0.25 high and 0.30 m along the hall, **standing on** the lower chord of both end trusses, their lens toward the open end: v -4.45 and 4.8 in the east, -5.55 and 5.0 in the west (M, run 1: the photos of 2011 and December 2025 agree within 0.2 m; the brief had them under the chord at 5.3).
 
-**How thick they look.** At 364 m a chord is 0.9 of a pixel at 60 degrees and 4 at 15; a bar is half a pixel and 2.2. That is the real thickness and it stays. What keeps them from crawling is tone:
+**How thick they look.** At 364 m a chord is half a pixel at 60 degrees and 2.2 at 15; a bar 0.4 and 1.6. That is the real thickness and it stays. What keeps them from crawling is tone:
 
 - From the cab one looks down through the arch, so the bars stand before the lining, the floor and the ground beyond, never before the sky.
-- Inside, the steel is within 6 L\* of the lining behind it. The KOAK trusses held their tone within 0.1 L\* that way.
+- **From the third truss on, steel is 3 to 6 L\* darker than the lining behind it.** The end truss is lighter than the hall. The eighth stands 6.9 m from the east end, in its light, and may be as light as the lining or lighter.
 - If the field still flickers, bring `steel`'s inner tones closer to the lining. **Never thicken, thin or drop a bar.**
 
 ## Floor
 
 **Without a floor the hangar has its own roof inside.** The app's satellite picture shows the cream roof of before 2025 on the ground, L\* 77 under a hall that must be dark.
 
-- A closed slab between the inner skins, u -25.15 to 25.15, its sides 0.03 m into the lining, in `floor_grey`: h **0.25** from u -15 to 15, falling to **0.20** at both ends, then an upright front down to the skirt.
-- The drawn ground lies between h -0.22 and +0.18 inside and at most +0.14 at the ends, in every setting, so the slab always covers it. The step is 4 pixels high in the cab's zoomed view.
+- A closed slab between the inner skins, u -25.15 to 25.15, its sides at \|v\| 19.90 in the shell, in `floor_grey`: h **0.25** from u -15 to 15, falling to **0.20** at both ends, then from u 24.65 a ramp down to h -0.05 at u 25.15, and from there upright to the skirt.
+- **From |v| 19.40 outward it climbs 0.22 m to the wall,** as the kerb in the photos does. A flatter climb showed through the blue foot from 300 m (run 2, app).
+- The drawn ground lies between h -0.22 and +0.18 inside and at most +0.14 at the ends, in every setting, so the slab covers it up to the ramp, and the ramp runs into it. An upright front drew a dark band under both openings (app).
 - The picture's roof leans out about 3 m before the west opening and shows there as a pale strip. **It stays:** no plate is laid outside the building.
 
 ## The light inside
@@ -288,15 +292,17 @@ Length u **-25.3 to 25.3** (L). One closed shape: outer skin, inner skin 0.12 m 
 
 | d | 0 m | 3 m | 6 m | 12 m and more |
 |---|---|---|---|---|
-| **Sunny faces:** those that look up or south | 0.80 | 0.55 | 0.37 | **0.27** |
+| **Sunny faces:** those that look up or south | 0.80 | 0.55 | 0.29 | **0.20** |
 | **All others:** down, north, east, west | 1.0 | 0.85 | 0.72 | **0.62** |
 
-- **Sunny** means that the part of the face's normal toward the sky or toward v - is over 0.6; under 0.2 the second row holds, and between the two the tones blend. So the floor is sunny, the crown of the lining is not, and the low part of the north side's lining is.
-- **`steel`** takes 1.2 times the table, never over 1.
+- **The sunny row was lowered once in run 2,** from 0.37 and 0.27: in the app floor and north side stood at L\* 31 and 32.
+- **Sunny** means that the part of the face's normal toward the sky, less its part toward v +, or its part toward v - is over 0.6; under 0.2 the second row holds, and between the two the tones blend. So the floor is sunny, the crown of the lining is not, and the low part of the north side's lining is.
+- **`steel`:** faces that are not sunny take 1.0, 0.85, 0.72 and **0.29**; sunny ones the table's row. With the table's own 0.62 it stood 7 to 8 L\* over the lining deep inside, where every photo has it darker.
+- **Purlins take the lining's rows,** though they are `steel`: darker, they drew dots through the blue. Two kinds of faces close behind the blue, which nobody sees, are 0.90 for the same reason: the upper chords' backs, and in the bend the purlins' sides toward the foot.
 - **Cut lining, floor and purlins at these distances,** so that the tone can change there. Each truss has the tone of its own place.
-- **Why two rows:** the app gives a sunny face 0.54 of its light and a shaded one about 0.20, and its tone curve crushes what is dark. One tone of 0.30 for all would put the shaded lining at L\* 7 beside a floor at 23. With the table all three lie at L\* 18 to 24 deep inside, and at 25 to 52 at the ends.
+- **Why two rows:** the app gives a sunny face 0.54 of its light and a shaded one about 0.20, and its tone curve crushes what is dark. One tone of 0.30 for all would put the shaded lining at L\* 7 beside a floor at 23. With the table floor and lining measure L\* 22 to 30 deep inside, steel 17 to 19 and the floor 47 at the ends, on a clear noon in December.
 - **The measure:** deep inside, the photo of 15 December 2025 has lining, floor and steel at 0.09 to 0.12 of the light of the ground outside. The drawn apron measures L\* 61, and a tenth of its light is L\* 20.
-- This goes under the look guide's limit of 0.60 for shade in recesses. It is the tone of the paint, as at the leaf steps in KSJC. With building shadows switched on the floor's middle gets nearly black, L\* 5 or 6. That is accepted.
+- This goes under the look guide's limit of 0.60 for shade in recesses. It is the tone of the paint, as at the leaf steps in KSJC. With building shadows switched on the floor's middle measures L\* 18.
 - Neither light nor a sun patch is painted on the floor.
 
 # Footprint, OSM ids and the manifest
@@ -349,18 +355,19 @@ All opaque and single-sided. Metallic 0. "Sun" and "shade" are L\* on the app's 
 | Grey band | 6 July 2025: 0.28 of the light of the hall's wall facing the same way |
 | Shed roof | NAIP: as light as the hall's |
 
-## Butler: six
+## Butler: seven
 
 | Material | Used on | Base colour | Roughness | Reflection | Sun | Shade |
 |---|---|---|---|---|---|---|
-| `blue_ribbed` | Outer skin | `#6A97CC` | 0.50 | 1 | **40 to 50, C\* 26 to 36** | 16 to 30 |
+| `blue_ribbed` | Outer skin | `#6A97CC` | 0.50 | 1 | **40 to 56, C\* 26 to 36;** crown 40 to 56, C\* 22 to 31 | 16 to 30 |
 | `blue_plain` | Edge strips | the same | 0.50 | 1 | the same | |
+| `blue_pale` | Ridge line | `#8AB6E8` | 0.50 | 1 | 7 to 13 over the blue beside it, C\* 20 to 36 | |
 | `lining` | Inner skin | `#C3C5C6` | 0.65 | 1 | | 16 to 28 deep inside |
-| `steel` | Trusses, purlins, struts, ridge line, lamp boxes | `#A9ADAF` | 0.60 | 1 | 42 to 54 at the ends | within 6 of the lining deep inside |
+| `steel` | Trusses, purlins, struts, lamp boxes | `#A9ADAF` | 0.60 | 1 | 42 to 54 at the ends | 3 to 6 under the lining deep inside |
 | `floor_grey` | Floor | `#BDB8AE` | 0.90 | 1 | 42 to 52 at the ends | 16 to 28 deep inside |
 | `lamp_lens` | Lamp boxes' lower face | `#C3C5C6` | 0.40 | 1 | | |
 
-- **The blue is the one accent.** Photo in clear sun from above, 2025: `#5987BB`, L\* 55, C\* 32, beside concrete of L\* 59. In dull light on 15 December 2025: `#1C4772`, L\* 29, C\* 29. The base above comes out at L\* 42 to 45 and C\* 31. Lighter would need a base close to pure light blue. On screen the chroma never passes 37.
+- **The blue is the one accent.** Photo in clear sun from above, 2025: `#5987BB`, L\* 55, C\* 32, beside concrete of L\* 59. In dull light on 15 December 2025: `#1C4772`, L\* 29, C\* 29. The base above comes out at L\* 48 to 50 on the crown and 55 on the flank that faces the noon sun, C\* 31 (run 2, app). Lighter would need a base close to pure light blue. On screen the chroma never passes 37.
 - The crown is nearly level. Blue paint stays far below L\* 80 at any hour, so it keeps the wall's roughness.
 - Contact darkening as in the guide's section 8 on every outside wall and on both skins' feet; `ground_shade` does it. On the wing's glass none.
 
@@ -390,7 +397,7 @@ No night photo shows either hangar. All of it is **S**.
 | **Butler** | **Dark.** Its four lamps are built, but nothing shows them lit. No material glows |
 
 - The shop glass stays under the terminal's pavilion, which has 0.70, and under every lit OSM window, L\* 68 in the cab's view.
-- Expected with darkening on: cream walls L\* 10 to 18, roofs 15 to 19, blue 6 to 12 with C\* under 13. The drawn OSM roofs measure 17 and walls 21. Butler reads as a dark hump.
+- Expected with darkening on: cream walls L\* 10 to 18, roofs 15 to 19, blue 6 to 12 with C\* under 16 (measured in run 2: 12 and 15). The drawn OSM roofs measure 17 and walls 21. Butler reads as a dark hump.
 - By day nothing glows. The still at noon proves it.
 
 # Building and judging
@@ -410,7 +417,7 @@ No night photo shows either hangar. All of it is **S**.
 | Vine Jet | Triangles, about | Butler | Triangles, about |
 |---|---|---|---|
 | Hall, leaves, windows, awnings | 1,600 | Shell with strips | 1,500 |
-| Solar, skylights | 300 | Nine trusses | 9,700 |
+| Solar, skylights | 300 | Nine trusses; their plates | 9,700; 1,700 |
 | North wing with glass and posts | 1,600 | Purlins and struts | 1,400 |
 | South wing, shed, link, lamps | 700 | Floor, lamps | 200 |
 
@@ -451,8 +458,8 @@ The cab cameras, V2 to V5, V7 to V9, B2, B4, B5 and B7 were tried in the app for
 |---|---|---|
 | **B1. From the cab** | Eye -304.5, 233.2, 19.61; aimed at -10, 5, 4; 60 and 15 wide. Day, dusk, night | The ten things. **The main view** |
 | **B2. East end, square on** | Solved, 3.8 px: eye 91.77, 4.92, 0.67; yaw 183.43, pitch 2.43, roll 0.47; focal 2649; size 2000 by 656. Overcast | [Photo of March 2011](https://commons.wikimedia.org/wiki/File:Mad1.jpg). Check, lower points: 6 at 398, 275 and 1552, 281; far truss 712, 343 and 1388, 350. The steel is the same today |
-| **B3. Through the hall** | Solved, about 10 px: eye 28.17, 3.36, 1.49; yaw 185.26, pitch 19.04, roll 1.35; focal 3074; size 4032 by 3024. Overcast | [Photo of December 2025](https://corvidsketcher.com/wp-content/uploads/2025/12/img_5584.jpg). It shows eight trusses, all but the easternmost. Check, point 6 of the far truss: 1221, 2347 and 2992, 2378 |
-| **B4. Drone** | Solved, 6 px at the nodes: eye 310.15, -93.54, 14.59; yaw 162.67, pitch -0.87, roll 0.56; focal 19369; size 3900 by 2490; crop 200, 1100, 3600, 1800. Overcast | [Photo of 15 December 2025](https://www.pressdemocrat.com/wp-content/uploads/2025/12/TPD-L-MADMADWORLD-121325-CC001.jpg). Check: lower points 1 at 2130, 1333 and 2310, 1333; far ridge end 1350, 1197. The near arch lies up to 45 px outside the photo's between v 10 and 18: known |
+| **B3. Through the hall** | Solved again in run 1, 14 px with both ends: eye 27.50, 3.36, 1.56; yaw 185.39, pitch 19.37, roll 1.46; focal 2999; size 4032 by 3024. Overcast | [Photo of December 2025](https://corvidsketcher.com/wp-content/uploads/2025/12/img_5584.jpg). It shows eight trusses, all but the easternmost. Check, point 6 of the far truss: 1221, 2347 and 2992, 2378; points 2 and 3 of the nearest one: 2516, 615 and 3336, 776 (the first camera missed these by up to 106 px) |
+| **B4. Drone** | Solved again in run 1, 6 px with the nodes of both ends: eye 317.96, -93.60, 16.49; yaw 163.09, pitch -1.20, roll 0.19; focal 19881; size 3900 by 2490; crop 200, 1100, 3600, 1800. Overcast | [Photo of 15 December 2025](https://www.pressdemocrat.com/wp-content/uploads/2025/12/TPD-L-MADMADWORLD-121325-CC001.jpg). Check: lower points 1 at 2130, 1333 and 2310, 1333; points 6 and 7 of the far truss, north side, at 2170, 1472 and 2281, 1555 (the first camera missed that side by up to 40 px). The blue edge lies about 10 px, 0.15 m, under the model's: known |
 | B5. West end, close | Eye -60, 40, 25; aimed at -20, 0, 4; 60 wide | Floor, legs, edge strip, tone inside |
 | B6. Plan | Straight down, 70 m wide | Lidar: 50.6 by 40.1 m |
 | **B7. Same field** | Eye -200, -3, 5, aimed at 0, 0, 5, down the lane between the hangars; 300 m on bearing 309, 40 m high; both 25 wide and again 0.5 m aside. 1 km from eye -1000, -3, 40, 15 wide; 3 km on bearing 270 as a silhouette | **Daylight straight through the arch.** Trusses hold their tone. From 300 m on bearing 309 at 5 m high other buildings hide it |
@@ -466,7 +473,7 @@ On the GLB read back from disk, beside `measure.standard` and `hidden_levels`. A
 
 **Both**
 
-1. Triangles at most 40,000; GLB at most 2 MB; Vine Jet 11 materials and 3 images, Butler 6 and 2; largest side 512 px.
+1. Triangles at most 40,000; GLB at most 2 MB; Vine Jet 11 materials and 3 images, Butler 7 and 2; largest side 512 px.
 2. Double-sided, not opaque, open edges, inward shapes, missing tangents, vertex colours over 1, faces within 0.02 m in one plane: 0 of each.
 3. No writing: no image holds a pixel over C\* 15.
 4. `manifest.json` after all KSTS scripts install, in any order: `tower`, `terminal` and whichever hangars stand; `cameraPosition` unchanged; `tower.glb`, `terminal.glb` and `card.webp` byte for byte the same. `check_scenery.py --strict scenery/KSTS` passes.
@@ -491,13 +498,13 @@ On the GLB read back from disk, beside `measure.standard` and `hidden_levels`. A
 - **GB2.** Rays down at u -20, 0 and 20 and \|v\| 5, 9, 13, 16, 18, 19.5: the outer skin's table, within 0.04.
 - **GB3. Open:** a level ray along +u at v 0, h 5 from u -40 meets nothing up to u 40. So do rays at v 10, h 3 and v -14, h 2.5.
 - **GB4. Trusses:** a level ray along +u at v 13.5, h 5.25 passes nine closed shapes of `steel`, their middles at the nine places within 0.02.
-- **GB5.** Lower chord: rays up from h 0.5 at u 6.125 and \|v\| 4.25, 9.6, 14.8, 16.8 meet `steel` 0.09 to 0.14 m under the table's h, within 0.05.
-- **GB6.** Counts: 396 web bars, 9 upper and 18 lower chords, 32 purlins, 64 struts, 4 lamp boxes. **Pieces that float free: none.**
-- **GB7.** Floor: rays down from h 1 at u 0 and v 0, 10, -18: 0.25; at u 25, v 0: 0.20. They meet `floor_grey`.
+- **GB5.** Lower chord: rays up from h 0.5 at u 6.210, where the chord shows beside its plates, and \|v\| 4.25, 9.6, 14.8, 16.8 meet `steel` 0.02 to 0.12 m under the table's h.
+- **GB6.** Counts: 396 web bars, **144 plates, 16 on each truss,** 9 upper and 18 lower chords, 32 purlins, 64 struts, 4 lamp boxes. **Pieces that float free: none. Ends of plates that come out under the chord: none.**
+- **GB7.** Floor: rays down from h 1 at u 0 and v 0, 10, -18: 0.25; at u 24.5, v 0: 0.203. They meet `floor_grey`.
 - **GB8.** Skins: a ray up from h 5 at u 3, v 2 meets `lining` 0.12 m under the outer skin; `lining` faces inward everywhere.
-- **GB9.** Tones in the file: at u 0 the floor is 0.27 of its paint and the lining at v 0 is 0.62; at u 25 the floor is at least 0.77 and the lining at v 0 at least 0.98. No tone is over 1.
+- **GB9.** Tones in the file: at u 1, beside the middle truss, the floor is **0.20** of its paint and the lining at v 0 is 0.62; at h 3 the lining is 0.20 on the north side and 0.62 on the south. At u 25 the floor is at least 0.77 and the lining's end piece at v 0 at least 0.98. The middle truss, met along +u at v 13.5 and h 5.25, is **0.29**. No tone is over 1.
 - **GB10.** Nothing glows.
-- **GB11. Three gates are proved by breaking them:** ten trusses at 5.44 m (GB4 fails), a wall in the east end (GB3 fails), the floor away (GB7 fails).
+- **GB11. Three gates are proved by breaking them:** ten trusses at 5.44 m (GB4 fails), a wall in the east end (GB3 fails), the floor away (GB7 fails). Two more in run 2: one truss without plates (GB6 fails), the light inside left out (GB9 fails). One more since: the plates at point 1 as far out as the others (GB6 fails).
 
 If a count disagrees with the tables above, the tables win: report it and correct the gate.
 
@@ -516,8 +523,8 @@ If a count disagrees with the tables above, the tables win: report it and correc
 1. **Ground first, and a gate.** Vine Jet's origin 35.36 with flattening on and 34.54 with it off; Butler's 35.71 with it on, and with it off 35.71 from the cab and 35.89 from above. Each within 0.10. A larger miss is reported before any height is changed.
 2. A camera's `heightM` in a plan for `shoot.ts` is h + 4.94 for Vine Jet and h + 5.29 for Butler, with flattening on.
 3. **Order:** the cab at 60 and 15 degrees at noon, with the sun under 10 degrees, at dusk, and at night with darkening on and off; then 40 m, 300 m, 1 km and 3 km; then straight down with the model off and on.
-4. **Butler by day, twice:** with building shadows off, as by default, and on. Off: inside L\* 14 to 30, no sunlit patch on the lining or the floor's middle. On: nearly black inside is right.
-5. Daylight shows through Butler's arch in the cab's zoomed view, and the bars are seen before it.
+4. **Butler by day, twice:** with building shadows off, as by default, and on. Off: inside L\* 14 to 30, no sunlit patch on the lining or the floor's middle. On: darker still inside is right.
+5. Daylight shows through Butler's arch from the lane of still B7, and the bars are seen before it. From the cab no line of sight passes both openings.
 6. Sun: the ranges under "Materials". `roof_white` never over 80, low sun included. Cream walls at most 8 L\* over the lightest OSM wall facing the same way; the shaded OSM walls here measure 30 to 34.
 7. **White and blue in one still:** neither is over its range because the other stands beside it. From 1 km the outline comes first, then the blue.
 8. No line, dash or crawl on roofs, band, leaf steps, ridge or blue crown from the cab, at 300 m and at 1 km, two stills 0.5 m apart.
@@ -538,11 +545,11 @@ If a count disagrees with the tables above, the tables win: report it and correc
 | Vine Jet: ground floor of the west part | **Recess**, as lidar and film show it, without the bush that hides most of it |
 | Vine Jet: floor before the door leaves | h 0.30, dark, to the front's edge |
 | Butler: dark at night, though it has lamps | No glow |
-| Butler: shade inside held in the paint, under the look guide's limit for recesses | Sunny faces 0.80 to 0.27, others 1.0 to 0.62 |
+| Butler: shade inside held in the paint, under the look guide's limit for recesses | Sunny faces 0.80 to 0.20, others 1.0 to 0.62, steel 1.0 to 0.29 |
 | Butler: floor slab over the old roof in the satellite picture | h 0.25, grey concrete |
 | Butler: pale strip of the old roof before the west end | Stays |
 | Butler: size of struts, ridge line, purlins' depth, thickness of the shell | As given |
-| Butler: colour on the screen under the photo's lightness | L\* 40 to 50 in sun, photo 55 |
+| Butler: colour on the screen no lighter than the photo's | L\* 40 to 56 in sun, photo 55 |
 | State after December 2025 (Butler) and 2 December 2026 (Vine Jet) | As described. Look for newer dated photos before release |
 
 # Questions for the owner

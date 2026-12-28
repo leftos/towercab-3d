@@ -387,7 +387,7 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 | Height | 5.95 | 5.55 | 5.05 | 4.45 | 3.7 | 3.2 | 2.65 | 2.0 | 0 |
 
 - These heights are of the **old** sheets. The new ones lie on the same frame, and the drone photo fits the old curve within 0.25 m, except at the north foot of the east end.
-- The new sheets are deep ribs that run over the arch, **0.41 m apart** (M, drone photo, over 48 m of the south side). A narrow paler cap follows the ridge, and a blue strip about 0.35 m deep closes the edge at both ends (F).
+- The new sheets are deep ribs that run over the arch, **0.41 m apart** (M, drone photo, over 48 m of the south side). A narrow pale blue cap follows the ridge, and a blue strip about 0.35 m deep closes the edge at both ends (F).
 
 ### Trusses
 
@@ -399,9 +399,10 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 | Height | 0 | 1.33 | 3.33 | 4.78 | 5.72 | 6.58 | 7.47 | 8.09 | 8.65 | meets the ridge at 9.5 |
 
 - **The clear bends are at 16.8 and 14.8.** From there to the middle the chord is nearly straight.
-- From each lower point one upright and two slanting bars go up to the upper chord. Bars are about 0.1 m thick and the chords 0.15 to 0.2 m (F).
+- **A plate joins the bars at each lower point,** about 0.60 m along the chord and 0.28 m high, on the chord's outer side, seen as a dark knot in every photo (M). They are built at the points from 1.5 to 18.5, on both sides of every truss.
+- From each lower point one upright and two slanting bars go up to the upper chord. Bars are 0.06 to 0.09 m thick and the lower chords 0.09 to 0.10 m deep (M, CC001 and CC003).
 - Straight beams run the length of the hall on the trusses, about 1.5 m apart (M), with a double one at the ridge. Slanting tubes brace the trusses along the hall.
-- **The cameras of the drone photo and of the 2011 photo** are in the [brief](../briefs/ksts-hangars.md#stills), solved with the points of both end trusses. The drone, held to the position its photo carries, fits both ends; the near arch misses by at most 0.7 m, on one short piece.
+- **The cameras of the drone photo and of the 2011 photo** are in the [brief](../briefs/ksts-hangars.md#stills), solved with the points of both end trusses. The drone, held within 8 m of the position its photo carries, fits the trusses at both ends within 6 pixels, 0.1 m.
 
 ### OpenStreetMap
 
@@ -415,18 +416,18 @@ From the dusk pair (M). NAIP of 2024 has the roof within 0.7 m of this.
 
 | Part | Measured | Build with (F) |
 |---|---|---|
-| Shell outside | `#5987BB` clear sun from above, 2025; `#1D436B` dull light, 15 December 2025 | mid blue `#3F74A8` |
+| Shell outside | `#5987BB` clear sun from above, 2025; `#1D436B` dull light, 15 December 2025 | mid blue `#6A97CC`: in the app L\* 55, C\* 31 on the sunny flank, as in the photo |
 | Shell inside | `#A3A79D`, December 2025 | pale grey, almost white `#C3C5C6` |
-| Trusses | `#A0A59B` lit, `#53626F` in shade | galvanised grey `#9EA3A6` |
+| Trusses | `#A0A59B` lit, `#53626F` in shade | painted grey `#A9ADAF` |
 | Floor | `#918E89` outside it | grey concrete |
 
 - The blue is an accent. Match it on the screen as the art direction says, against the photos in sun.
-- At night: no source shows it lit. Two lamp boxes hang under the lower chord of each end truss, about 5.3 m either side of the ridge (M).
+- At night: no source shows it lit. Two lamp boxes stand on the lower chord of each end truss, 4.5 to 5.6 m either side of the ridge (M).
 
 ### What a controller would notice
 
 1. A blue curved back over the hangar rows, 383 m off. Its top is 1.4 degrees under the horizon.
-2. The west end faces the cab at a slant, so daylight shows through the arch. A closed shell would look wrong at once.
+2. The west end faces the cab at a slant, so trusses and the far inner side show in it. A closed shell would look wrong at once. Daylight through both ends is seen along the hall only, not from the cab.
 3. Rows of hangars stand in front: the lower part is probably hidden (I).
 
 ## Planned works

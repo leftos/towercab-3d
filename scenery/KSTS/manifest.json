@@ -21,6 +21,20 @@
       ]
     },
     {
+      "id": "butler-hangar",
+      "modelFile": "butler-hangar.glb",
+      "scale": 1,
+      "position": {
+        "lat": 38.50782,
+        "lon": -122.801939,
+        "height": 0,
+        "rotation": 89.25
+      },
+      "replaces": [
+        "way/493526818"
+      ]
+    },
+    {
       "id": "terminal",
       "modelFile": "terminal.glb",
       "scale": 1,
