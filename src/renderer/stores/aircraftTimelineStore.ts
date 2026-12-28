@@ -689,9 +689,10 @@ const stillSampleCache = new WeakMap<AircraftObservation, boolean>()
 
 /**
  * Whether a vNAS sample shows the aircraft stopped: `hasStopped` holds for it, or its step from the previous vNAS
- * sample, however long before it, is under STOPPED_SPEED_KTS and that sample is itself stopped. The chain carries a
- * stop across a vNAS silence to the samples after it; a takeoff's single repeated position does not chain, since the
- * sample before it is moving.
+ * sample, however long before it, is under STOPPED_SPEED_KTS and that sample is itself stopped. That sample must still
+ * be stored, so the limits are MAX_OBSERVATION_AGE_MS and MAX_OBSERVATIONS_PER_AIRCRAFT. The chain carries a stop
+ * across a vNAS silence to the samples after it; a takeoff's single repeated position does not chain, since the sample
+ * before it is moving.
  */
 function isStillVnasSample(observations: AircraftObservation[], sample: AircraftObservation): boolean {
   const cached = stillSampleCache.get(sample)

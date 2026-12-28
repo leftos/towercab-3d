@@ -129,7 +129,14 @@ interface TerrainCorrectionState {
    * while the aircraft has no resting height or into contact over a raised rest, by a smoothstep over
    * DROP_CONTACT_EASE_MS of display time from `easeStartedAt`
    */
-  transition: { source: number; target: number; progress: number; easeStartedAt: number | null } | null
+  transition: {
+    source: number
+    target: number
+    progress: number
+    easeStartedAt: number | null
+    /** `easeStartedAt` as the transition began, which no restart moves */
+    firstStartedAt: number | null
+  } | null
   prevCorrectedHeight: number
 }
 
@@ -396,7 +403,8 @@ export function provisionalRestFor(callsign: string): number | null {
 /**
  * An aircraft's contact hold at this frame. On a seek (`isSeek`) the hold restarts as at first sight, not armable on its
  * first frame. A seek back also clears the raised rest and what is taken off the drawn height; a jump forward (frames
- * missed in a hidden window, a replay skipped ahead) keeps both. A move of display time's own keeps the hold too.
+ * missed in a hidden window, a replay skipped ahead) keeps both. A move of display time's own keeps the hold too. The hold
+ * counts display time, so it follows display time where that jumps, slows or stands still.
  */
 function contactHoldAt(callsign: string, frame: ContactFrame): ContactHoldState {
   const time = frame.displayTime
@@ -1469,6 +1477,8 @@ function handlePlaybackModeChange(currentMode: ReturnType<typeof getAircraftData
     // Entering or leaving replay is a seek: contact and what is taken off the drawn height restart as at first sight,
     // not from the last live frame's
     for (const state of sharedInterpolatedStates.values()) state.inContact = null
+    // A running ease belongs to the last mode's display time
+    for (const state of sharedTerrainStateRef.current.values()) state.transition = null
     sharedContactStateRef.current.clear()
     sharedLaneBStateRef.current.clear()
     sharedTypeRestConfirmedRef.current.clear()
@@ -1813,27 +1823,36 @@ function startClampTransition(
   // Track shouldClampToTerrain changes (not just isOnGround) to handle landing transition
   if (terrainState.prevClampState !== shouldClampToTerrain) {
     if (!terrainState.transition || terrainState.transition.target !== targetHeight) {
-      // Initialize new transition from current position to target
-      // Use the PREVIOUS FRAME's corrected height as source (not raw interpolated altitude)
-      // This prevents visual jumps when transitioning between ground/airborne states
-      let sourceHeight: number
-      if (terrainState.transition) {
-        // Mid-transition: calculate current interpolated height
-        sourceHeight =
-          terrainState.transition.source +
-          (terrainState.transition.target - terrainState.transition.source) * terrainState.transition.progress
-      } else {
-        // New transition: use previous frame's corrected height
-        sourceHeight = terrainState.prevCorrectedHeight
-      }
+      // The source is the height the previous frame drew, not the raw interpolated altitude, so a change between ground
+      // and airborne states never jumps, mid-transition too
+      const startedAt = easesContactChange(callsign, entry, shouldClampToTerrain) ? entry.displayTime : null
       terrainState.transition = {
-        source: sourceHeight,
+        source: terrainState.prevCorrectedHeight,
         target: targetHeight,
         progress: 0,
-        easeStartedAt: easesContactChange(callsign, entry, shouldClampToTerrain) ? entry.displayTime : null,
+        easeStartedAt: startedAt,
+        firstStartedAt: startedAt,
       }
     }
   }
+}
+
+/**
+ * Keep a timed ease's start at or before the display time. Display time back before the start starts the ease anew from
+ * the last drawn height; more than DROP_CONTACT_SEEK_MS before the start it first had, in however many steps, is a
+ * seek, which drops it.
+ */
+function rewindClampEase(terrainState: TerrainCorrectionState, displayTime: number): void {
+  const { transition } = terrainState
+  if (transition === null || transition.easeStartedAt === null || transition.firstStartedAt === null) return
+  if (displayTime >= transition.easeStartedAt) return
+  if (transition.firstStartedAt - displayTime > DROP_CONTACT_SEEK_MS) {
+    terrainState.transition = null
+    return
+  }
+  transition.source = terrainState.prevCorrectedHeight
+  transition.easeStartedAt = displayTime
+  transition.progress = 0
 }
 
 /** Move an ongoing transition on by this frame and give the corrected height: the target without one. */
@@ -1844,6 +1863,7 @@ function advanceClampTransition(
 ): number {
   let correctedHeight = targetHeight
 
+  rewindClampEase(terrainState, entry.displayTime)
   if (terrainState.transition && terrainState.transition.progress < 1.0) {
     terrainState.transition.progress = transitionProgress(terrainState.transition, entry.displayTime)
     correctedHeight =
