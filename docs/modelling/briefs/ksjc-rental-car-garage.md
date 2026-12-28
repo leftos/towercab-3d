@@ -50,7 +50,7 @@ It reads as a long level grey line on the skyline with two pale boxes on it. Und
 ## Twelve things that must be right
 
 1. **The rim is one level line, 300 m long,** with a thin white edge.
-2. **A plain grey mesh band 4 m high** runs over all eight screens, darker than they are.
+2. **A plain grey mesh band 4 m high** runs over all eight screens, darker than they are. At night it is lit like the screens, never a dark bar.
 3. **Each screen bulges toward the road,** most at e 25 to 30, and leans back above and below.
 4. **The white rails make one long wave** over the screens: low, high, low, high.
 5. **The mesh fills the gaps only.** Behind the screens the decks are bare. They show at both edges of every screen, behind white zigzag braces.
@@ -60,7 +60,7 @@ It reads as a long level grey line on the skyline with two pale boxes on it. Und
 9. **A sloping ledge 1.2 m deep** runs along the foot of the dotted mesh, over a dark brown wall.
 10. Two upright slits part the dotted mesh, at u 197.8 and 291.0.
 11. The two drums rise like a screw. Their bands climb with the ramp and are never level rings.
-12. The dots are the same everywhere.
+12. The dots are the same everywhere. From afar the dotted field is a little lighter than the plain band above it.
 
 # Parts and sizes
 
@@ -83,13 +83,13 @@ Outline (L), one closed line:
 
 | Part | e | Basis |
 |---|---|---|
-| Rim, outer edge | **41.35** | L |
-| Rim top | 1.0 m wide, **falling inward by 9.5 degrees** to 41.18, then a leaning inner face down to the deck 1.4 m behind the wall | L; fall from the lessons |
-| White edge | The top 0.15 m of the wall, all round, `white_steel` | F; S height |
+| Rim, outer edge | **41.00** | L, cut to 0.05 m on the mesh; the October photo and both films agree |
+| Rim top | Climbs to a crest of **41.30** at 0.5 m behind the wall, then **falls inward by 9.5 degrees** to 41.22 at 1.0 m, then a leaning inner face down to the deck 1.4 m behind the wall | L; fall from the lessons |
+| White edge | The top 0.15 m of the wall, all round, `roof_white`, tinted | F; S height |
 | Deck | 40.45 along the edges, falling to 40.25 in the middle | L |
 
-- **Two joint covers** on the deck, u 187.0 (v 87.5 to 107.5) and 291.0 (v 87.5 to 185), 0.6 m wide, 0.12 m high, `roof_white` at 0.85 in vertex colour (N).
-- **Solar array** (L, N): rows along v, 1.50 m apart. Each row is a closed wedge 1.05 m wide, 40.45 high at its +u edge and 41.00 at its -u edge (S lean), standing on the deck. Leave the lane u 289.5 to 292.5 free.
+- **Two joint covers** on the deck, u 187.0 (v 87.5 to 107.5) and 291.0 (v 87.5 to 185), 0.9 m wide at the foot and 0.24 at the top, tops at e 40.74 and 40.79 (L), `roof_white` at 0.85 in vertex colour (N).
+- **Solar array** (L, N): rows along v, 1.50 m apart. Each row is a closed bar 0.90 m wide, 41.00 high at its -u edge and 40.85 at its +u edge (L), standing on the deck. The first row of each field starts at u 207.08, 216.28, 238.73, 258.32, 292.83, 312.42, 333.43 and 375.58 (L). The lane u 289.5 to 292.5 stays free.
 
 | u | 207 to 217 | 217 to 238 | 238 to 258 | 258 to 289 | 293 to 312 | 312 to 333 | 333 to 375 | 375 to 391.5 |
 |---|---|---|---|---|---|---|---|---|
@@ -117,8 +117,8 @@ Outline (L), one closed line:
 
 Three layers, from the back:
 
-1. **Deck wall,** v 86.30, u 92 to 384, e 18.65 to 37.30: the storey rule, bands `concrete`, openings `deck_open` as flush cells.
-2. **Mesh,** v 85.90. The **band** over the whole length, e 37.30 to 41.20, `mesh_band`, with an upright joint every 3.66 m, one of them at u 331.7 (M). The **gap panels** below it, e 18.65 to 37.30, `gap_mesh`, a closed sheet 0.10 m thick.
+1. **Deck wall,** v 86.30, u 92 to 384, e 18.65 to 37.30: the storey rule, bands `concrete`, openings `deck_open` as flush cells. The concrete between e 18.65 and 37.30 is at 0.60 in vertex colour: it lies 2 m behind the screens.
+2. **Mesh,** v 85.90. The **band** over the whole length, e 37.30 to 40.85, `road_white` in the band's tone, with an upright joint every 3.66 m, one of them at u 331.7 (M). In the band a dark slot, u 187.35 to 188.50, from the screen's head to e 39.65, a flush cell of `dark_gap` (M, October 2025). The **gap panels** below it, e 18.65 to 37.30, `gap_mesh`, part of the block and not a sheet of their own: their sides carry the deck wall's bands.
 3. **Screens.**
 
 | Gap panel | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
@@ -138,19 +138,20 @@ So a strip about 1.2 m wide beside the next screen has no mesh: the deck wall sh
 | Screen | u (L) | White rail, e at u: foot of the upper sheet |
 |---|---|---|
 | 1 | 92.0 to 141.2 | 15.9 at 92; 14.7 at 96; **14.35 at 99.5**; 15.4 at 105; 17.8 at 111; 20.6 at 120; 22.5 at 126; 24.1 at 132 (L); 26.6 at 141.2 (M) |
-| 2 | 147.0 to 179.3 | 27.9 at 147; 32.2 at 179.3, a flat arc (M) |
+| 2 | 147.0 to 179.3 | 27.9 at 147; 29.8 at 157; 30.95 at 164.3; 31.9 at 172.4; 32.2 at 179.3 (M) |
 | 3 | 185.0 to 210.9 | 32.7, level (M) |
-| 4 | 216.5 to 247.3 | 32.4 at 216.5; 28.2 at 247.3 (M) |
+| 4 | 216.5 to 247.3 | 32.4 at 216.5; 31.95 at 221.4; 31.4 at 226; 30.65 at 231.6; 29.5 at 239.4; 28.2 at 247.3 (M) |
 | 5 | 253.0 to 283.9 | 26.9 at 253; 23.7 at 264.5; 21.9 at 270.5; 20.1 at 276.5; 18.70 at 281.5, where it ends (L, M) |
 | 6 | 289.6 to 321.9 | **None:** one sheet from top to foot (F) |
 | 7 | 327.5 to 358.5 | Starts at 18.70 at 328.5; 23.2 at 345.5; 24.0 at 348.5 (L); 26.7 at 358.5 (M) |
 | 8 | 364.0 to 384.4 | 28.0 at 364; 29.7 at 373.7; 31.1 at 384.4 (M) |
 
+- **The section is one curve of the fourth degree** through the table, within 0.04 m of it.
 - **Above the rail the upper sheet follows the section. Below it the lower sheet lies 0.25 m deeper** (S), the same paint at 0.57 in vertex colour. It begins 0.3 m above the rail's foot, behind it.
-- Screen 1 between u 92 and 112: the upper sheet goes on below 18.70 down to its rail, upright, and has no lower sheet there.
-- **Rail:** `white_steel`, 0.35 m high, standing 0.15 m before the upper sheet, ends square and 0.3 m past the screen's south edge on screens 5 and 7 (M, F).
-- **Edge tubes** on both upright edges of every screen, following the section: `white_steel`, 0.20 m thick on the south edges, 0.12 on the north ones (F).
-- **Zigzag braces** at both edges, from the tube back to v 86.2: two bars a storey, 0.10 m thick, one falling and one rising, meeting on the band's top edge, five storeys (F, October 2025). One level strut at e 36.9.
+- Screen 1 between u 92 and 112: the upper sheet goes on below 18.70 down to its rail and has no lower sheet there. The section's curve runs on, so the foot leans back to v 85.6 at e 14.4 (L).
+- **Rail:** `road_white`, 0.35 m high, standing 0.15 m before the upper sheet, ends square and 0.3 m past the screen's south edge on screens 5 and 7 (M, F).
+- **Edge tubes** on both upright edges of every screen, following the section: `road_white`, 0.20 m thick on the south edges, 0.12 on the north ones (F).
+- **Zigzag braces** at both edges, from the tube back to v 86.2: two bars a storey, 0.10 m thick, one falling and one rising, meeting 0.95 m under the parapet's top, in the middle of the band, four pairs to an edge (F, October 2025). One strut at e 36.9 that falls 0.2 m to the wall.
 - **Ribs:** level, **0.30 m apart** (M, four places within 0.01 m), relief only, plus a line 0.05 m wide at 0.92 of the paint.
 - Screen feet close with an underside that rises 0.1 m toward the back.
 
@@ -158,17 +159,17 @@ So a strip about 1.2 m wide beside the next screen has no mesh: the deck wall sh
 
 | Part | Size | Basis |
 |---|---|---|
-| Concrete beam | v 86.0, e 17.40 to 18.65, u 110 to 384 | M |
-| Pale fascia under it | v 86.1, e 16.60 to 17.40, `concrete` at 1.0 | F |
-| Open bays | v 87.6, dark, from the fascia to a floor at G + 0.30 that ends at v 86.2 with its front running down as the skirt | F; depth S |
-| Columns | 0.9 m square, v 86.3 to 87.2, every 18.3 m, one at u 291.0; clear of the canopies' fascias | F |
-| Closed wall | u 86.5 to 110, `concrete` | L; paint S |
+| Concrete beam | v 86.0, e **18.00** to 18.65, u 110 to 384 | M: 18.1 in the October photo, 17.8 in the film |
+| Pale fascia under it | v 86.1, e **17.20 to 18.00**, `concrete` at 1.0 | F |
+| Open bays | v 87.56, dark, from the fascia to a floor at G + 0.30 that ends at v 86.2 with its front running down as the skirt. Floor and ceiling lean by 9 degrees, so that neither is level | F; depth S |
+| Columns | 0.9 m square, **v 85.89** to 86.79, 0.11 m before the beam and up to its top, every 18.35 m with a pair at the joint: u 216.95, 235.30, 253.65, 272.0, 290.35 and 291.55, 309.85, 328.15, 346.45, 364.75; north of that u 125.2, 145.2, 174.5, 185.0, 198.65 | M, solved photo and film |
+| Closed wall | u 86.5 to 110, **149.0 to 162.5** and 382.6 to 384.0, `concrete` | L; the second M, October photo; the third S; paint S |
 | **North canopy** | u 184.2 to 210.8, **v 82.9** to 86.0, top 18.85, 0.80 m high | L; M height |
 | **Main canopy** | u 289.8 to 322.0, the same | L |
 | Low canopy | u 330.0 to 342.5, v 82.0 to 85.2, top 16.60, 0.35 m thick, two posts 0.2 m at v 82.3 | L; posts S |
-| Entrance glass | behind the main canopy, v 87.5, u 296 to 318, ground to 16.6, bars every 2.4 m | F |
+| Entrance glass | behind the main canopy, v 87.5, u 296 to 318, ground to the bay's ceiling, bars every 2.4 m, one level bar at e 16.24 | F |
 
-Canopies are `white_steel`; soffits rise 0.1 m to their middle.
+Canopies are `roof_white`, tinted; soffits rise 0.1 m to v 85.4 and fall again to the beam.
 
 ## River side and nose
 
@@ -176,20 +177,20 @@ The mesh stands on the outline (L, within 0.3 m) from u 86.5 on the road side ro
 
 | Part | e | Basis |
 |---|---|---|
-| Plain band | 37.40 to 41.20, `mesh_band`, joints every 3.55 m | L; joints P count |
-| Head rail | 37.30 to 37.40, 0.10 m proud, `white_steel` | F |
+| Plain band | 37.40 to 40.85, `mesh_band`, joints every 3.55 m | L; joints P count |
+| Head rail | 37.30 to 37.40, 0.10 m proud, `roof_white`, tinted | F |
 | **Dotted mesh** | 18.65 to 37.30, `dot_mesh` | L, P |
 | **Ledge** | From the mesh at 18.65 falling to 18.20 at **1.25 m** out, front edge 0.15 m high, underside rising inward to 18.10; `brown_wall` | L, all along |
 | **Brown wall** | Ground to 18.1, 0.10 m behind the mesh, `brown_wall` | L place; F look |
 
-- **The free stretch, u 163.0 to 197.5:** no band and no rim. The dotted mesh is a closed panel 0.15 m thick, both faces dotted, top at 37.40, ledge and brown wall below it going on. Twelve posts 0.25 m behind it, 0.3 m thick, `concrete` (S).
-- **Slits:** u 197.5 to 198.1 and 290.75 to 291.20, from the ledge to 37.3, flush cells of `dark_gap` (L: no return there; F).
+- **The free stretch, u 163.0 to 197.5:** no band and no rim. The dotted mesh is a closed panel 0.15 m thick, both faces dotted, top at 37.40, ledge and brown wall below it going on. Twelve posts 0.25 m behind it, 0.3 m thick, `concrete` (S), none near u 178.8, where the ramp passes 0.2 m behind the mesh.
+- **Slits:** u 197.7 to 198.3, up to the block's corner (L: 197.5 to 198.1), and 290.75 to 291.20, from the ledge to 37.3, flush cells of `dark_gap` (L: no return there; F).
 - **Openings in the brown wall** (L, F), dark, 2.5 m deep, floor at G + 0.30: u 109.0 to 119.5 and **u 142.5 to 160.0**, both up to e 17.6, a concrete pier 0.8 m wide at each side. On the nose at v 108 to 118 two louvred doors 3.0 m wide, 3.6 m high, `mesh_band` at 0.75, between concrete piers 0.8 m wide (F).
-- u 86.5 to 92 on the road side is plain `mesh_band` from 18.65 up.
+- u 86.5 to 92 on the road side is plain mesh from 18.65 up, in the paint of the road side's band.
 
 **The dotted tile, 3.55 by 3.55 m,** 512 px, wraps both ways:
 
-- 19 dots in a row, 0.187 m apart; 36 rows, 0.0986 m apart, every other row shifted by half a step. That is one dot to 0.0184 m², which is 0.135 m each way.
+- 19 dots in a row, 0.187 m apart; 36 rows, 0.0986 m apart, every other row shifted by half a step: a quarter to either side, so that no dot lies on the joint. That is one dot to 0.0184 m², which is 0.135 m each way.
 - Dots round, 0.051 m across, all alike. One upright joint at the tile's edge, 0.03 m wide at 0.92.
 - **No jitter, no gap, no cluster, no gradient, no second tile.** Any change of density starts a picture. Texture offsets on neighbouring faces must join without a step.
 
@@ -203,12 +204,14 @@ Three faces under the storey rule, `concrete`, openings `deck_open` as flush cel
 | v 141.0, u 384.0 to 402.3 | at both ends (L) |
 | **u 402.3,** v 141.0 to 172.9 | v 141.0 to 142.2, **151.7 to 152.7, 163.2 to 164.0,** 171.9 to 172.9: three bays (L, M) |
 
-- Columns run from the ground to 41.20, with small brackets left out.
-- **White rooms** in the middle bay of the last face, one a level: v 158.1 to 161.2, from 0.02 m in the parapet to P(k) + 1.40, front 0.20 m proud, `white_steel`, with three dark windows 0.7 by 1.1 m (M; five seen, the sixth S).
+- Columns run from the ground to 40.85, with small brackets left out.
+- **White rooms** in the middle bay of the last face, one a level: v 158.1 to 161.2, from 0.02 m in the parapet to P(k) + 1.40, front 0.20 m proud, `roof_white`, tinted, with three dark windows 0.7 by 1.1 m (M; five seen, the sixth S).
 - The dotted mesh and its band end in an upright edge on the corner column.
 - **Stair block,** closed, `concrete`: u 384.0 to 388.4, v 106.1 to 114.0, top 36.80 to v 109, then falling to 34.90 at v 113 (L).
 
-**Notch walls:** the slanted one, (163.0, 153.0) to (174.5, 121.0), is closed `concrete` (L). The one at u 198.3 follows the storey rule with columns every 11 m. The one at v 109.0 has three openings of double height, e 20.2 to 25.8, 27.6 to 33.2 and 35.2 to 39.4 (L). Stairs: u 194.0 to 198.3, v 114.0 to 122.1, top 36.80 falling to 34.90 at v 115.5; box u 175.6 to 179.7, v 111.4 to 116.5, top 39.35. Notch floor: none, the ground shows.
+**Notch walls:** the slanted one, (163.0, 153.0) to (174.5, 121.0), is closed `concrete` (L). The one at u 198.3 follows the storey rule with columns every 11 m. The one at v 109.0 has three openings of double height, e 20.2 to 25.8, 27.6 to 33.2 and 35.2 to 39.4, with a pier at u 186.3 to 187.5 (L).
+
+In the notch stand, all L: stairs, u 194.0 to 198.3, v 114.0 to 122.1, top 36.80 falling to 34.90 at v 115.5; a box, u 175.6 to 179.7, v 111.4 to 116.5, top 39.35, joined to the wall at v 109 by a block with its top at 40.40 (L). Notch floor: none, the ground shows.
 
 ## Round ramps
 
@@ -219,13 +222,14 @@ One closed section swept along a screw line (L):
 | Centre | **399.1, 125.8** | **184.2, 146.3** |
 | Deck at azimuth a (degrees from +u toward +v) | 36.72 at a 97, **falling** 3.71 a turn as a grows | 33.06 at a 65, **rising** 3.71 a turn as a grows, to 36.77 |
 | Turns, down to the ground | 6 | 6 |
-| Link to the building, one a storey | u 388.6 to 396.4, up to v 141.0; deck 36.60 - 3.71 k | v 151.0 to 159.5, up to u 198.3; deck 36.70 - 3.71 k |
+| Link to the building, one a storey | u 388.6 to 396.4, up to v 141.0; deck 36.60 - 3.71 k | v 151.0 to 159.5, up to u 198.3, and at u 190.45 to 198.3 on to 0.8 m behind the dotted mesh, with a wall round it (L, N); deck 36.70 - 3.71 k |
 
 - **Section:** outer wall R 13.55 to **13.90**, inner wall 5.70 to 6.05, both from 0.65 m under the deck to **1.25 m** over it; deck slab 0.35 m thick. The well is open to the ground.
 - So each drum shows a band 1.9 m high and an opening 1.8 m high, both climbing.
 - **Columns** in the openings of the outer wall, 0.8 m wide, every 36 degrees (F at a 3; the rest S). On the south ramp the outer wall is **closed from a 37 to 72** (M).
 - The top turn ends at an upright wall 0.35 m thick, up to 37.90, along the ray at a 92 on the south ramp and 63 on the notch ramp (L).
 - Links have side bands like the drums, 0.20 m thick.
+- **Paint:** decks, links and the inner faces of both walls are `deck_open` wherever a turn lies above them; on the top turn all is concrete. The inner wall takes it on both sides, toward the deck and toward the well: through the openings the cab sees mostly the well side of the far half. The near end of each link takes it with the link's top, since it stands 4 cm over the ramp's deck.
 - 40 steps a turn. Dive the last quarter turn below the skirt's depth.
 
 # Footprint, neighbours and OSM ids
@@ -260,14 +264,14 @@ Twelve, the guide's limit. All opaque, single-sided, metallic 0. Reflection is `
 
 | Material | Used on | Base colour | Roughness, reflection | Target L\*: sun; shade |
 |---|---|---|---|---|
-| `roof_white` | Deck, rim top | `#DDDBD7`, as Terminal B | 0.90, 1 | 71 |
+| `roof_white` | Deck, rim top; all other white parts, tinted to `#D3D4D2`, plant at 0.80 of it | `#DDDBD7`, as Terminal B | 0.90, 1 | 71 |
 | `screen` | Upper sheets; lower ones at 0.57 | `#B9BDBF` | 0.45, 1 | 57 to 62, lower 40 to 46; 28 to 36 |
-| `mesh_band` | Bands, plain mesh | `#7F858A` | 0.85, 1 | 36 to 42; 12 to 20 |
-| `gap_mesh` | Gap panels | bands `#747A7D`, openings `#55595B` | 0.90, 1 | 32 and 16; never under 6 |
-| `dot_mesh` | Dotted mesh | ground `#4A4F54`, dots `#E4E5E3`; mean `#6B6E71` | 0.85, 1 | 25 to 30 at 300 m; 6 to 14 |
+| `mesh_band` | Plain band of the river side and of the nose north of v 100, doors | `#7F858A` | 0.85, 1 | 36 to 42; 12 to 20 |
+| `gap_mesh` | Gap panels | bands `#747A7D`, openings `#4C5053` | 0.90, 1 | 32 and 16; never under 6 |
+| `dot_mesh` | Dotted mesh | ground `#8C9297`, dots `#E4E5E3`; mean within 2 L\* of `#989CA0` | 0.85, 1 | 40 to 50; 16 to 27, and 2 to 10 over the plain band in the same light |
 | `concrete` | Decks, ramps, beams, columns | `#C9C5BC`, as Terminal B | 0.88, 1 | 60 to 64; 30 to 36 |
-| `white_steel` | Rails, tubes, braces, canopies, rooms, plant at 0.80, antennas | `#D3D4D2` | 0.60, 1; level tops 0.90 | 66 to 72 |
-| `deck_open` | Openings of decks and ramps | `#45484A` | 0.90, 1 | under 25 |
+| `road_white` | Rails, tubes, braces at 1.0; the road side's plain band, and the nose's as far as v 100, at (0.274, 0.299, 0.331) | `#E4E5E3` | 0.85, 1: at 0.60 the band caught a sheen on the nose and came out lighter than the dots | 68 to 74, the band 36 to 42 |
+| `deck_open` | Openings of decks; on the ramps all that lies under a turn, and the ceilings | `#45484A` | 0.90, 1 | under 25 |
 | `dark_gap` | Slits, ground-floor bays, entrance glass, windows | `#3A3C3E` | 0.90, 1 | under 25 |
 | `brown_wall` | Ledge and wall under the dots | `#6B5C57` | 0.85, 1 | 18 to 24, C\* at most 12 |
 | `solar` | Array | `#50565A` | 0.90, 1 | 12 to 20 |
@@ -284,16 +288,20 @@ Twelve, the guide's limit. All opaque, single-sided, metallic 0. Reflection is `
 
 Emissive means lit after dusk; values are linear. Sources: [night film of May 2025](https://www.youtube.com/watch?v=Lp67Ag3VSes), seconds 140 to 156; a [dusk film](https://www.youtube.com/watch?v=j_pMzvOY3X0) put online in April 2021, seconds 400 to 430, which shows the same violet-blue in three gaps. So two films four years apart agree.
 
-| Part | Level | Screen target | Basis |
+The app comes with night darkening off, so that column is judged first.
+
+| Part | Level | L\* with darkening off | L\* with it on |
 |---|---|---|---|
-| **Gap panels** | **(0.25, 0.225, 0.50)** at the openings, 0.35 of it at the bands: five soft steps, one a storey, foot to top | L\* 50 to 55, C\* 30 to 40, hue of `#7E77B5` | F: C\* 31 to 35 |
-| Screens, both sheets | (0.10, 0.092, 0.080), even | L\* 25 to 31, C\* under 8 | F look; S level |
-| **South end, ramps, notch: `deck_open`** | Ceiling glow 0.40 neutral, (0.40, 0.336, 0.256), fading to half at the parapet, a lamp spot 0.4 m across at 1.0 every 5.5 m | L\* 58 to 64, the brightest part, never over Terminal B's ribbon by more than 3 | F |
-| Same material behind the screens' edges | The same glow | | I |
-| Entrance glass, canopy soffits, dotted mesh, brown wall, bands, roof | 0 | unlit white under L\* 17 with night darkening on | S for the mesh |
+| Gap panels | (0.25, 0.225, 0.50) at the openings, 0.35 of it at the bands, soft over 0.6 m: five steps, one a storey, foot to top; hue of `#7E77B5`, C\* 30 to 40 | 50 to 55 | 50 to 55 |
+| Screens, upper | (0.066, 0.062, 0.057) | 34 to 40 | 25 to 31 |
+| Screens, lower | the same | 28 to 34 | 21 to 27 |
+| Rails, tubes, braces | the same | 0 to 8 over the upper sheet | the same |
+| Plain band, road side and nose to v 100 | the same | 24 to 33 | 18 to 27 |
+| South end, notch, ramps under a roof: `deck_open` | Ceiling glow (0.50, 0.43, 0.34), fading to half at the parapet, a lamp spot 0.4 m across at (1.0, 0.88, 0.73) every 5.5 m. The ramps take one even spot of it; openings of double height have no lamp | 58 to 64; ramps 55 to 64 | the same |
+| Dotted mesh, brown wall, river band, roof, plant, canopies | 0 | unlit white under 31 | unlit white under 17 |
 
 - The violet is the only accent. **Its chroma is no higher than the photo's plus 5, so at most 40.** It lies on `gap_mesh` alone; no violet falls on screens or concrete.
-- **Five obstruction lights,** steady, lenses 0.5 m across on posts 0.12 m thick: (202.0, 86.4) at e 41.75 (day photo, October 2025); (284.2, 98.8) and (298.3, 98.8) at 47.0 on the plant boxes; **(384.2, 86.4) at 42.4 and (402.0, 172.6) at 42.4** (L: posts on both corners; F: lit in May 2025).
+- **Five obstruction lights,** steady, lenses 0.5 m across on posts 0.12 m thick: (202.0, 86.4) at e 41.75 (day photo, October 2025); (284.2, 98.8) and (298.3, 98.8) at 47.0 on the plant boxes; **(383.9, 86.4) at 42.4 and (402.0, 172.6) at 42.4** (L: posts on both corners; F: lit in May 2025).
 - By day nothing glows. The still at noon proves it.
 
 # Building and judging
@@ -322,9 +330,9 @@ Cameras in u, v, e. **Solved** ones go into `views.photo`: yaw anticlockwise fro
 | Still | Camera | Compare with |
 |---|---|---|
 | **1. From the cab, day, dusk and night** | Eye 175.0, -861.3, 40.0; aimed at 240, 90, 32; 60 and 15 degrees wide | The order above. **The main view** |
-| **2. From the airfield** | Solved, 2 px: eye 291.0, -328.0, 28.2; yaw 91.15, pitch 3.3, roll -2.03; focal 1858 | [Film of 14 December 2025](https://www.youtube.com/watch?v=giqxkGjzjQk) at 40.4 s. Check: (384.2, 86, 41.35) on pixel 1419, 572; (277.8, 96.4, 45.75) on 941, 571 |
-| **3. Screens 2 to 4** | Solved, 5 px: eye 285.3, 61.9, 16.8; yaw 159.97, pitch 8.03, roll -1.11; focal 5429; size 2636 by 3428, optical centre 1297, 2142 | [Commons, 7 October 2025](https://commons.wikimedia.org/wiki/File:Screen_walls_at_the_SJC_parking_garage.jpg). Check: (247.3, 85, 37.3) on 2346, 490; (216.5, 85, 37.3) on 1172, 1402 |
-| **4. Screens 5 to 8** | Solved, 6 px: eye 273.6, 37.3, 17.1; yaw 51.36, pitch 2.09, roll 1.28; focal 1687 | [Film of March 2026](https://www.youtube.com/watch?v=Hn_Hzo3M7QI) at 44 s. Check: (327.5, 85, 37.3) on 1259, 131; (384.2, 86, 41.35) on 1842, 241 |
+| **2. From the airfield** | Solved, 2 px: eye 291.0, -328.0, 28.2; yaw 91.15, pitch 3.3, roll -2.03; focal 1858 | [Film of 14 December 2025](https://www.youtube.com/watch?v=giqxkGjzjQk) at 40.4 s. Check: (384.2, 86, 41.00) on pixel 1419, 573; (277.8, 96.4, 45.75) on 941, 571 |
+| **3. Screens 2 to 4** | Solved, 5 px: eye 285.3, 61.9, 16.8; yaw 159.97, pitch 8.03, roll +1.11; focal 5429; size 2636 by 3428, optical centre 1297, 2142 | [Commons, 7 October 2025](https://commons.wikimedia.org/wiki/File:Screen_walls_at_the_SJC_parking_garage.jpg). Check: (247.3, 85, 37.3) on 2346, 490; (216.5, 85, 37.3) on 1172, 1402 |
+| **4. Screens 5 to 8** | Solved, 6 px: eye 273.6, 37.3, 17.1; yaw 51.36, pitch 2.09, roll 1.28; focal 1687 | [Film of March 2026](https://www.youtube.com/watch?v=Hn_Hzo3M7QI) at 44 s. Check: (327.5, 85, 37.3) on 1259, 131; (384.2, 86, 41.00) on 1842, 247 |
 | 4b. The same, screens 4 to 8 | Solved, 3 px: eye 230.5, 33.5, 18.0; yaw 48.46, pitch 1.40, roll 1.69; focal 1685 | The same film at 28 s: braces, wave, screen 6 without a rail |
 | 5. South end | By eye: eye 438, 196, 16.5; aimed at 395, 145, 27 | [Drive](https://www.youtube.com/watch?v=GrA98JpP0PQ) at 188 and 190 s: bands, rooms, drum |
 | 6. Nose | Eye 25, 60, 17; aimed at 90, 95, 28 | The drive at 238 s: end of the dots, screen 1 |
@@ -346,7 +354,7 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 1. Triangles at most 150,000; GLB at most 5 MB; at most 6 images and 12 materials; largest side 512 px.
 2. Double-sided, not opaque, open edges, inward shapes, missing tangents: 0 of each.
 3. Extent: u 71.9 to 413.0, v 82.0 to 188.8, highest 47.25, lowest 8.3. No skirt ends over 8.4.
-4. **Rim:** rays down 0.05 m behind the wall at u 100, 200, 300 and 380 on the road side: 41.34, all four within 0.02 of each other. 0.9 m behind the wall: 41.20 within 0.02.
+4. **Rim:** rays down 0.05 m behind the wall at u 100, 200, 300 and 380 on the road side: 41.03, all four within 0.02 of each other. 0.9 m behind the wall: 41.23 within 0.02. The white edge is `roof_white`, the band under it `road_white`.
 5. Deck: rays down at (120, 110), (230, 92), (396, 160): 40.25 to 40.46.
 6. **The bulge:** level rays along +v at u 200 and e 19, 27, 36 meet `screen` at v 84.65 (lower sheet), 84.05 and 84.55; at u 300 and e 27, 83.80.
 7. Rays along +v at e 30, at the middle of each gap panel, meet `gap_mesh` at 85.85; 0.6 m before each next screen they pass it and meet the deck wall at 86.30.
@@ -355,8 +363,8 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 10. Ledge: rays down 0.6 m out from the mesh at u 130, 220 and 340: 18.42.
 11. **The storey rule:** level rays along -u onto u 402.3 at v 147: `concrete` at e 36.6, 32.9, 29.2, 25.5; `deck_open` at 38.5, 34.8, 31.1, 27.4.
 12. **The screws:** rays down at R 10: south ramp at a 180, 270, 0: 35.86, 34.94, 34.01; notch ramp at a 90, 180, 270: 33.32, 34.25, 35.17.
-13. **Even dots:** in the dotted tile count the dots in each of 6 by 6 squares: the greatest and the least differ by at most 2, and all dots have one size within 1 px. The tile's mean is within 2 L\* of `#6B6E71`.
-14. **Glow:** only `gap_mesh`, `screen`, `deck_open` and `obstruction_light`. No pixel of `gap_mesh` over (0.25, 0.225, 0.50).
+13. **Even dots:** in the dotted tile count the dots in each of 6 by 6 squares: the greatest and the least differ by at most **3** (a sixth of a row of 19 holds 3 or 4 dots, so 2 cannot be met), and all dots have one size within 1 px. The tile's mean is within 2 L\* of `#989CA0`.
+14. **Glow:** only `gap_mesh`, `screen`, `road_white`, `deck_open` and `obstruction_light`. No pixel of `gap_mesh` over (0.25, 0.225, 0.50).
 15. No image but the gap's glow holds a pixel over C\* 12.
 16. `manifest.json` after all KSJC scripts install, in any order: every earlier entry kept, `rental-garage` added, version 1.2.0, `cameraPosition` unchanged; `check_scenery.py --strict scenery/KSJC` passes. Every other GLB and `card.webp` keep their bytes.
 17. **Four gates are proved by breaking them:** make the rim top level (4 fails), carry the band over the notch (9 fails), turn one ramp's screw round (12 fails), leave out a row of dots in one corner of the tile (13 fails).
@@ -402,11 +410,10 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 | Violet: hours, and whether the colour changes | Violet in all seven gaps, all night |
 | Red lights: whether they flash. Two more posts stand on the notch's corners in the lidar, (163, 152.7) and (174.8, 111); no lamp is seen there | Five steady lamps; the two posts left out |
 | Ramp walls beyond the part seen in the drive | Columns every 36 degrees, one closed stretch |
-| Rail of screens 2 to 4 between the points given | Straight or flat arc |
+| Rail of screen 3 between the points given | Level; the October photo reads 32.4 at its south end and about 32.9 further north |
 | How far the lower sheet lies behind the upper | 0.25 m |
 | Panel antennas: exact place, 1 m | As given |
 | River side at night after 2010 | Mesh unlit; the decks behind it do not show |
 | Brown wall: true colour in sun, never filmed lit | `#6B5C57` |
 | Ground floor of the road side north of u 110 | Closed concrete |
-| Lean of the solar rows | High edge toward -u |
 | State after March 2026, the newest dated view | As described; the drive put online in September 2026 shows the same. Look for newer footage before release |

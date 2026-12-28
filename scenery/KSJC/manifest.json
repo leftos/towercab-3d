@@ -26,6 +26,20 @@
       ]
     },
     {
+      "id": "rental-garage",
+      "modelFile": "rental-garage.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.3650933,
+        "lon": -121.9234533,
+        "height": 0,
+        "rotation": 138.85
+      },
+      "replaces": [
+        "way/189013556"
+      ]
+    },
+    {
       "id": "signature-hangars",
       "modelFile": "signature-hangars.glb",
       "scale": 1,

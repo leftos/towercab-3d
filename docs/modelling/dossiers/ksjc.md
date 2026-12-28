@@ -657,7 +657,7 @@ All L, 14 April 2020, good to 0.2 m. The same in NAIP of 29 May 2024.
 
 | Part | Elevation | Basis |
 |---|---|---|
-| Rim, all round | **41.35**, 27.6 m above the pavement | L |
+| Rim, white edge all round | **41.00**, 27.2 m above the pavement; a crest of 41.25 to 41.4 lies 0.4 to 0.6 m behind it | L |
 | Roof deck | 40.4 to 40.6 | L |
 | Parapets of the levels, south end, tops | 19.05, 22.8, 26.5, 30.2, 33.9, 37.6 | L |
 | Openings over them, south end | 1.8 m high, so each concrete band is 1.9 m high | L, M |
@@ -665,7 +665,7 @@ All L, 14 April 2020, good to 0.2 m. The same in NAIP of 29 May 2024.
 | Storey height | **3.71 m** | L; P 12 ft 2 in, the same |
 | Screens, top edge | 37.3 | L |
 | Screens, foot | 18.7 | L, M |
-| Concrete beam under the screens, foot | about 17.4 | M |
+| Concrete beam under the screens, foot | 18.00; the pale fascia under it ends at 17.20 | M |
 | Mesh, foot and head rail of the dotted part | 18.65 and 37.3 | L |
 | Ledge along the mesh's foot, sloping | 18.65 at the mesh, 18.2 at 1.25 m out | L |
 | Plant boxes on the roof | 45.8 to 46.0 | L |
@@ -707,6 +707,7 @@ This is the side the tower sees. A flat **fine grey metal mesh** at V 85.9, in p
 - **Each screen is two sheets**, an upper one over a lower one that sits a little deeper. The upper one's lower edge is a white rail in a long flat arc. The upper sheet looks paler.
 - **The arcs make one long wave along the front.** Elevation of the rail: 14.6 at U 100, 20.9 at 120 (L); 26.6 at 141.5, 27.9 at 147, 32.2 at 179.5, about 32.7 at 185 to 211, 32.4 at 216.5, 28.2 at 247.5 (M).
 - South of that it falls from 26.9 at U 253 to 18.7 at U 281.5 (L, M). Screen 6 has no rail. On screen 7 it rises from 18.7 at U 328.5 to 26.7 at 358.5, on screen 8 from 28.0 at 364 to 31.1 at 384.4 (L, M; film of March 2026 at 28 and 44 s).
+- **A dark upright slot stands in the plain mesh** at the roof's joint, U 187.35 to 188.50, from the head of screen 3 up to 39.65 (M, October 2025).
 - **White curved edge tubes** close both sides of each screen, with white zigzag braces back to the concrete, two a storey. In the gaps the concrete floors and rails show, one a storey (F, October 2025).
 - **Ground floor**: open and dark, round and square concrete columns about 18 m apart, a pale beam above. Flat white canopies at the two entrances, V 82.9 to 86, top 18.85: U 184 to 211 and U 290 to 322 (L).
 - White letters stand on both canopies. They are signs: leave them off.
@@ -719,7 +720,7 @@ What the artwork is made of, so that a plain screen can take its place:
 |---|---|---|
 | Run | from U 86.5 on the terminal side (M) round the nose and along the whole river side to U 402, 378 m | L; P 1,250 ft, 381 m |
 | Dotted height | 18.65 to 37.3, 18.65 m | L; P 62 ft, 18.9 m |
-| Plain mesh band above | 37.3 to 41.35 | L |
+| Plain mesh band above | 37.3 to 41.00 | L |
 | Panels | 107 for the whole run, so about **3.55 m wide**, one panel high | P count; I size |
 | Outer layer | chain-link fence, 2 in, 51 mm diamonds | P |
 | Dots | round, flat, white plastic, **2 in, 51 mm** across, snapped into the diamonds | P |
@@ -731,7 +732,7 @@ Sources: the [artist's page](https://christianmoeller.com/Hands-1), the [nationa
 - **Even spacing for the plain version**: 400,000 dots over 380 x 19 m are 55 a square metre, one every **0.135 m** each way. They cover 11 percent of the surface (I, worked out).
 - **Set them on a regular diagonal grid, the same everywhere.** No cluster, gradient or outline: any change of density begins to draw a picture.
 - **Overall tone**, March 2026, in open shade under a blue sky: the whole dotted field averages `#5E6B81`, the bare mesh above it `#405664`, a dot `#A3C1D2` or lighter. The field is thus about 9 L\* lighter than the bare mesh.
-- **Build** one tile that wraps both ways: ground `#4A4F54`, dots `#E4E5E3`. At 300 m a dot is about a quarter of a pixel, so the far tone is what counts: about `#6A6E72` (F). The relief is under 0.01 m, so colour only.
+- **Build** one tile that wraps both ways: ground `#8C9297`, dots `#E4E5E3`. At 300 m a dot is about a quarter of a pixel, so the far tone is what counts: about `#989CA0`, lighter than the plain band, as in the films of March and September 2026. The relief is under 0.01 m, so colour only.
 - Panel joints: fine upright lines, 3.55 m apart. A thin rail at 37.3. Two open slits, U 197.5 to 198.1 and 290.75 to 291.2 (L).
 - Below the ledge a **dark brown wall** stands in line with the mesh, partly behind a green hedge (L, F, drive). Openings at U 109 to 119.5 and U 142.5 to 160, the car entrance (L, F).
 
@@ -779,7 +780,8 @@ From the [night film of May 2025](https://www.youtube.com/watch?v=Lp67Ag3VSes), 
 
 - **The gaps between the screens glow violet-blue**, floor by floor, from the foot to the top. At least six of the seven are lit. The [dusk film](https://www.youtube.com/watch?v=j_pMzvOY3X0) put online in April 2021 shows the same colour in three gaps, from 400 s on. The colour may change.
 - The screens themselves are washed pale and warm, evenly.
-- A row of small warm white lamps runs along the roof edge.
+- A row of warm points shows just under the rim, probably the top deck's lamps through the mesh.
+- The plain band over the screens is as light as the screens (L\* 68 to 70 against 63 to 64).
 - **The south end is the brightest part**: seven levels of open deck, warm white, with bright lamps.
 - **River side**: small lamps in the decks shine through the mesh, a dozen or so to a stretch of 50 m ([photo of December 2010](https://commons.wikimedia.org/wiki/File:Hands,_San_Jose,_California_2010.jpg)). The mesh itself is not floodlit in it. Nothing newer shows that side after dark.
 - **Red obstruction lights are real here.** One stands on the terminal-side rim at U 202, a red lens on a short white post: seen by day in October 2025 and lit in May 2025. Two small fittings on the plant boxes at U 284 and 298 (day, December 2025) fit two red lights in the night film.

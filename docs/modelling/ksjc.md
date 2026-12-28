@@ -1,8 +1,8 @@
 # KSJC: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md), of [Terminal B](briefs/ksjc-terminal-b.md), of the [hangar row](briefs/ksjc-signature-hangars.md) and of [Terminal A](briefs/ksjc-terminal-a.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksjc.md), the sizes in the briefs of the [tower](briefs/ksjc-tower.md), of [Terminal B](briefs/ksjc-terminal-b.md), of the [hangar row](briefs/ksjc-signature-hangars.md), of [Terminal A](briefs/ksjc-terminal-a.md) and of the [rental-car garage](briefs/ksjc-rental-car-garage.md); what holds for every model is in [the guide](README.md).
 
-Tower, Terminal B and hangar row are complete and installed, and have been seen in the app by day, in low sun and at night. Terminal A is complete and installed, and has been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
+Tower, Terminal B and hangar row are complete and installed, and have been seen in the app by day, in low sun and at night. Terminal A and the rental-car garage are complete and installed, and have been seen in the app by day, in low sun and at night. The tower is the present one: it is replaced when the new one opens.
 
 ## Control tower
 
@@ -236,3 +236,92 @@ Built by `scripts/scenery/ksjc/terminal_a.py`: 17,700 triangles, 0.9 MB, 12 mate
 - **The bays under the red walls are low:** 0.9 m from their floor to the brief's head at 13.60. In the frame at 48.2 s parked vehicles hide how far down the dark goes.
 - **The street canopy's posts** stand where the brief has them; the walk of March 2026 shows one at the southern end and brackets along the wall.
 - **The pier's back and north walls are plain,** since no source shows them.
+
+## Rental-car garage
+
+Built by `scripts/scenery/ksjc/rental_garage.py`: 38,200 triangles, 1.68 MB, 12 materials, 6 images. The sizes are in the [brief](briefs/ksjc-rental-car-garage.md).
+
+### Measuring the real garage
+
+- **The screens fit all three solved views.** Corners, tubes, rails and feet of screens 2 to 8 lie within a few pixels of the photo of October 2025 and of the film of March 2026.
+- **The roll of still 3 is +1.11, not -1.11.** With the brief's sign its own check points miss by up to 58 pixels, with the other by 7.
+- **The white edge of the rim is the top of the mesh, not the top of the wall.** Cut to 0.05 m, the lidar has the mesh up to 41.00 at v 85.9 and a concrete crest of 41.25 to 41.4 at v 86.3 to 86.5, 0.4 to 0.6 m behind it. The first reading took the crest for the edge.
+- **With the edge at 41.00 the photos fit:** within 3 pixels from the airfield and 5 in the film. In the October photo it stands 10 to 30 of 3,428 rows too high.
+- **The south end has no mesh, and the lidar has its wall up to 41.25 to 41.3 at the face.** The edge is built at 41.00 there too, so that the rim stays one line; the crest behind it has the real height.
+- **The beam over the bays is 0.65 m high, not 1.25.** Its foot lies at 18.1 in the October photo and 17.8 in the film. The pale fascia under it starts there.
+- **The street columns stand 0.11 m before the beam** and run up to its top. Corners read in the solved photo and in both film frames fall on one grid of 18.35 m, with a pair of columns at the joint, u 291.
+- **North of u 187 the columns follow another grid,** and a closed concrete wall stands at u 149.0 to 162.5.
+- **The solar rows lie almost flat.** Folded over their pitch of 1.50 m, the lidar returns show a high edge of 41.0 toward -u and a fall of about 0.15 m over 0.9 m. Each field starts at a phase of its own.
+- **The joint covers stand 0.25 to 0.3 m over the deck** in the lidar, not 0.12.
+- **The screens are one even bow.** A curve of the fourth degree meets the brief's table within 0.04 m, and run on downward it also meets the lidar under it: the foot of screen 1 leans back to v 85.6 at e 14.4. The brief had it upright there.
+- **The braces meet in the middle of a concrete band,** 0.95 m under the parapet's top, and there are four pairs to an edge, not five. Read in the October photo on screen 4 and seen to fit on screens 2 and 3.
+- **The rails of screens 2 and 4 are arcs.** Their middles lie up to 0.6 m over a straight line between the brief's ends.
+- **The notch ramp's link runs on to the dotted mesh.** Lidar and NAIP show one deck from the ramp to the mesh between u 190.4 and the main block, with a wall round it. The brief stops at v 159.5.
+- **Behind the mesh the ramp has 0.2 m of room.** It comes nearest at u 178.8, so no post can stand there. The twelve posts are spread over the rest.
+- **The south ramp's top end wall may stand 1 m too far south.** The lidar has it near u 397.5, the brief's ray at azimuth 92 puts it at 398.6 to 398.9.
+
+### Building it
+
+- **Give each stretch of wall a `Kind`, and build the whole block as one shape.** A `Kind` says how far the wall stands out and how it is painted at each height. `Block` takes the outline as a list of stretches and closes corners, steps and jambs itself, so columns, mesh, beams and slits need no parts of their own and nothing is hidden behind them. A new recess or opening is a new `Kind` and two cuts in the outline.
+- **Two neighbours of one straight wall must not cross.** One of them has to stand out at least as far as the other at every height, or the jamb between them folds over itself and the build stops with an index error in `fill`.
+- **The gap mesh is part of the block,** not a sheet 0.10 m thick. A sheet hides a level soffit 0.4 m behind it. The sides of each panel carry the bands and openings of the deck wall, so the space behind it still reads.
+- **Fill a flat face by its outline, with every point its neighbours have on it.** `fill` does it and keeps the points themselves; no edge opened in any build.
+- **Give a floor and a ceiling cut into a wall a lean of 9 degrees.** A `Kind` takes a floor as two rows at different heights, the front one and `BAY_KEY` behind it. A column may then stand on it without a level face hidden inside the column.
+- **Move the points along a straight side inward by a hair before triangulating.** On the slanted river wall, rounding left some cuts a hair outside the line, and the slivers over them opened thirteen edges along the rim. `hollowed` does it for the triangulation alone; the points themselves stay.
+- **Cut both ends of a post on the slant** where they lie inside something, the foot as well as the head. `post` does.
+- **Let a cell of another colour run up to a joint between two shapes.** The free mesh's narrow last strip, beside the first slit, lay too close to the block's face for the check of close faces, and diving under it drew a step. The slit now ends at the joint, 0.2 m from its place in the lidar.
+- **Split a screw ramp into deck and outer wall.** The deck with the inner wall runs through; the outer wall is a row of separate pieces between the links. No link then has to cut a wall, and the two shapes share stations.
+- **Turn a deck up where it meets a wall.** The deck rises 0.10 to 0.20 m over the last 0.8 m before each wall. At the brief's fall of 0.05 m it is still level for the check, which found over 300 places.
+- **Give sheet, tube and brace an end plane of their own,** at least 0.02 m apart. All of them end at the screen's edge.
+- **Run a build with `--keep-going` while shaping.** The builder does not send back the files of a failed run, so neither the stills nor the measures of a draft that fails a gate arrive without it.
+- **Look at the garage behind Terminal B's own model.** The stills marked `terminal` load the installed one and set its zero at elevation 13.7.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Rib tile, colour and relief | `screen` | Four level ribs in 1.2 m, a line at each |
+| Gap tile, colour and light | `gap_mesh` | One storey: band and opening of the deck behind the mesh |
+| Dotted tile | `dot_mesh` | 19 by 36 dots, one joint at the edge |
+| Deck tile, light only | `deck_open` | The glow of one storey's ceiling and one lamp |
+
+- **Begin a storey tile at the parapet's top.** Gap and deck then take their place from the elevation alone, and the opening is the tile's lower part. An opening higher than the rule hangs its picture from its head, so that the lamps stay round.
+- **Give the dots one running length along the whole mesh.** `mesh_run` measures it on the outline, over the free stretch too, so block and free mesh meet without a step.
+- **Shift the rows of dots a quarter step to either side,** not a half to one side. No dot then lies on the joint at the tile's edge.
+- **A joint in a plain wall is a cell inside its face.** `fill` takes smaller loops that end 5 cm short of the face's edges. No neighbour needs a point for them, and no edge opens.
+- **A sheet that turns forward needs a normal of its own there.** With the curve's normal the lower screens' short returns to the tubes had tangents that ran against their texture.
+- **White parts share two materials.** `placed` gives all that the shapes call `white_steel` the roof's material, tinted to `#D3D4D2`, and the level tops of `road_white` too. `road_white` is lit at night: rails, tubes and braces, and with a darker tint the plain band toward the field. So no thirteenth material is needed.
+- **A tint in vertex colour darkens the paint by day and leaves the light alone.** That is how one lit material serves the white rails and the grey band.
+- **Give a lit band the roughness of the mesh it replaces.** With 0.60 in place of 0.85 the band caught a sheen where the nose turns away and read L\* 44 for 36, lighter than the dots under it. From the front the two look alike.
+
+### Seen in the app
+
+- **The ground agrees with the brief** within 0.01 m at all nine points, with terrain flattening on and off. The origin reads 14.67 and 14.11 m. The height stays 0.
+- **The paints came out as worked out** at 13:00 in late December: screens L\* 59 to 60, lower sheets 43 to 44, plain band 39 to 40, concrete 61, rails and tubes 70 to 72, canopies 66, openings 16. The gap's openings measured 22 with the brief's `#55595B`, against a target of 16, and 18 with `#4C5053`, as built.
+- **The dotted mesh measures L\* 44 in sun and 16 to 17 in shade,** 8 and 3 to 4 over the plain band beside it, and 39 in June with the sun along the wall. Its first ground colour made it darker than the plain band, where every photo has it lighter: compare a pattern's mean with the surface beside it. The app averages a picture's stored values as it shrinks it, not its light, so fine pale dots on a dark ground come out darker from afar than their true mean.
+- **In winter the river side gets no sun.** Judge it with the clock set to June, at 8:30.
+- **Level undersides buried in the roof drew dashes on the rim.** From e 40, the height of their feet, the solar rows showed as a dashed line across the plain band, 9 m in front of them. Every foot on the roof now climbs toward the river by 4 degrees and turns its underside away from the field. A buried face counts as a level face for an eye at its height, however far behind the wall it lies.
+- **A joint of 2 mm lets what lies behind it shine through.** Pale concrete drew dashes at the notch's corner by day, and the lit decks a dotted white line at the first slit by night. The strip of wall behind each end of the free mesh is dark now; two single pixels are left at night.
+- **Do not run one wall behind another of the same paint.** The ramp's outer wall ran on 3 cm behind the closed stretch, and its foot drew two rows of dashes on it at night. It now ends just inside, and a few faint dots are left.
+- **The bays read as deep** once they are dark. They were not deepened.
+- **The joints of the plain band stay.** They can just be seen at 300 m and a field of view of 15 degrees, and not at all from the cab. In stills 0.5 and 1 m apart nothing crawls: ribs, braces, joints and rim keep their place, judged by eye.
+- **At night, darkening off and on:** gaps L\* 53 and 52 with C\* 34, decks 60 and 59, beside Terminal B's ribbon at 61; screens 37 and 28, lower sheets 31 and 24, the plain band 29 and 24, rails 44 and 32. With darkening off an unlit white wall measures 25 to 30 by itself, so each setting has a target of its own.
+- **A light under 0.08 must be nearly grey.** The screens' first light, (0.10, 0.092, 0.080), turned khaki and measured 34 to 42.
+- **Light the whole front that the apron lamps reach.** Unlit, the band over the screens and the rails turned into dark lines.
+- **Paint what lies under a roof dark.** The app draws no building shadows by default, so covered decks and the strips behind the screens came out as bright as walls in sun.
+- **Ask with rays what an opening shows before painting its inside.** From the cab the ramp's openings show mostly the well side of the far inner wall, not the deck. Painted on the deck side alone, they stayed dark at night. The inner wall is `deck_open` on both sides from the second turn down; the top turn stays concrete, or a dark ring stands on the ramp.
+- **A lip that stands over a dark floor needs the floor's paint.** The links end 4 cm over the ramp's deck, and in concrete that end drew a pale crooked line across it.
+- **No old outline shows.** With the model switched off, way/189013556 is not drawn and the bus shelters are.
+
+### Still open
+
+- **A few dark dots on the ramps' walls,** at the height of the deck behind them, seen from 100 m in the air. The deck ends inside the wall, 0.2 m behind its outer face. From the cab they show at a field of view of 15 degrees as a few dashes a storey, one pixel high.
+- **A fine dark line stands in the dotted mesh at the notch's north corner,** seen from 300 m on the river side: the dark strip behind the joint of 2 mm.
+- **In the drum's top storey the middle opening is lit over little more than half its width** as the cab sees it, since the top turn behind it is unlit concrete.
+- **From the nose at night the light on the plain band ends in a hard upright edge,** at its most northern point. From the field that edge is the outline.
+- **The red bus shelter by the entrance** is a map building and hides the canopies in still 9 from the street.
+- **The brown wall's true colour in sun** is not known. In shade it reads as a very dark red-brown, as in the drive of September 2026.
+- **The antennas are plain boxes on single posts.** The film shows them on frames of pipes, and the southern group about 1 m further north.
+- **A small rectangle is missing from the solar field** in the aerial photo, beside the lane at v 138 to 147. The model's rows run through.
+- **The low canopy stands on two posts at its front** and touches neither column nor wall. No photo shows how it is held.
+- **A run of the stills script leaves its Vite lock file on the builder,** also when it passes. The next run then stops with "Found another Vite dev process" if another program has got the old process number.
