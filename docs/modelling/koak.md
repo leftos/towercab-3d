@@ -2,7 +2,7 @@
 
 Lessons met while building this airport's models. The facts are in the [dossier](dossiers/koak.md), the sizes in the briefs for [tower and enclosure](briefs/koak-tower-and-run-up-enclosure.md) for the [hangar](briefs/koak-maintenance-hangar.md), for [Terminal 1](briefs/koak-terminal-1.md) and for the [North Field](briefs/koak-north-field.md); what holds for every model is in [the guide](README.md).
 
-Tower, enclosure, maintenance hangar, Terminal 1 and the two North Field hangars are complete and installed, and have been seen in the app. Tower and enclosure have the corrections their first look asked for: the camera's height, no hidden level faces, a dark floor under the enclosure's north-east cap, single lamps in a paler red.
+Tower, enclosure, maintenance hangar, Terminal 1, the two North Field hangars and the Aviation Museum with its Solent are complete and installed, and have been seen in the app. Tower and enclosure have the corrections their first look asked for: the camera's height, no hidden level faces, a dark floor under the enclosure's north-east cap, single lamps in a paler red.
 
 ## Control tower
 
@@ -502,3 +502,100 @@ Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four imag
 | **Whole model** | **5,788** |
 
 The GLB is 0.40 MB. Building and measuring take under half a minute on the builder.
+
+## Aviation Museum and Solent
+
+Built by `scripts/scenery/koak/aviation_museum.py`. The model is complete and installed, and has been seen in the app.
+
+### What is built
+
+- **The hangar is one closed shape:** bow, dormer, the wall at the step, and every window as flush cells. Under the roof light it has a shaft down to its foot, so that no roof runs on inside another. Roof light, east end and flue end inside it.
+- **The Solent is skins over formulas.** `skin` draws a closed shape over any function of two numbers and cuts windows and paint into it as flush cells. Hull, wings, tail, engines, blades and wheels all use it, in distances from the nose; `stand` turns them into place. `build_solent` can be taken out alone.
+- **A window is one flush cell with its frame and bars drawn on it.** `SHEET` names every kind of window with its place on one image, its size in metres, its panes and whether it has curtains. The hull's round windows and the windscreen lie on the same image. Only the wide posts between three windows are cells of their own.
+
+| Part | Triangles |
+|---|---|
+| Hall with dormer and step | 1,966 |
+| Roof light, east end, flue | 984 |
+| Hull and fin | 4,366 |
+| Wings and tail wing | 1,104 |
+| Engines with their air scoops, hubs and blades | 4,160 |
+| Gear | 480 |
+| **Whole model** | **13,060** |
+
+The GLB is 0.60 MB with its four images and eleven materials, and has 67 windows in the hangar and 38 in the Solent. Its triangles are over the brief's aim of 9,000 and far under its limit; the engines have 24 sides, since 16 showed corners from close by. Bars drawn on the windows' image in place of cells saved about 2,500 triangles.
+
+Half the lidar's returns lie within 0.02 m of the model on the roof light, east end and wings, 0.03 m on the dormer and the hull's top, 0.04 m on the bow of the roof, 0.05 m on the tail wing. Along the first 5.5 m of the Solent it is 0.02 to 0.04 m in each of five strips. On the fin, which has 49 returns, it is 0.10 m.
+
+### Measuring the real ones
+
+- **Solve a camera on both things it is to judge.** The brief's cameras for M2 and M3 fitted the hangar and the points they were solved on, and missed the Solent's wing tip by 42 and 75 pixels, its fin by 31 and its wheels by 60. Edges drawn over the photo showed it at one look, where the check points had passed.
+- **No one camera fits a whole frame of the phone's film.** Solved again on the Solent, M3 fits the wing within 4 pixels and misses the gable's door by 75. The likely cause is the phone's own steadying, which warps the picture. Both cameras are kept, and each part is judged with the one that fits it.
+- **Name the corner a camera sees.** In M4 the roof light's end was taken for its ridge. From below it is the near eave, 0.65 m lower and 2 m nearer. With that point put right, all far points fit within 5 pixels.
+- **An error in one number hides in the camera.** The outer engines stand 0.45 m farther back than the inner ones. The first solutions had all four in one row, and the camera took up the difference.
+- **The lowest returns on a hull are not its keel.** From above the lidar sees the edge of the bottom at best. The photos show the keel 0.6 to 0.8 m lower, and the published height over it gives the fin's top to 0.01 m.
+- **Measure the length of a blade from tip to tip of an opposite pair.** The hub's nose stands before the blades and shifts in a view from below. Six pairs gave 1.66 to 1.81 m, where one tip from the hub had given 1.90.
+- **Look along a "duct" in the returns before building one.** Row by row, the white strip at the step has one level top over both skirts: a wall that runs through, not a duct on one slope.
+
+### Building it
+
+- **Keep the sides on a smooth deck line and add a windscreen's rise on top of it.** Sections that took their widest place or their height from the roof carried the rise down both sides, as a dent and then as a hollow and a hump. Now `DECK` leads the sides, and the rise fades out before it reaches them.
+- **Let the glass cover the foot of the rise.** A pane's straight foot between two bars cut across the rise and left a white hump of 5 pixels in M2 under it. One more point in the pane's outline (`SCREEN_DIP`) takes it away.
+- **Start the side of a hull at a slope over a narrow bottom.** A quarter of an ellipse starts level there, and its underside showed as a dark smear along the blue line.
+- **Take a corner's normal a little inside its own face.** `slants` moves each corner 4 percent toward the middle before it asks the formula, so creases such as the edge of the bottom stay hard with no list of them.
+- **Give a curve that shows against the sky twice the rows of its table.** The fin's front had one row for each of the brief's points and showed three corners from 15 m.
+- **Give a curved body normals from a smooth line, not from its rows.** The engines' bodies joined their rows with straight pieces, and each piece showed as a ring in the app, where Blender's softer light had hidden it. `lathe` now takes the number of the row from which the body is smooth.
+- **When two photos disagree on a shape, look at the lidar's returns on it before choosing one.** They showed the whole section too wide and the top 0.05 m too high; one shape then fitted both films.
+- **A return beside the hull at the height of the wing's rear edge is the wing.** Taken for the hull, it had made the hull 3.7 m wide there, where it is 2.9.
+- **More rows do not cure a line in the shading where a side turns flat.** Four more in the first 3 m of the bow softened it only a little: the hull's width itself stops growing within 1 m there.
+- **Ribs drawn in the walls' colour fade with distance, so measure them in the app.** At 4 to 5 pixels a rib the groove at 0.84 added under 1 L\* on the gable. With the relief at 0.40 in place of 0.25 the ribs' amplitude there went from 3.9 to 5.8 L\*, and on the south wall from 0.7 to 1.3. The pairs from the cab and at 300 m did not change.
+- **Turn a level axle by 45 degrees.** Between two wheels its level faces were hidden close behind a wall; on edge it has none.
+
+### Seen in the app
+
+- **A scratch copy of the scenery shows a model without installing it.** Copy `scenery/KOAK` into `.tmp/routed/{name}/scenery/`, add GLB and entry there, and give the stills job `--env TC3D_SCENERY_DIR=.tmp/routed/{name}/scenery` before its `--`.
+- **No dash and no line** from the cab at 15 and 60 degrees, at 300 m and at 1 km, each from two places 0.5 m apart, the first three with flattening on and off, in the final paints. `DASHES_CLEARED` names what these stills cleared.
+- **At 60 degrees the windows change a little as the eye moves.** With the two stills laid over each other, the building differs by 1.6 L\* on average there and 5 to 6 percent of its pixels by more than 6, for a window is one pixel wide. At 15 degrees it is 0.4 L\* and 2 percent.
+- **From straight above a faint line runs along the roof light's southern eave and its east end,** one pixel wide from 170 m up, in the colours of the wall under it. It is probably the wall under the eave, seen edge-on. No other view taken shows it.
+- **Prove a dash forecast on a planted face first.** The kept predictor reported nothing at all, and nothing for a dark level face put 0.7 m behind the dormer's front either: a filter threw every hit away. Mended, it found that face from the cab at 15 degrees, 4 pixels long, and none of the model's own.
+- **The Solent on the satellite picture lies under the model,** shifted toward the viewer as every roof in it is. From the air one sees both.
+
+- **Ground:** at the origin the app draws it at -30.40 m with flattening on and -29.45 m with it off, just as the brief says, and within 0.10 m of that at eight more places round hangar and Solent. No gap, nothing floats.
+- **Set the brief's paints a step darker before the first look.** Of ten, six came out too light: white south walls 11 L\* over the OSM walls beside them, the Solent's bow at 82. In the table is what they measure now.
+- **The curtains in the south wall are `#646766`** and read L\* 28 from M2's camera, in both rows; the film's shaded windows read 23 to 33. At `#9A9D9C` they read 47. The bars before them are only a little darker, so their grid is faint there.
+- **The Solent is grey at its bow in the shade,** L\* 37, where the film has it near white. That is the app's light: the sunlit side is the lightest thing here.
+- **Lay an app still over a photo by turning the camera, not by eye.** Taken from the solved place with a wide view, a still can be drawn again in the photo's own frame, since only the direction differs. Roll and shift then need no setting in the app.
+- **At 3 km the control tower stands before the museum on bearing 209.** Bearing 202 is clear.
+
+| Paint | Sun, L\* | Shade, L\* | Night, darkening off; on |
+|---|---|---|---|
+| `gable_metal` | 53 to 55 west gable, 58 south wall | 47 in low sun | 26; 10 |
+| `roof_metal` | 57 to 58 | 43 in low sun | 23; 10 |
+| `roof_white` | 66, west walls 58 | 50 in low sun | 28; 12 |
+| `light_teal` | 50 south, 42 to 45 west end, C\* 10 | | 19; 10 |
+| `solent_white` | 66 on the wings, 73 to 75 at the bow | 37 | 29; 13 |
+| `solent_blue` | 30, C\* 20 | 19, C\* 15 | |
+| `tip_red` | 32, C\* 26 | | |
+| `trim_dark` | 34 | | |
+| `glass`, `engine_dark`, `dark_gap` | 10 to 14, 10, 9 | | |
+
+In low sun the west walls reach L\* 71 beside OSM walls at 73 to 76, and no roof passes 57. White walls are at most 8 L\* over the lightest OSM wall facing the same way, 66.0 to 58.3 and 58.6. At night no part passes C\* 3 but the roof light's blue-green, C\* 9 at most, and nothing gives light.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Ribs, relief | `gable_metal` | Sixteen ribs in 1.22 m. Flue, foot and shaft lie on the crest of one rib, where the relief is flat |
+| Ribs, colour | `gable_metal` | The same ribs in the walls' colour, the groove at 0.84 of the crest |
+| Roof seams, colour | `roof_metal` | Four sheets of slightly different tone with a seam between each two, and faint streaks down the slope. The pale roof lights lie on one spot between two seams |
+| Windows, colour | `glass` | One field for each kind of window, and the windscreen rolled out flat |
+
+- **One material reads one image,** so the museum's and the Solent's windows share a sheet. A second glass would have been one more material.
+- **Roll a windscreen out by its real lengths.** Each bar stands where the hull's own distance from bar to bar puts it, so all bars come out equally wide on panes of different width. `across` finds a place's part of a slanting pane by Newton's method.
+- **An image alike in every row, or mirrored in itself, can hold no writing.** Gate 2 checks just that, window by window.
+- **Vary a long wall by cells of the same paint in other tones.** The ribs repeat every 1.22 m, so a second image over them would have shown its own repeat.
+
+### Still open
+
+- **Near the camera M4 misses by 30 to 45 pixels, about 0.3 m along the hull.** The windows' heights lie between what the two cameras give, so they are good to 0.15 m.
+- **Left out by the brief's rule or as too small:** the exhausts, the holes in the wing's front edge.

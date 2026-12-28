@@ -623,7 +623,7 @@ The main roof is a **bow with swept-out skirts**: round over the middle, then ne
 
 - **West gable**: plain ribbed metal in pale grey, following that curve, with a dark thin edge. One round flue stands on the roof at u -44.6, v 7.45, up to 8.7 m (M). Openings in the gable: a window near its south corner, a dark door at v 7 and a wide window beside it (M).
 - **South wall of the western half**: a row of dark small-paned windows, 1.25 to 2.90 m up. Three stand side by side at u -45.5 to -40.6 and again at -28.4 to -23.7, with four single ones between (M); the pattern goes on eastward (F).
-- The roof light has a band of small panes on each side (M). The dormer's front has a row of dark windows and a name board; what is under them stood behind a tent on 15 March 2026.
+- The roof light has a band of windows on each side (M). The roof light's roof is the main roof's grey; its ends and the sheets between its windows are weathered blue-green (M). The dormer's front has a row of dark windows and a name board; what is under them stood behind a tent on 15 March 2026.
 - The yellow name board on the west gable is a sign. Leave it out.
 
 ### Short Solent flying boat
@@ -638,22 +638,23 @@ Distances run back from the nose, heights are above the ground (L unless marked)
 | Part | Along the hull | Height or size |
 |---|---|---|
 | Nose tip | 0 | 3.1 m |
-| Cockpit roof | 4 to 6 | 5.4 to 5.7 m |
+| Cockpit roof | 3.4 to 4.1 | rises from 4.76 at x 3.4 to 5.37 at x 4.1 |
 | Hull top | 7 to 20 | 5.8 falling to 5.4 m |
-| Hull bottom | 3 to 7 | 1.6 falling to 1.3 m |
+| Edge of the hull's bottom | 3 to 7 | 1.6 falling to 1.3 m |
+| Keel | 3 to 9.5 | 1.0 falling to 0.6 m (M) |
 | Wing, at the hull | 6.5 to 13 | top 5.4 m |
 | Wing, 12 m out | 9 to 12.5 | top 5.5 m |
 | Wing tips, rounded | about 9.5 to 11.5 | 5.3 m |
-| Engines, 4.1 and 8.1 m from the axis | front at 6 | top 6.1 m, propeller hub 5.4 m (M) |
+| Engines, 4.1 and 8.1 m from the axis | front at 6, the outer ones 0.45 farther back | top 6.1 m, propeller hub 5.3 m (M) |
 | Tailplane, 6.2 m to each side | 22 to 25.5 | 5.0 m |
 | Fin, with a long curved foot | foot from 19, tip at 24.8 | tip **11.0 m** |
 
-- **Hull**: deep and narrow, 3.0 m wide at the bow and 3.7 m under the wing (L), with a sharp keel and a step under the wing. Its top is round.
-- Propellers have four blades, about 3.8 m across (M). **No float hangs under either wing:** the films of 15 March 2026 show both wings whole and bare.
-- The windscreen is a row of dark panes round the cockpit. Two rows of small dark windows run along each side (M on the port side).
+- **Hull**: deep and narrow, widest at the edge of its bottom, 3.4 m, narrowing upward to 2.9 m at h 4 (L); the wider returns at h 4 under the wing are the wing's rear edge. It has a sharp keel and a step under the wing. Its top is round.
+- Propellers have four blades, about 3.4 m across (M). **No float hangs under either wing:** the films of 15 March 2026 show both wings whole and bare.
+- The windscreen is a row of dark panes round the cockpit, with a level bar through the two outer ones on each side (M). Two rows of small dark windows run along each side (M on the port side).
 - **Colours** (15 March 2026, sun and light shade): hull and wings white, `#C1D1E1` in open shade; hull bottom blue, `#2C5275`; engine fronts black; blade tips red, white and blue.
 - Leave out the airline's name, the arrow and the registration.
-- The keel stands about 1.3 m off the ground. Pale struts with black tyres under the wing roots are enough (F).
+- The keel stands about 0.6 m off the ground before the step (M). The published height of 10.45 m over it gives the fin's 11.0. Pale struts with black tyres under the wing roots are enough (F).
 
 ### Materials and colours
 
@@ -763,7 +764,7 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Twin hangars: door colours after 2021 | as in the FAA film |
 | Twin hangars: lamps at night | a weak cool light over the north-west doors, all else dark |
 | Museum: south door, north wall and east end | dark sliding door under the dormer; plain ribbed wall |
-| Solent: width of the hull, floats and window rows | 3 m; as in the film |
+| Solent: width of the hull, floats and window rows | 3.4 m at the edge of its bottom; as in the film |
 | Newest close view of the twin hangars is the NAIP photo of May 2024 | build them; check the next NAIP photo |
 | The terrain height the app draws at every building | compare with the ground elevations above |
 

@@ -25,6 +25,20 @@
       ]
     },
     {
+      "id": "aviation-museum",
+      "modelFile": "aviation-museum.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.733177,
+        "lon": -122.212173,
+        "height": 0,
+        "rotation": 69.9
+      },
+      "replaces": [
+        "way/96757032"
+      ]
+    },
+    {
       "id": "cab",
       "role": "cab",
       "modelFile": "cab.glb",

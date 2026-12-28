@@ -351,42 +351,47 @@ All L unless marked. Half the returns lie within 0.04 m of the bow and 0.02 m of
 | Flue | u -44.6, v 7.45, 0.28 m across, eight sides | from the bow to **8.70**, a cap 0.40 m wide on it; `gable_metal` | M |
 
 - **Walls:** south v -4.45, north 26.5, west gable u -46.1, east 48.5. The roof's edges stand 0.05 to 0.15 m out, as the plans give them. Under the eaves a dark flat line, 0.15 m deep, `trim_dark`.
-- **Edge of the west gable:** a flush band 0.20 m deep in `trim_dark` (M).
+- **Edge of the west gable:** a flush band 0.17 m deep in `trim_dark` (M, 13 px at three places in M3 with the hangar's camera).
 - **Roof:** seams from ridge to eave every **1.05 m** (M, 0.1), in the image. Seven pale roof lights on the northern slope, flush cells 3.2 by 1.8 m, middle v 17.7, u 3.7, 9.3, 14.9, 20.6, 26.4, 31.8 and 37.4 (N, 0.6 m): `roof_metal` at tone 1.12, the fifth and sixth at 0.80.
-- A white duct 0.7 m wide lies on the northern slope from v 19 to 26 at u 0.4, 1.0 m high (L, N).
+- **At the step a white wall stands over both skirts,** u 0 to 0.93, with a level top at h 5.32: on the south from v -4.45 to 2.4, on the north from v 19.7 to 26.5 (L; M4 shows the southern one). It was first taken for a duct on the northern slope.
 
 **Openings,** flush cells:
 
 | Wall | What | Basis |
 |---|---|---|
-| South wall, west part | Small-paned windows, h **1.25 to 2.90**. Three side by side: u -45.5 to -44.05, -43.7 to -42.3, -42.0 to -40.6. Singles 1.4 m wide, middles u -38.8, -35.75, -33.35, -30.6. Three more: u -28.4 to -23.7 | M, 0.2 m |
+| South wall, west part | Small-paned windows, h **1.25 to 2.90**. Three side by side: u -45.53 to -43.96, -43.74 to -42.21, -41.99 to -40.48. Singles 1.4 m wide, middles u -38.8, -35.75, -33.35, -30.6. Three more: u -28.4 to -23.7 | M, 0.2 m |
 | South wall, east part | Singles at u -21.0, -18.3, -15.7; three from u -13.6 to -9.0; singles at -6.6, -4.0 and -0.7 | The last two M, 0.5 m; the rest F: the film shows the pattern go on |
 | West gable | A window v -2.2 to -0.95, h 1.1 to 2.9; a dark door v 6.4 to 7.5, h to 2.45; a wide window v 3.6 to 5.6, h 1.7 to 2.5; a door v 9.5 to 12.5, h to 2.4 | M, 0.3 m; the last F |
 | Dormer front, v 1.2 | A row of dark windows, h 2.7 to 4.0, each 2.0 m wide, 0.4 m apart, u 12.8 to 27.0. Under them four sliding leaves, u 12.5 to 27.5, `gable_metal` at 0.85 with dark joints. White above h 4.4 | Three windows M, 0.7 m; the rest S |
+| West of the leaves, v 1.2 | A dark opening u 8.8 to 11.9, h to 4.3, half of it under the dormer; `dark_gap` | M in M4, 0.3 m |
 | East of the dormer, and east end | Two windows as in the south wall in each stretch; a door 1.0 by 2.1 m in the east wall, v 8 | S |
 | North wall | Plain | S |
-| Roof light, both long sides | A band of panes h 8.05 to 8.80, 1.0 m wide with white frames of 0.35 m, over a white sill. On the north side the same | M, south side; S, north |
+| Roof light, both long sides | A band of windows h 7.50 to 8.60, 1.45 m wide every 1.60 m with white posts of 0.15 m; after every three a sheet of `light_teal` 0.65 m wide, one at each corner; both ends in `light_teal` | M in M4, south side; S, north |
 
-- All window panes are one image: four by three small panes with dark bars. Some show pale curtains: one in three, `#9A9D9C`, over the lower two thirds (M).
+- All window panes are one image: four by three small panes with dark bars. Seven in the south wall show grey curtains, `#646766`, over the whole height (M): the first five from the west, which M2 shows with curtains, and the ones at u -18.3 and -4.0 (S). They read L\* 28 in M2, within 4. The roof light's windows have none (M4).
+- **Frames and bars under 0.10 m are drawn on that image, not cut as cells:** 0.08 m for a frame, 0.045 m for a bar. The wide posts between three windows are cells of `trim_dark` at tone 0.47, as dark as the frames beside them (M in M2).
 - The name boards on gable and dormer, a flagpole, wall lamps: left out.
 
 ## Solent
 
 Distances **x** run back from the nose, **b** to the side of the axis, h from the ground. In the hangar's frame the nose is at **u -43.96, v -23.28**, and the axis runs to the tail along **+46.5 degrees** from +u, so a point is u = -43.96 + 0.688 x - 0.725 b, v = -23.28 + 0.725 x + 0.688 b. Length 26.7 m, span 34.5 (L; published 26.72 and 34.38).
 
-**Hull,** a smooth closed skin through these sections, round on top, straight sides, a V below the chine:
+**Hull,** a smooth closed skin through these sections, round on top, narrowing upward from the blue line, a V below it:
 
 | x | 0 | 1 | 2 | 3.4 | 4.2 | 6 | 7 | 10 | 11.5 | 13 | 15 | 17 | 19 | 22 | 25 | 26.7 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Top | 3.4 | 4.35 | 4.64 | 4.80 | 5.46 | 5.75 | 5.79 | 5.72 | 5.68 | 5.62 | 5.56 | 5.49 | 5.45 | 5.40 | 5.25 | 5.0 |
-| Keel | 2.8 | 2.35 | 2.0 | 1.75 | 1.63 | 1.40 | 1.38 | 1.32 | 1.30, step up to 1.60 | 1.65 | 1.72 | 2.05 | 2.6 | 3.5 | 4.2 | 4.6 |
-| Half width | 0.35 | 1.10 | 1.33 | 1.38 | 1.40 | 1.50 | 1.55 | 1.75 | 1.82 | 1.88 | 1.82 | 1.66 | 1.40 | 1.10 | 0.65 | 0.25 |
-| Blue up to | 3.1 | 2.7 | 2.35 | 2.0 | 1.95 | 1.85 | 1.75 | 1.60 | 1.95 | 2.10 | 2.15 | 2.15 | ends at 18.5 | | | |
+| Top | 3.36 | 4.18 | 4.55 | 4.77 | 5.43 | 5.71 | 5.77 | 5.72 | 5.68 | 5.60 | 5.53 | 5.47 | 5.41 | 5.35 | 5.25 | 5.0 |
+| Keel | 2.85 | 1.72 | 1.22 | 0.91 | 0.80 | 0.66 | 0.62 | 0.90 | 0.91 | 0.92 | 0.94 | 0.97 | 1.05 | 2.9 | 3.6 | 4.6 |
+| Half width, at the widest | 0.36 | 1.09 | 1.33 | 1.56 | 1.62 | 1.68 | 1.70 | 1.70 | 1.70 | 1.68 | 1.54 | 1.52 | 1.40 | 1.10 | 0.65 | 0.25 |
+| Half width at h 4 | | 0.42 | 0.73 | 0.98 | 1.12 | 1.35 | 1.44 | 1.46 | 1.47 | 1.45 | 1.50 | 1.48 | 1.36 | 1.08 | 0.40 | |
+| Blue up to | 3.05 | 2.35 | 2.01 | 1.74 | 1.63 | 1.40 | 1.36 | 1.65 | 1.81 | 1.81 | 1.74 | 1.61 | ends at 20.5 | | | |
 
-- Top, keel to x 7 and half width L; keel and widths behind x 17 F; blue line M, 0.2 m; step F. The chine follows the blue line.
-- **The hull is 3.0 m wide at the bow and 3.7 m under the wing,** not 3 m throughout.
-- **Windscreen:** x 3.4 to 5.0, from h 4.85 to 5.45, wrapped round to b 1.1 on both sides: seven dark panes with pale bars 0.07 m wide (M).
-- **Windows,** flush dark cells with round corners in the image. Lower row, h 2.87, 0.55 by 0.36 m: x 3.9, 4.7, 6.1, 6.9; a door 0.5 by 0.9 m at 8.7; h 3.05: x 10.4, 11.3; h 3.57, 0.33 by 0.48 m: x 13.1, 14.1, 14.6, 15.1, 15.6. Upper row, h 4.90, 0.40 by 0.36 m: x 5.9, 17.1, 17.8, 19.2, 19.9. Both sides alike (M on the port side, 0.3 m).
+- Top and half width L. **Keel M in M2 and M4, 0.15 m:** lowest at 0.59 just before the step, which stands at x 9.5 and rises 0.31 m. Behind x 20.5 the bottom ends and the stern rises steeply. The published height of 10.45 m over that keel gives the fin's 11.04.
+- What the lidar has as the lowest returns is the edge of the bottom, not the keel. The blue line runs on that edge: L to x 7, M behind it, 0.2 m.
+- **The hull is widest at the blue line, 3.4 m, and narrowing upward; 2.9 m at h 4 under the wing.**
+- **Windscreen:** x 3.5 to 4.9, from h 4.75 to 5.35, wrapped round on both sides: eight dark panes, a bar on the axis; the rise runs from x 3.5 to 4.1 (L). Pale bars 0.04 m wide (M, 2.5 to 3.8 px in M2), drawn on the image; a level bar parts the two outer panes on each side at 0.78 of their height (M in M2 and M4).
+- **Windows,** flush dark cells with round corners in the image. Lower row, h 2.72, 0.60 by 0.38 m: x 3.9, 4.7, 6.1, 6.9; h 2.88, 0.26 by 0.46 m: x 8.7; h 2.80, 0.42 by 0.40 m: x 10.4, 11.3; h 3.27, 0.30 by 0.50 m: x 13.1, 14.1, 14.6, 15.1, 15.6. Upper row, h 4.80, 0.40 by 0.36 m: x 5.9, 17.1, 17.8, 19.2, 19.9. A narrow upright one at x 1.95, h 3.32, 0.16 by 0.45 m (M in M2, starboard). Both sides alike (M on the port side, 0.3 m).
+- **A dark opening on top of the nose,** x 0.40 to 0.82, h 3.71 to 4.07, 0.56 m wide on the axis (M in M2).
 
 **Wing:**
 
@@ -399,12 +404,12 @@ Distances **x** run back from the nose, **b** to the side of the axis, h from th
 | Thickest, m | 1.05 | 0.95 | 0.85 | 0.80 | 0.68 | 0.55 | 0.45 | 0.35 | 0.05 |
 
 - Outline and upper side L, both wings within 0.1 m; thickness F. The highest point lies a quarter of the way back. The tips are round in plan.
-- **Four engines** at |b| 4.1 and 8.1 (L): round bodies 1.50 m across, middle h 5.40, front at x 6.1, running into the wing at x 10.5. Their front ring is dark for 0.35 m, with a dark disc 0.25 m inside.
-- **Propellers:** hub at x 5.75, h 5.40 (M); four blades each, 1.90 m from hub to tip, 0.28 m wide, 0.06 m thick. Tip: 0.12 m blue, then 0.15 m red (M). Outer ones stand with a blade upright, inner ones turned by 20 degrees.
+- **Four engines** at |b| 4.1 and 8.1 (L): round bodies, dark front 1.24 m across, body 1.50; an air scoop on each, 0.36 m wide, top h 6.15 (M in M2); middle h 5.30 (M in M2 and M4), front at x 6.1, **the outer ones 0.45 m farther back** (L, and M in all three photos), running into the wing at x 10.5. Their front ring is dark for 0.35 m, with a dark disc 0.25 m inside.
+- **Propellers:** hub at x 5.75, h 5.30, the outer ones 0.45 m farther back; four blades each, 1.70 m from hub to tip (M in M2, six pairs of opposite tips, 1.66 to 1.81), 0.28 m wide, 0.06 m thick. Tip: 0.12 m blue, then 0.15 m red (M). The starboard outer one stands with a blade upright, the inner ones are turned by 20 degrees and the port outer one by 35 (M).
 - **Tail wing:** b to 6.6; front edge x 22.5 at the hull, 23.3 at b 4.5, 23.9 at 6.5; rear edge 25.55, 25.3 and 24.9; h 4.95 rising to 5.27; 0.30 m thick at the root (L; thickness F).
-- **Fin** on the axis: front edge through x, h 18.5, 5.5; 20.7, 6.0; 22.0, 6.7; 22.8, 7.5; 23.4, 9.2; 23.9, 10.6; top **11.04** at 24.5; rear edge 25.4, 10.5 down to 26.6, 5.0 (L). 0.35 m thick at the foot, 0.15 at the top.
+- **Fin** on the axis: front edge through x, h 18.5, 5.5; 20.7, 6.0; 22.0, 6.7; 22.8, 7.5; 23.4, 9.2; 23.9, 10.6; top **11.04** at 24.5; rear edge x, h 25.35, 10.8; 25.75, 10.5; 26.1, 9.3; 26.4, 6.5; 26.55, 5.0 (front L, rear M in M3). 0.35 m thick at the foot, 0.15 at the top.
 - **The tail clears the roof** by 0.6 m or more. It floats over the eave and touches nothing.
-- **Gear:** a pale strut 0.25 m thick on each side from the wing root, x 7.6, b 1.9, h 4.2, to a pair of wheels at x 6.8, |b| 2.6, 1.0 m across, 0.35 m wide each; a small pair 0.5 m across under a strut at x 18.5 (M, F). They hold the hull: nothing floats free.
+- **Gear:** a pale strut 0.25 m thick on each side from the wing root, x 8.2, b 1.70, h 4.75, to a pair of wheels at x 7.1, |b| 1.9, 0.70 m from middle to middle, 1.0 m across, 0.35 m wide each (M in M2 and M4 together); a small pair 0.5 m across under a strut at x 18.5 (M, F). They hold the hull: nothing floats free.
 - Left out: aerials, flags, stairs, exhausts, name, arrow, registration, panel lines.
 
 # Materials
@@ -424,21 +429,23 @@ All opaque and single-sided, metallic 0. "Sun" and "shade" are L\* on the app's 
 | `plant_grey` | Lamp boxes | `#B9BDBF` | 0.65 | 50 to 60 | |
 | `lamp_lens` | Lenses | `#D9DAD8` | 0.40 | | |
 
-**Museum with Solent: ten**
+**Museum with Solent: eleven**
 
 | Material | Used on | Base | Rough | Sun | Shade |
 |---|---|---|---|---|---|
 | `gable_metal`, ribbed | Walls of the hangar | `#C6C7C6` | 0.55 | 52 to 64 | 24 to 34 |
-| `roof_metal` | Bow, dormer roof | `#BCBBB5` | 0.88 | 50 to 60, and **8 to 14 under** the twins' roofs | |
-| `roof_white` | East end, roof light, duct, dormer front | `#D9DAD8` | 0.90 | 60 to 72 | |
+| `roof_metal` | Bow, dormer roof, roof light's roof | `#ACABA6` | 0.88 | 50 to 60, and **8 to 14 under** the twins' roofs | |
+| `roof_white` | East end, wall at the step, dormer front, posts of the roof light | `#CECFCD` | 0.90 | 60 to 72, its south walls at most 66 | |
+| `light_teal` | Sheets and both ends of the roof light | `#87A1AA` | 0.75 | 40 to 54, C\* at most 20 | |
 | `trim_dark` | Gable edge, eave line, joints | `#6B7274` | 0.75 | 26 to 36 | |
 | `glass` | All windows, windscreen | `#161C20`, bars `#4A4E50` | 0.15 | 4 to 25 | |
-| `solent_white` | Hull, wings, blades, struts | `#E4E5E3` | **0.88** | 62 to 74, never over 80 | 30 to 42 |
+| `solent_white` | Hull, wings, blades, struts | `#CFD0CE` | **0.88** | 62 to 74, never over 80 | 30 to 42 |
 | `solent_blue` | Hull bottom, blade tips | `#5D7FA4` | 0.60 | 28 to 38, C\* at most 31 | 12 to 22 |
-| `tip_red` | Blade bands | `#A8605A` | 0.60 | 26 to 36 | |
-| `engine_dark` | Engine fronts, tyres | `#33363A` | 0.85 | under 10 | |
-| `dark_gap` | Doors | `#3A3C3E` | 0.90 | under 10 | |
+| `tip_red` | Blade bands | `#9C5853` | 0.60 | 26 to 36 | |
+| `engine_dark` | Engine fronts, tyres | `#2D3034` | 0.85 | under 10 | |
+| `dark_gap` | Doors | `#363839` | 0.90 | under 10 | |
 
+- **Six of the museum's paints were darkened once, from the app's readings.** The first ones came out at L\* 63 on the roof, 70 on the white south walls beside the OSM walls' 58, 82 on the Solent, 37 on the red bands and 11 on the darks.
 - **Reflection is 1, but 0.3 on `glass`, both darks and the hangar's two reds:** at 1 a red face seen edge-on came out paler than the shaded wall. For glass, seen along a wall at 1 the panes mirror the sky. `GLASS_FACTOR` in `scripts/scenery/ksjc/terminal_a.py` shows how, with the reflection's colour made up by the tint.
 - **No tone over 1 in the file.** Where this brief asks for 1.12, 1.3 or 2.0 of a paint, give that part a lighter base in the image and tone the rest down.
 - Contact darkening as in the guide's section 8 on every wall that meets the ground; none on glass and none on the Solent but its wheels.
@@ -467,7 +474,7 @@ All drawn by the script; record that as the source.
 | GLB | Images, 512 px | On them |
 |---|---|---|
 | Hangar | 4 | Ribs, relief: 16 upright ribs in 4.88 m, strength 0.18 (0.25 at most); ribs, colour, walls only: the groove at 0.84 of the crest, on the sheets; sheets, colour, roofs only: 0.98 m wide, 1.5 L\* apart; window with its frame |
-| Museum | 4 | Ribs, relief: 16 ribs in 1.22 m; roof seams, colour: 4 seams in 4.20 m, 0.03 m wide at 0.92; panes and curtains; the Solent's windows and windscreen |
+| Museum | 4 | Ribs, relief: 16 ribs in 1.22 m, strength 0.40; the same ribs in the walls' colour, the groove at 0.84 of the crest; roof seams, colour: 4 seams in 4.20 m, 0.03 m wide at 0.92; one sheet with every window of the museum and the Solent, since one material reads one image |
 
 - **Hangar A has a fifth image, the number.** Its other four stay byte for byte as they landed.
 - **Hangar B has four.** Its window image holds, in the quarter where A has the tall window that B lacks, a flat one of 1.15 by 0.67 m: one dark pane with an upright bar in the middle and the same frame. A window 2.30 m wide is two of them side by side.
@@ -530,7 +537,7 @@ Every other entry, the GLBs beside them, `cameraPosition` and `card.webp` stay b
 |---|---|---|---|---|
 | Hangar A | 5,900; 40,000 | 0.5; 2 | 9 | 5 |
 | Hangar B | 6,500; 40,000 | 0.5; 2 | 8 | 4 |
-| Museum with Solent | 9,000, of them the Solent 5,500; 40,000 | 0.8; 2 | 10 | 4 |
+| Museum with Solent | 9,000, of them the Solent 5,500; 40,000 | 0.8; 2 | 11 | 4 |
 
 # Stills
 
@@ -557,8 +564,10 @@ The pictures lie in `X:/dev/towercab-3d.wt/_kept/koak-578/dossier`. Nothing of t
 |---|---|---|
 | **M1. From the cab, day, dusk, night** | Eye -1327.6, -1133.9, 70.11, aimed at -20, 0, 4, 60, 15 and 6 wide | **The main view.** Bow, stripe of the roof light, white cross with its fin |
 | **M2. Gable, south wall, Solent's nose** | Solved: eye -59.27, -34.61, 1.04; yaw 55.53, pitch -9.73, roll -3.02; focal 1722; 1920 by 1080; shift 0.0755, 0.2089 | `fr/mu_20.jpg`, 15 March 2026, [film](https://www.youtube.com/watch?v=uwgElOkyo2Q) at 20 s. Hangar's near corner 457, 545 and 470, 725: 2 and 4 px; hubs 713, 328; 1008, 308; 1655, 255: 6, 1, 1; far: roof light 420, 348: 3, tail wing's tip 938, 461: 2. Gable: 12 px at 330, 472, where bushes and the wing cover it |
+| M2, for the Solent | Solved again: eye -55.88, -30.34, 1.47; yaw 47.88, pitch -9.11, roll -3.87; focal 1421.7; shift -0.0399, 0.1512 | The same frame. Wing tip, tail wing, fin, wheels: 6 px at most; hubs 9; blade tips 25; gable 12 |
 | **M3. West gable and fin** | Solved: eye -76.43, 7.63, 0.17; yaw -22.28, pitch 25.59, roll -3.95; focal 2082; 1920 by 1080; shift 0.0573, -0.2318 | `fr/mus2603_118.jpg`. Gable's edge, 8 points: 4 px at most; fin's top 610, 612: 1; far: nose 1775, 858: 2, hubs 1 and 3. The parked aircraft before it is not built |
-| M4. Port side | Solved, weaker: eye -34.83, -35.08, 0.77; yaw 70.44, pitch -13.84, roll -8.40; focal 1054; 1920 by 1080; shift -0.1026, 0.2172 | `fr/mu_70.jpg`. Near: hubs 385, 316 and 695, 172: 5 and 3 px; far: roof light 1352, 472: 6, dormer 1786, 450: 5, step corner 1737, 535: 2. For windows, engines and the clean wing |
+| M3, for the wing | Solved again: eye -65.44, 6.31, 2.46; yaw -23.05, pitch 29.43, roll -4.88; focal 1454.2; shift 0.1244, -0.2031 | The same frame. Wing tip 4 px, where the first camera misses it by 75; fin and nose 13, hubs 12; the gable's openings 75, so judge those with the first one |
+| M4. Port side | Solved again: eye -33.13, -31.39, 1.65; yaw 80.42, pitch -7.47, roll -4.75; focal 858.2; 1920 by 1080; shift -0.0028, 0.1149 | `fr/mu_70.jpg`. Far: roof light's **near eave** 1352, 472, dormer 1785, 449, step corner 1737, 537, tail wing 1217, 490: 5 px at most. Near: the hull's windows, hubs and wheels lie 30 to 45 px to the left, about 0.3 m. For windows, engines and the clean wing |
 | M5. Close | Eye 8, -32, 3, aimed at 18, 1, 4; eye 85, -35, 12, aimed at 30, 10, 3; 60 wide | Dormer, step wall, east end |
 | M6. From the air | Eye -95, -75, 50, aimed at -15, 0, 3, 60 wide; straight down, 110 m wide | NAIP 2024: roof lights, white end, cross |
 | M7. Same field | Bearing 209, 300 m, h 40, 25 wide; again 0.5 m aside; 3 km as a silhouette | From h 5 the sheds hide everything |
@@ -602,13 +611,13 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 
 **Museum**
 
-- **S1.** Extent without the Solent and the flue: u -46.1 to 48.6, v -4.8 to 26.7, h -5.0 to 9.55. With it u -48.9, v -27.1 and h 11.04.
+- **S1.** Extent without the Solent and the flue: u -46.1 to 48.6, v -4.8 to 26.7, h -5.0 to 9.55. With it u -48.9, v -27.3 and h 11.04.
 - **S2.** Rays down at u -43 and v -3, 2, 5, 11, 16, 20, 24: the bow's table within 0.05; at u 20, v 16: 6.78; at u -20, v 11 and 9: 9.55 and 8.95; at u 20, v 2 and 4: 7.23 and 6.74; at u 44.3 and 47, v 10: 4.60 and 4.09; at u 5, v -2 nothing.
 - **S3. Solent:** rays down at x, b: 6, 0: 5.75; 9.5, ±3: 5.44; 11, ±12: 5.35 within 0.15; 24.5, 0: 11.04; 24.3, ±5: 5.20 within 0.1. Wing tips at u, v -48.8, -3.3 and -23.8, -27.0 within 0.2.
-- **S4.** A level ray across the axis at x 14, h 4 finds the hull 3.7 m wide; at x 5, h 3.2 it finds 2.85, both within 0.15.
+- **S4.** A level ray across the axis at x 14, h 4 finds the hull 2.93 m wide; at x 5, h 3.2 it finds 2.85, both within 0.15.
 - **S5.** Counts: 4 engines, 16 blades, 2 main legs, 7 roof lights, 0 floats. Pieces that touch nothing: none.
 - **S6.** The tail's lowest point over the roof is 0.6 m or more above it.
-- **S7.** The hull is `solent_blue` at x 5, h 1.8 and `solent_white` at x 5, h 2.2.
+- **S7.** The hull is `solent_blue` at x 5, h 1.2 and `solent_white` at x 5, h 2.2.
 
 **Proved by breaking, in one run for each GLB:**
 
