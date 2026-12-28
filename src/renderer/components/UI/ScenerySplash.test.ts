@@ -123,7 +123,7 @@ function byClass(tree: ReactElement<Props>[], name: string): ReactElement<Props>
 }
 
 function airport(code: string, name: string, installedVersion: string | null = null, hasCard = false) {
-  return { code, name, installedVersion, listedVersion: '1.0.0', needsNewerApp: false, hasCard }
+  return { code, name, installedVersion, listedVersion: '1.0.0', needsNewerApp: false, hasCard, cab: null }
 }
 
 const KSFO = airport('KSFO', 'San Francisco')

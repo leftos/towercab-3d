@@ -103,6 +103,10 @@
   line-height: 1.4;
 }
 
+.scenery-note {
+  overflow-wrap: anywhere;
+}
+
 .scenery-progress {
   height: 4px;
   margin-top: 8px;

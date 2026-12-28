@@ -10,6 +10,11 @@ export interface ListedCard {
   sha256: string
 }
 
+/** The tower cab of an airport, with its author when the manifest names one. */
+export interface ListedCab {
+  author?: string
+}
+
 export interface ListedAirport {
   code: string
   name: string
@@ -18,6 +23,7 @@ export interface ListedAirport {
   /** The manifest and the models. */
   files: SceneryFile[]
   card?: ListedCard
+  cab?: ListedCab
 }
 
 export interface SceneryList {
@@ -32,6 +38,7 @@ export interface ScannedAirport {
   /** Every file of the airport's release: the manifest, the models and the card picture. */
   files: SceneryFile[]
   contents: Record<string, Buffer>
+  cab?: ListedCab
 }
 
 export interface ReleaseEntry {

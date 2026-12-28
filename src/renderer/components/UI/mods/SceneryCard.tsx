@@ -32,7 +32,7 @@ function handleKeyDown(e: KeyboardEvent<HTMLElement>) {
 
 /** One airport's official scenery: its picture, its state and what can be done with it */
 function SceneryCard({ card, picture, onAction, onPictureError }: SceneryCardProps) {
-  const { code, name, state, tag, size, status, progress, buttons, label } = card
+  const { code, name, state, tag, size, note, status, progress, buttons, label } = card
   const pictureText = `Picture of ${name}`
 
   return (
@@ -60,6 +60,7 @@ function SceneryCard({ card, picture, onAction, onPictureError }: SceneryCardPro
           {size !== null && `${size} · `}
           <span className="scenery-status">{status}</span>
         </div>
+        {note !== null && <div className="scenery-line scenery-note">{note}</div>}
         <SceneryProgressBar name={name} progress={progress} />
         <div className="scenery-buttons">
           {buttons.map(({ action, label: text, isPrimary, isDisabled }) => (

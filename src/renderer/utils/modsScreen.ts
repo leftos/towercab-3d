@@ -1,4 +1,5 @@
 import type { ModError, ModLoadingResult } from '@/services/ModService'
+import type { SceneryModelEntry } from '@/types/mod'
 
 /** The pages of the Mods and Scenery screen */
 export type ModsPageId = 'official' | 'mods' | 'errors'
@@ -64,6 +65,15 @@ export function pageAfterKey(items: ModsMenuItem[], current: ModsPageId, key: st
   if (step === 0) return null
   const index = items.findIndex((item) => item.id === current)
   return items[(index + step + items.length) % items.length].id
+}
+
+/** The line under a scenery mod: its airport, how many models it has, and its tower cab with the author */
+export function sceneryModLine(icao: string, models: readonly Pick<SceneryModelEntry, 'role' | 'author'>[]): string {
+  const count = `${models.length} ${models.length === 1 ? 'model' : 'models'}`
+  const cab = models.find(({ role }) => role === 'cab')
+  if (!cab) return `${icao} · ${count}`
+  const credit = cab.author ? `tower cab by ${cab.author}` : 'tower cab'
+  return models.length === 1 ? `${icao} · ${credit}` : `${icao} · ${count}, ${credit}`
 }
 
 function folderName(path: string): string {

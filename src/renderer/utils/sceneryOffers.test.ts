@@ -26,6 +26,7 @@ function airport(more: Partial<SceneryAirport> = {}): SceneryAirport {
     updateAvailable: false,
     needsNewerApp: false,
     hasCard: false,
+    cab: null,
     ...more,
   }
 }

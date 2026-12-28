@@ -20,6 +20,13 @@ function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''
 }
 
+/** Whether a model's author is 1 to 60 characters once trimmed, on one line. */
+export function isModelAuthor(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const name = value.trim()
+  return name !== '' && [...name].length <= 60 && !/[\r\n\u2028\u2029]/.test(name)
+}
+
 function isModelFile(value: unknown): value is string {
   if (typeof value !== 'string' || !/\.(glb|gltf)$/i.test(value)) return false
   return !ABSOLUTE_PATH.test(value) && !value.includes('\\') && !value.split('/').includes('..')
@@ -34,6 +41,7 @@ function numberRule(expected: string, inRange: (value: number) => boolean = () =
 
 const TEXT: Rule<string> = { test: isText, expected: 'text' }
 const DESCRIPTION: Rule<string> = { test: (value) => typeof value === 'string', expected: 'text' }
+const MODEL_AUTHOR: Rule<string> = { test: isModelAuthor, expected: 'a text of 1 to 60 characters' }
 const AIRPORT: Rule<string> = {
   test: (value): value is string => typeof value === 'string' && /^[a-z0-9]{3,4}$/i.test(value),
   expected: '3 or 4 letters or digits',
@@ -184,9 +192,11 @@ function readModel(reader: FieldReader, field: string, raw: unknown) {
   if (!model) return undefined
   const role = reader.optional(ROLE, `${field}.role`, model.role, undefined)
   const flashingLight = readFlashingLight(reader, field, model.flashingLight)
+  const author = reader.optional(MODEL_AUTHOR, `${field}.author`, model.author, undefined)?.trim()
   return {
     id: reader.required(TEXT, `${field}.id`, model.id),
     ...(role && { role }),
+    ...(author && { author }),
     ...(flashingLight && { flashingLight }),
     modelFile: reader.required(MODEL_FILE, `${field}.modelFile`, model.modelFile),
     scale: reader.optional(SCALE, `${field}.scale`, model.scale, 1),

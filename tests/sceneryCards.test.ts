@@ -24,6 +24,7 @@ function airport(more: Partial<SceneryAirport> = {}): SceneryAirport {
     updateAvailable: false,
     needsNewerApp: false,
     hasCard: false,
+    cab: null,
     ...more,
   }
 }
@@ -340,5 +341,23 @@ describe('the page', () => {
     const note = { title: 'Some installed scenery could not be read.', text: null, canRetry: false }
     expect(sceneryNotes(data([INSTALLED], { store: 'unreadable' }))).toEqual([note])
     expect(sceneryNotes(data([], { ...OFFLINE, store: 'unreadable' }))).toEqual([note])
+  })
+})
+
+describe('a card of an airport with a cab', () => {
+  const downloading = job({ doneBytes: 0.4 * MB, totalBytes: 1.6 * MB })
+  const WITH = 'Includes the tower cab, by DN'
+  const WITHOUT = 'Includes the tower cab'
+  it.each<[string, SceneryAirport['cab'], Partial<SceneryData>, string | null, string]>([
+    ['an author', { author: 'DN' }, {}, WITH, `1.6 MB, ${WITH}, not installed`],
+    ['no author', { author: null }, {}, WITHOUT, `1.6 MB, ${WITHOUT}, not installed`],
+    ['no cab', null, {}, null, '1.6 MB, not installed'],
+    ['a download', { author: 'DN' }, downloading, WITH, `1.6 MB, ${WITH}, downloading`],
+    ['a removal', { author: 'DN' }, REMOVING, WITH, `1.6 MB, ${WITH}, removing`],
+  ])('says so with %s', (_name, cab, more, note, rest) => {
+    const found = airport({ cab })
+    const card = describeCard(data([found], more), found)
+    expect(card.note).toBe(note)
+    expect(card.label).toBe(`KSFO San Francisco, ${rest}`)
   })
 })

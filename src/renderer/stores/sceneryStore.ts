@@ -158,6 +158,7 @@ function unlistedAirport(code: string): SceneryAirport {
     updateAvailable: false,
     needsNewerApp: false,
     hasCard: false,
+    cab: null,
   }
 }
 

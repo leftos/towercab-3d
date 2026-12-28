@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node
 import { join } from 'node:path'
 import { parseSceneryManifest } from '../../../src/renderer/utils/sceneryManifest.ts'
 import { CARD, NO_CARD, checkCard } from './card.ts'
-import { compareStrings, isRecord, messageOf, type ScannedAirport, type SceneryFile } from './types.ts'
+import { compareStrings, isRecord, type ListedCab, messageOf, type ScannedAirport, type SceneryFile } from './types.ts'
 import { parseSceneryVersion } from './version.ts'
 
 export const MANIFEST = 'manifest.json'
@@ -116,12 +116,19 @@ function checkManifestVersion(version: unknown, errors: string[]): string | null
   return version as string
 }
 
+/** What the list says of an accepted manifest's cab; undefined without one. */
+function cabOf(judged: ReturnType<typeof parseSceneryManifest>): ListedCab | undefined {
+  const cab = judged.ok ? judged.manifest.models.find((model) => model.role === 'cab') : undefined
+  if (!cab) return undefined
+  return cab.author === undefined ? {} : { author: cab.author }
+}
+
 function checkManifest(
   code: string,
   file: FolderFile,
   glbNames: Set<string>,
   errors: string[],
-): { used: Set<string> | null; version: string | null } {
+): { used: Set<string> | null; version: string | null; cab?: ListedCab } {
   if (!file.bytes) return { used: null, version: null }
   let parsed: unknown
   try {
@@ -141,6 +148,7 @@ function checkManifest(
   }
   const version = checkManifestVersion(parsed.version, errors)
   const used = new Set<string>()
+  const cab = cabOf(judged)
   if (!Array.isArray(parsed.models)) return { used, version }
   parsed.models.forEach((model, at) => {
     const modelFile = isRecord(model) ? model.modelFile : undefined
@@ -151,7 +159,7 @@ function checkManifest(
     }
     used.add(modelFile)
   })
-  return { used, version }
+  return { used, version, cab }
 }
 
 function checkExternalUris(name: string, parsed: unknown): string[] {
@@ -228,14 +236,18 @@ function classifyFiles(files: FolderFile[], errors: string[]): { manifest?: Fold
   return { manifest, glbs }
 }
 
-function validateContents(code: string, files: FolderFile[], errors: string[]): string | null {
+function validateContents(
+  code: string,
+  files: FolderFile[],
+  errors: string[],
+): { version: string | null; cab?: ListedCab } {
   const { manifest, glbs } = classifyFiles(files, errors)
   if (!manifest) {
     errors.push(`no ${MANIFEST}`)
-    return null
+    return { version: null }
   }
   const names = new Set(glbs.map((glb) => glb.name))
-  const { used, version } = checkManifest(code, manifest, names, errors)
+  const { used, version, cab } = checkManifest(code, manifest, names, errors)
   if (used) {
     for (const glb of glbs) {
       if (!used.has(glb.name)) errors.push(`${glb.name}: is not used by ${MANIFEST}`)
@@ -244,7 +256,7 @@ function validateContents(code: string, files: FolderFile[], errors: string[]): 
   for (const glb of glbs) {
     if (glb.bytes) errors.push(...checkGlb(glb.name, glb.bytes))
   }
-  return version
+  return { version, cab }
 }
 
 function checkCardFile(files: FolderFile[]): string[] {
@@ -279,12 +291,12 @@ function scanFolder(code: string, folder: string, cities: Map<string, string>, f
     if (!city || city.trim() === '') errors.push(`no city for ${code} in airports.json`)
   }
   const files = collectFiles(folder, errors, fs)
-  const version = validateContents(code, files, errors)
+  const { version, cab } = validateContents(code, files, errors)
   errors.push(...checkCardFile(files))
   if (errors.length > 0) return { code, errors, airport: null }
   if (version === null) throw new Error(`${code}: ${MANIFEST} has no version after the checks accepted it`)
   const name = cities.get(code) ?? ''
-  return { code, errors, airport: { code, name, version, ...snapshotFiles(files) } }
+  return { code, errors, airport: { code, name, version, ...snapshotFiles(files), ...(cab && { cab }) } }
 }
 
 export function checkScenery(

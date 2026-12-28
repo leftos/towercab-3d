@@ -568,7 +568,7 @@ The new app reads and removes that variable and waits up to 10 s for the old pro
 
 `SceneryStore` is the root folder and the locks on it, and needs no key. A `Publisher` holds the public key that lists are signed with and a `ScenerySource`; `HttpSource` is the HTTPS client that implements the trait. A refresh, an install and a card take a `Publisher`. Nothing updates by itself.
 
-**The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release`, a counter of publications, and its `airports`, each with a `code`, `name`, `version`, `format`, `files` (`name`, `size`, `sha256`) and, for its picture, a `card` (`size`, `sha256`).
+**The list** is one file: a `minisign` signature followed by the JSON whose exact bytes it signs. The JSON holds the list's `release`, a counter of publications, and its `airports`, each with a `code`, `name`, `version`, `format`, `files` (`name`, `size`, `sha256`), for its picture a `card` (`size`, `sha256`) and, for an airport with a tower cab, a `cab` (`{}`, or `{author}`).
 
 The signature is checked before the JSON is parsed, and the saved list is verified again every time it is read; a damaged one counts as none.
 
@@ -599,6 +599,8 @@ Removing an airport deletes its manifests, oldest first, then its folders. The s
 
 **Cards:** an airport's picture for its card is `card.webp` in its release, a name the list does not give. A `card` that is malformed, larger than `MAX_CARD_BYTES` or without a valid checksum is logged and counts as none, and the list stays valid. It is read whatever the airport's `format`.
 
+**Cab:** the publisher takes `cab` from the manifest's model with role `"cab"`, and `author` from that model (1 to 60 characters once trimmed, on one line). A malformed `cab` is logged by the host and counts as none, and the list stays valid. An unchanged airport keeps its published entry, so it gains a `cab` only with a raised version. The card says "Includes the tower cab", with ", by {author}" when named (`cabNote` in `utils/sceneryCards.ts`).
+
 `scenery_card` answers the path of the picture the saved list names, which `sceneryCard` in `SceneryService.ts` turns into an asset address. When it is not on disk it is fetched into memory, never past its listed size, checked against size and SHA-256, and written through a `.part` file.
 
 Only the sweep at start deletes cards, so a path once answered stays good until the app ends: a refresh deletes none, and removing an airport leaves its card. The sweep deletes `.part` files and the cards the saved list does not name. Without a list it can read and trust it keeps every whole card.
@@ -609,7 +611,7 @@ Finding the installed version and reading status take none, and neither does the
 
 **Cancel:** a cancel is heard while an install waits for its turn and downloads, until just before the manifest is renamed; after that the version is installed. A cancelled install deletes its folder. Removing an airport cancels that airport's install first.
 
-**Status** needs the disk alone, and counts the saved list as none without a key. It holds every airport that is listed or installed (`code`, `name`, `installedVersion`, `listedVersion`, `listedSize`, `updateAvailable`, `needsNewerApp`, `hasCard`), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`.
+**Status** needs the disk alone, and counts the saved list as none without a key. It holds every airport that is listed or installed (`code`, `name`, `installedVersion`, `listedVersion`, `listedSize`, `updateAvailable`, `needsNewerApp`, `hasCard`, `cab`: `{author}` with `author` null when unnamed, or null without a cab), the queued and running `downloads`, and how `store` and `list` could be read: `ok`, `none` or `unreadable`.
 
 An update is offered, and an install downloads, only when the listed version is higher than the installed one.
 

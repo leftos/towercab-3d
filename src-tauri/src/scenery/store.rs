@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use crate::scenery::fetch::{fetch_error, file_url, ScenerySource};
 use crate::scenery::list::{
     is_airport_code, is_scenery_file_name, read_list_file, read_saved_list, ListedAirport,
-    ListedCard, ListedFile, CARD, LIST_PART, MANIFEST,
+    ListedCab, ListedCard, ListedFile, CARD, LIST_PART, MANIFEST,
 };
 use crate::scenery::{
     blocking, create_new_file, disk_error, is_missing_entry, remove_file_if_there, write_whole,
@@ -75,6 +75,8 @@ pub struct AirportStatus {
     pub needs_newer_app: bool,
     /// The list gives a picture for the airport's card.
     pub has_card: bool,
+    /// The tower cab the list gives the airport.
+    pub cab: Option<ListedCab>,
 }
 
 /// What a request for a file of the store comes to.
@@ -355,6 +357,7 @@ fn airport_status(
         has_card: listed
             .as_ref()
             .is_some_and(|airport| airport.card.is_some()),
+        cab: listed.as_ref().and_then(|airport| airport.cab.clone()),
         name: listed.map_or_else(|| code.clone(), |airport| airport.name),
         code,
     })

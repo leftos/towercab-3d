@@ -122,6 +122,14 @@ def _is_model_file(value):
     return ABSOLUTE_PATH.match(value) is None and "\\" not in value and ".." not in value.split("/")
 
 
+def _is_model_author(value):
+    if not isinstance(value, str):
+        return False
+    name = js_trim(value)
+    return 0 < len(name) <= 60 and not any(mark in name for mark in "\r\n\u2028\u2029")
+
+
+MODEL_AUTHOR = (_is_model_author, "a text of 1 to 60 characters")
 TEXT = (lambda value: isinstance(value, str) and js_trim(value) != "", "text")
 DESCRIPTION = (lambda value: isinstance(value, str), "text")
 AIRPORT_RULE = (lambda value: isinstance(value, str) and AIRPORT.fullmatch(value) is not None, "3 or 4 letters or digits")
@@ -275,6 +283,7 @@ def read_model(reader, field, raw):
         return None
     role = reader.optional(ROLE, f"{field}.role", model.get("role", MISSING), None)
     flashing = read_flashing_light(reader, field, model.get("flashingLight", MISSING))
+    author = reader.optional(MODEL_AUTHOR, f"{field}.author", model.get("author", MISSING), None)
     entry = {
         "id": reader.required(TEXT, f"{field}.id", model.get("id", MISSING)),
         "modelFile": reader.required(MODEL_FILE, f"{field}.modelFile", model.get("modelFile", MISSING)),
@@ -284,6 +293,8 @@ def read_model(reader, field, raw):
     }
     if role is not None:
         entry["role"] = role
+    if author is not None:
+        entry["author"] = js_trim(author)
     if flashing is not None:
         entry["flashingLight"] = flashing
     return entry

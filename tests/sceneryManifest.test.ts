@@ -213,3 +213,32 @@ describe('manifest cases shared with the Python checker', () => {
     expect(errorsOf(entry.manifest)).toEqual(entry.errors)
   })
 })
+
+describe("a model's author", () => {
+  const AUTHOR_ERROR = 'is not a text of 1 to 60 characters'
+  const authorOf = (author: string) => {
+    const parsed = parseSceneryManifest(manifest({ models: [model({ author })] }))
+    return parsed.ok ? parsed.manifest.models[0].author : parsed.errors
+  }
+
+  it('is trimmed, and kept at 1 and 60 characters', () => {
+    expect(authorOf(' DN ')).toBe('DN')
+    for (const author of ['a', 'a'.repeat(60)]) expect(authorOf(author)).toBe(author)
+  })
+
+  it('may be missing', () => {
+    expect(errorsOf(manifest())).toEqual([])
+  })
+
+  it('trims what JavaScript trims: the byte order mark, not the next line character', () => {
+    expect(authorOf('\uFEFFDN\uFEFF')).toBe('DN')
+    expect(authorOf('\u0085DN')).toBe('\u0085DN')
+    expect(errorsOf(manifest({ models: [model({ author: '\uFEFF' })] }))).toHaveLength(1)
+  })
+
+  it.each(['', '   ', 'a'.repeat(61), 'a\nb', 5, null])('refuses %j', (author) => {
+    expect(errorsOf(manifest({ models: [model({ author })] }))).toEqual([
+      `models[0].author: ${JSON.stringify(author)} ${AUTHOR_ERROR}`,
+    ])
+  })
+})

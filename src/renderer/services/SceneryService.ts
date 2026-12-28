@@ -50,6 +50,8 @@ export interface SceneryAirport {
   needsNewerApp: boolean
   /** The list gives a picture for the airport's card, which `sceneryCard` gets */
   hasCard: boolean
+  /** The list gives the airport a tower cab, with its author when it names one; null without a cab */
+  cab: { author: string | null } | null
 }
 
 /** An install that is queued or running */

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ModSwitches } from '@/hooks/useModSwitches'
 import type { AircraftModInfo, ModGitInfo, SceneryModInfo, TowerModInfo } from '@/services/ModService'
+import { sceneryModLine } from '@/utils/modsScreen'
 
 interface ModItemProps {
   mod: { id: string; gitInfo?: ModGitInfo; official?: boolean }
@@ -75,9 +76,7 @@ export function SceneryModItem({ scenery, switches }: { scenery: SceneryModInfo;
   return (
     <ModItem mod={scenery} name={name} switches={switches}>
       <ModCredits author={author} version={version} />
-      <div className="mod-details">
-        {scenery.icao} · {models.length} {models.length === 1 ? 'model' : 'models'}
-      </div>
+      <div className="mod-details">{sceneryModLine(scenery.icao, models)}</div>
     </ModItem>
   )
 }

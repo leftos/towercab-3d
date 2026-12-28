@@ -17,6 +17,7 @@ import {
   modsMenuItems,
   ownScenery,
   pageAfterKey,
+  sceneryModLine,
 } from '@/utils/modsScreen'
 
 const BROKEN: ModError = {
@@ -339,5 +340,21 @@ describe('modRepoNames', () => {
   it('names each git repository once and skips mods outside one', () => {
     const mods = [scenery('a', 'A', 'repo'), scenery('b', 'B', 'repo'), scenery('c', 'C')]
     expect(modRepoNames(result({ scenery: mods }))).toEqual(['repo'])
+  })
+})
+
+describe('the line under a scenery mod', () => {
+  const plain = { role: undefined, author: undefined }
+  const cab = (author?: string) => ({ role: 'cab' as const, author })
+
+  it.each([
+    [[plain, plain, plain, cab('DN')], 'KOAK · 4 models, tower cab by DN'],
+    [[plain, plain, plain, cab()], 'KOAK · 4 models, tower cab'],
+    [[cab('DN')], 'KOAK · tower cab by DN'],
+    [[cab()], 'KOAK · tower cab'],
+    [[plain], 'KOAK · 1 model'],
+    [[plain, plain], 'KOAK · 2 models'],
+  ])('reads %#', (models, line) => {
+    expect(sceneryModLine('KOAK', models)).toBe(line)
   })
 })

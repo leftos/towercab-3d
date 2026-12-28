@@ -2791,3 +2791,67 @@ describe('the script itself', () => {
     expect(run.status).toBe(1)
   })
 })
+
+describe('the cab in the list', () => {
+  function cabFiles(code: string, author?: string): Record<string, Buffer | string> {
+    const source = JSON.parse(manifest(code))
+    source.models[0] = { ...source.models[0], role: 'cab', ...(author !== undefined && { author }) }
+    return { ...defaultFiles(code), 'manifest.json': JSON.stringify(source) }
+  }
+
+  const nothingPublished = { releases: [], tags: [], files: new Map() }
+
+  function firstPlan() {
+    writeFolder(sceneryRoot, 'KSFO', cabFiles('KSFO', ' DN '))
+    writeFolder(sceneryRoot, 'KOAK', cabFiles('KOAK'))
+    writeFolder(sceneryRoot, 'KLAX', defaultFiles('KLAX'))
+    return planPublication(null, checkScenery(sceneryRoot, CITIES), nothingPublished, false)
+  }
+
+  it('names the author of an airport with a cab, and gives an airport without one no key', () => {
+    const plan = firstPlan()
+    const [klax, koak, ksfo] = JSON.parse(plan.listBytes.toString('utf8')).airports
+    expect(Object.keys(klax)).toEqual(['code', 'name', 'version', 'format', 'files', 'card'])
+    expect(Object.keys(ksfo)).toEqual(['code', 'name', 'version', 'format', 'files', 'card', 'cab'])
+    expect(koak.cab).toEqual({})
+    expect(ksfo.cab).toEqual({ author: 'DN' })
+    expect(parseListJson(plan.listBytes)).toEqual(plan.list)
+  })
+
+  it('writes the same bytes as before for an airport without a cab', () => {
+    writeValidScenery()
+    const current = checkScenery(sceneryRoot, CITIES)
+    const plan = planPublication(null, current, nothingPublished, false)
+    const before: SceneryList = { release: 1, airports: current.map(listedAsScanned) }
+    expect(plan.listBytes).toEqual(serializeList(before))
+  })
+
+  it.each([[null], ['DN'], [[]], [{ author: 5 }], [{ author: '' }], [{ author: 'a'.repeat(61) }], [{ author: 'a\nb' }]])(
+    'throws on the malformed cab %j',
+    (cab) => {
+      const list = JSON.parse(firstPlan().listBytes.toString('utf8'))
+      list.airports[2].cab = cab
+      expect(() => parseListJson(Buffer.from(JSON.stringify(list)))).toThrow(/airports\[2\]\.cab/)
+    },
+  )
+
+  it('trims a listed author as JavaScript trims', () => {
+    const list = JSON.parse(firstPlan().listBytes.toString('utf8'))
+    const authorOf = (author: string) => {
+      list.airports[2].cab = { author }
+      return parseListJson(Buffer.from(JSON.stringify(list))).airports[2].cab?.author
+    }
+    expect(authorOf('\uFEFFDN\uFEFF')).toBe('DN')
+    expect(authorOf('\u0085DN')).toBe('\u0085DN')
+    expect(() => authorOf('\uFEFF')).toThrow(/airports\[2\]\.cab/)
+  })
+
+  it('keeps the cab of an unchanged airport', () => {
+    const previous = firstPlan().list
+    const releases = previous.airports.map(({ code }, at) => releaseEntry(at + 1, `${code}-v1.0.0`, false))
+    const published = { releases, tags: [], files: new Map() }
+    const plan = planPublication(previous, checkScenery(sceneryRoot, CITIES), published, false)
+    expect(plan.nothingChanged).toBe(true)
+    expect(plan.list.airports[2].cab).toEqual({ author: 'DN' })
+  })
+})

@@ -352,6 +352,7 @@ The OSM ids above are placeholders.
 | `models` | object[] | Yes | At least one model |
 | `models[].id` | string | Yes | Unique within the mod |
 | `models[].role` | string | No | `"tower"` marks the control tower, `"cab"` the room inside it; at most one model of each |
+| `models[].author` | string | No | Who made the model: 1 to 60 characters on one line, spaces at the ends not counted. Shown for the `"cab"` only |
 | `models[].modelFile` | string | Yes | `.glb` or `.gltf` file inside the mod folder: a relative path with `/` separators and no `..` |
 | `models[].scale` | number | No | Above 0 (default 1) |
 | `models[].position` | object | Yes | `lat` and `lon` (required), `height` in meters above terrain and `rotation` in degrees, turned as a tower mod's [`modelPosition`](#model-position-configuration) (both default 0) |
@@ -767,7 +768,7 @@ For best results, convert SketchUp models to GLB:
 
 Click **Mods and Scenery** in the controls bar or the replay bar. In the desktop app, official scenery is on the **Official scenery** page, and **Your mods** shows the other installed mods and their status:
 
-- **Scenery**: Lists scenery mods with their ICAO code, name, author, version and model count; a remote browser lists official scenery here too, with an **Official** badge
+- **Scenery**: Lists scenery mods with their ICAO code, name, author, version, model count and tower cab (with the cab's author, when named); a mod holding only a cab shows no count, and a remote browser lists official scenery here too, with an **Official** badge
 - **Tower Models**: Lists all tower mods with their ICAO code, name, author, and position source
 - **Aircraft Models**: Lists all aircraft mods with their aircraft types
 - **VMR Files**: Shows loaded VMR files and rule counts

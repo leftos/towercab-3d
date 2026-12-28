@@ -239,6 +239,7 @@
   margin-left: 24px;
   color: var(--text-secondary);
   font-size: 0.85em;
+  overflow-wrap: anywhere;
 }
 
 .mod-author {

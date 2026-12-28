@@ -1104,6 +1104,83 @@ async fn an_airport_without_a_good_card_has_none_and_the_list_is_read_as_before(
     assert!(at_the_limit.unwrap().airports[0].card.is_some());
 }
 
+#[tokio::test]
+async fn an_airport_carries_the_cab_the_list_gives_it() {
+    let sixty = "a".repeat(60);
+    let cabs = [
+        (None, serde_json::json!(null)),
+        (Some(serde_json::json!(null)), serde_json::json!(null)),
+        (
+            Some(serde_json::json!({})),
+            serde_json::json!({ "author": null }),
+        ),
+        (
+            Some(serde_json::json!({ "author": "DN" })),
+            serde_json::json!({ "author": "DN" }),
+        ),
+        (
+            Some(serde_json::json!({ "author": " DN " })),
+            serde_json::json!({ "author": "DN" }),
+        ),
+        (
+            Some(serde_json::json!({ "author": sixty })),
+            serde_json::json!({ "author": sixty }),
+        ),
+        (
+            Some(serde_json::json!({ "author": "\u{FEFF}DN\u{FEFF}" })),
+            serde_json::json!({ "author": "DN" }),
+        ),
+        (
+            Some(serde_json::json!({ "author": "\u{85}DN" })),
+            serde_json::json!({ "author": "\u{85}DN" }),
+        ),
+        (
+            Some(serde_json::json!({ "author": "\u{FEFF}" })),
+            serde_json::json!(null),
+        ),
+        (Some(serde_json::json!("DN")), serde_json::json!(null)),
+        (Some(serde_json::json!(["DN"])), serde_json::json!(null)),
+        (
+            Some(serde_json::json!({ "author": null })),
+            serde_json::json!(null),
+        ),
+        (
+            Some(serde_json::json!({ "author": 5 })),
+            serde_json::json!(null),
+        ),
+        (
+            Some(serde_json::json!({ "author": "" })),
+            serde_json::json!(null),
+        ),
+        (
+            Some(serde_json::json!({ "author": "   " })),
+            serde_json::json!(null),
+        ),
+        (
+            Some(serde_json::json!({ "author": "a\nb" })),
+            serde_json::json!(null),
+        ),
+        (
+            Some(serde_json::json!({ "author": "a".repeat(61) })),
+            serde_json::json!(null),
+        ),
+    ];
+    for (cab, expected) in cabs {
+        let fixture = Fixture::new("cab");
+        let airport = published("KSFO", 9);
+        let mut json = list_json(12, slice::from_ref(&airport));
+        if let Some(cab) = &cab {
+            json["airports"][0]["cab"] = cab.clone();
+        }
+        let bytes = fixture.signer.sign(&json.to_string());
+        assert_eq!(fixture.refresh_with(bytes).await, Ok(()), "{cab:?}");
+        let status = fixture.status().await.airports;
+        assert_eq!(status[0].listed_size, Some(airport.size()), "{cab:?}");
+        let row = serde_json::to_value(&status[0]).expect("status");
+        assert_eq!(row.get("cab"), Some(&expected), "{cab:?}");
+    }
+}
+
 // ----- Install -----
 
 /// Everything below a folder: files with their contents, folders with none.
@@ -3050,6 +3127,7 @@ fn status_names_a_running_download() {
                 "updateAvailable": false,
                 "needsNewerApp": false,
                 "hasCard": false,
+                "cab": null,
             })
         };
         let half = first.content("tower.glb").len() / 2;

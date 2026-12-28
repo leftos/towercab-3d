@@ -120,6 +120,7 @@ function scenery(more: Partial<SceneryData> = {}): Record<string, unknown> {
     updateAvailable: false,
     needsNewerApp: false,
     hasCard: false,
+    cab: null,
   }
   return { airports: [airport], list: 'ok', jobs: {}, failures: {}, removals: {}, ...more }
 }

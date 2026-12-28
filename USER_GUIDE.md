@@ -1217,7 +1217,7 @@ TowerCab 3D supports custom 3D models for aircraft, control towers and airport s
 
 The **Mods and Scenery** button in the controls bar and the replay bar opens this screen. A menu on its left has three pages in the desktop app, which opens on **Official scenery**, and two in a remote browser, which has no such page. When official scenery has updates, their number shows on the button and beside **Official scenery** in the menu.
 
-**Official scenery** (desktop app only) has a card for each airport with its picture, size and installed version. The app fetches the list of airports at each start and again when you open the screen.
+**Official scenery** (desktop app only) has a card for each airport with its picture, size and installed version, and says when it includes the tower cab, naming the cab's author where given. The app fetches the list of airports at each start and again when you open the screen.
 
 - **Download** installs an airport's scenery, and **Download all** every airport you do not have. One download runs at a time and the others wait; **Cancel** stops one, and downloads go on if you close the screen
 - **Update** installs a newer version; nothing updates by itself
@@ -1228,7 +1228,7 @@ The **Mods and Scenery** button in the controls bar and the replay bar opens thi
 
 **Your mods** lists what is installed: scenery, tower models (each with **Reposition**), aircraft models, VMR files, git repositories (desktop app only, when a mod comes from one) and tower positions.
 
-**Scenery** shows each scenery mod's airport, name, author, version and model count. The desktop app lists only your own here; a remote browser also lists official scenery, with an **Official** badge, no checkbox and no way to disable it. To disable any other mod, uncheck it, click **Save Changes** and restart the application.
+**Scenery** shows each scenery mod's airport, name, author, version, model count and tower cab, with the cab's author where given (a mod holding only a cab shows no count). The desktop app lists only your own here; a remote browser also lists official scenery, with an **Official** badge, no checkbox and no way to disable it. To disable any other mod, uncheck it, click **Save Changes** and restart the application.
 
 **Errors**, with a count in the menu, lists what did not load: mods that failed to load, two scenery mods of your own for one airport that clash, a cab-only scenery mod that is not used, a scenery model that fails to load (`Model "<id>" failed to load: <reason>`), and a load that failed as a whole. Each entry gives the **Problem** and, where they are known, **Where** it is and **To fix it**.
 

@@ -814,6 +814,34 @@ class ModelGeometry(CheckerCase):
         _, result = self.check(builder.to_glb(), sub="bytes")
         self.assertIn('  WARNING Model "tower": 5.1 MB, over the 5 MB budget', result.stdout.splitlines())
 
+    def test_model_author_is_a_text_of_1_to_60_characters(self):
+        for name, author in [("one", "a"), ("sixty", "a" * 60), ("padded", " DN ")]:
+            with self.subTest(name):
+                _, result = self.check(simple_glb(), model_updates={"author": author}, sub=name)
+                self.assertNotIn("models[0].author", result.stdout)
+                self.assertEqual(result.returncode, 0)
+        refused = [("empty", ""), ("blank", "   "), ("long", "a" * 61), ("break", "a\nb"), ("number", 5), ("null", None)]
+        for name, author in refused:
+            with self.subTest(name):
+                _, result = self.check(simple_glb(), model_updates={"author": author}, sub=name)
+                shown = json.dumps(author)
+                self.assertIn(f"models[0].author: {shown} is not a text of 1 to 60 characters", result.stdout)
+                self.assertEqual(result.returncode, 1)
+
+    def test_model_author_is_trimmed_as_javascript_trims(self):
+        checker = load_checker()
+
+        def parsed(author):
+            models = [dict(VALID_MANIFEST["models"][0], author=author)]
+            return checker.parse_manifest(dict(VALID_MANIFEST, models=models))
+
+        for author, kept in [("\ufeffDN\ufeff", "DN"), ("\u0085DN", "\u0085DN")]:
+            with self.subTest(author=ascii(author)):
+                errors, manifest = parsed(author)
+                self.assertEqual(errors, [])
+                self.assertEqual(manifest["models"][0]["author"], kept)
+        self.assertEqual(len(parsed("\ufeff")[0]), 1)
+
     def test_cab_file_budget_is_10_mb(self):
         cases = [
             ("cab-under", "cab", 7000000, None),

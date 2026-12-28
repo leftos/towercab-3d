@@ -1,9 +1,11 @@
+import { isModelAuthor } from '../../../src/renderer/utils/sceneryManifest.ts'
 import { CARD } from './card.ts'
 import {
   compareStrings,
   isRecord,
   messageOf,
   type ListedAirport,
+  type ListedCab,
   type ListedCard,
   type ReleaseEntry,
   type ScannedAirport,
@@ -118,6 +120,7 @@ export function serializeList(list: SceneryList): Buffer {
       format: airport.format,
       files: sortedFiles(airport.files),
       ...(airport.card && { card: { size: airport.card.size, sha256: airport.card.sha256 } }),
+      ...(airport.cab && { cab: airport.cab }),
     }))
   const json = JSON.stringify({ release: list.release, airports }, null, 2)
   return Buffer.from(`${json}\n`, 'utf8')
@@ -139,6 +142,14 @@ function parseCard(value: unknown, where: string): ListedCard {
   return { size: value.size, sha256: value.sha256 }
 }
 
+function parseCab(value: unknown, where: string): ListedCab {
+  if (!isRecord(value)) throw new Error(`${where} is not an object`)
+  const { author } = value
+  if (author === undefined) return {}
+  if (!isModelAuthor(author)) throw new Error(`${where}.author is not a text of 1 to 60 characters`)
+  return { author: author.trim() }
+}
+
 function parseListedVersion(value: unknown, where: string): string {
   const parsed = parseSceneryVersion(value)
   if (typeof value !== 'string' || !parsed) {
@@ -152,7 +163,7 @@ function parseListedVersion(value: unknown, where: string): string {
 
 function parseAirportEntry(value: unknown, where: string): ListedAirport {
   if (!isRecord(value)) throw new Error(`${where} is not an object`)
-  const { code, name, version, format, files, card } = value
+  const { code, name, version, format, files, card, cab } = value
   if (
     typeof code !== 'string' ||
     typeof name !== 'string' ||
@@ -168,6 +179,7 @@ function parseAirportEntry(value: unknown, where: string): ListedAirport {
     format,
     files: files.map((entry, at) => parseFileEntry(entry, `${where}.files[${at}]`)),
     ...(card !== undefined && { card: parseCard(card, `${where}.card`) }),
+    ...(cab !== undefined && { cab: parseCab(cab, `${where}.cab`) }),
   }
 }
 
@@ -301,7 +313,7 @@ function decideAirport(
   const { code, name, version } = airport
   const files = sortedFiles(airport.files)
   return {
-    entry: { code, name, version, format: 1, ...listedFiles(files) },
+    entry: { code, name, version, format: 1, ...listedFiles(files), ...(airport.cab && { cab: airport.cab }) },
     change: {
       kind: 'release',
       code,

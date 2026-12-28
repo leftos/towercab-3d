@@ -28,6 +28,8 @@ export interface SceneryCardView {
   tag: string | null
   /** The start of the line under the name; null when the size is not known or is part of `status` */
   size: string | null
+  /** The line under the size, about the tower cab; null without one */
+  note: string | null
   status: string
   /** Percent of a queued or running install, else null */
   progress: number | null
@@ -116,12 +118,18 @@ function cardButtons(
   return installedVersion === null ? install : [...install, REMOVE]
 }
 
+function cabNote({ cab }: SceneryAirport): string | null {
+  if (!cab) return null
+  return cab.author === null ? 'Includes the tower cab' : `Includes the tower cab, by ${cab.author}`
+}
+
 /** Everything the card of an airport shows */
 export function describeCard(data: SceneryData, airport: SceneryAirport): SceneryCardView {
   const { code, name, listedSize } = airport
   const state = cardStateOf(data, code)
   const job = state === 'removing' ? undefined : data.jobs[code]
   const size = listedSize === null ? null : `${megabytes(listedSize)} MB`
+  const note = cabNote(airport)
   // An airport that is not listed goes by its code
   const spokenName = name === code ? code : `${code} ${name}`
   return {
@@ -130,10 +138,11 @@ export function describeCard(data: SceneryData, airport: SceneryAirport): Scener
     state,
     tag: TAGS[state] ?? null,
     size: state === 'downloading' || state === 'removing' ? null : size,
+    note,
     status: statusText(data, airport, state),
     progress: job ? progressOf(job) : null,
     buttons: cardButtons(state, airport, job),
-    label: [spokenName, size, SPOKEN_STATES[state]].filter((part) => part !== null).join(', '),
+    label: [spokenName, size, note, SPOKEN_STATES[state]].filter((part) => part !== null).join(', '),
   }
 }
 

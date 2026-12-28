@@ -2,7 +2,9 @@
 
 Official scenery is published as releases of `leftos/towercab-3d-scenery`, apart from app releases, by `scripts/scenery/publish.ts`. Each airport has its own release per version, tagged `{ICAO}-v{version}` (`KOAK-v1.0.0`), which holds that airport's files.
 
-The signed list `scenery-1.txt` has a release of its own, `list-{N}`, and names each airport's version and files. Only list releases are marked latest, so the repository's Latest badge shows the scenery list. What the app accepts in a list is in [architecture.md](architecture.md), "Official Scenery Store".
+The signed list `scenery-1.txt` has a release of its own, `list-{N}`, and names each airport's version and files, and its tower cab (`"cab": {}`, or `"cab": { "author": … }` when the manifest's cab names one; no key without a cab). An airport already published gains this only when its [version](#versions) is raised.
+
+Only list releases are marked latest, so the repository's Latest badge shows the scenery list. What the app accepts in a list is in [architecture.md](architecture.md), "Official Scenery Store".
 
 The script needs `gh` signed in with write access to that repository, and `pnpm install` done, since it signs with the Tauri CLI.
 

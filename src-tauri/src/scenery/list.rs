@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use minisign_verify::{PublicKey, Signature};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 use crate::scenery::fetch::{fetch_error, list_url, ScenerySource};
@@ -31,6 +31,7 @@ const LIST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_LIST_BYTES: usize = 4 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
 const MAX_CARD_BYTES: u64 = 150 * 1024;
+const MAX_AUTHOR_CHARS: usize = 60;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(super) struct SceneryList {
@@ -50,9 +51,11 @@ pub(super) struct ListedAirport {
     pub(super) files: Vec<ListedFile>,
     /// None when the list gives no card, or one that breaks a rule.
     pub(super) card: Option<ListedCard>,
+    /// None when the list gives no tower cab, or one that breaks a rule.
+    pub(super) cab: Option<ListedCab>,
 }
 
-/// An airport as the list has it, with its files and its card as they stand there.
+/// An airport as the list has it, with its files, card and cab as they stand there.
 #[derive(Deserialize)]
 struct PublishedAirport {
     code: String,
@@ -61,6 +64,7 @@ struct PublishedAirport {
     format: u32,
     files: Option<Box<RawValue>>,
     card: Option<Box<RawValue>>,
+    cab: Option<Box<RawValue>>,
 }
 
 impl TryFrom<PublishedAirport> for ListedAirport {
@@ -71,6 +75,8 @@ impl TryFrom<PublishedAirport> for ListedAirport {
     fn try_from(published: PublishedAirport) -> Result<Self, String> {
         let card = published.card;
         let card = card.and_then(|card| ListedCard::read(&published.code, &card));
+        let cab = published.cab;
+        let cab = cab.and_then(|cab| ListedCab::read(&published.code, &cab));
         let mut airport = Self {
             code: published.code,
             name: published.name,
@@ -78,6 +84,7 @@ impl TryFrom<PublishedAirport> for ListedAirport {
             format: published.format,
             files: Vec::new(),
             card,
+            cab,
         };
         if !airport.needs_newer_app() {
             let files = published
@@ -123,6 +130,48 @@ impl ListedCard {
             return Err("it has no valid checksum".to_string());
         }
         Ok(self)
+    }
+}
+
+/// Whether JavaScript's `trim` takes the character off, so the app, the publisher and the checker
+/// accept the same authors: the byte order mark is such a space, the next line character is not.
+fn is_javascript_space(c: char) -> bool {
+    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
+}
+
+/// The tower cab of an airport.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ListedCab {
+    pub author: Option<String>,
+}
+
+impl ListedCab {
+    /// Reads the cab of an airport. A bad one is logged and counts as none: a credit must not cost
+    /// the app the airport.
+    fn read(code: &str, published: &RawValue) -> Option<Self> {
+        let cab = serde_json::from_str::<serde_json::Value>(published.get());
+        cab.map_err(|e| e.to_string())
+            .and_then(|cab| Self::checked(&cab))
+            .inspect_err(|reason| {
+                tracing::warn!("[Scenery] Ignoring the listed cab of {code:?}: {reason}");
+            })
+            .ok()
+    }
+
+    fn checked(cab: &serde_json::Value) -> Result<Self, String> {
+        let cab = cab.as_object().ok_or("it is not an object")?;
+        let Some(author) = cab.get("author") else {
+            return Ok(Self { author: None });
+        };
+        let author = author.as_str().ok_or("its author is no text")?;
+        let author = author.trim_matches(is_javascript_space);
+        let is_one_line = !author.contains(['\r', '\n', '\u{2028}', '\u{2029}']);
+        if !(1..=MAX_AUTHOR_CHARS).contains(&author.chars().count()) || !is_one_line {
+            return Err("its author is not a text of 1 to 60 characters".to_string());
+        }
+        Ok(Self {
+            author: Some(author.to_string()),
+        })
     }
 }
 
