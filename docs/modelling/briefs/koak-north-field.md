@@ -1,6 +1,6 @@
 # Brief: KOAK North Field: twin vaulted hangars, Aviation Museum and Short Solent
 
-Issue TC3D-579 (Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat). What these models need beyond the [look guide](../../scenery-art-direction.md) and the dossier's two chapters ["North Field"](../dossiers/koak.md#north-field-twin-vaulted-hangars).
+Issues TC3D-579 (Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat) and TC3D-742 (Model KOAK: hangar B on its own, and the number 8 on hangar A). What these models need beyond the [look guide](../../scenery-art-direction.md) and the dossier's two chapters ["North Field"](../dossiers/koak.md#north-field-twin-vaulted-hangars).
 
 Read [the modelling guide](../README.md) and [the KOAK lessons](../koak.md) before the first script. Where a number here differs from the dossier, this brief wins. Read "Both models", then the part for yours.
 
@@ -9,16 +9,16 @@ Read [the modelling guide](../README.md) and [the KOAK lessons](../koak.md) befo
 - **M** comes from three ground photos of 8 October 2017, one frame of the FAA film (published 26 August 2021) and three film frames of 15 March 2026. Their cameras were solved again; "Stills" gives the error at both ends of each building.
 - **No number comes from Esri, Google or Bing.** The app's satellite picture was looked at, never measured.
 - Where a photo disagrees by less than the stated error, build the number. Report a larger miss with its size and build the number meanwhile.
-- **Exteriors only.** No name, letter, number, logo, flag or registration, and nothing in its place. No vehicle, container, fence, plant or aerial. No aircraft but the Solent.
+- **Exteriors only.** No name, letter, number, logo, flag or registration, and nothing in its place, but for the 8 on hangar A. No vehicle, container, fence, plant or aerial. No aircraft but the Solent.
 
 # Both models
 
-## Two GLBs, three places
+## Three GLBs, three places
 
-| | Twin hangar | Museum with Solent |
+| | Twin hangars | Museum with Solent |
 |---|---|---|
 | Script in `scripts/scenery/koak/` | `north_field_hangar.py` | `aviation_museum.py` |
-| GLB in `scenery/KOAK/` | `north-field-hangar.glb`, used twice | `aviation-museum.glb` |
+| GLB in `scenery/KOAK/` | `north-field-hangar-a.glb`, `north-field-hangar-b.glb` | `aviation-museum.glb` |
 | Ids | `north-field-hangar-a`, `north-field-hangar-b` | `aviation-museum` |
 | Origin, u 0, v 0 | A **37.735334, -122.216664**; B **37.734110, -122.215655** | **37.733177, -122.212173** |
 | Blender +X is **u**, bearing | 56.8, from the runway side to Earhart Road | 69.9, along the hangar toward the road |
@@ -29,9 +29,10 @@ Read [the modelling guide](../README.md) and [the KOAK lessons](../koak.md) befo
 | Skirt | All outside walls to h -5.0 | The same; the Solent's wheels to h -0.6 |
 
 - **The hangars' origin is 0.27 m farther to v negative than the dossier's.** With it the roof is a mirror image in v as well as in u (L). "|u|" and "|v|" mean both sides.
-- **Why one GLB twice:** the vaults of A and B agree within 0.05 m, and the drawn ground under them differs by 0.04 m with flattening on and 0.14 m with it off.
+- **Why two GLBs from one script:** the vaults of A and B agree within 0.05 m, and so do hoods and door leaves. What differs is in one table: annexes, windows and doors of the long sides, louvres, the paint of the south-east doors, the number.
+- The ground drawn under the two differs by 0.04 m with flattening on and 0.14 m with it off.
 - **Why museum and Solent share one:** the drawn ground under them differs by 0.03 m at most, flattening on and off, and the Solent's tail hangs over the hangar's eave. Build the Solent in functions of its own, so that it can be taken out alone.
-- Whoever installs writes both entries of the hangar, each with `modelFile` `north-field-hangar.glb`. The scenery check and the publisher accept a shared file. `remove` in `common/manifest.py` would delete the file for both: do not call it for one of them.
+- **Each hangar's entry names its own file.** Ids, places and `replaces` stay as they are. The shared `north-field-hangar.glb` goes to the recycle bin with `trash` once both new files are installed, and nothing names it afterwards.
 
 ## The drawn ground
 
@@ -63,7 +64,7 @@ The controller's eye is at 39.71 m with flattening on, the default, and at 41.83
 | Solent | the same | the same | 1,710 m, 29.0 | 33 and 145 px | 0.97 and 4.3 |
 
 - All of it lies 1.7 to 2.5 degrees below the horizon.
-- **A post of the cab stands before hangar B,** on bearings 18.4 to 20.0 (D). It hides most of B's south-east front from the default place. A is clear of every post, so **A is the hangar the controller knows.**
+- **A post of the cab stands before hangar B,** on bearings 18.4 to 20.0 (D). It hides most of B's south-east front from the default place. A is clear of every post, so **A is the hangar the controller knows.** Of B the post leaves free the runway side with its taller box, all but its last 8 m, and the outer two thirds of the eastern red door, bearings 20.0 to 20.6 (worked out from D).
 - **The museum and the Solent stand in plain view in the app.** In reality sheds hide them up to 6 or 7 m. The app draws those sheds about 3 m high, and only what is under h 1 to 2 is hidden (D). What the dossier says of the real view does not hold in the app.
 - **Seen from the cab:** runway sides, south-east fronts, all roofs but their far slopes; the museum's west gable, south wall and roof. **Never:** the hangars' north-west fronts and road sides, the museum's north and east sides.
 - **A pilot** at the place of still T2, on the taxiway by the parallel runways, sees B from 540 m and A from 640 m, runway side and south-east front together.
@@ -71,7 +72,7 @@ The controller's eye is at 39.71 m with flattening on, the default, and at 41.83
 | Order | From the cab | From the taxiways |
 |---|---|---|
 | 1 | Two white groups of humps, four large vaults each | The arched fronts with dark red rims |
-| 2 | One dark red door on A | The red door, 39 m wide, beside a white one |
+| 2 | One dark red door on A, the edge of another on B | A's red door, 39 m wide, beside a white one; two red ones on B |
 | 3 | A low bow with a stripe of roof light, and a white cross before it | The white runway side in two steps, with a dark red line at each |
 | 4 | The Solent's fin | The Solent, once past the sheds |
 
@@ -86,20 +87,29 @@ The look guide's rule: the edge of a hidden face shows through what hides it whi
 | **Runway side's lean-to behind the hood's end** | 0.089 to 0.096 | The end wall, 2.5 m | Dashes at 60 degrees | **Wedge 2** |
 | Small vault behind a large one | 0.035 at the crown, 0.35 at the eave | The large vault, 16 to 21 m | None: limit 0.025 to 0.033 | As it is |
 | Middle roof behind a large vault | 0.10 | 30 m | None: limit 0.018 | As it is |
-| Folded roof's first slope | under 0 | | Faces away | As it is |
+| Folded roof's first slope, A | under 0 | | Faces away | As it is |
+| B, taller box, outer and inner slope | 0.100 and 0.130 | Nothing within 6 m; the south vault's corner beyond 12 m | None: limit 0.04 | As it is |
+| B, strip beside the box | 0.089 | The south vault, 7 m and more | None: limit 0.07 | As it is |
+| B, low part, inner | -0.027 to -0.028 | | Faces away | As it is |
+| **B, low part, outer, level** | 0.039 to 0.041 | The lean-to's roof before it, 0.34 m higher at the wall: at most 3.3 m | Inside the limit, 0.15 | **As it is:** a white roof behind a white roof. Its place goes into `DASHES_LEFT` once the stills clear it |
+| **B, shelter's roof** | 0.000 as measured, a fall of 0.0684 | The low part's edge | On the limit | **Fall 0.0763,** as in the table: -0.007 to -0.008, faces away, and nowhere over 0.03 m off the lidar |
+| B, all roofs of the road side | | The vaults, over 6 m | None | As it is |
 | Museum, dormer roof | under 0 | | Falls inward | As it is |
 | Museum, bow, roof light | | No parapet, no rim | None | As it is |
 
 - **Wedge 1,** at both hoods: the strip |u| to 5.0 starts at the hood's inner edge as a level line at h 10.42 and falls in straight lines to the middle roof 6.0 m farther in, at |v| 27.85. Its angle is then -0.08 to 0.02, so it hides no edge.
-- **Wedge 2,** at three of the four ends of the lean-tos: the roof rises toward the hood's back wall by 0.20 per metre over its last 4.0 m, |v| 29.85 to 33.85. The outer 0.3 m along the eave, from |u| 49.9, stays as it is, so the red eave line is straight; a steep small face, |u| 49.6 to 49.9, joins the two. With 1.0 m left level, 0.7 m of roof stayed behind the end wall. Angle -0.03 to -0.05.
+- **Wedge 2,** at three of the four ends of the lean-tos, on A and B alike: the roof rises toward the hood's back wall by 0.20 per metre over its last 4.0 m, |v| 29.85 to 33.85. The outer 0.3 m along the eave, from |u| 49.9, stays as it is, so the red eave line is straight; a steep small face, |u| 49.6 to 49.9, joins the two. With 1.0 m left level, 0.7 m of roof stayed behind the end wall. Angle -0.03 to -0.05.
 
-  Not at the north end of the runway side: the cab sees that lean-to whole, and a wedge there stood out as a paler patch at 15 degrees. The stills from the cab at 60 and 15 degrees show no dash without it.
+  Not at the north end of the runway side: the cab sees that lean-to whole on both hangars, and a wedge there stood out as a paler patch at 15 degrees. The stills from the cab at 60 and 15 degrees show no dash without it.
 - Both wedges are `roof_white`. They stand where nobody sees the real roof but from the air. That is accepted (S).
 - **No parapet and no upstand anywhere:** the lidar shows none. Every roof plane begins at the top of its own wall.
+- **B needs no third kind of wedge.** The angles above are worked out for flattening on and off, eye h 70.24 and 72.56; gate 3 measures them on the file.
 - **No roof runs on under or behind another mass.** Where a lower roof meets a higher wall it ends 0.03 m inside. The small vaults and the middle roof end so in the large vaults' inner gables; the bow is cut out under roof light and dormer.
 - What ends inside another shape goes on down to its own foot under the ground.
 
-# Twin hangar
+# Twin hangars
+
+What stands here holds for A and B alike unless a line names one of them.
 
 ## Ten things that must be right
 
@@ -107,12 +117,12 @@ The look guide's rule: the edge of a hidden face shows through what hides it whi
 2. **Flat arcs:** each large vault rises 5.3 m over 40 m. Never half circles, never an ellipse.
 3. **A dark red line on every edge:** arches, eaves, hoods, annexes. It is thin, and it is what draws the building from 300 m.
 4. **The hood over the doors slopes outward,** 0.55 m over 1.7 m, and runs straight across the whole front.
-5. **On the south-east front the runway-side door is dark red, the other one white.**
+5. **South-east front: on A the runway-side door is dark red and the other one white, on B both are dark red.**
 6. Two openings of 39.5 m, one centred under each vault, white wall between them and at both ends.
 7. **Eight leaves in each opening, stepping back to the middle and out again.**
 8. The runway side goes up in two steps: a low white annex, then the long wall under the vault's eave.
-9. **Between the two low annexes the roof is folded:** two small gables and a tiny third one toward the runway.
-10. Ribbed sheet everywhere, upright, 0.305 m from rib to rib. No number, no badge.
+9. **Between the two low annexes, on A, the roof is folded:** two small gables and a tiny third one toward the runway. **On B a taller white box stands there,** and beside it the wall is bare down to the ground.
+10. Ribbed sheet everywhere, upright, 0.305 m from rib to rib. **On A a white 8 on a red square at each end of both fronts.** B has none.
 
 ## Roofs
 
@@ -174,14 +184,16 @@ Two openings in each front, |u| **5.1 to 44.6** (M, 0.4 m on both fronts).
 - Each step and jamb is an upright face in the leaf's paint, **lit by the normal of the front**, at tone 0.30 in the south-east front and 0.55 in the north-west one, since the app's sun shines through the building.
 - In the photos each joint of the near half is a dark line 0.15 to 0.2 m wide. Leaves 4 and 5 meet in one plane: a line 0.10 m wide at tone 0.72, as dark in all as the 0.05 m at 0.45 of the photos, which broke up from 1 km.
 - Leaves run up 0.05 m behind the fascia's foot, to the hood's underside, and down into the skirt. The underside rises 0.1 m inward. Soft shade under it: tone 0.65 at the head, gone 0.7 m lower on leaves 1 and 8, 1.3 m on 4 and 5.
-- **Paint:** the south-east opening at u negative is `door_red`. The other three are `wall_white`, ribbed like the wall.
-- One small door, 1.0 by 2.65 m, in the north-west front, u 43.4 to 42.4, a flush `dark_gap` cell at tone 1.3 (M).
+- **Paint:** the south-east opening at u negative is `door_red` on both, the one at u positive on B alone. The others are `wall_white`, ribbed like the wall. On the film of 2021 both of B's have L\* 37 to 41 beside a wall at 72, like A's.
+- One small door, 1.0 by 2.65 m, in the north-west front, u 43.4 to 42.4, a flush `dark_gap` cell at tone 1.3 (M on A). B gets the same: no photo shows its north-west front (S).
 
-**In the arches of the south-east front only:** a long louvre in each, h 12.1 to 13.1, u 22.1 to 28.2 and u -26.7 to -23.1 (M, 0.2 m). Both alike: a dark line, 0.18 m wide above and below and 0.10 m at the sides, round a field in the wall's paint at tone 0.68, with a thin line across it. Flush cells. In the photo of 2017 the field is as pale as the wall; in the film of 2021 both louvres are darker than their arch.
+**In the arches of the south-east front only.** On A a long louvre in each, h 12.1 to 13.1, u 22.1 to 28.2 and u -26.7 to -23.1 (M, 0.2 m). **On B one alone, in the runway-side arch,** h 12.8 to 13.8, u -27.2 to -22.6 (M on the film, 0.4 m).
 
-**Lamps over the doors,** north-west front: nine over each opening, at |u| 5.6 to 44.4 every 4.85 m, middle at h 9.75, |v| 35.7 (M, 0.2 m). A box 0.45 m wide, 0.29 high and 0.27 deep, `plant_grey`, its lower front edge a lens 0.45 by 0.25 m. In the photo the nearest heads are pale, 0.35 to 0.55 m wide and as high as the fascia. The south-east front has only specks there: left out.
+All alike: a dark line, 0.18 m wide above and below and 0.10 m at the sides, round a field in the wall's paint at tone 0.68, with a thin line across it. Flush cells. In the photo of 2017 the field is as pale as the wall; in the film of 2021 all three are darker than their arch, by 15 L\* on A and 13 on B. B's other arch is plain there: 73 to 74 all over.
 
-## Annexes, as on hangar A
+**Lamps over the doors,** north-west front: nine over each opening, at |u| 5.6 to 44.4 every 4.85 m, middle at h 9.75, |v| 35.7 (M, 0.2 m). A box 0.45 m wide, 0.29 high and 0.27 deep, `plant_grey`, its lower front edge a lens 0.45 by 0.25 m. In the photo the nearest heads are pale, 0.35 to 0.55 m wide and as high as the fascia. The south-east front has only specks there: left out. B gets the same eighteen (S).
+
+## Annexes of hangar A
 
 | Part | Plan, u and v | Roof | Basis |
 |---|---|---|---|
@@ -198,10 +210,9 @@ Two openings in each front, |u| **5.1 to 44.6** (M, 0.4 m on both fronts).
 | Folded roof, h | 4.16 | 3.79 | **5.63** | 4.46 | 4.87 |
 
 - Eaves stand 0.30 m out, to |u| 50.2, with a flat underside that rises 0.05 m to the wall. The folded roof's front wall follows the folds.
-- **Hangar B gets the same annexes.** Its real runway side differs: a taller box, u -45 to -34, v -6 to 14, h 6.7 to 7.7, and no annex north of it. From the cab that is 19 by 3 pixels at 60 degrees, half of it beside the cab's post.
 - Containers and sheds along A's runway side are left out: NAIP shows them changing between 2018 and 2024.
 
-**Windows,** flush cells of `glass` with a frame 0.08 m wide in the image, h 1.35 to 2.60:
+**Windows of hangar A,** flush cells of `glass` with a frame 0.08 m wide in the image, h 1.35 to 2.60:
 
 | Side | Middles, 1.05 m wide unless said | Basis |
 |---|---|---|
@@ -214,6 +225,91 @@ Two openings in each front, |u| **5.1 to 44.6** (M, 0.4 m on both fronts).
 
 - Road side: a door 1.0 by 2.1 m at v 26.0 under a small canopy, v 24.9 to 26.7, 1.0 m out, 0.10 m thick, its top at h 2.75 at the wall and 2.50 outside (M).
 - Every other wall is plain. No window is invented on a wall the cab sees but the four mirrored ones.
+
+## The number on hangar A
+
+**Four badges, one on each end wall of both fronts** (M: two on `h14.jpg`, two on `h16.jpg`). Each is a white 8 on a dark red square.
+
+| | Build | Read, four badges |
+|---|---|---|
+| Square | **1.83 m** wide and high | 1.76 to 1.93 wide, 1.81 to 1.93 high |
+| Its middle | \|u\| **47.35**, h **7.90** | \|u\| 47.27 to 47.40, the farthest 47.85; h 7.83 to 7.97 |
+| The 8 | 1.10 wide, 1.42 high, in the middle | 1.08 to 1.11; 1.42 and 1.43 |
+| Its stroke | 0.23 level, 0.25 at the sides | 0.20 to 0.25; 0.24 to 0.27 |
+
+- **Shape:** two rounded rectangles 1.10 by 0.825 m with corners of radius 0.40, middles 0.2975 m over and under the badge's, so that they share the middle stroke. Two holes 0.60 by 0.365 m, corners 0.18, on the same middles. It is its own mirror image both ways, so no front can show it reversed.
+- **A flush cell of the end wall with a picture on it, not raised and not cut.** The real one is a flat panel, under 0.01 m proud, which the look guide's size test puts in the colour. Its strokes as geometry would be 0.7 of a pixel from the cab at 15 degrees and crawl.
+- **Picture:** 512 pixels for 2.00 m, 256 a metre. The red fills it to its edges, and the cell shows the middle 1.83 m, so a shrunk picture mixes red with red at the border. No ribs, no relief.
+- **Material `badge`,** used on nothing else: the picture, roughness 0.60, reflection 0.3 like the other reds, tone 1. Red in the picture `#B15A5C`, the trim's. White `#D2D3D1`, which is `wall_white` at 0.94, as light as ribbed wall on average.
+- **Targets in sun:** red L\* 26 to 38, C\* 30 to 45, within 4 L\* of the red door; the 8 within 4 L\* of the wall beside it. In shade red 9 to 18, never paler than the fascia over it.
+
+  The photos bear out one paint for both: on `h16.jpg` the badge has L\* 12 to 13 where rim and fascia have 15 to 18, on `h14.jpg` 37 to 39 with the fascia at 42. Its bluer red there is the photo's own, whose colour is coarser than its light.
+- **From the cab only the two on the south-east front are seen.** Worked out with the app's four samples to a pixel:
+
+| | 60 degrees | 15 degrees |
+|---|---|---|
+| Size | 1.2 by 1.7 pixels | 5 by 7.5 |
+| It reads as | A faint red speck | A red square with a pale middle, not as a number |
+| Darkest pixel under the wall, L\*, over 32 places of the pixel grid | 8 to 18, so it never vanishes | 22 to 34 |
+| Largest change of a pixel, eye 0.5 m aside | 10 | 2.5 |
+| The same with the 8 cut as cells | 29 | 17 |
+
+- Nothing is enlarged for the cab. At 15 degrees a stroke of the 8 is 4 pixels wide from 400 m and 1.7 from 1 km.
+
+## Hangar B's own annexes
+
+Everything under "Roofs", "Walls and red lines" and "Doors" stands on B too. Its annexes, built up from the lidar of B alone. Half its returns lie within 0.03 m of each roof given here, and within 0.05 m of the lean-tos, which keep A's fall.
+
+| Runway side | Plan, u and v | Roof, h | Wall under it |
+|---|---|---|---|
+| **Taller box** | edge u -45.1, to -34.05; v -5.6 to 14.35 | **6.63** at u -45, **7.09** at -39.3, **7.73** at -34.05, straight between; the same along v | u -44.87; south v -5.45 |
+| Strip beside it | u -45 to -34.05; v -9.7 to -5.45 | 4.43 at u -45 to 5.13 at -34.05 | none of its own in sight |
+| Low part, inner | u -45 to -34.05; v -14.3 to -9.7 | along v 4.90 at -14.3 to 4.28 at -9.7, at u -39.6; along u 0.022 per metre higher toward the middle | none in sight |
+| Low part, outer | edge u -50.2; v -14.3 to -9.45 | **4.56**, level | u -49.87 |
+| **Shelter** | edge u -49.8, to -45; v -9.45 to -4.6 | 4.16 at v -9.45 to 3.79 at -4.6 | u -49.72; north v -4.75 |
+| Lean-to, south | v -33.85 to -14.3 | A's | A's |
+| Lean-to, north | v **19.35** to 33.85 | A's | A's; south end v 19.4 |
+
+- **The long wall stands free from v 14.35 to 19.35,** u -44.9, from the ground to the eave at 9.67. North of the shelter the box's own wall comes down to the ground.
+- **The box's roof is seen whole from the cab,** and its two slopes are no step: one soft bend at u -39.3.
+
+| Road side | Plan, u and v | Roof, h | Wall under it |
+|---|---|---|---|
+| Lean-to, north | v **19.35** to 33.85 | A's | A's |
+| Canopy | u 44.95 to 46.85, v 14.4 to 17.75; 0.10 m thick | 2.96 at the wall, 2.49 outside | at its north end one, v 17.3 to 17.4, to the ground |
+| Low roof, north | edge u 42.1; v 9.65 to 14.35 | along v 4.43 to 5.11 | u 41.9 |
+| **Low roof, middle** | edge u 41.3, v -4.4 to 3.9; edge **42.3**, v 3.9 to 9.6 | 5.56 - 0.0805 (u - 34.2): 4.99 and 4.91 at the edges | u 40.87; 41.88 |
+| Low roof, south | edge u 41.0; v -9.4 to -4.4 | 4.84 - 0.0533 (u - 34.2): 4.48 at the edge | u 40.87 |
+| Low roof beside the lean-to | u 34.05 to 45; v -14.3 to -9.4 | along v 5.09 at -14.3 to 4.14 at -9.4 | north v -9.25, from u 40.87 to 45 |
+| Lean-to, south | v -33.85 to **-9.35** | A's | A's; north end v -9.3 |
+| **Booth** | u 47.3 to 50.2, v -9.35 to -6.5 | 3.13 at u 47.3 to 2.87 at 50.2 | u 49.95, north v -6.65 |
+| Link between booth and yard | u 45 to 47.3, v -9.35 to -7.3 | 2.69, level | north v -7.3 |
+
+- **Open to the ground:** u 42.3 to 50 from v -6.5 to 19.35, but for the canopy. The long wall stands free there from v 14.35 to 19.35, at u 44.9. NAIP and the lidar show parked cars, a fence with tanks and switch boxes, v 10 to 18: left out.
+- **Red eaves** 0.27 m deep on every edge of these roofs that is in sight, the box's south edge and the slanting east edge of the north roof among them. Booth 0.20 m. The canopy has none: a plain pale edge.
+- **Red foot band:** on the road side's northern lean-to and the end wall beside it, to h 0.52 (M, 0.53 to 0.60 on `h13.jpg`), and on the north-west front's end walls as on A (S). Nowhere else on B: film and photo show white to the ground.
+
+**The runway-side roofs of B are greyer than the rest.** Box, strip, low part, shelter and southern lean-to have 0.75, 0.93, 0.83 and 0.78 of the light of the middle roof in the NAIP pictures of 2018, 2020, 2022 and 2024. On A the same parts have 0.95 to 1.11, and so has B's northern lean-to. Build them in `roof_white` at tone **0.83**, about 5 L\* darker.
+
+**Openings of hangar B,** flush cells. Panes of `glass` have their frame in the picture.
+
+| Where | What | Basis |
+|---|---|---|
+| Runway side, southern lean-to and low part | **Seven** windows 1.05 m wide, h 1.35 to 2.60, middles v -31.5, -27.3, -25.0, -22.8, -20.5, -14.7, -10.7 | M on the film, 0.5 m; h as on A. A truck hides v -19 to -16 |
+| Box, under its eave | **Three**, 1.05 m wide, h 4.70 to 5.95, middles v -2.2, 3.1, 7.8 | M, 0.5 m |
+| Box, low down | One, h 0.95 to 2.20, middle v 3.1 | M, 0.5 m |
+| Box, south wall over the strip | Two, 1.05 m wide: middle u -43.9, h 4.95 to 6.20; u -38.8, h 5.10 to 6.35 | F, two blurred dark fields |
+| **Shelter, front** | `dark_gap` at tone 0.7, v -9.25 to -6.2, h 1.60 to the eave; white below it and beside it | M, 0.5 m; what it is F |
+| Road side, northern lean-to | Windows, h 1.40 to 2.65, middles v 22.95, 26.2 and 27.3; one 1.35 m wide, h 1.08 to 2.66, middle 31.4 | M, 0.15 m |
+| Low roof, middle | Flat windows, h 1.98 to 2.65: 1.15 m wide at v -3.15 and -1.7; 2.30 wide at v 2.4 and, in the wall at u 41.88, at v 7.8. A door 0.8 m wide, h to 2.3, at v 0: `wall_white` at 0.75 | M, 0.2 m |
+| The same, u 41.88 | A double door v 4.75 to 6.35, h to 2.32, `dark_gap` at tone 1.0. Over it a hood v 4.3 to 6.45, 0.5 m out, 0.10 m thick, top 2.65 at the wall and 2.55 outside, `wall_white` | M; how far out S |
+| Low roof, south | Flat windows 1.15 m wide, h 1.92 to 2.59, at v -7.95 and -5.4 | M, 0.2 m |
+| Road side, southern lean-to | A's two windows at v -27.4 and -25.2 and its red door at -22.1, all measured on B. A shut hatch v -12.6 to -11.6, h 1.70 to 2.50, `wall_white` at 0.50 | M, 0.2 m; bush hides v -20.5 to -14 |
+| Booth | East wall, v -8.3, 0.95 m wide; north wall, middle u 48.7, 2.05 wide; both h 1.27 to 2.37 | M, 0.2 m |
+
+- **The shelter is a closed body with a dark field, not a hollow one.** The real one is open under its roof, with something pale and 1.5 to 2 m high in it. The app's sun shines through roofs, so a true hollow would show a lit wall where the film has the darkest spot of the runway side: L\* 32 beside 80.
+- A small dark mark under the eave at the box's north end may be a fourth window or a pipe: left out. A's door, canopy and pale field on the northern lean-to are not on B.
+- **No number on B.** The film shows a dark square on both ends of its south-east front, where A has its 8, but no picture lets it be read. Nothing stands in its place.
 
 # Museum with Solent
 
@@ -315,14 +411,14 @@ Distances **x** run back from the nose, **b** to the side of the axis, h from th
 
 All opaque and single-sided, metallic 0. "Sun" and "shade" are L\* on the app's screen at 13:00, worked out with the guide's 0.58 for sun and 0.185 for shade through the tone curve. At this airport the same white paint measured 70 and the same roof 60 to 65. Judge colour in the app only, and change only the base that misses.
 
-**Twin hangar: eight**
+**Twin hangars: eight on B, nine on A, which has `badge` besides ("The number on hangar A")**
 
 | Material | Used on | Base | Rough | Sun | Shade |
 |---|---|---|---|---|---|
 | `wall_white`, ribbed | All walls, white doors | `#D8D9D7` | 0.55 | 60 to 73 | 30 to 42 |
 | `roof_white` | Vaults, roofs, wedges; hoods at 0.62 | `#D9DAD8` | 0.90 | 60 to 72, never over 80; hoods 48 to 60 | |
 | `trim_red` | Red lines, foot band at 0.80, road-side door | `#B15A5C` | 0.60 | **26 to 38, C\* 30 to 45** | 9 to 18 |
-| `door_red` | The red door | the same | 0.60 | the same | the same |
+| `door_red` | The red doors, one on A and two on B | the same | 0.60 | the same | the same |
 | `glass` | Windows | `#161C20`, frames `#8F9498` | 0.15 | 4 to 25 | |
 | `dark_gap` | Louvres, small door | `#3A3C3E` | 0.90 | under 10 | |
 | `plant_grey` | Lamp boxes | `#B9BDBF` | 0.65 | 50 to 60 | |
@@ -362,7 +458,7 @@ All opaque and single-sided, metallic 0. "Sun" and "shade" are L\* on the app's 
 
 - **Trap: the sign's red is not the trim's red in a small picture.** Read a line of 0.4 m only where it is over 5 pixels wide; at 3 pixels sky and wall mix in, and it reads L\* 42 with C\* 19.
 - Before trusting a bar's width or a trim's tone, measure it in photo and model with the same camera, column by column.
-- Weathering: soft tone differences of 2 L\* at most from sheet to sheet. The rust specks on hangar B are left out, since the model serves both.
+- Weathering: soft tone differences of 2 L\* at most from sheet to sheet. The rust specks on B's vault at the east corner and the dark line along the crown of its south one, which NAIP shows, are left out: the look guide allows no rust and no hard-edged stain.
 
 ## Images
 
@@ -373,6 +469,8 @@ All drawn by the script; record that as the source.
 | Hangar | 4 | Ribs, relief: 16 upright ribs in 4.88 m, strength 0.18 (0.25 at most); ribs, colour, walls only: the groove at 0.84 of the crest, on the sheets; sheets, colour, roofs only: 0.98 m wide, 1.5 L\* apart; window with its frame |
 | Museum | 4 | Ribs, relief: 16 ribs in 1.22 m; roof seams, colour: 4 seams in 4.20 m, 0.03 m wide at 0.92; panes and curtains; the Solent's windows and windscreen |
 
+- **Hangar A has a fifth image, the number.** Its other four stay byte for byte as they landed.
+- **Hangar B has four.** Its window image holds, in the quarter where A has the tall window that B lacks, a flat one of 1.15 by 0.67 m: one dark pane with an upright bar in the middle and the same frame. A window 2.30 m wide is two of them side by side.
 - Sixteen ribs halve evenly down to flat, and at 4 pixels a metre from the cab they must be flat. If stripes crawl there, weaken the relief, never the count.
 - Tangents on the two ribbed materials alone. `door_red` has no relief: the photos show flat sheet.
 
@@ -402,17 +500,22 @@ All drawn by the script; record that as the source.
 - **Nothing else is hidden.** These stay: way/244726084, the hangar west of A; way/468796762, a small building 80 m from A at the road; way/468788404 and way/468788439, the sheds before the museum; way/468788389. The museum's ground, way/1293222528, is no building.
 - **The satellite picture shows the museum's other aircraft flat on the ground,** with their shadows, and the Solent under the model, where it fits. Accepted; report it with a still.
 
-**Version:** main holds 1.2.0, and the tower cab on `feat/scenery-cab` brings 1.3.0. Read the manifest you land on and raise its middle number by one: **1.3.0** if these land first, **1.4.0** if the cab has. If the museum lands apart from the hangars and nothing was published between, both share one number. `install` never lowers a version, so give the script the new one. See [scenery publishing](../../scenery-publishing.md).
+**Version:** main holds **1.3.0** since the twin hangars landed, and it is not published. The museum and the two hangars of their own share that number as long as nothing was published between. If 1.3.0 is public by then, or the manifest you land on holds a higher number that is, raise the middle number by one. `install` never lowers a version, so give the script the new one. See [scenery publishing](../../scenery-publishing.md).
 
-Every other entry, the GLBs beside them, `cameraPosition` and `card.webp` stay byte for byte.
+Every other entry, the GLBs beside them, `cameraPosition` and `card.webp` stay byte for byte. In the two hangars' entries only `modelFile` changes.
 
 # Building
+
+**Hangars:** `north_field_hangar.py` stays one script. It builds, measures, renders and installs A and B in one run. What differs goes into one record per hangar: annexes, cells, red openings, louvres, canopy, badges, places left to gate 3. No function asks for a hangar's name.
+
+**On hangar A nothing moves.** Beside the landed file each triangle outside the four end walls is the same, in place, normal, picture coordinates, tone and material, and so are the four images.
 
 **Start from** `common/shell.py`: `profile` for vaults, bow, folds and hoods, `block` with heights as functions for the lean-tos, `wall` for flush cells. `prism` and `pillar` in `common/mesh.py` serve engines, wheels and flue; the hull is a stack of rings, as `stack` in `scripts/scenery/koak/tower.py` does it. `common/` stays unchanged; a missing helper goes into the building's script.
 
 ## Traps to expect
 
-- **Mirroring turns faces inside out.** Mirror the points and turn the order of the corners. Hangar A is not symmetric: annexes, red door and louvres are.
+- **Mirroring turns faces inside out.** Mirror the points and turn the order of the corners. Annexes, red doors, louvres and windows are not mirrored, on neither hangar.
+- **`Annex` knows one wall and one edge.** It takes the wall from `ANNEX_WALL` and the eave from `ANNEX_EDGE`. B's roofs have five edges, so each strip needs its own two. Where two roofs meet at u 45 at different heights, build two shapes and let the inner one end 0.10 m inside the lean-to: one section cannot hold an upright step.
 - **Two shapes that share a whole edge fail the check for open edges.** Large and small vaults, hoods and lean-tos all meet in edges: let one end 0.03 m inside the other.
 - **The rim is 0.05 m proud on a wall 0.65 m behind the hood's inner edge.** Its feet end inside the hood.
 - **Leaf steps of 0.21 m** are 0.8 of a pixel at 15 degrees from the cab. If they crawl, bring the step's tone closer to the leaf, never leave the step out.
@@ -425,7 +528,8 @@ Every other entry, the GLBs beside them, `cameraPosition` and `card.webp` stay b
 
 | GLB | Triangles, aim; limit | MB, aim; limit | Materials | Images |
 |---|---|---|---|---|
-| Hangar, drawn twice | 5,000; 40,000 | 0.6; 2 | 8 | 4 |
+| Hangar A | 5,900; 40,000 | 0.5; 2 | 9 | 5 |
+| Hangar B | 6,500; 40,000 | 0.5; 2 | 8 | 4 |
 | Museum with Solent | 9,000, of them the Solent 5,500; 40,000 | 0.8; 2 | 10 | 4 |
 
 # Stills
@@ -438,14 +542,14 @@ The pictures lie in `X:/dev/towercab-3d.wt/_kept/koak-578/dossier`. Nothing of t
 
 | Still | Camera | Compare with; error near and far |
 |---|---|---|
-| **T1. From the cab, day, dusk, night** | A: eye -1350.0, -1220.3, 70.28, aimed at 0, 0, 6, 60 and 15 wide; B: eye -1350.1, -1057.9, 70.24, aimed at 0, 0, 6, 15 wide | The ten things. **The main view** |
+| **T1. From the cab, day, dusk, night** | A: eye -1350.0, -1220.3, 70.28, aimed at 0, 0, 6, 60 and 15 wide; B: eye -1350.1, -1057.9, 70.24, aimed at 0, 0, 6, 15 wide; **both: A's eye, aimed at 0, -81, 6, 15 wide** | The ten things. **The main view** |
 | **T2. Both from the taxiway** | Solved: A: eye -444.1, -462.3, 1.2; B: eye -444.1, -299.9, 1.2. Yaw 13.56, pitch 6.67, roll 1.83; focal 2046; 3840 by 2160; crop 280, 1180, 1420, 1340 | [FAA film](https://www.youtube.com/watch?v=cj-ifgjw68w), `vids/faan2.mp4` at 3.8 s. B, near: foot of the south corner 1154, 1299: 4 px; far end 1377, 1269: 1. A, near: 541, 1237: 2; far: north-west top 308, 1233: 5; red door's edges 560 and 691: 3 and 2. 3.4 to 4.3 px a metre |
-| **T3. South-east front** | Solved, A: eye 86.28, -146.54, 3.37; yaw 119.77, pitch 4.07, roll 0.06; focal 1458.1; 1200 by 800; crop 0, 350, 1000, 560 | `mur/h14.jpg`, 8 October 2017. Near end, hood 903, 421: 3 px; far end, hood 39, 446: 1, foot 39, 529: 4. Arches, 15 points: 3 at most |
-| **T4. North-west front and road side** | Solved, A: eye 74.03, 72.83, 1.62; yaw -126.79, pitch 0.70, roll 1.20; focal 958.4; 1200 by 800; shift 0.1152, 0.1368 | `mur/h16.jpg`. Far ends: hood 1170, 514 and 31, 488: 1 px each. **Near corner: 7 px at the hood 395, 401, 9 at its foot 400, 607:** the photo was straightened by hand. Trust the far two thirds |
-| **T5. Road side of B** | Solved, B: eye 109.09, 33.78, 2.53; yaw -151.50, pitch 5.78, roll 0.11; focal 1102.0; 1200 by 800; shift 0.0786, 0.0059 | `mur/h13.jpg`. Near end, hood 1139, 363: 4 px, 1103, 352: 5; far end 84, 422: 1. Low parts in the middle differ, since the model has A's |
+| **T3. South-east front** | Solved, A: eye 86.28, -146.54, 3.37; yaw 119.77, pitch 4.07, roll 0.06; focal 1458.1; 1200 by 800; crop 0, 350, 1000, 560 | `mur/h14.jpg`, 8 October 2017. Near end, hood 903, 421: 3 px; far end, hood 39, 446: 1, foot 39, 529: 4. Arches, 15 points: 3 at most. **The two badges:** middles within 0.12 m |
+| **T4. North-west front and road side** | Solved, A: eye 74.03, 72.83, 1.62; yaw -126.79, pitch 0.70, roll 1.20; focal 958.4; 1200 by 800; shift 0.1152, 0.1368 | `mur/h16.jpg`. Far ends: hood 1170, 514 and 31, 488: 1 px each. **Near corner: 7 px at the hood 395, 401, 9 at its foot 400, 607:** the photo was straightened by hand. Trust the far two thirds. The near badge there is 0.1 m larger than built |
+| **T5. Road side of B** | Solved, B: eye 109.09, 33.78, 2.53; yaw -151.50, pitch 5.78, roll 0.11; focal 1102.0; 1200 by 800; shift 0.0786, 0.0059 | `mur/h13.jpg`. Near end, hood 1139, 363: 4 px, 1103, 352: 5; far end 84, 422: 1. **The whole road side of B:** yard, booth, canopy, windows, all within 0.2 m |
 | T6. Same field | A: bearing 192, 300 m, h 5 and 40, 25 wide; bearing 195, 1 km, h 40, 15 wide; bearing 207, 3 km, h 40, 15 wide, as a silhouette (on bearing 195 the control tower stands before it); aimed at 0, 0, 6; each again 0.5 m aside | Humps, red lines, no dash, no crawl |
-| T7. Close | A: eye -95, -20, 3, aimed at -48, 2, 5; eye -22, -78, 3, aimed at -15, -35, 6; eye -20, 80, 3, aimed at -10, 35, 6; 60 wide | Folds, leaf steps, hood, lamps |
-| T8. From the air | A: eye -120, -120, 90, aimed at 0, 0, 5, 60 wide; straight down, 130 m wide | NAIP 2020 and 2022: the H of humps, wedges hardly seen |
+| T7. Close | A: eye -95, -20, 3, aimed at -48, 2, 5; eye -22, -78, 3, aimed at -15, -35, 6; eye -20, 80, 3, aimed at -10, 35, 6; 60 wide. **Badge:** eye 47, -60, 4, aimed at 47, -35, 7; 40 wide. **B:** eye -95, -30, 3, aimed at -46, 0, 4; eye -75, -40, 14, aimed at -45, -6, 5; eye 72, 12, 12, aimed at 44, 2, 3; 60 wide | Folds, leaf steps, hood, lamps, the 8's shape; B's box, shelter and bare wall, B's yard. The four new ones were not tried in the app |
+| T8. From the air | A and B: eye -120, -120, 90, aimed at 0, 0, 5, 60 wide; straight down, 130 m wide | NAIP 2020 and 2022: the H of humps, wedges hardly seen, B's greyer runway side |
 
 **Museum**
 
@@ -461,8 +565,10 @@ The pictures lie in `X:/dev/towercab-3d.wt/_kept/koak-578/dossier`. Nothing of t
 
 - **Light:** day is 13:00, sun on bearing 185 to 195, 28 to 45 up. T2 has a low sun on the runway side, from about bearing 240 (F). T3 has sun on the front, T4 and T5 have it behind the building. Dusk is bearing 255 at 6 degrees. Night has no sun.
 - **Tried in the app for this brief (D):** the cab views, T2, T3, T5 to T8 but the third close one, and M2 to M7. None stands in a building or under the ground. **T4 stands beside way/468796762, which covers the left third of it in the app:** judge T4 in Blender, and take the north-west front in the app from T7's third camera.
+- **T2 judges B's** box, shelter, windows, single louvre and two red doors. Along its runway side the film is up to 2 px wider than the camera gives.
 - Begin each stills plan with a view that is thrown away.
 - **For the owner, from the app:** T1 and M1 by day, dusk and night, darkening on and off; T2, T3, M2 and M3 beside the photo; T8 and M6.
+- **For the owner on TC3D-742, four pictures:** T2 beside the film, both hangars; T3 of A beside `h14.jpg`, with its two badges; T5 of B beside `h13.jpg`; T1 with both hangars at 15 degrees, by day.
 
 # Gates: the build fails without them
 
@@ -471,22 +577,28 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 **Both**
 
 1. The budgets above; largest side 512 px. Double-sided, not opaque, open edges, inward shapes, missing tangents, vertex colours over 1, faces within 0.02 m in one plane: 0 of each.
-2. No writing: no image holds a letter, a number or a badge.
-3. **No upward face within 6 m behind the wall or roof that hides its edge** has an angle to the cab's line of sight, flattening on or off, above 0 and under d / (2 f b), with f 1663 and 7292. For the hangar both cab places count. What is left is listed with its place, and only what a still has cleared stays.
-4. Glow: `lamp_lens` alone, 18 lenses, none at v negative. No `obstruction_light`.
-5. After all KOAK scripts install, in any order: the entries that were there, unchanged, and the three new ones; the two hangars name one file; the version as under "Version"; `check_scenery.py --strict scenery/KOAK` passes; the other GLBs are byte for byte the same.
+2. No writing: no image holds a letter, a number or a badge. **One exception:** the image `badge` of hangar A, read by the material `badge` alone. B has neither. All other images pass the test for a plain pattern as before.
+3. **No upward face within 6 m behind the wall or roof that hides its edge** has an angle to the cab's line of sight, flattening on or off, above 0 and under d / (2 f b), with f 1663 and 7292. For each hangar its own cab place counts, flattening on and off. What is left is listed with its place, and only what a still has cleared stays.
+4. Glow: `lamp_lens` alone, 18 lenses on each hangar, none at v negative. No `obstruction_light`.
+5. After all KOAK scripts install, in any order: the entries that were there, unchanged, and the three new ones; the two hangars each name their own file, `north-field-hangar.glb` is gone and nothing names it; the version as under "Version"; `check_scenery.py --strict scenery/KOAK` passes; the other GLBs are byte for byte the same.
 
-**Hangar**
+**Hangars.** Run on each file. A gate without a letter is the same for both.
 
-- **H1.** Extent: u -50.2 to 50.9 (the canopy), v -35.55 to 35.8 (the lamps), h -5.0 to 15.28.
+- **H1.** Extent: u -50.2 to 50.9 on A (the canopy), to 50.2 on B; v -35.55 to 35.8 (the lamps), h -5.0 to 15.28.
 - **H2.** Rays down at |u|, |v|: 25, 24: 15.28; 10, 24 and 40, 24: 12.40; 24.85, 0: 12.26; 32, 0: 10.88; 0, 0: 9.72; 10, 5: 8.91; 0, 25: 9.72; 47, 35: 10.08; all in the four or two mirrored places.
-- **H3.** Annexes: -48, ±24: 4.66; -42, 0: 4.16; -42, ±2.2: 3.79; -42, ±6.3: 5.63; -42, ±9.6: 4.46; 38, 0: 5.16; 46, 9: 4.56; 47, 25: 4.74. At 46, 0 and 47, 17 nothing over the ground.
-- **H4. Leaves:** level rays toward the front at h 4 through the eight middles of each opening meet the eight depths of the table within 0.03; `door_red` at v negative and u negative, `wall_white` in the other three. At |u| 2 and 47 they meet the wall at 35.43.
+- **H3, A.** Annexes: -48, ±24: 4.66; -42, 0: 4.16; -42, ±2.2: 3.79; -42, ±6.3: 5.63; -42, ±9.6: 4.46; 38, 0: 5.16; 46, 9: 4.56; 47, 25: 4.74. At 46, 0 and 47, 17 nothing over the ground.
+- **H3, B.** Runway side: -48, ±24: 4.66; -47, -12: 4.56; -47.5, -7: 3.97; -40, -12: 4.58; -40, -7.5: 4.75; -44, 4: 6.71; -41, 4: 6.95; -36, 4 and 12: 7.49. Road side: 47, 25, -20 and -12: 4.74; 40, -12: 4.64; 38, -7: 4.64; 38, 2: 5.25; 41.8, 7: 4.95; 38, 12: 4.77; 48.7, -8: 3.00; 46, -8.3: 2.69; 46, 16: 2.71.
+- **H3, B, open ground:** nothing at -47, -2; -47, 10; -47, 17; 47, 0; 47, 10; 48.5, 16. Level rays at h 3 from u -60 at v 1 and 17 meet the wall at u -44.87 and -44.9, and from u 60 at v 16 and h 5 at 44.9, each within 0.05.
+- **H4. Leaves:** level rays toward the front at h 4 through the eight middles of each opening meet the eight depths of the table within 0.03; `door_red` at v negative and u negative on both and at v negative and u positive on B, `wall_white` in the others. At |u| 2 and 47 they meet the wall at 35.43.
 - **H5. Hood:** at |v| 34.0 and 35.4, u 0: 10.40 and 9.95. Fascia `trim_red` at h 9.63 over the openings, wall at h 9.63 over |u| 2 and 47.
 - **H6. Arcs:** on each large vault the skin at 24 places lies within 0.02 m of the arc. The rim is 0.40 m deep over the hoods and 0.24 m on the inner arches, within 0.03.
-- **H7.** Counts: 32 leaves, 18 lamps, 2 louvres, 18 windows with the one over the door, 3 wedges at the lean-tos, 2 behind the hoods.
-- **H8. Foot band:** level rays at h 0.3. `trim_red` from u 60 toward -u at v 25.0 and 34.5, and from v 60 toward -v at |u| 47. `wall_white` from u -60 toward +u at v -34.5, -24, 0, 24 and 34.5, from v -60 toward +v at |u| 47, and from u 60 toward -u at v -30, -10 and 10.
+- **H7.** Counts on both: 32 leaves, 18 lamps, 3 wedges at the lean-tos, 2 behind the hoods. A: 2 louvres, 18 windows with the one over the door. B: 1 louvre, at u negative, and **27 windows:** 7, 4 and 2 on the runway side; 4 and 2 in the road side's lean-tos, 6 flat ones, 2 in the booth. A pair side by side counts as one.
+- **H8, A. Foot band:** level rays at h 0.3. `trim_red` from u 60 toward -u at v 25.0 and 34.5, and from v 60 toward -v at |u| 47. `wall_white` from u -60 toward +u at v -34.5, -24, 0, 24 and 34.5, from v -60 toward +v at |u| 47, and from u 60 toward -u at v -30, -10 and 10.
+- **H8, B.** `trim_red` at the same places as on A. `wall_white` from u -60 at v -34.5, -24, -12, -7, 5, 17, 24 and 34.5, from v -60 at |u| 47, and from u 60 at v -30, -12, -8, -5, 2.4, 8 and 12.
 - **H9. Door steps:** the 32 upright faces of leaf steps and jambs, and no other face, are lit as the front they stand in.
+- **H10. Badges:** on A four pieces of `badge`, each 1.83 m wide and high within 0.01, middles at |u| 47.35, h 7.90 on |v| 35.43 within 0.02, none on B. On each, the picture where a level ray meets it is white at the middle, 0.60 over and under it and 0.42 beside each hole's middle, and red in both holes' middles, 0.2975 over and under, and at 0.80 to the side.
+- **H11. A against the landed file:** triangles outside the end walls equal, one by one, and four images equal byte for byte. Write the count of both into the measures.
+- **H12, B. Grey roofs:** tone 0.83 on every upward face of the box, strip, low part, shelter and southern lean-to of the runway side, 1 on the northern one.
 
 **Museum**
 
@@ -504,6 +616,10 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 |---|---|
 | Windows of the hangar that give light | Gate 4 |
 | All leaves in one plane | H4 |
+| **The 8 left out of its picture** | H10 |
+| **B with A's folded roof in place of the box** | H3, B |
+| **B's eastern door left white** | H4, B |
+| **B with a badge** | Gate 2 and H10 |
 | Large vaults as half ellipses of the same crown | H6 |
 | Wedges left out | Gate 3 |
 | Yards roofed over | H3 |
@@ -519,26 +635,28 @@ Four runs of at most 100 calls each. The two scripts share no file but the manif
 
 | Run | Build | Judged on |
 |---|---|---|
-| **1. Hangar, shape** | Every mass, red line, leaf, wedge, annex, window cell and lamp, in plain greys and red | T1 to T8 in Blender; gates 1 to 3, H1 to H7 |
-| **2. Hangar, look and app** | Images, colours, tones, night; both entries installed; lessons | All its stills; all its gates and breaks; "In the app" |
+| **1. Hangar, shape** (landed) | Every mass, red line, leaf, wedge, annex, window cell and lamp, in plain greys and red | T1 to T8 in Blender; gates 1 to 3, H1 to H7 |
+| **2. Hangar, look and app** (landed) | Images, colours, tones, night; both entries installed; lessons | All its stills; all its gates and breaks; "In the app" |
 | **3. Museum and Solent, shape** | Hangar with openings, then the Solent, in plain greys | M1 to M7 in Blender; gates 1 to 3, S1 to S7 |
 | **4. Museum, look and app** | Images, colours; installed; lessons; the whole North Field looked at | All its stills; all its gates and breaks; "In the app" |
+| **5. TC3D-742: B of its own, the 8 on A** | One run of at most 100 calls. First split the script into two records and prove H11 with no badge in place. Then the badge on A; B's annexes, doors, louvre, cells and grey roofs; both files installed, the shared one gone; `docs/modelling/koak.md` | T1 to T3, T5, T7, T8; all gates; the four new breaks, two at least with the full gates of both files; "In the app" for both hangars |
 
-A run that reaches 80 calls with a part still open reports and stops there.
+A run that reaches 80 calls with a part still open reports and stops there. Run 5 may stop between the badge and B's annexes, with nothing installed.
 
 # In the app
 
-Gates, after runs 2 and 4:
+Gates, after runs 2, 4 and 5:
 
 1. **Ground at the origins** within 0.12 m of the bold figures, flattening on and off, read from the cab at 15 degrees. A larger miss is reported before any height is changed.
 2. **Order:** the cab at 60 and 15 degrees at 13:00, with the sun under 10 degrees, at dusk, at night with darkening off and on; then 3 km, 1 km, 300 m and close; then straight down with the models off and on; then flattening off, cab and one close view.
 3. **No line, dash or crawl** through hoods, end walls, vaults, bow and dormer, from the cab at 60 and 15 degrees and from T6 and M7, two stills 0.5 m apart, flattening on and off.
 4. Sun: the ranges under "Materials". White walls at most 8 L\* over the lightest OSM wall facing the same way. No level surface over L\* 80 at any hour: **vaults and wings in low sun first.**
-5. The red door is found from the cab at 15 degrees, and at 60 degrees the outline comes first.
-6. Ground line all round: no gap, nothing floating, no pale picture inside a yard or beside the north-west fronts.
-7. None of the three OSM outlines shows; every neighbour named above stands.
-8. Night: from the cab nothing here glows; walls under C\* 7. The 18 lamps show from the north-west alone, each no brighter than a lit OSM window.
-9. The tower's own view from the cab passes again, since the airport is published as one.
+5. **Badges:** from the cab at 15 and 60 degrees, two stills 0.5 m apart with the tower hidden, flattening on and off, both south-east badges show in each still, their darkest pixel 6 L\* or more under the wall. At 15 degrees 95 percent of their pixels change by under 6 L\*. From T3's place red and white meet their targets, and no pale or dark line runs round the square.
+6. The red door is found from the cab at 15 degrees, and at 60 degrees the outline comes first.
+7. Ground line all round: no gap, nothing floating, no pale picture inside a yard or beside the north-west fronts.
+8. None of the three OSM outlines shows; every neighbour named above stands.
+9. Night: from the cab nothing here glows; walls under C\* 7. The 18 lamps show from the north-west alone, each no brighter than a lit OSM window.
+10. The tower's own view from the cab passes again, since the airport is published as one.
 
 **Calibrations,** measured once and written into `docs/modelling/koak.md`, no gate afterward. A paint outside its range is changed once, measured again, and stands:
 
@@ -551,14 +669,23 @@ Gates, after runs 2 and 4:
 
 | Item | Build |
 |---|---|
-| Two GLBs, museum and Solent in one | The drawn ground allows it |
+| Three GLBs, museum and Solent in one | The drawn ground allows it |
 | Origin of the hangars moved by 0.27 m | The roof is then symmetric |
-| Hangar B with A's annexes and one red door | One model used twice. Real B: a taller box on the runway side and both south-east doors red |
+| Hangars A and B from one script, one GLB each | They share all but annexes, openings, louvres, one door's paint and the number |
+| **Four badges on A,** not only the two of the south-east front | `h16.jpg` shows the same 8 on both ends of the north-west front |
+| Badge as a picture on a flush cell, in the trim's red | Strokes cut as geometry crawl from the cab; both photos allow one paint |
+| The 8's corners | Radius 0.40 outside, 0.18 in the holes, drawn after `h16.jpg` |
+| B's number | None. The film shows that B has badges, too small to read |
+| **B's shelter** | A closed body with a dark field over a white foot. The film shows a dark opening; that it is an open shelter is F |
+| B's north-west front | A's: white doors, small door, eighteen lamps, red foot. No photo shows it |
+| Heights of the windows on B's southern lean-to | A's, since the film is 0.2 to 0.3 m unsure there; it has them about 0.2 m lower |
+| B's grey runway-side roofs | Tone 0.83, the mean of four NAIP pictures from 0.75 to 0.93 |
+| Shelter's roof falls 0.0763 per metre, not 0.0684 | It then faces away from the cab |
+| B's hood over the double door | 0.5 m out |
 | All doors shut | They move; photos of 2017 |
 | Two kinds of wedge against dashes | As given; seen only from the air. None at the north end of the runway side |
 | Windows of the runway side's north half | Mirrored from the south half |
-| Number badges, left out | A number is lettering of the building, which the guide would allow, but B's is not known and one model serves both |
-| Containers along A's runway side, ladder, vents, rust on B | Left out |
+| Containers along A's runway side, ladder, vents, rust and the dark crown line on B, tanks and fence in B's yard | Left out |
 | Red in the app | L\* 26 to 38, C\* 30 to 45: as far under the app's white as in the photo, not the photo's own value |
 | Night: eighteen lamps at 0.35, all else dark | No night view exists |
 | Museum: dormer's leaves, north and east walls, half of the south wall's windows | As given |
@@ -572,9 +699,9 @@ Built as recommended until the owner says otherwise.
 
 | Question | Recommended, and built | Otherwise |
 |---|---|---|
-| **How is the North Field at night?** No picture shows it | **Dark,** with weak lamps over the north-west doors | Lamps over the south-east doors too, which the cab would see as a faint row; or wholly dark |
-| **Hangar B has two red doors in reality,** A one. One model shows one of the two | **A's, on both.** A cab post hides B's front from the default place | A second GLB for B, with both doors red and its own annexes, for half a modeller's run more |
-| Should the hangars carry their number, the white 8 on a red square? | **No.** It is certain on A alone | On A only, which needs the second GLB too |
+| **Hangar B's number.** The film shows a badge on both ends of its south-east front, too small to read | **None,** until a photo or the owner names it | The owner names the number, and B gets A's badges with it; or red squares without a number |
+
+**Settled by the owner:** the night stays dark, with weak lamps over the north-west doors only; hangar B is a model of its own, with both south-east doors red and its taller side box; hangar A carries its number, the white 8 on a red square.
 
 # UNCONFIRMED, and what is built meanwhile
 
@@ -584,6 +711,8 @@ Built as recommended until the owner says otherwise.
 | Newest close view of the twin hangars: NAIP of May 2024. Both still stood on 14 December 2026 | As given |
 | True L\* of the red under the app's light | The range above |
 | Museum's north wall and east side | Plain |
+| Hangar B's north-west front, and its southern lean-to on the road side between v -20.5 and -14, behind a bush | As on A; plain |
+| What the dark opening on B's runway side is | A shelter, as given |
 | Height of the solved eye in M3, which lies lower than a standing viewer's | As solved: the pixels fit |
 
 Nothing here stops the build. Before publication look for a dated source newer than December 2026.

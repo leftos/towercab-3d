@@ -515,7 +515,7 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 | **A**, way/244726085 | 37.735336, -122.216666 | 1,820 m at 14.7 |
 | **B**, way/244726086 | 37.734112, -122.215657 | 1,715 m at 18.7 |
 
-- `rotation` is 56.8 for both. **The vaults of the two agree within 0.05 m**, so one model serves twice. Only the low annexes differ.
+- `rotation` is 56.8 for both. **The vaults of the two agree within 0.05 m.** Annexes, windows, louvres and the south-east doors differ, so each has a model of its own.
 
 ### Roof
 
@@ -538,10 +538,12 @@ The roof is a mirror image of itself about u 0 and v -0.27 (L).
 | Both | Lean-to on both sides of the large vaults | 5 m wide, u 45 to 50 and mirrored | 4.95 m at the wall, 4.45 m outside |
 | Both | Low roof by the small vault, road side | u 34.2 to 41, v -14 to 14 | 5.5 falling to 5.0 m |
 | A | Runway side, whole length | u -50 to -34.2, v -14.3 to 14.3 | folded roof: ridges of 5.6 m at v 6.0 and -6.6, a small one of 4.2 at v -0.3, valleys of 3.8 between them and 4.4 at v 9.3 and -9.9 |
-| B | Runway side, taller box | u -45 to -34.2, v -6 to 14 | 7.7 falling to 6.7 m |
-| B | Runway side, low part | u -50 to -34.2, v -14 to -5 | about 4 to 4.5 m |
+| B | Runway side, taller box | u -45.1 to -34.2, v -5.9 to 14.1 | 7.7 falling to 6.6 m, a little less steeply from u -39.3 on |
+| B | Runway side, low part | u -50 to -34.2, v -14.6 to -4.9 | 3.8 to 5.1 m in four planes; 4.56 m, level, in the south-west |
+| B | Road side, low roofs | u 34.2 to 42.3, v -14.6 to 14.1 | 5.6 falling to 4.9 m in the middle, 4.1 to 5.1 m beside it |
+| B | Road side, booth in the yard | u 47.3 to 50.2, v -9.6 to -6.8 | 3.1 falling to 2.9 m |
 
-- All L. The lean-to is broken by open yards: on A, road side, at v 14.4 to 18.9 and -3.7 to 3.2; on B, road side, from v -9.5 to 19, and runway side, from v 14 to 19.
+- All L. The lean-to is broken by open yards: on A, road side, at v 14.4 to 18.9 and -3.7 to 3.2; on B, road side, from v -6.8 to 19.1 outside u 42.3, and runway side, from v 14.1 to 19.1. Every plane of B's annexes is in the [brief](../briefs/koak-north-field.md), half its returns within 0.03 m.
 - The north part of A's low roof on the road side reaches out to u 50, between its two yards.
 - Containers and sheds stand along A's runway side, u -57 to -50, v 14 to 36. NAIP shows them change between 2018 and 2024.
 
@@ -552,7 +554,8 @@ Both long fronts have doors under the hoods. Measured on the south-east front of
 - Two openings, one centred under each large vault: |u| **5.1 to 44.6** on both fronts. White wall fills the middle and the ends.
 - Doors reach from the ground up behind a dark red band, 9.57 to 9.90 m, which is the hood's front.
 - Eight sliding leaves to an opening, 4.94 m wide (M). **They stand in steps** of 0.21 m, the outer ones in front, the two middle ones deepest: 0.3, 0.5, 0.75 and 0.95 m behind the walls beside them (L, both hangars).
-- In the south-east arches a long louvre, 12.1 to 13.1 m up: 6.1 m wide in the eastern arch, 3.6 m in the western one (M): a dark line round a pale field in the photo of 2017, and both darker than their arch in the film of 2021. The north-west arches have none.
+- **B has one louvre,** in the western arch, about 4.6 m wide and 12.8 to 13.8 m up (M on the film, 0.4 m). Its eastern arch is plain.
+- In A's south-east arches a long louvre, 12.1 to 13.1 m up: 6.1 m wide in the eastern arch, 3.6 m in the western one (M): a dark line round a pale field in the photo of 2017, and both darker than their arch in the film of 2021. The north-west arches have none.
 - **The north-west front** has the same arches and leaves, all in one pale colour, with a row of small floodlights along the door head, nine over each opening, one every 4.85 m (M). Their heads are pale boxes 0.35 to 0.55 m wide on the red fascia, not hanging lenses (F).
 - Walls are ribbed metal sheet, upright ribs 0.305 m apart (M). The lean-tos have small dark windows, 1.0 by 1.25 m, few and far apart, and a dark red band 0.5 m high along the foot of the northern lean-to on the road side and of the north-west front's ends (M); the runway side and the south-east front have none (film of 2021, photo of 2017).
 - One of the photos of 8 October 2017 shows **hangar B** from the road (its yard and booth fit the lidar of B alone): the same walls, red lines and windows.
@@ -566,8 +569,10 @@ Both long fronts have doors under the hoods. Measured on the south-east front of
 | Red doors in sun | `#A33A43` (2017) | dark red `#8E2F38` |
 | Edges of roofs and arches | the same dark red in shade, L\* 18 beside a wall at 49 | the same red: 0.40 m on the arches, 0.33 on the eaves, 0.27 on the annexes (M) |
 
-- **Which doors are red**, south-east front, FAA film: on A the runway-side opening is red and the other pale grey; on B both are red. A model used twice shows one of the two.
-- The large number on each corner is a sign. Leave it out.
+- **Which doors are red**, south-east front, FAA film: on A the runway-side opening is red and the other pale grey; on B both are red. Each model shows its own.
+- **The number:** a white 8, 1.10 by 1.42 m, on a dark red square of 1.83 m, on all four end walls of A's fronts, middle at |u| 47.35 and 7.9 m up (M, 0.1 m, on two photos of 2017). It is a flat panel in the red of the trim.
+- **B has such squares too,** on both ends of its south-east front in the film of 2021. Its number is UNCONFIRMED: no picture lets it be read.
+- **B's runway-side roofs are greyer** than its other roofs in all four NAIP pictures from 2018 to 2024: 0.75 to 0.93 of the light of the middle roof. A's are not.
 
 ### At night
 
@@ -754,7 +759,7 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Terminal 1: openings of the wing's long sides | blue-grey panel with the few dark openings of the brief |
 | Terminal 1: south side of the concourse, seen in no close photo | mirror the north side |
 | Terminal 1: night look from outside | white glow under the kerb canopy and in the concourse's glass band |
-| Twin hangars: B's doors and the north-west fronts up close | as A's south-east front |
+| Twin hangars: B's north-west front, and the number on B's badges | as A's north-west front; no number |
 | Twin hangars: door colours after 2021 | as in the FAA film |
 | Twin hangars: lamps at night | a weak cool light over the north-west doors, all else dark |
 | Museum: south door, north wall and east end | dark sliding door under the dormer; plain ribbed wall |
