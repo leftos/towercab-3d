@@ -418,46 +418,49 @@ They face the cab across the runway, 520 to 630 m off. All stand in the lidar an
 | Main roof, ridge along u at v -1.5 | u -22.1 to 24.6, v -21.4 to 18.4; the north-west corner is cut from -22.1, 12 to -14, 18.4 | 9.45 m, edges 9.05 m | L |
 | Office end | u 21.9 to 27.85, v -21.4 to -12 | **9.85 m** | L, M |
 | Two boxes on the edges | u 2.1 to 6, v -21.3 to -17; u 1.5 to 5.7, v 14 to 18.6 | 10.8 m | L, M |
+| Parapet round the office, the east side and the back from u 12.5 to 24.6 | about 0.25 m thick (F) | **10.23 m** | L, M |
 
-- **Front**: tan ribbed walls, pale upright strips every 9.1 m from u -14.5, pale edge at the top. A row of dark green doors, 2.5 m high, at u -8.2 to 12.3 (M).
+- **Front**: tan ribbed walls, pale upright strips every 9.1 m from u -14.5, pale edge at the top. A row of seven dark green doors, 2.5 m high, at u -9.85 to 12.3 (M).
 - **Office end**: cream, two bands of four dark windows, u 22.1 to 27.45, at 4.3 to 5.65 and 7.3 to 8.7 m (M).
 
 ### B, flat-roofed hangar
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
-| Main hall | u -25.1 to 13.5, v -9.5 to 6.3 | front **13.75 m**, back 13.45 m | L |
+| Main hall | u -24.7 to 13.5, v -9.5 to 6.3 | front **13.75 m**, back 13.45 m | L |
 | Two-storey side | u 13.5 to 20.2, v -9.3 to 12.7 | 7.7 falling to 7.15 m | L, M |
 | Low side | u 20.2 to 27.9, v -9 to 12.7 | 4.85 falling to 3.9 m | L |
-| Low back | u -25.1 to 13.5, v 6.3 to 12.7 | 5.3 falling to 3.9 m | L |
+| Low back | u -24.7 to 13.5, v 6.3 to 12.7 | 5.3 falling to 3.9 m | L |
 
-- **Front**: a plain salmon wall over one opening, u -24.0 to 12.5, 7.75 m high, open and dark in every film (M). Small lamps at 9.6 to 10.1 m.
-- Side: small dark windows at 5.4 to 6.9 m, and a wide white door, u 19.9 to 25.2 (M).
+- **Front**: a plain salmon wall over one opening, u -24.0 to 12.5, 7.75 m high, open and dark in every film (M). Small lamps at 9.8 to 10.3 m (L, M), and **two unlit heads at 13.2 m, near both ends**.
+- Side: **three** small dark fields at 5.3 to 6.9 m, a dark slit under the low roof at u 24.4 to 25.55, and a wide white door, u 19.9 to 25.2 (M).
 
 ### C, curved roof
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
 | Hall, round arch across u | u -19.6 to 20.2, v -14.9 to 5.4 | **14.95 m** at u 0.3, 9.85 m at the sides; radius 41 m | L |
-| Door beam, a flat dark band | v -15.2, u -25 to 25.7 | 9.25 to 9.85 m | L, M |
+| Door hood, a small dark roof that falls outward | v -16.05 to -14.6, u -25 to 25.7 | foot 9.25 m, top 9.65 m in front, 10.1 m behind | L, M |
 | Low sides | u -25 to -19.6; u 20.2 to 25.7 | 4.3 to 4.6 m; 3.1 to 3.3 m, 4.5 m north of v 2 | L |
 | Back hall, a smaller arch | u -9.2 to 8.5, v 5.4 to 19.7 | 11.95 m at u 0, 9.65 m at the west side | L |
 | Block beside it | u 8.5 to 12.2, v 6 to 17.5 | 11.6 to 12.1 m | L |
 | Low part beside that | u 12.2 to 17, v 5.4 to 17.5 | 4.4 falling to 3.6 m | L |
 
-- **Front**: pale panels 5 m wide that slide past each other behind the beam. Two or three stand open: in August 2026 u -14.2 to -9.6 and -4.6 to 5.2 (M). The outer 5 m on each side are fixed screens as high as the beam, with nothing behind them but the low sides (M, F).
+- **Front**: pale panels 5 m wide that slide past each other behind the beam. Two or three stand open: in August 2026 u -14.2 to -9.6 and -4.6 to 5.2 (M). They run on three tracks: the hood's shadow on them is 0.5, 1.3 and 2.1 m long. The outer 5 m on each side are fixed screens as high as the hood, with nothing behind them but the low sides (M, F).
 
 ### D, gable
 
 | Part | Plan, u and v | Height | Basis |
 |---|---|---|---|
 | Hall, ridge along v | u -11.2 to 13.9, v -16.9 to 14.5 | ridge **9.85 m** at u 1.4, eaves 7.9 m | L |
-| West side | u -17 to -11.2, v -17 to 20 | 4.0 falling to 3.5 m | L |
-| Outer west strip | u -20.5 to -17, v -20 to -1; a box u -21.3 to -17, v 7 to 14.5 | 2.8 m; 4.0 m | L |
+| West side | u -17 to -11.2, v -17 to 15 | 4.0 falling to 3.3 m | L |
+| Small gable at its north end, ridge along u | u -17 to -11.2, v 15 to 20.6 | ridge 4.5 m at v 17.5, eaves 3.6 and 3.2 m; brown shingles on the back slope alone | L, N |
+| Office in front of the west side | u -20.7 to -17, v -20.2 to -1.4, and on to u -12.6 before the pier | flat roof 2.8 m, sunk behind a shingled edge **3.5 m** high | L, M |
+| Box | u -21.3 to -17, v 7 to 14.5 | 4.0 m | L |
 | East side | u 13.9 to 21.9, v -17 to 14.5; higher from v -6 to 2 | 3.1 m; 5.0 m | L |
-| Back | u -17 to 13.9, v 14.5 to 20.4 | 5.6 falling to 3.6 m | L |
+| Back, brown shingles | u -11.2 to 13.9, v 14.5 to 20.6 | 5.7 falling to 3.2 m; a ridge across it at u -9, 5.7 m | L, N |
 
-- **Front**: two piers, u -13.5 to -10.0 and 12.8 to 16.3, 7.6 m high, stand before the gable, with a white rail between them, 5.8 to 6.4 m. Under it the door, u -9.6 to 12.8, half open, one leaf at u 1.3 to 7.2 (M, L). A shingled edge runs round the west strip and the porch before the west side, 2.35 to 2.9 m (M, L). Red letters on the gable: leave them out.
+- **Front**: two piers, u -13.8 to -10.1 and 13.05 to 15.85, 7.6 m high and 2.5 m deep to v -18.5, stand before the gable (L, M), with a white rail between them, 5.8 to 6.4 m. Under it the door, u -9.6 to 12.8, half open, one leaf at u 1.3 to 7.2 (M, L). The office's shingled edge climbs from 2.6 to 3.5 m over a white board (M, L). In its front are one window and a dark door, in its west side six windows, five of them small and high (M). Red letters on the gable: leave them out.
 
 ### Colours
 

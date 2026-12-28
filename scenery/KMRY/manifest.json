@@ -64,6 +64,62 @@
       }
     },
     {
+      "id": "north-hangar-a",
+      "modelFile": "north-hangar-a.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.592061,
+        "lon": -121.851865,
+        "height": 0,
+        "rotation": 76.1
+      },
+      "replaces": [
+        "way/151681748"
+      ]
+    },
+    {
+      "id": "north-hangar-b",
+      "modelFile": "north-hangar-b.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.592178,
+        "lon": -121.851083,
+        "height": 0,
+        "rotation": 75.7
+      },
+      "replaces": [
+        "way/151681734"
+      ]
+    },
+    {
+      "id": "north-hangar-c",
+      "modelFile": "north-hangar-c.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.592376,
+        "lon": -121.850424,
+        "height": 0,
+        "rotation": 76.0
+      },
+      "replaces": [
+        "way/151681713"
+      ]
+    },
+    {
+      "id": "north-hangar-d",
+      "modelFile": "north-hangar-d.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.592466,
+        "lon": -121.849809,
+        "height": 0,
+        "rotation": 75.8
+      },
+      "replaces": [
+        "way/151681730"
+      ]
+    },
+    {
       "id": "old-terminal",
       "modelFile": "old-terminal.glb",
       "scale": 1,

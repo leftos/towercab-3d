@@ -4,7 +4,7 @@ Lessons met while building this airport's models. The facts are in the [dossier]
 
 The tower is complete and installed, and has been seen in the app by day, in low sun and at night, with terrain flattening on and off. It is the present tower; no plan to replace it is known.
 
-The old terminal, the new terminal, the Del Monte hangar and the Del Monte terminal are complete and installed too, and have been seen in the app in the same ways. What is still wrong with each stands under its "Still open". The four north hangars are not built yet; [their brief](briefs/kmry-hangars.md) is.
+The old terminal, the new terminal, the Del Monte hangar and the Del Monte terminal are complete and installed too, and have been seen in the app in the same ways. What is still wrong with each stands under its "Still open". The four north hangars are complete and installed as well: A (the storage building), B (the tall flat-roofed one), C (the arch) and D (the gable). With them all that [the brief](briefs/kmry-hangars.md) asks for stands.
 
 ## Control tower
 
@@ -361,3 +361,102 @@ Built by `scripts/scenery/kmry/del_monte_terminal.py`: about 10,200 triangles, 0
 - **The far north-east eave tip** stands 16 pixels from its place at 2:56. The lidar has it where it is built.
 - **The south side** rests on no photo.
 - **Left out:** the lamp on an arm at the west wing's corner, downpipes, vents on the roofs, and the thin bars of the gallery's rail.
+
+## North-side hangars
+
+Built by `scripts/scenery/kmry/north_hangars.py`, one GLB for each hangar. A has about 1,050 triangles, 8 materials and 3 images, B about 870, 8 and 2, C about 1,710, 4 and 2, D about 1,470, 7 and 3, and the largest has 0.1 MB. Sizes are in [the brief](briefs/kmry-hangars.md#the-four-north-hangars), corrected where this build measured something else.
+
+### How they are put together
+
+- **A and B are one closed shape each, made face by face with `Shell`.** A lower roof ends at the higher wall, and that wall begins at the roof's line, so nothing lies hidden inside. Only lamps and roof plant are shapes of their own.
+- **C and D are a closed shape for each part,** since theirs meet at many heights. A part runs on by `JOIN`, 12 mm, into the one it meets. Without it `measure.shells` welds the corners that two parts share and reports open edges; with 50 mm a roof already lay hidden behind a wall.
+- **Two outer walls that meet stand 0.03 m apart in depth.** Where they shared one plane over those 12 mm, the app drew a dotted line down the joint, and the build's own test for faces in one plane did not find it.
+- **`massing()` makes a part under several roof planes** that meet in ridges and valleys, and finds its outer walls by itself: they stand under each edge that only one plane has.
+- **Two planes meet cleanly only at corners that both name.** A corner of one lying on the side of another left open edges on the hood's ends and under a pier's cap. The faces are cut there now.
+- **`rounded()` shades a round roof smooth** after `Shell` has made it flat.
+- **`banded()` makes a wall and the flush band along its head,** also under a sloping roof. **`side_part()` makes a lean-to** whose roof stands out over its outer wall, with the soffit level at the edge's foot, since a soffit higher than that shows through the edge.
+- **`dark_room()` makes an opening:** back wall, jambs, ceiling, floor and the front under the floor. The wall it stands in leaves the place open with a cell whose look is `None`.
+- **A lit pane is a material of its own with a plain glow,** cut inside its bars, over the same picture as the dark ones. It saves the picture of the light.
+- **Count panes by the picture.** Each pane spreads its picture once, so the areas of its triangles in the picture add up to 1, however they are cut.
+
+### What the lidar and the films corrected
+
+- **A has a parapet.** The brief said that no roof of the six had one. In the lidar 96 returns lie at 10.23 m, up to 1.2 m over the roof, in a line round the office, the east side and the back as far as u 12.5. In all three films it is the pale strip over the front slope, left of the office. **Look at the lidar's returns over a fitted roof plane, not only at the plane:** a fit throws a parapet out as noise.
+- **A dark spot under a lamp may be its shadow.** A's lamp boxes were 0.9 m high in the brief. In the film of August 2026, with a high sun, box and shadow together measure that; in December and November the shadow lies to the side and the box is 0.28 m high. The same shadows give the reach of a lamp: 0.85 m on B, and 0.12 m for A's eave.
+- **The lidar holds lamps.** Three of B's four have one or two returns each, on top of their heads. The brief's places were 0.1 to 0.3 m off, since they took the shadow in.
+- **B's west wall stands at u -24.7, not -25.1.** Its corner fell 7, 4 and 6 pixels west of its place in three films while the east corner fitted within 3. With the wall moved it falls 4.0, 0.7 and 0.7 pixels off. Along B and A the lidar's outermost returns lie 0.15 to 0.7 m outside the walls.
+- **B's side roofs stand out 0.5 m over their east walls,** in both films that show them.
+- **A has seven green doors.** A small hangar hides the first in two films; the frame of November 2025 shows it.
+- **C's beam is a small roof.** The brief had a level bar. In the lidar 127 returns climb from 9.62 m at its front edge to 10.15 m, 1.6 m farther back, and in the film of November 2025 its top is lit over a darker front. With that shape its ends fall 1 to 4 pixels from their places in three films.
+- **The shadow of a roof edge tells how deep the doors under it stand.** C's hood throws a shadow 0.5, 1.3 and 2.1 m long on its leaves, the same in two frames, so they run on three tracks. The brief had two, in another order. The lengths give the order and the even steps, not the metres.
+- **D's office has a shingled edge 3.5 m high** round a flat roof sunk to 2.8 m. A fit of the roof alone hid 70 returns, as A's parapet was hidden. Two small ridges behind the hall came out in the same way, by drawing the returns in section.
+- **D's piers are 2.5 m deep, not 0.7.** The lidar has their tops from v -18.4 to -16.0, and the August film shows the west face of the east one.
+- **NAIP says which roof is which.** D's back is brown shingle in all four years, but only the back slope of the small gable beside it.
+- **Solve a camera once more in the frame of the building behind.** The camera of C's film frame, turned into D's frame, gave the office's windows and door from 550 m.
+- **Three films from three places beat one good camera.** What stays in one place on the wall in all of them is on the wall; what moves is a shadow or stands before or behind it.
+
+### Seen in the app
+
+- **A roof that lies along the line of sight draws a dash through whatever stands far before it.** From the cab, 15 degrees wide, one dash 10 pixels long stood on the box at A's front edge. The back slope behind the ridge, 17 m farther back, fell 0.018 a metre along a sight line that falls 0.021.
+- **Gate 3 cannot find it,** since it looks 3 m behind a wall; the dash predictor named the face at once. The roof now falls 0.045 over the first 1.2 m behind the ridge and a little less after it, at most 0.03 m under the lidar's plane. The predictor and the stills find none since, from the cab with flattening on and off and from 300 m and 1 km.
+- **Compare the stills with the model's own faces to look for dashes.** Draw the GLB with the still's camera, keep the pixels well inside one face and above the ground, and look there for rows lighter or darker than those beside them. Of the many rows a plain search finds, only real ones and the edges of neighbours are left.
+- **D's grey east roof did the same,** through the pier and the open door 6 m before it: it lay within 0.007 of the line of sight. It falls 0.02 a metre to the back now, 0.11 m off the lidar at most. The predictor finds no run of three pixels on any of the four, in nineteen views each: from the cab at 15, 25 and 60 degrees with flattening on and off, and from the runway.
+- **Behind a parapet a roof has to climb to it.** A's roofs rise 0.10 m over their last 0.6 m, and the office's 0.24 m toward its front. At the office's east side such a strip would turn toward the cab, so there is none; its roof is as pale as the parapet before it.
+- **A tone that changes at a line without a joint shows as a crease.** A's west wall had two tones that met under the ridge, seen from 75 m. Walls without pipes now change their tone gradually (`swell()`).
+- **Ribs of 0.005 m with sides at tone 0.97 showed three to ten times stronger than in the films.** They are 0.002 m and 0.985 now. Measure the tone from column to column in film and still.
+- **A climb against dashes shows its own free side from elsewhere.** Lean it and give it the roof's paint. Beside D's piers the upright sides stood as dark wedges, from the runway and in a film's own frame.
+- **A leaning side has to run on under the roof it comes down to.** Its first foot ended level with the roof, and the top of the wall under it showed as a row of dashes along that line. The dash predictor did not find them, since it leaves out the edges between faces; the close stills did. It ends 0.05 m lower now, and three faint dots are left in the still beside the office.
+- **The hangars stand 1.16 to 1.56 m apart in height, each from the next, with flattening on,** so one still cannot be laid over the film for both. Take the film's camera once in each hangar's own frame.
+- **The ground is where the brief has it:** 17.25, 18.81, 20.15 and 21.31 m at the four origins with flattening on, 15.36, 15.13, 14.83 and 14.50 with it off, and within 0.03 at sixteen more points.
+- **The bars between panes read once they lose the glass's reflection.** The alpha of the pane's picture keeps a tenth of it on them (`dull_bars()`); before, A's bars were there and could not be seen.
+- **A warm wall turns brown at night through the tone curve, and a trace of the missing colour cures it.** The curve takes the lowest channel off all three. A's and B's walls give off (0, 0.004, 0.010) and (0, 0.012, 0.020), which the app keeps off by day: C\* fell from 11 to 6 and from 16 to 8, and by day both read the same as before. At (0, 0.014, 0.022) B had the right C\* and was blue-green with darkening on.
+
+  Blue alone reached the same C\* and made B plum-coloured, violet with darkening on. Work the tint out with the curve's own formula for darkening on and off, and look at the hue as well as at C\*.
+- **All four outlines of OpenStreetMap are gone,** with flattening on and off, and the small hangars before them stand as before.
+
+| Part | L\* measured, C\* | Brief |
+|---|---|---|
+| A: ribbed walls, sun; from the cab | 57, 10; 55, 10 | 54 to 61 |
+| A: office; pale edges; doors | 63, 6; 72, 5; 36, 8 | 61 to 68; 70 to 76; 30 to 38 |
+| A: roof, sun; low sun | 65 to 67; 54 | 60 to 72, never over 80 |
+| A: office panes | 30 to 31, 7 | 15 to 32 within 300 m |
+| B: front, sun; from the cab | 57, 16; 56, 17 | 56 to 63, C\* under 26 |
+| B: opening; its west jamb | 11, 4; 4 | 4 to 16 |
+| B: red roof and brown roofs from above; seen at a slant | 46 and 42; 54 and 47 | 40 to 47 |
+| B: roof edge; wide door | 42; 71 | 36 to 48; 70 to 76 |
+| C: leaves and gable, sun; from the cab | 62 to 63, 2; 61, 2 | 61 to 68 |
+| C: back, middle and front leaf under the hood, h 8.9 | 52; 55; 60 | 37; 39; 45 in the film of August 2026 |
+| Ribs, deviation from column to column in L\*: C's gable, twice; B's front | 0.25 and 0.18; 0.13 | 0.05 and 0.11; 0.09 in the films |
+| C: roof; hood and rim | 58 to 64, 4; 42 to 48, 7 | 55 to 68; 36 to 48 |
+| D: walls, sun; rail and caps | 62 to 63, 5; 71 | 61 to 68; 70 to 76 |
+| D: white roofs, sun; low sun | 68 to 69; 55 | 60 to 72, never over 80 |
+| D: shingles, front; west; office panes | 35, 3; 31, 2; 28, 6 | 25 to 37; 15 to 32 |
+| C and D: openings | 11, 4 | 4 to 16 |
+| Lamp heads of A and B | 19 to 21, 3 | near black in the films |
+| Night, from the cab: A; B; C; D | 21, 6; 23, 8; 24, 3; 25, 5 | at most C\* 7 in the look guide, 7.8 for B |
+| Night, darkening on: A; B; C; D; openings | 8, 1; 11, 1; 10, 3; 11, 5; 2 | 8 to 17; 0 to 5 |
+| Night: lamps; lit panes | 76; 54 | under the lit OSM windows, up to 91 |
+
+### Measuring them
+
+- **Half the lidar returns lie within 0.022 m of A's roofs,** within 0.011 of B's, 0.015 of C's and 0.017 of D's.
+- **The solved cameras hold at both ends.** Corners in the finished files miss their places by 1.2 and 1.3 pixels in A's film of December, 2.2 and 4.0 in August, by 0.7 to 4.0 for B in three films, by 1.4 to 4.1 for C in three frames and by 1.4 to 2.6 for D in three.
+- **The camera of December probably stands farther west than solved** (a guess). From its solved place A's back box should show beside the front one, as in the August film, and it does not. Readings on the front's plane are not touched by that.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Ribs, colour and relief, 512 by 64 | `rib_tan`, `salmon`, `panel_pale`, `wall_cream` | Sixteen upright ribs, 0.30 m apart |
+| Office pane, 128 by 128 | `glass`, `glass_lit` | One pane, darker at the sill, with half of each bar round it; the alpha is how much reflection each spot keeps |
+| Office pane of D, 128 by 128 | `glass_porch` | The same for smaller panes |
+
+### Still open
+
+- **C's leaves carry a soft darkening under the hood,** since building shadows are off by default.
+- **How far apart C's tracks stand** is chosen, 0.35 m, to fit between the hood's edge and the wall.
+- **B's low dark opening** is seen in one film alone, over a fence.
+- **Left out on C and D:** the poles on C's hood and the lamps inside it, the small vent on D's roof, the lamp under its gable, the masts on its low roof, the fences and the brown planting along the office.
+- **C and D may have changed after August 2026,** and their doors slide.
+- **How far A's first door reaches to the west** is hidden in every film; it is built 1.0 m wide.
+- **Backs and east sides** rest on no photo.
