@@ -12,12 +12,8 @@
 - [ ] TC3D-469 Model KIAD scenery: current control tower and the Saarinen main terminal · release vNext+1
 - [ ] TC3D-461 Custom scenery for iconic airports · release vNext
   - [ ] TC3D-508 Stop KSFO’s solar panels glaring white in a low sun · release vNext+1
-  - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
-      - [ ] TC3D-742 Model KOAK: hangar B on its own, and the number 8 on hangar A · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-678 Model KMRY: four north-side hangars · release vNext
     - [ ] TC3D-739 Give KMRY's old terminal its red obstruction lamp, or note why not · release vNext+1
   - [ ] TC3D-549 Model more of KSFO's key buildings · release vNext
     - [ ] TC3D-697 Model KSFO: Harvey Milk Terminal 1 with Boarding Area B · release vNext
@@ -34,11 +30,6 @@
 - [ ] TC3D-656 Model the ramps of KSFO's raised departures road · release vNext+1
 - [ ] TC3D-668 Make KOAK's run-up enclosure rebuild with the colours it has now
 - [ ] TC3D-673 Add KMRY's newer north-east hangars and fire station
-- [ ] TC3D-709 Merge the OAK tower cab mod into the official KOAK scenery · release vNext
-  - [ ] TC3D-720 Drop the tower mod type and name old tower mods under Errors · release vNext
-  - [ ] TC3D-721 Move a scenery package's cab with the Reposition tool · release vNext
-  - [ ] TC3D-722 Guide, examples and credit for scenery packages with a cab · release vNext
-  - [ ] TC3D-726 Merge feat/scenery-cab to main (#283)
 - [ ] TC3D-710 Correct the glass ribbon on KSJC Terminal B's link to separate windows · release vNext+1
 - [ ] TC3D-713 Keep a script that measures a lidar cut for a building dossier
 - [ ] TC3D-715 Bring in DN's tower cabs for KSFO, KSJC, KSMF, KLAX and KMRY · release vNext
@@ -219,9 +210,7 @@
 
 ## Tower mods
 
-- [ ] TC3D-126 KOAK tower mod: camera starts 220 m outside the cab; cab stays lit at night
 - [ ] TC3D-249 Restore the drawn cab when the tower wizard is cancelled
-- [ ] TC3D-236 Draw tower mods in inset viewports
 - [ ] TC3D-237 Draw aircraft mods, or stop listing them
 - [ ] TC3D-473 Shift+click tower position save always fails, and its offset would count twice · release vNext+1
 - [ ] TC3D-476 Load .gltf mod models that keep their data in separate files · release vNext+1
@@ -381,7 +370,7 @@
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-542, TC3D-543, TC3D-546, TC3D-549, TC3D-634, Custom scenery
+- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-543, TC3D-546, TC3D-549, TC3D-634, Custom scenery
 - [macos-release.md](macos-release.md) — TC3D-671
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
