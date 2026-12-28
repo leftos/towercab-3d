@@ -8,7 +8,7 @@ Reno-Tahoe International as it stands in December 2026: the control tower (2010)
 - **The tower stands 3.9 m below the field elevation**, and the terminal 1.8 m below it. The manifest's camera height is **51.8 m** over the field elevation, worked out from the ground the app draws ([brief](../briefs/krno-tower.md#eye-height-and-manifest)).
 - **The Grand Sierra tower is not a plain slab.** It is a cross: a long slab, 172 m, with two short wings, a raised core and three roof levels. White concrete piers stand between narrow strips of bronze glass.
 - **OSM draws the hotel tower 15 m too far west**, traced from its leaning roof.
-- **The terminal has a grey, glazed three-storey block facing the runways.** Ten large windows, 7 m wide each. It is what the controller sees of the terminal.
+- **The terminal has a grey, glazed three-storey block facing the runways.** Ten large windows, 7.5 m wide each. It is what the controller sees of the terminal.
 - **Both concourses stand at full length.** Building sites touch B along its south side and C along its north side. B is to be pulled down in May and June 2028, C in January and February 2029.
 - **New Concourse A's frame hides much of B from the tower** in reality (I, from the live camera's frames). With A left out, by the owner's ruling, B's south wall is in plain view in the app.
 - **The airport beacon stands on the control tower.** It flashes white and green in turn.
@@ -36,7 +36,7 @@ Reno-Tahoe International as it stands in December 2026: the control tower (2010)
 | Live camera, 26 December 2026, 08:36 and 09:15 | windows of C | heights read 0.7 m high, corrected on the roof edge; places along the wall within 0.5 m |
 | Live camera, 26 December 2026, 11:21 (tower) | levels of the shaft and cab; the base's north side. The solved camera is 6 px left and 7.6 px low there: correct on the block's north-west corner | 1 to 5 pixels, up to 0.4 m across, heights 0.1 m |
 | [Tower from the air](https://blcbuilders.com/wp-content/uploads/2023/10/airtrafic.jpg), by its builder, undated, new planting: about 2010 | cab glass, whips, south face, base windows | 1 to 5 pixels; heights read 0.35 m high, corrected |
-| [Landing film, 8 September 2026](https://www.youtube.com/watch?v=KPo_3YFmkRw), at 621 s and 596 s | terminal's east front; hotel's east side | 1 pixel at the terminal, 0.2 m; 1 to 5 pixels at the hotel, about 0.5 m |
+| [Landing film, 8 September 2026](https://www.youtube.com/watch?v=KPo_3YFmkRw), at 620, 621, 622 and 623 s, and 596 s | terminal's east front, the four frames solved together with the lens's distortion; hotel's east side | 1 to 2 pixels at the terminal, 0.4 m; 1 to 5 pixels at the hotel, about 0.5 m |
 | [Airport photo, October 2026](https://www.renoairport.com/wp-content/uploads/2026/10/MoreRNO-Concourse-A-Overall-10.26.jpg) | south wall of B, the low south block | 2 to 5 pixels, about 0.3 m |
 | [Kerb from the car park, spring 2024](https://airportimprovement.com/wp/wp-content/uploads/2024/08/2024_07_Page_11_Image_0002.jpg) | eaves and brackets | under 1 pixel, but a small picture: 0.3 m |
 | [North entrance at night, 7 May 2024](https://www.renoairport.com/wp-content/uploads/2024/06/N7A3907-1.jpg) | lift tower | 10 to 20 pixels of 6720, about 0.3 m |
@@ -219,13 +219,15 @@ All L.
 | **Nine glass pyramids** in a row | middle u -17.5; v 56, 65, 74, 83, 92.5, 101.5, 111, 120 and 129 | 4.4 m square, tip **10.7 m** |
 | **Ticketing hall**, south, flat roof | u -39 to -12, v -142 to -68; north of that u -39 to -31 | 8.2, parapet 8.8 m |
 | Its sloping eaves, west and south | from u -45.1 to -40, v -145 to -5; from v -148.5 to -143, u -45.5 to -15.7 | from 5.9 or 6.1 to 8.0 m |
-| **Kerb canopy**, one slope | u -55.5 to -45.1, v -145 to -10.3 | from **5.3** at the road to 7.05 m |
-| Middle hall: ten low square hips, 18 m each | see below | valleys 6.8, tops 9.55 m |
+| **Kerb canopy**, one slope | u -55.0 to -45.1, v -145 to -10.5 | from **5.3** at the road to 7.05 m |
+| Middle hall: ten square caps and a half one, 18.2 m each | see below | valleys 6.7, tops 9.9 m |
 | Flat roof north of the middle hall | u -4 to 42, v 24 to 52 | 8.15 m |
 | Flat roof south of it | u -13 to 42, v -51 to -13; u -13 to 6, v -69 to -51 | 8.0 to 8.6 m |
-| Low south block | u -11.5 to 24, v -176 to -109; u -11.5 to 21, v -109 to -69; u 6 to 21, v -69 to -51 | **4.85**, edge 5.1 m |
+| Low south block | u -11.5 to 24, v -176 to -109; u -11.5 to 21, v -109 to -69; u 6 to 21, v -69 to -51 | **4.95**, edge 5.5 m |
 
-- **The hips** have their tops at u -22, -4 and 14 in two rows, v 14 and -4; then at u -22, v -23, -41 and -60; and one at u -13, v 33.
+- **The caps** have their tops at u -22, -4 and 14.6 in two rows, v 14 and -4; then at u -22, v -23, -41.3 and -59.5; and one at u -13, v 33. Half of another stands at u -13, v 51.3, cut by the baggage hall.
+- **They are no plain pyramids.** Each quarter is a saddle: the height over the valley is 3.07 m times (1 - a/9.1) times (1 - b/9.1), a and b being the distances from the middle along u and v. That fits the lidar within 0.03 to 0.08 m, a pyramid only within 0.2 m.
+- **A cool-grey collar**, 8 to 9 m high and about 4 m wide, runs round the foot of the grey block.
 - **Two open courts** cut the flat roofs: u -3 to 14, v 23.5 to 32.5, with plant standing on the ground in it (5.1 m high), and u -3.5 to 3, v -48.5 to -26.5, planted with trees.
 - Ducts and boxes stand on the low south block, up to 8.8 m: the long ones lie east to west at v -83, -93 and -111. They are pale blue-grey in the photo of October 2026.
 - A small box, 10.9 m high, stands on the ticketing hall's roof at u -20, v -133.
@@ -243,17 +245,18 @@ The grey building between the concourses, in front of everything else.
 | Edge | **12.1 m** all round | L |
 | Two plant boxes, ribbed, cream | u 27.5 to 32.5 and 43 to 48, v -5.3 to 6.4 | tops 15.0 and 15.35 m, L |
 
-- **The front has eleven piers and ten bays**, 9.35 m apart: piers at v **-42, -32.7, -23.4, -14, -4.8, 4.4, 13.6, 23, 33, 42 and 51.5** (M, within 0.3 m). The steps in plan fall on piers.
-- **Ten windows**, one to a bay, 7.1 m wide, from **3.9 to 10.4 m** (M). Dark glass, with fine bars that no photo resolves.
-- Below 3.1 m the building is open: round or square columns under each pier, with a dark recess behind.
+- **The front has eleven piers and ten bays**, 9.2 to 9.7 m apart: columns at v **-41.9, -32.6, -23.4, -14.1, -5.0, 4.15, 13.3, 22.75, 32.45, 42.0 and 51.1** (M, within 0.3 m). The steps in plan fall on piers.
+- **Ten windows**, one to a bay, 7.5 m wide, from **4.2 to 10.25 m** (M). Dark glass, with fine bars that no photo resolves. An earlier solve without the lens's distortion gave 7.1 m and 3.9 to 10.4 m.
+- Below 2.9 m the building is open: a column under each pier, with a dark recess behind. Two bays have slanting braces, v -23.4 to -14.1 and 22.75 to 32.45, and the bay from 32.45 to 42.0 is closed with a pale wall.
+- **Only the front part is grey.** The back part's walls are tan (live frame of 26 December 2026).
 - South of the first pier the wall is plain for 4.3 m. The north and south ends are plain grey panels down to about 7 m and lower.
 
 ### Kerb side
 
 | Part | Value | Basis |
 |---|---|---|
-| Edge of the eaves | dark ribbed fascia from **4.4 to 5.95 m** | M |
-| Pale concrete brackets on that edge | one every **9.1 m**; on the baggage hall at v 146.8, 136.3, 126.4, 116.8, 107.5, 98.6, 89.9, 81.5 and 73.2 | M, within 0.7 m |
+| Edge of the eaves | dark ribbed fascia from **4.8 to 5.8 m**, its foot about 0.5 m inward | L edge, M foot |
+| Pale concrete brackets on that edge | one every **9.14 m**; on the baggage hall at v 142.5, 133.4, 124.2 and so on down to 14.5; on the parapet of the ticketing hall at v -13.5 down to -141.5. The first solve of the photo had them up to 4 m too far north | L, checked in the photo within 0.5 m |
 | The same brackets, smaller, on the parapet above | in line with them | M |
 | Baggage hall wall | set back about 6 m, cream, stone up to 1 m, dark glass doors; one slanting beam under each bracket | F |
 | Teal strip under the fascia | between the brackets, with signs: leave the signs out | F |
@@ -296,6 +299,7 @@ The grey building between the concourses, in front of everything else.
 | Part | Measured | Build with (F) |
 |---|---|---|
 | East block, frame | `#E6ECED` sun, September 2026; `#7D8189` shade, December 2026 | cool light grey panel `#C3C5C6` |
+| Grey against tan | equal in sun, September 2026; 1.13 to 1 dull, December 2026; 1.0 to 1 in shade, October 2026 | 1.15 to 1 |
 | Its windows | `#263032`, September 2026 | dark, slightly green `#2B3138` |
 | Other airfield walls and links | `#F3E6C1` low sun; `#7D7A75` dull | tan `#B3A793` |
 | Plant boxes | `#EDE7D7` sun, `#969287` dull | cream `#CFC8B6` |
@@ -313,10 +317,10 @@ The grey building between the concourses, in front of everything else.
 
 ### At night
 
-- **Lift tower**: the glass box at the top glows, violet in May 2024 and white in the architect's photo. White lamps light the blue panels from above.
+- **Lift tower**: the glass box at the top changes colour: violet in May 2024, white in the architect's photo, blue in the magazine's of 2024. White lamps light the blue panels from above.
 - **Kerb**: white downlights under the eaves between the brackets, warm lamps on the stone columns, bright halls behind the glass.
 - **Bridge**: warm white light through its glass bands.
-- **East block**: its front was not seen at night. UNCONFIRMED. The live camera of 14 November 2026 shows the sides of both concourses lit from the apron's masts and only a few windows glowing.
+- **East block**: its front was not seen at night. UNCONFIRMED. Its north end is floodlit in the live frames of November 2026. The live camera of 14 November 2026 shows the sides of both concourses lit from the apron's masts and only a few windows glowing.
 
 ### What a controller would notice
 
@@ -528,7 +532,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | **Tower, whole outline**: [builder's photo](https://blcbuilders.com/wp-content/uploads/2023/10/airtrafic.jpg) | 39.496799, -119.763510 | 1406.8 m | bearing 10.7, 6.3 down | 1810, 1200 x 767 | -1.6 |
 | **Both concourses**: live camera, 08:51 | as the first | 1445.5 m | bearing 162.8, 2.7 down | 14338, 1920 x 1080 | 0 |
 | **Roots of the concourses**: live camera, 12:41 | as the first | 1445.5 m | bearing 165.4, 2.9 down | 55539, 1920 x 1080 | 0 |
-| **Terminal, east front**: [film](https://www.youtube.com/watch?v=KPo_3YFmkRw), at 621 s | 39.506147, -119.770012 | 1357.0 m | bearing 279.1, 10.5 down | 1312, 1920 x 1080 | -2.3 |
+| **Terminal, east front**: [film](https://www.youtube.com/watch?v=KPo_3YFmkRw), at 621 s | 39.506083, -119.770342 | 1347.1 m | bearing 280.9, 9.65 down | 1225, 1920 x 1080, with distortion -0.0767, see the [brief](../briefs/krno-main-terminal.md#stills) | -2.2 |
 | **Concourse B, south side**: [October 2026](https://www.renoairport.com/wp-content/uploads/2026/10/MoreRNO-Concourse-A-Overall-10.26.jpg) | 39.502920, -119.775505 | 1360.0 m | bearing 30.8, 0.3 up | 3318, 4032 x 3024 | 0.8 |
 | **Terminal, kerb**: [spring 2024](https://airportimprovement.com/wp/wp-content/uploads/2024/08/2024_07_Page_11_Image_0002.jpg) | 39.506136, -119.776000 | 1354.0 m | bearing 25.2, 5.4 down | 805, 500 x 271 | 4.0 |
 | **Hotel, east side**: [film](https://www.youtube.com/watch?v=KPo_3YFmkRw), at 596 s | 39.523572, -119.770943 | 1455.1 m | bearing 276.7, 11.5 down | 1235, 1920 x 1080 | 1.5 |
@@ -536,7 +540,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 
 - **Tower**: the builder's photo for the outline, since shaft and cab are seen whole. It is about 16 years old, and the live frames show nothing changed. In the live frames the picture's own caption hides the left half of the cab.
 - **The live camera's frames of 26 December 2026 cannot be fetched again.** Copies lie in the worktree's scratch folder, `.tmp/dossier/vid/dvr/`, which is not kept. The [November recording](https://www.youtube.com/watch?v=26wRW-uz9cQ) shows the concourses from the same place at night, at 32800 s, and the tower at 34200 s. Its zoom differs, so solve it again from the place given.
-- **Terminal, east front**: the film's camera is good to about 50 m along its line of sight, and the picture to 1 pixel.
+- **Terminal, east front**: the film's camera is good to about 8 m along its line of sight, and the picture to 2 pixels.
 - **Hotel**: its two cameras together. The film's frames shake a little, so take the frame at 596.0 s.
 
 ## Where sources disagree
@@ -561,7 +565,7 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Tower: panes on the short sides of the cab | one pane each |
 | Terminal: east block at night | dark glass with a weak warm glow, as its last proven state is not known |
 | Terminal: the kerb side since May 2024 | as in the photos of spring 2024 |
-| Terminal: number and places of the canopy's stone columns and the four portals | a column every 9.1 m, portals evenly spread |
+| Terminal: places of the canopy's stone columns and the four portals | a column at every parapet bracket; three portals placed from photos, the fourth between them |
 | Concourse C: south wall; both east ends | B's north wall, mirrored; plain ends with one door |
 | Concourse B: south wall from u 121 to 134 and the bay at u 193 to 206.6 | plain wall; bay as in the lidar |
 | Hotel: north side of the slab, west side of the north wing, west end wall | like the opposite sides |
