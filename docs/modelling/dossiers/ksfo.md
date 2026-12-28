@@ -1,6 +1,6 @@
 # KSFO modelling dossier
 
-San Francisco International as it stands: the control tower (in service since October 2016), the International Terminal, Terminal 1 with Boarding Areas B and C, the Superbay hangar, and Terminal 2 with Boarding Area D. Issues TC3D-466 (Model KSFO scenery), TC3D-697 (Terminal 1), TC3D-698 (Superbay hangar) and TC3D-699 (Terminal 2).
+The control tower (in service since October 2016), the International Terminal, Terminal 1 with Boarding Areas B and C, the Superbay hangar, Terminal 2 with Boarding Area D, Boarding Areas G and A, the Grand Hyatt hotel, and the United maintenance hangars. Issues TC3D-466 (Model KSFO scenery), TC3D-697 (Terminal 1), TC3D-698 (Superbay hangar), TC3D-699 (Terminal 2), TC3D-700 (Boarding Areas G and A), TC3D-701 (Grand Hyatt hotel) and TC3D-702 (United maintenance hangars).
 
 ## How to read the numbers
 
@@ -737,6 +737,389 @@ Read with solved cameras: the September 2025 photo for the north side, whose own
 2. From the apron, the tall dark band of glass round the head, over an open dark storey.
 3. From the air, the long straight main block with its white airfield half and grey kerb half.
 
+## Boarding Areas G and A
+
+The two international piers and the long blocks they grow from. One family: the blocks are mirror images, the piers use the same parts at other places.
+
+### Present state
+
+- Newest views: [aerials of 19 September 2026](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_03.jpg), the [runway film](https://www.youtube.com/watch?v=VHfOZty2bTc) uploaded 6 September 2026 (0:16, all of G's airfield side), and a [photo of 9 September 2025](https://commons.wikimedia.org/wiki/File:Aerial_view_of_San_Francisco_International_Airport_station,_September_2025.JPG), the sharpest of G.
+- They match the lidar of autumn 2023 in every mass. The best view of both west sides is an [aerial of April 2018](https://commons.wikimedia.org/wiki/File:Aerial_view_of_San_Francisco_International_Airport_dllu.jpg).
+- **G touches a building site.** Terminal 3's new frame rises against Block G's end; see "Where the building ends" under "International Terminal". No change to the piers' outside is announced.
+
+### Local frame
+
+- **Blocks** use the International Terminal's u, v. Block A is given; **Block G is its mirror image, u to -8 - u**.
+- **Piers** use **s**, outward along the pier, and **t**, across it toward the airfield.
+
+| Pier | Zero | s along | t along |
+|---|---|---|---|
+| A | 37.613951, -122.388628 (u 185.8, v 0) | 207.8 | 117.8 |
+| G | 37.617218, -122.389899 (u -193.8, v 0) | 297.8 | 27.8 |
+
+- With s ahead, t lies to the left at A and to the right at G. A script that swaps the two mirrors the pier.
+- Zero height is **2.5 m** elevation. The apron lies at 0.3 m by A and 0.6 m by G.
+
+### Dimensions: blocks
+
+L. Block A; mirror for G.
+
+| Part | Plan, u and v | Height |
+|---|---|---|
+| Step toward the terminal | u 126.0 to 135.2, v -49.4 to 98.7 | 24.6 m, rim 25.9 m along u 126.0 to 127.1 |
+| Main roof | u 135.2 to 164.7, v -49.4 to 98.7 | 28.7 m at the edges, 29.3 m along its middle, u 151 |
+| West end, lower | from v -49.4 out to v -55.5; at G to v -62.2 | 19.3 m |
+| Fan toward the pier | from u 164.7 to a circle round u 50, v 0, **radius 126 m** (u 175.8 at v 0) | 19.3 m, curved rim 19.9 m |
+| Long plant box | u 144.5 to 150, v 36 to 52 | 31.8 m |
+| Small plant box | u 145 to 150, v 84 to 90 | 31.9 m |
+| Only on A | u 151 to 157, v 39 to 55 | 32.7 m |
+| Plant screen | L-shaped, u 143 to 154, v -45 to -22 | 31.4 m |
+
+### Dimensions: piers
+
+L, 0.1 m. **The oval of Boarding Area A, s 122 to 172, is the one to measure from.**
+
+| Part | A | G |
+|---|---|---|
+| Pier, wall to wall | t ±19.4 | t ±19.6 |
+| Its outer end, a shallow curve | s 301 in the middle, 297 at the corners | s 340 in the middle, 337 at the corners |
+| Roof | 18.9 m in the middle, 18.6 at the sides | 17.9 m on the airfield side, 18.4 at t -7, 17.9 again beyond |
+| Rim | 18.8 m; a rail or duct at 20.3 m, t ±17.8 | 19.05 m; none |
+| **Three ovals,** s | 28.1 to 89.2; 121.7 to 172.4; 204.9 to 259.5 | 0.6 to 55.5; 127.5 to 182.3; 254.2 to about 309 |
+| Oval's long sides, arcs | radius 73, **62.2**, 72 m | radius 61 to 62 m |
+| Oval, half width in the middle, at the ends | 12.7 m, 7.7 to 8.4 m | 13.4 m, 7.0 to 8.3 m |
+| Oval roof | 24.4 m, rim **24.6 m** | tilted: 23.9 m at t -7, 23.5 at t 12; rim **24.1 m** |
+
+- So an oval is no ellipse: two flat arcs with ends cut nearly straight across. It stands 5.7 to 6 m over the pier's roof.
+- **On A**: a house at s 11.2 to 29, t -19.8 to -6.5, 25.5 m, rim 25.9 m, with a lower link, 24.0 m, to the first oval. A dark box on the third oval's end, s 253 to 262.5, t ±4.8, 31.4 m.
+- **On G**: the dark box is at s 307 to 316, t ±4.5, 30.9 m. A small house at s 331 to 340, t ±2.2, 20.9 m. Boxes of 24.5 to 25 m on the first oval (s 26 to 34, t -14 to -7) and the third (s 289 to 294, t 8 to 13).
+- **G's end goes on lower**: a curved strip, s 338 to 349, t ±19.5, 12.2 to 12.9 m. A has none.
+- Plant on the flat roofs is low, 1 to 2 m, in small groups. NAIP shows nothing else.
+
+### Fixed parts of the jet bridges
+
+Boxes on the pier's sides, two storeys high, with the moving bridges beyond them. L.
+
+| | Depth | Roof, rim | s |
+|---|---|---|---|
+| A, airfield side | t 19.4 to 28.5; the last to 30 | 9.8, 10.8 m | -19.8 to -3.2; 59.5 to 76; 139 to 155.5; 218 to 234.8; 281.5 to 298 |
+| A, other side | t -19.4 to -30.9 | 9.8, 10.8 m | 91.2 to 107.5; 139 to 155.5; 218 to 234.5; 281.5 to 298 |
+| G, airfield side | t 19.6 to 28.3 | 9.3, 10.2 m | 43.5 to 60; 107 to 123.5; 186 to 203; 234 to 250; 313 to 333, slanted |
+| G, other side | t -19.6 to -30.9 | 9.3, 10.2 m | 91 to 107.5; 170 to 187; 234 to 250; 313 to 333, slanted |
+
+- A also has a low annex on its other side: s 16.5 to 44.5 at 9.6 to 10.3 m, then to 64.8 at 5.9 m, out to t -29.7.
+- G has one more box at s -32 to -19, t 19.6 to 31, 12.3 m.
+
+### Where they meet the International Terminal's model
+
+Read in `international-terminal.glb` and in the lidar.
+
+| Face | The model ends | The real block begins | Do |
+|---|---|---|---|
+| **G, up to 19.0 m**, v -70.8 to 74 | u **-135.5** | rim at u -134.0 | an overlap of 1.5 m: no wall of the new model in there; start its foot at u -135.55 |
+| G, 19.0 to 25.9 m | roof edge at u -134.0, top 19.7 m | u -134.0 | wall at u -134.05 |
+| **A, up to 19.7 m**, v -55.8 to 74 | u **125.0** | rim at u 126.0 | a gap of 1.0 m: bring a roof strip at 19.8 to 20.2 m and close both ends |
+| Hall roof over both | u -131.5 and 123.6, from 33.1 m up | | clear, 2.4 m |
+| Both, v 75 to 98.7 | nothing | open slot 1.5 m wide down to the ground | leave open |
+
+- **Link to Terminal 1**: u 164.7 to 172, v 44 to 98.7, roof 18.4 m, then on to v 107 at 17.2 m. It is inside way/25373323, so this model brings it. Check what Terminal 1's model already has there.
+- At Block G's far corner an interim walkway (way/550704742), 18.2 m high here, starts at u -173. It is not part of the pier.
+
+### Faces
+
+M, from the photo of September 2025 (0.3 to 0.8 m) and the aerial of 2018 (0.6 to 1.5 m).
+
+- **Pier walls**: grey metal panels, joints every 7.9 m upright and about 1.7 m level. The wall ends at about 4.7 m; below it is open and dark, on columns.
+- **Large glass bays**: from **6.5 to 17.0 m**, in panels **15.7 m** wide with pale piers 1.3 m wide between them, each panel halved by an upright. Six rows of panes, thin pale bars; one row at 12.1 to 13.4 m is lighter teal.
+
+| Bay | s | Basis |
+|---|---|---|
+| G, airfield side | to 43.3; 123.8 to 185.8; about 250 to 313 | M, M, film |
+| G, other side | 108 to 170.5; about 250 to 313 | M, I |
+| A, other side | 28.5 to 91; 155.8 to about 218; about 235 to 281 | M, I, I |
+| A, airfield side | about -3 to 59; 155.8 to 218; about 235 to 281 | I from the boxes, seen on the 2026 aerial |
+
+- **On A the inner panels of a bay carry a grey band** from 9.0 to 10.7 m that splits the glass in two. The outer panels, and all of G, do not.
+- **Between the bays** the wall is closed but for small green windows, 9 m wide, in two rows: 6.2 to 8.8 m and 12.3 to 15.0 m. G, airfield side: s 95 to 104 and 205.5 to 214.5 low, 111 to 120 and 189.7 to 198.7 high. G, other side: s 47.5 to 56, 63 to 72 and 79 to 88 low, 79 to 88 and 175 to 183.5 high.
+- **Oval walls**: pale grey panels in the middle, a darker ribbed panel about 8 m wide at each end, and a dark louvre at its foot.
+- **Blocks, west end**: white panels. One window, u 129.8 to 160.2 at A and -165.2 to -146.8 at G, 7.9 to 16.7 m; a narrower one above, 20 to 22.8 m; dark glass under the roof edge, 25.8 to 27.6 m. Open below 4.6 m.
+- Blocks, east end: under "International Terminal". Pier ends close up: no photo found.
+
+### What the cab sees
+
+Sight lines from the cab over the lidar of 2023; Terminal 3's new frame is not in it.
+
+- **A stands clear**: its airfield wall shows from 5 to 11 m up, seen at 25 to 35 degrees, and all three ovals whole.
+- **G is seen nearly end on**, 5 to 15 degrees off its axis. Block G hides the first oval. The second and third and the roof between them show; of the wall only its top.
+- Block A shows its whole east end from 10 to 16 m up, Block G from 15 to 20 m.
+- All of it is over 370 m away, beyond what the tower's crown hides.
+
+### Position
+
+| Point | Distance | Bearing |
+|---|---|---|
+| Block A, near corner | 379 m | 244 |
+| A, the three ovals | 531, 605, 682 m | 240, 235, 232 |
+| A, outer end | 744 m | 230 |
+| Block G, near corner | 463 m | 289 |
+| G, the three ovals | 589, 714, 839 m | 286, 288, 290 |
+| G, outer end | 897 m | 290 |
+
+### OpenStreetMap
+
+| Id | Covers | Drawn today | Do |
+|---|---|---|---|
+| way/25373322 | Block G and the whole pier | one flat block, 25 m | hide |
+| way/25373323 | Block A, the pier and the link to Terminal 1 | the same | hide |
+| way/550704742, way/1339740188 | interim walkways at Terminal 3 | not at the spot asked | keep |
+| way/221663595, way/24294330, way/24294331 | station and the two garages | yes | keep |
+
+- So today the blocks stand 4 m too low, the piers 6 m too high, and the ovals are missing. The G outline runs about 2 m too far along s.
+
+### Materials and colours
+
+| Part | Read, overcast, September 2025 | Build with (F) |
+|---|---|---|
+| Pier walls | `#8E9599` | `#B0B5B9` |
+| Oval walls; their ends | `#9BA0A7`; `#76797D` | `#B9BDC2`; `#8F9498` |
+| Roofs, piers and ovals | `#AAA299`, `#AFA49B` | grey-beige `#AFAA9F` |
+| Bay glass | `#132021` to `#38484D` | `#1E3034` |
+| Small windows | `#465D5B` | `#2A3B3A` |
+| Bridge boxes | `#858584` | `#A5A5A3` |
+| Blocks | white panels, grey-beige roofs | as "International Terminal" |
+
+### At night
+
+- One picture, old: an [aerial of November 2005](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_at_night.jpg). The piers' roofs and ovals are black. White lamps stand in an even row along G's roof edges; on A only a few show. The bays glow faintly, the apron on both sides is floodlit, and the pier ends are the brightest walls.
+- No newer view was found: the [night film](https://www.youtube.com/watch?v=7EQkIXEqOmU) of August 2026, looked through at 30 s steps to 25:00, shows neither pier. Whether the lamps still burn is UNCONFIRMED.
+- The obstacle file has the house on A (record 06-035352, 85 ft, 25.9 m) with its lighting unknown.
+
+### What a controller would notice
+
+1. Three raised ovals in a row on each long grey pier.
+2. Walls that change between huge dark glass bays and closed grey panel, over a dark open storey.
+3. The long white blocks across the piers' roots, higher than the piers.
+
+## Grand Hyatt hotel
+
+A curved glass slab beside the airport's entrance roads, opened in October 2019, 351 rooms (P [bond statement, 2026](https://flysfo.com/sites/default/files/2026-06/Series%202026CDE%20OS.pdf)).
+
+### Present state
+
+- Newest view: the [photo of 9 September 2025](https://commons.wikimedia.org/wiki/File:Aerial_view_of_San_Francisco_International_Airport_station,_September_2025.JPG), from the north-east. Best of the front: [July 2019](https://commons.wikimedia.org/wiki/File:Harvey_Milk_Terminal_1_Community_Day_-_July_2019_%287410%29.jpg), just before opening, and [May 2022](https://commons.wikimedia.org/wiki/File:Grand_Hyatt_at_SFO.jpg).
+- The three agree with the lidar of autumn 2023. No work on it is announced.
+
+### Local frame
+
+- **u** along 162.8, **v** along 72.8, the International Terminal's directions. Zero is **37.612894, -122.393908**, the terminal's u 160, v -480.
+- Zero height is **2.5 m** elevation; the ground is at 0.9 to 1.2 m.
+
+### Dimensions
+
+L unless marked.
+
+| Part | Plan, u and v | Height |
+|---|---|---|
+| **Slab roof** | see the curves below | 43.8 m, rim **44.7 m** |
+| **Front, concave**, facing the terminal | circle round 84.9, 61.4, **radius 103.9 m**, from -18, 44 to 38.5, -32: 97 m of wall | |
+| Back, convex, south part | circle round 87.0, 64.6, radius 126.3 m, from about -8, -18 to 27.5, -47 | |
+| Back, north part, straight | u about -30, from v 42 to -17 | |
+| Ends | north 11 m wide, u -28.5 to -18; south about 18 m with a step at 34, -42 | |
+| **Dark core**, crossing the slab | u -32.2 to -9, v -6.8 to 3.7 | **49.4 m**, rim 49.7 m |
+| Lower house beside it | u -25 to -17, v 3.7 to 14 | 46.8 m |
+| Raised strips on the roof | along the middle | 44.6 m |
+| **Dark podium before the front** | corners 20, 4.8; 46.3, -15.4; 38.4, -31; then along the front | roof 14.8 m, rim 15.5 to 15.9 m |
+| Podium behind the slab | a strip 5 to 6 m wide along the south back, with a piece at its north end | 14.8 m |
+| Entrance canopy | 2.5, 15.4; 14, 0; 7, -7.5; -5.5, 11 | 5.5 m |
+| Strip on the west side | u -32 to -30, v 11 to 29 | 18.1 m |
+| **Link to the train station** | u -37 to -27, v 32 to 36.5 | roof 18.0 m |
+| Train station beyond it | u -51 to -43 | 26.7 m |
+
+### Faces
+
+M, with the camera of July 2019: 0.3 m on the slab, no use on the podium's far ends.
+
+**Front and both ends of the slab:**
+
+- **Eight guest floors, 3.0 m each**, over a taller base. Counted down from the rim: a closed glass panel to 42.5 m, then windows to 39.9 m, then a pale band 0.8 m and glass 2.2 m, repeated.
+- Panes are **1.15 m** wide, with thin dark bars standing on the glass.
+- The slab's underside is at 19.0 m at the south end and 17.8 m at the north end. The south corner stands free over the podium's terrace, on round columns.
+- **A framed field** stands out a little: 16 to 41 m along the front from the north end, 17.8 to 43.7 m high, with a dark upright edge on its south side.
+- **A glass box** stands out below it: 29 to 47 m along, 9.7 to 18.8 m high, clearer glass.
+- Below both, tall clear panes from 5.8 m; under that grey panel.
+
+**Podium:** dark slate-coloured metal in level courses, from 7.0 to 15.5 m, over an open storey with round columns. A large window toward the terminal, u 40 to 26, 6.6 to 13.0 m; one on the south-east side, 7.5 to 13.4 m; a slot beside it. All have a pale frame.
+
+**North and west sides**, seen in September 2025: green glass with the same floors, cut by two closed grey shafts of ribbed metal; the core is one of them, from the ground to 49 m.
+
+**The name** stands on the core and on the south-west shaft, and on a stone by the drive. All three are left off.
+
+### What the cab sees
+
+- **The front, almost square on.** It shows over Block A's roof from about 5 m up in the middle and 15 m where the podium stands before it. Its north end is seen past the great hall from 20 m up.
+- The cab looks down on the roof by 1.2 degrees, so the roof is a line and the core stands over it.
+
+### Position
+
+- **955 m at bearing 250**; north end 910 m at 251, south end 990 m at 248. It fills about 4.5 degrees.
+
+### OpenStreetMap
+
+| Id | Tags | Covers | Drawn today | Do |
+|---|---|---|---|---|
+| way/628105463 | levels=12, no height | slab, core, back podium | brown wall with small windows, 36 m | hide |
+| way/1155132559 | levels=3 | podium before the front | 9 m | hide and build |
+| way/1182504365 | building=roof | canopy | 3 m, on the ground | hide and build |
+| way/735435838 | levels=4 | link to the station | not at the spot asked | hide and build |
+| way/735035447 | levels=5 | train station | yes | keep |
+
+### Materials and colours
+
+| Part | Read, clear noon, July 2019 | Build with (F) |
+|---|---|---|
+| Window glass | `#497E95`; green in September 2025 under cloud | coated blue-green `#1E3034` |
+| Closed bands and top panels | `#45798E`, by eye greener and paler than the panes | `#6F9094`, matt glass |
+| Bars | `#284761` | `#39424A` |
+| Core and shafts | `#969EB0` in sun; near `#55555C` in September 2025 | `#777A80` |
+| Podium | `#262C39` in shade | `#3C3D42` |
+
+- **The tint is the sky's as much as the glass's**: blue in sun, green under cloud. Base colour stays within the look guide's limit for tinted glass.
+
+### At night
+
+None found.
+
+### What a controller would notice
+
+1. A wide hollow curve of blue-green glass behind the terminal, facing the tower.
+2. Even pale lines, one for each floor.
+3. The dark block standing over its roof line, and the dark podium at its foot.
+
+## United maintenance hangars
+
+The airline's maintenance base in the north-west: one very large flat hangar and a pair of arched ones south-east of it.
+
+### Present state
+
+- Newest views: the [take-off film of 26 September 2026](https://www.youtube.com/watch?v=MgWgBnJnHrs), 2:04 to 2:22, from 600 m, and the [landing film of 7 March 2026](https://www.youtube.com/watch?v=IshOIwXt7Xs), 1:57 to 2:01, which shows the side the tower sees.
+- **Nothing has changed outside between them,** nor since the lidar of autumn 2023: same masses, same roofs, no scaffold or crane at either. No works on them were found in the [bond statement of 2026](https://flysfo.com/sites/default/files/2026-06/Series%202026CDE%20OS.pdf). A small change on the far sides would not show.
+
+### Local frame
+
+- **u** along **156.8**, toward the tower; **v** along 66.8. Zero is the middle of the large hangar, **37.636153, -122.393676**. The arched pair's middle is u 213.5, v -68, **37.634144, -122.393430**.
+- Zero height is **2.35 m** elevation. The apron is at 0.3 m by the large hangar and -0.3 m by the arches.
+
+### Dimensions: large hangar
+
+L.
+
+| Part | Plan, u and v | Height |
+|---|---|---|
+| **Body** | u -114.2 to 115.0, v -51.2 to 51.1: **229 by 102 m** | |
+| Front beam, longer than the body | u -126 to 124.5, v -51.2 to -47 | parapet **35.8 m**, underside 26.5 m |
+| Parapet on both ends | | 35.4 m toward the tower, 35.2 m at the far end |
+| **Roof, two very flat gables** | ridges across the building at u **-62** and **68.5** | 36.0 and 35.1 m; valleys 33.1 m at u 24 and -9, 33.0 and 34.0 m at the ends |
+| **Roof house** | u -3 to 17, v -31.8 to 51.2 | 38.9 m, highest 40.2 m |
+| Its side piece | u -14 to -3, v 34 to 44 | about 38.9 m |
+| Four plant boxes behind the front | u -9.5 to 34, v -47 to -35 | 36.4 to 37.6 m, one to 39.4 m |
+
+The obstacle file agrees: 116 and 117 ft at the front's corners, 132 ft (40.2 m) on the house.
+
+### Dimensions: arched pair
+
+L. The two are alike within 0.1 m.
+
+| Part | Plan, u and v | Height |
+|---|---|---|
+| **Arch 1**, a circle's arc | middle u **174.9**, radius **39.7 m**, u 145.6 to 204; v -98.5 to -37.5 | crown **14.95 m**, centre of the circle 24.75 m below zero |
+| **Arch 2** | middle u **252.1**, radius **39.6 m**, u 223 to 281.5 | the same |
+| The arcs end above the ground | at the outer sides on a wall | 2.2 m |
+| Low flat strips between them | u 203.5 to 207 and 220.5 to 223.5 | 3.3 and 3.5 m |
+| **Gabled middle** | u 207.3 to 220, ridge at u 213.7 | eaves 6.0 m, ridge 8.0 m |
+| **Straight front walls**, both ends | u 144.7 to 205.5 and 222 to 281.7; v -100.1 to -97.4 and -38.4 to -36 | top 7.9 m |
+| Raised part over the doors, middle of each arch | about u 172 to 177 on arch 1, u 245 to 257 on arch 2 | to 14.3 m |
+| Annex at the back | u 205 to 221.5, v -37.5 to -33 | 3.75 m |
+| Small shed at the front | u 216 to 224, v -105 to -100 | 3.5 to 4 m |
+
+### Faces
+
+M from two frames of the film, 1 to 3 m; heights from the lidar where both exist.
+
+**Large hangar, end toward the tower** (u 115):
+
+- A white fascia from 26.5 to 35.4 m, the full width, carrying the airline's name. The name is left off.
+- Below it tall flat door leaves. In March 2026 all were closed, with joints at about v -47, -11, 14 and 39 (F). In September 2026 those from v -48 to -6 were closed and v -6 to 44 stood open.
+- Beside the last leaf the end is a closed pier.
+
+**Its front**, facing south-west (v -51): the deep beam on three solid piers.
+
+| Along u | What it is |
+|---|---|
+| -126 to -111 | pier |
+| -111 to 15.5 | door opening, 25 to 26.5 m high |
+| 15.5 to 28 | middle pier |
+| 28 to 111.5 | door opening |
+| 111.5 to 124.5 | pier |
+
+- The leaves are white, about 10 m wide, with dark joints. In September 2026 they stood closed from u -49 to 15.5 and the rest was open.
+- North-east side: closed wall (L). No close photo.
+
+**Arched pair, both ends**: cream walls 7.9 m high with sliding doors across them, a plain curved gable above, and a pale grey panel over the middle of arch 2, u 244 to 257, 7.5 to 14 m. In September 2026 each front had one dark gap 2 m wide, near u 176 and 249.
+
+**Doors, how often open**: counted by day of sight, not by picture.
+
+| Doors | Open in | Build |
+|---|---|---|
+| Large hangar, front | 2 of 2: autumn 2023 in part, September 2026 about 145 of 210 m | part open is its usual state; the owner's call |
+| Large hangar, end toward the tower | 1 of 2: open by half in September 2026, closed in March 2026 | closed |
+| Arched pair | 0 of 1, but for the gaps | closed |
+
+### What the cab sees
+
+- **The end of the large hangar, square on, and the arches from their long side.** The arch shape itself faces away: from the tower the near arch is a long low hump, 61 m wide and 15 m high, and it hides the far one but for a line.
+- The large hangar stands behind and above them, 102 m wide with its white fascia.
+- The cab looks down by 0.7 degrees on the large roof and 1.3 on the arches. No tall building stands in the line; low sheds and trees before them were not measured.
+
+### Position
+
+- Large hangar **2,415 m at bearing 339**, its near end 2,300 m. Arched pair **2,200 m at 337**, near side 2,131 m.
+- Together they fill about 4 degrees. At 60 degrees of view a metre is 0.7 to 0.8 pixels, at 15 about 3.3.
+
+### OpenStreetMap
+
+| Id | Covers | Drawn today | Do |
+|---|---|---|---|
+| way/23718611 | large hangar with the long beam, no height | **a slab 3 m high** | hide |
+| way/155793241 | arched pair in one outline, no height | **3 m high** | hide |
+| way/43677953, way/155794272 | the base's long workshops | low blocks | keep |
+| way/389514646 | long shed north-east of the large hangar | yes | keep |
+
+- This is the largest error of the three buildings: a hangar 35 m high is missing from the skyline. A model cures it, and a plain block of the right height would cure most of it.
+
+### Materials and colours
+
+| Part | Read | Build with (F) |
+|---|---|---|
+| Large hangar, walls and beam | `#EFF0E9`, sun, September 2026; `#FFF2D0` in low sun, March 2026 | warm white `#DEDBCF` |
+| Its doors, end toward the tower | `#C4C4BD` in glancing light | `#D2CFC3` |
+| Its roof | `#C9C9C0` | `#BDBBB1` |
+| Arch 1, roof | `#D2CCB5`, tan with streaks | `#BFB69C` |
+| Arch 2, roof | `#DEDECE`, paler, ribbed on its north half | `#CCC9B8` |
+| Arches' end walls | `#F2F2E3` | cream `#DCD8C6` |
+| Inside of open doors | near black | `#3A3C3E` |
+
+- The film is bright: its white walls read L\* 95. Use its order of tones, not its values.
+
+### At night
+
+None found. The obstacle file gives the lighting of all three records on the large hangar as unknown.
+
+### What a controller would notice
+
+1. A broad white block with a deep plain band along its top, by far the largest thing in the north-west.
+2. Two low tan humps in front of it.
+3. Dark openings, tall and square, when doors stand open.
+
 ## Planned works
 
 | What | When | Source |
@@ -744,6 +1127,8 @@ Read with solved cameras: the September 2025 photo for the north side, whose own
 | **Superbay hangar renovation**: roof and outer skin, structure, hangar doors, solar panels. The hangar stays in use | contract awarded 25 August 2026, 1,095 days; the builder expects August 2029. In August 2026 the team was still investigating and planning, and no start on site was fixed | [commission minutes](https://www.flysfo.com/sites/default/files/2026-09/m082526S%20v2.pdf), [builder](https://www.nibbi.com/market/aviation/sfo-superbay-hangar-renovation/), [ENR](https://www.enr.com/articles/63549-historic-hangar-at-san-francisco-international-airport-will-get-upgrade) |
 | **Boarding Area C, new roof** and outer skin, with solar panels (contract 11415) | first due to be advertised in early 2025, then in late 2025; still in the capital plan of August 2025. No award was found | [2024 list](https://flysfo.com/sites/default/files/2024-02/SFO%20Construction%20Projects%20Overview%20Presentation.pdf), [2025 forecast](https://www.flysfo.com/sites/default/files/2025-01/ECD%20Business%20Forecast%20-%20Construction%2001.22.25%20v2.pdf), [capital plan](https://www.flysfo.com/sites/default/files/2026-07/FY%2025_26%20Capital%20Improvement%20Plan.pdf) |
 | Boarding Area C, full rebuilding | only in the airport's long-term development plan, which is not in the current capital programme | [bond statement, 2026](https://flysfo.com/sites/default/files/2026-06/Series%202026CDE%20OS.pdf) |
+| **Boarding Area G, gates**: ageing equipment and infrastructure replaced, $143 million. The text names no change to walls or roof | in the capital plan; no date found | [bond statement, 2026](https://flysfo.com/sites/default/files/2026-06/Series%202026CDE%20OS.pdf) |
+| Boarding Area A, Grand Hyatt, United hangars | nothing found | the same |
 | Terminal 2 | no work on the building found; the capital plan has repairs to its upper road | [capital plan](https://www.flysfo.com/sites/default/files/2026-07/FY%2025_26%20Capital%20Improvement%20Plan.pdf) |
 
 No demolition of any of these buildings is announced. The works round Terminal 3 are under "International Terminal".
@@ -757,12 +1142,17 @@ Cameras solved for the chapters from "Terminal 1" on. Longitude and latitude, el
 | [Aerial 03](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_03.jpg), 19 September 2026 | **all three buildings** | 37.668504, -122.318127 | 2,814 m | bearing 224.9, 20.4 down | 14868, 3648 x 2432 | -0.7 | 4.6 pixels, 2.5 m |
 | [Aerial 01](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_01.jpg), 19 September 2026 | **Terminal 1**, roofs and wings | 37.690680, -122.395501 | 3,382 m | bearing 174.15, 22.1 down | 21076, 3648 x 2432 | -0.6 | 3.3 pixels, 1.5 m |
 | [Aerial 02](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_02.jpg), 19 September 2026 | hangar from the north | 37.684980, -122.383349 | 3,174 m | bearing 177.9, 23.6 down | 12161, 3648 x 2432 | -3.4 | 6.2 pixels, 3.6 m |
-| [Departing flight](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG), 9 September 2025 | **Terminal 2, north side; Terminal 1, near faces** | 37.621533, -122.381848 | 70.2 m | bearing 204.4, 6.5 down | 3441, 4304 x 2870 | -1.8 | 3.1 pixels, 0.4 to 0.6 m |
+| [Departing flight](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG), 9 September 2025 | **Terminal 2, north side; Terminal 1, near faces** | 37.621940, -122.381896 | 75.9 m | bearing 202.0, 6.6 down | 3756, 4304 x 2870 | -2.0 | 1 to 8 pixels; solved again for Terminal 2's brief. Terminal 1's readings used the older one |
 | [Take-off film](https://www.youtube.com/watch?v=MgWgBnJnHrs), 1:48.8, 26 September 2026 | **hangar, the wall the tower sees** | 37.622335, -122.381502 | 59.5 m | bearing 19.8, 9.7 down | 1337, 1920 x 1080 | -15.2 | 2.6 pixels, 1.1 m |
 | [Runway film](https://www.youtube.com/watch?v=ju0sysSrvog), 1:48.8, 3 February 2026 | **hangar, the same wall, closer** | 37.622901, -122.378263 | 6.3 m | bearing 5.9, 4.3 down | 1334, 1920 x 1080 | -1.3 | 2.1 pixels, 0.6 m |
 | [Kerb front](https://commons.wikimedia.org/wiki/File:2025-08-12_09_08_29_The_front_of_Harvey_Milk_Terminal_1_viewed_from_AirTrain_SFO_at_San_Francisco_International_Airport_in_San_Mateo_County,_California.jpg), 12 August 2025 | Terminal 1's front, pane by pane | 37.615095, -122.385747 | 19.6 m | bearing 197.8, 7.6 down | 5591, 4032 x 3024 | 1.2 | 3 to 6 pixels, 0.1 m |
+| [Station aerial](https://commons.wikimedia.org/wiki/File:Aerial_view_of_San_Francisco_International_Airport_station,_September_2025.JPG), 9 September 2025 | **Boarding Area G, airfield side** | 37.623271, -122.388071 | 155 m | bearing 202.6, 9.0 down | 8237, 2763 x 1842 | 1.4 | 3 to 10 pixels, 0.3 to 0.8 m |
+| [Aerial from the west](https://commons.wikimedia.org/wiki/File:Aerial_view_of_San_Francisco_International_Airport_dllu.jpg), April 2018 | **Boarding Areas A and G, west sides** | 37.612315, -122.402452 | 453 m | bearing 72.7, 17.1 down | 6929, 3840 x 2603 | 0.1 | 1 to 9 pixels, 0.2 to 1.6 m |
+| [Hotel from the south](https://commons.wikimedia.org/wiki/File:Harvey_Milk_Terminal_1_Community_Day_-_July_2019_%287410%29.jpg), July 2019 | **hotel's front**, slab only | 37.611920, -122.393534 | 8 m | bearing 337.1, 10.8 up | 4410, 3840 x 2560 | -2.4 | 0.3 m on the slab; podium ends miss by metres |
+| [Take-off film](https://www.youtube.com/watch?v=MgWgBnJnHrs), 2:07, 26 September 2026 | **United hangars** | 37.629190, -122.396757 | 217 m | bearing 39.0, 31.4 down | 1396, 1920 x 1080 | -4.3 | 1 to 7 pixels, 0.5 to 3.5 m |
+| The same, 2:11 | United hangars, front | 37.631313, -122.399367 | 245 m | bearing 49.2, 29.2 down | 1372, 1920 x 1080 | -8.4 | 1 to 14 pixels, 0.5 to 6.6 m |
 
-- In all but the last, corners of the lidar were matched to pixels by hand. The aerials' focal lengths were held near the value in the camera's own data.
+- In all but the kerb front, corners of the lidar were matched to pixels by hand. The aerials' focal lengths were held near the value in the camera's own data.
 - **The kerb front's camera is weak along the curve**: every pane is like the next, so it may stand up to 12 m along the train track without a worse fit. Heights and pane widths move by 0.2 m with it.
 - For the hangar's folds use Aerial 03. Its spine's far end misses by 8 to 10 pixels, the worst point.
 
@@ -776,6 +1166,10 @@ Cameras solved for the chapters from "Terminal 1" on. Longitude and latitude, el
 | Terminal 2 height | OSM 20, 25, 30 and 40 m by part | lidar: 21.5 m at the highest wall, 23.4 m at one lift house |
 | Walkway along the tower's base | OSM 20 m | lidar: about 10 m |
 | Terminal 2 beside the tower | tower's model: a plain block, 19.0 m | lidar: front roof 20.0 to 20.7 m, airfield block 19.7 m |
+| Boarding Areas G and A, height | OSM 25 m for all | lidar: blocks 28.7 to 29.3 m, piers 18 to 19 m, ovals 24.1 and 24.6 m |
+| Hotel height | OSM 12 levels, no height; the app draws 36 m | lidar: 44.7 m, core 49.7 m. The photo shows eight guest floors over a tall base |
+| United hangars | OSM no height; the app draws 3 m | lidar: 35.8 m and 14.95 m; the obstacle file agrees on the large one |
+| Edge between terminal and Blocks G and A | the terminal's model: u -135.5 and 125.0; its chapter: -134 and 126 | lidar: -134.0 and 126.0 |
 | Arup's night picture of Terminal 1 | shows a glass end wall and other piers | it is a drawing made before the building; not used |
 
 ## UNCONFIRMED
@@ -785,7 +1179,10 @@ Cameras solved for the chapters from "Terminal 1" on. Longitude and latitude, el
 - Joints: the Courtyard 4 Connector's height in December 2026 (steel was up by 19 September 2026); whether the north guideway connector still stands.
 - Terminal 1: openings on Boarding Area B's west side, end and two short wings; window sizes on its airfield side; lights on the airfield side at night; whether the app draws the relation today; whether a contract for Boarding Area C's roof has been let.
 - Superbay hangar: the north-east wall close up; whether work outside has begun since 26 September 2026.
-- Terminal 2: the whole south side of the wing, terrace and pier, which the tower looks at; the kerb front above the canopy, its rows of panes and its colours in sun; night look; what the app draws of the corridor at the north corner.
+- Terminal 2: the south side of its main block and terrace; the kerb front above the canopy, its rows of panes and its colours in sun; the kerb and north side at night.
+- Boarding Areas G and A: the piers' ends close up; the glass bays marked I; small windows on A; night; how far Terminal 3's new frame hides G today.
+- Grand Hyatt: the west side and the back podium close up; night; whether the glass is blue or green by itself.
+- United hangars: the north-east side; the arches' back ends; night; how the doors usually stand.
 
 Build meanwhile:
 
@@ -793,7 +1190,9 @@ Build meanwhile:
 |---|---|
 | Boarding Area B, west side and end | the airfield side's window band |
 | Superbay doors | all closed, four leaves a side |
-| Terminal 2, south side | the north side mirrored, glass room and white uprights included |
+| Terminal 2, south side | as [its brief](../briefs/ksfo-terminal-2.md) reads the landing film; the terrace mirrored |
+| Boarding Areas, glass bays not seen | as listed, between the bridge boxes |
+| United doors | closed toward the tower |
 | Terminal 2, kerb front | panel above, slate band without lettering, four rows of panes |
 | Night, all but Terminal 1's front | the look guide's average for terminals; the hangar dark
 
@@ -833,3 +1232,10 @@ Links only. The photos are copyrighted and are not committed.
 | [Airport Improvement](https://airportimprovement.com/digital-edition/pdfs/airportimprovement_202007.pdf) | Terminal 1's glass, skylights, areas | July 2020 |
 | [Superbay builder](https://www.nibbi.com/market/aviation/sfo-superbay-hangar-renovation/) and [ENR](https://www.enr.com/articles/63549-historic-hangar-at-san-francisco-international-airport-will-get-upgrade) | renovation scope and dates | 2026 |
 | [Airport Commission minutes](https://www.flysfo.com/sites/default/files/2026-09/m082526S%20v2.pdf) | award of the Superbay contract | 25 August 2026 |
+| [Station aerial](https://commons.wikimedia.org/wiki/File:Aerial_view_of_San_Francisco_International_Airport_station,_September_2025.JPG) | **G's airfield side**; hotel from the north-east | 9 September 2025 |
+| [Aerial from the west](https://commons.wikimedia.org/wiki/File:Aerial_view_of_San_Francisco_International_Airport_dllu.jpg) | **west sides of both piers**, blocks and hall; older roof, old Terminal 1 | 14 April 2018 |
+| [Hotel from the south](https://commons.wikimedia.org/wiki/File:Harvey_Milk_Terminal_1_Community_Day_-_July_2019_%287410%29.jpg) and [from the airfield side](https://commons.wikimedia.org/wiki/File:Harvey_Milk_Terminal_1_Community_Day_-_July_2019_%287391%29.jpg) | **front, podium, panes** | 20 July 2019 |
+| [Airport at night](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_at_night.jpg) | piers' roofs dark, lamps on G's edge | 16 November 2005 |
+| [Hotel entrance](https://commons.wikimedia.org/wiki/File:Grand_Hyatt_at_SFO.jpg) | front, glass box, podium | 28 May 2022 |
+| [Landing film](https://www.youtube.com/watch?v=IshOIwXt7Xs) | **United hangars from the runway**, 1:57 to 2:01 | 7 March 2026 |
+| [Bond statement](https://flysfo.com/sites/default/files/2026-06/Series%202026CDE%20OS.pdf) | gates, hotel, planned works | 2026 |
