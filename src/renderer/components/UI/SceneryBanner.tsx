@@ -105,7 +105,7 @@ function useFollowedDownloads(data: ReturnType<typeof useSceneryStore.getState>)
 function useSceneryBanner(isClear: boolean) {
   const code = useAirportStore((state) => state.currentAirport?.icao ?? null)
   const data = useSceneryStore()
-  const areBuildingsShown = useSettingsStore((state) => state.cesium.show3DBuildings)
+  const areBuildingsShown = useSettingsStore((state) => state.cesium.buildings3D !== 'off')
   const dismissed = useSettingsStore((state) => state.ui.sceneryBannerDismissed)
   useSyncExternalStore(modService.subscribe, modService.getRegistryVersion, modService.getRegistryVersion)
   const { followed, follow, unfollow } = useFollowedDownloads(data)

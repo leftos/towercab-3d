@@ -23,7 +23,7 @@ export const FLAT_KEY_PATHS: Readonly<Record<string, readonly string[]>> = {
   cesiumIonToken: ['cesium.cesiumIonToken'],
   terrainQuality: ['cesium.terrainQuality'],
   enableLighting: ['cesium.enableLighting'],
-  show3DBuildings: ['cesium.show3DBuildings'],
+  show3DBuildings: ['cesium.buildings3D'],
   buildingQuality: ['cesium.buildingQuality'],
   timeMode: ['cesium.timeMode'],
   fixedTimeHour: ['cesium.fixedTimeHour'],

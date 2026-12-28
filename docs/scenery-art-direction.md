@@ -230,7 +230,7 @@ The app sets the model's origin on the terrain at one point. The terrain elsewhe
 
 ## 9. Review checklist
 
-Judge stills from the running app, not from Blender: its lighting and tone differ. Turn on 3D buildings, shadows and lighting, hide the interface, and keep the default 60° view unless the row says otherwise.
+Judge stills from the running app, not from Blender: its lighting and tone differ. Set 3D Buildings to All, turn on shadows and lighting, hide the interface, and keep the default 60° view unless the row says otherwise.
 
 **Stills to take**, each with OSM buildings in frame: close (40 m), same field (300 m and 1 km), across the field (3 km), and 1 km zoomed to 15°. Take each at noon, with the sun under 10° high, and at full night with night darkening on and off. For a tower, add a full turn from its own cab at noon and at night.
 

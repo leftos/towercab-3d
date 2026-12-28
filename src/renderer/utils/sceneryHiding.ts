@@ -12,7 +12,7 @@ import type { LoadedScenery } from '@/types/mod'
  * failed leaves no hole.
  *
  * @param scenery - The airport's scenery, or null without any
- * @param drawn - Whether this viewport draws 3D buildings, and so scenery
+ * @param drawn - Whether this viewport draws the scenery, or its tower and cab alone
  * @param loadedModelKeys - Keys of the scenery's models that can draw
  * @returns Element keys (`w123`, `r456`) as `setHiddenBuildings` takes them
  */

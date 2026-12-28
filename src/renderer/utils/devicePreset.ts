@@ -23,7 +23,7 @@ export function defaultSettingsPreset(): SettingsPreset {
 
 /**
  * The settings groups after applying a preset: its level's quality values, with
- * the 3D buildings switch left as it is, and its replay length.
+ * the 3D Buildings setting left as it is, and its replay length.
  *
  * @param settings - The settings groups to write into
  * @param preset - The preset to apply
@@ -34,7 +34,7 @@ export function presetApplied(settings: QualitySettingsGroups, preset: SettingsP
   const level = QUALITY_LEVELS[spec.level]
   const values: QualityValues = {
     ...level,
-    cesium: { ...level.cesium, show3DBuildings: settings.cesium.show3DBuildings },
+    cesium: { ...level.cesium, buildings3D: settings.cesium.buildings3D },
   }
   const next = withQualityValues(settings, values)
   return {
@@ -45,7 +45,7 @@ export function presetApplied(settings: QualitySettingsGroups, preset: SettingsP
 
 /**
  * Whether applying a preset would change the settings: any quality value or the
- * replay length. The 3D buildings switch never counts, since a preset leaves it.
+ * replay length. The 3D Buildings setting never counts, since a preset leaves it.
  *
  * @param settings - The settings groups holding the current values
  * @param preset - The preset to test

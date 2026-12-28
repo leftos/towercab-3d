@@ -4,6 +4,7 @@ import { FLAT_KEY_PATHS } from '@/services/flatFileKeys'
 import { isRecord, type Values, valueAt, withValueAt } from '@/services/settingsFileValues'
 import { migrateOldSettings } from '@/stores/settingsStore'
 import type { AirportParts, ExportData, ExportedAirportData, SelectiveExportData } from '@/types/exportImport'
+import { withBuildings3D } from '@/utils/buildings3D'
 
 /** What a settings file holds, whatever its version */
 export interface FileContents {
@@ -32,9 +33,16 @@ function flatDeviceValues(settings: Values): Values {
   return given.reduce((values, path) => withValueAt(values, path, valueAt(migrated, path)), refused)
 }
 
+/** The device store's values of a file that holds them in groups, with an older 3D buildings switch as today's setting */
+function groupedDeviceValues(settings: Values): Values {
+  return isRecord(settings.cesium) ? { ...settings, cesium: withBuildings3D(settings.cesium) } : settings
+}
+
 /** The device store's values of a version 1 or 2 file, which held them flat before the settings had groups */
 function olderDeviceValues(settings: Values): Values {
-  return 'cesiumIonToken' in settings && !('cesium' in settings) ? flatDeviceValues(settings) : settings
+  return 'cesiumIonToken' in settings && !('cesium' in settings)
+    ? flatDeviceValues(settings)
+    : groupedDeviceValues(settings)
 }
 
 /** An airport of a version 2 file, or of a version 1 file, which held only cameras */
@@ -57,7 +65,7 @@ function olderAirports(airports: ExportData['airports']): FileContents['airports
 export function fileContents(data: ExportData | SelectiveExportData): FileContents {
   if (isSelectiveExportData(data)) {
     const airports = Object.fromEntries(Object.entries(data.airports).filter(([, airport]) => isRecord(airport)))
-    return { device: record(data.localSettings), shared: record(data.globalSettings), airports }
+    return { device: groupedDeviceValues(record(data.localSettings)), shared: record(data.globalSettings), airports }
   }
   return {
     device: olderDeviceValues(record(data.globalSettings)),

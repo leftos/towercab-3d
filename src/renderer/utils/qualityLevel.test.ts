@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { QUALITY_LEVELS } from '@/constants'
-import type { QualityLevel, QualityValues } from '@/types/settings'
+import type { Buildings3D, QualityLevel, QualityValues } from '@/types/settings'
 import { DEFAULT_SETTINGS } from '@/types/settings'
 import { matchQualityLevel, type QualitySettingsGroups, qualityValuesOf, withQualityValues } from '@/utils/qualityLevel'
 
@@ -37,15 +37,25 @@ describe('matchQualityLevel', () => {
     expect(matchQualityLevel(settings)).toBe(level)
   })
 
-  it('reads High for the defaults with 3D buildings on and Custom with them off', () => {
-    const buildings = (show3DBuildings: boolean): QualitySettingsGroups => ({
+  it('reads High for the defaults with all 3D buildings, and Custom with the tower cab only or none', () => {
+    const buildings = (buildings3D: Buildings3D): QualitySettingsGroups => ({
       graphics: DEFAULT_SETTINGS.graphics,
-      cesium: { ...DEFAULT_SETTINGS.cesium, show3DBuildings },
+      cesium: { ...DEFAULT_SETTINGS.cesium, buildings3D },
       weather: DEFAULT_SETTINGS.weather,
       memory: DEFAULT_SETTINGS.memory,
     })
-    expect(matchQualityLevel(buildings(true))).toBe('high')
-    expect(matchQualityLevel(buildings(false))).toBe('custom')
+    expect(matchQualityLevel(buildings('all'))).toBe('high')
+    expect(matchQualityLevel(buildings('cab'))).toBe('custom')
+    expect(matchQualityLevel(buildings('off'))).toBe('custom')
+  })
+
+  it.each([
+    ['low', 'off'],
+    ['medium', 'all'],
+    ['high', 'all'],
+    ['ultra', 'all'],
+  ] as const)('sets 3D buildings at %s to %s', (level, buildings3D) => {
+    expect(QUALITY_LEVELS[level].cesium.buildings3D).toBe(buildings3D)
   })
 
   it('reads Custom for High with any single table key changed, and High with it changed back', () => {
@@ -95,7 +105,7 @@ describe('qualityValuesOf', () => {
     })
     expect(picked).toEqual({
       ...QUALITY_LEVELS.high,
-      cesium: { ...QUALITY_LEVELS.high.cesium, show3DBuildings: false },
+      cesium: { ...QUALITY_LEVELS.high.cesium, buildings3D: 'off' },
     })
   })
 })

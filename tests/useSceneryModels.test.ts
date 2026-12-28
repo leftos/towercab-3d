@@ -243,6 +243,15 @@ function added(): FakeModel[] {
   return viewer.scene.primitives.add.mock.calls.map(([model]) => model as FakeModel)
 }
 
+/** The scenery's models in the scene, in the package's order, whatever order they landed in. */
+function landed({ models }: LoadedScenery): FakeModel[] {
+  return models.map(({ modelUrl }) => {
+    const model = added().find(({ url }) => url === `asset:${modelUrl}`)
+    if (!model) throw new Error(`${modelUrl} is not in the scene`)
+    return model
+  })
+}
+
 /** Makes the load of one model wait; every other model loads at once. */
 function holdLoad(id: string) {
   let land!: () => void
@@ -286,7 +295,7 @@ beforeEach(() => {
   tileset = fakeTileset()
   options = {
     scenery: KSFO,
-    drawn: true,
+    buildings: 'all',
     fieldElevationFt: 13,
     buildingsTileset: tileset as unknown as Cesium.Cesium3DTileset,
     sunElevation: 30,
@@ -516,7 +525,7 @@ describe('useSceneryModels', () => {
     await flush()
     const listeners = () => added().flatMap((model) => [model.readyEvent, model.errorEvent]).map((e) => e.numberOfListeners)
     expect(listeners()).toEqual([1, 1, 1, 1])
-    render({ drawn: false })
+    render({ buildings: 'off' })
     expect(listeners()).toEqual([0, 0, 0, 0])
   })
 
@@ -525,7 +534,7 @@ describe('useSceneryModels', () => {
     await flush()
     const models = added()
     tileset.makeStyleDirty.mockClear()
-    render({ drawn: false })
+    render({ buildings: 'off' })
     expect(viewer.scene.primitives.remove.mock.calls.map(([model]) => model)).toEqual(models)
     for (const model of models) expect(model.destroy).toHaveBeenCalledTimes(1)
     expect(getState()).toEqual({ icao: null, models: [], hiddenKeys: [], nightGlow: 0 })
@@ -600,7 +609,7 @@ describe('useSceneryModels', () => {
     becomeReady(added()[0])
     expect(requestRender).toHaveBeenCalledTimes(1)
     // Removal asks twice: once by the hook, and once by the removed model so that a frame drops its draw commands.
-    render({ drawn: false })
+    render({ buildings: 'off' })
     expect(requestRender).toHaveBeenCalledTimes(3)
   })
 
@@ -627,7 +636,7 @@ describe('useSceneryModels', () => {
     await flush()
     viewer.scene.requestRender.mockClear()
     viewer.isDestroyed = () => true
-    render({ sunElevation: -30, castShadows: false, drawn: false })
+    render({ sunElevation: -30, castShadows: false, buildings: 'off' })
     expect(tileset.makeStyleDirty).toHaveBeenCalled()
     expect(viewer.scene.requestRender).not.toHaveBeenCalled()
   })
@@ -691,9 +700,9 @@ describe('useSceneryModels', () => {
     render({ scenery, sunElevation: -30 })
     await flush()
     expect(viewer.scene.postUpdate.numberOfListeners).toBe(1)
-    render({ drawn: false })
+    render({ buildings: 'off' })
     expect(viewer.scene.postUpdate.numberOfListeners).toBe(0)
-    render({ drawn: true })
+    render({ buildings: 'all' })
     await flush()
     expect(viewer.scene.postUpdate.numberOfListeners).toBe(1)
     render({ scenery: null })
@@ -836,10 +845,10 @@ describe('useSceneryModels', () => {
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
     // A removed model listens until the next frame, so each removal is followed by one.
     const drawFrame = () => viewer.scene.postRender.raiseEvent(viewer.scene, new Cesium.JulianDate())
-    render({ drawn: false })
+    render({ buildings: 'off' })
     drawFrame()
     expect(viewer.scene.postRender.numberOfListeners).toBe(0)
-    render({ drawn: true })
+    render({ buildings: 'all' })
     await flush()
     expect(viewer.scene.postRender.numberOfListeners).toBe(1)
     render({ scenery: KOAK })
@@ -867,7 +876,7 @@ describe('useSceneryModels', () => {
   it('shows a landed cab only in the frames with the camera inside it', async () => {
     render({ scenery: WITH_CAB })
     await flush()
-    const cab = added()[2]
+    const cab = landed(WITH_CAB)[2]
     expect(cab.show).toBe(false)
     frameFrom(OUTSIDE)
     expect(cab.show).toBe(false)
@@ -883,7 +892,7 @@ describe('useSceneryModels', () => {
     })
     render({ scenery: WITH_CAB })
     await flush()
-    const cab = added()[2]
+    const cab = landed(WITH_CAB)[2]
     expect(cab.show).toBe(false)
     viewer.scene.preRender.raiseEvent()
     expect(cab.show).toBe(true)
@@ -893,7 +902,7 @@ describe('useSceneryModels', () => {
     readyAtOnce = false
     render({ scenery: WITH_CAB })
     await flush()
-    const cab = added()[2]
+    const cab = landed(WITH_CAB)[2]
     expect(() => frameFrom(INSIDE)).not.toThrow()
     expect(cab.show).toBe(false)
     becomeReady(cab)
@@ -905,7 +914,7 @@ describe('useSceneryModels', () => {
     render({ scenery: WITH_CAB })
     await flush()
     frameFrom(OUTSIDE)
-    expect(added().map((model) => model.show)).toEqual([true, true, false])
+    expect(landed(WITH_CAB).map((model) => model.show)).toEqual([true, true, false])
     render({ scenery: KSFO })
     await flush()
     expect(viewer.scene.preRender.numberOfListeners).toBe(0)
@@ -919,9 +928,9 @@ describe('useSceneryModels', () => {
     render({ scenery: KOAK })
     expect(listeners()).toBe(0)
     render({ scenery: WITH_CAB })
-    render({ drawn: false })
+    render({ buildings: 'off' })
     expect(listeners()).toBe(0)
-    render({ drawn: true })
+    render({ buildings: 'all' })
     expect(listeners()).toBe(1)
     hookState.unmount()
     expect(listeners()).toBe(0)
@@ -931,14 +940,14 @@ describe('useSceneryModels', () => {
     const getState = render({ scenery: WITH_CAB })
     await flush()
     frameFrom(OUTSIDE)
-    expect(added()[2].show).toBe(false)
+    expect(landed(WITH_CAB)[2].show).toBe(false)
     expect(getState().hiddenKeys).toContain('w3')
   })
 
   it('draws the cab with the glTF’s own emissive, unless it has a flashing light', async () => {
     render({ scenery: WITH_CAB })
     await flush()
-    const [tower, , cab] = added()
+    const [tower, , cab] = landed(WITH_CAB)
     expect(cab.customShader).toBeUndefined()
     expect(tower.customShader).toBeDefined()
     const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
@@ -950,7 +959,7 @@ describe('useSceneryModels', () => {
   it('keeps the cab’s shadows on whatever the shadow setting says', async () => {
     render({ scenery: WITH_CAB, castShadows: false })
     await flush()
-    const shadows = () => added().map((model) => model.shadows)
+    const shadows = () => landed(WITH_CAB).map((model) => model.shadows)
     const { ENABLED, DISABLED } = Cesium.ShadowMode
     expect(shadows()).toEqual([DISABLED, DISABLED, ENABLED])
     render({ castShadows: true })
@@ -960,9 +969,10 @@ describe('useSceneryModels', () => {
   })
 
   it('gives new harmonics of the cab its light and the tower’s the scenery light', async () => {
-    render({ scenery: sceneryAt('KCHA', [sceneryModel('tower', ['w1']), cabModel]), sunElevation: 30 })
+    const scenery = sceneryAt('KCHA', [sceneryModel('tower', ['w1']), cabModel])
+    render({ scenery, sunElevation: 30 })
     await flush()
-    const [tower, cab] = added()
+    const [tower, cab] = landed(scenery)
     for (const model of [tower, cab]) model.environmentMapManager.sphericalHarmonicCoefficients = daySky()
     viewer.scene.postRender.raiseEvent()
     const day = daySide(daySky()[0])
@@ -980,5 +990,118 @@ describe('useSceneryModels', () => {
     await flush()
     frameFrom(INSIDE)
     expect(shown()).toEqual([true, true, true])
+  })
+})
+
+describe('useSceneryModels by what 3D Buildings is set to', () => {
+  const towerModel = { ...sceneryModel('tower', ['w1']), isTower: true }
+  const cabModel = { ...sceneryModel('cab', ['w3']), isCab: true }
+  const terminal = sceneryModel('terminal', ['w2'])
+  const hangar = sceneryModel('hangar', ['w4'])
+  const FULL = sceneryAt('KALL', [towerModel, terminal, cabModel, hangar])
+
+  const loadedUrls = () => loadSpy.mock.calls.map(([load]) => load.url).sort()
+  const disposed = () => landed(FULL).map((model) => model.destroy.mock.calls.length)
+
+  it('loads the tower and the cab alone under Tower cab only', async () => {
+    const getState = render({ scenery: FULL, buildings: 'cab' })
+    await flush()
+    expect(loadedUrls()).toEqual(['asset:cab.glb', 'asset:tower.glb'])
+    expect(getState().models.map(({ id }) => id)).toEqual(['tower', 'cab'])
+    expect(getState().hiddenKeys).toEqual(['w1', 'w3'])
+  })
+
+  it('draws the tower from every view and the cab only from inside under Tower cab only', async () => {
+    const getState = render({ scenery: FULL, buildings: 'cab' })
+    await flush()
+    const shown = () => getState().models.map((model) => model.shown)
+    viewer.scene.preRender.raiseEvent()
+    expect(shown()).toEqual([true, false])
+    viewer.camera.positionWC = INSIDE
+    viewer.scene.preRender.raiseEvent()
+    expect(shown()).toEqual([true, true])
+  })
+
+  it('loads nothing when 3D buildings are off', async () => {
+    const getState = render({ scenery: FULL, buildings: 'off' })
+    await flush()
+    expect(loadSpy).not.toHaveBeenCalled()
+    expect(getState()).toMatchObject({ icao: null, models: [], hiddenKeys: [] })
+  })
+
+  it('from All to Tower cab only, removes the other models alone and shows what they replaced', async () => {
+    const getState = render({ scenery: FULL })
+    await flush()
+    expect(getState().models.map(({ id }) => id)).toEqual(['tower', 'terminal', 'cab', 'hangar'])
+    expect(getState().hiddenKeys).toEqual(['w1', 'w2', 'w3', 'w4'])
+    render({ buildings: 'cab' })
+    await flush()
+    expect(disposed()).toEqual([0, 1, 0, 1])
+    expect(loadSpy).toHaveBeenCalledTimes(4)
+    expect(getState().models.map(({ id }) => id)).toEqual(['tower', 'cab'])
+    expect(getState().hiddenKeys).toEqual(['w1', 'w3'])
+  })
+
+  it('from Tower cab only to All, loads the other models alone', async () => {
+    const getState = render({ scenery: FULL, buildings: 'cab' })
+    await flush()
+    loadSpy.mockClear()
+    render({ buildings: 'all' })
+    await flush()
+    expect(loadedUrls()).toEqual(['asset:hangar.glb', 'asset:terminal.glb'])
+    expect(disposed()).toEqual([0, 0, 0, 0])
+    expect(getState().hiddenKeys).toEqual(['w1', 'w2', 'w3', 'w4'])
+  })
+
+  it('from Tower cab only to Off, removes the tower and the cab', async () => {
+    const getState = render({ scenery: FULL, buildings: 'cab' })
+    await flush()
+    const models = added()
+    expect(models).toHaveLength(2)
+    render({ buildings: 'off' })
+    expect(models.map((model) => model.destroy.mock.calls.length)).toEqual([1, 1])
+    expect(getState()).toMatchObject({ icao: null, models: [], hiddenKeys: [] })
+  })
+
+  it('removes all four models when the scenery changes under All', async () => {
+    const getState = render({ scenery: FULL })
+    await flush()
+    render({ scenery: KOAK })
+    await flush()
+    expect(disposed()).toEqual([1, 1, 1, 1])
+    expect(getState().models.map(({ id }) => id)).toEqual(['hangar'])
+    expect(getState().hiddenKeys).toEqual(['w7'])
+  })
+
+  it('lists no error for a building whose file or lamp fails after All became Tower cab only', async () => {
+    const load = holdLoad('terminal')
+    const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
+    const scenery = sceneryAt('KLAT', [towerModel, { ...terminal, flashingLight }])
+    const getState = render({ scenery })
+    await flush()
+    render({ buildings: 'cab' })
+    load.held.model?.gltfCallback?.({ materials: [] })
+    load.fail(new Error('late'))
+    await flush()
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(errorsOf(scenery)).toEqual([])
+    expect(getState().hiddenKeys).toEqual(['w1'])
+  })
+
+  it('loads nothing under Tower cab only from a scenery without a tower and a cab', async () => {
+    render({ scenery: sceneryAt('KNOT', [terminal, hangar]), buildings: 'cab' })
+    await flush()
+    expect(loadSpy).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a building', false, 0],
+    ['the tower', true, 1],
+  ] as const)('under Tower cab only, with a flashing light on %s, listens for the flash: %s', async (_on, onTower, count) => {
+    const flashingLight = { material: 'obstruction_light', flashesPerMinute: 30 }
+    const models = onTower ? [{ ...towerModel, flashingLight }, terminal] : [towerModel, { ...terminal, flashingLight }]
+    render({ scenery: sceneryAt('KFLT', models), buildings: 'cab', sunElevation: -30 })
+    await flush()
+    expect(viewer.scene.postUpdate.numberOfListeners).toBe(count)
   })
 })

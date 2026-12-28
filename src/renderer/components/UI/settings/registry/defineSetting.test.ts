@@ -48,7 +48,7 @@ describe('the compiler refuses', () => {
   it('an inset half that skips the check', () => {
     const def = deviceSetting({
       ...INFO,
-      get: (settings) => settings.cesium.show3DBuildings,
+      get: (settings) => settings.cesium.buildings3D === 'all',
       set: () => {},
       control: TOGGLE,
       // @ts-expect-error only deviceInsetValue makes the inset half
@@ -120,7 +120,7 @@ describe('the compiler refuses', () => {
   it('an inset half whose setter comes before a lambda getter', () => {
     const def = deviceSetting({
       ...INFO,
-      get: (settings) => settings.cesium.show3DBuildings,
+      get: (settings) => settings.cesium.buildings3D === 'all',
       set: () => {},
       control: TOGGLE,
       // @ts-expect-error a setter read before `get` leaves the value's type as `any`

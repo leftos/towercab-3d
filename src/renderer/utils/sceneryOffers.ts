@@ -13,7 +13,10 @@ export interface BannerInput {
   /** ICAO code of the selected airport */
   code: string | null
   data: SceneryData
-  /** Whether Show 3D Buildings is on */
+  /**
+   * Whether 3D Buildings is at All or Tower cab only: every official package holds its airport's tower, so a
+   * download is worth offering for the tower cab alone too
+   */
   areBuildingsShown: boolean
   /** Whether a scenery mod of the user's own has this airport, which wins over the official one */
   hasOwnScenery: boolean

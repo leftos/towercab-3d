@@ -230,7 +230,7 @@ function render(changes: { icao?: string | undefined } = {}) {
   const scenery = useAirportScenery(airport)
   const getState = useSceneryModels(viewer as unknown as Cesium.Viewer, {
     scenery,
-    drawn: true,
+    buildings: 'all',
     fieldElevationFt: 13,
     buildingsTileset: tileset as unknown as Cesium.Cesium3DTileset,
     sunElevation: 30,

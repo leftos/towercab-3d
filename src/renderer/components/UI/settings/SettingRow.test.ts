@@ -204,7 +204,7 @@ describe('the focus after a reset', () => {
   })
 
   it('goes to the newly checked option of a segmented choice', () => {
-    updateCesiumSettings({ show3DBuildings: !useSettingsStore.getState().cesium.show3DBuildings })
+    updateCesiumSettings({ buildings3D: 'cab' })
     expect(target(BUILDINGS)).toBe('[name="setting-scene.buildings.show"]:checked')
   })
 
@@ -259,9 +259,8 @@ describe('the control of a row', () => {
 
   it('is a radio group for a segmented choice', () => {
     expect(html(BUILDINGS)).toContain('role="radiogroup"')
-    fieldsOf(BUILDINGS)[0].props.onChange?.({})
-    const { cesium, graphics } = useSettingsStore.getState()
-    expect([cesium.show3DBuildings, graphics.insetGraphics.buildings]).toEqual([true, true])
+    fieldsOf(BUILDINGS)[1].props.onChange?.({})
+    expect(useSettingsStore.getState().cesium.buildings3D).toBe('cab')
   })
 
   it('shows a stored value that is no longer an option', () => {
@@ -619,9 +618,9 @@ describe('a failed save', () => {
     id: 'test.pair',
     label: 'Buildings',
     fileKeys: 'machine',
-    get: (settings) => settings.cesium.show3DBuildings,
-    set: (store, show3DBuildings) => {
-      store.updateCesiumSettings({ show3DBuildings })
+    get: (settings) => settings.cesium.buildings3D === 'all',
+    set: (store, areAllShown) => {
+      store.updateCesiumSettings({ buildings3D: areAllShown ? 'all' : 'off' })
       return rejected()
     },
     control: { kind: 'toggle' },

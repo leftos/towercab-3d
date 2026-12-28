@@ -58,7 +58,7 @@ describe('stills plan validation', () => {
         camera: { heading: 120, pitch: -3, fov: 60 },
         weather: validWeather,
         testAircraft: { lat: 37.62, lon: -122.38, heightM: 10, heading: 280 },
-        settings: { cesium: { show3DBuildings: true }, weather: { showClouds: true } },
+        settings: { cesium: { buildings3D: 'all' }, weather: { showClouds: true } },
         prepare: 'window.__stillsReady = true',
         waitMs: 2000,
         hideUi: false,

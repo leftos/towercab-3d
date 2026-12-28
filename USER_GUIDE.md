@@ -112,7 +112,7 @@ A new install starts with graphics settings chosen for the device: the desktop a
 
 A new install and a reset also set the replay length: 15 minutes in the desktop app and a desktop browser, 5 on an iPad or other wide touch screen, 3 on a phone.
 
-In a browser on a touch device, you may also be offered optimized settings, but only when applying them would change something; a new iPad or phone already has them and sees no window. The window lists what it sets. **Apply Optimizations** leaves **Show 3D Buildings** as you have it, and **Keep My Settings** closes it. The desktop app never shows it.
+In a browser on a touch device, you may also be offered optimized settings, but only when applying them would change something; a new iPad or phone already has them and sees no window. The window lists what it sets. **Apply Optimizations** leaves **3D Buildings** as you have it, and **Keep My Settings** closes it. The desktop app never shows it.
 
 **iPad/Tablet Preset** (every iPad, an iPad mini or a slow one included; phones, Android tablets and low-end touch devices other than iPads are offered the phone preset, with Low weather quality):
 - Shadows off for smoother performance
@@ -993,7 +993,7 @@ See the [MSFS Model Support](#msfs-model-support) section for details on using F
 
 ### Scene Tab
 
-The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosphere and Shadows. A setting that depends on another stays in view, disabled, with the reason: "Needs Show 3D Buildings", "Needs Flatten Airport Runways", "Used only with Fixed Time", "Needs Globe Lighting", "Needs Night-Time Darkening" or "Needs Enable Shadows".
+The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosphere and Shadows. A setting that depends on another stays in view, disabled, with the reason: "Needs 3D Buildings set to All", "Needs Flatten Airport Runways", "Used only with Fixed Time", "Needs Globe Lighting", "Needs Night-Time Darkening" or "Needs Enable Shadows".
 
 **Graphics Quality**, five buttons at the top of the tab (Low, Medium, High, Ultra and Custom), sets the graphics settings all at once. It has no reset button.
 
@@ -1006,7 +1006,7 @@ The tab has the sections Picture quality, Buildings, Terrain, Lighting & atmosph
 
 It reads **Custom** as soon as a setting that a level sets is changed by hand. Picking a level over a Custom mix keeps that mix, and picking **Custom** brings it back; Custom is dimmed while there is none to bring back. A reset forgets it, and settings export leaves it out.
 
-A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length or 3D buildings in insets.
+A level sets **3D Buildings** (Off at Low, All at the others) and turns aircraft outlines and HDR off. It does not set the maximum frame rate, the replay length or **Buildings in Insets**. No level sets **Tower cab only**, so choosing it reads as Custom.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -1016,9 +1016,10 @@ A level sets the 3D buildings switch and turns aircraft outlines and HDR off. It
 | **Terrain Quality** | Level of terrain detail, picked from a list | High (iPad Medium, phone Low) |
 | **Flatten Airport Runways** | Flatten runways/taxiways for smooth ground movement | On |
 | **Runway Edge Blend Distance** | Transition zone at surface edges | 50m |
-| **Show 3D Buildings** | OpenStreetMap building models, and the models of [scenery mods](#scenery-mods): **On**, **Main Only** (not in insets) or **Off** | On (phone Off) |
+| **3D Buildings** | **All**: OpenStreetMap building models and the models of [scenery mods](#scenery-mods). **Tower cab only**: just the airport scenery's tower, and its tower cab while you are in it, in the main view alone. **Off**: neither | All (phone Off) |
+| **Buildings in Insets** | Draws the buildings in inset windows too; needs 3D Buildings set to All | Off |
 | **Building Quality** | LOD for 3D buildings | Low |
-| **Building Detail** | With 3D buildings on: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
+| **Building Detail** | With 3D Buildings at All: Full, or Reduced (distant walls draw without windows in daylight, which is faster; nights look the same) | Full; Reduced in a browser on a touch device (iPad, tablet, phone) |
 | **Time of Day** | Real-time or fixed local hour | Real |
 | **Enable Shadows** | Render terrain and aircraft shadows (automatically off at night, while the sun is below the horizon) | On (iPad and phone Off) |
 | **Aircraft Shadows Only** | Only aircraft cast shadows, not the terrain | On |
@@ -1146,7 +1147,9 @@ Then comes **Map data**: the Cesium ion logo, "© OpenStreetMap contributors", t
 
 After those comes every credit Cesium collected for the terrain and imagery in use when the tab opened (for the default imagery and terrain, Microsoft/Bing, Maxar, Airbus, Earthstar, USGS and others; Google when Google imagery is selected), duplicates removed.
 
-The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while 3D buildings are on, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list. Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
+The main view shows credits in a strip above the controls bar, one line at the bottom right where it fits and wrapped onto more lines where it does not (on touch screens it starts at the bottom left, beside the touch button): the Cesium ion logo, ion's own on-screen notices (such as "Upgrade for commercial use." on a free-tier token), "© OpenStreetMap contributors" while **3D Buildings** is **All**, with Google imagery the Google logo and Google's copyright line for what is in view, and a "Data attribution" link that opens Cesium's full list.
+
+Remote browsers show the same strip; inset viewports and the model preview show none. A band above the controls bar, as tall as the strip, stays clear for it, so the Nearby Aircraft panel, the magnification readout and the hints sit above it, and the fourth inset opens higher than the other bottom one.
 
 Links (in the strip, its full list and this tab) open in your system browser, or in a new tab in a remote browser. If Cesium's credits cannot be read, the tab shows the OpenStreetMap and building-type lines and "Imagery and terrain credits are unavailable." If the building-type data's index cannot be loaded, the tab says "Building type credits are unavailable."
 
@@ -1238,7 +1241,7 @@ The **Mods and Scenery** button in the controls bar and the replay bar opens thi
 
 These appear in the desktop app only, never in a remote browser. All of them wait until the first-start prompts are done, and hide while a dialog, a screen, the airport picker, the command input or the tower positioning wizard is open.
 
-When you select an airport whose official TowerCab 3D scenery is not installed, a banner offers it. There is no offer while **Show 3D Buildings** is off, for an airport you have your own scenery mod for (one holding only a tower cab does not count), or while the app's update banner is showing.
+When you select an airport whose official TowerCab 3D scenery is not installed, a banner offers it. There is no offer while **3D Buildings** is **Off**, for an airport you have your own scenery mod for (one holding only a tower cab does not count), or while the app's update banner is showing.
 
 - **Download** installs it: the banner shows the progress with **Cancel** and closes by itself when done. If the download fails, it says why, with **Try again** and a close button
 - **Not now** hides the offer for that airport until you restart the app
@@ -1258,7 +1261,9 @@ Add custom control tower models for specific airports. Mods match by ICAO airpor
 
 ### Scenery Mods
 
-A scenery mod holds many models for one airport, or only its tower cab, which then joins your other scenery mod or the official scenery (see [MODDING.md](MODDING.md#precedence)). They are drawn wherever a view draws 3D buildings: the main view, and inset windows while **Show 3D Buildings** is **On**. The OpenStreetMap buildings they replace or remove are hidden, and a replaced building stays until its model can draw.
+A scenery mod holds many models for one airport, or only its tower cab, which then joins your other scenery mod or the official scenery (see [MODDING.md](MODDING.md#precedence)). With **3D Buildings** at **All**, they are drawn in the main view, and in inset windows while **Buildings in Insets** is on. At **Tower cab only**, only the tower and the tower cab are drawn, in the main view alone, and no OpenStreetMap buildings.
+
+The OpenStreetMap buildings they replace or remove are hidden, and a replaced building stays until its model can draw.
 
 When official scenery is first installed for the airport on screen, the main 3D view also turns to the scenery's heading if you have not moved the camera since selecting the airport (during the flight there, this is decided on arrival); updates and removals turn nothing, and insets keep their heading.
 

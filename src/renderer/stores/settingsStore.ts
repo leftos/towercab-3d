@@ -9,6 +9,7 @@ import type {
   ShownQualityLevel,
   WeatherQualityPreset,
 } from '@/types'
+import { isBuildings3D, withBuildings3D } from '@/utils/buildings3D'
 import { defaultSettingsPreset, presetApplied } from '@/utils/devicePreset'
 import { matchQualityLevel, type QualitySettingsGroups, qualityValuesOf, withQualityValues } from '@/utils/qualityLevel'
 import { isInsetContext, isTauri, pageStorage } from '@/utils/tauriApi'
@@ -16,6 +17,7 @@ import { isWeatherQualityPreset } from '@/utils/weatherStage'
 import type {
   AdvancedSettings,
   AircraftSettings,
+  Buildings3D,
   CameraSettings,
   CesiumSettings,
   FSLTLSettings,
@@ -163,6 +165,7 @@ const MIGRATIONS: readonly (readonly [version: number, run: MigrationStep])[] = 
   [46, dropSettingsModalPosition],
   [47, dropCameraNearPlane],
   [48, addShowAdvancedSettings],
+  [49, migrateBuildings3D],
 ]
 
 /**
@@ -406,7 +409,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
           if ('cesiumIonToken' in imported && !('cesium' in imported)) {
             const migrated = migrateOldSettings(imported)
             const ui = keepingSceneryAnswers(migrated.ui, get().ui)
-            set(withImportedLevel(get(), { ...migrated, ui }))
+            set(withImportedLevel(get(), { ...migrated, cesium: checkedBuildings3D(migrated.cesium), ui }))
             return true
           }
 
@@ -414,7 +417,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
           const updates: Partial<typeof DEFAULT_SETTINGS> = {}
 
           if (imported.cesium && typeof imported.cesium === 'object') {
-            updates.cesium = { ...DEFAULT_SETTINGS.cesium, ...imported.cesium }
+            updates.cesium = checkedBuildings3D({ ...DEFAULT_SETTINGS.cesium, ...withBuildings3D(imported.cesium) })
           }
           if (imported.graphics && typeof imported.graphics === 'object') {
             updates.graphics = { ...DEFAULT_SETTINGS.graphics, ...withoutCameraNearPlane(imported.graphics) }
@@ -496,7 +499,7 @@ export const useSettingsStore = create<SettingsStoreWithPresets>()(
     {
       name: 'settings-store',
       storage: createJSONStorage(pageStorage),
-      version: 48,
+      version: 49,
       migrate: (persistedState: unknown, version: number) => {
         // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
         let state: any = persistedState
@@ -688,7 +691,8 @@ function migrateInsetTerrainAndCache(state: any): any {
  */
 // biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
 function migrateChosenQualityLevel(state: any): any {
-  const shown = matchQualityLevel(repairSettings(state))
+  // The levels name the 3D buildings as today's setting has them, which this older state gets only at a later step
+  const shown = matchQualityLevel(repairSettings({ ...state, cesium: withBuildings3D(state.cesium) }))
   const chosenQualityLevel = shown === 'custom' ? defaultQualityLevel() : shown
   console.log(`[Settings] Migrating v44 to v45: chosen quality level ${chosenQualityLevel}`)
   return { ...state, chosenQualityLevel }
@@ -723,6 +727,29 @@ function addShowAdvancedSettings(state: any): any {
   return { ...state, ui: { showAdvancedSettings: false, ...state.ui } }
 }
 
+/** The cesium values with the default for a 3D Buildings value that is none of the setting's */
+function checkedBuildings3D<T extends { buildings3D?: unknown }>(cesium: T): T & { buildings3D: Buildings3D } {
+  const { buildings3D } = cesium
+  return { ...cesium, buildings3D: isBuildings3D(buildings3D) ? buildings3D : DEFAULT_SETTINGS.cesium.buildings3D }
+}
+
+/** The set kept for Custom with its 3D buildings switch turned into today's setting; no repair step checks it later */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function keptSetWithBuildings3D(kept: any): any {
+  if (typeof kept !== 'object' || kept === null) return kept
+  return { ...kept, cesium: checkedBuildings3D({ ...withBuildings3D(kept.cesium) }) }
+}
+
+/** v48 → v49: The 3D buildings switch became a choice of three: on is All, and off stays Off */
+// biome-ignore lint/suspicious/noExplicitAny: migration handles arbitrary persisted state
+function migrateBuildings3D(state: any): any {
+  console.log('[Settings] Migrating v48 to v49: 3D buildings are all, the tower cab only or off')
+  const migrated = { ...state, cesium: withBuildings3D(state.cesium) }
+  return 'customQuality' in state
+    ? { ...migrated, customQuality: keptSetWithBuildings3D(state.customQuality) }
+    : migrated
+}
+
 // ============================================================================
 // REPAIR STEP: Fills missing settings from the defaults
 // ============================================================================
@@ -735,7 +762,7 @@ function stringsOf(value: unknown): string[] | null {
 function repairSettings(state: any): any {
   return {
     ...state,
-    cesium: { ...DEFAULT_SETTINGS.cesium, ...state.cesium },
+    cesium: checkedBuildings3D({ ...DEFAULT_SETTINGS.cesium, ...state.cesium }),
     graphics: {
       ...DEFAULT_SETTINGS.graphics,
       ...state.graphics,
@@ -766,6 +793,15 @@ function repairSettings(state: any): any {
 }
 
 /**
+ * The 3D Buildings value for the switch of a flat state: the default for a missing one. A value that was neither on
+ * nor off is passed on as it is, for the caller to replace or an import to refuse.
+ */
+function flatBuildings3D(show3DBuildings: unknown): Buildings3D {
+  if (show3DBuildings === undefined || show3DBuildings === null) return DEFAULT_SETTINGS.cesium.buildings3D
+  return withBuildings3D({ show3DBuildings })?.buildings3D as Buildings3D
+}
+
+/**
  * Migrate old flat settings structure to new grouped structure
  *
  * Preserves all user settings during migration from v1 (flat) to v2 (grouped).
@@ -781,7 +817,7 @@ export function migrateOldSettings(oldSettings: any): typeof DEFAULT_SETTINGS {
       cesiumIonToken: oldSettings.cesiumIonToken ?? DEFAULT_SETTINGS.cesium.cesiumIonToken,
       terrainQuality: oldSettings.terrainQuality ?? DEFAULT_SETTINGS.cesium.terrainQuality,
       enableLighting: oldSettings.enableLighting ?? DEFAULT_SETTINGS.cesium.enableLighting,
-      show3DBuildings: oldSettings.show3DBuildings ?? DEFAULT_SETTINGS.cesium.show3DBuildings,
+      buildings3D: flatBuildings3D(oldSettings.show3DBuildings),
       buildingQuality: oldSettings.buildingQuality ?? DEFAULT_SETTINGS.cesium.buildingQuality,
       buildingEffects: defaultBuildingEffects(),
       timeMode: oldSettings.timeMode ?? DEFAULT_SETTINGS.cesium.timeMode,

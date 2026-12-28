@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SceneryData, SceneryJob } from '@/stores/sceneryStore'
+import type { Buildings3D } from '@/types/settings'
 
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], next: 0, effects: [] as (() => void)[] }))
 
@@ -23,7 +24,7 @@ vi.mock('react', async (importOriginal) => ({
 const fakes = vi.hoisted(() => ({
   isRemote: false,
   airport: { icao: 'KSFO' } as { icao: string } | null,
-  areBuildingsShown: true,
+  buildings3D: 'all' as Buildings3D,
   hasOwnScenery: false,
   dismissed: [] as string[],
   updateStatus: 'idle',
@@ -59,7 +60,7 @@ vi.mock('@/stores/airportStore', () => ({
 }))
 vi.mock('@/stores/settingsStore', () => ({
   useSettingsStore: fakeStore(() => ({
-    cesium: { show3DBuildings: fakes.areBuildingsShown },
+    cesium: { buildings3D: fakes.buildings3D },
     ui: { sceneryBannerDismissed: fakes.dismissed },
     updateUISettings: fakes.updateUISettings,
   })),
@@ -157,7 +158,7 @@ beforeEach(async () => {
   Object.assign(fakes, {
     isRemote: false,
     airport: { icao: 'KSFO' },
-    areBuildingsShown: true,
+    buildings3D: 'all',
     hasOwnScenery: false,
     dismissed: [],
     updateStatus: 'idle',
@@ -179,6 +180,12 @@ describe('the offer', () => {
       "Don't ask again",
     ])
     expect(button(tree, 'Download').props.className).toBe('update-button primary')
+  })
+
+  it.each(['all', 'cab'] as const)('is made with 3D Buildings at %s', (buildings3D) => {
+    fakes.buildings3D = buildings3D
+
+    expect(message(render())).toBe(OFFER)
   })
 
   it('downloads and follows the download', () => {
@@ -205,7 +212,7 @@ describe('the offer', () => {
   })
 
   it.each<[string, () => void]>([
-    ['Show 3D Buildings off', () => (fakes.areBuildingsShown = false)],
+    ['3D Buildings off', () => (fakes.buildings3D = 'off')],
     ["a mod of the user's own", () => (fakes.hasOwnScenery = true)],
     ['no airport', () => (fakes.airport = null)],
     ['a remote browser', () => (fakes.isRemote = true)],

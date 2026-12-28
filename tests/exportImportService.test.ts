@@ -13,6 +13,7 @@ import { useViewportStore } from '@/stores/viewportStore'
 import type { AirportViewportConfig, DataSourceType } from '@/types'
 import type { ExportData, SelectiveExportData } from '@/types/exportImport'
 import { DEFAULT_GLOBAL_SETTINGS } from '@/types/settings'
+import { withBuildings3D } from '@/utils/buildings3D'
 import { globalSettingsApi } from '@/utils/tauriApi'
 import oldFixture from './fixtures/settings-export-old-v3.json'
 
@@ -383,9 +384,11 @@ describe('older files', () => {
     const result = await importAll(OLD_FILE)
     expect(result).toMatchObject({ success: true, message: 'Successfully imported settings and 1 airport(s)' })
     const after = exportableValues()
+    const local = OLD_FILE.localSettings
+    const heldLocal = { ...local, cesium: withBuildings3D(local?.cesium) }
     for (const [key, value] of Object.entries(before)) {
       const [scope, path] = key.split(':')
-      const held = at(scope === 'device' ? OLD_FILE.localSettings : OLD_FILE.globalSettings, path)
+      const held = at(scope === 'device' ? heldLocal : OLD_FILE.globalSettings, path)
       expect([key, after[key]]).toEqual([key, held === undefined ? value : held])
     }
     expect(device().ui.theme).toBe('dark')
@@ -438,6 +441,55 @@ describe('older files', () => {
       'device:ui.showMetarOverlay': true,
     })
     expect(device().cesium.cesiumIonToken).toBe('')
+  })
+})
+
+describe('3D buildings in a file', () => {
+  const BUILDINGS = 'settings.scene.buildings'
+  /** The old file with the old switch as given */
+  const oldFile = (show3DBuildings: boolean) =>
+    ({
+      ...OLD_FILE,
+      localSettings: { ...OLD_FILE.localSettings, cesium: { ...OLD_FILE.localSettings?.cesium, show3DBuildings } },
+    }) as unknown as SelectiveExportData
+  const only = (show3DBuildings: boolean) => olderFile(2, { cesium: { show3DBuildings } })
+
+  it.each([
+    ['version 3', false, 'off', oldFile],
+    ['version 3', true, 'all', oldFile],
+    ['version 2', false, 'off', only],
+    ['version 2', true, 'all', only],
+  ] as const)('of %s with the old switch %s is listed and imports %s', async (_version, old, expected, fileOf) => {
+    const file = fileOf(old)
+    useSettingsStore.getState().updateCesiumSettings({ buildings3D: 'cab' })
+    expect(leavesOf(file)).toContain(BUILDINGS)
+    await importOnly(file, BUILDINGS)
+    expect(device().cesium.buildings3D).toBe(expected)
+    expect(device().cesium).not.toHaveProperty('show3DBuildings')
+  })
+
+  it('shows its row for a file that holds nothing but the old switch', () => {
+    const sections = buildImportTree(only(true)).flatMap((root) => root.children ?? [])
+    const leaves = sections.flatMap((category) => category.children ?? [])
+    expect(leaves.map(({ id, settingCount }) => [id, settingCount])).toEqual([[BUILDINGS, 1]])
+    const row = SETTINGS.find((def) => def.fileKeys.includes('cesium.buildings3D'))
+    expect(row?.label).toBe('3D Buildings')
+  })
+
+  it('leaves out an old switch that is null, and says so', async () => {
+    useSettingsStore.getState().updateCesiumSettings({ buildings3D: 'cab' })
+    const result = await importAll(fileWith({ cesium: { show3DBuildings: null } }))
+    expect(result.message).toBe('Nothing was imported: 1 setting was left out because its value was not valid.')
+    expect(device().cesium.buildings3D).toBe('cab')
+  })
+
+  it('brings Tower cab only back from a file this version wrote', async () => {
+    useSettingsStore.getState().updateCesiumSettings({ buildings3D: 'cab' })
+    const file = saved(exportAll())
+    resetStores()
+    expect(device().cesium.buildings3D).toBe('all')
+    await importAll(file)
+    expect(device().cesium.buildings3D).toBe('cab')
   })
 })
 

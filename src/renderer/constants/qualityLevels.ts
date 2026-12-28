@@ -29,7 +29,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       },
     },
     cesium: {
-      show3DBuildings: false,
+      buildings3D: 'off',
       terrainQuality: 1,
       buildingQuality: 'low',
       buildingEffects: 'reduced',
@@ -63,7 +63,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       },
     },
     cesium: {
-      show3DBuildings: true,
+      buildings3D: 'all',
       terrainQuality: 2,
       buildingQuality: 'low',
       buildingEffects: 'reduced',
@@ -97,7 +97,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       },
     },
     cesium: {
-      show3DBuildings: true,
+      buildings3D: 'all',
       terrainQuality: 3,
       buildingQuality: 'low',
       buildingEffects: 'full',
@@ -131,7 +131,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
       },
     },
     cesium: {
-      show3DBuildings: true,
+      buildings3D: 'all',
       terrainQuality: 4,
       buildingQuality: 'high',
       buildingEffects: 'full',
@@ -149,7 +149,7 @@ export const QUALITY_LEVELS: Record<QualityLevel, QualityValues> = {
  * Device presets: the graphics quality level and the replay length each device
  * class takes.
  *
- * A preset writes its level's values except the 3D buildings switch, which stays
+ * A preset writes its level's values except the 3D Buildings setting, which stays
  * as the user had it, and sets the replay length.
  */
 export const SETTINGS_PRESETS: Record<SettingsPreset, { level: QualityLevel; maxReplayDurationMinutes: number }> = {

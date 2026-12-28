@@ -13,7 +13,7 @@
         "visibilitySM": 10
       },
       "settings": {
-        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
         "weather": { "stageQuality": "high" }
       },
       "waitMs": 12000,
@@ -31,7 +31,7 @@
         "visibilitySM": 10
       },
       "settings": {
-        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
         "weather": { "stageQuality": "high" }
       },
       "waitMs": 12000,
@@ -49,7 +49,7 @@
         "visibilitySM": 10
       },
       "settings": {
-        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true },
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low", "enableLighting": true },
         "graphics": { "enableNightDarkening": true, "nightDarkeningIntensity": 0.7 },
         "weather": { "stageQuality": "high" }
       },
@@ -70,7 +70,7 @@
         "visibilitySM": 10
       },
       "settings": {
-        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
         "weather": { "stageQuality": "high" }
       },
       "waitMs": 20000,
@@ -90,7 +90,7 @@
         "visibilitySM": 4
       },
       "settings": {
-        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
         "weather": { "stageQuality": "high" }
       },
       "waitMs": 25000,
@@ -108,7 +108,7 @@
         "visibilitySM": 2
       },
       "settings": {
-        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
         "weather": { "stageQuality": "high" }
       },
       "waitMs": 20000,
@@ -126,7 +126,7 @@
         "visibilitySM": 10
       },
       "settings": {
-        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
         "weather": { "stageQuality": "high" }
       },
       "waitMs": 20000,
@@ -146,7 +146,7 @@
         "visibilitySM": 10
       },
       "settings": {
-        "cesium": { "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
+        "cesium": { "buildings3D": "all", "show3DBuildings": true, "terrainQuality": 3, "buildingQuality": "low" },
         "graphics": {
           "insetGraphics": {
             "enabled": true,

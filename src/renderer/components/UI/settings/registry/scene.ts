@@ -9,7 +9,7 @@ import type {
   SettingDependency,
   SettingSection,
 } from '@/components/UI/settings/registry/types'
-import type { InsetGraphicsSettings } from '@/types/settings'
+import type { Buildings3D, InsetGraphicsSettings } from '@/types/settings'
 import { formatTimeHour } from '@/utils/formatting'
 
 /** Where something is drawn: in every view, in the main view alone, or nowhere */
@@ -20,6 +20,15 @@ const VIEW_SCOPES: ChoiceSpec<ViewScope> = {
   options: [
     { value: 'on', label: 'On' },
     { value: 'main', label: 'Main Only' },
+    { value: 'off', label: 'Off' },
+  ],
+}
+
+const BUILDINGS_3D: ChoiceSpec<Buildings3D> = {
+  kind: 'segmented',
+  options: [
+    { value: 'all', label: 'All' },
+    { value: 'cab', label: 'Tower cab only' },
     { value: 'off', label: 'Off' },
   ],
 }
@@ -44,15 +53,6 @@ function updateInsets(store: DeviceStore, changes: Partial<InsetGraphicsSettings
   store.updateGraphicsSettings({ insetGraphics: { ...store.graphics.insetGraphics, ...changes } })
 }
 
-function buildingsScope({ cesium, graphics }: DeviceSettings): ViewScope {
-  return viewScope(cesium.show3DBuildings, graphics.insetGraphics.buildings)
-}
-
-function setBuildingsScope(store: DeviceStore, scope: ViewScope): void {
-  store.updateCesiumSettings({ show3DBuildings: scope !== 'off' })
-  updateInsets(store, { buildings: scope === 'on' })
-}
-
 function shadowsScope({ graphics }: DeviceSettings): ViewScope {
   return viewScope(graphics.enableShadows, graphics.insetGraphics.shadows)
 }
@@ -65,8 +65,8 @@ function setShadowsScope(store: DeviceStore, scope: ViewScope): void {
 }
 
 const needsBuildings: SettingDependency = {
-  met: ({ device }) => device.cesium.show3DBuildings,
-  reason: 'Needs Show 3D Buildings',
+  met: ({ device }) => device.cesium.buildings3D === 'all',
+  reason: 'Needs 3D Buildings set to All',
 }
 
 const needsLighting: SettingDependency = {
@@ -217,13 +217,22 @@ const BUILDINGS: SettingSection = {
   items: [
     deviceSetting({
       id: 'scene.buildings.show',
-      fileKeys: ['cesium.show3DBuildings', 'graphics.insetGraphics.buildings'],
-      label: 'Show 3D Buildings (OSM)',
-      hint: 'Display OpenStreetMap 3D buildings. May impact performance.',
-      keywords: ['houses', 'city', 'terminal'],
-      get: buildingsScope,
-      set: setBuildingsScope,
-      control: VIEW_SCOPES,
+      fileKeys: ['cesium.buildings3D'],
+      label: '3D Buildings',
+      hint: "Tower cab only draws just the airport's tower and its cab. All may impact performance.",
+      keywords: ['houses', 'city', 'terminal', 'tower', 'cab', 'osm', 'openstreetmap'],
+      get: (settings) => settings.cesium.buildings3D,
+      set: (store, buildings3D) => store.updateCesiumSettings({ buildings3D }),
+      control: BUILDINGS_3D,
+    }),
+    deviceSetting({
+      id: 'scene.buildings.insets',
+      fileKeys: ['graphics.insetGraphics.buildings'],
+      label: 'Buildings in Insets',
+      dependsOn: needsBuildings,
+      get: (settings) => settings.graphics.insetGraphics.buildings,
+      set: (store, buildings) => updateInsets(store, { buildings }),
+      control: { kind: 'toggle' },
     }),
     deviceSetting({
       id: 'scene.buildings.quality',

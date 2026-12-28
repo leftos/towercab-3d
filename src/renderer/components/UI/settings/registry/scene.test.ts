@@ -7,12 +7,12 @@ import { SCENE_SECTIONS } from '@/components/UI/settings/registry/scene'
 import type { AllSettings, DeviceSetting } from '@/components/UI/settings/registry/types'
 import { formatSettingValue } from '@/components/UI/settings/settingFormat'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type { CesiumSettings, GraphicsSettings } from '@/types/settings'
+import type { Buildings3D, CesiumSettings, GraphicsSettings } from '@/types/settings'
 import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_SETTINGS } from '@/types/settings'
 
 const ITEMS = SCENE_SECTIONS.flatMap((section) => section.items)
 
-const BUILDING_ROWS = ['scene.buildings.quality', 'scene.buildings.detail']
+const BUILDING_ROWS = ['scene.buildings.insets', 'scene.buildings.quality', 'scene.buildings.detail']
 const NIGHT_ROWS = ['scene.light.darkeningIntensity', 'scene.light.aircraftNightVisibility']
 const SHADOW_ROWS = [
   'scene.shadows.darkness',
@@ -158,8 +158,8 @@ describe('the rows of the Scene page that depend on another', () => {
     cesium: { enableLighting: lighting },
     graphics: { enableNightDarkening: darkening },
   })
-  const buildings = (main: boolean, inInsets: boolean): SceneChange => ({
-    cesium: { show3DBuildings: main },
+  const buildings = (buildings3D: Buildings3D, inInsets: boolean): SceneChange => ({
+    cesium: { buildings3D },
     graphics: { insetGraphics: insets(inInsets) },
   })
   const shadows = (main: boolean, inInsets: boolean): SceneChange => ({
@@ -167,9 +167,10 @@ describe('the rows of the Scene page that depend on another', () => {
   })
 
   it.each<[string, string[], SceneChange, string | null]>([
-    ['3D buildings on', BUILDING_ROWS, buildings(true, true), null],
-    ['3D buildings in the main view only', BUILDING_ROWS, buildings(true, false), null],
-    ['3D buildings off', BUILDING_ROWS, buildings(false, false), 'Needs Show 3D Buildings'],
+    ['all 3D buildings', BUILDING_ROWS, buildings('all', true), null],
+    ['all 3D buildings in the main view only', BUILDING_ROWS, buildings('all', false), null],
+    ['the tower cab only', BUILDING_ROWS, buildings('cab', true), 'Needs 3D Buildings set to All'],
+    ['3D buildings off', BUILDING_ROWS, buildings('off', false), 'Needs 3D Buildings set to All'],
     ['flattening on', ['scene.terrain.blendDistance'], { cesium: { enableTerrainFlattening: true } }, null],
     [
       'flattening off',
@@ -210,6 +211,52 @@ describe('the values of the Scene page', () => {
       insetGraphics: { ...DEFAULT_SETTINGS.graphics.insetGraphics, shadows: insets },
     })
     expect(def.get(useSettingsStore.getState())).toBe(scope)
+  })
+
+  it('offers All, Tower cab only and Off for 3D buildings', () => {
+    const { label, control } = settingById('scene.buildings.show')
+    expect(label).toBe('3D Buildings')
+    expect(control).toEqual({
+      kind: 'segmented',
+      options: [
+        { value: 'all', label: 'All' },
+        { value: 'cab', label: 'Tower cab only' },
+        { value: 'off', label: 'Off' },
+      ],
+    })
+  })
+
+  it.each([
+    ['all', false],
+    ['all', true],
+    ['cab', false],
+    ['cab', true],
+    ['off', false],
+    ['off', true],
+  ])('sets 3D buildings to %s and leaves the insets switch at %s', (value, inInsets) => {
+    const def = deviceSettingById('scene.buildings.show')
+    const { graphics, updateGraphicsSettings, updateCesiumSettings } = useSettingsStore.getState()
+    updateGraphicsSettings({ insetGraphics: { ...graphics.insetGraphics, buildings: inInsets } })
+    updateCesiumSettings({ buildings3D: value === 'off' ? 'all' : 'off' })
+    def.set(useSettingsStore.getState(), value)
+    const now = useSettingsStore.getState()
+    expect([now.cesium.buildings3D, now.graphics.insetGraphics.buildings]).toEqual([value, inInsets])
+    expect(def.get(now)).toBe(value)
+  })
+
+  it.each([true, false])('sets the buildings in insets to %s and nothing else', (value) => {
+    const def = deviceSettingById('scene.buildings.insets')
+    const { graphics, updateGraphicsSettings } = useSettingsStore.getState()
+    updateGraphicsSettings({ insetGraphics: { ...graphics.insetGraphics, buildings: !value } })
+    const before = useSettingsStore.getState()
+    def.set(before, value)
+    const now = useSettingsStore.getState()
+    expect(now.cesium).toEqual(before.cesium)
+    expect(now.graphics).toEqual({
+      ...before.graphics,
+      insetGraphics: { ...before.graphics.insetGraphics, buildings: value },
+    })
+    expect([def.label, def.get(now)]).toEqual(['Buildings in Insets', value])
   })
 
   it('reads shadows as off while the main view has none, even if insets do', () => {

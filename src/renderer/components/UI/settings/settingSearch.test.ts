@@ -40,6 +40,10 @@ describe('searching the settings', () => {
     expect(find('fps lag')).toContain('scene.quality.maxFramerate')
   })
 
+  it.each(['osm', 'OpenStreetMap'])('finds 3D Buildings by %s, where its buildings come from', (query) => {
+    expect(find(query)).toContain('scene.buildings.show')
+  })
+
   it('finds a panel by its label and its keywords, not by its section', () => {
     expect(find('metar')).toContain('weather.currentReport.metar')
     expect(find('livery folder')).toContain('models.msfs.modelSources')

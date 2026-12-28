@@ -14,6 +14,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Click or tap an aircraft's label to follow it, in the main view and in insets.
 - New **Graphics Quality** choice at the top of Settings → Scene sets every graphics setting at once: Low, Medium, High or Ultra, with Custom for your own mix.
 - Settings has a search field, and **Changed** lists every setting you changed, with a reset for each section.
+- **3D Buildings** can now draw only the airport's tower and its cab (**Tower cab only**), and **Buildings in Insets** has its own switch.
 - New **Building Detail** setting under Settings → Scene; iPads and phones start at Reduced, which draws distant walls without windows by day.
 
 ### Changed

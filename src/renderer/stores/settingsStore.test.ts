@@ -286,15 +286,13 @@ describe('resetToDefaults', () => {
 
 describe('applyPreset building effects', () => {
   it.each(['desktop', 'ipad', 'mobile'] as const)(
-    'leaves show3DBuildings as the user set it when applying the %s preset',
+    'leaves 3D Buildings as the user set it when applying the %s preset',
     (preset) => {
-      useSettingsStore.getState().updateCesiumSettings({ show3DBuildings: true })
-      useSettingsStore.getState().applyPreset(preset)
-      expect(useSettingsStore.getState().cesium.show3DBuildings).toBe(true)
-
-      useSettingsStore.getState().updateCesiumSettings({ show3DBuildings: false })
-      useSettingsStore.getState().applyPreset(preset)
-      expect(useSettingsStore.getState().cesium.show3DBuildings).toBe(false)
+      for (const buildings3D of ['all', 'cab', 'off'] as const) {
+        useSettingsStore.getState().updateCesiumSettings({ buildings3D })
+        useSettingsStore.getState().applyPreset(preset)
+        expect(useSettingsStore.getState().cesium.buildings3D).toBe(buildings3D)
+      }
     },
   )
 })
@@ -434,7 +432,7 @@ describe('settings migration to version 43 droplets on the glass', () => {
 
   it('turns the droplets on for a version 42 install and leaves its other weather settings alone', () => {
     stubDevice(DESKTOP)
-    expect(useSettingsStore.persist.getOptions().version).toBe(48)
+    expect(useSettingsStore.persist.getOptions().version).toBe(49)
     expect(migrate(v42State(), 42).weather).toEqual({ ...DEFAULT_SETTINGS.weather, showPrecipitation: false })
     expect(DEFAULT_SETTINGS.weather.showGlassDroplets).toBe(true)
   })
@@ -528,7 +526,7 @@ describe('new install weather quality', () => {
     const stored = storageState.items.get('settings-store')
     expect(stored).toBeDefined()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(48)
+    expect(persisted.version).toBe(49)
     expect(persisted.state.weather.stageQuality).toBe('medium')
   })
 
@@ -557,10 +555,10 @@ describe('new install weather quality', () => {
 
 describe('new install quality level', () => {
   it.each([
-    ['high', true, 'the desktop app', { ...DESKTOP, tauri: true }],
-    ['high', true, 'the desktop app on a touch laptop', { ...TOUCH_LAPTOP, tauri: true }],
-    ['medium', true, 'a remote browser on an iPad', IPAD],
-    ['low', false, 'a remote browser on a phone', PHONE],
+    ['high', 'all', 'the desktop app', { ...DESKTOP, tauri: true }],
+    ['high', 'all', 'the desktop app on a touch laptop', { ...TOUCH_LAPTOP, tauri: true }],
+    ['medium', 'all', 'a remote browser on an iPad', IPAD],
+    ['low', 'off', 'a remote browser on a phone', PHONE],
   ] as const)('starts a new install at %s with 3D buildings %s in %s', async (level, buildings, _name, device) => {
     stubDevice(device)
     storageState.items.clear()
@@ -568,7 +566,7 @@ describe('new install quality level', () => {
     const fresh = await import('@/stores/settingsStore')
     const state = fresh.useSettingsStore.getState()
     expect(matchQualityLevel(state)).toBe(level)
-    expect(state.cesium.show3DBuildings).toBe(buildings)
+    expect(state.cesium.buildings3D).toBe(buildings)
   })
 })
 
@@ -737,7 +735,7 @@ describe('applyQualityLevel', () => {
     const stored = storageState.storage.getItem('settings-store')
     expect(stored).not.toBeNull()
     const persisted = JSON.parse(stored ?? '{}')
-    expect(persisted.version).toBe(48)
+    expect(persisted.version).toBe(49)
     expect(persisted.state.customQuality).toEqual(handMade)
   })
 
@@ -802,7 +800,7 @@ describe('applyPreset quality level', () => {
     const state = useSettingsStore.getState()
     expect(matchQualityLevel(state)).toBe('medium')
     expect(state.customQuality).toEqual(handMade)
-    expect(state.cesium.show3DBuildings).toBe(true)
+    expect(state.cesium.buildings3D).toBe('all')
 
     state.applyQualityLevel('custom')
     expect(qualityValuesOf(useSettingsStore.getState())).toEqual(handMade)
@@ -819,9 +817,9 @@ describe('applyPreset quality level', () => {
 
 describe('resetToDefaults quality level', () => {
   it.each([
-    ['medium', true, 'an iPad remote browser', IPAD],
-    ['low', false, 'a phone remote browser', PHONE],
-    ['high', true, 'an iPad in the desktop app', { ...IPAD, tauri: true }],
+    ['medium', 'all', 'an iPad remote browser', IPAD],
+    ['low', 'off', 'a phone remote browser', PHONE],
+    ['high', 'all', 'an iPad in the desktop app', { ...IPAD, tauri: true }],
   ] as const)(
     'resets to %s with 3D buildings %s in %s and clears the kept set',
     async (level, buildings, _name, device) => {
@@ -830,7 +828,7 @@ describe('resetToDefaults quality level', () => {
       useSettingsStore.getState().resetToDefaults()
       const state = useSettingsStore.getState()
       expect(matchQualityLevel(state)).toBe(level)
-      expect(state.cesium.show3DBuildings).toBe(buildings)
+      expect(state.cesium.buildings3D).toBe(buildings)
       expect(state.customQuality).toBeNull()
     },
   )
@@ -885,13 +883,14 @@ describe('customQuality on import', () => {
 
 describe('graphics quality on a version 42 state', () => {
   function v42State(): Record<string, unknown> {
-    return { ...structuredClone(DEFAULT_SETTINGS), cesium: { ...DEFAULT_SETTINGS.cesium, show3DBuildings: false } }
+    const { buildings3D: _buildings, ...cesium } = DEFAULT_SETTINGS.cesium
+    return { ...structuredClone(DEFAULT_SETTINGS), cesium: { ...cesium, show3DBuildings: false } }
   }
 
   it('keeps every value of a version 42 state with buildings off and reads Custom', () => {
     const state = v42State()
     const migrated = migrate(state, 42)
-    expect(migrated).toEqual({ ...state, chosenQualityLevel: 'high' })
+    expect(migrated).toEqual({ ...state, cesium: DEFAULT_SETTINGS.cesium, chosenQualityLevel: 'high' })
     expect(matchQualityLevel(migrated)).toBe('custom')
   })
 
@@ -930,7 +929,7 @@ describe('the settings drawer width on a version 45 state', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state: v45State(), version: 45 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(48)
+    expect(persisted.version).toBe(49)
     expect(persisted.state.ui).not.toHaveProperty('settingsModalPosition')
     expect(persisted.state.ui.settingsDrawerWidth).toBe(420)
   })
@@ -960,14 +959,14 @@ describe('the Show advanced switch on a version 47 state', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 47 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(48)
+    expect(persisted.version).toBe(49)
     expect(persisted.state.ui.showAdvancedSettings).toBe(expected)
     expect(useSettingsStore.getState().ui.showAdvancedSettings).toBe(expected)
   })
 
   it('keeps the choice of a state at the current version', async () => {
     const state = { ...v47State(), ui: { ...DEFAULT_SETTINGS.ui, showAdvancedSettings: true } }
-    storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 48 }))
+    storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 49 }))
     await useSettingsStore.persist.rehydrate()
     expect(useSettingsStore.getState().ui.showAdvancedSettings).toBe(true)
   })
@@ -1000,7 +999,7 @@ describe('the camera near plane, which is no setting any more', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state: v46State(), version: 46 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(48)
+    expect(persisted.version).toBe(49)
     expect(persisted.state.graphics).not.toHaveProperty('cameraNearPlane')
     expect(persisted.state.graphics.shadowDarkness).toBe(0.6)
   })
@@ -1136,7 +1135,7 @@ describe('settings migration to version 45', () => {
     expect(useSettingsStore.getState().chosenQualityLevel).toBe('low')
   })
 
-  it('takes a stored version 42 state to version 48 with the droplets at their default and a chosen level', async () => {
+  it('takes a stored version 42 state to version 49 with the droplets at their default and a chosen level', async () => {
     await openPage(DESKTOP)
     useSettingsStore.setState({ chosenQualityLevel: 'ultra' })
     const groups = withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS.low)
@@ -1145,12 +1144,12 @@ describe('settings migration to version 45', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 42 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(48)
+    expect(persisted.version).toBe(49)
     expect(persisted.state.weather.showGlassDroplets).toBe(DEFAULT_SETTINGS.weather.showGlassDroplets)
     expect(persisted.state.chosenQualityLevel).toBe('low')
   })
 
-  it('takes a stored version 44 state to version 48 with a chosen level and its scenery answers', async () => {
+  it('takes a stored version 44 state to version 49 with a chosen level and its scenery answers', async () => {
     await openPage(DESKTOP)
     useSettingsStore.setState({ chosenQualityLevel: 'ultra' })
     const answered = { sceneryBannerDismissed: ['KSFO'], sceneryAnnounced: ['KSFO', 'KMRY'] }
@@ -1160,7 +1159,7 @@ describe('settings migration to version 45', () => {
     storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 44 }))
     await useSettingsStore.persist.rehydrate()
     const persisted = JSON.parse(storageState.storage.getItem('settings-store') ?? '{}')
-    expect(persisted.version).toBe(48)
+    expect(persisted.version).toBe(49)
     expect(persisted.state.chosenQualityLevel).toBe('low')
     expect(persisted.state.ui).toMatchObject(answered)
     expect(useSettingsStore.getState().ui).toMatchObject(answered)
@@ -1253,5 +1252,103 @@ describe('scenery prompts on a version 42 state', () => {
     const { after } = await rehydrateUi({ sceneryBannerDismissed: stored, sceneryAnnounced: stored })
     expect(after.sceneryBannerDismissed).toEqual(dismissed)
     expect(after.sceneryAnnounced).toEqual(announced)
+  })
+})
+
+describe('3D buildings before the choice of three', () => {
+  /** A state with the old switch as given, or without it */
+  function oldState(old: { show3DBuildings?: unknown }, level: QualityLevel = 'high') {
+    const state = structuredClone(withQualityValues(DEFAULT_SETTINGS, QUALITY_LEVELS[level]))
+    const { buildings3D: _buildings, ...cesium } = state.cesium
+    const insetGraphics = { ...state.graphics.insetGraphics, buildings: true }
+    return {
+      ...structuredClone(DEFAULT_SETTINGS),
+      ...state,
+      cesium: { ...cesium, ...old },
+      graphics: { ...state.graphics, insetGraphics },
+    }
+  }
+  const imported = (file: object) => {
+    expect(useSettingsStore.getState().importSettings(JSON.stringify(file))).toBe(true)
+    return useSettingsStore.getState().cesium
+  }
+
+  it.each([
+    ['on', { show3DBuildings: true }, 'all'],
+    ['off', { show3DBuildings: false }, 'off'],
+    ['missing', {}, 'off'],
+    ['a string', { show3DBuildings: 'yes' }, 'off'],
+  ] as const)('a version 48 state with the switch %s reads as the new value', (_name, old, expected) => {
+    const migrated = migrate(oldState(old), 48)
+    expect(migrated.cesium.buildings3D).toBe(expected)
+    expect(migrated.cesium).not.toHaveProperty('show3DBuildings')
+    expect(migrated.graphics.insetGraphics.buildings).toBe(true)
+  })
+
+  /** A hand-made set as version 48 kept it, with the old switch as given */
+  function oldKeptSet(show3DBuildings: unknown) {
+    const { cesium, ...rest } = structuredClone(QUALITY_LEVELS.low)
+    const { buildings3D: _buildings, ...others } = cesium
+    return { ...rest, cesium: { ...others, show3DBuildings } }
+  }
+
+  it.each([
+    ['on', true, 'all'],
+    ['off', false, 'off'],
+    ['a string', 'yes', 'off'],
+  ] as const)('the kept set of a version 48 state with the switch %s is converted too', (_name, old, expected) => {
+    const migrated = migrate({ ...oldState({ show3DBuildings: true }), customQuality: oldKeptSet(old) }, 48)
+    const { cesium } = QUALITY_LEVELS.low
+    expect(migrated).toHaveProperty('customQuality', {
+      ...QUALITY_LEVELS.low,
+      cesium: { ...cesium, buildings3D: expected },
+    })
+  })
+
+  it('a version 48 state without a kept set stays without one', () => {
+    const migrated = migrate({ ...oldState({ show3DBuildings: true }), customQuality: null }, 48)
+    expect(migrated).toHaveProperty('customQuality', null)
+  })
+
+  it('Custom brings the kept choice back after the upgrade, without the old switch', async () => {
+    const state = { ...oldState({ show3DBuildings: false }, 'low'), customQuality: oldKeptSet(true) }
+    storageState.storage.setItem('settings-store', JSON.stringify({ state, version: 48 }))
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState().cesium.buildings3D).toBe('off')
+    useSettingsStore.getState().applyQualityLevel('custom')
+    expect(useSettingsStore.getState().cesium.buildings3D).toBe('all')
+    expect(useSettingsStore.getState().cesium).not.toHaveProperty('show3DBuildings')
+  })
+
+  it.each([
+    ['medium', true],
+    ['low', false],
+  ] as const)('a version 44 state at %s keeps that as its chosen level', (level, show3DBuildings) => {
+    expect(migrate(oldState({ show3DBuildings }, level), 44)).toHaveProperty('chosenQualityLevel', level)
+  })
+
+  it('a flat version 1 state with the switch on reads as All after every step', () => {
+    const migrated = migrate({ cesiumIonToken: '', show3DBuildings: true }, 1)
+    expect(migrated.cesium.buildings3D).toBe('all')
+    expect(migrated.cesium).not.toHaveProperty('show3DBuildings')
+  })
+
+  it.each([
+    ['the old switch on', { show3DBuildings: true }, 'all'],
+    ['the old switch off', { show3DBuildings: false }, 'off'],
+    ['Tower cab only', { buildings3D: 'cab' }, 'cab'],
+    ['an unknown value', { buildings3D: 'x' }, 'off'],
+  ] as const)('a grouped import with %s sets it', (_name, cesium, expected) => {
+    useSettingsStore.getState().updateCesiumSettings({ buildings3D: expected === 'all' ? 'off' : 'all' })
+    const now = imported({ cesium })
+    expect(now.buildings3D).toBe(expected)
+    expect(now).not.toHaveProperty('show3DBuildings')
+  })
+
+  it.each([
+    [true, 'all'],
+    ['yes', 'off'],
+  ])('a flat import with the old switch %j sets %s', (show3DBuildings, expected) => {
+    expect(imported({ cesiumIonToken: '', show3DBuildings }).buildings3D).toBe(expected)
   })
 })

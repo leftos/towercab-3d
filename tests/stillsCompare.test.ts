@@ -130,6 +130,15 @@ describe('compare plan', () => {
     expect(night?.caption).toContain('3D buildings and night darkening on')
   })
 
+  it('gives the 3D buildings of every release view under the older key too, for the older builds', () => {
+    const groups = validPlan(releasePlan).views.map((view) => view.settings?.cesium as Record<string, unknown> | undefined)
+    const giving = groups.filter((cesium) => cesium?.buildings3D !== undefined)
+    expect(giving).not.toHaveLength(0)
+    expect(giving.map((cesium) => cesium?.show3DBuildings)).toEqual(
+      giving.map((cesium) => cesium?.buildings3D === 'all'),
+    )
+  })
+
   it('refuses an unknown field in the plan, a view and an inset', () => {
     expect(planErrors(basePlan([baseView()], { extra: 1 }))).toContain('extra: unknown field')
     expect(planErrors(basePlan([baseView({ extra: 1 })]))).toContain('views[0].extra: unknown field')

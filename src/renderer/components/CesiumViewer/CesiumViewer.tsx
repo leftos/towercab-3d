@@ -15,6 +15,7 @@ import {
   setBuildingTypeLookup,
   setShapeFallbackArea,
 } from '@/utils/buildingStyle'
+import { buildingsInView } from '@/utils/buildings3D'
 import { createFacadeShader } from '@/utils/facadeShader'
 import { createInsetTurnsClient, startInsetRenderLoop } from '@/utils/insetRenderLoop'
 import { openMapCreditLink } from '@/utils/mapCredits'
@@ -141,7 +142,7 @@ function CesiumViewer({
   const customTowerPosition = useAirportStore((state) => state.customTowerPosition)
   const datablockMode = useGlobalSettingsStore((state) => state.display.datablockMode)
   const terrainQuality = useSettingsStore((state) => state.cesium.terrainQuality)
-  const show3DBuildings = useSettingsStore((state) => state.cesium.show3DBuildings)
+  const buildings3D = useSettingsStore((state) => state.cesium.buildings3D)
   const buildingQuality = useSettingsStore((state) => state.cesium.buildingQuality)
   const buildingEffects = useSettingsStore((state) => state.cesium.buildingEffects)
   const timeMode = useSettingsStore((state) => state.cesium.timeMode)
@@ -422,7 +423,7 @@ function CesiumViewer({
     nightDarkeningIntensity,
   })
 
-  // Scenery models, drawn wherever this viewport draws 3D buildings. An inset window loads no mods, so
+  // Scenery models, drawn as far as this viewport draws 3D buildings. An inset window loads no mods, so
   // the main window sends it the airport's scenery.
   const sceneryIcao = isInset ? undefined : currentAirport?.icao
   const mainScenery = useAirportScenery(sceneryIcao)
@@ -533,9 +534,10 @@ function CesiumViewer({
 
   // After the camera hooks, so the preRender listener that shows a cab reads this frame's camera.
   const insetScenery = useInsetSceneryStore((state) => state.scenery)
+  const viewBuildings = buildingsInView(buildings3D, isInset, insetGraphics.buildings)
   const getScenery = useSceneryModels(viewer, {
     scenery: isInset ? insetScenery : mainScenery,
-    drawn: show3DBuildings && (!isInset || insetGraphics.buildings),
+    buildings: viewBuildings,
     fieldElevationFt: currentAirport?.elevation ?? 0,
     buildingsTileset,
     sunElevation,
@@ -683,13 +685,14 @@ function CesiumViewer({
   }, [viewer, timeMode, fixedTimeHour, currentAirport, towerHeight, customTowerPosition])
 
   // Manage OSM 3D Buildings tileset
-  // Insets skip buildings unless their own setting is on, to reduce memory use and prevent WebGL context issues.
+  // It is drawn only with all 3D buildings, and insets skip it unless their own setting is on, to reduce memory use
+  // and prevent WebGL context issues.
   // The effect depends on this boolean because insetGraphics is a new object on every settings sync,
   // and the main view must not reload its buildings when only the insets' switch changes.
-  const skipBuildings = isInset && !insetGraphics.buildings
+  const isOsmDrawn = viewBuildings === 'all'
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return
-    if (skipBuildings) return
+    if (!isOsmDrawn) return
 
     // The facade shader's floor lines read each building's base from a per-tile lookup texture,
     // bound by wrapping Cesium's private BatchTexturePipelineStage.process
@@ -702,46 +705,44 @@ function CesiumViewer({
     let isCancelled = false
 
     const loadBuildings = async () => {
-      if (show3DBuildings) {
-        try {
-          // Cesium's declaration for createOsmBuildingsAsync lists only its own four options, but
-          // its JSDoc says "Any options allowed by the Cesium3DTileset constructor may be
-          // specified here", and the tileset it builds passes them on to its environment map
-          // manager. showCreditsOnScreen puts "© OpenStreetMap contributors" in the credit strip, as
-          // OSM's attribution guidelines ask, instead of only in the "Data attribution" lightbox.
-          const tileset = await Cesium.createOsmBuildingsAsync({
-            environmentMapOptions: neutralEnvironmentMapOptions(),
-            showCreditsOnScreen: true,
-          } as unknown as Parameters<typeof Cesium.createOsmBuildingsAsync>[0])
-          if (isCancelled) return
+      try {
+        // Cesium's declaration for createOsmBuildingsAsync lists only its own four options, but
+        // its JSDoc says "Any options allowed by the Cesium3DTileset constructor may be
+        // specified here", and the tileset it builds passes them on to its environment map
+        // manager. showCreditsOnScreen puts "© OpenStreetMap contributors" in the credit strip, as
+        // OSM's attribution guidelines ask, instead of only in the "Data attribution" lightbox.
+        const tileset = await Cesium.createOsmBuildingsAsync({
+          environmentMapOptions: neutralEnvironmentMapOptions(),
+          showCreditsOnScreen: true,
+        } as unknown as Parameters<typeof Cesium.createOsmBuildingsAsync>[0])
+        if (isCancelled) return
 
-          // Configure LOD based on buildingQuality setting
-          // maximumScreenSpaceError: lower = more detail at distance, higher = less detail
-          // cacheBytes: higher = more tiles cached in memory
-          const qualitySettings = {
-            low: { maxError: 24, cacheBytes: 0 }, // Aggressive LOD reduction, no caching
-            medium: { maxError: 16, cacheBytes: 256 * 1024 * 1024 }, // Default Cesium behavior
-            high: { maxError: 8, cacheBytes: 512 * 1024 * 1024 }, // Keep detail longer
-          }
-          const settings = qualitySettings[buildingQuality] || qualitySettings.low
-          tileset.cacheBytes = settings.cacheBytes
-          tileset.maximumScreenSpaceError = settings.maxError
-
-          // Disable building shadows when aircraftShadowsOnly is enabled
-          tileset.shadows = aircraftShadowsOnly ? Cesium.ShadowMode.DISABLED : Cesium.ShadowMode.ENABLED
-
-          tileset.customShader = createFacadeShader()
-          applyBuildingStyle(tileset)
-          detachLookup = attachBuildingLookup(tileset, viewer.scene, createLookupTexture, isShapeFallbackOn, () =>
-            performance.now(),
-          )
-
-          viewer.scene.primitives.add(tileset)
-          currentTileset = tileset
-          setBuildingsTileset(tileset)
-        } catch (error) {
-          console.error('Error loading OSM Buildings:', error)
+        // Configure LOD based on buildingQuality setting
+        // maximumScreenSpaceError: lower = more detail at distance, higher = less detail
+        // cacheBytes: higher = more tiles cached in memory
+        const qualitySettings = {
+          low: { maxError: 24, cacheBytes: 0 }, // Aggressive LOD reduction, no caching
+          medium: { maxError: 16, cacheBytes: 256 * 1024 * 1024 }, // Default Cesium behavior
+          high: { maxError: 8, cacheBytes: 512 * 1024 * 1024 }, // Keep detail longer
         }
+        const settings = qualitySettings[buildingQuality] || qualitySettings.low
+        tileset.cacheBytes = settings.cacheBytes
+        tileset.maximumScreenSpaceError = settings.maxError
+
+        // Disable building shadows when aircraftShadowsOnly is enabled
+        tileset.shadows = aircraftShadowsOnly ? Cesium.ShadowMode.DISABLED : Cesium.ShadowMode.ENABLED
+
+        tileset.customShader = createFacadeShader()
+        applyBuildingStyle(tileset)
+        detachLookup = attachBuildingLookup(tileset, viewer.scene, createLookupTexture, isShapeFallbackOn, () =>
+          performance.now(),
+        )
+
+        viewer.scene.primitives.add(tileset)
+        currentTileset = tileset
+        setBuildingsTileset(tileset)
+      } catch (error) {
+        console.error('Error loading OSM Buildings:', error)
       }
     }
 
@@ -755,7 +756,7 @@ function CesiumViewer({
         setBuildingsTileset(null)
       }
     }
-  }, [viewer, show3DBuildings, buildingQuality, skipBuildings, aircraftShadowsOnly])
+  }, [viewer, isOsmDrawn, buildingQuality, aircraftShadowsOnly])
 
   // Update building shadows when aircraftShadowsOnly changes
   useEffect(() => {

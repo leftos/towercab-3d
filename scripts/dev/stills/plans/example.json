@@ -11,7 +11,7 @@
         "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
         "visibilitySM": 10
       },
-      "settings": { "cesium": { "show3DBuildings": true } }
+      "settings": { "cesium": { "buildings3D": "all" } }
     },
     {
       "name": "low-fog",
@@ -23,7 +23,7 @@
         "wind": { "direction": 0, "speed": 0, "gustSpeed": null },
         "visibilitySM": 0.5
       },
-      "settings": { "cesium": { "show3DBuildings": true } }
+      "settings": { "cesium": { "buildings3D": "all" } }
     },
     {
       "name": "plain",
@@ -34,7 +34,7 @@
       "name": "no-buildings",
       "airport": "KSFO",
       "hour": 13,
-      "settings": { "cesium": { "show3DBuildings": false } }
+      "settings": { "cesium": { "buildings3D": "off" } }
     },
     {
       "name": "aircraft-night",

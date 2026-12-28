@@ -116,6 +116,7 @@ Give every run the same plan file and the same list of labels. Copy each run's o
 The run and `--join` exit 1 when any picture has a problem (not taken, not settled, or the page not holding what the plan asks for) or an uncaught error of the page; `report.json` lists them per picture as `problems` and `thrown`.
 
 A part of a view that a build does not have (a setting, a store, an airport's official scenery) is drawn without, listed as `missing` in `report.json`, and does not fail the run.
+A build without `cesium.buildings3D` reads `cesium.show3DBuildings`, so a view that such a build takes gives both keys (`release.json` does), and each build lists the key it lacks as `missing`.
 Source: scripts/dev/stills/compare.ts; scripts/dev/stills/serveTag.ts; scripts/dev/stills/plans/release.json. Seen: documented.
 
 ### Launch in the background with the debug port, start when the hook answers, and stop what you started
@@ -471,7 +472,7 @@ The mod repo nests the mod one level down (`KOAK/`), while the app wants `<folde
 
 Official scenery is not in the mods folder: the headless dev server serves the tree's `scenery/` under the version in each airport's `manifest.json`, and the desktop dev app shows it only once published or after `node scripts/scenery/dev-store.ts put {ICAO}` (as version 0.0.0; installing the listed version replaces the dev copy).
 
-A tower-cab check also needs 3D buildings on, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it; for a shaft that is a building part these are the parent building's, so take the centroid from its vertices.
+A tower-cab check also needs 3D Buildings set to All, because the mod draws no shaft. The mod's camera sits about 225 m NNE of the cab facing about 075, so the cab is behind the default view; aim at bearing about 203 to see it. Read the OSM shaft centroid live from the feature's `cesium#latitude` / `cesium#longitude` rather than hard-coding it; for a shaft that is a building part these are the parent building's, so take the centroid from its vertices.
 Source: CLAUDE.md@10da63e "E2E testing via Playwright MCP"; commit b39260a. Seen: Wave 1 run; TC3D-244 checks.
 
 ### Drive a third-party app through a hook that fences itself, never through the owner's input

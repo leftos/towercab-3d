@@ -135,9 +135,9 @@ const FAILING_PAIR = deviceSetting({
   id: 'test.failingPair',
   label: 'Failing Pair',
   fileKeys: 'machine',
-  get: (settings) => settings.cesium.show3DBuildings,
-  set: (store, show3DBuildings) => {
-    store.updateCesiumSettings({ show3DBuildings })
+  get: (settings) => settings.cesium.buildings3D === 'all',
+  set: (store, areAllShown) => {
+    store.updateCesiumSettings({ buildings3D: areAllShown ? 'all' : 'off' })
     return pairFailure.main ? Promise.reject(new Error('main failed')) : Promise.resolve()
   },
   control: { kind: 'toggle' },
@@ -294,8 +294,8 @@ describe('rule 2: set checks the value against the control without writing', () 
   })
 
   it('refuses a segmented value that is no option, for both scopes', async () => {
-    await expect(open().set('scene.buildings.show', 'all')).rejects.toThrow(
-      'scene.buildings.show takes one of "on", "main", "off"',
+    await expect(open().set('scene.buildings.show', 'on')).rejects.toThrow(
+      'scene.buildings.show takes one of "all", "cab", "off"',
     )
     await expect(openWith(SHARED_SEGMENTED).set('test.sharedSegmented', 'other')).rejects.toThrow(
       'test.sharedSegmented takes one of "full", "airline", "none"',
@@ -809,7 +809,7 @@ describe('a failed save', () => {
     expect(errors).toHaveBeenCalledOnce()
     const current =
       half === 'main'
-        ? useSettingsStore.getState().cesium.show3DBuildings
+        ? useSettingsStore.getState().cesium.buildings3D === 'all'
         : useSettingsStore.getState().graphics.insetGraphics.buildings
     await expect(api.set('test.failingPair', !current, half)).rejects.toThrow('test.failingPair could not be saved')
     pairFailure.main = false

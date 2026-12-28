@@ -162,7 +162,7 @@ export interface QualityValues {
       'msaa' | 'terrain' | 'cache' | 'preloadTiles' | 'shadows' | 'silhouettes'
     >
   }
-  cesium: Pick<CesiumSettings, 'show3DBuildings' | 'terrainQuality' | 'buildingQuality' | 'buildingEffects'>
+  cesium: Pick<CesiumSettings, 'buildings3D' | 'terrainQuality' | 'buildingQuality' | 'buildingEffects'>
   weather: Pick<WeatherSettings, 'stageQuality'>
   memory: Pick<MemorySettings, 'inMemoryTileCacheSize'>
 }
@@ -267,6 +267,9 @@ export const DEFAULT_IMAGERY_ADJUSTMENTS: ImageryAdjustments = {
   contrast: 1.0,
 }
 
+/** Which 3D buildings are drawn: all, the airport's tower and its cab alone, or none */
+export type Buildings3D = 'all' | 'cab' | 'off'
+
 /**
  * Cesium-specific configuration
  *
@@ -283,13 +286,14 @@ export interface CesiumSettings {
   enableLighting: boolean
 
   /**
-   * Show 3D building models (OSM Buildings tileset).
+   * Which 3D buildings are drawn: all of them (the OSM Buildings tileset and the airport's
+   * scenery), the airport's tower and its cab alone, or none (default: 'off').
    *
-   * A new install and a reset write the device's quality level over this default: High and
-   * Medium turn buildings on, Low turns them off. Migrations and import merge over it, so an
-   * existing user keeps false unless a level or the switch turned them on.
+   * A new install and a reset write the device's quality level over this default: Low sets
+   * 'off', every other level 'all', and none sets 'cab'. Migrations and import merge over it,
+   * so an existing user keeps 'off' unless a level or the user chose another value.
    */
-  show3DBuildings: boolean
+  buildings3D: Buildings3D
 
   /**
    * 3D building quality/LOD setting (default: 'low')
@@ -402,7 +406,7 @@ export interface InsetGraphicsSettings {
   /**
    * Enable 3D buildings in insets (default: false)
    *
-   * Shows OSM 3D buildings in inset viewports (requires global "Show 3D Buildings" to be enabled).
+   * Shows OSM 3D buildings in inset viewports (requires 3D Buildings set to All).
    * Performance impact: Medium (additional tile loading and rendering)
    */
   buildings: boolean
@@ -1987,7 +1991,7 @@ export const DEFAULT_SETTINGS: Omit<
     cesiumIonToken: '',
     terrainQuality: 3,
     enableLighting: true,
-    show3DBuildings: false,
+    buildings3D: 'off',
     buildingQuality: 'low',
     buildingEffects: 'full',
     timeMode: 'real',

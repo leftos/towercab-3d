@@ -1,8 +1,11 @@
 /**
  * useSceneryModels Hook
  *
- * Draws the models of the current airport's scenery mod where the viewport draws 3D buildings, and
- * hides the OSM buildings they stand in for. A replaced building is hidden only while its model can
+ * Draws the models of the current airport's scenery mod as far as the viewport draws 3D buildings: all
+ * of them, the control tower and its cab alone, or none. A change between all and the tower and cab
+ * loads or removes the other models and leaves those two as they are.
+ *
+ * The OSM buildings the drawn models stand in for are hidden. A replaced building is hidden only while its model can
  * draw, so a model that is loading or failed leaves no hole.
  *
  * The models are lit like the OSM buildings, and their emissive light comes on with the buildings'
@@ -18,6 +21,7 @@ import { useLampFlash } from '@/hooks/useLampFlash'
 import { modService } from '@/services/ModService'
 import type { SceneryHandle } from '@/types/harness'
 import type { LoadedScenery, LoadedSceneryModel } from '@/types/mod'
+import type { Buildings3D } from '@/types/settings'
 import { setHiddenBuildings } from '@/utils/buildingStyle'
 import { isInsideCab } from '@/utils/cabView'
 import { addGroundedModel, type GroundedModel } from '@/utils/groundedModel'
@@ -30,11 +34,11 @@ import { convertToAssetUrlSync } from '@/utils/tauriApi'
 export interface UseSceneryModelsOptions {
   /** The current airport's scenery, or null without any */
   scenery: LoadedScenery | null
-  /** Whether this viewport draws 3D buildings, and so scenery */
-  drawn: boolean
+  /** What this viewport draws of the scenery: every model, those of the tower and its cab, or none */
+  buildings: Buildings3D
   /** Airport field elevation in feet, the ground until terrain is known */
   fieldElevationFt: number
-  /** OSM buildings tileset, or null while it loads or with 3D buildings off */
+  /** OSM buildings tileset, or null while it loads or where this viewport does not draw it */
   buildingsTileset: Cesium.Cesium3DTileset | null
   /** Sun elevation in degrees at the camera, or null before it is known */
   sunElevation: number | null
@@ -62,7 +66,7 @@ interface SceneryEntry {
   failed: boolean
 }
 
-/** The scenery being drawn. */
+/** The scenery being drawn, with an entry for each of its models that is loaded or loading. */
 interface DrawnScenery {
   scenery: LoadedScenery
   entries: SceneryEntry[]
@@ -148,17 +152,17 @@ function syncHiddenBuildings(
   }
 }
 
-/** Whether the context's scenery is the one drawn: a model can still fail after its scenery was replaced or removed. */
-function isDrawn(context: ModelLoadContext): boolean {
-  return context.drawnRef.current === context.current
+/** Whether the model is still one of those drawn: it can fail after it, or its whole scenery, was removed. */
+function isDrawn({ drawnRef, current }: ModelLoadContext, entry: SceneryEntry): boolean {
+  return drawnRef.current === current && current.entries.includes(entry)
 }
 
-/** Logs a model's failure and lists it under Errors, unless its scenery is no longer the one drawn. */
+/** Logs a model's failure and lists it under Errors, unless it is no longer drawn. */
 function reportModelError(context: ModelLoadContext, entry: SceneryEntry, error: unknown): void {
   // A texture error leaves the model able to draw, so a ready model stays loaded.
   entry.failed = !entry.ready
   console.error(`[useSceneryModels] Failed to load model ${entry.id} at ${context.scenery.icao}:`, error)
-  if (isDrawn(context)) modService.reportSceneryModelError(entry.modId, entry.id, error)
+  if (isDrawn(context, entry)) modService.reportSceneryModelError(entry.modId, entry.id, error)
 }
 
 /** A model's environment-map harmonics, which Cesium leaves out of its type file. */
@@ -197,8 +201,8 @@ function watchHarmonics(context: ModelLoadContext, landed: LandedModel): void {
  * the camera listeners added before it, so the frame in which the camera enters already draws the cab.
  * A camera listener added again later runs after this one, and then the cab follows one frame late.
  */
-function watchCabView(context: ModelLoadContext): void {
-  const cabs = context.current.entries.filter(({ isCab }) => isCab)
+function watchCabView(context: ModelLoadContext, entries: readonly SceneryEntry[]): void {
+  const cabs = entries.filter(({ isCab }) => isCab)
   if (cabs.length === 0) return
   const { scene, camera } = context.viewer
   const remove = scene.preRender.addEventListener(() => {
@@ -221,23 +225,23 @@ function onModelLoaded(context: ModelLoadContext, entry: SceneryEntry, model: Ce
   model.shadows = shadowMode(entry.isCab, latest.castShadows)
   lightModel(landed, context.viewer.scene, latest.sunElevation, latest)
   const onReady = () => {
-    if (!isDrawn(context)) return
+    if (!isDrawn(context, entry)) return
     entry.ready = true
     entry.failed = false
     context.sync()
     requestFrame(context.viewer)
   }
   const onError = (error: unknown) => {
-    if (isDrawn(context)) reportModelError(context, entry, error)
+    if (isDrawn(context, entry)) reportModelError(context, entry, error)
   }
   context.removeListeners.push(model.readyEvent.addEventListener(onReady), model.errorEvent.addEventListener(onError))
   watchHarmonics(context, landed)
 }
 
 /** Marks a model's flashing material in its glTF, listing it under Errors when the model has no such light. */
-function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, gltf: object): void {
+function onModelGltf(context: ModelLoadContext, model: LoadedSceneryModel, entry: SceneryEntry, gltf: object): void {
   const flashingLight = model.flashingLight
-  if (!flashingLight || markFlashingMaterial(gltf, flashingLight.material) || !isDrawn(context)) return
+  if (!flashingLight || markFlashingMaterial(gltf, flashingLight.material) || !isDrawn(context, entry)) return
   modService.reportSceneryFlashingLightMissing(model.modId, model.id, flashingLight.material)
 }
 
@@ -255,7 +259,7 @@ function modelLoadOptions(context: ModelLoadContext, model: LoadedSceneryModel):
     shadows: shadowMode(isCab, context.latestRef.current.castShadows),
     customShader:
       isCab && !flashingLight ? undefined : context.shaders.shaderFor(flashingLight?.flashesPerMinute ?? null),
-    onGltf: flashingLight ? (gltf) => onModelGltf(context, model, gltf) : undefined,
+    onGltf: flashingLight ? (gltf) => onModelGltf(context, model, entry, gltf) : undefined,
     onLoaded: (sceneModel) => onModelLoaded(context, entry, sceneModel),
     onFailed: (error) => reportModelError(context, entry, error),
   }
@@ -278,15 +282,76 @@ function loadSceneryModel(
   })
 }
 
+/** Whether a model is the control tower, from outside or from inside. */
+function isTowerOrCab({ isTower, isCab }: LoadedSceneryModel): boolean {
+  return isTower || isCab
+}
+
+/** Whether a model is drawn with 3D Buildings set to the mode. */
+function isDrawnIn(mode: Buildings3D, model: LoadedSceneryModel): boolean {
+  return mode === 'all' || (mode === 'cab' && isTowerOrCab(model))
+}
+
+/** The hook's refs that a load of models works with. */
+interface SceneryRefs {
+  drawnRef: RefObject<DrawnScenery | null>
+  hiddenRef: RefObject<ReadonlySet<string>>
+  shaderRef: RefObject<SceneryShaders | null>
+  latestRef: RefObject<UseSceneryModelsOptions>
+}
+
+/** What a group of models loaded together shares. The shader is made with the first group and stays. */
+function modelLoadContext(
+  viewer: Cesium.Viewer,
+  current: DrawnScenery,
+  fieldElevationFt: number,
+  { drawnRef, hiddenRef, shaderRef, latestRef }: SceneryRefs,
+): ModelLoadContext {
+  if (!shaderRef.current) shaderRef.current = new SceneryShaders(sceneryNightGlow(latestRef.current.sunElevation))
+  return {
+    viewer,
+    scenery: current.scenery,
+    fieldElevationFt,
+    shaders: shaderRef.current,
+    current,
+    drawnRef,
+    latestRef,
+    sync: () => syncHiddenBuildings(viewer, drawnRef.current, hiddenRef, latestRef.current.buildingsTileset),
+    removeListeners: [],
+  }
+}
+
+/**
+ * Loads a group of the scenery's models beside those already drawn.
+ *
+ * @returns Removes the group again and shows the buildings it replaced
+ */
+function loadModels(context: ModelLoadContext, models: readonly LoadedSceneryModel[]): () => void {
+  const { viewer, scenery, current, removeListeners } = context
+  const others = new Set(current.entries)
+  const handles = models.map((model) => loadSceneryModel(viewer, scenery.icao, model, modelLoadOptions(context, model)))
+  const entries = new Set(current.entries.filter((entry) => !others.has(entry)))
+  watchCabView(context, [...entries])
+  context.sync()
+
+  return () => {
+    for (const remove of removeListeners) remove()
+    current.entries = current.entries.filter((entry) => !entries.has(entry))
+    for (const handle of handles) handle.dispose()
+    context.sync()
+    if (handles.length > 0) requestFrame(viewer)
+  }
+}
+
 /**
  * Loads the current scenery's models into the Cesium scene and hides the buildings they replace.
  *
  * @param viewer - Cesium viewer (null during initialization)
- * @param options - The scenery, whether to draw it, and the light on it
+ * @param options - The scenery, how much of it to draw, and the light on it
  * @returns Getter for the scenery's state, for the dev harness
  */
 export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseSceneryModelsOptions): () => SceneryHandle {
-  const { scenery, drawn, fieldElevationFt, sunElevation, castShadows } = options
+  const { scenery, buildings, fieldElevationFt, sunElevation, castShadows } = options
   const { lightingEnabled, nightDarkeningEnabled, nightDarkeningIntensity } = options
 
   // Loads land long after the render that started them, so they read the inputs that hold by then.
@@ -296,38 +361,35 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
   const hiddenRef = useRef<ReadonlySet<string>>(new Set())
   const shaderRef = useRef<SceneryShaders | null>(null)
 
+  // Two effects, so that a change between all and the tower and cab leaves those two loaded. This one stands first:
+  // it makes the drawn scenery that the second adds its models to.
+  const isAnyDrawn = buildings !== 'off'
   useEffect(() => {
-    if (!viewer || viewer.isDestroyed() || !scenery || !drawn) {
+    if (!viewer || viewer.isDestroyed() || !scenery || !isAnyDrawn) {
       return
     }
-    const { icao, models } = scenery
-    if (!shaderRef.current) shaderRef.current = new SceneryShaders(sceneryNightGlow(latestRef.current.sunElevation))
-    const sync = () => syncHiddenBuildings(viewer, drawnRef.current, hiddenRef, latestRef.current.buildingsTileset)
     const current: DrawnScenery = { scenery, entries: [] }
     drawnRef.current = current
-    const context: ModelLoadContext = {
-      viewer,
-      scenery,
-      fieldElevationFt,
-      shaders: shaderRef.current,
-      current,
-      drawnRef,
-      latestRef,
-      sync,
-      removeListeners: [],
-    }
-    const handles = models.map((model) => loadSceneryModel(viewer, icao, model, modelLoadOptions(context, model)))
-    watchCabView(context)
-    sync()
-
+    const refs = { drawnRef, hiddenRef, shaderRef, latestRef }
+    const context = modelLoadContext(viewer, current, fieldElevationFt, refs)
+    const unload = loadModels(context, scenery.models.filter(isTowerOrCab))
     return () => {
-      for (const remove of context.removeListeners) remove()
-      for (const handle of handles) handle.dispose()
       drawnRef.current = null
-      sync()
-      requestFrame(viewer)
+      unload()
     }
-  }, [viewer, scenery, drawn, fieldElevationFt])
+  }, [viewer, scenery, isAnyDrawn, fieldElevationFt])
+
+  const areAllDrawn = buildings === 'all'
+  useEffect(() => {
+    const current = drawnRef.current
+    if (!viewer || viewer.isDestroyed() || !scenery || !areAllDrawn || !current) {
+      return
+    }
+    const refs = { drawnRef, hiddenRef, shaderRef, latestRef }
+    const context = modelLoadContext(viewer, current, fieldElevationFt, refs)
+    const others = scenery.models.filter((model) => !isTowerOrCab(model))
+    return loadModels(context, others)
+  }, [viewer, scenery, areAllDrawn, fieldElevationFt])
 
   useEffect(() => {
     shaderRef.current?.setNightGlow(sceneryNightGlow(sunElevation))
@@ -351,10 +413,11 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
     }
   }, [viewer, castShadows])
 
-  const flashing = drawn && (scenery?.models.some((model) => model.flashingLight !== undefined) ?? false)
+  const flashing =
+    scenery?.models.some((model) => model.flashingLight !== undefined && isDrawnIn(buildings, model)) ?? false
   useLampFlash(viewer, shaderRef, flashing)
 
-  // Declared after the models' effect, so on unmount the shader goes after the models that draw with it.
+  // Declared after the models' effects, so on unmount the shader goes after the models that draw with it.
   useEffect(() => {
     return () => {
       shaderRef.current?.destroy()
@@ -365,15 +428,17 @@ export function useSceneryModels(viewer: Cesium.Viewer | null, options: UseScene
   return useCallback(() => sceneryState(drawnRef.current, hiddenRef.current, latestRef.current.sunElevation), [])
 }
 
-/** The scenery's state as the dev harness shows it. */
+/** The scenery's state as the dev harness shows it, its models in the package's order. */
 function sceneryState(
   drawn: DrawnScenery | null,
   hidden: ReadonlySet<string>,
   sunElevation: number | null,
 ): SceneryHandle {
+  const entries = new Map(drawn?.entries.map((entry) => [entry.key, entry]))
+  const ordered = (drawn?.scenery.models ?? []).flatMap(({ key }) => entries.get(key) ?? [])
   return {
     icao: drawn?.scenery.icao ?? null,
-    models: (drawn?.entries ?? []).map(({ id, model, ready, failed }) => ({
+    models: ordered.map(({ id, model, ready, failed }) => ({
       id,
       loaded: ready,
       failed,

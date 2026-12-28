@@ -938,7 +938,9 @@ async function takeView(view: CompareView, run: BuildRun, session: PageSession):
     const missing = await session.call(pageSetView, [view, metar, SETTINGS_SETTERS, FOV_DEG], 180000)
     report.missing.push(...(missing as string[]))
     if (view.scenery) report.missing.push(...missingScenery(view.airport, await session.call(pageDiscoverMods, [], 30000)))
-    const buildings = view.settings?.cesium?.show3DBuildings === true
+    // The second key is for a build older than the choice of three; a plan for such a build gives both keys.
+    const cesium = view.settings?.cesium
+    const buildings = cesium?.buildings3D === 'all' || cesium?.show3DBuildings === true
     report.settled = (await session.call(pageSettle, [view.waitMs ?? DEFAULT_WAIT_MS, buildings], 200000)) as boolean
     if (!report.settled) report.problems.push('the view did not settle within 120 s')
     const state = (await session.call(pageReadBack, [view.settings ?? {}], 60000)) as PageState

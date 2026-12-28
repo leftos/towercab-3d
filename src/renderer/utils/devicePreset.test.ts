@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { QUALITY_LEVELS, SETTINGS_PRESETS } from '@/constants'
 import type { QualityLevel } from '@/types'
+import type { Buildings3D } from '@/types/settings'
 import { DEFAULT_SETTINGS } from '@/types/settings'
 import { devicePromptChoice, presetApplied, presetChangesList, presetWouldChange } from '@/utils/devicePreset'
 import { type QualitySettingsGroups, withQualityValues } from '@/utils/qualityLevel'
@@ -17,8 +18,8 @@ function newInstall(preset: keyof typeof SETTINGS_PRESETS): QualitySettingsGroup
   return levelSettings(spec.level, spec.maxReplayDurationMinutes)
 }
 
-function withBuildings(settings: QualitySettingsGroups, show3DBuildings: boolean): QualitySettingsGroups {
-  return { ...settings, cesium: { ...settings.cesium, show3DBuildings } }
+function withBuildings(settings: QualitySettingsGroups, buildings3D: Buildings3D): QualitySettingsGroups {
+  return { ...settings, cesium: { ...settings.cesium, buildings3D } }
 }
 
 function withMsaa(settings: QualitySettingsGroups, msaaSamples: 1 | 2 | 4 | 8): QualitySettingsGroups {
@@ -81,18 +82,24 @@ describe('devicePromptChoice', () => {
   )
 })
 
+describe('presetApplied', () => {
+  it.each(['desktop', 'ipad', 'mobile'] as const)('leaves Tower cab only with the %s preset', (preset) => {
+    const applied = presetApplied(withBuildings(newInstall('desktop'), 'cab'), preset)
+    expect(applied.cesium.buildings3D).toBe('cab')
+  })
+})
+
 describe('presetWouldChange', () => {
   it.each(['ipad', 'mobile'] as const)('is false for a new install on the %s preset', (preset) => {
     expect(presetWouldChange(newInstall(preset), preset)).toBe(false)
   })
 
-  it.each(['ipad', 'mobile'] as const)(
-    'is false for a new %s install with the 3D buildings switch flipped',
-    (preset) => {
-      const settings = newInstall(preset)
-      expect(presetWouldChange(withBuildings(settings, !settings.cesium.show3DBuildings), preset)).toBe(false)
-    },
-  )
+  it.each(['ipad', 'mobile'] as const)('is false for a new %s install whatever 3D Buildings is set to', (preset) => {
+    const settings = newInstall(preset)
+    for (const buildings3D of ['all', 'cab', 'off'] as const) {
+      expect(presetWouldChange(withBuildings(settings, buildings3D), preset)).toBe(false)
+    }
+  })
 
   it('is true for an iPad holding desktop settings', () => {
     expect(presetWouldChange(levelSettings('high', 15), 'ipad')).toBe(true)
@@ -112,7 +119,7 @@ describe('presetWouldChange', () => {
       newInstall('ipad'),
       newInstall('mobile'),
       levelSettings('ultra', 30),
-      withBuildings(levelSettings('high', 15), false),
+      withBuildings(levelSettings('high', 15), 'off'),
       withMsaa(levelSettings('medium', 5), 8),
     ]
     for (const start of starts) {

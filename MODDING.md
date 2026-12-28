@@ -365,7 +365,7 @@ An OSM building can be named by one model's `replaces` or by `removes`, not by t
 
 ### How Scenery Draws
 
-- Models are drawn wherever a view draws 3D buildings: the main view while **Show 3D Buildings** is on, and inset windows while their 3D buildings setting is on too. Inset windows draw no `"cab"`
+- With **3D Buildings** at **All**, models are drawn in the main view, and in inset windows while **Buildings in Insets** is on. At **Tower cab only**, only the `"tower"` and `"cab"` models are drawn, in the main view alone, and no OpenStreetMap buildings; at **Off**, none. Inset windows draw no `"cab"`
 - Your models are loaded only while their airport is shown, and freed when you switch away. Installing scenery for many airports does not use more memory; each one adds only its `manifest.json` to the start. What counts is the size of one airport's models and textures
 - A `"cab"` is drawn only while the camera is inside it: within the sphere that bounds the loaded model, or at most 0.5 m outside it
 - An id in `removes` hides its building as soon as the scenery is drawn. An id in `replaces` hides its building once the model can draw, so a damaged model file leaves the OSM building standing. A loaded cab keeps its `replaces` hidden while it is not shown. A cab that is left out (in insets, under a tower mod, or for another cab) has its `replaces` hidden as if they were in `removes`

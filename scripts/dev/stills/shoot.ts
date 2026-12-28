@@ -450,7 +450,7 @@ function pageTilesLoaded(rt: any, view: any): boolean {
   if (!rt.terrainReady) return false
   if (!rt.scene.globe.tilesLoaded) return false
   if (!pagePrimitiveLoaded(rt.scene.primitives)) return false
-  if (rt.settings.getState().cesium.show3DBuildings) {
+  if (rt.settings.getState().cesium.buildings3D === 'all') {
     const tileset = pageFindTileset(rt)
     if (!tileset || tileset.show === false || tileset.root === undefined || tileset.tilesLoaded !== true) return false
   }
