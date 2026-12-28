@@ -558,6 +558,7 @@ Both long fronts have doors under the hoods. Measured on the south-east front of
 - In A's south-east arches a long louvre, 12.1 to 13.1 m up: 6.1 m wide in the eastern arch, 3.6 m in the western one (M): a dark line round a pale field in the photo of 2017, and both darker than their arch in the film of 2021. The north-west arches have none.
 - **The north-west front** has the same arches and leaves, all in one pale colour, with a row of small floodlights along the door head, nine over each opening, one every 4.85 m (M). Their heads are pale boxes 0.35 to 0.55 m wide on the red fascia, not hanging lenses (F).
 - Walls are ribbed metal sheet, upright ribs 0.305 m apart (M). The lean-tos have small dark windows, 1.0 by 1.25 m, few and far apart, and a dark red band 0.5 m high along the foot of the northern lean-to on the road side and of the north-west front's ends (M); the runway side and the south-east front have none (film of 2021, photo of 2017).
+- On B's runway side the northern lean-to has two windows, at v 23.1 and 28.0 (the first M on the film of 2021, 0.5 m; the second F).
 - One of the photos of 8 October 2017 shows **hangar B** from the road (its yard and booth fit the lidar of B alone): the same walls, red lines and windows.
 
 ### Materials and colours

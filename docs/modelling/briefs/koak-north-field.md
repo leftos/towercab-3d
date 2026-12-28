@@ -89,9 +89,9 @@ The look guide's rule: the edge of a hidden face shows through what hides it whi
 | Middle roof behind a large vault | 0.10 | 30 m | None: limit 0.018 | As it is |
 | Folded roof's first slope, A | under 0 | | Faces away | As it is |
 | B, taller box, outer and inner slope | 0.100 and 0.130 | Nothing within 6 m; the south vault's corner beyond 12 m | None: limit 0.04 | As it is |
-| B, strip beside the box | 0.089 | The south vault, 7 m and more | None: limit 0.07 | As it is |
+| B, strip beside the box | 0.090 | The low part before its corner, 1.4 to 2.9 m; else the south vault, 7 m and more | Inside the limit at the corner, 0.17 to 0.37 | **As it is:** grey behind the same grey. The stills show no mark, and the corner is in `DASHES_LEFT_B` |
 | B, low part, inner | -0.027 to -0.028 | | Faces away | As it is |
-| **B, low part, outer, level** | 0.039 to 0.041 | The lean-to's roof before it, 0.34 m higher at the wall: at most 3.3 m | Inside the limit, 0.15 | **As it is:** a white roof behind a white roof. Its place goes into `DASHES_LEFT` once the stills clear it |
+| **B, low part, outer, level** | 0.039 to 0.041 | The lean-to's roof before it, 0.34 m higher at the wall: at most 3.3 m | Inside the limit, 0.15 | **As it is:** a white roof behind a white roof. The stills clear it, and its place is in `DASHES_LEFT_B` |
 | **B, shelter's roof** | 0.000 as measured, a fall of 0.0684 | The low part's edge | On the limit | **Fall 0.0763,** as in the table: -0.007 to -0.008, faces away, and nowhere over 0.03 m off the lidar |
 | B, all roofs of the road side | | The vaults, over 6 m | None | As it is |
 | Museum, dormer roof | under 0 | | Falls inward | As it is |
@@ -276,7 +276,7 @@ Everything under "Roofs", "Walls and red lines" and "Doors" stands on B too. Its
 | Road side | Plan, u and v | Roof, h | Wall under it |
 |---|---|---|---|
 | Lean-to, north | v **19.35** to 33.85 | A's | A's |
-| Canopy | u 44.95 to 46.85, v 14.4 to 17.75; 0.10 m thick | 2.96 at the wall, 2.49 outside | at its north end one, v 17.3 to 17.4, to the ground |
+| Canopy | u 44.95 to 46.85, v 14.4 to 17.75; 0.10 m thick | 2.96 at the wall, 2.49 outside | at its north end one, v 17.6 to 17.7, to the ground |
 | Low roof, north | edge u 42.1; v 9.65 to 14.35 | along v 4.43 to 5.11 | u 41.9 |
 | **Low roof, middle** | edge u 41.3, v -4.4 to 3.9; edge **42.3**, v 3.9 to 9.6 | 5.56 - 0.0805 (u - 34.2): 4.99 and 4.91 at the edges | u 40.87; 41.88 |
 | Low roof, south | edge u 41.0; v -9.4 to -4.4 | 4.84 - 0.0533 (u - 34.2): 4.48 at the edge | u 40.87 |
@@ -296,13 +296,14 @@ Everything under "Roofs", "Walls and red lines" and "Doors" stands on B too. Its
 | Where | What | Basis |
 |---|---|---|
 | Runway side, southern lean-to and low part | **Seven** windows 1.05 m wide, h 1.35 to 2.60, middles v -31.5, -27.3, -25.0, -22.8, -20.5, -14.7, -10.7 | M on the film, 0.5 m; h as on A. A truck hides v -19 to -16 |
+| Runway side, northern lean-to | **Two** windows 1.05 m wide, h 1.35 to 2.60, middles v 23.4 and 28.3 | The first M on the film, 0.5 m, in four frames; the second F, a fainter and wider mark at the same place in all four |
 | Box, under its eave | **Three**, 1.05 m wide, h 4.70 to 5.95, middles v -2.2, 3.1, 7.8 | M, 0.5 m |
 | Box, low down | One, h 0.95 to 2.20, middle v 3.1 | M, 0.5 m |
 | Box, south wall over the strip | Two, 1.05 m wide: middle u -43.9, h 4.95 to 6.20; u -38.8, h 5.10 to 6.35 | F, two blurred dark fields |
-| **Shelter, front** | `dark_gap` at tone 0.7, v -9.25 to -6.2, h 1.60 to the eave; white below it and beside it | M, 0.5 m; what it is F |
+| **Shelter, front** | `dark_gap` at tone 2.0, v -8.5 to -6.2, h 1.85 to the eave; white below it and on both sides | M, 0.5 m; what it is F |
 | Road side, northern lean-to | Windows, h 1.40 to 2.65, middles v 22.95, 26.2 and 27.3; one 1.35 m wide, h 1.08 to 2.66, middle 31.4 | M, 0.15 m |
 | Low roof, middle | Flat windows, h 1.98 to 2.65: 1.15 m wide at v -3.15 and -1.7; 2.30 wide at v 2.4 and, in the wall at u 41.88, at v 7.8. A door 0.8 m wide, h to 2.3, at v 0: `wall_white` at 0.75 | M, 0.2 m |
-| The same, u 41.88 | A double door v 4.75 to 6.35, h to 2.32, `dark_gap` at tone 1.0. Over it a hood v 4.3 to 6.45, 0.5 m out, 0.10 m thick, top 2.65 at the wall and 2.55 outside, `wall_white` | M; how far out S |
+| The same, u 41.88 | A double door v 4.75 to 6.35, h to 2.32, `wall_white` at tone 0.20: steel blue in `h13.jpg`, L\* 20 where the windows have 1. Over it a hood v 4.3 to 6.45, 0.5 m out, 0.10 m thick, top 2.65 at the wall and 2.55 outside, `wall_white` | M; how far out S |
 | Low roof, south | Flat windows 1.15 m wide, h 1.92 to 2.59, at v -7.95 and -5.4 | M, 0.2 m |
 | Road side, southern lean-to | A's two windows at v -27.4 and -25.2 and its red door at -22.1, all measured on B. A shut hatch v -12.6 to -11.6, h 1.70 to 2.50, `wall_white` at 0.50 | M, 0.2 m; bush hides v -20.5 to -14 |
 | Booth | East wall, v -8.3, 0.95 m wide; north wall, middle u 48.7, 2.05 wide; both h 1.27 to 2.37 | M, 0.2 m |
@@ -420,12 +421,12 @@ All opaque and single-sided, metallic 0. "Sun" and "shade" are L\* on the app's 
 
 | Material | Used on | Base | Rough | Sun | Shade |
 |---|---|---|---|---|---|
-| `wall_white`, ribbed | All walls, white doors | `#D8D9D7` | 0.55 | 60 to 73 | 30 to 42 |
+| `wall_white`, ribbed | All walls, white doors; B's double door at 0.20 | `#D8D9D7` | 0.55 | 60 to 73 | 30 to 42; double door 7 to 13 |
 | `roof_white` | Vaults, roofs, wedges; hoods at 0.62 | `#D9DAD8` | 0.90 | 60 to 72, never over 80; hoods 48 to 60 | |
 | `trim_red` | Red lines, foot band at 0.80, road-side door | `#B15A5C` | 0.60 | **26 to 38, C\* 30 to 45** | 9 to 18 |
 | `door_red` | The red doors, one on A and two on B | the same | 0.60 | the same | the same |
 | `glass` | Windows | `#161C20`, frames `#8F9498` | 0.15 | 4 to 25 | |
-| `dark_gap` | Louvres, small door | `#3A3C3E` | 0.90 | under 10 | |
+| `dark_gap` | Louvres, small door, B's shelter | `#3A3C3E` | 0.90 | under 12; shelter 14 to 24 | |
 | `plant_grey` | Lamp boxes | `#B9BDBF` | 0.65 | 50 to 60 | |
 | `lamp_lens` | Lenses | `#D9DAD8` | 0.40 | | |
 
@@ -522,7 +523,7 @@ Every other entry, the GLBs beside them, `cameraPosition` and `card.webp` stay b
 ## Traps to expect
 
 - **Mirroring turns faces inside out.** Mirror the points and turn the order of the corners. Annexes, red doors, louvres and windows are not mirrored, on neither hangar.
-- **`Annex` knows one wall and one edge.** It takes the wall from `ANNEX_WALL` and the eave from `ANNEX_EDGE`. B's roofs have five edges, so each strip needs its own two. Where two roofs meet at u 45 at different heights, build two shapes and let the inner one end 0.10 m inside the lean-to: one section cannot hold an upright step.
+- **`Annex` knows one wall and one edge.** It takes the wall from `ANNEX_WALL` and the eave from `ANNEX_EDGE`. B's roofs have five edges, so each strip needs its own two. Where two roofs meet at u 45 at different heights, build two shapes and let the inner one end 0.02 m inside the lean-to, since at 0.10 m it hides a level strip of the lean-to's roof: one section cannot hold an upright step.
 - **Two shapes that share a whole edge fail the check for open edges.** Large and small vaults, hoods and lean-tos all meet in edges: let one end 0.03 m inside the other.
 - **The rim is 0.05 m proud on a wall 0.65 m behind the hood's inner edge.** Its feet end inside the hood.
 - **Leaf steps of 0.21 m** are 0.8 of a pixel at 15 degrees from the cab. If they crawl, bring the step's tone closer to the leaf, never leave the step out.
@@ -574,7 +575,7 @@ The pictures lie in `X:/dev/towercab-3d.wt/_kept/koak-578/dossier`. Nothing of t
 
 - **Light:** day is 13:00, sun on bearing 185 to 195, 28 to 45 up. T2 has a low sun on the runway side, from about bearing 240 (F). T3 has sun on the front, T4 and T5 have it behind the building. Dusk is bearing 255 at 6 degrees. Night has no sun.
 - **Tried in the app for this brief (D):** the cab views, T2, T3, T5 to T8 but the third close one, and M2 to M7. None stands in a building or under the ground. **T4 stands beside way/468796762, which covers the left third of it in the app:** judge T4 in Blender, and take the north-west front in the app from T7's third camera.
-- **T2 judges B's** box, shelter, windows, single louvre and two red doors. Along its runway side the film is up to 2 px wider than the camera gives.
+- **T2 judges B's** box, shelter, windows, single louvre and two red doors. Along its runway side the film is up to 2 px wider than the camera gives, and at the northern lean-to it lies 3 to 4 px farther left.
 - Begin each stills plan with a view that is thrown away.
 - **For the owner, from the app:** T1 and M1 by day, dusk and night, darkening on and off; T2, T3, M2 and M3 beside the photo; T8 and M6.
 - **For the owner on TC3D-742, four pictures:** T2 beside the film, both hangars; T3 of A beside `h14.jpg`, with its two badges; T5 of B beside `h13.jpg`; T1 with both hangars at 15 degrees, by day.
@@ -601,7 +602,7 @@ On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidde
 - **H4. Leaves:** level rays toward the front at h 4 through the eight middles of each opening meet the eight depths of the table within 0.03; `door_red` at v negative and u negative on both and at v negative and u positive on B, `wall_white` in the others. At |u| 2 and 47 they meet the wall at 35.43.
 - **H5. Hood:** at |v| 34.0 and 35.4, u 0: 10.40 and 9.95. Fascia `trim_red` at h 9.63 over the openings, wall at h 9.63 over |u| 2 and 47.
 - **H6. Arcs:** on each large vault the skin at 24 places lies within 0.02 m of the arc. The rim is 0.40 m deep over the hoods and 0.24 m on the inner arches, within 0.03.
-- **H7.** Counts on both: 32 leaves, 18 lamps, 3 wedges at the lean-tos, 2 behind the hoods. A: 2 louvres, 18 windows with the one over the door. B: 1 louvre, at u negative, and **27 windows:** 7, 4 and 2 on the runway side; 4 and 2 in the road side's lean-tos, 6 flat ones, 2 in the booth. A pair side by side counts as one.
+- **H7.** Counts on both: 32 leaves, 18 lamps, 3 wedges at the lean-tos, 2 behind the hoods. A: 2 louvres, 18 windows with the one over the door. B: 1 louvre, at u negative, and **29 windows:** 7, 4, 2 and 2 on the runway side; 4 and 2 in the road side's lean-tos, 6 flat ones, 2 in the booth. A pair side by side counts as one.
 - **H8, A. Foot band:** level rays at h 0.3. `trim_red` from u 60 toward -u at v 25.0 and 34.5, and from v 60 toward -v at |u| 47. `wall_white` from u -60 toward +u at v -34.5, -24, 0, 24 and 34.5, from v -60 toward +v at |u| 47, and from u 60 toward -u at v -30, -10 and 10.
 - **H8, B.** `trim_red` at the same places as on A. `wall_white` from u -60 at v -34.5, -24, -12, -7, 5, 17, 24 and 34.5, from v -60 at |u| 47, and from u 60 at v -30, -12, -8, -5, 2.4, 8 and 12.
 - **H9. Door steps:** the 32 upright faces of leaf steps and jambs, and no other face, are lit as the front they stand in.
@@ -691,6 +692,7 @@ Gates, after runs 2, 4 and 5:
 | B's grey runway-side roofs | Tone 0.83, the mean of four NAIP pictures from 0.75 to 0.93 |
 | Shelter's roof falls 0.0763 per metre, not 0.0684 | It then faces away from the cab |
 | B's hood over the double door | 0.5 m out |
+| Wall under B's canopy | `wall_white`; the photo has it tan, seen from the road alone |
 | All doors shut | They move; photos of 2017 |
 | Two kinds of wedge against dashes | As given; seen only from the air. None at the north end of the runway side |
 | Windows of the runway side's north half | Mirrored from the south half |

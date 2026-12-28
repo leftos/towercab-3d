@@ -402,17 +402,20 @@ The panes stand in `tower.glb` twice, each time as a node of its own: `cab_glass
 
 ## North Field hangars
 
-Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four images of 512 pixels. **One GLB stands twice,** as `north-field-hangar-a` and `north-field-hangar-b`; the script installs both entries.
+Built by `scripts/scenery/koak/north_field_hangar.py`, which makes **a GLB for each hangar** in one run: `north-field-hangar-a.glb` with 9 materials and five images of 512 pixels, `north-field-hangar-b.glb` with 8 and four. They share vaults, middle roof, fronts and lamps. What differs is in one record for each, `HANGARS`: annexes, canopies, red doors, louvres, windows, the number, and what the gates expect.
 
 ### Measuring the real hangars
 
 - **The model fits the lidar of both hangars.** Half the returns lie within 0.03 m of the large vaults, 0.04 m of the small vaults, the middle roof, the hoods and the lean-tos, and 0.05 m of the long walls. On hangar A the folded roof is within 0.06 m and the low roof on the road side within 0.04 m.
-- **Hangar B's own annexes do not fit, as the brief accepts:** half its returns lie within 0.22 m there, since the model has A's. Where the wedges stand, the real roofs are about 0.4 m lower.
-- **The solved cameras hold at both ends.** With the model's visible edges drawn over the three ground photos and the frame of the film, vaults, hoods, leaf joints, windows and lamps lie on the picture. Two places are off: the near corner of T4, by the 7 to 9 pixels the brief gives, and the far inner arch in T3, which the model draws about 5 pixels low. In T5 the annexes differ, since that photo shows hangar B.
+- **Hangar B's own annexes fit as well:** half the returns lie within 0.02 m of each of their roofs, box, strip, low parts, shelter, booth and canopy alike, and within 0.04 m of its lean-tos. Where the wedges stand, the real roofs are about 0.4 m lower on both hangars.
+- **The solved cameras hold at both ends.** With the model's visible edges drawn over the three ground photos and the frame of the film, vaults, hoods, leaf joints, windows and lamps lie on the picture. Two places are off: the near corner of T4, by the 7 to 9 pixels the brief gives, and the far inner arch in T3, which the model draws about 5 pixels low. In T5 the whole road side of hangar B lies on the photo, windows, doors, booth and canopy included, and in T3 the edges of both badges do.
 - **Measure a thin band in photo and model with one script, at half height.** The red band over the end walls was 1.6 and 2 times as thick in T5 and T4 as the brief's 0.12 m, and thicker still in the less sharp T3. It is now 0.22 m. The rims of the four inner arches are thinner than those over the hoods, 0.24 m against 0.40, on both hangars.
 - **The eaves of the large vaults stay at 0.33 m though the photos disagree:** 0.26 m in T5 and 0.35 in T4. Rims over the hoods, annex eaves and small vaults' eaves agree within half a pixel there.
 - **Measure a door against the leaf it stands in.** The small door in the north-west front came out 2.65 m high that way, not 2.2, though the photo's near corner is 8 pixels off.
 - **Look at a small opening in every picture of it.** The brief read the louvres as dark fields in a pale frame. At sixteen times its size the photo shows the opposite, a dark line round a pale field, and the newer film shows both louvres darker than their arch.
+
+- **Compare every wall with the film, also those the brief gives no opening.** B's northern lean-to stood blank until the review found two windows in four frames.
+- **Look for the post under a canopy before trusting a wall's place.** The wall under B's canopy came out 6 pixels off in T5. Its dark outer edge stands at pixel 783, right under the canopy's corner, so it is at v 17.7 and not 17.4.
 
 ### Building it
 
@@ -420,6 +423,11 @@ Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four imag
 - **Draw a vault's front back under the hood.** The deepest door leaves stand 2 cm behind the plane of the arch's wall. The arch therefore ends inside the hood, and the wall under it stands 0.55 m farther in.
 - **End the hood's top along the line where it meets the vault.** In plan that edge runs on a slant, from |u| 5.86 to 5.48. Behind it the hood's body falls away inward at 57 degrees, so nothing hidden there is seen edge-on.
 - **Build neighbouring annexes as strips of one shape.** `Annex` compares the roofs' sections on both sides of a joint and closes what differs. The lines to compare are both tops and both undersides: with the tops alone, one eave that crossed the roof of the next left two open edges.
+- **Give each strip its own wall, eave and paints.** B's roofs end at ten different distances from the middle, and `Strip` carries what differs. An eave past the end of an annex is a strip without a wall, whose underside follows its roof (`hangs`).
+- **Split one hangar into two with the landed file at hand.** `--landed FILE` compares A with it triangle by triangle. The first split passed every other gate and still gave two small steps under an eave another paint.
+- **Put a new cell on a wall without a new corner on its edges.** The badge's rows would have parted the walls beside it. The end wall is parted at 1.40 m, where its neighbours already have a row for the ground's darkening, and the badge is a hole in the upper piece.
+- **End a lower roof 2 cm inside the lean-to beside it.** At the brief's 0.10 m it hid a level strip of the lean-to's roof, which `hidden_levels` found, and past the vault's wall it showed 3 cm of its red end.
+- **Turn a step of a few centimetres between two walls away from the runways.** The lidar puts the wall of B's box 3 cm behind the long wall beside it, and in low sun that step drew a dark line down the corner. The box's wall now stands 2 cm proud, and its step faces north.
 - **Give a step of a few centimetres between two roofs no red edge.** A sliver 3 cm high in `trim_red` drew a dark dash 8 pixels long from 60 m.
 - **Take the height of an eave from the arc, not from the table.** The arc ends at 9.997 m where the table says 10.0, and two shapes' corners weld within 0.1 mm only.
 - **Bring a lamp's back into what carries it.** By the brief's sizes the boxes hang 5 cm before the fascia. Their backs now end 2 cm inside it.
@@ -428,6 +436,7 @@ Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four imag
 
 - **Gate 3 finds more places than show.** It counts every upward face whose hidden edge lies 0.15 to 6 m behind what covers it. A roof that ends 3 cm inside a wall lies up to 0.13 m behind it along a slanting line of sight, so nearer ones are left out.
 - **What stays is named in `DASHES_LEFT`:** the folded roof's slopes behind one another, the outer ends of the wedges, and the corners where hood and large vaults meet. A copy of the app's sampling (four samples to a pixel, the depth from its middle) found no mark there in another paint, and stills from the app show none, from the cab at 60 and 15 degrees with flattening on and off, from 300 m and from 1 km.
+- **On hangar B two more places stay:** the level roof of the low part behind the lean-to's, and the corner of the strip beside the box, 1.4 to 2.9 m behind the low part. Each is a grey roof behind the same grey, and no still shows a mark there.
 - **A small level top far behind a hood counts too.** The lamps' tops were such faces for the cab. They now fall outward by 4 cm.
 
 ### Images
@@ -437,10 +446,12 @@ Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four imag
 | Ribs, relief | `wall_white` | Sixteen upright ribs on 4.88 m, slope 0.18, each begun at mid-height so that they average to flat |
 | Ribs, colour | `wall_white` | The same ribs, groove at 0.84 of the crest, on the sheets below |
 | Sheets, colour | `roof_white` | Five sheets on the same 4.88 m, at most 1.5 L\* apart |
-| Windows, colour | `glass` | Four kinds of window with frame, rail and small panes, a quarter of the picture each |
+| Windows, colour | `glass` | Four kinds of window with frame, rail and small panes, a quarter of the picture each. On B a flat one with one bar stands in the place of the tall one |
+| Number, colour, on A alone | `badge` | The white 8 on red, 256 pixels to a metre. The picture is 2.00 m wide and the cell shows its middle 1.83, so a shrunk picture mixes red with red at the edge |
 
 - **Frames and bars are in the picture, not cells.** The frame is 0.08 m wide, and a cell of that width crawls. The four windows meet in their frames, so a shrunk picture mixes frame with frame.
-- **`dark_gap` has twice the light of the brief's colour,** so that tones up to 2.0 of it fit in the file. Louvre lines are at 0.5 of it, the small door at 0.65. Nothing else wears it.
+- **`dark_gap` has twice the light of the brief's colour,** so that tones up to 2.0 of it fit in the file. Louvre lines are at 0.5 of it, the small door at 0.65, B's shelter at 1.0. Nothing else wears it.
+- **A painted door in shade needs more light than `dark_gap` holds.** At its full tone B's double door measured L\* 6 beside windows of 7. `wall_white` at 0.20 gives 12, with no new material.
 - **Small faces and undersides sit on one spot of the picture,** the crest of a rib (`on_spot`), where the relief is flat.
 
 ### Seen in the app
@@ -453,6 +464,11 @@ Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four imag
 | Vaults in sun; in low sun; hood in sun | 69 to 72, 3; 54 to 65; 59 | 60 to 72; never over 80; 48 to 60 |
 | Red in sun; in shade | 30 to 33, C\* 35 to 37; 15 to 16, C\* 26 to 27 | 26 to 38, C\* 30 to 45; 9 to 18 |
 | North-west doors, nearest jamb: at 9:00, 13:00 and 16:06; at night | 26 on a wall of 38; 18 on 31 | the photo has 26 to 28 on 43 |
+| Badge in sun: red; the 8; the wall beside it | 31 to 32, C\* 37; 64; 65 | red 26 to 38 and within 4 of the door, 32; the 8 within 4 of the wall |
+| Badge in shade: red; the 8; the fascia over it | 15, C\* 27; 36; 15 | red 9 to 18, never over the fascia |
+| B's grey roofs from the air, runway side; its other roofs | 59 to 63; 64 to 68 | about 5 L\* darker |
+| B: walls of the box in sun, in low sun; shelter's dark field in sun | 64, 75; 18 | 60 to 73; 14 to 24 |
+| B's double door in shade; the flat windows beside it | 11 to 12; 5 to 7 | 7 to 13, not under the windows |
 | Night: walls, roofs, red door | 29, 35, 12.5; walls C\* under 1 | 31 to 36 |
 | Night, darkening on: the same | 12, 16, 6 | 11 to 17, under 18, 3 to 8 |
 | Night: lenses | 66, C\* 5 | under the lit OSM windows, 91 |
@@ -475,6 +491,7 @@ Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four imag
 | 60 degrees, flattening off | 198 | 1.1 to 1.3 | 4.7 to 5.5 | 10.1 | 3 % |
 | 15 degrees, flattening on | 1,364 | 0.0 | 1.5 | 4.7 | none |
 
+- **The badges show from the cab and do not crawl.** At 15 degrees each is a red square with a pale middle, not a number: its darkest pixel is 22 to 26 L\* under the wall, and between two stills 0.5 m apart 95 percent of its pixels change by under 2 L\*. At 60 degrees it is a red speck, 9 to 15 L\* under the wall in every still, flattening on and off.
 - **Hide the tower for such a pair.** Half a metre aside, a post of the cab covered half of hangar A. A plan's `prepare` can switch off `tower.glb`; it stays off in all later views, so put them last.
 - **The north end of the runway side needs no wedge.** Without it neither a patch nor a dash shows from the cab.
 - **Pale and dark lines on the ground along the walls are the satellite picture's.** With the models off it shows the real roof about 1 m outside the runway side and the hood of the north-west front, and the hood's shadow before the south-east doors.
@@ -487,21 +504,23 @@ Built by `scripts/scenery/koak/north_field_hangar.py`: 8 materials and four imag
 
 ### Still open
 
-- **The road-side wedge shows from the road** as a ramp on the northern lean-to's roof.
+- **The road-side wedges show from the road** as ramps on the lean-tos' roofs, on both hangars.
+- **Hangar B has no number.** The film of 2021 shows a badge on both ends of its south-east front, too small to read.
+- **The wall under B's canopy is tan in the photo of 2017** and its double door steel blue. The model has the wall white and the door a neutral grey, paler than the windows, as in the photo.
 
 ### Measured
 
-| Part | Triangles |
-|---|---|
-| Large vaults | 2,024 |
-| Fronts with their doors | 1,620 |
-| Annexes and canopy | 1,276 |
-| Middle roof | 340 |
-| Lamps | 288 |
-| Small vaults | 240 |
-| **Whole model** | **5,788** |
+| Part | Triangles, A | B |
+|---|---|---|
+| Large vaults | 2,024 | 1,956 |
+| Fronts with their doors, on A with the badges | 1,652 | 1,620 |
+| Annexes and canopies | 1,276 | 1,838 |
+| Middle roof | 340 | 340 |
+| Lamps | 288 | 288 |
+| Small vaults | 240 | 240 |
+| **Whole model** | **5,820** | **6,282** |
 
-The GLB is 0.40 MB. Building and measuring take under half a minute on the builder.
+The GLBs are 0.42 and 0.43 MB. Building and measuring both takes under a minute on the builder.
 
 ## Aviation Museum and Solent
 
