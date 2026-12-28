@@ -85,10 +85,11 @@ export interface AircraftObservation {
    *
    * All sources land in Unix epoch ms, but they come from different machines.
    * Cross-source bracketing (`findBracketingObservations`) assumes those clocks
-   * are roughly NTP-synchronised — a host with a clock drifted by tens of seconds
-   * will produce misordered observations. This is intentional: defending against
-   * arbitrary clock skew would mean discarding the per-source `observedAt`
-   * information that the displayDelay buffer relies on for accurate interpolation.
+   * are roughly NTP-synchronised: a timeline is ordered by this time, so a host with a
+   * clock drifted by tens of seconds puts its samples in the wrong place among another
+   * source's. This is intentional: defending against arbitrary clock skew would mean
+   * discarding the per-source `observedAt` information that the displayDelay buffer
+   * relies on for accurate interpolation.
    */
   observedAt: number
   /** When we received this data (Date.now()) in ms since epoch */
@@ -229,7 +230,7 @@ export interface DropHold {
 export interface AircraftTimeline {
   callsign: string
 
-  /** Ring buffer of observations, oldest first, newest last */
+  /** Ring buffer of observations by `observedAt`, oldest first; samples of one time stand in the order received */
   observations: AircraftObservation[]
 
   /** Metadata from most recent observation */
@@ -379,8 +380,9 @@ export interface TimelineInterpolationResult {
    * Whether the bracket's earlier sample shows the aircraft stopped and the bracket's horizontal step is under
    * CONTACT_HOLD_MAX_ARM_STEP_M. The sample is stopped when its last step is under STOPPED_SPEED_KTS and so is the step
    * before it or its speed over the 3 s stop window, or when its step from the previous vNAS sample (however long
-   * before) is under STOPPED_SPEED_KTS and that sample is itself stopped. False while extrapolating or held, and for a
-   * sample from another source.
+   * before) is under STOPPED_SPEED_KTS and that sample is itself stopped; it must still be stored, so the limits are
+   * MAX_OBSERVATION_AGE_MS and MAX_OBSERVATIONS_PER_AIRCRAFT. False while extrapolating or held, and for a sample from
+   * another source.
    */
   bracketStartStopped: boolean
 

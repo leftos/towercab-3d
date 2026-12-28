@@ -164,7 +164,7 @@ All L, checked by M. Good to 0.3 m in plan.
 | Main block | u 20.4 to 40.3, v -25.3 to 5.35 | **10.15 m** | |
 | Main block, south-east | u 40.3 to 49, v -25.3 to -11.8 | 10.05 m | |
 | Main block, north-east | u 40.3 to 50.5, v -11.8 to 1.6 | 9.35 m | |
-| Link between hall and main block | u 13.75 to 20.4, v -20.75 to 2.8 | 8.65 m | |
+| Link between hall and main block | u 13.75 to 20.4, v -17.25 to 2.8 | 8.65 m | |
 | Roof deck over the gates | u -10 to 16.5, v 5 to 20.4 | 3.4 m | 3.6 m |
 | Gates, west part | u -40.1 to -10, v 5.6 to 20.85 | 3.7 m | 3.95 m |
 | Gates, far west | u -69.2 to -40, v -9.5 to 8.9, and to v 14 from u -50 | 3.45 m | |
@@ -173,6 +173,7 @@ All L, checked by M. Good to 0.3 m in plan.
 | Ramp roof, east | u 16.5 to 46.9, v 5.3 to 13.1; u 46.9 to 58.4, v 1.6 to 6.3 | 5.05 m | 5.5 m |
 | **Parking on the roof** | u 50 to 83, v -31.8 to 1.4 | 5.3 m | wall 5.9 m |
 
+- **Beside the hall,** u -9.6 to -7.9, v -15.3 to -9.4, a closed block with a rim at 8.05 m round a roof at 7.7 to 7.8 m stands on the street canopy's roof (L, N).
 - Roof plant: long white ducts on the restaurant wing, u -38.5 to -30.7, top 9.8 m (M); a box at u 41.8 to 44.7, v about -5, top 11.3 m (L, M); boxes at u 14 to 20, v -25 to -20, top 10.5 m (L).
 
 ### Ramp side
@@ -182,9 +183,10 @@ All M, looking from the ramp; u falls to the right.
 | Part | Where | Height |
 |---|---|---|
 | Navy coping, then a grey panel band | along the whole ramp front | coping 0.35 m deep, panels down to 2.45 m |
+| Small ramp roof's coping | u 16.5 to 20, level with the east ramp roof's (M, L) | 5.5 m |
 | Panel joints | every **1.88 m** | |
 | Glass of the gates | set back 0.8 m | 0.65 to 2.4 m on the deck part; about 0 to 1.95 m further west |
-| Navy piers, 0.8 m wide | u 14.2, 8.8, 3.55, -6.85, -10.2, -15.65, -21.4, -27.2 (east edges) | ground to the band |
+| Navy piers, 0.8 m wide | u 14.2, 8.8, 3.55, -1.73, -6.85, -10.2, -15.65, -21.4, -27.2 (east edges) | ground to the band |
 | Double door | u 14.2 to 16.7 | 0.1 to 2.4 m |
 | Glass screen on the deck | v 17.2, u -8 to 15.9; posts every 1.9 to 2.0 m | top **5.45 m** |
 | Glass screen, west | **v 8.6**, u -30.0 to -9.7, at the back of its roof (L, M); posts every 1.95 m | top **5.66 m** |
@@ -201,11 +203,14 @@ All M, looking from the ramp; u falls to the right.
 
 ### Street side
 
-- **Hall**: plain dark grey wall. A three-sided bay window stands out of it at u 1.35 to 4.3, 1.05 m deep, 3.8 to 8.7 m high, white bars at 6.6, 7.2 and 7.75 m (M).
-- **Dark brown awning** over the full width, from 4.3 m at the wall to 2.7 m, 2.2 m out (M).
+- **Hall**: plain dark grey wall. A three-sided bay window stands out of it at u 1.12 to 3.88, 0.45 m deep, from 3.8 m, its white cap from 8.22 to 8.70 m, white bars at 6.45, 7.05 and 7.63 m (M).
+- **The hall's west wall is pale,** with a dark edge 0.36 m deep along its top (M: traveller's film at 0:07, take-off film).
+- **Dark brown awning** over the full width, from 4.2 m at the wall to 2.98 m, 1.95 m out, with a valance to 2.76 m (M, L). The valance carries the airport's name in small letters.
 - Under it five pale piers, 0.5 m wide, at u -7.9, -2.8, 2.65, 8.1 and 13.3; doors in the outer bays, glass in the middle ones, head at 2.5 m (M).
-- **East**: a two-storey glass corner with a cream band beside the hall, then the lobby under the high canopy (F).
-- **West**: a low canopy, its pale band from 4.1 down to 2.75 m, on eight dark square posts 3.74 m apart (M). Over it thirteen upright fins, 1.96 m apart, u -38.1 to -14.6, with half-dark window bays between them (M). Under it a plain wall with a strip of high windows, and a stretch of pale stone facing (F, 2021).
+- **East**: a two-storey glass corner with a cream band beside the hall, in the hall's own plane, v -18.7; its west side is glass to v -21.4 and closed south of that (M). Then the lobby under the high canopy (F).
+- **Ramp side of the link:** a white door beside the hall, u 13.95 to 15.16, 5.40 to 7.80 m, and a stair with a closed parapet down to the deck (M).
+- **West**: a low canopy, its pale band from 4.1 down to 2.97 m, on eight dark square posts 3.74 m apart (M). Its roof is tan in NAIP 2024. Over it thirteen upright fins, 1.92 m apart, u -39.35 to -16.31, under a dark fascia from 6.45 to 6.95 m, with a dark window in each of the twelve bays between them; the pale half of a bay is the fin's side, seen aslant (M).
+- **Under the west canopy:** a plain wall with a strip of high windows, u -38.0 to -26.7, 2.35 to 2.80 m, and a dark door, u -15.9 to -15.0, 2.33 m high (M), and a stretch of pale stone facing (F, 2021).
 
 ### OpenStreetMap
 
@@ -222,9 +227,9 @@ All M, looking from the ramp; u falls to the right.
 | Walls | `#AFB1B2`, shade, 2025; `#E7D4C7`, sun, 2025 | warm pale grey `#D3CEC6` |
 | Panel band | `#848685`, shade, 2025 | grey `#A5A5A2` |
 | Hall, ramp side; coping; piers | `#535B67`, `#3C4249`, `#33383F`, shade, 2025 | navy grey `#4A515C` |
-| Hall, street side | `#6C6F79`, sun, 2025 | `#6C6F79` |
+| Hall, street side | `#6C6F79`, sun, 2025 | the brief has the paints, set in the app |
 | Awning | `#3E3437`, sun, 2025 | dark brown |
-| Roofs | `#D7D5C4`, NAIP 2024; far-west gates more tan, `#DDD0B2` | pale warm grey |
+| Roofs | `#D7D5C4`, NAIP 2024; far-west gates and west canopy more tan, `#DDD0B2` | pale warm grey |
 | Deck over the gates | pale blue-grey, NAIP 2024 | `#B9BDBF` |
 | Roof parking | blue-grey, NAIP 2024 | `#8F9498` with white stall lines |
 
@@ -269,7 +274,7 @@ All M.
 | Flat canopy, west | u -75.4 to -43.0, out to v -47.5 | 7.3 m |
 | Flat canopy, east | u -8.2 to 23.3, out to v -47.5 | 7.3 m |
 
-- **Published height**: about 35 ft, 10.7 m, from the apron to the highest roof (P, the same letter). The photos give 9.8 m, within their error. **Build 10.2 m** for the raised roof and keep the others.
+- **Published height**: about 35 ft, 10.7 m, from the apron to the highest roof (P, the same letter). The photos give 9.8 m, within their error. **Build 10.2 m** for the raised roof and keep the others. The decks inside the edges are built at 7.71 on the black box, 7.83 on the low block and 9.98 on the raised roof, before their falls.
 - The raised roof overhangs its glazing by about 1.5 m and has a black edge about 0.6 m deep (F). The strip under it is a band of windows about 1.2 m high.
 
 ### Apron side
@@ -277,7 +282,7 @@ All M.
 - Black flat panels. **Long windows**, from 3.8 to 6.8 m: three of 23.5 m, u 71 to 47.7, 39.7 to 16 and 8.3 to -15.8, and one of **40 m, 30 panes, u -23.4 to -63.6** (M, two more of the airport's photos solved on it).
 - **Narrow windows** about 1.3 m wide, from 3.8 to 6.0 m, at u 75, 43.8, 12.2, -19.6 and -66.4 (M). None stands near -51.
 - Slim dark upright bars, about 1.7 m apart; pale diagonal braces show behind the glass (F).
-- **Under the black wall**: concrete walls 0.8 m back at u 45 to 62, -11.7 to 5.5 and -65.2 to -47.3 (M). Between them dark openings with round columns, 8 m apart.
+- **Under the black wall**: concrete walls 0.3 m back, their piers 0.15 m (M, photos 154 and 157), at u 45 to 62, -11.7 to 5.5 and -65.2 to -47.3 (M). Between them dark openings with round columns, 8 m apart, at u 40, 32, 24, 16, -15, -23, -31 and -39, within 1 m (M).
 - **The east end is an open black frame**, like a picture frame, 11.9 m wide, with the inside set back about 3 m (F).
 
 ### Ends and land side
@@ -288,7 +293,7 @@ All M.
 
 ### Concrete walls
 
-- A concrete wall carries on from both ends of the black box and holds the higher ground. It stands at v -3.0. **Its top is at 5.0 to 5.4 m in the east and 4.9 m in the west** (M). East: about 86 m; west: about 48 m, then it turns north for some 36 m, stepping down (M, good to 10 m).
+- A concrete wall carries on from both ends of the black box and holds the higher ground. It stands at v -3.0. **Its top is at 5.0 to 5.4 m in the east and 4.9 m in the west** (M). A groove runs 1.0 m under the top. In the east the wall goes on 1.6 m under the black box. East: about 86 m; west: about 48 m, then it turns north for some 36 m, stepping down (M, good to 10 m).
 - **Bring them with the model.** The app draws flat ground at apron level on both sides of the building, with terrain flattening on and off: the higher ground is not there.
 
 ### OpenStreetMap
@@ -301,11 +306,11 @@ Photos of 2 November 2026 unless named.
 
 | Part | Measured | Build with (F) |
 |---|---|---|
-| Black panels | `#24292C`, `#1F2428` | `#3A3C3E`, the look guide's darkest wall |
-| White panels | `#D7D8DA` sun; `#AFB0AF` shade | `#E4E5E3` |
+| Black panels | `#24292C`, `#1F2428` | built `#606365` |
+| White panels | `#D7D8DA` sun; `#AFB0AF` shade | built `#D4D5D3` |
 | Glass | `#47544F`, `#293835` | dark green-grey |
-| Roof | `#EEF1F6` | white `#EBEBE8` |
-| Concrete | `#79858C`, shade | `#B5B1A8` |
+| Roof | `#EEF1F6` | white, built `#DDDBD7` |
+| Concrete | `#79858C`, shade | built `#A7A39B` |
 
 ### At night
 

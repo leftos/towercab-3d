@@ -76,7 +76,7 @@ async function serveTree(tree: string, firstPort: number): Promise<number> {
 async function entry(): Promise<void> {
   const [tree, firstPort] = process.argv.slice(2)
   if (!tree || !/^\d+$/.test(firstPort ?? '')) {
-    console.error('usage: node scripts/dev/stills/serveTag.ts <tree> <first port>')
+    console.error('usage: pnpm exec node scripts/dev/stills/serveTag.ts <tree> <first port>')
     process.exit(1)
   }
   try {

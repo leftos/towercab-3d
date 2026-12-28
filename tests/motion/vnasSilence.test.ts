@@ -5,7 +5,7 @@
  * display delay. A moving aircraft that goes quiet, and every VATSIM aircraft, still extrapolate; a taxiing vNAS one slows
  * to a stand (`samplesEnd.test.ts`). A silent
  * aircraft VATSIM still lists with reports too old to store outlives the 30 s timeout: while listed when parked, up to
- * 60 s when moving.
+ * 60 s when moving. A sample that arrives late takes its place by observed time and moves nothing back.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DYNAMIC_DELAY_JITTER_BUFFER_MS, SOURCE_DISPLAY_DELAYS } from '@/constants/aircraft-timeline'
@@ -101,13 +101,18 @@ function run(samples: AircraftObservation[], untilMs: number): Frame[] {
 
 /** `run` for an aircraft with the given metadata. */
 function runAs(metadata: AircraftMetadata, samples: AircraftObservation[], untilMs: number): Frame[] {
+  return drive((obs) => tl.useAircraftTimelineStore.getState().addObservation(CS, obs, metadata), samples, untilMs)
+}
+
+/** `run` with each sample stored through `add`. */
+function drive(add: (obs: AircraftObservation) => void, samples: AircraftObservation[], untilMs: number): Frame[] {
   const store = tl.useAircraftTimelineStore
   const frames: Frame[] = []
   let next = 0
   for (let f = 0; f * FRAME_MS <= untilMs; f++) {
     const now = T0 + f * FRAME_MS
     while (next < samples.length && samples[next].receivedAt <= now) {
-      store.getState().addObservation(CS, samples[next], metadata)
+      add(samples[next])
       next++
     }
     const result = store.getState().getInterpolatedStates(now, null).get(CS)
@@ -337,7 +342,7 @@ it('a vNAS aircraft hovering at 40 ft with the ground flag set and no height abo
 
 it('a late vNAS packet received out of order does not decide whether the newest sample is stopped (TC3D-51)', () => {
   // Stopped at t = 10 after 15 kt; the stationary samples report a lagging 3 kt. The packet for t = 5 arrives between
-  // those for t = 19 and t = 20, so it sits just before t = 20 in the timeline.
+  // those for t = 19 and t = 20, and is stored by observed time, before the one for t = 6.
   const stopEast = 15 * KTS * 10
   const samples = [...steadyVnas(10, 15)]
   for (let t = 11; t <= 19; t++) samples.push(sample('vnas', t, stopEast, 3))
@@ -787,4 +792,219 @@ it('a diagnostic export of a listed aircraft does not carry when it was last lis
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+/** The two ways a sample enters the store. */
+const ADD_PATHS: [string, (obs: AircraftObservation) => void][] = [
+  ['addObservation', (obs) => tl.useAircraftTimelineStore.getState().addObservation(CS, obs, METADATA)],
+  [
+    'addObservationBatch',
+    (obs) =>
+      tl.useAircraftTimelineStore
+        .getState()
+        .addObservationBatch([{ callsign: CS, observation: obs, metadata: METADATA }]),
+  ],
+]
+
+/** `obs` received at scenario second `receivedS`. */
+function receivedAtS(obs: AircraftObservation, receivedS: number): AircraftObservation {
+  return { ...obs, receivedAt: T0 + receivedS * 1000 }
+}
+
+function storedSamples(): AircraftObservation[] {
+  return tl.useAircraftTimelineStore.getState().timelines.get(CS)?.observations ?? []
+}
+
+/** The stored samples' observed times, in scenario seconds. */
+function storedSeconds(): number[] {
+  return storedSamples().map((o) => (o.observedAt - T0) / 1000)
+}
+
+/** Frames of `samples`, sorted by receive time, from an empty store. */
+function lateScenario(samples: AircraftObservation[], untilS: number, add = ADD_PATHS[0][1]): Frame[] {
+  tl.useAircraftTimelineStore.getState().clear()
+  resetRestingHeightsForTests()
+  const received = [...samples].sort((a, b) => a.receivedAt - b.receivedAt)
+  return drive(add, received, untilS * 1000)
+}
+
+/** A 15 kt eastbound vNAS taxi sample at second `t`. */
+function taxiing(t: number): AircraftObservation {
+  return sample('vnas', t, 15 * KTS * t, 15)
+}
+
+/** 15 kt vNAS taxi samples for each second from `firstS` to `lastS`. */
+function taxi(firstS: number, lastS: number): AircraftObservation[] {
+  return Array.from({ length: lastS - firstS + 1 }, (_, i) => taxiing(firstS + i))
+}
+
+/** The eastward metres each frame moved from the one before, for the frames from second `fromS` on. */
+function eastSteps(frames: Frame[], fromS = 0): number[] {
+  const steps: number[] = []
+  for (let i = 1; i < frames.length; i++) {
+    if (frames[i].now >= T0 + fromS * 1000) steps.push(eastOf(frames[i].result) - eastOf(frames[i - 1].result))
+  }
+  return steps
+}
+
+/** The largest difference in display time (ms) between the frames of two runs from second `fromS` on. */
+function displayTimeGapMs(frames: Frame[], other: Frame[], fromS: number): number {
+  const displayTimes = new Map(other.map((f) => [f.now, f.result.displayTime]))
+  let gap = 0
+  for (const f of frames) {
+    if (f.now < T0 + fromS * 1000) continue
+    gap = Math.max(gap, Math.abs(f.result.displayTime - (displayTimes.get(f.now) ?? Number.POSITIVE_INFINITY)))
+  }
+  return gap
+}
+
+// The scenarios run at the top level, where collection has no timeout (tests/setup/hookBudget.ts).
+const lateAcrossGap = ADD_PATHS.map(([path, add]) => ({
+  path,
+  frames: lateScenario([...taxi(0, 19), taxiing(79), receivedAtS(taxiing(59), 79.5)], 84, add),
+}))
+
+it.each(lateAcrossGap)('samples for 19, 79, then 59 s: no frame moves back, past 79 s too ($path)', ({ frames }) => {
+  const past = frames.filter((f) => f.now > T0 + 79_500 && f.result.displayTime > T0 + 79_000)
+  expect(past.length, 'frames displayed past 79 s once the sample for 59 s is stored').toBeGreaterThan(60)
+  const back = Math.min(...eastSteps(frames))
+  expect(back, `largest step back ${back.toFixed(1)} m`).toBeGreaterThanOrEqual(-1e-6)
+})
+
+const REALTRAFFIC_STOP_S = 20
+const REALTRAFFIC_STOP_EAST_M = 15 * KTS * REALTRAFFIC_STOP_S
+
+/** A RealTraffic sample of a 15 kt taxi that stops at REALTRAFFIC_STOP_S. */
+function realTrafficTaxi(t: number): AircraftObservation {
+  const moving = t < REALTRAFFIC_STOP_S
+  return sample('realtraffic', t, 15 * KTS * Math.min(t, REALTRAFFIC_STOP_S), moving ? 15 : 0)
+}
+
+const realTrafficStop = lateScenario(
+  [...Array.from({ length: 31 }, (_, t) => realTrafficTaxi(t)), receivedAtS(realTrafficTaxi(15), 31.5)],
+  45,
+)
+
+it('a RealTraffic aircraft stays at its stop when a poll carries an older time', () => {
+  const after = realTrafficStop.filter((f) => f.result.displayTime > T0 + (REALTRAFFIC_STOP_S + 2) * 1000)
+  const past = after.filter((f) => f.result.displayTime > T0 + 30_000)
+  expect(past.length, 'frames displayed past the last sample').toBeGreaterThan(60)
+  const off = Math.max(...after.map((f) => Math.abs(eastOf(f.result) - REALTRAFFIC_STOP_EAST_M)))
+  expect(off, `drawn up to ${off.toFixed(2)} m from the stop`).toBeLessThanOrEqual(HOLD_TOLERANCE_M)
+})
+
+it.each(ADD_PATHS)('%s stores a sample that arrives after a later one between the two around it', (_path, add) => {
+  for (const obs of [taxiing(17), taxiing(18), taxiing(20), receivedAtS(taxiing(19), 20.5)]) add(obs)
+  expect(storedSeconds()).toEqual([17, 18, 19, 20])
+})
+
+const OLDEST_LATE_RECEIVED_S = 20.5
+const oldestLate = lateScenario([...taxi(10, 40), receivedAtS(taxiing(5), OLDEST_LATE_RECEIVED_S)], 40)
+const withoutOldestLate = lateScenario(taxi(10, 40), 40)
+
+it('a late sample older than everything stored is stored first and leaves display time alone', () => {
+  for (const obs of taxi(10, 20)) ADD_PATHS[0][1](obs)
+  ADD_PATHS[0][1](receivedAtS(taxiing(5), OLDEST_LATE_RECEIVED_S))
+  expect(storedSeconds().slice(0, 2)).toEqual([5, 10])
+  expect(tl.useAircraftTimelineStore.getState().timelines.get(CS)?.lastReceivedAt).toBe(
+    T0 + OLDEST_LATE_RECEIVED_S * 1000,
+  )
+  expect(displayTimeGapMs(oldestLate, withoutOldestLate, 10.5)).toBeLessThanOrEqual(1e-6)
+})
+
+const overOldReport = [sample('vatsim', 0, 0, 15), ...taxi(20, 40)]
+const lateFirstVnas = lateScenario([...overOldReport, receivedAtS(taxiing(10), 24.5)], 40)
+const withoutLateFirstVnas = lateScenario(overOldReport, 40)
+
+it('a late first vNAS sample over an old VATSIM report leaves the display lag as it is without it', () => {
+  expect(displayTimeGapMs(lateFirstVnas, withoutLateFirstVnas, 20.5)).toBeLessThanOrEqual(1e-6)
+})
+
+// Samples 10 s apart to 340 s, the one for 20 s received 15 s late: the 5-minute prune makes it the oldest at 320 s.
+const PRUNE_SETTLED_S = 200
+const pruneReachesLate = lateScenario(
+  Array.from({ length: 35 }, (_, i) => (i === 2 ? receivedAtS(taxiing(20), 35) : taxiing(i * 10))),
+  345,
+)
+
+it('a late sample the 5-minute prune reaches neither grows the display lag nor makes display time jump', () => {
+  const settled = pruneReachesLate.filter((f) => f.now >= T0 + PRUNE_SETTLED_S * 1000)
+  const lags = settled.map((f) => f.now - f.result.displayTime)
+  const growth = Math.max(...lags) - lags[0]
+  expect(growth, `display lag grew by ${growth.toFixed(0)} ms`).toBeLessThanOrEqual(1)
+  const jump = Math.max(...settled.slice(1).map((f, i) => f.result.displayTime - settled[i].result.displayTime))
+  expect(jump, `display time moved ${jump.toFixed(0)} ms in one frame`).toBeLessThanOrEqual(1.5 * FRAME_MS)
+})
+
+it.each(ADD_PATHS)('%s refuses a VATSIM report between a late vNAS sample and the newest one', (_path, add) => {
+  for (const obs of [taxiing(20), taxiing(30), receivedAtS(taxiing(25), 30.5)]) add(obs)
+  add(receivedAtS(sample('vatsim', 27, 0, 15), 31))
+  expect(storedSamples().map((o) => o.source)).toEqual(['vnas', 'vnas', 'vnas'])
+})
+
+const REPORT_NORTH_M = 50
+
+/**
+ * How far north (m) an aircraft is drawn at second 8 from RealTraffic reports for 5 and 8 s and one vNAS sample for
+ * 10 s, when only the report for 8 s, received at `receivedS`, is REPORT_NORTH_M north of the track.
+ */
+function northAtReport(receivedS: number): number {
+  const { latitude } = sample('realtraffic', 8, 0, 15)
+  const report = { ...sample('realtraffic', 8, 15 * KTS * 8, 15), latitude: latitude + REPORT_NORTH_M / M_PER_DEG_LAT }
+  const samples = [sample('realtraffic', 5, 15 * KTS * 5, 15), taxiing(10), receivedAtS(report, receivedS)]
+  tl.useAircraftTimelineStore.getState().clear()
+  for (const obs of samples.sort((a, b) => a.receivedAt - b.receivedAt)) ADD_PATHS[0][1](obs)
+  useReplayStore.setState({ playbackMode: 'replay' })
+  try {
+    const drawnAt = (now: number) => tl.useAircraftTimelineStore.getState().getInterpolatedStates(now, null).get(CS)
+    const probe = T0 + 12_000
+    const lagMs = probe - (drawnAt(probe)?.displayTime ?? Number.NaN)
+    return ((drawnAt(T0 + 8000 + lagMs)?.latitude ?? Number.NaN) - LAT) * M_PER_DEG_LAT
+  } finally {
+    useReplayStore.setState({ playbackMode: 'live' })
+  }
+}
+
+const northOfReport = { late: northAtReport(11), onTime: northAtReport(9) }
+
+it('a RealTraffic report is drawn only when no later vNAS sample was received before it', () => {
+  expect(northOfReport.late, 'received after the vNAS sample for 10 s').toBeCloseTo(0, 3)
+  expect(northOfReport.onTime, 'received before the vNAS sample for 10 s').toBeCloseTo(REPORT_NORTH_M, 3)
+})
+
+const BRACKET_LATE_RECEIVED_S = 22.6
+const BRACKET_STEP_MAX_M = 0.5
+const offTrackLate = receivedAtS(sample('vnas', 21, 15 * KTS * 21 + 3, 15), BRACKET_LATE_RECEIVED_S)
+const lateInBracket = lateScenario([...taxi(0, 20), ...taxi(22, 26), offTrackLate], 28)
+
+it('a late sample 3 m off inside the drawn bracket does not step the aircraft', () => {
+  const arrival = lateInBracket.find((f) => f.now >= T0 + BRACKET_LATE_RECEIVED_S * 1000)
+  const drawnS = ((arrival?.result.displayTime ?? Number.NaN) - T0) / 1000
+  expect(drawnS, 'second drawn when the sample arrives').toBeGreaterThan(20)
+  expect(drawnS, 'second drawn when the sample arrives').toBeLessThan(22)
+  const step = Math.max(...eastSteps(lateInBracket, 1).map(Math.abs))
+  expect(step, `largest step between frames ${step.toFixed(3)} m`).toBeLessThanOrEqual(BRACKET_STEP_MAX_M)
+})
+
+const LAST_ACTIVE_S = 20
+const POLLED_OBSERVED_S = -3600
+const POLLED_EAST_M = 400
+
+// Active at 10 kt up to LAST_ACTIVE_S, then a poll every 5 s for 6 minutes with one record observed an hour before
+const olderPolls = lateScenario(
+  [
+    ...Array.from({ length: LAST_ACTIVE_S + 1 }, (_, t) => sample('realtraffic', t, 10 * KTS * t, 10)),
+    ...Array.from({ length: 72 }, (_, i) =>
+      receivedAtS(sample('realtraffic', POLLED_OBSERVED_S, POLLED_EAST_M, 0), LAST_ACTIVE_S + 5 * (i + 1)),
+    ),
+  ],
+  LAST_ACTIVE_S + 360,
+)
+
+it('an aircraft whose polls go on carrying an older time is drawn from that record after 5 minutes', () => {
+  const after = olderPolls.filter((f) => f.now >= T0 + (LAST_ACTIVE_S + 330) * 1000)
+  expect(after.length, 'frames drawn').toBeGreaterThan(60)
+  expect(Math.max(...after.map((f) => f.result.reportedGroundspeed)), 'reported groundspeed').toBe(0)
+  const off = Math.max(...after.map((f) => Math.abs(eastOf(f.result) - POLLED_EAST_M)))
+  expect(off, `drawn up to ${off.toFixed(1)} m from the polled record`).toBeLessThanOrEqual(HOLD_TOLERANCE_M)
 })

@@ -94,7 +94,7 @@ The one exception is a tower's `cab_glass_clear`, the see-through copy of the ca
 - **A tint seen in dated photos** may go into the base colour, up to C* 15 and no lighter than `#2A3338`. Name the photo in the brief.
 - **Curtain strips may be lighter than tinted glass,** and tinted glass may carry its tint in the reflection (`specularColorFactor` by channel, `specularFactor` under 1), so that it goes dark at night.
 - **Never paint** a sky, clouds, a horizon, a neighbouring building or a sun glint into glass.
-- **By night** unlit glass is nearly black: L* 3 to 12 in the still. Lit glass is emissive (section 7).
+- **By night** unlit glass is nearly black: L* 2 to 12 in the still. Lit glass is emissive (section 7).
 
 ### The cab from inside
 
@@ -153,7 +153,9 @@ At the default 60° view on a 1920 px wide window, one metre at distance `d` met
 
   A roof deck begins 0.6 m or more behind the outer face, its parapet's inner face leaning if need be. A wide deck falls a little toward its middle and a ceiling rises to a point, so that the near half turns away from a viewer at its own height. A shallow slot in a thin wall is a flush dark cell, not a recess. A sloped face must fall away more steeply than the highest view that matters looks down on it, or it still draws a line.
 
-  The cause is the app's 4x anti-aliasing: it draws a hidden edge that touches a wall as 1-pixel dashes through it (proposed, measured at KSMF). Turn the hidden edge away from the viewer, or set it back from the wall.
+  The cause is the app's 4x anti-aliasing: a pixel's depth is taken at its middle, so a face seen nearly edge-on that only clips the pixel gets a depth metres too near (measured at KSMF and KMRY). It shows while its angle to the line of sight, in radians, is above 0 and under d / (2 f b): d the distance, b how far behind the wall it begins, f 1663 pixels for a 60 degree view and 7292 for 15.
+
+  Turn the face away from the viewer, or begin it further back; a gentle slope just behind a rim is the worst case. Behind a rim comes a steep drop, then a deck that begins 1.5 m behind the outer face.
 - Spend triangles on the outline first. On a tower, about half the budget belongs to the cab, its roof and its deck.
 
 ## 6. Textures
@@ -191,7 +193,7 @@ The facade shader's lit windows set the scale. A model joins them; it does not o
 | Entrance canopy underside | up to 0.80 | Neutral |
 | Cab glass | (0.044, 0.041, 0.038) at the sill to (0.030, 0.028, 0.026) at the head, joints 0 | `#3B3937` to `#302F2D`; on screen about `#211D18` to `#16120E` |
 | Fabric roof lit from inside | 0.05 to 0.20 | Brightest near the masts or base, as footage shows |
-| Floodlit wall or shaft | 0.05 to 0.25 of the wall's own colour; for coloured light, compare luminance, not each channel (proposed) | Only where footage shows floodlighting |
+| Floodlit wall or shaft | 0.05 to 0.25 of the wall's own colour; for coloured light, compare luminance, not each channel (proposed). Where one light falls on two paints, the limit counts on the lighter one, and a dated film decides how light the darker one looks | Only where footage shows floodlighting |
 | Everything else | 0 | |
 
 - **A terminal is about 85% lit**, evenly, in runs of whole bays: a glowing ribbon, not a checkerboard. Mix about 20% warm, 40% neutral and 40% cool unless footage shows one colour.
@@ -252,7 +254,7 @@ Measure L*, b* and C* as medians over a patch of one surface, never over a whole
 | 10 | Large walls at 300 m | No repeating mark |
 | 11 | Low sun | No shadow or highlight that disagrees with the sun; no level surface over L* 80 |
 | 12 | Noon with lights authored | Nothing glows |
-| 13 | Night, beside lit OSM windows | Average lit pane no brighter than theirs; frames dark; unlit glass L* 3 to 12; unlit walls within section 7 |
+| 13 | Night, beside lit OSM windows | Average lit pane no brighter than theirs; frames dark; unlit glass L* 2 to 12; unlit walls within section 7 |
 | 14 | Night, the cab | L* 5 to 13 and C* under 8; every joint seen at 60 m; darker than any lit terminal window |
 | 15 | Night, obstruction lights | Red, visible at 1 km, in the documented places |
 | 16 | Ground line, all the way round | No gap, no floating edge, no buried door |

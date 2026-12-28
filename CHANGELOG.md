@@ -62,6 +62,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Label and traffic settings no longer go back to old values each time the app starts.
 - A leader line length with a half in it no longer stops every shared setting from being saved.
 - Aircraft no longer freeze when the PC clock is set back while vNAS updates are coming in.
+- An aircraft no longer jumps back when one of its position updates arrives late.
 - A taxiing vNAS aircraft whose updates stop now slows to a stand within a few metres instead of sliding on for up to 30 seconds.
 - An aircraft that leaves vNAS coverage now eases onto its next VATSIM position over a few seconds instead of jumping there.
 - Aircraft whose VATSIM updates come late now ease onto the new position instead of jumping to it.
@@ -109,6 +110,7 @@ All notable changes to TowerCab 3D will be documented in this file.
 - Raised building parts at an airport are no longer drawn as hangars, and hangars and garages show again on another device after a failed download.
 - Skybridges and other raised building parts no longer glow along their underside at night.
 - vNAS aircraft that go around after skimming the runway are no longer drawn a few metres too low for the rest of the climb.
+- Stepping a replay back during a takeoff or landing no longer leaves the aircraft hanging at the height it had.
 - Older 747s, the Dreamlifter, the An-225 and C-5s on vNAS now rest on their wheels instead of hovering while parked.
 - The keyboard shortcuts sheet now says what Q, E and the zoom keys really do, and no longer lists keys that do nothing.
 - Insets now choose their cloud and fog detail by their share of the view, so a large inset no longer drops to a coarser level too early.

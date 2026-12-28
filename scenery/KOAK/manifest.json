@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KOAK",
   "author": "TowerCab 3D",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "airport": "KOAK",
   "models": [
     {
@@ -48,6 +48,20 @@
         "height": 0,
         "rotation": 310.1
       }
+    },
+    {
+      "id": "terminal-1",
+      "modelFile": "terminal-1.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.71228,
+        "lon": -122.214484,
+        "height": 0,
+        "rotation": 36.8
+      },
+      "replaces": [
+        "way/23476550"
+      ]
     }
   ],
   "cameraPosition": {

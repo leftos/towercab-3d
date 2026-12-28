@@ -319,6 +319,13 @@ export const VATSIM_MOVING_MIN_SPEED_KTS = 5
 export const MIN_OBSERVATION_INTERVAL = 100 // 100ms
 
 /**
+ * The most by which `observedAt - receivedAt` differs between two vNAS samples that arrive late in a row because the
+ * host's clock was set back (ms). A step moves both by the same amount, so what is left is receive jitter; packets that
+ * are really late were held up for different times.
+ */
+export const CLOCK_STEP_OFFSET_TOLERANCE_MS = 300
+
+/**
  * How often to prune stale aircraft from the timeline store (ms).
  */
 export const PRUNE_INTERVAL = 10000 // 10 seconds

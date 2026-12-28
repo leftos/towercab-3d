@@ -538,7 +538,8 @@ A hangar for four wide-body aircraft, built in 1969 ([builder](https://www.nibbi
 - So the folds are 12 m deep at the spine and only 1.6 m at the doors. A box, or one plain slope, misses that.
 - The spine is a trough: its two rims stand on the ridge ends and its middle is lower.
 - **Gable ends**: past the last ridge the roof falls to a gutter at u ±68. Under the spine's end three planes meet: a trapezoid from 34.2 to 26.2 m, 9 m wide at the top and 31 m at the foot, and a steeper plane on each side, falling 1.46 m a metre.
-- **On the spine** (L): four pairs of sunken wells, 8 m long and 3.5 m wide, floor 31.25 m, curbs to 35.1 m, at u -59 to -51, -25 to -17, 17 to 25 and 51 to 59, one box at u 12, top 36.5 m, and seven aerials near the ends. A post 1.2 m high stands on both rims at every ridge. What looks dark between the wells is stain (N).
+- **On the spine** (L): four pairs of sunken wells, 8 m long and 3.5 m wide, floor 31.25 m, curbs to 34.45 m with a guard rail at 35.05 m, at u -59 to -51, -25 to -17, 17 to 25 and a shorter pair at 54.2 to 59.35, one box at u 12, top 36.5 m, and seven aerials near the ends. A post 1.2 m high stands on both rims at every ridge. What looks dark between the wells is stain (N).
+- **The aerial with the cross-bar,** at u -55.0, v 0, is 40.0 m high with its bar at 39.6. Its neighbour at u -55.0, v -3.9 is the highest point, 41.3 m (L, M).
 - **Dark strips**: from v 70.4 out to each door edge the roof is a darker grey sheet, 15 m wide, with a thin pale cap along each ridge (M, N). **White gutters** 1 m wide line every valley from the spine to the door edge (N, 2022 and 2024).
 - **The outermost slope over the wall the tower sees** is patched on its whole north-west half: upright bands of dark, pale and plain grey sheet from v 16 to 85, the widest dark ones at v 22 to 30 and 42 to 49 (M, four films). Its south-east half is cream.
 
@@ -547,10 +548,12 @@ A hangar for four wide-body aircraft, built in 1969 ([builder](https://www.nibbi
 **South-west gable wall, the one the tower sees**, square on. M, from the film and the solved aerial.
 
 - Cream metal with upright ribs 0.175 m apart from the ground to the fascia (M, December 2025).
-- **A tall tan panel in the middle**, v -14.9 to 14.9, from 4.85 m up to the fascia, slightly dirty and **sunk 0.7 m** into the wall (L). Below it the wall is beige and sunk 1.0 m. It carries worn lettering, which is left off.
+- **A tall tan panel in the middle**, v -14.9 to 14.9, from 4.85 m up to the fascia, slightly dirty and **sunk 0.7 m** into the wall (L). Below it the wall is beige and sunk 1.0 m. The base is 0.65 of the wall, the panel 0.50. It carries worn lettering, which is left off.
 - One dark upright joint at v 69.7, the full height, and a short one at v 32.9, from 18.2 to 24.8 m (M, four films).
-- **Three rows of nine floodlights** stand out from it: at v 49 to 60 and -60 to -49 at 24.9 m, and on the panel at v -5 to 5 at 23.7 m (L, M).
+- **Three rows of nine floodlights** stand out from it: at v 49 to 60 and -60 to -49 at 24.9 m, and on the panel at v -5 to 5 at 23.7 m (L, M). The fittings are dark by day (February and September 2026).
+- A small grey vent, 0.66 of the wall's brightness in the February film, at v -79.8, 0.9 m wide, from 20.7 to 22.1 m (M, films of February and September 2026).
 - A grey-brown fascia runs along the top.
+- **The lean-to has five roller doors** on its outer side: v -48.5 to -53.3, -54.5 to -59.4, -60.6 to -65.5 and -66.8 to -71.6, 5.0 m high, and a smaller one at -73.9 to -76.9, 3.9 m high; pale: 0.77 of the wall, the small one 0.97 (M, December 2025).
 - The lean-to and a row of sheds stand before its foot. The fire station (way/157225049) is a building of its own, 54 m in front.
 
 **North-east gable wall**: the same, with the panel at v -15 to 14 and no lean-to. The tower does not see it.
@@ -582,11 +585,11 @@ A hangar for four wide-body aircraft, built in 1969 ([builder](https://www.nibbi
 
 | Part | Read | Build with (F) |
 |---|---|---|
-| Walls | `#C5BFB2`, clear sun, December 2025; `#F9FAEC` in the film, too bright | cream `#CFC9BA` |
-| Tan panel | `#838073` in the same photo; `#AEAB97` in the film | `#96907C` |
+| Walls | `#C5BFB2`, clear sun, December 2025; `#F9FAEC` in the film, too bright | cream `#D1CAB7` |
+| Tan panel | `#838073` in the same photo; `#AEAB97` in the film | `#989077` |
 | Roof folds | `#9C9694` in the hazy aerial; cream in NAIP and the film | `#C9C5B8` |
-| Dark strips by the doors | `#7F828A`; 0.5 of the sunlit wall in the films | `#8F9498` |
-| Spine | `#F0E4D1`, the brightest part | `#DEDACD` |
+| Dark strips by the doors | `#7F828A`; 0.5 of the sunlit wall in the films | `#8E9290` |
+| Spine | `#F0E4D1`, the brightest part | `#D8D4C7` |
 | Fascia | `#B1B2A4`; 0.6 of the sunlit wall in September 2026 | `#A5A297` |
 
 - The walls show brown streaks and patches. Keep them within the look guide's 6 L*.
@@ -594,7 +597,7 @@ A hangar for four wide-body aircraft, built in 1969 ([builder](https://www.nibbi
 
 ### At night
 
-- **The wall toward the tower is floodlit,** in a [taxi and take-off film](https://www.youtube.com/watch?v=7EQkIXEqOmU) published on 17 August 2026, from 9:12 to 12:00: three bright white bars near its top, the light under the outer two about twice that at the ends.
+- **The wall toward the tower is floodlit,** in a [taxi and take-off film](https://www.youtube.com/watch?v=7EQkIXEqOmU) published on 17 August 2026, from 9:12 to 12:00: three bright white bars near its top, the light under the outer two about twice that at the ends. The panel is as bright as the wall beside it at its edges, and about 1.3 times it in the middle at h 15.
 - **Nine white lamps** hang along the north-west door edge, one at each valley and corner. The one at the south corner shows as well.
 - The obstacle file lists the hangar as **lit red**: record 06-001451, 135 ft above ground, at u -59, v -15. That is 41.1 m, the aerials' top. **The film shows no red lamp there,** in 78 frames within one minute, while those of the lattice mast beside it are plain. Whether one still exists is UNCONFIRMED.
 
@@ -750,7 +753,8 @@ Cameras solved for the chapters from "Terminal 1" on. Longitude and latitude, el
 | [Aerial 01](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_01.jpg), 19 September 2026 | **Terminal 1**, roofs and wings | 37.690680, -122.395501 | 3,382 m | bearing 174.15, 22.1 down | 21076, 3648 x 2432 | -0.6 | 3.3 pixels, 1.5 m |
 | [Aerial 02](https://commons.wikimedia.org/wiki/File:San_Francisco_International_Airport_aerial_view,_Sept._2026_-_02.jpg), 19 September 2026 | hangar from the north | 37.684980, -122.383349 | 3,174 m | bearing 177.9, 23.6 down | 12161, 3648 x 2432 | -3.4 | 6.2 pixels, 3.6 m |
 | [Departing flight](https://commons.wikimedia.org/wiki/File:Aerial_view_of_SFO_from_departing_flight,_September_2025.JPG), 9 September 2025 | **Terminal 2, north side; Terminal 1, near faces** | 37.621533, -122.381848 | 70.2 m | bearing 204.4, 6.5 down | 3441, 4304 x 2870 | -1.8 | 3.1 pixels, 0.4 to 0.6 m |
-| [Take-off film](https://www.youtube.com/watch?v=MgWgBnJnHrs), 1:50, 26 September 2026 | **hangar, the wall the tower sees** | 37.621916, -122.383101 | 75.7 m | bearing 23.0, 8.2 down | 1682, 1920 x 1080 | -14.5 | 5.9 pixels, 2.3 m |
+| [Take-off film](https://www.youtube.com/watch?v=MgWgBnJnHrs), 1:48.8, 26 September 2026 | **hangar, the wall the tower sees** | 37.622335, -122.381502 | 59.5 m | bearing 19.8, 9.7 down | 1337, 1920 x 1080 | -15.2 | 2.6 pixels, 1.1 m |
+| [Runway film](https://www.youtube.com/watch?v=ju0sysSrvog), 1:48.8, 3 February 2026 | **hangar, the same wall, closer** | 37.622901, -122.378263 | 6.3 m | bearing 5.9, 4.3 down | 1334, 1920 x 1080 | -1.3 | 2.1 pixels, 0.6 m |
 | [Kerb front](https://commons.wikimedia.org/wiki/File:2025-08-12_09_08_29_The_front_of_Harvey_Milk_Terminal_1_viewed_from_AirTrain_SFO_at_San_Francisco_International_Airport_in_San_Mateo_County,_California.jpg), 12 August 2025 | Terminal 1's front, pane by pane | 37.615095, -122.385747 | 19.6 m | bearing 197.8, 7.6 down | 5591, 4032 x 3024 | 1.2 | 3 to 6 pixels, 0.1 m |
 
 - In all but the last, corners of the lidar were matched to pixels by hand. The aerials' focal lengths were held near the value in the camera's own data.

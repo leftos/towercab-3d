@@ -26,6 +26,20 @@
       ]
     },
     {
+      "id": "rental-garage",
+      "modelFile": "rental-garage.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.3650933,
+        "lon": -121.9234533,
+        "height": 0,
+        "rotation": 138.85
+      },
+      "replaces": [
+        "way/189013556"
+      ]
+    },
+    {
       "id": "signature-hangars",
       "modelFile": "signature-hangars.glb",
       "scale": 1,
@@ -43,6 +57,25 @@
         "way/953636595",
         "way/564793914",
         "way/564795107"
+      ]
+    },
+    {
+      "id": "terminal-a",
+      "modelFile": "terminal-a.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.3677999,
+        "lon": -121.9285454,
+        "height": 0,
+        "rotation": 138.85
+      },
+      "replaces": [
+        "way/157607670",
+        "way/1065764165",
+        "way/1065764146",
+        "way/1091758232",
+        "way/95002423",
+        "way/758474944"
       ]
     },
     {

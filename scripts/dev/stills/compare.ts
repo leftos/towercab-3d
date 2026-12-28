@@ -24,9 +24,9 @@ import type { CameraOverride, StillsWeatherMetar, ViewPlan, WeatherPlan } from '
 import { parseServeTagPort } from './serveTag.ts'
 
 const USAGE = [
-  'usage: node scripts/dev/stills/compare.ts <plan.json> --builds <label>=<tree>[,<label>=<tree>...]',
+  'usage: pnpm exec node scripts/dev/stills/compare.ts <plan.json> --builds <label>=<tree>[,<label>=<tree>...]',
   '         [--take <label>] [--only <view>,...] [--out <folder>]',
-  '       node scripts/dev/stills/compare.ts --join <folder>',
+  '       pnpm exec node scripts/dev/stills/compare.ts --join <folder>',
 ].join('\n')
 
 const SIZE: [number, number] = [1920, 1080]

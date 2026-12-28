@@ -92,7 +92,7 @@ One metre is **1.3 pixels** at 60 degrees and **5.7** at 15. The wall is 220 pix
 | Underside | back to the strip below | the head, see "Doors" | L; M |
 
 - **The rims fall inward by 12 degrees or more.** A level rim draws dashes from afar.
-- **Under the gable fascia stands a set-back strip of wall,** 0.32 m behind the wall's face: u -68.72 and 68.98, from 24.86 up to the underside (L). Cream, at tone 0.45 in its top 0.4 m: the dark line every film shows. The step down to the wall's top at 24.80 slopes outward.
+- **Under the gable fascia stands a set-back strip of wall,** 0.32 m behind the wall's face: u -68.72 and 68.98, from 24.86 up to the underside (L). Cream, at tone 0.22 in its top 0.4 m: 0.13 to 0.26 of the wall in the February film, the dark line every film shows. The step down to the wall's top at 24.80 slopes outward and has tone 0.25: at the wall's own tone it caught the sun as a pale line.
 
 ## South-west wall, the one the tower sees
 
@@ -101,15 +101,15 @@ Cream, face at u **-69.04**, from the ground to 24.80, v -82.95 to 82.95 (L).
 | Part | v | h | Build | Basis |
 |---|---|---|---|---|
 | **Tan panel** | -14.9 to 14.9 | 4.85 up to the fascia's underside | Face at u **-68.35**, cheeks in cream | L |
-| **Beige base** under it | the same | ground to 4.85 | Face at u **-68.0**; the panel's foot is `dark_gap` | L, M |
+| **Beige base** under it | the same | ground to 4.85 | Face at u **-68.0**; the panel's foot is `dark_gap`; a floor in the recess, `roof_dark` at tone 0.30, falls outward from h 0.30 to 0.12; both ends | L, M |
 | Long dark joint | 69.7, 0.45 wide | ground to 24.8 | Flush cell, `dark_gap` | M, four films |
 | Short dark joint | 32.9, 0.55 wide | 18.2 to 24.8 | The same | M, four films |
-| Vent | -81.5, 0.9 wide | 20.7 to 22.1 | The same | M |
+| Vent | -79.8, 0.9 wide | 20.7 to 22.1 | Flush, `gable_cream` at tone 0.55: 0.66 of the wall in the February film | M, two films |
 | Pale blue-grey sheets | 33.4 to 34.6; 44.4 to 46.2; 47.1 to 48.3 | 10.4 to 18.2; 5 to 10.6; 5 to 10.6 | Flush, tone | M, December 2025 |
 | Ochre sheets | 52.4 to 53.1; 38.6 to 39.4 | 5 to 10.6 | Flush, tone | M |
 
 - **Tone on the tan panel** (vertex colour, edges fading over 0.8 m): a margin of 1.4 m at both sides at 1.0; between h 18.8 and 22.6 0.80; between 11 and 15.5 0.86; the rest 0.93. These are old dirt. They must not read as letters.
-- **Tone on the cream:** `#B9BAB4` divided by the wall's colour for the pale sheets, 0.90 and warmer for the ochre ones. No streaks.
+- **Tone on the cream:** the pale sheets (0.87, 0.95, 1.00), the ochre ones (1.00, 0.95, 0.88). They differ from the wall in tint, by under 3 L\*. No streaks.
 
 **The corners.** The wall stops at \|v\| 82.95 and the outer leaf begins at \|u\| 68.2, \|v\| 83.75. Close the notch between with one slanting upright face of `dark_gap`, ground to 24.8 (L, M): the dark upright line at the wall's right end in every film.
 
@@ -137,10 +137,10 @@ Both sides alike. The south-east side is measured closed in the lidar; the north
 
 | Part | u | v | h | Build | Basis |
 |---|---|---|---|---|---|
-| **Four pairs of wells** | -59.35 to -51.4; -25.25 to -17.3; 17.5 to 25.4; 51.4 to 59.35 | -4.0 to -0.45 and 0.45 to 4.0 | floor 31.25 | Sunk boxes with a curb 0.25 m thick to 35.05 round each pair and between the two. Floors `spine_white` at tone 0.55, sides at 0.45 | L; the last pair I |
+| **Four pairs of wells** | -59.35 to -51.4; -25.25 to -17.3; 17.5 to 25.4; 54.2 to 59.35 | -4.0 to -0.45 and 0.45 to 4.0 | floor 31.25 | Sunk boxes with a curb 0.25 m thick to 34.45 round each pair and between the two, and a guard rail 0.06 m thick on it at 35.05. Floors `spine_white` at tone 0.55, sides at 0.45 | L |
 | Plant box | 10.6 to 13.3 | -4.2 to 0.6 | 36.5 | Closed box, `steel` | L |
 | Small unit; rail frame | -48.7 to -47.5; -51.6 | -1.7 to -0.5; -3.0 to 3.0 | 35.7; 36.1 | Closed box; one rail on four posts, 0.08 thick | L |
-| **Aerials** | -55.0; -54.5; -59.1; -58.9; -57.6; -57.0; 57.9 | -0.3; -3.7; 0.7; 3.6; -3.7; 4.1; 4.1 | 41.3; 41.2; 40.3; 39.4; 38.4; 38.3; 38.8 | Poles 0.10 thick, from 34.1. The first carries a cross-bar 2.4 m long along v at 40.9 | L, M |
+| **Aerials** | -55.0; -55.0; -59.2; -58.9; -57.6; -57.0; 57.9 | 0.0; -3.9; 0.7; 3.9; -3.9; 4.1; 4.1 | 40.0; 41.3; 40.3; 39.4; 38.4; 38.3; 38.8 | Poles 0.10 thick; those over a well's edge stand on its curb. The first carries a cross-bar 2.4 m long along v at 39.6 | L, M |
 | **Posts on the rims** | at all eight ridges | ±15.75 | 39.4 | 0.12 thick, 16 of them | L |
 
 - **Stain:** the middle of the spine, \|v\| up to 4, is tone 0.88 between u -17 and 17, and 0.95 from there to the wells at -51 and 51 (N). In patches 2 to 4 m long, never as a pattern.
@@ -154,7 +154,7 @@ Both sides alike. The south-east side is measured closed in the lidar; the north
 | **Dark strips,** \|v\| 70.4 to the door edge | `roof_dark`, but the gutters stay white, and a pale cap 0.5 m wide runs along each ridge, `roof_cream` | N, M |
 | South-west end slope | v -15.9 to -70.4 `roof_cream`, -70.4 to -85 `roof_dark`, **15.9 to 85 patched,** below | M |
 | Slope from the ridge at u -59.75 to the valley at -51.21, v 50 to 85 | `roof_dark`, tone 0.85 | N |
-| The same slope, v -34 to -70.4 | `roof_dark`, tone 1.0 bluish (0.97, 1.0, 1.05) | N |
+| The same slope, v -34 to -70.4 | `roof_dark`, tone bluish (0.92, 0.95, 1.00) | N |
 | North-east end slopes; both trapezoids | `roof_cream`, the slopes' last 15 m dark; tone 0.97 | N |
 
 **The patched half,** in upright bands from edge to edge of the slope. M, read in four films from four places, 0.4 m. "Dark" is `roof_dark`; "pale" is `roof_cream` at tone 0.82; "plain" is `roof_cream` at (0.74, 0.76, 0.78).
@@ -179,10 +179,10 @@ A closed block, u -78.7 to 0.03 m inside the wall, v **-79.9 to -24.8** (L).
 |---|---|---|
 | Roof, white | 7.70 at the wall, falling to 7.05 at the outer edge | L |
 | Walls | `lean_grey`, upright ribs; along the top of the three free sides a flush pale band 0.85 m high, `spine_white` at tone 0.80 | M |
-| **Roller doors,** outer side | v -49.5 to -54.3; -55.8 to -60.8; -62.1 to -66.8; -68.3 to -73.3; to h 5.0. A fifth, smaller: -75.2 to -78.2, to h 3.9 | M |
+| **Roller doors,** outer side | v -48.5 to -53.3; -54.5 to -59.4; -60.6 to -65.5; -66.8 to -71.6; to h 5.0. A fifth, smaller: -73.9 to -76.9, to h 3.9 | M, December 2025 |
 | Three dark windows | v -34.4 to -35.9 and -36.9 to -38.3, h 5.1 to 5.7; v -42.2 to -46, h 4.3 to 4.7 | M |
 
-Doors are flush cells of `spine_white` at tone 0.55, with a line of `dark_gap` 0.15 m high at the head, all closed. A grey dome over the south end in one film is not the building.
+Doors are flush cells of `spine_white` at tone 0.70, the small one 0.86, with a line of `dark_gap` 0.15 m high at the head, all closed. A grey dome over the south end in one film is not the building.
 
 # Footprint, OSM ids and the manifest
 
@@ -219,17 +219,21 @@ Eleven, all opaque and single-sided, metallic 0, reflection 1.
 
 | Material | Used on | Base colour | Roughness |
 |---|---|---|---|
-| `gable_cream` | Both gable walls, cheeks, strip under the fascia | `#CFC9BA` | 0.65 |
-| `panel_tan` | Tan panels; the base below at (1.14, 1.16, 1.20) | `#96907C` | 0.70 |
+| `gable_cream` | Both gable walls, cheeks, strip under the fascia; the base under the panel at (0.70, 0.64, 0.56) | `#D1CAB7` | 0.65 |
+| `panel_tan` | Tan panels | `#989077` | 0.70 |
 | `door_pale` | Leaves; head bands at tone 0.45, steps 0.45, middle line 0.60 | `#D3D4D0` | 0.60 |
 | `fascia_buff` | All fascias and the insides of their rims | `#A5A297` | 0.65 |
 | `roof_cream` | Folds, ends, ridge caps, pale bands | `#C9C5B8` | 0.90 |
-| `roof_dark` | Dark strips and patches, floors before the doors | `#8F9498` | 0.90 |
-| `spine_white` | Spine, gutters, lean-to roof and its pale parts | `#DEDACD` | 0.90 |
+| `roof_dark` | Dark strips and patches, floors before the doors | `#8E9290` | 0.90 |
+| `spine_white` | Spine, gutters, lean-to roof and its pale parts | `#D8D4C7` | 0.90 |
 | `lean_grey` | Lean-to walls | `#989C9C` | 0.65 |
-| `dark_gap` | Joints, corner notches, heads, vent, windows | `#3A3C3E` | 0.90 |
+| `dark_gap` | Joints, corner notches, heads, windows | `#3A3C3E` | 0.90 |
 | `steel` | Plant, aerials, posts, rails, lamp boxes | `#8C9194` | 0.60 |
-| `flood_lens` | Lamp lenses only | `#D9DAD8` | 0.40 |
+| `flood_lens` | Lamp lenses only; dark by day, as in two films | `#6F7376` | 0.40 |
+
+**No tone passes 1.** A vertex colour over 1 is cut to 1 in the file.
+
+**Four bases were set on the app's stills:** `gable_cream` and `panel_tan` came out too grey, `roof_dark` too blue, and `spine_white` passed L\* 80 on a June noon.
 
 **Dark roof paint is never `dark_gap`:** that material turns blue-black on a large face. Keep it for lines.
 
@@ -245,6 +249,7 @@ Eleven, all opaque and single-sided, metallic 0, reflection 1.
 | Folds, against the spine | 0.88 in sun, 0.65 to 0.72 away from it (NAIP 2022; 2024 is overexposed) | 0.80 |
 | Dark strips, against the spine | 0.52 and 0.45 | 0.42: haze lifts dark roofs |
 | Doors | In May 2026 as bright as the wall, and neutral | 1.1 |
+| Roller doors, large and small | 0.77 and 0.97 on 6 December 2025 | 0.78 and 0.96 |
 
 **Targets in the app,** medians over one surface:
 
@@ -258,7 +263,7 @@ Eleven, all opaque and single-sided, metallic 0, reflection 1.
 | `roof_dark` | 44 to 51 | under 5 | 18 to 30 | 6 to 13 |
 | `spine_white` | 67 to 76, **never over 80** | 4 to 9 | 38 to 50 | 11 to 17 |
 
-- **Shade on the tower's side:** the sun reaches that wall from late morning on. At 9:00 it is in shade, and must then stay within 10 L\* of a shaded OSM wall.
+- **Shade on the tower's side:** the sun reaches that wall from late morning on. At 9:00 it is in shade, and may then be up to 16 L\* lighter than the shed, as a pale wall.
 - Judge colour in the app only, and change only the base that misses. The tone between two surfaces matters more than either.
 - Contact darkening as in the guide's section 8, by `ground_shade`. Under the fascias 0.80, fading out in 1.5 m.
 
@@ -268,15 +273,15 @@ Four, none over 1024 px, all drawn by the script. No photo is used, not even as 
 
 | Image | Size | Holds |
 |---|---|---|
-| Ribs, relief | 512 by 512 | 5.6 m, **thirty-two upright ribs 0.175 m apart** (M), strength 0.25. Wraps both ways. For `gable_cream`, `panel_tan`, `lean_grey` |
+| Ribs, relief | 512 by 512 | 5.6 m, **thirty-two upright ribs 0.175 m apart** (M), strength 0.08: at 0.25 a sun along the wall drew stripes 18 L\* deep from 300 m. Wraps both ways. For `gable_cream`, `panel_tan`, `lean_grey` |
 | Roof seams, colour | 512 by 512 | 4.8 m, **eight seams 0.60 m apart** (S), running **from ridge to valley** (N). Each 0.92 of the sheet, 0.03 m wide; sheets up to 1 L\* apart |
 | Roof seams, relief | 512 by 512 | The same seams, strength 0.30. Both for `roof_cream` and `roof_dark` |
 | Floodlight, glow | 1024 by 1024 | Four level strips, each 172 m wide and 32 m high, h -5 to 27: the south-west wall, one door side, and two black ones |
 
 - **Seams need colour as well as relief:** with relief alone they vanished on the roofs built this week.
 - **Counts that halve evenly** (32 and 8 in 512) average to flat when they shrink. The wall's ribs are under a pixel from 300 m.
-- **The glow needs a scale of its own,** since the ribs repeat and the light does not. Keep one set of texture places in metres, and give the glow image a scale and shift with a Mapping node. The exporter writes it as `KHR_texture_transform`, which CesiumJS reads. Extend `material` in `common/textures.py` by that one argument.
-- **Check that transform in the GLB, and in a first night still from the app,** before going on. If the app ignores it, give the glow a second set of texture places instead; nothing else changes.
+- **The glow needs a scale of its own,** since the ribs repeat and the light does not. Keep one set of texture places in metres, and give the glow image a scale and shift with a Mapping node. The exporter writes it as `KHR_texture_transform`, which CesiumJS reads. The hangar's script sets it itself, since no second script needs it yet.
+- **The app applies that transform:** its night stills show three soft lights where they belong.
 - Tangents only on the five materials with relief. Record "drawn by the script" as the source.
 
 # Night
@@ -291,19 +296,20 @@ Source: a [film of a taxi and take-off](https://www.youtube.com/watch?v=7EQkIXEq
 | **Light on the wall** | The glow image, table below | M |
 | Red lamps, windows, roof, lean-to | Dark | |
 
-**Glow on the south-west wall,** linear luminance; the colour is the paint's own. Mirror in v, blur over 2 m, no hard edge:
+**Glow on the south-west wall,** linear luminance, set on the app's stills so that wall and panel both meet the values below. The colour is the cream paint's, on the tan panel too: in the tan's own the app showed the panel brown, and the film does not. Mirror in v, blur over 2 m, no hard edge:
 
 | \|v\| | 0 | 8 | 14 | 16 | 26 | 36 | 44 | 50 | **54** | 58 | 64 | 74 | 82 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| h 18 to 24 | 0.070 | 0.055 | 0.048 | 0.066 | 0.072 | 0.078 | 0.090 | 0.118 | **0.145** | 0.135 | 0.096 | 0.070 | 0.062 |
-| h 14 | 0.058 | 0.046 | 0.045 | 0.066 | 0.072 | 0.080 | 0.090 | 0.108 | 0.118 | 0.110 | 0.087 | 0.070 | 0.064 |
-| h 4 to 11 | 0.048 | 0.040 | 0.038 | 0.066 | 0.072 | 0.078 | 0.088 | 0.100 | 0.109 | 0.103 | 0.084 | 0.070 | 0.064 |
+| h 18 to 24 | 0.120 | 0.100 | 0.080 | 0.052 | 0.056 | 0.064 | 0.080 | 0.108 | **0.135** | 0.125 | 0.088 | 0.058 | 0.054 |
+| h 14 | 0.105 | 0.088 | 0.076 | 0.051 | 0.054 | 0.062 | 0.078 | 0.098 | 0.110 | 0.102 | 0.080 | 0.058 | 0.054 |
+| h 11 | 0.080 | 0.076 | 0.072 | 0.050 | 0.053 | 0.060 | 0.074 | 0.090 | 0.100 | 0.094 | 0.076 | 0.058 | 0.054 |
+| h 4 | 0.076 | 0.074 | 0.072 | 0.050 | 0.053 | 0.060 | 0.074 | 0.090 | 0.100 | 0.094 | 0.076 | 0.058 | 0.054 |
 | h 0 | 0.85 of the row above | | | | | | | | | | | | |
 
-- The step at \|v\| 14.9 is the paint's, tan against cream. Work it out from the two paints, sharp to 0.1 m.
+- The step at \|v\| 14.9 is sharp to 0.1 m. In the film the panel is as light as the wall at its edges and lighter under its lamps. **Judge with night darkening off first,** the app's default: the panel's edge lies 3 to 6 L\* under the wall there, and level with it with darkening on.
 - **Doors:** 0.055 all over, and under each lamp a soft stripe 4 m wide, 0.080 at h 24 falling to 0.055 at h 8.
 - **The north-east wall stays dark** (S): no film shows it. It shares `gable_cream` and `panel_tan`, so shift its texture places in h until they fall in a black strip. The ribs are upright and do not change by that.
-- **On the screen,** worked out through the tone curve: under the outer bars L\* 39 to 46, between them 25 to 32, at the ends 21 to 28, tan panel 24 to 31 under its lamps and 15 to 22 low down, all under C\* 13. The lenses are white. Everything stays below the terminals' lit glass.
+- **On the screen,** worked out through the tone curve: under the outer bars L\* 39 to 46, between them 25 to 32, at the ends 21 to 28, tan panel 34 to 40 under its lamps and 25 to 31 low down, all under C\* 13. The lenses are white. Everything stays below the terminals' lit glass.
 - All steady; nothing flashes, and by day nothing glows. No material named `obstruction_light`, and no light painted on the ground.
 
 # Building and judging
@@ -343,7 +349,7 @@ Cameras in u, v and h. Turns are degrees anticlockwise from +u, as `photo` in `v
 | Still | Camera | Compare with |
 |---|---|---|
 | **1. From the cab, day, dusk and night** | Eye -1348, 18.1, 63.5; aimed at -69, 0, 18; 60 and 15 degrees wide | The order under "What the controller sees". **The main view** |
-| **2. South-west wall, from the runway** | Eye -512.4, -70.9, 4.1; turn 20.7, pitch -3.5, roll -1.4; focal length 1652; 1920 by 1080 | [Film of 3 February 2026](https://www.youtube.com/watch?v=ju0sysSrvog) at 1:48.8. Misfit 1.6 pixels, 0.5 m. **Lay the still over it** |
+| **2. South-west wall, from the runway** | Eye -432.06, -48.41, 3.91; turn 21.851, pitch -4.318, roll -1.283; focal length 1333.8; 1920 by 1080 | [Film of 3 February 2026](https://www.youtube.com/watch?v=ju0sysSrvog) at 1:48.8, frame 85 of `-ss 92 -vf fps=5`. Misfit 2.1 pixels, 0.6 m. **Lay the still over it** |
 | **3. Outline** | 1 km and 3 km on bearing 208 from the origin, 10 m high; the 3 km one as a silhouette | Low corners, two horns, dip |
 | 4. West corner, close | Eye -112, 118, 14; aimed at -69, 80, 14; 60 degrees | Fascia, notch, joint at 69.7, lamp |
 | 5. South corner, close | Eye -125, -150, 20; aimed at -69, -83, 12; 60 degrees | Lean-to, vent, notch, leaves in two planes |
@@ -352,7 +358,7 @@ Cameras in u, v and h. Turns are degrees anticlockwise from +u, as `photo` in `v
 | 8. North-east wall | Eye 320, 60, 10; aimed at 69, 0, 15; 60 degrees | Aerial 03 for the tones |
 | **9. From the north-east, high** | Aerial 03, the camera in the dossier's "Silhouette check" | Folds, spine, wells, white gutters, dark strips. **The best view of the roof** |
 | **10. Plan** | Straight down, 200 m wide, at the origin | NAIP 2022. Its roof lies 7 m toward +v at the eaves and 10 m at the rims |
-| 11. After take-off | Eye -710, 192, 56; turn 4.9, pitch -8.3, roll -14.4; focal length 1614; 1920 by 1080 | [Film of 26 September 2026](https://www.youtube.com/watch?v=MgWgBnJnHrs) at 1:48.8. Misfit 2.5 pixels. **The newest view:** patched slope, panel, lean-to |
+| 11. After take-off | Eye -621.02, 175.26, 57.12; turn 7.977, pitch -9.745, roll -15.179; focal length 1337.4; 1920 by 1080 | [Film of 26 September 2026](https://www.youtube.com/watch?v=MgWgBnJnHrs) at 1:48.8, frame 78 of `-ss 96 -vf fps=6`. Misfit 2.6 pixels. **The newest view:** patched slope, panel, lean-to |
 | 12. Night, from the taxiway | Eye -978, 514, 5; turn -29.8, pitch -3.6, roll -0.2; focal length 1759; 1920 by 1080 | The night film at 10:00. Misfit 1.9 pixels |
 
 **Light:** day is 14:00, sun on bearing 225 at 50 degrees. Morning is bearing 110 at 30, with the tower's wall in shade. Dusk is bearing 245 at 6. Night has no sun. Take 1 in all four, 2 by day and dusk, 6 and 12 at night, the others by day; 9 once more in the morning.
@@ -373,15 +379,15 @@ Cameras in u, v and h. Turns are degrees anticlockwise from +u, as `photo` in `v
 6. Spine at u -35 and 35: 34.2 at v 2; 36.20 at v ±10; 38.24 at v ±15.7.
 7. **South-west end, rays down at u -64:** 30.08 at v 0; 31.07 at v ±13; 31.37 at v 25; 29.19 at v 60. At v 0 and ±13 the slopes along u are 0.97 and 1.46.
 8. Rims: 26.46 at v 0, 27.21 at v 65 and 27.46 at v -80, 0.05 m behind the fascia's face. Every rim's top face falls inward by 9.5 degrees or more.
-9. **Rays along +u from u -100** at h 15: 69.04 at v 40 and -40, 68.35 at v 5. At h 3, v 5: 68.0. At h 26.2, v 40: fascia, 69.10. At h 25.2, v 60: 68.72.
-10. The same rays meet, at h 21: `dark_gap` at v 69.7, 32.9 and -81.5; `gable_cream` at v 31 and 72. At h 16, v 32.9: `gable_cream`. At h 5.2, v 5: `panel_tan`; the panel's foot is at 4.85.
+9. **Rays along +u from u -100** at h 15: 69.04 at v 40 and -40, 68.35 at v 5. At h 3, v 5: 68.0, on `gable_cream` whose tone, the mean of its three channels, is 0.633 within 0.02, and the same at the north-east end. At h 26.2, v 40: fascia, 69.10. At h 25.2, v 60: 68.72.
+10. The same rays meet, at h 21: `dark_gap` at v 69.7 and 32.9; `gable_cream` at v 31 and 72, and at v -79.8 at tone 0.55 within 0.02. The odd sheets carry their tints within 0.02 in each channel. At h 16, v 32.9: `gable_cream`. At h 5.2, v 5: `panel_tan`; the panel's foot is at 4.85.
 11. **Leaves,** rays along v at h 10, both sides: 83.75 at u ±50, 84.62 at u ±15. At h 23, u 15: `door_pale` at tone 0.45; at u 50: tone 1.
 12. A ray up from h 25, \|v\| 85.3, u 20 meets `dark_gap` by h 26.2. No level face lies between h 24.6 and 26.3.
-13. Floors: a ray down from h 5 at \|v\| 85.3, u ±20 meets `roof_dark` between h 0.12 and 0.30.
+13. Floors: a ray down from h 5 at \|v\| 85.3, u ±20 meets `roof_dark` between h 0.12 and 0.30. So do rays down from h 5 at u -68.5 and 68.75, v 0, in the recesses.
 14. **Roof paints,** rays down: `roof_dark` at v 78, u 4; `roof_cream` at v 60, u 4, and on the ridge at v 78, u 8.57. At u -64: `roof_dark` at v 26, 45, 37.6 and -78; `roof_cream` at v 33, 50, 65 and -50.
-15. Counts: 14 gutters, 8 wells, 7 aerials, 16 posts, 5 roller doors, 45 lamps.
+15. Counts: 14 gutters, 8 wells, 7 aerials, 16 posts, 5 roller doors (tone within 0.02 of 0.70 or 0.86), 45 lamps.
 16. Lean-to: rays down at v -50 give 7.68 at u -69.4 and 7.08 at u -78.3.
-17. Glow: `flood_lens`, and the image on `gable_cream`, `panel_tan` and `door_pale`; none elsewhere. Read back through the GLB's own texture places: 0.145 within 10 percent at v 54.5, h 19; under 0.07 at v 82; under 0.001 anywhere on the north-east wall. No `obstruction_light`.
+17. Glow: `flood_lens`, and the image on `gable_cream`, `panel_tan` and `door_pale`; none elsewhere. Read back through the GLB's own texture places: 0.135 within 10 percent at v 54.5, h 19; 0.125 within 10 percent on the panel at v 0, h 19; under 0.07 at v 82; under 0.001 anywhere on the north-east wall. No `obstruction_light`.
 18. No image holds a letter, and none but the reliefs a pixel over C\* 15. `manifest.json` after all KSFO scripts install, in any order: every earlier entry kept, `superbay-hangar` added, version 1.1.0, `removes` and `cameraPosition` unchanged. `check_scenery.py --strict scenery/KSFO` passes. `tower.glb`, `international-terminal.glb` and `card.webp` are the same files as before.
 19. **Five gates are proved by breaking them:** make the spine level (gate 6), sink nothing in the wall (9), put all leaves in one plane (11), swap the two halves of the end slope (14), light the north-east wall (17). Each must fail.
 

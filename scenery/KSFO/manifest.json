@@ -2,7 +2,7 @@
   "type": "scenery",
   "name": "KSFO",
   "author": "TowerCab 3D",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "airport": "KSFO",
   "models": [
     {
@@ -50,6 +50,21 @@
         "way/1295095140",
         "way/1295095141",
         "way/1295095142"
+      ]
+    },
+    {
+      "id": "superbay-hangar",
+      "modelFile": "superbay-hangar.glb",
+      "scale": 1,
+      "position": {
+        "lat": 37.626549,
+        "lon": -122.376466,
+        "height": 0,
+        "rotation": 27.8
+      },
+      "replaces": [
+        "way/23718381",
+        "way/586738087"
       ]
     }
   ],

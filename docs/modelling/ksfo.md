@@ -89,3 +89,95 @@ Built by `scripts/scenery/ksfo/international_terminal.py`: all four stages of it
 
 - The terrace's cream strip against the deck, in the app. Its base colour is 22 L* lighter, but in Blender's morning still from the cab its top is 16 L* lighter (15 before the roof white went matt) and its edge 24 to 26; the brief asks for 18.
 - Whether the walls are free of speckles in the app, now that the file holds tangents.
+
+## Superbay hangar
+
+Built by `scripts/scenery/ksfo/superbay_hangar.py`: 7,924 triangles, 0.94 MB, 11 materials, 4 images. All five stages of its [brief](briefs/ksfo-superbay-hangar.md) are done, and it is installed. `--prove` builds known faults and shows that the gate named beside each one fails.
+
+### Measuring the real hangar
+
+- **An edge taken for the wrong corner bends a solved camera without a bad misfit.** The films of 3 February and 26 September 2026 were solved with the south end of the fascia on the point where the wall ends. The misfit was 1.6 and 2.5 pixels, yet everything toward that corner came out up to 1.7 m too far south.
+
+  The lidar has the wall ending at v -82.95. Laid over the film, the model's wall stopped 13 pixels short of the real one, and that showed the fault.
+- **Solve a camera on lidar corners only, then read the rest.** On the corners of wall, panel, horns and lean-to the two films agree about the vent within 0.1 m. The brief and the script now use these cameras, given as u, v, h, turn, pitch, roll and focal length:
+
+| Film | Camera | Turn, pitch, roll | Focal length | Misfit |
+|---|---|---|---|---|
+| 3 February 2026 | -432.06, -48.41, 3.91 | 21.851, -4.318, -1.283 | 1333.8 | 2.1 pixels |
+| 26 September 2026 | -621.02, 175.26, 57.12 | 7.977, -9.745, -15.179 | 1337.4 | 2.6 pixels |
+
+- **The frame matters as much as the time.** One frame taken with `-ss 108.8` lay 13 pixels beside the one the camera was solved for. The solved frames are number 85 of `-ss 92 -vf fps=5` (February), number 78 of `-ss 96 -vf fps=6` (September) and the one at `-ss 244` (May).
+- **The vent and the lean-to's doors had to move.** The vent stands at v -79.8, the doors 1.0 to 1.7 m nearer the middle than first read. The doors come from the photo of 6 December 2025, where a metre is 26 pixels and both ends of the lean-to show.
+- **How far the model lies from the lidar.** Half the returns lie within:
+
+| Part | Metres | Part | Metres |
+|---|---|---|---|
+| Folds | 0.06 | South-west wall, panel, base | 0.05, 0.04, 0.08 |
+| Spine | 0.02 | North-east wall | 0.06 |
+| End slopes, south-west and north-east | 0.07, 0.06 | South-east leaves, outer and inner | 0.08, 0.09 |
+| Planes under the spine's end | 0.09 | Lean-to's roof | 0.04 |
+
+- **A median hides what stands on only part of a strip: count the returns by height.** The lidar's top returns round the wells lie at 35.05, so the brief had a curb 0.25 m thick that high. On that strip only one return in twenty lies there and most lie at 34.3 to 34.7: a low curb with a thin guard rail.
+
+  The curb built solid stood up as a white block in the dip of the roof line, and the film of February 2026 shows none there. Only the overlay made that plain.
+- **The fourth pair of wells is short,** u 54.2 to 59.35, not from 51.4 on. The lidar has level roof as far as u 54.0, and NAIP and the aerial of September 2026 show the same short pair.
+- **The aerial with the cross-bar is 40.0 m high and its bar lies at 39.6.** The returns there end at 39.8. Those at 41.3 belong to its neighbour at v -3.7 to -4.2.
+- **The curbs do not explain the spine's edge at v 5.4.** They stand inside \|v\| 4.0. The lidar shows a rounded knee: 34.24 m at 4.0, 34.38 at 4.8 and on the straight rise from about 5.2. The film shows where the bend ends, the model has its middle.
+
+### Building it
+
+- **A slope that twists needs its own normals.** Each fold is straight across and turns by 46 degrees between the spine and the doors. With flat faces that showed as a pattern of triangles in every still from above. The normals now follow the tables' slope along v, and the folds shade evenly.
+- **The way a twisted piece is cut in two matters.** Cut along the shorter diagonal the folds lay 0.10 m from the lidar, half the returns; cut from the ridge near the spine to the valley further out, with columns 5 m apart, 0.06 m.
+- **`Solid.strip` does not fill a scalloped edge from a long straight one.** Its triangles cross where the edge dips. The fascia over the doors has a point on its foot under each ridge and valley, and the head of the panel's cheek is a fan from one point.
+- **The gable gutter is level as far as v 15.9, not 14.** Then the side planes under the spine meet trapezoid and end slope in one point, with no slivers; the difference is 0.03 m.
+- **An underside that climbs inward is never level.** The fascias' undersides rise by 0.10 m in 0.38, and the panel's foot by 0.06 m.
+- **Let each long edge have its own points.** `columns` gives every line from the spine to the doors its own cuts, and `slope` joins two lines whose points differ. The nineteen bands of the patched slope and the dark patches beside it needed no point anywhere else, and no edge opened.
+- **Lay the images last, in one pass.** `spread` gives every face its place in the images from its material, position and direction, so the shapes are built without a thought for textures.
+- **A lit wall and a repeated relief can share one set of texture places.** The glow image has its own scale and shift, a Mapping node in Blender and `KHR_texture_transform` in the file. Blender's exporter marks that extension as required; the script takes the mark off, because the shared check allows none.
+- **A vertex colour over 1 is cut to 1 in the file.** The base under the panel was meant to be lighter than the tan by a tint of 1.14 to 1.20 and came out as plain tan; the gate looked at the material only. Tone a lighter paint down, never a darker one up. The build now stops at any tone over 1.
+- **Take a tone from two readings in the same photo,** the part and the wall beside it. The pale sheets were the photo's colour over the file's wall, and came out 5 L\* too dark. As a tint they are now 1.9 under it. Taking red alone out of a warm paint turns it green, not grey, and C\* goes up again: take a little green out as well.
+- **A recess open at the front needs a floor of its own.** The base stands 1.04 to 1.10 m behind the wall, and the satellite picture's white roof edge lay in that gap: a line of L\* 72 along the foot of the shaded north-east panel. Under the dark floor it reads 24.
+- **A glow does not pass through the vertex colour.** Wherever a tone darkens a lit paint (the grey bands on the doors, the line between the leaves, the strip under the fascia), the glow image has to be darkened too, or the mark is gone at night.
+- **A dark, soft glow needs noise of half a step.** Without it the 256 steps of the file showed as bands of alternating tint along the wall. It costs 0.36 MB.
+- **The foot of a pole that stands on a curb goes down below the roof.** Ended inside the curb it is a level face hidden 0.08 m behind the curb's side.
+- **One floor plane before both rows of leaves.** Two slopes that met at the step left a wedge and a speck of leaf; one plane that the inner leaves simply stand further out on has neither.
+
+### Seen in the app
+
+- **The app applies `KHR_texture_transform`.** The glow image lies on the wall as three soft lights, with its own scale and shift over the ribs' texture places.
+- **The night look can be worked out before a build.** Light reaching the tone curve is the glow plus the paint times the night sky, 0.066 with night darkening on and about 0.15 with it off. Put through the look guide's formula, that gave the app's L\* within 0.6. The whole light table was set on paper and needed one correction of 0.5 L\*.
+- **A lit dark paint turns brown.** The tone curve takes the lowest channel off all three. With light in the tan's own tint the panel stood at C\* 12 to 13, 9 to 11 L\* under the wall. With the cream's tint it no longer does.
+- **The panel is lit as strongly as the wall, or more.** The night film has it as light as the wall at its edges and lighter in the middle, and the first tables left it 8 to 10 L\* too dark with night darkening off, the app's default. Judge that setting first. With it on, the light in the middle is held back by the outer bars: at 0.125 the panel came within 4.5 L\* of them from the cab, at 0.120 it stays 5.4 under.
+- **The wall at night, L\* from 160 m,** at \|v\| 80, 54 and 26 and on the panel at \|v\| 14 and at v 0. The outer lights give 2 times the light of the ends at h 15:
+
+| Night darkening | Ends | Under the outer bars, h 19 and 15 | Between | Beside the panel | Panel's edge, h 19 and 9 | Panel's middle, h 19 and 9 |
+|---|---|---|---|---|---|---|
+| On | 28 | 43, 39 | 28 | 27, 26 | 29, 27 | 37, 29 |
+| Off | 39 | 50, 47 | 39 | 38 | 35, 33 | 41, 34 |
+
+- **The paints from the cab, L\* and C\*.** Sun is 14:00 in late September at 41 degrees, low sun is 5 degrees in December, shade is 9:00:
+
+| Paint | Sun | Low sun | Shade | Night, darkening on |
+|---|---|---|---|---|
+| `gable_cream` | 63, 7 | 68, 7 | 38, 4 | see above |
+| `panel_tan`, plain and dirty | 43 and 40, 10 | 47 and 44, 11 | 22 and 20, 8 | see above |
+| `fascia_buff` | 50, 4 | 55, 4 | 28, 2 | 8 |
+| `roof_cream` | 69, 4 | 62, 4 | lit | 14 |
+| `roof_dark` | 50 to 51, 3 | 45 to 46, 3 | lit | 5.9 |
+| `spine_white` | 67 to 69, 4 to 5 | 61 to 66, 4 | 46, 2 | 14 |
+
+- **The doors** measure L\* 73 in sun and 37 in shade, C\* 1 and 4.
+- **A white roof has to be judged on a June noon.** `#DEDACD` reached L\* 80.1 there while it measured 69 from the cab in September. `#D8D4C7` reaches 79.4 on the slope that faces the sun squarely.
+- **Move the app's date in every frame, not once.** The app set the date back in some views. A listener on `preRender` that puts `viewer.clock.currentTime.dayNumber` back holds it. The first view of a run also came out with a black sky, so a spare view goes first. In a short run the second came out black too, so the views that count stand further down the plan.
+- **A nearly level step under an eave catches the sun.** The step at the wall's top drew a pale line one pixel high, since the app throws no shadow of a building on itself. At tone 0.25 it is gone from the air and from the cab.
+- **A low upright wedge between two slopes drew a line of dots.** It is a quarter of a metre high at the last ridge and runs out to nothing. With the slopes' normals in place of its own it no longer shows.
+- **Ribs need a sun along the wall to be judged.** At a strength of 0.25 they swung by 3 L\* at 14:00 and by 18 with the sun 12 degrees off the wall, seen from 300 m at a 15 degree field of view. At 0.08 they swing by 0.8 and 5.6. From the cab they are flat.
+- **The ground meets the model.** With terrain flattening on the origin reads 2.50 m and every corner lies within 0.04 m of it. With it off the model stands 0.43 m higher and its feet 0.1 to 0.5 m over the ground outside; the skirt covers that, so the height stays 0.
+- **The satellite picture shows a white line on the ground** along the north-west doors and the foot of the south-west wall and lean-to, likely the edge of the real roof. No plate covers it, as the brief asks. The real shadow on the south-east and north-east sides stays too.
+- **In shade the wall is 14 L\* lighter than the shed before it,** 38 against 23, though it lies within its own target: accepted, a pale wall. The sunlit wall is 5 over the shed. The shed is the only plain map wall near that faces the same way.
+- **From 3 km on bearing 208 the terminals hide the hangar** for a viewer on the ground. The still is taken from 90 m up.
+
+### Still open
+
+- **The gates' rays meet the lamps:** the one on the lean-to starts under them, at 20 m.
+- **The joints between the leaves look black, not grey.** In the film of 22 May 2026 there is a black line about 1.5 m wide at u 34, seen from the side on which the step is hidden, and none at u -34. The aerial of 19 September 2026 has black lines at u 34, -34 and, wider, at 0. Likely leaves that stand a little open; the model has them closed and the step grey, and so it stays.

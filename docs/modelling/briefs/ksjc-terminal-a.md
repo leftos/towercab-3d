@@ -114,11 +114,13 @@ Outline (L): (±59.2, -17.6), (±82.0, -17.6), (±95.3, -4.9), (±95.3, 7.7), (�
 | 17.00 to 13.60 | Red, one thin dark line at 15.25 |
 | Below 13.60 | Open bays, u ±62 to ±75 and ±77 to ±81.5, 1.5 m deep (S), floor at G + 0.30; red between them |
 
+**A pale upright** joins the front hall's side, u 59.2 to 61.3 and -61.3 to -59.2, e 15.5 to 21.75, a flush cell in `metal` (M, frames at 48.2 and 49.6 s). No red shows between it and the hall.
+
 The end walls at u ±95.3 are red courses down to 16.50 and `wall_cream` below (S).
 
 ## Middle block and tiers
 
-**The course rule:** red panels with their top edge at e = 20.65 + 1.45 n, 1.05 m high, then a dark strip 0.40 m high with a pale line 0.07 m along each edge. It gives 25.00, 23.55, 22.10 and 20.65, which are the four tiers' own edges in the lidar (24.9 to 25.05, 23.5, 22.1, 20.65). So each tier shows exactly one course above the next.
+**The course rule:** red panels with their top edge at e = 20.65 + 1.45 n, 1.05 m high, then a dark strip 0.40 m high. A pale line 0.07 m high runs along the top of every panel, so along the top edge of every tier, and along the top of every dark strip. It gives 25.00, 23.55, 22.10 and 20.65, which are the four tiers' own edges in the lidar (24.9 to 25.05, 23.5, 22.1, 20.65). So each tier shows exactly one course above the next.
 
 | Tier | Rim | Outline, right half; mirror it (L) |
 |---|---|---|
@@ -192,7 +194,7 @@ Back and north walls: plain, with one upper band on each head, -285 to -258 and 
 
 ## Fixed walkways
 
-Boxes 2.4 m wide and 2.9 m high, `wall_cream`, roof `roof_grey` (L; height M). Each starts 0.5 m inside the building and ends square. One round post, 0.7 m, 1.5 m before the outer end.
+Boxes 2.4 m wide and 2.9 m high, `wall_cream`, roof `roof_grey` (L; height M). Each starts 0.5 m inside the building and ends square. One round post, 0.7 m, `pier_wall`, 6.5 m before the outer end (M, frame at 49.6 s, 1.5 m; seen on the walkway east of the front hall, the other three alike).
 
 | Walkway | From | To | Top e, falling |
 |---|---|---|---|
@@ -231,7 +233,7 @@ All L but where marked.
 |---|---|---|
 | **Glass wall** | 146.9 to 229.0, 27 bays of 3.04 m | 17.30 to 23.90; level bars at 19.0, 20.5, 22.0, 23.3 |
 | Low row of panes under it | 188.0 to 224.0, 1.5 m panes | 14.30 to 15.40 |
-| Wall below that row | 170 to 230.2 | shaded to 0.75 |
+| Wall below that row | 170 to 226.1 | shaded to 0.75 |
 | Upper window, north block | 125.5 to 143.7 | 22.00 to 23.20 |
 | Corridor window | 104.5 to 143.7, a pale post every 3.0 m | 17.80 to 19.00 |
 
@@ -258,9 +260,9 @@ Terminal B's link ends in a closed, square face at u 230.0 (its U -293.0), v -17
 
 # Footprint, neighbours and OSM ids
 
-- **Hide** way/157607670, way/1065764165, way/1065764146, way/1091758232 and way/95002423. All five are drawn in the app today, with their parts (seen for this brief).
+- **Hide** way/157607670, way/1065764165, way/1065764146, way/1091758232, way/95002423 and way/758474944. The first five are drawn in the app today, with their parts (seen for this brief). The sixth is the roof of the international building's street canopy, u 152 to 187, v 16 to 21. It stood inside the model's canopy and showed over it with flattening off.
 - **Stay drawn:** the car park, way/25356322, with its landing at the bridge; the plant block, way/95002422, u 207 to 240, v 2.5 to 21, which clears the south block by 5.6 m.
-- The model covers all five outlines.
+- The model covers all six outlines.
 
 Entry in `scenery/KSJC/manifest.json`, written by `common/manifest.py`. The other entries and `cameraPosition` stay. **The airport's `version` stays 1.2.0,** the number the hangar row brought: the row, Terminal A and the rental-car garage are published together, once.
 
@@ -270,7 +272,7 @@ Entry in `scenery/KSJC/manifest.json`, written by `common/manifest.py`. The othe
   "modelFile": "terminal-a.glb",
   "scale": 1,
   "position": { "lat": 37.3677999, "lon": -121.9285454, "height": 0, "rotation": 138.85 },
-  "replaces": ["way/157607670", "way/1065764165", "way/1065764146", "way/1091758232", "way/95002423"]
+  "replaces": ["way/157607670", "way/1065764165", "way/1065764146", "way/1091758232", "way/95002423", "way/758474944"]
 }
 ```
 
@@ -294,10 +296,10 @@ Twelve, the guide's limit. All opaque, single-sided and metallic 0. Reflection i
 | `pier_wall` | Pier, link, walkways, pier screens: the same paint with a floodlight glow | `#C9C5BC` | 0.88, 1 | 62 |
 | `metal` | Fascia, lips, canopy edges, plant | `#A6AAAC` | 0.60, 1; its level tops are painted `roof_grey` | 52 |
 | `grey_panel` | Sill, street podium, pavement | `#868A8C` | 0.85, 1 | 39 |
-| `red_panel` | Courses; strips in the image `#2B3138`, lines `#B9BDBF` | `#A18380` | 0.60, 1 | 40 on a panel, C* at most 18 |
+| `red_panel` | Courses; strips in the image `#2B3138`, lines `#E4E5E3` | `#A18380` | 0.60, 1 | 40 on a panel, C* at most 18 |
 | `tan_screen` | Screen on the front hall | `#968D83`, posts 0.80 of it | 0.90, 1 | 42, C* at most 8 |
 | `green_glass` | Upper pane, one lower pane; street bulge in `#7E9A95` | `#3F5753` | 0.15, 2.3 | 20 to 45 |
-| `dark_glass` | All other glass | `#14191C` foot to `#2A3338` head, bars `#7F858A` | 0.15, 2.3 | 14 to 45 |
+| `dark_glass` | All other glass | `#14191C` foot to `#2A3338` head, bars `#7F858A` | 0.15, 2.3. The strength 2.3 is a `specularFactor` of 0.3 times a colour of 7.667, so that glass seen along the wall does not turn white | 14 to 45 |
 | `dark_gap` | Undercroft, open bays, sheds, louvres | `#3A3C3E` | 0.90, 1 | under 30 |
 | `canopy_under` | Soffits; columns and posts by vertex colour in `#7F858A`, unlit | `#E4E5E3` | 0.70, 1 | in shade only |
 
@@ -314,9 +316,9 @@ Emissive means lit after dusk; values are linear. Sources: film of a night landi
 
 | Part | Level and tone | Basis |
 |---|---|---|
-| `pier_wall` | Floodlit by the apron masts: 0.12 of its own colour at the top of the wall falling to 0.07 at the ground, soft, neutral: (0.071, 0.067, 0.060) at the top | F; level S |
+| `pier_wall` | Floodlit by the apron masts: 0.12 of its own colour at the top of the wall falling to 0.11 at the ground, soft, neutral: (0.071, 0.067, 0.060) at the top | F; level S |
 | Pier and link glass | 0.45 warm, 70 percent lit in whole bays | F |
-| **International glass wall** | 0.60 warm, 90 percent lit, head 1.0 to foot 0.65, bars 0: the brightest part | F |
+| **International glass wall** | 0.60 warm in 90 percent of the bays and 0.40 in the rest; no bay is dark; head 1.0 to foot 0.65, bars 0: the brightest part | F |
 | Front hall, lower pane | 0.30 warm, 60 percent lit in runs of whole bays | F |
 | Front hall, upper pane | 0.05 neutral, even: (0.050, 0.047, 0.043) | S |
 | Corridor and upper window | 0.35 neutral | S |
@@ -385,7 +387,7 @@ On the GLB read back from disk, beside `measure.standard` (limit 150,000) and `h
 12. A ray along +v at u 0 and e 24 meets `tan_screen` at v -32.5; at u 42 it passes and meets `red_panel` at v -4.8.
 13. Counts: 5 pier screens, 16 units inside, 4 walkways, 2 stubs, 4 tiers, 6 skylights, 27 bays in the glass wall.
 14. Red tile: on the fourth tier strips start at 19.60, 18.15 and 16.70, within 0.03.
-15. Glow: none on `wall_cream`, `red_panel`, `tan_screen`, `roof_white`, `roof_grey`, `metal`, `dark_gap`; `pier_wall` at most 0.075 in any channel. Both glasses reflect 2.3.
+15. Glow: none on `wall_cream`, `red_panel`, `tan_screen`, `roof_white`, `roof_grey`, `metal`, `dark_gap`; `pier_wall` at most 0.075 in any channel. Both glasses reflect 2.3. The strength 2.3 is a `specularFactor` of 0.3 times a colour of 7.667, so that glass seen along the wall does not turn white.
 16. `manifest.json` after all KSJC scripts install, in any order: every earlier entry kept, `terminal-a` added, version 1.2.0, `cameraPosition` unchanged; `check_scenery.py --strict scenery/KSJC` passes.
 17. **Three gates are proved by breaking them:** move the south wall to u 229.5 (11 fails), drop the tan screen (12 fails), make the link level (8 fails).
 
@@ -397,7 +399,7 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 19. Triangles by part, build time, GLB size.
 20. In the app, sun: the targets under "Materials", each within 4 L*; `roof_white` at most 8 L* over the lightest OSM wall and never over 80.
 21. **At the joint, sun and shade:** this wall and Terminal B's link differ by at most 2 L* and 2 C*.
-22. Glass from the cab at noon L* 14 to 45, in low sun never over 65. At night no pane is brighter than a lit OSM window; pier walls L* 25 to 40 and under every lit pane; unlit white roofs under L* 17 with night darkening on.
+22. Glass from the cab at noon L* 14 to 45, the front hall's lower pane 11 to 45 since it leans out, in low sun never over 65. At night no pane is brighter than a lit OSM window; pier walls L* 25 to 40 and under every lit pane; unlit white roofs under L* 17 with night darkening on.
 23. **Movement:** from the cab at 15 degrees, stills 0.5 m and 1 m apart. Note any stripe that crawls.
 
 ## In the app
@@ -418,8 +420,25 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 
 25. Order: cab at noon, sun under 10 degrees, dusk, night with darkening on and off; 40 m, 300 m, 1 km, 3 km on bearing 229; straight down with the model off and on.
 26. Ground line all round with flattening on and off: no gap, nothing floating, no bright roof picture in the undercroft, under the link or under the canopies.
-27. None of the five OSM buildings shows. The car park still does, and the bridge meets it without a gap.
+27. None of the six OSM buildings shows. The car park still does, and the bridge meets it without a gap.
 28. The tower still passes its own view from the cab, since the airport is published as one.
+
+# Built differently
+
+| Point | Built, and why |
+|---|---|
+| Steps beside the tiers | `roof_white` tops and red walls, not `dark_glass` (NAIP 2022, walk of 2024) |
+| Skylights | 4.0 m wide, 2.65 m apart and interlocking (NAIP 2022) |
+| Front hall's short sides | Closed `metal` walls; the glass stops 0.62 m short |
+| Undercroft floor | Out to 0.9 m, not 0, still under the sill: it hides more of the white roof edge in the satellite picture |
+| Decks of the four large roofs | They fall 0.09 m within 4 m of the edge, not 0.10 m to the middle. From the cab, 1 degree above them, the slower fall drew dashes on the fascia |
+| Lower pane, front hall | `#262E33` at the foot, not `#14191C`: it leans out and mirrors the ground, and measured L* 10.8 |
+| Low row of panes under the glass wall | `green_glass` in the street bulge's colour: the film shows them pale. Unlit |
+| Shading under that row | It ends behind the southern gate stub, so that the wall keeps its paint at the joint |
+| Panel tone | White panels vary by 0.6 percent of their colour, not 1.5 L* |
+| Street canopy | A pavement under it like the kerb's, v 16.9 to 21.4 |
+| Ground floor next to the shopfront | Grey panels, not dark wall with piers (walk of 2024) |
+| Rim of the main hall over the front hall | White, not red |
 
 # UNCONFIRMED, and what is built meanwhile
 
@@ -430,5 +449,5 @@ If a count or a height here disagrees with the tables above, the tables win: rep
 | Upper pane above e 19.5: angle | Goes on at the measured slope |
 | Pane widths of the front; depth of undercroft, open bays and sheds; ground floor under the tiers; shopfront | As given |
 | True colours in clear light, airside | From the film's ratios |
-| Strength of the floodlight; how much glass is lit | 0.12 to 0.07; as in the night table |
+| Strength of the floodlight; how much glass is lit | 0.12 to 0.11; as in the night table |
 | State after March 2026 | As described. The street works until 2028 change islands and shelters, not the building. Look for newer footage before release |

@@ -71,6 +71,9 @@ const QUALIFIES_MS = PARKED_S * 1000 + RAISED_REST_SPAN_MS - 1000
 const EVENT_MS = 20_500
 const EVENT_NULL_MS = 500
 const SEEK_JUMP_MS = 3000
+// How long display time stands still, and samples of the burst reaching past it
+const STILL_MS = 20_000
+const STILL_SAMPLES = 25
 // A 3-sample burst whose end falls in a null-height gap, and the gap
 const SHORT_BURST_SAMPLES = 3
 const SHORT_BURST_GAP_FROM_MS = 22_500
@@ -236,6 +239,7 @@ interface ContactInput {
   height: number | null
   type: string
   displayTime: number
+  anchorOffsetMs: number
 }
 
 /** The interpolation hook's loop and its drawn states, for the events that act through it. */
@@ -393,6 +397,7 @@ async function run(scenario: Scenario): Promise<Frame[]> {
         height: result.heightAboveGround,
         type: scenario.type,
         displayTime: result.displayTime,
+        anchorOffsetMs: result.displayAnchorOffsetMs,
       }
       const input = scenario.input ? scenario.input(base, ms, hook) : base
       const inContact = updateContact(cs, {
@@ -402,7 +407,7 @@ async function run(scenario: Scenario): Promise<Frame[]> {
         settleRun: result.settleRun,
         raisedRestInput: result.raisedRestInput,
         bracketStartStopped: result.bracketStartStopped,
-        displayAnchorOffsetMs: result.displayAnchorOffsetMs,
+        displayAnchorOffsetMs: input.anchorOffsetMs,
       })
       const rest = provisionalRestFor(cs)
       frames.push({
@@ -472,6 +477,19 @@ function sustained(callsign: string, input?: Scenario['input'], burstFt = SUSTAI
   return { callsign, type: 'B77L', samples: [...steady(0, repeat(REST_FT, PARKED_S)), ...burst], input }
 }
 
+/**
+ * Display time standing still for `forMs` of frames from `fromMs`, its anchor offset falling by as much, so that none
+ * of those frames is a seek.
+ */
+function stoodStill(fromMs: number, forMs: number) {
+  let at: number | null = null
+  return (base: ContactInput, ms: number): ContactInput => {
+    if (ms < fromMs || ms >= fromMs + forMs) return base
+    at ??= base.displayTime
+    return { ...base, displayTime: at, anchorOffsetMs: base.anchorOffsetMs - (base.displayTime - at) }
+  }
+}
+
 /** A takeoff from a stop at `fromS` accelerating at `accelG`, lifting off at `liftoffS` and climbing at `ftPerS`. */
 function takeoff(
   restFt: number,
@@ -509,6 +527,14 @@ const repositioned = await run({
 })
 const heldFull = await run(sustained('HOLD1'))
 const heldHigh = await run(sustained('HOLD8', undefined, SUSTAINED_HIGH_FT))
+// Display time stands still from about 1 s after the exit started, as in a vNAS drop hold
+const heldStill = await run({
+  ...sustained('HOLD9', stoodStill(EVENT_MS, STILL_MS), SUSTAINED_HIGH_FT),
+  samples: [
+    ...steady(0, repeat(REST_FT, PARKED_S)),
+    ...steady(PARKED_S, repeat(SUSTAINED_HIGH_FT, STILL_SAMPLES)),
+  ],
+})
 const stol = await run({
   callsign: 'STOL1',
   type: 'PC6',
@@ -763,6 +789,15 @@ it('a stopped aircraft whose height stays above the exit keeps contact, and at 1
   const outMs = firstOutMs(heldHigh, exitMs)
   expect(outMs - (exitMs + CONTACT_HOLD_MS), 'first frame out after the hold').toBeGreaterThanOrEqual(0)
   expect(outMs - (exitMs + CONTACT_HOLD_MS), 'first frame out after the hold').toBeLessThanOrEqual(FRAME_MS + 1)
+})
+
+it('a hold keeps contact while display time stands still for 20 s and its anchor offset falls by as much', () => {
+  const exitMs = exitStartMs(heldStill, REST_FT)
+  expect(exitMs, 'exit start').toBeGreaterThan(SETTLED_MS)
+  expect(exitMs, 'display time stops inside the hold').toBeLessThan(EVENT_MS)
+  const still = between(heldStill, EVENT_MS, EVENT_MS + STILL_MS)
+  expect(still.length, 'frames while display time stands still').toBeGreaterThan((STILL_MS / FRAME_MS) * 0.9)
+  expect(outOfContact(still).length, 'frames out while display time stands still').toBe(0)
 })
 
 it('a STOL takeoff with a 3 s roll from a stop leaves contact within 1.5 s of liftoff', () => {

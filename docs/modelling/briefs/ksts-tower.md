@@ -317,7 +317,7 @@ Each stage is judged on its stills before the next begins.
 
 ## Stills
 
-**Solved** cameras go into `views.photo` as given: eye in the model's metres, yaw anticlockwise from +X. The frames lie in `X:/dev/towercab-3d.wt/tc3d-547/.tmp/dossier/work/`. That folder goes with its tree, so a missing one is taken again from its film in the dossier at the same second.
+**Solved** cameras go into `views.photo` as given: eye in the model's metres, yaw anticlockwise from +X. The frames lie in `X:/dev/towercab-3d.wt/_kept/ksts/dossier/work/`. A missing one is taken again from its film in the dossier at the same second.
 
 | Still | Camera | Compare with |
 |---|---|---|

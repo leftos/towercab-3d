@@ -386,10 +386,13 @@ Every vault runs along its ray from R 142.2, over the kerb, to R 180, over the b
 - The last 3 m at the back flatten a little: the valleys climb by 0.8 m to the edge.
 - The shell's free edge is thin. 0.15 m would do (F).
 - **Steel canopy along the kerb**, R 139.1 to 142, T 216.5 to 275.4: 6.85 m high at the road, falling to 6.2 m at the shell (L). It is a flat corrugated deck on pale steel beams. It hides the feet of the arches from the road, and only the crowns show over it.
-- **Flat strip behind**, R 180.5 to 189.6, T 237.5 to 275.2: roof 5.0 to 5.15 m (L). It roofs the baggage yard. Its south-west side is open and very dark, with carts inside.
-- **Domes**: 16 low white domes stand on that strip at R 181.5, one behind the middle of each vault from T 241.6 on (L, M).
-- **Front**: concrete columns with curved brackets at R 147.8, one in each valley, and round white posts at R 144.8 under the inner edge of the canopy, which runs on under the shell (M, 0.5 m). Then a dark glass wall with white rails, set back in the shade. How far back is not known; the laser saw only the canopy. A cross brace of two arcs stands between the last two columns in the north.
-- **North-west end**: a low block, u 124 to 142, v 90 to 113, 3 to 4.4 m high, and a shelf 4.2 to 5.25 m high along the hall's end wall (L).
+- **Flat strip behind**, R 180.5 to 189.6, T 237.5 to 275.4: roof 5.0 to 5.15 m (L). It roofs the baggage yard. Its south-west side is open and very dark, with carts inside.
+- **Its outer edge**, R 187 to 189.6, is a pale metal band; the lidar has a small step at R 186.5 to 187 (N, L).
+- **Domes**: 16 low white domes stand on that strip at R 180.7 to 181.1, one behind the middle of each vault from T 241.6 on. Each is 1.6 m long along the arc, 1.5 m wide and 0.42 m high (L).
+- **Front**: concrete columns with curved brackets at R 147.8, one in each valley, and at both ends of the canopy one round white post at R 144.8 (M, 0.5 m; [film at 34 s](../briefs/koak-terminal-1.md#night)). The other rafters run on to the columns. The canopy's deck ends at R 143.5, under the shell, with one lighter rafter between two valleys (photograph 5). A cross brace of two arcs, one piece 0.37 m deep in the middle, stands between the last two columns in the north.
+- **Behind the columns**: a dark glass wall with white rails, set back in the shade. How far back is not known; the laser saw only the canopy.
+- **North-west end**: a low block, 3.5 m wide and 23 m long, u 127 to 142, v 91 to 112, 4.45 m high and from 9.9 m on 4.1 m, a low gable 3.4 m wide between it and the strip's end, and a shelf 4.21 m high along the hall's end wall from R 160 on (L).
+- **Blue awning before that shelf**, R 148.2 to 160, reaching 2.5 m out from the end wall: 5.05 m high at the wall and falling outward by 0.30 a metre, its lower edge at about 3.75 m, open and dark below (L, N, photographs 1 and 5).
 
 ### End vault and joining blocks
 
@@ -399,7 +402,7 @@ Every vault runs along its ray from R 142.2, over the kerb, to R 180, over the b
 | Its shape, even about v -82.4 | v -94, -92, -90, -88, -86, -84, -82.5, -80, -78, -76, -74, -72 | 7.13, 7.30, 7.68, 8.34, 8.90, 9.21, 9.27, 9.12, 8.72, 8.08, 7.51, 7.22 m | L |
 | Low roof between hall and end vault | u 52 to 81.5, v -69.5 to -62 | 4.5 m | L |
 | Square block behind the hall | corners 36.0, -0.5; 36.0, 8.0; 44.0, 27.4; 63.0, 19.6; 55.0, -2.6 | 6.45 m in the west, 7.05 m along the hall | L |
-| Bridge from hall to main block | u 36 to 57, v -13 to 0 | 8.5 m, box 10.1 m at u 42 to 50 | L |
+| Bridge from hall to main block | u 36 to 58; north side v -0.6 at u 36 to -3.65 at u 58, south side v -10.7 to -14 | roof 8.6 m in the north to 8.4 m in the south, rim 8.93 m, a duct 1.5 m wide at 9.4 m along the north side, a pipe at 9.25 m across the end at the hall, box 10.15 m at u 42 to 50 | L |
 | Low roof under that bridge | u 38.6 to 56, v -24 to -13 | 4.3 m | L |
 
 ### Main block and north-west wing
@@ -413,12 +416,13 @@ Every vault runs along its ray from R 142.2, over the kerb, to R 180, over the b
 | Raised L at the concourse end | u -38.3 to -35.5, v -19.8 to 2.9, and u -45.2 to -38.3, v -19.8 to -13 | 12.6 m | L |
 | North-west wing, main roof | u -30.4 to 18.2, v 35.5 to 87, then u -20.3 to 18.2 to v 117.3 | 7.7 m along u -15, 7.15 m at the west edge, 6.6 m at the north end | L |
 | Upstand along its north end, and along the narrow part's long sides | v 117.3; u 18.2 from v 86 on; u -20.3 from v 105 on | 8.5 m | L |
-| Upper block on the wing | u 1.6 to 18.2, v 42.6 to 86 | 9.75 m | L |
+| Upper block on the wing | u 1.6 to 18.2, v 42.6 to 86 | 9.75 m, a hollow behind a rim at **11.03 m**, 0.45 m wide | L, FAA film |
+| Raised edge along the wing's west side | u -30.4, then u -20.3 from v 87 to 105 | 7.7 m | L |
 | Two plant boxes on that | u 6.2 to 9.6, v 48.7 to 59 and 70 to 80 | 12.6 and 11.6 m | L |
 | Closed corridor to the boarding bridge at gate 1, along the wing's west side | 1.2 to 2.1 m wide, from v 37 to past the north end | 5.8 m, dipping to 5.4 m at v 90, 6.6 m at v 120 | L, OSM way/1258970892 |
 
 - **The main block's roof is a grid of 7 by 7 square umbrellas,** each 10.27 m wide. The lidar shows slits 0.8 m wide and 0.9 m deep between them in all four edges, and photograph 9 of the cultural report shows such umbrellas from inside.
-- Its eaves have a pale fascia about 0.5 m deep and a dark underside that curves down to the wall (M, 0.1 m). The walls stand 3.4 m in, with a glass band from about 7.3 to 10.3 m (M, 0.3 m); the laser did not see them.
+- Its eaves have a pale fascia about 0.5 m deep, its lowest 0.1 m set back 0.08 m (M, photograph 4), and a dark underside that curves down to the wall (M, 0.1 m). The walls stand 3.4 m in, with a glass band from about 7.3 to 10.3 m (M, 0.3 m); the laser did not see them.
 - The wing is clad in blue-grey panel, only a little darker than the concourse's shaded wall, under a white roof. Its north end has one dark glass band, about 2.6 to 5.2 m high ([FAA film](https://www.youtube.com/watch?v=cj-ifgjw68w)).
 
 ### Concourse
@@ -436,7 +440,8 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 | Bay on the slanted part | u -130 to -112, 3 m out on the north side | 8.0 m | L, OSM |
 | Small bay on the north side | u -188 to -180.8, out to v 39.1 | 7.4 m | L |
 | Bay on the outer end | u -265 to -261.7, v 10.7 to 18.2 | 7.5 m | L |
-| Low block on the outer end | u -265.1 to -261.7, v 25 to 31.7 | 3.5 m | L |
+| Low block on the outer end | u -265.1 to -261.7, v 25 to 31.7 | 3.5 m, rim 3.93 m | L |
+| Raised edges: both ends, and across the roof 0.95 m beyond the outer bend | 0.3 and 0.45 m wide | straight from 8.66 m at the eaves to **10.04 m** over the ridge | L, photograph 10 |
 | **12 lamp masts** on the roof's edges | places in the [brief](../briefs/koak-terminal-1.md#lamp-masts) | 21.9 m, the tallest things here | L |
 | Narrow plant boxes across the ridge | u -239 to -235; -165.5 to -162.3; -149 to -143, turned 30 degrees; -63 to -60.2, each about 8 to 9 m long | 11.15, 10.9, 10.45 and 10.45 m | L |
 
@@ -448,6 +453,12 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 
 | Part | Measured | Build with (F) |
 |---|---|---|
+| End vault | as white as the wing's roof in the NAIP photos of 2018, 2020, 2022 and 2024 | `#E4E5E3` |
+| Three vaults, k 0, 3 and 4 from the south | 2 to 9 L\* paler than the others in the same four years | the roofs' white, a little darkened |
+| Both ends of the vaults | the last 4.5 m at the back 1.5 to 5 L\* paler than the middle, R 142 to 150 1.5 to 2.5 (NAIP) | tones along R |
+| Strip behind the hall | 1.6 to 3.4 L\* under the vaults, its outer edge 1 to 6 over it (NAIP) | `#C4C3BD`, darkened; the edge `#D0CDC6` |
+| Half-moons under the vaults' back edge | `#544D49` in shade (photograph 4, October 2022), the yard under them L\* 5 | shaded concrete wall, not a hole |
+| Awning at the north-west end | `#32507B` in shade (photograph 5); blue in the NAIP photos too | `#6F86A6` |
 | Vaults from above | `#DDDBD2` (NAIP 2024, overexposed), `#BCBFC4` (2022), `#BCBCB7` (October 2022, sun) | worn pale grey `#C4C3BD`, darker in the valleys |
 | Kerb canopy, steel | `#7E726C` in shade | pale warm grey |
 | Hall columns | `#969798` | concrete `#B5B1A8` |
@@ -455,9 +466,9 @@ A long two-storey building with a low gabled roof, bent twice. The ridge runs al
 | Concourse walls in sun | `#CACABD`, `#D1CFC2` (August 2026) | warm off-white `#CFCCC0` |
 | Main block walls | `#DCDBD1` (August 2026) | the same, a little lighter |
 | Wing walls | `#5F696A` (FAA film, tinted), beside the concourse's shaded wall at `#78787C` in the same frame | blue-grey panel `#A1ADB1` |
-| Square block's roof | `#D2D0CF` (2022) | pale tan |
+| Square block's roof | `#D2D0CF` (2022); in four NAIP years 3 to 9 L\* over the vaults, b\* 3 to 11 over the main roof | pale tan, `#CFCCC0` |
 
-- The hall is **greyer than every roof round it**. That difference shows in each picture from the air.
+- The hall is **greyer than the white roofs round it**. That difference shows in each picture from the air.
 
 ### At night
 
@@ -685,7 +696,7 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | **Hangar**: photograph 6, [Appendix H](https://www.iflyoak.com/wp-content/uploads/2024/10/Appendix-H_Cultural-Resouces-Inventory-and-Evaluation.pdf), 5 February 2018 | 37.71837, -122.21147 | 4.7 m | bearing 104.9, 13.0 up | 564, 706 x 472 | 0.5 |
 | **Enclosure, and all three**: [22 August 2022](https://commons.wikimedia.org/wiki/File:Oakland-International-Airport-Aerial.jpg), 3840-pixel copy | 37.7172, -122.2657 | 1,248 m | bearing 94.9, 14.2 down | 3310, 3840 x 2560 | 1.5 |
 | **Terminal 1, airfield side**: [film of 11 August 2026](https://www.youtube.com/watch?v=8WWYWP9Dcg8), 515 s in | 37.703203, -122.216834 | 6.7 m | bearing 22.8, 1.3 up | 4681, 3840 x 2160 | 0.1 |
-| **Terminal 1, back of the vaults**: photograph 4, [cultural report](https://ceqanet.lci.ca.gov/2021050164), October 2022 | 37.712622, -122.214694 | 13.3 m | bearing 24.4, 4.0 down | 565, 794 x 595 | -0.3 |
+| **Terminal 1, back of the vaults**: photograph 4, [cultural report](https://ceqanet.lci.ca.gov/2021050164), October 2022 | 37.712614, -122.214692 | 12.8 m | bearing 24.1, 4.0 down | 564, 794 x 595 | 0.0 |
 | **Terminal 1, kerb**: photograph 1, the same report | 37.713909, -122.213689 | 4.3 m | bearing 230.7, 6.0 up | 552, 794 x 595 | -0.8 |
 | **Twin hangars, A**: [8 October 2017](https://www.airforcebase.net/trips/wander/Oakland_NAS_CA_20171008_14.jpg) | 37.734464, -122.214813 | 3.0 m | bearing 301.7, 4.1 down | 1571, 1200 x 800 | -0.3 |
 | **Museum and Solent**: [film of 15 March 2026](https://www.youtube.com/watch?v=uwgElOkyo2Q), 20 s in | 37.732735, -122.212660 | 4.5 m | bearing 20.1, 1.4 up | 1552, 1920 x 1080 | -3.9 |
@@ -711,7 +722,7 @@ Longitude and latitude, height above sea level, focal length and image size in p
 | Date of the museum hangar | 1939 (museum), 1940 (Wikipedia), about 1941 (Port, 2001) | 1939, and it changes nothing |
 | Height of the Solent | 10.45 m published, 11.0 m to the fin tip in the lidar | lidar, since it stands on wheels |
 | Old tower on Terminal 1 | the obstacle file still lists it; the lidar and all recent views lack it | gone |
-| When the ticketing hall goes | 2030 in the plan of 2024; no start by November 2026 | open; build it |
+| When the ticketing hall goes | 2030 in the plan of 2024; no start in any source found by 27 December 2026 | open; build it |
 
 ## The owner's tower mod
 

@@ -4,6 +4,8 @@ Lessons met while building this airport's models. The facts are in the [dossier]
 
 The tower is complete and installed, and has been seen in the app by day, in low sun and at night, with terrain flattening on and off. It is the present tower; no plan to replace it is known.
 
+The old terminal and the new terminal are complete and installed too, and have been seen in the app in the same ways. What is still wrong with each stands under its "Still open".
+
 ## Control tower
 
 Built by `scripts/scenery/kmry/tower.py`: about 7,000 triangles, 0.6 MB, 12 materials, 4 images. The base building and the aerial mast are part of it. The hill, its trees and the flagpole are left out.
@@ -64,3 +66,140 @@ Built by `scripts/scenery/kmry/tower.py`: about 7,000 triangles, 0.6 MB, 12 mate
 - **Single dots stay on the inner edge of the north-west corner bar** at 300 m and a 15 degree field of view. They change with the camera's place, and none is seen at 1 km.
 - **The arms of the aerial mast fade before the corner glass:** thin grey bars on dark glass. The photo of 2020 shows them so too.
 - **South and west sides, the lit storeys and the lamp's steadiness rest on old or missing photos,** as the brief's list says.
+
+## Old terminal
+
+Built by `scripts/scenery/kmry/old_terminal.py`: about 10,000 triangles, 0.7 MB, 12 materials, 6 images. Sizes are in [its brief](briefs/kmry-terminals.md), with what the photos and the app corrected.
+
+### How it is put together
+
+- **A roof and the walls under it are one closed shape, made by `Mass`.** Each side is a *rim* or a *dive*. At a rim the roof has an edge, and the wall stands under it or behind a soffit. At a dive the roof meets a higher wall: it runs on 0.3 m into that wall and slopes away there, so no level face lies hidden behind it.
+- **Two roofs at the same height dive into each other.** Both keep their full height at the joint and fall only inside the other, so the stills show no gap. In the app two street walls end to end at u 40.3 drew a hairline, and drew it still when one ran 0.05 m in behind the other. Now one plate is the street wall of both blocks, and the line is gone from 1.7 m and 4 m up.
+- **A dive needs room for the edge of the roof beside it.** Where a side is shorter than the rim and the fall next to it, the outline crosses itself. `Mass` stops the build then; give that roof a shorter fall.
+- **Give each shape its own hidden planes.** Undersides step by 3 cm and dives by 2 cm from one shape to the next. The first build had one depth for all, and the measure for faces in one plane found 242 pairs.
+- **Two shapes that share a corner line count as badly joined.** Keep them 0.8 mm apart (`TOUCH`).
+- **Let the plate over two walls pass the end of both.** It ended 0.02 m short of the south-east block's end, and that sunlit strip drew an upright line at the corner. The block's own wall now stands 0.045 m behind its roof's edge, 0.025 m inside the plate's end; at 0.03 m the measure for faces in one plane failed.
+- **A thin roof cannot dive as far as a thick one.** The north-east part is 0.35 m thick at its edge; its top falls 0.06 m where the others fall 0.15.
+
+### What the photos corrected
+
+- **The hall's west wall is pale under a narrow dark edge.** Three frames show it: the traveller's film at 0:07 and the take-off film at the same wall. Only its street and ramp sides are dark. This is the side the controller sees.
+- **The glass corner stands in the hall's own plane,** v -18.7, not at v -20. Read on the wrong plane, every height on it came out 0.35 m too low. Its west glass ends at v -21.4, where the picture shows a wall facing the street.
+- **The main block's west wall stands 0.75 m behind its roof,** as its north wall does.
+- **The wall beside the last fin lies as deep as the windows.** It is in shade in the news film while the fins are in sun. So there are twelve windows, one between each two fins. The pale half of a bay is the fin's own side, seen aslant.
+- **Under the east ramp roof the glass reaches the soffit,** with a level bar at 3.50. The two eastern bays under the parking reach up to the fascia.
+- **The awning's front edge is at 2.98,** 0.2 m over the brief; the lidar has the same.
+- **The link's door stands beside the hall,** and a closed parapet comes down with the stair in front of the hall's corner.
+- **Lidar of 2018 is not today's roof plant.** One box on the north-east roof is lower now, another narrower.
+
+### Measuring it
+
+- **Lay the edges of the shaded still over the photo, not the outline alone.** The corners the brief gives fitted within 2 pixels while the glass corner stood 1.3 m off and the fins had a window too many.
+- **A height read from a photo is only as good as the plane it is read on.** Check the plane first with a corner that two walls share.
+- **A film has lens distortion.** Two frames of one turning camera, solved together with one distortion term and points tied between them, moved the fins 1.3 to 1.7 m and halved the bay window. A camera that fits four corners in the middle of a picture says nothing about its edges.
+- **On the lidar, half the returns lie within 0.16 m of the roofs,** not the 0.05 hoped for. The model is the lower one nearly everywhere: the brief lets each deck fall 0.10 m to its middle, and a deck has to lie 0.05 m under its rim, which costs the main block another 0.08. The tilted decks cost 0.02 more: with the fall to the middle it was 0.13.
+- **The parking wall is 0.25 m higher than in the film** and its edge toward the ramp about 11 pixels higher at the far east end. Built as the brief has it.
+- **The far-east ramp roof shows 1 m more of its neighbour's end wall than the film.** The lidar agrees with the model, so it stays.
+
+### Seen in the app
+
+- **A level roof far behind a wall shows through it at 1 km.** Left level from 3 m in, the hall's deck drew a pale line across the whole dark wall. A ray through that pixel met the wall first and the deck some 15 m behind it.
+- **Tilt the whole deck away from the viewer.** The wide roofs first fell all the way to their middle, at 0.009 to 0.014, more than the camera looks down on them. The short pieces near both ends were the deck's side slopes, level along the line of sight. A deck must fall away from the viewer at its sides too, so the whole deck is tilted.
+- **A deck shows through when it leans less than the camera looks down.** From the cab the west canopy's deck, falling 0.10 m over 2.4 m, drew a dash through the canopy's end. Over 1.2 m it draws none.
+- **A soffit a little above its band's foot shows through the band** to an eye at its own height. Make it level with the foot.
+- **A joint between two walls inside a pane shows as a hairline.** Put a bar on it.
+- **Turn the hidden head of a post away from every eye, also from below.** The fins' heads, inside the low wing's slab, leaned 8.5 degrees to the street. An eye 3 m up and 30 m off saw them 1.6 degrees off edge-on, and each drew a dot through the fascia. They lean to the west by 27 degrees now, and no dot is left.
+- **Check a hidden head against the deck above it, not the rim.** The low wing's deck lies at 6.72 behind its edge, so fins 6.75 high came 3 cm out of the roof; only the still with flattening off, from 29 m up, showed it. No measure looks for it.
+- **Trace a dash before mending it.** A ray through its pixel, listing every face it meets in the finished GLB, tells a hidden face from a real edge. The dash on the hall's west wall is real: it is the sunlit rim of the block in front of it.
+- **The white duct was a block.** The lidar has a rim round a lower roof there, and the canopy's roof below. Built down to that roof in the wall's paint, it no longer floats.
+- **The yard's side wall read as a loose post.** The take-off film shows no wall of that height, so it is now as low as the yard's own.
+- **The hidden level faces left on purpose were looked at** and draw no line: floors under the east canopy and in the bays, the yard fence's top rail, the screens' foot rails, the treads of the deck's stair, the undersides of plant. The stair under the east canopy shows one short dash on its underside at 3 m eye height, not traced to a face.
+- **White paint on a level top mirrors the sky at a slant.** From 300 m and 40 m up the plant's tops were near white at roughness 0.60; at 0.90, as `white_top`, they measure L\* 70.
+- **`dark_gap` seen from above needs less reflection.** At 1 the canopy's floor measured L\* 22 and blue; at 0.3 it is 13.
+- **The ground is where the brief has it:** 23.30 m at the origin with terrain flattening on and 21.31 with it off, and equal at four more points.
+- **With flattening off the hill rises over the street east of the building.** Cameras at u 125 and u 75, 5 m up, stood inside it, so the foot of that end was not seen then.
+
+| Part, by day | L\* measured | Brief |
+|---|---|---|
+| Pale walls, sun; shade | 67; 29.5 to 31 | 62 to 68; 28 to 38 |
+| Canopy bands, sun | 60 to 61 | 57 to 62 |
+| Hall, sun; shade | 41 to 44; 14 | 35 to 41; 8 to 15 |
+| Awning, sun | 23; from the cab 27 | 22 to 28 |
+| Wall under the west canopy | 55 to 57, its band 60 | 54 to 59 |
+| Ramp bands, shade | 23 | 16 to 24 |
+| Roofs; deck; parking | 60; 58; 47 | 58 to 64; 56 to 62; 44 to 50 |
+| Glass, ramp side; street side from the cab | 13; 44 | 12 to 45 |
+
+- **One paint at two slants measures 4 L\* apart.** The awning reads 23 from the street and 27 from the cab, so `#544A4B`, worked out for both, came out at 28.2 from the cab and `#514748` took its place.
+- **Four wall paints were darkened once after stills:** the first figures of the brief came out 3 to 10 L\* too light in sun. From the cab the hall now stands 23 under the pale walls. The lightest OSM wall facing the same way measures 68, so the pale walls do not stand out.
+- **At night with darkening on:** pale walls L\* 11, roofs 14, the hall 4, under the 5 to 12 asked for, and unlit glass 2, under the look guide's 3 to 12. Lit panes measure 42 to 67, and the brightest lit OSM window in the same still 79.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Sheet of marks | `wall_pale`, `band_warm`, `panel_grey`, `parking` | Strips that wrap along the wall: joints, gaps of the parking wall, ribs, stone courses, louvres, slats; the parking's stalls |
+| Hall's sheet | `hall_grey` | The name, the level joint, plain paint |
+| Glass, colour and light | `glass` | One pane of each kind with its bars, lit and dark |
+| Roof seams, colour and relief | `roof_pale` | A seam every 3 m |
+
+- **A pane takes its bars from the picture,** so `panes()` spreads one drawing over each cell. Panes are counted by the bars between them.
+- **Read the phase of a joint, not only its step.** Seven to twelve joints in a solved photo, laid on the wall's plane, agree within a few centimetres on where the first one falls. Each roof edge has its own start.
+- **The gate for the name reads letters.** It compares the first and the last letter in the file with every letter of the name, mirrored ones too, so a mirrored name fails.
+
+### Still open
+
+- **The glass corner south of v -21.4.** NAIP 2024 has a roof there; the news film of 2025 shows a sunlit wall facing the street at v -21.4. Built as a closed pale wall to v -23.4.
+- **One upright tick on the wall behind the east canopy,** seen from the street. Not traced.
+- **The low wing's ramp side behind the tents.** A door and three panes are measured, u -8.7 to -14.4; west of that the wall is plain.
+
+## New terminal
+
+Built by `scripts/scenery/kmry/new_terminal.py`: about 4,500 triangles, 0.3 MB, 7 materials, 5 images. It is the building of 12 November 2026, closed, finished and unlit. Sizes are in [its brief](briefs/kmry-terminals.md).
+
+### How it is put together
+
+- **It uses `common/shell.py` with the old terminal.** A script gives that file its drawn ground and its `Rules` for roof edges once, and builds with `mass`, `block` and `edge`.
+- **Let one shape stand in another instead of ending two at one line.** The low block's edge stands 0.6 m in over the black box, the raised roof's walls go down to the ground, and each retaining wall runs into the building's end.
+- **One plate is the concrete base of the whole south side.** Three walls end to end drew a line at both corners of the courtyard. A plate 0.025 m in front still showed them from 90 m; at 0.12 m they are gone.
+- **Three traps of `Mass`, each stopped by the build or a gate.** A `taper` as wide as the rim folds the end of a dive and leaves open edges: the terrace has 0.45 beside a rim of 0.5. A second fall that ends along a dive needs a corner in the outline there. A slab 0.45 m thick has room for 0.07 m of fall beside its dive.
+- **A lower deck can open a slit in the wall beside it.** The black box's soffit climbs to 3.38 at its back; with the terrace's deck at 3.34 there, the undercroft showed through the box's west wall. A plate behind that wall closes it.
+
+### What the photos corrected
+
+- **The terrace's front beam is black,** in line with the box's panels (photo 154); the brief has concrete.
+- **Window D has braces too,** in its western 18 panes (photo 154). At 1.5 times the glass the app showed none, so they are 2.5 times.
+- **The box's north-east corner is black down to its foot** (photo 160), and the concrete retaining wall goes on 1.6 m under it, to u 77.5.
+- **The undercroft's walls stand 0.3 m back,** at v -3.1, their piers 0.15 m (photos 154 and 157); the brief had 0.8 m.
+- **Eight of the ten columns stand 2 m farther east** than the brief had them: read on the ground line of three photos, within 1 m.
+- **The groove in the retaining walls runs 1.0 m under the top,** not 0.55 (photos 154 and 160).
+
+### Seen in the app
+
+- **A hidden face shows when it is seen nearly edge-on close behind a wall.** The app takes a pixel's depth at its middle. It shows while the angle to the line of sight is above 0 and under d / (2 f b): d the distance, b how far behind the wall it begins, f 1663 pixels at 60 degrees and 7292 at 15. So: a steep drop behind the rim, a deck that begins 1.5 m back, and a fall greater than the cab's look down.
+
+  The stills confirm it. The three big roofs have a rim 1.0 m wide that falls 0.166, a drop from 1.2 to 1.5 m, and a deck that falls 0.008 a metre away from the cab, which looks down on it by 0.0032. All dashes the rule traced on both terminals are gone, and so are two upright lines.
+- **With terrain flattening off the cab's eye stands 10.3 m higher over this building,** 19.8 m over its origin, and looks down on the roofs by 0.022. Decks that lean 0.008 then show as five dashes, 7 to 10 pixels long, on the west end at 15 degrees. A fall of 0.023 over 12 m would end most of them by the same rule, and draw more from an eye 2 m higher.
+- **A sliver of deck that is really in sight draws the same dots as a hidden one.** From still 13 the last 0.03 m of the east canopy's deck showed over its edge. The canopies fall 0.014 over 5 m, which hides it.
+- **The ground is where the brief has it:** 27.16 m at the origin with terrain flattening on, 30.74 with it off, and equal at four more points.
+- **At noon the west end is in shade,** so black and white stand 23 L\* apart from the cab; the brief asks for 20 then and 30 at dusk. At dusk they stand 36 apart.
+- **In late December the app is dark at 17:00;** dusk stills were taken at 16.6 hours.
+
+| Part | L\* measured | Brief |
+|---|---|---|
+| White panels, sun; shade | 72; 34 | 65 to 73; 32 to 42 |
+| Black panels, sun; shade | 32; 11 | 27 to 33; 5 to 12 |
+| Concrete, sun; shade | 55; 21 | 51 to 57; 19 to 28 |
+| Pale metal, sun | 63 | 58 to 63 |
+| Roofs | 68 | 67 to 73 |
+| Glass; undercroft | 13; 6 | 12 to 45; under 30 |
+| Night, darkening on: white; roofs; glass | 13; 15 to 17; 2 | 11 to 17; 11 to 17; 2 to 12 |
+
+- **Four paints were darkened once after stills:** `black_panel` to `#606365`, `white_panel` to `#D4D5D3`, `concrete` to `#A7A39B`, `pale_metal` to `#B6B8B9`.
+
+### Still open
+
+- **Five dashes on the west end from the cab at 15 degrees with terrain flattening off,** on the walls under the roof edges and on the base below the terrace. With it on, only dots of 1 or 2 pixels are left.
+- **The decks lie up to 0.56 m under the brief's levels** at their far ends, the price of the two falls.
+- **The west end of the black box and the start of the west wall** stand about 1 m farther west in photo 154, 17 pixels in still 15. Only that photo shows them; check on the next NAIP photo.
+- **Place and wall ends are good to 2 to 4 m and 10 m.** Check them on the next NAIP photo, and finish the model from photos once the building opens.

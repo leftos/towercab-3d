@@ -129,7 +129,14 @@ interface TerrainCorrectionState {
    * while the aircraft has no resting height or into contact over a raised rest, by a smoothstep over
    * DROP_CONTACT_EASE_MS of display time from `easeStartedAt`
    */
-  transition: { source: number; target: number; progress: number; easeStartedAt: number | null } | null
+  transition: {
+    source: number
+    target: number
+    progress: number
+    easeStartedAt: number | null
+    /** `easeStartedAt` as the transition began, which no restart moves */
+    firstStartedAt: number | null
+  } | null
   prevCorrectedHeight: number
 }
 
@@ -396,7 +403,8 @@ export function provisionalRestFor(callsign: string): number | null {
 /**
  * An aircraft's contact hold at this frame. On a seek (`isSeek`) the hold restarts as at first sight, not armable on its
  * first frame. A seek back also clears the raised rest and what is taken off the drawn height; a jump forward (frames
- * missed in a hidden window, a replay skipped ahead) keeps both. A move of display time's own keeps the hold too.
+ * missed in a hidden window, a replay skipped ahead) keeps both. A move of display time's own keeps the hold too. The hold
+ * counts display time, so it follows display time where that jumps, slows or stands still.
  */
 function contactHoldAt(callsign: string, frame: ContactFrame): ContactHoldState {
   const time = frame.displayTime
@@ -1457,31 +1465,8 @@ function isOutsideDrawRadius(state: TimelineInterpolationResult, range: DrawRang
   return calculateDistanceNM(range.latitude, range.longitude, state.latitude, state.longitude) > range.radiusNM
 }
 
-function runInterpolationFrame() {
-  performanceMonitor.startTimer('interpolation')
-
-  // Get timing and mode info from unified source (handles live vs replay mode)
-  const source = getAircraftDataSource()
-
-  // Use source timestamp as "now" - for live mode this is Date.now(),
-  // for replay mode this is calculated based on segment progress
-  const now = source.timestamp
-
-  // Track frame timing for diagnostics
-  sharedLastInterpolationTimeRef.current = now
-
-  const statesMap = sharedInterpolatedStates
-
-  // Track which callsigns are still active
-  const activeCallsigns = new Set<string>()
-
-  const orientationEnabled = sharedOrientationEnabledRef.current
-  const orientationIntensity = sharedOrientationIntensityRef.current
-
-  // ============================================================================
-  // MODE CHANGE DETECTION - Load replay data into timeline when entering replay
-  // ============================================================================
-  const currentMode = source.playbackMode
+/** Entering or leaving a playback mode: restart what the last mode's frames built up. */
+function handlePlaybackModeChange(currentMode: ReturnType<typeof getAircraftDataSource>['playbackMode']): void {
   const previousMode = sharedLastPlaybackModeRef.current
 
   noteOtherTraffic(currentMode !== previousMode)
@@ -1492,6 +1477,8 @@ function runInterpolationFrame() {
     // Entering or leaving replay is a seek: contact and what is taken off the drawn height restart as at first sight,
     // not from the last live frame's
     for (const state of sharedInterpolatedStates.values()) state.inContact = null
+    // A running ease belongs to the last mode's display time
+    for (const state of sharedTerrainStateRef.current.values()) state.transition = null
     sharedContactStateRef.current.clear()
     sharedLaneBStateRef.current.clear()
     sharedTypeRestConfirmedRef.current.clear()
@@ -1516,49 +1503,88 @@ function runInterpolationFrame() {
     // Note: Returning to live from buffer replay doesn't need to clear -
     // the timeline still has valid live observations
   }
+}
 
-  // ============================================================================
-  // UNIFIED TIMELINE-BASED INTERPOLATION (both main app and insets)
-  // ============================================================================
-  // Use the timeline store for smooth position interpolation:
+/** Whether the frame draws an aircraft the timeline store worked out. */
+function isDrawnThisFrame(callsign: string, timeline: TimelineInterpolationResult, range: DrawRange | null): boolean {
+  // Skip aircraft with fewer than 2 observations - we need at least 2 data points
+  // to interpolate smoothly. Aircraft will "spawn in" once they have enough data.
+  // Exception: Allow stopped aircraft (groundspeed < STOPPED_SPEED_KTS) with only
+  // 1 observation. vNAS doesn't send updates for stationary aircraft, so they would
+  // otherwise never appear. Since they're not moving, interpolation isn't needed -
+  // their VATSIM position is valid as-is. The reported speed decides, not the held groundspeed of 0, so an
+  // aircraft first seen moving is not drawn held and then hidden when display time passes its first report. An
+  // aircraft a vNAS drop holds is drawn at the hold's point, the only sample in its drawn list until a newer arrives.
+  // One the previous frame drew stays drawn with the single report a vNAS drop leaves it: the store eases it there.
+  const isLoneMovingReport = timeline.observationCount < 2 && timeline.reportedGroundspeed >= STOPPED_SPEED_KTS
+  if (isLoneMovingReport && !timeline.heldAtDrop && !sharedInterpolatedStates.has(callsign)) return false
+
+  // Still require at least 1 observation
+  if (timeline.observationCount < 1) return false
+
+  // Skip aircraft drawn outside the user-configured range: the store works out a margin beyond it
+  return !(range && isOutsideDrawRadius(timeline, range))
+}
+
+/** Update an entry field by field, to avoid object allocation. */
+function updateStateInPlace(existing: InterpolatedAircraftState, interpolated: InterpolatedAircraftState): void {
+  existing.callsign = interpolated.callsign
+  existing.cid = interpolated.cid
+  existing.transponder = interpolated.transponder
+  existing.interpolatedLatitude = interpolated.interpolatedLatitude
+  existing.interpolatedLongitude = interpolated.interpolatedLongitude
+  existing.interpolatedAltitude = interpolated.interpolatedAltitude
+  existing.reportedAltitude = interpolated.reportedAltitude
+  existing.interpolatedGroundspeed = interpolated.interpolatedGroundspeed
+  existing.interpolatedHeading = interpolated.interpolatedHeading
+  existing.interpolatedPitch = interpolated.interpolatedPitch
+  existing.interpolatedRoll = interpolated.interpolatedRoll
+  existing.aircraftType = interpolated.aircraftType
+  existing.departure = interpolated.departure
+  existing.arrival = interpolated.arrival
+  existing.isInterpolated = interpolated.isInterpolated
+  existing.verticalRate = interpolated.verticalRate
+  existing.turnRate = interpolated.turnRate
+  existing.acceleration = interpolated.acceleration
+  existing.track = interpolated.track
+  existing.timestamp = interpolated.timestamp
+  existing.displayDelay = interpolated.displayDelay
+  existing.displayTime = interpolated.displayTime
+  existing.isOnGround = interpolated.isOnGround
+  existing.reportedAirborne = interpolated.reportedAirborne
+  existing.heightAboveGround = interpolated.heightAboveGround
+  existing.sourceGroundHeight = interpolated.sourceGroundHeight
+  existing.sourceGroundIsCurrent = interpolated.sourceGroundIsCurrent
+  existing.inContact = interpolated.inContact
+  existing.groundBlendWeight = interpolated.groundBlendWeight
+  existing.groundBlendDescending = interpolated.groundBlendDescending
+  existing.isReplay = interpolated.isReplay
+}
+
+/**
+ * Write the timeline store's states at the source's time into the shared map, adding each drawn callsign to
+ * `activeCallsigns`.
+ */
+function collectTimelineStates(
+  source: ReturnType<typeof getAircraftDataSource>,
+  now: number,
+  activeCallsigns: Set<string>,
+  orientationEnabled: boolean,
+  orientationIntensity: number,
+): void {
+  // The timeline store handles interpolation uniformly for all sources:
   // - Main app: Uses VATSIM/vNAS/RealTraffic with source-specific display delays
   // - Insets: Uses broadcast observations (fed from useBroadcastAircraft)
   // - Buffer replay: Scrubs through existing timeline with virtual "now" time
   // - Imported replay: Uses loaded snapshots with zero display delay
-  //
-  // The timeline store handles interpolation uniformly for all sources.
-
-  // Get interpolated states from timeline store. With no reference position (no airport selected yet) nothing is
-  // drawn, so nothing is worked out
+  // With no reference position (no airport selected yet) nothing is drawn, so nothing is worked out
   const range = currentDrawRange()
   const timelineStates: Map<string, TimelineInterpolationResult> = range
     ? useAircraftTimelineStore.getState().getInterpolatedStates(now, range)
     : new Map()
 
   for (const [callsign, timeline] of timelineStates) {
-    // Skip aircraft with fewer than 2 observations - we need at least 2 data points
-    // to interpolate smoothly. Aircraft will "spawn in" once they have enough data.
-    // Exception: Allow stopped aircraft (groundspeed < STOPPED_SPEED_KTS) with only
-    // 1 observation. vNAS doesn't send updates for stationary aircraft, so they would
-    // otherwise never appear. Since they're not moving, interpolation isn't needed -
-    // their VATSIM position is valid as-is. The reported speed decides, not the held groundspeed of 0, so an
-    // aircraft first seen moving is not drawn held and then hidden when display time passes its first report. An
-    // aircraft a vNAS drop holds is drawn at the hold's point, the only sample in its drawn list until a newer arrives.
-    // One the previous frame drew stays drawn with the single report a vNAS drop leaves it: the store eases it there.
-    const isLoneMovingReport = timeline.observationCount < 2 && timeline.reportedGroundspeed >= STOPPED_SPEED_KTS
-    if (isLoneMovingReport && !timeline.heldAtDrop && !statesMap.has(callsign)) {
-      continue
-    }
-
-    // Still require at least 1 observation
-    if (timeline.observationCount < 1) {
-      continue
-    }
-
-    // Skip aircraft drawn outside the user-configured range: the store works out a margin beyond it
-    if (range && isOutsideDrawRadius(timeline, range)) {
-      continue
-    }
+    if (!isDrawnThisFrame(callsign, timeline, range)) continue
 
     activeCallsigns.add(callsign)
 
@@ -1568,418 +1594,504 @@ function runInterpolationFrame() {
     const interpolated = timelineToInterpolatedState(timeline, now, orientationEnabled, orientationIntensity, isReplay)
 
     // Reuse existing entry or create new one
-    const existing = statesMap.get(callsign)
+    const existing = sharedInterpolatedStates.get(callsign)
     if (existing) {
-      // Update in place to avoid object allocation
-      existing.callsign = interpolated.callsign
-      existing.cid = interpolated.cid
-      existing.transponder = interpolated.transponder
-      existing.interpolatedLatitude = interpolated.interpolatedLatitude
-      existing.interpolatedLongitude = interpolated.interpolatedLongitude
-      existing.interpolatedAltitude = interpolated.interpolatedAltitude
-      existing.reportedAltitude = interpolated.reportedAltitude
-      existing.interpolatedGroundspeed = interpolated.interpolatedGroundspeed
-      existing.interpolatedHeading = interpolated.interpolatedHeading
-      existing.interpolatedPitch = interpolated.interpolatedPitch
-      existing.interpolatedRoll = interpolated.interpolatedRoll
-      existing.aircraftType = interpolated.aircraftType
-      existing.departure = interpolated.departure
-      existing.arrival = interpolated.arrival
-      existing.isInterpolated = interpolated.isInterpolated
-      existing.verticalRate = interpolated.verticalRate
-      existing.turnRate = interpolated.turnRate
-      existing.acceleration = interpolated.acceleration
-      existing.track = interpolated.track
-      existing.timestamp = interpolated.timestamp
-      existing.displayDelay = interpolated.displayDelay
-      existing.displayTime = interpolated.displayTime
-      existing.isOnGround = interpolated.isOnGround
-      existing.reportedAirborne = interpolated.reportedAirborne
-      existing.heightAboveGround = interpolated.heightAboveGround
-      existing.sourceGroundHeight = interpolated.sourceGroundHeight
-      existing.sourceGroundIsCurrent = interpolated.sourceGroundIsCurrent
-      existing.inContact = interpolated.inContact
-      existing.groundBlendWeight = interpolated.groundBlendWeight
-      existing.groundBlendDescending = interpolated.groundBlendDescending
-      existing.isReplay = interpolated.isReplay
+      updateStateInPlace(existing, interpolated)
     } else {
-      statesMap.set(callsign, interpolated)
+      sharedInterpolatedStates.set(callsign, interpolated)
     }
   }
+}
 
-  // Update frame timestamp for rate calculations
-  sharedTimelineLastFrameTimeRef.current = now
+/**
+ * What the height and attitude stages of one aircraft hand on to each other. One object, reused for every aircraft and
+ * frame; each field is written before it is read.
+ */
+const sharedHeightPass = {
+  /** Ellipsoidal (from Cesium) */
+  sampledTerrainHeight: undefined as number | undefined,
+  terrainSlopeDegrees: 0,
+  restOffset: 0,
+  reportedEllipsoidHeight: 0,
+  drawnReportedHeight: 0,
+  altitudeAGL: 0,
+  terrainClampedHeight: 0,
+  reportedHeightWithOffset: 0,
+  groundBlendWeight: 0,
+  groundBlendDescending: false,
+  targetHeight: 0,
+  shouldClampToTerrain: false,
+}
 
-  // ============================================================================
-  // TERRAIN CORRECTION AND FLARE PITCH (applies to ALL aircraft)
-  // ============================================================================
+type HeightPass = typeof sharedHeightPass
 
-  for (const callsign of activeCallsigns) {
-    // Apply terrain correction to aircraft altitude
-    // This ensures consistent height across all rendering (models, labels, etc.)
-    const entry = statesMap.get(callsign)
-    if (!entry) continue // Safety check
-    // Aircraft altitude is already in ellipsoidal coordinates (converted in vatsimStore/RealTrafficService)
-    const reportedEllipsoidHeight = entry.interpolatedAltitude
-    const groundElevationMetersMsl = sharedGroundElevationMetersRef.current
-
-    // Get or create consolidated terrain state for this aircraft
-    let terrainState = sharedTerrainStateRef.current.get(callsign)
-    if (!terrainState) {
-      terrainState = {
-        smoothedTerrainHeight: 0,
-        prevClampState: startsClamped(entry),
-        transition: null,
-        prevCorrectedHeight: entry.interpolatedAltitude,
-      }
-      sharedTerrainStateRef.current.set(callsign, terrainState)
+/** An aircraft's terrain correction state, created on first sight. */
+function terrainStateFor(callsign: string, entry: InterpolatedAircraftState): TerrainCorrectionState {
+  let terrainState = sharedTerrainStateRef.current.get(callsign)
+  if (!terrainState) {
+    terrainState = {
+      smoothedTerrainHeight: 0,
+      prevClampState: startsClamped(entry),
+      transition: null,
+      prevCorrectedHeight: entry.interpolatedAltitude,
     }
+    sharedTerrainStateRef.current.set(callsign, terrainState)
+  }
+  return terrainState
+}
 
-    // Get terrain data - sampledTerrainHeight is in ellipsoidal coordinates (from Cesium)
-    const terrainDataForAircraft = terrainSampleFor(entry)
-    const sampledTerrainHeight = terrainDataForAircraft?.height
-    const terrainSlopeDegrees = terrainDataForAircraft?.slopeDegrees ?? 0
+/** The terrain sample, what is taken off the reported height, and the height above ground. */
+function measureAboveGround(callsign: string, entry: InterpolatedAircraftState, now: number, pass: HeightPass): void {
+  // Aircraft altitude is already in ellipsoidal coordinates (converted in vatsimStore/RealTrafficService)
+  pass.reportedEllipsoidHeight = entry.interpolatedAltitude
+  const groundElevationMetersMsl = sharedGroundElevationMetersRef.current
 
-    // A source with a height above ground reports a reference point its resting height above the wheels:
-    // out of contact the aircraft is drawn that much lower, so its wheels sit at their true height
-    // (a hovering type at its height over the sampled terrain)
-    const restOffset = reportedOffset(callsign, entry, now, sampledTerrainHeight)
-    const drawnReportedHeight = reportedEllipsoidHeight - restOffset
+  const terrainDataForAircraft = terrainSampleFor(entry)
+  const sampledTerrainHeight = terrainDataForAircraft?.height
+  pass.sampledTerrainHeight = sampledTerrainHeight
+  pass.terrainSlopeDegrees = terrainDataForAircraft?.slopeDegrees ?? 0
 
-    // Calculate altitude above ground level (AGL) for ground detection
-    // Use terrain sample if available, otherwise convert MSL ground elevation to ellipsoidal
-    const altitudeAGL =
-      sampledTerrainHeight !== undefined
-        ? drawnReportedHeight - sampledTerrainHeight
-        : drawnReportedHeight -
-          geoidService.mslToEllipsoidal(
-            entry.interpolatedLatitude,
-            entry.interpolatedLongitude,
-            groundElevationMetersMsl,
-          )
+  // A source with a height above ground reports a reference point its resting height above the wheels:
+  // out of contact the aircraft is drawn that much lower, so its wheels sit at their true height
+  // (a hovering type at its height over the sampled terrain)
+  pass.restOffset = reportedOffset(callsign, entry, now, sampledTerrainHeight)
+  pass.drawnReportedHeight = pass.reportedEllipsoidHeight - pass.restOffset
 
-    // ========================================================================
-    // PROGRESSIVE LANDING/DEPARTURE BLENDING
-    // ========================================================================
-    // Instead of binary ground/air clamping, we progressively blend between
-    // terrain-clamped height and reported altitude based on:
-    // - Landing: descending aircraft blend toward terrain starting at 50m AGL
-    // - Departure: low aircraft blend toward reported as altitude increases
-    // This eliminates the visual "pop" when crossing altitude thresholds.
+  // Use terrain sample if available, otherwise convert MSL ground elevation to ellipsoidal
+  pass.altitudeAGL =
+    sampledTerrainHeight !== undefined
+      ? pass.drawnReportedHeight - sampledTerrainHeight
+      : pass.drawnReportedHeight -
+        geoidService.mslToEllipsoidal(entry.interpolatedLatitude, entry.interpolatedLongitude, groundElevationMetersMsl)
+}
 
-    // Get vertical rate for landing detection (m/min, negative = descending)
-    const verticalRate = entry.verticalRate ?? 0
-
-    // Calculate both terrain-clamped and reported heights
-    let terrainClampedHeight: number
-
-    // Update smoothed terrain height when we have terrain data
-    if (sampledTerrainHeight !== undefined) {
-      if (terrainState.smoothedTerrainHeight === 0) {
-        terrainState.smoothedTerrainHeight = sampledTerrainHeight
-      }
-      terrainState.smoothedTerrainHeight +=
-        (sampledTerrainHeight - terrainState.smoothedTerrainHeight) * TERRAIN_SMOOTHING_LERP_FACTOR
-      terrainClampedHeight = terrainState.smoothedTerrainHeight + GROUND_AIRCRAFT_TERRAIN_OFFSET
-    } else {
-      // Fallback: use MSL ground elevation
-      const groundEllipsoidHeight = geoidService.mslToEllipsoidal(
-        entry.interpolatedLatitude,
-        entry.interpolatedLongitude,
-        groundElevationMetersMsl,
-      )
-      terrainClampedHeight = groundEllipsoidHeight + GROUND_AIRCRAFT_TERRAIN_OFFSET
+/** The terrain-clamped height, smoothing the sampled terrain into the aircraft's state. */
+function terrainClampHeight(
+  entry: InterpolatedAircraftState,
+  terrainState: TerrainCorrectionState,
+  sampledTerrainHeight: number | undefined,
+): number {
+  if (sampledTerrainHeight !== undefined) {
+    if (terrainState.smoothedTerrainHeight === 0) {
+      terrainState.smoothedTerrainHeight = sampledTerrainHeight
     }
+    terrainState.smoothedTerrainHeight +=
+      (sampledTerrainHeight - terrainState.smoothedTerrainHeight) * TERRAIN_SMOOTHING_LERP_FACTOR
+    return terrainState.smoothedTerrainHeight + GROUND_AIRCRAFT_TERRAIN_OFFSET
+  }
+  // Fallback: use MSL ground elevation
+  const groundEllipsoidHeight = geoidService.mslToEllipsoidal(
+    entry.interpolatedLatitude,
+    entry.interpolatedLongitude,
+    sharedGroundElevationMetersRef.current,
+  )
+  return groundEllipsoidHeight + GROUND_AIRCRAFT_TERRAIN_OFFSET
+}
 
-    // Airborne aircraft are drawn at their reported (already ellipsoidal) altitude. Near the ground the
-    // ground offset fades out over the first 30 m AGL so the hand-off from the terrain clamp is continuous.
-    let flyingOffset = 0
-    if (sampledTerrainHeight !== undefined) {
-      const transitionProgress = Math.min(1.0, Math.max(0, altitudeAGL / 30))
-      flyingOffset = GROUND_AIRCRAFT_TERRAIN_OFFSET * (1 - transitionProgress)
-    }
-    const reportedHeightWithOffset = drawnReportedHeight + flyingOffset
+/** The two heights the ground blend is between: terrain-clamped and reported. */
+function measureCandidateHeights(
+  entry: InterpolatedAircraftState,
+  terrainState: TerrainCorrectionState,
+  pass: HeightPass,
+): void {
+  pass.terrainClampedHeight = terrainClampHeight(entry, terrainState, pass.sampledTerrainHeight)
 
-    // Determine ground blend weight (0 = fully airborne/reported, 1 = fully on terrain)
-    let groundBlendWeight: number
-    let groundBlendDescending = false
+  // Airborne aircraft are drawn at their reported (already ellipsoidal) altitude. Near the ground the
+  // ground offset fades out over the first 30 m AGL so the hand-off from the terrain clamp is continuous.
+  let flyingOffset = 0
+  if (pass.sampledTerrainHeight !== undefined) {
+    const transitionProgress = Math.min(1.0, Math.max(0, pass.altitudeAGL / 30))
+    flyingOffset = GROUND_AIRCRAFT_TERRAIN_OFFSET * (1 - transitionProgress)
+  }
+  pass.reportedHeightWithOffset = pass.drawnReportedHeight + flyingOffset
+}
 
-    if (isSlowOnGround(entry)) {
-      // Very low speed = on the ground, full terrain clamping
-      groundBlendWeight = 1.0
-    } else if (entry.heightAboveGround !== null) {
-      // The source reports its height above ground: on the sampled terrain in contact, at the reported height
-      // otherwise (kept above the terrain). Without a terrain sample the reported height stands, since the
-      // reference airport's elevation may not be the field the aircraft is on. The landing and departure blends
-      // below are for sources without that height.
-      const sampled = sampledTerrainHeight !== undefined
-      const terrainAboveReported = sampled && terrainClampedHeight > reportedHeightWithOffset
-      groundBlendWeight = sampled && (entry.inContact || terrainAboveReported) ? 1.0 : 0
-    } else if (entry.isOnGround === true && sampledTerrainHeight !== undefined) {
-      // Source ground flag (RealTraffic's ADS-B ground bit) confirms aircraft is on ground - trust it over computed AGL
-      // This is more reliable than altitude-based detection when MSL/ellipsoidal conversion has errors
-      groundBlendWeight = 1.0
-    } else if (sampledTerrainHeight !== undefined && terrainClampedHeight > reportedHeightWithOffset) {
-      // Terrain higher than reported = prevent going underground
-      groundBlendWeight = 1.0
-    } else if (entry.isOnGround === false && altitudeAGL >= DEPARTURE_BLEND_END_AGL) {
-      // Source ground flag confirms aircraft is airborne AND well above ground
-      // Skip progressive blending - trust reported altitude fully
-      groundBlendWeight = 0
-    } else if (entry.isOnGround === false) {
-      // Source says airborne but aircraft is still very close to ground
-      // Use progressive departure blend instead of snapping to reported altitude,
-      // which prevents visible oscillation when the ground flag toggles rapidly
-      const blendRange = DEPARTURE_BLEND_END_AGL - DEPARTURE_BLEND_START_AGL
-      if (altitudeAGL <= DEPARTURE_BLEND_START_AGL) {
-        groundBlendWeight = 1.0
-      } else {
-        groundBlendWeight = Math.min(1.0, Math.max(0, 1.0 - (altitudeAGL - DEPARTURE_BLEND_START_AGL) / blendRange))
+/**
+ * The blend weight of a low aircraft by height: at DEPARTURE_BLEND_START_AGL (5m) or below full ground (1), at
+ * DEPARTURE_BLEND_END_AGL (35m) full airborne (0).
+ */
+function departureBlendWeight(altitudeAGL: number): number {
+  const blendRange = DEPARTURE_BLEND_END_AGL - DEPARTURE_BLEND_START_AGL
+  if (altitudeAGL <= DEPARTURE_BLEND_START_AGL) return 1.0
+  return Math.min(1.0, Math.max(0, 1.0 - (altitudeAGL - DEPARTURE_BLEND_START_AGL) / blendRange))
+}
+
+/** The blend weight from a source that reports its height above ground. */
+function reportedHeightBlendWeight(entry: InterpolatedAircraftState, pass: HeightPass): number {
+  // On the sampled terrain in contact, at the reported height otherwise (kept above the terrain). Without a terrain
+  // sample the reported height stands, since the reference airport's elevation may not be the field the aircraft is
+  // on. The landing and departure blends are for sources without that height.
+  const sampled = pass.sampledTerrainHeight !== undefined
+  const terrainAboveReported = sampled && pass.terrainClampedHeight > pass.reportedHeightWithOffset
+  return sampled && (entry.inContact || terrainAboveReported) ? 1.0 : 0
+}
+
+/** The blend weight when neither a source ground flag nor the terrain decides it. */
+function unflaggedBlendWeight(entry: InterpolatedAircraftState, pass: HeightPass): number {
+  // Get vertical rate for landing detection (m/min, negative = descending)
+  const verticalRate = entry.verticalRate ?? 0
+  const { altitudeAGL } = pass
+
+  if (verticalRate < LANDING_BLEND_DESCENT_RATE && altitudeAGL < LANDING_BLEND_START_AGL) {
+    // LANDING: Aircraft is descending and low - blend toward terrain
+    // Only applies for sources without authoritative ground state (VATSIM HTTP polling)
+    // At LANDING_BLEND_START_AGL (50m): start blending (weight = 0)
+    // At LANDING_BLEND_END_AGL (10m): full ground (weight = 1)
+    const blendRange = LANDING_BLEND_START_AGL - LANDING_BLEND_END_AGL
+    pass.groundBlendDescending = true
+    return Math.min(1.0, Math.max(0, (LANDING_BLEND_START_AGL - altitudeAGL) / blendRange))
+  }
+  // GROUND/DEPARTURE: Low altitude aircraft - clamp to terrain or blend toward reported
+  // This catches:
+  // - Taxiing aircraft (AGL ≈ 0 or slightly negative due to GPS error)
+  // - Departing aircraft (AGL 0-35m)
+  if (altitudeAGL < DEPARTURE_BLEND_END_AGL) return departureBlendWeight(altitudeAGL)
+  // Fully airborne - use reported altitude
+  return 0
+}
+
+/** The blend weight from a source without a height above ground. */
+function heightlessBlendWeight(entry: InterpolatedAircraftState, pass: HeightPass): number {
+  const sampled = pass.sampledTerrainHeight !== undefined
+  // Source ground flag (RealTraffic's ADS-B ground bit) confirms aircraft is on ground - trust it over computed AGL
+  // This is more reliable than altitude-based detection when MSL/ellipsoidal conversion has errors
+  if (entry.isOnGround === true && sampled) return 1.0
+  // Terrain higher than reported = prevent going underground
+  if (sampled && pass.terrainClampedHeight > pass.reportedHeightWithOffset) return 1.0
+  if (entry.isOnGround === false) {
+    // Source ground flag confirms aircraft is airborne AND well above ground
+    // Skip progressive blending - trust reported altitude fully
+    if (pass.altitudeAGL >= DEPARTURE_BLEND_END_AGL) return 0
+    // Source says airborne but aircraft is still very close to ground
+    // Use progressive departure blend instead of snapping to reported altitude,
+    // which prevents visible oscillation when the ground flag toggles rapidly
+    return departureBlendWeight(pass.altitudeAGL)
+  }
+  return unflaggedBlendWeight(entry, pass)
+}
+
+/**
+ * The ground blend weight (0 = fully airborne/reported, 1 = fully on terrain). Instead of binary ground/air clamping,
+ * the height blends progressively between terrain and reported, which eliminates the visual "pop" when crossing
+ * altitude thresholds.
+ */
+function groundBlendWeightFor(entry: InterpolatedAircraftState, pass: HeightPass): number {
+  // Very low speed = on the ground, full terrain clamping
+  if (isSlowOnGround(entry)) return 1.0
+  if (entry.heightAboveGround !== null) return reportedHeightBlendWeight(entry, pass)
+  return heightlessBlendWeight(entry, pass)
+}
+
+/** Blend between the terrain and reported heights into the height the aircraft heads for. */
+function applyGroundBlend(
+  entry: InterpolatedAircraftState,
+  terrainState: TerrainCorrectionState,
+  pass: HeightPass,
+): void {
+  pass.groundBlendDescending = false
+  const groundBlendWeight = groundBlendWeightFor(entry, pass)
+  pass.groundBlendWeight = groundBlendWeight
+  pass.targetHeight =
+    pass.terrainClampedHeight * groundBlendWeight + pass.reportedHeightWithOffset * (1 - groundBlendWeight)
+
+  // For state transition tracking, consider "clamped" if blend weight > 0.5
+  pass.shouldClampToTerrain = groundBlendWeight > 0.5
+
+  // A source without a height above ground takes its contact from the drawn result, so the gear has one input
+  if (entry.heightAboveGround === null) {
+    entry.inContact = pass.shouldClampToTerrain
+  }
+  entry.groundBlendWeight = groundBlendWeight
+  entry.groundBlendDescending = pass.groundBlendDescending
+
+  // Reset smoothed terrain height for aircraft that are truly airborne
+  if (groundBlendWeight === 0 && pass.sampledTerrainHeight !== undefined && pass.altitudeAGL > 50) {
+    terrainState.smoothedTerrainHeight = 0
+  } else if (groundBlendWeight === 0 && pass.sampledTerrainHeight === undefined) {
+    terrainState.smoothedTerrainHeight = 0
+  }
+}
+
+/** Start a transition when the aircraft changes between clamped and unclamped. */
+function startClampTransition(
+  callsign: string,
+  entry: InterpolatedAircraftState,
+  terrainState: TerrainCorrectionState,
+  pass: HeightPass,
+): void {
+  const { targetHeight, shouldClampToTerrain } = pass
+  // Track shouldClampToTerrain changes (not just isOnGround) to handle landing transition
+  if (terrainState.prevClampState !== shouldClampToTerrain) {
+    if (!terrainState.transition || terrainState.transition.target !== targetHeight) {
+      // The source is the height the previous frame drew, not the raw interpolated altitude, so a change between ground
+      // and airborne states never jumps, mid-transition too
+      const startedAt = easesContactChange(callsign, entry, shouldClampToTerrain) ? entry.displayTime : null
+      terrainState.transition = {
+        source: terrainState.prevCorrectedHeight,
+        target: targetHeight,
+        progress: 0,
+        easeStartedAt: startedAt,
+        firstStartedAt: startedAt,
       }
-    } else if (verticalRate < LANDING_BLEND_DESCENT_RATE && altitudeAGL < LANDING_BLEND_START_AGL) {
-      // LANDING: Aircraft is descending and low - blend toward terrain
-      // Only applies for sources without authoritative ground state (VATSIM HTTP polling)
-      // At LANDING_BLEND_START_AGL (50m): start blending (weight = 0)
-      // At LANDING_BLEND_END_AGL (10m): full ground (weight = 1)
-      const blendRange = LANDING_BLEND_START_AGL - LANDING_BLEND_END_AGL
-      groundBlendWeight = Math.min(1.0, Math.max(0, (LANDING_BLEND_START_AGL - altitudeAGL) / blendRange))
-      groundBlendDescending = true
-    } else if (altitudeAGL < DEPARTURE_BLEND_END_AGL) {
-      // GROUND/DEPARTURE: Low altitude aircraft - clamp to terrain or blend toward reported
-      // This catches:
-      // - Taxiing aircraft (AGL ≈ 0 or slightly negative due to GPS error)
-      // - Departing aircraft (AGL 0-35m)
-      // At DEPARTURE_BLEND_START_AGL (5m) or below: full ground (weight = 1)
-      // At DEPARTURE_BLEND_END_AGL (35m): full airborne (weight = 0)
-      const blendRange = DEPARTURE_BLEND_END_AGL - DEPARTURE_BLEND_START_AGL
-      if (altitudeAGL <= DEPARTURE_BLEND_START_AGL) {
-        groundBlendWeight = 1.0
-      } else {
-        groundBlendWeight = Math.min(1.0, Math.max(0, 1.0 - (altitudeAGL - DEPARTURE_BLEND_START_AGL) / blendRange))
-      }
-    } else {
-      // Fully airborne - use reported altitude
-      groundBlendWeight = 0
-    }
-
-    // Blend between terrain and reported heights
-    const targetHeight = terrainClampedHeight * groundBlendWeight + reportedHeightWithOffset * (1 - groundBlendWeight)
-
-    // For state transition tracking, consider "clamped" if blend weight > 0.5
-    const shouldClampToTerrain = groundBlendWeight > 0.5
-
-    // A source without a height above ground takes its contact from the drawn result, so the gear has one input
-    if (entry.heightAboveGround === null) {
-      entry.inContact = shouldClampToTerrain
-    }
-    entry.groundBlendWeight = groundBlendWeight
-    entry.groundBlendDescending = groundBlendDescending
-
-    // Reset smoothed terrain height for aircraft that are truly airborne
-    if (groundBlendWeight === 0 && sampledTerrainHeight !== undefined && altitudeAGL > 50) {
-      terrainState.smoothedTerrainHeight = 0
-    } else if (groundBlendWeight === 0 && sampledTerrainHeight === undefined) {
-      terrainState.smoothedTerrainHeight = 0
-    }
-
-    // Smooth transition when switching between clamped/unclamped states
-    // Track shouldClampToTerrain changes (not just isOnGround) to handle landing transition
-    let correctedHeight = targetHeight
-
-    if (terrainState.prevClampState !== shouldClampToTerrain) {
-      // State changed! Start a transition
-      if (!terrainState.transition || terrainState.transition.target !== targetHeight) {
-        // Initialize new transition from current position to target
-        // Use the PREVIOUS FRAME's corrected height as source (not raw interpolated altitude)
-        // This prevents visual jumps when transitioning between ground/airborne states
-        let sourceHeight: number
-        if (terrainState.transition) {
-          // Mid-transition: calculate current interpolated height
-          sourceHeight =
-            terrainState.transition.source +
-            (terrainState.transition.target - terrainState.transition.source) * terrainState.transition.progress
-        } else {
-          // New transition: use previous frame's corrected height
-          sourceHeight = terrainState.prevCorrectedHeight
-        }
-        terrainState.transition = {
-          source: sourceHeight,
-          target: targetHeight,
-          progress: 0,
-          easeStartedAt: easesContactChange(callsign, entry, shouldClampToTerrain) ? entry.displayTime : null,
-        }
-      }
-    }
-
-    // Apply ongoing transition if exists
-    if (terrainState.transition && terrainState.transition.progress < 1.0) {
-      terrainState.transition.progress = transitionProgress(terrainState.transition, entry.displayTime)
-      correctedHeight =
-        terrainState.transition.source +
-        (terrainState.transition.target - terrainState.transition.source) * terrainState.transition.progress
-
-      // Update target if it changed during transition
-      if (terrainState.transition.target !== targetHeight) {
-        terrainState.transition.target = targetHeight
-      }
-
-      // Clean up completed transitions
-      if (terrainState.transition.progress >= 1.0) {
-        terrainState.transition = null
-      }
-    }
-
-    // Update previous state
-    terrainState.prevClampState = shouldClampToTerrain
-
-    // Apply corrected height to interpolated altitude; the shown altitude takes back the resting height wherever the
-    // reported height is drawn, so the text matches the source
-    entry.interpolatedAltitude = correctedHeight
-    entry.reportedAltitude = correctedHeight + restOffset * (1 - groundBlendWeight)
-
-    // Store corrected height for next frame (used as transition source when state changes)
-    terrainState.prevCorrectedHeight = correctedHeight
-
-    // Apply landing flare pitch adjustment
-    // When aircraft is descending close to the ground, pitch nose up to emulate flare
-    // NOTE: Calculate AGL BEFORE terrain correction is applied to entry.interpolatedAltitude
-    if (orientationEnabled && sampledTerrainHeight !== undefined) {
-      // Get or create consolidated nosewheel state for this aircraft
-      let nosewheelState = sharedNosewheelStateRef.current.get(callsign)
-      if (!nosewheelState) {
-        nosewheelState = {
-          transition: null,
-          wasInFlare: false,
-          lastFlarePitch: null,
-          groundCommitted: false,
-        }
-        sharedNosewheelStateRef.current.set(callsign, nosewheelState)
-      }
-
-      // Height above ground for the flare: the source's own over the aircraft's resting height (raw until one is
-      // learned) when it reports one, else the reported altitude
-      // (not corrected) above the terrain sample, both in ellipsoid coords
-      const altitudeAGLFlare =
-        entry.heightAboveGround !== null
-          ? flareHeightAboveGround(callsign, entry.aircraftType, entry.heightAboveGround)
-          : reportedEllipsoidHeight - sampledTerrainHeight
-
-      // Clear groundCommitted when clearly airborne again (handles go-around / touch-and-go)
-      // Both conditions required to prevent false clears from a single noisy datum
-      if (nosewheelState.groundCommitted) {
-        if (!shouldClampToTerrain && altitudeAGLFlare > FLARE_START_ALTITUDE_METERS) {
-          nosewheelState.groundCommitted = false
-          nosewheelState.wasInFlare = false
-          nosewheelState.lastFlarePitch = null
-          nosewheelState.transition = null
-        }
-      }
-
-      // Only run flare detection when NOT committed to ground
-      // Once committed (after first touchdown), flare logic is locked out to prevent
-      // nose oscillation from noisy AGL data flickering the isInFlare flag
-      if (!nosewheelState.groundCommitted) {
-        const isDescending = entry.verticalRate < -50 // m/min
-        const inFlareZone = altitudeAGLFlare > 0 && altitudeAGLFlare < 15 // meters
-        const isInFlare = isDescending && inFlareZone
-
-        const basePitch = entry.interpolatedPitch
-
-        // Apply flare pitch calculation
-        entry.interpolatedPitch = calculateFlarePitch(
-          entry.interpolatedPitch,
-          altitudeAGLFlare,
-          entry.verticalRate, // Already in m/min
-          entry.interpolatedGroundspeed,
-          orientationIntensity,
-        )
-
-        // If currently in flare, store the actual flare pitch for nosewheel transition
-        if (isInFlare) {
-          nosewheelState.lastFlarePitch = entry.interpolatedPitch
-        }
-
-        // Track flare state for nosewheel lowering transition
-        if (nosewheelState.wasInFlare && !isInFlare && !nosewheelState.transition) {
-          // Just exited flare! Start nosewheel lowering transition
-          const lastFlarePitch = nosewheelState.lastFlarePitch ?? basePitch + FALLBACK_FLARE_PITCH_DEGREES
-          nosewheelState.transition = {
-            sourcePitch: lastFlarePitch,
-            progress: 0,
-          }
-          nosewheelState.lastFlarePitch = null
-          // Lock: prevent flare re-engagement until clearly airborne again
-          nosewheelState.groundCommitted = true
-        }
-
-        nosewheelState.wasInFlare = isInFlare
-      }
-
-      // Nosewheel transition runs even when groundCommitted
-      if (nosewheelState.transition && nosewheelState.transition.progress < 1.0) {
-        // Gradually lower nose over ~1 second at 60fps (~60 frames)
-        nosewheelState.transition.progress = Math.min(
-          1.0,
-          nosewheelState.transition.progress + NOSEWHEEL_LOWERING_LERP_FACTOR,
-        )
-
-        // smoothstep: x^2 * (3 - 2x) for smooth acceleration/deceleration
-        const easedProgress =
-          nosewheelState.transition.progress *
-          nosewheelState.transition.progress *
-          (3 - 2 * nosewheelState.transition.progress)
-
-        // Blend from flare pitch to level (0 degrees)
-        entry.interpolatedPitch = nosewheelState.transition.sourcePitch * (1 - easedProgress)
-
-        // Clean up completed transitions
-        if (nosewheelState.transition.progress >= 1.0) {
-          nosewheelState.transition = null
-        }
-      }
-
-      // While ground-committed and no active transition, suppress AoA-induced pitch
-      // Aircraft may still be >40 kts (isOnGround=false) during rollout, but it's on the ground
-      // Terrain slope is added in the next section
-      if (nosewheelState.groundCommitted && !nosewheelState.transition) {
-        entry.interpolatedPitch = 0
-      }
-    }
-
-    // ========================================================================
-    // TERRAIN SLOPE APPLICATION
-    // ========================================================================
-    // Apply terrain slope to pitch for ground aircraft so they "glide" on sloped
-    // runways instead of appearing to climb tiny steps
-    // Only apply when:
-    // 1. Aircraft is on ground (shouldClampToTerrain)
-    // 2. We have terrain slope data
-    // 3. Groundspeed is above a minimum (to avoid jitter when stationary)
-    if (shouldClampToTerrain && terrainSlopeDegrees !== 0 && entry.interpolatedGroundspeed > 2) {
-      // Smoothly blend terrain slope into pitch
-      // The terrain slope should ADD to the current pitch (which may include flare/nosewheel effects)
-      // Negative slope (downhill) should pitch nose down, positive (uphill) pitches nose up
-      entry.interpolatedPitch += terrainSlopeDegrees
-    }
-
-    // ========================================================================
-    // GROUND ROLL SUPPRESSION
-    // ========================================================================
-    // Aircraft clamped to terrain should never show roll, regardless of speed.
-    // Ground aircraft steer with rudder (yaw only), they don't bank/roll.
-    // This handles cases where groundspeed > 40 kts but aircraft is still on ground
-    // (e.g., high-speed taxi, takeoff roll, landing rollout).
-    if (shouldClampToTerrain) {
-      entry.interpolatedRoll = 0
     }
   }
+}
 
-  // Remove stale entries (aircraft that are no longer in the data)
-  // Consolidated cleanup: only 3 Maps to clean instead of 16
-  for (const callsign of statesMap.keys()) {
+/**
+ * Keep a timed ease's start at or before the display time. Display time back before the start starts the ease anew from
+ * the last drawn height; more than DROP_CONTACT_SEEK_MS before the start it first had, in however many steps, is a
+ * seek, which drops it.
+ */
+function rewindClampEase(terrainState: TerrainCorrectionState, displayTime: number): void {
+  const { transition } = terrainState
+  if (transition === null || transition.easeStartedAt === null || transition.firstStartedAt === null) return
+  if (displayTime >= transition.easeStartedAt) return
+  if (transition.firstStartedAt - displayTime > DROP_CONTACT_SEEK_MS) {
+    terrainState.transition = null
+    return
+  }
+  transition.source = terrainState.prevCorrectedHeight
+  transition.easeStartedAt = displayTime
+  transition.progress = 0
+}
+
+/** Move an ongoing transition on by this frame and give the corrected height: the target without one. */
+function advanceClampTransition(
+  entry: InterpolatedAircraftState,
+  terrainState: TerrainCorrectionState,
+  targetHeight: number,
+): number {
+  let correctedHeight = targetHeight
+
+  rewindClampEase(terrainState, entry.displayTime)
+  if (terrainState.transition && terrainState.transition.progress < 1.0) {
+    terrainState.transition.progress = transitionProgress(terrainState.transition, entry.displayTime)
+    correctedHeight =
+      terrainState.transition.source +
+      (terrainState.transition.target - terrainState.transition.source) * terrainState.transition.progress
+
+    // Update target if it changed during transition
+    if (terrainState.transition.target !== targetHeight) {
+      terrainState.transition.target = targetHeight
+    }
+
+    // Clean up completed transitions
+    if (terrainState.transition.progress >= 1.0) {
+      terrainState.transition = null
+    }
+  }
+  return correctedHeight
+}
+
+/** Ease across a change of clamping and write the corrected height to the entry. */
+function applyCorrectedHeight(
+  callsign: string,
+  entry: InterpolatedAircraftState,
+  terrainState: TerrainCorrectionState,
+  pass: HeightPass,
+): void {
+  startClampTransition(callsign, entry, terrainState, pass)
+  const correctedHeight = advanceClampTransition(entry, terrainState, pass.targetHeight)
+
+  terrainState.prevClampState = pass.shouldClampToTerrain
+
+  // The shown altitude takes back the resting height wherever the reported height is drawn, so the text matches the
+  // source
+  entry.interpolatedAltitude = correctedHeight
+  entry.reportedAltitude = correctedHeight + pass.restOffset * (1 - pass.groundBlendWeight)
+
+  // Store corrected height for next frame (used as transition source when state changes)
+  terrainState.prevCorrectedHeight = correctedHeight
+}
+
+/** An aircraft's nosewheel transition state, created on first sight. */
+function nosewheelStateFor(callsign: string): NosewheelState {
+  let nosewheelState = sharedNosewheelStateRef.current.get(callsign)
+  if (!nosewheelState) {
+    nosewheelState = {
+      transition: null,
+      wasInFlare: false,
+      lastFlarePitch: null,
+      groundCommitted: false,
+    }
+    sharedNosewheelStateRef.current.set(callsign, nosewheelState)
+  }
+  return nosewheelState
+}
+
+/** Release the ground commitment when clearly airborne again (handles go-around / touch-and-go). */
+function releaseGroundCommitment(
+  nosewheelState: NosewheelState,
+  shouldClampToTerrain: boolean,
+  altitudeAGLFlare: number,
+): void {
+  // Both conditions required to prevent false clears from a single noisy datum
+  if (nosewheelState.groundCommitted) {
+    if (!shouldClampToTerrain && altitudeAGLFlare > FLARE_START_ALTITUDE_METERS) {
+      nosewheelState.groundCommitted = false
+      nosewheelState.wasInFlare = false
+      nosewheelState.lastFlarePitch = null
+      nosewheelState.transition = null
+    }
+  }
+}
+
+/** Start the nosewheel lowering on leaving the flare. */
+function startNosewheelLowering(nosewheelState: NosewheelState, basePitch: number): void {
+  const lastFlarePitch = nosewheelState.lastFlarePitch ?? basePitch + FALLBACK_FLARE_PITCH_DEGREES
+  nosewheelState.transition = {
+    sourcePitch: lastFlarePitch,
+    progress: 0,
+  }
+  nosewheelState.lastFlarePitch = null
+  // Lock: prevent flare re-engagement until clearly airborne again
+  nosewheelState.groundCommitted = true
+}
+
+/** Pitch the nose up for the flare and notice when the aircraft leaves it. */
+function applyFlare(
+  entry: InterpolatedAircraftState,
+  nosewheelState: NosewheelState,
+  altitudeAGLFlare: number,
+  orientationIntensity: number,
+): void {
+  const isDescending = entry.verticalRate < -50 // m/min
+  const inFlareZone = altitudeAGLFlare > 0 && altitudeAGLFlare < 15 // meters
+  const isInFlare = isDescending && inFlareZone
+
+  const basePitch = entry.interpolatedPitch
+
+  entry.interpolatedPitch = calculateFlarePitch(
+    entry.interpolatedPitch,
+    altitudeAGLFlare,
+    entry.verticalRate, // Already in m/min
+    entry.interpolatedGroundspeed,
+    orientationIntensity,
+  )
+
+  // If currently in flare, store the actual flare pitch for nosewheel transition
+  if (isInFlare) {
+    nosewheelState.lastFlarePitch = entry.interpolatedPitch
+  }
+
+  if (nosewheelState.wasInFlare && !isInFlare && !nosewheelState.transition) {
+    startNosewheelLowering(nosewheelState, basePitch)
+  }
+
+  nosewheelState.wasInFlare = isInFlare
+}
+
+/** Move a nosewheel lowering on by one frame. */
+function lowerNosewheel(entry: InterpolatedAircraftState, nosewheelState: NosewheelState): void {
+  if (nosewheelState.transition && nosewheelState.transition.progress < 1.0) {
+    // Gradually lower nose over ~1 second at 60fps (~60 frames)
+    nosewheelState.transition.progress = Math.min(
+      1.0,
+      nosewheelState.transition.progress + NOSEWHEEL_LOWERING_LERP_FACTOR,
+    )
+
+    // smoothstep: x^2 * (3 - 2x) for smooth acceleration/deceleration
+    const easedProgress =
+      nosewheelState.transition.progress *
+      nosewheelState.transition.progress *
+      (3 - 2 * nosewheelState.transition.progress)
+
+    // Blend from flare pitch to level (0 degrees)
+    entry.interpolatedPitch = nosewheelState.transition.sourcePitch * (1 - easedProgress)
+
+    // Clean up completed transitions
+    if (nosewheelState.transition.progress >= 1.0) {
+      nosewheelState.transition = null
+    }
+  }
+}
+
+/** Landing flare pitch and the nosewheel lowering after it. */
+function applyFlareAndNosewheel(
+  callsign: string,
+  entry: InterpolatedAircraftState,
+  sampledTerrainHeight: number,
+  pass: HeightPass,
+  orientationIntensity: number,
+): void {
+  const nosewheelState = nosewheelStateFor(callsign)
+
+  // Height above ground for the flare: the source's own over the aircraft's resting height (raw until one is
+  // learned) when it reports one, else the reported altitude
+  // (not corrected) above the terrain sample, both in ellipsoid coords
+  const altitudeAGLFlare =
+    entry.heightAboveGround !== null
+      ? flareHeightAboveGround(callsign, entry.aircraftType, entry.heightAboveGround)
+      : pass.reportedEllipsoidHeight - sampledTerrainHeight
+
+  releaseGroundCommitment(nosewheelState, pass.shouldClampToTerrain, altitudeAGLFlare)
+
+  // Only run flare detection when NOT committed to ground
+  // Once committed (after first touchdown), flare logic is locked out to prevent
+  // nose oscillation from noisy AGL data flickering the isInFlare flag
+  if (!nosewheelState.groundCommitted) {
+    applyFlare(entry, nosewheelState, altitudeAGLFlare, orientationIntensity)
+  }
+
+  // Nosewheel transition runs even when groundCommitted
+  lowerNosewheel(entry, nosewheelState)
+
+  // While ground-committed and no active transition, suppress AoA-induced pitch
+  // Aircraft may still be >40 kts (isOnGround=false) during rollout, but it's on the ground
+  // Terrain slope is added afterwards
+  if (nosewheelState.groundCommitted && !nosewheelState.transition) {
+    entry.interpolatedPitch = 0
+  }
+}
+
+/** Pitch a clamped aircraft with the terrain's slope and hold its wings level. */
+function applySlopeAndRoll(entry: InterpolatedAircraftState, pass: HeightPass): void {
+  // So ground aircraft "glide" on sloped runways instead of appearing to climb tiny steps. The groundspeed minimum
+  // avoids jitter when stationary.
+  if (pass.shouldClampToTerrain && pass.terrainSlopeDegrees !== 0 && entry.interpolatedGroundspeed > 2) {
+    // The terrain slope should ADD to the current pitch (which may include flare/nosewheel effects)
+    // Negative slope (downhill) should pitch nose down, positive (uphill) pitches nose up
+    entry.interpolatedPitch += pass.terrainSlopeDegrees
+  }
+
+  // Aircraft clamped to terrain should never show roll, regardless of speed.
+  // Ground aircraft steer with rudder (yaw only), they don't bank/roll.
+  // This handles cases where groundspeed > 40 kts but aircraft is still on ground
+  // (e.g., high-speed taxi, takeoff roll, landing rollout).
+  if (pass.shouldClampToTerrain) {
+    entry.interpolatedRoll = 0
+  }
+}
+
+/**
+ * Terrain correction and flare pitch for one aircraft, whatever its source, so that every rendering (models, labels,
+ * etc.) has the same height.
+ */
+function correctHeightAndAttitude(
+  callsign: string,
+  entry: InterpolatedAircraftState,
+  now: number,
+  orientationEnabled: boolean,
+  orientationIntensity: number,
+): void {
+  const pass = sharedHeightPass
+  const terrainState = terrainStateFor(callsign, entry)
+  measureAboveGround(callsign, entry, now, pass)
+  measureCandidateHeights(entry, terrainState, pass)
+  applyGroundBlend(entry, terrainState, pass)
+  applyCorrectedHeight(callsign, entry, terrainState, pass)
+  // The flare reads the reported height from before the terrain correction
+  if (orientationEnabled && pass.sampledTerrainHeight !== undefined) {
+    applyFlareAndNosewheel(callsign, entry, pass.sampledTerrainHeight, pass, orientationIntensity)
+  }
+  applySlopeAndRoll(entry, pass)
+}
+
+/** Remove the aircraft no longer in the data, with all their per-aircraft state. */
+function removeStaleEntries(activeCallsigns: Set<string>): void {
+  for (const callsign of sharedInterpolatedStates.keys()) {
     if (!activeCallsigns.has(callsign)) {
-      statesMap.delete(callsign)
-      // Clean up all consolidated state Maps for removed aircraft
+      sharedInterpolatedStates.delete(callsign)
       sharedTerrainStateRef.current.delete(callsign)
       sharedNosewheelStateRef.current.delete(callsign)
       sharedTimelineRateStateRef.current.delete(callsign)
@@ -1992,15 +2104,52 @@ function runInterpolationFrame() {
       clearRaisedRest(callsign)
     }
   }
+}
 
-  // Trigger React re-render for subscribers when aircraft count changes
-  const currentCount = statesMap.size
+/** Trigger React re-render for subscribers when aircraft count changes. */
+function notifyCountChange(): void {
+  const currentCount = sharedInterpolatedStates.size
   if (currentCount !== sharedLastAircraftCountRef.current) {
     sharedLastAircraftCountRef.current = currentCount
     for (const callback of subscribers) {
       callback()
     }
   }
+}
+
+function runInterpolationFrame() {
+  performanceMonitor.startTimer('interpolation')
+
+  // Get timing and mode info from unified source (handles live vs replay mode)
+  const source = getAircraftDataSource()
+
+  // Use source timestamp as "now" - for live mode this is Date.now(),
+  // for replay mode this is calculated based on segment progress
+  const now = source.timestamp
+
+  // Track frame timing for diagnostics
+  sharedLastInterpolationTimeRef.current = now
+
+  // Track which callsigns are still active
+  const activeCallsigns = new Set<string>()
+
+  const orientationEnabled = sharedOrientationEnabledRef.current
+  const orientationIntensity = sharedOrientationIntensityRef.current
+
+  handlePlaybackModeChange(source.playbackMode)
+  collectTimelineStates(source, now, activeCallsigns, orientationEnabled, orientationIntensity)
+
+  // Update frame timestamp for rate calculations
+  sharedTimelineLastFrameTimeRef.current = now
+
+  for (const callsign of activeCallsigns) {
+    const entry = sharedInterpolatedStates.get(callsign)
+    if (!entry) continue // Safety check
+    correctHeightAndAttitude(callsign, entry, now, orientationEnabled, orientationIntensity)
+  }
+
+  removeStaleEntries(activeCallsigns)
+  notifyCountChange()
 
   performanceMonitor.endTimer('interpolation')
 }

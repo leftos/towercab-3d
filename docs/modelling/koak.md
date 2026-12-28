@@ -1,8 +1,8 @@
 # KOAK: what the models taught
 
-Lessons met while building this airport's models. The facts are in the [dossier](dossiers/koak.md), the sizes in the briefs for [tower and enclosure](briefs/koak-tower-and-run-up-enclosure.md) and for the [hangar](briefs/koak-maintenance-hangar.md); what holds for every model is in [the guide](README.md).
+Lessons met while building this airport's models. The facts are in the [dossier](dossiers/koak.md), the sizes in the briefs for [tower and enclosure](briefs/koak-tower-and-run-up-enclosure.md) for the [hangar](briefs/koak-maintenance-hangar.md) and for [Terminal 1](briefs/koak-terminal-1.md); what holds for every model is in [the guide](README.md).
 
-All three models are complete and installed, and have been seen in the app. Tower and enclosure have the corrections their first look asked for: the camera's height, no hidden level faces, a dark floor under the enclosure's north-east cap, single lamps in a paler red.
+All four models are complete and installed, and have been seen in the app. Tower and enclosure have the corrections their first look asked for: the camera's height, no hidden level faces, a dark floor under the enclosure's north-east cap, single lamps in a paler red.
 
 ## Control tower
 
@@ -163,3 +163,109 @@ Built by `scripts/scenery/koak/maintenance_hangar.py`.
 - **A faint line one pixel high shows under the edge of the core's north wall** from 1 km and 40 m up, zoomed to 15 degrees. It lies 6.5 L\* off the wall, in two stretches 4 m long, and is likely the front edge of the deck. The cab does not see it.
 - **The doors' upright joints fade unevenly** across the field, so a few of the equal joints show and others do not.
 - **The satellite picture shows a pale strip on the ground** along the foot of the north-west gables and the south-west doors, likely the edge of the real roof. No plate covers it, as the brief asks.
+
+## Terminal 1
+
+Built by `scripts/scenery/koak/terminal_1.py`.
+
+### Measuring the real terminal
+
+- **The brief's sizes fit the lidar.** Half the returns lie within 0.03 m of the model on the hall's roof and the strip behind it, 0.02 m on the end vault, 0.04 m on the concourse, the wing's wide part and the north-west roofs, 0.05 m on the neck and the square block, 0.06 m on the main roof and 0.07 m on the wing's narrow part. The main roof waves a little, which the model leaves out.
+- **The kerb photo fits within half a pixel.** Three crowns and the canopy's tip miss their check points by 0.2 to 0.4 pixels.
+- **When near things miss a photo and far ones fit, suspect the camera, not the sizes.** With the first camera for photograph 4 the valleys fitted within 1.5 pixels, but the main block's eave missed by up to 85. Solved again with strip, domes and eave included, one camera fits them with 3.3 pixels over all and the eave within 10. The price is the valleys at the back, which now miss their check points by 4.5 to 8 pixels. The brief has that camera; judge the eave by it, and the hall by the lidar.
+- **Name the corner before solving with it.** The first attempt took an edge of the slit at u 26.1 for the roof's corner and found no camera that fitted. Enlarged five times, the true corner is the one farthest to the left.
+- **Draw the returns as a height map before building the small parts.** At 0.25 m a point, coloured by height, one look showed what the tables had missed: the hollow on the wing, the gables' raised edges, the bridge's rim and duct. Cross-sections of 0.2 m then gave the numbers.
+- **Measure every roof on the aerial photos against one known white roof, part by part and in every year.** The end vault was taken for concrete because it is curved; it is as white as the wing.
+- **A film from a passing car shows what the solved photo cannot.** At 34 s the traveller's film shows every rafter running on to a concrete column, and no round post between.
+
+Where the sources differed plainly from the brief's first numbers, the model follows the source, and brief and dossier have been corrected.
+
+**Where a source still differs, the brief's number is built:**
+
+| Part | Brief | Source |
+|---|---|---|
+| Walls of the main block | 3.4 m in from the edge | The corner in photograph 4 lies 15 pixels farther right, about 3.8 m in |
+| Fascia of the main block | 0.50 m high | About 0.4 m in photograph 4: its top lies 8 pixels lower at the first slit |
+| Pipe run on the main roof | v -1.0 to 0.6 | Single pipes from v -2.4 to 0.8, 12.8 to 13.8 m high |
+| Wing's narrow part | One slope | A step down of 0.25 m at v 105.5 |
+| Plant on the concourse's ridge | Boxes on the roof | Each stands in a sunken well about 5 by 11 m, 1 m deep |
+
+### Building it
+
+- **Give a wall's flush openings to the wall itself.** A `Cell` names two ends on the wall's line, two heights and a paint. `cut_line` cuts the wall there and nowhere else, so glass bands, dark bays and piers need no shape of their own.
+- **Let an opening at the ground run on to the foot of the skirt.** Its low height is -99, so ground that is lower shows more opening and no pale strip.
+- **Keep the cuts of a slanting wall out of the underside.** Points on a slanting line leave slivers when an outline is filled, as [the guide](README.md) says of rings. `tray` puts a strip 0.3 m high between the cut wall and an uncut underside.
+- **Give one side of the eaves one list of cuts.** `Eaves` builds fascia, lip, underside and the slits' sides from `cuts`, so every row has the same points and nothing is left open. The mitre at a corner only shifts the ends of each row.
+- **Write a curve as a formula, not as a table of five points.** The eaves' underside, 0.10 d^2.06, meets the brief's five heights within 0.04 m and has no corners at any number of rows.
+- **Hold a cut close to a corner on the mitre.** The wing's glass ends 0.3 m from the corner of a wall 0.85 m thick. Its inner points lay beyond the mitre and folded the wall over; `upstand` now stops them there.
+- **Close a gable by pairs.** With a raised edge that climbs straight to the ridge, the end wall is the same on both sides at every height, so level strips between the two halves fill it. The roof falls behind it over 0.64 m.
+- **Let one function give the height of a curved roof to everything under it.** `Sheet.underside` serves glass wall, back wall, end walls and columns, so each top ends 2 cm inside the sheet all along its curve.
+- **Make a wall under a curved ceiling at least 0.6 m thick, or its top falls short.** With a thin wall whose top leaned away inside, the check for hidden level faces found the ceiling behind it.
+- **Give the underside of a sheet fewer rows, but keep every row where the roof bends.** Leaving out R 176 and 179.3 made the sheet 2 cm thick in the valleys at the back.
+- **Measure a sheet's thickness at right angles.** The valleys slope by 0.8, so 0.15 m of concrete is 0.19 m upright.
+- **Give each shape a foot of its own, and count the feet again when shapes are added.** Feet 2.5 cm apart, taken in turn, keep the hidden undersides of neighbours out of one plane. With twelve the bridge met the back wall's foot again; seventeen are enough.
+- **Let each part own the stretch of outer wall it rises from.** Wing, upper block and upstands share walls. Cut in plan, with 1 cm of overlap, no two faces lie in one plane.
+- **A hollow hall fools the check for hidden faces.** A roof that ends 3 cm inside a thin wall is reported, since the ray leaves on the hall's side and then meets nothing for 40 m. Those kinds stand in `LEVELS_LEFT` with that reason.
+- **Slant what ends hidden in a box.** The heads of the corridors' posts and the foot of the roof's raised edge are cut on the slant, so they are no level faces.
+- **Break a check in a way that cannot be made good by chance.** Without its posts the canopy still touched the end beam, and the check for floating pieces passed. Domes lifted by 0.2 m do float.
+- **Break several things in one run.** `--break` takes a list, and each gate's lines begin with its number, so eight gates were shown to fail in one job.
+
+### Images
+
+| Picture | Read by | What is on it |
+|---|---|---|
+| Sheet, colour | `glass_dark`, `glass_unlit`, `shade_panel`, `steel_pale` | One strip for each kind of glass, eight panes wide with their bars; the sloping panels; pale steel with the fascia's line |
+| Sheet, light | `glass_dark` | The same strips at their night levels, bars dark |
+| Concrete tile, 8 m | `shell`, `roof_white` | Soft clouds of 0.2 to 1.3 m, in grey; each paint's colour is multiplied in |
+| Panel tile | `wall_cream`, `wing_panel` | Two panels with their upright joints and one level joint, in grey |
+| Ribs, relief | `canopy_under` | Sixteen ribs of 0.15 m from the road to the hall |
+| None | `plant`, `dark_gap`, `awning_blue` | |
+
+- **Lay the images last, by the name of the shape.** `lay` gives every face its place from its paint, its position and its direction, so the functions that build the shapes did not change. Only cells of glass, the window bands and the vaults bring a place of their own.
+- **One grey tile can serve walls with different joints.** The tile is two panels wide and has one level joint at its foot. Each wall scales it to its own step, 5.6 m on the concourse and 3.0 on the wing, and its height decides where the level joint falls: at 4.6 m, at 5.4, or below the ground where there is none.
+- **Glass that stays dark at night needs a paint of its own.** The light is in an image, and vertex colours do not dim it. `glass_unlit` uses the same colour image without the light. It is the twelfth material, the most a model may have.
+- **Measure a place along a line by projection, never by distance.** The bars of the bands first bent like an S, because the lip's corner is 1.25 m from the band's first point but 0 m along it.
+- **Name the colour wheel in a gate on hues.** In CIE Lab a signal red lies at 38 degrees and passed a gate meant for reds; on the screen's wheel it lies at 0.
+
+### Seen in the app
+
+- **The ground meets the model.** With flattening on, all nine points lie within 0.07 m of the origin. With it off they lie from 0.19 to 1.66 m over it, the most at the kerb, so columns and walls stand in the ground and nothing floats. The height stays 0.
+- **The paints come out as worked out in the brief or a little darker.** In sun: roofs L\* 70 to 77, vaults 56 to 65, `wall_cream` 52 to 60. The vaults' crowns are 11 to 12 L\* under the white roofs, the half-moons at L\* 33, the awning at 41 with C\* 19. In the shade at noon the wing is at L\* 25 with C\* 7.3, the concourse beside it at 30.
+- **A white roof that slopes away from the sun cannot match a level one.** Seen from the cab the end vault is L\* 72.0 at full tone against 77.4 on the wing's roof, though both have the same paint, while its sunny side comes to 79.7 seen from above. A tone over 1.0 is cut off in the file.
+- **One tone step moves less than expected.** On a level roof in `shell`, 0.87 to 1.0 is 4 L\* in the app. The strip needed 0.94 where 0.87 had been worked out, and the back wall 0.85 for 0.93.
+- **The first view of a stills run is in the darker of the two sky colours.** Straight down, the main roof is L\* 69.8 in the first view and 77.5 in the last, and all differences shrink with it. Take the plan first and last, and give both.
+- **The sloping panels are 16 L\* over the glass** at 100 m at noon.
+- **At night no lit band outshines the windows beside it:** L\* 49 on the wing, 52 on the main block and 56 on the concourse, against 62 on the lit OSM windows of Terminal 2. With night darkening the walls are at L\* 9 to 13, C\* up to 5.1.
+- **A pale roof hidden behind a parapet draws dashes through the wall, also from more than 0.6 m behind it.** From 1 km and 40 m up one dash stood on the wing's north-west wall, 16 pixels long and paler than the wall. The roof began 0.85 m behind the wall and 1.8 m under its top.
+
+  The likely cause: the app writes a depth for each pixel from its middle, and at the edge of a face seen almost edge-on that is metres too near. With `msaaSamples` at 1 the specks on the vaults, which look the same, were gone.
+- **Turn the first metres of such a roof away from the viewer, and more steeply than he looks down.** The roof now rises from 1.6 m in to the edge by 0.4 m, and no dash is left from the cab, at 300 m or at 1 km. A first try at 4.6 degrees, less the roof's own fall, met the cab's 3.8 degrees almost exactly and drew five dashes where there had been none.
+- **`hidden_levels` does not find these,** for it looks 0.6 m behind a wall. Look for them in stills from the cab at 15 degrees and from 1 km at 60.
+- **Two skins close together draw specks through a curved roof.** The bent underside, 0.15 m under the vaults' crests, showed as dark dots from 40 m to 1 km. Where the hall is closed it now hangs level, 0.4 m under the valleys, and the dots are gone but for a few near the kerb.
+- **An underside that slopes as steeply as the camera looks down is a dark line.** The foot of the raised L, 0.3 m proud of the neck's wall, showed one. It now slants by 42 degrees and reads as a shaded edge.
+- **What `LEVELS_LEFT` names was looked at,** from the cab, at 300 m and from 40 m or nearer. The neck's roof under the raised L and the eaves' lip under it draw no line, nor do the roofs under plant, ducts and bridge, the shelf, the low roof beside the end vault, the corridors and the kerb's steel.
+- **Moved by 0.5 and 1 m, nothing crawls.** From the cab at 15 degrees the concourse changes by 0.24 and 0.38 L\* on average once the two stills are laid over each other, the vaults by 0.56 and 0.85, and the concourse at 300 m by 0.24 and 0.31.
+- **Way/23476550 does not show,** and with the model hidden the picture has only bare ground there.
+
+### Still open
+
+- **A post of the cab stands before the main block and the wing's near end** in the view the brief asks for. That is the tower's own post, at its real place; the stills aimed at hall and concourse show what it hides but for the middle of the main block.
+- **A few pale pixels are left at both ends of the slanted bay's rim** and along the main block's eave from the cab at 15 degrees.
+- **A dashed line shows where the square block's roof meets the strip,** and an upright one through the bridge, from 40 m in one view from the south. Both faces are seen edge-on there.
+- **The app draws the white of the real roofs on the ground along the walls,** most of all before the yard. It lies outside the overhang there, where the look guide allows no plate.
+- **The canopy's ribs hardly show,** for the deck lies in shade by day and glows at night.
+- **Slight corners in the valleys every 2 m** show from about 10 m over the roof.
+
+### Measured
+
+| Part | Triangles |
+|---|---|
+| Hall, with strip, domes, awning and the north-west roofs | 29,190 |
+| Kerb front with its floor | 5,216 |
+| End vault and joining blocks | 940 |
+| Main block and its plant | 2,378 |
+| Wing | 1,320 |
+| Concourse, corridors and masts | 3,766 |
+| **Whole model** | **42,810** |
+
+The GLB is 2.02 MB with its five images. Building and measuring take 15 to 25 s on the builder, and all stills together about 4 minutes. The hall is over its share of the budget, 29,000 triangles for 26,000; the whole is under its aim.

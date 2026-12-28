@@ -23,6 +23,31 @@
       "replaces": [
         "way/151707945"
       ]
+    },
+    {
+      "id": "new-terminal",
+      "modelFile": "new-terminal.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.5856526,
+        "lon": -121.8466181,
+        "height": 0,
+        "rotation": 112.5
+      }
+    },
+    {
+      "id": "old-terminal",
+      "modelFile": "old-terminal.glb",
+      "scale": 1,
+      "position": {
+        "lat": 36.5873208,
+        "lon": -121.8503234,
+        "height": 0,
+        "rotation": 112.6
+      },
+      "replaces": [
+        "way/150871199"
+      ]
     }
   ],
   "removes": [

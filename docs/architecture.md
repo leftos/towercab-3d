@@ -196,6 +196,8 @@ The same seek also clears the contact hold below, with or without a learned R an
 
 A backward seek also restarts the drawn offset of an aircraft with a learned R; a forward one does not (hovering types, below, restart on either). While an aircraft has no R, or only an unconfirmed type R, a change of contact eases the drawn height by a smoothstep over 1 s of elapsed display time (`DROP_CONTACT_EASE_MS`, `transitionProgress`); with an own or confirmed type R it eases by a fixed step per frame. A raised rest changes both (below). `updateContact` is exported for tests.
 
+Display time that goes back before the start of the timed ease starts it anew from the last drawn height (`rewindClampEase`). More than `DROP_CONTACT_SEEK_MS` before the start it first had, in one step or many, the ease is dropped and the target drawn; entering or leaving replay drops it too. An ease that starts while another runs takes the last drawn height as its source.
+
 Contact hold (`contactHoldAt`, `startsHold`, `heldOrRuledContact`, `startsInContact` in `useAircraftInterpolation.ts`, for an aircraft with a height, learned R or not): when an aircraft in contact first has its height go over the contact exit height, it stays in contact if the bracket's earlier sample is a still vNAS sample and the bracket moved under 500 m (`CONTACT_HOLD_MAX_ARM_STEP_M`; `TimelineInterpolationResult.bracketStartStopped`, `bracketStartsStopped` in `aircraftTimelineStore.ts`).
 
 A sample is still when its last step and the 3 s before it are under `STOPPED_SPEED_KTS`, or when its step from the previous vNAS sample is under that speed over any gap and that sample was still, so stillness carries across a vNAS silence. A burst of high vNAS heights (a simulator reposition or reload) then does not lift a parked aircraft, with or without VATSIM reports during a long silence, since the bracket holds the stopped sample until the last cadence.
@@ -256,7 +258,15 @@ The vNAS 50/80 ft `onGround` flag stays on the observation for labels only: a vN
 
 **Sample clocks.** A vNAS sample's `observedAt` is the host PC's clock on arrival (`From<&TowerCabAircraftDto>` in `vnas.rs`), a VATSIM report's is the feed's own time, a RealTraffic report's is its API's timestamp, and `receivedAt` is the clock of the PC that stores either.
 
-When that clock steps back far enough that a new sample was received before the newest stored one of its source, `admitObservation` takes it and drops that source's samples observed at or after it. Every aircraft's drawn time goes back once by the step; a VATSIM aircraft's returns forward once its oldest drawn report is one received after the step.
+When that clock steps back far enough that a new sample was received before the newest stored one of its source, `admitObservation` takes it and drops that source's samples observed at or after it. Every aircraft's drawn time goes back once by the step; a VATSIM aircraft's returns forward with its first report received after the step, since the reports received before it then count as late (below).
+
+**Sample order.** A timeline holds its samples by `observedAt`, samples of one time in the order received (`insertByObservedAt`). A sample is late when one of its own source observed later was received before it (`isOnTimeGoingBack`); it takes its place by observed time, and the still-run starts of the samples observed after it, with their stop decisions for a vNAS sample, are made again (`forgetStopDecisionsAfter`).
+
+The host's clock, which stamps a vNAS `observedAt`, can be set back while the storing page's clock has not stepped.
+
+A second late vNAS sample in a row, observed after the first and with the same `observedAt - receivedAt` within `CLOCK_STEP_OFFSET_TOLERANCE_MS`, shows it (`hostClockStepStart`). Then the stored vNAS samples from before the step and the display-time anchor move onto the new clock (`onSteppedClock`, `delayOnSteppedClock`), so the aircraft is drawn on without a stand or a jump, and exports carry the moved times.
+
+A drop hold's point does not move. Two really late vNAS samples with equal offsets read as such a step.
 
 **vNAS groundspeed.** vNAS sends no groundspeed, so `vnasStore.ts` measures it (`nextGroundspeed`): the straight line from the sample at or just before `SPEED_SPAN_MS` (3 s) earlier.
 
@@ -272,7 +282,9 @@ A sample without a height is never held. A step here runs between samples at lea
 
 Speeds are measured between vNAS samples, never taken from the reported groundspeed. The newest observation, if stopped, is held through the silence: no extrapolation, groundspeed 0, no ground track, vertical rate 0.
 
-A receive interval counts toward the display-delay statistics (`calculateObservationIntervals`, `carriesCadence`) only when both its samples are from one source, it is at most `VNAS_PREFERENCE_THRESHOLD_MS` (30 s), and it is at most `CADENCE_ANY_MOTION_MAX_MS` (3 s) or the aircraft moved across it: at least `STOPPED_SPEED_KTS` (2 kt) for vNAS and the other sources, `VATSIM_MOVING_MIN_SPEED_KTS` (5 kt) for two VATSIM reports, measured from the two positions and never from a reported groundspeed.
+The display-delay statistics read the receive intervals between consecutive on-time (not late) samples.
+
+Such an interval counts toward the display-delay statistics (`calculateObservationIntervals`, `carriesCadence`) only when both its samples are from one source, it is at most `VNAS_PREFERENCE_THRESHOLD_MS` (30 s), and it is at most `CADENCE_ANY_MOTION_MAX_MS` (3 s) or the aircraft moved across it: at least `STOPPED_SPEED_KTS` (2 kt) for vNAS and the other sources, `VATSIM_MOVING_MIN_SPEED_KTS` (5 kt) for two VATSIM reports, measured from the two positions and never from a reported groundspeed.
 
 An interval between two sources never counts, and only the still intervals below depend on the aircraft's type or height. So a line-up wait, a stop the stop test misses, a keyboard stop, a crawl, a hold-short or stale VATSIM reports of a parked aircraft neither raise the delay toward its cap nor play the takeoff roll fast.
 
@@ -294,9 +306,17 @@ It applies to a vNAS sample at resting height (the height test above), carried u
 
 The takeoff roll test compares the stored speed with that of the newest vNAS sample 3 to 6 s earlier, taken as 0 when vNAS was silent then or that sample was the first after `SPEED_GAP_MS` or more. A roll has gained `SAMPLES_END_MAX_GAIN_KTS` (4 kt) or more and its last step is faster than its stored speed. A roll, a faster or airborne aircraft, and one with no vNAS sample 3 s earlier are extrapolated at the stored speed for up to 30 s (`tests/motion/samplesEnd.test.ts`).
 
-**Pruning.** `pruneStaleAircraft` removes an aircraft 30 s (`AIRCRAFT_TIMEOUT`) after its last stored data. An aircraft VATSIM still lists is kept longer: a VATSIM report older than the newest vNAS sample is not stored, but sets `lastListedAt`. While that is under 30 s old, a stopped aircraft (`isNewestStopped`) stays, and any other stays up to `LISTED_AIRCRAFT_TIMEOUT_MS` (60 s), long enough for VATSIM's next newer report (`survivesPrune`).
+**Pruning.** `pruneStaleAircraft` removes an aircraft 30 s (`AIRCRAFT_TIMEOUT`) after its last stored data. An aircraft VATSIM still lists is kept longer: a VATSIM report observed no later than the newest stored sample is not stored (`isStaleVatsimReport`), but sets `lastListedAt`. While that is under 30 s old, a stopped aircraft (`isNewestStopped`) stays, and any other stays up to `LISTED_AIRCRAFT_TIMEOUT_MS` (60 s), long enough for VATSIM's next newer report (`survivesPrune`).
 
-**Display time across source changes and drops.** Display time is anchored to the oldest sample of the stored drawn list (observed time plus the time since its receipt, less the delay); `displayAnchorOffsetMs` is display time less the frame's time. A mixed list leaves out every other source's late report (`withoutLateReports`: one received after a vNAS sample observed later than it), so a late VATSIM report is stored but never moves a vNAS aircraft's display time back. In live playback a backward change of the offset (a vNAS drop, the silence switch to VATSIM, a prune) is carried: display time runs at `DISPLAY_TIME_MIN_RATE` (half speed) or faster until the new lag is reached (`carriedAnchorOffset`), and a forward change is instant. Buffer replay draws with the live delay state untouched (frozen delay, carried offset, hold and last drawn position), and the first live frame after it is a seek (`resumesLive`). Replay and diagnostic exports carry only the delay, its target, interval history and bump, none of the live-only fields.
+Within a timeline, adding a sample drops those observed more than 5 minutes (`MAX_OBSERVATION_AGE_MS`) before it was received; where that leaves fewer than two, the two received last stay (`pruneObservations`).
+
+**Display time across source changes and drops.** Display time is anchored to the oldest on-time sample of the stored drawn list (`oldestOnTimeSample`; observed time plus the time since its receipt, less the delay); `displayAnchorOffsetMs` is display time less the frame's time.
+
+A mixed list leaves out every other source's late report (`withoutLateReports`: one received after a vNAS sample observed later than it), so a late report never moves a vNAS aircraft's display time back (a VATSIM one like that is not even stored, above).
+
+In live playback a backward change of the offset (a vNAS drop, the silence switch to VATSIM, a prune) is carried: display time runs at `DISPLAY_TIME_MIN_RATE` (half speed) or faster until the new lag is reached (`carriedAnchorOffset`), and a forward change is instant.
+
+Buffer replay draws with the live delay state untouched (frozen delay, carried offset, hold and last drawn position), and the first live frame after it is a seek (`resumesLive`). Replay and diagnostic exports carry only the delay, its target, interval history and bump, none of the live-only fields.
 
 **vNAS drop hold.** When the vNAS feed is dropped for an aircraft whose VATSIM pilot record is older (by observed time) than where it is drawn, the aircraft is held there instead of moving back to the record (`DropHold` in `DynamicDelayState`, from `dropHoldPoint`; `TimelineInterpolationResult.heldAtDrop`): the point is drawn first, display time freezes at the last drawn time while nothing newer is drawn, and the hold ends when a VATSIM report newer than the point is reached or 30 s (`VNAS_PREFERENCE_THRESHOLD_MS`) after the drop. A hold is never stored in the timeline and does not bump the delay.
 
@@ -505,7 +525,9 @@ The rail puts a dot on a category that holds a changed setting (`changedCategori
 - **Import and export:** the General page asks with `uiFeedbackStore.requestSettingsTransfer`; `ControlsBar` opens the import or export modal, acknowledges, and reports an import's outcome through `showSettingsTransferMessage`, which the page shows as a line.
 - **Keyboard shortcuts:** the Camera & Input page asks with `uiFeedbackStore.requestOpenCheatsheet`; `App.tsx` opens `KeyboardCheatsheet` and acknowledges, and the sheet gives the focus back when it closes.
 - **Restart:** a change to a `restart: true` setting raises no dialog; see "Settings waiting for a restart" below.
-- **Replay and diagnostic files:** `useReplayFileImport` (`settings/panels/useReplayFileImport.ts`) opens them for the Storage & Replay and Developer panels. Why a file could not be used goes to `uiFeedbackStore.fileImportMessages`, which the panel shows as a line, even if it was closed while the file was read.
+- **Replay and diagnostic files:** `useReplayFileImport` (`settings/panels/useReplayFileImport.ts`) opens them for the Storage & Replay and Developer panels. The timeline store's loaders (`loadImportedTimelines`, `loadReplaySnapshots`) sort each aircraft's samples by observed time, since an older recording can hold a late one where it arrived.
+
+  Why a file could not be used goes to `uiFeedbackStore.fileImportMessages`, which the panel shows as a line, even if it was closed while the file was read.
 - **Width:** stored per device as `ui.settingsDrawerWidth` (`settingsStore`) and clamped when drawn. While the drawer is open beside the scene, the `--drawer-w` token holds the drawn width, and a `settings-drawer-width` window event follows each change for code that reads the token. A drawer that fills the window hides the panels, tools and tips it would cover (`SettingsDrawer.css`).
 
 #### Settings registry and rows
