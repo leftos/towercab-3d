@@ -15,7 +15,6 @@
   - [ ] TC3D-542 Model KOAK scenery: control tower and key buildings · release vNext
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-687 Model KSJC: rental-car garage · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
     - [ ] TC3D-691 Model KRNO: main terminal · release vNext
     - [ ] TC3D-692 Model KRNO: Concourses B and C · release vNext
@@ -46,9 +45,6 @@
 - [ ] TC3D-668 Make KOAK's run-up enclosure rebuild with the colours it has now
 - [ ] TC3D-673 Add KMRY's newer north-east hangars and fire station
 - [ ] TC3D-709 Merge the OAK tower cab mod into the official KOAK scenery · release vNext
-  - [ ] TC3D-718 Draw a scenery package's cab in the app · release vNext
-    - [ ] TC3D-730 Make 3D buildings a choice of three: all, tower cab only, off
-    - [ ] TC3D-731 Setting to draw the tower cab from outside, with the tower's glass open
   - [ ] TC3D-719 Build the KOAK cab from DN's model · release vNext
   - [ ] TC3D-720 Drop the tower mod type and name old tower mods under Errors · release vNext
   - [ ] TC3D-721 Move a scenery package's cab with the Reposition tool · release vNext
