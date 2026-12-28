@@ -22,8 +22,6 @@
     - [ ] TC3D-677 Model KMRY: Del Monte Aviation terminal and hangar · release vNext
     - [ ] TC3D-678 Model KMRY: four north-side hangars · release vNext
     - [ ] TC3D-739 Give KMRY's old terminal its red obstruction lamp, or note why not · release vNext+1
-  - [ ] TC3D-547 Model KSTS scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-681 Model KSTS: Butler Hangar · release vNext
   - [ ] TC3D-548 Model KAPC scenery: control tower and key buildings · release vNext
     - [ ] TC3D-695 Model KAPC: Skyservice terminal and hangar · release vNext
     - [ ] TC3D-696 Model KAPC: Atlantic Aviation terminal and hangar · release vNext
@@ -377,10 +375,10 @@
 - [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
 - [ ] TC3D-660 Review the app's own words for the habits of LLM prose
-- [ ] TC3D-672 Stop the ground turning noisy yellow around sunset · release vNext
 - [ ] TC3D-706 Move KRNO's built-in tower position to the tower in use · release vNext+1
 - [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext+1
 - [ ] TC3D-738 Close the hole in the flattened ground on KMRY's north side · release vNext+1
+- [ ] TC3D-741 Find what draws a faint grey mark in the view from Napa's tower cab · release vNext+1
 
 ## Design files
 
@@ -389,7 +387,7 @@
 - [babylon-to-cesium.md](babylon-to-cesium.md) — TC3D-155, TC3D-156, TC3D-157, TC3D-158, TC3D-159, Babylon to Cesium migration
 - [canvases/tc3d-433-credits/RECIPE.md](canvases/tc3d-433-credits/RECIPE.md) — TC3D-440
 - [cinematic-camera.md](cinematic-camera.md) — TC3D-100, TC3D-101, TC3D-102, TC3D-103, TC3D-104, TC3D-105, Cinematic camera
-- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-542, TC3D-543, TC3D-545, TC3D-546, TC3D-547, TC3D-548, TC3D-549, TC3D-634, Custom scenery
+- [custom-scenery.md](custom-scenery.md) — TC3D-461, TC3D-469, TC3D-470, TC3D-515, TC3D-542, TC3D-543, TC3D-545, TC3D-546, TC3D-548, TC3D-549, TC3D-634, Custom scenery
 - [macos-release.md](macos-release.md) — TC3D-671
 - [msfs-converter-review.md](msfs-converter-review.md) — TC3D-267, MSFS model converter
 - [on-plane-cameras.md](on-plane-cameras.md) — TC3D-95, TC3D-96, TC3D-97, TC3D-98, TC3D-99, TC3D-107, On-plane cameras
