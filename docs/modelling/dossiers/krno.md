@@ -349,37 +349,42 @@ Both use the terminal's frame.
 
 | Part | Concourse B | Concourse C | Basis |
 |---|---|---|---|
-| Wide part, plan | u 74.2 to **206.6**, v -118.95 to -95.9 | u 66.5 to **207.1**, v 114.3 to 137.3 | L |
-| Neck | u 42.6 to 74.2, v -111.7 to -103.1 | u 42.6 to 66.5, v 114.3 to 130.1 | L |
+| Wide part, plan | u **77.45** to **206.75**, v -119.05 to -95.7 | u **68.9** to **207.3**, v 114.2 to 137.5 | L, cut again for the [brief](../briefs/krno-concourses.md) |
+| Neck | u 42.6 to 77.45, v -111.7 to -102.9 | u 42.6 to 68.9, v 114.2 to 130.3 | L |
 | Roof | a very flat ridge along the middle: 7.9 m, 7.6 at the edges | the same | L |
 | Roof falls along the pier | 8.15 at the root to 7.35 m at the east end | 8.2 to 7.4 m | L |
-| Parapet | 8.4 at the root, 7.9 m at the east end | the same | L |
+| Parapet | 8.70 at the pier's west end, 7.98 m at the east end, 0.0056 a metre; neck 8.84 to 8.70 | 8.73 to 8.02 m, 0.0051 a metre | L |
 | Ground | -0.3 m | -0.35 m | L |
 | Link to the terminal | u 32 to 42.6, v -111.8 to -51 | u 32 to 42.6, v 52 to 130.1 | L |
 | Link roof, parapet | 8.25, 8.8 m | the same | L |
 | Plant box on the link | u 37 to 39, v -73 to -65, top 12.1 m | u 37 to 39, v 66.5 to 75, top 12.1 m | L |
 | Stair box on the link's west side | u 29 to 32, v -97 to -90, 8.3 m | u 29 to 32, v 108.5 to 115.7, 8.3 m | L |
 
-- Shallow bays, 2 to 3.4 m deep, stood where bridges met the walls: on B at u 182 to 191.5 (north) and u 193 to 206.6 (south), full height. The south one is under the site now (UNCONFIRMED).
+- Shallow bays, 2 to 3.4 m deep, stood where bridges met the walls: on B at u 185 to 193 (north) and u 198.6 to 206.5 (south), full height (L). The south one is under the site now (UNCONFIRMED).
 
 ### Walls
 
-Two storeys: a smooth upper wall and a recessed-looking lower one, with a dark ledge between them at **3.3 m**. Windows sit in long flat strips on the upper floor only.
+Two storeys: a smooth upper wall and a recessed-looking lower one, with a dark ledge between them, **5.2 m under the parapet**. Windows sit in flat strips on the upper floor only, 2.3 to 4.15 m under the parapet, doors 2.35 to 4.6 m: all of it falls toward the east with the roof.
+
+**The places below were read again for the [brief](../briefs/krno-concourses.md),** with cameras tied to the lidar's bridges and boxes. The first ones lay up to 5 m too far west on C's north and B's south side, more toward the east end.
 
 | Side | Windows, along u | Height | Basis |
 |---|---|---|---|
-| **C, north** | 94.4 to 102.2, 113.1 to 119.6, 129.1 to 137.0, 173.6 to 181.8 | **4.1 to 5.9 m** | M |
-| C, north, doors | 1.4 m wide, at 89, 112.4, 141.2 and 188.4 | 3.8 to 6 m | M |
-| C, north, neck | pairs of slots 0.7 m wide at 57.2 and 58.5, 48.3 and 49.7, 39.6 and 41; one at 32.8 | 4.6 to 6.4 m | M |
-| C, north, ground | openings 78.7 to 84.8, 88.4 to 93.5, 103.5 to 110.8, 146.8 to 155 | up to 2.9 m | M |
-| C, neck, ground | open passage right through, 40 to 48.7 | up to 3 m | M |
-| **B, north** | 93.3 to 99.2 (its west end hidden by a bridge), 117.8 to 125.7 | 4.3 to 6.3 m | M |
-| B, north, ground | wide opening 147 to 152.5; three windows 112.5 to 123 | up to 3.7 m | M |
-| **B, south** | 96.2 to 104.3, 113.9 to 120.9, 158.1 to 160.7, 161.5 to 166.1, 184.6 to 192.4 | 4.4 to 6.3 m | M |
-| B, south, doors | at 109, 135.6 and 174.2 | 3.8 to 6.2 m | M |
+| **C, north** | 97.2 to 105.3, 116.6 to 123.4, 133.3 to 141.5, 178.7 to 187.2 | T - 4.15 to T - 2.3, T being the parapet | M |
+| C, north, doors | 1.4 m wide, at 91.2, 116.0, 145.9 and 194.0 | T - 4.6 to T - 2.35 | M, L |
+| C, north, neck | pairs of slots 0.7 m wide at 59.4 and 60.75, 50.3 and 51.65, 41.2 and 42.5; one at 34.2 | 4.7 to 6.5 m | M |
+| C, north, ground | openings 78.2 to 86.9, 90.4 to 96.2, 106.4 to 114.3, 120.6 to 123.6, 128.9 to 131.9, 150.6 to 159.5, 169.0 to 178.0 | up to 3.0 m in the west, 2.7 in the east | M |
+| C, neck, ground | open passage right through, 42 to 50.6, with a flat canopy on both sides, top 3.25 m (L); the same canopies on B's neck | up to 3.3 m | M |
+| **B, north** | 92 to 95.9 (its west end hidden by a bridge), 115.1 to 123.5 | as above | M |
+| B, north, ground | wide opening 145.8 to 150.4; small windows 100 to 125.3 | up to 3.0 m | M |
+| **B, south** | 96.9 to 105.3, 115.2 to 122.5, **148.4 to 151.1**, 161.1 to 163.4, 164.6 to 169.5, 188.6 to 197.0 | as above | M |
+| B, south, doors | at **79.2**, 110.2, 137.8 and 177.7 | as above | M, L |
+| **C, east end**, v | 117.7 to 121.3, 130.4 to 136.4 | as above | M, film of September 2026, three frames |
+| **B, east end**, v | -102.8 to -97.1; the rest is behind a bridge | as above | M, two frames |
+| C, south | 100.2 to 104.8; plain from 126 to 152 and from 190 on; a gate box with a red-brown roof at 178.6 to 186.2 | as above | M, the same film; box L |
 
-- Places are good to about 0.5 m and heights to 0.3 m. A crane hides B's south wall from u 121 to 134.
-- **C's south side and both east ends** face the tower or its flank and were seen in no sharp photo. C's south wall is taken as B's north one, mirrored (I, UNCONFIRMED).
+- Places are good to about 0.5 m and heights to 0.3 m. A crane hides B's south wall from u 130 to 136, but the wall shows through its lattice, without a window.
+- **C's south side** is hidden by aircraft from u 105 to 126 and 152 to 190 in the film (UNCONFIRMED).
 
 ### Position
 
@@ -448,12 +453,12 @@ All L. Heights are roof, then parapet.
 
 | End | Plan | Top | Narrow lower part |
 |---|---|---|---|
-| East | u 98.5 to 100.7, v -11.4 to 13.4 | 95.2 m | v -10.4 to 12.3 below about 79.5 m |
-| West | u -71.2 to -68.5, v -13.1 to 14.0 | 92.9 to 93.3 m | not measured; about 78 m (I) |
-| North | v 44.5 to 47, u -22.4 to 2.1 | 103.75 m | u -21.4 to 1.0 below about 88 m |
-| South | v -46.7 to -44.3, u -22.6 to 1.8 | 103.75 m | u -21.4 to 1.2 below 86.7 m, cut at 45 degrees up to 88.8 m (M) |
+| East | u 98.5 to 100.7, v -11.4 to 13.4 | 95.2 m | v -9.2 to 12.15, as wide as the slab, below 79 m; cut from 81 (M) |
+| West | u -71.1 to -68.0, v -13.3 to 14.0 | 92.9 m | head down to 79.2 m, cut to 77.4 (M) |
+| North | v 44.5 to 47, u -22.4 to 2.1 | 103.75 m | as the south one (I) |
+| South | v -46.7 to -44.3, u -22.6 to 1.8 | 103.75 m | u -20.8 to 0.5, as wide as the wing, below 86.8 m, cut at 45 degrees up to 88.5 m (M) |
 
-- A small dark bay window sticks out under the wide head on both sides of each end wall (F).
+- **No bay window:** the cut under each head and the lowest 1.3 m of the head's side are faced in dark red bronze (M, January 2010). From afar that reads as a small bay.
 - The core rises as a plain white box over the west slab, on an overhang (F).
 - Masts on the core reach 111 m in the scan of 2023.
 - **Published**: 376 ft above ground, 4805 ft above sea level, 114.6 and 1464.6 m, lit red ([obstacle file](https://aeronav.faa.gov/Obst_Data/DAILY_DOF_CSV.ZIP), 32-000061, dated 2011). That is 5.9 m over the core's parapet: a mast, not seen in the scan of 2023.
@@ -461,13 +466,13 @@ All L. Heights are roof, then parapet.
 
 ### Facades
 
-White piers and narrow strips of bronze glass, all the way up. Strips are 2.0 to 2.2 m wide.
+White piers and narrow strips of bronze glass, all the way up. Strips are 2.55 m wide, with a pane of 1.88 and one of 1.55 m to a floor (M, read again for the [brief](../briefs/krno-grand-sierra.md)).
 
 | Face | Strips | Main glass | Upper row |
 |---|---|---|---|
-| South side, east slab | **12**, starting at u 5.1, then every **4.6 m**; the last ends at 57.8 | 9.5 to 87 m | 90 to 98 m |
-| South side, east end | 8, starting at u 64.9, every 4.47 m, and one in the inner corner at 60 to 62 | 10 to 91.5 m | none |
-| South side, west slab | 10, starting at u -67.3, every 4.55 m | about 20 to 87.5 m | none |
+| South side, east slab | **12**, starting at u 5.2, then every **4.54 m**; the last ends at 57.7 | 9.5 to 87 m | 90 to 98 m |
+| South side, east end | 8, starting at u 64.35, every 4.56 m, and one in the inner corner at 59.8 to 62.3 | 8.8 to 91.4 m | none |
+| South side, west slab | 10: one at the end wall up to u -66.6, then starting at -64.2, every 4.65 m | 16.6 to 87.05 m | none |
 | South wing, east side | 7: v **-44.6 to -41.0** (wide), then starting at -38.3, -33.7, -29.0, -24.3, -19.8 and -15.0 | 12.6 to 86.5 m | 89.5 to 97.7 m |
 | North wing, east side | the same, mirrored: 17.5, 22.2, 27.1, 31.8, 36.5 and 41.0 to 45.3 (wide), and one hidden near 13 | 11.5 to 86.3 m | the same |
 
@@ -484,7 +489,7 @@ White piers and narrow strips of bronze glass, all the way up. Strips are 2.0 to
 | way/31711600 | building=yes, amenity=casino, name "Grand Sierra Resort", no height | the whole resort, 65,000 sq m, with the tower's plan inside it | |
 
 - **Hide** way/587088240 and **keep** way/31711600: the casino's roofs, the theatre and the cinema are in it and in no other outline.
-- The real tower lies 81 percent inside the resort's outline. Look in the app at how that building is drawn: if it comes out tall from the tower's 26 levels, or if building parts are never drawn, the choice changes.
+- The real tower lies 81 percent inside the resort's outline. **The app does not draw the resort's outline,** neither with the tower shown nor hidden (D, December 2026), so hiding the tower brings nothing else up.
 - Relation 8286327 (type=building) only ties the two together: way/31711600 as outline, way/587088240 as part. It has no shape of its own.
 
 ### Materials and colours
@@ -501,8 +506,9 @@ White piers and narrow strips of bronze glass, all the way up. Strips are 2.0 to
 ### At night
 
 - Coloured floodlights wash the white walls: orange in a [photo of March 2008](https://commons.wikimedia.org/wiki/File:EM_Grand_Sierra_Hotel_and_Casino_%282357197732%29.jpg), other colours by occasion in the report of 2014.
+- **Red lamps in the photo of March 2008** (M): two on top of the east end wall, v -8.2 and 11.7, and one on the south wing's east parapet, v -19.9. None on the core.
 - **How it is lit today is UNCONFIRMED.** No night photo from outside was found. On 14 November 2026 the antennas beside the live camera, on its south wing, stand in dull pink light.
-- The obstacle file lists red lights. Their places are UNCONFIRMED.
+- The obstacle file lists red lights.
 
 ### What a controller would notice
 
@@ -569,10 +575,10 @@ Longitude and latitude, elevation, focal length and image size in pixels. The pi
 | Terminal: east block at night | dark glass with a weak warm glow, as its last proven state is not known |
 | Terminal: the kerb side since May 2024 | as in the photos of spring 2024 |
 | Terminal: places of the canopy's stone columns and the four portals | a column at every parapet bracket; three portals placed from photos, the fourth between them |
-| Concourse C: south wall; both east ends | B's north wall, mirrored; plain ends with one door |
-| Concourse B: south wall from u 121 to 134 and the bay at u 193 to 206.6 | plain wall; bay as in the lidar |
+| Concourse C: south wall where aircraft hide it | one window strip at u 115.5 to 123.3, plain otherwise |
+| Concourse B: the bay at u 198.6 to 206.5 | as in the lidar |
 | Hotel: north side of the slab, west side of the north wing, west end wall | like the opposite sides |
-| Hotel: lighting at night, red lamps | unlit walls, a few lit windows, two steady red lamps on the core |
+| Hotel: lighting at night, red lamps | unlit walls, a few lit windows, three steady red lamps where the photo of 2008 has them |
 
 - Read only as search extracts: the Reno Gazette-Journal's report on the hotel's lights and the General Aviation News page. No dimension rests on them alone.
 - The lighting row for the hotel is a proposal. The look guide's rule, "the last proven state", would mean orange floodlights of 2008.
