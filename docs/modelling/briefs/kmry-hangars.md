@@ -1,0 +1,675 @@
+# Brief: KMRY Del Monte buildings and four north hangars
+
+Issues TC3D-677 (Model KMRY: Del Monte Aviation terminal and hangar) and TC3D-678 (Model KMRY: four north-side hangars). What these six buildings need beyond the [look guide](../../scenery-art-direction.md) and the dossier's chapters ["Del Monte Aviation"](../dossiers/kmry.md#del-monte-aviation) and ["North-side hangars"](../dossiers/kmry.md#north-side-hangars).
+
+Read [the modelling guide](../README.md) and [the KMRY lessons](../kmry.md) before the first script. Where a number here differs from the dossier, this brief wins. Read "All six buildings", then the part for yours.
+
+- **Basis letters** P, L, N, M, F, I are the dossier's: published, lidar, NAIP, solved photo, estimate from a photo, inferred. **D** is read in the running app for this brief. **S** is chosen here: no source shows it, it is built as given and judged on the stills.
+- **L** was fitted again for this brief. Half the lidar returns of each roof plane lie within 0.02 m of the numbers below, unless a line says otherwise.
+- **M** comes from nine film frames whose cameras were solved again, each checked at both ends of its building; see "Stills".
+- **No number comes from Esri, Google or Bing.** The app's satellite picture was looked at, never measured.
+- Where a photo disagrees by less than the stated error, build the number. Report a larger miss with its size and build the number meanwhile.
+- **Exteriors only.** No company name, letter, logo, sign or house number, and nothing in its place. No vehicle, aircraft, tree, plant, fence, flag, aerial or furniture.
+
+# All six buildings
+
+## Six GLBs, two groups
+
+| | Issue | Script in `scripts/scenery/kmry/` | GLB in `scenery/KMRY/`, and its id | Origin, u 0, v 0 | `rotation`, bearing of +X = **u** | Real elevation of h 0 |
+|---|---|---|---|---|---|---|
+| Hangar | TC3D-677 | `del_monte_hangar.py` | `del-monte-hangar.glb` | 36.588440, -121.853776 | 111.7 | 51.1 m |
+| Terminal | TC3D-677 | `del_monte_terminal.py` | `del-monte-terminal.glb` | 36.588642, -121.854321 | 111.7 | 50.6 m |
+| A, storage building | TC3D-678 | `north_hangars.py` | `north-hangar-a.glb` | 36.592061, -121.851865 | 76.1 | 49.0 m |
+| B, tall flat-roofed | TC3D-678 | the same | `north-hangar-b.glb` | 36.592178, -121.851083 | 75.7 | 49.0 m |
+| C, arch | TC3D-678 | the same | `north-hangar-c.glb` | 36.592376, -121.850424 | 76.0 | 48.8 m |
+| D, gable | TC3D-678 | the same | `north-hangar-d.glb` | 36.592466, -121.849809 | 75.8 | 48.6 m |
+
+- **Why not one GLB for four hangars:** with terrain flattening on, the app lays the ground at D 4.06 m higher than at A; with it off, 0.86 m lower. One model would sink or float one end by metres. Each building stands on its own origin.
+- **Why two for Del Monte:** the ground under the terminal is 0.89 m lower than under the hangar with flattening on, and 0.31 m lower with it off.
+- Blender +X is **u**, +Y is **v**, 90 degrees to its left. v points to the ramp at Del Monte; at the north hangars the fronts face **v negative**. h is height over the origin. Manifest `height` is 0 for all, `scale` 1.
+- **Every outside wall goes down to h -5.0** as the skirt.
+- Each script starts from `common/shell.py`: `profile` for gables and arches, `block` with heights as functions for lean-tos, `Shell.add` face by face for the hipped roofs. `Mass` is not needed: none of these roofs has a parapet all round. `common/` stays unchanged; if a helper is missing, it goes into the building's script.
+- `north_hangars.py` takes `--only a,b,c,d` and writes a separate measures file for each GLB. The four share paint names and one painter for ribs, never a GLB.
+
+## Order
+
+- **Del Monte first**: the hangar begins 87 m from the controller. Then the terminal, then A with B, then C with D.
+- **The two groups may be built at the same time,** each in its own tree. They share no script, GLB or image, only `scenery/KMRY/manifest.json` and `docs/modelling/kmry.md`. The second to land takes main's manifest, runs its own `install` on it, and adds its own chapter.
+- **Version stays 1.0.0**, which is unpublished. `tower.glb`, both terminals, `removes`, `cameraPosition` and `card.webp` stay byte for byte.
+
+## Where the controller stands
+
+Read in the app (D): the eye is at 36.64 m over the ellipsoid with flattening on, the default, and 50.53 m with it off. Add 34.30 for elevation above sea level.
+
+| Building | Cab at u, v | Eye h, flattening on | Off | Look down on its roof, on; off (rise over run) |
+|---|---|---|---|---|
+| Hangar | 94.2, -78.8 | **20.49** | 33.13 | 0.063 to 0.113; 0.16 to 0.26 |
+| Terminal | 147.8, -81.7 | **21.38** | 33.44 | 0.076; 0.145 |
+| A | -231.8, -467.9 | **19.39** | 35.17 | 0.021; 0.053 |
+| B | -306.1, -461.6 | **17.83** | 35.40 | 0.008; 0.041 |
+| C | -366.3, -470.3 | **16.49** | 35.70 | 0.003 to 0.012; 0.035 to 0.046 |
+| D | -423.7, -465.2 | **15.33** | 36.03 | 0.009; 0.042 |
+
+- **The 33 m of the dossier is the real world, and the app with flattening off.** By default the controller stands 13 m lower and sees roofs at half that angle or less.
+
+| Part from the cab, flattening on | Distance | Bearing | Degrees below the horizon | Pixels per metre at 60 and 15 degrees |
+|---|---|---|---|---|
+| Hangar, nearest roof corner | 87 m | 337 | 6.4 | 19 and 83 |
+| Hangar, ridge, near and far end | 113 and 134 m | 325 and 337 | 4.3 and 3.6 | 15 and 65; 12 and 54 |
+| Terminal, south-west eave | 173 m | 317 | 5.9 | 9.5 and 42 |
+| A, front west corner; office's east corner | 493 and 517 m | 11 and 16 | 1.2 and 1.1 | 3.4 and 15 |
+| B, front, west and east corner | 532 and 554 m | 18 and 21 | 0.4 | 3.1 and 14 |
+| C, beam's west end; crown; east end | 568, 585 and 600 m | 23, 25 and 27 | 0.7, 0.1, 0.6 | 2.8 and 12 |
+| D, front pier; ridge | 607 and 618 m | 28 and 29 | 0.7 and 0.5 | 2.7 and 12 |
+
+- **A cab window bar stands on bearing 22.1, 1.6 degrees wide,** over B's east end and the west end of C's front. Another stands on 321.3 over the hangar's back wall.
+
+## The drawn ground
+
+Read in the app at 13:00, metres above the ellipsoid; the same from the cab and from straight above, within 0.12 m (D).
+
+| Point u, v | On | Off | Point u, v | On | Off |
+|---|---|---|---|---|---|
+| **Hangar 0, 0** | **16.15** | **17.40** | **B 0, 0** | **18.81** | **15.13** |
+| -32, 17 and 32, 17 | 15.48 and 16.62 | 17.19 and 17.58 | -25, -9.5 and 28, -9 | 18.30 and 19.48 | 15.20 and 14.96 |
+| -32, -17 and 32, -17 | 15.75 and 16.85 | 17.04 and 17.66 | -25, 12.7 and 28, 12.7 | 18.22 and 19.37 | 14.82 and 14.75 |
+| **Terminal 0, 0** | **15.26** | **17.09** | **C 0, 0** | **20.15** | **14.83** |
+| 14.6, 14.4 and -5, 14.4 | 15.37 and 15.08 | 17.05 and 16.77 | -25, -15 and 25.7, -15 | 19.69 and 20.77 | 14.81 and 14.65 |
+| -9, -8 and 20, -9 | 15.21 and 15.64 | 16.79 and 17.11 | -9, 20 and 12, 17 | 19.86 and 20.31 | 14.46 and 14.57 |
+| **A 0, 0** | **17.25** | **15.36** | **D 0, 0** | **21.31** | **14.50** |
+| -22, -21 and 28, -21 | 16.83 and 17.92 | 15.31 and 15.11 | -20.5, -20 and 22, -17 | 21.02 and 21.84 | 14.59 and 14.49 |
+| -22, 12 and 24, 18 | 16.76 and 17.72 | 15.26 and 15.05 | -17, 20 and 14, 20 | 20.86 and 21.47 | 14.43 and 14.35 |
+
+- **Buildings are level, the drawn ground is not.** With flattening on it climbs along u. **Contact darkening follows it:** G(u) = 0.0175 u at the hangar, 0.0120 u at the terminal, 0.0219 u at A, 0.0223 u at B, 0.0213 u at C, 0.0193 u at D. Wall rows are cut at G + 0, 0.15, 0.30 and 1.40.
+- **A floor under an opening lies at G(u) + 0.30** and falls 0.05 outward. Its front runs down as the skirt. With flattening off its west end then dips to the ground and its east end stands up to 0.6 m clear; accepted (S).
+- Doors run straight down into the skirt.
+
+## Hidden faces: what each roof must do
+
+The look guide's rule: a hidden face shows through the wall before it while its angle to the line of sight is above 0 and under d / (2 f b), with d the distance, b how far behind the wall it begins, f 1663 pixels at 60 degrees and 7292 at 15.
+
+1. **No parapet and no rim on any of the six,** but for the crown and corner blocks of the Del Monte hangar's front. The lidar shows none. Each roof plane begins at the top of its own wall, so nothing hides it.
+2. **B's roofs turn their backs to the cab.** The main roof falls 0.0202 away from it and the eye looks down 0.008. Its side roofs fall 0.07 along the line of sight against 0.050 to 0.057 with flattening off. Only the main roof comes into view, with flattening off, and then openly.
+3. **A's front slope faces the cab openly.** Its back slope is edge-on beyond the ridge in the same paint; harmless.
+4. **C's low side roofs stand 0.5 m behind the fixed screens,** and at D parts of the side roofs stand right behind the two front piers. There a plain roof would draw dashes. **Their first 3.0 m behind the screen or pier rise toward it by 0.20 per metre.** Along the line of sight that falls 0.070 or more, against 0.052 with flattening off. It is 0.6 m of roof nobody sees.
+5. **The tops of C's beam and D's door rail slope outward,** 0.10 m from back to front. A level top 0.8 m deep would be a sliver of 1 to 2 centimetres on the screen.
+6. **No roof runs on under or behind another mass.** Where a lower roof meets a higher wall it ends 0.3 m inside on a slope, at least 0.15 m down. A's roof is cut out under its two boxes.
+7. **Ceilings of openings** are level with the head at the front and rise 0.10 m inward.
+8. **The hangar's crown and blocks** are free slabs with two faces, seen from behind by the controller. From 300 m over the runway and 40 m up the roof strip behind the crown may draw a dash: look at still D7 and report it, do not add a wedge.
+
+## Openings: which are deep, which are flat
+
+| Opening | Drawn as | Why |
+|---|---|---|
+| B's hall, 36.5 by 7.8 m | **A dark room 2.0 m deep,** back wall, jambs, ceiling and floor | It is the largest thing on the building. Flat, it reads as a black panel from the taxiway at 60 m. Two metres give the head its shadow and the jambs their edges; deeper, and the sun lights a floor no film shows |
+| C's two open bays; D's door | **The same, 2.0 m behind the leaves** | One dark wall behind the whole door line; leaves are closed slabs in front of it |
+| Del Monte's door | **Shut,** leaves 0.4 m behind the front | As in the film of October 2025. In the July film it stands open; it moves |
+| Doors and windows everywhere else | Flush cells | Under 0.10 m deep, or not known |
+| The terminal's four arches | Glass 0.25 m behind the wall | Over the look guide's 0.10 m, and the first thing a pilot parked there sees |
+
+- **Dark rooms use `dark_gap` with reflection 0.3.** At 1 it measured L\* 22 and blue at the old terminal, at 0.3 it measured 13. Films show B's hall at L\* 8 to 18, the walls beside it at 64 to 87.
+
+## Rules for walls
+
+- **Ribbed metal:** a tile that wraps both ways, one rib every 0.30 m, relief 0.02 m at most, base colour within 2 L\* (S; ribs show in the films, their step does not). Downpipes and strips are flush cells in the same direction.
+- A blank wall longer than 15 m gets vertex tones of 1.5 L\* at most from bay to bay, never a stain.
+- Roof edge trims are flush bands on the wall unless a depth is given.
+
+# Del Monte hangar
+
+## Ten things that must be right
+
+1. **A wide, very low white roof:** 1.4 to 1.6 m of rise over 32 m on each side. Never flat, never a pitched barn.
+2. The ridge runs from the ramp to the street, across the short side.
+3. The back wall, 64.6 m long, is calm, pale, ribbed metal. It is the largest surface of any model at this airport for the controller.
+4. **Four rows of twelve roof lights,** barely darker than the roof, short bars across the slope.
+5. The front is a flat painted wall, warmer than the metal sides, with a stepped crown in the middle and a raised block at each corner.
+6. The crown's shoulders are hollow quarter rounds.
+7. Seen from the cab, the crown and the blocks stand over the far edge of the roof as three thin tan pieces.
+8. Eight ribbed grey door leaves, shut.
+9. Two crosses, one above the other, in relief on each corner.
+10. **A red lamp on a rod** in the middle of the crown. No letters.
+
+## Roof and walls
+
+| Part | Place | Basis |
+|---|---|---|
+| Walls | u -32.3 to 32.3, v -17.2 to 17.22 | L |
+| Roof, west half | h = 12.03 + 0.0491 u, so 10.44 at the wall | L, 0.013 |
+| Roof, east half | h = 12.03 - 0.0436 u, so 10.62 at the wall | L, 0.013 |
+| Last 3 m before the front | falls 0.01 per metre more; **left out** | L |
+| Roof edge on the back, east and west walls | a dark band, 0.30 m deep, flush; roof overhangs 0.05 m | M (east wall, October 2025); S for the back |
+| **Roof lights** | flush cells 3.0 m along u by 1.0 m along v; middles at u **-22.2, -6.95, 6.3, 21.5**; twelve in a row, v from **-15.8 to 14.0 every 2.71** | N, 0.4 m |
+| Ridge vents | four flush cells, 0.4 m wide, 2.6 m long, middles u -0.3, v -13.5, -5.3, 2.5, 10.0 | N, 0.5 m |
+| **Shed at the east wall** | u 32.4 to 37.3, v 11.7 to 15.8, h 3.37 falling 0.013 per metre to v 15.8 | L |
+
+- **The front wall's top** stands 0.10 m over the roof line, h = roof + 0.10, so 10.54 and 10.72 at the corners (M and L, 0.1). It is 0.35 m thick, with a back face.
+- **The wall ends flush with the roof elsewhere.** No gutter, no parapet.
+
+## Back and sides: what is proved and what is chosen
+
+| Question | Answer |
+|---|---|
+| Shape of the back, height, roof edge | Proved: L, one plane to v -17.2 |
+| Large openings in it | **None** (I): NAIP of 2018, 2020, 2022 and 2024 shows cars parked nose to the wall; no stretch of it stays clear in all four |
+| Its cladding | The east wall's (S): pale ribbed metal with dark downpipes, seen in October 2025 |
+| Doors | **Three plain steel doors** 1.0 by 2.1 m, u -24, 3 and 27, in the wall's paint at tone 0.80 (S) |
+| Downpipes on it | 0.12 m wide, from the band to the ground, every 8.6 m from u -25.8 to 25.8, tone 0.70 (S, from the east wall) |
+| East and west wall | Downpipes at v -8.6 and 8.6 (M, east wall, 1 m). Company signs and lamp arms left out |
+
+- No window band is invented. A plain wall that a photo later corrects costs one image; a wrong row of windows is a wrong building.
+
+## Front
+
+All M, 0.1 m, on the plane v 17.22, unless marked. Measured on the west pylon; the east one is its mirror image within 0.2 m.
+
+| Part | u | h |
+|---|---|---|
+| **Crown** | top from -6.4 to 6.6 | **12.50** |
+| Shoulders | step out to -7.2 and 7.4 | 11.90; a hollow quarter round of 0.5 m up to the crown |
+| Corner blocks | -30.95 to -26.65 and 26.85 to 31.1 | 11.17 west, 11.35 east |
+| **Door opening** | -25.4 to 25.6 | head **8.72** at the west jamb, rising in a straight line to **8.87** at u 0, level from there |
+| Lamp row over the crown's foot | twelve bars from 9.5 to -8.7, each 1.3 m long with gaps of 0.2, 0.10 m deep | 10.90 |
+| Box lamps, brown | -28.65, -13.1, 13.6 and 28.65, each 0.55 by 0.25 m, 0.25 m out | 9.65 |
+| Flood lamps at the outer top corners | -31.15 and 31.15, heads 0.6 by 0.45 m, 0.4 m out | 9.95 |
+
+**Relief on each pylon,** in the wall's paint, drawn by geometry only where it says so. West side; mirror it for the east.
+
+| Piece | Outline, u; h | Depth |
+|---|---|---|
+| Upper stepped frame | from -25.4; 9.12 to -27.6; 9.12, up to -27.6; 10.65, across to -29.95; 10.65, down to -29.95; 9.12, out to -32.0; 9.12 | the field above it stands 0.10 m proud |
+| Lower line, parallel | the same path at 8.72, -27.95, 10.25, -29.6 | groove in the image |
+| Upper cross | box u -26.9 to -30.6, h 7.95 to 5.0; arms 0.9 m wide, crossing at -28.7; 6.45 | four sunk triangles 0.05 m deep: normal map and a tone of 0.85 along their upper edges |
+| Lower cross | the same box, h 4.1 to 0.9; crossing at -28.7; 2.3 | the same |
+
+- **Doors:** eight leaves of 6.37 m across the opening, faces in turn at v 16.80 and 16.65, ribs every 0.30 m, each leaf's edge a dark line 0.08 m wide (F for count and depth). They run up into the head and down into the skirt.
+- **Red lamp:** rod 0.06 m, u 0.0, v 17.05, h 12.5 to 12.8; lens 0.5 m, middle h **12.9**. The FAA obstacle file has it: record 06-025870, a building lit red, 210 ft above sea level or h 12.9, at u -1, v 16 (P). Both frames of the take-off film show its head at the same place (M).
+
+# Del Monte terminal
+
+## What is seen of it, and by whom
+
+**The hangar hides it from the cab.** Worked out with all masses in place: with flattening on the controller sees its south-west corner alone, a piece of tiled roof and the tan wall under it, west of u -3. With flattening off the west wing's roof also rises over the hangar's edge. The roof lights and the chimney stay hidden.
+
+So the tiles are judged first **from the ramp and from the air**: pilots park 30 to 80 m before the front, and a camera flown up sees all roofs. The cab's piece is the south-west one, 173 m off, at 9.5 pixels per metre.
+
+## Ten things that must be right
+
+1. **Two hipped wings toward the ramp, a lower roof between them.** All of it tiled, all at one slope.
+2. The east wing is wider behind than in front, so it has **two ridges**, the southern one higher.
+3. Behind, one long slope runs down from the middle's ridge to a single storey.
+4. The eaves stand 0.85 to 1.15 m out over dark timber.
+5. Each wing front: a balcony with dark rails before a pair of glass doors, a wide window below.
+6. **Four round arches** between the wings, under a dark timber gallery with four window bands.
+7. Tan plaster, dark brown timber, clay tiles. Nothing white but the plant in the roof wells.
+8. Four roof lights in a row on the front slope, four behind the ridge, two small grey ones below.
+9. One brick chimney at the inner side of the east wing.
+10. Two low walls before the arches, open in the middle.
+
+## Roofs
+
+All L; half the returns within 0.01 to 0.02 m. Eaves are the lower edges.
+
+| Roof | Plane, h | Eave |
+|---|---|---|
+| **East wing**, west slope | 2.996 + 0.3273 u | u 10.9, h 6.57 |
+| East slope, northern part, north of v 8.4 | 12.498 - 0.3215 u | u 18.4, h 6.58 |
+| East slope, southern part | 13.458 - 0.3345 u | u 20.6, h 6.57 |
+| Hip to the north | 11.40 - 0.3179 v | v 15.15 |
+| Hip of the southern part, to the north | 6.57 + 0.33 (8.4 - v) | v 8.4, from u 18.4 to 20.6 |
+| Hip to the south | 9.20 + 0.3266 v | v -8.07 |
+| **West wing**, west; east slope | 9.586 + 0.3269 u; 6.375 - 0.3322 u | u -9.2; u -0.75 |
+| Hips, north; south | 11.27 - 0.3094 v; 7.00 + 0.3276 v | v 15.2; v -1.3 |
+| **Middle**, front slope | 8.23 - 0.2673 v | v 9.7, h 5.64 |
+| **Middle and south**, one slope | 6.25 + 0.3285 v | v -8.1, h 3.59 |
+| Hip at the south-west | 6.649 + 0.3303 u | u -9.1, h 3.64 |
+| Entrance gable | 4.90 + 0.3335 u and 4.96 - 0.3163 u | u -3.8 and 3.9; its end at v -9.3 |
+| Lean-to along the south-east | 5.856 + 0.2822 v | v -9.35, h 3.22; u 8.6 to 21.3, up to v -8.0 |
+| Low roof on the west side | 6.51 + 0.2749 u | u -10.4, h 3.65; v -0.9 to 12.0, up to the wall |
+
+**Points to check the planes by:** east wing's ridges u 14.64, h **7.79**, v 11.4 to 4.7, and u 15.81, h **8.17**, v 3.55 to -3.2; west wing's ridge u -4.89, h **7.98**, v 10.6 to 3.0; middle's ridge v 3.31, h **7.35**; entrance gable's ridge u 0.1, h 4.93, running into the slope at v -4.0.
+
+- **Build each roof as a closed slab 0.18 m thick,** its top the plane above. The edge is dark timber. Its underside is parallel to the top, dark, and closed against the wall.
+- **Ridge and hip caps:** closed half-round strips of five faces, 0.26 m wide, 0.12 m high, in the tiles' paint at tone 0.92. They run along every ridge and hip. Valleys get none.
+- **The gap to the hangar,** 0.7 m wide, stays open. The lidar has something low in it, seen by nobody.
+
+## How the tiles are drawn
+
+- **One tile that wraps both ways,** 1.16 m across the slope (four rows of barrels at **0.29 m**) by 1.20 m down it (three courses at **0.40 m**). Both steps are measured on the straightened film frame (M). Image 256 px, so 220 px per metre.
+- The barrels run **down the slope** on every plane: texture u along the eave, v up the slope.
+- **Relief** in the normal map, round barrels 0.05 m high at strength 0.6. No geometry, not even at the eaves.
+- **Colour within the tile:** 5 L\* between crown and channel at most, 3 L\* between single tiles. The deep black-and-white of the film is low sun; the app's sun draws it from the relief.
+- **Why it holds at a distance:** at 60 degrees from 173 m one barrel is 2.8 pixels, the size at which stripes crawl. The tile's mean is the paint itself, so the smaller images fade to one plain clay tone. If still D9 crawls, halve the relief first, then the colour; never coarsen the step.
+- Patches of three to five tiles differ by up to 2 L\* in vertex colour, over 4 m or more, so that no plane is one flat orange.
+
+## On the roof
+
+| Part | Place | Drawn as | Basis |
+|---|---|---|---|
+| **Four roof lights, front slope** | middles u **0.2, 3.55, 6.9, 10.15**; v 3.9 to 5.2; 1.3 m wide | closed boxes 0.15 m over the tiles, parallel to the slope: pale grey rim 0.08 m, glass top | M, N, 0.2 m |
+| Four behind the ridge | the same u; v 0.0 to 1.3 | the same | N, 0.4 m |
+| Two small ones | u 0.1 and 3.5, v -3.2 to -2.3, 0.9 m wide | the same, grey instead of glass | N, 0.4 m |
+| **Two wells with plant** | u -5.8 to -2.4 and 8.2 to 11.0; v -3.6 to -1.6 | flush dark cells, with a flush pale grey cell 0.4 m inside. In reality 1.5 m deep (L), seen from straight above only | N, L |
+| **Chimney** | u 12.25, v 3.7; 0.55 by 0.65 m; top h **8.9** | brick block from the tiles up, dark cap 0.10 m high, 0.05 m out | M in two frames, N |
+
+## Walls
+
+| Wall | Place | Basis |
+|---|---|---|
+| East wing, front | v **14.4**, u 11.8 to 17.25 | M |
+| East wing, west; east side | u 11.8; u 17.25 north of v 7.6, then u 19.6 | M |
+| West wing, front | v **14.4**, u -8.35 to -1.7 | M |
+| West wing, sides; south | u -8.35 and -1.7; v -0.45 | M; S |
+| Middle, arches and gallery | v 9.3 | M |
+| Single storey | west u -8.35, south v -7.3, to u 19.6 | S, 0.8 m inside the eaves |
+| Under the entrance gable | closed gable wall at v -8.7, u -3.2 to 3.3 | S |
+
+**Wing fronts,** M, 0.1 m; east wing first:
+
+| Part | East wing, u | West wing, u | h |
+|---|---|---|---|
+| Upper windows, two panes wide, three high | 16.45 to 15.6; 13.5 to 12.65 | -3.1 to -4.0; -6.1 to -7.0 | 4.70 to 6.12 |
+| Glass doors, two leaves | 15.4 to 13.65 | -4.2 to -6.0 | 3.67 to 6.12 |
+| **Balcony**, v 14.4 to 15.5 | 16.75 to 12.3 | -2.5 to -7.5 | floor slab 3.26 to 3.67, rail top 4.72 |
+| Lower window, six panes by three | 16.45 to 12.6 | -3.1 to -7.0 | 1.45 to 3.0 |
+| Wall lanterns, 0.25 by 0.45 m, 0.2 m out | 16.95 and 12.2 | -2.2 and -7.5 | 2.55 to 3.0 |
+
+- **Balcony rails** are three closed panels 0.06 m thick, upright bars drawn in the image, corner posts 0.12 m. The lidar has returns on them at v 15.5, h 4.7.
+- **West wing's inner side,** u -1.7: a window at v 11.2 to 12.9, h 4.6 to 6.2, and one below, h 1.55 to 3.05 (M). The east wing's outer side, u 17.25: a window at v 11.6 to 13.6, h 4.6 to 6.2 (M, 0.4 m).
+
+**Middle,** v 9.3, M, 0.1 m:
+
+| Part | u | h |
+|---|---|---|
+| **Arches**, 2.5 m wide, half round | middles 10.24, 7.03, 3.75, 0.47 | top **3.22**, springing 1.97 |
+| In arches 1 and 4: windows | | sill 0.95 |
+| In arches 2 and 3: double doors under a fan of panes | | to the ground |
+| Pale beam over them | -1.7 to 11.8 | 3.37 to 3.75 |
+| **Dark timber gallery** | -1.7 to 11.8 | 3.75 to 5.64 |
+| Its four window bands, six panes wide | 11.55 to 9.0; 8.35 to 5.8; 5.1 to 2.5; 1.85 to -0.75 | 4.20 to 5.40 |
+| Its posts, 0.25 m, 0.12 m proud | 8.6, 5.28, 1.96, -1.3 | 3.37 to 5.64 |
+| Hanging lanterns, 0.2 by 0.45 m | 8.6, 5.28, 1.96 | 2.6 to 3.05 |
+| **Low walls**, v 14.0 to 14.4 | 11.8 to 7.2, and 3.1 to -1.7 | 1.25; a pier 0.45 m wide at each inner end, 1.42 |
+
+- Garlands, wreaths, tables and the small sign in the film are left out. Between the low walls and the arches the satellite picture is the ground.
+
+**South and west, seen in no photo from the ground (S):**
+
+| Wall | Build |
+|---|---|
+| Under the entrance gable | A double glass door, u -1.0 to 1.0, head 2.3 |
+| South wall, v -7.3 | Windows 1.2 m wide, h 1.0 to 2.3, middles u -7.0, -5.0, 6.0, 8.0; plain east of u 10 |
+| West wall, u -8.35, under the low roof | Windows of the same size at v 1.5, 4.5, 7.5, 10.5 |
+| Upper west wall | Two windows, h 4.7 to 6.1, v 4 and 9, 0.9 m wide |
+| Upper south walls of both wings | One such window each, u -5.0 and 15.5 |
+
+- NAIP shows cars nosed up to the south side and planting at both corners, so doors stand only under the gable. The cab sees the first two windows of the south wall.
+
+# The four north hangars
+
+## What a controller and a pilot notice
+
+| From | |
+|---|---|
+| **Cab** | Four different outlines in a row, 9 degrees wide, just under the horizon. **The arch of C and the tall salmon box of B** stand over the other two. Black openings under pale walls. Then A's long tan wall with its white lid and window corner, last D's white low gable |
+| **Runway and taxiway** | The fronts square on, 90 to 250 m off: B's black hall, C's leaves under one dark beam, D's white rail over its door |
+| **Never seen from the cab** | Backs, east sides, C's back hall, B's side roofs |
+
+- The rows of small hangars before A stay as the map's buildings. Those before B are drawn only with flattening off; then they hide the foot of B's hall.
+
+## Ten things that must be right
+
+1. **C's roof is one true arc** from wall to wall, radius 40.5 m. Not an ellipse, not a gable with a round top.
+2. **A straight dark beam** runs under C's arch and on past both sides of the hall.
+3. C's front is wider than its hall: a screen at each end with nothing behind it but a low shed.
+4. **C's leaves stand in steps, two openings among them,** one narrow, one twice as wide.
+5. **B is a plain salmon box over one wide black opening:** 5.9 m of blank wall above 7.8 m of dark.
+6. B's roof is red, its lower roofs are brown, none of its edges has a rim.
+7. B's east side goes down in two steps, both leaning outward.
+8. **A is long and low with a cream corner,** two bands of dark windows on it, and a box on its front edge.
+9. D is a low white gable between two upright piers, with a white rail across.
+10. D's door has **one leaf in the middle,** dark on both sides.
+
+## A, storage building
+
+| Part | Plan, u and v | h | Basis |
+|---|---|---|---|
+| Main roof, ridge along u at v -1.5 | u -22.1 to 24.6, v -21.4 to 18.4, corner cut from (-22.1, 12) to (-14, 18.4) | 9.46 - 0.0203 times the distance from the ridge: 9.06 at both eaves | L, 0.012 |
+| **Office corner** | u 21.9 to 27.9, v -21.42 to -11.9 | 9.20 + 0.0245 u: 9.73 to 9.88 | L, 0.007 |
+| Roof strip behind it | u 21.9 to 24.6, v -11.9 to -3.5 | 9.40 + 0.0161 u | L |
+| Box on the front edge | u 2.05 to 5.9, v -21.4 to -17.1 | 10.80 | L, M |
+| Box on the back edge | u 1.5 to 5.7, v 14.2 to 18.6 | 10.75 | L |
+| Small plant on the office | u 24.2 to 25.8, v -17.5 to -16.5 | 10.4 | F, N |
+
+**Front,** v -21.4, M in two films, 0.1 m:
+
+- Pale band along the eave, 9.06 to 8.69, over ribbed tan. The boxes have a pale top band 0.25 m deep.
+- **Pale downpipes** 0.22 m wide at u **-14.55, -5.37, 3.6 and 12.75**, from the band to the ground.
+- **Dark green doors** in pale frames 0.2 m wide: u -8.25 to -7.25, -2.1 to -1.15 (head 2.20), -0.6 to 1.8, 5.55 to 6.4, 6.95 to 9.4, 9.95 to 12.25. Heads 2.45.
+- Two brown lamp boxes, 0.4 by 0.9 m, 0.15 m out, u -10.3 and 14.0, h 5.1 to 6.0.
+- **Office:** cream. Window bands u 22.1 to 27.45, h **7.25 to 8.65** and **4.20 to 5.60**, four panes each, bars at 23.45, 24.8 and 26.15. The lettering above is left out.
+- **Office's east side:** the same two bands, v -20.5 to -13 (S). All other sides plain ribbed tan with the pale band. Back: three green roller doors 3.0 by 3.0 m, u -15, 0 and 12 (S).
+
+## B, tall flat-roofed hangar
+
+| Part | Plan, u and v | h | Basis |
+|---|---|---|---|
+| **Main hall** | u -25.1 to 13.5, v -9.5 to 6.4 | 13.55 - 0.0202 v: **13.74** in front, 13.42 at the back | L, 0.009 |
+| Two-storey side | u 13.5 to 20.2, v -9.3 to 12.7 | 9.63 - 0.1262 u: 7.93 to 7.08 | L, 0.009 |
+| Low side | u 20.2 to 27.9, v -9.0 to 12.7 | 7.35 - 0.1210 u: 4.91 to 3.97 | L, 0.010 |
+| Low back | u -25.1 to 13.5, v 6.4 to 12.7 | 7.00 - 0.2469 v: 5.42 to 3.86 | L, 0.011 |
+
+- **Opening:** u **-24.0 to 12.5**, head **7.80** (M, three frames). Dark room to v -7.5. Its scaffolds and boxes are left out.
+- **Edge band** all round the main roof, 0.35 m deep, grey-brown (M).
+- Four flood lamps on short brackets: heads 0.7 by 0.35 m, 0.8 m out, at u -23.9, -11.5, 0.75 and 12.8, h 9.6, 10.1, 10.0 and 9.5 (M). Two small vents, 0.5 by 0.25 m, dark flush cells, at u 4.55, h 13.0, and u 4.25, h 10.65.
+- **Two-storey side, front:** dark windows u 13.75 to 14.65 and 16.25 to 18.25, h 5.1 to 6.9 (M).
+- **Low side, front:** a wide white door, u 20.1 to 25.5, head 3.0 (M).
+- West wall plain, a little paler than the front (M). Back: a door every 7 m, 1.0 by 2.1 m, five of them from u -20 (S). East side plain (S).
+
+## C, the arch
+
+| Part | Plan, u and v | h | Basis |
+|---|---|---|---|
+| **Hall** | u -19.6 to 20.2, v -14.9 to 5.5 | arc about u 0.39, h -25.57, radius **40.53**: crown **14.96**, 9.69 at the west wall, 9.79 at the east | L, 0.012 |
+| **Beam** | u **-25.1 to 25.7**, v -15.7 to -14.9 | 9.80 to 9.25 | L, M |
+| Low shed, west | u -25.0 to -19.6, v -14.7 to 5.4 | 6.15 + 0.0766 u: 4.24 to 4.65 | L |
+| Low shed, east, front part; back part | u 20.2 to 25.7, v -14.7 to 0; 0 to 5.5 | 4.72 - 0.0677 u: 3.35 to 2.98; 6.30 - 0.0819 u: 4.65 to 4.20 | L |
+| **Back hall**, a smaller arc | u -9.2 to 9.5, v 5.5 to 20.0 | about u 0.32, h -7.39, radius 19.34: crown 11.95 | L, 0.012 |
+| Block beside it | u 8.9 to 12.3, v 6.8 to 17.6 | 9.24 + 0.2619 u: 11.57 to 12.46 | L |
+| Low part beside that | u 12.3 to 17.1, v 5.5 to 17.7 | 7.61 - 0.2480 u: 4.56 to 3.37 | L |
+
+- Arcs: at least 24 pieces over the hall and 16 over the back hall, smooth shaded. The middle of a piece is then within 0.01 m of the arc.
+- **Rim of the front arch:** a band 0.35 m deep along the arc, in the beam's paint, 0.10 m proud (M).
+- The beam hides the arc's ends: in the films it meets the beam's top at u -18.7 and 19.4.
+
+**Front,** M from three films, 0.15 m. State of **August 2026**, the newest that shows it; the leaves slide, and in November 2025 they stood otherwise.
+
+| u, from | to | What | Face at v |
+|---|---|---|---|
+| -25.0 | -19.4 | fixed screen | -15.55 |
+| -19.3 | -14.2 | leaf | -15.40 |
+| **-14.2** | **-9.6** | **open** | |
+| -9.6 | -4.6 | leaf | -15.20 |
+| **-4.6** | **5.2** | **open** | |
+| 5.2 | 9.9 | leaf | -15.20 |
+| 9.9 | 14.9 | leaf | -15.40 |
+| 14.9 | 19.85 | leaf | -15.20 |
+| 20.0 | 25.6 | fixed screen | -15.55 |
+
+- Leaves are closed slabs 0.12 m thick, up into the beam and down into the skirt. Screens are 0.15 m thick, with a back face. The order of depth is F. Dark back wall at v -13.2, floor from there to -15.7.
+- The lamps seen burning inside are left out. Sides and backs plain ribbed. Back hall's north side: one door 8 m wide, 6 m high, in leaves, middle u 0.3 (S).
+
+## D, the gable
+
+| Part | Plan, u and v | h | Basis |
+|---|---|---|---|
+| **Hall**, ridge along v | u -11.2 to 13.95, v -16.9 to 14.5 | 9.603 + 0.1527 u and 10.0 - 0.1523 u: ridge **9.80** at u 1.3, eaves 7.89 and 7.88 | L, 0.016 |
+| West side | u -17.0 to -11.2, v -17.0 to 14.5 | 5.26 + 0.1161 u: 3.28 to 3.96 | L |
+| Its north end | v 14.5 to 17.8, then to 20.5 | 4.25, then 4.10 falling to 3.75 | L, 0.2 |
+| **West strip, then the porch before the west side** | u -20.5 to -17.0, v -20.2 to -1.4; u -17.0 to -12.9, v -20.2 to -17.0 | roof 2.90, falling 0.02 outward | L |
+| Box, west | u -21.3 to -17.0, v 7.5 to 14.5 | 4.05 | L |
+| East side, back; middle; front | u 13.95 to 21.9; v 2.2 to 14.5; -6.0 to 2.2; -17.0 to -6.0 | 3.31 - 0.0148 u; 5.36 - 0.0193 u; 3.38 - 0.0189 u | L |
+| Back | u -11.2 to 13.95, v 14.5 to 20.5 | 11.66 - 0.412 v: 5.69 to 3.21; a small ridge at u -9, h 5.65 | L |
+
+**Front,** M from two films, 0.15 m. The dossier had the door only.
+
+- **Two piers,** closed boxes, v -17.6 to -16.9: u **-13.5 to -10.0** and **12.8 to 16.3**, tops 7.62. They stand higher than the roof beside them.
+- **White rail,** u -10.0 to 12.8, v -17.7 to -16.9, h 5.83 to 6.43.
+- **Door,** head 5.80: dark from u -9.6 to 1.3, one leaf **1.3 to 7.2** at v -17.1, dark to 11.6, a leaf edge from there to the pier. Dark back wall at v -15.1.
+- Gable wall over the rail plain. Trim along the gable 0.25 m deep, a little darker. Letters and the small sign on the west wall are left out.
+- **West strip and porch:** a dark shingle face leans out from the roof's edge, h 2.90, to h 2.35, 0.25 m outward, along the south and west sides. Under it a wall with a band of small dark windows, h 1.0 to 2.3, panes 0.9 m wide with posts of 0.25 m, u -19.8 to -13.4 and v -19 to -3 (F).
+- Sides, back and east side plain; two doors 1.0 by 2.1 m in the back, u -4 and 8 (S).
+
+# Materials
+
+Working back through the app's tone curve with the factors measured on this airport's terminals: a sunlit wall reaches it at 0.73 of its linear base, a shaded one at 0.185, a level roof at 0.56. Ranges are screen values at noon in late December. **Photo** is the measured value the paint comes from.
+
+**Del Monte**
+
+| Material | Base | Rough | Photo | L\* aimed at, sun; shade |
+|---|---|---|---|---|
+| `front_tan`: hangar front, terminal walls | `#CFB294` | 0.80 | `#C8A98C`, overcast, October 2025 | 58 to 65; 24 to 31, C\* under 25 |
+| `side_metal`, ribbed: back and sides, shed | `#C8B3A2` | 0.60 | `#C4AF9E`, the same film | 58 to 65; 23 to 31 |
+| `door_grey`, ribbed | `#ACA5A0` | 0.60 | `#A9A29D` to `#8E8984` | 52 to 60; 17 to 25 |
+| `roof_white` | `#DDDBD7` | 0.92 | white in four NAIP years | 64 to 72, never over 80 |
+| `tile_clay` | `#D9AD8A` | 0.88 | NAIP: 14 to 16 L\* under the white roof, C\* 12 to 31 | 50 to 64, C\* 20 to 30 |
+| `timber_dark`: eaves, gallery, rails, frames | `#4A4744` | 0.80 | `#2F363C`, shade | 9 to 18; under 8 |
+| `trim_dark`: roof edge, downpipes, chimney at its own tint | `#7A7068` | 0.75 | dark line in both films | 30 to 38 |
+| `glass` | image, `#14191C` to `#2A3338` | 0.15, specular 2 | | look guide |
+| `lamp_lens` | `#C9CBC9` | 0.50 | | 55 to 65 |
+| `obstruction_light` | `#C4756F` | 0.50 | | 30 to 45 |
+
+- **The dossier's `#C9805E` for the tiles is too red and too strong.** It came from one shaded film frame. In all four NAIP years the tiles are a pale clay, close in colour to the walls.
+- Roof lights and vents on the hangar are `roof_white` at tones 0.90 and 0.60, the brick is `trim_dark` under a red vertex tint, C\* at most 20.
+- **The front faces north and has no sun all winter.** L\* 24 to 31 there is right.
+
+**North hangars**
+
+| Material | Used on | Base | Rough | Photo | L\* aimed at, sun |
+|---|---|---|---|---|---|
+| `rib_tan`, ribbed | A | `#B8AA94` | 0.60 | `#B8AA94`, 22 December 2026 | 54 to 61 |
+| `office_cream`; `edge_pale` | A | `#C3BEAE`; `#DDD8CB` | 0.70 | `#C0BBAA`; `#D2D1C8` | 61 to 68; 70 to 76 |
+| `door_green` | A | `#66756A` | 0.70 | `#4A574B` | 30 to 38 |
+| `salmon` | B | `#CCAB8F` | 0.75 | `#CBAA8E`, 22 December 2026 | 56 to 63, C\* under 26 |
+| `roof_red`; `roof_brown` | B; B and D | `#C88A77`; `#988980` | 0.90 | 25 L\* under a white roof, NAIP 2022 | 40 to 47; 35 to 42 |
+| `gutter_brown` | B's edge; C's beam and rim, at tone 1.1 | `#8A7C70` | 0.75 | `#7E7871` | 36 to 48 |
+| `panel_pale`, ribbed | C | `#C1BFB8` | 0.65 | `#A5A4A0`, August 2026 | 61 to 68 |
+| `roof_grey` | C | `#C1C5C4` | 0.90 | 8 to 13 L\* under a white roof | 55 to 68 |
+| `wall_cream`, ribbed; `rail_white` | D; D and B's wide door | `#C4BFB2`; `#DAD8D0` | 0.70 | `#B9B5AA`; `#D6D2CA` | 61 to 68; 70 to 76 |
+| `roof_white` | A at tone 0.93, D | `#DDDBD7` | 0.92 | NAIP | 60 to 72 |
+| `shingle` | D's west strip | `#7C766E` | 0.92 | `#413F40`, shade | 25 to 37 |
+| `dark_gap`, reflection 0.3 | openings of B, C, D | `#3A3C3E` | 0.90 | `#181818` to `#2A2B36` | 4 to 16 |
+| `glass`; `lamp_lens` | A, B, D | as Del Monte | | | look guide |
+
+- The lightest sunlit OSM wall facing the same way measured 68 at this airport. No wall is more than 8 over it; `edge_pale` and `rail_white` are the ones to check.
+- B's panes are one flat colour, `#1C2226`, without an image. D's grey east roof, front part: `roof_white` at tone 0.80 (N).
+- No material is shared between a wall and a roof. A level face has roughness 0.88 or more.
+
+## Images
+
+| GLB | Images | What is on them |
+|---|---|---|
+| Hangar | 3, 512 px | Rib tile, colour and relief; pylon sheet, relief only |
+| Terminal | 5, 512 px; tiles 256 | Tiles, colour and relief; panes and doors with their bars, colour and light; balcony rail |
+| A | 3, 512 px | Rib tile, colour and relief; office panes |
+| B, C | 2 each | Rib tile, colour and relief |
+| D | 3 | Rib tile, colour and relief; porch windows |
+
+## Night
+
+No night photo of any of the six was found. **Lamps are built where a film shows a lamp, lit weakly; rooms stay dark unless a line says otherwise** (S). Levels multiply the look guide's colours.
+
+| Part | Light | Level |
+|---|---|---|
+| Red lamp on the hangar's crown | `obstruction_light`, (1.0, 0.05, 0.02), steady | full |
+| Hangar: two flood lamps, four box lamps | `lamp_lens`, cool | 0.60; 0.35 |
+| Hangar: row of twelve over the sign that is left out | none | 0 |
+| **Terminal, ground floor:** arches and both wing windows | warm | 0.35, one pane in three at half |
+| Terminal: gallery and upper windows | warm, two of the four gallery bands, one wing door | 0.20 |
+| Terminal: wall and hanging lanterns | `lamp_lens`, warm | 0.50 |
+| Terminal: south and west windows | warm, the first of the south wall alone | 0.20 |
+| B: four flood lamps | `lamp_lens`, cool | 0.60 |
+| A: office bands | cool, one pane in four | 0.30 |
+| C, D, every opening | none | 0 |
+
+- No pool of light on any wall or on the ground. At night unlit walls measure L\* 8 to 17, dark openings 0 to 5.
+
+# OpenStreetMap
+
+| Entry | `replaces` |
+|---|---|
+| `del-monte-hangar` | `way/24403860` |
+| `del-monte-terminal` | `way/151681769` |
+| `north-hangar-a`, `-b`, `-c`, `-d` | `way/151681748`, `way/151681734`, `way/151681713`, `way/151681730` |
+
+- **With flattening on the app draws only A of the four north ones today.** The outlines of B, C and D lie under the lifted ground; with it off they stand there (D). Hide all four all the same.
+- **Nothing else is hidden.** These stay as they are: way/871972099 and way/871972100, the two open roofs east of the Del Monte hangar; the small hangars way/559075669 to way/559075688 before A and B; way/151681725 behind B; way/151681703 east of D.
+- **Known, reported with a still and not mended:** the satellite picture's own roofs lean out by about 2 m, before Del Monte's front and east of B.
+
+# Stills
+
+Cameras in u, v, h of the building named. **Solved** ones go into `views.photo`: yaw anticlockwise from +u, roll as that function takes it. Errors are the distance in pixels between this brief's points and the photo.
+
+**The three Del Monte frames have lens distortion,** which `views.photo` does not know. Straighten the frame before laying the still over it: the pixel at q from the picture's middle is read at q (1 + 0.0669 r²), r being q's length over 3620. At the picture's sides that is 36 pixels.
+
+| Still | Camera | Compare with; error near and far |
+|---|---|---|
+| **Del Monte** | | |
+| **D1. From the cab, day, low sun, night** | Hangar: eye 94.2, -78.8, 20.49; bearing 326, 9 down, 60 wide; bearing 322, 6 down, 25 wide | "Where the controller stands". Once with flattening off: h 33.13, 14 and 10 down |
+| **D2. Hangar front** | Hangar: eye -8.49, 87.03, 2.32; yaw -85.60, pitch -1.92, roll -1.38; focal 3620; 3840 by 2160 | [Take-off film](https://www.youtube.com/watch?v=O7v8XcAoEcA) at 2:52. East corner's top 110, 567: 5; west corner's top 3481, 466: 9; crown 1407, 446: 3 |
+| **D3. Both buildings** | Hangar: eye -24.99, 87.22, 1.91; yaw -85.56, pitch -1.61, roll -1.40; the same focal and size. In the terminal's frame the eye is 28.64, 84.36, 2.41 | The same at 2:54. Hangar's west corner 2571, 501: 8; terminal's east hip 2921, 671: 15; roof lights 3202, 732 and 3587, 725: 6 and 12 |
+| **D4. Terminal front** | Terminal: eye 12.67, 84.66, 2.34; yaw -86.05, pitch -1.60, roll -1.45; the same | The same at 2:56. East hip 2067, 700: 6; chimney 2181, 676: 2; west hip 3063, 657: 17; far eave 3341, 702: 14; hangar's back corner 1860, 678: 5 |
+| D5. Ramp | Hangar: eye -20, 75, 3, aimed at -20, 17, 5, 60 wide | [Landing film](https://www.youtube.com/watch?v=dCzVI7-sPpQ) from 55:20, by eye: doors, colours |
+| D6. Close, terminal | Terminal: eye 20, 45, 3, aimed at 4, 10, 3.5, 60 wide | Arches, balconies, tiles |
+| **D7. Runway** | Hangar: eye -20, 300 at h 5 and 40, 25 wide; -20, 1000, 15 and -20, 3000, 60, 15 wide; aimed at -20, 17, 5; each again 0.5 m aside | No crawl, no dash behind the crown |
+| D8. From the air, street side | Hangar: eye -75, -80, 45, aimed at -25, 0, 3, 60 wide; straight down, 110 m wide | NAIP: roof lights, wells, hips, gable |
+| **D9. Tiles from afar** | Terminal: eye -45, -50, 8, aimed at 0, 0, 3, 60 wide; and from 173 m on bearing 137, h 21, 60 and 15 wide, twice, 0.5 m apart | One calm clay tone, no stripes crawling |
+| **North hangars** | | |
+| **N1. From the cab, day, low sun, night** | A: eye -231.8, -467.9, 19.39; bearing 20, 1.5 down, 60 and 25 wide; bearing 17, 25 wide. Once with flattening off: h 35.17, 3 down | "What a controller and a pilot notice" |
+| **N2. A and B** | A: eye 16.19, -528.90, 11.60; yaw 91.96. B: eye -58.54, -524.31, 11.60; yaw 91.56. Both: pitch -1.69, roll -0.04; focal 4635; 1920 by 1080 | [Film of 22 December 2026](https://www.youtube.com/watch?v=Af8sle6zjBg) at 3:42. A's west corner 767, 427: 2; its office's east corner 1227, 416: 3; B's front 1395, 386 and 1736, 384: 8 and 1; B's low side 1866, 472: 2 |
+| **N3. A alone** | A: eye 16.68, -527.67, 11.80; yaw 93.72, pitch -1.93, roll -0.22; focal 8080 | [Film of August 2026](https://www.youtube.com/watch?v=hEM-JEChLWI) at 10:30. West corner 866, 311: 1; office 1666, 294: 2 |
+| **N4. B, C and D** | B: eye -43.70, -529.04, 11.59; yaw 81.66. C: eye -103.50, -536.33, 11.79; yaw 81.96. Both: pitch -2.79, roll 1.22; focal 6090 | The same at 5:14. B's front 299, 204 and 748, 215: 5 and 2; C's beam, east end 1591, 277: 5; D's ridge, back end 1858, 286: 2 |
+| **N5. C and D** | C: eye -103.19, -536.05, 12.25; yaw 74.90. D: eye -160.84, -531.89, 12.45; yaw 74.70. Both: pitch -0.54, roll -0.30; focal 8026 | The same between 10:10 and 10:20, the frame with C's beam from 35, 507 to 788, 501. Errors there 1 and 5; D's ridge 1133, 500 and 1265, 504: 2 and 2 |
+| N6. D's front | D: eye -163.52, -528.99, 12.07; yaw 70.16, pitch -1.46, roll 1.32; focal 8107 | The same at 10:12. Hall's back corner 373, 380: 3; east pier 895, 399: 1; C's beam 199, 347: 3 |
+| N7. B and C in sun | B: eye -34.37, -529.30, 11.79; yaw 84.17. C: eye -94.17, -536.55, 11.99; yaw 84.47. Both: pitch -3.17, roll 1.05; focal 6890 | [Film of November 2025](https://www.youtube.com/watch?v=O_mz938--Ts) about 13:47, the frame with B's front from 393, 122 to 897, 133. Errors there 5 and 3; C's beam 1210, 189 and 1863, 203: 3 and 3. C's leaves stand otherwise in it |
+| N8. Close | A: eye 0, -60, 3, aimed at 0, -21, 5. B: eye 20, -60, 3, aimed at 0, -9, 6. C: eye 5, -85, 4, aimed at 0, -15, 6. D: eye -15, -55, 3, aimed at 0, -17, 5. All 60 wide | Leaf steps, dark rooms, strip |
+| **N9. Runway** | C: eye -40, -300 at h 5 and 40, 40 wide; -260, -250, 6, 40 wide; -40, -1000, 40, 15 wide; aimed at -40, -15, 5; each again 0.5 m aside | No crawl, no dash; four outlines |
+| N10. From the air; far | C: eye -40, 120, 60, aimed at -40, -5, 5, 75 wide; eye -2900, 300, 60, aimed at -40, -5, 5, 15 wide, as a silhouette | Backs, roofs; arch and box named by outline |
+
+- **C's arc ends are no check points:** the beam hides them.
+- **Light:** the three Del Monte frames have low sun from bearing 190, about 25 up (F); D5 overcast. N2 and N7 have sun from bearing 225, 25 to 35 up (F). N3 to N6 high sun through haze. Otherwise 13:00.
+- **In a stills plan** `heightM` is h plus the origin's "On" figure in "The drawn ground". Begin each plan with a view that is thrown away. The free cameras were tried in the app for this brief, flattening on: none stands in a building or under the ground.
+- **A black patch opens in the app's ground** about 60 m before C, seen from 3 to 4 m up at u -30 to 0, v -60, with flattening on (D). It is the app's, not the model's. N8's camera for C stands clear of it.
+- **For the owner, from the app:** D1 and N1 by day, dusk and night, D2 to D4 and N2, N4, N5 beside the photo, D6, D8.
+
+# Gates: the build fails without them
+
+On each GLB read back from disk, beside `measure.standard`, `flicker` and `hidden_levels`. "Near" is within 0.05 m for L, 0.15 m for M, as built for F and S. Rays come from outside.
+
+**Every GLB**
+
+1. Budgets of the table under "Budget". Double-sided, not opaque, open edges, inward shapes, missing tangents, vertex colours over 1: 0 each.
+2. No writing: no image holds a letter. Skirts end at h -5.0.
+3. No upward face within 3.0 m behind an outer wall has an angle to the cab's line of sight, with flattening on or off, above 0 and under d / (2 f b), b being its distance behind the wall that hides it. Exceptions are listed in the measures with their place.
+4. After all scripts have installed in any order: nine entries, the older three unchanged, `removes`, `cameraPosition` and version 1.0.0 unchanged; `check_scenery.py --strict scenery/KMRY` passes.
+
+**Hangar**
+
+- **GH1.** Extent: u -32.35 to 37.3, v -17.25 to 17.7, h -5.0 to 13.15.
+- **GH2.** Rays down at (-20, 0), (0.1, 0), (20, 0), (35, 14): 11.05, 12.03, 11.16, 3.39.
+- **GH3.** Level rays along -v from v 40: at u 0, h 12.3 meets `front_tan` at v 17.22; at u 10, h 12.3 passes; at u -29, h 11.0 meets; at u -32, h 11.0 passes.
+- **GH4.** At h 4 and the eight leaves' middles the same ray meets `door_grey` at v 16.80 and 16.65 in turn.
+- **GH5.** Counts: 48 roof lights, 4 vents, 8 leaves, 12 bars, 4 box lamps, 2 flood lamps, 1 `obstruction_light` at h 12.9.
+
+**Terminal**
+
+- **GT1.** Rays down at (12.5, 0), (18, 0), (-7, 6), (-3, 6), (5, 7), (5, -5), (-7, -6), (15, -9), (-9.8, 5): 7.09, 7.44, 7.30, 7.37, 6.36, 4.61, 4.28, 3.32, 3.82.
+- **GT2.** Ridges: highest points of the wings 7.79 at v 8, 8.17 at v 0, 7.98 at u -4.89, each less than 0.14 below the cap's top.
+- **GT3.** Level rays along -v from v 30, h 2.0: at u 10.24, 7.03, 3.75, 0.47 `glass` at v 9.05; at u 8.6, 5.4, 2.1 `front_tan` at v 9.3. At h 1.0, u 9 the low wall at v 14.4; at h 1.0, u 5 nothing before v 9.3.
+- **GT4.** Counts: 4 arches, 4 gallery bands, 2 balconies, 10 roof lights, 1 chimney, 7 lanterns.
+- **GT5.** The tile's u runs along the eave on every sloped face, within 1 degree; one barrel is 0.29 m, one course 0.40 m, within 2 percent.
+
+**North hangars**
+
+- **GA1.** Rays down at (0, -1.5), (0, -15), (25, -15), (4, -19), (-20, 17): 9.46, 9.19, 9.81, 10.80, nothing. **GA2.** Counts: 4 downpipes, 6 green doors in front, 8 office panes in front.
+- **GB1.** Rays down at (-5, 0), (17, 0), (24, 0), (-5, 10): 13.55, 7.48, 4.44, 4.54. **GB2.** Level rays along +v at h 4: at u -20, 0, 12 `dark_gap` at v -7.5; at u -24.5 and 13 `salmon` at v -9.5; at u 0, h 8.0 `salmon` at v -9.5.
+- **GC1.** Rays down at u 0.39, 10.39, -14.61, v -5: 14.96, 13.71, 12.08; at (0.3, 12) 11.95; (10.5, 12) 11.99; (-22, 0) 4.47; (23, -6) 3.16; (23, 3) 4.42. **GC2.** Level rays along +v at h 5: `panel_pale` at the seven middles of the table, at its depths; `dark_gap` at v -13.2 at u -12 and 0. **GC3.** At h 9.5 the beam at every u from -25 to 25.6.
+- **GD1.** Rays down at (1.3, 0), (-6, 0), (8, 0), (-14, 0), (-19, 11), (18, -2), (18, 8), (5, 17): 9.80, 8.69, 8.78, 3.63, 4.05, 5.01, 3.04, 4.66. **GD2.** Level rays along +v at h 4: `wall_cream` at u -12, 4 and 14.5, `dark_gap` at v -15.1 at u -5 and 9.
+- **G5.** Glow only on `lamp_lens`, `obstruction_light` and the images of `glass`; none on C and D.
+
+**Proved by breaking, three for each group:**
+
+| Group | Break | Fails |
+|---|---|---|
+| Del Monte | Make the hangar's roof level at 11.3 | GH2 |
+| | Take the crown away | GH3 |
+| | Turn the tiles by 90 degrees on one slope | GT5 |
+| North | Make C's roof two straight slopes to 14.96 | GC1 |
+| | Close B's opening with a wall at v -9.5 | GB2 |
+| | Lay C's west shed roof level behind its screen, without the rising strip | Gate 3 |
+
+If a gate disagrees with the tables above, the tables win: report it and correct the gate.
+
+# Budget and stages
+
+| GLB | Triangles, aim; limit | MB, aim; limit | Materials | Images |
+|---|---|---|---|---|
+| Hangar | 3,000; 30,000 | 0.5; 2 | 8 | 3 |
+| Terminal | 8,000; 40,000 | 0.8; 2 | 9 | 5 |
+| A | 1,200; 20,000 | 0.4; 1.5 | 8 | 3 |
+| B | 1,200; 20,000 | 0.3; 1.5 | 8 | 2 |
+| C | 2,000; 20,000 | 0.3; 1.5 | 4 | 2 |
+| D | 1,500; 20,000 | 0.4; 1.5 | 8 | 3 |
+
+| Run | Build | Judged on |
+|---|---|---|
+| 1 | Hangar complete, day and night, installed | D1, D2, D5, D7, D8; gates GH; "In the app" |
+| 2 | Terminal: roofs, walls, arches, balconies in plain paints | D3, D4, D8; GT1 to GT4 |
+| 3 | Terminal: tiles, panes, night, installed | D1, D4, D6, D9; GT5; "In the app" |
+| 4 | A and B complete, installed | N1 to N4, N7, N8; gates GA, GB; "In the app" |
+| 5 | C and D complete, installed | N1, N4 to N10; gates GC, GD; "In the app", all four together |
+
+Each run is meant for 100 calls at most. A run that reaches 80 with a building still open reports and stops there. Runs 1 to 3 and runs 4 to 5 may go side by side.
+
+# In the app
+
+These are gates, after each installing run:
+
+1. **Ground at the origins** within 0.12 m of the bold figures under "The drawn ground", flattening on and off. A larger miss is reported before any height is changed.
+2. **Order:** the cab at 60, 25 and 15 degrees at 13:00, with the sun under 10 degrees, at dusk, at night with darkening on and off; then D5 to D9 or N8 to N10; straight down with the model off and on; then flattening off, cab and one close view.
+3. **No line, dash or crawl** on roofs, screens, beam, piers, crown and tiles from the cab at 60 and 15 degrees and from D7, D9 and N9, two stills 0.5 m apart, flattening on and off.
+4. No gap, no floating edge, no pale picture inside an opening, all the way round, flattening on and off.
+5. No level surface over L\* 80, low sun included. **The hangar's white roof is the first to check.** By day nothing glows. At night no pane is brighter than the brightest lit OSM window.
+6. None of the six OSM outlines shows, flattening on and off; every neighbour named above stands as it does without the models.
+7. The tower's own view from the cab passes again, since the airport is published as one.
+8. **All six in one evening still from the cab:** nothing of them finds the eye before the lit old terminal.
+
+**Calibrations,** measured once and written into `docs/modelling/kmry.md`; no gate afterward. A paint outside its range is changed once, measured again, and stands:
+
+- L\* and C\* of every paint, sun and shade, in one load of the app.
+- The largest miss of the outline in each solved still, in pixels, at both ends. Expect up to 17 in D2 to D4, where 46 pixels are a metre, and up to 8 in N2 to N7, where 9 to 15 are.
+- Half the lidar returns within 0.03 m of the roofs (`lidar/pts.npy` in the dossier's working folder).
+- Triangles by part, GLB sizes, build times.
+
+# Chosen here
+
+| Item | Build |
+|---|---|
+| Six GLBs, one for each building | As given; the app's ground demands it |
+| Hangar: doors shut | October 2025. In the July film open |
+| **Hangar: back wall** | Plain ribbed metal like the east wall, downpipes every 8.6 m, three doors, no window |
+| Hangar: number and depth of the door leaves, rib step | Eight, 0.15 m, 0.30 m |
+| Hangar: roof's last 3 m, 3 cm lower in the lidar | Left out |
+| Terminal: south and west walls | Entrance door under the gable; windows as listed |
+| Terminal: roof wells flat, thickness of eaves, ridge caps | As given |
+| Wall along the ramp east of the hangar, tan, 2.4 m high; yard walls and floodlight poles | Left out: site works, not building |
+| B: dark room 2.0 m deep, empty | The scaffolds and boxes in it move |
+| C: leaves as in August 2026 | Two openings. November 2025 had three |
+| C: order of depth of leaves and screens | As given |
+| D: porch windows, shingle face, small pieces at the back | As given |
+| All: backs and far sides of the north hangars | Plain, few doors |
+| C's and D's roofs rise behind screens and piers | 0.20 per metre over 3.0 m, against dashes |
+| Floors follow the drawn ground with flattening on | G(u) + 0.30 |
+| Night: every level but the red lamp's place | As given |
+| Red lamp burns steadily | The record says red, not how |
+
+# Questions for the owner
+
+Built as recommended until the owner says otherwise.
+
+| Question | Recommended, and built | Otherwise |
+|---|---|---|
+| **What is on the hangar's back wall?** It fills the controller's nearest view and no photo shows it | **Plain pale metal** with downpipes and three doors | A photo from the cab or the street settles it; or a row of small high windows |
+| How lit is the terminal at night? | **Weakly:** ground floor warm, lanterns on | All dark but the lanterns; or lit like the old terminal |
+| C's and D's sliding doors stand partly open, as filmed | **As filmed in August 2026** | All shut, which loses the black openings a controller knows |
+
+# UNCONFIRMED, and what is built meanwhile
+
+| Item | Build |
+|---|---|
+| Del Monte after October 2025; C and D after August 2026 | As filmed |
+| Whether the crown's red lamp burns today: the record is of 2013, its head stands in the film | Lit |
+| Lens distortion of the take-off film: one term, from three frames | As given |
+| Colour of C under white light: pale grey in haze, cream in low sun | Between the two |
+
+Nothing here stops the build.
