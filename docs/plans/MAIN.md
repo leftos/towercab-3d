@@ -16,16 +16,14 @@
     - [ ] TC3D-579 Model KOAK North Field: twin vaulted hangars, Aviation Museum and the Solent flying boat · release vNext
   - [ ] TC3D-543 Model KSJC scenery: control tower and key buildings · release vNext
   - [ ] TC3D-545 Model KRNO scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-691 Model KRNO: main terminal · release vNext
     - [ ] TC3D-692 Model KRNO: Concourses B and C · release vNext
     - [ ] TC3D-693 Model KRNO: Grand Sierra hotel tower · release vNext
   - [ ] TC3D-546 Model KMRY scenery: control tower and key buildings · release vNext
-    - [ ] TC3D-676 Model KMRY: new terminal as a closed shell · release vNext
     - [ ] TC3D-677 Model KMRY: Del Monte Aviation terminal and hangar · release vNext
     - [ ] TC3D-678 Model KMRY: four north-side hangars · release vNext
+    - [ ] TC3D-739 Give KMRY's old terminal its red obstruction lamp, or note why not · release vNext+1
   - [ ] TC3D-547 Model KSTS scenery: control tower and key buildings · release vNext
     - [ ] TC3D-681 Model KSTS: Butler Hangar · release vNext
-    - [ ] TC3D-682 Model KSTS: Vine Jet hangar beside the terminal · release vNext
   - [ ] TC3D-548 Model KAPC scenery: control tower and key buildings · release vNext
     - [ ] TC3D-695 Model KAPC: Skyservice terminal and hangar · release vNext
     - [ ] TC3D-696 Model KAPC: Atlantic Aviation terminal and hangar · release vNext
@@ -50,6 +48,7 @@
   - [ ] TC3D-721 Move a scenery package's cab with the Reposition tool · release vNext
   - [ ] TC3D-722 Guide, examples and credit for scenery packages with a cab · release vNext
   - [ ] TC3D-726 Merge feat/scenery-cab to main (#283)
+  - [ ] TC3D-740 Light the tower cab right in the app and drop its stray shadow · release vNext
 - [ ] TC3D-710 Correct the glass ribbon on KSJC Terminal B's link to separate windows · release vNext+1
 - [ ] TC3D-713 Keep a script that measures a lidar cut for a building dossier
 - [ ] TC3D-715 Bring in DN's tower cabs for KSFO, KSJC, KSMF, KLAX and KMRY · release vNext
@@ -307,6 +306,7 @@
 - [ ] TC3D-714 Split or map the oversized timeline, MSFS, vNAS and Jeppesen files agents re-read
 - [ ] TC3D-735 Let Biome check the tests folder · release vNext+1
 - [ ] TC3D-736 Clear a stale Vite lock before a stills run · release vNext+1
+- [ ] TC3D-737 Stop tests from pinning the exact wording of sentences people read
 
 ## Dependency updates
 
@@ -377,9 +377,10 @@
 - [ ] TC3D-640 Stop an airport flight from overwriting the view of an airport picked during it · release vNext+1
 - [ ] TC3D-657 Drop runway ends that lie far from their own airport from the bundled data
 - [ ] TC3D-660 Review the app's own words for the habits of LLM prose
-- [ ] TC3D-672 Stop the ground turning noisy yellow just before sunset with night darkening on
+- [ ] TC3D-672 Stop the ground turning noisy yellow around sunset · release vNext
 - [ ] TC3D-706 Move KRNO's built-in tower position to the tower in use · release vNext+1
 - [ ] TC3D-708 Stop map buildings hanging in the air on slopes beside a flattened airport · release vNext+1
+- [ ] TC3D-738 Close the hole in the flattened ground on KMRY's north side · release vNext+1
 
 ## Design files
 
