@@ -322,7 +322,8 @@ No obstruction light was seen, and the obstacle file has no record for the build
 - **The hangar is 260 by 150 ft, 79.25 by 45.7 m**: that is exactly the published 39,000 sq ft. The films alone give a depth of 46.2 m, within 0.6 m. An earlier solution with fewer photos gave 43.2 m.
 - The published 3,100 sq ft of shops and offices are 13 percent under the 48.3 by 6.8 m of the row's outside walls.
 - The roof is one low gable, 3.6 degrees, with a pale ridge cap. The published 2,000 sq ft of solar panels were not seen on either roof in August 2026.
-- All walls are white upright ribbed metal. The shop row and the terminal stand on a base of split-faced concrete block, about 1.2 m high at the shops.
+- All walls are white upright ribbed metal. The shop row and the terminal stand on a base of split-faced concrete block, about 1.2 m high at the shops. The same block stands beside the hangar door at the front's south end, up to 3.05 m, 5.5 m under the door's head (M, the company's day photo). The dusk film of December 2026 shows the same stone at the north end.
+- **A tan-grey rail runs along the top of every door leaf,** 0.45 to 0.65 m high (M, both films). In the day photo it measures L\* 68 beside a leaf of 89.
 - **South side** (v -39.7): seen in no usable view. UNCONFIRMED.
 
 ### Terminal
@@ -389,14 +390,18 @@ A separate roof over the drive, in front of the entrance.
 | Window frames | | near black `#3A3C3E` |
 | Door surround and lobby ceiling | | brown timber `#8A5A3A` |
 
+- **Roof edges:** L\* 63 in sun beside a wall of 89 (day photo); 44 in shade beside 29 to 33 (October 2025); pale warm grey.
+- The paints in this table are first guesses. Those set in the app are in the [brief](../briefs/kapc-hangars.md#materials).
 - **Leave out the Atlantic signs and the "2100" on the hangar.**
 - [Atlantic's day photo](https://www.atlanticaviation.com/media/sq4b0jq2/02_apc_back_exterior_day.png) shows the ramp end of the terminal and the door front from close by. It carries no date.
 
 ### At night
 
-- Road side, from the [dusk photo](https://www.atlanticaviation.com/media/m52lbcko/01v2_apc_front_exterior_dusk.png): white lamps under the shop row's eave, evenly spaced; downlights in the canopy; white wall lamps between the terminal's window groups; the lobby glows warm white through all its glass.
-- The high hangar windows are lit, white and pale yellow.
+- Road side, from the [dusk photo](https://www.atlanticaviation.com/media/m52lbcko/01v2_apc_front_exterior_dusk.png): white lamps under the shop row's eave, evenly spaced; downlights in the canopy; white wall lamps between the terminal's window groups; the lobby glows near white through all its glass.
+- Two more lamps burn in the same photo: on the shop row's north end wall at u 26.4, 3.5 m high, and on the hangar's north wall at u 22, 3.6 m high (M).
+- The high hangar windows are lit, white and pale yellow. The three northern doors of the shop row show light.
 - Ramp side, from the [dusk film](https://www.youtube.com/watch?v=E3TFD5r_JII&t=630s): a row of four warm lamps over the hangar doors, about 9.35 m high and 18 m apart, at v 27.65, 10.2, -7.9 and -26.5 (M); two lamps on the terminal's end wall; an orange glow behind the main doors.
+- In the film of December 2026 the ramp windows are nearly dark and the board over the main door is the brightest glow. In the dusk photo the glass is near white with a faint green, hue 118 to 178, and not amber.
 - The very bright group of four lamps at the door's north-west jamb looks like a mobile floodlight. Leave it out.
 - No obstruction light was seen, and the obstacle file has no record for the building.
 
