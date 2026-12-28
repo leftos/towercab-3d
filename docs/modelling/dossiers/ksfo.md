@@ -1016,9 +1016,10 @@ L.
 | Part | Plan, u and v | Height |
 |---|---|---|
 | **Body** | u -114.2 to 115.0, v -51.2 to 51.1: **229 by 102 m** | |
-| Front beam, longer than the body | u -126 to 124.5, v -51.2 to -47 | parapet **35.8 m**, underside 26.5 m |
-| Parapet on both ends | | 35.4 m toward the tower, 35.2 m at the far end |
-| **Roof, two very flat gables** | ridges across the building at u **-62** and **68.5** | 36.0 and 35.1 m; valleys 33.1 m at u 24 and -9, 33.0 and 34.0 m at the ends |
+| Front beam, longer than the body | u -126 to 124.5, v -51.0 to -46.7 | parapet **35.4 m**, underside 26.35 m; lamp heads on it reach 36.0 to 36.5 m |
+| Parapet on both ends, 0.6 m thick | outer faces u 114.9 and -114.05 | 35.45 m; it stands 2.4 m over the roof toward the tower and 1.5 m at the far end |
+| North-east edge | v 50.9 | 35.5 m, or 0.4 m over the roof where that is higher: 36.4 m at u -62 |
+| **Roof, two very flat gables** | ridges across the building at u **-62** and **68.5** | 36.0 and 35.1 m; valleys 33.1 m at u 26 and -11, 33.0 and 34.0 m at the ends. Behind the front, between u -113 and -22, the roof dips by 0.8 m |
 | **Roof house** | u -3 to 17, v -31.8 to 51.2 | 38.9 m, highest 40.2 m |
 | Its side piece | u -14 to -3, v 34 to 44 | about 38.9 m |
 | Four plant boxes behind the front | u -9.5 to 34, v -47 to -35 | 36.4 to 37.6 m, one to 39.4 m |
@@ -1036,43 +1037,47 @@ L. The two are alike within 0.1 m.
 | The arcs end above the ground | at the outer sides on a wall | 2.2 m |
 | Low flat strips between them | u 203.5 to 207 and 220.5 to 223.5 | 3.3 and 3.5 m |
 | **Gabled middle** | u 207.3 to 220, ridge at u 213.7 | eaves 6.0 m, ridge 8.0 m |
-| **Straight front walls**, both ends | u 144.7 to 205.5 and 222 to 281.7; v -100.1 to -97.4 and -38.4 to -36 | top 7.9 m |
-| Raised part over the doors, middle of each arch | about u 172 to 177 on arch 1, u 245 to 257 on arch 2 | to 14.3 m |
+| **Straight front walls** with a sloping hood, both ends | u 144.7 to 205.2 and 221.9 to 282.2; hood v -100.25 to -98.4 and -37.6 to -35.75 | top 8.15 m at the arch's wall, 7.55 m outside |
+| Raised part over the doors, front | u 172.5 to 176.8 on arch 1, u 246 to 258.3 on arch 2 | 14.0 m |
+| The same, back | u 168.3 to 181.7 on arch 1, u 249 to 254.7 on arch 2 | 14.1 m |
 | Annex at the back | u 205 to 221.5, v -37.5 to -33 | 3.75 m |
 | Small shed at the front | u 216 to 224, v -105 to -100 | 3.5 to 4 m |
 
 ### Faces
 
-M from two frames of the film, 1 to 3 m; heights from the lidar where both exist.
+M from four film frames whose cameras were solved on lidar corners: 0.3 to 1.0 m at the near end, 0.3 to 1.7 m at the far one ([brief](../briefs/ksfo-united-hangars.md#cameras-solved-for-this-brief)). Heights and planes are from the lidar where it has them.
 
 **Large hangar, end toward the tower** (u 115):
 
 - A white fascia from 26.5 to 35.4 m, the full width, carrying the airline's name. The name is left off.
-- Below it tall flat door leaves. In March 2026 all were closed, with joints at about v -47, -11, 14 and 39 (F). In September 2026 those from v -48 to -6 were closed and v -6 to 44 stood open.
-- Beside the last leaf the end is a closed pier.
+- Below it tall flat door leaves in three planes, u 112.8 to 114.35 (L). In March 2026 all were closed, with joints at v -6.3 and 21.3 and the last leaf ending at 49.8 (M, 1 m). In September 2026 v -48 to -6 was closed and -6 to 50 stood open.
+- There is no closed pier beside the last leaf. What looks like one in the March film is the long north-east wall, seen on the slant.
+- Three small dark windows in the roof house look toward the tower, v -30.5 to -17, just over the parapet (M).
 
 **Its front**, facing south-west (v -51): the deep beam on three solid piers.
 
 | Along u | What it is |
 |---|---|
-| -126 to -111 | pier |
-| -111 to 15.5 | door opening, 25 to 26.5 m high |
-| 15.5 to 28 | middle pier |
-| 28 to 111.5 | door opening |
-| 111.5 to 124.5 | pier |
+| -124.3 to -112.0 | pier, v -50.6 |
+| -112.0 to 15.7 | door opening, 26 m high |
+| 15.7 to 26.6 | middle pier |
+| 26.6 to 111.3 | door opening |
+| 111.3 to 122.7 | pier |
 
-- The leaves are white, about 10 m wide, with dark joints. In September 2026 they stood closed from u -49 to 15.5 and the rest was open.
-- North-east side: closed wall (L). No close photo.
+- The leaves are white, 10 to 13 m wide, and run in planes 0.7 m apart, v -50.5 to -47.45 (L). In September 2026 they stood closed from u -49.4 to 15.7, joints at -36.0, -26.2, -15.9, -5.6 and 4.9, and the rest was open.
+- Piers and leaves have a grey-blue foot band about 2 m high (M).
+- **Far end:** the same fascia, over one closed plane at u -113.1 (L).
+- **North-east side:** one closed plain wall at v 50.9 (L). The March film shows all of it on the slant, cream and without openings (M). No close photo.
 
-**Arched pair, both ends**: cream walls 7.9 m high with sliding doors across them, a plain curved gable above, and a pale grey panel over the middle of arch 2, u 244 to 257, 7.5 to 14 m. In September 2026 each front had one dark gap 2 m wide, near u 176 and 249.
+**Arched pair, both ends**: cream walls 7.9 m high with sliding doors across them, a plain curved gable above, and a pale grey panel over the middle of arch 2, u 246 to 258, 7.5 to 14 m. In September 2026 each front had one dark gap, u 175.5 to 177.2 and 248.7 to 251.6 (M).
 
 **Doors, how often open**: counted by day of sight, not by picture.
 
 | Doors | Open in | Build |
 |---|---|---|
-| Large hangar, front | 2 of 2: autumn 2023 in part, September 2026 about 145 of 210 m | part open is its usual state; the owner's call |
-| Large hangar, end toward the tower | 1 of 2: open by half in September 2026, closed in March 2026 | closed |
-| Arched pair | 0 of 1, but for the gaps | closed |
+| Large hangar, front | 2 of 2: autumn 2023 by a gap of 6 m, September 2026 about 145 of 210 m | part open is its usual state; the owner's call |
+| Large hangar, end toward the tower | 3 of 4: open by half in autumn 2023 (lidar), on 22 May 2026 and in September 2026; closed in March 2026 | closed for now; the owner's call |
+| Arched pair, fronts | 1 of 2: in the lidar of autumn 2023 the leaves of arch 2 give almost no return, so they stood open; closed but for the gaps in September 2026 | closed |
 
 ### What the cab sees
 
@@ -1104,7 +1109,7 @@ M from two frames of the film, 1 to 3 m; heights from the lidar where both exist
 | Its doors, end toward the tower | `#C4C4BD` in glancing light | `#D2CFC3` |
 | Its roof | `#C9C9C0` | `#BDBBB1` |
 | Arch 1, roof | `#D2CCB5`, tan with streaks | `#BFB69C` |
-| Arch 2, roof | `#DEDECE`, paler, ribbed on its north half | `#CCC9B8` |
+| Arch 2, roof | `#DEDECE`, paler. Its north-west half has eleven dark bands, one every 5.4 m, in September 2026 and none in NAIP 2024. They are colour: the lidar has no rib over 0.1 m | `#C4C1B0` |
 | Arches' end walls | `#F2F2E3` | cream `#DCD8C6` |
 | Inside of open doors | near black | `#3A3C3E` |
 
@@ -1112,7 +1117,9 @@ M from two frames of the film, 1 to 3 m; heights from the lidar where both exist
 
 ### At night
 
-None found. The obstacle file gives the lighting of all three records on the large hangar as unknown.
+No picture found. The obstacle file gives the lighting of all three records on the large hangar as unknown.
+
+The lidar shows lamp heads on short arms: 17 along the front parapet, one every 13 m, five along the end toward the tower, and twelve round the arched pair. Whether and how they burn is not known.
 
 ### What a controller would notice
 
@@ -1168,7 +1175,7 @@ Cameras solved for the chapters from "Terminal 1" on. Longitude and latitude, el
 | Terminal 2 beside the tower | tower's model: a plain block, 19.0 m | lidar: front roof 20.0 to 20.7 m, airfield block 19.7 m |
 | Boarding Areas G and A, height | OSM 25 m for all | lidar: blocks 28.7 to 29.3 m, piers 18 to 19 m, ovals 24.1 and 24.6 m |
 | Hotel height | OSM 12 levels, no height; the app draws 36 m | lidar: 44.7 m, core 49.7 m. The photo shows eight guest floors over a tall base |
-| United hangars | OSM no height; the app draws 3 m | lidar: 35.8 m and 14.95 m; the obstacle file agrees on the large one |
+| United hangars | OSM no height; the app draws 3 m | lidar: 35.45 m and 14.95 m; the obstacle file agrees on the large one |
 | Edge between terminal and Blocks G and A | the terminal's model: u -135.5 and 125.0; its chapter: -134 and 126 | lidar: -134.0 and 126.0 |
 | Arup's night picture of Terminal 1 | shows a glass end wall and other piers | it is a drawing made before the building; not used |
 
@@ -1182,7 +1189,7 @@ Cameras solved for the chapters from "Terminal 1" on. Longitude and latitude, el
 - Terminal 2: the south side of its main block and terrace; the kerb front above the canopy, its rows of panes and its colours in sun; the kerb and north side at night.
 - Boarding Areas G and A: the piers' ends close up; the glass bays marked I; small windows on A; night; how far Terminal 3's new frame hides G today.
 - Grand Hyatt: the west side and the back podium close up; night; whether the glass is blue or green by itself.
-- United hangars: the north-east side; the arches' back ends; night; how the doors usually stand.
+- United hangars: the arches' back ends; night; how the doors usually stand.
 
 Build meanwhile:
 
