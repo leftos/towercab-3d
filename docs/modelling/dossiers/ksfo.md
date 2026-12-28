@@ -395,10 +395,11 @@ Harvey Milk Terminal 1: the curved main building, Boarding Area B to the south, 
 
 All positions L, surfaces N.
 
-- **Solar panels cover the roof** in blocks that follow the curve, with white walkways between them. On the upper box and the pier they lie in rows along the length. They rise only about 0.1 to 0.4 m over the white roof, so a texture will do.
+- **Solar panels cover the roof** in blocks that follow the curve, with white walkways between them. On the upper box and the pier they lie in rows along the length. They rise only about 0.1 to 0.4 m over the white roof. The fields along the northern half of the front are younger than the lidar: NAIP of May 2024 shows single rows there, the aerials of September 2026 whole fields.
 - **Three large skylights** of blue-white glass, about 8.5 to 12 m wide, at u 124, v 188 (18.5 m), u 86, v 163 (18.9 m) and u 175, v 139.
 - **A tall plant house** at u 190, v 146: 9 by 17 m, 20.9 m high, with a box to 23.4 m at its airfield end. It is the only roof object that stands out.
 - Four groups of three to five plant boxes, 2 to 3 m wide, tops at 18.7 to 19.1 m: at u 5 to 28, v 180 to 190; u 113 to 126, v 158 to 170; u 164 to 178, v 92 to 103; u 180 to 195, v -2 and -12.
+- **Two open wells in the pier's roof,** u 281 to 317.4 and 404.5 to 428, v 274.4 to 287.2, each under a grid of thin grey bars (N): pitch 2.3 m, 26 to 30 percent solid (L). In both aerials of September 2026 they are dark, at 0.24 to 0.36 of the white roof's light.
 
 ### Faces the tower sees
 
@@ -410,9 +411,9 @@ From a cab 63 m up, everything here is seen from above. The nearest faces are th
 | North block | plain grey panel; on the kerb end one long slot from 13.2 to 14.0 m, u -32 to -5 | M |
 | Boarding Area C, north-east wall (u -45.2) | plain grey panel from 3.4 to 11 m; two dark window slots 5.4 to 6.7 m up, at v 246 to 277 and 309 to 326; open and dark below, with columns | M |
 | Boarding Area C, end wall | plain, pale, the full gable, no windows | window film |
-| Upper box, wall toward the airfield | grey panel from 15.2 to 22.7 m. **Eight louvres, not windows,** 7.4 to 7.8 m wide, one every 13.7 m, from 17.8 to 20.1 m, the first 1.1 m from the north corner: dark in the night film while the glass strip under them, 12.2 to 15.2 m, is the brightest on this side | L, M |
-| Low strip under it | panel, top 12.6 m, with one storey of glass from 5.65 to 10.35 m, closed over long stretches; open and dark below 5.2 m | L, M |
-| Boarding Area B, airfield side | **two storeys of glass bands**, 5.65 to 10.35 m and 12.15 to 15.05 m, each broken by closed stretches; open below 5.2 m. The scan shows which stretches are closed: a wall sends returns, a pane none | L, night film |
+| Upper box, wall toward the airfield | grey panel from 15.0 to 22.7 m. **Eight louvres, not windows,** 7.4 to 7.8 m wide, one every 13.7 m, from 17.8 to 20.1 m, the first 1.1 m from the north corner: dark in the night film while the glass strip under them, 12.2 to 15.0 m, is the brightest on this side | L, M |
+| Low strip under it | panel, top 12.6 m, with one storey of glass from 5.65 to 10.1 m, closed over long stretches; open and dark below 5.2 m | L, M |
+| Boarding Area B, airfield side | **two storeys of glass bands**, 5.65 to 10.1 m and 12.15 to 15.05 m, each broken by closed stretches and by posts of one structural grid, every 13.72 m; open below 5.2 m. The scan shows which stretches are closed: a wall sends returns, a pane none | L, night film |
 | Kerb front, south half | glass, seen at a slant above the train track | September 2025 photo |
 
 - The tower stands behind the north end of the curve, so about 80 degrees of the front, from its middle southward, face it. The first 10 to 15 degrees by the north block do not. Of those 80 degrees the crown leaves the southern half in view.
@@ -425,7 +426,9 @@ From a cab 63 m up, everything here is seen from above. The nearest faces are th
 - The canopy hangs at the foot of the lower row: pale green glass on arms, one every two panes (3.4 m).
 - Under it stands clear glass from 6.1 m, on a kerb. At the doors come brown wood-look portals and open bays with counters.
 - A box 11 m wide breaks the curve, with its outer corner at u 95.6, v 104.4. The bridge from the train station enters there; its roof is at 17 m.
-- The front carries the terminal's name in dark letters. By the rules for this model they are left off.
+- The front carries the terminal's name in dark letters, "Harvey Milk Terminal", in the upper row of panes: 16.1 m long, from 53.2 to 37.1 m along the front counted from u 154.6, v 0; capitals 1.21 m high, their foot at 14.65 m (M, 0.1 m). A smaller second line, "Terminal 1", hangs under it.
+- One door portal shows, 7.9 m wide between its outer sides, at angle 16.6 (M, 0.3 m). Seven metres or more of open bays with counters follow it to the south.
+- **The wall at the front's south end, v -23, is glass from the ground to 15.3 m,** u 155.5 to 177.05: clear panes every 1.45 m in a near-black metal frame, the lit hall behind them, the train track overhead. An architects' dusk photo shows it (M, 0.4 m); it is kept as `pages/t1/14.jpg` in the dossier's photo folder, and its page was not noted. The scan agrees: 0 to 2 returns in each cell of 2.5 m, as at every pane, where the closed wall beside it, v -45.2, has 8 to 13 (L).
 
 **Boarding Area B, west side and end**: no photo shows them close up. The scan gives the same two bands with other closed stretches (L); they are listed in [the brief](../briefs/ksfo-terminal-1.md). The tower does see the west side and the wings' north faces.
 
@@ -481,6 +484,8 @@ Read from photos, not measured colour. "Build with" is F.
 
 - **The whole front glows warm**, both rows of panes, evenly from behind; the striped pattern stays visible and the joints stay dark. Read at dusk in [RDH's photo](https://www.rdh.com/our-case-studies/san-francisco-international-airport-harvey-milk-terminal-1-boarding-area-b/), undated: the panes read `#BBAB76` to `#CDAF72`. Use the look guide's warm tint.
 - A white light bar sits under each canopy arm.
+- **The open bays beside the doors are lit,** their counters nearly white (L\* 86 in RDH's photo), and the pavement lies in warm light, L\* 60 to 61. No photo has a dark bay.
+- The glass wall at v -23 shows the lit hall: L\* 71 at the top, 41 low down, in a frame of 7 to 15.
 - **The airfield side at night** is in a [taxi and take-off film](https://www.youtube.com/watch?v=7EQkIXEqOmU) published on 17 August 2026, from 19:40 to 21:25: both window bands lit nearly white, the upper one unbroken, a few openings warm; the pale walls lit by the apron masts, 0.4 to 0.5 as light as the panes; the raised block a third of that; the glass at u -4 to 54 dark.
 - The obstacle file has no light on this building.
 

@@ -1,5 +1,7 @@
 # KSFO: what the models taught
 
+Standing in `scenery/KSFO/`: the control tower, the International Terminal, the superbay hangar and Terminal 1 with Boarding Areas B and C.
+
 Lessons met while building this airport's models. The facts are in the [dossier](dossiers/ksfo.md); what holds for every model is in [the guide](README.md).
 
 ## Control tower
@@ -181,3 +183,165 @@ Built by `scripts/scenery/ksfo/superbay_hangar.py`: 7,924 triangles, 0.94 MB, 11
 
 - **The gates' rays meet the lamps:** the one on the lean-to starts under them, at 20 m.
 - **The joints between the leaves look black, not grey.** In the film of 22 May 2026 there is a black line about 1.5 m wide at u 34, seen from the side on which the step is hidden, and none at u -34. The aerial of 19 September 2026 has black lines at u 34, -34 and, wider, at 0. Likely leaves that stand a little open; the model has them closed and the step grey, and so it stays.
+
+## Terminal 1
+
+Built by `scripts/scenery/ksfo/terminal_1.py` from its [brief](briefs/ksfo-terminal-1.md): 12 materials, 6 images. All four runs and the first round of the art review are done.
+
+Triangles by part, of 27,866 in all; the GLB has 1.65 MB:
+
+| Part | Triangles | | Part | Triangles |
+|---|---|---|---|---|
+| Walls, roofs, glass, plant, solar fields | 14,202 | | The name | 1,340 |
+| Columns | 2,920 | | Canopy | 580 |
+| Walkways | 2,196 | | Kerb slab | 484 |
+| Grids over the wells | 2,424 | | Its columns | 440 |
+| Canopy arms | 1,600 | | Portals | 112 |
+| Floors | 1,556 | | Floor beside the tower | 12 |
+
+`--break` builds known faults and shows that their gates fail. Several names go in one run, with commas; `front` needs a run of its own.
+
+### Measuring the real building
+
+- **A photo from the air leans with height.** The solar fields read from NAIP and placed by the roof's edge lay 1 to 2 m off on the main roof and the pier, 4.6 m on the box. The scan settles it: a field stands 0.12 m over the roof beside it, and sliding each outline until that step is largest finds its place.
+- **Lay the GLB's own edges over the photos, not the brief's outlines.** That showed four solar fields missing beside and under the box, and sawteeth whose glass stood 0.3 to 0.5 m too far back.
+- **The plant house is long along v.** "8.8 by 16.2, turn 90" could be read both ways; the scan's returns run from v 137.6 to 151.6.
+- **Lay the photo flat on the wall.** With a solved camera every point of a wall can be fetched from the photo, which gives a front view with a scale in metres. On it the wide posts in the glass stood out, and in two frames and both storeys they lie on one grid of 13.72 m.
+- **Count the scan's returns by height, in steps of 0.2 m, over the glass alone.** Panel begins at 10.15 m over the lower glass and at 15.0 under the box, not at 10.35 and 15.2, and Boarding Area C's wall begins at 3.4, not 3.75. Photos agree within 0.3 m.
+- **Check every wall called closed against the scan's returns, also those marked plain:** one of them was glass. The wall at the kerb front's south end, v -23, has 0 to 2 returns in each cell of 2.5 m, as at every pane; the closed wall beside it has 8 to 13.
+- **Judge a grid from the side as well as from above:** its share of solid comes from the scan, its darkness from the depth of its bars. Over the wells, bars 0.8 m wide read as a white grid at half the roof's light; 0.35 m wide and a metre deep they come to 0.26 to 0.30 from the air and 0.32 to 0.36 from the cab.
+- **Read edges in photo and still alike:** same camera, the still shrunk to the photo's pixels, the edge where the light is halfway between both sides. At 3 to 5 pixels a metre the panel over the lower glass is 2.6 to 2.8 m high in the photos and 2.5 in the model, the one over the upper glass 3.0 to 3.3 and 2.8.
+- **The model's corners fall on the brief's check points** within 1.6 pixels, worked out through the solved cameras of stills 2, 3, 5, 7 and 8. What is left against the photos is the cameras' own miss:
+
+| Still | Near end, pixels | Far end, pixels | Largest, in metres |
+|---|---|---|---|
+| 2, 3, 4 | 1.6; 3.8; 1.8 | 2.9; 1.6; 4.7 | 1 to 1.5 |
+| 5, 7, 8 | 0.1; 6.6; 8.2 | 2.6; 3.2; 3.6 | 4 in still 7, 2 in still 8 |
+| 6 | 16 | 17 | 0.2 |
+
+- **NAIP leans by height.** The garden at 5.3 m lies 1.9 m too far along u where the roofs at 17 m lie 1 m short. Fit each level on its own edges.
+
+- **Newer than the scan means placed by photos.** The solar fields along the front's northern half are missing in the scan of 2023, and NAIP of May 2024 has only their first rows. Both aerials of 2026 show whole fields. Rows and fields share their outlines, so the sharper photo gave the edges and the newer ones what fills them.
+- **Unroll a round building before reading it.** Laid out by angle and radius, all three photos show the fields as straight bands, and lanes and ends can be read off a scale. The front, unrolled from its solved photo, gave the name, the door and the shop glass in metres.
+- **A solved photo also corrects the brief it was solved for.** The door read by eye at angle 12 stands at 16.6, 12 m farther north, and is 7.9 m wide, not 5.2.
+- **Plot the scan's heights as a picture before reading walkways as lines.** It showed bends, the wide halls by the wall and where a bridge's round head sits: from there on two scans show the tunnel in two places, so it moves.
+
+### Building it
+
+- **One plan for all roofs.** `Plan` cuts every roof into triangles once and sets a wall wherever two neighbours differ in height. Slabs and plant belong to it too: as boxes standing in the roof, they left a level deck hidden behind their sides, and the dash gate found over two thousand places.
+- **Give all edges of a roof the same four heights.** The strips behind an upright, a leaning and a long edge then meet in straight mitres. Two sides in one line need square ends instead.
+- **A step between two rim heights at a corner hides a level face.** Let the rim climb evenly along one side (`Ramp`).
+- **Cut lines must cross a slab's edge, not end on it.** A line that ended on the edge turned a sliver over by rounding; 0.05 m beyond it, none does.
+- **The underside has triangles of its own.** The open storeys (`FEET`) are cut out of it along the building's outline, so their edges do not cut roofs and solar slabs. `Plan.stretch` finds the outline between two corners in the finished plan.
+- **Give a sunk pane its shift from the wall's own line, not from each piece of wall.** Short pieces have rounded corners, and their directions differ enough to open edges between two neighbours.
+- **A sunk pane ends 0.65 m before a corner.** Nearer than that its head lies hidden close behind the next wall.
+- **A walkway ends 5 mm inside its wall.** At 0.06 m the hidden end of its level top was found by the dash gate.
+- **A slab over an open storey needs room for its columns' heads.** With a foot of 5.20 they came through the garden's deck at 5.30; its foot is 4.60.
+- **Look for the roof line from the eye, not from the wall.** A ray from inside a closed shape meets no face turned to it, so column heads inside the building counted as seen.
+- **Let a column's head fall away from the tower and the airfield,** or it lies nearly edge-on inside what it carries.
+- **A walkway of a jet bridge has a height of its own.** One box from 5.22 to 8.35 for all 24 looked right from the film. The aerials showed the first wing's walkway beside its bridge, and the scan says why: it leaves from the upper storey, at 13.45. Read the scan along each one's middle in steps of 2 m; most fall by 0.4 to 0.9 m toward their end.
+- **A storey's back wall can be the shop front.** `Plan.cut` takes cells for its back wall, so shop glass, doors and open bays need no shape of their own, and the wall goes on down as the dark storey under the slab.
+- **Panes of several kinds side by side need a cell each,** since the picture's fifth pane is a door. The cells of one row share one opening (`Cell.frame`), so that no side closes between two of them (`hall_parts`).
+- **Take a point that two parts share from one source.** The front's corner worked out twice differed by 0.01 mm, which left a triangle without width.
+- **A slab that passes behind a wall must stop just behind it.** Where the kerb front's ends go down to the ground, the pavement slab ran 1 m into the building, and the dash gate found its hidden top.
+- **Bars on glass need the picture's alpha channel.** `dull_bars` writes it after the export, since Blender's exporter cannot: a bar keeps a tenth of the reflection.
+- **A sheet with two patterns needs both equally light in the mean.** Solar rows and roof ribs share one picture; far away the renderer blends its halves, and an equal mean keeps that from showing.
+- **A break must still build after the next run.** The open storey looked for the corner that `strip` takes away, so the break ended in an error, which proves nothing. Read a break's log for the gate it names, never its exit code alone.
+
+### Seen in the app
+
+- **The cab at 60 and 15 degrees shows no dash** of a hidden face on any wall, rim, band of glass or walkway, terrain flattening on or off. One lit line is not clean: at 15 degrees the rim on the second wing's north side is under a pixel high and breaks into faint pieces, which shift when the eye moves by 0.5 m.
+- **A rim that falls away from the eye loses half its height on the screen.** That wing's rim is 0.4 m wide and falls by 0.02 m, 3 of the 6 degrees at which the cab looks down on it. Measure a rim in pixels, not only by the dash gate, which passes it.
+- **Move the eye in small steps to prove a joint.** Four stills 0.25 m apart on each side of the joint beside the tower show no slit and no flicker.
+- **Two stills of one view can differ in a neighbour's light alone.** At dusk the International Terminal came out grey once and bluish three times, while Terminal 1 did not change. Each model has its own sky light in the app, so compare a neighbour's colour only between stills where it has settled.
+- **A few short marks on the main roof are no dashes.** Where one solar field's end meets the next at a small angle, the side behind it shows through a wedge narrower than a metre, and is under a pixel high. Rays through those pixels met the slabs' own sides. The last one, a row of fourteen dark pixels, was the end of a field seen in a pocket under 0.2 m wide between two fields that meet near u 180.6, v 119.6. A small piece of field fills the pocket, and the outlines stay (`POCKET`).
+- **To find what a speck is, send a ray through its pixel** and list every face up to some metres behind the wall whose angle to the ray is under the limit of the look guide. That named the lattice in the wells at once.
+- **A rim that falls by 3 degrees is a dotted line for an eye that looks down by 3 degrees.** The slanting strip's rim fell by 0.02 over 0.4 m, and from 60 m up at 1 km that is exactly the angle of sight. At 0.04 it turns away, and the line is even. The wings keep 0.02: the cab looks along their rims at 6 degrees.
+- **A level head over a window does the same** for an eye at its height. It falls inward by 0.02 m.
+- **Bars that point at the eye tick; shorter ones do not.** Ended at the last cross bar, 3.7 m behind the pier's wall, the lattice's bars along v no longer show from the runways.
+- **The tone curve turns a warm dark paint orange in shade.** The wood of the doors at `#6B4C38` read C\* 12 there, and a concrete grey with a yellow tinge came out olive. Dark paints are made nearly grey.
+- **The lattice's level underside drew grey specks through the pier's wall** for eyes at 2 to 4 m, 400 to 500 m away: from below it is a hidden level face too. A fall of 0.04 a metre toward the airfield turns it away from every eye on the ground beyond about 350 m.
+- **A steeper fall is no better.** At 0.06 the bars' upright sides, seen end-on at 15 degrees, drew ticks of 15 pixels instead of 6. An upright side along the line of sight cannot be turned away from every eye.
+- **A gate for one eye does not clear the others.** With upright rims, clean from the cab, the app drew rows of dots along the box and the slanting strip from 1 km and level dashes along the pier from 3 km. Long falls (edge C) on every wall the airfield sees, and wells tilted by 0.03 a metre, took them away.
+- **Long falls cost height.** Half the scan's returns lie within 0.02 to 0.2 m of most roofs, but the model stands 0.4 to 0.5 m over the scan on the strip at v 208.5, the south-west part of the main roof and the low roof beside it.
+- **The ground reads as in the brief,** within 0.01 m at its ten points, so `height` stays 0.
+- **A dark floor has to clear the ground of both settings.** Without terrain flattening the drawn ground beside the tower and under Boarding Area C rises by up to 0.5 m, and the satellite picture's white roof came up through the floors under the raised block and the north end of the pavement. The floors there lie over both grounds now (`ROUGH_GROUND`, `floor_level`), cut in pieces of 20 m.
+
+### Paints in the app
+
+L\* and C\*, medians of one surface, night darkening off. Sun is 14:00 unless an hour is given.
+
+| Paint | In sun | In shade | Brief, sun; shade |
+|---|---|---|---|
+| `roof_white` | 68, 1.7; sun under 10 degrees 37 | | 63 to 69 |
+| Pale walls | 62, 1.4; at 10:00 61 | 27, 1.1 | 60 to 67; 27 to 33 |
+| Raised block | 38, 2.0 at 10:00 | 13, 2.0 | 35 to 42; 8 to 13 |
+| `dark_glass` | 12, 4.7 | 12, 1.6 | 10 to 45 |
+| `front_glass` | 51, 8.0 at 17:00 | 23 to 28, 4.4 to 6.0 | 50 to 61; 20 to 27 |
+| Pavement | 44, 0.6 under cloud | 23 to 25, 0.8; from the cab 43 | the art review's: 41; 22, each within 3 |
+| Canopy | 53 to 54, 3.6 to 4.3 | underside 27, 2.6 | 50 to 60 |
+| Skylights | 48, 4.1 from the cab; 64 at 17:00 toward the sun | sides 15, 5.1 | 46 to 66 |
+| `solar` | 28 from above, 38 from the cab, 3 to 5; sun under 10 degrees 16 to 18 | | 26 to 40 |
+| `roof_brown` | 36, 3.8 at 10:00; 31, 3.9 at 13:00 | 16, 3.6 | 31 to 38 |
+| `wood` | 28, 9.3 at 17:00 | 8, 7.2 | 18 to 28 |
+| Steel | 50, 2.0 at 17:00 | 14, 2.0 | 45 to 52 |
+| Garden paving | 46, 3.0 | 20, 3.4 with the sun on the horizon | 44 to 50 |
+| Undercrofts | 8, 2.7 | | under 20 |
+
+A paint seen at a low angle comes out lighter than from above: the solar fields by 10. No level surface passes L\* 80: on a June noon the roofs reach 76.
+
+Sunlit pale walls are as light as the lightest sunlit map walls in the same still: 59 beside 59 to 62, 61 beside 61 to 64, 56 beside 57.
+
+**Before a paint is called too dark, compare the pale wall beside it with the same photo.** The kerb front is 28 L\* under its photo of an overcast day, and so is every upright wall: the app adds no cloud light to upright faces.
+
+**One paint change could be worked out from one reading.** The light that falls on a paint follows from its L\* in the app through the tone curve; the same light on the new colour gave wood, steel, the brown roof and the front within 1 L\* in the same light.
+
+### The night
+
+- **One picture of light can hold more states than the picture of the day.** All storeys share three strips of dark glass, yet some openings are warm, some dim and some dark. A pane adds a whole number to its place up the picture: the day's picture wraps and does not notice, and the light's own scale (`KHR_texture_transform`, one over the number of pages) turns that number into a page of the light picture (`PAGES`, `place_light`). No material and no vertex is added.
+- **Keep the light picture's pixels a metre alike both ways.** The renderer shrinks a picture by its denser direction. At 68 pixels a metre along the wall and 25 up it, panes from 600 m took light from the strips beside them; at 34 and 25 the upper storey gained 8 L\*.
+- **Put a dark page or strip beside a dark one.** Far off the edges mix: the usual page lies between two lit ones.
+- **A strip that repeats once a metre on a sheet 1024 pixels wide is shrunk to the mean of the whole sheet.** The skylights glowed yellow from the cab for that reason, with no light of their own, and were 17 L\* too light by day. Eight bays side by side cured both.
+- **A sunlit gloss shows only at the right hour.** Skylights of roughness 0.35 were in range at 14:00 and shone white at 17:00 seen toward the sun. At 0.85 none does.
+- **A paint that glows lights all it is used on.** The dark posts in the unlit strip had the raised block's metal; they are wall paint in its tone now, and the soffit under it is `dark_gap`.
+- **Read the lit openings off the film before choosing a rhythm.** With the solved camera, places on the wall can be written onto the frame: the two warm openings are the fourth and the twelfth from the pier's end, so "every fourth" needs no other choice, and the dark strip ends at u 71, not 54.
+- **A paint that glows brings its gloss along.** The pavement first took `panel_lit`, whose tint and light were right, and by day it stood at L\* 53 under cloud where the matt stone had 42. It now has a strip of its own in the front's picture, whose material is as matt as stone.
+- **The light worked out on paper was within 2 L\* of the app** for walls and front. Glass came out 5 to 6 under it from far off, where bars and panes mix.
+
+L\* and C\* at 22:00, night darkening off, then on. "Hall" is the International Terminal's glass in the same still.
+
+| Part | Off | On | Brief, off; on |
+|---|---|---|---|
+| Front, lower row, from the cab | 70, 26 | 67, 28 | 70; 67 |
+| Front, upper row, a third up, two thirds, head | 62, 52, 40 | 58, 47, 34 | 61, 48, 35 in the photo |
+| Hall | 72 to 77, 12 to 13 | 69 to 76, 12 to 13 | the front 3 to 7 under it |
+| Pale walls toward the airfield, box, slant, pier | 36, 0.8 | 24, 1.4 to 2.0 | 34 to 38; 22 to 26 |
+| The International Terminal's plain wall | 34, 1.2 | 15, 1.4 | |
+| Lower glass from the taxiway | 57, 12 | 57, 12 | 62 |
+| Warm openings | 52, 22 | 52, 22 | |
+| Upper glass from the cab and the taxiway | 60 to 61, 12 | 59 to 61, 12 | 66 |
+| Shop glass | 63 to 64, 12 | 63 to 64, 12 | 60 to 65 |
+| The glass at v -23 | 61 to 63, 12 | 61 to 63, 12 | 60 to 65 |
+| Open bays; their counters | 55 to 57, 11; 29 to 30, 2 | 54 to 56, 12; 20 to 21, 2 | 48 to 58; counters 26 to 38 |
+| Pavement | 24 to 25, 2 | 17 to 18, 3 | 24 to 31; 17 to 24 |
+| Canopy from above | 33 to 35, 9 | 25, 14 | 30 to 38 |
+| Raised block, metal; its glass | 21, 0.7; 56, 5.5 | 15, 2.2 | 17 to 21; 10 to 14; glass 50 to 56 |
+| Boarding Area C's slots | 52, 11 | | 50 to 56 |
+| Dark strip at v 208.5 | 3 | 2 | under 12 |
+| Roofs; solar panels; louvres | 37; 10; 15 | 17; 4; 5 | |
+
+### Still open
+
+- **The louvres have no blades:** they are cells of the wall's paint, whose tile has no room for them.
+- **Three short walkways round Boarding Area C's end** are in the scan and not built.
+- **At dusk, while the lights fade in, the windows pass through dark orange,** as the map's own windows do: the tone curve takes the lowest channel off a dim light.
+- From 3 km one short dash is left near u 75, and a few dots along the box's head.
+- **The satellite picture's white roof edges show on the ground beside the walls,** 1 to 3 m wide: along the low deck's west side, at both wings' ends and beside the walkway past the tower. Under the open storeys none is left, since each has its floor.
+
+### Ruled by the art review
+
+- **The kerb front by day stays as dark as it is:** L\* 20 to 27 in shade is right. The gap to the photo is the app's light on upright faces, and more light under cloud is work on the app, for all models.
+- **The second wing's north rim stays.** At full size it is one unbroken line; a level or wider rim would bring the hidden deck back for no visible gain.
+- **Bays, counters and pavement are lit at night,** the pavement far under the photo's L\* 60 on purpose: the front stays the brightest thing there.
+- **Shop glass is at 0.40.**
+
