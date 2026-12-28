@@ -18,7 +18,6 @@ const SCENERY: LoadedScenery = {
   cameraPosition: null,
   groundPlace: null,
   removesKeys: ['w90'],
-  replacedByTowerMod: ['w80'],
 }
 
 function hidden(scenery: LoadedScenery | null, drawn: boolean, loaded: string[]): string[] {
@@ -31,16 +30,16 @@ describe('hiddenBuildingKeys', () => {
     expect(hidden(SCENERY, false, ['a'])).toEqual([])
   })
 
-  it('hides the removed buildings and those a tower mod stands in for before any model loads', () => {
-    expect(hidden(SCENERY, true, [])).toEqual(['w80', 'w90'])
+  it('hides the removed buildings before any model loads', () => {
+    expect(hidden(SCENERY, true, [])).toEqual(['w90'])
   })
 
   it('also hides what a loaded model replaces, and leaves what an unloaded or failed one does', () => {
-    expect(hidden(SCENERY, true, ['b'])).toEqual(['r3', 'w2', 'w80', 'w90'])
+    expect(hidden(SCENERY, true, ['b'])).toEqual(['r3', 'w2', 'w90'])
   })
 
   it('brings the keys of a removed model back', () => {
-    expect(hidden(SCENERY, true, ['a', 'b'])).toEqual(['r3', 'w1', 'w2', 'w80', 'w90'])
+    expect(hidden(SCENERY, true, ['a', 'b'])).toEqual(['r3', 'w1', 'w2', 'w90'])
     expect(hidden(SCENERY, true, ['b'])).not.toContain('w1')
   })
 
@@ -50,13 +49,13 @@ describe('hiddenBuildingKeys', () => {
   })
 
   it('hides the removed buildings of scenery with no models', () => {
-    expect(hidden({ ...SCENERY, models: [], replacedByTowerMod: [] }, true, [])).toEqual(['w90'])
+    expect(hidden({ ...SCENERY, models: [] }, true, [])).toEqual(['w90'])
   })
 
   it('tells apart two models of one id from two packages', () => {
     const models = [model('tower', ['w1'], 'mods/a'), model('tower', ['w2'], 'mods/b')]
     expect(models[0].key).not.toBe(models[1].key)
-    const both = { ...SCENERY, models, removesKeys: [], replacedByTowerMod: [] }
+    const both = { ...SCENERY, models, removesKeys: [] }
     expect([...hiddenBuildingKeys(both, true, new Set([models[0].key]))]).toEqual(['w1'])
   })
 })

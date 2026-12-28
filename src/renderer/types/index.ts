@@ -308,7 +308,6 @@ export type {
   ResolvedView2dPosition,
   // Model formats
   SupportedModelFormat,
-  TowerModManifest,
   // Tower position types
   View3dPosition,
 } from './mod'
@@ -316,7 +315,6 @@ export type {
 export {
   // Default mod manifests
   DEFAULT_AIRCRAFT_MOD,
-  DEFAULT_TOWER_MOD,
   getModelFormat,
   isSupportedModelFormat,
   // Model format utilities
@@ -468,8 +466,6 @@ export type {
   SettingEntry,
   SettingsHandle,
   SettingView,
-  // Tower cab model state
-  TowerModelHandle,
   // Cloud and fog stage drive aids
   WeatherStageCameraOverride,
   WeatherStageHandle,
@@ -513,8 +509,8 @@ export type {
  *    - Used by: settingsStore, SettingsDrawer
  *
  * 7. **Modding types** → `mod.ts`
- *    - Custom aircraft/tower models
- *    - Used by: AircraftModelService, TowerModelService
+ *    - Custom aircraft/scenery models
+ *    - Used by: AircraftModelService, ModService
  *
  * 8. **Babylon.js types** → `babylon.ts`
  *    - Babylon rendering, weather visibility culling, ENU transforms

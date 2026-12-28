@@ -47,7 +47,6 @@ import { useSceneryModels } from '../../hooks/useSceneryModels'
 import { useSunElevation } from '../../hooks/useSunElevation'
 import { useTerrainFlattening } from '../../hooks/useTerrainFlattening'
 import { useTerrainQuality } from '../../hooks/useTerrainQuality'
-import { useTowerModel } from '../../hooks/useTowerModel'
 import { useAircraftFilterStore } from '../../stores/aircraftFilterStore'
 import { useAirportStore } from '../../stores/airportStore'
 import { useDatablockPositionStore } from '../../stores/datablockPositionStore'
@@ -417,14 +416,6 @@ function CesiumViewer({
   useCesiumWeather(viewer, showWeatherEffects, showCesiumFog, fogDensity, stageDrawsFog)
   useCesiumPrecipitation(viewer, { isInset, insetAreaShare, isTopDownView: viewMode === 'topdown' })
 
-  // Tower cab model; darkens at night with the imagery. Insets mount it too but draw nothing
-  // until inset windows load tower mods (only the main window calls modService.loadMods()).
-  const getTowerModel = useTowerModel(viewer, {
-    sunElevation,
-    nightDarkeningEnabled: enableNightDarkening && enableLighting,
-    nightDarkeningIntensity,
-  })
-
   // Scenery models, drawn as far as this viewport draws 3D buildings. An inset window loads no mods, so
   // the main window sends it the airport's scenery.
   const sceneryIcao = isInset ? undefined : currentAirport?.icao
@@ -557,7 +548,6 @@ function CesiumViewer({
   useAgentHarness(
     viewer,
     { engine: babylonOverlay.engine ?? null, scene: babylonOverlay.scene ?? null },
-    getTowerModel,
     getScenery,
     interpolatedAircraft,
   )

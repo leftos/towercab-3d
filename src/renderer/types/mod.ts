@@ -1,4 +1,4 @@
-// Mod types for custom aircraft, tower and scenery models
+// Mod types for custom aircraft and scenery models
 
 // Supported 3D model formats
 // - GLB/GLTF: Recommended, best performance
@@ -35,56 +35,13 @@ export interface AircraftModManifest {
 }
 
 /**
- * Model position configuration for tower mods
+ * Where a scenery model stands, as a manifest gives it
  */
 export interface TowerModelPosition {
   lat: number // absolute latitude for 3D model position
   lon: number // absolute longitude for 3D model position
   height?: number // height offset in meters above terrain (default 0)
   rotation?: number // model rotation in degrees (0=north, 90=east)
-}
-
-/**
- * Camera position configuration for tower mods
- */
-export interface TowerCameraPosition {
-  lat: number // latitude of camera position
-  lon: number // longitude of camera position
-  height: number // height above ground level in meters
-  heading?: number // default camera heading in degrees (0=north, 90=east)
-  pitch?: number // camera pitch in degrees (0=horizon, negative=look down)
-}
-
-export interface TowerModManifest {
-  name: string
-  author: string
-  version: string
-  description?: string
-  type?: 'tower' // explicit type declaration (optional, inferred from airports if omitted)
-  modelFile: string // relative path to model file (.glb, .gltf, .obj, .dae, .stl)
-  airports: string[] // ICAO codes this tower applies to, e.g., ["KJFK", "KLAX"]
-  scale: number // scale factor for the model
-
-  // New consolidated structures
-  modelPosition?: TowerModelPosition // 3D model placement (lat, lon, height, rotation)
-  cameraPosition?: TowerCameraPosition // camera/cab viewpoint (lat, lon, height, heading)
-
-  // Deprecated: kept for backward compatibility - use modelPosition/cameraPosition instead
-  /** @deprecated Use modelPosition.height instead */
-  heightOffset?: number
-  /** @deprecated Use modelPosition instead */
-  position?: {
-    lat: number
-    lon: number
-  }
-  /** @deprecated Use cameraPosition instead */
-  cabPosition?: {
-    lat: number
-    lon: number
-    aglHeight: number
-  }
-  /** @deprecated Use cameraPosition.heading instead */
-  cabHeading?: number
 }
 
 /**
@@ -155,7 +112,6 @@ export interface LoadedScenery {
   cameraPosition: View3dPosition | null
   groundPlace: { lat: number; lon: number } | null // the place the camera's height counts from
   removesKeys: string[] // OSM buildings that no longer exist, in the form of `replacesKeys`
-  replacedByTowerMod: string[] // `replacesKeys` of the tower model a tower mod stands in for
 }
 
 /**
@@ -280,7 +236,7 @@ export function convertLegacyToNewFormat(legacy: LegacyTowerPosition): CustomTow
   }
 }
 
-export interface LoadedMod<T extends AircraftModManifest | TowerModManifest> {
+export interface LoadedMod<T extends AircraftModManifest> {
   manifest: T
   modelUrl: string // URL to the loaded model
   basePath: string // base path of the mod folder
@@ -288,7 +244,6 @@ export interface LoadedMod<T extends AircraftModManifest | TowerModManifest> {
 
 export interface ModRegistry {
   aircraft: Map<string, LoadedMod<AircraftModManifest>> // keyed by aircraft type code
-  towers: Map<string, LoadedMod<TowerModManifest>> // keyed by airport ICAO
 }
 
 // =============================================================================
@@ -335,8 +290,4 @@ export interface CustomVMRMatch {
 export const DEFAULT_AIRCRAFT_MOD: Partial<AircraftModManifest> = {
   scale: 1.0,
   rotationOffset: { x: 0, y: 0, z: 0 },
-}
-
-export const DEFAULT_TOWER_MOD: Partial<TowerModManifest> = {
-  scale: 1.0,
 }

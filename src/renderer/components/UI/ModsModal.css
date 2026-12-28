@@ -246,15 +246,9 @@
   margin-right: 8px;
 }
 
-.mod-path,
-.mod-position,
 .vmr-file {
   font-family: var(--font-mono);
   overflow-wrap: anywhere;
-}
-
-.position-source {
-  font-style: italic;
 }
 
 .vmr-file {

@@ -70,7 +70,6 @@ const ION_ENDPOINT_ROUTE = /^\/api\/ion\/v1\/assets\/(\d+)\/endpoint$/
 const MOD_FILE_ROUTES: [prefix: string, subfolder: string][] = [
   ['/api/mods/file/', ''],
   ['/api/mods/aircraft/', 'aircraft'],
-  ['/api/mods/towers/', 'towers'],
 ]
 const MOD_FILE_TYPES: Record<string, string> = {
   '.json': 'application/json',

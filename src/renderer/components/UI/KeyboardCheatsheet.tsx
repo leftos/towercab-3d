@@ -86,17 +86,17 @@ const SECTIONS: Section[] = [
   {
     title: 'Tower positioning (wizard)',
     rows: [
-      { keys: ['Tab'], label: 'Toggle model / camera control' },
+      { keys: ['Tab'], label: 'Toggle cab / camera control' },
       {
         keys: ['W', 'A', 'S', 'D'],
-        label: 'Move model forward / left / back / right (model mode)',
+        label: 'Move cab forward / left / back / right (cab mode)',
         note: 'Shift = 10 m, Ctrl = 0.1 m',
       },
-      { keys: ['Q', 'E'], label: 'Move model down / up (model mode)' },
-      { keys: ['Z', 'X'], label: 'Rotate model CCW / CW', note: 'Shift = 45°, Ctrl = 1°' },
-      { keys: ['R'], label: 'Reset model offset to zero' },
+      { keys: ['Q', 'E'], label: 'Move cab down / up (cab mode)' },
+      { keys: ['Z', 'X'], label: 'Rotate cab CCW / CW', note: 'Shift = 45°, Ctrl = 1°' },
+      { keys: ['R'], label: 'Reset the cab to its original position and rotation' },
       { keys: ['Enter'], label: 'Proceed to next step / save' },
-      { keys: ['Esc'], label: 'Cancel tower positioning', note: 'in the camera step, back to the model step' },
+      { keys: ['Esc'], label: 'Cancel tower positioning', note: 'in the camera step, back to the cab step' },
     ],
   },
   {

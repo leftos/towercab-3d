@@ -25,12 +25,20 @@ const BROKEN: ModError = {
   path: 'C:\\mods\\aircraft\\B77W',
   error: 'Invalid or missing model file',
   fix: 'Set modelFile.',
+  guideUrl: null,
   type: 'aircraft',
+}
+
+const OLD_TOWER: ModError = {
+  path: 'mods/towers/KOAK',
+  error: 'old',
+  fix: 'Turn it into scenery.',
+  guideUrl: 'https://example.test/guide',
+  type: 'tower',
 }
 
 function result(part: Partial<ModLoadingResult> = {}): ModLoadingResult {
   return {
-    towers: [],
     aircraft: [],
     scenery: [],
     vmrFiles: [],
@@ -99,7 +107,7 @@ describe('the menu of the Mods and Scenery screen', () => {
 
 describe('the Errors page', () => {
   it('names a mod by its manifest, or by its folder when it did not load', () => {
-    const lamp: ModError = { path: 'mods/scenery/ksfo', error: 'no lamp', fix: null, type: 'scenery' }
+    const lamp: ModError = { path: 'mods/scenery/ksfo', error: 'no lamp', fix: null, guideUrl: null, type: 'scenery' }
     const entries = modErrorEntries(
       result({ scenery: [scenery('mods/scenery/ksfo', 'San Francisco')], errors: [BROKEN, lamp] }),
       false,
@@ -112,7 +120,8 @@ describe('the Errors page', () => {
 
   it('an official mod with a bad manifest is named by its airport', () => {
     const path = 'C:/store/scenery/files/KSFO/3'
-    const bad: ModError = { path, error: 'name: 1 is not text', fix: null, type: 'scenery', airport: 'KSFO' }
+    const problem = { error: 'name: 1 is not text', fix: null, guideUrl: null }
+    const bad: ModError = { path, ...problem, type: 'scenery', airport: 'KSFO' }
     expect(modErrorEntries(result({ errors: [bad] }), false).map(({ name }) => name)).toEqual(['KSFO'])
   })
 
@@ -128,6 +137,25 @@ describe('the Errors page', () => {
     const full = page([BROKEN])
     for (const text of [BROKEN.path, BROKEN.error, 'To fix it', 'Set modelFile.']) expect(full).toContain(text)
     expect(page([{ ...BROKEN, fix: null }])).not.toContain('To fix it')
+  })
+
+  it('names an old tower mod by its folder and carries its guide, which a scenery error has none of', () => {
+    const lamp: ModError = { path: 'mods/scenery/ksfo', error: 'no lamp', fix: null, guideUrl: null, type: 'scenery' }
+    const entries = modErrorEntries(result({ errors: [OLD_TOWER, lamp] }), false)
+    expect(entries.map(({ name, kind, guideUrl }) => [name, kind, guideUrl])).toEqual([
+      ['KOAK', 'Tower mod', OLD_TOWER.guideUrl],
+      ['ksfo', 'Scenery', null],
+    ])
+  })
+
+  it('opens the guide of an error that has one, and shows no link for any other', () => {
+    const open = vi.fn()
+    vi.stubGlobal('window', { open })
+    const page = (error: ModError) => createElement(ModErrorsPage, { result: result({ errors: [error] }), isRemote: true })
+    buttonIn(page(OLD_TOWER))?.props.onClick()
+    expect(open).toHaveBeenCalledExactlyOnceWith(OLD_TOWER.guideUrl, '_blank', expect.any(String))
+    expect(buttonIn(page(BROKEN))).toBeNull()
+    vi.unstubAllGlobals()
   })
 
   it('says that no mod reported a problem when there is none', () => {
@@ -400,6 +428,13 @@ describe('modRepoNames', () => {
   it('names each git repository once and skips mods outside one', () => {
     const mods = [scenery('a', 'A', 'repo'), scenery('b', 'B', 'repo'), scenery('c', 'C')]
     expect(modRepoNames(result({ scenery: mods }))).toEqual(['repo'])
+  })
+
+  it('names the repositories of the errors too, each once', () => {
+    const inRepo = (repoName: string): ModError => ({ ...OLD_TOWER, gitInfo: { isGitRepo: true, repoName } })
+    const listed = [scenery('a', 'A', 'repo')]
+    const errors = [inRepo('repo'), inRepo('towers'), inRepo('towers'), BROKEN]
+    expect(modRepoNames(result({ scenery: listed, errors }))).toEqual(['repo', 'towers'])
   })
 })
 

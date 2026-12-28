@@ -6,7 +6,7 @@ import type { ModLoadingResult, SceneryModInfo } from '@/services/ModService'
 import { modRepoNames, ownScenery } from '@/utils/modsScreen'
 import { isRemoteMode } from '@/utils/remoteMode'
 import { isTauri } from '@/utils/tauriApi'
-import { AircraftModItem, SceneryModItem, TowerModItem } from './ModItems'
+import { AircraftModItem, SceneryModItem } from './ModItems'
 import ModReposSection from './ModReposSection'
 
 /** How many airports with a tower position of the user's own are named before the list is cut */
@@ -33,11 +33,6 @@ function YourModsPage({ result, switches, onPosition }: YourModsPageProps) {
       >
         {ownScenery(result, isRemote).map((scenery) => (
           <SceneryModItem key={scenery.id} scenery={scenery} switches={switches} onPosition={onPosition} />
-        ))}
-      </ModSection>
-      <ModSection title="Tower Models" emptyText="No tower mods installed" defaultExpanded>
-        {result.towers.map((tower) => (
-          <TowerModItem key={tower.id} tower={tower} switches={switches} />
         ))}
       </ModSection>
       <ModSection title="Aircraft Models" emptyText="No aircraft mods installed" defaultExpanded={false}>

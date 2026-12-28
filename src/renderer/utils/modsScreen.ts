@@ -19,11 +19,13 @@ export interface ModErrorEntry {
   path: string | null
   problem: string
   fix: string | null
+  /** Address of the guide its link opens, or null without one */
+  guideUrl: string | null
 }
 
 const ERROR_KINDS: Record<ModError['type'], string> = {
   aircraft: 'Aircraft model',
-  tower: 'Tower model',
+  tower: 'Tower mod',
   scenery: 'Scenery',
 }
 
@@ -90,6 +92,7 @@ function loadFailureEntry(problem: string, isRemote: boolean): ModErrorEntry {
     fix: isRemote
       ? 'Reload the page. If it happens again, check that the app is running on the host.'
       : 'Restart the app. If it happens again, check that the mods folder can be read.',
+    guideUrl: null,
   }
 }
 
@@ -100,16 +103,15 @@ function loadFailureEntry(problem: string, isRemote: boolean): ModErrorEntry {
  * @param isRemote - Whether this is a remote browser, which reaches the mods through the host
  */
 export function modErrorEntries(result: ModLoadingResult, isRemote: boolean): ModErrorEntry[] {
-  const names = new Map(
-    [...result.scenery, ...result.towers, ...result.aircraft].map((mod) => [mod.path, mod.manifest.name]),
-  )
-  const entries = result.errors.map(({ path, error, fix, type, airport }) => ({
+  const names = new Map([...result.scenery, ...result.aircraft].map((mod) => [mod.path, mod.manifest.name]))
+  const entries = result.errors.map(({ path, error, fix, guideUrl, type, airport }) => ({
     key: JSON.stringify([path, error]),
     name: names.get(path) || airport || folderName(path),
     kind: ERROR_KINDS[type],
     path,
     problem: error,
     fix,
+    guideUrl,
   }))
   return result.loadFailure === null ? entries : [loadFailureEntry(result.loadFailure, isRemote), ...entries]
 }
@@ -119,9 +121,9 @@ export function backdropClose(hasPendingSwitches: boolean, onClose: () => void):
   if (!hasPendingSwitches) onClose()
 }
 
-/** The git repositories the listed mods come from, each once */
+/** The git repositories the listed mods and the mods none of which loaded come from, each once */
 export function modRepoNames(result: ModLoadingResult): string[] {
-  const names = [...result.towers, ...result.aircraft, ...result.scenery].map((mod) => mod.gitInfo?.repoName)
+  const names = [...result.aircraft, ...result.scenery, ...result.errors].map((mod) => mod.gitInfo?.repoName)
   return [...new Set(names.filter((name) => name != null))]
 }
 

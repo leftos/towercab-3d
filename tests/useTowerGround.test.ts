@@ -44,8 +44,7 @@ vi.mock('react', async (importOriginal) => {
 
 const mods = vi.hoisted(() => ({ getDefaultCamera: vi.fn(), getScenery: vi.fn() }))
 vi.mock('@/services/ModService', () => ({
-  modService: { ...mods, get3dPosition: () => undefined, get2dPosition: () => undefined, getTowerModel: () => undefined },
-  getCameraPositionFromManifest: () => null,
+  modService: { ...mods, get3dPosition: () => undefined, get2dPosition: () => undefined },
 }))
 vi.mock('@/hooks/useRemoteObservations', () => ({ requestRemoteAirportChange: () => {} }))
 
@@ -86,7 +85,7 @@ function scenery(icao: string, place: { lat: number; lon: number }): LoadedScene
   const names = { id: 'tower', modId: icao, key: `${icao}/tower`, isTower: true, isCab: false }
   const model = { ...names, modelUrl: 't.glb', ...place, height: 0, rotation: 0, scale: 1, replacesKeys: [] }
   const terminal = { ...model, id: 'terminal', key: `${icao}/terminal`, isTower: false, lat: place.lat + 0.01 }
-  const lists = { models: [terminal, model], removesKeys: [], replacedByTowerMod: [] }
+  const lists = { models: [terminal, model], removesKeys: [] }
   return { icao, modId: icao, official: true, cameraPosition: null, groundPlace: place, ...lists }
 }
 

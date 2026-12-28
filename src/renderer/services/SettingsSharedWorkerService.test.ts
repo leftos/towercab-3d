@@ -42,7 +42,6 @@ const KSFO_SCENERY: LoadedScenery = {
   cameraPosition: null,
   groundPlace: null,
   removesKeys: ['w1'],
-  replacedByTowerMod: [],
 }
 
 function chooseAirport(icao: string | null): void {

@@ -1,4 +1,4 @@
-// Mod loading service for custom aircraft, tower and scenery models
+// Mod loading service for custom aircraft and scenery models
 
 import { TOPDOWN_ALTITUDE_DEFAULT, VNAS_RANGE_TO_ALTITUDE_MULTIPLIER } from '../constants/camera'
 import { useGlobalSettingsStore } from '../stores/globalSettingsStore'
@@ -13,7 +13,6 @@ import type {
   RawView3dPosition,
   ResolvedView2dPosition,
   SceneryModManifest,
-  TowerModManifest,
   View2dPosition,
   View3dPosition,
   ViewOrigin,
@@ -47,91 +46,6 @@ function officialPaths(mods: readonly DiscoveredMod[]): Map<string, string> {
   return paths
 }
 
-/**
- * Tower placement result with position source information
- */
-export interface TowerPlacement {
-  lat: number
-  lon: number
-  height: number // height offset above terrain in meters
-  rotation: number // model rotation in degrees (0=north)
-  source: 'manifest' | 'tower-positions' | 'airport-center'
-}
-
-/**
- * Get model position from manifest with backward compatibility
- * Handles both new modelPosition format and deprecated position/heightOffset fields
- */
-function getModelPositionFromManifest(manifest: TowerModManifest): {
-  lat: number
-  lon: number
-  height: number
-  rotation: number
-} | null {
-  // New format: modelPosition
-  if (manifest.modelPosition?.lat !== undefined && manifest.modelPosition?.lon !== undefined) {
-    return {
-      lat: manifest.modelPosition.lat,
-      lon: manifest.modelPosition.lon,
-      height: manifest.modelPosition.height ?? 0,
-      rotation: manifest.modelPosition.rotation ?? 0,
-    }
-  }
-
-  // Deprecated format: position + heightOffset
-  if (manifest.position?.lat !== undefined && manifest.position?.lon !== undefined) {
-    return {
-      lat: manifest.position.lat,
-      lon: manifest.position.lon,
-      height: manifest.heightOffset ?? 0,
-      rotation: 0,
-    }
-  }
-
-  return null
-}
-
-/**
- * Get camera position from manifest with backward compatibility
- * Handles both new cameraPosition format and deprecated cabPosition/cabHeading fields
- */
-export function getCameraPositionFromManifest(manifest: TowerModManifest): {
-  lat: number
-  lon: number
-  height: number
-  heading: number
-} | null {
-  // New format: cameraPosition with height
-  if (
-    manifest.cameraPosition?.lat !== undefined &&
-    manifest.cameraPosition?.lon !== undefined &&
-    manifest.cameraPosition?.height !== undefined
-  ) {
-    return {
-      lat: manifest.cameraPosition.lat,
-      lon: manifest.cameraPosition.lon,
-      height: manifest.cameraPosition.height,
-      heading: manifest.cameraPosition.heading ?? 0,
-    }
-  }
-
-  // Deprecated format: cabPosition (with aglHeight) + cabHeading
-  if (
-    manifest.cabPosition?.lat !== undefined &&
-    manifest.cabPosition?.lon !== undefined &&
-    manifest.cabPosition?.aglHeight !== undefined
-  ) {
-    return {
-      lat: manifest.cabPosition.lat,
-      lon: manifest.cabPosition.lon,
-      height: manifest.cabPosition.aglHeight,
-      heading: manifest.cabHeading ?? 0,
-    }
-  }
-
-  return null
-}
-
 /** A scenery mod's models and camera, with the URLs and keys drawing them needs */
 function resolveScenery(
   manifest: SceneryModManifest,
@@ -159,7 +73,6 @@ function resolveScenery(
     cameraPosition: manifest.cameraPosition ?? null,
     removesKeys: osmBuildingKeys(manifest.removes),
     groundPlace: groundModel ? { lat: groundModel.lat, lon: groundModel.lon } : null,
-    replacedByTowerMod: [],
   }
 }
 
@@ -187,7 +100,6 @@ function combineWithCab(base: LoadedScenery, cab: LoadedScenery): LoadedScenery 
     removesKeys: [...new Set([...rest.removesKeys, ...cab.removesKeys])],
     cameraPosition: cab.cameraPosition ?? base.cameraPosition,
     groundPlace: cab.cameraPosition ? cab.groundPlace : base.groundPlace,
-    replacedByTowerMod: [],
   }
 }
 
@@ -210,14 +122,25 @@ export interface ModError {
   error: string
   /** What the user can do about it, or null when the error does not tell */
   fix: string | null
+  /** Address of the guide that tells how to put it right, or null when none does */
+  guideUrl: string | null
   type: DiscoveredMod['modType']
   /** The airport of official scenery that could not be read, which names it in place of its version's folder */
   airport?: string
+  /** The repository of a mod none of which loaded */
+  gitInfo?: ModGitInfo
 }
 
-/** What to do about an aircraft or tower manifest that names no model file the app can read */
+/** What to do about an aircraft manifest that names no model file the app can read */
 const MODEL_FILE_TYPES = SUPPORTED_MODEL_FORMATS.join(', ')
 const MODEL_FILE_FIX = `Set modelFile in manifest.json to a model file of one of these types: ${MODEL_FILE_TYPES}.`
+
+/** What the Errors page says of a mod of the kind "tower", which draws nothing */
+const OLD_TOWER_MOD = {
+  error: 'This is an old tower mod. The app no longer draws tower mods.',
+  fix: 'Turn it into a scenery package that holds only a tower cab.',
+  guideUrl: 'https://github.com/leftos/towercab-3d/blob/main/MODDING.md#turn-an-old-tower-mod-into-a-scenery-package',
+}
 
 /**
  * Git repository info for mods loaded from git repos
@@ -225,21 +148,6 @@ const MODEL_FILE_FIX = `Set modelFile in manifest.json to a model file of one of
 export interface ModGitInfo {
   isGitRepo: boolean
   repoName: string | null
-}
-
-/**
- * Tower mod information for the Mods UI
- */
-export interface TowerModInfo {
-  /** How `disabledMods` names the mod (`DiscoveredMod.id`) */
-  id: string
-  path: string
-  icao: string
-  manifest: TowerModManifest
-  /** Whether the mod was registered at this startup; a disabled mod is listed but not registered */
-  enabled: boolean
-  placement: TowerPlacement | null
-  gitInfo?: ModGitInfo
 }
 
 /**
@@ -276,7 +184,6 @@ export interface SceneryModInfo {
  * Complete mod loading result for the Mods UI
  */
 export interface ModLoadingResult {
-  towers: TowerModInfo[]
   aircraft: AircraftModInfo[]
   scenery: SceneryModInfo[]
   vmrFiles: string[]
@@ -308,14 +215,13 @@ function gitInfoOf({ isGitRepo, repoName }: DiscoveredMod): ModGitInfo {
 /** The error of a mod that could not be read; official scenery has a fix of its own */
 function modError(modInfo: DiscoveredMod, error: string, fix: string | null): ModError {
   const airport = officialAirport(modInfo)
-  const found = { path: modInfo.path, error, type: modInfo.modType }
+  const found = { path: modInfo.path, error, guideUrl: null, type: modInfo.modType, gitInfo: gitInfoOf(modInfo) }
   return airport === null ? { ...found, fix } : { ...found, fix: OFFICIAL_SCENERY_FIX, airport }
 }
 
 class ModService {
   private registry: ModRegistry = {
     aircraft: new Map(),
-    towers: new Map(),
   }
   // Scenery by airport, the user's own apart from the official, so neither can overwrite the other
   private userScenery: Map<string, { scenery: LoadedScenery; path: string }> = new Map()
@@ -335,14 +241,11 @@ class ModService {
   // Goes up once each time a load ends or official scenery changes; listeners are told then
   private registryVersion = 0
   private registryListeners = new Set<() => void>()
-  // The scenery built for a registered one while a tower mod stands in for its tower
-  private sceneryWithTower = new WeakMap<LoadedScenery, LoadedScenery>()
   // The scenery combined from a registered one and a cab-only package
   private sceneryWithCab = new WeakMap<LoadedScenery, { cab: LoadedScenery; built: LoadedScenery }>()
 
   // Track loading results for Mods UI
   private loadingResult: ModLoadingResult = {
-    towers: [],
     aircraft: [],
     scenery: [],
     vmrFiles: [],
@@ -377,7 +280,6 @@ class ModService {
 
     // Reset loading result
     this.loadingResult = {
-      towers: [],
       aircraft: [],
       scenery: [],
       vmrFiles: [],
@@ -395,7 +297,6 @@ class ModService {
         console.log(`[ModService] Loaded ${vmrStats.vmrFiles} VMR file(s)`)
       }
 
-      // Load custom tower positions FIRST (needed for tower mod placement fallback)
       await this.loadCustomTowerPositions()
       const view3dCount = [...this.customTowerPositions.values()].filter((p) => p.view3d).length
       const view2dCount = [...this.customTowerPositions.values()].filter((p) => p.view2d).length
@@ -571,23 +472,9 @@ class ModService {
    */
   private logLoadingResult(): void {
     const loadedAircraft = this.loadingResult.aircraft.filter((mod) => mod.enabled)
-    const loadedTowers = this.loadingResult.towers.filter((mod) => mod.enabled)
     const loadedScenery = this.loadingResult.scenery.filter((mod) => mod.enabled)
     if (loadedAircraft.length > 0) {
       console.log(`[ModService] Loaded ${loadedAircraft.length} aircraft mod(s)`)
-    }
-    if (loadedTowers.length > 0) {
-      const towerDetails = loadedTowers
-        .map((t) => {
-          const p = t.placement
-          const placementInfo = p
-            ? `position: ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}, height: ${p.height}m, ` +
-              `rotation: ${p.rotation}° from ${p.source}`
-            : 'no position'
-          return `  - ${t.icao}: ${t.manifest.name} (${placementInfo})`
-        })
-        .join('\n')
-      console.log(`[ModService] Loaded ${loadedTowers.length} tower mod(s):\n${towerDetails}`)
     }
     if (loadedScenery.length > 0) {
       console.log(`[ModService] Loaded ${loadedScenery.length} scenery mod(s)`)
@@ -621,8 +508,19 @@ class ModService {
 
   /**
    * Read a discovered mod's manifest and load the mod by its type; a failure is listed under Errors
+   * A mod of the kind "tower" is listed there unread, switched off or not
    */
   private async loadDiscoveredMod(modInfo: DiscoveredMod): Promise<void> {
+    if (modInfo.modType === 'tower') {
+      this.loadingResult.errors.push({
+        path: modInfo.path,
+        ...OLD_TOWER_MOD,
+        type: 'tower',
+        gitInfo: gitInfoOf(modInfo),
+      })
+      return
+    }
+
     // A disabled mod is still listed on the Mods and Scenery screen, but its model is not registered.
     // Official scenery has no switch, so a saved id never hides it.
     const enabled = modInfo.official === true || !this.disabledMods.has(modInfo.id.toLowerCase())
@@ -633,8 +531,6 @@ class ModService {
 
       if (modInfo.modType === 'aircraft') {
         await this.loadAircraftMod(manifest as AircraftModManifest, modInfo, enabled, gitInfo)
-      } else if (modInfo.modType === 'tower') {
-        await this.loadTowerMod(manifest as TowerModManifest, modInfo, enabled, gitInfo)
       } else {
         this.loadSceneryMod(manifest, modInfo, enabled, gitInfo)
       }
@@ -693,6 +589,7 @@ class ModService {
       path: loser.path,
       error: `Two scenery mods for ${scenery.icao}: ${loser.path} and ${winner.path}. Using ${winner.path}`,
       fix: 'Keep one: delete the folder of the other, or switch it off in Your mods.',
+      guideUrl: null,
       type: 'scenery',
     })
   }
@@ -712,6 +609,7 @@ class ModService {
         path,
         error: `The scenery mod ${user.path} already has a tower cab for ${icao}, so this one is not used.`,
         fix: 'Switch one of the two off in Your mods.',
+        guideUrl: null,
         type: 'scenery',
       })
     }
@@ -729,12 +627,7 @@ class ModService {
   ): Promise<void> {
     const basePath = modInfo.path
     if (!manifest.modelFile || !this.validateModelFile(manifest.modelFile)) {
-      this.loadingResult.errors.push({
-        path: basePath,
-        error: 'Invalid or missing model file',
-        fix: MODEL_FILE_FIX,
-        type: 'aircraft',
-      })
+      this.loadingResult.errors.push(modError(modInfo, 'Invalid or missing model file', MODEL_FILE_FIX))
       return
     }
 
@@ -753,89 +646,6 @@ class ModService {
       enabled,
       gitInfo,
     })
-  }
-
-  /**
-   * Load and register a tower mod
-   * A disabled mod is listed for the Mods UI, but its model is not registered
-   */
-  private async loadTowerMod(
-    manifest: TowerModManifest,
-    modInfo: DiscoveredMod,
-    enabled: boolean,
-    gitInfo?: ModGitInfo,
-  ): Promise<void> {
-    const basePath = modInfo.path
-    if (!manifest.modelFile || !this.validateModelFile(manifest.modelFile)) {
-      this.loadingResult.errors.push({
-        path: basePath,
-        error: 'Invalid or missing model file',
-        fix: MODEL_FILE_FIX,
-        type: 'tower',
-      })
-      return
-    }
-
-    if (enabled) {
-      // Use joinPath to handle OS-specific separators for Tauri asset protocol
-      const modelUrl = joinPath(basePath, manifest.modelFile)
-      this.registerTowerMod(manifest, modelUrl, basePath)
-    }
-
-    // Get the ICAO from the manifest's airports array (first one for display)
-    // Fall back to folder name if airports array is empty
-    const icao =
-      manifest.airports?.[0]?.toUpperCase() || basePath.replace(/\\/g, '/').split('/').pop()?.toUpperCase() || 'UNKNOWN'
-
-    // Compute placement for logging
-    const placement = this.computeTowerPlacement(manifest, icao)
-
-    // Track for Mods UI
-    this.loadingResult.towers.push({
-      id: modInfo.id,
-      path: basePath,
-      icao,
-      manifest,
-      enabled,
-      placement,
-      gitInfo,
-    })
-  }
-
-  /**
-   * Compute the final tower placement from manifest position or tower-positions fallback
-   * Note: This method can be called before tower positions are loaded,
-   * so it checks both the manifest and falls back to tower-positions
-   */
-  private computeTowerPlacement(manifest: TowerModManifest, icao: string): TowerPlacement | null {
-    // First priority: manifest modelPosition (or deprecated position/heightOffset)
-    const modelPos = getModelPositionFromManifest(manifest)
-    if (modelPos) {
-      return {
-        lat: modelPos.lat,
-        lon: modelPos.lon,
-        height: modelPos.height,
-        rotation: modelPos.rotation,
-        source: 'manifest',
-      }
-    }
-
-    // Second priority: tower-positions data (if loaded)
-    // Note: tower-positions provides camera position, we use lat/lon for model placement
-    // but height should be 0 (model at ground level) since aglHeight is for camera
-    const customPos = this.customTowerPositions.get(icao.toUpperCase())
-    if (customPos?.view3d) {
-      return {
-        lat: customPos.view3d.lat,
-        lon: customPos.view3d.lon,
-        height: 0, // Model at ground level, not at camera height
-        rotation: 0,
-        source: 'tower-positions',
-      }
-    }
-
-    // No position available
-    return null
   }
 
   /**
@@ -972,37 +782,12 @@ class ModService {
   }
 
   /**
-   * Get tower model for a specific airport
-   */
-  getTowerModel(icao: string): LoadedMod<TowerModManifest> | undefined {
-    return this.registry.towers.get(icao.toUpperCase())
-  }
-
-  /**
    * Get the scenery to draw at an airport: the user's own mod whole, else the official one, with the cab of
    * a cab-only mod added where the user's scenery has no cab of its own
-   * While a tower mod is registered for the airport, the scenery's own tower model and cab are left out and
-   * the buildings the tower replaces are in `replacedByTowerMod`. The same registered scenery gives the same
-   * object, so a registry change elsewhere reloads nothing
+   * The same registered scenery gives the same object, so a registry change elsewhere reloads nothing
    */
   getScenery(icao: string): LoadedScenery | null {
-    const key = icao.toUpperCase()
-    const scenery = this.combinedScenery(key)
-    if (!scenery) return null
-    if (!this.registry.towers.has(key)) return scenery
-
-    let built = this.sceneryWithTower.get(scenery)
-    if (!built) {
-      const rest = withoutCab(scenery)
-      built = {
-        ...rest,
-        models: rest.models.filter((model) => !model.isTower),
-        replacedByTowerMod: scenery.models.filter((model) => model.isTower).flatMap((model) => model.replacesKeys),
-        groundPlace: null,
-      }
-      this.sceneryWithTower.set(scenery, built)
-    }
-    return built
+    return this.combinedScenery(icao.toUpperCase())
   }
 
   /**
@@ -1016,8 +801,7 @@ class ModService {
 
   /**
    * Get an airport's scenery as an inset window draws it: a copy whose model URLs load in any window
-   * Insets draw no tower mod, so the scenery keeps its own tower model even where a tower mod replaces it.
-   * They draw no cab, but hide the buildings a cab replaces and those a cab-only mod removes
+   * Insets draw no cab, but hide the buildings a cab replaces and those a cab-only mod removes
    */
   getInsetScenery(icao: string): LoadedScenery | null {
     const scenery = this.combinedScenery(icao.toUpperCase())
@@ -1060,17 +844,13 @@ class ModService {
   /**
    * Get the default 3D camera for an airport, or null when nothing defines one
    *
-   * First match wins: a tower mod's camera (or, for a tower mod without one, the tower-positions entry), the
-   * camera of a cab-only mod that is used, the user's scenery, the user's own tower position, the official
-   * scenery, the bundled tower position. The official scenery's camera counts only while that scenery is the one
-   * drawn.
+   * First match wins: the camera of a cab-only mod that is used, the user's scenery, the user's own tower
+   * position, the official scenery, the bundled tower position. The official scenery's camera counts only while
+   * that scenery is the one drawn.
    */
   getDefaultCamera(icao: string): View3dPosition | null {
     const key = icao.toUpperCase()
     const towerPosition = this.get3dPosition(key) ?? null
-    const towerMod = this.registry.towers.get(key)
-    if (towerMod) return getCameraPositionFromManifest(towerMod.manifest) ?? towerPosition
-
     return this.usableCab(key)?.cameraPosition ?? this.baseCamera(key, towerPosition)
   }
 
@@ -1099,33 +879,10 @@ class ModService {
   }
 
   /**
-   * Register a tower mod
-   */
-  registerTowerMod(manifest: TowerModManifest, modelUrl: string, basePath: string): void {
-    const loadedMod: LoadedMod<TowerModManifest> = {
-      manifest,
-      modelUrl,
-      basePath,
-    }
-
-    // Register for each airport
-    for (const airport of manifest.airports) {
-      this.registry.towers.set(airport.toUpperCase(), loadedMod)
-    }
-  }
-
-  /**
    * Get all loaded aircraft mods
    */
   getAllAircraftMods(): Map<string, LoadedMod<AircraftModManifest>> {
     return this.registry.aircraft
-  }
-
-  /**
-   * Get all loaded tower mods
-   */
-  getAllTowerMods(): Map<string, LoadedMod<TowerModManifest>> {
-    return this.registry.towers
   }
 
   /**
@@ -1168,10 +925,9 @@ class ModService {
   /**
    * Get mod statistics
    */
-  getStats(): { aircraftModels: number; towerModels: number } {
+  getStats(): { aircraftModels: number } {
     return {
       aircraftModels: this.registry.aircraft.size,
-      towerModels: this.registry.towers.size,
     }
   }
 
@@ -1195,49 +951,6 @@ class ModService {
    */
   getSupportedFormats(): readonly string[] {
     return SUPPORTED_MODEL_FORMATS
-  }
-
-  /**
-   * Get the final tower placement for rendering a tower model
-   * Uses the fallback chain: manifest.modelPosition -> tower-positions -> null
-   *
-   * @param icao Airport ICAO code
-   * @returns TowerPlacement with lat/lon/height/rotation and source, or null if no position available
-   */
-  getTowerPlacement(icao: string): TowerPlacement | null {
-    const towerMod = this.registry.towers.get(icao.toUpperCase())
-    if (!towerMod) return null
-
-    const manifest = towerMod.manifest
-
-    // First priority: manifest modelPosition (or deprecated position/heightOffset)
-    const modelPos = getModelPositionFromManifest(manifest)
-    if (modelPos) {
-      return {
-        lat: modelPos.lat,
-        lon: modelPos.lon,
-        height: modelPos.height,
-        rotation: modelPos.rotation,
-        source: 'manifest',
-      }
-    }
-
-    // Second priority: tower-positions data
-    // Note: tower-positions provides camera position, we use lat/lon for model placement
-    // but height should be 0 (model at ground level) since aglHeight is for camera
-    const customPos = this.customTowerPositions.get(icao.toUpperCase())
-    if (customPos?.view3d) {
-      return {
-        lat: customPos.view3d.lat,
-        lon: customPos.view3d.lon,
-        height: 0, // Model at ground level, not at camera height
-        rotation: 0,
-        source: 'tower-positions',
-      }
-    }
-
-    // No position available
-    return null
   }
 
   /**
@@ -1291,7 +1004,13 @@ class ModService {
 
     const mod = this.loadingResult.scenery.find((info) => info.id === modId)
     const path = mod?.path ?? modId
-    this.loadingResult.errors.push({ path, error, fix: mod?.official ? OFFICIAL_SCENERY_FIX : fix, type: 'scenery' })
+    this.loadingResult.errors.push({
+      path,
+      error,
+      fix: mod?.official ? OFFICIAL_SCENERY_FIX : fix,
+      guideUrl: null,
+      type: 'scenery',
+    })
   }
 }
 

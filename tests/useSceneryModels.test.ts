@@ -227,7 +227,6 @@ function sceneryAt(icao: string, models: LoadedSceneryModel[], removesKeys: stri
     cameraPosition: null,
     groundPlace: null,
     removesKeys,
-    replacedByTowerMod: [],
   }
 }
 
@@ -411,6 +410,7 @@ describe('useSceneryModels', () => {
         path: KSFO.modId,
         error: 'Model "terminal" failed to load: bad glTF',
         fix: 'Check the model file of "terminal": it may be missing or damaged.',
+        guideUrl: null,
         type: 'scenery',
       },
     ])

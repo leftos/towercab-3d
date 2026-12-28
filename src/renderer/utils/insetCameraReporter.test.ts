@@ -164,8 +164,7 @@ vi.hoisted(() => {
 })
 
 vi.mock('@/services/ModService', () => ({
-  modService: { getTowerModel: () => undefined, get3dPosition: () => undefined, get2dPosition: () => undefined },
-  getCameraPositionFromManifest: () => null,
+  modService: { get3dPosition: () => undefined, get2dPosition: () => undefined },
 }))
 vi.mock('@/stores/globalSettingsStore', () => ({
   useGlobalSettingsStore: {

@@ -1737,10 +1737,20 @@ def mod_kind(manifest):
 def _needs_check(folder):
     """Whether a folder holds a scenery mod, or a manifest the app drops without a word."""
     parsed, problems = read_manifest_file(folder)
-    return bool(problems) or mod_kind(parsed) in (None, "scenery")
+    return bool(problems) or mod_kind(parsed) in (None, "tower", "scenery")
 
 
 ROOT_MANIFEST_MESSAGE = "manifest.json lies directly in the mods folder; the app looks only in its subfolders"
+OLD_TOWER_MESSAGE = (
+    "This is an old tower mod. The app no longer draws tower mods. "
+    "Turn it into a scenery package that holds only a tower cab: see MODDING.md"
+)
+
+
+def _folder_problem(folder):
+    """The error that stands for a whole folder, so nothing else of it is checked, or None."""
+    parsed, _ = read_manifest_file(folder)
+    return OLD_TOWER_MESSAGE if mod_kind(parsed) == "tower" else None
 
 
 def _manifest_file(folder):
@@ -1806,11 +1816,11 @@ def _target_folders(folders):
         for folder in folders:
             if not folder.is_dir():
                 return None, f"{USAGE}\nnot a folder: {ascii_text(str(folder))}"
-        return [(folder, None) for folder in folders], None
+        return [(folder, _folder_problem(folder)) for folder in folders], None
     mods = mods_folder()
     found, direct = find_mods(mods) if mods.is_dir() else ([], False)
     targets = [(mods, ROOT_MANIFEST_MESSAGE)] if direct else []
-    targets += [(folder, None) for folder in found]
+    targets += [(folder, _folder_problem(folder)) for folder in found]
     if not targets:
         return None, "no scenery mod found"
     return targets, None

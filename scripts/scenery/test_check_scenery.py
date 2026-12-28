@@ -318,13 +318,19 @@ class ModManifestFile(unittest.TestCase):
                 self.assert_error(folder, "manifest.json is not valid JSON, so the app will not list the mod")
 
     def test_manifest_wrong_type(self):
-        folder = make_mod(self.temp.name, dict(VALID_MANIFEST, type="tower"))
-        self.assert_error(folder, 'manifest.json has type "tower", not "scenery", so the app will not list the mod')
+        folder = make_mod(self.temp.name, dict(VALID_MANIFEST, type="aircraft"))
+        self.assert_error(folder, 'manifest.json has type "aircraft", not "scenery", so the app will not list the mod')
 
     def test_manifest_missing_type(self):
         whole = {key: value for key, value in VALID_MANIFEST.items() if key != "type"}
         folder = make_mod(self.temp.name, whole)
         self.assert_error(folder, 'manifest.json has no type "scenery", so the app will not list the mod')
+
+
+OLD_TOWER_MESSAGE = (
+    "This is an old tower mod. The app no longer draws tower mods. "
+    "Turn it into a scenery package that holds only a tower cab: see MODDING.md"
+)
 
 
 class CheckerCase(unittest.TestCase):
@@ -1898,9 +1904,7 @@ class CommandLine(CheckerCase):
         hidden.mkdir(parents=True)
         (hidden / "manifest.json").write_text(json.dumps(VALID_MANIFEST), encoding="utf-8")
         write_bytes(hidden / "tower.glb", simple_glb())
-        tower = self.root / "mods" / "tower"
-        tower.mkdir(parents=True)
-        (tower / "manifest.json").write_text(json.dumps(dict(VALID_MANIFEST, type="tower")), encoding="utf-8")
+        self.put_mod("plane", json.dumps({"type": "aircraft"}).encode("utf-8"))
         result = self.run_installed(installed)
         self.assertEqual(result.returncode, 2)
         self.assertIn("no scenery mod found", result.stderr)
@@ -1989,6 +1993,45 @@ class CommandLine(CheckerCase):
         self.assertEqual(result.stdout.splitlines(), expected)
         self.assertLines(run(folder), folder, [model_line("tower", 10, 30, 20, 1, size_bytes=len(glb)), "  OK"], 0)
 
+    def assert_old_tower_mods_reported(self, result, *folders):
+        expected = [line for folder in folders for line in (str(folder), f"  ERROR {OLD_TOWER_MESSAGE}")]
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_old_tower_mod_by_type_is_reported_without_arguments(self):
+        installed = self.install_checker(self.root)
+        folder = self.put_mod("old", json.dumps({"type": "tower"}).encode("utf-8"))
+        self.assert_old_tower_mods_reported(self.run_installed(installed), folder)
+
+    def test_old_tower_mod_by_airports_is_reported_without_arguments(self):
+        installed = self.install_checker(self.root)
+        folder = self.put_mod("old", json.dumps({"airports": ["KSFO"]}).encode("utf-8"))
+        self.assert_old_tower_mods_reported(self.run_installed(installed), folder)
+
+    def test_old_tower_mod_and_scenery_mod_are_listed_in_path_order(self):
+        installed = self.install_checker(self.root)
+        glb = simple_glb()
+        good = self.put_mod("a-good", json.dumps(VALID_MANIFEST).encode("utf-8"), glb)
+        old = self.put_mod("b-old", json.dumps({"type": "tower"}).encode("utf-8"))
+        result = self.run_installed(installed)
+        expected = [str(good), model_line("tower", 10, 30, 20, 1, size_bytes=len(glb)), "  OK", str(old), f"  ERROR {OLD_TOWER_MESSAGE}"]
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_old_tower_mod_named_on_the_command_line_gets_only_that_message(self):
+        folder = make_mod(self.root, dict(VALID_MANIFEST, type="tower"))
+        self.assert_old_tower_mods_reported(run(folder), folder)
+
+    def test_aircraft_mod_is_passed_over_without_arguments(self):
+        installed = self.install_checker(self.root)
+        glb = simple_glb()
+        good = self.put_mod("good", json.dumps(VALID_MANIFEST).encode("utf-8"), glb)
+        self.put_mod("plane", json.dumps({"type": "aircraft"}).encode("utf-8"))
+        result = self.run_installed(installed)
+        expected = [str(good), model_line("tower", 10, 30, 20, 1, size_bytes=len(glb)), "  OK"]
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), expected)
+
     def put_mod(self, name, manifest, data=None):
         folder = self.root / "mods" / name
         write_bytes(folder / "manifest.json", manifest)
@@ -2021,9 +2064,7 @@ class CommandLine(CheckerCase):
     def test_other_kinds_of_mod_are_skipped_without_arguments(self):
         installed = self.install_checker(self.root)
         self.put_mod("a", b'{"type": "aircraft"}')
-        self.put_mod("b", b'{"type": "tower"}')
         self.put_mod("c", b'{"aircraftTypes": []}')
-        self.put_mod("d", b'{"airports": []}')
         self.put_mod("tower-positions", b"not json")
         glb = simple_glb()
         good = self.put_mod("good", json.dumps(VALID_MANIFEST).encode("utf-8"), glb)

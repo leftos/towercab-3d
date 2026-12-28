@@ -10,9 +10,7 @@ vi.mock('../src/renderer/services/ModService', () => ({
     getScenery,
     get3dPosition: () => undefined,
     get2dPosition: () => undefined,
-    getTowerModel: () => undefined,
   },
-  getCameraPositionFromManifest: () => null,
 }))
 vi.mock('../src/renderer/hooks/useRemoteObservations', () => ({ requestRemoteAirportChange: () => {} }))
 

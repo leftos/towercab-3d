@@ -2,7 +2,7 @@
  * The sun-elevation brightness curve shared by the imagery night darkening, the tower cab and buildings.
  *
  * One curve keeps the cab as dark as the ground around it: `useCesiumNightDarkening` writes it into
- * the base imagery layer's brightness, `useTowerModel` into the cab model's light colour and
+ * the base imagery layer's brightness, `applyCabLight` into the cab model's light colour and
  * image-based lighting factor, and `useBuildingNightLight` scales buildings' direct and ambient light.
  */
 

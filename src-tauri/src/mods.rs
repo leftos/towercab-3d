@@ -59,37 +59,6 @@ pub fn find_resources_root(app: &tauri::AppHandle) -> PathBuf {
     resource_path.join("resources")
 }
 
-/// Get the path to a mod type directory (aircraft or towers)
-#[tauri::command]
-pub fn get_mods_path(app: tauri::AppHandle, mod_type: String) -> Result<String, String> {
-    let mods_root = find_mods_root(&app);
-    let mods_path = mods_root.join(&mod_type);
-    Ok(mods_path.to_string_lossy().to_string())
-}
-
-/// List all mod directories for a given type (aircraft or towers)
-#[tauri::command]
-pub fn list_mod_directories(
-    app: tauri::AppHandle,
-    mod_type: String,
-) -> Result<Vec<String>, String> {
-    let mods_root = find_mods_root(&app);
-    let mods_path = mods_root.join(&mod_type);
-
-    if !mods_path.exists() {
-        return Ok(Vec::new());
-    }
-
-    let entries = fs::read_dir(&mods_path)
-        .map_err(|e| format!("Failed to read mods directory: {}", e))?
-        .filter_map(|e| e.ok())
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| e.file_name().into_string().ok())
-        .collect();
-
-    Ok(entries)
-}
-
 /// Read a mod manifest JSON file
 #[tauri::command]
 pub fn read_mod_manifest(path: String) -> Result<serde_json::Value, String> {
@@ -509,11 +478,12 @@ fn parse_manifest_for_discovery(mod_dir: &Path, mods_root: &Path) -> Result<Disc
     let mod_type = if let Some(type_field) = manifest.get("type").and_then(|v| v.as_str()) {
         match type_field {
             "aircraft" => "aircraft",
+            // An old tower mod, which the app lists under Errors
             "tower" => "tower",
             "scenery" => "scenery",
             _ => {
                 return Err(format!(
-                    "Invalid mod type: '{}'. Must be 'aircraft', 'tower' or 'scenery'",
+                    "Invalid mod type: '{}'. Must be 'aircraft' or 'scenery'",
                     type_field
                 ))
             }
@@ -825,11 +795,11 @@ mod tests {
     }
 
     #[test]
-    fn unknown_mod_type_is_refused_naming_the_three_types() {
+    fn unknown_mod_type_is_refused_naming_the_two_types() {
         let refused = discover_manifest("boat", r#"{"type":"boat"}"#);
         assert_eq!(
             refused.err().as_deref(),
-            Some("Invalid mod type: 'boat'. Must be 'aircraft', 'tower' or 'scenery'")
+            Some("Invalid mod type: 'boat'. Must be 'aircraft' or 'scenery'")
         );
     }
 

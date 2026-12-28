@@ -1,3 +1,4 @@
+import { ExternalLink } from '@/components/UI/settings/ExternalLink'
 import type { ModLoadingResult } from '@/services/ModService'
 import { type ModErrorEntry, modErrorEntries } from '@/utils/modsScreen'
 
@@ -53,7 +54,9 @@ function ErrorItem({ entry }: { entry: ModErrorEntry }) {
         {entry.fix && (
           <>
             <dt>To fix it</dt>
-            <dd>{entry.fix}</dd>
+            <dd>
+              {entry.fix} {entry.guideUrl && <ExternalLink url={entry.guideUrl}>Open the guide</ExternalLink>}
+            </dd>
           </>
         )}
       </dl>

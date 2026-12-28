@@ -25,12 +25,10 @@ const files = vi.hoisted(() => ({
 
 vi.mock('@/services/ModService', () => ({
   modService: {
-    getTowerModel: () => undefined,
     getDefaultCamera: () => files.view3d ?? null,
     get3dPosition: () => files.view3d,
     get2dPosition: () => files.view2d,
   },
-  getCameraPositionFromManifest: () => null,
 }))
 vi.mock('@/stores/globalSettingsStore', () => ({
   useGlobalSettingsStore: {

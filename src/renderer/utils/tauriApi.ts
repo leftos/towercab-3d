@@ -85,14 +85,6 @@ export async function appDataPath(...segments: string[]): Promise<string> {
 }
 
 /**
- * Mod info returned from API
- */
-interface ModInfo {
-  name: string
-  manifest: unknown | null
-}
-
-/**
  * Discovered mod info from recursive search
  */
 export interface DiscoveredMod {
@@ -168,32 +160,6 @@ export const modApi = {
     }
     // Not available in browser mode
     throw new Error('Git updates are only available in the desktop app')
-  },
-
-  /**
-   * Get the path to a mod type directory (aircraft or towers)
-   * In browser mode, returns a virtual path that maps to API endpoints
-   */
-  getModsPath: async (modType: 'aircraft' | 'towers'): Promise<string> => {
-    if (isTauri()) {
-      return invoke<string>('get_mods_path', { modType })
-    }
-    // In browser mode, return virtual path that the server understands
-    return `/api/mods/${modType}`
-  },
-
-  /**
-   * List all mod directories for a given type
-   */
-  listModDirectories: async (modType: 'aircraft' | 'towers'): Promise<string[]> => {
-    if (isTauri()) {
-      return invoke<string[]>('list_mod_directories', { modType })
-    }
-    // Fetch from HTTP API
-    const response = await fetch(`/api/mods/${modType}`)
-    if (!response.ok) return []
-    const mods: ModInfo[] = await response.json()
-    return mods.map((m) => m.name)
   },
 
   /**
@@ -536,12 +502,12 @@ export const appApi = {
  * In browser mode: converts to HTTP API URL
  *
  * @param filePath - Absolute file path (e.g., "C:\\path\\to\\model.glb")
- * @param type - Type of asset: 'msfs' | 'aircraft' | 'towers'
+ * @param type - Type of asset: 'msfs' | 'aircraft'
  * @param relativePath - Optional relative path within the asset type folder
  */
 export async function convertToAssetUrl(
   filePath: string,
-  type: 'msfs' | 'aircraft' | 'towers' = 'msfs',
+  type: 'msfs' | 'aircraft' = 'msfs',
   relativePath?: string,
 ): Promise<string> {
   // If path is already an HTTP URL, return as-is

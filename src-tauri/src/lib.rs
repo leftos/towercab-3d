@@ -1107,8 +1107,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             // Mods commands
-            mods::get_mods_path,
-            mods::list_mod_directories,
             mods::read_mod_manifest,
             mods::list_vmr_files,
             mods::list_vmr_files_in_dir,

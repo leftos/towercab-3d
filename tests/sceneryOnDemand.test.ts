@@ -137,7 +137,6 @@ type Manifest = Record<string, unknown>
 const KSFO = 'mods/scenery/KSFO'
 const KOAK = 'mods/scenery/KOAK'
 const KLGB = 'mods/scenery/KLGB'
-const KSFO_TOWER = 'mods/towers/KSFO'
 
 function sceneryManifest(
   airport: string,
@@ -187,12 +186,6 @@ const MODS: Record<string, Manifest> = {
     ],
     ['way/22'],
   ),
-  [KSFO_TOWER]: {
-    name: 'KSFO tower',
-    modelFile: 'model.glb',
-    airports: ['KSFO'],
-    modelPosition: { lat: 37.6, lon: -122.3 },
-  },
 }
 
 // The mods load is started here and held open until the first test releases the manifests, so that test can
@@ -205,7 +198,7 @@ modsApi.discoverAllMods.mockResolvedValue(
   Object.keys(MODS).map((path) => ({
     id: path,
     path,
-    modType: path === KSFO_TOWER ? 'tower' : 'scenery',
+    modType: 'scenery',
     isGitRepo: false,
     repoName: null,
   })),
@@ -396,23 +389,7 @@ describe('scenery on demand', () => {
     expect(listedOwners()).toEqual([])
   })
 
-  it('requests nothing again on a registry change that leaves the scenery the same, with a tower mod', async () => {
-    const getState = render({ icao: 'KSFO' })
-    await flush()
-    const models = added()
-    const calls = loadSpy.mock.calls.length
-    expect(calls).toBe(2)
-    expect(getState()).toMatchObject({ icao: 'KSFO', hiddenKeys: ['w1', 'w2', 'w3', 'w4'] })
-
-    announceRegistryChange()
-    await flush()
-
-    expect(loadSpy).toHaveBeenCalledTimes(calls)
-    expect(viewer.scene.primitives.remove).not.toHaveBeenCalled()
-    for (const model of models) expect(model.destroy).not.toHaveBeenCalled()
-  })
-
-  it('requests nothing again on a registry change that leaves the scenery the same, without a tower mod', async () => {
+  it('requests nothing again on a registry change that leaves the scenery the same', async () => {
     render({ icao: 'KOAK' })
     await flush()
     const models = added()

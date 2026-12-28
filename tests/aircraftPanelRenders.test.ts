@@ -44,8 +44,7 @@ vi.mock('@/stores/viewportStore', async (importOriginal) => {
 })
 
 vi.mock('@/services/ModService', () => ({
-  modService: { getTowerModel: () => undefined, get3dPosition: () => undefined, get2dPosition: () => undefined },
-  getCameraPositionFromManifest: () => null,
+  modService: { get3dPosition: () => undefined, get2dPosition: () => undefined },
 }))
 
 vi.mock('@/services/GeoidService', () => ({

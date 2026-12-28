@@ -481,7 +481,7 @@ describe('devApi', () => {
     expect(ok.status).toBe(200)
     expect(JSON.parse(ok.body)).toEqual({ type: 'tower', airports: ['KOAK'] })
     expect((await send(port, '/api/mods/file/towers%2FKOAK/model.glb')).body).toBe('glb-bytes')
-    expect((await send(port, '/api/mods/towers/KOAK/model.glb')).body).toBe('glb-bytes')
+    expect((await send(port, '/api/mods/towers/KOAK/model.glb')).status).toBe(404)
 
     const refused = [
       '/api/mods/file/../outside/secret.json',

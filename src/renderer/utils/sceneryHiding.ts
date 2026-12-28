@@ -7,7 +7,7 @@ import type { LoadedScenery } from '@/types/mod'
 /**
  * The OSM buildings to hide for the scenery as it stands.
  *
- * What the scenery removes, or a tower mod stands in for, is hidden as soon as the scenery is drawn.
+ * What the scenery removes is hidden as soon as the scenery is drawn.
  * What a model replaces is hidden only while that model can draw, so a model that is loading or
  * failed leaves no hole.
  *
@@ -23,9 +23,5 @@ export function hiddenBuildingKeys(
 ): Set<string> {
   if (!scenery || !drawn) return new Set()
   const loaded = scenery.models.filter((model) => loadedModelKeys.has(model.key))
-  return new Set([
-    ...scenery.removesKeys,
-    ...scenery.replacedByTowerMod,
-    ...loaded.flatMap((model) => model.replacesKeys),
-  ])
+  return new Set([...scenery.removesKeys, ...loaded.flatMap((model) => model.replacesKeys)])
 }

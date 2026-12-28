@@ -2,7 +2,7 @@
  * Light on scenery models: the buildings' day sky greyed with ground bounce, their night light,
  * dimmer reflections at night, and the glTF emissive channel as the lights that come on after dusk.
  * A tower cab is lit for the eye inside it: the same sky with more ground bounce, lifted by day, and dimmed at night
- * less than a tower mod's cab.
+ * less than the imagery outside.
  */
 
 import * as Cesium from 'cesium'
@@ -360,10 +360,9 @@ function cabAmbient(factor: number): number {
 
 /**
  * Lights a scenery package's tower cab: the sky of a scenery model with more ground bounce, lifted by
- * day, and the light of a tower mod's cab following the night darkening setting, its ambient part
- * lifted by `CAB_NIGHT_GAIN`, never above full light. Unlike a tower mod's, its direct light also
- * goes out at sunset, so the sun cannot light it through its floor, and its reflections are cut at
- * night as a scenery model's are.
+ * day, and light following the night darkening setting, its ambient part lifted by `CAB_NIGHT_GAIN`,
+ * never above full light. Its direct light also goes out at sunset, so the sun cannot light it through
+ * its floor, and its reflections are cut at night as a scenery model's are.
  *
  * @param model - Cab model to light
  * @param scene - Cesium scene holding the light to scale

@@ -434,7 +434,7 @@ describe('applyCabLight', () => {
     expect(y).toBeCloseTo(x * reflectionShare(sun), 9)
   })
 
-  it('leaves the light of a tower mod’s cab to the night factor alone', () => {
+  it('leaves the light of a scenery package’s cab to the night factor alone', () => {
     const model = modelUnder(daySky())
     applyNightFactor(model as unknown as Cesium.Model, scene, 0.5)
     expect(model.lightColor?.x).toBe(1)

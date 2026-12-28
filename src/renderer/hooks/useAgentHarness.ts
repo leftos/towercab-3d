@@ -8,7 +8,7 @@ import { wetGroundHandle } from '@/hooks/useGroundWetness'
 import { lightningHandle } from '@/hooks/useLightning'
 import { cabGlassHandle } from '@/hooks/weather/cabGlass'
 import { useWeatherStageStore } from '@/stores/weatherStageStore'
-import type { AgentHarness, InterpolatedAircraftState, TowerModelHandle } from '@/types'
+import type { AgentHarness, InterpolatedAircraftState } from '@/types'
 import type { SceneryHandle, WeatherStageHandle } from '@/types/harness'
 import { lastRecordedPhase } from '@/utils/aircraft/flightPhaseDetector'
 import { getHarnessAircraft, listHarnessAircraft } from '@/utils/harnessAircraft'
@@ -53,8 +53,8 @@ function weatherStageHandle(viewer: Cesium.Viewer): WeatherStageHandle {
  *
  * The global exposes the Cesium viewer, the Babylon overlay engine and scene,
  * and the viewport/weather/settings store hooks, plus `camera`, `lookAt`,
- * `project`, `readPixels`, `perf`, `insetTurns` and `aircraft` helpers and the `weatherStage`, `lightning`, `wetGround`,
- * `towerModel` and `scenery` handles. Agent-driven tests use it to inspect and drive the running app through
+ * `project`, `readPixels`, `perf`, `insetTurns` and `aircraft` helpers and the `weatherStage`, `lightning`, `wetGround`
+ * and `scenery` handles. Agent-driven tests use it to inspect and drive the running app through
  * the `tauri-app` and `playwright` MCP servers.
  *
  * The whole body sits behind `import.meta.env.DEV`, so Vite drops it from
@@ -62,14 +62,12 @@ function weatherStageHandle(viewer: Cesium.Viewer): WeatherStageHandle {
  *
  * @param viewer - Cesium viewer of the main viewport, or null before it exists
  * @param babylon - Babylon overlay engine and scene (either may be null)
- * @param getTowerModel - Getter for the tower cab's state, from `useTowerModel`
  * @param getScenery - Getter for the scenery models' state, from `useSceneryModels`
  * @param interpolatedAircraft - The aircraft as drawn, from `useAircraftInterpolation`; read on each `aircraft` call
  */
 export function useAgentHarness(
   viewer: Cesium.Viewer | null,
   babylon: { engine: BABYLON.Engine | null; scene: BABYLON.Scene | null },
-  getTowerModel: () => TowerModelHandle,
   getScenery: () => SceneryHandle,
   interpolatedAircraft: ReadonlyMap<string, InterpolatedAircraftState>,
 ): void {
@@ -148,9 +146,6 @@ export function useAgentHarness(
         get cabGlass() {
           return cabGlassHandle(viewer)
         },
-        get towerModel() {
-          return getTowerModel()
-        },
         get scenery() {
           return getScenery()
         },
@@ -162,5 +157,5 @@ export function useAgentHarness(
         if (window.__tc3d === harness) delete window.__tc3d
       }
     }
-  }, [viewer, engine, scene, getTowerModel, getScenery, interpolatedAircraft])
+  }, [viewer, engine, scene, getScenery, interpolatedAircraft])
 }

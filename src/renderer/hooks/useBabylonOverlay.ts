@@ -129,7 +129,7 @@ export function useBabylonOverlay({ cesiumViewer, canvas }: BabylonOverlayOption
     scene,
   })
 
-  // 3. Initialize camera synchronization (the tower cab is a Cesium model, see useTowerModel)
+  // 3. Initialize camera synchronization (the tower cab is a Cesium model, see useSceneryModels)
   const { syncCamera: syncCameraInternal } = useBabylonCameraSync({
     cesiumViewer,
     camera,

@@ -569,9 +569,7 @@ fn create_router(state: Arc<ServerState>) -> Router {
         )
         .route("/api/mods/discover", get(discover_mods))
         .route("/api/mods/aircraft", get(list_aircraft_mods))
-        .route("/api/mods/towers", get(list_tower_mods))
         .route("/api/mods/aircraft/*path", get(serve_aircraft_mod))
-        .route("/api/mods/towers/*path", get(serve_tower_mod))
         .route("/api/mods/file/*path", get(serve_any_mod_file))
         // MSFS model endpoints (for remote browser access to converted models)
         .route("/api/msfs/models", get(list_msfs_converted_models))
@@ -950,13 +948,6 @@ async fn list_aircraft_mods(
     list_mods(&state, "aircraft").await
 }
 
-/// GET /api/mods/towers - List tower mods with manifests
-async fn list_tower_mods(
-    State(state): State<Arc<ServerState>>,
-) -> Result<Json<Vec<ModInfo>>, (StatusCode, String)> {
-    list_mods(&state, "towers").await
-}
-
 /// Common function to list mods of a given type
 async fn list_mods(
     state: &ServerState,
@@ -1006,14 +997,6 @@ async fn serve_aircraft_mod(
     Path(path): Path<String>,
 ) -> impl IntoResponse {
     serve_mod_file(&state, "aircraft", &path).await
-}
-
-/// GET /api/mods/towers/*path - Serve tower model file
-async fn serve_tower_mod(
-    State(state): State<Arc<ServerState>>,
-    Path(path): Path<String>,
-) -> impl IntoResponse {
-    serve_mod_file(&state, "towers", &path).await
 }
 
 /// Common function to serve mod files

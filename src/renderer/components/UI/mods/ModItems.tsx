@@ -1,12 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ModSwitches } from '@/hooks/useModSwitches'
-import {
-  type AircraftModInfo,
-  type ModGitInfo,
-  modService,
-  type SceneryModInfo,
-  type TowerModInfo,
-} from '@/services/ModService'
+import { type AircraftModInfo, type ModGitInfo, modService, type SceneryModInfo } from '@/services/ModService'
 import { sceneryModLine } from '@/utils/modsScreen'
 import { isTauri } from '@/utils/tauriApi'
 
@@ -130,21 +124,6 @@ export function AircraftModItem({ aircraft, switches }: { aircraft: AircraftModI
     <ModItem mod={aircraft} name={name || 'Unnamed'} switches={switches}>
       <ModCredits author={author} version={version} />
       <div className="mod-details">Types: {aircraft.aircraftTypes.join(', ')}</div>
-    </ModItem>
-  )
-}
-
-export function TowerModItem({ tower, switches }: { tower: TowerModInfo; switches: ModSwitches }) {
-  const { placement } = tower
-  const { name, author, version } = tower.manifest
-  return (
-    <ModItem mod={tower} name={name || tower.icao || 'Unnamed'} switches={switches}>
-      <ModCredits author={author} version={version} />
-      <div className="mod-details mod-path">{tower.path}</div>
-      <div className="mod-details mod-position">
-        Position: {placement ? `${placement.lat.toFixed(4)}, ${placement.lon.toFixed(4)}` : 'no position'}
-        {placement && <span className="position-source"> ({placement.source})</span>}
-      </div>
     </ModItem>
   )
 }

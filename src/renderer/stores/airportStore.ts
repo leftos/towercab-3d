@@ -136,7 +136,7 @@ interface AirportStore {
   // Current selection
   currentAirport: Airport | null
   towerHeight: number // meters above the field elevation
-  customTowerPosition: EyePosition | null // Default 3D camera from a tower mod, scenery or tower-positions
+  customTowerPosition: EyePosition | null // Default 3D camera from scenery or tower-positions
   towerGround: TowerGround | null // Ground the camera's heightAboveGround counts from; null until it is sampled
   custom2dPosition: ResolvedView2dPosition | null // Custom 2D view position from tower-positions (center point, altitude, heading)
   customHeading: number | null // Custom default heading in degrees, or null to use app default

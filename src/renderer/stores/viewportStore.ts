@@ -1330,7 +1330,7 @@ export const useViewportStore = create<ViewportStore>()(
               })
             } else {
               // Create fresh main viewport for new airport
-              // Apply custom heading from tower mod or tower-positions.json if available
+              // Apply custom heading from scenery or tower-positions.json if available
               // Also apply 2D altitude from tower-positions if available
               // Use global orbit settings for consistency across airports
               const customHeading = useAirportStore.getState().customHeading ?? undefined

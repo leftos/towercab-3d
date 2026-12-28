@@ -8,8 +8,7 @@ const { invokeMock } = vi.hoisted(() => {
 })
 
 vi.mock('../src/renderer/services/ModService', () => ({
-  modService: { getTowerModel: () => undefined, getDefaultCamera: () => null, get2dPosition: () => undefined },
-  getCameraPositionFromManifest: () => null,
+  modService: { getDefaultCamera: () => null, get2dPosition: () => undefined },
 }))
 vi.mock('../src/renderer/hooks/useRemoteObservations', () => ({ requestRemoteAirportChange: () => {} }))
 vi.mock('../src/renderer/stores/globalSettingsStore', () => ({
